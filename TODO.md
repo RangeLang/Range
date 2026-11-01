@@ -81,11 +81,19 @@ Testing/Compiler/Native/MacroValues.range and Partitioned.range. Still to do:
   that type's block, copy-on-write, instead of copying the Apples out. That
   needs a slot primitive that hands one type's block to another collection's
   `@many` member, with Range code setting its count and capacity.
-- Decided while implementing, for George to confirm: a face member whose
-  signature names the face's own type, as `=(let other: #target.name)`
-  does, is not read through a `@fruit` value, since that type differs from
-  value to value. Two `@fruit` values compare with the built-in `=`: the
-  same type, then that type's `=`.
+- Accepted by George on 2026-11-02, and already implemented:
+  - Two `@fruit` values compare with the built-in `=`. Different types are
+    never equal; the same type uses that type's own `=`.
+  - A face member whose signature names the face's own type, as
+    `heavier(let other: #target.name)` does, is not callable on a `@fruit`
+    value, since that type differs from value to value. It is callable on a
+    concrete type, after narrowing (`a = Kiwi & c = Kiwi &
+    a.heavier(other: c)`), or through `<T: @fruit>`. Writing
+    `other: @fruit` makes it callable on any fruit.
+  - A `@fruit` value has only `@fruit`'s face. A member that every
+    conforming type happens to declare, such as `color`, is read after
+    narrowing (`a = Apple & c = Banana & a.color = c.color`), or by having
+    `@fruit` emit it.
 - Payoff: `#target.members` as `Array<@member>`, which brings back
   `first(named:)`.
 - Open:
