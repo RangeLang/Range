@@ -1,0 +1,48 @@
+construct Pair { let a: Float<bits: 32>  let b: Float<bits: 32>  let c: Int<bits: 8> }
+construct Scaled { let scale: 1.5  derived twice: scale * 2.0 }
+construct Counter { state amount: 0.5  function bump() { amount: amount + 0.25 } }
+construct Gauge { binding level: Float  function raise() { level: level + 1.0 } }
+function offset<T: @float>(let a: T): T { return a + 1.5 }
+function pick(let on: Bool): Float { return switch { on: 2.5, default: -2.5 } }
+function maybe(let on: Bool): Float? { switch { on: return 1.5, default: return .absent } }
+// A float where any scalar stands: packed members, narrow arrays, derived
+// values, state, bindings, generics, switch expressions, optionals, and a
+// macro's values.
+@fruit
+construct Apple { let weight: 1.5 }
+@fruit
+construct Pear { let weight: 2.5 }
+macro fruit(): Construct { #graph { extension #target.name { function mass(): Float { return weight } } } }
+{
+    let p: Pair(a: 0.1, b: -0.1, c: 7)
+    let r: Pair(a: 0.1, b: -0.1, c: 7)
+    print(message: "pair \(p.a) \(p.b) \(p.c) \(p = r)")
+    state narrow: Array<Float<bits: 32>>()
+    narrow.append(value: 0.1)
+    narrow.append(value: 1.5)
+    for x in narrow { print(message: "narrow \(x)") }
+    print(message: "scaled \(Scaled().scale) \(Scaled().twice)")
+    state c: Counter()
+    c.bump()
+    print(message: "counter \(c.amount)")
+    state lvl: 1.5
+    state g: Gauge(level: $lvl)
+    g.raise()
+    print(message: "binding \(lvl)")
+    print(message: "generic \(offset(a: 1.0)) \(offset(a: Float<bits: 32>(value: 0.25)))")
+    print(message: "switch \(pick(on: true)) \(pick(on: false))")
+    let m: maybe(on: true)
+    print(message: "optional \(m = 1.5) \(maybe(on: false) = 1.5)")
+    switch { m = .present(let v): print(message: "held \(v)"), default: {} }
+    state fruits: Array<@fruit>()
+    fruits.append(value: Apple())
+    fruits.append(value: Pear(weight: 3.5))
+    state total: 0.0
+    for f in fruits { total: total + f.mass() }
+    print(message: "fruits \(total)")
+    print(message: "same \(1.5 = 1.50) \(007.50) \(Float<bits: 64>(value: 1.0) = Float(value: 1.0))")
+    state s: 2.5
+    s: -s
+    print(message: "neg \(s) \(-s) \(-(-1.5))")
+    return 42
+}

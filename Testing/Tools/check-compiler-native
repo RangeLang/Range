@@ -310,6 +310,112 @@ reject() {
     done
     rejections=$((rejections + 1))
 }
+run floats 42 "" Testing/Compiler/Native/Floats.range
+printf '%s\n' "0.30000000000000004 false 3.75 1.0" "100.0 1000000.0 1.5 -1.5 -0.0" \
+    "1e+16 1000000000000000.0 0.0001 1e-05" "inf -inf 0.0 inf true true true" \
+    "0.1 1.5 0.3 -0.1" "true true false true true false" "1.5 -2.5 true true" "0.5 0.0 2.5" "3.75 2 0.0" \
+    | cmp -s - "$work_root/stdout" || fail "floats printed: $(cat "$work_root/stdout")"
+run float-values 42 "" Testing/Compiler/Native/FloatValues.range
+printf '%s\n' "pair 0.1 -0.1 7 true" "narrow 0.1" "narrow 1.5" "scaled 1.5 3.0" "counter 0.75" "binding 2.5" "generic 2.5 1.75" \
+    "switch 2.5 -2.5" "optional true false" "held 1.5" "fruits 5.0" "same true 7.5 true" "neg -2.5 2.5 1.5" \
+    | cmp -s - "$work_root/stdout" || fail "float values printed: $(cat "$work_root/stdout")"
+# A float with no answer traps: it is never NaN, and division by zero stops,
+# whatever the zero's sign. Run values, so each is reported where it runs.
+float_traps='function divide(let a: Float, let b: Float): Float { return a / b }
+function huge(): Float { state x: 1.5 state i: 0 while i < 3000 { x: x * 2.0 i: i + 1 } return x }'
+run float-divide 134 "division by zero in '/'" "$(case_file float-divide "$float_traps
+{ print(message: \"before\") let a: divide(a: 15.0, b: 0.0) print(message: \"after\") return 0 }")"
+[[ "$(cat "$work_root/stdout")" == "before" ]] || fail "float-divide went on: $(cat "$work_root/stdout")"
+run float-divide-negative 134 "division by zero in '/'" "$(case_file float-divide-negative "$float_traps
+{ let a: divide(a: 15.0, b: -0.0) return 0 }")"
+run float-zero-zero 134 "division by zero in '/'" "$(case_file float-zero-zero "$float_traps
+{ let a: divide(a: 0.0, b: 0.0) return 0 }")"
+run float-subtract 134 "result of '-' is not a number in Float<bits: 64>" "$(case_file float-subtract "$float_traps
+{ let h: huge() let a: h - h return 0 }")"
+run float-multiply 134 "result of '*' is not a number in Float<bits: 64>" "$(case_file float-multiply "$float_traps
+{ let h: huge() let a: h * 0.0 return 0 }")"
+run float-quotient 134 "result of '/' is not a number in Float<bits: 64>" "$(case_file float-quotient "$float_traps
+{ let h: huge() let a: h / h return 0 }")"
+run float-add 134 "result of '+' is not a number in Float<bits: 64>" "$(case_file float-add "$float_traps
+{ let h: huge() let a: h + -h return 0 }")"
+run float-narrow-divide 134 "division by zero in '/'" "$(case_file float-narrow-divide 'function divide(let a: Float<bits: 32>, let b: Float<bits: 32>): Float<bits: 32> { return a / b }
+{ let a: divide(a: 1.5, b: 0.0) return 0 }')"
+reject float-int-operand "operator '+' requires matching types; found Float<bits: 64> and Int<bits: 64, signed: true>" '{ let a: 1.5 + 1 return 0 }'
+reject int-float-operand "operator '+' requires matching types; found Int<bits: 64, signed: true> and Float<bits: 64>" '{ let a: 1 + 1.5 return 0 }'
+reject float-widths "operator '+' requires matching types; found Float<bits: 32> and Float<bits: 64>" \
+    '{ let a: Float<bits: 32>(value: 1.5) let b: Float<bits: 64>(value: 1.5) let c: a + b return 0 }'
+reject float-from-integer "input 'value' of Float<bits: 64> requires Float<bits: 64>; found Int<bits: 64, signed: true>" '{ let a: Float(value: 1) return 0 }'
+reject integer-from-float "input 'value' of Int<bits: 64, signed: true> requires Int<bits: 64, signed: true>; found Float<bits: 64>" '{ let a: Int(value: 1.5) return 0 }'
+reject float-argument "argument 'n' of 'f' requires Float<bits: 64>; found Int<bits: 64, signed: true>" 'function f(let n: Float): Int { return 1 } { return f(n: 1) }'
+reject float-bits "Float bits must be 32 or 64" '{ let a: Float<bits: 16>(value: 1.5) return 0 }'
+reject float-remainder "'%' is not declared on Float<bits: 64>" '{ let a: 7.5 % 2.0 return 0 }'
+reject float-interval "input 'lower' of Interval requires Int<bits: 64, signed: true>; found Float<bits: 64>" '{ let a: 0.0..<1.0 return 0 }'
+reject float-too-large "1000000000000000000000000000000000000000.0 does not fit Float<bits: 32>" \
+    '{ let a: Float<bits: 32>(value: 1000000000000000000000000000000000000000.0) return 0 }'
+reject float-no-whole-digits "expected a name, found '5'" '{ let a: .5 return 0 }'
+reject float-two-points "expected a name, found '3'" '{ let a: 1.2.3 return 0 }'
+reject float-no-fraction "Int<bits: 64, signed: true> has no member 'return'" '{ let a: 5. return 0 }'
+reject float-generic-default "generic s holds a float: a float as a value generic is not implemented" \
+    'construct C<let s: 1.5> { let v: 1 } { let c: C() return c.v }'
+reject float-generic-argument "generic s holds a float: a float as a value generic is not implemented" \
+    'construct C<let s: Float> { let v: 1 } { let c: C<s: 2.5>() return c.v }'
+reject float-generic-function "generic s holds a float: a float as a value generic is not implemented" \
+    'function f<let s: 1.5>(): Int { return 1 } { return f() }'
+# Macro time runs the same primitives: a trap there stops compilation, a float
+# argument is a value, and a float spliced into emitted code reads back the same.
+float_macro='macro scaled(let by: Float): Construct {
+    let doubled: by * 2.0
+    let quarter: by / 4.0
+    print(message: "doubled \(doubled) \(by = 0.25) \(doubled > 0.0)")
+    #graph {
+        extension #target.name {
+            function factor(): Float { return #doubled }
+            function small(): Float { return #quarter }
+        }
+    }
+}
+@scaled(by: 0.1)
+construct Tenth { }
+@scaled(by: -0.25)
+construct Negative { }
+{
+    print(message: "\(Tenth().factor()) \(Tenth().small()) \(Negative().factor())")
+    return 0
+}'
+run float-macro-values 0 "" "$(case_file float-macro-values "$float_macro")"
+[[ "$(cat "$work_root/stdout")" == "0.2 0.025 -0.5" ]] || fail "float macro values printed: $(cat "$work_root/stdout")"
+printf '%s\n' "doubled 0.2 false true" "doubled -0.5 false false" | cmp -s - "$work_root/out" || fail "float macro print: $(cat "$work_root/out")"
+reject float-macro-divide "division by zero in '/'" 'macro broken(let by: Float): Construct {
+    let a: 15.0 / by
+}
+@broken(by: 0.0)
+construct Thing { }
+{ return 0 }'
+reject float-macro-nan "result of '-' is not a number in Float<bits: 64>" 'macro broken(): Construct {
+    state h: 1.5
+    state i: 0
+    while i < 3000 {
+        h: h * 2.0
+        i: i + 1
+    }
+    let a: h - h
+}
+@broken
+construct Thing { }
+{ return 0 }'
+reject float-splice-infinity "cannot splice infinity: no literal writes it" 'macro broken(): Construct {
+    state h: 1.5
+    state i: 0
+    while i < 3000 {
+        h: h * 2.0
+        i: i + 1
+    }
+    let held: h
+    #graph { extension #target.name { function top(): Float { return #held } } }
+}
+@broken
+construct Thing { }
+{ return 0 }'
 reject non-exhaustive "switch must be exhaustive: 'd = .west' is not handled; add an arm for it or a default" \
     'enum Direction { case north, east, south, west }
 function f(let d: Direction): Int { switch { d = .north | d = .south: return 1, d = .east: return 2 } }
@@ -405,7 +511,7 @@ function open(let b: Box<Never>): Int { return 0 }
 { let o: Outcome.done(7) switch { o = .done(let v): return v, default: return 0 } }')"
 reject print-label "argument 1 of 'print' requires label 'message'" '{ print(text: "hi") return 0 }'
 reject print-arguments "'print' takes 1 arguments; 2 supplied" '{ print(message: "hi", message: "again") return 0 }'
-reject print-interpolation "an interpolated value is an integer, a case without payloads, or a string; this one is Array<Element: Int<bits: 64, signed: true>>" \
+reject print-interpolation "an interpolated value is an integer, a float, a case without payloads, or a string; this one is Array<Element: Int<bits: 64, signed: true>>" \
     '{ let xs: Array<Int>() print(message: "\(xs)") return 0 }'
 # At run, warning writes its message to standard error, located at the call
 # and marked a warning, and the program continues.
@@ -1790,7 +1896,7 @@ reject macro-target "unknown macro target type 'Int'" \
 { return 0 }'
 # Without a construct applying @interval, `..<` has no meaning.
 full=("${core[@]}")
-core=(Language/Functions Language/Grammar Language/Types/{Array,Bool,Int,Optional,String}.range)
+core=(Language/Functions Language/Grammar Language/Types/{Array,Bool,Float,Int,Optional,String}.range)
 for macro in Language/Macros/*.range; do [[ "$macro" == */Interval.range ]] || core+=("$macro"); done
 reject interval-undeclared "'..<' needs exactly one construct applying @interval; found 0" \
     '{ let r: 0..<3 return 0 }'
@@ -1800,4 +1906,4 @@ core=("${full[@]}")
 # has no declarations, and Array has no name lookup of its own.
 reject named-removed "'first' takes 0 arguments; 1 supplied" \
     '{ state xs: Array<Int>() xs.append(value: 3) switch { xs.first(named: "a") = .present(let v): return v, default: return 0 } }'
-echo "compiler native: programs=$programs rejections=$rejections case-tests=pass closures=pass collections=pass logic=pass subjects=pass signatures=pass traps=pass literal-law=pass aggregates=pass arrays=pass copy-on-write=pass lifetimes=pass output=pass enums=pass switches=pass payloads=pass recursive-enums=pass optionals=pass loops=pass intervals=pass guards=pass switch-expressions=pass enum-methods=pass equality=pass equatable=pass equality-on-demand=pass equality-syntax=pass operators=pass array-equality=pass extension-macros=pass member-defaults=pass expressions=pass generics=pass promotion=pass unused-bindings=pass strings=pass converted=pass"
+echo "compiler native: programs=$programs rejections=$rejections case-tests=pass closures=pass collections=pass logic=pass subjects=pass signatures=pass traps=pass literal-law=pass aggregates=pass arrays=pass copy-on-write=pass lifetimes=pass output=pass floats=pass enums=pass switches=pass payloads=pass recursive-enums=pass optionals=pass loops=pass intervals=pass guards=pass switch-expressions=pass enum-methods=pass equality=pass equatable=pass equality-on-demand=pass equality-syntax=pass operators=pass array-equality=pass extension-macros=pass member-defaults=pass expressions=pass generics=pass promotion=pass unused-bindings=pass strings=pass converted=pass"

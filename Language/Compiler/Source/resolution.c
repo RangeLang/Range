@@ -345,10 +345,16 @@ static int appliesLiteralMacro(const RangeNode *declaration, int flag)
 }
 
 /* A construct applying the macro integer literals select is a scalar: C
- * reads its width and signedness from its generics bits and signed. */
+ * reads its width and signedness from its generics bits and signed. One
+ * applying the macro float literals select is a scalar of that width too. */
 int scalarDeclaration(const RangeNode *declaration)
 {
-    return appliesLiteralMacro(declaration,RangeFlagScalar);
+    return appliesLiteralMacro(declaration,RangeFlagScalar | RangeFlagFloat);
+}
+
+int floatDeclaration(const RangeNode *declaration)
+{
+    return appliesLiteralMacro(declaration,RangeFlagFloat);
 }
 
 /* A construct applying the macro string literals select holds UTF-8 bytes
@@ -487,11 +493,13 @@ static void registerLiteralDefaults(Resolver *vm)
     for (size_t u = 0; u < vm->count; ++u) for (size_t i = 0; i < vm->units[u]->itemCount; ++i) {
         RangeNode *macro = vm->units[u]->items[i];
         macro->literalDefault = NULL;
-        macro->found &= ~(RangeFlagScalar | RangeFlagBytes);
+        macro->found &= ~(RangeFlagScalar | RangeFlagBytes | RangeFlagFloat);
         if (macro->kind != RangeNodeMacro || !macro->literalPattern || !isLanguageNode(macro)) continue;
-        // The macro integer literals select makes its constructs scalars; the
-        // one string literals select makes its constructs hold bytes.
+        // The macro integer literals select makes its constructs scalars, the
+        // one float literals select float scalars; the one string literals
+        // select makes its constructs hold bytes.
         if (literalMatch(vm,macro,macro->literalPattern,"0")) macro->found |= RangeFlagScalar;
+        if (literalMatch(vm,macro,macro->literalPattern,"0.0")) macro->found |= RangeFlagFloat;
         if (literalMatch(vm,macro,macro->literalPattern,"\"\"")) macro->found |= RangeFlagBytes;
         for (size_t v = 0; v < vm->count; ++v) for (size_t j = 0; j < vm->units[v]->itemCount; ++j) {
             RangeNode *construct = vm->units[v]->items[j];
@@ -1254,14 +1262,22 @@ int appliesBuiltin(const RangeNode *node, const char *name)
 static void diagnoseBuiltinOperator(SourceReport *report, RangeNode *owner, RangeNode *item, int bytes)
 {
     const char *op = item->name;
-    int scalar = scalarDeclaration(owner), payloads = 0;
+    // A float has no remainder primitive: `%` is not one of its operators.
+    int floating = floatDeclaration(owner), scalar = scalarDeclaration(owner) && !(floating && same(op,"%")), payloads = 0;
     for (size_t i = 0; i < owner->itemCount; ++i)
         if (owner->items[i]->kind == RangeNodeEnumCase && owner->items[i]->itemCount) payloads = 1;
     int binary = item->itemCount == 1, prefix = item->itemCount == 0;
     int arithmetic = same(op,"+") || same(op,"-") || same(op,"*") || same(op,"/") || same(op,"%");
     int comparison = same(op,"<") || same(op,">") || same(op,"<=") || same(op,">=");
     int tag = owner->kind == RangeNodeEnum && !payloads;
-    if (scalar && binary && arithmetic)
+    if (floating && scalar && binary && arithmetic)
+        sourceDiagnostic(report,item,1,"C-implementation","builtin function '%s' is float arithmetic on the scalar in C, trapping when the result is not a number%s",
+            op,same(op,"/") ? " and on division by zero" : "");
+    else if (floating && scalar && binary && comparison)
+        sourceDiagnostic(report,item,1,"C-implementation","builtin function '%s' compares the float in C",op);
+    else if (floating && scalar && prefix && same(op,"-"))
+        sourceDiagnostic(report,item,1,"C-implementation","builtin prefix '-' negates the float in C");
+    else if (scalar && binary && arithmetic)
         sourceDiagnostic(report,item,1,"C-implementation","builtin function '%s' is integer arithmetic on the scalar in C, trapping when the result does not fit%s",
             op,same(op,"/") || same(op,"%") ? " and on division by zero" : "");
     else if (scalar && binary && comparison)
@@ -1294,7 +1310,9 @@ void diagnoseBuiltinFunctions(SourceReport *report, RangeNode *owner)
     if (owner->kind == RangeNodeConstruct)
         for (size_t i = 0; i < owner->itemCount; ++i)
             if (rangeNodeDeclaresValue(owner->items[i]->kind) && appliesBuiltin(owner->items[i],"many")) ++slots;
-    if (scalarDeclaration(owner))
+    if (floatDeclaration(owner))
+        sourceDiagnostic(report,owner,1,"C-implementation","%s is a float scalar in C, as wide as its generic 'bits' says in each specialization",owner->name);
+    else if (scalarDeclaration(owner))
         sourceDiagnostic(report,owner,1,"C-implementation","%s is a scalar in C, as wide as its generic 'bits' and signed as its "
                          "generic 'signed' say in each specialization",owner->name);
     if (bytes)

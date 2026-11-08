@@ -1,0 +1,71 @@
+construct Point {
+    let x: Float
+    let y: Float
+}
+
+enum Reading {
+    case known(Float)
+    case missing
+}
+
+function half(let x: Float): Float {
+    return x / 2.0
+}
+
+function narrow(let x: Float<bits: 32>): Float<bits: 32> {
+    return x * 0.5
+}
+
+function largest<T: @float>(let a: T, let b: T): T {
+    switch { a > b: return a, default: return b }
+}
+
+// Doubled until it is too large to hold, without a value known before run.
+function overflowed(let start: Float): Float {
+    state x: start
+    state i: 0
+    while i < 3000 {
+        x: x * 2.0
+        i: i + 1
+    }
+    return x
+}
+
+function value(let reading: Reading): Float {
+    switch {
+        reading = .known(let x): return x,
+        default: return 0.0
+    }
+}
+
+{
+    // Rounding is every float's, and the fewest digits show it.
+    let a: 0.1 + 0.2
+    print(message: "\(a) \(a = 0.3) \(half(x: 7.5)) \(half(x: 2.0))")
+    print(message: "\(100.0) \(1000000.0) \(1.5) \(-1.5) \(-0.0)")
+    print(message: "\(10000000000000000.0) \(1000000000000000.0) \(0.0001) \(0.00001)")
+
+    // Too large for the width is infinity, the largest value.
+    let up: overflowed(start: 1.5)
+    let down: overflowed(start: -1.5)
+    print(message: "\(up) \(down) \(1.0 / up) \(up + 1.0) \(up > 1000.0) \(down < up) \(up = up)")
+
+    // 32 bits round on their own; mixed widths do not meet.
+    let f: Float<bits: 32>(value: 0.1)
+    print(message: "\(f) \(narrow(x: 3.0)) \(f + f + f) \(-f)")
+
+    print(message: "\(1.5 < 2.5) \(2.5 <= 2.5) \(3.5 > 4.5) \(4.5 >= 4.5) \(0.0 = -0.0) \(1.5 != 1.5)")
+
+    // A float is a scalar like any other: members, payloads, generics, arrays.
+    let p: Point(x: 1.5, y: -2.5)
+    let q: Point(x: 1.5, y: -2.5)
+    print(message: "\(p.x) \(p.y) \(p = q) \(p != Point(x: 1.5, y: 2.5))")
+    print(message: "\(value(reading: .known(0.5))) \(value(reading: .missing)) \(largest(a: 1.5, b: 2.5))")
+    state xs: Array<Float>()
+    xs.append(value: 1.25)
+    xs.append(value: 2.5)
+    state total: 0.0
+    for x in xs { total: total + x }
+    print(message: "\(total) \(xs.count) \(Float())")
+    return 42
+}

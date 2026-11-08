@@ -2,7 +2,9 @@
  * folds with. */
 #define _XOPEN_SOURCE 700
 #include "compiler.h"
+#include <math.h>
 #include <stdarg.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -161,6 +163,65 @@ static int scalarFits(__int128 value, int bits, int isSigned)
     return value >= low && value <= high;
 }
 
+/* A float scalar is held as its bits, zero-extended, as native code holds it.
+ * C reads a literal once its width is known, to the nearest value of that
+ * width; a literal too large for it holds no value. */
+int floatLiteralBits(const char *spelling, int bits, long long *raw)
+{
+    if (bits == 32) {
+        float value = strtof(spelling,NULL);
+        uint32_t held;
+        memcpy(&held,&value,sizeof(held));
+        *raw = (long long)held;
+        return !isinf(value);
+    }
+    double value = strtod(spelling,NULL);
+    memcpy(raw,&value,sizeof(*raw));
+    return !isinf(value);
+}
+
+/* A float scalar's value: every 32-bit float is exactly one double. */
+static double floatValue(long long raw, int bits)
+{
+    if (bits == 32) {
+        uint32_t held = (uint32_t)raw;
+        float value;
+        memcpy(&value,&held,sizeof(value));
+        return value;
+    }
+    double value;
+    memcpy(&value,&raw,sizeof(value));
+    return value;
+}
+
+static long long floatBits(double value, int bits)
+{
+    long long raw;
+    if (bits == 32) {
+        float narrow = (float)value;
+        uint32_t held;
+        memcpy(&held,&narrow,sizeof(held));
+        return (long long)held;
+    }
+    memcpy(&raw,&value,sizeof(raw));
+    return raw;
+}
+
+/* A float as text: the fewest digits that read back as exactly this value,
+ * with a fraction, `1.0`, and an exponent when very large or small, `1e+20`.
+ * The helper native code calls (nativeWriteFloatBody) writes the same. */
+static void floatText(long long raw, int bits, char *out, size_t size)
+{
+    double value = floatValue(raw,bits);
+    int digits = 0;
+    while (snprintf(out,size,"%.*e",digits,value), (bits == 32 ? strtof(out,NULL) : strtod(out,NULL)) != value) ++digits;
+    const char *exponent = strchr(out,'e');
+    if (!exponent) return; /* inf and -inf */
+    int power = atoi(exponent + 1);
+    if (power < -4 || power >= 16) return;
+    snprintf(out,size,"%.*f",digits - power < 1 ? 1 : digits - power,value);
+}
+
 /* The type a literal has where nothing else gives it one: its family's. */
 static RangeNode *literalType(Typer *typer, RangeNode *literal)
 {
@@ -192,7 +253,13 @@ static int evalAdopt(Eval *eval, RangeValue *value, RangeNode *type, RangeNode *
         *value = (RangeValue){.kind=ValueText,.type=type,.node=literal,.text=value->text,.length=value->length};
         return EvalNormal;
     }
-    if (literal->kind == RangeNodeInteger && scalarShape(eval->typer,type,&bits,&isSigned)) {
+    if (literal->kind == RangeNodeFloat && floatDeclaration(declaration) && scalarShape(eval->typer,type,&bits,&isSigned)) {
+        long long raw;
+        if (!floatLiteralBits(literal->name,bits,&raw)) return evalFail(eval,at,"%s does not fit %s",literal->name,name);
+        *value = (RangeValue){.kind=ValueScalar,.type=type,.integer=raw};
+        return EvalNormal;
+    }
+    if (literal->kind == RangeNodeInteger && !floatDeclaration(declaration) && scalarShape(eval->typer,type,&bits,&isSigned)) {
         if (!scalarFits(value->integer,bits,isSigned)) return evalFail(eval,at,"%lld does not fit %s",value->integer,name);
         *value = (RangeValue){.kind=ValueScalar,.type=type,.integer=value->integer};
         return EvalNormal;
@@ -203,9 +270,9 @@ static int evalAdopt(Eval *eval, RangeValue *value, RangeNode *type, RangeNode *
 
 /* ---- text ---- */
 
-/* A value as a message writes it: integers in decimal, a case without a
- * payload by its name, text as its bytes, a declaration by its name, a
- * specialization as a type is described. */
+/* A value as a message writes it: integers in decimal, a float as floatText
+ * does, a case without a payload by its name, text as its bytes, a declaration
+ * by its name, a specialization as a type is described. */
 int evalWrite(Eval *eval, RangeValue value, RangeNode *at, const char **text, size_t *length)
 {
     char piece[64];
@@ -214,11 +281,13 @@ int evalWrite(Eval *eval, RangeValue value, RangeNode *at, const char **text, si
     case ValueText: *text = value.text; *length = value.length; return EvalNormal;
     case ValueLiteral:
         if (value.node->kind == RangeNodeString) { *text = value.text; *length = value.length; return EvalNormal; }
+        if (value.node->kind == RangeNodeFloat) { *text = value.node->name; *length = strlen(*text); return EvalNormal; }
         snprintf(piece,sizeof(piece),"%lld",value.integer);
         break;
     case ValueScalar:
         (void)scalarShape(eval->typer,value.type,&bits,&isSigned);
-        snprintf(piece,sizeof(piece),isSigned ? "%lld" : "%llu",value.integer);
+        if (floatDeclaration(value.type->resolvedDeclaration)) floatText(value.integer,bits,piece,sizeof(piece));
+        else snprintf(piece,sizeof(piece),isSigned ? "%lld" : "%llu",value.integer);
         break;
     case ValueCase:
         if (value.count) return evalFail(eval,at,"a compile-time message cannot interpolate this value");
@@ -434,6 +503,29 @@ static void forgetFacts(RangeNode *copy)
     copy->lowered = copy->narrowed = copy->promoted = copy->specialization = NULL;
 }
 
+/* A float written back as code: a literal with every digit of its exact
+ * value, so it reads back as this value at any width that holds it, negated
+ * when below zero. Infinity has no literal. */
+static int evalFloatLiteral(Eval *eval, double value, RangeNode *at, RangeNode **out)
+{
+    if (isinf(value)) return evalFail(eval,at,"cannot splice infinity: no literal writes it");
+    RangeArena *arena = eval->vm->arena;
+    char spelled[1500];
+    snprintf(spelled,sizeof(spelled),"%.1074f",fabs(value));
+    size_t length = strlen(spelled);
+    while (spelled[length - 1] == '0' && spelled[length - 2] != '.') --length;
+    RangeNode *node = rangeNodeCreate(arena,RangeNodeFloat,at->path,at->line,at->column);
+    node->name = rangeArenaIntern(arena,spelled,length);
+    if (signbit(value)) {
+        RangeNode *negative = rangeNodeCreate(arena,RangeNodeUnary,at->path,at->line,at->column);
+        negative->name = "-";
+        negative->a = node;
+        node = negative;
+    }
+    *out = node;
+    return EvalNormal;
+}
+
 /* A spliced value becomes the source a person would have written there: a
  * declaration or a name, a reference; a specialization, a reference with its
  * generic arguments, each spliced in turn, as in `Array<Element: Int>`; a
@@ -478,6 +570,11 @@ static int evalSpliced(Eval *eval, RangeValue value, RangeNode *at, RangeNode **
     case ValueLiteral: case ValueScalar:
         if (value.kind == ValueLiteral && value.node->kind != RangeNodeInteger) break;
         (void)scalarShape(eval->typer,value.type,&bits,&isSigned);
+        if (value.kind == ValueScalar && floatDeclaration(value.type->resolvedDeclaration)) {
+            int status = evalFloatLiteral(eval,floatValue(value.integer,bits),at,&node);
+            if (status) return status;
+            break;
+        }
         node = rangeNodeCreate(arena,RangeNodeInteger,at->path,at->line,at->column);
         node->integer = isSigned && value.integer < 0 ? -value.integer : value.integer;
         snprintf(spelled,sizeof(spelled),isSigned ? "%lld" : "%llu",node->integer);
@@ -948,10 +1045,21 @@ static int evalEquals(Eval *eval, RangeValue left, RangeValue right, RangeNode *
     switch (left.kind) {
     case ValueNone: *equal = 1; return EvalNormal;
     case ValueLiteral:
+        if (left.node->kind == RangeNodeFloat && right.node->kind == RangeNodeFloat) {
+            *equal = strtod(left.node->name,NULL) == strtod(right.node->name,NULL);
+            return EvalNormal;
+        }
         *equal = left.node->kind == right.node->kind && left.integer == right.integer && left.length == right.length
             && (!left.length || !memcmp(left.text,right.text,left.length));
         return EvalNormal;
-    case ValueScalar: *equal = left.integer == right.integer; return EvalNormal;
+    case ValueScalar:
+        // A float compares by value: -0.0 and 0.0 are equal.
+        if (left.type && floatDeclaration(left.type->resolvedDeclaration)) {
+            int bits = 64, isSigned;
+            (void)scalarShape(eval->typer,left.type,&bits,&isSigned);
+            *equal = floatValue(left.integer,bits) == floatValue(right.integer,bits);
+        } else *equal = left.integer == right.integer;
+        return EvalNormal;
     case ValueText: *equal = left.length == right.length && (!left.length || !memcmp(left.text,right.text,left.length)); return EvalNormal;
     case ValueDeclaration: *equal = left.node == right.node; return EvalNormal;
     case ValueClosure: return evalFail(eval,at,"closures are not compared");
@@ -970,6 +1078,29 @@ int operatorForm(const RangeNode *expr, const RangeNode *function, int bytes)
     if (binary && shortCircuit(function)) return OperatorShortCircuit;
     if (binary && (same(expr->name,"=") || same(expr->name,"!="))) return OperatorEquality;
     return binary && same(expr->name,"+") && bytes ? OperatorJoin : OperatorScalar;
+}
+
+/* A float operator's C primitive, trapping where native code traps. A 32-bit
+ * result is computed as a double and rounded again: a double has more than
+ * twice the digits, so that is the one correctly rounded result. */
+static int evalFloatPrimitive(Eval *eval, RangeNode *expr, RangeValue left, RangeValue right, int bits, const char *name, RangeValue *out)
+{
+    const char *op = expr->name;
+    double a = floatValue(left.integer,bits), b = expr->kind == RangeNodeBinary ? floatValue(right.integer,bits) : 0, result;
+    if (expr->kind == RangeNodeUnary) result = -a;
+    else if (same(op,"<") || same(op,"<=") || same(op,">") || same(op,">=")) {
+        *out = evalBool(eval,same(op,"<") ? a < b : same(op,"<=") ? a <= b : same(op,">") ? a > b : a >= b);
+        return EvalNormal;
+    } else if (same(op,"+")) result = a + b;
+    else if (same(op,"-")) result = a - b;
+    else if (same(op,"*")) result = a * b;
+    else if (same(op,"/")) {
+        if (b == 0) return evalTrap(eval,expr,"division by zero in '/'");
+        result = a / b;
+    } else return evalFail(eval,expr,"no C primitive implements builtin operator '%s' on %s",op,name);
+    if (isnan(result)) return evalTrap(eval,expr,"result of '%s' is not a number in %s",op,name);
+    *out = (RangeValue){.kind=ValueScalar,.type=left.type,.integer=floatBits(result,bits)};
+    return EvalNormal;
 }
 
 /* A builtin operator's C primitive, by its operand's layout: scalar
@@ -991,6 +1122,7 @@ static int evalPrimitive(Eval *eval, RangeNode *expr, RangeValue left, RangeValu
     }
     if (left.kind != ValueScalar || !scalarShape(eval->typer,left.type,&bits,&isSigned))
         return evalFail(eval,expr,"no C primitive implements builtin operator '%s' on %s",op,name);
+    if (floatDeclaration(left.type->resolvedDeclaration)) return evalFloatPrimitive(eval,expr,left,right,bits,name,out);
     __int128 a = scalarValue(left,isSigned), b = scalarValue(right,isSigned), result = 0;
     if (expr->kind == RangeNodeUnary) result = -a;
     else if (same(op,"<") || same(op,"<=") || same(op,">") || same(op,">=")) {
@@ -1257,7 +1389,7 @@ int evalPlain(Eval *eval, EvalFrame *frame, RangeNode *expr, RangeValue *out)
     int status = evalStep(eval,expr);
     if (status) return status;
     switch (expr->kind) {
-    case RangeNodeInteger: case RangeNodeString: return evalLiteral(eval,frame,expr,out);
+    case RangeNodeInteger: case RangeNodeFloat: case RangeNodeString: return evalLiteral(eval,frame,expr,out);
     case RangeNodeName: return evalName(eval,frame,expr,out);
     case RangeNodeEnvironment:
         // A splice of a macro local, or #target: the application's target.

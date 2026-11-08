@@ -11,7 +11,8 @@
 /* ---- native code -----------------------------------------------------------
  * Lowers typed Range to ARM64. A scalar (see scalarDeclaration) lives in a
  * 64-bit register, sign- or zero-extended by the width its generics bits and
- * signed hold. Any other value lives in memory and expressions
+ * signed hold; a float lives there too, as its bits, and moves to a float
+ * register for one operation. Any other value lives in memory and expressions
  * carry its address. Calling convention, internal to Range: a method receives
  * its receiver's address in x0 and parameters after it; scalars pass by value,
  * aggregates by address (the callee copies); an aggregate result is written to
@@ -47,9 +48,9 @@ typedef struct { size_t at; const char *bytes; size_t length; } NativeText;
 typedef struct { int32_t offset; RangeNode *type; int consumed; } NativeTemp;
 /* A subroutine emitted once: release a value of `type` (x0 = its address),
  * release a block of `type` elements (x0 = the block, or zero), write an
- * integer in decimal (x0 = the value, x1 = the file descriptor), or compare
- * two values of `type` (x0, x1 = their addresses; x0 = 1 when equal). */
-enum { NativeReleaseValue, NativeReleaseBlock, NativeWriteSigned, NativeWriteUnsigned, NativeEqual,
+ * integer in decimal or a float (x0 = the value, x1 = the file descriptor), or
+ * compare two values of `type` (x0, x1 = their addresses; x0 = 1 when equal). */
+enum { NativeReleaseValue, NativeReleaseBlock, NativeWriteSigned, NativeWriteUnsigned, NativeWriteFloat32, NativeWriteFloat64, NativeEqual,
        /* Partitioned @many storage (see its section): x0 = the member's address,
         * or for release and read its block; and a block of one type's values
         * made a block of its own (x0 = its address). */
@@ -601,8 +602,36 @@ static int nativeRelation(const char *op, int isSigned)
         : same(op,"<=") ? (isSigned ? RangeLE : RangeLS) : same(op,">=") ? (isSigned ? RangeGE : RangeHS) : -1;
 }
 
+/* x0 and x1 hold two floats' bits: move them to d0 and d1, or s0 and s1. */
+static void nativeFloatOperands(Native *native, RangeNode *type)
+{
+    int wide = type->scalarBits == 64;
+    nativeEmit(native,armFmovToFloat(wide,0,0));
+    nativeEmit(native,armFmovToFloat(wide,1,1));
+}
+
+/* No float is ever not a number: an operator traps instead of making one, and
+ * a result too large for the width is infinity. NaN is the one value that
+ * does not equal itself, so comparing the result with itself finds it. */
+static void nativeFloatArithmetic(Native *native, RangeNode *expr, RangeNode *type)
+{
+    const char *op = expr->name;
+    char name[160]; describeType(name,sizeof(name),type);
+    int wide = type->scalarBits == 64;
+    nativeFloatOperands(native,type);
+    if (same(op,"/")) {
+        nativeEmit(native,armFcmpZero(wide,1));
+        nativeTrap(native,armBcond(RangeEQ,0),expr,"division by zero in '/'");
+    }
+    nativeEmit(native,same(op,"+") ? armFadd(wide,0,0,1) : same(op,"-") ? armFsub(wide,0,0,1) : same(op,"*") ? armFmul(wide,0,0,1) : armFdiv(wide,0,0,1));
+    nativeEmit(native,armFcmp(wide,0,0));
+    nativeTrap(native,armBcond(RangeVS,0),expr,"result of '%s' is not a number in %s",op,name);
+    nativeEmit(native,armFmovFromFloat(wide,0,0));
+}
+
 static void nativeArithmetic(Native *native, RangeNode *expr, RangeNode *type)
 {
+    if (type->scalarFloat) { nativeFloatArithmetic(native,expr,type); return; }
     const char *op = expr->name;
     char name[160]; describeType(name,sizeof(name),type);
     int wide = type->scalarBits == 64, isSigned = type->scalarSigned;
@@ -1970,8 +1999,12 @@ static void nativeEquals(Native *native, RangeNode *type)
         nativeCallFunction(native,function,keyOf(function->owner,type),type);
         if (type->scalarBits) nativeEmit(native,armAddImm(31,31,16));
         native->resultTemp = -1;
-    } else if (type->scalarBits) { nativeEmit(native,armCmp(0,1)); nativeEmit(native,armCset(0,RangeEQ)); }
-    else nativeCallHelper(native,type,NativeEqual);
+    } else if (type->scalarBits) {
+        // A float compares by value: -0.0 and 0.0 are equal.
+        if (type->scalarFloat) { nativeFloatOperands(native,type); nativeEmit(native,armFcmp(type->scalarBits == 64,0,1)); }
+        else nativeEmit(native,armCmp(0,1));
+        nativeEmit(native,armCset(0,RangeEQ));
+    } else nativeCallHelper(native,type,NativeEqual);
 }
 
 /* One member or payload field of a structural comparison: x0 and x1 hold the
@@ -1983,7 +2016,8 @@ static void nativeEqualField(Native *native, RangeNode *fieldType, NativeJump **
         nativeLoadScalar(native,0,0,0,fieldType);
         nativeLoadScalar(native,1,1,0,fieldType);
         if (!equalityFunction(fieldType)) {
-            nativeEmit(native,armCmp(0,1));
+            if (fieldType->scalarFloat) { nativeFloatOperands(native,fieldType); nativeEmit(native,armFcmp(fieldType->scalarBits == 64,0,1)); }
+            else nativeEmit(native,armCmp(0,1));
             NativeJump jump = {.at=nativeEmit(native,armBcond(RangeNE,0)),.base=armBcond(RangeNE,0)};
             NATIVE_PUSH(*fails,*failCount,*failCapacity,jump);
             return;
@@ -2074,6 +2108,76 @@ static void nativeEqualBody(Native *native, RangeNode *type)
     free(fails); free(equal);
 }
 
+/* snprintf(text, 64, format, digits, value): on this platform a variadic
+ * function's arguments are on the stack, each in its own 8 bytes. */
+static void nativeFormatFloat(Native *native, const char *format, uint32_t textOffset)
+{
+    NativeText text = {.at=nativeEmit(native,armAdr(1,0)),.bytes=format,.length=strlen(format) + 1};
+    NATIVE_PUSH(native->texts,native->textCount,native->textCapacity,text);
+    nativeEmit(native,armMov(2,1));
+    nativeEmit(native,armMovz(1,64,0));
+    nativeEmit(native,armAddImm(0,31,textOffset));
+    rangeCallImport(&native->machine,"_snprintf");
+}
+
+/* Write a float as floatText does: the fewest digits that read back as exactly
+ * this value, with a fraction, and an exponent when very large or small. The
+ * stack holds snprintf's two arguments, the bits, the descriptor, and the text. */
+static void nativeWriteFloatBody(Native *native, int wide)
+{
+    enum { Digits = 0, Value = 8, Bits = 16, Descriptor = 24, Text = 32, Frame = 96 };
+    nativeEmit(native,armSubImm(31,31,Frame));
+    nativeEmit(native,armStr(0,31,Bits));
+    nativeEmit(native,armStr(1,31,Descriptor));
+    if (!wide) {
+        nativeEmit(native,armFmovToFloat(0,0,0));
+        nativeEmit(native,armFcvtToDouble(0,0));
+        nativeEmit(native,armFmovFromFloat(1,0,0));
+    }
+    nativeEmit(native,armStr(0,31,Value));
+    nativeEmit(native,armStr(31,31,Digits));
+    size_t again = native->machine.size;
+    nativeFormatFloat(native,"%.*e",Text);
+    nativeEmit(native,armAddImm(0,31,Text));
+    nativeEmit(native,armMovz(1,0,0));
+    rangeCallImport(&native->machine,wide ? "_strtod" : "_strtof");
+    nativeEmit(native,armFmovFromFloat(wide,9,0));
+    nativeEmit(native,armLdr(10,31,Bits));
+    nativeEmit(native,armCmp(9,10));
+    size_t found = nativeEmit(native,armBcond(RangeEQ,0));
+    nativeEmit(native,armLdr(9,31,Digits));
+    nativeEmit(native,armAddImm(9,9,1));
+    nativeEmit(native,armStr(9,31,Digits));
+    nativeEmit(native,armB(-(int32_t)((native->machine.size - again) / 4)));
+    nativeBranchHere(native,found,armBcond(RangeEQ,0));
+    // inf and -inf have no exponent, and -4 up to 16 keeps none.
+    nativeEmit(native,armAddImm(0,31,Text));
+    nativeEmit(native,armMovz(1,'e',0));
+    rangeCallImport(&native->machine,"_strchr");
+    size_t infinite = nativeEmit(native,armCbz(0,0));
+    nativeEmit(native,armAddImm(0,0,1));
+    rangeCallImport(&native->machine,"_atoi");
+    nativeEmit(native,armSbfx(0,0,32));
+    nativeEmit(native,armAddImm(9,0,4));
+    nativeEmit(native,armCmpImm(9,20));
+    size_t exponent = nativeEmit(native,armBcond(RangeHS,0));
+    nativeEmit(native,armLdr(9,31,Digits));
+    nativeEmit(native,armSub(9,9,0));
+    nativeEmit(native,armCmpImm(9,1));
+    nativeEmit(native,armBcond(RangeGE,2));
+    nativeEmit(native,armMovz(9,1,0));
+    nativeEmit(native,armStr(9,31,Digits));
+    nativeFormatFloat(native,"%.*f",Text);
+    nativeBranchHere(native,infinite,armCbz(0,0));
+    nativeBranchHere(native,exponent,armBcond(RangeHS,0));
+    nativeEmit(native,armAddImm(0,31,Text));
+    rangeCallImport(&native->machine,"_strlen");
+    nativeEmit(native,armMov(2,0));
+    nativeEmit(native,armAddImm(1,31,Text));
+    nativeEmit(native,armLdr(0,31,Descriptor));
+    rangeCallImport(&native->machine,"_write");
+}
+
 /* Emit one release subroutine. */
 static void nativeHelperBody(Native *native, size_t index)
 {
@@ -2085,6 +2189,7 @@ static void nativeHelperBody(Native *native, size_t index)
     nativeEmit(native,armAddImm(29,31,0));
     if (helper.block == NativeEqual) nativeEqualBody(native,type);
     else if (helper.block >= NativePartsRelease) nativePartsBody(native,type,helper.block);
+    else if (helper.block == NativeWriteFloat32 || helper.block == NativeWriteFloat64) nativeWriteFloatBody(native,helper.block == NativeWriteFloat64);
     else if (helper.block == NativeWriteSigned || helper.block == NativeWriteUnsigned) {
         // Digits are written backwards into a 32-byte buffer on the stack.
         nativeEmit(native,armSubImm(31,31,32));
@@ -2802,6 +2907,12 @@ static RangeNode *nativeExpressionValue(Native *native, RangeNode *expr)
         if (nativeKind(native,type,expr) != NativeScalar) return NULL;
         nativeConstant(native,0,(uint64_t)expr->integer);
         return type;
+    case RangeNodeFloat: {
+        long long raw;
+        if (nativeKind(native,type,expr) != NativeScalar || !floatLiteralBits(expr->name,type->scalarBits,&raw)) return NULL;
+        nativeConstant(native,0,(uint64_t)raw);
+        return type;
+    }
     case RangeNodeString:
         // A literal is its UTF-8 bytes in __text, in the layout the bytes
         // primitive declares.
@@ -2831,7 +2942,12 @@ static RangeNode *nativeExpressionValue(Native *native, RangeNode *expr)
         if (same(expr->name,"!")) { nativeEmit(native,armCmpImm(0,0)); nativeEmit(native,armCset(0,RangeEQ)); return type; }
         if (nativeKind(native,type,expr) != NativeScalar) return NULL;
         char name[160]; describeType(name,sizeof(name),type);
-        if (type->scalarBits == 64 && type->scalarSigned) {
+        if (type->scalarFloat) {
+            int wide = type->scalarBits == 64;
+            nativeEmit(native,armFmovToFloat(wide,0,0));
+            nativeEmit(native,armFneg(wide,0,0));
+            nativeEmit(native,armFmovFromFloat(wide,0,0));
+        } else if (type->scalarBits == 64 && type->scalarSigned) {
             nativeEmit(native,armNegs(0,0));
             nativeTrap(native,armBcond(RangeVS,0),expr,"result of '-' does not fit %s",name);
         } else if (type->scalarBits == 64) {
@@ -2872,9 +2988,14 @@ static RangeNode *nativeExpressionValue(Native *native, RangeNode *expr)
             nativeMissing(native,expr,"no C primitive implements builtin operator '%s' on %s",op,name);
             return NULL;
         }
-        int cond = nativeRelation(op,operand->scalarSigned);
-        if (cond >= 0) { nativeEmit(native,armCmp(0,1)); nativeEmit(native,armCset(0,cond)); }
-        else nativeArithmetic(native,expr,operand);
+        // With no NaN, two floats are always ordered, so a float compares as signed.
+        int cond = nativeRelation(op,operand->scalarSigned || operand->scalarFloat);
+        if (cond < 0) nativeArithmetic(native,expr,operand);
+        else {
+            if (operand->scalarFloat) { nativeFloatOperands(native,operand); nativeEmit(native,armFcmp(operand->scalarBits == 64,0,1)); }
+            else nativeEmit(native,armCmp(0,1));
+            nativeEmit(native,armCset(0,cond));
+        }
         return type;
     }
     case RangeNodeCall:
@@ -2940,7 +3061,8 @@ static void nativeFlushText(Native *native, int fd, const char *text, size_t *le
 }
 
 /* Stream a message to fd, after `prefix` and before a newline: literal
- * parts as bytes, interpolated integers in decimal, enum values without
+ * parts as bytes, interpolated integers in decimal, floats as floatText
+ * writes them, enum values without
  * payloads (booleans among them) as their case names, strings as their
  * bytes. What is known before run, the literal parts and the values known
  * with them, is written as the evaluator writes it, each run of it at once. */
@@ -2990,7 +3112,8 @@ static void nativeWriteMessage(Native *native, int fd, const char *prefix, Range
             free(done);
         } else if (type->scalarBits) {
             nativeEmit(native,armMovz(1,(uint16_t)fd,0));
-            nativeCallHelper(native,NULL,type->scalarSigned ? NativeWriteSigned : NativeWriteUnsigned);
+            nativeCallHelper(native,NULL,type->scalarFloat ? (type->scalarBits == 64 ? NativeWriteFloat64 : NativeWriteFloat32)
+                : type->scalarSigned ? NativeWriteSigned : NativeWriteUnsigned);
         } else if (bytesType(type)) {
             nativeEmit(native,armLdr(2,0,8));
             nativeEmit(native,armLdr(1,0,0));

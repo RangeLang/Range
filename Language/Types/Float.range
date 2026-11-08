@@ -1,0 +1,4 @@
+@float
+construct Float<let bits: 64> {
+    let value: 0.0
+}

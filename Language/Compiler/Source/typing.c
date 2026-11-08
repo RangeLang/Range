@@ -547,6 +547,15 @@ static RangeNode *internSpecialization(Typer *typer, RangeNode *declaration, Ran
     return specialization;
 }
 
+/* A value generic compares as written, so a float does not hold one yet. */
+static int floatGeneric(Typer *typer, const RangeNode *generic, RangeNode *value)
+{
+    const RangeNode *literal = value && value->kind == RangeNodeUnary ? value->a : value;
+    if (!literal || literal->kind != RangeNodeFloat) return 0;
+    typeError(typer,value,"generic %s holds a float: a float as a value generic is not implemented",generic->name);
+    return 1;
+}
+
 /* The inputs a literal gives a law: its kind and value, `-n` as one value; a
  * case its name, written `true` or `.true`. */
 int lawInputs(const RangeNode *value, RangeNodeKind *kind, long long *integer, const char **text)
@@ -610,6 +619,7 @@ RangeNode *specialize(Typer *typer, SourceScope *scope, RangeNode *declaration,
                 values[i] = type;
                 isDefault = 0;
             } else if (argument) {
+                if (floatGeneric(typer,generic,argument->a)) return NULL;
                 SourceScope declarationScope = {.owner=declaration};
                 RangeNode *expected = declaredTypeIn(typer,&declarationScope,generic,NULL);
                 RangeNode *actual = typeOf(typer,scope,argument->a,expected,context);
@@ -625,7 +635,10 @@ RangeNode *specialize(Typer *typer, SourceScope *scope, RangeNode *declaration,
                 // `<let width: Int>` has no default: each use supplies it.
                 typeError(typer,at,"'%s' requires generic %s",declaration->name,generic->name);
                 return NULL;
-            } else values[i] = rangeNodeRHS(generic);
+            } else {
+                values[i] = rangeNodeRHS(generic);
+                if (floatGeneric(typer,generic,values[i])) return NULL;
+            }
         }
         size_t unnamed = 0;
         if (arguments) for (size_t j = 0; j < arguments->itemCount; ++j) {
@@ -1257,7 +1270,7 @@ static void typePayload(Typer *typer, SourceScope *scope, RangeNode *at, RangeNo
 
 static int isLiteral(const RangeNode *node)
 {
-    return node->kind == RangeNodeInteger || node->kind == RangeNodeString || literalWord(node);
+    return node->kind == RangeNodeInteger || node->kind == RangeNodeFloat || node->kind == RangeNodeString || literalWord(node);
 }
 
 /* Operands typed from the other side: literals and `.case` forms. */
@@ -1395,6 +1408,13 @@ static RangeNode *typeLiteral(Typer *typer, RangeNode *literal, RangeNode *value
     // A case is named by a word; no case is spelled as a number or a string.
     if (type && declaration->kind == RangeNodeEnum) typeError(typer,value,"this literal names no case of %s",declaration->name);
     else if (type) queueLaws(typer,type,value,value);
+    // C reads a float literal at its type's width; too large, it holds no value.
+    RangeNode *width = type && literal->kind == RangeNodeFloat && floatDeclaration(declaration) ? scalarGeneric(type,"bits") : NULL;
+    long long raw;
+    if (width && width->kind == RangeNodeInteger && !floatLiteralBits(literal->name,(int)width->integer,&raw)) {
+        char name[160]; describeType(name,sizeof(name),type);
+        typeError(typer,value,"%s does not fit %s",literal->name,name);
+    }
     finding(typer,literal)->type = type;
     return type;
 }
@@ -2460,6 +2480,7 @@ static RangeNode *typeGenericCall(Typer *typer, SourceScope *scope, RangeNode *c
             return NULL;
         }
         if (!values[v]) values[v] = rangeNodeRHS(generic);
+        if (floatGeneric(typer,generic,values[v])) return NULL;
         RangeNodeKind kind; long long integer; const char *text;
         if (!values[v] || !lawInputs(values[v],&kind,&integer,&text)) {
             typeError(typer,values[v] ? values[v] : call,"generic %s of '%s' requires a literal value",generic->name,function->name);
@@ -3380,21 +3401,21 @@ static RangeNode *typeExpression(Typer *typer, SourceScope *scope, RangeNode *ex
     if (!expr) return NULL;
     RangeNode *type = NULL;
     switch (expr->kind) {
-    case RangeNodeInteger: case RangeNodeString:
+    case RangeNodeInteger: case RangeNodeFloat: case RangeNodeString:
         type = typeLiteral(typer,expr,expr,expected);
         // An interpolated value is typed where it is written, and written as
-        // text: an integer, a case without payloads (a boolean among them),
-        // or a string; at macro time also a declaration, by its name.
+        // text: an integer, a float, a case without payloads (a boolean among
+        // them), or a string; at macro time also a declaration, by its name.
         for (size_t i = 0; expr->kind == RangeNodeString && i < expr->itemCount; ++i) {
             RangeNode *part = expr->items[i];
             if (part->flags & RangeFlagLiteral) continue;
             RangeNode *written = typeOf(typer,scope,part->a,NULL,context);
             if (!written || ((typer->macro || typer->arguments) && macroTimeType(typer,written))) continue;
             RangeNode *declaration = written->kind == RangeNodeSpecialization ? written->resolvedDeclaration : NULL;
-            if (declaration && (declaration == typer->integer || declaration == typer->boolean
+            if (declaration && (declaration == typer->integer || floatDeclaration(declaration) || declaration == typer->boolean
                 || (isEnum(written) && !enumPayloads(declaration)) || (type && declaration == type->resolvedDeclaration))) continue;
             char name[160]; describeType(name,sizeof(name),written);
-            typeError(typer,part->a,"an interpolated value is an integer, a case without payloads, or a string; this one is %s",name);
+            typeError(typer,part->a,"an interpolated value is an integer, a float, a case without payloads, or a string; this one is %s",name);
         }
         break;
     case RangeNodeName: {
@@ -4536,8 +4557,8 @@ int builtinMember(const RangeNode *member)
 
 /* ---- layout --------------------------------------------------------------
  * A scalar (see scalarDeclaration) is exactly `bits` wide, signed as `signed`
- * says, both generics as its specialization holds them; its members are its
- * meaning, not separate storage. Any other construct lays its members out in
+ * says, both generics as its specialization holds them; a float has no
+ * `signed`. Its members are its meaning, not separate storage. Any other construct lays its members out in
  * order with natural alignment. A @many member is an 8-byte address. C reads
  * widths from the specialization it materialized; it never names a construct. */
 
@@ -4697,14 +4718,17 @@ int layoutOf(Typer *typer, RangeNode *specialization, RangeNode *at)
         alignment = 8;
     } else if (scalarDeclaration(declaration)) {
         RangeNode *width = scalarGeneric(specialization,"bits");
-        int isSigned = scalarSigned(typer,specialization);
+        int isFloat = floatDeclaration(declaration);
+        int isSigned = isFloat ? 0 : scalarSigned(typer,specialization);
         long long bits = width && width->kind == RangeNodeInteger ? width->integer : 0;
         if (!width || width->kind != RangeNodeInteger)
             sourceDiagnostic(typer->report,declaration,0,"layout","%s is a scalar, so its generic 'bits' must be an integer bit width",declaration->name);
         if (isSigned < 0)
             sourceDiagnostic(typer->report,declaration,0,"layout","%s is a scalar, so its generic 'signed' must be a boolean",declaration->name);
+        if (isFloat && bits != 32 && bits != 64) bits = 0; /* its law reports any other width */
         specialization->scalarBits = bits > 0 && bits <= 64 ? (int)bits : 0;
         specialization->scalarSigned = isSigned > 0;
+        specialization->scalarFloat = isFloat;
         if (bits <= 0 || bits > 64) {
             if (bits > 64) sourceDiagnostic(typer->report,declaration,0,"layout","scalars wider than 64 bits are not implemented");
             known = 0;

@@ -57,30 +57,21 @@ Optionality on the type is fine; the bare `?` (`Int?`, `Int?.absent`,
 it splits one concept by position.
 
 ### Floats
-Decided 2026-11-02:
-- One construct, `Float<let bits: 64>`: `Float` is 64 bits, and `bits` is 32
-  or 64. There is no `Double`.
-- A float literal has digits on both sides of the dot (`1.5`). An integer
-  literal never fills a float, so `Float(value: 1)` is an error; write `1.0`.
-- `Float + Int` and mixed widths are rejected, as for integers.
+**Implemented 2026-11-08:** `Float<let bits: 64>`, 32 or 64 bits, with no
+`Double`. A literal has digits on both sides of the dot, and an integer literal
+never fills a float. No float is NaN: `inf - inf`, `0.0 * inf` and `inf / inf`
+trap, and so does dividing by zero, as in mathematics, where it is undefined.
+Infinity means only "larger than any Float", reached by overflow. See
+Testing/Compiler/Native/Floats.range and FloatValues.range. Still to decide:
 
-Decided 2026-11-07:
-- There is no NaN. An operation with no answer traps, as `Int` traps on
-  overflow: `0.0 / 0.0`, `inf - inf`, `0.0 * inf` and `inf / inf`. So
-  `a = a` always holds, and exactly one of `a < b`, `a = b`, `a > b` does.
-- Infinity is kept. A result too large for the width is `±infinity`, the
-  largest and smallest values.
-
-Decided 2026-11-08:
-- A nonzero divided by zero traps, as `Int` does and as in mathematics,
-  where it is undefined; IEEE would give `±infinity`. Infinity always means
-  "larger than any Float", never "divided by zero".
-
-Open:
+- Conversions between `Int` and `Float`, all explicit (`Float(1)`,
+  `n.float()`, `f.truncated()`), and how each rounds. Until then a float comes
+  only from literals and arithmetic. Not a priority, but the first thing a
+  real program needs.
 - How infinity is written, with no static members: perhaps a word the float
   literal rule selects, as `true` is for `Bool`.
-- Conversions between `Int` and `Float`, all explicit (`Float(1)`,
-  `n.float()`, `f.truncated()`), and how each rounds. Not a priority.
+- Exponent literals: `1e-9` cannot be written, only `0.000000001`, though
+  print writes very large and small values as `1e+20`.
 - `%` on floats: proposed left out at first; when added, truncating to match
   `Int`'s `%`, with the IEEE remainder as a named function.
 
@@ -252,6 +243,11 @@ of a generic declaration would differ between its own run and its law runs.
     `@fruit` values itself, and its storage cannot shrink below the
     elements it holds.
 
+- A float as a value generic is reported as not implemented: value generics
+  compare as written, so `1.5` and `1.50` would be different specializations.
+- A trap in an interpolated expression reports the right line, but its column
+  counts from the start of the interpolation.
+
 ### Macro gaps
 - `@holding(type: Array<@nominal>)` does not parse.
 - Splicing a specialization of a macro type is not implemented; nothing can
@@ -269,7 +265,8 @@ of a generic declaration would differ between its own run and its law runs.
   - `resize`, `read`, `write`, `drop`, `byte` and `count`;
   - a scalar's generics `bits` and `signed`: a construct applying the macro
     integer literals select is a scalar, and C reads its width and
-    signedness from those two generics;
+    signedness from those two generics; one applying the macro float
+    literals select is a float scalar, and C reads `bits`;
   - the labels `lower`, `upper`, `at` and `value`;
   - `print`, `diagnostic` and `warning`, in `nativeCall`, `nativeEffect`,
     `evalBuiltin` and `evalEffect`.
@@ -284,6 +281,9 @@ of a generic declaration would differ between its own run and its law runs.
 - A word is a literal only after the literal rules are registered, so the parser
   marks names written as expressions, and `readLiteralWord` turns those a rule
   selects into cases, and `let c: true` from a type position into a value.
+- Float literals are read by `strtof` and `strtod`, and floats are written with
+  libc's `snprintf`, trying digit counts until `strtod` reads the same value
+  back, both at macro time and in a helper native code calls.
 - setjmp/longjmp in the resolver and typer.
 - Partitioned `@many` storage grows each type's block by doubling from
   four slots, a policy C holds.
@@ -291,6 +291,10 @@ of a generic declaration would differ between its own run and its law runs.
 ### Code generation
 - Jump tables for `switch`.
 - Flat, numbered storage.
+- A float operator moves its operands between x and d registers and checks its
+  result each time. The cost is unmeasured. A chain of `+ - *` needs one check
+  at its end, since NaN and infinity never turn back into a finite value through
+  those; `/` needs its own.
 - A derived value is computed again on every read; caching it until one of
   its inputs changes is an optimization still to do.
 

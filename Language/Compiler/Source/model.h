@@ -97,8 +97,9 @@ enum {
     RangeFlagScalar = 1 << 22,     /* macro: the one integer literals select; a construct applying it is a scalar */
     RangeFlagBytes = 1 << 23,      /* macro: the one string literals select; a construct applying it holds bytes */
     RangeFlagFace = 1 << 24,       /* construct: a face, what a type parameter's constraint gives it */
-    RangeFlagOnce = 1 << 25        /* specialization: a generic declaration's own, each type parameter its face,
+    RangeFlagOnce = 1 << 25,       /* specialization: a generic declaration's own, each type parameter its face,
                                     * where its bodies are checked once */
+    RangeFlagFloat = 1 << 26       /* macro: the one float literals select; a construct applying it is a float scalar */
 };
 
 /* A name's integer: written where an expression reads it, so a literal rule may
@@ -207,6 +208,7 @@ struct RangeNode {
     size_t size, alignment; /* specialization layout in bytes; layout 0 unknown, 1 computing, 2 done */
     int layout;
     int scalarBits, scalarSigned; /* from a scalar's generics bits and signed; 0 bits if not a scalar */
+    int scalarFloat; /* a float scalar: held as its bits, operated on in float registers */
     int variantTag; /* union specialization: bytes of its leading tag; 0 for other layouts */
     unsigned char *memberBoxed; /* union specialization: per payload field, stored out of line */
     size_t *memberOffsets;   /* specialization: byte offset per declaration item, SIZE_MAX if not stored */

@@ -78,6 +78,19 @@ static inline uint32_t armBlr(int rn) { return 0xD63F0000u | (uint32_t)rn << 5; 
 static inline uint32_t armRet(void) { return 0xD65F03C0u; }
 static inline uint32_t armBrk(uint16_t imm) { return 0xD4200000u | (uint32_t)imm << 5; }
 static inline uint32_t armAdr(int rd, int32_t bytes) { return 0x10000000u | ((uint32_t)bytes & 3u) << 29 | (((uint32_t)bytes >> 2) & 0x7FFFFu) << 5 | (uint32_t)rd; }
+/* Floats: `wide` is d registers and x moves, else s registers and w moves. */
+static inline uint32_t armFloatType(int wide) { return wide ? 0x00400000u : 0; }
+static inline uint32_t armFmovToFloat(int wide, int fd, int rn) { return (wide ? 0x9E670000u : 0x1E270000u) | (uint32_t)rn << 5 | (uint32_t)fd; }
+static inline uint32_t armFmovFromFloat(int wide, int rd, int fn) { return (wide ? 0x9E660000u : 0x1E260000u) | (uint32_t)fn << 5 | (uint32_t)rd; }
+static inline uint32_t armFadd(int wide, int fd, int fn, int fm) { return 0x1E202800u | armFloatType(wide) | (uint32_t)fm << 16 | (uint32_t)fn << 5 | (uint32_t)fd; }
+static inline uint32_t armFsub(int wide, int fd, int fn, int fm) { return 0x1E203800u | armFloatType(wide) | (uint32_t)fm << 16 | (uint32_t)fn << 5 | (uint32_t)fd; }
+static inline uint32_t armFmul(int wide, int fd, int fn, int fm) { return 0x1E200800u | armFloatType(wide) | (uint32_t)fm << 16 | (uint32_t)fn << 5 | (uint32_t)fd; }
+static inline uint32_t armFdiv(int wide, int fd, int fn, int fm) { return 0x1E201800u | armFloatType(wide) | (uint32_t)fm << 16 | (uint32_t)fn << 5 | (uint32_t)fd; }
+static inline uint32_t armFneg(int wide, int fd, int fn) { return 0x1E214000u | armFloatType(wide) | (uint32_t)fn << 5 | (uint32_t)fd; }
+static inline uint32_t armFcmp(int wide, int fn, int fm) { return 0x1E202000u | armFloatType(wide) | (uint32_t)fm << 16 | (uint32_t)fn << 5; }
+static inline uint32_t armFcmpZero(int wide, int fn) { return 0x1E202008u | armFloatType(wide) | (uint32_t)fn << 5; }
+/* fcvt dd, sn: every 32-bit float is exactly one double. */
+static inline uint32_t armFcvtToDouble(int fd, int fn) { return 0x1E22C000u | (uint32_t)fn << 5 | (uint32_t)fd; }
 /* Frame and stack: stp/ldp x29, x30; push/pop one register keeping sp 16-aligned. */
 static inline uint32_t armPushFrame(void) { return 0xA9BF7BFDu; }
 static inline uint32_t armPopFrame(void) { return 0xA8C17BFDu; }
