@@ -56,6 +56,34 @@ Optionality on the type is fine; the bare `?` (`Int?`, `Int?.absent`,
 `Array<String?>`) feels iffy. Moving `?` onto bindings was rejected because
 it splits one concept by position.
 
+### Floats
+Decided 2026-11-02:
+- One construct, `Float<let bits: 64>`: `Float` is 64 bits, and `bits` is 32
+  or 64. There is no `Double`.
+- A float literal has digits on both sides of the dot (`1.5`). An integer
+  literal never fills a float, so `Float(value: 1)` is an error; write `1.0`.
+- `Float + Int` and mixed widths are rejected, as for integers.
+
+Decided 2026-11-07:
+- There is no NaN. An operation with no answer traps, as `Int` traps on
+  overflow: `0.0 / 0.0`, `inf - inf`, `0.0 * inf` and `inf / inf`. So
+  `a = a` always holds, and exactly one of `a < b`, `a = b`, `a > b` does.
+- Infinity is kept. A result too large for the width is `±infinity`, the
+  largest and smallest values.
+
+Decided 2026-11-08:
+- A nonzero divided by zero traps, as `Int` does and as in mathematics,
+  where it is undefined; IEEE would give `±infinity`. Infinity always means
+  "larger than any Float", never "divided by zero".
+
+Open:
+- How infinity is written, with no static members: perhaps a word the float
+  literal rule selects, as `true` is for `Bool`.
+- Conversions between `Int` and `Float`, all explicit (`Float(1)`,
+  `n.float()`, `f.truncated()`), and how each rounds. Not a priority.
+- `%` on floats: proposed left out at first; when added, truncating to match
+  `Int`'s `%`, with the IEEE remainder as a named function.
+
 ### Union types
 They were removed in 798beab7: `A | B` in a type is an error that points to
 an enum with one case per alternative, because `|` is logical or. Reusing
@@ -172,6 +200,10 @@ of a generic declaration would differ between its own run and its law runs.
 
 ### Language gaps
 - String interpolation of values known only at run.
+- A trap in run code whose values are known before run, as `let zero: 0`
+  then `15 / zero`, is compiled and reported only at run. The evaluator
+  already finds it; it could be a compile error, for integers and floats
+  alike.
 - Escaping closures, such as stored event handlers.
 - A type parameter's constraint is not visible to macros: TypeParameter
   reflects only its name.
