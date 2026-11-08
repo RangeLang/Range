@@ -562,7 +562,7 @@ void resolveLiteralDefaults(Resolver *vm, RangeNode *node)
 {
     if (!node) return;
     readLiteralWord(vm,node);
-    if (node->kind == RangeNodeInteger || node->kind == RangeNodeString) {
+    if (node->kind == RangeNodeInteger || node->kind == RangeNodeFloat || node->kind == RangeNodeString) {
         RangeNode *selected = selectedLiteralRule(vm,node,node->kind == RangeNodeString ? stringSpelling(vm,node) : node->name);
         node->resolvedDeclaration = selected;
         node->resolvedType = selected ? selected->literalDefault : NULL;
@@ -1120,6 +1120,10 @@ void diagnoseSourceNode(SourceReport *report, SourceScope *scope, RangeNode *nod
     case RangeNodeInteger:
         if (!metadata) sourceDiagnostic(report,node,1,"C-implementation",
             "numeric literal values use C signed 64-bit storage; Range literal materialization is not implemented");
+        break;
+    case RangeNodeFloat:
+        if (!metadata) sourceDiagnostic(report,node,1,"C-implementation",
+            "float literal values are read by C as the nearest value of their width; Range literal materialization is not implemented");
         break;
     case RangeNodeString:
         if (!metadata) sourceDiagnostic(report,node,1,"C-implementation",

@@ -580,6 +580,7 @@ static int startsGenericArguments(RangeParser *parser)
         if (parserAt(&probe, "<")) ++depth;
         else if (parserAt(&probe, ">")) --depth;
         else if (!(probe.current.kind == RangeTokenName || probe.current.kind == RangeTokenInteger
+                   || probe.current.kind == RangeTokenFloat
                    || parserAt(&probe, ",") || parserAt(&probe, ".") || parserAt(&probe, "?")
                    || parserAt(&probe, ":"))) return 0;
         parserAdvance(&probe);
@@ -694,6 +695,12 @@ static RangeNode *parsePrimary(RangeParser *parser)
         if (errno == ERANGE || token.length >= sizeof(buffer)) {
             parserFail(parser, &token, "numeric literal exceeds the C parser's signed 64-bit storage; Range literal materialization is not implemented");
         }
+        parserAdvance(parser);
+        return node;
+    }
+    if (token.kind == RangeTokenFloat) {
+        RangeNode *node = parserNode(parser, RangeNodeFloat);
+        node->name = rangeArenaIntern(parser->arena, token.text, token.length);
         parserAdvance(parser);
         return node;
     }

@@ -37,6 +37,7 @@ typedef enum {
     RangeNodeMemberAccess,
     RangeNodeName,
     RangeNodeInteger,
+    RangeNodeFloat,          /* name is its spelling, read when its width is known */
     RangeNodeString,
     RangeNodeStringPart,
     RangeNodeCase,

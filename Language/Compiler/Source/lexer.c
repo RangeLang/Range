@@ -154,13 +154,14 @@ int rangeLexerNext(RangeLexer *lexer, RangeToken *token)
 
     if (isDigit(c)) {
         token->kind = RangeTokenInteger;
-        /* `0..<n`: a '.' followed by '.' begins an operator, not a fraction. */
-        while (lexer->cursor < lexer->length
-               && (isDigit(lexer->source[lexer->cursor])
-                   || (lexer->source[lexer->cursor] == '.'
-                       && !(lexer->cursor + 1 < lexer->length
-                            && lexer->source[lexer->cursor + 1] == '.')))) {
+        while (lexer->cursor < lexer->length && isDigit(lexer->source[lexer->cursor])) advance(lexer);
+        /* A '.' followed by a digit begins a fraction; any other begins an
+         * operator or a member, as in `0..<n` and `5.clamp`. */
+        if (lexer->cursor + 1 < lexer->length && lexer->source[lexer->cursor] == '.'
+            && isDigit(lexer->source[lexer->cursor + 1])) {
+            token->kind = RangeTokenFloat;
             advance(lexer);
+            while (lexer->cursor < lexer->length && isDigit(lexer->source[lexer->cursor])) advance(lexer);
         }
         token->length = lexer->cursor - token->offset;
         return 1;

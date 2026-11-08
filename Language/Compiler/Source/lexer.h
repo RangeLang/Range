@@ -11,6 +11,7 @@ typedef enum {
     RangeTokenEnd = 0,
     RangeTokenName,
     RangeTokenInteger,
+    RangeTokenFloat,
     RangeTokenString,
     RangeTokenSymbol
 } RangeTokenKind;
