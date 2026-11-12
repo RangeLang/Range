@@ -57,7 +57,11 @@ typedef struct { int32_t offset; RangeNode *type; int consumed; } NativeTemp;
  * release a block of `type` elements (x0 = the block, or zero), write an
  * integer in decimal or a float (x0 = the value, x1 = the file descriptor), or
  * compare two values of `type` (x0, x1 = their addresses; x0 = 1 when equal). */
-enum { NativeReleaseValue, NativeReleaseBlock, NativeWriteSigned, NativeWriteUnsigned, NativeWriteFloat32, NativeWriteFloat64, NativeEqual,
+enum { NativeReleaseValue, NativeReleaseBlock, NativeWriteSigned, NativeWriteUnsigned, NativeWriteFloat32, NativeWriteFloat64,
+       /* The same text into a buffer the caller holds, 32 bytes for an
+        * integer and 64 for a float (x0 = the value, x1 = the buffer):
+        * x0 = the text's first byte, x1 = its length. */
+       NativeTextSigned, NativeTextUnsigned, NativeTextFloat32, NativeTextFloat64, NativeEqual,
        /* Partitioned @many storage (see its section): x0 = the member's address,
         * or for release and read its block; and a block of one type's values
         * made a block of its own (x0 = its address). */
@@ -2152,7 +2156,7 @@ static void nativeFormatFloat(Native *native, const char *format, uint32_t textO
 /* Write a float as floatText does: the fewest digits that read back as exactly
  * this value, with a fraction, and an exponent when very large or small. The
  * stack holds snprintf's two arguments, the bits, the descriptor, and the text. */
-static void nativeWriteFloatBody(Native *native, int wide)
+static void nativeWriteFloatBody(Native *native, int wide, int text)
 {
     enum { Digits = 0, Value = 8, Bits = 16, Descriptor = 24, Text = 32, Frame = 96 };
     nativeEmit(native,armSubImm(31,31,Frame));
@@ -2201,10 +2205,12 @@ static void nativeWriteFloatBody(Native *native, int wide)
     nativeBranchHere(native,exponent,armBcond(RangeHS,0));
     nativeEmit(native,armAddImm(0,31,Text));
     rangeCallImport(&native->machine,"_strlen");
+    if (text) nativeEmit(native,armStr(0,31,Digits)); /* the length; the descriptor's place holds the buffer */
     nativeEmit(native,armMov(2,0));
     nativeEmit(native,armAddImm(1,31,Text));
     nativeEmit(native,armLdr(0,31,Descriptor));
-    rangeCallImport(&native->machine,"_write");
+    rangeCallImport(&native->machine,text ? "_memcpy" : "_write");
+    if (text) nativeEmit(native,armLdr(1,31,Digits));
 }
 
 /* Emit one release subroutine. */
@@ -2218,20 +2224,24 @@ static void nativeHelperBody(Native *native, size_t index)
     nativeEmit(native,armAddImm(29,31,0));
     if (helper.block == NativeEqual) nativeEqualBody(native,type);
     else if (helper.block >= NativePartsRelease) nativePartsBody(native,type,helper.block);
-    else if (helper.block == NativeWriteFloat32 || helper.block == NativeWriteFloat64) nativeWriteFloatBody(native,helper.block == NativeWriteFloat64);
-    else if (helper.block == NativeWriteSigned || helper.block == NativeWriteUnsigned) {
-        // Digits are written backwards into a 32-byte buffer on the stack.
-        nativeEmit(native,armSubImm(31,31,32));
+    else if (helper.block == NativeWriteFloat32 || helper.block == NativeWriteFloat64) nativeWriteFloatBody(native,helper.block == NativeWriteFloat64,0);
+    else if (helper.block == NativeTextFloat32 || helper.block == NativeTextFloat64) nativeWriteFloatBody(native,helper.block == NativeTextFloat64,1);
+    else if (helper.block == NativeWriteSigned || helper.block == NativeWriteUnsigned
+             || helper.block == NativeTextSigned || helper.block == NativeTextUnsigned) {
+        // Digits are written backwards into a 32-byte buffer: on the stack
+        // to write them, the caller's to keep them.
+        int text = helper.block == NativeTextSigned || helper.block == NativeTextUnsigned;
+        if (!text) nativeEmit(native,armSubImm(31,31,32));
         nativeEmit(native,armMov(9,0));              /* the magnitude */
-        nativeEmit(native,armMov(10,1));             /* the file descriptor */
+        nativeEmit(native,armMov(10,1));             /* the file descriptor, or the buffer */
         nativeEmit(native,armMovz(11,0,0));          /* negative */
-        if (helper.block == NativeWriteSigned) {
+        if (helper.block == NativeWriteSigned || helper.block == NativeTextSigned) {
             nativeEmit(native,armCmpImm(9,0));
             nativeEmit(native,armBcond(RangeGE,3));
             nativeEmit(native,armNeg(9,9));          /* the minimum stays as its unsigned magnitude */
             nativeEmit(native,armMovz(11,1,0));
         }
-        nativeEmit(native,armAddImm(3,31,32));       /* cursor, past the buffer */
+        nativeEmit(native,armAddImm(3,text ? 10 : 31,32)); /* cursor, past the buffer */
         nativeEmit(native,armMovz(13,10,0));
         size_t digit = native->machine.size;
         nativeEmit(native,armUdiv(12,9,13));
@@ -2245,11 +2255,11 @@ static void nativeHelperBody(Native *native, size_t index)
         nativeEmit(native,armMovz(14,'-',0));
         nativeEmit(native,armSubImm(3,3,1));
         nativeEmit(native,armStoreSized(1,14,3,0));
-        nativeEmit(native,armAddImm(2,31,32));
+        nativeEmit(native,armAddImm(2,text ? 10 : 31,32));
         nativeEmit(native,armSub(2,2,3));            /* length */
-        nativeEmit(native,armMov(1,3));
-        nativeEmit(native,armMov(0,10));
-        rangeCallImport(&native->machine,"_write");
+        nativeEmit(native,armMov(1,text ? 2 : 3));
+        nativeEmit(native,armMov(0,text ? 3 : 10));
+        if (!text) rangeCallImport(&native->machine,"_write");
     } else if (!helper.block) {
         // A value: release each block it holds, directly or in members.
         nativeEmit(native,armPush(0));
@@ -3160,6 +3170,103 @@ static RangeNode *nativeJoin(Native *native, RangeNode *at, RangeNode *type)
     return type;
 }
 
+/* x0 holds the address of the next piece of an interpolated string, bytes
+ * as every piece is: the string so far, kept at `joined`, becomes the two
+ * joined. */
+static void nativeJoinPiece(Native *native, RangeNode *at, RangeNode *type, int32_t joined, size_t *pieces)
+{
+    if ((*pieces)++) {
+        nativeEmit(native,armMov(1,0));
+        nativeLoad(native,0,joined);
+        nativeJoin(native,at,type);
+    }
+    nativeStore(native,0,joined);
+}
+
+/* `"\(count) items"` with a value known only at run: the string is built
+ * piece by piece, each joined to those before it. A literal part and a
+ * value known before run are text in the executable, runs of them one
+ * piece; an integer or a float is written as print writes it, a case
+ * without payloads as its name, a string as its bytes. */
+static RangeNode *nativeInterpolation(Native *native, RangeNode *expr, RangeNode *type)
+{
+    int32_t joined = nativeReserve(native,8,8);
+    size_t pieces = 0, length = 0, capacity = 64;
+    int framed = 0; /* the only piece so far is a number's text, in this frame */
+    char *known = malloc(capacity);
+    if (!known) abort();
+    EvalFrame root;
+    Eval eval = nativeEval(native,&root);
+    for (size_t i = 0; i <= expr->itemCount; ++i) {
+        RangeNode *part = i < expr->itemCount ? expr->items[i] : NULL;
+        const char *piece = part && (part->flags & RangeFlagLiteral) ? part->name : NULL;
+        size_t size = piece ? (size_t)part->integer : 0;
+        RangeValue written;
+        if (part && !piece && nativeKnown(native,part->a,&written) && evalWrite(&eval,written,part->a,&piece,&size) != EvalNormal) piece = NULL;
+        if (piece) {
+            while (length + size > capacity) if (!(known = realloc(known,capacity *= 2))) abort();
+            memcpy(known + length,piece,size);
+            length += size;
+            continue;
+        }
+        // The text known so far; after a lone number, an empty one, so the
+        // result owns its bytes.
+        if (length || (!part && (!pieces || framed))) {
+            RangeValue text = {.kind=ValueText,.text=rangeArenaIntern(native->report->arena,known,length),.length=length};
+            nativeKnownValue(native,&text,type,expr);
+            nativeJoinPiece(native,expr,type,joined,&pieces);
+            length = 0; framed = 0;
+        }
+        if (!part) break;
+        RangeNode *value = nativeExpression(native,part->a);
+        if (!value) { free(known); return NULL; }
+        framed = 0;
+        if (bytesType(value)) {
+            // The first piece is its value now, whatever a later one writes.
+            if (!pieces && i + 1 < expr->itemCount) nativeHold(native,value,part->a);
+        } else if (value->scalarBits) {
+            int32_t text = nativeReserve(native,type->size,type->alignment);
+            if (isEnum(value)) {
+                RangeNode *declaration = value->resolvedDeclaration;
+                nativeEmit(native,armMov(9,0));
+                nativeFrameAddress(native,0,text);
+                for (size_t c = 0; c < declaration->itemCount; ++c) {
+                    RangeNode *entry = declaration->items[c];
+                    if (entry->kind != RangeNodeEnumCase) continue;
+                    nativeConstant(native,10,(uint64_t)entry->integer);
+                    nativeEmit(native,armCmp(9,10));
+                    size_t skip = nativeEmit(native,armBcond(RangeNE,0));
+                    NativeText name = {.at=nativeEmit(native,armAdr(1,0)),.bytes=entry->name,.length=strlen(entry->name)};
+                    NATIVE_PUSH(native->texts,native->textCount,native->textCapacity,name);
+                    nativeConstant(native,2,name.length);
+                    nativeBranchHere(native,skip,armBcond(RangeNE,0));
+                }
+            } else {
+                int32_t buffer = nativeReserve(native,value->scalarFloat ? 64 : 32,8);
+                nativeFrameAddress(native,1,buffer);
+                nativeCallHelper(native,NULL,value->scalarFloat ? (value->scalarBits == 64 ? NativeTextFloat64 : NativeTextFloat32)
+                    : value->scalarSigned ? NativeTextSigned : NativeTextUnsigned);
+                nativeEmit(native,armMov(2,1));
+                nativeEmit(native,armMov(1,0));
+                nativeFrameAddress(native,0,text);
+                framed = !pieces;
+            }
+            nativeEmit(native,armStr(1,0,0));
+            nativeEmit(native,armStr(2,0,8));
+            nativeEmit(native,armStr(31,0,16));
+        } else {
+            char name[160]; describeType(name,sizeof(name),value);
+            nativeMissing(native,part->a,"interpolating %s is not implemented",name);
+            free(known);
+            return NULL;
+        }
+        nativeJoinPiece(native,expr,type,joined,&pieces);
+    }
+    free(known);
+    nativeLoad(native,0,joined);
+    return type;
+}
+
 /* A leaf, compiled as written in either mode: a string literal,
  * but a string with interpolated values, which is built at run; the name of
  * a value generic, the constant of the specialization the body was typed
@@ -3206,10 +3313,10 @@ static RangeNode *nativeExpressionValue(Native *native, RangeNode *expr)
     case RangeNodeString:
         // A literal is its UTF-8 bytes in __text, in the layout the bytes
         // primitive declares.
-        if (expr->itemCount != 1 || !(expr->items[0]->flags & RangeFlagLiteral))
-            nativeMissing(native,expr,"runtime string interpolation is not implemented");
-        else if (nativeKind(native,type,expr) != NativeAggregate || !bytesType(type))
+        if (nativeKind(native,type,expr) != NativeAggregate || !bytesType(type))
             nativeMissing(native,expr,"string literals need a construct that holds bytes");
+        else if (expr->itemCount != 1 || !(expr->items[0]->flags & RangeFlagLiteral))
+            return nativeInterpolation(native,expr,type);
         return NULL;
     case RangeNodeName: case RangeNodeMemberAccess: {
         if (expr->kind == RangeNodeName && facts->resolvedDeclaration && genericSlot(native->key,facts->resolvedDeclaration)) {

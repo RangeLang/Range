@@ -1,0 +1,77 @@
+// A string with interpolated values known only at run is built at run:
+// integers and floats as print writes them, a case without payloads as its
+// name, a string as its bytes.
+enum Light {
+    case red, green
+}
+
+construct Cart {
+    state name: "cart"
+    state count: 0
+    derived label: "\(name) holds \(count)"
+    function rename(): String {
+        name: name + "!"
+        return name
+    }
+}
+
+function describe(let n: Int, let ratio: Float, let on: Bool, let light: Light, let who: String): String {
+    return "n \(n) ratio \(ratio) on \(on) light \(light) who \(who)."
+}
+
+function only(let n: Int): String {
+    return "\(n)"
+}
+
+function echo(let text: String): String {
+    return "\(text)"
+}
+
+function narrow(let small: Int<bits: 8>, let byte: Int<bits: 8, signed: false>, let half: Float<bits: 32>): String {
+    return "\(small) \(byte) \(half)"
+}
+
+@main {
+    state n: 0
+    for i in 0..<5 {
+        n: n + i
+    }
+    print(message: describe(n: n, ratio: 2.5, on: n > 3, light: .green, who: "you"))
+    print(message: describe(n: 0 - n, ratio: 0.1, on: false, light: .red, who: ""))
+
+    // One value alone owns its bytes after the function that built it returns.
+    let alone: only(n: n * 1000)
+    let other: only(n: 7)
+    print(message: alone)
+    print(message: other)
+    print(message: echo(text: alone + other))
+
+    // Its count and its bytes are a string's.
+    let built: "<\(n)>"
+    print(message: "\(built) has \(built.count) bytes, first \(built.byte(at: 0))")
+    print(message: narrow(small: -128, byte: 255, half: 1.5))
+
+    // A piece is its value where it is written.
+    state cart: Cart()
+    cart.count: n
+    print(message: cart.label)
+    let both: "\(cart.name) then \(cart.rename())"
+    print(message: both)
+    print(message: cart.label)
+
+    // Built strings are values: stored, compared, joined.
+    state lines: Array<String>()
+    for i in 0..<3 {
+        lines.append(value: "line \(i)")
+    }
+    state all: ""
+    for line in lines {
+        all: all + line + ";"
+    }
+    print(message: all)
+    switch {
+        "line \(n - 9)" = lines.read(at: 1): print(message: "same"),
+        default: print(message: "different")
+    }
+    return all.count * 2
+}

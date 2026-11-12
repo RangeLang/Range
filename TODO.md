@@ -190,7 +190,12 @@ of a generic declaration would differ between its own run and its law runs.
 - `derived` and `binding`, compiled to the accepted wire-scheduler rules.
 
 ### Language gaps
-- String interpolation of values known only at run.
+- An interpolated string built at run joins its pieces one at a time, each
+  join a new block: n pieces copy the early ones n times. One block sized
+  for all of them would copy each once.
+- An interpolated value is an integer, a float, a case without payloads or a
+  string. A construct, an array, an optional or a case with payloads is
+  refused; what writes those as text is not designed.
 - A trap in run code whose values are known before run, as `let zero: 0`
   then `15 / zero`, is compiled and reported only at run. The evaluator
   already finds it; it could be a compile error, for integers and floats
