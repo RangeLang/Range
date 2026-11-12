@@ -28,7 +28,7 @@ function grid(let rows: Int): Array<Array<Int>> {
     return g
 }
 
-{
+@main {
     state round: 0
     state checksum: 0
     while round < 200 {

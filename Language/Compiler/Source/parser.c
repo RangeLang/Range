@@ -110,6 +110,25 @@ static void parseSeparator(RangeParser *parser, const char *close, const char *w
         parserFail(parser, &parser->current, "no ',' after the last of the %s", what);
 }
 
+/* Statements on one line are separated by `;`, and so are declarations:
+ * `let held: a;  a: b`. Called before each one after the first of a body. */
+static void parseLineSeparator(RangeParser *parser, const char *what)
+{
+    if (parser->failed) return;
+    if (parserAt(parser, ";")) {
+        RangeToken separator = parser->current;
+        parserAdvance(parser);
+        if (parser->failed) return;
+        if (parserAt(parser, "}") || parserAtKind(parser, RangeTokenEnd) || parser->current.line != separator.line)
+            parserFail(parser, &separator, "';' separates two %s on one line; none follows it", what);
+        return;
+    }
+    if (parserAt(parser, "}") || parserAtKind(parser, RangeTokenEnd)) return;
+    for (size_t at = parser->previousEnd; at < parser->current.offset; ++at)
+        if (parser->source[at] == '\n') return;
+    parserFail(parser, &parser->current, "%s on one line are separated by ';'", what);
+}
+
 static void parserExpect(RangeParser *parser, const char *text)
 {
     if (parser->failed) return;
@@ -345,7 +364,6 @@ static RangeNode *parseAttributes(RangeParser *parser)
         }
         rangeNodeAppend(parser->arena, list, attribute);
         if (parser->failed) break;
-        if (strcmp(attribute->name, "main") == 0) break;
     }
     return list;
 }
@@ -613,6 +631,8 @@ static RangeNode *parseClosureBody(RangeParser *parser)
 {
     RangeNode *body = parserNode(parser, RangeNodeBlock);
     while (!parser->failed && !parserAt(parser, "}") && !parserAtKind(parser, RangeTokenEnd)) {
+        if (body->itemCount) parseLineSeparator(parser, "statements");
+        if (parser->failed || parserAt(parser, "}")) break;
         parser->closureStatement = 1;
         RangeNode *statement = parseStatement(parser);
         if (statement) rangeNodeAppend(parser->arena, body, statement);
@@ -730,6 +750,7 @@ static RangeNode *parsePrimary(RangeParser *parser)
             parserExpect(parser, "{");
             while (!parser->failed && !parserAt(parser, "}")
                    && !parserAtKind(parser, RangeTokenEnd)) {
+                if (emission->b->itemCount) parseLineSeparator(parser, "declarations");
                 if (!parseDeclaration(parser, emission->b)) break;
             }
             parserExpect(parser, "}");
@@ -1379,7 +1400,7 @@ static RangeNode *parseStatement(RangeParser *parser)
         if (parserAt(parser, "{")) {
             RangeNode *emitted = parserNode(parser, RangeNodeMain);
             emitted->a = parseBlock(parser);
-            emitted->b = attributes;
+            emitted->c = attributes;
             return emitted;
         }
         RangeNodeKind declared;
@@ -1487,6 +1508,8 @@ static RangeNode *parseBlock(RangeParser *parser)
     parserExpect(parser, "{");
     while (!parser->failed && !parserAt(parser, "}")
            && !parserAtKind(parser, RangeTokenEnd)) {
+        if (node->itemCount) parseLineSeparator(parser, "statements");
+        if (parser->failed) break;
         if (parserAt(parser, "function")) {
             /* Macro bodies emit declarations as well as statements. */
             RangeNode *empty = parserNode(parser, RangeNodeAttribute);
@@ -1711,7 +1734,9 @@ static void parseConstructBody(RangeParser *parser, RangeNode *node, const char 
 {
     const char *owner = receiver ? receiver : "extension";
     parserExpect(parser, "{");
-    while (!parser->failed && !parserAt(parser, "}")) {
+    for (size_t members = node->itemCount; !parser->failed && !parserAt(parser, "}"); ) {
+        if (node->itemCount > members) parseLineSeparator(parser, "declarations");
+        if (parser->failed) break;
         RangeNode *memberAttributes = parseAttributes(parser);
         if (parserAt(parser, "function")) {
             rangeNodeAppend(parser->arena, node,
@@ -1828,6 +1853,8 @@ static RangeNode *parseEnum(RangeParser *parser, RangeNode *attributes)
     parserExpect(parser, "{");
     long long ordinal = 0;
     while (!parser->failed && !parserAt(parser, "}")) {
+        if (node->itemCount) parseLineSeparator(parser, "declarations");
+        if (parser->failed) break;
         RangeNode *memberAttributes = parseAttributes(parser);
         if (parserAt(parser, "construct")) {
             rangeNodeAppend(parser->arena, node, parseConstruct(parser, memberAttributes));
@@ -1983,7 +2010,7 @@ static int parseDeclaration(RangeParser *parser, RangeNode *owner)
     } else if (parserAt(parser, "{")) {
         RangeNode *emitted = parserNode(parser, RangeNodeMain);
         emitted->a = parseBlock(parser);
-        emitted->b = attributes;
+        emitted->c = attributes;
         rangeNodeAppend(parser->arena, owner, emitted);
     } else if (parserAtKind(parser, RangeTokenEnd)) {
         return 0;
@@ -2010,6 +2037,7 @@ RangeNode *rangeParseUnit(RangeArena *arena, const char *path,
 
     RangeNode *unit = rangeNodeCreate(arena, RangeNodeUnit, path, 1, 1);
     while (!parser.failed && !parserAtKind(&parser, RangeTokenEnd)) {
+        if (unit->itemCount) parseLineSeparator(&parser, "declarations");
         if (!parseDeclaration(&parser, unit)) break;
     }
     if (parser.failed) {

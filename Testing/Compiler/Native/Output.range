@@ -3,7 +3,7 @@ function greet(let name: String): Int {
     return 0
 }
 
-{
+@main {
     print(message: "Hello from Range!")
     let zero: greet(name: "world")
     state xs: Array<Int>()

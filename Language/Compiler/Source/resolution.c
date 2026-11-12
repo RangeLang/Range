@@ -161,6 +161,7 @@ void validateGraphShape(Resolver *vm, RangeNode *node, const char *source)
         : node->kind == RangeNodeEnum ? "Enum"
         : node->kind == RangeNodeEnumCase ? "EnumCase"
         : node->kind == RangeNodeFunction ? "Function"
+        : node->kind == RangeNodeMain ? "Block"
         : node->kind == RangeNodeReturn ? "Return"
         : node->kind == RangeNodeLet ? "Let" : node->kind == RangeNodeState ? "State"
         : node->kind == RangeNodeDerived ? "Derived" : node->kind == RangeNodeBinding ? "Binding"
@@ -1067,6 +1068,8 @@ void diagnoseSourceNode(SourceReport *report, SourceScope *scope, RangeNode *nod
             sourceDiagnostic(report,node,1,"C-implementation","@narrows is checked and applied in C: at each call, C fills the type "
                              "parameter it names with what a true result of the closure written there narrows the closure's parameter to, "
                              "and a call of the parameter in a condition narrows its argument to that type");
+        else if (macroBuiltin(node,"main"))
+            sourceDiagnostic(report,node,1,"C-implementation","the block applying @main is the program's entry: C runs it at start and exits with the Int it returns, 0 when it returns nothing");
         else if (macroBuiltin(node,"interval"))
             sourceDiagnostic(report,node,1,"C-implementation","'a..<b' resolves to the construct applying @interval, constructed with lower: a, upper: b, in C");
         else if (node->kind == RangeNodeMacro && node->c && !macroBuiltin(node,"literal"))

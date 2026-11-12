@@ -5,12 +5,12 @@
 #include <assert.h>
 
 #define GRAMMAR \
-    "macro member(): Construct {} " \
-    "@member construct Let { let name: String let value: Any? } " \
-    "@member construct State { let name: String let value: Any? } " \
-    "@member construct Derived { let name: String let value: Any? } " \
-    "@member construct Binding { let name: String let value: Any? } " \
-    "construct Construct { let name: String let members: Array<@member> } "
+    "macro member(): Construct {}; " \
+    "@member construct Let { let name: String; let value: Any? }; " \
+    "@member construct State { let name: String; let value: Any? }; " \
+    "@member construct Derived { let name: String; let value: Any? }; " \
+    "@member construct Binding { let name: String; let value: Any? }; " \
+    "construct Construct { let name: String; let members: Array<@member> } "
 
 static RangeNode *parse(RangeArena *arena, const char *path, const char *source)
 {
@@ -45,8 +45,8 @@ int main(void)
 
     // Each keyword selects its own shape and grammar declaration.
     int ok = resolve(&arena,units,
-        "construct Box { let a: 1 state b: 2 derived c: 3 binding d: 4 } "
-        "function start() { let local: 1 state counter: 0 }",error);
+        "construct Box { let a: 1; state b: 2; derived c: 3; binding d: 4 }; "
+        "function start() { let local: 1; state counter: 0 }",error);
     if (!ok) fprintf(stderr,"%s\n",error);
     assert(ok);
     RangeNode *box = units[1]->items[0], *start = units[1]->items[1];
@@ -63,7 +63,7 @@ int main(void)
     rangeArenaDestroy(&arena);
 
     // Generics are a Let or a TypeParameter; parameters have their own shape.
-    ok = resolve(&arena,units,"construct Pair<First, let size: 2> {} function take(let item: Any) {}",error);
+    ok = resolve(&arena,units,"construct Pair<First, let size: 2> {}; function take(let item: Any) {}",error);
     if (!ok) fprintf(stderr,"%s\n",error);
     assert(ok);
     RangeNode *pair = units[1]->items[0], *take = units[1]->items[1];
@@ -78,9 +78,9 @@ int main(void)
 
     // A concrete target admits one kind; a macro type admits every kind that applied it.
     ok = resolve(&arena,units,
-        "macro grow(): State {} "
-        "macro describe(): @member { let label: #target.name } "
-        "construct Box { @grow state items: 0 @describe let a: 1 @describe binding b: 2 }",error);
+        "macro grow(): State {}; "
+        "macro describe(): @member { let label: #target.name }; "
+        "construct Box { @grow state items: 0; @describe let a: 1; @describe binding b: 2 }",error);
     if (!ok) fprintf(stderr,"%s\n",error);
     assert(ok);
     RangeNode *grow = units[1]->items[0], *describe = units[1]->items[1];
@@ -92,13 +92,13 @@ int main(void)
     assert(box->items[2]->c->items[0]->macroApplication->target == box->items[2]);
     rangeArenaDestroy(&arena);
 
-    reject("macro grow(): State {} construct Box { @grow let items: 0 }","no macro 'grow' targets Let");
-    reject("macro describe(): @member {} macro describe(): State {} construct Box { @describe state a: 1 }",
+    reject("macro grow(): State {}; construct Box { @grow let items: 0 }","no macro 'grow' targets Let");
+    reject("macro describe(): @member {}; macro describe(): State {}; construct Box { @describe state a: 1 }",
            "ambiguous graph macro 'describe'");
     reject("macro describe(): @member { let bad: #target.members }",
            "field 'members' is not declared by Let, which applies @member");
     reject("macro describe(): @missing {}","unknown macro type '@missing'");
-    reject("macro unused(): Construct {} macro describe(): @unused { let label: #target.name }",
+    reject("macro unused(): Construct {}; macro describe(): @unused { let label: #target.name }",
            "no declaration kind applies @unused");
     puts("member kinds: shapes, grammar identities, macro types, nominal targets, rejections=pass");
     return 0;

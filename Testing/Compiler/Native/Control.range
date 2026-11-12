@@ -17,7 +17,7 @@ function small(let value: Int): Int {
     }
 }
 
-{
+@main {
     let direction: Direction.north
     state values: Array<Int>()
     values.append(value: 10)

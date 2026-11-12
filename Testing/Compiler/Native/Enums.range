@@ -18,7 +18,7 @@ function turn(let d: Direction): Direction {
     return .north
 }
 
-{
+@main {
     let a: Direction.north
     let b: turn(d: a)
     switch { b != .east: return 1, default: {} }

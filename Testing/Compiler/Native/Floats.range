@@ -38,7 +38,7 @@ function value(let reading: Reading): Float {
     }
 }
 
-{
+@main {
     // Rounding is every float's, and the fewest digits show it.
     let a: 0.1 + 0.2
     print(message: "\(a) \(a = 0.3) \(half(x: 7.5)) \(half(x: 2.0))")

@@ -22,7 +22,7 @@ function describe(let maybe: Int?): Int {
     return -2
 }
 
-{
+@main {
     state xs: Array<Int>()
     xs.append(value: 5)
     xs.append(value: 9)

@@ -187,12 +187,6 @@ of a generic declaration would differ between its own run and its law runs.
 ## Implementation
 
 ### Next
-- Statements on one line are separated by `;` (accepted by George on
-  2026-11-10). `let held: a  a: b  b: held` is rejected; it is written
-  `let held: a;  a: b;  b: held`, and that is the only place `;` is used.
-  Not implemented: the lexer has no `;`, and the tests and language sources
-  write several statements on a line without it. Declarations follow the
-  same rule, as in Swift: `construct Point { let x: Int;  let y: Int }`.
 - `derived` and `binding`, compiled to the accepted wire-scheduler rules.
 
 ### Language gaps
@@ -218,9 +212,17 @@ of a generic declaration would differ between its own run and its law runs.
 - A derived value may pass a state with `$` to a function that only reads
   it. One that passes its binding parameter on with `$` counts as writing it,
   whether or not the function it reaches writes: "'next' is derived; it
-  cannot write 'amount' by calling 'twice'". A binding member has no such
-  check: `derived d: Stepper(quantity: $count).bump()` is accepted.
+  cannot write 'amount' by calling 'twice'". A derived value gives no state
+  with `$` to a binding member at all, whether or not the value made writes
+  it: `derived d: Reader(source: $count).doubled` is refused too.
+- `;` separates statements or declarations on one line and is written
+  nowhere else: `{ return 0; }` and a `;` at a line's end are refused.
 - `$` to a macro's `binding` parameter is reported as not implemented.
+- A top-level block applying a macro other than `@main` is checked as the
+  entry block is (its `return` is an Int) and is never run. What such a
+  block is for is its macro's to say, and no macro but `@main` says yet;
+  `@test { }` is the expected next one. A block's statements are not
+  reflected: `#target` on a block gives `members` and `graph` only.
 - A value holding a binding follows a conservative rule: it is never
   returned from a function, never held by a state member or @many storage,
   and assigned only to a local of the assignment's own block. Returning one

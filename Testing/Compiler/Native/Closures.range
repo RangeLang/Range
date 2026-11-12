@@ -61,7 +61,7 @@ construct Box<T> {
     }
 }
 
-{
+@main {
     state xs: Array<Int>()
     xs.append(value: 3)
     xs.append(value: 8)

@@ -28,7 +28,7 @@ enum Either<L: @integer, R> {
     }
 }
 
-{
+@main {
     let ints: Box<Int>(a: 1, b: 2)
     switch { ints.total() != 3: return 1, default: {} }
     let small: Box<Int<bits: 8>>(a: 10, b: 20)

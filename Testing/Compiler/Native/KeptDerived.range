@@ -98,7 +98,7 @@ function both(binding cart: Cart, binding n: Int) {
     cart.other: 5
 }
 
-{
+@main {
     state cart: Cart()
     print(message: "\(cart.doubled) \(cart.doubled) first")
     cart.add()

@@ -9,7 +9,7 @@ construct Cart {
     function add() { count: count + 1 }
 }
 
-construct Point { let x: Int  let y: Int }
+construct Point { let x: Int;  let y: Int }
 
 construct Rect {
     state width: 2
@@ -41,7 +41,7 @@ function count(let xs: Array<Int>, let where: (Int) -> Bool): Int {
     return found
 }
 
-{
+@main {
     state cart: Cart()
     cart.add()
     cart.add()

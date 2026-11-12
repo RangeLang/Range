@@ -1,0 +1,13 @@
+// The program's entry: the top-level block applying @main runs at start, and
+// the program exits with the Int it returns, or 0 when it returns nothing.
+// A program has one; sources with none compile every function and run nothing.
+//
+//   @main {
+//       print(message: "ready")
+//   }
+//
+// @main targets Block, as any macro may: a top-level block is a declaration
+// with no name, and the macro applied to it says what it is for. A top-level
+// block applying no macro is refused.
+@builtin
+macro main(): Block

@@ -22,7 +22,7 @@ function sum(let xs: Array<Int>): Int {
     return total
 }
 
-{
+@main {
     let xs: make(n: 11)
     switch { sum(xs: xs) != 55: return 1, default: {} }
     state evens: 0

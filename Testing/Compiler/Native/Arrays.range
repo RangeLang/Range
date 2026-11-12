@@ -8,7 +8,7 @@ function total(let xs: Array<Int>): Int {
     return sum
 }
 
-{
+@main {
     state xs: Array<Int>()
     switch { !xs.isEmpty(): return 1, default: {} }
     state i: 1

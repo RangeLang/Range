@@ -9,7 +9,7 @@ construct RequiredUser {
     let user: User
 }
 
-{
+@main {
     let original: User()
     let user: original
     let required: RequiredUser(user: user)

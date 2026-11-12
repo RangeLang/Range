@@ -130,7 +130,7 @@ function partial(let xs: Array<Int>): Int {
     return sum
 }
 
-{
+@main {
     switch { forms(n: 0) != 100 | forms(n: 1) != 1 | forms(n: 2) != 22: return 1, default: {} }
     switch { forms(n: 3) != 0 | forms(n: 4) != 4 | forms(n: 5) != 0 | forms(n: 6) != 0: return 2, default: {} }
     state xs: Array<Int>()

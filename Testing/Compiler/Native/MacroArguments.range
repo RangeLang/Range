@@ -10,7 +10,7 @@ macro sized(let width: Int): Construct {
 }
 
 @sized(width: 2)
-construct Point { let x: Int  let y: Int }
+construct Point { let x: Int;  let y: Int }
 
 // Overloads are selected by name, target type, and labels.
 macro sized(let atLeast: Int): Construct {
@@ -22,7 +22,7 @@ macro sized(let atLeast: Int): Construct {
 }
 
 @sized(atLeast: 1)
-construct Line { let a: Int  let b: Int  let c: Int }
+construct Line { let a: Int;  let b: Int;  let c: Int }
 
 // An argument is any expression known at macro time, such as a call.
 function two(): Int { return 2 }
@@ -65,7 +65,7 @@ construct Bag { let tag: Int }
 @matching(left: Int<bits: 64, signed: true>, right: Int)
 construct Byte { let tag: Int }
 
-{
+@main {
     let point: Point(x: 10, y: 20)
     let line: Line(a: 1, b: 2, c: 3)
     let holder: Holder(tag: 1, inner: Box(value: 2))

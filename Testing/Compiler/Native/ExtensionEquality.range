@@ -22,7 +22,7 @@ extension Plain {}
 @equatable
 extension Written {}
 
-{
+@main {
     let half1: Fraction(numerator: 1, denominator: 2)
     let half2: Fraction(numerator: 2, denominator: 4)
     switch { half1 != half2 | half1 = Fraction(numerator: 1, denominator: 3): return 1, default: {} }

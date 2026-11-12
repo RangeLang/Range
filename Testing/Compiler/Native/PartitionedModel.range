@@ -5,7 +5,7 @@ macro fruit(): Construct {
     #graph { extension #target.name { function weight(): Int { return grams } } }
 }
 @fruit construct Apple { let grams: Int }
-@fruit construct Banana { let grams: Int  let peel: Array<Int> }
+@fruit construct Banana { let grams: Int;  let peel: Array<Int> }
 @fruit construct Cherry { let grams: Int }
 
 function code(let fruit: @fruit): Int {
@@ -36,7 +36,7 @@ function same(let fruits: Array<@fruit>, let model: Array<Int>): Bool {
     return true
 }
 
-{
+@main {
     state seed: 7
     state fruits: Array<@fruit>()
     state model: Array<Int>()

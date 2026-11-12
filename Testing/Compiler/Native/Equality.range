@@ -18,7 +18,7 @@ function classify(let t: Token): Int {
     default: return -1
     }
 }
-{
+@main {
     let a: Token.value(number: 7)
     switch { a != .value(number: 7): return 1, default: {} }
     switch { a = .value(number: 8): return 2, default: {} }

@@ -2,8 +2,8 @@
 // enum has a built-in structural `=`: a construct member by member, an enum
 // by case, then payload, recursively. A type that writes `=` compares with
 // it; @equatable checks a written `=`.
-construct Point { let x: Int  let y: Int }
-construct Segment { let from: Point  let to: Point }
+construct Point { let x: Int;  let y: Int }
+construct Segment { let from: Point;  let to: Point }
 enum Shape { case dot(Point), line(Segment), none }
 enum Tree { case leaf(Int), node(left: Tree, right: Tree) }
 construct Box<Value> { let value: Value }
@@ -28,7 +28,7 @@ construct Fraction {
 }
 
 // Default equality cascades into a field with its own `=`.
-construct Measure { let amount: Fraction  let unit: String }
+construct Measure { let amount: Fraction;  let unit: String }
 enum Reading { case exact(Fraction), unknown }
 
 // Every parity is equal to every other: the custom equality is used.
@@ -76,7 +76,7 @@ function half(let f: Fraction): Bool {
     }
 }
 
-{
+@main {
     let a: Point(x: 1, y: 2)
     switch { a != Point(x: 1, y: 2) | a = Point(x: 2, y: 1): return 1, default: {} }
     let s: Segment(from: a, to: Point(x: 3, y: 4))

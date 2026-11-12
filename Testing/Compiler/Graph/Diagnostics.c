@@ -31,8 +31,8 @@ static SourceReport collect(RangeArena *arena, const char *source, const char *d
 int main(void)
 {
     RangeArena arena;
-    const char *source = "construct Packet { let words: Array<Word> let label: Label } "
-        "function send(let input: Input): Output { let copy: input return copy }";
+    const char *source = "construct Packet { let words: Array<Word>; let label: Label }; "
+        "function send(let input: Input): Output { let copy: input; return copy }";
     SourceReport report = collect(&arena,source,NULL);
     assert(report.errors == 5);
     const char *missing[] = {"'Array'","'Word'","'Label'","'Input'","'Output'"};
@@ -43,35 +43,35 @@ int main(void)
     assert(!diagnostic(&report,"undeclared","'input'"));
     assert(!diagnostic(&report,"undeclared","'copy'"));
     rangeArenaDestroy(&arena);
-    report = collect(&arena,source,"construct Array<let Element: Word> {} construct Word {} "
-        "construct Label {} construct Input {} construct Output {}");
+    report = collect(&arena,source,"construct Array<let Element: Word> {}; construct Word {}; "
+        "construct Label {}; construct Input {}; construct Output {}");
     assert(!report.errors && !report.warnings);
     rangeArenaDestroy(&arena);
 
-    report = collect(&arena,"construct Number {} function f(let Bool: Number): Bool { return Bool }",NULL);
+    report = collect(&arena,"construct Number {}; function f(let Bool: Number): Bool { return Bool }",NULL);
     assert(report.errors == 1 && diagnostic(&report,"undeclared","'Bool'"));
     rangeArenaDestroy(&arena);
-    report = collect(&arena,"construct Kind {} function echo<let Element: Kind>(let value: Element): Element "
-        "{ let copy: value return copy }",NULL);
+    report = collect(&arena,"construct Kind {}; function echo<let Element: Kind>(let value: Element): Element "
+        "{ let copy: value; return copy }",NULL);
     assert(!report.errors);
     rangeArenaDestroy(&arena);
-    report = collect(&arena,"construct Box { let earlier: later let later: 1 }",NULL);
+    report = collect(&arena,"construct Box { let earlier: later; let later: 1 }",NULL);
     assert(!report.errors); /* dependency checking owns ordering; this name exists */
     rangeArenaDestroy(&arena);
 
     report = collect(&arena,"macro inspect(): Macro {}",NULL);
     assert(report.errors == 1 && diagnostic(&report,"undeclared","C graph shape but no Range declaration"));
     rangeArenaDestroy(&arena);
-    report = collect(&arena,"construct Box { let a: Missing let b: Missing }",NULL);
+    report = collect(&arena,"construct Box { let a: Missing; let b: Missing }",NULL);
     assert(report.errors == 1 && diagnostic(&report,"undeclared","'Missing'")->uses == 2);
     rangeArenaDestroy(&arena);
 
     // first and filter are Range functions on the reflection list's
     // collection; C builds that collection, and reports so.
-    source = "construct Construct {} macro inspect(): Construct { "
-        "let payload: #target.members.first(where: { member in member.name = \"payload\" }) switch { payload = .present: {}, payload = .absent: {} } }";
-    report = collect(&arena,source,"construct Bag { function filter(let named: Bag): Bag { return named } "
-        "function first(): Bag { return Bag } function isTarget(): Bag { return Bag } }");
+    source = "construct Construct {}; macro inspect(): Construct { "
+        "let payload: #target.members.first(where: { member in member.name = \"payload\" }); switch { payload = .present: {}, payload = .absent: {} } }";
+    report = collect(&arena,source,"construct Bag { function filter(let named: Bag): Bag { return named }; "
+        "function first(): Bag { return Bag }; function isTarget(): Bag { return Bag } }");
     assert(!report.errors);
     assert(diagnostic(&report,"C-implementation","'.members' is a reflection list: C builds"));
     assert(!diagnostic(&report,"C-implementation","'.first'"));
@@ -83,10 +83,10 @@ int main(void)
     assert(!report.errors && report.warnings == 1);
     assert(!diagnostic(&report,"C-implementation","hard-coded"));
     rangeArenaDestroy(&arena);
-    report = collect(&arena,"@builtin function diagnostic(let message: Text) "
-        "@builtin macro literal(let regex: Text): Macro "
+    report = collect(&arena,"@builtin function diagnostic(let message: Text); "
+        "@builtin macro literal(let regex: Text): Macro; "
         "@literal(regex: \"[0-9]+\") macro inspect(): Construct { diagnostic(message: \"a diagnostic\") }",
-        "construct Text {} construct Macro {} construct Construct {}");
+        "construct Text {}; construct Macro {}; construct Construct {}");
     // The literal rule's pattern is explicit primitive metadata; the message
     // diagnostic is called with is an ordinary argument, a C string literal.
     assert(!report.errors && report.warnings == 1);
@@ -96,7 +96,7 @@ int main(void)
     assert(diagnostic(&report,"not-implemented","no C primitive is implemented for builtin macro 'example'"));
     rangeArenaDestroy(&arena);
 
-    report = collect(&arena,"construct Packet {} function make() { let packet: Packet() }",NULL);
+    report = collect(&arena,"construct Packet {}; function make() { let packet: Packet() }",NULL);
     // Construction is typed, not reported as missing.
     assert(!diagnostic(&report,"not-implemented","construction"));
     rangeArenaDestroy(&arena);

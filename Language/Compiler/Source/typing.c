@@ -5445,6 +5445,8 @@ void typeCheck(Typer *typer)
             else if (item->kind == RangeNodeMain && !(item->found & RangeFlagTyped)) {
                 item->found |= RangeFlagTyped;
                 item->type = status;
+                if (!item->c || !item->c->itemCount)
+                    typeError(typer,item,"a top-level block is run by the macro applied to it; none is applied");
                 typer->output = status;
                 typeBlock(typer,&unit,item->a,NULL,status);
                 typer->output = NULL;

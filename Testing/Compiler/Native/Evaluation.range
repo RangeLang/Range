@@ -42,7 +42,7 @@ function early(let value: Int): Int {
     return 9
 }
 
-{
+@main {
     state original: 7
     let copied: original
     original: 8

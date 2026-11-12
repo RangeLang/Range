@@ -41,7 +41,7 @@ function both(let a: Bool, let b: Bool): Int {
     return result
 }
 
-{
+@main {
     switch { !horizontal(d: .east): return 1, default: {} }
     switch { horizontal(d: .south): return 2, default: {} }
     switch { score(d: .east) != 2: return 3, default: {} }

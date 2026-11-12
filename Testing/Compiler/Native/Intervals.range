@@ -17,7 +17,7 @@ construct Countdown {
     }
 }
 
-{
+@main {
     switch { sum(n: 10) != 45: return 1, default: {} }
 
     // An empty interval runs no iteration.

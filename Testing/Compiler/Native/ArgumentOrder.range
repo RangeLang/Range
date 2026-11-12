@@ -20,7 +20,7 @@ construct Cart {
 }
 function both(let a: String, let b: String): String { return a + "|" + b }
 function count(let xs: Array<Int>, let n: Int): Int { return xs.count * 10 + n }
-{
+@main {
     state cart: Cart()
     print(message: both(a: cart.name, b: cart.rename()))
     // A derived result read as an argument is the result at that point.

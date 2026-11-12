@@ -44,7 +44,8 @@ RangeNode *runMacroApplication(Resolver *vm, RangeNode *attribute)
     // @insertion the function C builds reflection lists with; applying any of
     // them has no compile-time effect.
     if (macroBuiltin(app->declaration,"many") || macroBuiltin(app->declaration,"optional")
-        || macroBuiltin(app->declaration,"interval") || roleMacro(app->declaration)) return emitted;
+        || macroBuiltin(app->declaration,"interval") || macroBuiltin(app->declaration,"main")
+        || roleMacro(app->declaration)) return emitted;
     // @narrows fills a generic at each call, which typing does; applying it
     // computes its argument and checks where it is written.
     if (macroBuiltin(app->declaration,"narrows")) {

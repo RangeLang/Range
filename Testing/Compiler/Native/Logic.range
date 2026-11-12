@@ -13,7 +13,7 @@ function touched(let count: Int, let result: Bool): Bool {
     return result
 }
 
-{
+@main {
     switch { !gate(ready: true, blocked: false, forced: false): return 1, default: {} }
     switch { gate(ready: true, blocked: true, forced: false): return 2, default: {} }
     switch { !gate(ready: false, blocked: true, forced: true): return 3, default: {} }

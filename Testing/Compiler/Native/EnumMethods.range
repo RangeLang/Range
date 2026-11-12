@@ -101,7 +101,7 @@ construct Walker {
     function current(): Direction { return facing }
 }
 
-{
+@main {
     let d: Direction.north
     switch { d.turned() != .east: return 1, default: {} }
     switch { d.opposite() != .south: return 2, default: {} }

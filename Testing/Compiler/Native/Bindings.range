@@ -10,7 +10,7 @@ construct Stepper {
     function bump() { quantity: quantity + 1 }
 }
 
-construct Cart { state count: 0  state names: Array<String>() }
+construct Cart { state count: 0;  state names: Array<String>() }
 
 construct Pair {
     binding value: Int
@@ -23,7 +23,7 @@ construct Pair {
 }
 
 // A narrow state is read and written at its own size.
-construct Small { binding cell: Int<bits: 8>  function down() { cell: cell - 50 } }
+construct Small { binding cell: Int<bits: 8>;  function down() { cell: cell - 50 } }
 
 // A binding to a value holding blocks writes it in place.
 construct Names {
@@ -36,14 +36,14 @@ construct Counter {
     state own: 0
     binding total: Int
     // Writing its own state changes the receiver, as passing it to a binding does.
-    function tick() { own: own + 1  total: total + 10 }
+    function tick() { own: own + 1;  total: total + 10 }
     function link() {
         let s: Stepper(quantity: $own)
         s.bump()
     }
 }
 
-{
+@main {
     state amount: 3
     let stepper: Stepper(quantity: $amount)
     stepper.bump()

@@ -97,7 +97,7 @@ function both(let a: Bool, let b: Bool): Int {
     }
 }
 
-{
+@main {
     switch {
         same(a: .on, b: .on) != 1 | same(a: .off, b: .off) != 1 | same(a: .on, b: .off) != 2 | same(a: .off, b: .on) != 3: return 1, default: {}
     }

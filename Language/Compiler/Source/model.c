@@ -143,6 +143,8 @@ static void appendGraphBlocks(RangeArena *arena, RangeNode *list, RangeNode *nod
 RangeGraphValue rangeGraphStoredField(RangeArena *arena, RangeNode *node, const char *name)
 {
     RangeGraphValue none = {0};
+    // A top-level block is a Block: its fields are its body's.
+    if (node->kind == RangeNodeMain && node->a) node = node->a;
     if (!strcmp(name,"body") && node->kind == RangeNodeMacro)
         return node->a ? (RangeGraphValue){.kind=RangeGraphNode,.node=node->a} : none;
     if (!strcmp(name,"parameters") && node->kind == RangeNodeMacro)

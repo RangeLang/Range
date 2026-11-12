@@ -40,7 +40,7 @@ function either(let a: Int?, let b: Int?): Int {
     // Both sides of `|` narrow a, so the body reads a's payload.
     switch { a = .present & b = .absent | a = .present & a > 10: return a, default: return -1 }
 }
-{
+@main {
     switch { twice(maybe: 21) != 42: return 1, default: {} }
     switch { twice(maybe: .absent) != 0: return 2, default: {} }
     switch { largest(a: 3, b: 9) != 9: return 3, default: {} }

@@ -50,7 +50,7 @@ function ranked(let v: Vector): Int {
 
 function width(let n: Int<bits: 8, signed: false>): Int<bits: 8, signed: false> { return n * 2 + 1 }
 
-{
+@main {
     let a: Vector(x: 1, y: 2)
     let b: Vector(x: 3, y: 4)
     switch { a + b != Vector(x: 4, y: 6): return 1, default: {} }

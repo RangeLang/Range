@@ -35,7 +35,7 @@ macro greets(): Construct {
 function greet<T: @greets>(let a: T): Int { return a.greeting().count }
 
 macro tagged(): Construct {}
-construct Point { let x: Int  let y: Int }
+construct Point { let x: Int;  let y: Int }
 @tagged extension Point {}
 
 function kept<T: @tagged & @equatable>(let value: T): T { return value }
@@ -47,7 +47,7 @@ construct Money {
 }
 @tagged extension Money {}
 
-{
+@main {
     switch { larger(a: 3, b: 7) != 7: return 1, default: {} }
     let small: Int<bits: 8>(5)
     switch { larger(a: small, b: 2) != 5: return 2, default: {} }

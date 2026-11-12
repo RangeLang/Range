@@ -16,7 +16,7 @@ construct Narrow {
     let sum: wide + 1
 }
 
-construct Inner { let n: Int  let twice: n * 2 }
+construct Inner { let n: Int;  let twice: n * 2 }
 
 construct Outer {
     let base: 3
@@ -28,7 +28,7 @@ construct Outer {
 
 enum Shape { case square(Frame), none }
 
-{
+@main {
     let square: Frame(width: 3)
     switch { square.height != 3 | square.area != 9 | square.label != "frame": return 1, default: {} }
     let tall: Frame(width: 2, height: 5)

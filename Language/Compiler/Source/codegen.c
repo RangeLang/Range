@@ -4146,8 +4146,8 @@ int emitNative(SourceReport *report, Typer *typer, const char *path, int asWritt
     RangeNode *entry = NULL;
     size_t entries = 0;
     for (size_t u = 0; u < report->count; ++u) for (size_t i = 0; i < report->units[u]->itemCount; ++i)
-        if (report->units[u]->items[i]->kind == RangeNodeMain) { entry = report->units[u]->items[i]; ++entries; }
-    if (entries > 1) { sourceDiagnostic(report,entry,0,"entry","the program has %zu entry blocks; it needs one",entries); return 0; }
+        if (report->units[u]->items[i]->kind == RangeNodeMain && appliesBuiltin(report->units[u]->items[i],"main")) { entry = report->units[u]->items[i]; ++entries; }
+    if (entries > 1) { sourceDiagnostic(report,entry,0,"entry","@main is applied to %zu blocks; a program has one",entries); return 0; }
     if (entry) nativeInstance(&native,entry,NULL,NULL);
     // Compiled as written, or without an entry block, every function is
     // compiled, reached or not; otherwise only what the entry block reaches.

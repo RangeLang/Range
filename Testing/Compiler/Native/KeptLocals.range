@@ -57,7 +57,7 @@ construct Stepper {
     function bump() { quantity: quantity + 1 }
 }
 
-{
+@main {
     state base: 1
     derived total: slow(n: base)
     // Reads a kept result; a write to base marks both.
@@ -115,7 +115,7 @@ construct Stepper {
         state step: round * 10
         derived stepped: slow(n: step)
         sum: sum + stepped + stepped
-        switch { round = 1: { round: round + 1  continue }, default: {} }
+        switch { round = 1: { round: round + 1;  continue }, default: {} }
         step: step + 1
         sum: sum + stepped
         round: round + 1

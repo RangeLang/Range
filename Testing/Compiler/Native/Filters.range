@@ -4,8 +4,8 @@
 macro fruit(): Construct {
     #graph { extension #target.name { function weight(): Int { return grams } } }
 }
-@fruit construct Apple { let grams: Int  let color: String }
-@fruit construct Banana { let grams: Int  let length: Int }
+@fruit construct Apple { let grams: Int;  let color: String }
+@fruit construct Banana { let grams: Int;  let length: Int }
 
 function colors(let apples: Array<Apple>): String {
     state joined: ""
@@ -20,7 +20,7 @@ function lengths(let names: Array<String>): Int {
 // A predicate passed on narrows nothing: the result keeps Element.
 function kept(let fruits: Array<@fruit>, let test: (@fruit) -> Bool): Array<@fruit> { return fruits.filter(where: test) }
 
-{
+@main {
     // The elements live in partitioned storage, one block per type.
     state fruits: Array<@fruit>()
     fruits.append(value: Apple(grams: 100, color: "red"))

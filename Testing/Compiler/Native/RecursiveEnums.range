@@ -49,7 +49,7 @@ function range(let n: Int): List {
     return list
 }
 
-{
+@main {
     state round: 0
     state checksum: 0
     while round < 50 {

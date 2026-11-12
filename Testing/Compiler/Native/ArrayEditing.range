@@ -22,7 +22,7 @@ function names(let fruits: Array<@fruit>): Int {
     return value
 }
 
-{
+@main {
     state xs: Array<Int>()
     for i in 1..<6 { xs.append(value: i) }
     let copy: xs

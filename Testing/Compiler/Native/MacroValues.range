@@ -53,7 +53,7 @@ function largest(let a: Apple, let b: Banana): @fruit {
     switch { a.grams > b.grams: return a, default: return b }
 }
 
-{
+@main {
     let apple: Apple(grams: 150, color: "red")
     let banana: Banana(grams: 120, length: 20)
     switch { total(a: apple, b: banana) != 270: return 1, default: {} }

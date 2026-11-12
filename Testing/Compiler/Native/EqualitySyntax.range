@@ -20,7 +20,7 @@ function level(let s: Shade): Int {
     let l: switch { s = .dark(let l): l, default: { return -1 } }
     return l
 }
-{
+@main {
     let a: 3
     let b: 3
     // Assignment and construction take a comparison as their value.

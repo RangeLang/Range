@@ -185,7 +185,7 @@ enum Direction {
     function northIsNorth(): Bool { return Direction.north = .north }
 }
 
-{
+@main {
     let phase: Phase.loaded(5)
     let busy: phase = .loading
     switch { busy: return 1, default: {} }

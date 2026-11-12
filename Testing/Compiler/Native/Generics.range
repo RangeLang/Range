@@ -1,7 +1,7 @@
 // Generic functions are specialized per instantiation, as constructs are.
 // Type arguments are inferred from the arguments, then from the expected
 // result, or written: first<Int>(xs: …).
-construct Point { let x: Int  let y: Int }
+construct Point { let x: Int;  let y: Int }
 enum Shade { case light, dark }
 
 function first<Element>(let xs: Array<Element>): Element? {
@@ -80,7 +80,7 @@ construct Grid<let width: Int> {
     function size(let rows: Int): Int { return width * rows }
 }
 
-{
+@main {
     state numbers: Array<Int>()
     numbers.append(value: 7)
     numbers.append(value: 8)

@@ -39,7 +39,7 @@ language = subprocess.run([compiler, 'Language/Functions', 'Language/Grammar', '
 active = language.stderr
 assert language.returncode == 0 and not language.stdout, language.stdout + active
 assert 'error[' not in active, active
-assert 'no entry block, so no executable was written' in active, active
+assert 'no block applies @main, so no executable was written' in active, active
 for provided in ('@many storage is a C heap block', "builtin function 'resize' is implemented in C",
                  "Int is a scalar in C, as wide as its generic 'bits' and signed as its generic 'signed' say",
                  "String holds UTF-8 bytes in C",
@@ -95,12 +95,12 @@ assert "C parser's signed 64-bit storage" in compile_sources(first, second)
 # Defining a previously missing type removes that error without inventing support.
 first.write_text('construct Holder { let item: NotDefined }\n')
 second.write_text('construct NotDefined {}\n')
-# With nothing missing and no entry block, the sources check cleanly and no
+# With nothing missing and no block applying @main, the sources check cleanly and no
 # executable is claimed.
 result = subprocess.run([compiler, str(first), str(second)], capture_output=True, text=True)
 assert result.returncode == 0 and not result.stdout, result.stdout + result.stderr
 assert "no declaration for 'NotDefined'" not in result.stderr, result.stderr
-assert 'no entry block, so no executable was written' in result.stderr, result.stderr
+assert 'no block applies @main, so no executable was written' in result.stderr, result.stderr
 
 # Normal compilation invokes the evaluator and reports independent macro failures.
 first.write_text('''macro first(): Construct { diagnostic(message: "first application failed") }

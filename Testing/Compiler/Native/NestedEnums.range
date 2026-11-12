@@ -120,7 +120,7 @@ function expressions(): Int {
     return 42
 }
 
-{
+@main {
     switch { lights() != 42: return 1, default: {} }
     switch { expressions() != 42: return 2, default: {} }
     return 42

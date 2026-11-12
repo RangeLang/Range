@@ -34,7 +34,7 @@ construct Box<T> {
     function put(@counted let count: Int, let value: T): Int { return count }
 }
 
-{
+@main {
     let box: Box<String>(held: "a")
     return keep(value: 20) + apply(body: { n in n * 2 }, at: 10) + box.put(count: 2, value: "b")
 }

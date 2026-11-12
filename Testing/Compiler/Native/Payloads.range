@@ -33,7 +33,7 @@ function make(let n: Int): Token {
     return .value(number: n)
 }
 
-{
+@main {
     let t: Token.value(number: 7)
     switch { weigh(t: t) != 7: return 1, default: {} }
     switch { weigh(t: .value(number: 700)) != 100: return 2, default: {} }

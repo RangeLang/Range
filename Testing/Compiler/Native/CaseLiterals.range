@@ -88,14 +88,14 @@ macro decided(): Construct {
     #graph {
         extension #target.name {
             function on(): Bool { return #on }
-            function off(): Bool { let value: #off return value }
+            function off(): Bool { let value: #off; return value }
             function tested(let b: Bool): Int { switch { b = true: return 7, b = false: return 8 } }
         }
     }
 }
 @decided construct Decision { let weight: Int }
 
-{
+@main {
     let c: true
     state s: false
     switch { bare(b: true) != 1 | bare(b: .false) != 2 | dotted(b: .true) != 1 | dotted(b: false) != 2: return 1, default: {} }

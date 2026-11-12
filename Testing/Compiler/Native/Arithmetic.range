@@ -29,7 +29,7 @@ function down(let a: Int<bits: 8, signed: false>): Int<bits: 8, signed: false> {
     return a - 1
 }
 
-{
+@main {
     switch { (square(x: 6) + sumTo(n: 4)) != 46: return 1, default: {} }
     switch { fib(n: 20) != 6765: return 2, default: {} }
     switch { check(n: 0): return 3, default: {} }

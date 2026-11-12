@@ -5,7 +5,7 @@ construct Holder { let value: Int<bits: 32>(value: 3) }
 
 function wide(let value: Int<bits: 64>): Int { return value }
 
-{
+@main {
     let box: Box()
     switch { box.value != 3: return 1, default: {} }
     let holder: Holder()

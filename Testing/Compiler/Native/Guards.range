@@ -58,7 +58,7 @@ function longest(let groups: Array<Array<Int>>): Int {
     return best
 }
 
-{
+@main {
     state xs: Array<Int>()
     switch { first(xs: xs) = .present: return 1, default: {} }
     xs.append(value: 1)

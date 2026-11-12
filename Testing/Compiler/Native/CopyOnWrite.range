@@ -26,7 +26,7 @@ function mutateCopy(let xs: Array<Int>): Int {
     return local.count
 }
 
-{
+@main {
     state a: filled(n: 3)
     state b: a
     b.append(value: 10)

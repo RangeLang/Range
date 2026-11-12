@@ -22,7 +22,7 @@ function kind(let s: String): Int {
     default: return -1
     }
 }
-{
+@main {
     let s: String("hi")
     print(message: "local: \(s)")
     let empty: String()

@@ -31,7 +31,7 @@ function length(let line: Line): Int {
     return (line.to.x - line.from.x) + (line.to.y - line.from.y) + line.narrow
 }
 
-{
+@main {
     state p: Point(x: 1, y: 2)
     p.shift(by: 10)
     switch { p.x != 11: return 1, default: {} }

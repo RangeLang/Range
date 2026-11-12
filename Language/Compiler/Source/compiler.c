@@ -171,7 +171,7 @@ int main(int argc, char **argv)
             status = 65;
         } else {
             if (written) fprintf(stderr,"wrote %s; %zu C implementation warnings\n",output,report.warnings);
-            else fprintf(stderr,"checked %zu sources; no entry block, so no executable was written; %zu C implementation warnings\n",unitCount,report.warnings);
+            else fprintf(stderr,"checked %zu sources; no block applies @main, so no executable was written; %zu C implementation warnings\n",unitCount,report.warnings);
             status = 0;
         }
         goto cleanup;

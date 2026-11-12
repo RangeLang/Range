@@ -78,7 +78,7 @@ function check(let tree: Tree, let label: String) {
     print(message: tree.branch.leaf.word)
 }
 
-{
+@main {
     state tree: Tree()
     print(message: "start top \(tree.top) sum \(tree.branch.sum) twice \(tree.branch.leaf.twice) spare \(tree.branch.spare.twice) all \(tree.all) kind \(tree.kind)")
     print(message: tree.branch.leaf.word)

@@ -14,8 +14,8 @@ typedef struct {
  * Only the language's own sources declare literal rules, so it is read from
  * a path inside Language. */
 static const char *const text =
-    "@builtin macro literal(let pattern: Text): Macro "
-    "@literal(pattern: \"\\\".*\\\"\") macro text(): Construct {} "
+    "@builtin macro literal(let pattern: Text): Macro; "
+    "@literal(pattern: \"\\\".*\\\"\") macro text(): Construct {}; "
     "@text construct Text { let value: \"\" }";
 
 /* The compiler's normal order: build the graph, apply macros, resolve names. */
@@ -51,8 +51,8 @@ static RangeNode *declaration(RangeNode *owner, const char *name)
     return NULL;
 }
 
-#define CORE "construct Construct {} construct Macro {} construct Truth {} " \
-    "@builtin function diagnostic(let message: Text) "
+#define CORE "construct Construct {}; construct Macro {}; construct Truth {}; " \
+    "@builtin function diagnostic(let message: Text); "
 
 int main(void)
 {
@@ -62,9 +62,9 @@ int main(void)
     compile(&c,CORE
         "macro collection(): Construct { "
         "#graph { extension #target.name { "
-        "state count: 0 state capacity: 0 state elements: Element "
-        "function isEmpty(): Truth { return count = 0 } } } } "
-        "@collection construct Array<Element> {} "
+        "state count: 0; state capacity: 0; state elements: Element; "
+        "function isEmpty(): Truth { return count = 0 } } } }; "
+        "@collection construct Array<Element> {}; "
         "extension Array { let written: capacity }");
     RangeNode *array = declaration(c.unit,"Array");
     assert(array && array->itemCount == 5);
@@ -80,9 +80,9 @@ int main(void)
 
     // Splices take literal values and field text; emitted declarations join the unit.
     compile(&c,CORE
-        "macro label(): Construct { let width: 8 "
-        "#graph { construct Label { let size: #width let owner: #target.name } } } "
-        "construct Owner {} @label construct Box {}");
+        "macro label(): Construct { let width: 8; "
+        "#graph { construct Label { let size: #width; let owner: #target.name } } }; "
+        "construct Owner {}; @label construct Box {}");
     RangeNode *label = declaration(c.unit,"Label");
     assert(label && label->emittedBy);
     RangeNode *size = declaration(label,"size");
@@ -95,9 +95,9 @@ int main(void)
 
     // Duplicates follow the ordinary per-scope rule, however they arrive.
     compile(&c,CORE
-        "macro greeter(): Construct { #graph { construct Hello {} } } "
-        "macro counted(): Construct { #graph { extension #target.name { let count: 0 } } } "
-        "@greeter construct A {} @greeter construct B {} "
+        "macro greeter(): Construct { #graph { construct Hello {} } }; "
+        "macro counted(): Construct { #graph { extension #target.name { let count: 0 } } }; "
+        "@greeter construct A {}; @greeter construct B {}; "
         "@counted construct Tally { let count: 1 }");
     assert(reported(&c,"duplicate","@greeter emits 'Hello', which is declared more than once in the program"));
     assert(reported(&c,"duplicate","@counted emits 'count', which is declared more than once in Tally"));
@@ -105,8 +105,8 @@ int main(void)
 
     // Emitted code may apply macros; they run in a later round.
     compile(&c,CORE
-        "macro mark(): Construct { #graph { extension #target.name { let marked: 1 } } } "
-        "macro build(): Construct { #graph { @mark construct Built {} } } "
+        "macro mark(): Construct { #graph { extension #target.name { let marked: 1 } } }; "
+        "macro build(): Construct { #graph { @mark construct Built {} } }; "
         "@build construct Seed {}");
     RangeNode *built = declaration(c.unit,"Built");
     assert(built && declaration(built,"marked"));
@@ -118,7 +118,7 @@ int main(void)
     assert(reported(&c,"resolution","extension of undeclared 'Missing'"));
     rangeArenaDestroy(&c.arena);
     compile(&c,CORE
-        "macro clash(): Construct { let name: 1 #graph { construct Clash { let value: #names } } } "
+        "macro clash(): Construct { let name: 1; #graph { construct Clash { let value: #names } } }; "
         "@clash construct Box {}");
     assert(reported(&c,"type","#names names no macro local declared before this #graph block"));
     assert(!declaration(c.unit,"Clash"));
@@ -126,8 +126,8 @@ int main(void)
     // A failed application emits nothing from its body. A shape-only block,
     // which splices only the target's shape, landed before the body ran.
     compile(&c,CORE
-        "macro partial(): Construct { let size: 1 #graph { construct Partial { let value: #size } } "
-        "#graph { construct Shaped { let owner: #target.name } } diagnostic(message: \"stop\") } "
+        "macro partial(): Construct { let size: 1; #graph { construct Partial { let value: #size } }; "
+        "#graph { construct Shaped { let owner: #target.name } }; diagnostic(message: \"stop\") }; "
         "@partial construct Box {}");
     assert(reported(&c,"macro-validation","stop") && !declaration(c.unit,"Partial"));
     RangeNode *shaped = declaration(c.unit,"Shaped");
@@ -136,17 +136,17 @@ int main(void)
 
     // Emission that keeps producing new applications is reported, not looped.
     compile(&c,CORE
-        "macro grow(): Construct { #graph { @grow construct Again {} } } "
+        "macro grow(): Construct { #graph { @grow construct Again {} } }; "
         "@grow construct Seed {}");
     assert(reported(&c,"macro-validation","macro emission did not settle after 16 rounds"));
     rangeArenaDestroy(&c.arena);
 
     // Slot primitives act on the construct's single @many member.
-#define MANY "@builtin macro many(): State construct State {} construct Int {} "
+#define MANY "@builtin macro many(): State; construct State {}; construct Int {}; "
     compile(&c,CORE MANY
-        "construct Store { @many state slots: Int @builtin function read(let at: Int): Int } "
-        "construct Twice { @many state a: Int @many state b: Int @builtin function write(let at: Int, let value: Int) } "
-        "construct Plain { @builtin function resize(let to: Int) } "
+        "construct Store { @many state slots: Int; @builtin function read(let at: Int): Int }; "
+        "construct Twice { @many state a: Int; @many state b: Int; @builtin function write(let at: Int, let value: Int) }; "
+        "construct Plain { @builtin function resize(let to: Int) }; "
         "@builtin function helper()");
     assert(!reported(&c,"macro-validation",""));
     // C provides @many storage and its slot builtins; both are reported as C-implemented.

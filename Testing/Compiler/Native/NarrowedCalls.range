@@ -6,8 +6,8 @@
 macro fruit(): Construct {
     #graph { extension #target.name { function weight(): Int { return grams } } }
 }
-@fruit construct Apple { let grams: Int  let color: String }
-@fruit construct Banana { let grams: Int  let length: Int }
+@fruit construct Apple { let grams: Int;  let color: String }
+@fruit construct Banana { let grams: Int;  let length: Int }
 
 function chosen<Kept>(let all: Array<@fruit>, @narrows(to: Kept) let where: (@fruit) -> Bool): Array<Kept> {
     state result: Array<Kept>()
@@ -36,7 +36,7 @@ function firstKept<Kept>(let all: Array<Int>, @narrows(to: Kept) let where: (Int
     return .absent
 }
 
-{
+@main {
     // Array<@fruit> keeps one block per type; the result keeps only Apples.
     state all: Array<@fruit>()
     all.append(value: Apple(grams: 100, color: "red"))
