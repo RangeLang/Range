@@ -1,0 +1,94 @@
+// A function's binding parameter reads and writes the state passed with $: a
+// state local, a state member path from a state, or another binding. The
+// function is given the state itself, so nothing is copied or promoted.
+function bump(binding value: Int) { value: value + 1 }
+// A binding passed on to another binding.
+function twice(binding value: Int) { bump(value: $value)  bump(value: $value) }
+function read(binding value: Int): Int { return value * 2 }
+function scale(binding value: Int, let by: Int): Int { value: value * by  return value }
+
+construct Cart { state count: 0  state names: Array<String>() }
+construct Point { state x: 0  state y: 0  function shift() { x: x + 1 } }
+
+// A binding to a value holding blocks writes it in place.
+function add(binding names: Array<String>, let name: String) { names.append(value: name) }
+function reset(binding cart: Cart) { cart: Cart() }
+// A member path through the binding, and a method that changes its receiver.
+function move(binding point: Point) { point.x: point.x + 10  point.shift() }
+// A narrow state is read and written at its own size.
+function narrow(binding cell: Int<bits: 8>) { cell: cell - 50 }
+function clear(binding value: Int?) { value: .absent }
+function swap<T>(binding a: T, binding b: T) { let held: a  a: b  b: held }
+
+// A function that takes a closure is compiled inline; its binding is the same cell.
+function each(binding total: Int, let times: Int, let step: (Int) -> Int) {
+    state index: 0
+    while index < times { total: total + step(index)  index: index + 1 }
+}
+
+construct Counter {
+    state own: 0
+    binding shared: Int
+    // Passing its own state changes the receiver; passing its binding does not.
+    function tick() { bump(value: $own)  bump(value: $shared) }
+}
+
+construct Account {
+    state total: 0
+    function take(binding from: Int) { total: total + from  from: 0 }
+}
+
+{
+    state amount: 3
+    bump(value: $amount)
+    print(message: "amount \(amount)")
+    twice(value: $amount)
+    print(message: "amount \(amount) read \(read(value: $amount)) scaled \(scale(value: $amount, by: 3))")
+
+    state cart: Cart()
+    bump(value: $cart.count)
+    add(names: $cart.names, name: "a")
+    add(names: $cart.names, name: "b")
+    print(message: "count \(cart.count) names \(cart.names.count)")
+    let kept: cart
+    reset(cart: $cart)
+    print(message: "count \(cart.count) names \(cart.names.count) kept \(kept.names.count)")
+
+    state point: Point()
+    move(point: $point)
+    print(message: "point \(point.x) \(point.y)")
+
+    state tiny: Int<bits: 8>(20)
+    narrow(cell: $tiny)
+    print(message: "tiny \(tiny)")
+
+    state maybe: Int?.present(1)
+    clear(value: $maybe)
+    switch { maybe = .absent: print(message: "cleared"), default: {} }
+
+    state left: 1
+    state right: 2
+    swap(a: $left, b: $right)
+    state first: "p"
+    state second: "q"
+    swap(a: $first, b: $second)
+    print(message: "swapped \(left) \(right) \(first + second)")
+
+    state sum: 0
+    each(total: $sum, times: 4) { i in i * 2 }
+    print(message: "sum \(sum)")
+
+    state counter: Counter(shared: $amount)
+    counter.tick()
+    print(message: "own \(counter.own) amount \(amount)")
+
+    state account: Account()
+    account.take(from: $amount)
+    print(message: "total \(account.total) amount \(amount)")
+
+    // A derived value may read through a binding parameter.
+    derived doubled: read(value: $sum)
+    sum: 5
+    print(message: "doubled \(doubled)")
+    return 42
+}

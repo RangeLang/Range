@@ -187,6 +187,12 @@ of a generic declaration would differ between its own run and its law runs.
 ## Implementation
 
 ### Next
+- Statements on one line are separated by `;` (accepted by George on
+  2026-11-10). `let held: a  a: b  b: held` is rejected; it is written
+  `let held: a;  a: b;  b: held`, and that is the only place `;` is used.
+  Not implemented: the lexer has no `;`, and the tests and language sources
+  write several statements on a line without it. Declarations follow the
+  same rule, as in Swift: `construct Point { let x: Int;  let y: Int }`.
 - `derived` and `binding`, compiled to the accepted wire-scheduler rules.
 
 ### Language gaps
@@ -207,12 +213,14 @@ of a generic declaration would differ between its own run and its law runs.
   specialized at …".
 - `state` as a run-time cell only; values known before run are not yet
   followed through writes.
-- `binding` in a block is rejected as not implemented; a binding is a
-  construct member.
 - Passing a state to a binding is not run at macro time: "passing a state to
   a binding is not run at macro time".
-- `$` to a function's `binding` parameter is reported as not implemented;
-  such a parameter is otherwise read as a let.
+- A derived value may pass a state with `$` to a function that only reads
+  it. One that passes its binding parameter on with `$` counts as writing it,
+  whether or not the function it reaches writes: "'next' is derived; it
+  cannot write 'amount' by calling 'twice'". A binding member has no such
+  check: `derived d: Stepper(quantity: $count).bump()` is accepted.
+- `$` to a macro's `binding` parameter is reported as not implemented.
 - A value holding a binding follows a conservative rule: it is never
   returned from a function, never held by a state member or @many storage,
   and assigned only to a local of the assignment's own block. Returning one
@@ -295,8 +303,28 @@ of a generic declaration would differ between its own run and its law runs.
   result each time. The cost is unmeasured. A chain of `+ - *` needs one check
   at its end, since NaN and infinity never turn back into a finite value through
   those; `/` needs its own.
-- A derived value is computed again on every read; caching it until one of
-  its inputs changes is an optimization still to do.
+- A derived value whose expression calls a function keeps its result
+  beside a mark that a write to a state it reads clears: a member in the
+  value, a local in the frame. What is left:
+  - Which are kept is a policy C holds: "calls a function". One made of
+    operators, member reads and constructions is computed on each read.
+  - A local is kept only when it reads the body's own lets, states, derived
+    values and value parameters. One that reads the receiver's members or a
+    binding parameter, or calls a closure parameter, is computed on each
+    read.
+  - Neither is kept when it reads a binding, @many storage, a value
+    holding a binding, or a state given with `$` to a binding member: a
+    write through a stored binding is not followed to what reads the state.
+    Keeping these needs the binding to carry where its state is derived
+    from, which waits on lifetimes for values holding bindings.
+  - A write marks every kept result that reads the state written, whichever
+    field of it changed, and a result computed again to an equal value
+    still leaves the results that read it marked.
+  - A result read on a `let` parameter is kept in the function's copy, not
+    in the caller's value.
+  - `--check-derived` computes every kept result again where it is read and
+    traps on one out of date. No test makes it trap, since no write is known
+    to go unmarked; it was seen to trap with the marks disabled by hand.
 
 ### Tooling and site
 - The Website's Range samples are still written in the earlier

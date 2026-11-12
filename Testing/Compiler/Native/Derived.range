@@ -1,7 +1,8 @@
-// A derived value is computed from others on every read, in the scope it is
-// declared in: a member from the instance's current members, a local from
-// the values before it. It takes no storage and is never supplied or
-// assigned; nothing is cached.
+// A derived value is computed from others, in the scope it is declared in:
+// a member from the instance's current members, a local from the values
+// before it. It is never supplied or assigned. A read gives the value its
+// expression has now; KeptDerived.range covers the members that keep a
+// result between writes.
 construct Cart {
     state count: 0
     derived double: count * 2

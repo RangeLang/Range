@@ -37,8 +37,15 @@
 typedef struct { size_t at; uint32_t base; } NativeJump;
 /* An alias slot names another binding's storage; it does not own the value.
  * A packed one is a member inside an aggregate, a scalar at its own size. A
- * known one names its value, and has no storage (offset 0). */
-typedef struct { RangeNode *declaration; int32_t offset; RangeNode *type; int alias, packed; RangeValue *known; } NativeSlot;
+ * known one names its value, and has no storage (offset 0). A through one is
+ * a binding parameter: it holds the address of the state passed with $, the
+ * place it reads and writes, a value of its type at its own size. */
+typedef struct {
+    RangeNode *declaration; int32_t offset; RangeNode *type; int alias, packed; RangeValue *known; int through;
+    /* A local derived value that keeps its result: the slot holds the result, mark is the frame slot of
+     * its mark, 1 while the result is current, and reads are the locals a write to which clears it. */
+    int32_t mark; RangeNode **reads; size_t readCount;
+} NativeSlot;
 typedef struct { size_t at; RangeNode *function, *key, *self; } NativeCall;
 typedef struct { size_t at; uint32_t branch; const char *message; } NativeTrap;
 typedef struct { RangeNode *function, *key, *self; size_t offset; int compiled; } NativeInstance;
@@ -79,7 +86,7 @@ typedef struct NativeContext {
  * to is compiled inline: the closure, the context it was written in, and the
  * slots and closures visible there. */
 typedef struct {
-    RangeNode *parameter, *closure;
+    RangeNode *parameter, *closure, *site; /* site: the call the closure was written at */
     NativeContext *context;
     size_t slots, closures;
 } NativeClosure;
@@ -108,6 +115,8 @@ typedef struct Native {
     RangeMachine machine;
     int failed;
     int asWritten; /* every expression compiled as written: nothing is filled before run */
+    int checking;  /* every kept derived result is computed again where it is read, and compared */
+    int marking;   /* the address being computed is of a place just written: what reads it is out of date */
     NativeFold *folds; size_t foldCount, foldCapacity, serial, serials;
     /* The function being compiled, and the key its findings are read under. */
     RangeNode *owner, *self, *output, *function, *key;
@@ -229,6 +238,17 @@ static int32_t nativeNewSlot(Native *native, RangeNode *declaration, RangeNode *
     NativeSlot slot = {.declaration=declaration,.offset=offset,.type=type};
     NATIVE_PUSH(native->slots,native->slotCount,native->slotCapacity,slot);
     return offset;
+}
+
+static void nativeStore(Native *, int, int32_t);
+/* A binding parameter's slot: the address in `reg` of the state passed with
+ * $, which the body reads and writes through. It owns nothing. */
+static void nativeBindingSlot(Native *native, RangeNode *parameter, RangeNode *type, int reg)
+{
+    int32_t offset = nativeReserve(native,8,8);
+    nativeStore(native,reg,offset);
+    NativeSlot slot = {.declaration=parameter,.offset=offset,.type=type,.alias=1,.through=1};
+    NATIVE_PUSH(native->slots,native->slotCount,native->slotCapacity,slot);
 }
 
 /* rd = rn + offset (offset may exceed 12 bits). */
@@ -454,7 +474,7 @@ static int nativeImage(NativeImage *image, const RangeValue *value, RangeNode *t
     }
     if (value->kind != ValueInstance || !type->memberOffsets || value->count != declaration->itemCount) return 0;
     for (size_t i = 0; i < value->count; ++i) {
-        if (type->memberOffsets[i] == SIZE_MAX) continue;
+        if (type->memberOffsets[i] == SIZE_MAX || declaration->items[i]->kind == RangeNodeDerived) continue; /* a kept result starts out of date */
         RangeNode *member = declaration->items[i], *element = member->flags & RangeFlagMany ? manyElement(image->typer,type,member) : NULL;
         // Partitioned storage is built by the code that fills it.
         if (element && value->values[i].count && (macroTimeType(image->typer,element) || macroUnion(element)
@@ -849,7 +869,7 @@ static RangeNode *nativeConstruct(Native *native, RangeNode *at, RangeNode *type
     for (size_t i = 0; i < declaration->itemCount; ++i) {
         RangeNode *member = declaration->items[i];
         size_t offset = type->memberOffsets ? type->memberOffsets[i] : SIZE_MAX;
-        if (offset == SIZE_MAX || (member->flags & RangeFlagMany)) continue;
+        if (offset == SIZE_MAX || (member->flags & RangeFlagMany) || member->kind == RangeNodeDerived) continue;
         if (previous != SIZE_MAX && declaration->items[previous]->kind != RangeNodeBinding) {
             // The member stored before this one is initialized now; a binding
             // before it is read through the value being built.
@@ -886,6 +906,14 @@ static RangeNode *nativeConstruct(Native *native, RangeNode *at, RangeNode *type
         else { nativeAddOffset(native,1,1,offset); nativeCopyValue(native,1,0,memberType,!moved); }
     }
     native->slotCount = aliases;
+    // A default may have read a derived member before the members after it
+    // were set: no result is kept from construction.
+    for (size_t i = 0; type->memberFeeds && i < declaration->itemCount; ++i) {
+        if (declaration->items[i]->kind != RangeNodeDerived || type->memberOffsets[i] == SIZE_MAX) continue;
+        nativeFrameAddress(native,9,destination);
+        nativeAddOffset(native,9,9,type->memberOffsets[i] + type->memberTypes[i]->size);
+        nativeEmit(native,armStoreSized(1,31,9,0));
+    }
     if (temporary) nativeTrackTemp(native,destination,type);
     else native->resultTemp = -1;
     nativeFrameAddress(native,0,destination);
@@ -2063,6 +2091,7 @@ static void nativeEqualBody(Native *native, RangeNode *type)
     if (!type->variantTag) {
         for (size_t i = 0; i < declaration->itemCount; ++i) {
             if (!type->memberOffsets || type->memberOffsets[i] == SIZE_MAX) continue;
+            if (declaration->items[i]->kind == RangeNodeDerived) continue; /* a kept result is not part of the value */
             if (declaration->items[i]->flags & RangeFlagMany) { nativeMissing(native,declaration->items[i],"'=' cannot compare @many storage"); continue; }
             for (int side = 0; side < 2; ++side) {
                 nativeLoad(native,side,side ? -16 : -8);
@@ -2448,7 +2477,7 @@ static RangeNode *nativeInline(Native *native, RangeNode *call, RangeNode *targe
     for (size_t i = 0; i < call->itemCount && i < target->itemCount; ++i) {
         RangeNode *parameter = target->items[i], *value = call->items[i]->a;
         if (parameter->flags & RangeFlagFunction) {
-            NativeClosure bound = {.parameter=parameter,.closure=value,.context=&caller,.slots=slots,.closures=closures};
+            NativeClosure bound = {.parameter=parameter,.closure=value,.site=call,.context=&caller,.slots=slots,.closures=closures};
             if (value->kind != RangeNodeClosure) {
                 NativeClosure *passed = value->kind == RangeNodeName ? nativeClosureOf(native,found(native->key,value)->resolvedDeclaration) : NULL;
                 if (!passed) { nativeMissing(native,value,"no closure is bound to '%s' here",value->name ? value->name : "this argument"); return NULL; }
@@ -2461,6 +2490,13 @@ static RangeNode *nativeInline(Native *native, RangeNode *call, RangeNode *targe
         RangeNode *type = found(key,parameter)->type;
         int kind = nativeKind(native,type,parameter);
         if (kind == NativeNone) return NULL;
+        if (parameter->flags & RangeFlagBinding) {
+            // `$amount`: the address of the state's cell, which the body reads and writes.
+            int frameSlot = 0;
+            if (value->kind != RangeNodeBindingArgument || !nativeAddress(native,value->a,&frameSlot)) return NULL;
+            nativeBindingSlot(native,parameter,type,0);
+            continue;
+        }
         // A known argument is known in the body inlined here.
         RangeValue known;
         int argument = nativeKnown(native,value,&known);
@@ -2478,6 +2514,10 @@ static RangeNode *nativeInline(Native *native, RangeNode *call, RangeNode *targe
     native->closureCount = closures;
     return result;
 }
+
+static void nativeMark(Native *, RangeNode *, int);
+static void nativeMarkCall(Native *, RangeNode *, int);
+static void nativeKeepLocal(Native *, RangeNode *);
 
 /* `where(element)`: the closure the parameter holds, inline, where it was
  * written. Its arguments are evaluated here first. */
@@ -2511,6 +2551,12 @@ static RangeNode *nativeCallClosure(Native *native, RangeNode *call, RangeNode *
         NATIVE_PUSH(native->slots,native->slotCount,native->slotCapacity,slot);
         nativeKnownStorage(native,literal->items[i],&known[i]);
     }
+    // The call the closure was written at is still running, and may have
+    // written its receiver or a state it was given with $: what the
+    // closure reads of them is marked before it runs, as it is after the call.
+    NativeContext running = nativeUse(native,*closure.context);
+    nativeMarkCall(native,closure.site,0);
+    nativeUse(native,running);
     RangeNode *type = found(closure.context->key,literal)->type;
     RangeNode *output = type ? type->a : NULL;
     RangeNode *result = nativeRegion(native,call,NULL,output,closure.context,literal->a,
@@ -2539,7 +2585,7 @@ static void nativeEffect(Native *native, RangeNode *call, RangeNode *function)
     }
 }
 
-static RangeNode *nativeCall(Native *native, RangeNode *call)
+static RangeNode *nativeCallOf(Native *native, RangeNode *call)
 {
     RangeNode *callee = call->a;
     RangeFacts *facts = callee ? found(native->key,callee) : NULL;
@@ -2595,7 +2641,14 @@ static RangeNode *nativeCall(Native *native, RangeNode *call)
     size_t registers = call->itemCount + (size_t)hasSelf;
     if (registers > 8) { nativeMissing(native,call,"calls with more than 8 arguments are not implemented"); return NULL; }
     for (size_t i = 0; i < call->itemCount; ++i) {
-        if (!nativeExpression(native,call->items[i]->a)) return NULL;
+        RangeNode *value = call->items[i]->a;
+        if (i < target->itemCount && (target->items[i]->flags & RangeFlagBinding)) {
+            // `$amount`: the address of the state's cell is the argument.
+            int frameSlot = 0;
+            if (value->kind != RangeNodeBindingArgument || !nativeAddress(native,value->a,&frameSlot)) return NULL;
+        } else {
+            if (!nativeExpression(native,value)) return NULL;
+        }
         nativeEmit(native,armPush(0));
     }
     RangeNode *output = found(key,target)->type;
@@ -2610,16 +2663,107 @@ static RangeNode *nativeCall(Native *native, RangeNode *call)
     return output;
 }
 
-/* A derived value, computed where it is read from its expression: a
- * member's on its receiver, whose address is in x0 when `receiver` is its
- * type, else the running method's; a local's in the running body. Its value
- * is left as an expression's: a scalar in x0, or an aggregate's address. */
+/* A call, then what it wrote: a method that changes its receiver wrote the
+ * receiver, and a function that writes its binding parameter wrote the state
+ * passed with $, so the kept derived members that read them are out of date.
+ * The callee marks what the types it writes in derive; the caller, here,
+ * what holds the place. */
+static void nativeMarkCall(Native *native, RangeNode *call, int keep)
+{
+    RangeNode *callee = call->a;
+    RangeFacts *facts = callee ? found(native->key,callee) : NULL;
+    RangeNode *target = facts ? facts->resolvedDeclaration : NULL;
+    if (!target || target->kind != RangeNodeFunction) return;
+    if (callee->kind == RangeNodeMemberAccess && changesReceiver(native->typer,target,facts->specialization)) nativeMark(native,callee->a,keep);
+    for (size_t i = 0; i < call->itemCount && i < target->itemCount; ++i) {
+        RangeNode *value = call->items[i]->a;
+        if (value && value->kind == RangeNodeBindingArgument && changesBinding(native->typer,target,facts->specialization,target->items[i]))
+            nativeMark(native,value->a,keep);
+    }
+}
+
+static RangeNode *nativeCall(Native *native, RangeNode *call)
+{
+    RangeNode *result = nativeCallOf(native,call);
+    nativeMarkCall(native,call,1);
+    return result;
+}
+
+/* A derived value computed from its expression: a member's on the receiver
+ * `context` holds, a construction as a member's default is built. */
+static RangeNode *nativeDerivedValue(Native *native, RangeNode *at, RangeNode *derived, NativeContext context)
+{
+    RangeNode *value = declarationValue(context.key,derived), *type = found(context.key,derived)->type;
+    if (value != derived) return nativeRegion(native,at,NULL,type,&context,NULL,value,native->slotCount);
+    // `derived corner: Point(x: width)` constructs, as a member's default does.
+    NativeContext caller = nativeUse(native,context);
+    size_t serial = native->serial;
+    native->serial = ++native->serials;
+    RangeNode *built = nativeConstruct(native,derived,type,derived->items,derived->itemCount,0);
+    native->serial = serial;
+    nativeUse(native,caller);
+    return built;
+}
+
+/* A derived value where it is read: a member's on its receiver, whose
+ * address is in x0 when `receiver` is its type, else the running method's;
+ * a local's in the running body. Its value is left as an expression's: a
+ * scalar in x0, or an aggregate's address.
+ *
+ * A member that keeps its result (see the typer) holds it in the receiver,
+ * followed by a mark: 1 while the result is current. A read computes the
+ * result only when the mark is 0, then keeps it and sets the mark; a write
+ * to a state the member reads clears the mark where the write is compiled.
+ * Compiled with --check-derived, every read computes the result, and a
+ * kept one that differs from it traps. */
 static RangeNode *nativeDerived(Native *native, RangeNode *at, RangeNode *derived, RangeNode *receiver)
 {
     if (!derived->owner) {
         RangeNode *value = declarationValue(native->key,derived), *type = found(native->key,derived)->type;
-        if (value == derived) return nativeConstruct(native,derived,type,derived->items,derived->itemCount,0);
-        return nativeExpression(native,value);
+        NativeSlot *slot = nativeSlotOf(native,derived);
+        int32_t result = slot ? slot->offset : 0, mark = slot ? slot->mark : 0;
+        size_t current = 0, temps = native->tempCount;
+        // A local that keeps its result holds it and its mark in the frame.
+        if (mark && !native->checking) {
+            nativeLoad(native,10,mark);
+            current = nativeEmit(native,armCbnz(10,0));
+        }
+        RangeNode *built = value == derived ? nativeConstruct(native,derived,type,derived->items,derived->itemCount,0) : nativeExpression(native,value);
+        if (!mark || !built) return built;
+        int scalar = nativeKind(native,type,at) == NativeScalar;
+        if (native->checking && compares(native->typer,type)) {
+            long computed = native->resultTemp;
+            nativeEmit(native,armPush(0));
+            nativeLoad(native,10,mark);
+            size_t stale = nativeEmit(native,armCbz(10,0));
+            if (scalar) nativeLoad(native,1,result);
+            else nativeFrameAddress(native,1,result);
+            nativeEquals(native,type);
+            nativeTrap(native,armCbz(0,0),at,"the result '%s' keeps is out of date: a write to what it reads did not mark it",derived->name);
+            nativeBranchHere(native,stale,armCbz(10,0));
+            nativeEmit(native,armPop(0));
+            native->resultTemp = computed;
+        }
+        if (scalar) nativeStore(native,0,result);
+        else {
+            int moved = nativeTakeTemp(native);
+            if (nativeSharesSlots(type)) {
+                nativeEmit(native,armPush(0));
+                nativeFrameAddress(native,0,result);
+                nativeRelease(native,type);
+                nativeEmit(native,armPop(0));
+            }
+            nativeFrameAddress(native,1,result);
+            nativeCopyValue(native,1,0,type,!moved);
+        }
+        nativeReleaseTemps(native,temps);
+        nativeConstant(native,10,1);
+        nativeStore(native,10,mark);
+        if (current) nativeBranchHere(native,current,armCbnz(10,0));
+        if (scalar) nativeLoad(native,0,result);
+        else nativeFrameAddress(native,0,result);
+        native->resultTemp = -1;
+        return type;
     }
     size_t depth = 0;
     for (NativeRegion *region = native->region; region; region = region->outer) ++depth;
@@ -2633,16 +2777,80 @@ static RangeNode *nativeDerived(Native *native, RangeNode *at, RangeNode *derive
         context.selfSlot = native->selfSlot;
     } else { nativeMissing(native,at,"'%s' is read without an instance to compute it on",derived->name); return NULL; }
     context.key = keyOf(derived->owner,context.self);
-    RangeNode *value = declarationValue(context.key,derived), *type = found(context.key,derived)->type;
-    if (value != derived) return nativeRegion(native,at,NULL,type,&context,NULL,value,native->slotCount);
-    // `derived corner: Point(x: width)` constructs, as a member's default does.
-    NativeContext caller = nativeUse(native,context);
-    size_t serial = native->serial;
-    native->serial = ++native->serials;
-    RangeNode *built = nativeConstruct(native,derived,type,derived->items,derived->itemCount,0);
-    native->serial = serial;
-    nativeUse(native,caller);
-    return built;
+    RangeNode *self = context.self;
+    size_t index = self && self->resolvedDeclaration == derived->owner ? nativeMemberIndex(derived->owner,derived) : SIZE_MAX;
+    if (index == SIZE_MAX || !self->memberOffsets || self->memberOffsets[index] == SIZE_MAX)
+        return nativeDerivedValue(native,at,derived,context);
+    RangeNode *type = self->memberTypes[index];
+    size_t offset = self->memberOffsets[index], mark = offset + type->size, current = 0;
+    int scalar = nativeKind(native,type,at) == NativeScalar;
+    if (!native->checking) {
+        nativeLoad(native,9,context.selfSlot);
+        nativeAddOffset(native,9,9,mark);
+        nativeEmit(native,armLoadSized(1,0,10,9,0));
+        current = nativeEmit(native,armCbnz(10,0));
+    }
+    size_t temps = native->tempCount;
+    if (!nativeDerivedValue(native,at,derived,context)) return NULL;
+    if (native->checking && compares(native->typer,type)) {
+        // The result just computed against the one kept, when the mark says it is current.
+        long result = native->resultTemp;
+        nativeEmit(native,armPush(0));
+        nativeLoad(native,9,context.selfSlot);
+        nativeAddOffset(native,9,9,mark);
+        nativeEmit(native,armLoadSized(1,0,10,9,0));
+        size_t stale = nativeEmit(native,armCbz(10,0));
+        nativeLoad(native,1,context.selfSlot);
+        if (scalar) nativeLoadScalar(native,1,1,offset,type);
+        else nativeAddOffset(native,1,1,offset);
+        nativeEquals(native,type);
+        nativeTrap(native,armCbz(0,0),at,"the result '%s' keeps is out of date: a write to what it reads did not mark it",derived->name);
+        nativeBranchHere(native,stale,armCbz(10,0));
+        nativeEmit(native,armPop(0));
+        native->resultTemp = result;
+    }
+    if (scalar) {
+        nativeLoad(native,1,context.selfSlot);
+        nativeStoreScalar(native,0,1,offset,type);
+    } else {
+        // The result kept before ends; the new one moves in, or is copied.
+        int moved = nativeTakeTemp(native);
+        if (nativeSharesSlots(type)) {
+            nativeEmit(native,armPush(0));
+            nativeLoad(native,0,context.selfSlot);
+            nativeAddOffset(native,0,0,offset);
+            nativeRelease(native,type);
+            nativeEmit(native,armPop(0));
+        }
+        nativeLoad(native,1,context.selfSlot);
+        nativeAddOffset(native,1,1,offset);
+        nativeCopyValue(native,1,0,type,!moved);
+    }
+    nativeReleaseTemps(native,temps);
+    nativeLoad(native,9,context.selfSlot);
+    nativeAddOffset(native,9,9,mark);
+    nativeConstant(native,10,1);
+    nativeEmit(native,armStoreSized(1,10,9,0));
+    if (current) nativeBranchHere(native,current,armCbnz(10,0));
+    nativeLoad(native,0,context.selfSlot);
+    if (scalar) nativeLoadScalar(native,0,0,offset,type);
+    else nativeAddOffset(native,0,0,offset);
+    native->resultTemp = -1;
+    return type;
+}
+
+/* x0 holds the address of a value of `type` whose `member` is written: the
+ * derived members of the value that keep a result read from it are out of date. */
+static void nativeMarkMember(Native *native, RangeNode *type, RangeNode *member)
+{
+    if (!type || !type->memberFeeds || !member || !(member->found & RangeFlagFeeds)) return;
+    RangeNode *declaration = type->resolvedDeclaration;
+    size_t count = declaration->itemCount, index = nativeMemberIndex(declaration,member);
+    for (size_t i = 0; index != SIZE_MAX && i < count; ++i) {
+        if (!type->memberFeeds[i * count + index] || type->memberOffsets[i] == SIZE_MAX) continue;
+        nativeAddOffset(native,9,0,type->memberOffsets[i] + type->memberTypes[i]->size);
+        nativeEmit(native,armStoreSized(1,31,9,0));
+    }
 }
 
 /* A binding member at x0 holds its owner's cell's address: the place it
@@ -2671,6 +2879,9 @@ static RangeNode *nativeDerivedPlace(Native *native, RangeNode *at, RangeNode *t
 static RangeNode *nativePlainAddress(Native *native, RangeNode *expr, int *frameSlot)
 {
     *frameSlot = 0;
+    // Marking follows the path of the place written, and nothing computed along it.
+    int marking = native->marking;
+    native->marking = 0;
     // A form that runs as what typing lowered it to is no place: it is materialized below.
     RangeFacts *facts = found(native->key,expr);
     RangeNodeKind kind = facts->lowered ? facts->lowered->kind : expr->kind;
@@ -2684,6 +2895,11 @@ static RangeNode *nativePlainAddress(Native *native, RangeNode *expr, int *frame
             return native->self;
         }
         NativeSlot *slot = nativeSlotOf(native,declaration);
+        if (slot && slot->through) {
+            // A binding parameter: the cell of the state it was passed.
+            nativeLoad(native,0,slot->offset);
+            return slot->type;
+        }
         if (slot && !slot->offset) {
             // A known value, filled in where its address is needed.
             nativeKnownValue(native,slot->known,slot->type,expr);
@@ -2702,6 +2918,7 @@ static RangeNode *nativePlainAddress(Native *native, RangeNode *expr, int *frame
         size_t index = native->owner && native->owner->kind == RangeNodeConstruct ? nativeMemberIndex(native->owner,declaration) : SIZE_MAX;
         if (index != SIZE_MAX && native->self->memberOffsets && native->self->memberOffsets[index] != SIZE_MAX) {
             nativeLoad(native,0,native->selfSlot);
+            if (marking) nativeMarkMember(native,native->self,declaration);
             nativeAddOffset(native,0,0,native->self->memberOffsets[index]);
             if (declaration->kind == RangeNodeBinding) return nativeThroughBinding(native,native->self,declaration);
             return native->self->memberTypes[index];
@@ -2716,7 +2933,9 @@ static RangeNode *nativePlainAddress(Native *native, RangeNode *expr, int *frame
     RangeNode *member = facts->resolvedDeclaration;
     if (kind == RangeNodeMemberAccess && !(member && member->kind == RangeNodeEnumCase)) {
         int innerSlot = 0;
+        native->marking = marking;
         RangeNode *receiver = nativeAddress(native,expr->a,&innerSlot);
+        native->marking = 0;
         if (!receiver) return NULL;
         if (member && member->kind == RangeNodeDerived) return nativeDerivedPlace(native,expr,nativeDerived(native,expr,member,receiver),frameSlot);
         if (bytesType(receiver) && member && builtinMember(member) && same(member->name,"count")) {
@@ -2729,6 +2948,7 @@ static RangeNode *nativePlainAddress(Native *native, RangeNode *expr, int *frame
             nativeMissing(native,expr,"native access to member '%s' is not implemented",expr->name);
             return NULL;
         }
+        if (marking) nativeMarkMember(native,receiver,member);
         nativeAddOffset(native,0,0,receiver->memberOffsets[index]);
         if (member->kind == RangeNodeBinding) return nativeThroughBinding(native,receiver,member);
         return receiver->memberTypes[index];
@@ -2763,6 +2983,36 @@ static RangeNode *nativeAddress(Native *native, RangeNode *expr, int *frameSlot)
         nativeEmit(native,armAddImm(0,0,16));
     }
     return optional->memberTypes[field];
+}
+
+/* The place `place` names was just written: each value along its path marks
+ * the results it keeps that read the member written in it. A path is names
+ * and members, so finding its addresses again runs nothing. With `keep`,
+ * x0 is left as it was. */
+static void nativeMark(Native *native, RangeNode *place, int keep)
+{
+    int feeds = 0;
+    RangeNode *step = place;
+    for (; step && step->kind == RangeNodeMemberAccess; step = step->a) {
+        RangeNode *member = found(native->key,step)->resolvedDeclaration;
+        feeds |= member && (member->found & RangeFlagFeeds);
+    }
+    if (!step || step->kind != RangeNodeName) return;
+    RangeNode *root = found(native->key,step)->resolvedDeclaration;
+    // The local derived values that keep a result read from the local written.
+    for (size_t i = 0; root && i < native->slotCount; ++i)
+        for (size_t r = 0; native->slots[i].mark && r < native->slots[i].readCount; ++r)
+            if (native->slots[i].reads[r] == root) { nativeStore(native,31,native->slots[i].mark); break; }
+    feeds |= root && (root->found & RangeFlagFeeds);
+    if (!feeds) return;
+    long result = native->resultTemp;
+    int frameSlot = 0;
+    if (keep) nativeEmit(native,armPush(0));
+    native->marking = 1;
+    (void)nativeAddress(native,place,&frameSlot);
+    native->marking = 0;
+    if (keep) nativeEmit(native,armPop(0));
+    native->resultTemp = result;
 }
 
 /* Load the value at an address produced by nativeAddress: scalars into x0. */
@@ -3197,6 +3447,95 @@ static void nativeCondition(Native *native, RangeNode *condition)
     nativeEmit(native,armPop(0));
 }
 
+/* ---- kept local derived values ----
+ * A local derived value keeps its result under the rule a member does: its
+ * expression calls a function, and every write to what it reads is seen
+ * where the local is declared. So it reads only lets, states and other
+ * derived values of the running body, and parameters that are values; not
+ * the receiver's members, a binding, a closure parameter, a state held by
+ * a binding member, or a value holding a binding. */
+typedef struct { Native *native; RangeNode *within, **reads; size_t count, capacity; int calls, refused, depth; } NativeReads;
+
+static int nativeWithin(const RangeNode *within, const RangeNode *node)
+{
+    if (!within || !node) return 0;
+    if (within == node) return 1;
+    if (nativeWithin(within->a,node) || nativeWithin(within->b,node) || nativeWithin(within->c,node)) return 1;
+    for (size_t i = 0; i < within->itemCount; ++i) if (nativeWithin(within->items[i],node)) return 1;
+    return 0;
+}
+
+static void nativeLocalReads(NativeReads *reads, RangeNode *node)
+{
+    if (!node || reads->refused) return;
+    Native *native = reads->native;
+    RangeFacts *facts = found(native->key,node);
+    RangeNode *declaration = facts->resolvedDeclaration;
+    if (node->kind == RangeNodeCall && node->a) {
+        RangeNode *callee = found(native->key,node->a)->resolvedDeclaration;
+        if (callee && callee->kind == RangeNodeFunction && !reads->depth) reads->calls = 1;
+    }
+    if (node->kind == RangeNodeName && declaration && !nativeWithin(reads->within,declaration)) switch (declaration->kind) {
+    case RangeNodeLet: case RangeNodeState: {
+        NativeSlot *slot = nativeSlotOf(native,declaration);
+        if (!slot || slot->through || (declaration->found & RangeFlagHeld) || holdsState(native->typer,slot->type)) { reads->refused = 1; return; }
+        NATIVE_PUSH(reads->reads,reads->count,reads->capacity,declaration);
+        break;
+    }
+    case RangeNodeParameter: {
+        NativeSlot *slot = nativeSlotOf(native,declaration);
+        if (!slot || slot->through || (declaration->flags & (RangeFlagBinding | RangeFlagFunction)) || holdsState(native->typer,slot->type)) reads->refused = 1;
+        break;
+    }
+    case RangeNodeDerived: {
+        // What a local derived value reads, the one reading it reads.
+        RangeNode *value = declarationValue(native->key,declaration), *within = reads->within;
+        if (declaration->owner || reads->depth > 64) { reads->refused = 1; return; }
+        ++reads->depth;
+        reads->within = declaration;
+        if (value != declaration) nativeLocalReads(reads,value);
+        else for (size_t i = 0; i < declaration->itemCount; ++i) nativeLocalReads(reads,declaration->items[i]);
+        reads->within = within;
+        --reads->depth;
+        break;
+    }
+    case RangeNodeFunction:
+        if (declaration->typeName) reads->refused = 1; /* a sibling method reads the receiver */
+        break;
+    case RangeNodeConstruct: case RangeNodeEnum: case RangeNodeEnumCase: break;
+    default: reads->refused = 1; break;
+    }
+    nativeLocalReads(reads,node->a); nativeLocalReads(reads,node->b); nativeLocalReads(reads,node->c);
+    nativeLocalReads(reads,facts->lowered);
+    for (size_t i = 0; i < node->itemCount; ++i) nativeLocalReads(reads,node->items[i]);
+}
+
+/* `derived total: sum(xs: xs)` in a block: when it keeps its result, a slot
+ * for the result and one for its mark, which starts at 0. */
+static void nativeKeepLocal(Native *native, RangeNode *derived)
+{
+    RangeNode *type = found(native->key,derived)->type, *value = declarationValue(native->key,derived);
+    if (derived->owner || !type || type->kind != RangeNodeSpecialization || macroTimeType(native->typer,type)
+        || holdsState(native->typer,type) || !layoutOf(native->typer,type,derived)) return;
+    NativeReads reads = {.native=native,.within=derived};
+    if (value != derived) nativeLocalReads(&reads,value);
+    else for (size_t i = 0; i < derived->itemCount; ++i) nativeLocalReads(&reads,derived->items[i]);
+    if (reads.refused || !reads.calls) { free(reads.reads); return; }
+    NativeSlot slot = {.declaration=derived,.type=type,.readCount=reads.count};
+    slot.reads = rangeArenaAllocate(native->report->arena,(reads.count ? reads.count : 1) * sizeof(*slot.reads));
+    for (size_t i = 0; i < reads.count; ++i) slot.reads[i] = reads.reads[i];
+    free(reads.reads);
+    slot.offset = type->scalarBits ? nativeReserve(native,8,8) : nativeReserve(native,type->size ? type->size : 1,type->alignment);
+    slot.mark = nativeReserve(native,8,8);
+    nativeStore(native,31,slot.mark);
+    if (!type->scalarBits) {
+        // No result is kept yet: ending the slot releases nothing.
+        nativeFrameAddress(native,0,slot.offset);
+        nativeZero(native,0,type->size);
+    }
+    NATIVE_PUSH(native->slots,native->slotCount,native->slotCapacity,slot);
+}
+
 static void nativeStatementBody(Native *native, RangeNode *node)
 {
     if (!node) return;
@@ -3261,11 +3600,13 @@ static void nativeStatementBody(Native *native, RangeNode *node)
             nativeEmit(native,armPop(1));
             nativeEmit(native,armPop(0));
             nativeCopy(native,1,0,placed->size);
+            nativeMark(native,node->a,0);
             break;
         }
         nativeEmit(native,armMov(1,0));
         nativeEmit(native,armPop(0));
         nativeStorePlace(native,placed,frameSlot,!moved);
+        nativeMark(native,node->a,0);
         break;
     }
     case RangeNodeWhile: {
@@ -3358,7 +3699,8 @@ static void nativeStatementBody(Native *native, RangeNode *node)
         (void)nativeSwitch(native,node);
         break;
     case RangeNodeDerived:
-        break; /* computed where it is read */
+        nativeKeepLocal(native,node); /* computed where it is read, unless it keeps its result */
+        break;
     case RangeNodeFunction: case RangeNodeConstruct:
         nativeMissing(native,node,"nested %s declarations are not implemented natively",rangeNodeKindName(node->kind));
         break;
@@ -3664,6 +4006,11 @@ static void nativeFunction(Native *native, NativeInstance *instance)
             int kind = nativeKind(native,type,parameter);
             if (kind == NativeNone) continue;
             int reg = (int)i + base;
+            if (parameter->flags & RangeFlagBinding) {
+                // The register holds the address of the state the caller passed with $.
+                nativeBindingSlot(native,parameter,type,reg);
+                continue;
+            }
             int32_t offset = nativeNewSlot(native,parameter,type,kind);
             // x0-x7 still hold the later parameters: copy through x14 and x15.
             if (kind == NativeScalar) nativeStore(native,reg,offset);
@@ -3751,9 +4098,9 @@ static void nativeMethods(Native *native, RangeNode *construct)
  * every concrete specialization is compiled, reached or not; with
  * `asWritten`, every expression is compiled as written: nothing is filled in
  * before run. Returns 1 when an executable was written. */
-int emitNative(SourceReport *report, Typer *typer, const char *path, int asWritten)
+int emitNative(SourceReport *report, Typer *typer, const char *path, int asWritten, int checking)
 {
-    Native native = {.report=report,.typer=typer,.asWritten=asWritten};
+    Native native = {.report=report,.typer=typer,.asWritten=asWritten,.checking=checking};
     RangeNode *entry = NULL;
     size_t entries = 0;
     for (size_t u = 0; u < report->count; ++u) for (size_t i = 0; i < report->units[u]->itemCount; ++i)

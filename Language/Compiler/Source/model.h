@@ -99,7 +99,11 @@ enum {
     RangeFlagFace = 1 << 24,       /* construct: a face, what a type parameter's constraint gives it */
     RangeFlagOnce = 1 << 25,       /* specialization: a generic declaration's own, each type parameter its face,
                                     * where its bodies are checked once */
-    RangeFlagFloat = 1 << 26       /* macro: the one float literals select; a construct applying it is a float scalar */
+    RangeFlagFloat = 1 << 26,      /* macro: the one float literals select; a construct applying it is a float scalar */
+    /* These two are found about a declaration whatever it is typed under: they are kept on the node itself. */
+    RangeFlagHeld = 1 << 27,       /* state: given with $ to a binding member somewhere, so a write may reach
+                                    * it through a value the graph does not follow */
+    RangeFlagFeeds = 1 << 28       /* member: a kept derived member reads it, in some specialization */
 };
 
 /* A name's integer: written where an expression reads it, so a literal rule may
@@ -213,6 +217,8 @@ struct RangeNode {
     unsigned char *memberBoxed; /* union specialization: per payload field, stored out of line */
     size_t *memberOffsets;   /* specialization: byte offset per declaration item, SIZE_MAX if not stored */
     struct RangeNode **memberTypes; /* specialization: type per declaration item; NULL for @many storage */
+    unsigned char *memberFeeds; /* specialization: [derived item * items + item] is 1 when that kept derived
+                                 * member reads that item; NULL when it keeps none */
     struct RangeFactTable *keyed; /* specialization: what typing found under it, by node */
     RangeNode **values;  /* specialization: per generic of its declaration, the type or value it holds */
     RangeNode *outer;    /* specialization of a generic method: its receiver's specialization */

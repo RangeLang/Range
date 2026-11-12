@@ -92,6 +92,7 @@ struct Typer {
     RangeNode *deferred; /* the type of a value known only at macro time */
     RangeNode *kept;     /* what a true result of the closure typed last narrows its one parameter to, or NULL */
     RangeNode *macro;    /* the macro whose body is being typed */
+    int keeping;         /* every body is typed: layouts hold the results derived members keep */
     int arguments;       /* typing an application's arguments: macro-time code outside any macro body */
     /* Laws to run: typing never runs Range code, so a specialization or a
      * literal it meets waits here until typing returns to the top level. */
@@ -272,6 +273,10 @@ RangeNode *iterationFunction(const RangeNode *declaration, size_t *count);
 int builtinMember(const RangeNode *member);
 RangeNode *scalarGeneric(const RangeNode *specialization, const char *name);
 int layoutOf(Typer *typer, RangeNode *specialization, RangeNode *at);
+int changesReceiver(Typer *typer, RangeNode *function, RangeNode *key);
+int holdsState(Typer *typer, RangeNode *type);
+int changesBinding(Typer *typer, RangeNode *function, RangeNode *key, RangeNode *parameter);
+int compares(Typer *typer, RangeNode *type);
 RangeNode *equalityFunction(const RangeNode *type);
 void noteWritten(Typer *typer, RangeNode *node);
 void diagnoseWritten(Typer *typer);
@@ -303,6 +308,6 @@ int evalApplication(Resolver *vm, RangeMacroApplication *app, int shape);
 size_t nativeMemberIndex(RangeNode *declaration, RangeNode *member);
 void nativeRemember(struct Native *native, RangeNode *node, int status, const RangeValue *value);
 int nativeKnownName(struct Native *native, RangeNode *declaration, RangeValue *out);
-int emitNative(SourceReport *report, Typer *typer, const char *path, int asWritten);
+int emitNative(SourceReport *report, Typer *typer, const char *path, int asWritten, int checking);
 
 #endif

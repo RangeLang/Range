@@ -1,0 +1,186 @@
+// A derived member whose expression calls a function keeps its result in the
+// value. A write to a state it reads marks the result out of date where the
+// write is compiled, and the next read computes it again. Each function here
+// writes a line when it runs, so the output shows when a result was computed:
+// the lines before a result are the computations its reads ran. A derived
+// value must not perform effects, which is not checked yet.
+function slow(let n: Int): Int {
+    print(message: "  slow \(n)")
+    return n * 2
+}
+function decorate(let text: String): String {
+    print(message: "  decorate")
+    return text + "!"
+}
+function bump(binding value: Int) { value: value + 1 }
+function twice(binding value: Int) {
+    bump(value: $value)
+    bump(value: $value)
+}
+function reads(binding value: Int): Int { return value }
+
+construct Cart {
+    state count: 0
+    state other: 0
+    state name: "cart"
+    derived doubled: slow(n: count)
+    // Made of operators and member reads: computed where it is read.
+    derived next: count + 1
+    // Reads a kept result; it is out of date when count is written.
+    derived fourfold: slow(n: doubled)
+    derived label: decorate(text: name)
+    function add() { count: count + 1 }
+    function touch() { other: other + 1 }
+    function own() { bump(value: $count) }
+    function rename(let to: String) { name: to }
+}
+
+// Each value marks the results it keeps: Inner for count, Outer for inner.
+construct Inner {
+    state count: 0
+    derived half: slow(n: count)
+    function bump() { count: count + 1 }
+}
+construct Outer {
+    state inner: Inner()
+    state title: 1
+    derived total: slow(n: inner.half + title)
+    function reset() { inner: Inner() }
+    function step() { inner.bump() }
+}
+
+function move(binding inner: Inner) { inner.count: inner.count + 10 }
+
+// A state given to a binding member can be written where the graph does not
+// follow it, so a result read from it is not kept.
+construct Stepper {
+    binding quantity: Int
+    function bump() { quantity: quantity + 1 }
+}
+construct Held {
+    state count: 0
+    derived doubled: slow(n: count)
+}
+
+construct Box<Element> {
+    state items: Array<Element>()
+    derived size: slow(n: items.count)
+}
+
+function even(let xs: Array<Int>): Array<Int> {
+    print(message: "  even")
+    return xs.filter { x in x % 2 = 0 }
+}
+construct Numbers {
+    state all: Array<Int>()
+    derived evens: even(xs: all)
+    function add(let n: Int) { all.append(value: n) }
+}
+
+// A default reads a derived member while the value is being built; the
+// result is computed again on the first read of the finished value.
+construct Early {
+    state a: 1
+    derived double: slow(n: a)
+    let seen: double
+    state b: 2
+}
+
+function each(binding total: Int, let times: Int, let step: (Int) -> Int) {
+    state index: 0
+    while index < times {
+        total: total + step(index)
+        index: index + 1
+    }
+}
+function both(binding cart: Cart, binding n: Int) {
+    n: n + 1
+    cart.other: 5
+}
+
+{
+    state cart: Cart()
+    print(message: "\(cart.doubled) \(cart.doubled) first")
+    cart.add()
+    print(message: "\(cart.doubled) \(cart.doubled) next \(cart.next) added")
+    cart.touch()
+    print(message: "\(cart.doubled) touched")
+    cart.count: 10
+    print(message: "\(cart.doubled) fourfold \(cart.fourfold) \(cart.fourfold) assigned")
+    cart.own()
+    print(message: "\(cart.doubled) own")
+    bump(value: $cart.count)
+    print(message: "\(cart.doubled) bumped")
+    twice(value: $cart.count)
+    print(message: "\(cart.doubled) twice")
+    // A function that only reads its binding marks nothing.
+    print(message: "\(reads(value: $cart.count)) \(cart.doubled) read")
+    each(total: $cart.count, times: 3) { i in i }
+    print(message: "\(cart.doubled) each")
+    both(cart: $cart, n: $cart.count)
+    print(message: "\(cart.doubled) both")
+
+    print(message: cart.label)
+    print(message: cart.label)
+    cart.rename(to: "basket")
+    print(message: cart.label)
+
+    // A copy holds the result too; each is then marked by its own writes.
+    let copy: cart
+    cart.add()
+    print(message: "\(copy.doubled) cart \(cart.doubled) copy")
+    // A kept result is not part of the value: `=` does not compare it.
+    state one: Cart()
+    state two: Cart()
+    print(message: "\(one.doubled) warm")
+    switch { one = two: print(message: "equal"), default: print(message: "differ") }
+    cart: Cart()
+    print(message: "\(cart.doubled) replaced")
+
+    state outer: Outer()
+    print(message: "\(outer.total) \(outer.total) half \(outer.inner.half) outer")
+    outer.inner.count: 4
+    print(message: "\(outer.total) half \(outer.inner.half) written")
+    outer.inner.bump()
+    print(message: "\(outer.total) bumped")
+    outer.step()
+    print(message: "\(outer.total) stepped")
+    move(inner: $outer.inner)
+    print(message: "\(outer.total) moved")
+    bump(value: $outer.inner.count)
+    print(message: "\(outer.total) through")
+    outer.title: 2
+    print(message: "\(outer.total) half \(outer.inner.half) titled")
+    outer.reset()
+    print(message: "\(outer.total) reset")
+
+    state held: Held()
+    let stepper: Stepper(quantity: $held.count)
+    print(message: "\(held.doubled) \(held.doubled) held")
+    stepper.bump()
+    print(message: "\(held.doubled) held")
+
+    state box: Box<Int>()
+    print(message: "\(box.size) \(box.size) box")
+    box.items.append(value: 3)
+    print(message: "\(box.size) \(box.size) box")
+
+    state numbers: Numbers()
+    numbers.add(n: 1)
+    numbers.add(n: 2)
+    print(message: "\(numbers.evens.count) \(numbers.evens.count) evens")
+    numbers.add(n: 4)
+    print(message: "\(numbers.evens.count) evens")
+
+    state early: Early()
+    print(message: "\(early.seen) \(early.double) \(early.double) early")
+
+    // Values in an array keep their own results.
+    state carts: Array<Cart>()
+    carts.append(value: cart)
+    carts.append(value: copy)
+    state sum: 0
+    for each in carts { sum: sum + each.doubled }
+    print(message: "\(sum) sum")
+    return 42
+}

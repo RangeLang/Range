@@ -1403,7 +1403,7 @@ static RangeNode *parseStatement(RangeParser *parser)
         return statement;
     }
     if (parserAt(parser, "binding")) {
-        parserFail(parser, &parser->current, "a binding in a block is not implemented; a binding is a construct member");
+        parserFail(parser, &parser->current, "a block declares no binding: a binding is a construct member or a function parameter, given a state with $");
         return NULL;
     }
     if (parserAt(parser, "let") || parserAt(parser, "state") || parserAt(parser, "derived")) {

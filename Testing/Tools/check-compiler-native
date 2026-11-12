@@ -39,6 +39,14 @@ run() {
     for file in log stdout stderr; do
         cmp -s "$work_root/$file" "$work_root/written-$file" || fail "$name $file differs from the program compiled as written"
     done
+    # Compiled with --check-derived, every read of a derived member that
+    # keeps its result computes it again and compares: one out of date traps.
+    "$compiler" --check-derived -o "$program-checked" "${core[@]}" "$@" > /dev/null 2> "$work_root/checked-log" \
+        || fail "$name --check-derived did not compile: $(grep -v 'warning\[' "$work_root/checked-log")"
+    actual=0
+    perl -e 'alarm 10; exec @ARGV' "$program-checked" > /dev/null 2> "$work_root/checked-stderr" || actual=$?
+    [[ "$actual" == "$status" ]] || fail "$name --check-derived exited $actual, expected $status: $(cat "$work_root/checked-stderr")"
+    cmp -s "$work_root/stderr" "$work_root/checked-stderr" || fail "$name --check-derived wrote: $(cat "$work_root/checked-stderr")"
     programs=$((programs + 1))
 }
 case_file() { printf '%s\n' "$2" > "$work_root/$1.range"; echo "$work_root/$1.range"; }
@@ -100,16 +108,50 @@ grep -Fq "ExtensionTypes.range:21:1: warning[macro]: Written writes @equatable" 
     || fail "@equatable on an extension missed the '=' beside it"
 ! grep -Fq "Array applies @equatable" "$work_root/log" || fail "@collection's @equatable missed its '='"
 run member-defaults 42 "" Testing/Compiler/Native/MemberDefaults.range
-# A derived value is computed again on every read: members on their
+# A derived value reads as its expression is now: members on their
 # instance, locals in their scope; folded where its inputs are known.
 run derived 42 "" Testing/Compiler/Native/Derived.range
 printf '%s\n' "count 2 double 4" "area 12 double 24 report 36 twice 24 initial 7" "corner 4 3" "rect!" "big small 6" \
     "total 22 further 44" "total 32 further 64" "large 1" "large 2" "square 16 fixed 12" "box 0 true" "box 1 false" \
     | cmp -s - "$work_root/stdout" || fail "derived printed: $(cat "$work_root/stdout")"
+# A derived member that calls a function keeps its result until a state it
+# reads is written: by assignment, by a method, or through a binding. The
+# lines "slow", "decorate" and "even" are written when a result is computed.
+run kept-derived 42 "" Testing/Compiler/Native/KeptDerived.range
+printf '%s\n' "  slow 0" "0 0 first" "  slow 1" "2 2 next 2 added" "2 touched" "  slow 10" "20 fourfold   slow 20" \
+    "40 40 assigned" "  slow 11" "22 own" "  slow 12" "24 bumped" "  slow 14" "28 twice" "14 28 read" \
+    "  slow 17" "34 each" "  slow 18" "36 both" "  decorate" "cart!" "cart!" "  decorate" "basket!" \
+    "36 cart   slow 19" "38 copy" "  slow 0" "0 warm" "equal" "  slow 0" "0 replaced" "  slow 0" "  slow 1" \
+    "2 2 half 0 outer" "  slow 4" "  slow 9" "18 half 8 written" "  slow 5" "  slow 11" "22 bumped" "  slow 6" \
+    "  slow 13" "26 stepped" "  slow 16" "  slow 33" "66 moved" "  slow 17" "  slow 35" "70 through" \
+    "  slow 36" "72 half 34 titled" "  slow 0" "  slow 2" "4 reset" "  slow 0" "0   slow 0" "0 held" \
+    "  slow 1" "2 held" "  slow 0" "0 0 box" "  slow 1" "2 2 box" "  even" "1 1 evens" "  even" "2 evens" \
+    "  slow 1" "2   slow 1" "2 2 early" "36 sum" \
+    | cmp -s - "$work_root/stdout" || fail "kept derived printed: $(cat "$work_root/stdout")"
+run kept-derived-paths 42 "" Testing/Compiler/Native/KeptDerivedPaths.range
+grep -Fxq "take top 15 sum 14 twice 0 spare 14 all 106 kind 1" "$work_root/stdout" && grep -Fxq "total 7790" "$work_root/stdout" \
+    || fail "kept derived paths printed: $(cat "$work_root/stdout")"
+grep -Fxq "fed 13 27" "$work_root/stdout" || fail "kept derived paths printed: $(cat "$work_root/stdout")"
+# A local derived value that calls a function keeps its result in the frame
+# when every write to what it reads is seen in the body that declares it.
+run kept-locals 42 "" Testing/Compiler/Native/KeptLocals.range
+printf '%s\n' "  slow 1" "2 2   slow 3" "6 6 first" "  slow 5" "10   slow 11" "22 assigned" "  slow 6" "12   slow 13" \
+    "26 bumped" "6 12 read" "  slow 6" "  slow 7" "14 14 closure" "  slow 7" "  slow 21" "63   slow 63" \
+    "126 each" "  slow 0" "  slow 100" "200 200 cart" "  slow 1" "  slow 102" "204 add" "  slow 7" \
+    "  slow 114" "228 count" "  slow 8" "  slow 116" "232 through" "  slow 0" "  slow 100" "200 replaced" \
+    "  slow 0" "  slow 0" "0   slow 3" "  slow 4" "20 methods" "  join" "a!" "a!" "  join" "b!" "  even" \
+    "1 1 evens" "  even" "2 evens" "  slow 0" "  slow 1" "  slow 10" "  slow 20" "  slow 21" "164 loop" \
+    "  slow 0" "0   slow 0" "0 held" "  slow 1" "2 held" \
+    | cmp -s - "$work_root/stdout" || fail "kept locals printed: $(cat "$work_root/stdout")"
 # A binding reads and writes the state passed to it with $, at once.
 run bindings 42 "" Testing/Compiler/Native/Bindings.range
 printf '%s\n' "4" "count 2 start 0 double 4 read 2" "count 10" "count 12" "count 13" "tiny -30" "tiny -80" \
     "names 2" "names 0" "own 2 sum 10" | cmp -s - "$work_root/stdout" || fail "bindings printed: $(cat "$work_root/stdout")"
+# A function's binding parameter is the state passed with $, read and written in place.
+run binding-parameters 42 "" Testing/Compiler/Native/BindingParameters.range
+printf '%s\n' "amount 4" "amount 6 read 12 scaled 18" "count 1 names 2" "count 0 names 0 kept 2" "point 11 0" "tiny -30" \
+    "cleared" "swapped 2 1 qp" "sum 12" "own 1 amount 19" "total 19 amount 0" "doubled 10" \
+    | cmp -s - "$work_root/stdout" || fail "binding parameters printed: $(cat "$work_root/stdout")"
 run expressions 42 "" Testing/Compiler/Native/Expressions.range
 run generics 42 "" Testing/Compiler/Native/Generics.range
 run bytes 42 "" Testing/Compiler/Native/Bytes.range
@@ -247,7 +289,7 @@ function words(): Array<String> { state ws: Array<String>()  ws.append(value: "o
 # Every block is freed when its last reference ends, and none twice.
 if command -v leaks > /dev/null; then
     for program in arrays copy-on-write lifetimes known-blocks payloads patterns recursive-enums nested-enums optionals \
-                   loops intervals guards switch-expressions enum-methods equality equatable equality-syntax operators array-equality extension-equality member-defaults derived bindings expressions generics promotion strings-native \
+                   loops intervals guards switch-expressions enum-methods equality equatable equality-syntax operators array-equality extension-equality member-defaults derived kept-derived kept-derived-paths kept-locals bindings binding-parameters expressions generics promotion strings-native \
                    bytes control evaluation identity-references subjects case-tests closures collections generic-methods generic-bodies; do
         MallocScribble=1 MallocCheckHeapStart=1 MallocCheckHeapEach=100 "$work_root/$program" > /dev/null 2>&1 \
             || [[ $? == 42 ]] || fail "$program failed under heap checking"
@@ -1795,7 +1837,7 @@ construct Cart { state counter: Counter()  derived copy: counter }
 reject derived-default-order "the default of 'first' refers to 'last', which is declared after it" \
     'construct Pair { derived d: last * 2  let first: d  let last: 3 }
 { return Pair().first }'
-reject binding-local "a binding in a block is not implemented; a binding is a construct member" '{ binding x: 1 return 0 }'
+reject binding-local "a block declares no binding: a binding is a construct member or a function parameter, given a state with \$" '{ binding x: 1 return 0 }'
 # A binding is given a state with $, and $ gives only a state, only to a binding.
 stepper='construct Stepper { binding quantity: Int  function bump() { quantity: quantity + 1 } }'
 reject binding-without-dollar "'quantity' is a binding; pass a state with \$, as in \$amount" \
@@ -1826,6 +1868,44 @@ reject dollar-function "\$amount passes a state to a binding; 'x' is not a bindi
     'function f(let x: Int): Int { return x }
 { state amount: 3 return f(x: $amount) }'
 reject dollar-elsewhere "\$amount passes a state to a binding input; this is not one" '{ state amount: 3 let y: $amount return 0 }'
+# A function's binding parameter is given a state with $, of the parameter's own type.
+bump='function bump(binding value: Int) { value: value + 1 }'
+reject parameter-without-dollar "'value' is a binding; pass a state with \$, as in \$amount" \
+    "$bump
+{ state amount: 3 bump(value: amount) return 0 }"
+reject parameter-dollar-let "\$ binds to a state; 'amount' is a let" \
+    "$bump
+{ let amount: 3 bump(value: \$amount) return 0 }"
+reject parameter-type "argument 'value' of 'bump' requires Int<bits: 64, signed: true>; found String" \
+    "$bump
+{ state name: \"a\" bump(value: \$name) return 0 }"
+reject parameter-not-promoted "argument 'value' of 'clear' requires Optional<Wrapped: Int<bits: 64, signed: true>>; found Int<bits: 64, signed: true>" \
+    'function clear(binding value: Int?) { value: .absent }
+{ state amount: 3 clear(value: $amount) return 0 }'
+reject parameter-generic-value "'b' is a binding; pass a state with \$, as in \$b" \
+    'function swap<T>(binding a: T, binding b: T) { let held: a  a: b  b: held }
+{ state x: 1 swap(a: $x, b: 2) return 0 }'
+reject parameter-generic-types "type parameter T of 'swap' is Int<bits: 64, signed: true> from an earlier argument, but argument 'b' is String" \
+    'function swap<T>(binding a: T, binding b: T) { let held: a  a: b  b: held }
+{ state x: 1 state s: "p" swap(a: $x, b: $s) return 0 }'
+reject parameter-let-assigned "cannot assign to parameter 'value'" \
+    'function set(let value: Int) { value: 2 }
+{ set(value: 1) return 0 }'
+reject member-method-changes-receiver "'step' changes its receiver, which must be declared with state" \
+    'construct Inner { state count: 0  function bump() { count: count + 1 } }
+construct Outer { state inner: Inner()  function step() { inner.bump() } }
+{ let outer: Outer()  outer.step()  return 0 }'
+reject parameter-receiver-state "'tick' changes its receiver, which must be declared with state" \
+    "$bump
+construct C { state own: 0  function tick() { bump(value: \$own) } }
+{ let c: C() c.tick() return 0 }"
+reject parameter-derived-writes "'next' is derived; it cannot write 'amount' by calling 'bump'" \
+    "$bump
+{ state amount: 3 derived next: bump(value: \$amount) return 0 }"
+reject parameter-derived-passes-on "'next' is derived; it cannot write 'amount' by calling 'twice'" \
+    "$bump
+function twice(binding value: Int) { bump(value: \$value) }
+{ state amount: 3 derived next: twice(value: \$amount) return 0 }"
 reject binding-type "input 'quantity' of Stepper requires Int<bits: 64, signed: true>; found Bool" \
     "$stepper
 { state flag: true let s: Stepper(quantity: \$flag) return 0 }"

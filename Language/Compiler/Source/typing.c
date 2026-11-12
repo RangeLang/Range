@@ -1464,6 +1464,14 @@ RangeNode *declarationValue(RangeNode *key, RangeNode *node)
 
 typedef struct { RangeNode *seen[64]; size_t count; } Holding;
 
+/* A binding: a construct's binding member, or a function's binding
+ * parameter. Either reads and writes the state passed to it with $. */
+static int bindingInput(const RangeNode *declaration)
+{
+    return declaration && (declaration->kind == RangeNodeBinding
+                           || (declaration->kind == RangeNodeParameter && (declaration->flags & RangeFlagBinding)));
+}
+
 static int holdsBindingIn(Typer *typer, RangeNode *type, Holding *visit)
 {
     if (!type || type->kind != RangeNodeSpecialization) return 0;
@@ -1560,7 +1568,7 @@ static RangeNode *typeBindingArgument(Typer *typer, SourceScope *scope, RangeNod
         }
         RangeNode *declaration = found(typer->key,step)->resolvedDeclaration;
         if (!declaration) return actual; /* reported where it is resolved */
-        if (declaration->kind == RangeNodeBinding) break; /* the owner's cell, whoever holds the binding */
+        if (bindingInput(declaration)) break; /* the owner's cell, whoever holds the binding */
         if (declaration->kind != RangeNodeState) {
             if (declaration->kind == RangeNodeDerived) typeError(typer,argument,"$ binds to a state; '%s' is derived",step->name);
             else typeError(typer,argument,"$ binds to a state; '%s' is a %s",step->name,rangeNodeKindName(declaration->kind));
@@ -1657,7 +1665,16 @@ static RangeNode *typeConstructionOf(Typer *typer, SourceScope *scope, RangeNode
         RangeNode *value = argument->a;
         if (member->kind == RangeNodeBinding) {
             // A binding is given a state with $, never a value.
-            if (value && value->kind == RangeNodeBindingArgument) { (void)typeBindingArgument(typer,scope,value,expected,what,context); continue; }
+            if (value && value->kind == RangeNodeBindingArgument) {
+                (void)typeBindingArgument(typer,scope,value,expected,what,context);
+                // The value built holds the state: a write through it is not seen where the state is declared.
+                for (RangeNode *step = value->a; step && (step->kind == RangeNodeName || step->kind == RangeNodeMemberAccess);
+                     step = step->kind == RangeNodeMemberAccess ? step->a : NULL) {
+                    RangeNode *held = found(typer->key,step)->resolvedDeclaration;
+                    if (held) held->found |= RangeFlagHeld;
+                }
+                continue;
+            }
             (void)typeOf(typer,scope,value,expected,context);
             typeError(typer,argument,"'%s' is a binding; pass a state with $, as in $%s",member->name,
                       value && value->kind == RangeNodeName ? value->name : member->name);
@@ -2449,7 +2466,15 @@ static RangeNode *typeGenericCall(Typer *typer, SourceScope *scope, RangeNode *c
             RangeNode *site = typer->closureSite;
             typer->closureSite = isFunctionType(want) ? value : NULL;
             typer->kept = NULL;
-            actual[i] = typeOf(typer,scope,value,want,context);
+            if (!(parameter->flags & RangeFlagBinding)) actual[i] = typeOf(typer,scope,value,want,context);
+            else if (value && value->kind == RangeNodeBindingArgument) {
+                // `$amount` for a binding parameter: the state's type is the argument's.
+                actual[i] = typeBindingArgument(typer,scope,value,NULL,"",context);
+            } else {
+                actual[i] = typeOf(typer,scope,value,want,context);
+                typeError(typer,call->items[i],"'%s' is a binding; pass a state with $, as in $%s",parameter->name,
+                          value && value->kind == RangeNodeName ? value->name : parameter->name);
+            }
             typer->closureSite = site;
             done[i] = 1;
             if (!fillNarrowed(typer,function,parameter,value,want,bound)) return NULL;
@@ -2504,7 +2529,10 @@ static RangeNode *typeGenericCall(Typer *typer, SourceScope *scope, RangeNode *c
     for (size_t i = 0; i < n; ++i) {
         char what[160];
         snprintf(what,sizeof(what),"argument '%s' of '%s'",function->items[i]->name,function->name);
-        coerce(typer,call->items[i]->a,found(specialization,function->items[i])->type,actual[i],what);
+        // A binding is the state itself, so its type is the parameter's own: nothing is promoted.
+        if (function->items[i]->flags & RangeFlagBinding)
+            expectType(typer,call->items[i]->a,found(specialization,function->items[i])->type,actual[i],what);
+        else coerce(typer,call->items[i]->a,found(specialization,function->items[i])->type,actual[i],what);
     }
     return found(specialization,function)->type;
 }
@@ -2816,12 +2844,25 @@ static void typeArguments(Typer *typer, SourceScope *scope, RangeNode *site, Ran
         if (labeled && !argumentFits(argument,callable,i))
             typeError(typer,argument,"argument %zu of '%s' requires label '%s'",i + 1,name,parameter->name);
         RangeNode *expected = declaredTypeIn(typer,signature,parameter,receiver);
+        if ((parameter->flags & RangeFlagBinding) && callable->kind == RangeNodeFunction) {
+            // A binding parameter is given a state with $, never a value, as a binding member is.
+            char what[200];
+            snprintf(what,sizeof(what),"argument '%s' of '%s'",parameter->name,name);
+            if (argument->a && argument->a->kind == RangeNodeBindingArgument) {
+                (void)typeBindingArgument(typer,scope,argument->a,expected,what,context);
+                continue;
+            }
+            (void)typeOf(typer,scope,argument->a,expected,context);
+            typeError(typer,argument,"'%s' is a binding; pass a state with $, as in $%s",parameter->name,
+                      argument->a && argument->a->kind == RangeNodeName ? argument->a->name : parameter->name);
+            continue;
+        }
         if (argument->a && argument->a->kind == RangeNodeBindingArgument) {
-            // `$` passes a state to a binding member at construction; a function takes values.
+            // `$` passes a state to a binding; any other parameter takes a value.
             (void)typeOf(typer,scope,argument->a->a,NULL,context);
             const char *place = placeText(typer,argument->a->a);
             if (parameter->flags & RangeFlagBinding)
-                sourceDiagnostic(typer->report,argument,0,"not-implemented","passing a state to a function's binding parameter '%s' is not implemented",parameter->name);
+                sourceDiagnostic(typer->report,argument,0,"not-implemented","passing a state to a macro's binding parameter '%s' is not implemented",parameter->name);
             else typeError(typer,argument,"$%s passes a state to a binding; '%s' is not a binding",place ? place : "",parameter->name);
             continue;
         }
@@ -3844,7 +3885,7 @@ static void typeStatementOnly(Typer *typer, SourceScope *scope, RangeNode *node,
             // A binding along the way writes its owner's state: what holds the binding is not changed.
             for (;;) {
                 RangeNode *through = found(typer->key,root)->resolvedDeclaration;
-                if (through && through->kind == RangeNodeBinding) break;
+                if (bindingInput(through)) break;
                 if ((root->kind == RangeNodeMemberAccess || root->kind == RangeNodeName) && through && through->kind != RangeNodeState)
                     typeError(typer,node,"cannot assign through %s '%s'",rangeNodeKindName(through->kind),root->name);
                 if (root->kind != RangeNodeMemberAccess) break;
@@ -3864,7 +3905,7 @@ static void typeStatementOnly(Typer *typer, SourceScope *scope, RangeNode *node,
         if (!declaration) break;
         if (declaration->kind == RangeNodeDerived) { typeError(typer,node,"'%s' is derived from other values; it is not assigned",target->name); break; }
         // A binding writes the state its owner passed.
-        if (declaration->kind != RangeNodeState && declaration->kind != RangeNodeBinding) {
+        if (declaration->kind != RangeNodeState && !bindingInput(declaration)) {
             typeError(typer,node,"cannot assign to %s '%s'",rangeNodeKindName(declaration->kind),target->name);
             break;
         }
@@ -4688,6 +4729,110 @@ static int layoutVariant(Typer *typer, RangeNode *specialization, RangeNode *at)
     return 1;
 }
 
+/* ---- kept derived members ------------------------------------------------
+ * A derived member whose expression calls a function keeps its result in
+ * the value, beside a mark: the result is computed again only when a state
+ * it reads has been written since. One made of operators, member reads and
+ * constructions is computed where it is read, which costs less than the
+ * mark. A derived member is not kept when a write to what it reads could
+ * happen where the graph does not follow it: it reads a binding, @many
+ * storage, a member holding a binding, or a state given with $ to a binding
+ * member. Which are kept is decided once every body is typed. */
+typedef struct { RangeNode *key, *owner; unsigned char *read; int calls, depth; } Reads;
+
+static void derivedReads(Reads *reads, RangeNode *node)
+{
+    if (!node || reads->depth > 64) return;
+    RangeFacts *facts = found(reads->key,node);
+    RangeNode *declaration = facts->resolvedDeclaration;
+    if (node->kind == RangeNodeName && declaration) {
+        size_t index = 0;
+        while (index < reads->owner->itemCount && reads->owner->items[index] != declaration) ++index;
+        if (declaration->kind == RangeNodeFunction && declaration->typeName) {
+            // A sibling method reads any member of the receiver.
+            for (size_t i = 0; i < reads->owner->itemCount; ++i)
+                if (rangeNodeDeclaresValue(reads->owner->items[i]->kind) && reads->owner->items[i]->kind != RangeNodeDerived) reads->read[i] = 1;
+        } else if (index < reads->owner->itemCount && !reads->read[index]) {
+            reads->read[index] = 1;
+            if (declaration->kind == RangeNodeDerived) {
+                // What a sibling derived member reads, this one reads.
+                RangeNode *value = declarationValue(reads->key,declaration);
+                ++reads->depth;
+                if (value != declaration) derivedReads(reads,value);
+                else for (size_t i = 0; i < declaration->itemCount; ++i) derivedReads(reads,declaration->items[i]);
+                --reads->depth;
+            }
+        }
+    }
+    if (node->kind == RangeNodeCall && node->a && !reads->depth) {
+        RangeNode *callee = found(reads->key,node->a)->resolvedDeclaration;
+        reads->calls |= callee && (callee->kind == RangeNodeFunction || callee->kind == RangeNodeParameter);
+    }
+    derivedReads(reads,node->a); derivedReads(reads,node->b); derivedReads(reads,node->c);
+    derivedReads(reads,facts->lowered);
+    for (size_t i = 0; i < node->itemCount; ++i) derivedReads(reads,node->items[i]);
+}
+
+/* Whether laying `type` out now would meet a layout still being computed. */
+static int layoutBusy(Typer *typer, RangeNode *type, Containment *visit)
+{
+    if (!type || type->kind != RangeNodeSpecialization || type->layout == 1) return 1;
+    if (type->layout == 2) return 0;
+    RangeNode *declaration = type->resolvedDeclaration;
+    if (graphConstruct(typer,declaration) || declaration->kind == RangeNodeMacro) return 0;
+    for (size_t i = 0; i < visit->count; ++i) if (visit->seen[i] == type) return 0;
+    if (visit->count == sizeof(visit->seen)/sizeof(*visit->seen)) return 1;
+    visit->seen[visit->count++] = type;
+    for (size_t i = 0; i < declaration->itemCount; ++i) {
+        RangeNode *item = declaration->items[i];
+        if (declaration->kind == RangeNodeEnum) {
+            for (size_t j = 0; item->kind == RangeNodeEnumCase && j < item->itemCount; ++j)
+                if (layoutBusy(typer,memberTypeIn(typer,type,item->items[j]),visit)) return 1;
+        } else if (rangeNodeDeclaresValue(item->kind) && item->kind != RangeNodeDerived && item->kind != RangeNodeBinding
+                   && !builtinMember(item) && !(item->flags & RangeFlagMany) && layoutBusy(typer,memberTypeIn(typer,type,item),visit)) return 1;
+    }
+    return 0;
+}
+
+/* Whether the derived member at `index` keeps its result in `specialization`. */
+static int keeps(Typer *typer, RangeNode *specialization, size_t index)
+{
+    RangeNode *declaration = specialization->resolvedDeclaration, *derived = declaration->items[index];
+    RangeNode *key = keyOf(declaration,specialization);
+    if (!typer->keeping || !(found(key,derived)->found & RangeFlagTyped)) return 0;
+    RangeNode *type = found(key,derived)->type;
+    Containment visit = {.count=0};
+    if (!type || type->kind != RangeNodeSpecialization || macroTimeType(typer,type) || abstractType(type) || holdsBinding(typer,type)
+        || layoutBusy(typer,type,&visit)) return 0;
+    size_t count = declaration->itemCount;
+    Reads reads = {.key=key,.owner=declaration,.read=rangeArenaAllocate(typer->report->arena,count ? count : 1)};
+    memset(reads.read,0,count);
+    RangeNode *value = declarationValue(key,derived);
+    if (value != derived) derivedReads(&reads,value);
+    else for (size_t i = 0; i < derived->itemCount; ++i) derivedReads(&reads,derived->items[i]);
+    int kept = reads.calls;
+    for (size_t i = 0; kept && i < count; ++i) {
+        RangeNode *member = declaration->items[i];
+        if (!reads.read[i] || member->kind == RangeNodeDerived) continue;
+        if (member->kind == RangeNodeBinding || (member->flags & RangeFlagMany) || (member->found & RangeFlagHeld)) kept = 0;
+        else if ((member->kind == RangeNodeLet || member->kind == RangeNodeState) && !builtinMember(member)
+                 && holdsBinding(typer,memberTypeIn(typer,specialization,member))) kept = 0;
+    }
+    if (kept && !layoutOf(typer,type,derived)) kept = 0;
+    if (kept) {
+        if (!specialization->memberFeeds) {
+            specialization->memberFeeds = rangeArenaAllocate(typer->report->arena,count * count);
+            memset(specialization->memberFeeds,0,count * count);
+        }
+        for (size_t i = 0; i < count; ++i) {
+            if (!reads.read[i]) continue;
+            specialization->memberFeeds[index * count + i] = 1;
+            declaration->items[i]->found |= RangeFlagFeeds;
+        }
+    }
+    return kept;
+}
+
 int layoutOf(Typer *typer, RangeNode *specialization, RangeNode *at)
 {
     if (!specialization || specialization->kind != RangeNodeSpecialization) return 0;
@@ -4748,8 +4893,9 @@ int layoutOf(Typer *typer, RangeNode *specialization, RangeNode *at)
         }
         for (size_t i = 0; i < declaration->itemCount; ++i) {
             RangeNode *member = declaration->items[i];
-            // A derived member is computed where it is read: it takes no storage.
-            if (!rangeNodeDeclaresValue(member->kind) || builtinMember(member) || member->kind == RangeNodeDerived) continue;
+            // A derived member is computed where it is read: it takes storage only for a result it keeps.
+            if (!rangeNodeDeclaresValue(member->kind) || builtinMember(member)) continue;
+            if (member->kind == RangeNodeDerived && !keeps(typer,specialization,i)) continue;
             size_t memberSize, memberAlignment;
             RangeNode *type = NULL;
             // @many storage holds its block's address; a binding, its owner's cell's.
@@ -4763,6 +4909,7 @@ int layoutOf(Typer *typer, RangeNode *specialization, RangeNode *at)
                 }
                 memberSize = type->size; memberAlignment = type->alignment;
             }
+            if (member->kind == RangeNodeDerived) ++memberSize; /* its mark, after the result: 1 while the result is current */
             size = (size + memberAlignment - 1) / memberAlignment * memberAlignment;
             specialization->memberOffsets[i] = size;
             specialization->memberTypes[i] = type;
@@ -4802,17 +4949,24 @@ static int mutatesIn(Typer *typer, RangeNode *owner, RangeNode *node)
 {
     if (!node) return 0;
     if (node->kind == RangeNodeFunction || node->kind == RangeNodeConstruct) return 0;
-    // Writing the receiver's state, or passing it to a binding, changes the
-    // receiver; writing through a binding changes the binding's owner.
-    if (node->kind == RangeNodeAssign || node->kind == RangeNodeBindingArgument) {
-        RangeNode *root = node->a;
+    // Writing the receiver's state, passing it to a binding, or calling on
+    // it a method that changes its own receiver, changes the receiver;
+    // writing through a binding changes the binding's owner.
+    RangeNode *written = node->kind == RangeNodeAssign || node->kind == RangeNodeBindingArgument ? node->a : NULL;
+    if (node->kind == RangeNodeCall && node->a && node->a->kind == RangeNodeMemberAccess) {
+        RangeFacts *call = found(typer->key,node->a);
+        RangeNode *callee = call->resolvedDeclaration;
+        if (callee && callee->kind == RangeNodeFunction && mutates(typer,callee,call->specialization)) written = node->a->a;
+    }
+    if (written) {
+        RangeNode *root = written;
         int through = 0;
         for (; root && root->kind == RangeNodeMemberAccess; root = root->a) {
             RangeNode *step = found(typer->key,root)->resolvedDeclaration;
             through |= step && step->kind == RangeNodeBinding;
         }
         RangeNode *declaration = root && root->kind == RangeNodeName ? found(typer->key,root)->resolvedDeclaration : NULL;
-        through |= declaration && declaration->kind == RangeNodeBinding;
+        through |= bindingInput(declaration);
         if (!through && memberOf(owner,declaration)) return 1;
     }
     if (node->kind == RangeNodeCall && node->a && node->a->kind == RangeNodeName) {
@@ -4852,12 +5006,53 @@ static int inside(const RangeNode *within, const RangeNode *node)
     return 0;
 }
 
+/* Whether `node`, in a function's body, writes the state its binding
+ * parameter was passed: it assigns the parameter or a member path of it,
+ * calls on it a method that changes its receiver, or passes it on with $. */
+static int writesBinding(Typer *typer, RangeNode *parameter, RangeNode *node)
+{
+    if (!node || node->kind == RangeNodeFunction || node->kind == RangeNodeConstruct) return 0;
+    RangeNode *root = NULL;
+    if (node->kind == RangeNodeAssign || node->kind == RangeNodeBindingArgument) root = node->a;
+    else if (node->kind == RangeNodeCall && node->a && node->a->kind == RangeNodeMemberAccess) {
+        RangeFacts *call = found(typer->key,node->a);
+        RangeNode *function = call->resolvedDeclaration;
+        if (function && function->kind == RangeNodeFunction && mutates(typer,function,call->specialization)) root = node->a->a;
+    }
+    while (root && root->kind == RangeNodeMemberAccess) root = root->a;
+    if (root && root->kind == RangeNodeName && found(typer->key,root)->resolvedDeclaration == parameter) return 1;
+    if (writesBinding(typer,parameter,node->a) || writesBinding(typer,parameter,node->b) || writesBinding(typer,parameter,node->c)
+        || writesBinding(typer,parameter,found(typer->key,node)->lowered)) return 1;
+    for (size_t i = 0; i < node->itemCount; ++i) if (writesBinding(typer,parameter,node->items[i])) return 1;
+    return 0;
+}
+
 /* A derived value is computed from others and changes nothing: its
- * expression writes no value declared outside it, directly or by calling a
- * method that changes its receiver. The first such write is reported. */
+ * expression writes no value declared outside it, directly, by calling a
+ * method that changes its receiver, or by passing it with $ to a function
+ * that writes it. The first such write is reported. */
 static int derivedWrites(Typer *typer, RangeNode *derived, RangeNode *node)
 {
     if (!node || node->kind == RangeNodeFunction || node->kind == RangeNodeConstruct) return 0;
+    if (node->kind == RangeNodeCall && node->a) {
+        RangeFacts *call = found(typer->key,node->a);
+        RangeNode *function = call->resolvedDeclaration;
+        for (size_t i = 0; function && function->kind == RangeNodeFunction && i < node->itemCount && i < function->itemCount; ++i) {
+            RangeNode *parameter = function->items[i], *passed = node->items[i]->a;
+            if (!(parameter->flags & RangeFlagBinding) || !passed || passed->kind != RangeNodeBindingArgument) continue;
+            RangeNode *root = passed->a;
+            while (root && root->kind == RangeNodeMemberAccess) root = root->a;
+            RangeNode *declaration = root && root->kind == RangeNodeName ? found(typer->key,root)->resolvedDeclaration : NULL;
+            if (!declaration || inside(derived,declaration)) continue;
+            RangeNode *outer = typer->key;
+            typer->key = call->specialization;
+            int writes = writesBinding(typer,parameter,function->a);
+            typer->key = outer;
+            if (!writes) continue;
+            typeError(typer,node,"'%s' is derived; it cannot write '%s' by calling '%s'",derived->name,root->name,function->name);
+            return 1;
+        }
+    }
     if (node->kind == RangeNodeAssign) {
         RangeNode *root = node->a;
         while (root && root->kind == RangeNodeMemberAccess) root = root->a;
@@ -4913,7 +5108,7 @@ static void checkMutations(Typer *typer, RangeNode *node)
             }
             RangeNode *declaration = root && root->kind == RangeNodeName ? found(typer->key,root)->resolvedDeclaration : NULL;
             if (declaration && declaration->kind == RangeNodeDerived && !through) derived = declaration;
-            through |= !derived && declaration && declaration->kind == RangeNodeBinding;
+            through |= !derived && bindingInput(declaration);
             if (through) {}
             else if (derived)
                 typeError(typer,node,"'%s' changes its receiver, and '%s' is derived from other values; it is not changed",function->name,derived->name);
@@ -4974,6 +5169,7 @@ static int comparable(Typer *typer, RangeNode *type, Comparing *visit, char *why
     for (size_t i = 0; i < declaration->itemCount; ++i) {
         if (!type->memberOffsets || type->memberOffsets[i] == SIZE_MAX) continue;
         RangeNode *member = declaration->items[i];
+        if (member->kind == RangeNodeDerived) continue; /* a kept result is not part of the value */
         if (member->flags & RangeFlagMany) {
             snprintf(why,size,"field '%s' of %s is @many storage, which the structural '=' does not compare",member->name,name);
             return 0;
@@ -5281,4 +5477,41 @@ void typeCheck(Typer *typer)
     }
     typer->key = NULL;
     drainLaws(typer); /* the specializations comparing and layout met */
+    // Every body is typed, so what each derived member reads and which
+    // states are held by a binding are known: each layout is computed again,
+    // now with the results it keeps.
+    typer->keeping = 1;
+    for (size_t i = 0; i < typer->specializations->itemCount; ++i) {
+        RangeNode *specialization = typer->specializations->items[i];
+        if (specialization->layout == 2 && (specialization->size || specialization->alignment)) specialization->layout = 0;
+    }
+    for (size_t i = 0; i < typer->specializations->itemCount; ++i) {
+        RangeNode *specialization = typer->specializations->items[i];
+        if (!specialization->layout && !abstractType(specialization)) (void)layoutOf(typer,specialization,specialization->resolvedDeclaration);
+    }
+}
+
+/* Whether `function`, as typed under `key`, changes its receiver. */
+int changesReceiver(Typer *typer, RangeNode *function, RangeNode *key) { return mutates(typer,function,key); }
+
+/* Whether `function`, as typed under `key`, writes the state its binding `parameter` is passed. */
+int changesBinding(Typer *typer, RangeNode *function, RangeNode *key, RangeNode *parameter)
+{
+    if (!function->a) return 1; /* no body to read: it may */
+    RangeNode *outer = typer->key;
+    typer->key = key;
+    int writes = writesBinding(typer,parameter,function->a);
+    typer->key = outer;
+    return writes;
+}
+
+/* Whether a value of `type` holds a binding, itself or in a member. */
+int holdsState(Typer *typer, RangeNode *type) { return holdsBinding(typer,type); }
+
+/* Whether `=` compares values of `type`. */
+int compares(Typer *typer, RangeNode *type)
+{
+    Comparing visit = {.count=0};
+    char why[512];
+    return comparable(typer,type,&visit,why,sizeof(why));
 }
