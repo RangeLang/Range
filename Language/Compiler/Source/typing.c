@@ -5053,6 +5053,20 @@ static int derivedWrites(Typer *typer, RangeNode *derived, RangeNode *node)
             return 1;
         }
     }
+    if (node->kind == RangeNodeCall && node->a) {
+        // `Stepper(quantity: $count)`: the value made holds the state and may write it later.
+        RangeNode *made = found(typer->key,node->a)->resolvedDeclaration;
+        for (size_t i = 0; (!made || made->kind != RangeNodeFunction) && i < node->itemCount; ++i) {
+            RangeNode *passed = node->items[i] ? node->items[i]->a : NULL;
+            if (!passed || passed->kind != RangeNodeBindingArgument) continue;
+            RangeNode *root = passed->a;
+            while (root && root->kind == RangeNodeMemberAccess) root = root->a;
+            RangeNode *declaration = root && root->kind == RangeNodeName ? found(typer->key,root)->resolvedDeclaration : NULL;
+            if (!declaration || inside(derived,declaration)) continue;
+            typeError(typer,node,"'%s' is derived; it cannot give '%s' with $ to a binding member, which may write it",derived->name,root->name);
+            return 1;
+        }
+    }
     if (node->kind == RangeNodeAssign) {
         RangeNode *root = node->a;
         while (root && root->kind == RangeNodeMemberAccess) root = root->a;
