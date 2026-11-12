@@ -2441,6 +2441,40 @@ static RangeNode *nativeRegion(Native *native, RangeNode *at, RangeNode *functio
     return output;
 }
 
+/* Whether running `node` calls a function or a closure, which may write a state. */
+static int nativeCalls(Native *native, RangeNode *node)
+{
+    if (!node) return 0;
+    RangeFacts *facts = found(native->key,node);
+    if (node->kind == RangeNodeCall && node->a) {
+        int form = callForm(found(native->key,node->a)->resolvedDeclaration);
+        if (form == CallFunction || form == CallClosure) return 1;
+    }
+    if (nativeCalls(native,node->a) || nativeCalls(native,node->b) || nativeCalls(native,node->c) || nativeCalls(native,facts->lowered)) return 1;
+    for (size_t i = 0; i < node->itemCount; ++i) if (nativeCalls(native,node->items[i])) return 1;
+    return 0;
+}
+
+/* x0 holds the address of a value of `type` read from a place, and what
+ * runs next may write that place: the value as it is now is copied to a
+ * temporary, whose address x0 then holds. A scalar is already its value. */
+static void nativeHold(Native *native, RangeNode *type, RangeNode *at)
+{
+    if (!type || native->resultTemp >= 0 || nativeKind(native,type,at) != NativeAggregate) return;
+    int32_t temporary = nativeReserve(native,type->size ? type->size : 1,type->alignment);
+    nativeFrameAddress(native,1,temporary);
+    nativeCopyValue(native,1,0,type,1);
+    nativeTrackTemp(native,temporary,type);
+    nativeFrameAddress(native,0,temporary);
+}
+
+/* Whether an argument of `call` after the first `from` calls a function. */
+static int nativeLaterCalls(Native *native, RangeNode *call, size_t from)
+{
+    for (size_t i = from; i < call->itemCount; ++i) if (nativeCalls(native,call->items[i]->a)) return 1;
+    return 0;
+}
+
 /* `xs.filter(where: { m in m.unread })`: the callee's body inline, its
  * receiver's address and its parameters in slots, each closure bound to its
  * parameter. A function-typed argument that is itself a parameter passes on
@@ -2463,6 +2497,7 @@ static RangeNode *nativeInline(Native *native, RangeNode *call, RangeNode *targe
         int frameSlot = 0;
         self = nativeAddress(native,callee->a,&frameSlot);
         if (!self) return NULL;
+        if (!changesReceiver(native->typer,target,key) && nativeLaterCalls(native,call,0)) nativeHold(native,self,call);
         selfSlot = nativeReserve(native,8,8);
         nativeStore(native,0,selfSlot);
     } else if (target->typeName) {
@@ -2607,6 +2642,8 @@ static RangeNode *nativeCallOf(Native *native, RangeNode *call)
         int frameSlot = 0;
         self = nativeAddress(native,callee->a,&frameSlot);
         if (!self) return NULL;
+        // A receiver the method only reads is its value now, whatever an argument then writes.
+        if (!changesReceiver(native->typer,target,key) && nativeLaterCalls(native,call,0)) nativeHold(native,self,call);
         nativeEmit(native,armPush(0));
         hasSelf = 1;
     } else if (target->typeName) {
@@ -2647,7 +2684,10 @@ static RangeNode *nativeCallOf(Native *native, RangeNode *call)
             int frameSlot = 0;
             if (value->kind != RangeNodeBindingArgument || !nativeAddress(native,value->a,&frameSlot)) return NULL;
         } else {
-            if (!nativeExpression(native,value)) return NULL;
+            // An argument is its value where it is written: a later argument that writes its place does not change it.
+            RangeNode *type = nativeExpression(native,value);
+            if (!type) return NULL;
+            if (nativeLaterCalls(native,call,i + 1)) nativeHold(native,type,value);
         }
         nativeEmit(native,armPush(0));
     }
@@ -3220,6 +3260,8 @@ static RangeNode *nativeExpressionValue(Native *native, RangeNode *expr)
             return type;
         }
         RangeNode *operand = nativeExpression(native,expr->a);
+        // The left operand is its value before the right one runs.
+        if (operand && nativeCalls(native,expr->b)) nativeHold(native,operand,expr);
         nativeEmit(native,armPush(0));
         nativeExpression(native,expr->b);
         nativeEmit(native,armMov(1,0));

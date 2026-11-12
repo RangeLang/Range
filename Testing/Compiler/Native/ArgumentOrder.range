@@ -1,0 +1,35 @@
+// An argument is its value where it is written: a later argument that
+// writes the state it was read from does not change it. The same holds for
+// the left operand of an operator, and for the receiver of a method that
+// only reads it.
+function ask(let text: String): String { return text + "?" }
+construct Cart {
+    state name: "a"
+    state items: Array<Int>()
+    derived asked: ask(text: name)
+    function rename(): String {
+        name: name + "b"
+        return name
+    }
+    function add(): Int {
+        items.append(value: 1)
+        return items.count
+    }
+    function tail(let with: String): String { return name + with }
+    function sized(let with: Int): Int { return items.count * 10 + with }
+}
+function both(let a: String, let b: String): String { return a + "|" + b }
+function count(let xs: Array<Int>, let n: Int): Int { return xs.count * 10 + n }
+{
+    state cart: Cart()
+    print(message: both(a: cart.name, b: cart.rename()))
+    // A derived result read as an argument is the result at that point.
+    print(message: both(a: cart.asked, b: cart.rename()))
+    print(message: "\(count(xs: cart.items, n: cart.add()))")
+    print(message: cart.name + cart.rename())
+    switch { cart.name = cart.rename(): print(message: "equal"), default: print(message: "differ") }
+    state other: Cart()
+    print(message: other.tail(with: other.rename()))
+    print(message: "\(other.sized(with: other.add()))")
+    return 42
+}

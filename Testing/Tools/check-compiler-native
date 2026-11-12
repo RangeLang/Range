@@ -143,6 +143,11 @@ printf '%s\n' "  slow 1" "2 2   slow 3" "6 6 first" "  slow 5" "10   slow 11" "2
     "1 1 evens" "  even" "2 evens" "  slow 0" "  slow 1" "  slow 10" "  slow 20" "  slow 21" "164 loop" \
     "  slow 0" "0   slow 0" "0 held" "  slow 1" "2 held" \
     | cmp -s - "$work_root/stdout" || fail "kept locals printed: $(cat "$work_root/stdout")"
+# An argument, a left operand and a read-only receiver are their values
+# where they are written, whatever a later argument writes.
+run argument-order 42 "" Testing/Compiler/Native/ArgumentOrder.range
+printf '%s\n' "a|ab" "ab?|abb" "1" "abbabbb" "differ" "aab" "1" \
+    | cmp -s - "$work_root/stdout" || fail "argument order printed: $(cat "$work_root/stdout")"
 # A binding reads and writes the state passed to it with $, at once.
 run bindings 42 "" Testing/Compiler/Native/Bindings.range
 printf '%s\n' "4" "count 2 start 0 double 4 read 2" "count 10" "count 12" "count 13" "tiny -30" "tiny -80" \
@@ -289,7 +294,7 @@ function words(): Array<String> { state ws: Array<String>()  ws.append(value: "o
 # Every block is freed when its last reference ends, and none twice.
 if command -v leaks > /dev/null; then
     for program in arrays copy-on-write lifetimes known-blocks payloads patterns recursive-enums nested-enums optionals \
-                   loops intervals guards switch-expressions enum-methods equality equatable equality-syntax operators array-equality extension-equality member-defaults derived kept-derived kept-derived-paths kept-locals bindings binding-parameters expressions generics promotion strings-native \
+                   loops intervals guards switch-expressions enum-methods equality equatable equality-syntax operators array-equality extension-equality member-defaults derived kept-derived kept-derived-paths kept-locals argument-order bindings binding-parameters expressions generics promotion strings-native \
                    bytes control evaluation identity-references subjects case-tests closures collections generic-methods generic-bodies; do
         MallocScribble=1 MallocCheckHeapStart=1 MallocCheckHeapEach=100 "$work_root/$program" > /dev/null 2>&1 \
             || [[ $? == 42 ]] || fail "$program failed under heap checking"
