@@ -1,0 +1,62 @@
+// A number made from a value of another number type is that value,
+// converted: `Float(n)`, `Int<bits: 8>(n)`. A conversion keeps the value or
+// traps; none rounds.
+function narrow(let n: Int): Int<bits: 8> {
+    return Int<bits: 8>(n)
+}
+
+function unsigned(let n: Int): Int<bits: 64, signed: false> {
+    return Int<bits: 64, signed: false>(n)
+}
+
+function real(let n: Int): Float {
+    return Float(n)
+}
+
+function single(let f: Float): Float<bits: 32> {
+    return Float<bits: 32>(f)
+}
+
+construct Reading {
+    let count: Int
+    derived share: Float(count) / 4.0
+}
+
+@main {
+    // Values known only at run.
+    state n: 0
+    for i in 0..<8 {
+        n: n + i
+    }
+    print(message: "narrow \(narrow(n: n)) \(narrow(n: 0 - n)) \(narrow(n: 127)) \(narrow(n: -128))")
+
+    let byte: Int<bits: 8, signed: false>(n + 227)
+    let wide: Int(byte)
+    let back: Int<bits: 16>(Int<bits: 8>(n - 30))
+    print(message: "widths \(byte) \(wide + 1) \(back)")
+    print(message: "unsigned \(unsigned(n: n)) \(Int(unsigned(n: n)) - 1)")
+
+    // An integer as a float, when the float has it exactly.
+    print(message: "real \(real(n: n)) \(real(n: 0 - n)) \(real(n: 0)) \(real(n: 9007199254740992))")
+    let half: Float<bits: 32>(n)
+    let most: Float<bits: 32>(16777216)
+    print(message: "single \(half) \(most) \(Float(byte))")
+    let lowest: real(n: -9223372036854775807 - 1)
+    print(message: "lowest \(lowest)")
+
+    // Between float widths.
+    state f: 0.5
+    f: f + 1.0
+    let short: single(f: f)
+    let long: Float(short)
+    print(message: "floats \(short) \(long + 0.25) \(single(f: 0.0 - f))")
+
+    // Written values convert before run; a literal is its own type first.
+    let one: Float(1)
+    let small: Int<bits: 8>(Int(100))
+    print(message: "known \(one) \(small) \(Float<bits: 32>(2.5))")
+
+    let reading: Reading(count: n)
+    print(message: "share \(reading.share)")
+    return Int(narrow(n: n)) + 14
+}

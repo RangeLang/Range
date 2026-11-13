@@ -1686,7 +1686,19 @@ static RangeNode *typeConstructionOf(Typer *typer, SourceScope *scope, RangeNode
                       placeText(typer,value->a) ? placeText(typer,value->a) : "",member->name);
             continue;
         }
-        RangeNode *actual = typeOf(typer,scope,value,expected,context);
+        // `Float(n)`, `Int<bits: 8>(n)`: a number made from a value of
+        // another number type is that value, converted. An integer literal
+        // is an Int here, as it never fills a float.
+        int number = !argument->name && count == 1 && scalarDeclaration(declaration);
+        RangeNode *actual = typeOf(typer,scope,value,number && value && value->kind == RangeNodeInteger && floatDeclaration(declaration)
+                                   ? NULL : expected,context);
+        if (number && actual && actual != expected && actual->kind == RangeNodeSpecialization && scalarDeclaration(actual->resolvedDeclaration)) {
+            if (floatDeclaration(actual->resolvedDeclaration) && !floatDeclaration(declaration)) {
+                char from[160]; describeType(from,sizeof(from),actual);
+                typeError(typer,argument,"%s is not made from %s: how a fraction rounds to an integer is not decided",typeName,from);
+            }
+            continue;
+        }
         coerce(typer,value,expected,actual,what);
         // A state member can be given another value later: it holds no binding.
         if (member->kind == RangeNodeState && holdsBinding(typer,expected)) bindingEscape(typer,argument,value);

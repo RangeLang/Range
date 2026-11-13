@@ -91,6 +91,11 @@ static inline uint32_t armFcmp(int wide, int fn, int fm) { return 0x1E202000u | 
 static inline uint32_t armFcmpZero(int wide, int fn) { return 0x1E202008u | armFloatType(wide) | (uint32_t)fn << 5; }
 /* fcvt dd, sn: every 32-bit float is exactly one double. */
 static inline uint32_t armFcvtToDouble(int fd, int fn) { return 0x1E22C000u | (uint32_t)fn << 5 | (uint32_t)fd; }
+/* fcvt sd, dn: the nearest 32-bit float. */
+static inline uint32_t armFcvtToSingle(int fd, int fn) { return 0x1E624000u | (uint32_t)fn << 5 | (uint32_t)fd; }
+/* scvtf/ucvtf fd, xn: a 64-bit integer as the nearest float; fcvtzs/fcvtzu xd, fn: a float's whole part. */
+static inline uint32_t armIntToFloat(int wide, int isSigned, int fd, int rn) { return (isSigned ? 0x9E220000u : 0x9E230000u) | armFloatType(wide) | (uint32_t)rn << 5 | (uint32_t)fd; }
+static inline uint32_t armFloatToInt(int wide, int isSigned, int rd, int fn) { return (isSigned ? 0x9E380000u : 0x9E390000u) | armFloatType(wide) | (uint32_t)fn << 5 | (uint32_t)rd; }
 /* Frame and stack: stp/ldp x29, x30; push/pop one register keeping sp 16-aligned. */
 static inline uint32_t armPushFrame(void) { return 0xA9BF7BFDu; }
 static inline uint32_t armPopFrame(void) { return 0xA8C17BFDu; }

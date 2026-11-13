@@ -922,6 +922,32 @@ static int evalConstruct(Eval *eval, EvalFrame *frame, RangeNode *type, RangeNod
         RangeNode *value = constructionSingle(defaults.key,declaration,arguments,count,&defaulted);
         if (!value) { *out = evalZero(eval,type,0); return EvalNormal; }
         status = evalExpression(eval,defaulted ? &defaults : frame,value,out);
+        // A number made from a value of another number type: that value, or a trap.
+        RangeNode *from = defaulted ? NULL : found(frame->key,value)->type;
+        int fromBits, fromSigned;
+        if (!status && from && from != type && !bytesDeclaration(declaration) && scalarShape(eval->typer,from,&fromBits,&fromSigned)) {
+            if ((status = evalAdopt(eval,out,from,at))) return status;
+            if (out->kind != ValueScalar) return EvalUnknown;
+            int fromFloat = floatDeclaration(from->resolvedDeclaration), toFloat = floatDeclaration(declaration);
+            char name[160]; describeType(name,sizeof(name),type);
+            long long raw = out->integer;
+            if (fromFloat && !toFloat) return evalStop(eval);
+            if (!fromFloat && !toFloat) {
+                if (!scalarFits(scalarValue(*out,fromSigned),bits,isSigned)) return evalTrap(eval,at,"the value does not fit %s",name);
+            } else if (!fromFloat) {
+                __int128 whole = scalarValue(*out,fromSigned);
+                double nearest = bits == 32 ? (double)(float)whole : (double)whole;
+                // 2^64 and above is no __int128 a 64-bit integer holds.
+                if (nearest >= 18446744073709551616.0 || (__int128)nearest != whole) return evalTrap(eval,at,"the value has no exact %s",name);
+                raw = floatBits(nearest,bits);
+            } else {
+                double held = floatValue(raw,fromBits);
+                if (bits == 32 && (double)(float)held != held) return evalTrap(eval,at,"the value has no exact %s",name);
+                raw = floatBits(held,bits);
+            }
+            *out = (RangeValue){.kind=ValueScalar,.type=type,.integer=raw};
+            return EvalNormal;
+        }
         return status ? status : evalAdopt(eval,out,type,at);
     }
     if (declaration->kind == RangeNodeEnum) {

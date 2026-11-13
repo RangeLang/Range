@@ -618,6 +618,53 @@ static void nativeFits(Native *native, RangeNode *type, RangeNode *at, const cha
     nativeTrap(native,armBcond(RangeNE,0),at,"result of '%s' does not fit %s",operation,name);
 }
 
+/* `Float(n)`, `Int<bits: 8>(n)`: x0 holds a number of type `from`, and
+ * becomes that value as a `to`, or the program traps: an integer that does
+ * not fit, or a value the float has no exact one for. */
+static void nativeConvert(Native *native, RangeNode *from, RangeNode *to, RangeNode *at)
+{
+    char name[160]; describeType(name,sizeof(name),to);
+    int wide = to->scalarBits == 64;
+    if (!from->scalarFloat && !to->scalarFloat) {
+        // A negative value is no unsigned one, and an unsigned one with its
+        // top bit set no signed one.
+        if (from->scalarSigned != to->scalarSigned && (from->scalarSigned || from->scalarBits == 64)) {
+            nativeEmit(native,armCmpImm(0,0));
+            nativeTrap(native,armBcond(RangeLT,0),at,"the value does not fit %s",name);
+        }
+        if (to->scalarBits < 64) {
+            nativeEmit(native,to->scalarSigned ? armSbfx(9,0,to->scalarBits) : armUbfx(9,0,to->scalarBits));
+            nativeEmit(native,armCmp(9,0));
+            nativeTrap(native,armBcond(RangeNE,0),at,"the value does not fit %s",name);
+        }
+    } else if (!from->scalarFloat) {
+        // Exact when the float's whole part is the integer again. The
+        // largest 64-bit integer rounds up past every integer, and reads
+        // back as itself.
+        if (from->scalarBits == 64) {
+            nativeConstant(native,9,from->scalarSigned ? 0x7FFFFFFFFFFFFFFFull : 0xFFFFFFFFFFFFFFFFull);
+            nativeEmit(native,armCmp(0,9));
+            nativeTrap(native,armBcond(RangeEQ,0),at,"the value has no exact %s",name);
+        }
+        nativeEmit(native,armIntToFloat(wide,from->scalarSigned,0,0));
+        nativeEmit(native,armFloatToInt(wide,from->scalarSigned,9,0));
+        nativeEmit(native,armCmp(9,0));
+        nativeTrap(native,armBcond(RangeNE,0),at,"the value has no exact %s",name);
+        nativeEmit(native,armFmovFromFloat(wide,0,0));
+    } else if (to->scalarFloat && from->scalarBits != to->scalarBits) {
+        nativeEmit(native,armFmovToFloat(!wide,0,0));
+        if (wide) nativeEmit(native,armFcvtToDouble(0,0));
+        else {
+            nativeEmit(native,armFcvtToSingle(1,0));
+            nativeEmit(native,armFcvtToDouble(2,1));
+            nativeEmit(native,armFcmp(1,0,2));
+            nativeTrap(native,armBcond(RangeNE,0),at,"the value has no exact %s",name);
+            nativeEmit(native,armFcvtToSingle(0,0));
+        }
+        nativeEmit(native,armFmovFromFloat(wide,0,0));
+    }
+}
+
 /* The condition a builtin comparison of scalars sets, by signedness; -1 when
  * the name is not a comparison. */
 static int nativeRelation(const char *op, int isSigned)
@@ -824,7 +871,10 @@ static RangeNode *nativeConstruct(Native *native, RangeNode *at, RangeNode *type
         native->resultTemp = -1;
         if (!value) nativeEmit(native,armMovz(0,0,0));
         else if (defaulted) nativeDefault(native,type,value,0);
-        else nativeExpression(native,value);
+        else {
+            RangeNode *from = nativeExpression(native,value);
+            if (from && from != type && from->scalarBits && scalarDeclaration(from->resolvedDeclaration)) nativeConvert(native,from,type,at);
+        }
         return type;
     }
     int temporary = !destination;

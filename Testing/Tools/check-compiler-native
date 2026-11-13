@@ -155,6 +155,28 @@ printf '%s\n' "n 10 ratio 2.5 on true light green who you." "n -10 ratio 0.1 on 
     "<10> has 4 bytes, first 60" "-128 255 1.5" "cart holds 10" "cart then cart!" "cart! holds 10" \
     "line 0;line 1;line 2;" "same" \
     | cmp -s - "$work_root/stdout" || fail "interpolation printed: $(cat "$work_root/stdout")"
+# A number made from a value of another number type is that value,
+# converted; a conversion keeps the value or traps, and none rounds.
+run conversions 42 "" Testing/Compiler/Native/Conversions.range
+printf '%s\n' "narrow 28 -28 127 -128" "widths 255 256 -2" "unsigned 28 27" "real 28.0 -28.0 0.0 9007199254740992.0" \
+    "single 28.0 16777216.0 255.0" "lowest -9.223372036854776e+18" "floats 1.5 1.75 -1.5" "known 1.0 100 2.5" "share 7.0" \
+    | cmp -s - "$work_root/stdout" || fail "conversions printed: $(cat "$work_root/stdout")"
+run conversion-narrow 134 "the value does not fit Int<bits: 8, signed: true>" "$(case_file conversion-narrow \
+    '@main { state n: 300; let s: Int<bits: 8>(n); return 0 }')"
+run conversion-negative 134 "the value does not fit Int<bits: 64, signed: false>" "$(case_file conversion-negative \
+    '@main { state n: -1; let u: Int<bits: 64, signed: false>(n); return 0 }')"
+run conversion-sign 134 "the value does not fit Int<bits: 8, signed: true>" "$(case_file conversion-sign \
+    '@main { state b: Int<bits: 8, signed: false>(200); let s: Int<bits: 8>(b); return 0 }')"
+run conversion-known 134 "the value does not fit Int<bits: 8, signed: true>" "$(case_file conversion-known \
+    '@main { let k: 300; let s: Int<bits: 8>(k); return 0 }')"
+run conversion-inexact 134 "the value has no exact Float<bits: 64>" "$(case_file conversion-inexact \
+    '@main { state n: 9007199254740993; let f: Float(n); return 0 }')"
+run conversion-largest 134 "the value has no exact Float<bits: 64>" "$(case_file conversion-largest \
+    '@main { state n: 9223372036854775807; let f: Float(n); return 0 }')"
+run conversion-inexact-single 134 "the value has no exact Float<bits: 32>" "$(case_file conversion-inexact-single \
+    '@main { state n: 16777217; let f: Float<bits: 32>(n); return 0 }')"
+run conversion-float-narrow 134 "the value has no exact Float<bits: 32>" "$(case_file conversion-float-narrow \
+    '@main { state f: 0.1; let g: Float<bits: 32>(f); return 0 }')"
 # A binding reads and writes the state passed to it with $, at once.
 run bindings 42 "" Testing/Compiler/Native/Bindings.range
 printf '%s\n' "4" "count 2 start 0 double 4 read 2" "count 10" "count 12" "count 13" "tiny -30" "tiny -80" \
@@ -400,6 +422,11 @@ reject float-widths "operator '+' requires matching types; found Float<bits: 32>
     '@main { let a: Float<bits: 32>(value: 1.5); let b: Float<bits: 64>(value: 1.5); let c: a + b; return 0 }'
 reject float-from-integer "input 'value' of Float<bits: 64> requires Float<bits: 64>; found Int<bits: 64, signed: true>" '@main { let a: Float(value: 1); return 0 }'
 reject integer-from-float "input 'value' of Int<bits: 64, signed: true> requires Int<bits: 64, signed: true>; found Float<bits: 64>" '@main { let a: Int(value: 1.5); return 0 }'
+# A Float does not convert to an Int yet, and a labeled input is not a conversion.
+reject conversion-float-to-int "Int<bits: 64, signed: true> is not made from Float<bits: 64>: how a fraction rounds to an integer is not decided" \
+    '@main { state f: 2.5; let n: Int(f); return n }'
+reject conversion-labeled "input 'value' of Float<bits: 64> requires Float<bits: 64>; found Int<bits: 64, signed: true>" \
+    '@main { state n: 3; let f: Float(value: n); return 0 }'
 reject float-argument "argument 'n' of 'f' requires Float<bits: 64>; found Int<bits: 64, signed: true>" 'function f(let n: Float): Int { return 1 }; @main { return f(n: 1) }'
 reject float-bits "Float bits must be 32 or 64" '@main { let a: Float<bits: 16>(value: 1.5); return 0 }'
 reject float-remainder "'%' is not declared on Float<bits: 64>" '@main { let a: 7.5 % 2.0; return 0 }'

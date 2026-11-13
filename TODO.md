@@ -64,10 +64,19 @@ trap, and so does dividing by zero, as in mathematics, where it is undefined.
 Infinity means only "larger than any Float", reached by overflow. See
 Testing/Compiler/Native/Floats.range and FloatValues.range. Still to decide:
 
-- Conversions between `Int` and `Float`, all explicit (`Float(1)`,
-  `n.float()`, `f.truncated()`), and how each rounds. Until then a float comes
-  only from literals and arithmetic. Not a priority, but the first thing a
-  real program needs.
+- **Implemented 2026-11-13:** a number made from a value of another number
+  type converts it, `Float(n)`, `Int<bits: 8>(n)`, `Float<bits: 32>(f)`, and
+  keeps the value or traps: an integer that does not fit, an integer the
+  float has no exact value for (George chose trapping over rounding), a
+  64-bit float with no exact 32-bit one. See Conversions.range. Open:
+  - `Int(f)` is refused. How a fraction rounds is not decided, and George
+    wants `floor`, `truncated` and `rounded` to live in a `Math` namespace,
+    which waits on namespacing.
+  - With every conversion exact, `Float<bits: 32>(0.1)` of a 64-bit value
+    and `Float(n)` of a large counter trap. A rounding spelling for those
+    is not designed; it belongs with the `Math` functions.
+  - Conversion is a C primitive on the construction form, warned as one.
+    Range declares nothing for it.
 - How infinity is written, with no static members: perhaps a word the float
   literal rule selects, as `true` is for `Bool`.
 - Exponent literals: `1e-9` cannot be written, only `0.000000001`, though

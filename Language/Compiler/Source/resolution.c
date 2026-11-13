@@ -1050,6 +1050,9 @@ void diagnoseSourceNode(SourceReport *report, SourceScope *scope, RangeNode *nod
         if (node->kind == RangeNodeFunction)
             (void)sourceReference(report,scope,node,node->typeName,2);
         if (node->kind == RangeNodeFunction || node->kind == RangeNodeMacro) diagnoseType(report,&declaration,node->b);
+        if (node->kind == RangeNodeConstruct && scalarDeclaration(node))
+            sourceDiagnostic(report,node,1,"C-implementation","%s made from a value of another number type converts it in C, "
+                             "trapping when the value does not fit or has no exact %s",node->name,node->name);
         if (macroBuiltin(node,"many"))
             sourceDiagnostic(report,node,1,"C-implementation","@many storage is a C heap block of copy-on-write slots, allocated through libSystem and freed when its last reference ends");
         else if (macroBuiltin(node,"optional")) {
