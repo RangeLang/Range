@@ -1,9 +1,9 @@
 // switch is the only selector: every arm form, switch as a statement and as
 // an expression, and the conditions its arms are written with.
 enum Shape {
-    case circle(radius: Int)
-    case square(side: Int)
-    case group(Array<Int>)
+    case circle: (radius: Int)
+    case square: (side: Int)
+    case group: Array<Int>
     case nothing
 }
 
@@ -170,8 +170,8 @@ function partial(let xs: Array<Int>): Int {
     shapes.append(value: .group(made(n: 5)))
     shapes.append(value: .circle(radius: 1))
     state counted: 0
-    for s in shapes & s = .group(let items) & items.count > 3 { counted: counted + items.count }
-    for s in shapes & s = .group { counted: counted + 100 }
+    for s in shapes { s = .group(let items) & items.count > 3 -> { counted: counted + items.count } }
+    for s in shapes { s = .group -> { counted: counted + 100 } }
     switch { counted != 205: return 20, default: {} }
     return 42
 }

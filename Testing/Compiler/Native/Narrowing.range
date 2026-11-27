@@ -2,8 +2,8 @@
 // narrows the value to its payload: to the right in the same `&` chain, in
 // the arm's body, and in a for loop's body after its filter.
 enum Shape {
-    case circle(radius: Int)
-    case group(Array<Int>)
+    case circle: (radius: Int)
+    case group: Array<Int>
 }
 construct Person {
     let age: Int
@@ -63,7 +63,7 @@ function either(let a: Int?, let b: Int?): Int {
     names.append(value: .absent)
     names.append(value: "Grace")
     state letters: 0
-    for name in names & name = .present { letters: letters + name.count }
+    for name in names { name = .present -> { letters: letters + name.count } }
     switch { letters != 8: return 14, default: {} }
     // A let local narrows; a narrowed payload is passed on as its own type.
     let found: boss(p: low)

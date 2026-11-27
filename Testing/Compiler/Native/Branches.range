@@ -1,0 +1,48 @@
+// A branch, condition -> action, is a statement in any block: its action
+// runs when its condition holds, and every branch whose condition holds
+// runs, top to bottom. Inside the action a case test narrows.
+macro fruit(): Construct {
+    #graph { extension #target.name { function weight(): Int { return grams } } }
+}
+@fruit construct Apple { let grams: Int;  let color: String }
+@fruit construct Banana { let grams: Int;  let length: Int }
+enum Phase {
+    case idle
+    case loaded: (items: Int)
+}
+function tally(let fruits: Array<@fruit>): Int {
+    state colors: 0;  state bananas: 0;  state total: 0
+    for fruit in fruits {
+        fruit = Apple -> colors: colors + fruit.color.count
+        fruit = Banana -> bananas: bananas + 1
+        total: total + fruit.weight()
+    }
+    return colors + bananas * 10 + total / 100
+}
+function sign(let n: Int): Int {
+    n < 0 -> return -1
+    n = 0 -> return 0
+    return 1
+}
+function nothing(let ready: Bool): Int {
+    state n: 0
+    ready -> { n: n + 1; n: n + 1 }
+    return n
+}
+@main {
+    state fruits: Array<@fruit>()
+    fruits.append(value: Apple(grams: 100, color: "red"))
+    fruits.append(value: Banana(grams: 120, length: 12))
+    fruits.append(value: Apple(grams: 150, color: "green"))
+    state score: tally(fruits: fruits)
+    print(message: "tally \(score)")
+    let phase: Phase.loaded(items: 7)
+    phase = .loaded(let items) & items > 3 -> score: score + items
+    phase = .idle -> score: 0
+    score > 20 -> { score: score + 10;  score: score + 3 }
+    score = 41 -> score: score + 1
+    print(message: "signs \(sign(n: -5)) \(sign(n: 0)) \(sign(n: 9)) \(nothing(ready: true)) \(nothing(ready: false))")
+    let evens: fruits.filter(where: { f in f = Apple })
+    print(message: "apples \(evens.count)")
+    return score
+}

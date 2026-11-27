@@ -5,7 +5,7 @@
 
 enum Direction { case north, east, south, west }
 enum Power { case on, off }
-enum Shape { case circle(Int), square(Int), group(Array<Int>), nothing }
+enum Shape { case circle: Int, square: Int, group: Array<Int>, nothing }
 
 // Two subjects, alternatives joined by `|`.
 function same(let a: Power, let b: Power): Int {
@@ -129,10 +129,10 @@ function both(let a: Bool, let b: Bool): Int {
     shapes.append(value: .group(Array<Int>()))
     shapes.append(value: .group(xs))
     state counted: 0
-    for s in shapes & s = .group(let items) & items.count > 2 & counted < 100 { counted: counted + items.count }
+    for s in shapes { s = .group(let items) & items.count > 2 & counted < 100 -> { counted: counted + items.count } }
     switch { counted != 6: return 13, default: {} }
     state odd: 0
-    for x in xs & (x = 1 | x = 3) { odd: odd + x }
+    for x in xs { (x = 1 | x = 3) -> { odd: odd + x } }
     switch { odd != 4: return 14, default: {} }
     // Conditions in order, the first that holds runs, and a body block.
     state seen: 0

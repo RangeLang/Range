@@ -4,19 +4,19 @@
 // compared by `=`, the enum's own if it writes one, and covers nothing.
 enum Phase {
     case loading
-    case loaded(Int)
-    case failed(reason: String, code: Int)
+    case loaded: Int
+    case failed: (reason: String, code: Int)
 }
 
 enum Light { case on, off }
 
 enum Pair {
-    case pair(Light, Light)
+    case pair: (Light, Light)
     case none
 }
 
 enum Nested {
-    case outer(Phase)
+    case outer: Phase
     case other
 }
 
@@ -94,14 +94,14 @@ function coded(let phase: Phase): Int {
 }
 
 // A case among values is a value too.
-enum Slot { case held(Light, Int), free }
+enum Slot { case held: (Light, Int), free }
 
 function slotted(let slot: Slot): Bool { return slot = .held(.on, 1) }
 
 // An enum that writes its own `=` still has its payload-less cases tested:
 // `.a` is a case test, whatever `=` says, while a form of values calls `=`.
 enum Odd {
-    case a, b, value(Int)
+    case a, b, value: Int
     function =(let other: Odd): Bool { return false }
 }
 
@@ -135,8 +135,8 @@ function other(let phase: Phase, let o: Int?): Int {
 // Inside an enum's own functions the receiver is the enum's name, a stable
 // subject for coverage.
 enum Message {
-    case text(String)
-    case pair(String, String)
+    case text: String
+    case pair: (String, String)
     case empty
 
     function length(): Int {
@@ -163,8 +163,8 @@ extension Message {
 
 // A generic enum uses its bare name.
 enum Either<Left, Right> {
-    case left(Left)
-    case right(Right)
+    case left: Left
+    case right: Right
 }
 
 extension Either {
@@ -223,10 +223,10 @@ enum Direction {
     messages.append(value: Message.empty)
     messages.append(value: Message.text("x"))
     state total: 0
-    for m in messages & m = .text(let s) & s.count > 1 { total: total + s.count }
+    for m in messages { m = .text(let s) & s.count > 1 -> { total: total + s.count } }
     switch { total != 5: return 24, default: {} }
     state lengths: 0
-    for m in messages & m != .empty { lengths: lengths + m.length() }
+    for m in messages { m != .empty -> { lengths: lengths + m.length() } }
     switch { lengths != 11: return 25, default: {} }
     switch { !Message.empty.blank() | Message.text("a").blank() | Message.empty.filled(): return 26, default: {} }
     switch { !Message.text("hello").hello() | Message.text("a").hello(): return 27, default: {} }
@@ -237,7 +237,7 @@ enum Direction {
     names.append(value: .absent)
     names.append(value: "de")
     state letters: 0
-    for name in names & name = .present { letters: letters + name.count }
+    for name in names { name = .present -> { letters: letters + name.count } }
     switch { letters != 5: return 29, default: {} }
 
     let e: Either<Int, Bool>.left(3)

@@ -14,8 +14,8 @@ construct Store {
 construct Envelope { let store: Store }
 
 enum Outcome {
-    case success(value: Envelope)
-    case failure(code: Int)
+    case success: (value: Envelope)
+    case failure: (code: Int)
 }
 
 function mutate(let store: Store): Envelope {

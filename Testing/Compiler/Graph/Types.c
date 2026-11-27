@@ -259,7 +259,7 @@ int main(void)
     rangeArenaDestroy(&c.arena);
 
     // A case test runs as the test typing records beside the comparison.
-    compile(&c,"enum Phase { case idle; case failed(reason: Int); "
+    compile(&c,"enum Phase { case idle; case failed: (reason: Int); "
         "function quiet(): Bool { return Phase = .idle | Phase = .failed(reason: 3) } }; "
         "function check(let p: Phase): Int { switch { p = .failed(let r) & r > 0: return r, p = .idle | p.quiet(): return 0, default: {} }; return 1 }");
     assert(!errorsIn(&c,"type"));
@@ -336,7 +336,7 @@ int main(void)
     rangeArenaDestroy(&c.arena);
 
     // `for … in` writes the case it unwraps without a name; typing resolves it beside the pattern.
-    compile(&c,"function total(let xs: Array<Int>): Int { state sum: 0; for x in xs & x > 1 { sum: sum + x }; "
+    compile(&c,"function total(let xs: Array<Int>): Int { state sum: 0; for x in xs { x > 1 -> { sum: sum + x } }; "
         "for i in 0..<3 { sum: sum + i }; return sum }");
     assert(!errorsIn(&c,"type"));
     RangeNode *loop = named(c.project,"total")->a->items[1]->a;

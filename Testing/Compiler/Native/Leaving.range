@@ -1,0 +1,66 @@
+// A branch whose action never falls through (return, break, continue, or a
+// call that never returns) narrows the statements after it in its block:
+// they run only when its condition failed.
+macro fruit(): Construct {
+    #graph { extension #target.name { function weight(): Int { return grams } } }
+}
+@fruit construct Apple { let grams: Int;  let color: String }
+@fruit construct Banana { let grams: Int;  let length: Int }
+construct Box { let size: Int? }
+
+function lookup(let name: String): Int? {
+    name = "x" -> return .present(33)
+    return .absent
+}
+
+function apples(let fruits: Array<@fruit>): Int {
+    state colors: 0
+    for fruit in fruits {
+        fruit != Apple -> continue
+        colors: colors + fruit.color.count
+    }
+    return colors
+}
+
+function both(let a: Int?, let b: Int?): Int {
+    a = .absent | b = .absent -> return 0
+    return a + b
+}
+
+function measure(let box: Box): Int {
+    box.size = .absent -> return -1
+    return box.size * 2
+}
+
+function first(let xs: Array<Int>, let limit: Int): Int {
+    state found: 0
+    state i: 0
+    while i < xs.count {
+        let x: xs.read(at: i)
+        i: i + 1
+        x > limit -> { found: x; break }
+    }
+    return found
+}
+
+function demand(let o: Int?): Int {
+    o = .absent -> diagnostic(message: "missing")
+    return o + 1
+}
+
+@main {
+    state fruits: Array<@fruit>()
+    fruits.append(value: Apple(grams: 100, color: "red"))
+    fruits.append(value: Banana(grams: 120, length: 12))
+    fruits.append(value: Apple(grams: 150, color: "green"))
+    let found: lookup(name: "x")
+    found = .absent -> return 1
+    let other: lookup(name: "y")
+    other = .present -> return 2
+    print(message: "both \(both(a: .present(3), b: .present(4))) \(both(a: .present(3), b: .absent))")
+    print(message: "box \(measure(box: Box(size: .present(5)))) \(measure(box: Box(size: .absent)))")
+    state xs: Array<Int>()
+    xs.append(value: 2);  xs.append(value: 9);  xs.append(value: 4)
+    print(message: "first \(first(xs: xs, limit: 3)) demand \(demand(o: .present(6)))")
+    return found + apples(fruits: fruits) + 1
+}

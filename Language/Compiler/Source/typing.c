@@ -4304,11 +4304,68 @@ static RangeNode *typeSwitch(Typer *typer, SourceScope *scope, RangeNode *node, 
     return type;
 }
 
+/* What a condition proves about stable values when it holds (`truth` 1)
+ * or fails (0), pushed as narrowings. Holding: a case test narrows as it
+ * does inside its arm, and `a & b` proves both. Failing: `a | b` proves
+ * that neither holds, `!x` and `x != y` that `x` and `x = y` hold, and a
+ * test of an optional for its case without a payload, `found = .absent`,
+ * that it is present. Nothing else is proved; a negated test binds
+ * nothing, so nothing that binds is pushed. */
+static void narrowWhen(Typer *typer, RangeNode *condition, int truth)
+{
+    if (!condition) return;
+    RangeFacts *facts = found(typer->key,condition);
+    if (facts->lowered && (facts->lowered->kind == RangeNodeCaseTest || facts->lowered->kind == RangeNodeUnary)) {
+        narrowWhen(typer,facts->lowered,truth);
+        return;
+    }
+    if (condition->kind == RangeNodeUnary && same(condition->name,"!")) { narrowWhen(typer,condition->a,!truth); return; }
+    if (condition->kind == RangeNodeBinary && same(condition->name,truth ? "&" : "|")) {
+        narrowWhen(typer,condition->a,truth);
+        narrowWhen(typer,condition->b,truth);
+        return;
+    }
+    if (condition->kind != RangeNodeCaseTest) return;
+    RangeNode *subject = condition->a, *pattern = condition->b, *type = found(typer->key,subject)->type;
+    if (!type || !pattern || (pattern->flags & RangeFlagApplication) || !narrowablePath(typer->key,subject)) return;
+    RangeNode *present = NULL, *payload = optionalWrapped(typer,type,&present), *tested = found(typer->key,pattern)->resolvedDeclaration;
+    if (macroUnion(type)) {
+        if (!truth || !tested || tested->kind != RangeNodeEnumCase || !tested->itemCount) return;
+        pushNarrowed(typer,subject,tested,memberTypeIn(typer,type,tested->items[0]));
+        return;
+    }
+    if (!payload || !tested) return;
+    if (truth ? tested == present : tested != present) pushNarrowed(typer,subject,present,payload);
+}
+
+/* A block's statements in order. A branch, or a statement switch of
+ * conditions, whose every written arm leaves (returns, breaks, continues,
+ * or never returns) narrows the statements after it in this block: they
+ * run only when no arm's condition held. */
 static void typeBlock(Typer *typer, SourceScope *parent, RangeNode *block, RangeNode *context, RangeNode *output)
 {
     if (!block) return;
     SourceScope scope = {.owner=block,.parent=parent};
-    for (size_t i = 0; i < block->itemCount; ++i) typeStatement(typer,&scope,block->items[i],context,output);
+    size_t mark = typer->narrowedCount;
+    for (size_t i = 0; i < block->itemCount; ++i) {
+        RangeNode *node = block->items[i];
+        typeStatement(typer,&scope,node,context,output);
+        if (!node || node->kind != RangeNodeSwitch || node->a || (node->flags & RangeFlagValue) || !node->itemCount) continue;
+        int leaves = 1, written = 0;
+        for (size_t j = 0; j < node->itemCount && leaves; ++j) {
+            RangeNode *entry = node->items[j];
+            if (entry->flags & RangeFlagLiteral) {
+                if (!(entry->flags & RangeFlagImplicit)) leaves = 0; /* a written default runs when no arm held */
+                continue;
+            }
+            ++written;
+            if (!exits(typer->key,entry->b,typer->loops > 0) || !entry->itemCount) leaves = 0;
+        }
+        if (!leaves || !written) continue;
+        for (size_t j = 0; j < node->itemCount; ++j)
+            if (!(node->items[j]->flags & RangeFlagLiteral)) narrowWhen(typer,node->items[j]->items[0]->b,0);
+    }
+    typer->narrowedCount = mark;
 }
 
 static int genericBody(const RangeNode *);

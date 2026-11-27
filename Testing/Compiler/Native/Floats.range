@@ -4,7 +4,7 @@ construct Point {
 }
 
 enum Reading {
-    case known(Float)
+    case known: Float
     case missing
 }
 

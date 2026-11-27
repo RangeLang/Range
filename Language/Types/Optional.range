@@ -7,5 +7,5 @@
 @optional
 enum Optional<Wrapped> {
     case absent
-    case present(Wrapped)
+    case present: Wrapped
 }

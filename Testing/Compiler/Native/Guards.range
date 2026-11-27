@@ -2,7 +2,7 @@
 // A switch expression whose other arms diverge binds the value that one yields,
 // in scope for the rest of the block.
 enum Token {
-    case value(number: Int)
+    case value: (number: Int)
     case end
 }
 

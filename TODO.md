@@ -51,6 +51,168 @@ is a type, so `Logger()` is always a value.
   that needs effects to have an owner instead of free functions, so it waits
   for namespacing.
 
+### Branches in place of `switch`
+**Implemented 2026-11-26:** a branch, `condition -> action`, is a statement
+in any block. Its action is one statement or a block, and runs when the
+condition holds; every branch whose condition holds runs, top to bottom.
+Inside the action a case test narrows and binds as in a switch arm. A branch
+whose action never falls through (`return`, `break`, `continue`, a call that
+never returns) narrows the statements after it in its block by what its
+failing condition proves:
+
+```range
+for fruit in fruits {
+    fruit != Apple -> continue
+    colors: colors + fruit.color.count   // fruit is an Apple here
+}
+```
+
+`for … in` takes no condition: `for x in xs & c { … }` is refused, and is
+written `for x in xs { c -> … }`. A `return`'s value starts on its own line.
+See Branches.range and Leaving.range. Internally a branch is a one-arm switch
+with a default the compiler writes.
+
+Leaning (George, 2026-11-26), not implemented:
+- `switch` goes. A block of branches does everything it did. Choosing one
+  of several comes from exits (`n = 0 -> return "zero"`), and a value from
+  a block given to a name, which ends at the first branch that yields:
+
+  ```range
+  let label: {
+      n = 0 -> "zero"
+      n < 0 -> "negative"
+      "positive"
+  }
+  ```
+
+  A block used as a value must yield on every path, the same check a
+  function's result needs, so a missing case is an error at the block, not
+  an optional. `derived` and assignment take a block the same way.
+- Until then switch arms still use `:`; the `->` arms proposed on
+  2026-11-24 are superseded.
+- Closures as `{ n -> … }` in place of `{ n in … }`: decide after living
+  with branches. Inside a block, `{ ready -> go() }` would read as a branch.
+
+Open:
+- How a block becomes a value without clashing with a closure, and the
+  zero-parameter `{ … }` question parked on 2026-10-23.
+- A function with a result that can reach its end returns 0 natively and
+  fails at macro time. Refuse it, which is the same "yields on every path"
+  check as value blocks.
+- Statement blocks have no coverage check, so a branch per enum case
+  silently skips a case added later.
+- A line starting with `-`, `(` or `.` continues the expression on the line
+  before it; with branches more lines start with a condition.
+- `ready -> log(); start()` runs `start()` always; `;` after a one-line
+  branch may need refusing.
+- A negated test binds nothing, so `phase != .loaded(let items) -> return`
+  is refused; the items are bound by a branch on the positive test.
+- A value is narrowed once: after `head = .absent -> continue`, an optional
+  `@fruit` is a `@fruit`, and `head != Apple -> continue` does not narrow it
+  again. `fruit = Apple -> continue` proves "not an Apple", which narrows
+  nothing.
+- Only stable values narrow: copy a `state` to a `let` first. The error for
+  the unnarrowed read is the operator's, `'+' is not declared on Optional…`,
+  which does not say why.
+- `filter(where:)`, `map`, `first(where:)` and `reduce` are library loops.
+  `@narrows`, the C builtin that lets `filter` narrow its result, stays: a
+  closure call is not a case test, so a loop in Range cannot narrow
+  `filter`'s result yet.
+- An index beside the element, perhaps `for index, fruit in fruits`.
+- Changing elements in place stays out: arrays have no element places.
+
+### Blocks as rules
+Direction (George, 2026-11-27), not implemented. Every line of a block is a
+branch. A branch may have a condition and may have a name; `let` and members
+are branches with a name and no condition, and the name is what makes one
+referenceable. A construct is a block whose named branches are reachable from
+outside.
+
+```range
+{
+    let area: width * height     // refers to branches written below
+    let width: 4
+    let height: 3
+    count > 10 -> print(area)    // a condition, no name
+}
+```
+
+- Any branch can refer to any named branch, in any order, in every block,
+  as construct members do today. Names have no order; order belongs to
+  what acts or changes.
+- The model is Datalog: branches are rules, and the compiler resolves them
+  once, at compile time, and emits straight code. No solver runs in the
+  program. Narrowing, dependencies, ownership and propagation would be facts
+  in the one graph.
+- `state` and actions carry time, as in Datalog with moments (Dedalus): a
+  write gives the value at the next moment. This is the tick and commit
+  already accepted for the scheduler.
+- George wants the rules to be resolvable on a GPU. Each round of resolution
+  is table joins, parallel within a round; rounds, or dependency levels, run
+  in sequence.
+
+None, one, many (George, 2026-11-27). A name always has a state, and the
+state has discrete forms: no value, a value, or many values. This is one
+question asked everywhere, how many values a name has:
+
+| | none | one | many |
+|---|---|---|---|
+| value | absent | `5` | `[1, 2, 3]` |
+| type | | `Int` | `Array<Int>` |
+| equations | `a: b + 1`, `b: a + 1` | `a: b + 1`, `b: 2 * a` | `a: b + 1`, `b: a - 1` |
+
+`Int?` is none or one. A `default` is a rule for none, one more case and
+not a special form. In Datalog terms every name is a table of rows: a `let`
+has one row, an optional at most one, an array many; `for` walks the rows
+and a branch keeps the rows its condition holds for. A collection is then
+the general case and a single value the case with one row, which is where
+this meets how arrays and other collections are built.
+
+Reference, not a decision: Bend 2 (github.com/bendlang/bend) gets CPU and
+GPU parallelism from purity and single ownership, since values used at most
+once cannot interfere; it has no `if`, only matches; and it counts uses as
+erased, at most once, or many. It writes all of this in annotations and
+reference-counts shared values. Range would derive independence from the
+memory graph and order-free names, with neither.
+
+Open:
+- `:` as equality. George: `a: b + 1` with `b: a + 1` should follow the
+  mathematics. Read as equations these two have no solution (a = a + 2);
+  `a: b + 1`, `b: 2 * a` has exactly one (a = -1, b = -2); `a: b + 1`,
+  `b: a - 1` has infinitely many. Solving equations is more than Datalog
+  resolves. Decide: refuse every value cycle, or solve those with exactly
+  one solution (which kinds: linear only?) and report none or many.
+- "Many" has two meanings that meet: all of them at once (`[1, 2, 3]`, can
+  be walked) and one of them, not known which (`a: b + 1`, `b: a - 1`).
+  They are the same when the answers can be listed (`x * x = 4` gives 2 and
+  -2) and differ when they cannot. Is a name ever "one of these, not yet
+  known", or is many always a collection?
+- George's sketch: many describes itself, `enum Plurality { case none;
+  case one; case many: Plurality }`. One reading: the payload answers "how
+  many?" with the same three, so `many: one` is a known count that can be
+  walked and `many: many` is not determined, which separates the two
+  meanings above. The other: a many is built of pluralities, which is the
+  shape of a list or tree. Which is meant, where the value lives
+  (`case one: T`?), and what `many: none` is.
+- Enum payloads are declared as a member is (implemented 2026-11-27):
+  `case loaded: Array<Item>`, and several or labelled payloads grouped,
+  `case failed: (reason: String, code: Int)`, `case pair: (Int, Int)`.
+  `case loaded(Int)` and `case loaded: (Int)` are refused. A case is a
+  named branch: a construct is all of its named branches and an enum exactly
+  one of them. Building and testing are unchanged, `.loaded(items)` and
+  `phase = .loaded(let items)`. Open: whether those stay, and whether
+  `(reason: String, code: Int)` becomes a tuple type usable elsewhere; today
+  it is only the grouping after `case name:`.
+- A named branch with a condition, `let big: count > 10 -> count`: an
+  optional, or refused?
+- A `let` that reads a `state`: pinned to where it is written, or refused
+  unless it is a `derived`?
+- A value whose computation acts (prints, writes) keeps its written order;
+  the read and write facts decide which values float.
+- One declaration of a name per block, since "the one above" has no meaning.
+- The C compiler narrows with a stack and orders members in a separate pass.
+  One resolver over facts is a rewrite, likely for the self-hosted compiler.
+
 ### How optionality is spelled
 Optionality on the type is fine; the bare `?` (`Int?`, `Int?.absent`,
 `Array<String?>`) feels iffy. Moving `?` onto bindings was rejected because

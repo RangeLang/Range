@@ -1,9 +1,9 @@
 // Payload cases: a tag plus the largest payload, inline. Construction labels
 // the fields as declared; patterns bind them by position.
 enum Token {
-    case value(number: Int)
-    case pair(Int, Int)
-    case word(text: String, count: Int)
+    case value: (number: Int)
+    case pair: (Int, Int)
+    case word: (text: String, count: Int)
     case end
 }
 

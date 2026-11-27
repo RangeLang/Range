@@ -26,7 +26,7 @@ construct Outer {
     let count: names.count + 1
 }
 
-enum Shape { case square(Frame), none }
+enum Shape { case square: Frame, none }
 
 @main {
     let square: Frame(width: 3)

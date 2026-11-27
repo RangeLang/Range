@@ -33,7 +33,7 @@ macro fruit(): Enum {
 }
 @fruit enum Cherry {
     case single
-    case pair(Int)
+    case pair: Int
     function mass(): Int { return 0 }
 }
 
@@ -86,7 +86,7 @@ function largest(let a: Apple, let b: Banana): @fruit {
     for fruit in fruits { weights: weights + fruit.weight() }
     switch { weights != 360: return 13, default: {} }
     state colors: 0
-    for fruit in fruits & fruit = Apple { colors: colors + fruit.color.count }
+    for fruit in fruits { fruit = Apple -> { colors: colors + fruit.color.count } }
     switch { colors != 8: return 14, default: {} }
     let head: fruits.first()
     switch { head = .present & head = apple & head = Apple: {}, default: return 15 }

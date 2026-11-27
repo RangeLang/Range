@@ -26,7 +26,7 @@ function chosenNames<Kept>(let all: Array<String?>, @narrows(to: Kept) let where
         switch { index >= 0 & where(element) & index < 100: result.append(value: element), default: {} }
     }
     state again: Array<Kept>()
-    for name in all & where(name) { again.append(value: name) }
+    for name in all { where(name) -> { again.append(value: name) } }
     switch { again.count != result.count: return again, default: {} }
     return result
 }

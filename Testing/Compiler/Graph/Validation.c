@@ -193,7 +193,7 @@ int main(void)
     // Compile-time values include enum values with payloads. The optional is
     // the enum applying @optional, whatever its cases are named.
     languageEdits = (const char *const[]){"absent","nothing","present","just",NULL};
-#define CASES "enum Shape { case circle(radius: Int); case square(Int); case empty }; " \
+#define CASES "enum Shape { case circle: (radius: Int); case square: Int; case empty }; " \
     "function half(let n: Int): Int? { switch { n < 0: return .nothing, default: {} }; return n / 2 }; " \
     "function shape(let n: Int): Shape { switch { n = 0: return .empty, n = 1: return Shape.circle(radius: 5), default: return .square(n) } }; "
     validateLanguage(CASES "macro assess(): Construct { let h: half(n: 8); switch { h = .nothing: diagnostic(message: \"none\"), "
@@ -248,7 +248,7 @@ int main(void)
     // first(where:), filter(where:), and map(transform:) are the Range
     // functions @collection emits, run here with the closures a macro writes.
     // Any function Array declares runs the same way.
-#define LIGHT "enum Light { case red; case green(Int); case blue }; " \
+#define LIGHT "enum Light { case red; case green: Int; case blue }; " \
     "extension Array { function last(): Element? { switch { count > 0: return read(at: count - 1), default: {} }; return .absent } }; "
     validateLanguage(LIGHT "macro probe(): Enum { "
                      "switch { #target.cases.count = 3: {}, default: diagnostic(message: \"count\") }; "

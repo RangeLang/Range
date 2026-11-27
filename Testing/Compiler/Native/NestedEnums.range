@@ -62,10 +62,10 @@ construct Pair {
 }
 
 enum Expr {
-    case number(Int)
-    case add(Pair)
-    case negate(Expr)
-    case scaled(by: Factor, of: Expr)
+    case number: Int
+    case add: Pair
+    case negate: Expr
+    case scaled: (by: Factor, of: Expr)
 
     enum Factor {
         case double, triple
@@ -73,8 +73,8 @@ enum Expr {
 }
 
 enum Statement {
-    case print(Expr)
-    case block(Array<Statement>)
+    case print: Expr
+    case block: Array<Statement>
 }
 
 function evaluate(let e: Expr): Int {

@@ -4,14 +4,14 @@
 // checks, so a switch whose tests cover every case needs no default.
 enum Phase {
     case loading
-    case loaded(Int)
-    case failed(reason: String, code: Int)
+    case loaded: Int
+    case failed: (reason: String, code: Int)
 }
 
 enum Light { case on, off }
 
 enum Pair {
-    case pair(Light, Light)
+    case pair: (Light, Light)
     case none
 }
 
@@ -85,8 +85,8 @@ function longer(let a: Phase, let limit: Int): Int {
 
 // Inside an enum's own functions the enum's name reads the receiver.
 enum Message {
-    case text(String)
-    case pair(String, String)
+    case text: String
+    case pair: (String, String)
     case empty
 
     function length(): Int {
@@ -130,10 +130,10 @@ enum Message {
     messages.append(value: Message.empty)
     messages.append(value: Message.text("x"))
     state total: 0
-    for m in messages & m = .text(let s) & s.count > 1 { total: total + s.count }
+    for m in messages { m = .text(let s) & s.count > 1 -> { total: total + s.count } }
     switch { total != 5: return 19, default: {} }
     state lengths: 0
-    for m in messages & m != .empty { lengths: lengths + m.length() }
+    for m in messages { m != .empty -> { lengths: lengths + m.length() } }
     switch { lengths != 11: return 20, default: {} }
     switch { !Message.empty.blank() | Message.text("a").blank(): return 21, default: {} }
 

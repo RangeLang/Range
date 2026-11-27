@@ -35,8 +35,8 @@ extension Direction {
 }
 
 enum Tree {
-    case leaf(value: Int)
-    case node(left: Tree, right: Tree)
+    case leaf: (value: Int)
+    case node: (left: Tree, right: Tree)
 
     function sum(): Int {
         switch {
@@ -48,8 +48,8 @@ enum Tree {
 
 // A generic enum uses its bare name.
 enum Either<Left, Right> {
-    case left(Left)
-    case right(Right)
+    case left: Left
+    case right: Right
 }
 
 extension Either {
@@ -73,7 +73,7 @@ extension Optional {
 
 // With nesting, the innermost name wins.
 enum Light {
-    case on(Color), off
+    case on: Color, off
 
     enum Color {
         case red, green

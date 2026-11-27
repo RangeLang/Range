@@ -2,13 +2,13 @@
 // is stored out of line in a reference-counted block, released when its last
 // value ends. Other fields stay inline.
 enum Tree {
-    case leaf(value: Int)
-    case node(left: Tree, right: Tree)
+    case leaf: (value: Int)
+    case node: (left: Tree, right: Tree)
 }
 
 enum List {
     case end
-    case link(value: Int, next: List)
+    case link: (value: Int, next: List)
 }
 
 function build(let depth: Int, let start: Int): Tree {
