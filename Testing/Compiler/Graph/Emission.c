@@ -14,7 +14,7 @@ typedef struct {
  * Only the language's own sources declare literal rules, so it is read from
  * a path inside Language. */
 static const char *const text =
-    "@builtin macro literal(let pattern: Text): Macro; "
+    "@builtin macro literal(pattern: Text): Macro; "
     "@literal(pattern: \"\\\".*\\\"\") macro text(): Construct {}; "
     "@text construct Text { let value: \"\" }";
 
@@ -52,7 +52,7 @@ static RangeNode *declaration(RangeNode *owner, const char *name)
 }
 
 #define CORE "construct Construct {}; construct Macro {}; construct Truth {}; " \
-    "@builtin function diagnostic(let message: Text); "
+    "@builtin function diagnostic(message: Text); "
 
 int main(void)
 {
@@ -144,9 +144,9 @@ int main(void)
     // Slot primitives act on the construct's single @many member.
 #define MANY "@builtin macro many(): State; construct State {}; construct Int {}; "
     compile(&c,CORE MANY
-        "construct Store { @many state slots: Int; @builtin function read(let at: Int): Int }; "
-        "construct Twice { @many state a: Int; @many state b: Int; @builtin function write(let at: Int, let value: Int) }; "
-        "construct Plain { @builtin function resize(let to: Int) }; "
+        "construct Store { @many state slots: Int; @builtin function read(at: Int): Int }; "
+        "construct Twice { @many state a: Int; @many state b: Int; @builtin function write(at: Int, value: Int) }; "
+        "construct Plain { @builtin function resize(to: Int) }; "
         "@builtin function helper()");
     assert(!reported(&c,"macro-validation",""));
     // C provides @many storage and its slot builtins; both are reported as C-implemented.

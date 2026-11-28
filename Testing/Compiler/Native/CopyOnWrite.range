@@ -1,7 +1,7 @@
 construct Bag {
     state items: Array<Int>()
 
-    function add(let value: Int) {
+    function add(value: Int) {
         items.append(value: value)
     }
 
@@ -10,7 +10,7 @@ construct Bag {
     }
 }
 
-function filled(let n: Int): Array<Int> {
+function filled(n: Int): Array<Int> {
     state xs: Array<Int>()
     state i: 0
     while i < n {
@@ -20,7 +20,7 @@ function filled(let n: Int): Array<Int> {
     return xs
 }
 
-function mutateCopy(let xs: Array<Int>): Int {
+function mutateCopy(xs: Array<Int>): Int {
     state local: xs
     local.append(value: 99)
     return local.count

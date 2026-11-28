@@ -63,7 +63,7 @@ int main(void)
     rangeArenaDestroy(&arena);
 
     // Generics are a Let or a TypeParameter; parameters have their own shape.
-    ok = resolve(&arena,units,"construct Pair<First, let size: 2> {}; function take(let item: Any) {}",error);
+    ok = resolve(&arena,units,"construct Pair<First, let size: 2> {}; function take(item: Any) {}",error);
     if (!ok) fprintf(stderr,"%s\n",error);
     assert(ok);
     RangeNode *pair = units[1]->items[0], *take = units[1]->items[1];

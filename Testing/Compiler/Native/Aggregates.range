@@ -7,7 +7,7 @@ construct Point {
         return x + y + label
     }
 
-    function shift(let by: Int) {
+    function shift(by: Int) {
         x: x + by
         bump()
     }
@@ -23,11 +23,11 @@ construct Line {
     let narrow: Int(7)
 }
 
-function mirror(let p: Point): Point {
+function mirror(p: Point): Point {
     return Point(x: p.y, y: p.x)
 }
 
-function length(let line: Line): Int {
+function length(line: Line): Int {
     return (line.to.x - line.from.x) + (line.to.y - line.from.y) + line.narrow
 }
 

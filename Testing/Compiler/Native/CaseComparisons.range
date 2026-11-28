@@ -22,7 +22,7 @@ enum Nested {
 
 // Every case of the subject is tested, with a guard and with a bare case that
 // ignores its payload: no default.
-function describe(let phase: Phase): Int {
+function describe(phase: Phase): Int {
     switch {
         phase = .loading: return 1,
         phase = .loaded(let n) & n > 10: return n,
@@ -32,7 +32,7 @@ function describe(let phase: Phase): Int {
 }
 
 // The same subject with its type written on the right.
-function described(let phase: Phase): Int {
+function described(phase: Phase): Int {
     switch {
         phase = Phase.loading: return 1,
         phase = Phase.loaded(let n) & n > 10: return n,
@@ -43,7 +43,7 @@ function described(let phase: Phase): Int {
 
 // Two subjects; bindings flow right through `&`; both sides of `|` bind the
 // same names.
-function combine(let a: Phase, let b: Phase): Int {
+function combine(a: Phase, b: Phase): Int {
     return switch {
         a = .loaded(let x) & b = .loaded(let y): x + y,
         a = .loaded(let x) | b = .loaded(let x): x,
@@ -52,7 +52,7 @@ function combine(let a: Phase, let b: Phase): Int {
 }
 
 // Inside the parentheses, `_` ignores a field and a case tests it.
-function lights(let p: Pair): Int {
+function lights(p: Pair): Int {
     switch {
         p = .pair(_, Light.on): return 1,
         p = .pair(.off, .off): return 2,
@@ -62,7 +62,7 @@ function lights(let p: Pair): Int {
 }
 
 // A nested test binds and covers.
-function deep(let n: Nested): Int {
+function deep(n: Nested): Int {
     switch {
         n = .outer(.loaded(let v)): return v,
         n = .outer(.loading): return 1,
@@ -73,7 +73,7 @@ function deep(let n: Nested): Int {
 
 // A form of values is a value: compared by `=`, it covers nothing, so a
 // default still ends the switch, and it agrees with the value held in a name.
-function compared(let phase: Phase): Int {
+function compared(phase: Phase): Int {
     let zero: Phase.loaded(0)
     switch {
         phase = .loaded(0) & phase = zero: return 1,
@@ -85,7 +85,7 @@ function compared(let phase: Phase): Int {
 
 // A form binds or compares, so a test binds its field and `&` compares it:
 // in a group, or on each side of `|`, which bind the same names.
-function coded(let phase: Phase): Int {
+function coded(phase: Phase): Int {
     switch {
         phase = .failed(reason: let r, code: let c) & (c = 0 | c = 1): return r.count,
         phase = .failed(reason: let r, code: let c) & c = 2 | phase = .failed(reason: let r, code: let c) & c = 3: return 10 + r.count,
@@ -96,25 +96,25 @@ function coded(let phase: Phase): Int {
 // A case among values is a value too.
 enum Slot { case held: (Light, Int), free }
 
-function slotted(let slot: Slot): Bool { return slot = .held(.on, 1) }
+function slotted(slot: Slot): Bool { return slot = .held(.on, 1) }
 
 // An enum that writes its own `=` still has its payload-less cases tested:
 // `.a` is a case test, whatever `=` says, while a form of values calls `=`.
 enum Odd {
     case a, b, value: Int
-    function =(let other: Odd): Bool { return false }
+    function =(other: Odd): Bool { return false }
 }
 
 // Optional narrowing: a stable optional is its payload to the right of the
 // test and in the arm.
-function unwrapped(let value: Int?): Int {
+function unwrapped(value: Int?): Int {
     switch {
         value = .present: return value,
         value = .absent: return 0
     }
 }
 
-function guarded(let o: Int?, let limit: Int): Int {
+function guarded(o: Int?, limit: Int): Int {
     switch {
         o = .present(let v) & v > limit: return 2,
         o = Int?.present: return 1,
@@ -123,7 +123,7 @@ function guarded(let o: Int?, let limit: Int): Int {
 }
 
 // `!=` is the negation of the test, and narrows nothing.
-function other(let phase: Phase, let o: Int?): Int {
+function other(phase: Phase, o: Int?): Int {
     switch {
         phase != .loading & phase != .failed(_, _): return 1,
         o != .absent: return 2,
@@ -169,7 +169,7 @@ enum Either<Left, Right> {
 
 extension Either {
     function isLeft(): Bool { return Either = .left }
-    function leftOr(let fallback: Left): Left {
+    function leftOr(fallback: Left): Left {
         let value: switch { Either = .left(let value): value, default: { return fallback } }
         return value
     }

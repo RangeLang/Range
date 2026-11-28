@@ -4,14 +4,14 @@
 // constraint gives T, its face: the members the macro's #graph statements
 // emit into every type applying it. `&` gives both faces, `|` what both
 // share. Code is generated per use, with each type's own members.
-function larger<T: @integer>(let a: T, let b: T): T {
+function larger<T: @integer>(a: T, b: T): T {
     switch { a > b: return a, default: return b }
 }
 
 // @integer selects integer literals, so every type T: @integer admits is
 // written with them: `T(0)` and `return 1` are values of T. Each use types
 // the literal as its own type, whose law checks it there.
-function sum<T: @integer>(let values: Array<T>): T {
+function sum<T: @integer>(values: Array<T>): T {
     state total: T(0)
     for value in values { total: total + value }
     return total
@@ -19,7 +19,7 @@ function sum<T: @integer>(let values: Array<T>): T {
 function negative<T: @integer>(): T { return -1 }
 
 // @integer and @string both emit `+`, taking and giving the target itself.
-function joined<T: @integer | @string>(let a: T, let b: T): T { return a + b }
+function joined<T: @integer | @string>(a: T, b: T): T { return a + b }
 
 construct Labeled<T: @integer | @string> {
     let value: T
@@ -32,18 +32,18 @@ macro greets(): Construct {
     #graph { extension #target.name { function greeting(): String { return "hi" } } }
 }
 @greets construct Dog { let name: String }
-function greet<T: @greets>(let a: T): Int { return a.greeting().count }
+function greet<T: @greets>(a: T): Int { return a.greeting().count }
 
 macro tagged(): Construct {}
 construct Point { let x: Int;  let y: Int }
 @tagged extension Point {}
 
-function kept<T: @tagged & @equatable>(let value: T): T { return value }
+function kept<T: @tagged & @equatable>(value: T): T { return value }
 
 @equatable
 construct Money {
     let cents: Int
-    function =(let other: Money): Bool { return cents = other.cents }
+    function =(other: Money): Bool { return cents = other.cents }
 }
 @tagged extension Money {}
 

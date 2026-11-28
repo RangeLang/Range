@@ -5,7 +5,7 @@ construct Person {
     let manager: Int?
 }
 
-function find(let xs: Array<Int>, let wanted: Int): Int? {
+function find(xs: Array<Int>, wanted: Int): Int? {
     state i: 0
     while i < xs.count {
         switch { xs.read(at: i) = wanted: return .present(i), default: {} }
@@ -14,7 +14,7 @@ function find(let xs: Array<Int>, let wanted: Int): Int? {
     return .absent
 }
 
-function describe(let maybe: Int?): Int {
+function describe(maybe: Int?): Int {
     switch {
         maybe = .present(let value): return value,
         maybe = .absent: return -1

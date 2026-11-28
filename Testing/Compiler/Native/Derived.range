@@ -35,7 +35,7 @@ construct Box<Element> {
     derived empty: size = 0
 }
 
-function count(let xs: Array<Int>, let where: (Int) -> Bool): Int {
+function count(xs: Array<Int>, where: (Int) -> Bool): Int {
     state found: 0
     for x in xs { switch { where(x): found: found + 1, default: {} } }
     return found

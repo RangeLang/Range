@@ -2,13 +2,13 @@
 // Tightest first: `!`, arithmetic, comparisons, `&`, then `|`; parentheses
 // only override it. `&` and `|` short-circuit.
 
-function gate(let ready: Bool, let blocked: Bool, let forced: Bool): Bool {
+function gate(ready: Bool, blocked: Bool, forced: Bool): Bool {
     // (ready & !blocked) | forced
     return ready & !blocked | forced
 }
 
 // Each call counts, so a skipped right operand is visible.
-function touched(let count: Int, let result: Bool): Bool {
+function touched(count: Int, result: Bool): Bool {
     print(message: "touched \(count)")
     return result
 }

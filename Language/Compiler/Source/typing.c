@@ -3795,7 +3795,7 @@ static void checkIteration(Typer *typer, RangeNode *declaration, RangeNode *view
     int position = function->itemCount == 1 && integer && signatureType(typer,function,function->items[0],view) == integer;
     int optional = isEnum(output) && appliesBuiltin(output->resolvedDeclaration,"optional");
     if (!position || !optional)
-        typeError(typer,function,"@iteration function '%s' of '%s' must take one Int position and return an optional, such as (let at: Int): Element?",
+        typeError(typer,function,"@iteration function '%s' of '%s' must take one Int position and return an optional, such as (at: Int): Element?",
             function->name,declaration->name);
 }
 

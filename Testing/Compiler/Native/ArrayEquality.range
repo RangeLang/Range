@@ -5,14 +5,14 @@ construct Point { let x: Int;  let y: Int }
 construct Bag { let label: String;  let items: Array<Int> }
 enum Holding { case some: Array<Point>, none }
 
-function ints(let values: Array<Int>, let extra: Int): Array<Int> {
+function ints(values: Array<Int>, extra: Int): Array<Int> {
     state xs: Array<Int>()
     for value in values { xs.append(value: value) }
     switch { extra > 0: xs.append(value: extra), default: {} }
     return xs
 }
 
-function points(let n: Int): Array<Point> {
+function points(n: Int): Array<Point> {
     state ps: Array<Point>()
     for i in 0..<n { ps.append(value: Point(x: i, y: i * 2)) }
     return ps

@@ -11,13 +11,13 @@ construct Lexer {
     state last: Token.end
     state seen: Array<Token>()
 
-    function push(let token: Token) {
+    function push(token: Token) {
         last: token
         seen.append(value: token)
     }
 }
 
-function weigh(let t: Token): Int {
+function weigh(t: Token): Int {
     switch {
     t = .value(let number) & number > 100: return 100,
     t = .value(let number): return number,
@@ -27,7 +27,7 @@ function weigh(let t: Token): Int {
     }
 }
 
-function make(let n: Int): Token {
+function make(n: Int): Token {
     switch { n = 0: return .end, default: {} }
     switch { n < 0: return Token.pair(n, 3), default: {} }
     return .value(number: n)

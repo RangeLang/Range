@@ -27,7 +27,7 @@ is a type, so `Logger()` is always a value.
 - Leaning: namespaces as a real thing.
   ```range
   namespace Math {
-      function clamp(let value: Int, let low: Int, let high: Int): Int { … }
+      function clamp(value: Int, low: Int, high: Int): Int { … }
   }
   Math.clamp(value: x, low: 0, high: 10)
   ```
@@ -200,9 +200,27 @@ Open:
   `case loaded(Int)` and `case loaded: (Int)` are refused. A case is a
   named branch: a construct is all of its named branches and an enum exactly
   one of them. Building and testing are unchanged, `.loaded(items)` and
-  `phase = .loaded(let items)`. Open: whether those stay, and whether
-  `(reason: String, code: Int)` becomes a tuple type usable elsewhere; today
-  it is only the grouping after `case name:`.
+  `phase = .loaded(let items)`. Open: whether those stay.
+- No tuples (George, 2026-11-27). `(reason: String, code: Int)` is slots:
+  a construct written inline, without a name, because a construct cannot be
+  declared in place. Parameter lists and construction arguments are the
+  same thing, and `<…>` is the same for type slots. Accepted direction,
+  not implemented: inline slots may be written wherever a type goes,
+  `let point: (x: Int, y: Int)`, `function size(): (width: Int, height: Int)`;
+  today they exist only after `case name:`. To settle before building:
+  a value is built
+  as `(x: 1, y: 2)` and read as `point.x`, `pair.0`; inline slots hold
+  values only, and anything with functions, `state`, `derived` or macros is
+  a named construct.
+  Decided (George, 2026-11-27): two written alike are one type, labels
+  included. The identity is per type, not per shape: `Int` is found once
+  and shared everywhere, a known variable. A shape is not entered as a
+  type of its own; two shapes are compared slot by slot at the discrete
+  places they meet (an assignment, an argument, a result), and each slot
+  is an identity comparison.
+- Half-formed (George, 2026-11-28): once blocks give values, `enum` may be
+  a macro on a construct that makes exactly one of its named branches hold,
+  where a plain construct holds all of them. Not thought through.
 - A named branch with a condition, `let big: count > 10 -> count`: an
   optional, or refused?
 - A `let` that reads a `state`: pinned to where it is written, or refused
@@ -275,7 +293,7 @@ Testing/Compiler/Native/MacroValues.range and Partitioned.range. Still to do:
   - Two `@fruit` values compare with the built-in `=`. Different types are
     never equal; the same type uses that type's own `=`.
   - A face member whose signature names the face's own type, as
-    `heavier(let other: #target.name)` does, is not callable on a `@fruit`
+    `heavier(other: #target.name)` does, is not callable on a `@fruit`
     value, since that type differs from value to value. It is callable on a
     concrete type, after narrowing (`a = Kiwi & c = Kiwi &
     a.heavier(other: c)`), or through `<T: @fruit>`. Writing
@@ -381,6 +399,36 @@ of a generic declaration would differ between its own run and its law runs.
   receiver, called on a let, is caught per use: "'bump' changes its
   receiver, which must be declared with state; in bumped<T: Tally>,
   specialized at …".
+Implemented 2026-11-28: a parameter of a function or a macro is a slot,
+written without a member word. `name: Type` takes a value and `$name: Type`
+a binding, the mark that also gives one at the call. The body reads the
+name bare and passes it on with `$`. `let`, `binding`, `state` and
+`derived` before a parameter are refused.
+
+```range
+function ask(text: String): String
+function bump($count: Int) { count: count + 1 }
+bump(count: $total)
+```
+
+George considered `$Int`, a mark on the type beside `Int?`, and chose the
+name: a binding says who owns the place, which is a fact about the name,
+and `$count: Int?` needs no rule for combining marks. `$5` has no meaning.
+He is against `binding quantity: Int` on members becoming `$` for now, so
+the concept is spelled two ways by position until members are decided. He
+also floated members without `let` (`width: Int`) and a sigil for `state`,
+and doubted both.
+
+Open:
+- Members: `binding quantity: Int` or `$quantity: Int`, so that a binding
+  has one spelling.
+- Value generics still write the word, `<let bits: 64>`: there it tells a
+  value from a type parameter, `<T: @integer>`.
+- Members without `let`: in a block `width: 4` is already an assignment, so
+  a bare `name: value` cannot also declare once blocks and constructs are
+  one thing.
+- A sigil for `state`: `#` belongs to `#target` and `#graph`.
+
 - `state` as a run-time cell only; values known before run are not yet
   followed through writes.
 - Passing a state to a binding is not run at macro time: "passing a state to

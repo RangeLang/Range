@@ -13,7 +13,7 @@ enum Light {
 
 // Every arm form of a statement switch: an expression (a call), a block, `{}`,
 // return, an assignment, a call that writes, and a nested switch.
-function forms(let n: Int): Int {
+function forms(n: Int): Int {
     state total: 0
     switch {
         n = 0: return 100,
@@ -30,12 +30,12 @@ function forms(let n: Int): Int {
     return total
 }
 
-function note(let total: Int): Int {
+function note(total: Int): Int {
     return total
 }
 
 // break and continue in arms leave the loop; a switch is not their target.
-function loop(let xs: Array<Int>): Int {
+function loop(xs: Array<Int>): Int {
     state sum: 0
     for x in xs {
         switch {
@@ -49,7 +49,7 @@ function loop(let xs: Array<Int>): Int {
 
 // An expression switch in a return, with `|` alternatives that bind, a guard
 // for both, and a payload binding.
-function measure(let s: Shape): Int {
+function measure(s: Shape): Int {
     return switch {
         (s = .circle(radius: let n) | s = .square(side: let n)) & n > 10: 1000,
         s = .circle(let n) | s = .square(let n): n,
@@ -59,7 +59,7 @@ function measure(let s: Shape): Int {
 }
 
 // Arms comparing Int and String values.
-function classify(let n: Int): Int {
+function classify(n: Int): Int {
     return switch {
         n = 0: 1,
         n = -1: 2,
@@ -70,7 +70,7 @@ function classify(let n: Int): Int {
     }
 }
 
-function command(let word: String): Int {
+function command(word: String): Int {
     return switch {
         word = "quit": 1,
         word = "go": 2,
@@ -79,7 +79,7 @@ function command(let word: String): Int {
 }
 
 // An arm that diverges with return: the value is bound for the rest.
-function first(let xs: Array<Int>): Int {
+function first(xs: Array<Int>): Int {
     let value: switch {
         xs.count = 0: { return -1 },
         default: xs.read(at: 0)
@@ -87,38 +87,38 @@ function first(let xs: Array<Int>): Int {
     return value + 1
 }
 
-function twice(let n: Int): Int {
+function twice(n: Int): Int {
     return n * 2
 }
 
-function next(let l: Light): Light {
+function next(l: Light): Light {
     return switch { l = .red: .green, l = .amber: .red, l = .green: .amber }
 }
 
-function lookup(let found: Bool): Int? {
+function lookup(found: Bool): Int? {
     return switch { found: 5, default: Int?.absent }
 }
 
 // An aggregate value: the chosen arm's value moves or is retained into place.
-function pick(let left: Bool, let a: Array<Int>, let b: Array<Int>): Array<Int> {
+function pick(left: Bool, a: Array<Int>, b: Array<Int>): Array<Int> {
     return switch { left: a, default: b }
 }
 
-function made(let n: Int): Array<Int> {
+function made(n: Int): Array<Int> {
     state xs: Array<Int>()
     for i in 0..<n { xs.append(value: i) }
     return xs
 }
 
 // Nested switches, as statements and as expressions.
-function nested(let a: Bool, let b: Bool): Int {
+function nested(a: Bool, b: Bool): Int {
     switch { a: switch { b: return 1, default: return 2 }, default: {} }
     return switch { b: 3, default: switch { a: 9, default: 4 } }
 }
 
 // break and continue inside a switch expression's arm, with the left operand
 // of `+` already evaluated: the loop leaves it behind.
-function partial(let xs: Array<Int>): Int {
+function partial(xs: Array<Int>): Int {
     state sum: 0
     for x in xs {
         sum: sum + switch {

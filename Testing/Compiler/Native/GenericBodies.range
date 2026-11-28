@@ -12,7 +12,7 @@ construct Box<T: @integer> {
     // A generic method called from the construct's own body runs in the
     // receiver's specialization.
     function picked(): Bool { return pick(other: a, mine: true) }
-    function pick<U>(let other: U, let mine: Bool): Bool { return mine }
+    function pick<U>(other: U, mine: Bool): Bool { return mine }
 }
 
 construct Pair<T> {
@@ -23,7 +23,7 @@ construct Pair<T> {
 
 enum Either<L: @integer, R> {
     case left: L, right: R
-    function sum(let other: L): L {
+    function sum(other: L): L {
         return switch { Either = .left(let v): v + other, default: other }
     }
 }

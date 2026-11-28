@@ -1,4 +1,4 @@
-function filled(let n: Int): Array<Int> {
+function filled(n: Int): Array<Int> {
     state xs: Array<Int>()
     state i: 0
     while i < n {
@@ -8,7 +8,7 @@ function filled(let n: Int): Array<Int> {
     return xs
 }
 
-function sum(let xs: Array<Int>): Int {
+function sum(xs: Array<Int>): Int {
     state total: 0
     state i: 0
     while i < xs.count {
@@ -18,7 +18,7 @@ function sum(let xs: Array<Int>): Int {
     return total
 }
 
-function grid(let rows: Int): Array<Array<Int>> {
+function grid(rows: Int): Array<Array<Int>> {
     state g: Array<Array<Int>>()
     state r: 0
     while r < rows {

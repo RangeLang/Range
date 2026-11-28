@@ -30,7 +30,7 @@ construct Holder {
     let inner: Light.Color
 }
 
-function name(let c: Light.Color): Int {
+function name(c: Light.Color): Int {
     switch {
     c = .red: return 1,
     c = .amber: return 2,
@@ -38,7 +38,7 @@ function name(let c: Light.Color): Int {
     }
 }
 
-function bright(let s: Light.Color.Shade): Bool {
+function bright(s: Light.Color.Shade): Bool {
     return s = .bright
 }
 
@@ -77,7 +77,7 @@ enum Statement {
     case block: Array<Statement>
 }
 
-function evaluate(let e: Expr): Int {
+function evaluate(e: Expr): Int {
     switch {
     e = .number(let n): return n,
     e = .add(let pair): return evaluate(e: pair.left) + evaluate(e: pair.right),
@@ -87,7 +87,7 @@ function evaluate(let e: Expr): Int {
     }
 }
 
-function run(let s: Statement): Int {
+function run(s: Statement): Int {
     switch {
     s = .print(let e): return evaluate(e: e),
     s = .block(let statements): {

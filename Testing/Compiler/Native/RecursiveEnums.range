@@ -11,19 +11,19 @@ enum List {
     case link: (value: Int, next: List)
 }
 
-function build(let depth: Int, let start: Int): Tree {
+function build(depth: Int, start: Int): Tree {
     switch { depth = 0: return .leaf(value: start), default: {} }
     return .node(left: build(depth: depth - 1, start: start), right: build(depth: depth - 1, start: start + 1))
 }
 
-function sum(let tree: Tree): Int {
+function sum(tree: Tree): Int {
     switch {
     tree = .leaf(let value): return value,
     tree = .node(let left, let right): return sum(tree: left) + sum(tree: right)
     }
 }
 
-function count(let list: List): Int {
+function count(list: List): Int {
     state total: 0
     state rest: list
     state going: true
@@ -39,7 +39,7 @@ function count(let list: List): Int {
     return total
 }
 
-function range(let n: Int): List {
+function range(n: Int): List {
     state list: List.end
     state i: n
     while i > 0 {

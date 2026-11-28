@@ -240,7 +240,7 @@ int main(void)
     rangeArenaDestroy(&c.arena);
 
     // A trailing closure fills the parameter it fits; its label stays as written.
-    compile(&c,"function labels(let xs: Array<Int>): Bool { let flags: xs.map { x in return x > 1 }; "
+    compile(&c,"function labels(xs: Array<Int>): Bool { let flags: xs.map { x in return x > 1 }; "
         "return xs.contains { x in return x > 1 } }");
     assert(!errorsIn(&c,"type"));
     expectDescription(local(&c,"labels","flags")->type,"Array<Element: Bool>");
@@ -248,8 +248,8 @@ int main(void)
     rangeArenaDestroy(&c.arena);
 
     // An operator with a body and `..<` run as the calls typing lowers them to, beside the written code.
-    compile(&c,"construct Money { let cents: Int; function +(let other: Money): Money { return Money(cents: cents + other.cents) } }; "
-        "function sums(let a: Money, let b: Money): Money { let r: 0..<3; let total: a + b; return total }");
+    compile(&c,"construct Money { let cents: Int; function +(other: Money): Money { return Money(cents: cents + other.cents) } }; "
+        "function sums(a: Money, b: Money): Money { let r: 0..<3; let total: a + b; return total }");
     assert(!errorsIn(&c,"type"));
     RangeNode *sum = rangeNodeRHS(local(&c,"sums","total")), *span = rangeNodeRHS(local(&c,"sums","r"));
     assert(sum->kind == RangeNodeBinary && sum->lowered && sum->lowered->kind == RangeNodeCall);
@@ -261,7 +261,7 @@ int main(void)
     // A case test runs as the test typing records beside the comparison.
     compile(&c,"enum Phase { case idle; case failed: (reason: Int); "
         "function quiet(): Bool { return Phase = .idle | Phase = .failed(reason: 3) } }; "
-        "function check(let p: Phase): Int { switch { p = .failed(let r) & r > 0: return r, p = .idle | p.quiet(): return 0, default: {} }; return 1 }");
+        "function check(p: Phase): Int { switch { p = .failed(let r) & r > 0: return r, p = .idle | p.quiet(): return 0, default: {} }; return 1 }");
     assert(!errorsIn(&c,"type"));
     RangeNode *test = named(c.project,"check")->a->items[0]->items[0]->items[0]->b->a;
     assert(test->kind == RangeNodeBinary && test->lowered && test->lowered->kind == RangeNodeCaseTest);
@@ -269,7 +269,7 @@ int main(void)
     rangeArenaDestroy(&c.arena);
 
     // A narrowed read keeps its written form; the present case it reads through is recorded beside it.
-    compile(&c,"function sizes(let a: Int?, let b: Int?): Int { switch { a = .present & b = .present: return a + b, default: {} }; return 0 }");
+    compile(&c,"function sizes(a: Int?, b: Int?): Int { switch { a = .present & b = .present: return a + b, default: {} }; return 0 }");
     assert(!errorsIn(&c,"type"));
     RangeNode *payload = named(c.project,"sizes")->a->items[0]->items[0]->b->items[0]->a->a;
     assert(payload->kind == RangeNodeName && same(payload->name,"a") && payload->narrowed && same(payload->narrowed->name,"present"));
@@ -278,9 +278,9 @@ int main(void)
     rangeArenaDestroy(&c.arena);
 
     // A promoted value keeps its written form and type; the optional it is promoted to is recorded beside it.
-    compile(&c,"function wrap(let n: Int): Int? { return n }; "
-        "function pick(let flag: Bool): Int? { return switch { flag: 1, default: wrap(n: 2) } }; "
-        "function equal(let a: Int?): Bool { return a = 5 | a = -5 }");
+    compile(&c,"function wrap(n: Int): Int? { return n }; "
+        "function pick(flag: Bool): Int? { return switch { flag: 1, default: wrap(n: 2) } }; "
+        "function equal(a: Int?): Bool { return a = 5 | a = -5 }");
     assert(!errorsIn(&c,"type") && !errorsIn(&c,"law"));
     RangeNode *wrapped = named(c.project,"wrap")->a->items[0]->a;
     assert(wrapped->kind == RangeNodeName && wrapped->promoted);
@@ -295,7 +295,7 @@ int main(void)
 
     // `let v: T?` keeps its written form; the absent case it starts as is recorded beside it.
     compile(&c,"construct Box { let size: Int?; let label: Int }; "
-        "function boxes(let box: Box?): Int { let empty: Int?; let made: Box(label: 1); "
+        "function boxes(box: Box?): Int { let empty: Int?; let made: Box(label: 1); "
         "switch { box = .present & box.size = .present: return 1, box = .absent: return 0 } }; "
         "macro probe(): Construct { let first: #target.members.first(); "
         "switch { first = .present(let m) & m.value = .absent: warning(message: \"starts absent\"), default: {} } }; "
@@ -313,7 +313,7 @@ int main(void)
     rangeArenaDestroy(&c.arena);
 
     // `let r: step(x: 1)` keeps its written form; the call it makes is recorded beside it.
-    compile(&c,"function step(let x: Int): Int { return x + 1 }; function calls(): Int { let r: step(x: 1); return r }");
+    compile(&c,"function step(x: Int): Int { return x + 1 }; function calls(): Int { let r: step(x: 1); return r }");
     assert(!errorsIn(&c,"type"));
     RangeNode *called = local(&c,"calls","r");
     assert(same(called->typeName,"step") && called->itemCount == 1 && !called->a);
@@ -336,7 +336,7 @@ int main(void)
     rangeArenaDestroy(&c.arena);
 
     // `for … in` writes the case it unwraps without a name; typing resolves it beside the pattern.
-    compile(&c,"function total(let xs: Array<Int>): Int { state sum: 0; for x in xs { x > 1 -> { sum: sum + x } }; "
+    compile(&c,"function total(xs: Array<Int>): Int { state sum: 0; for x in xs { x > 1 -> { sum: sum + x } }; "
         "for i in 0..<3 { sum: sum + i }; return sum }");
     assert(!errorsIn(&c,"type"));
     RangeNode *loop = named(c.project,"total")->a->items[1]->a;
@@ -347,7 +347,7 @@ int main(void)
     rangeArenaDestroy(&c.arena);
 
     // A closure whose body is one expression yields it; typing does not store it in the closure.
-    compile(&c,"function anyBig(let xs: Array<Int>): Bool { return xs.contains { x in x > 9 } }");
+    compile(&c,"function anyBig(xs: Array<Int>): Bool { return xs.contains { x in x > 9 } }");
     assert(!errorsIn(&c,"type"));
     RangeNode *closure = named(c.project,"anyBig")->a->items[0]->a->items[0]->a;
     assert(closure->kind == RangeNodeClosure && !closure->c);
@@ -359,7 +359,7 @@ int main(void)
     // A generic function is checked once, with T its face, and typed into
     // each specialization: its own nodes keep nothing from any of them, and
     // each specialization finds its own types.
-    compile(&c,"function sum<T: @integer>(let a: T, let b: T): T { return a + b }; "
+    compile(&c,"function sum<T: @integer>(a: T, b: T): T { return a + b }; "
         "function sums(): Int { let small: Int<bits: 8>(1); let narrow: sum(a: small, b: small); return sum(a: 1, b: 2) }");
     assert(!errorsIn(&c,"type"));
     RangeNode *generic = named(c.project,"sum"), *plus = generic->a->items[0]->a, *specializations[2], *once = NULL;
@@ -402,7 +402,7 @@ int main(void)
     // A generic construct's member is typed per specialization it is read in:
     // each keeps the absent case its optional starts as.
     compile(&c,"construct Box<T> { let v: T? }; "
-        "function boxes(let a: Box<Int>, let b: Box<Bool>): Bool { let x: a.v; let y: b.v; return x = .absent & y = .absent }");
+        "function boxes(a: Box<Int>, b: Box<Bool>): Bool { let x: a.v; let y: b.v; return x = .absent & y = .absent }");
     assert(!errorsIn(&c,"type"));
     RangeNode *boxes = named(c.project,"boxes"), *v = named(named(c.project,"Box"),"v");
     RangeNode *ints = boxes->items[0]->type, *bools = boxes->items[1]->type;

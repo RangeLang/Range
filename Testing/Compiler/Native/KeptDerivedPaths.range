@@ -3,21 +3,21 @@
 // caller marks the values that hold the receiver; so does a call given a
 // state with $. Compiled with --check-derived, every read here computes its
 // result again, and one that was not marked traps.
-function id(let n: Int): Int { return n }
-function text(let n: Int): String { return switch { n > 2: "big", default: "small" } }
-function bump(binding value: Int) { value: value + 1 }
-function swap<T>(binding a: T, binding b: T) {
+function id(n: Int): Int { return n }
+function text(n: Int): String { return switch { n > 2: "big", default: "small" } }
+function bump($value: Int) { value: value + 1 }
+function swap<T>($a: T, $b: T) {
     let held: a
     a: b
     b: held
 }
-function sum(let xs: Array<Int>): Int {
+function sum(xs: Array<Int>): Int {
     state total: 0
     for x in xs { total: total + x }
     return total
 }
 
-function feed(binding total: Int, let times: Int, let step: (Int) -> Int) {
+function feed($total: Int, times: Int, step: (Int) -> Int) {
     state index: 0
     while index < times {
         total: total + step(index)
@@ -30,7 +30,7 @@ construct Leaf {
     derived twice: id(n: n * 2)
     derived word: text(n: n)
     function bump() { n: n + 1 }
-    function set(let to: Int) { n: to }
+    function set(to: Int) { n: to }
 }
 construct Branch {
     state leaf: Leaf()
@@ -49,14 +49,14 @@ construct Tree {
     derived all: sum(xs: values)
     derived kind: switch { branch.sum > 10: id(n: 1), default: id(n: 0) }
     function grow() { branch.grow() }
-    function fill(let times: Int) {
+    function fill(times: Int) {
         state i: 0
         while i < times {
             values.append(value: i)
             i: i + 1
         }
     }
-    function each(let step: (Int) -> Int) {
+    function each(step: (Int) -> Int) {
         state i: 0
         while i < 3 {
             branch.leaf.n: branch.leaf.n + step(i)
@@ -67,13 +67,13 @@ construct Tree {
 construct Account {
     state total: 0
     derived shown: id(n: total)
-    function take(binding from: Int) {
+    function take($from: Int) {
         total: total + from
         from: 0
     }
 }
-function peek(let tree: Tree): Int { return tree.top + tree.all }
-function check(let tree: Tree, let label: String) {
+function peek(tree: Tree): Int { return tree.top + tree.all }
+function check(tree: Tree, label: String) {
     print(message: "\(label) top \(tree.top) sum \(tree.branch.sum) twice \(tree.branch.leaf.twice) spare \(tree.branch.spare.twice) all \(tree.all) kind \(tree.kind)")
     print(message: tree.branch.leaf.word)
 }

@@ -2,9 +2,9 @@ construct Pair { let a: Float<bits: 32>;  let b: Float<bits: 32>;  let c: Int<bi
 construct Scaled { let scale: 1.5;  derived twice: scale * 2.0 }
 construct Counter { state amount: 0.5;  function bump() { amount: amount + 0.25 } }
 construct Gauge { binding level: Float;  function raise() { level: level + 1.0 } }
-function offset<T: @float>(let a: T): T { return a + 1.5 }
-function pick(let on: Bool): Float { return switch { on: 2.5, default: -2.5 } }
-function maybe(let on: Bool): Float? { switch { on: return 1.5, default: return .absent } }
+function offset<T: @float>(a: T): T { return a + 1.5 }
+function pick(on: Bool): Float { return switch { on: 2.5, default: -2.5 } }
+function maybe(on: Bool): Float? { switch { on: return 1.5, default: return .absent } }
 // A float where any scalar stands: packed members, narrow arrays, derived
 // values, state, bindings, generics, switch expressions, optionals, and a
 // macro's values.

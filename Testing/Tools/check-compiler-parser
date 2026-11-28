@@ -48,7 +48,7 @@ if "$compiler" "$probe" > /dev/null 2> "$work_root/error"; then
 fi
 grep -q 'a type parameter takes one constraint; combine macros with & (both faces) or | (what both share)' "$work_root/error" \
     || fail "constraint list diagnostic changed"
-printf '@builtin("literal") macro spelling(let pattern: String): Macro\n' > "$probe"
+printf '@builtin("literal") macro spelling(pattern: String): Macro\n' > "$probe"
 if "$compiler" "$probe" > /dev/null 2> "$work_root/error"; then
     fail "builtin selector argument was accepted"
 fi

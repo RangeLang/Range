@@ -5,7 +5,7 @@ macro fruit(): Construct {
     #graph {
         extension #target.name {
             function weight(): Int { return mass() }
-            function heavier(let than: Int): Bool { return mass() > than }
+            function heavier(than: Int): Bool { return mass() > than }
             function show() { print(message: "mass \(mass())") }
         }
     }
@@ -15,7 +15,7 @@ macro fruit(): Enum {
     #graph {
         extension #target.name {
             function weight(): Int { return mass() }
-            function heavier(let than: Int): Bool { return mass() > than }
+            function heavier(than: Int): Bool { return mass() > than }
             function show() { print(message: "mass \(mass())") }
         }
     }
@@ -37,9 +37,9 @@ macro fruit(): Enum {
     function mass(): Int { return 0 }
 }
 
-function total(let a: @fruit, let b: @fruit): Int { return a.weight() + b.weight() }
+function total(a: @fruit, b: @fruit): Int { return a.weight() + b.weight() }
 
-function kind(let f: @fruit): Int {
+function kind(f: @fruit): Int {
     switch {
         f = Apple & f.color = "red": return 1,
         f = Apple: return 2,
@@ -49,7 +49,7 @@ function kind(let f: @fruit): Int {
     }
 }
 
-function largest(let a: Apple, let b: Banana): @fruit {
+function largest(a: Apple, b: Banana): @fruit {
     switch { a.grams > b.grams: return a, default: return b }
 }
 

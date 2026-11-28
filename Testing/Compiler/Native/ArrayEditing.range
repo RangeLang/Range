@@ -6,13 +6,13 @@ macro fruit(): Construct {
 @fruit construct Apple { let grams: Int }
 @fruit construct Banana { let grams: Int }
 
-function digits(let xs: Array<Int>): Int {
+function digits(xs: Array<Int>): Int {
     state value: 0
     for x in xs { value: value * 10 + x }
     return value
 }
 
-function names(let fruits: Array<@fruit>): Int {
+function names(fruits: Array<@fruit>): Int {
     // Apple is 1, Banana is 2, in order.
     state value: 0
     for fruit in fruits {

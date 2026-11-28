@@ -10,10 +10,10 @@ macro many(): State
 // declares the slot primitives as builtin functions, and C implements them on
 // that construct's single @many member:
 //
-//   @builtin function resize(let to: Int)             make exactly n slots available
-//   @builtin function read(let at: Int): Element      the element in slot i
-//   @builtin function write(let at: Int, let value: Element)
-//   @builtin function drop(let at: Int)               remove slot i; the slots after it move down one,
+//   @builtin function resize(to: Int)             make exactly n slots available
+//   @builtin function read(at: Int): Element      the element in slot i
+//   @builtin function write(at: Int, value: Element)
+//   @builtin function drop(at: Int)               remove slot i; the slots after it move down one,
 //                                                     and the last slot is left empty
 //
 // @many does not track count, capacity, or growth policy; the owning macro

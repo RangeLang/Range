@@ -9,7 +9,7 @@ int main(void)
     char error[512];
     rangeGraphInitTypes(&arena);
     const char *core =
-        "@builtin macro literal(let pattern: String): Macro; "
+        "@builtin macro literal(pattern: String): Macro; "
         "@literal(pattern: \"[0-9]+\") macro number(): Construct {}; "
         "@number construct Whole<let bits: 64> { let value: 0 }; "
         "@literal(pattern: \"true|false\") macro truth(): Enum {}; "
@@ -60,7 +60,7 @@ int main(void)
     // A word names a case: a rule that selects one for a construct has no meaning.
     rangeArenaInit(&arena);
     rangeGraphInitTypes(&arena);
-    const char *word="@builtin macro literal(let pattern: String): Macro; "
+    const char *word="@builtin macro literal(pattern: String): Macro; "
         "@literal(pattern: \"yes\") macro answer(): Construct {}; "
         "@answer construct Answer {}; function ask(): Answer { return yes }";
     units[0]=rangeParseUnit(&arena,RANGE_LANGUAGE_DIR "/Macros/Word.range",word,strlen(word),error,sizeof(error));

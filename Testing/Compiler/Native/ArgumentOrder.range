@@ -2,7 +2,7 @@
 // writes the state it was read from does not change it. The same holds for
 // the left operand of an operator, and for the receiver of a method that
 // only reads it.
-function ask(let text: String): String { return text + "?" }
+function ask(text: String): String { return text + "?" }
 construct Cart {
     state name: "a"
     state items: Array<Int>()
@@ -15,11 +15,11 @@ construct Cart {
         items.append(value: 1)
         return items.count
     }
-    function tail(let with: String): String { return name + with }
-    function sized(let with: Int): Int { return items.count * 10 + with }
+    function tail(with: String): String { return name + with }
+    function sized(with: Int): Int { return items.count * 10 + with }
 }
-function both(let a: String, let b: String): String { return a + "|" + b }
-function count(let xs: Array<Int>, let n: Int): Int { return xs.count * 10 + n }
+function both(a: String, b: String): String { return a + "|" + b }
+function count(xs: Array<Int>, n: Int): Int { return xs.count * 10 + n }
 @main {
     state cart: Cart()
     print(message: both(a: cart.name, b: cart.rename()))

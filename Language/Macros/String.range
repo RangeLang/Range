@@ -21,8 +21,8 @@ macro string(): Construct {
   #graph {
     extension #target.name {
       @builtin let count: Int
-      @builtin function byte(let at: Int): Int<bits: 8, signed: false>
-      @builtin function +(let other: #target.name): #target.name
+      @builtin function byte(at: Int): Int<bits: 8, signed: false>
+      @builtin function +(other: #target.name): #target.name
     }
   }
 }

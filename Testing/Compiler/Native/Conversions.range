@@ -1,19 +1,19 @@
 // A number made from a value of another number type is that value,
 // converted: `Float(n)`, `Int<bits: 8>(n)`. A conversion keeps the value or
 // traps; none rounds.
-function narrow(let n: Int): Int<bits: 8> {
+function narrow(n: Int): Int<bits: 8> {
     return Int<bits: 8>(n)
 }
 
-function unsigned(let n: Int): Int<bits: 64, signed: false> {
+function unsigned(n: Int): Int<bits: 64, signed: false> {
     return Int<bits: 64, signed: false>(n)
 }
 
-function real(let n: Int): Float {
+function real(n: Int): Float {
     return Float(n)
 }
 
-function single(let f: Float): Float<bits: 32> {
+function single(f: Float): Float<bits: 32> {
     return Float<bits: 32>(f)
 }
 

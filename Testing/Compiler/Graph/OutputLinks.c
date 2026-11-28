@@ -13,8 +13,8 @@ int main(void)
     const char *sources[] = {
         ("function start(): Whole { return 42 }; function deferred(): Missing { return 0 }; "
          "function throughCall(): Whole { return start() }; function finish() { return }; "
-         "function take(let w: Whole, let m: Missing): Whole { return w }"),
-        "@integer construct Whole<let bits: 64, let signed: true> { let value: 0;  function same(let other: Whole): Whole { return other } }",
+         "function take(w: Whole, m: Missing): Whole { return w }"),
+        "@integer construct Whole<let bits: 64, let signed: true> { let value: 0;  function same(other: Whole): Whole { return other } }",
         "macro integer(): Construct { let bits: #target.generics; let first: #target.generics.first { generic in generic.name = \"bits\" } }"
     };
     RangeNode *units[3];

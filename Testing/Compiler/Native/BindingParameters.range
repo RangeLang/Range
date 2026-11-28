@@ -1,27 +1,27 @@
 // A function's binding parameter reads and writes the state passed with $: a
 // state local, a state member path from a state, or another binding. The
 // function is given the state itself, so nothing is copied or promoted.
-function bump(binding value: Int) { value: value + 1 }
+function bump($value: Int) { value: value + 1 }
 // A binding passed on to another binding.
-function twice(binding value: Int) { bump(value: $value);  bump(value: $value) }
-function read(binding value: Int): Int { return value * 2 }
-function scale(binding value: Int, let by: Int): Int { value: value * by;  return value }
+function twice($value: Int) { bump(value: $value);  bump(value: $value) }
+function read($value: Int): Int { return value * 2 }
+function scale($value: Int, by: Int): Int { value: value * by;  return value }
 
 construct Cart { state count: 0;  state names: Array<String>() }
 construct Point { state x: 0;  state y: 0;  function shift() { x: x + 1 } }
 
 // A binding to a value holding blocks writes it in place.
-function add(binding names: Array<String>, let name: String) { names.append(value: name) }
-function reset(binding cart: Cart) { cart: Cart() }
+function add($names: Array<String>, name: String) { names.append(value: name) }
+function reset($cart: Cart) { cart: Cart() }
 // A member path through the binding, and a method that changes its receiver.
-function move(binding point: Point) { point.x: point.x + 10;  point.shift() }
+function move($point: Point) { point.x: point.x + 10;  point.shift() }
 // A narrow state is read and written at its own size.
-function narrow(binding cell: Int<bits: 8>) { cell: cell - 50 }
-function clear(binding value: Int?) { value: .absent }
-function swap<T>(binding a: T, binding b: T) { let held: a;  a: b;  b: held }
+function narrow($cell: Int<bits: 8>) { cell: cell - 50 }
+function clear($value: Int?) { value: .absent }
+function swap<T>($a: T, $b: T) { let held: a;  a: b;  b: held }
 
 // A function that takes a closure is compiled inline; its binding is the same cell.
-function each(binding total: Int, let times: Int, let step: (Int) -> Int) {
+function each($total: Int, times: Int, step: (Int) -> Int) {
     state index: 0
     while index < times { total: total + step(index);  index: index + 1 }
 }
@@ -35,7 +35,7 @@ construct Counter {
 
 construct Account {
     state total: 0
-    function take(binding from: Int) { total: total + from;  from: 0 }
+    function take($from: Int) { total: total + from;  from: 0 }
 }
 
 @main {

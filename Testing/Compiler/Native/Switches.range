@@ -4,14 +4,14 @@ enum Direction {
     case north, east, south, west
 }
 
-function horizontal(let d: Direction): Bool {
+function horizontal(d: Direction): Bool {
     switch {
     d = .east | d = .west: return true,
     d = .north | d = .south: return false
     }
 }
 
-function score(let d: Direction): Int {
+function score(d: Direction): Int {
     state total: 0
     switch {
     d = .north: total: 1,
@@ -21,7 +21,7 @@ function score(let d: Direction): Int {
     return total
 }
 
-function classify(let n: Int): Int {
+function classify(n: Int): Int {
     switch {
     n = 0: return 100,
     n = 1 | n = 2 | n = 3: return 200,
@@ -31,11 +31,11 @@ function classify(let n: Int): Int {
     }
 }
 
-function flip(let b: Bool): Int {
+function flip(b: Bool): Int {
     switch { b: return 1, default: return 0 }
 }
 
-function both(let a: Bool, let b: Bool): Int {
+function both(a: Bool, b: Bool): Int {
     state result: 0
     switch { a & b: result: 2, default: result: 1 }
     return result

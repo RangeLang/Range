@@ -10,7 +10,7 @@ enum Phase {
     case idle
     case loaded: (items: Int)
 }
-function tally(let fruits: Array<@fruit>): Int {
+function tally(fruits: Array<@fruit>): Int {
     state colors: 0;  state bananas: 0;  state total: 0
     for fruit in fruits {
         fruit = Apple -> colors: colors + fruit.color.count
@@ -19,12 +19,12 @@ function tally(let fruits: Array<@fruit>): Int {
     }
     return colors + bananas * 10 + total / 100
 }
-function sign(let n: Int): Int {
+function sign(n: Int): Int {
     n < 0 -> return -1
     n = 0 -> return 0
     return 1
 }
-function nothing(let ready: Bool): Int {
+function nothing(ready: Bool): Int {
     state n: 0
     ready -> { n: n + 1; n: n + 1 }
     return n

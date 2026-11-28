@@ -28,7 +28,7 @@ construct Small { binding cell: Int<bits: 8>;  function down() { cell: cell - 50
 // A binding to a value holding blocks writes it in place.
 construct Names {
     binding list: Array<String>
-    function add(let name: String) { list.append(value: name) }
+    function add(name: String) { list.append(value: name) }
     function reset() { list: Array<String>() }
 }
 

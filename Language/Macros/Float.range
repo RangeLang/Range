@@ -24,15 +24,15 @@ macro float(): Construct {
   // adds only Float<bits: 32> values: mixed widths are rejected.
   #graph {
     extension #target.name {
-      @builtin function +(let other: #target.name): #target.name
-      @builtin function -(let other: #target.name): #target.name
-      @builtin function *(let other: #target.name): #target.name
-      @builtin function /(let other: #target.name): #target.name
+      @builtin function +(other: #target.name): #target.name
+      @builtin function -(other: #target.name): #target.name
+      @builtin function *(other: #target.name): #target.name
+      @builtin function /(other: #target.name): #target.name
       @builtin function -(): #target.name
-      @builtin function <(let other: #target.name): Bool
-      @builtin function >(let other: #target.name): Bool
-      @builtin function <=(let other: #target.name): Bool
-      @builtin function >=(let other: #target.name): Bool
+      @builtin function <(other: #target.name): Bool
+      @builtin function >(other: #target.name): Bool
+      @builtin function <=(other: #target.name): Bool
+      @builtin function >=(other: #target.name): Bool
     }
   }
 }

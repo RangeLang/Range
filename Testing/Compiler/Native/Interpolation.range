@@ -15,19 +15,19 @@ construct Cart {
     }
 }
 
-function describe(let n: Int, let ratio: Float, let on: Bool, let light: Light, let who: String): String {
+function describe(n: Int, ratio: Float, on: Bool, light: Light, who: String): String {
     return "n \(n) ratio \(ratio) on \(on) light \(light) who \(who)."
 }
 
-function only(let n: Int): String {
+function only(n: Int): String {
     return "\(n)"
 }
 
-function echo(let text: String): String {
+function echo(text: String): String {
     return "\(text)"
 }
 
-function narrow(let small: Int<bits: 8>, let byte: Int<bits: 8, signed: false>, let half: Float<bits: 32>): String {
+function narrow(small: Int<bits: 8>, byte: Int<bits: 8, signed: false>, half: Float<bits: 32>): String {
     return "\(small) \(byte) \(half)"
 }
 

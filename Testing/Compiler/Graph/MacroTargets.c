@@ -60,7 +60,7 @@ int main(void)
         "@inspect construct First<let width: 8> { let payload: 11; "
         "@inspect function nested() {} }; "
         "@inspect construct Second<let width: 16> { let payload: 22 }; "
-        "@inspect function start(let input: Any): First { return 0 }; "
+        "@inspect function start(input: Any): First { return 0 }; "
         "@inspect enum Choice { case alpha; case beta }; "
         "@inspect macro recipe(): Construct { let original: #target.members; "
         "#graph { construct Deferred {} } }");
@@ -129,7 +129,7 @@ int main(void)
     // Primitive annotation spelling is overloadable by target too.
     rangeArenaInit(&arena); rangeGraphInitTypes(&arena);
     RangeNode *literal = parse(&arena,"LiteralTargets.range",
-        "@builtin macro literal(let pattern: Text): Macro; "
+        "@builtin macro literal(pattern: Text): Macro; "
         "macro literal(): Construct { let targetName: #target.name }; "
         "@literal(pattern: \"[0-9]+\") macro digits(): Construct {}; "
         "macro digits(): Function {}; "

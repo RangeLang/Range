@@ -2,14 +2,14 @@
 // one that compares integers ends with a default.
 enum Direction { case north, south }
 
-function classify(let direction: Direction): Int {
+function classify(direction: Direction): Int {
     switch {
     direction = .north: return 40,
     direction = .south: return 9
     }
 }
 
-function small(let value: Int): Int {
+function small(value: Int): Int {
     switch {
     value < 0: return 8,
     value = 0: return 2,

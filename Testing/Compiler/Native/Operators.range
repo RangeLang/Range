@@ -5,17 +5,17 @@ construct Vector {
     let x: Int
     let y: Int
 
-    function +(let other: Vector): Vector { return Vector(x: x + other.x, y: y + other.y) }
-    function -(let other: Vector): Vector { return Vector(x: x - other.x, y: y - other.y) }
-    function *(let other: Int): Vector { return Vector(x: x * other, y: y * other) }
+    function +(other: Vector): Vector { return Vector(x: x + other.x, y: y + other.y) }
+    function -(other: Vector): Vector { return Vector(x: x - other.x, y: y - other.y) }
+    function *(other: Int): Vector { return Vector(x: x * other, y: y * other) }
     function -(): Vector { return Vector(x: -x, y: -y) }
-    function <(let other: Vector): Bool { return x * x + y * y < other.x * other.x + other.y * other.y }
+    function <(other: Vector): Bool { return x * x + y * y < other.x * other.x + other.y * other.y }
 }
 
 enum Level {
     case low, high
 
-    function <(let other: Level): Bool {
+    function <(other: Level): Bool {
         switch {
         Level = .low: return other = .high,
         Level = .high: return false
@@ -33,7 +33,7 @@ enum Level {
 construct Tally {
     state items: Array<Int>()
 
-    function +(let other: Int): Tally {
+    function +(other: Int): Tally {
         state next: Array<Int>()
         for item in items { next.append(value: item) }
         next.append(value: other)
@@ -41,14 +41,14 @@ construct Tally {
     }
 }
 
-function ranked(let v: Vector): Int {
+function ranked(v: Vector): Int {
     switch {
     v < Vector(x: 1, y: 1): return 0,
     default: return 1
     }
 }
 
-function width(let n: Int<bits: 8, signed: false>): Int<bits: 8, signed: false> { return n * 2 + 1 }
+function width(n: Int<bits: 8, signed: false>): Int<bits: 8, signed: false> { return n * 2 + 1 }
 
 @main {
     let a: Vector(x: 1, y: 2)

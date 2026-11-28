@@ -4,7 +4,7 @@
 // 1/2 = 2/4: @equatable sees the `=` declared beside it.
 @equatable
 extension Fraction {
-    function =(let other: Fraction): Bool {
+    function =(other: Fraction): Bool {
         return numerator * other.denominator = other.numerator * denominator
     }
 }
@@ -12,7 +12,7 @@ extension Fraction {
 // On an enum: every parity is equal to every other.
 @equatable
 extension Parity {
-    function =(let other: Parity): Bool { return true }
+    function =(other: Parity): Bool { return true }
 }
 
 // Warned: @equatable without `=` keeps the built-in equality.

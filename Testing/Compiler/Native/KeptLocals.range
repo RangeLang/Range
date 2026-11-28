@@ -3,28 +3,28 @@
 // marks the result out of date. It is kept only when every such write is
 // seen in the body that declares it. Each function writes a line when it
 // runs; the lines before a result are the computations its reads ran.
-function slow(let n: Int): Int {
+function slow(n: Int): Int {
     print(message: "  slow \(n)")
     return n * 2
 }
-function join(let a: String, let b: String): String {
+function join(a: String, b: String): String {
     print(message: "  join")
     return a + b
 }
-function even(let xs: Array<Int>): Array<Int> {
+function even(xs: Array<Int>): Array<Int> {
     print(message: "  even")
     return xs.filter { x in x % 2 = 0 }
 }
-function bump(binding value: Int) { value: value + 1 }
-function reads(binding value: Int): Int { return value }
-function each(binding total: Int, let times: Int, let step: (Int) -> Int) {
+function bump($value: Int) { value: value + 1 }
+function reads($value: Int): Int { return value }
+function each($total: Int, times: Int, step: (Int) -> Int) {
     state index: 0
     while index < times {
         total: total + step(index)
         index: index + 1
     }
 }
-function repeat(let times: Int, let body: (Int) -> Int): Int {
+function repeat(times: Int, body: (Int) -> Int): Int {
     state index: 0
     state last: 0
     while index < times {
@@ -44,7 +44,7 @@ construct Cart {
         return both + both
     }
     // One that reads only the body's own values is kept.
-    function scaled(let by: Int): Int {
+    function scaled(by: Int): Int {
         state factor: by
         derived product: slow(n: factor)
         let first: product + product

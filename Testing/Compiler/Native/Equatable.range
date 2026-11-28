@@ -22,7 +22,7 @@ construct Fraction {
     let numerator: Int
     let denominator: Int
 
-    function =(let other: Fraction): Bool {
+    function =(other: Fraction): Bool {
         return numerator * other.denominator = other.numerator * denominator
     }
 }
@@ -36,7 +36,7 @@ enum Reading { case exact: Fraction, unknown }
 enum Parity {
     case even, odd
 
-    function =(let other: Parity): Bool { return true }
+    function =(other: Parity): Bool { return true }
 }
 
 // Warned: @equatable without `=` keeps the built-in equality.
@@ -49,7 +49,7 @@ construct LooseFraction {
     let numerator: Int
     let denominator: Int
 
-    function equals(let other: LooseFraction): Bool {
+    function equals(other: LooseFraction): Bool {
         return numerator * other.denominator = other.numerator * denominator
     }
 }
@@ -57,10 +57,10 @@ construct LooseFraction {
 // Without @equatable, a written `=` is used all the same; nothing checks it.
 construct Unmarked {
     let n: Int
-    function =(let other: Unmarked): Bool { return true }
+    function =(other: Unmarked): Bool { return true }
 }
 
-function classify(let p: Point): Int {
+function classify(p: Point): Int {
     let origin: Point(x: 0, y: 0)
     switch {
     p = origin: return 0,
@@ -69,7 +69,7 @@ function classify(let p: Point): Int {
     }
 }
 
-function half(let f: Fraction): Bool {
+function half(f: Fraction): Bool {
     switch {
     f = Fraction(numerator: 1, denominator: 2): return true,
     default: return false

@@ -17,21 +17,21 @@ macro closured(): Parameter {
     }
 }
 
-macro limited(let below: Int): Parameter {
+macro limited(below: Int): Parameter {
     switch {
         below < 1: diagnostic(message: "'\(#target.name)' needs a positive limit"),
         default: warning(message: "'\(#target.name)' is limited below \(below)")
     }
 }
 
-function keep(@counted let value: Int): Int { return value }
+function keep(@counted value: Int): Int { return value }
 
-function apply(@closured let body: (Int) -> Int, @limited(below: 10) @counted let at: Int): Int { return body(at) }
+function apply(@closured body: (Int) -> Int, @limited(below: 10) @counted at: Int): Int { return body(at) }
 
 // A method's parameter, and one of a generic method, apply macros the same way.
 construct Box<T> {
     let held: T
-    function put(@counted let count: Int, let value: T): Int { return count }
+    function put(@counted count: Int, value: T): Int { return count }
 }
 
 @main {

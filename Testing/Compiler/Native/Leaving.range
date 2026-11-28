@@ -8,12 +8,12 @@ macro fruit(): Construct {
 @fruit construct Banana { let grams: Int;  let length: Int }
 construct Box { let size: Int? }
 
-function lookup(let name: String): Int? {
+function lookup(name: String): Int? {
     name = "x" -> return .present(33)
     return .absent
 }
 
-function apples(let fruits: Array<@fruit>): Int {
+function apples(fruits: Array<@fruit>): Int {
     state colors: 0
     for fruit in fruits {
         fruit != Apple -> continue
@@ -22,17 +22,17 @@ function apples(let fruits: Array<@fruit>): Int {
     return colors
 }
 
-function both(let a: Int?, let b: Int?): Int {
+function both(a: Int?, b: Int?): Int {
     a = .absent | b = .absent -> return 0
     return a + b
 }
 
-function measure(let box: Box): Int {
+function measure(box: Box): Int {
     box.size = .absent -> return -1
     return box.size * 2
 }
 
-function first(let xs: Array<Int>, let limit: Int): Int {
+function first(xs: Array<Int>, limit: Int): Int {
     state found: 0
     state i: 0
     while i < xs.count {
@@ -43,7 +43,7 @@ function first(let xs: Array<Int>, let limit: Int): Int {
     return found
 }
 
-function demand(let o: Int?): Int {
+function demand(o: Int?): Int {
     o = .absent -> diagnostic(message: "missing")
     return o + 1
 }

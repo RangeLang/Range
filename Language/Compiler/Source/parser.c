@@ -282,6 +282,24 @@ static const char *parseTypeName(RangeParser *parser, int *flags, RangeNode **ge
     return name;
 }
 
+/* A parameter is a slot: `name: Type` takes a value, `$name: Type` a
+ * binding, the same mark that gives one at the call, `bump(count: $total)`.
+ * The member words do not apply: a slot stores nothing of its own. */
+static int parseParameterKind(RangeParser *parser, RangeNode *parameter)
+{
+    if (parserAt(parser, "let") || parserAt(parser, "binding") ||
+        parserAt(parser, "state") || parserAt(parser, "derived")) {
+        parserFail(parser, &parser->current,
+                   "a parameter is a name and its type, as in value: Int; '$' before the name takes a binding");
+        return 0;
+    }
+    if (parserAt(parser, "$")) {
+        parameter->flags |= RangeFlagBinding;
+        parserAdvance(parser);
+    }
+    return 1;
+}
+
 /* `let f: (Int) -> Bool` and `state f: (Int) -> Bool`: a stored closure. */
 static int rejectStoredFunctionType(RangeParser *parser)
 {
@@ -1689,22 +1707,17 @@ static RangeNode *parseFunction(RangeParser *parser, RangeNode *attributes,
     if (attributesContain(attributes, "builtin")) node->flags |= RangeFlagBuiltin;
     parserExpect(parser, "(");
     while (!parser->failed && !parserAt(parser, ")")) {
-        /* `@marked let value: Int`: macros applied to the parameter, as to any declaration. */
+        /* `@marked value: Int`: macros applied to the parameter, as to any declaration. */
         RangeNode *attributes = parserAt(parser, "@") ? parseAttributes(parser) : NULL;
         RangeNode *parameter = parserNode(parser, RangeNodeParameter);
         parameter->c = attributes;
-        if (parserAt(parser, "binding")) parameter->flags |= RangeFlagBinding;
-        else if (!parserAt(parser, "let")) {
-            parserFail(parser, &parser->current, "inputs require explicit let or binding");
-            break;
-        }
-        parserAdvance(parser);
+        if (!parseParameterKind(parser, parameter)) break;
         parameter->name = parserExpectName(parser);
         if (strcmp(parameter->name, "_") == 0 || parser->current.kind == RangeTokenName)
             parserFail(parser, &parser->current, "parameters require a single name used as the argument label");
         parserExpect(parser, ":");
         if (parser->macroDepth && parserAt(parser, "#")) {
-            /* Inside a macro's #graph, `let other: #target.name` splices the type. */
+            /* Inside a macro's #graph, `other: #target.name` splices the type. */
             parameter->b = parseTypeSplice(parser);
             rangeNodeAppend(parser->arena, node, parameter);
             parseSeparator(parser, ")", "parameters");
@@ -1973,12 +1986,7 @@ static RangeNode *parseMacro(RangeParser *parser, RangeNode *attributes)
     parserExpect(parser, "(");
     while (!parser->failed && !parserAt(parser, ")")) {
         RangeNode *parameter = parserNode(parser, RangeNodeParameter);
-        if (parserAt(parser, "binding")) parameter->flags |= RangeFlagBinding;
-        else if (!parserAt(parser, "let")) {
-            parserFail(parser, &parser->current, "inputs require explicit let or binding");
-            break;
-        }
-        parserAdvance(parser);
+        if (!parseParameterKind(parser, parameter)) break;
         parameter->name = parserExpectName(parser);
         if (strcmp(parameter->name, "_") == 0 || parser->current.kind == RangeTokenName)
             parserFail(parser, &parser->current, "parameters require a single name used as the argument label");

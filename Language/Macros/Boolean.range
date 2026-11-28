@@ -26,8 +26,8 @@ macro boolean(): Enum {
   #graph {
     extension #target.name {
       @builtin function !(): #target.name
-      @builtin function &(let other: #target.name): #target.name
-      @builtin function |(let other: #target.name): #target.name
+      @builtin function &(other: #target.name): #target.name
+      @builtin function |(other: #target.name): #target.name
     }
   }
 }

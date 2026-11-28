@@ -9,7 +9,7 @@ macro fruit(): Construct {
 @fruit construct Cherry { let grams: Int;  let pit: Bool }
 
 // Each element as one digit, in order: Apple 1, Banana 2, Cherry 3.
-function kinds(let fruits: Array<@fruit>): Int {
+function kinds(fruits: Array<@fruit>): Int {
     state value: 0
     for fruit in fruits {
         let digit: switch { fruit = Apple: 1, fruit = Banana: 2, default: 3 }
@@ -18,13 +18,13 @@ function kinds(let fruits: Array<@fruit>): Int {
     return value
 }
 
-function weights(let fruits: Array<@fruit>): Int {
+function weights(fruits: Array<@fruit>): Int {
     state value: 0
     for fruit in fruits { value: value * 10 + fruit.weight() }
     return value
 }
 
-function spots(let n: Int): Array<Int> {
+function spots(n: Int): Array<Int> {
     state xs: Array<Int>()
     for i in 0..<n { xs.append(value: i) }
     return xs

@@ -10,11 +10,11 @@ construct Person {
     let manager: Person?
     let shape: Shape?
 }
-function boss(let p: Person): Person? { return p.manager }
-function twice(let maybe: Int?): Int {
+function boss(p: Person): Person? { return p.manager }
+function twice(maybe: Int?): Int {
     switch { maybe = .present: return maybe * 2, default: return 0 }
 }
-function largest(let a: Int?, let b: Int?): Int {
+function largest(a: Int?, b: Int?): Int {
     let best: switch {
         a = .present & b = .present & a > b: a,
         a = .present & b = .present: b,
@@ -24,7 +24,7 @@ function largest(let a: Int?, let b: Int?): Int {
     }
     return best
 }
-function chain(let p: Person): Int {
+function chain(p: Person): Int {
     // A member path narrows, and a path through a narrowed value narrows in turn.
     switch {
         p.manager = .present & p.manager.manager = .present: return p.manager.manager.age,
@@ -32,11 +32,11 @@ function chain(let p: Person): Int {
         default: return 0
     }
 }
-function radius(let p: Person): Int {
+function radius(p: Person): Int {
     // The payload is an enum: its cases are tested on the narrowed value.
     switch { p.shape = .present & p.shape = .circle(let r): return r, default: return -1 }
 }
-function either(let a: Int?, let b: Int?): Int {
+function either(a: Int?, b: Int?): Int {
     // Both sides of `|` narrow a, so the body reads a's payload.
     switch { a = .present & b = .absent | a = .present & a > 10: return a, default: return -1 }
 }

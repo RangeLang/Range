@@ -2,4 +2,4 @@
 // Recognition only. A word a rule selects is the case with its text, in the enum
 // that rule's macro selects; converting numbers and strings is deferred.
 @builtin
-macro literal(let pattern: String): Macro
+macro literal(pattern: String): Macro

@@ -4,20 +4,20 @@
 // writes a line when it runs, so the output shows when a result was computed:
 // the lines before a result are the computations its reads ran. A derived
 // value must not perform effects, which is not checked yet.
-function slow(let n: Int): Int {
+function slow(n: Int): Int {
     print(message: "  slow \(n)")
     return n * 2
 }
-function decorate(let text: String): String {
+function decorate(text: String): String {
     print(message: "  decorate")
     return text + "!"
 }
-function bump(binding value: Int) { value: value + 1 }
-function twice(binding value: Int) {
+function bump($value: Int) { value: value + 1 }
+function twice($value: Int) {
     bump(value: $value)
     bump(value: $value)
 }
-function reads(binding value: Int): Int { return value }
+function reads($value: Int): Int { return value }
 
 construct Cart {
     state count: 0
@@ -32,7 +32,7 @@ construct Cart {
     function add() { count: count + 1 }
     function touch() { other: other + 1 }
     function own() { bump(value: $count) }
-    function rename(let to: String) { name: to }
+    function rename(to: String) { name: to }
 }
 
 // Each value marks the results it keeps: Inner for count, Outer for inner.
@@ -49,7 +49,7 @@ construct Outer {
     function step() { inner.bump() }
 }
 
-function move(binding inner: Inner) { inner.count: inner.count + 10 }
+function move($inner: Inner) { inner.count: inner.count + 10 }
 
 // A state given to a binding member can be written where the graph does not
 // follow it, so a result read from it is not kept.
@@ -67,14 +67,14 @@ construct Box<Element> {
     derived size: slow(n: items.count)
 }
 
-function even(let xs: Array<Int>): Array<Int> {
+function even(xs: Array<Int>): Array<Int> {
     print(message: "  even")
     return xs.filter { x in x % 2 = 0 }
 }
 construct Numbers {
     state all: Array<Int>()
     derived evens: even(xs: all)
-    function add(let n: Int) { all.append(value: n) }
+    function add(n: Int) { all.append(value: n) }
 }
 
 // A default reads a derived member while the value is being built; the
@@ -86,14 +86,14 @@ construct Early {
     state b: 2
 }
 
-function each(binding total: Int, let times: Int, let step: (Int) -> Int) {
+function each($total: Int, times: Int, step: (Int) -> Int) {
     state index: 0
     while index < times {
         total: total + step(index)
         index: index + 1
     }
 }
-function both(binding cart: Cart, binding n: Int) {
+function both($cart: Cart, $n: Int) {
     n: n + 1
     cart.other: 5
 }

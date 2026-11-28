@@ -58,7 +58,7 @@ extension Either {
         return false
     }
 
-    function leftOr(let fallback: Left): Left {
+    function leftOr(fallback: Left): Left {
         let value: switch { Either = .left(let value): value, default: { return fallback } }
         return value
     }
