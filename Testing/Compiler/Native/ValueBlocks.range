@@ -1,0 +1,59 @@
+// A block where a value is expected: its lines are branches tried in order,
+// and it is the value of the first whose condition holds; its last line is
+// a value with no condition.
+enum Phase { case loading, loaded: Int, failed: (reason: String, code: Int) }
+construct Counter {
+    state count: 0
+    derived label: { count = 0 -> "none";  count = 1 -> "one";  "many" }
+}
+
+function label(n: Int): String {
+    let text: {
+        n = 0 -> "zero"
+        n < 0 -> "negative"
+        "positive"
+    }
+    return text
+}
+
+// A case test binds and narrows inside its branch's value.
+function size(phase: Phase): Int {
+    return { phase = .loaded(let items) -> items;  phase = .failed(let reason, let code) -> code;  0 }
+}
+
+// A branch's value may be a block of its own, and a branch may leave.
+function sign(n: Int): Int {
+    let s: { n > 0 -> { n > 100 -> 2;  1 };  n < 0 -> return -1;  0 }
+    return s
+}
+
+function next(found: Int?): Int {
+    return { found = .present(let value) -> value + 1;  0 }
+}
+
+function twice(n: Int): Int { return n * 2 }
+
+@main {
+    print(message: "\(label(n: 0)) \(label(n: -4)) \(label(n: 9))")
+    print(message: "\(size(phase: .loaded(7))) \(size(phase: .failed(reason: "x", code: 3))) \(size(phase: .loading))")
+    print(message: "\(sign(n: 500)) \(sign(n: 5)) \(sign(n: -5)) \(sign(n: 0))")
+    print(message: "\(next(found: 4)) \(next(found: .absent))")
+
+    state counter: Counter()
+    let before: counter.label
+    counter.count: 1
+    let middle: counter.label
+    counter.count: 5
+    print(message: "\(before) \(middle) \(counter.label)")
+
+    // As an argument, an operand, and the value of an assignment.
+    state total: 0
+    state n: 2
+    while n > -2 {
+        total: { n > 0 -> total + 10;  n < 0 -> total + 1;  total }
+        n: n - 1
+    }
+    let argued: twice(n: { total > 10 -> 15;  0 })
+    let one: { 11 } + 1
+    return argued + one
+}

@@ -4146,8 +4146,11 @@ static RangeNode *armsType(Typer *typer, RangeNode *node, RangeNode *type, Range
 {
     if (!type || !actual || type == actual) return type ? type : actual;
     if (deferredType(typer,type) || deferredType(typer,actual)) return typer->deferred;
+    // A block given as a value is the switch expression its branches make.
+    int block = node->name != NULL;
+    const char *what = block ? "a branch of a block given as a value" : "an arm of a switch expression";
     if (wrappingCase(typer,type,actual)) {
-        coerce(typer,arm,type,actual,"an arm of a switch expression");
+        coerce(typer,arm,type,actual,what);
         return type;
     }
     if (wrappingCase(typer,actual,type)) {
@@ -4155,12 +4158,13 @@ static RangeNode *armsType(Typer *typer, RangeNode *node, RangeNode *type, Range
         for (size_t i = 0; i < node->itemCount && node->items[i]->a != arm; ++i) {
             RangeNode *earlier = node->items[i]->a;
             if (earlier && (found(typer->key,earlier)->promoted ? found(typer->key,earlier)->promoted : found(typer->key,earlier)->type) == type)
-                coerce(typer,earlier,actual,type,"an arm of a switch expression");
+                coerce(typer,earlier,actual,type,what);
         }
         return actual;
     }
     char t[160], a[160]; describeType(t,sizeof(t),type); describeType(a,sizeof(a),actual);
-    typeError(typer,arm,"the arms of a switch expression yield one type; this arm yields %s, an earlier one %s",a,t);
+    if (block) typeError(typer,arm,"the branches of a block given as a value yield one type; this one yields %s, an earlier one %s",a,t);
+    else typeError(typer,arm,"the arms of a switch expression yield one type; this arm yields %s, an earlier one %s",a,t);
     return type;
 }
 
@@ -4243,7 +4247,8 @@ static RangeNode *typeSwitch(Typer *typer, SourceScope *scope, RangeNode *node, 
             // A call of a function without a result yields nothing; one that
             // never returns diverges, so its arm yields no value.
             if (!actual && callee && callee->kind == RangeNodeFunction && !callee->b)
-                typeError(typer,entry->a,"an arm of a switch expression yields a value or diverges; '%s' returns no value",callee->name);
+                typeError(typer,entry->a,"%s yields a value or diverges; '%s' returns no value",
+                          node->name ? "a branch of a block given as a value" : "an arm of a switch expression",callee->name);
             if (!diverges(typer->key,entry->a)) type = armsType(typer,node,type,entry->a,actual);
             typer->narrowedCount = narrowed;
             continue;
@@ -4251,7 +4256,8 @@ static RangeNode *typeSwitch(Typer *typer, SourceScope *scope, RangeNode *node, 
         typeBlock(typer,&body,entry->b,context,output);
         typer->narrowedCount = narrowed;
         if (value && !exits(typer->key,entry->b,typer->loops > 0))
-            typeError(typer,entry->b,"an arm of a switch expression yields a value or diverges; this block ends without return, break, continue, or a call that never returns");
+            typeError(typer,entry->b,"%s yields a value or diverges; this block ends without return, break, continue, or a call that never returns",
+                      node->name ? "a branch of a block given as a value" : "an arm of a switch expression");
     }
     if (value && !type && typer->report->errors == errors)
         typeError(typer,node,"no arm of this switch expression yields a value");

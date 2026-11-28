@@ -72,30 +72,46 @@ written `for x in xs { c -> … }`. A `return`'s value starts on its own line.
 See Branches.range and Leaving.range. Internally a branch is a one-arm switch
 with a default the compiler writes.
 
+**Implemented 2026-11-28:** a block where a value is expected. Its lines
+are branches tried in order, and it is the value of the first whose
+condition holds; its last line is a value with no condition, so it yields
+on every path:
+
+```range
+let label: {
+    n = 0 -> "zero"
+    n < 0 -> "negative"
+    "positive"
+}
+```
+
+It stands wherever a value does: a `let`, `derived`, an assignment, a
+`return`, an argument, an operand. A branch's value may be a block of its
+own, and a branch may leave with `return`, `break` or `continue`. See
+ValueBlocks.range. Internally it is the switch expression its branches and
+last value make.
+
+Not implemented in a value block, and refused: `let`, `state` and other
+statements before the value, and assignments. A branch whose `{ … }` runs
+statements must leave; it cannot run statements and then yield.
+
 Leaning (George, 2026-11-26), not implemented:
-- `switch` goes. A block of branches does everything it did. Choosing one
-  of several comes from exits (`n = 0 -> return "zero"`), and a value from
-  a block given to a name, which ends at the first branch that yields:
-
-  ```range
-  let label: {
-      n = 0 -> "zero"
-      n < 0 -> "negative"
-      "positive"
-  }
-  ```
-
-  A block used as a value must yield on every path, the same check a
-  function's result needs, so a missing case is an error at the block, not
-  an optional. `derived` and assignment take a block the same way.
+- `switch` goes: a block of branches does everything it did. Nothing a
+  `switch` expresses is missing now except statements inside a value block.
 - Until then switch arms still use `:`; the `->` arms proposed on
   2026-11-24 are superseded.
 - Closures as `{ n -> … }` in place of `{ n in … }`: decide after living
   with branches. Inside a block, `{ ready -> go() }` would read as a branch.
 
 Open:
-- How a block becomes a value without clashing with a closure, and the
-  zero-parameter `{ … }` question parked on 2026-10-23.
+- A block and a closure: `{ x in … }` is a closure, any other `{` where a
+  value is expected is a value block, read in place. A parameter that takes
+  a closure of no arguments would be given the same `{ … }`; whether the
+  slot's type then decides between running it in place and passing it is
+  the zero-parameter question parked on 2026-10-23.
+- A value block needs its last value even when its branches cover every
+  case of an enum.
+- A function's body as a value block, so its last line is its result.
 - A function with a result that can reach its end returns 0 natively and
   fails at macro time. Refuse it, which is the same "yields on every path"
   check as value blocks.
