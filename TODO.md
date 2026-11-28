@@ -147,6 +147,39 @@ outside.
 ```range
 {
     let area: width * height     // refers to branches written below
+- Removing `switch` waits on one thing it does that branches do not: of
+  several actions, only the first whose condition holds runs, without
+  leaving the function or loop. About 975 uses remain; value switches,
+  one arm with `default: {}`, and arms that all leave convert mechanically.
+- Decided (George, 2026-11-28): a block is a space of outcomes, of which
+  one happens, and each kind of block has its own exit: `return` for a
+  function, `continue` for a loop body, its first value for a value block.
+  A value is an outcome; an action is not. An action runs whenever it is
+  reached, bare or behind a condition, and the block goes on. So choosing
+  one of several is choosing a value, and the action comes after it,
+  written once: `total: { n > 0 -> total + 10;  total }`. No form is added
+  for "only the first matching action".
+- What keeps the two kinds of block apart: where a value is expected a
+  block is a value block, elsewhere its lines are actions. A plain block
+  warns of a value it does not use (implemented 2026-11-28, a warning by
+  George's choice): `5`, `"x"`, a name, a member, operators over them, and
+  `n > 0 -> 5`. A call does not warn (George, 2026-11-28): meaning comes
+  from where a line sits, not from a marker, so `fruits.remove(at: 1)` is
+  an action and `let removed: fruits.remove(at: 1)` the same action with a
+  name for what it gave. A discard form `_: value` and a warning for an
+  unused call result were built and removed the same day for that reason.
+  Gap: the compiler does not know which functions change anything, so a
+  bare call that only computes, `three()`, does nothing and is not warned
+  of.
+  Equal warnings in one source are reported once, at the first, with their
+  count.
+- A call is a value or an action by whether its function has a result,
+  which the line does not show. Once statements are allowed in a value
+  block, giving a function a result of the block's type would turn
+  `ready -> notify()` from an action into the block's outcome.
+- A `{ … }` at the start of a statement is read as a value block, so
+  `{ n: 2 }` reports "an assignment in a block given as a value"; a nested
+  plain block has no meaning yet.
     let width: 4
     let height: 3
     count > 10 -> print(area)    // a condition, no name

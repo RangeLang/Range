@@ -1994,6 +1994,25 @@ reject separator-line-end "separator-line-end.range:1:17: ';' separates two stat
     '@main { let a: 1;
 return a }'
 # A branch's action is one statement or a block, never another branch.
+# In a plain block a value is used by nothing, and so is what a call gives
+# back: a warning, and the program still compiles. A call without a result,
+# and a closure's one expression, are not such values.
+run unused-values 7 "" "$(case_file unused-values 'function three(): Int { return 3 }
+function count(xs: Array<Int>): Int { return xs.filter(where: { x in x > 1 }).count }
+function nothing() {}
+@main {
+    let n: 1
+    5
+    n > 0 -> "x"
+    n + 1
+    three()
+    nothing()
+    n > 0 -> three()
+    return 7
+}')"
+grep -Fq "unused-values.range:6:5: warning[unused]: this value is used by nothing; related: a value is what a block yields only where the block is given as a value (3 uses in this source)" "$work_root/log" \
+    || fail "unused values were not warned of: $(grep -F 'warning[unused]' "$work_root/log")"
+! grep -Fq "'three'" "$work_root/log" || fail "a call was warned of: it is an action, named or not"
 # A block given as a value: what it refuses.
 reject value-block-open "a block given as a value yields on every path; its last line is a value with no condition" \
     '@main { let n: 3;  let x: { n > 0 -> 1 };  return x }'

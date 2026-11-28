@@ -18,7 +18,7 @@ function label(n: Int): String {
 
 // A case test binds and narrows inside its branch's value.
 function size(phase: Phase): Int {
-    return { phase = .loaded(let items) -> items;  phase = .failed(let reason, let code) -> code;  0 }
+    return { phase = .loaded(let items) -> items;  phase = .failed(_, let code) -> code;  0 }
 }
 
 // A branch's value may be a block of its own, and a branch may leave.

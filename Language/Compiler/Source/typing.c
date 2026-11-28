@@ -3994,6 +3994,9 @@ static void typeStatementOnly(Typer *typer, SourceScope *scope, RangeNode *node,
         break;
     case RangeNodeExpressionStatement:
         if (node->a) (void)typeOf(typer,scope,node->a,NULL,context);
+        if (node->a && node->integer == 1)
+            sourceDiagnostic(typer->report,node->a,1,"unused","this value is used by nothing; related: a value is what a block "
+                             "yields only where the block is given as a value");
         break;
     default: break; /* declarations, and forms reported as not implemented */
     }

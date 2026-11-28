@@ -977,6 +977,20 @@ static void rejectComparisonStatement(RangeParser *parser, const RangeNode *expr
  * the arm yields (its a) unless it is a call that diverges, or a block, or
  * one return, break, or continue, which must diverge; `{}` and assignments
  * yield nothing. */
+/* A value that only reads: a literal, a name, a member, or operators over
+ * them. Written as a statement it does nothing, since a value is a block's
+ * outcome only where the block is given as a value. */
+static int plainValue(const RangeNode *expression)
+{
+    if (!expression) return 0;
+    switch (expression->kind) {
+    case RangeNodeInteger: case RangeNodeFloat: case RangeNodeString: case RangeNodeName: return 1;
+    case RangeNodeMemberAccess: case RangeNodeUnary: return plainValue(expression->a);
+    case RangeNodeBinary: return plainValue(expression->a) && plainValue(expression->b);
+    default: return 0;
+    }
+}
+
 static void parseArm(RangeParser *parser, RangeNode *entry, int value)
 {
     RangeNode *body = parserNode(parser, RangeNodeBlock);
@@ -1024,6 +1038,8 @@ static void parseArm(RangeParser *parser, RangeNode *entry, int value)
     rejectComparisonStatement(parser, expression);
     RangeNode *statement = parserNode(parser, RangeNodeExpressionStatement);
     statement->a = expression;
+    /* Typing warns of a plain value nothing uses (1); a call is an action. */
+    statement->integer = !parser->macroDepth && plainValue(expression);
     rangeNodeAppend(parser->arena, body, statement);
 }
 
@@ -1639,6 +1655,8 @@ static RangeNode *parseStatement(RangeParser *parser)
     if (!closure) rejectComparisonStatement(parser, target);
     RangeNode *node = parserNode(parser, RangeNodeExpressionStatement);
     node->a = target;
+    /* A closure's one expression is its value, and a macro's is its result. */
+    node->integer = !closure && !parser->macroDepth && plainValue(target);
     return node;
 }
 
