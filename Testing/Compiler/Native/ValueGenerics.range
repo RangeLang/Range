@@ -3,7 +3,7 @@
 construct Box<let width: 64> { let value: 3 }
 construct Holder { let value: Int<bits: 32>(value: 3) }
 
-function wide: Int { let value: Int<bits: 64>;  return value }
+construct wide: Int { let value: Int<bits: 64>;  return value }
 
 @main {
     let box: Box()

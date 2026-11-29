@@ -2,24 +2,24 @@
 // writes the state it was read from does not change it. The same holds for
 // the left operand of an operator, and for the receiver of a method that
 // only reads it.
-function ask: String { let text: String;  return text + "?" }
+construct ask: String { let text: String;  return text + "?" }
 construct Cart {
     state name: "a"
     state items: Array<Int>()
     derived asked: ask(text: name)
-    function rename: String {
+    construct rename: String {
         name: name + "b"
         return name
     }
-    function add: Int {
+    construct add: Int {
         items.append(value: 1)
         return items.count
     }
-    function tail: String { let with: String;  return name + with }
-    function sized: Int { let with: Int;  return items.count * 10 + with }
+    construct tail: String { let with: String;  return name + with }
+    construct sized: Int { let with: Int;  return items.count * 10 + with }
 }
-function both: String { let a: String;  let b: String;  return a + "|" + b }
-function count: Int { let xs: Array<Int>;  let n: Int;  return xs.count * 10 + n }
+construct both: String { let a: String;  let b: String;  return a + "|" + b }
+construct count: Int { let xs: Array<Int>;  let n: Int;  return xs.count * 10 + n }
 @main {
     state cart: Cart()
     print(message: both(a: cart.name, b: cart.rename()))

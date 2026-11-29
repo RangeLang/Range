@@ -27,7 +27,7 @@ is a type, so `Logger()` is always a value.
 - Leaning: namespaces as a real thing.
   ```range
   namespace Math {
-      function clamp: Int { let value: Int;  let low: Int;  let high: Int;  … }
+      construct clamp: Int { let value: Int;  let low: Int;  let high: Int;  … }
   }
   Math.clamp(value: x, low: 0, high: 10)
   ```
@@ -314,7 +314,7 @@ The model:
    - actions and no value: it runs each time it is called, `tick()`.
 5. A function has no parameter list. Its open slots are lines of its body,
    and a call fills them as a construction does:
-   `function ask: String { let text: String;  return "hi " + text }`,
+   `construct ask: String { let text: String;  return "hi " + text }`,
    `ask(text: "George")`. A function with nothing open that ends in a
    value is a value block.
 6. A filled `let` is a default the caller may replace, as in a construct
@@ -323,13 +323,13 @@ The model:
 
 What is built (2026-11-29):
 
-- `function name<…>: Result { … }`; a parameter list is refused. A top
+- `construct name<…>: Result { … }`; a parameter list is refused. A top
   line of the body with a type and no value is an open slot and becomes
   the function's parameter, in line order: `let text: String`, `let where:
   (Element) -> Bool`, `binding count: Int`. A slot may stand after an
   action. Lines inside a nested block are not slots.
 - A `@builtin` or `@extern` function states its slots alone,
-  `@builtin function read: Element { let at: Int }`.
+  `@builtin construct read: Element { let at: Int }`.
 - `let name: Name` with a bare name is written as a copy is. A value wins:
   a name declared on a line above (the parser), a member of an owner, a
   value generic or a literal word such as `true` (resolution) makes it a
@@ -372,7 +372,7 @@ The same five things, as written before 2026-11-29 and now:
 construct Box { let width: Int;  let height: Int }               // unchanged
 
 function ask(text: String): String { let greeting: "hi ";  return greeting + text }
-function ask: String { let text: String;  let greeting: "hi ";  return greeting + text }
+construct ask: String { let text: String;  let greeting: "hi ";  return greeting + text }
 
 case failed: (reason: String, code: Int)
 case failed: { let reason: String;  let code: Int }
@@ -380,7 +380,7 @@ case failed: { let reason: String;  let code: Int }
 let size: { n > 10 -> "big";  n > 5 -> "medium";  "small" }     // unchanged
 
 function tick() { count: count + 1 }
-function tick { count: count + 1 }
+construct tick { count: count + 1 }
 ```
 
 A block gives its result, or itself (George, 2026-11-29; a model, not built):
@@ -391,7 +391,7 @@ A block gives its result, or itself (George, 2026-11-29; a model, not built):
   by name as often as wanted. A thing runs logic and answers reads.
 
 ```range
-function ask: String { let text: String;  return "hi " + text }   // String comes out
+construct ask: String { let text: String;  return "hi " + text }   // String comes out
 construct Surface {                                               // the block comes out
     let alpha: Float
     let light: Float
@@ -399,17 +399,38 @@ construct Surface {                                               // the block c
 }
 ```
 
-- Set aside, undecided (George, 2026-11-29): "there should only be
-  functions", so `construct` would go and a resultless function would be
-  the type. Nothing is to be built toward either side until this is
-  picked up again; `construct` stays as it is meanwhile.
-- If the keyword stays, it is the spelling of "no result, kept"; it refuses a
-  result type and `return`. `enum` does not collapse: a function's slots
-  are all filled together, so none says "exactly one of these".
+- Built 2026-11-29 on George's word ("action is also a construct so
+  function is construct"): the keyword `function` is gone and `construct`
+  declares both. In C they are still two node kinds, and the parser picks
+  one by looking ahead (`constructRuns`): a block runs when it names an
+  operator, declares a result, is `@builtin` or `@extern`, or has a top
+  line that is a statement; otherwise it is kept.
+
+```range
+construct Box { let width: Int;  let height: Int }          // kept
+construct ask: String { let text: String;  return "hi " + text }
+construct tick { count: count + 1 }                         // runs: a statement
+@builtin construct print { let message: String }            // runs: C's
+```
+
+- What that left, to decide:
+  - A block with no result that only declares is kept, so
+    `construct start { let input: Int }` is a type and a macro targeting
+    `Function` does not see it. Tests that meant a function there end in
+    `return`. The model says the two are one thing; C does not yet.
+  - A method that does nothing, `construct tick {}`, is a nested type.
+  - Macros still target `Function` or `Construct`, and diagnostics still say
+    "function". `enum` does not collapse: a function's slots are all filled
+    together, so none says "exactly one of these".
+  - The look-ahead guesses a line's start from the token before it, so a
+    member's value continued on the next line after a name or `)` would be
+    read as a statement.
+  - A kept construct still takes no statements: `construct Box { let w: Int;
+    print(message: "made") }` is read as a function with no result.
 - First step that adds behaviour: statements at the top of a construct,
   run when it is filled. Not built; a construct body holds members only.
-- Costs if the keyword went: every top `let` of a resultless function is a
-  field (needs scope control by macros); a function name is a type name;
+- What making the two one kind in C would mean: every top `let` of a
+  resultless function is a field (needs scope control by macros); a function name is a type name;
   `extension` and `#target.members` apply to functions; constructs and
   functions are separate node kinds in C.
 
@@ -439,7 +460,7 @@ Where it contradicts itself or is not settled:
   an action or inside a loop is, and whether it can be filled.
 - A function's signature is no longer one line; its inputs are found by
   reading the top of its body. The form with slots in a block of their
-  own, `function ask { text: String }: String { … }`, keeps it together
+  own, `construct ask { text: String }: String { … }`, keeps it together
   but puts two blocks in a row, and a function with nothing open is then
   ambiguous.
 - Value generics declare slots in `<let bits: 64>`, and a macro's

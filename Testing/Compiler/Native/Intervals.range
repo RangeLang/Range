@@ -1,6 +1,6 @@
 // `a..<b` is the construct applying @interval; `for` iterates it through its
 // @iteration function, like any other type that declares one.
-function sum: Int {
+construct sum: Int {
     let n: Int
     state total: 0
     for i in 0..<n { total: total + i }
@@ -12,7 +12,7 @@ construct Countdown {
     let from: Int
 
     @iteration
-    function next: Int? {
+    construct next: Int? {
         let step: Int
         switch { step < from: return from - step, default: {} }
         return .absent

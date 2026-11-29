@@ -46,7 +46,7 @@ int main(void)
     // Each keyword selects its own shape and grammar declaration.
     int ok = resolve(&arena,units,
         "construct Box { let a: 1; state b: 2; derived c: 3; binding d: 4 }; "
-        "function start { let local: 1; state counter: 0 }",error);
+        "construct start { let local: 1; state counter: 0;  return }",error);
     if (!ok) fprintf(stderr,"%s\n",error);
     assert(ok);
     RangeNode *box = units[1]->items[0], *start = units[1]->items[1];
@@ -63,7 +63,7 @@ int main(void)
     rangeArenaDestroy(&arena);
 
     // Generics are a Let or a TypeParameter; parameters have their own shape.
-    ok = resolve(&arena,units,"construct Pair<First, let size: 2> {}; function take { let item: Any }",error);
+    ok = resolve(&arena,units,"construct Pair<First, let size: 2> {}; construct take { let item: Any;  return }",error);
     if (!ok) fprintf(stderr,"%s\n",error);
     assert(ok);
     RangeNode *pair = units[1]->items[0], *take = units[1]->items[1];

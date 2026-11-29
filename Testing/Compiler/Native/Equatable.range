@@ -13,7 +13,7 @@ construct Box<Value> { let value: Value }
 construct Pair<Value> {
     let first: Value
     let second: Value
-    function same: Bool { return first = second }
+    construct same: Bool { return first = second }
 }
 
 // 1/2 = 2/4: equality is its own, not member by member.
@@ -22,7 +22,7 @@ construct Fraction {
     let numerator: Int
     let denominator: Int
 
-    function =: Bool {
+    construct =: Bool {
         let other: Fraction
         return numerator * other.denominator = other.numerator * denominator
     }
@@ -37,7 +37,7 @@ enum Reading { case exact: Fraction, unknown }
 enum Parity {
     case even, odd
 
-    function =: Bool { let other: Parity;  return true }
+    construct =: Bool { let other: Parity;  return true }
 }
 
 // Warned: @equatable without `=` keeps the built-in equality.
@@ -50,7 +50,7 @@ construct LooseFraction {
     let numerator: Int
     let denominator: Int
 
-    function equals: Bool {
+    construct equals: Bool {
         let other: LooseFraction
         return numerator * other.denominator = other.numerator * denominator
     }
@@ -59,10 +59,10 @@ construct LooseFraction {
 // Without @equatable, a written `=` is used all the same; nothing checks it.
 construct Unmarked {
     let n: Int
-    function =: Bool { let other: Unmarked;  return true }
+    construct =: Bool { let other: Unmarked;  return true }
 }
 
-function classify: Int {
+construct classify: Int {
     let p: Point
     let origin: Point(x: 0, y: 0)
     switch {
@@ -72,7 +72,7 @@ function classify: Int {
     }
 }
 
-function half: Bool {
+construct half: Bool {
     let f: Fraction
     switch {
     f = Fraction(numerator: 1, denominator: 2): return true,

@@ -5,7 +5,7 @@
 enum Direction {
     case north, east, south, west
 
-    function turned: Direction {
+    construct turned: Direction {
         switch {
         Direction = .north: return .east,
         Direction = .east: return .south,
@@ -14,13 +14,13 @@ enum Direction {
         }
     }
 
-    function opposite: Direction {
+    construct opposite: Direction {
         return turned().turned()
     }
 }
 
 extension Direction {
-    function vertical: Bool {
+    construct vertical: Bool {
         switch {
         Direction = .north | Direction = .south: return true,
         default: return false
@@ -28,7 +28,7 @@ extension Direction {
     }
 
     // Direction.north makes a value, which `=` tests in turn.
-    function isStart: Bool {
+    construct isStart: Bool {
         switch { Direction = .north: return Direction.north = .north, default: {} }
         return false
     }
@@ -38,7 +38,7 @@ enum Tree {
     case leaf: { let value: Int }
     case node: { let left: Tree;  let right: Tree }
 
-    function sum: Int {
+    construct sum: Int {
         switch {
         Tree = .leaf(let value): return value,
         Tree = .node(let left, let right): return left.sum() + right.sum()
@@ -53,12 +53,12 @@ enum Either<Left, Right> {
 }
 
 extension Either {
-    function isLeft: Bool {
+    construct isLeft: Bool {
         switch { Either = .left(_): return true, default: {} }
         return false
     }
 
-    function leftOr: Left {
+    construct leftOr: Left {
         let fallback: Left
         let value: switch { Either = .left(let value): value, default: { return fallback } }
         return value
@@ -66,7 +66,7 @@ extension Either {
 }
 
 extension Optional {
-    function isPresent: Bool {
+    construct isPresent: Bool {
         switch { Optional = .present(_): return true, default: {} }
         return false
     }
@@ -79,7 +79,7 @@ enum Light {
     enum Color {
         case red, green
 
-        function swapped: Color {
+        construct swapped: Color {
             switch {
             Color = .red: return .green,
             Color = .green: return .red
@@ -87,7 +87,7 @@ enum Light {
         }
     }
 
-    function color: Color {
+    construct color: Color {
         switch {
         Light = .on(let c): return c,
         Light = .off: return .red
@@ -98,8 +98,8 @@ enum Light {
 // A construct's own functions reach its members by their bare names.
 construct Walker {
     state facing: Direction.north
-    function step { facing: facing.turned() }
-    function current: Direction { return facing }
+    construct step { facing: facing.turned() }
+    construct current: Direction { return facing }
 }
 
 @main {

@@ -23,18 +23,18 @@ macro collection(): Construct {
             @many
             state elements: Element
 
-            @builtin function resize { let to: Int }
-            @builtin function read: Element { let at: Int }
-            @builtin function write { let at: Int;  let value: Element }
-            @builtin function drop { let at: Int }
+            @builtin construct resize { let to: Int }
+            @builtin construct read: Element { let at: Int }
+            @builtin construct write { let at: Int;  let value: Element }
+            @builtin construct drop { let at: Int }
 
-            function isEmpty: Bool {
+            construct isEmpty: Bool {
                 return count = 0
             }
 
             // `for element in collection { }` calls this at positions 0, 1, 2, …
             @iteration
-            function element: Element? {
+            construct element: Element? {
                 let at: Int
                 switch { at < count: return read(at: at), default: {} }
                 return .absent
@@ -43,7 +43,7 @@ macro collection(): Construct {
             // Two collections are equal when they hold equal elements in the
             // same order, each pair compared with Element's own `=`; capacity
             // is storage, not value, so it never takes part.
-            function =: Bool {
+            construct =: Bool {
                 let other: #target.name
                 switch { count != other.count: return false, default: {} }
                 for index in 0..<count {
@@ -55,7 +55,7 @@ macro collection(): Construct {
             // C builds reflection lists through this function: it applies
             // @insertion, and C finds it by that role, not by its name.
             @insertion
-            function append {
+            construct append {
                 let value: Element
                 switch {
                     count = capacity: {
@@ -71,7 +71,7 @@ macro collection(): Construct {
 
             // Removes the element at `at` and returns it; the elements after
             // it move down one position.
-            function remove: Element {
+            construct remove: Element {
                 let at: Int
                 switch { at < 0 | at >= count: diagnostic(message: "remove(at:) names a position outside the collection"), default: {} }
                 let removed: read(at: at)
@@ -82,7 +82,7 @@ macro collection(): Construct {
 
             // The elements at the positions `at` holds, in order, as a new
             // collection.
-            function slice: #target.name {
+            construct slice: #target.name {
                 let at: Interval
                 switch {
                     at.lower < 0 | at.upper > count | at.lower > at.upper:
@@ -96,7 +96,7 @@ macro collection(): Construct {
 
             // The first element, or absence when there is none. A function, not
             // a property: `derived` members are not compiled yet.
-            function first: Element? {
+            construct first: Element? {
                 switch { count > 0: return read(at: 0), default: {} }
                 return .absent
             }
@@ -107,7 +107,7 @@ macro collection(): Construct {
             // name = .present }` Array<String>, and a predicate that narrows
             // nothing keeps Element. Like every function that takes a
             // closure, it is compiled inline where it is called.
-            function filter<Kept>: Array<Kept> {
+            construct filter<Kept>: Array<Kept> {
                 @narrows(to: Kept) let where: (Element) -> Bool
                 state result: Array<Kept>()
                 state index: 0
@@ -120,7 +120,7 @@ macro collection(): Construct {
             }
 
             // The first element for which `where` is true, or absence.
-            function first: Element? {
+            construct first: Element? {
                 let where: (Element) -> Bool
                 state index: 0
                 while index < count {
@@ -132,13 +132,13 @@ macro collection(): Construct {
             }
 
             // Whether any element makes `where` true.
-            function contains: Bool {
+            construct contains: Bool {
                 let where: (Element) -> Bool
                 return first(where: where) = .present
             }
 
             // Each element transformed, in order, as an Array of the results.
-            function map<Result>: Array<Result> {
+            construct map<Result>: Array<Result> {
                 let transform: (Element) -> Result
                 state result: Array<Result>()
                 state index: 0
@@ -151,7 +151,7 @@ macro collection(): Construct {
 
             // `initial` combined with each element in order, as in
             // combine(combine(initial, first), second).
-            function reduce<Result>: Result {
+            construct reduce<Result>: Result {
                 let initial: Result
                 let combine: (Result, Element) -> Result
                 state result: initial

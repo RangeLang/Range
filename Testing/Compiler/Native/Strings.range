@@ -2,11 +2,11 @@
 // reference-counted block, construction from a literal, and print.
 enum Token { case word: String, end }
 construct Named { let name: String }
-function greet: String {
+construct greet: String {
     let name: String
     return "hello, " + name
 }
-function vowels: Int {
+construct vowels: Int {
     let s: String
     state found: 0
     state i: 0
@@ -17,7 +17,7 @@ function vowels: Int {
     }
     return found
 }
-function kind: Int {
+construct kind: Int {
     let s: String
     switch {
     s = "yes": return 1,

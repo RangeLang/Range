@@ -11,7 +11,7 @@ enum Tree {
     case node: { let left: Tree;  let right: Tree }
 }
 enum Wrapper { case token: Token, none }
-function classify: Int {
+construct classify: Int {
     let t: Token
     switch {
     t = .pair(1, 2): return 12,

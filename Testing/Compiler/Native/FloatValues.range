@@ -1,10 +1,10 @@
 construct Pair { let a: Float<bits: 32>;  let b: Float<bits: 32>;  let c: Int<bits: 8> }
 construct Scaled { let scale: 1.5;  derived twice: scale * 2.0 }
-construct Counter { state amount: 0.5;  function bump { amount: amount + 0.25 } }
-construct Gauge { binding level: Float;  function raise { level: level + 1.0 } }
-function offset<T: @float>: T { let a: T;  return a + 1.5 }
-function pick: Float { let on: Bool;  return switch { on: 2.5, default: -2.5 } }
-function maybe: Float? { let on: Bool;  switch { on: return 1.5, default: return .absent } }
+construct Counter { state amount: 0.5;  construct bump { amount: amount + 0.25 } }
+construct Gauge { binding level: Float;  construct raise { level: level + 1.0 } }
+construct offset<T: @float>: T { let a: T;  return a + 1.5 }
+construct pick: Float { let on: Bool;  return switch { on: 2.5, default: -2.5 } }
+construct maybe: Float? { let on: Bool;  switch { on: return 1.5, default: return .absent } }
 // A float where any scalar stands: packed members, narrow arrays, derived
 // values, state, bindings, generics, switch expressions, optionals, and a
 // macro's values.
@@ -12,7 +12,7 @@ function maybe: Float? { let on: Bool;  switch { on: return 1.5, default: return
 construct Apple { let weight: 1.5 }
 @fruit
 construct Pear { let weight: 2.5 }
-macro fruit(): Construct { #graph { extension #target.name { function mass: Float { return weight } } } }
+macro fruit(): Construct { #graph { extension #target.name { construct mass: Float { return weight } } } }
 @main {
     let p: Pair(a: 0.1, b: -0.1, c: 7)
     let r: Pair(a: 0.1, b: -0.1, c: 7)

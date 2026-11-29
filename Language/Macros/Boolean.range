@@ -25,9 +25,9 @@ macro boolean(): Enum {
   // they also join the case tests of a switch arm's condition.
   #graph {
     extension #target.name {
-      @builtin function !: #target.name
-      @builtin function &: #target.name { let other: #target.name }
-      @builtin function |: #target.name { let other: #target.name }
+      @builtin construct !: #target.name
+      @builtin construct &: #target.name { let other: #target.name }
+      @builtin construct |: #target.name { let other: #target.name }
     }
   }
 }

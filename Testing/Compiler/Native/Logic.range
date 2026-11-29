@@ -2,7 +2,7 @@
 // Tightest first: `!`, arithmetic, comparisons, `&`, then `|`; parentheses
 // only override it. `&` and `|` short-circuit.
 
-function gate: Bool {
+construct gate: Bool {
     let ready: Bool
     let blocked: Bool
     let forced: Bool
@@ -11,7 +11,7 @@ function gate: Bool {
 }
 
 // Each call counts, so a skipped right operand is visible.
-function touched: Bool {
+construct touched: Bool {
     let count: Int
     let result: Bool
     print(message: "touched \(count)")

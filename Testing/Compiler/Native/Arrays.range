@@ -1,4 +1,4 @@
-function total: Int {
+construct total: Int {
     let xs: Array<Int>
     state sum: 0
     state i: 0

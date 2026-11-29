@@ -3,24 +3,24 @@
 // caller marks the values that hold the receiver; so does a call given a
 // state with $. Compiled with --check-derived, every read here computes its
 // result again, and one that was not marked traps.
-function id: Int { let n: Int;  return n }
-function text: String { let n: Int;  return switch { n > 2: "big", default: "small" } }
-function bump { binding value: Int;  value: value + 1 }
-function swap<T> {
+construct id: Int { let n: Int;  return n }
+construct text: String { let n: Int;  return switch { n > 2: "big", default: "small" } }
+construct bump { binding value: Int;  value: value + 1 }
+construct swap<T> {
     binding a: T
     binding b: T
     let held: a
     a: b
     b: held
 }
-function sum: Int {
+construct sum: Int {
     let xs: Array<Int>
     state total: 0
     for x in xs { total: total + x }
     return total
 }
 
-function feed {
+construct feed {
     binding total: Int
     let times: Int
     let step: (Int) -> Int
@@ -35,17 +35,17 @@ construct Leaf {
     state n: 0
     derived twice: id(n: n * 2)
     derived word: text(n: n)
-    function bump { n: n + 1 }
-    function set { let to: Int;  n: to }
+    construct bump { n: n + 1 }
+    construct set { let to: Int;  n: to }
 }
 construct Branch {
     state leaf: Leaf()
     state spare: Leaf()
     derived sum: id(n: leaf.twice + spare.twice)
-    function grow { leaf.bump() }
-    function poke { bump(value: $leaf.n) }
-    function trade { swap(a: $leaf, b: $spare) }
-    function fresh { spare: Leaf(n: 7) }
+    construct grow { leaf.bump() }
+    construct poke { bump(value: $leaf.n) }
+    construct trade { swap(a: $leaf, b: $spare) }
+    construct fresh { spare: Leaf(n: 7) }
 }
 construct Tree {
     state branch: Branch()
@@ -54,8 +54,8 @@ construct Tree {
     derived top: id(n: branch.sum + 1)
     derived all: sum(xs: values)
     derived kind: switch { branch.sum > 10: id(n: 1), default: id(n: 0) }
-    function grow { branch.grow() }
-    function fill {
+    construct grow { branch.grow() }
+    construct fill {
         let times: Int
         state i: 0
         while i < times {
@@ -63,7 +63,7 @@ construct Tree {
             i: i + 1
         }
     }
-    function each {
+    construct each {
         let step: (Int) -> Int
         state i: 0
         while i < 3 {
@@ -75,14 +75,14 @@ construct Tree {
 construct Account {
     state total: 0
     derived shown: id(n: total)
-    function take {
+    construct take {
         binding from: Int
         total: total + from
         from: 0
     }
 }
-function peek: Int { let tree: Tree;  return tree.top + tree.all }
-function check {
+construct peek: Int { let tree: Tree;  return tree.top + tree.all }
+construct check {
     let tree: Tree
     let label: String
     print(message: "\(label) top \(tree.top) sum \(tree.branch.sum) twice \(tree.branch.leaf.twice) spare \(tree.branch.spare.twice) all \(tree.all) kind \(tree.kind)")

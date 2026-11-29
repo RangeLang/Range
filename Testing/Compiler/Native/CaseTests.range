@@ -16,7 +16,7 @@ enum Pair {
 }
 
 // Every case of the subject is tested: no default.
-function describe: Int {
+construct describe: Int {
     let phase: Phase
     switch {
         phase = .loading: return 1,
@@ -28,7 +28,7 @@ function describe: Int {
 
 // Two subjects; bindings flow right through `&`; both sides of `|` bind the
 // same names.
-function combine: Int {
+construct combine: Int {
     let a: Phase
     let b: Phase
     return switch {
@@ -39,7 +39,7 @@ function combine: Int {
 }
 
 // Inside the parentheses, `_` ignores a field and a case tests it.
-function lights: Int {
+construct lights: Int {
     let p: Pair
     switch {
         p = .pair(_, Light.on): return 1,
@@ -51,7 +51,7 @@ function lights: Int {
 
 // A guard: the arm counts for nothing after it, so the table still needs
 // its own arms for every case.
-function guarded: Int {
+construct guarded: Int {
     let o: Int?
     let limit: Int
     switch {
@@ -62,7 +62,7 @@ function guarded: Int {
 }
 
 // Every combination of two optionals, without a default.
-function both: Int {
+construct both: Int {
     let a: Int?
     let b: Int?
     switch {
@@ -75,7 +75,7 @@ function both: Int {
 
 // A test of the parameter's present case narrows it: the arm's body reads
 // the payload.
-function unwrapped: Int {
+construct unwrapped: Int {
     let value: Int?
     switch {
         value = .present: return value,
@@ -84,7 +84,7 @@ function unwrapped: Int {
 }
 
 // A failed test after a binding that holds a reference ends that binding.
-function longer: Int {
+construct longer: Int {
     let a: Phase
     let limit: Int
     switch {
@@ -100,7 +100,7 @@ enum Message {
     case pair: { let _: String;  let _: String }
     case empty
 
-    function length: Int {
+    construct length: Int {
         switch {
             Message = .text(let s): return s.count,
             Message = .pair(let a, let b): return a.count + b.count,
@@ -108,7 +108,7 @@ enum Message {
         }
     }
 
-    function blank: Bool { return Message = .empty }
+    construct blank: Bool { return Message = .empty }
 }
 
 @main {

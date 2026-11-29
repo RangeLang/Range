@@ -3,25 +3,25 @@
 // marks the result out of date. It is kept only when every such write is
 // seen in the body that declares it. Each function writes a line when it
 // runs; the lines before a result are the computations its reads ran.
-function slow: Int {
+construct slow: Int {
     let n: Int
     print(message: "  slow \(n)")
     return n * 2
 }
-function join: String {
+construct join: String {
     let a: String
     let b: String
     print(message: "  join")
     return a + b
 }
-function even: Array<Int> {
+construct even: Array<Int> {
     let xs: Array<Int>
     print(message: "  even")
     return xs.filter { x in x % 2 = 0 }
 }
-function bump { binding value: Int;  value: value + 1 }
-function reads: Int { binding value: Int;  return value }
-function each {
+construct bump { binding value: Int;  value: value + 1 }
+construct reads: Int { binding value: Int;  return value }
+construct each {
     binding total: Int
     let times: Int
     let step: (Int) -> Int
@@ -31,7 +31,7 @@ function each {
         index: index + 1
     }
 }
-function repeat: Int {
+construct repeat: Int {
     let times: Int
     let body: (Int) -> Int
     state index: 0
@@ -46,14 +46,14 @@ function repeat: Int {
 construct Cart {
     state count: 0
     derived doubled: slow(n: count)
-    function add { count: count + 1 }
+    construct add { count: count + 1 }
     // A local that reads the receiver's members is computed on each read.
-    function twice: Int {
+    construct twice: Int {
         derived both: slow(n: count)
         return both + both
     }
     // One that reads only the body's own values is kept.
-    function scaled: Int {
+    construct scaled: Int {
         let by: Int
         state factor: by
         derived product: slow(n: factor)
@@ -64,7 +64,7 @@ construct Cart {
 }
 construct Stepper {
     binding quantity: Int
-    function bump { quantity: quantity + 1 }
+    construct bump { quantity: quantity + 1 }
 }
 
 @main {

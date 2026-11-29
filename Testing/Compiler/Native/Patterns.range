@@ -17,7 +17,7 @@ enum Tree {
     case node: { let left: Tree;  let right: Tree }
 }
 
-function size: Int {
+construct size: Int {
     let s: Shape
     switch {
     s = .circle(let n) | s = .square(let n): return n,
@@ -31,7 +31,7 @@ function size: Int {
     }
 }
 
-function shallow: Int {
+construct shallow: Int {
     let t: Tree
     switch {
     t = .node(.leaf(let a), .leaf(let b)): return a * b,
@@ -40,7 +40,7 @@ function shallow: Int {
     }
 }
 
-function pick: Int {
+construct pick: Int {
     let e: Either<Int, Bool>
     switch {
     e = .left(let n): return n,

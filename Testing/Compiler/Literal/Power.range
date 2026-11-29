@@ -1,11 +1,11 @@
 // A literal of an enum is the case with the same text, for any enum the
 // literal's rule belongs to, not one the compiler knows by name.
-function reading: Int {
+construct reading: Int {
     let p: Power
     switch { p = on: return 1, p = off: return 2 }
 }
 
-function held: Int {
+construct held: Int {
     let o: Power?
     switch {
         o = .present(on): return 1,
@@ -23,13 +23,13 @@ enum Breaker {
     case off
 }
 
-function position: Int {
+construct position: Int {
     let b: Breaker
     switch { b = on: return 1, b = off: return 2, b = .tripped: return 3 }
 }
 
-function opened: Breaker { return off }
-function closed<T: @power>: T { return on }
+construct opened: Breaker { return off }
+construct closed<T: @power>: T { return on }
 
 @main {
     let lit: on

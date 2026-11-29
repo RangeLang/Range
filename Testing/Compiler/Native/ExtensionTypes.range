@@ -29,7 +29,7 @@ macro alwaysEqual(): Enum {
     #graph {
         @equatable
         extension #target.name {
-            function =: Bool { let other: #target.name;  return true }
+            construct =: Bool { let other: #target.name;  return true }
         }
     }
 }

@@ -2,7 +2,7 @@
 // and its own type arguments, inferred or written.
 construct Picker {
     let first: Bool
-    function choose<U>: U {
+    construct choose<U>: U {
         let a: U
         let b: U
         return switch { first: a, default: b }
@@ -11,12 +11,12 @@ construct Picker {
 
 construct Box<T> {
     let item: T
-    function pick<U>: Bool {
+    construct pick<U>: Bool {
         let other: U
         let mine: Bool
         return mine
     }
-    function same<U>: U {
+    construct same<U>: U {
         let other: U
         return other
     }

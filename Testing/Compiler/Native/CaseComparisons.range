@@ -22,7 +22,7 @@ enum Nested {
 
 // Every case of the subject is tested, with a guard and with a bare case that
 // ignores its payload: no default.
-function describe: Int {
+construct describe: Int {
     let phase: Phase
     switch {
         phase = .loading: return 1,
@@ -33,7 +33,7 @@ function describe: Int {
 }
 
 // The same subject with its type written on the right.
-function described: Int {
+construct described: Int {
     let phase: Phase
     switch {
         phase = Phase.loading: return 1,
@@ -45,7 +45,7 @@ function described: Int {
 
 // Two subjects; bindings flow right through `&`; both sides of `|` bind the
 // same names.
-function combine: Int {
+construct combine: Int {
     let a: Phase
     let b: Phase
     return switch {
@@ -56,7 +56,7 @@ function combine: Int {
 }
 
 // Inside the parentheses, `_` ignores a field and a case tests it.
-function lights: Int {
+construct lights: Int {
     let p: Pair
     switch {
         p = .pair(_, Light.on): return 1,
@@ -67,7 +67,7 @@ function lights: Int {
 }
 
 // A nested test binds and covers.
-function deep: Int {
+construct deep: Int {
     let n: Nested
     switch {
         n = .outer(.loaded(let v)): return v,
@@ -79,7 +79,7 @@ function deep: Int {
 
 // A form of values is a value: compared by `=`, it covers nothing, so a
 // default still ends the switch, and it agrees with the value held in a name.
-function compared: Int {
+construct compared: Int {
     let phase: Phase
     let zero: Phase.loaded(0)
     switch {
@@ -92,7 +92,7 @@ function compared: Int {
 
 // A form binds or compares, so a test binds its field and `&` compares it:
 // in a group, or on each side of `|`, which bind the same names.
-function coded: Int {
+construct coded: Int {
     let phase: Phase
     switch {
         phase = .failed(reason: let r, code: let c) & (c = 0 | c = 1): return r.count,
@@ -104,18 +104,18 @@ function coded: Int {
 // A case among values is a value too.
 enum Slot { case held: { let _: Light;  let _: Int }, free }
 
-function slotted: Bool { let slot: Slot;  return slot = .held(.on, 1) }
+construct slotted: Bool { let slot: Slot;  return slot = .held(.on, 1) }
 
 // An enum that writes its own `=` still has its payload-less cases tested:
 // `.a` is a case test, whatever `=` says, while a form of values calls `=`.
 enum Odd {
     case a, b, value: Int
-    function =: Bool { let other: Odd;  return false }
+    construct =: Bool { let other: Odd;  return false }
 }
 
 // Optional narrowing: a stable optional is its payload to the right of the
 // test and in the arm.
-function unwrapped: Int {
+construct unwrapped: Int {
     let value: Int?
     switch {
         value = .present: return value,
@@ -123,7 +123,7 @@ function unwrapped: Int {
     }
 }
 
-function guarded: Int {
+construct guarded: Int {
     let o: Int?
     let limit: Int
     switch {
@@ -134,7 +134,7 @@ function guarded: Int {
 }
 
 // `!=` is the negation of the test, and narrows nothing.
-function other: Int {
+construct other: Int {
     let phase: Phase
     let o: Int?
     switch {
@@ -152,7 +152,7 @@ enum Message {
     case pair: { let _: String;  let _: String }
     case empty
 
-    function length: Int {
+    construct length: Int {
         switch {
             Message = .text(let s): return s.count,
             Message = .pair(let a, let b): return a.count + b.count,
@@ -160,13 +160,13 @@ enum Message {
         }
     }
 
-    function blank: Bool { return Message = .empty }
-    function filled: Bool { return Message != .empty }
-    function hello: Bool { return Message = .text("hello") }
+    construct blank: Bool { return Message = .empty }
+    construct filled: Bool { return Message != .empty }
+    construct hello: Bool { return Message = .text("hello") }
 }
 
 extension Message {
-    function wordy: Bool {
+    construct wordy: Bool {
         switch {
             Message = .text | Message = .pair: return true,
             default: return false
@@ -181,8 +181,8 @@ enum Either<Left, Right> {
 }
 
 extension Either {
-    function isLeft: Bool { return Either = .left }
-    function leftOr: Left {
+    construct isLeft: Bool { return Either = .left }
+    construct leftOr: Left {
         let fallback: Left
         let value: switch { Either = .left(let value): value, default: { return fallback } }
         return value
@@ -190,13 +190,13 @@ extension Either {
 }
 
 extension Optional {
-    function isPresent: Bool { return Optional = .present }
+    construct isPresent: Bool { return Optional = .present }
 }
 
 // A value on the left stays a value: `Direction.north` makes one.
 enum Direction {
     case north, east
-    function northIsNorth: Bool { return Direction.north = .north }
+    construct northIsNorth: Bool { return Direction.north = .north }
 }
 
 @main {

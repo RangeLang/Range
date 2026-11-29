@@ -10,7 +10,7 @@ construct Counter {
     state count: 0
     let step: 2
 
-    function bumped: Int {
+    construct bumped: Int {
         let by: Int               // open: the call fills it
         let before: count         // a member's value: a copy, not a slot
         count: count + by * step
@@ -18,39 +18,39 @@ construct Counter {
     }
 }
 
-function ask: String {
+construct ask: String {
     let text: String
     let greeting: "hi "
     return greeting + text
 }
 
-function bump {
+construct bump {
     binding count: Int
     let by: Int
     count: count + by
 }
 
-function first<Element>: Element? {
+construct first<Element>: Element? {
     let xs: Array<Element>
     let where: (Element) -> Bool
     for x in xs { where(x) -> return x }
     return .absent
 }
 
-function shade: Int {
+construct shade: Int {
     let color: Light.Color        // a nested type: open
     let ok: true                  // a literal word: a value
     switch { color = .red & ok: return 10, default: return 1 }
 }
 
-function late: Int {
+construct late: Int {
     state total: 1
     total: total + 1
     let more: Int                 // a slot may stand after an action
     return total + more
 }
 
-function orElse: Int {
+construct orElse: Int {
     let value: Int?
     let other: Int
     switch { value = .present(let v): return v, default: return other }

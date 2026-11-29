@@ -168,6 +168,7 @@ static RangeNode *parseExpression(RangeParser *parser, int level);
 static RangeNode *parseFunction(RangeParser *parser, RangeNode *attributes,
                                 const char *receiver);
 static RangeNode *parseBlock(RangeParser *parser);
+static int constructRuns(const RangeParser *parser, const RangeNode *attributes);
 static RangeNode *parseStatement(RangeParser *parser);
 static void parseArgumentList(RangeParser *parser, RangeNode *owner);
 static RangeNode *parseGenericArguments(RangeParser *parser, int typePosition);
@@ -1003,7 +1004,7 @@ static void parseArm(RangeParser *parser, RangeNode *entry, int value)
                        "yield a value, or diverge with return, break, continue, or a call that never returns");
         return;
     }
-    static const char *const blocks[] = {"let", "state", "derived", "binding", "while", "for", "function", NULL};
+    static const char *const blocks[] = {"let", "state", "derived", "binding", "while", "for", "construct", NULL};
     for (size_t i = 0; blocks[i]; ++i)
         if (parserAt(parser, blocks[i])) {
             parserFail(parser, &parser->current, "'%s' is not an arm body by itself; write the arm as a block, { %s … }",
@@ -1312,7 +1313,7 @@ static RangeNode *parseValueBlock(RangeParser *parser)
             parserFail(parser, &parser->current, "a value with no condition ends its block; nothing follows it");
             break;
         }
-        static const char *const statements[] = {"let", "state", "derived", "binding", "while", "for", "function", NULL};
+        static const char *const statements[] = {"let", "state", "derived", "binding", "while", "for", "construct", NULL};
         for (size_t i = 0; statements[i] && !parser->failed; ++i)
             if (parserAt(parser, statements[i]))
                 parserFail(parser, &parser->current, "'%s' in a block given as a value is not implemented: its lines are "
@@ -1618,8 +1619,7 @@ static RangeNode *parseStatement(RangeParser *parser)
         }
         RangeNodeKind declared;
         if (parserAt(parser, "}") || parserAtKind(parser, RangeTokenEnd)
-            || !(valueDeclarationKind(parser, &declared) || parserAt(parser, "function")
-                 || parserAt(parser, "construct"))) {
+            || !(valueDeclarationKind(parser, &declared) || parserAt(parser, "construct"))) {
             /* An attribute applies to the declaration written after it. */
             RangeNode *first = attributes->itemCount ? attributes->items[0] : NULL;
             if (first) parserFailAt(parser, first, "'@%s' applies to the declaration written after it, and none follows",
@@ -1812,13 +1812,15 @@ static RangeNode *parseBlock(RangeParser *parser)
         if (parser->failed) break;
         parser->slotLines = slots;
         parser->slotBody = slots ? node : NULL;
-        if (parserAt(parser, "function")) {
-            parser->slotLines = 0;
+        if (parserAt(parser, "construct")) {
             /* Macro bodies emit declarations as well as statements. */
             RangeNode *empty = parserNode(parser, RangeNodeAttribute);
-            rangeNodeAppend(parser->arena, node,
-                            parseFunction(parser, empty, NULL));
-            continue;
+            if (constructRuns(parser, empty)) {
+                parser->slotLines = 0;
+                rangeNodeAppend(parser->arena, node,
+                                parseFunction(parser, empty, NULL));
+                continue;
+            }
         }
         RangeNode *statement = parseStatement(parser);
         parser->slotLines = 0;
@@ -1936,13 +1938,73 @@ static RangeNode *parseGenericMembers(RangeParser *parser)
 
 /* ---- declarations ---------------------------------------------------- */
 
+/* One keyword declares both: `construct Box { let width: Int }` is kept, and
+ * `construct ask: String { … }` or `construct tick { count: count + 1 }`
+ * runs. A block gives its declared result, or itself, so the two differ only
+ * in what is lowered: a block runs when it names an operator, declares a
+ * result, is implemented by C, or has a top line that is a statement. */
+static int constructRuns(const RangeParser *parser, const RangeNode *attributes)
+{
+    if (attributesContain(attributes, "builtin") || attributesContain(attributes, "extern")) return 1;
+    RangeParser probe = *parser;
+    parserAdvance(&probe);
+    if (probe.current.kind == RangeTokenSymbol && !parserAt(&probe, "#")) return 1;
+    for (int angle = 0; !probe.failed && !parserAtKind(&probe, RangeTokenEnd); parserAdvance(&probe)) {
+        if (parserAt(&probe, "<")) ++angle;
+        else if (parserAt(&probe, ">")) --angle;
+        else if (angle > 0) continue;
+        else if (parserAt(&probe, ":")) return 1;
+        else if (parserAt(&probe, "{")) break;
+        else if (parserAt(&probe, "}") || parserAt(&probe, ";")) return 0;
+    }
+    if (!parserAt(&probe, "{")) return 0;
+    parserAdvance(&probe);
+    int depth = 1, start = 1;
+    while (depth > 0 && !probe.failed && !parserAtKind(&probe, RangeTokenEnd)) {
+        if (depth == 1 && !start && !parserAt(&probe, "}")) {
+            int open = 0;
+            if (probe.previousEnd > 0) {
+                char last = probe.source[probe.previousEnd - 1];
+                open = strchr("+-*/%<>=&|!:,([.", last) != NULL;
+            }
+            for (size_t at = probe.previousEnd; !open && !start && at < probe.current.offset; ++at)
+                if (probe.source[at] == '\n') start = 1;
+        }
+        if (depth == 1 && start && !parserAt(&probe, "}")) {
+            start = 0;
+            while (parserAt(&probe, "@")) {
+                parserAdvance(&probe);
+                parserAdvance(&probe);
+                if (parserAt(&probe, "(")) {
+                    int nested = 0;
+                    do {
+                        if (parserAt(&probe, "(")) ++nested;
+                        else if (parserAt(&probe, ")")) --nested;
+                        parserAdvance(&probe);
+                    } while (nested > 0 && !probe.failed && !parserAtKind(&probe, RangeTokenEnd));
+                }
+            }
+            RangeNodeKind kind;
+            if (!valueDeclarationKind(&probe, &kind) && !parserAt(&probe, "construct") && !parserAt(&probe, "enum")
+                && !parserAt(&probe, "#") && !parserAt(&probe, "}")) return 1;
+            if (!parserAt(&probe, "}")) parserAdvance(&probe);
+            continue;
+        }
+        if (parserAt(&probe, "{") || parserAt(&probe, "(") || parserAt(&probe, "[")) ++depth;
+        else if (parserAt(&probe, "}") || parserAt(&probe, ")") || parserAt(&probe, "]")) --depth;
+        else if (depth == 1 && parserAt(&probe, ";")) start = 1;
+        parserAdvance(&probe);
+    }
+    return 0;
+}
+
 static RangeNode *parseFunction(RangeParser *parser, RangeNode *attributes,
                                 const char *receiver)
 {
     RangeNode *node = parserNode(parser, RangeNodeFunction);
-    parserExpect(parser, "function");
-    /* `function +: T { let other: T }` declares the function `a + b` calls on
-     * a's type, and `function -: T` the one `-a` calls: the operator symbol
+    parserExpect(parser, "construct");
+    /* `construct +: T { let other: T }` declares the function `a + b` calls on
+     * a's type, and `construct -: T` the one `-a` calls: the operator symbol
      * is the function's name. `!=` is the negation of `=` and `..<` the
      * @interval sugar, so neither is declared. */
     static const char *const declarable[] = {"=", "+", "-", "*", "/", "%", "<", ">", "<=", ">=", "!", "&", "|", NULL};
@@ -1965,7 +2027,7 @@ static RangeNode *parseFunction(RangeParser *parser, RangeNode *attributes,
     if (attributesContain(attributes, "builtin")) node->flags |= RangeFlagBuiltin;
     if (parserAt(parser, "(")) {
         parserFail(parser, &parser->current, "a function has no parameter list: its open slots are lines of its body, "
-                   "as in function %s { let value: Int }", node->name);
+                   "as in construct %s: Int { let value: Int }", node->name);
         return node;
     }
     if (parserAt(parser, ":") && parser->macroDepth && rangeTokenIs(parserPeek(parser), "#")) {
@@ -2005,7 +2067,7 @@ static RangeNode *parseFunction(RangeParser *parser, RangeNode *attributes,
     } else if (!(node->flags & (RangeFlagExtern | RangeFlagBuiltin))) {
         /* Only @extern and @builtin declarations may omit a body. */
         parserFail(parser, &parser->current,
-                   "function %s has no body and is neither @extern nor @builtin",
+                   "construct %s declares a result and has no body, and is neither @extern nor @builtin",
                    node->name);
     }
     return node;
@@ -2021,14 +2083,10 @@ static void parseConstructBody(RangeParser *parser, RangeNode *node, const char 
         if (node->itemCount > members) parseLineSeparator(parser, "declarations");
         if (parser->failed) break;
         RangeNode *memberAttributes = parseAttributes(parser);
-        if (parserAt(parser, "function")) {
-            rangeNodeAppend(parser->arena, node,
-                            parseFunction(parser, memberAttributes, receiver));
-            continue;
-        }
         if (parserAt(parser, "construct")) {
-            rangeNodeAppend(parser->arena, node,
-                            parseConstruct(parser, memberAttributes));
+            rangeNodeAppend(parser->arena, node, constructRuns(parser, memberAttributes)
+                            ? parseFunction(parser, memberAttributes, receiver)
+                            : parseConstruct(parser, memberAttributes));
             continue;
         }
         if (parserAt(parser, "enum")) {
@@ -2140,15 +2198,13 @@ static RangeNode *parseEnum(RangeParser *parser, RangeNode *attributes)
         if (parser->failed) break;
         RangeNode *memberAttributes = parseAttributes(parser);
         if (parserAt(parser, "construct")) {
-            rangeNodeAppend(parser->arena, node, parseConstruct(parser, memberAttributes));
+            rangeNodeAppend(parser->arena, node, constructRuns(parser, memberAttributes)
+                            ? parseFunction(parser, memberAttributes, node->name)
+                            : parseConstruct(parser, memberAttributes));
             continue;
         }
         if (parserAt(parser, "enum")) {
             rangeNodeAppend(parser->arena, node, parseEnum(parser, memberAttributes));
-            continue;
-        }
-        if (parserAt(parser, "function")) {
-            rangeNodeAppend(parser->arena, node, parseFunction(parser, memberAttributes, node->name));
             continue;
         }
         if (memberAttributes->itemCount)
@@ -2302,11 +2358,10 @@ static int parseDeclaration(RangeParser *parser, RangeNode *owner)
 {
     RangeNode *attributes = parseAttributes(parser);
     if (parserAt(parser, "construct")) {
-        rangeNodeAppend(parser->arena, owner, parseConstruct(parser, attributes));
+        rangeNodeAppend(parser->arena, owner, constructRuns(parser, attributes)
+                        ? parseFunction(parser, attributes, NULL) : parseConstruct(parser, attributes));
     } else if (parserAt(parser, "enum")) {
         rangeNodeAppend(parser->arena, owner, parseEnum(parser, attributes));
-    } else if (parserAt(parser, "function")) {
-        rangeNodeAppend(parser->arena, owner, parseFunction(parser, attributes, NULL));
     } else if (parserAt(parser, "macro")) {
         rangeNodeAppend(parser->arena, owner, parseMacro(parser, attributes));
     } else if (parserAt(parser, "extension")) {

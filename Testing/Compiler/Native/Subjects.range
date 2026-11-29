@@ -8,7 +8,7 @@ enum Power { case on, off }
 enum Shape { case circle: Int, square: Int, group: Array<Int>, nothing }
 
 // Two subjects, alternatives joined by `|`.
-function same: Int {
+construct same: Int {
     let a: Power
     let b: Power
     switch {
@@ -19,7 +19,7 @@ function same: Int {
 }
 
 // A group: (d.north | d.south) & p.on is two alternatives.
-function axis: Int {
+construct axis: Int {
     let d: Direction
     let p: Power
     return switch {
@@ -30,7 +30,7 @@ function axis: Int {
 }
 
 // Three subjects, some untested in an arm, and bindings from several.
-function mix: Int {
+construct mix: Int {
     let a: Int?
     let b: Int?
     let c: Power
@@ -44,7 +44,7 @@ function mix: Int {
 
 // A guard narrows only its own alternative: in
 // `d.north & p.on | d.south & p.off & ready` it guards the second.
-function perRow: Int {
+construct perRow: Int {
     let d: Direction
     let p: Power
     let ready: Bool
@@ -55,7 +55,7 @@ function perRow: Int {
 }
 
 // Parenthesized alternatives share the guard after them.
-function wholeArm: Int {
+construct wholeArm: Int {
     let d: Direction
     let p: Power
     let ready: Bool
@@ -67,7 +67,7 @@ function wholeArm: Int {
 
 // One subject takes guards the same way; a guard reads the bindings to its
 // left, and guards join with `&`.
-function single: Int {
+construct single: Int {
     let o: Int?
     return switch {
         o = .present(let x) & x > 3 & x < 10: 1,
@@ -78,7 +78,7 @@ function single: Int {
 }
 
 // Alternatives that bind the same names, with a guard on each.
-function measure: Int {
+construct measure: Int {
     let s: Shape
     let limit: Int
     return switch {
@@ -89,7 +89,7 @@ function measure: Int {
 }
 
 // Comparisons with arithmetic operands, and a parenthesized operand.
-function bounded: Int {
+construct bounded: Int {
     let n: Int
     let limit: Int
     let open: Bool
@@ -100,7 +100,7 @@ function bounded: Int {
     }
 }
 
-function agrees: Int {
+construct agrees: Int {
     let flag: Bool
     let a: Bool
     let b: Bool
@@ -111,7 +111,7 @@ function agrees: Int {
 }
 
 // Exhaustive over combinations without a default.
-function both: Int {
+construct both: Int {
     let a: Bool
     let b: Bool
     return switch {

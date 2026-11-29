@@ -2,14 +2,14 @@
 // `:` below sits next to an `=` comparison, which needs no parentheses.
 enum Shade { case light, dark: { let level: Int } }
 construct Box { let size: Int }
-function flagged: Int {
+construct flagged: Int {
     let flag: Bool
     switch { flag: return 1, default: {} }
     return 0
 }
-function same: Bool { let a: Int;  let b: Int;  return a = b }
-function width: Bool { let n: Int<bits: 8>;  return n = 8 }
-function bucket: Int {
+construct same: Bool { let a: Int;  let b: Int;  return a = b }
+construct width: Bool { let n: Int<bits: 8>;  return n = 8 }
+construct bucket: Int {
     let n: Int
     switch {
     n = 0: return 0,
@@ -18,7 +18,7 @@ function bucket: Int {
     default: return 3
     }
 }
-function level: Int {
+construct level: Int {
     let s: Shade
     let l: switch { s = .dark(let l): l, default: { return -1 } }
     return l

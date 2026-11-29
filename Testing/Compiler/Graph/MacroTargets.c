@@ -58,9 +58,9 @@ int main(void)
         "let body: #target.body; let original: #target.body.members; let expansions: #target.body.graph }");
     RangeNode *targets = parse(&arena,"Targets.range",
         "@inspect construct First<let width: 8> { let payload: 11; "
-        "@inspect function nested {} }; "
+        "@inspect construct nested { return } }; "
         "@inspect construct Second<let width: 16> { let payload: 22 }; "
-        "@inspect function start: First { let input: Any;  return 0 }; "
+        "@inspect construct start: First { let input: Any;  return 0 }; "
         "@inspect enum Choice { case alpha; case beta }; "
         "@inspect macro recipe(): Construct { let original: #target.members; "
         "#graph { construct Deferred {} } }");
@@ -133,7 +133,7 @@ int main(void)
         "macro literal(): Construct { let targetName: #target.name }; "
         "@literal(pattern: \"[0-9]+\") macro digits(): Construct {}; "
         "macro digits(): Function {}; "
-        "@digits construct Quantity {}; @digits function start {}; "
+        "@digits construct Quantity {}; @digits construct start { return }; "
         "@literal construct Tagged {}");
     resolve(&arena,&literal,1);
     application(literal->items[4],literal->items[2]);

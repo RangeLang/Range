@@ -4,9 +4,9 @@
 macro fruit(): Construct {
     #graph {
         extension #target.name {
-            function weight: Int { return mass() }
-            function heavier: Bool { let than: Int;  return mass() > than }
-            function show { print(message: "mass \(mass())") }
+            construct weight: Int { return mass() }
+            construct heavier: Bool { let than: Int;  return mass() > than }
+            construct show { print(message: "mass \(mass())") }
         }
     }
 }
@@ -14,9 +14,9 @@ macro fruit(): Construct {
 macro fruit(): Enum {
     #graph {
         extension #target.name {
-            function weight: Int { return mass() }
-            function heavier: Bool { let than: Int;  return mass() > than }
-            function show { print(message: "mass \(mass())") }
+            construct weight: Int { return mass() }
+            construct heavier: Bool { let than: Int;  return mass() > than }
+            construct show { print(message: "mass \(mass())") }
         }
     }
 }
@@ -24,22 +24,22 @@ macro fruit(): Enum {
 @fruit construct Apple {
     let grams: Int
     let color: String
-    function mass: Int { return grams }
+    construct mass: Int { return grams }
 }
 @fruit construct Banana {
     let grams: Int
     let length: Int
-    function mass: Int { return grams }
+    construct mass: Int { return grams }
 }
 @fruit enum Cherry {
     case single
     case pair: Int
-    function mass: Int { return 0 }
+    construct mass: Int { return 0 }
 }
 
-function total: Int { let a: @fruit;  let b: @fruit;  return a.weight() + b.weight() }
+construct total: Int { let a: @fruit;  let b: @fruit;  return a.weight() + b.weight() }
 
-function kind: Int {
+construct kind: Int {
     let f: @fruit
     switch {
         f = Apple & f.color = "red": return 1,
@@ -50,7 +50,7 @@ function kind: Int {
     }
 }
 
-function largest: @fruit {
+construct largest: @fruit {
     let a: Apple
     let b: Banana
     switch { a.grams > b.grams: return a, default: return b }

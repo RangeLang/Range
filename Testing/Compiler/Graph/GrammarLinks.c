@@ -59,7 +59,7 @@ int main(void)
         parse(&arena,"Project.range",
             "@probe construct Box { let empty; let value: 7 }; "
             "construct Return { let unrelated: 0 }; "
-            "function start: Box { let local; return 42 }; function finish { return }")
+            "construct start: Box { let local; return 42 }; construct finish { return }")
     };
     char error[512];
     int ok = resolveGraphApplications(&arena,units,2,error,sizeof(error));
@@ -100,7 +100,7 @@ int main(void)
     assert(start->a->items[1]->grammarDefinition == returns);
     RangeNode *arrays = parse(&arena,"Arrays.range",
         "construct Arrays { let nested: Array<Array<Member>>; let named: Array<element: Member> }; "
-        "function compare { return a < b }");
+        "construct compare { return a < b }");
     RangeNode *nested = arrays->items[0]->items[0]->generics->items[0]->a;
     assert(same(nested->name,"Array"));
     assert(same(nested->generics->items[0]->a->name,"Member"));

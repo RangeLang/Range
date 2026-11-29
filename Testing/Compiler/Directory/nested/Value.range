@@ -2,6 +2,6 @@ construct Int {
     let value: 0
 }
 
-function answer: Int {
+construct answer: Int {
     return 42
 }

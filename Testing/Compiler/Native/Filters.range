@@ -2,25 +2,25 @@
 // element to: Array<Apple> from a @fruit array and a type test, Array<String>
 // from a String? array and `= .present`, and Array<Element> otherwise.
 macro fruit(): Construct {
-    #graph { extension #target.name { function weight: Int { return grams } } }
+    #graph { extension #target.name { construct weight: Int { return grams } } }
 }
 @fruit construct Apple { let grams: Int;  let color: String }
 @fruit construct Banana { let grams: Int;  let length: Int }
 
-function colors: String {
+construct colors: String {
     let apples: Array<Apple>
     state joined: ""
     for apple in apples { joined: joined + apple.color }
     return joined
 }
 
-function lengths: Int {
+construct lengths: Int {
     let names: Array<String>
     return names.reduce(initial: 0) { total, name in total + name.count }
 }
 
 // A predicate passed on narrows nothing: the result keeps Element.
-function kept: Array<@fruit> { let fruits: Array<@fruit>;  let test: (@fruit) -> Bool;  return fruits.filter(where: test) }
+construct kept: Array<@fruit> { let fruits: Array<@fruit>;  let test: (@fruit) -> Bool;  return fruits.filter(where: test) }
 
 @main {
     // The elements live in partitioned storage, one block per type.

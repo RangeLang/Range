@@ -6,7 +6,7 @@
 construct Cart {
     state count: 0
     derived double: count * 2
-    function add { count: count + 1 }
+    construct add { count: count + 1 }
 }
 
 construct Point { let x: Int;  let y: Int }
@@ -24,9 +24,9 @@ construct Rect {
     derived twice: doubled()
     // A default is computed once, at construction, and may read a derived value.
     let initial: area + 1
-    function grow { width: width + 1 }
-    function doubled: Int { return area * 2 }
-    function report: Int { return double + area }
+    construct grow { width: width + 1 }
+    construct doubled: Int { return area * 2 }
+    construct report: Int { return double + area }
 }
 
 construct Box<Element> {
@@ -35,7 +35,7 @@ construct Box<Element> {
     derived empty: size = 0
 }
 
-function count: Int {
+construct count: Int {
     let xs: Array<Int>
     let where: (Int) -> Bool
     state found: 0

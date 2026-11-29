@@ -11,10 +11,10 @@ int main(void)
     char error[512];
     rangeGraphInitTypes(&arena);
     const char *sources[] = {
-        ("function start: Whole { return 42 }; function deferred: Missing { return 0 }; "
-         "function throughCall: Whole { return start() }; function finish { return }; "
-         "function take: Whole { let w: Whole;  let m: Missing;  return w }"),
-        "@integer construct Whole<let bits: 64, let signed: true> { let value: 0;  function same: Whole { let other: Whole;  return other } }",
+        ("construct start: Whole { return 42 }; construct deferred: Missing { return 0 }; "
+         "construct throughCall: Whole { return start() }; construct finish { return }; "
+         "construct take: Whole { let w: Whole;  let m: Missing;  return w }"),
+        "@integer construct Whole<let bits: 64, let signed: true> { let value: 0;  construct same: Whole { let other: Whole;  return other } }",
         "macro integer(): Construct { let bits: #target.generics; let first: #target.generics.first { generic in generic.name = \"bits\" } }"
     };
     RangeNode *units[3];

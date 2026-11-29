@@ -102,7 +102,7 @@ static void validateLanguage(const char *source, const char *expected, size_t co
     "payload = .present & ceiling = .present & !accepts(candidate: payload.value, limit: ceiling.value): " \
     "diagnostic(message: \"source policy rejected\"), " \
     "payload = .present & ceiling = .present: {} } }; " \
-    "function accepts: Bool { let candidate: Int;  let limit: Int;  " \
+    "construct accepts: Bool { let candidate: Int;  let limit: Int;  " \
     "state remaining: candidate; state consumed: 0; " \
     "while remaining > 0 { remaining: remaining - 1; consumed: consumed + 1 }; " \
     "return consumed <= limit }; "
@@ -134,10 +134,10 @@ int main(void)
                     "@assess construct Second<let ceiling: 2> { let payload: 3 }","source policy rejected",0);
     validateLanguage("macro assess(): Construct { switch { #target.members.first() = .present(let m) & m.value < 0: diagnostic(message: \"negative\"), default: {} } }; "
                      "macro assess(): Function { let input: #target.parameters.first(); switch { input = .absent: diagnostic(message: \"missing input\"), input = .present: {} } }; "
-                     "@assess construct Parcel { let payload: 8 }; @assess function start { let input: Int }",NULL,2);
+                     "@assess construct Parcel { let payload: 8 }; @assess construct start: Int { let input: Int;  return input }",NULL,2);
     // A call of diagnostic is the builtin function, never a macro of that name.
     validateLanguage("macro diagnostic(): Construct {}; macro assess(): Function { diagnostic(message: \"selected effect\") }; "
-                     "@assess function start {}","selected effect",0);
+                     "@assess construct start { return }","selected effect",0);
     // Whole rule bodies are executed. Reversing the source condition changes validity.
 #define FIRST_VALUE "let first: #target.members.first(); switch { first = .absent: {}, first = .present(let m): { "
     validateLanguage("macro assess(): Construct { " FIRST_VALUE "switch { m.value < 10: diagnostic(message: \"too small\"), default: {} } } } }; "
@@ -147,10 +147,10 @@ int main(void)
     // No concrete type, helper, or parameter spelling is an intrinsic;
     // builtin macros and functions are selected by their own names.
     languageEdits = (const char *const[]){"String","Text","Bool","Truth","diagnostic(message:","diagnostic(text:",
-                                          "function diagnostic: Never { let message:","function diagnostic: Never { let text:",NULL};
+                                          "construct diagnostic: Never { let message:","construct diagnostic: Never { let text:",NULL};
     validateLanguage("@literal(pattern: \"[0-9]+\") macro decimalRule(): Construct { "
                      "switch { !small(text: #target.name): diagnostic(text: \"too big\"), default: {} } }; "
-                     "function small: Truth { let text: Text;  return text = \"Quantity\" }; "
+                     "construct small: Truth { let text: Text;  return text = \"Quantity\" }; "
                      "@decimalRule construct Quantity { let storage: 3 }",NULL,1);
     languageEdits = NULL;
     // `&` and `|` evaluate their right operand only when the left does not decide.
@@ -160,12 +160,12 @@ int main(void)
     validateLanguage("macro assess(): Construct { let result: 1 / 0 }; @assess construct Parcel {}","division by zero",0);
     validateLanguage("macro assess(): Construct { let result: 9223372036854775807 + 1 }; @assess construct Parcel {}","result of '+' does not fit Int<bits: 64, signed: true>",0);
     validateLanguage("macro assess(): Construct { while true {} }; @assess construct Parcel {}","step limit",0);
-    validateLanguage("function recurse: Int { return recurse() }; "
+    validateLanguage("construct recurse: Int { return recurse() }; "
                      "macro assess(): Construct { let result: recurse() }; @assess construct Parcel {}","call depth",0);
-    validateLanguage("function helper: Int { #graph {}; return 0 }; "
+    validateLanguage("construct helper: Int { #graph {}; return 0 }; "
                      "macro assess(): Construct { let value: helper() }; @assess construct Parcel {}","#graph is written only in a macro's body",0);
     validateLanguage("macro assess(): Construct { @unknown(\"bad\") let marked: 1 }; @assess construct Parcel {}","no declaration for macro 'unknown' in the loaded sources",0);
-    validateLanguage("function f: Int { let a: Int;  let b: Int;  return a }; "
+    validateLanguage("construct f: Int { let a: Int;  let b: Int;  return a }; "
                      "macro assess(): Construct { let result: f(a: 1, a: 2) }; @assess construct Parcel {}","argument 2 of 'f' requires label 'b'",0);
     validateLanguage("macro assess(): Construct { let n: 1; switch { n = .true: {}, default: {} } }; @assess construct Parcel {}",
                      "'.true' matches an enum case, but the subject is Int<bits: 64, signed: true>",0);
@@ -194,8 +194,8 @@ int main(void)
     // the enum applying @optional, whatever its cases are named.
     languageEdits = (const char *const[]){"absent","nothing","present","just",NULL};
 #define CASES "enum Shape { case circle: { let radius: Int }; case square: Int; case empty }; " \
-    "function half: Int? { let n: Int;  switch { n < 0: return .nothing, default: {} }; return n / 2 }; " \
-    "function shape: Shape { let n: Int;  switch { n = 0: return .empty, n = 1: return Shape.circle(radius: 5), default: return .square(n) } }; "
+    "construct half: Int? { let n: Int;  switch { n < 0: return .nothing, default: {} }; return n / 2 }; " \
+    "construct shape: Shape { let n: Int;  switch { n = 0: return .empty, n = 1: return Shape.circle(radius: 5), default: return .square(n) } }; "
     validateLanguage(CASES "macro assess(): Construct { let h: half(n: 8); switch { h = .nothing: diagnostic(message: \"none\"), "
                      "h = .just(let v) & v > 10: diagnostic(message: \"big\"), h = .just(4): diagnostic(message: \"four\"), h = .just: {} } }; "
                      "@assess construct Parcel {}","four",0);
@@ -249,7 +249,7 @@ int main(void)
     // functions @collection emits, run here with the closures a macro writes.
     // Any function Array declares runs the same way.
 #define LIGHT "enum Light { case red; case green: Int; case blue }; " \
-    "extension Array { function last: Element? { switch { count > 0: return read(at: count - 1), default: {} }; return .absent } }; "
+    "extension Array { construct last: Element? { switch { count > 0: return read(at: count - 1), default: {} }; return .absent } }; "
     validateLanguage(LIGHT "macro probe(): Enum { "
                      "switch { #target.cases.count = 3: {}, default: diagnostic(message: \"count\") }; "
                      "switch { #target.cases.first() = .present(let c) & c.name = \"red\": {}, default: diagnostic(message: \"first\") }; "
@@ -272,15 +272,15 @@ int main(void)
     // declarations written in it.
     validateLanguage("macro probe(): Function { let body: #target.body; switch { body = .present(let b): switch { b.members.count = 2: {}, "
                      "default: diagnostic(message: \"members\") }, body = .absent: diagnostic(message: \"no body\") } }; "
-                     "@probe function work: Int { let a: 1; let b: 2; return a + b }; "
-                     "construct Holder { @probe @builtin function read: Int }",
+                     "@probe construct work: Int { let a: 1; let b: 2; return a + b }; "
+                     "construct Holder { @probe @builtin construct read: Int }",
                      "no body",0);
     validateLanguage("macro probe(): Function { let body: #target.body; switch { body = .present(let b): switch { b.members.count = 2: {}, "
                      "default: diagnostic(message: \"members\") }, body = .absent: {} } }; "
-                     "@probe function work: Int { let a: 1; let b: 2; return a + b }",NULL,1);
+                     "@probe construct work: Int { let a: 1; let b: 2; return a + b }",NULL,1);
     // C builds reflection lists through the collection's @insertion function,
     // found by that role: renamed, it still builds them, under its own label.
-    languageEdits = (const char *const[]){"function append {\n                let value: Element","function add {\n                let element: Element",
+    languageEdits = (const char *const[]){"construct append {\n                let value: Element","construct add {\n                let element: Element",
                                           "result.append(value:","result.add(element:",
                                           "write(at: count, value: value)","write(at: count, value: element)",NULL};
     validateLanguage(LIGHT "macro probe(): Enum { "

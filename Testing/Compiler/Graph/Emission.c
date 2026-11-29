@@ -52,7 +52,7 @@ static RangeNode *declaration(RangeNode *owner, const char *name)
 }
 
 #define CORE "construct Construct {}; construct Macro {}; construct Truth {}; " \
-    "@builtin function diagnostic { let message: Text }; "
+    "@builtin construct diagnostic { let message: Text }; "
 
 int main(void)
 {
@@ -63,7 +63,7 @@ int main(void)
         "macro collection(): Construct { "
         "#graph { extension #target.name { "
         "state count: 0; state capacity: 0; state elements: Element; "
-        "function isEmpty: Truth { return count = 0 } } } }; "
+        "construct isEmpty: Truth { return count = 0 } } } }; "
         "@collection construct Array<Element> {}; "
         "extension Array { let written: capacity }");
     RangeNode *array = declaration(c.unit,"Array");
@@ -144,10 +144,10 @@ int main(void)
     // Slot primitives act on the construct's single @many member.
 #define MANY "@builtin macro many(): State; construct State {}; construct Int {}; "
     compile(&c,CORE MANY
-        "construct Store { @many state slots: Int; @builtin function read: Int { let at: Int } }; "
-        "construct Twice { @many state a: Int; @many state b: Int; @builtin function write { let at: Int;  let value: Int } }; "
-        "construct Plain { @builtin function resize { let to: Int } }; "
-        "@builtin function helper");
+        "construct Store { @many state slots: Int; @builtin construct read: Int { let at: Int } }; "
+        "construct Twice { @many state a: Int; @many state b: Int; @builtin construct write { let at: Int;  let value: Int } }; "
+        "construct Plain { @builtin construct resize { let to: Int } }; "
+        "@builtin construct helper");
     assert(!reported(&c,"macro-validation",""));
     // C provides @many storage and its slot builtins; both are reported as C-implemented.
     assert(!reported(&c,"not-implemented","'many'") && !reported(&c,"not-implemented","'read'"));

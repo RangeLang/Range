@@ -13,7 +13,7 @@ enum Light {
 
 // Every arm form of a statement switch: an expression (a call), a block, `{}`,
 // return, an assignment, a call that writes, and a nested switch.
-function forms: Int {
+construct forms: Int {
     let n: Int
     state total: 0
     switch {
@@ -31,13 +31,13 @@ function forms: Int {
     return total
 }
 
-function note: Int {
+construct note: Int {
     let total: Int
     return total
 }
 
 // break and continue in arms leave the loop; a switch is not their target.
-function loop: Int {
+construct loop: Int {
     let xs: Array<Int>
     state sum: 0
     for x in xs {
@@ -52,7 +52,7 @@ function loop: Int {
 
 // An expression switch in a return, with `|` alternatives that bind, a guard
 // for both, and a payload binding.
-function measure: Int {
+construct measure: Int {
     let s: Shape
     return switch {
         (s = .circle(radius: let n) | s = .square(side: let n)) & n > 10: 1000,
@@ -63,7 +63,7 @@ function measure: Int {
 }
 
 // Arms comparing Int and String values.
-function classify: Int {
+construct classify: Int {
     let n: Int
     return switch {
         n = 0: 1,
@@ -75,7 +75,7 @@ function classify: Int {
     }
 }
 
-function command: Int {
+construct command: Int {
     let word: String
     return switch {
         word = "quit": 1,
@@ -85,7 +85,7 @@ function command: Int {
 }
 
 // An arm that diverges with return: the value is bound for the rest.
-function first: Int {
+construct first: Int {
     let xs: Array<Int>
     let value: switch {
         xs.count = 0: { return -1 },
@@ -94,30 +94,30 @@ function first: Int {
     return value + 1
 }
 
-function twice: Int {
+construct twice: Int {
     let n: Int
     return n * 2
 }
 
-function next: Light {
+construct next: Light {
     let l: Light
     return switch { l = .red: .green, l = .amber: .red, l = .green: .amber }
 }
 
-function lookup: Int? {
+construct lookup: Int? {
     let found: Bool
     return switch { found: 5, default: Int?.absent }
 }
 
 // An aggregate value: the chosen arm's value moves or is retained into place.
-function pick: Array<Int> {
+construct pick: Array<Int> {
     let left: Bool
     let a: Array<Int>
     let b: Array<Int>
     return switch { left: a, default: b }
 }
 
-function made: Array<Int> {
+construct made: Array<Int> {
     let n: Int
     state xs: Array<Int>()
     for i in 0..<n { xs.append(value: i) }
@@ -125,7 +125,7 @@ function made: Array<Int> {
 }
 
 // Nested switches, as statements and as expressions.
-function nested: Int {
+construct nested: Int {
     let a: Bool
     let b: Bool
     switch { a: switch { b: return 1, default: return 2 }, default: {} }
@@ -134,7 +134,7 @@ function nested: Int {
 
 // break and continue inside a switch expression's arm, with the left operand
 // of `+` already evaluated: the loop leaves it behind.
-function partial: Int {
+construct partial: Int {
     let xs: Array<Int>
     state sum: 0
     for x in xs {

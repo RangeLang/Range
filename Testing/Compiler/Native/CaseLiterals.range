@@ -7,23 +7,23 @@ enum Slot {
 }
 
 // A test of each case: no default.
-function bare: Int {
+construct bare: Int {
     let b: Bool
     switch { b = true: return 1, b = false: return 2 }
 }
 
-function dotted: Int {
+construct dotted: Int {
     let b: Bool
     switch { b = .true: return 1, b = .false: return 2 }
 }
 
-function mixed: Int {
+construct mixed: Int {
     let b: Bool
     switch { b = true: return 1, b = Bool.false: return 2 }
 }
 
 // Inside a form, a literal tests the payload as a case does.
-function held: Int {
+construct held: Int {
     let o: Bool?
     switch {
         o = .present(true): return 1,
@@ -32,7 +32,7 @@ function held: Int {
     }
 }
 
-function heldDotted: Int {
+construct heldDotted: Int {
     let o: Bool?
     switch {
         o = .present(.true): return 1,
@@ -42,7 +42,7 @@ function heldDotted: Int {
 }
 
 // Beside `_` it is a test; every case of the payload is covered.
-function slotted: Int {
+construct slotted: Int {
     let s: Slot
     switch {
         s = .pair(true, _): return 1,
@@ -54,35 +54,35 @@ function slotted: Int {
 }
 
 // Beside a value it is a value: the form is compared, as with `.true`.
-function compared: Bool { let s: Slot;  return s = .pair(true, 1) }
-function comparedDotted: Bool { let s: Slot;  return s = .pair(.true, 1) }
+construct compared: Bool { let s: Slot;  return s = .pair(true, 1) }
+construct comparedDotted: Bool { let s: Slot;  return s = .pair(.true, 1) }
 
 // As a value it is what `.true` is, where a context names the enum or none does.
-function yes: Bool { return true }
-function no: Bool { return .false }
-function given: Bool { let b: Bool;  return b }
-function not: Bool { let b: Bool;  return b != true }
-function flipped: Bool { let b: Bool;  return true = b }
-function promoted: Bool { let o: Bool?;  return o = true }
-function nested: Int {
+construct yes: Bool { return true }
+construct no: Bool { return .false }
+construct given: Bool { let b: Bool;  return b }
+construct not: Bool { let b: Bool;  return b != true }
+construct flipped: Bool { let b: Bool;  return true = b }
+construct promoted: Bool { let o: Bool?;  return o = true }
+construct nested: Int {
     let s: Slot
     return switch { s = .flag(let b) & b = true: 1, default: 0 }
 }
 
 // The name is never read: it stays the literal.
-function shadowed: Bool { let true: Int;  return true }
+construct shadowed: Bool { let true: Int;  return true }
 
 // A value generic holds it, in either spelling, as one specialization.
 construct Tagged<let on: true> {
     let weight: Int
-    function isOn: Bool { return on }
+    construct isOn: Bool { return on }
 }
-function weighed: Int { let t: Tagged<on: .false>;  return t.weight }
+construct weighed: Int { let t: Tagged<on: .false>;  return t.weight }
 
 // A type parameter whose constraint selects the literal: each use types it.
-function truth<T: @boolean>: T { return true }
-function isTrue<T: @boolean>: Bool { let value: T;  return value = true }
-function heldTrue<T: @boolean>: Bool {
+construct truth<T: @boolean>: T { return true }
+construct isTrue<T: @boolean>: Bool { let value: T;  return value = true }
+construct heldTrue<T: @boolean>: Bool {
     let value: T?
     return switch { value = .present(true): true, default: false }
 }
@@ -95,9 +95,9 @@ macro decided(): Construct {
     switch { off = .false: {}, default: diagnostic(message: "false is case false") }
     #graph {
         extension #target.name {
-            function on: Bool { return #on }
-            function off: Bool { state value: #off; return value }
-            function tested: Int { let b: Bool;  switch { b = true: return 7, b = false: return 8 } }
+            construct on: Bool { return #on }
+            construct off: Bool { state value: #off; return value }
+            construct tested: Int { let b: Bool;  switch { b = true: return 7, b = false: return 8 } }
         }
     }
 }

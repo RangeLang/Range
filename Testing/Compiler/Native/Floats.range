@@ -8,24 +8,24 @@ enum Reading {
     case missing
 }
 
-function half: Float {
+construct half: Float {
     let x: Float
     return x / 2.0
 }
 
-function narrow: Float<bits: 32> {
+construct narrow: Float<bits: 32> {
     let x: Float<bits: 32>
     return x * 0.5
 }
 
-function largest<T: @float>: T {
+construct largest<T: @float>: T {
     let a: T
     let b: T
     switch { a > b: return a, default: return b }
 }
 
 // Doubled until it is too large to hold, without a value known before run.
-function overflowed: Float {
+construct overflowed: Float {
     let start: Float
     state x: start
     state i: 0
@@ -36,7 +36,7 @@ function overflowed: Float {
     return x
 }
 
-function value: Float {
+construct value: Float {
     let reading: Reading
     switch {
         reading = .known(let x): return x,

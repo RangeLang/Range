@@ -56,7 +56,7 @@ grep -q '@builtin takes no arguments' "$work_root/error" || fail "builtin argume
 printf 'macro m(): Construct { #environment {} }\n' > "$probe"
 "$compiler" "$probe" > /dev/null 2> "$work_root/error" && fail "non-graph emission block was accepted"
 grep -q 'only #graph opens emitted code' "$work_root/error" || fail "emission block diagnostic changed"
-printf 'function f { extension Box {} }\n' > "$probe"
+printf 'construct f { extension Box {} }\n' > "$probe"
 "$compiler" "$probe" > /dev/null 2> "$work_root/error" && fail "statement extension was accepted"
 grep -q 'extension is a top-level declaration' "$work_root/error" || fail "extension placement diagnostic changed"
 printf 'construct Broken<let bits: > {}\n' > "$probe"
@@ -70,7 +70,7 @@ directory_tree="$("$compiler" --tree "$directory")"
 [[ "$(grep -c '^unit ' <<<"$directory_tree")" == 2 ]] || fail "directory sources were skipped or duplicated"
 [[ "$("$compiler" --tree "$directory/nested/Value.range" "$directory" "$directory/Start.range")" == "$directory_tree" ]] \
     || fail "overlapping inputs changed parsing"
-grep -Eq 'function name=start($| )' <<<"$directory_tree" || fail "cross-file function missing"
+grep -Eq 'function name=start($| )' <<<"$directory_tree" || fail "cross-file construct missing"
 for invalid in "$work_root/empty" "$work_root/missing"; do
     result=0
     "$compiler" "$invalid" > /dev/null 2> "$work_root/error" || result=$?

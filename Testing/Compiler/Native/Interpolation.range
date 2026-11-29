@@ -9,13 +9,13 @@ construct Cart {
     state name: "cart"
     state count: 0
     derived label: "\(name) holds \(count)"
-    function rename: String {
+    construct rename: String {
         name: name + "!"
         return name
     }
 }
 
-function describe: String {
+construct describe: String {
     let n: Int
     let ratio: Float
     let on: Bool
@@ -24,17 +24,17 @@ function describe: String {
     return "n \(n) ratio \(ratio) on \(on) light \(light) who \(who)."
 }
 
-function only: String {
+construct only: String {
     let n: Int
     return "\(n)"
 }
 
-function echo: String {
+construct echo: String {
     let text: String
     return "\(text)"
 }
 
-function narrow: String {
+construct narrow: String {
     let small: Int<bits: 8>
     let byte: Int<bits: 8, signed: false>
     let half: Float<bits: 32>
