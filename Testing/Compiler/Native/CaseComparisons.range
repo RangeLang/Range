@@ -5,13 +5,13 @@
 enum Phase {
     case loading
     case loaded: Int
-    case failed: (reason: String, code: Int)
+    case failed: { let reason: String;  let code: Int }
 }
 
 enum Light { case on, off }
 
 enum Pair {
-    case pair: (Light, Light)
+    case pair: { let _: Light;  let _: Light }
     case none
 }
 
@@ -22,7 +22,8 @@ enum Nested {
 
 // Every case of the subject is tested, with a guard and with a bare case that
 // ignores its payload: no default.
-function describe(phase: Phase): Int {
+function describe: Int {
+    let phase: Phase
     switch {
         phase = .loading: return 1,
         phase = .loaded(let n) & n > 10: return n,
@@ -32,7 +33,8 @@ function describe(phase: Phase): Int {
 }
 
 // The same subject with its type written on the right.
-function described(phase: Phase): Int {
+function described: Int {
+    let phase: Phase
     switch {
         phase = Phase.loading: return 1,
         phase = Phase.loaded(let n) & n > 10: return n,
@@ -43,7 +45,9 @@ function described(phase: Phase): Int {
 
 // Two subjects; bindings flow right through `&`; both sides of `|` bind the
 // same names.
-function combine(a: Phase, b: Phase): Int {
+function combine: Int {
+    let a: Phase
+    let b: Phase
     return switch {
         a = .loaded(let x) & b = .loaded(let y): x + y,
         a = .loaded(let x) | b = .loaded(let x): x,
@@ -52,7 +56,8 @@ function combine(a: Phase, b: Phase): Int {
 }
 
 // Inside the parentheses, `_` ignores a field and a case tests it.
-function lights(p: Pair): Int {
+function lights: Int {
+    let p: Pair
     switch {
         p = .pair(_, Light.on): return 1,
         p = .pair(.off, .off): return 2,
@@ -62,7 +67,8 @@ function lights(p: Pair): Int {
 }
 
 // A nested test binds and covers.
-function deep(n: Nested): Int {
+function deep: Int {
+    let n: Nested
     switch {
         n = .outer(.loaded(let v)): return v,
         n = .outer(.loading): return 1,
@@ -73,7 +79,8 @@ function deep(n: Nested): Int {
 
 // A form of values is a value: compared by `=`, it covers nothing, so a
 // default still ends the switch, and it agrees with the value held in a name.
-function compared(phase: Phase): Int {
+function compared: Int {
+    let phase: Phase
     let zero: Phase.loaded(0)
     switch {
         phase = .loaded(0) & phase = zero: return 1,
@@ -85,7 +92,8 @@ function compared(phase: Phase): Int {
 
 // A form binds or compares, so a test binds its field and `&` compares it:
 // in a group, or on each side of `|`, which bind the same names.
-function coded(phase: Phase): Int {
+function coded: Int {
+    let phase: Phase
     switch {
         phase = .failed(reason: let r, code: let c) & (c = 0 | c = 1): return r.count,
         phase = .failed(reason: let r, code: let c) & c = 2 | phase = .failed(reason: let r, code: let c) & c = 3: return 10 + r.count,
@@ -94,27 +102,30 @@ function coded(phase: Phase): Int {
 }
 
 // A case among values is a value too.
-enum Slot { case held: (Light, Int), free }
+enum Slot { case held: { let _: Light;  let _: Int }, free }
 
-function slotted(slot: Slot): Bool { return slot = .held(.on, 1) }
+function slotted: Bool { let slot: Slot;  return slot = .held(.on, 1) }
 
 // An enum that writes its own `=` still has its payload-less cases tested:
 // `.a` is a case test, whatever `=` says, while a form of values calls `=`.
 enum Odd {
     case a, b, value: Int
-    function =(other: Odd): Bool { return false }
+    function =: Bool { let other: Odd;  return false }
 }
 
 // Optional narrowing: a stable optional is its payload to the right of the
 // test and in the arm.
-function unwrapped(value: Int?): Int {
+function unwrapped: Int {
+    let value: Int?
     switch {
         value = .present: return value,
         value = .absent: return 0
     }
 }
 
-function guarded(o: Int?, limit: Int): Int {
+function guarded: Int {
+    let o: Int?
+    let limit: Int
     switch {
         o = .present(let v) & v > limit: return 2,
         o = Int?.present: return 1,
@@ -123,7 +134,9 @@ function guarded(o: Int?, limit: Int): Int {
 }
 
 // `!=` is the negation of the test, and narrows nothing.
-function other(phase: Phase, o: Int?): Int {
+function other: Int {
+    let phase: Phase
+    let o: Int?
     switch {
         phase != .loading & phase != .failed(_, _): return 1,
         o != .absent: return 2,
@@ -136,10 +149,10 @@ function other(phase: Phase, o: Int?): Int {
 // subject for coverage.
 enum Message {
     case text: String
-    case pair: (String, String)
+    case pair: { let _: String;  let _: String }
     case empty
 
-    function length(): Int {
+    function length: Int {
         switch {
             Message = .text(let s): return s.count,
             Message = .pair(let a, let b): return a.count + b.count,
@@ -147,13 +160,13 @@ enum Message {
         }
     }
 
-    function blank(): Bool { return Message = .empty }
-    function filled(): Bool { return Message != .empty }
-    function hello(): Bool { return Message = .text("hello") }
+    function blank: Bool { return Message = .empty }
+    function filled: Bool { return Message != .empty }
+    function hello: Bool { return Message = .text("hello") }
 }
 
 extension Message {
-    function wordy(): Bool {
+    function wordy: Bool {
         switch {
             Message = .text | Message = .pair: return true,
             default: return false
@@ -168,21 +181,22 @@ enum Either<Left, Right> {
 }
 
 extension Either {
-    function isLeft(): Bool { return Either = .left }
-    function leftOr(fallback: Left): Left {
+    function isLeft: Bool { return Either = .left }
+    function leftOr: Left {
+        let fallback: Left
         let value: switch { Either = .left(let value): value, default: { return fallback } }
         return value
     }
 }
 
 extension Optional {
-    function isPresent(): Bool { return Optional = .present }
+    function isPresent: Bool { return Optional = .present }
 }
 
 // A value on the left stays a value: `Direction.north` makes one.
 enum Direction {
     case north, east
-    function northIsNorth(): Bool { return Direction.north = .north }
+    function northIsNorth: Bool { return Direction.north = .north }
 }
 
 @main {

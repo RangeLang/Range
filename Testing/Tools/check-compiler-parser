@@ -56,7 +56,7 @@ grep -q '@builtin takes no arguments' "$work_root/error" || fail "builtin argume
 printf 'macro m(): Construct { #environment {} }\n' > "$probe"
 "$compiler" "$probe" > /dev/null 2> "$work_root/error" && fail "non-graph emission block was accepted"
 grep -q 'only #graph opens emitted code' "$work_root/error" || fail "emission block diagnostic changed"
-printf 'function f() { extension Box {} }\n' > "$probe"
+printf 'function f { extension Box {} }\n' > "$probe"
 "$compiler" "$probe" > /dev/null 2> "$work_root/error" && fail "statement extension was accepted"
 grep -q 'extension is a top-level declaration' "$work_root/error" || fail "extension placement diagnostic changed"
 printf 'construct Broken<let bits: > {}\n' > "$probe"

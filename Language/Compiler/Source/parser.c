@@ -1528,11 +1528,86 @@ static RangeNode *parseFor(RangeParser *parser)
     return node;
 }
 
+/* Where a line ends: before a `}` or `;`, at the end of the source, or
+ * where the next token starts on a later line. */
+static int atLineEnd(RangeParser *parser)
+{
+    if (parserAt(parser, "}") || parserAt(parser, ";") || parserAtKind(parser, RangeTokenEnd)) return 1;
+    for (size_t at = parser->previousEnd; at < parser->current.offset; ++at)
+        if (parser->source[at] == '\n') return 1;
+    return 0;
+}
+
+/* A function has no parameter list: a top line of its body with a type and
+ * no value is an open slot, which a call fills, as a construction fills a
+ * construct's. `let text: String` takes a value and `binding count: Int` a
+ * binding. The slot becomes the function's parameter; parseFunction moves
+ * it out of the body. The type is read here: a closure's type, a #splice in
+ * a macro's #graph, or a type name. */
+static RangeNode *parseSlot(RangeParser *parser, const RangeToken *name, int binding)
+{
+    RangeNode *parameter = rangeNodeCreate(parser->arena, RangeNodeParameter, parser->path, name->line, name->column);
+    parameter->name = rangeArenaIntern(parser->arena, name->text, name->length);
+    if (binding) parameter->flags |= RangeFlagBinding;
+    parameter->rhsStart = parser->current.offset;
+    if (parser->macroDepth && parserAt(parser, "#")) {
+        parameter->b = parseTypeSplice(parser);
+        parameter->rhsEnd = parser->previousEnd;
+        return parameter;
+    }
+    int typeFlags = 0;
+    RangeNode *typeGenerics = NULL;
+    parser->functionTypes = 1; /* a slot may take a closure */
+    const char *typeName = parseTypeName(parser, &typeFlags, &typeGenerics);
+    parser->functionTypes = 0;
+    parameter->flags |= typeFlags;
+    parameter->b = rangeNodeCreate(parser->arena, RangeNodeName, parser->path, name->line, name->column);
+    parameter->b->name = typeName;
+    parameter->b->generics = typeGenerics;
+    parameter->b->flags = typeFlags & RangeFlagFunction;
+    parameter->rhsEnd = parser->previousEnd;
+    return parameter;
+}
+
+/* Whether the top lines read so far declare `name`: a local or a slot. */
+static int slotBodyDeclares(const RangeParser *parser, const char *name)
+{
+    const RangeNode *body = parser->slotBody;
+    for (size_t i = 0; body && name && i < body->itemCount; ++i)
+        if (body->items[i]->name && (rangeNodeDeclaresValue(body->items[i]->kind) || body->items[i]->kind == RangeNodeParameter)
+            && strcmp(body->items[i]->name, name) == 0) return 1;
+    return 0;
+}
+
+/* Whether `let name:` at a function's top is followed by what only a slot
+ * is: a closure's type, or a #splice of a type alone on its line. A type
+ * name is decided once it is read, in parseStatement. */
+static int slotTypeAhead(RangeParser *parser)
+{
+    RangeParser probe = *parser;
+    if (parserAt(&probe, "(")) {
+        int depth = 0;
+        do {
+            if (parserAt(&probe, "(")) ++depth;
+            else if (parserAt(&probe, ")")) --depth;
+            parserAdvance(&probe);
+        } while (depth > 0 && !probe.failed && probe.current.kind != RangeTokenEnd);
+        return !probe.failed && parserAt(&probe, "->");
+    }
+    if (parser->macroDepth && parserAt(&probe, "#")) {
+        (void)parseTypeSplice(&probe);
+        return !probe.failed && atLineEnd(&probe);
+    }
+    return 0;
+}
+
 static RangeNode *parseStatement(RangeParser *parser)
 {
     if (parser->failed) return NULL;
     int closure = parser->closureStatement;
     parser->closureStatement = 0;
+    int slot = parser->slotLines;
+    parser->slotLines = 0;
     if (parserAt(parser, "@")) {
         RangeNode *attributes = parseAttributes(parser);
         if (parserAt(parser, "{")) {
@@ -1552,8 +1627,11 @@ static RangeNode *parseStatement(RangeParser *parser)
             else parserFail(parser, &parser->current, "an attribute applies to the declaration written after it, and none follows");
             return NULL;
         }
+        parser->slotLines = slot;
         RangeNode *statement = parseStatement(parser);
-        if (statement) {
+        /* `@marked let value: Int`: macros applied to a slot, as to any declaration. */
+        if (statement && statement->kind == RangeNodeParameter) statement->c = attributes;
+        else if (statement) {
             statement->annotations = attributes;
             if (rangeNodeDeclaresValue(statement->kind) && attributesContain(attributes, "many")) {
                 statement->flags |= RangeFlagMany;
@@ -1562,22 +1640,35 @@ static RangeNode *parseStatement(RangeParser *parser)
         return statement;
     }
     if (parserAt(parser, "binding")) {
-        parserFail(parser, &parser->current, "a block declares no binding: a binding is a construct member or a function parameter, given a state with $");
-        return NULL;
+        if (!slot) {
+            parserFail(parser, &parser->current, "a binding is a construct member or an open slot at the top of a function, given a state with $; "
+                       "a block inside declares none");
+            return NULL;
+        }
+        parserAdvance(parser);
+        RangeToken name = parser->current;
+        (void)parserExpectName(parser);
+        parserExpect(parser, ":");
+        if (parser->failed) return NULL;
+        return parseSlot(parser, &name, 1);
     }
     if (parserAt(parser, "let") || parserAt(parser, "state") || parserAt(parser, "derived")) {
         RangeNode *node = parserNode(parser, parserAt(parser, "state") ? RangeNodeState
                                              : parserAt(parser, "derived") ? RangeNodeDerived : RangeNodeLet);
         parserAdvance(parser);
+        RangeToken nameToken = parser->current;
         node->name = parserExpectName(parser);
         if (!parserAt(parser, ":") && node->kind == RangeNodeLet) return node;
         parserExpect(parser, ":");
         node->rhsStart = parser->current.offset;
         RangeToken rhsToken = parser->current;
+        if (slot && node->kind == RangeNodeLet && !parser->failed && slotTypeAhead(parser)) return parseSlot(parser, &nameToken, 0);
         if (rejectStoredFunctionType(parser)) return node;
         if (atTypePosition(parser)) {
             int typeFlags = 0;
+            parser->functionTypes = slot && node->kind == RangeNodeLet; /* a slot may take a closure */
             node->typeName = parseTypeName(parser, &typeFlags, &node->generics);
+            parser->functionTypes = 0;
             node->flags |= typeFlags;
             if (parserAt(parser, "(")) {
                 node->flags |= RangeFlagApplication;
@@ -1595,6 +1686,53 @@ static RangeNode *parseStatement(RangeParser *parser)
                 parser->path, rhsToken.line, rhsToken.column);
             node->rhsReference->name = node->typeName;
             node->rhsReference->generics = node->generics;
+        }
+        /* `let c: Light.Color`, a nested type, is written as `let c: light.color`
+         * is, a member read. Resolution tells them apart. */
+        if (slot && node->kind == RangeNodeLet && !node->typeName && node->itemCount == 1 && !parser->failed && atLineEnd(parser)) {
+            const RangeNode *path = node->items[0]->a;
+            size_t length = 0;
+            const RangeNode *root = path;
+            while (root && root->kind == RangeNodeMemberAccess && root->name && !root->itemCount && !root->generics) {
+                length += strlen(root->name) + 1;
+                root = root->a;
+            }
+            if (path && path->kind == RangeNodeMemberAccess && root && root->kind == RangeNodeName && root->name
+                && !root->generics && !slotBodyDeclares(parser, root->name)) {
+                length += strlen(root->name) + 1;
+                char *name = rangeArenaAllocate(parser->arena, length);
+                name[length - 1] = 0;
+                size_t end = length - 1;
+                for (const RangeNode *part = path; part; part = part->kind == RangeNodeMemberAccess ? part->a : NULL) {
+                    size_t size = strlen(part->name);
+                    memcpy(name + end - size, part->name, size);
+                    end -= size;
+                    if (end) name[--end] = '.';
+                }
+                RangeNode *parameter = rangeNodeCreate(parser->arena, RangeNodeParameter, parser->path, nameToken.line, nameToken.column);
+                parameter->name = node->name;
+                parameter->flags = RangeFlagOpen;
+                parameter->b = rangeNodeCreate(parser->arena, RangeNodeName, parser->path, rhsToken.line, rhsToken.column);
+                parameter->b->name = name;
+                parameter->rhsStart = node->rhsStart;
+                parameter->rhsEnd = node->rhsEnd;
+                return parameter;
+            }
+        }
+        /* A type and no value, at a function's top: an open slot. A bare
+         * name may be a value instead, which the lines above decide when
+         * they declare it and resolution when a member does. */
+        if (slot && node->kind == RangeNodeLet && node->typeName && *node->typeName && !(node->flags & RangeFlagApplication)
+            && node->itemCount == 0 && !parser->failed && !(node->rhsReference && slotBodyDeclares(parser, node->typeName))) {
+            RangeNode *parameter = rangeNodeCreate(parser->arena, RangeNodeParameter, parser->path, nameToken.line, nameToken.column);
+            parameter->name = node->name;
+            parameter->flags = node->flags | (node->rhsReference ? RangeFlagOpen : 0);
+            parameter->b = rangeNodeCreate(parser->arena, RangeNodeName, parser->path, nameToken.line, nameToken.column);
+            parameter->b->name = node->typeName;
+            parameter->b->generics = node->generics;
+            parameter->rhsStart = node->rhsStart;
+            parameter->rhsEnd = node->rhsEnd;
+            return parameter;
         }
         return node;
     }
@@ -1664,12 +1802,18 @@ static RangeNode *parseBlock(RangeParser *parser)
 {
     RangeNode *node = parserNode(parser, RangeNodeBlock);
     node->spanStart = parser->current.offset + parser->current.length;
+    int slots = parser->slotLines;
+    RangeNode *outerBody = parser->slotBody;
+    parser->slotLines = 0;
     parserExpect(parser, "{");
     while (!parser->failed && !parserAt(parser, "}")
            && !parserAtKind(parser, RangeTokenEnd)) {
         if (node->itemCount) parseLineSeparator(parser, "statements");
         if (parser->failed) break;
+        parser->slotLines = slots;
+        parser->slotBody = slots ? node : NULL;
         if (parserAt(parser, "function")) {
+            parser->slotLines = 0;
             /* Macro bodies emit declarations as well as statements. */
             RangeNode *empty = parserNode(parser, RangeNodeAttribute);
             rangeNodeAppend(parser->arena, node,
@@ -1677,8 +1821,10 @@ static RangeNode *parseBlock(RangeParser *parser)
             continue;
         }
         RangeNode *statement = parseStatement(parser);
+        parser->slotLines = 0;
         if (statement) rangeNodeAppend(parser->arena, node, statement);
     }
+    parser->slotBody = outerBody;
     node->spanEnd = parser->current.offset;
     parserExpect(parser, "}");
     return node;
@@ -1795,8 +1941,8 @@ static RangeNode *parseFunction(RangeParser *parser, RangeNode *attributes,
 {
     RangeNode *node = parserNode(parser, RangeNodeFunction);
     parserExpect(parser, "function");
-    /* `function +(let other: T): T` declares the function `a + b` calls on
-     * a's type, and `function -(): T` the one `-a` calls: the operator symbol
+    /* `function +: T { let other: T }` declares the function `a + b` calls on
+     * a's type, and `function -: T` the one `-a` calls: the operator symbol
      * is the function's name. `!=` is the negation of `=` and `..<` the
      * @interval sugar, so neither is declared. */
     static const char *const declarable[] = {"=", "+", "-", "*", "/", "%", "<", ">", "<=", ">=", "!", "&", "|", NULL};
@@ -1817,45 +1963,13 @@ static RangeNode *parseFunction(RangeParser *parser, RangeNode *attributes,
     node->c = attributes;
     if (attributesContain(attributes, "extern")) node->flags |= RangeFlagExtern;
     if (attributesContain(attributes, "builtin")) node->flags |= RangeFlagBuiltin;
-    parserExpect(parser, "(");
-    while (!parser->failed && !parserAt(parser, ")")) {
-        /* `@marked value: Int`: macros applied to the parameter, as to any declaration. */
-        RangeNode *attributes = parserAt(parser, "@") ? parseAttributes(parser) : NULL;
-        RangeNode *parameter = parserNode(parser, RangeNodeParameter);
-        parameter->c = attributes;
-        if (!parseParameterKind(parser, parameter)) break;
-        parameter->name = parserExpectName(parser);
-        if (strcmp(parameter->name, "_") == 0 || parser->current.kind == RangeTokenName)
-            parserFail(parser, &parser->current, "parameters require a single name used as the argument label");
-        parserExpect(parser, ":");
-        if (parser->macroDepth && parserAt(parser, "#")) {
-            /* Inside a macro's #graph, `other: #target.name` splices the type. */
-            parameter->b = parseTypeSplice(parser);
-            rangeNodeAppend(parser->arena, node, parameter);
-            parseSeparator(parser, ")", "parameters");
-            continue;
-        }
-        int typeFlags = 0;
-        RangeNode *typeGenerics = NULL;
-        parser->functionTypes = 1; /* a parameter may take a closure */
-        const char *typeName = parseTypeName(parser, &typeFlags, &typeGenerics);
-        parser->functionTypes = 0;
-        parameter->flags |= typeFlags;
-        parameter->b = rangeNodeCreate(parser->arena, RangeNodeName, parser->path,
-                                       parameter->line, parameter->column);
-        ((RangeNode *)parameter->b)->name = typeName;
-        parameter->b->generics = typeGenerics;
-        parameter->b->flags = typeFlags & RangeFlagFunction;
-        if (parserAt(parser, "(")) parseArgumentList(parser, parameter);
-        if (parserAt(parser, ":"))
-            parserFail(parser, &parser->current,
-                       "parameter defaults require construction syntax, not a second colon");
-        rangeNodeAppend(parser->arena, node, parameter);
-        parseSeparator(parser, ")", "parameters");
+    if (parserAt(parser, "(")) {
+        parserFail(parser, &parser->current, "a function has no parameter list: its open slots are lines of its body, "
+                   "as in function %s { let value: Int }", node->name);
+        return node;
     }
-    parserExpect(parser, ")");
     if (parserAt(parser, ":") && parser->macroDepth && rangeTokenIs(parserPeek(parser), "#")) {
-        /* Inside a macro's #graph, `): #target.name` splices the result type. */
+        /* Inside a macro's #graph, `: #target.name` splices the result type. */
         parserAdvance(parser);
         parser->conditionDepth += 1; /* a body may follow: `#target.name {` is not #graph */
         node->b = parseTypeSplice(parser);
@@ -1872,7 +1986,22 @@ static RangeNode *parseFunction(RangeParser *parser, RangeNode *attributes,
         ((RangeNode *)node->b)->flags = typeFlags;
     }
     if (parserAt(parser, "{")) {
-        node->a = parseBlock(parser);
+        parser->slotLines = 1;
+        RangeNode *body = parseBlock(parser);
+        parser->slotLines = 0;
+        /* The open slots are the function's parameters, in their order; the
+         * other lines are its body. An open slot whose type is a bare name
+         * keeps how many lines stood before it, should it be a copy. */
+        size_t kept = 0;
+        for (size_t i = 0; i < body->itemCount; ++i) {
+            RangeNode *line = body->items[i];
+            if (line->kind != RangeNodeParameter) { body->items[kept++] = line; continue; }
+            line->integer = (long long)kept;
+            rangeNodeAppend(parser->arena, node, line);
+        }
+        body->itemCount = kept;
+        /* A declaration C or a library implements states its slots alone. */
+        node->a = kept || !(node->flags & (RangeFlagExtern | RangeFlagBuiltin)) ? body : NULL;
     } else if (!(node->flags & (RangeFlagExtern | RangeFlagBuiltin))) {
         /* Only @extern and @builtin declarations may omit a body. */
         parserFail(parser, &parser->current,
@@ -2035,44 +2164,54 @@ static RangeNode *parseEnum(RangeParser *parser, RangeNode *attributes)
             entry->name = parserExpectName(parser);
             entry->integer = ordinal++;
             /* A case is a named branch, declared as a member is: its
-             * payload follows ':'. One unlabelled value is a bare type;
-             * several, or labelled ones, are grouped in parentheses. A
-             * function type cannot be stored, so '(' here is the group. */
+             * payload follows ':'. One value is a bare type; named slots
+             * are a block of `let` lines, as a construct's are, since a
+             * block declares slots and parentheses fill them. */
             if (parserAt(parser, "("))
                 parserFail(parser, &parser->current,
                            "a case declares its payload after ':', as in case %s: Int", entry->name);
             if (!parser->failed && parserAt(parser, ":")) {
                 parserAdvance(parser);
-                int grouped = !rejectStoredFunctionType(parser) && parserAt(parser, "(");
+                if (parserAt(parser, "(") && !rejectStoredFunctionType(parser))
+                    parserFail(parser, &parser->current, "a payload's slots are declared in a block, as in case %s: { let reason: String }; "
+                               "parentheses fill them, as in .%s(reason: \"x\")", entry->name, entry->name);
+                int grouped = !parser->failed && parserAt(parser, "{");
                 if (grouped) {
                     parserAdvance(parser);
-                    if (parserAt(parser, ")")) parserFail(parser, &parser->current, "a payload needs at least one field; omit the ':'");
+                    if (parserAt(parser, "}")) parserFail(parser, &parser->current, "a payload needs at least one slot; omit the ':'");
                 }
-                int labelled = 0;
                 if (!parser->failed) do {
                     RangeNode *field = parserNode(parser, RangeNodeLet);
-                    if (grouped && parser->current.kind == RangeTokenName && rangeTokenIs(parserPeek(parser), ":")) {
+                    if (grouped) {
+                        if (entry->itemCount) parseLineSeparator(parser, "payload slots");
+                        if (parser->failed || parserAt(parser, "}")) break;
+                        if (!parserAt(parser, "let")) {
+                            parserFail(parser, &parser->current, "a payload's slot is declared as let name: Type");
+                            break;
+                        }
+                        parserAdvance(parser);
+                        field->line = parser->current.line;
+                        field->column = parser->current.column;
                         field->name = parserExpectName(parser);
+                        /* `let _: Int` is a slot without a name, filled by its position. */
+                        if (strcmp(field->name, "_") == 0) {
+                            char position[24];
+                            snprintf(position, sizeof(position), "%zu", entry->itemCount);
+                            field->name = rangeArenaIntern(parser->arena, position, strlen(position));
+                        }
                         parserExpect(parser, ":");
-                        labelled = 1;
-                    } else {
-                        char position[24];
-                        snprintf(position, sizeof(position), "%zu", entry->itemCount);
-                        field->name = rangeArenaIntern(parser->arena, position, strlen(position));
-                    }
+                    } else field->name = "0";
                     field->rhsStart = parser->current.offset;
                     int typeFlags = 0;
                     field->typeName = parseTypeName(parser, &typeFlags, &field->generics);
                     field->flags |= typeFlags;
                     field->rhsEnd = parser->previousEnd;
                     rangeNodeAppend(parser->arena, entry, field);
-                    if (grouped) parseSeparator(parser, ")", "payload fields");
-                } while (grouped && !parser->failed && !parserAt(parser, ")"));
-                if (grouped && !parser->failed && entry->itemCount == 1 && !labelled)
-                    parserFailAt(parser, entry->items[0],
-                                 "one unlabelled payload is written without parentheses, as in case %s: %s",
+                } while (grouped && !parser->failed && !parserAt(parser, "}"));
+                if (grouped && !parser->failed && entry->itemCount == 1 && strcmp(entry->items[0]->name, "0") == 0)
+                    parserFailAt(parser, entry->items[0], "one slot without a name is written as its type, as in case %s: %s",
                                  entry->name, entry->items[0]->typeName);
-                if (grouped) parserExpect(parser, ")");
+                if (grouped) parserExpect(parser, "}");
             }
             rangeNodeAppend(parser->arena, node, entry);
             if (!parserAt(parser, ",")) break;

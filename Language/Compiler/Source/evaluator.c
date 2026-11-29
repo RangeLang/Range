@@ -29,7 +29,7 @@
  * unknown, and native code compiles it as written. */
 
 static int evalStatement(Eval *, EvalFrame *, RangeNode *);
-static int evalInvoke(Eval *, RangeNode *, RangeNode *, RangeValue *, RangeValue *, RangeNode *, RangeValue *);
+static int evalInvoke(Eval *, RangeNode *, RangeNode *, RangeValue *, RangeValue *, RangeNode *, RangeNode *, RangeValue *);
 static int evalConstruct(Eval *, EvalFrame *, RangeNode *, RangeNode **, size_t, RangeNode *, RangeValue *);
 
 static int evalFail(Eval *eval, RangeNode *at, const char *format, ...)
@@ -445,7 +445,7 @@ static int evalList(Eval *eval, RangeNode *grammar, const char *name, RangeNode 
     int status = evalConstruct(eval,&none,type,NULL,0,at,out);
     for (size_t i = 0; !status && i < raw.count; ++i) {
         RangeValue element = {.kind=ValueDeclaration,.node=nodes[i]}, ignored;
-        status = evalInvoke(eval,append,NULL,out,&element,at,&ignored);
+        status = evalInvoke(eval,append,NULL,out,&element,NULL,at,&ignored);
     }
     return status;
 }
@@ -812,11 +812,13 @@ static int evalBuiltin(Eval *eval, RangeNode *function, RangeValue *self, RangeV
 }
 
 /* Run `function`, as typed under `key`, with these arguments, one per
- * parameter in order, on `self` when it is a method: its body, or the C
- * primitive it declares. A generic function's specialization was typed as
- * it was made; without a key, the function is typed for its receiver first. */
-static int evalInvoke(Eval *eval, RangeNode *function, RangeNode *key, RangeValue *self, RangeValue *arguments, RangeNode *at,
-                      RangeValue *out)
+ * parameter in order, or, given the `call` they are written in, one per
+ * argument of it, each filling an open slot or replacing a filled let; on
+ * `self` when it is a method: its body, or the C primitive it declares. A
+ * generic function's specialization was typed as it was made; without a
+ * key, the function is typed for its receiver first. */
+static int evalInvoke(Eval *eval, RangeNode *function, RangeNode *key, RangeValue *self, RangeValue *arguments, RangeNode *call,
+                      RangeNode *at, RangeValue *out)
 {
     *out = (RangeValue){0};
     int status;
@@ -824,15 +826,18 @@ static int evalInvoke(Eval *eval, RangeNode *function, RangeNode *key, RangeValu
     else if (!key) key = keyOf(function->owner,self ? self->type : NULL);
     if (found(key,function)->found & RangeFlagInvalid) return evalStop(eval);
     EvalFrame frame = {.self=self,.function=function,.key=key};
-    for (size_t i = 0; i < function->itemCount; ++i)
-        if ((status = evalAdopt(eval,&arguments[i],found(frame.key,function->items[i])->type,at))) return status;
+    size_t count = call ? call->itemCount : function->itemCount;
+    RangeNode **inputs = call ? rangeArenaAllocate(eval->vm->arena,(count ? count : 1) * sizeof(*inputs)) : function->items;
+    if (call) callInputs(function,call,inputs);
+    for (size_t i = 0; i < count; ++i)
+        if (!inputs[i] || (status = evalAdopt(eval,&arguments[i],found(frame.key,inputs[i])->type,at))) return inputs[i] ? status : evalStop(eval);
     if (function->flags & RangeFlagBuiltin) return evalBuiltin(eval,function,self,arguments,at,out);
     if (!function->a) return evalFail(eval,at,"'%s' has no body to run at macro time",function->name);
     // Folding, typing never runs: a body not typed yet is left to run.
     if (eval->outside && !(found(key,function)->found & RangeFlagTyped)) return EvalUnknown;
     if ((status = evalDeeper(eval,at))) return status;
     frame.output = found(frame.key,function)->type;
-    for (size_t i = 0; i < function->itemCount; ++i) evalBind(eval,&frame,function->items[i],arguments[i]);
+    for (size_t i = 0; i < count; ++i) evalBind(eval,&frame,inputs[i],arguments[i]);
     status = evalStatement(eval,&frame,function->a);
     --eval->depth;
     if (status == EvalReturn) { *out = eval->returned; return EvalNormal; }
@@ -1046,7 +1051,7 @@ static int evalCall(Eval *eval, EvalFrame *frame, RangeNode *call, RangeValue *o
             return evalFail(eval,call,"'%s' of %s is generic; calling it on a value known only at macro time is not implemented",target->name,type);
     }
     if (!target || target->kind != RangeNodeFunction) return evalStop(eval);
-    return evalInvoke(eval,target,facts->specialization,self,arguments,call,out);
+    return evalInvoke(eval,target,facts->specialization,self,arguments,call,call,out);
 }
 
 /* ---- operators ---- */
@@ -1064,7 +1069,7 @@ static int evalEquals(Eval *eval, RangeValue left, RangeValue right, RangeNode *
     RangeNode *function = left.kind == ValueCase || left.kind == ValueInstance ? equalityFunction(left.type) : NULL;
     if (function) {
         RangeValue result;
-        status = evalInvoke(eval,function,NULL,&left,&right,at,&result);
+        status = evalInvoke(eval,function,NULL,&left,&right,NULL,at,&result);
         *equal = !status && evalTruth(result);
         return status;
     }
@@ -1210,7 +1215,7 @@ static int evalOperator(Eval *eval, EvalFrame *frame, RangeNode *expr, RangeValu
     }
     if (logic && (status = evalExpression(eval,frame,expr->b,&right))) return status;
     if (function->flags & RangeFlagBuiltin) return evalPrimitive(eval,expr,left,right,out);
-    return evalInvoke(eval,function,NULL,&left,&right,expr,out);
+    return evalInvoke(eval,function,NULL,&left,&right,NULL,expr,out);
 }
 
 /* ---- expressions ---- */
@@ -1516,6 +1521,9 @@ static int evalStatement(Eval *eval, EvalFrame *frame, RangeNode *node)
         for (size_t i = 0; i < node->itemCount; ++i) if ((status = evalStatement(eval,frame,node->items[i]))) return status;
         return EvalNormal;
     case RangeNodeLet: case RangeNodeState:
+        // A filled let the call replaced is bound already; its value is not computed.
+        if (filledLet(frame->function,node)) for (EvalBinding *binding = frame->bindings; binding; binding = binding->next)
+            if (binding->declaration == node) return EvalNormal;
         if (!(status = evalDeclared(eval,frame,node,&value))) evalBind(eval,frame,node,value);
         return status;
     case RangeNodeDerived: return EvalNormal; /* computed where it is read */

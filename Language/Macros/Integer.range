@@ -38,22 +38,25 @@ macro integer(): Construct {
   // precedence in Range is future work; C warns that it holds the table.
   #graph {
     extension #target.name {
-      @builtin function +(other: #target.name): #target.name
-      @builtin function -(other: #target.name): #target.name
-      @builtin function *(other: #target.name): #target.name
-      @builtin function /(other: #target.name): #target.name
-      @builtin function %(other: #target.name): #target.name
-      @builtin function -(): #target.name
-      @builtin function <(other: #target.name): Bool
-      @builtin function >(other: #target.name): Bool
-      @builtin function <=(other: #target.name): Bool
-      @builtin function >=(other: #target.name): Bool
+      @builtin function +: #target.name { let other: #target.name }
+      @builtin function -: #target.name { let other: #target.name }
+      @builtin function *: #target.name { let other: #target.name }
+      @builtin function /: #target.name { let other: #target.name }
+      @builtin function %: #target.name { let other: #target.name }
+      @builtin function -: #target.name
+      @builtin function <: Bool { let other: #target.name }
+      @builtin function >: Bool { let other: #target.name }
+      @builtin function <=: Bool { let other: #target.name }
+      @builtin function >=: Bool { let other: #target.name }
     }
   }
 }
 
 // Bounds are language rules. C evaluates the arithmetic and control flow.
-function integerValueFits(value: Int, bits: Int, signed: Bool): Bool {
+function integerValueFits: Bool {
+  let value: Int
+  let bits: Int
+  let signed: Bool
   switch { bits <= 0: return false, default: {} }
   state remaining: value
   state available: bits

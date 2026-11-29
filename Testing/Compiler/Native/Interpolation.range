@@ -9,25 +9,35 @@ construct Cart {
     state name: "cart"
     state count: 0
     derived label: "\(name) holds \(count)"
-    function rename(): String {
+    function rename: String {
         name: name + "!"
         return name
     }
 }
 
-function describe(n: Int, ratio: Float, on: Bool, light: Light, who: String): String {
+function describe: String {
+    let n: Int
+    let ratio: Float
+    let on: Bool
+    let light: Light
+    let who: String
     return "n \(n) ratio \(ratio) on \(on) light \(light) who \(who)."
 }
 
-function only(n: Int): String {
+function only: String {
+    let n: Int
     return "\(n)"
 }
 
-function echo(text: String): String {
+function echo: String {
+    let text: String
     return "\(text)"
 }
 
-function narrow(small: Int<bits: 8>, byte: Int<bits: 8, signed: false>, half: Float<bits: 32>): String {
+function narrow: String {
+    let small: Int<bits: 8>
+    let byte: Int<bits: 8, signed: false>
+    let half: Float<bits: 32>
     return "\(small) \(byte) \(half)"
 }
 

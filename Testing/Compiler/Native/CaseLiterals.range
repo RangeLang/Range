@@ -1,26 +1,30 @@
 // A literal of an enum is the case with the same text: `true` is `.true`, and
 // names its own enum where `.true` needs a context.
 enum Slot {
-    case pair: (Bool, Int)
+    case pair: { let _: Bool;  let _: Int }
     case flag: Bool
     case none
 }
 
 // A test of each case: no default.
-function bare(b: Bool): Int {
+function bare: Int {
+    let b: Bool
     switch { b = true: return 1, b = false: return 2 }
 }
 
-function dotted(b: Bool): Int {
+function dotted: Int {
+    let b: Bool
     switch { b = .true: return 1, b = .false: return 2 }
 }
 
-function mixed(b: Bool): Int {
+function mixed: Int {
+    let b: Bool
     switch { b = true: return 1, b = Bool.false: return 2 }
 }
 
 // Inside a form, a literal tests the payload as a case does.
-function held(o: Bool?): Int {
+function held: Int {
+    let o: Bool?
     switch {
         o = .present(true): return 1,
         o = .present(false): return 2,
@@ -28,7 +32,8 @@ function held(o: Bool?): Int {
     }
 }
 
-function heldDotted(o: Bool?): Int {
+function heldDotted: Int {
+    let o: Bool?
     switch {
         o = .present(.true): return 1,
         o = .present(false): return 2,
@@ -37,7 +42,8 @@ function heldDotted(o: Bool?): Int {
 }
 
 // Beside `_` it is a test; every case of the payload is covered.
-function slotted(s: Slot): Int {
+function slotted: Int {
+    let s: Slot
     switch {
         s = .pair(true, _): return 1,
         s = .pair(false, let n): return n,
@@ -48,34 +54,36 @@ function slotted(s: Slot): Int {
 }
 
 // Beside a value it is a value: the form is compared, as with `.true`.
-function compared(s: Slot): Bool { return s = .pair(true, 1) }
-function comparedDotted(s: Slot): Bool { return s = .pair(.true, 1) }
+function compared: Bool { let s: Slot;  return s = .pair(true, 1) }
+function comparedDotted: Bool { let s: Slot;  return s = .pair(.true, 1) }
 
 // As a value it is what `.true` is, where a context names the enum or none does.
-function yes(): Bool { return true }
-function no(): Bool { return .false }
-function given(b: Bool): Bool { return b }
-function not(b: Bool): Bool { return b != true }
-function flipped(b: Bool): Bool { return true = b }
-function promoted(o: Bool?): Bool { return o = true }
-function nested(s: Slot): Int {
+function yes: Bool { return true }
+function no: Bool { return .false }
+function given: Bool { let b: Bool;  return b }
+function not: Bool { let b: Bool;  return b != true }
+function flipped: Bool { let b: Bool;  return true = b }
+function promoted: Bool { let o: Bool?;  return o = true }
+function nested: Int {
+    let s: Slot
     return switch { s = .flag(let b) & b = true: 1, default: 0 }
 }
 
 // The name is never read: it stays the literal.
-function shadowed(true: Int): Bool { return true }
+function shadowed: Bool { let true: Int;  return true }
 
 // A value generic holds it, in either spelling, as one specialization.
 construct Tagged<let on: true> {
     let weight: Int
-    function isOn(): Bool { return on }
+    function isOn: Bool { return on }
 }
-function weighed(t: Tagged<on: .false>): Int { return t.weight }
+function weighed: Int { let t: Tagged<on: .false>;  return t.weight }
 
 // A type parameter whose constraint selects the literal: each use types it.
-function truth<T: @boolean>(): T { return true }
-function isTrue<T: @boolean>(value: T): Bool { return value = true }
-function heldTrue<T: @boolean>(value: T?): Bool {
+function truth<T: @boolean>: T { return true }
+function isTrue<T: @boolean>: Bool { let value: T;  return value = true }
+function heldTrue<T: @boolean>: Bool {
+    let value: T?
     return switch { value = .present(true): true, default: false }
 }
 
@@ -87,9 +95,9 @@ macro decided(): Construct {
     switch { off = .false: {}, default: diagnostic(message: "false is case false") }
     #graph {
         extension #target.name {
-            function on(): Bool { return #on }
-            function off(): Bool { let value: #off; return value }
-            function tested(b: Bool): Int { switch { b = true: return 7, b = false: return 8 } }
+            function on: Bool { return #on }
+            function off: Bool { state value: #off; return value }
+            function tested: Int { let b: Bool;  switch { b = true: return 7, b = false: return 8 } }
         }
     }
 }

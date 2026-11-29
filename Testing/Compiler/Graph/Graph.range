@@ -7,7 +7,7 @@ macro example(): Construct {
                 // Keep the emitted declarations, including nested code.
                 construct Message {
                     let text: "hello"
-                    function show() {
+                    function show {
                         switch {
                             true: diagnostic(message: text),
                             default: {}

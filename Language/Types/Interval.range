@@ -6,7 +6,8 @@ construct Interval {
     let upper: Int
 
     @iteration
-    function element(at: Int): Int? {
+    function element: Int? {
+        let at: Int
         switch { lower + at < upper: return lower + at, default: {} }
         return .absent
     }

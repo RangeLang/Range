@@ -1,9 +1,9 @@
 // Payload cases: a tag plus the largest payload, inline. Construction labels
 // the fields as declared; patterns bind them by position.
 enum Token {
-    case value: (number: Int)
-    case pair: (Int, Int)
-    case word: (text: String, count: Int)
+    case value: { let number: Int }
+    case pair: { let _: Int;  let _: Int }
+    case word: { let text: String;  let count: Int }
     case end
 }
 
@@ -11,13 +11,15 @@ construct Lexer {
     state last: Token.end
     state seen: Array<Token>()
 
-    function push(token: Token) {
+    function push {
+        let token: Token
         last: token
         seen.append(value: token)
     }
 }
 
-function weigh(t: Token): Int {
+function weigh: Int {
+    let t: Token
     switch {
     t = .value(let number) & number > 100: return 100,
     t = .value(let number): return number,
@@ -27,7 +29,8 @@ function weigh(t: Token): Int {
     }
 }
 
-function make(n: Int): Token {
+function make: Token {
+    let n: Int
     switch { n = 0: return .end, default: {} }
     switch { n < 0: return Token.pair(n, 3), default: {} }
     return .value(number: n)

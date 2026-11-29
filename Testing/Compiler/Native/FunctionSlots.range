@@ -1,0 +1,72 @@
+// A function has no parameter list. A top line of its body with a type and no
+// value is an open slot, which a call fills as a construction fills a
+// construct's; a line with a value is a local.
+enum Light {
+    case on, off
+    enum Color { case red, green }
+}
+
+construct Counter {
+    state count: 0
+    let step: 2
+
+    function bumped: Int {
+        let by: Int               // open: the call fills it
+        let before: count         // a member's value: a copy, not a slot
+        count: count + by * step
+        return before
+    }
+}
+
+function ask: String {
+    let text: String
+    let greeting: "hi "
+    return greeting + text
+}
+
+function bump {
+    binding count: Int
+    let by: Int
+    count: count + by
+}
+
+function first<Element>: Element? {
+    let xs: Array<Element>
+    let where: (Element) -> Bool
+    for x in xs { where(x) -> return x }
+    return .absent
+}
+
+function shade: Int {
+    let color: Light.Color        // a nested type: open
+    let ok: true                  // a literal word: a value
+    switch { color = .red & ok: return 10, default: return 1 }
+}
+
+function late: Int {
+    state total: 1
+    total: total + 1
+    let more: Int                 // a slot may stand after an action
+    return total + more
+}
+
+function orElse: Int {
+    let value: Int?
+    let other: Int
+    switch { value = .present(let v): return v, default: return other }
+}
+
+@main {
+    print(message: ask(text: "George"))
+    state counter: Counter()
+    let before: counter.bumped(by: 3)
+    state total: 1
+    bump(count: $total, by: 4)
+    state xs: Array<Int>()
+    xs.append(value: 3)
+    xs.append(value: 8)
+    let found: first(xs: xs, where: { x in x > 5 })
+    let eight: orElse(value: found, other: 0)
+    print(message: "\(before) \(counter.count) \(total) \(eight) \(shade(color: .red)) \(shade(color: .green)) \(late(more: 5)) \(orElse(value: .absent, other: 9))")
+    return 42
+}

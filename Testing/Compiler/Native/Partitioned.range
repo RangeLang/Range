@@ -2,14 +2,15 @@
 // writing either type, removing, copying, and comparing behave as for any
 // array, whatever position each type's values take in their own block.
 macro fruit(): Construct {
-    #graph { extension #target.name { function weight(): Int { return grams } } }
+    #graph { extension #target.name { function weight: Int { return grams } } }
 }
 @fruit construct Apple { let grams: Int }
 @fruit construct Banana { let grams: Int;  let spots: Array<Int> }
 @fruit construct Cherry { let grams: Int;  let pit: Bool }
 
 // Each element as one digit, in order: Apple 1, Banana 2, Cherry 3.
-function kinds(fruits: Array<@fruit>): Int {
+function kinds: Int {
+    let fruits: Array<@fruit>
     state value: 0
     for fruit in fruits {
         let digit: switch { fruit = Apple: 1, fruit = Banana: 2, default: 3 }
@@ -18,13 +19,15 @@ function kinds(fruits: Array<@fruit>): Int {
     return value
 }
 
-function weights(fruits: Array<@fruit>): Int {
+function weights: Int {
+    let fruits: Array<@fruit>
     state value: 0
     for fruit in fruits { value: value * 10 + fruit.weight() }
     return value
 }
 
-function spots(n: Int): Array<Int> {
+function spots: Array<Int> {
+    let n: Int
     state xs: Array<Int>()
     for i in 0..<n { xs.append(value: i) }
     return xs

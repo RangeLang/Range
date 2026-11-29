@@ -1,8 +1,8 @@
 // Patterns: shared bindings, guards, nested cases, generic enums, and
 // payloads that hold @many storage, copied on write.
 enum Shape {
-    case circle: (radius: Int)
-    case square: (side: Int)
+    case circle: { let radius: Int }
+    case square: { let side: Int }
     case group: Array<Int>
     case nothing
 }
@@ -13,11 +13,12 @@ enum Either<Left, Right> {
 }
 
 enum Tree {
-    case leaf: (value: Int)
-    case node: (left: Tree, right: Tree)
+    case leaf: { let value: Int }
+    case node: { let left: Tree;  let right: Tree }
 }
 
-function size(s: Shape): Int {
+function size: Int {
+    let s: Shape
     switch {
     s = .circle(let n) | s = .square(let n): return n,
     s = .group(let xs) & xs.count > 2: return 1000,
@@ -30,7 +31,8 @@ function size(s: Shape): Int {
     }
 }
 
-function shallow(t: Tree): Int {
+function shallow: Int {
+    let t: Tree
     switch {
     t = .node(.leaf(let a), .leaf(let b)): return a * b,
     t = .node(.node(_, _), _) | t = .node(_, .node(_, _)): return -1,
@@ -38,7 +40,8 @@ function shallow(t: Tree): Int {
     }
 }
 
-function pick(e: Either<Int, Bool>): Int {
+function pick: Int {
+    let e: Either<Int, Bool>
     switch {
     e = .left(let n): return n,
     e = .right(.true): return 1,

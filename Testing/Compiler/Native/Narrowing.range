@@ -2,7 +2,7 @@
 // narrows the value to its payload: to the right in the same `&` chain, in
 // the arm's body, and in a for loop's body after its filter.
 enum Shape {
-    case circle: (radius: Int)
+    case circle: { let radius: Int }
     case group: Array<Int>
 }
 construct Person {
@@ -10,11 +10,14 @@ construct Person {
     let manager: Person?
     let shape: Shape?
 }
-function boss(p: Person): Person? { return p.manager }
-function twice(maybe: Int?): Int {
+function boss: Person? { let p: Person;  return p.manager }
+function twice: Int {
+    let maybe: Int?
     switch { maybe = .present: return maybe * 2, default: return 0 }
 }
-function largest(a: Int?, b: Int?): Int {
+function largest: Int {
+    let a: Int?
+    let b: Int?
     let best: switch {
         a = .present & b = .present & a > b: a,
         a = .present & b = .present: b,
@@ -24,7 +27,8 @@ function largest(a: Int?, b: Int?): Int {
     }
     return best
 }
-function chain(p: Person): Int {
+function chain: Int {
+    let p: Person
     // A member path narrows, and a path through a narrowed value narrows in turn.
     switch {
         p.manager = .present & p.manager.manager = .present: return p.manager.manager.age,
@@ -32,11 +36,14 @@ function chain(p: Person): Int {
         default: return 0
     }
 }
-function radius(p: Person): Int {
+function radius: Int {
+    let p: Person
     // The payload is an enum: its cases are tested on the narrowed value.
     switch { p.shape = .present & p.shape = .circle(let r): return r, default: return -1 }
 }
-function either(a: Int?, b: Int?): Int {
+function either: Int {
+    let a: Int?
+    let b: Int?
     // Both sides of `|` narrow a, so the body reads a's payload.
     switch { a = .present & b = .absent | a = .present & a > 10: return a, default: return -1 }
 }

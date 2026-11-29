@@ -5,7 +5,7 @@
 construct Point { let x: Int;  let y: Int }
 construct Segment { let from: Point;  let to: Point }
 enum Shape { case dot: Point, line: Segment, none }
-enum Tree { case leaf: Int, node: (left: Tree, right: Tree) }
+enum Tree { case leaf: Int, node: { let left: Tree;  let right: Tree } }
 construct Box<Value> { let value: Value }
 
 // A generic body is typed per specialization: `=` on Value compares with
@@ -13,7 +13,7 @@ construct Box<Value> { let value: Value }
 construct Pair<Value> {
     let first: Value
     let second: Value
-    function same(): Bool { return first = second }
+    function same: Bool { return first = second }
 }
 
 // 1/2 = 2/4: equality is its own, not member by member.
@@ -22,7 +22,8 @@ construct Fraction {
     let numerator: Int
     let denominator: Int
 
-    function =(other: Fraction): Bool {
+    function =: Bool {
+        let other: Fraction
         return numerator * other.denominator = other.numerator * denominator
     }
 }
@@ -36,7 +37,7 @@ enum Reading { case exact: Fraction, unknown }
 enum Parity {
     case even, odd
 
-    function =(other: Parity): Bool { return true }
+    function =: Bool { let other: Parity;  return true }
 }
 
 // Warned: @equatable without `=` keeps the built-in equality.
@@ -49,7 +50,8 @@ construct LooseFraction {
     let numerator: Int
     let denominator: Int
 
-    function equals(other: LooseFraction): Bool {
+    function equals: Bool {
+        let other: LooseFraction
         return numerator * other.denominator = other.numerator * denominator
     }
 }
@@ -57,10 +59,11 @@ construct LooseFraction {
 // Without @equatable, a written `=` is used all the same; nothing checks it.
 construct Unmarked {
     let n: Int
-    function =(other: Unmarked): Bool { return true }
+    function =: Bool { let other: Unmarked;  return true }
 }
 
-function classify(p: Point): Int {
+function classify: Int {
+    let p: Point
     let origin: Point(x: 0, y: 0)
     switch {
     p = origin: return 0,
@@ -69,7 +72,8 @@ function classify(p: Point): Int {
     }
 }
 
-function half(f: Fraction): Bool {
+function half: Bool {
+    let f: Fraction
     switch {
     f = Fraction(numerator: 1, denominator: 2): return true,
     default: return false

@@ -1,14 +1,16 @@
 // Equality is a single `=`; `:` assigns, binds, labels, and annotates. Each
 // `:` below sits next to an `=` comparison, which needs no parentheses.
-enum Shade { case light, dark: (level: Int) }
+enum Shade { case light, dark: { let level: Int } }
 construct Box { let size: Int }
-function flagged(flag: Bool): Int {
+function flagged: Int {
+    let flag: Bool
     switch { flag: return 1, default: {} }
     return 0
 }
-function same(a: Int, b: Int): Bool { return a = b }
-function width(n: Int<bits: 8>): Bool { return n = 8 }
-function bucket(n: Int): Int {
+function same: Bool { let a: Int;  let b: Int;  return a = b }
+function width: Bool { let n: Int<bits: 8>;  return n = 8 }
+function bucket: Int {
+    let n: Int
     switch {
     n = 0: return 0,
     n = 1: return 1,
@@ -16,7 +18,8 @@ function bucket(n: Int): Int {
     default: return 3
     }
 }
-function level(s: Shade): Int {
+function level: Int {
+    let s: Shade
     let l: switch { s = .dark(let l): l, default: { return -1 } }
     return l
 }

@@ -4,7 +4,9 @@ construct Store {
     state values: Array<Int>()
     state revision: 0
 
-    function replace(index: Int, value: Int): Int {
+    function replace: Int {
+        let index: Int
+        let value: Int
         values.write(at: index, value: value)
         revision: revision + 1
         return values.read(at: index)
@@ -14,11 +16,12 @@ construct Store {
 construct Envelope { let store: Store }
 
 enum Outcome {
-    case success: (value: Envelope)
-    case failure: (code: Int)
+    case success: { let value: Envelope }
+    case failure: { let code: Int }
 }
 
-function mutate(store: Store): Envelope {
+function mutate: Envelope {
+    let store: Store
     state changed: store
     changed.values.append(value: 4294967297)
     changed.values.append(value: 5)
@@ -27,13 +30,15 @@ function mutate(store: Store): Envelope {
     return Envelope(store: changed)
 }
 
-function choose(store: Store): Outcome {
+function choose: Outcome {
+    let store: Store
     return .success(value: mutate(store: store))
 }
 
-function identity(value: Int): Int { return value }
+function identity: Int { let value: Int;  return value }
 
-function early(value: Int): Int {
+function early: Int {
+    let value: Int
     state index: 0
     while index < 4 {
         switch { index = value: return index, default: {} }

@@ -2,15 +2,16 @@
 // runs when its condition holds, and every branch whose condition holds
 // runs, top to bottom. Inside the action a case test narrows.
 macro fruit(): Construct {
-    #graph { extension #target.name { function weight(): Int { return grams } } }
+    #graph { extension #target.name { function weight: Int { return grams } } }
 }
 @fruit construct Apple { let grams: Int;  let color: String }
 @fruit construct Banana { let grams: Int;  let length: Int }
 enum Phase {
     case idle
-    case loaded: (items: Int)
+    case loaded: { let items: Int }
 }
-function tally(fruits: Array<@fruit>): Int {
+function tally: Int {
+    let fruits: Array<@fruit>
     state colors: 0;  state bananas: 0;  state total: 0
     for fruit in fruits {
         fruit = Apple -> colors: colors + fruit.color.count
@@ -19,12 +20,14 @@ function tally(fruits: Array<@fruit>): Int {
     }
     return colors + bananas * 10 + total / 100
 }
-function sign(n: Int): Int {
+function sign: Int {
+    let n: Int
     n < 0 -> return -1
     n = 0 -> return 0
     return 1
 }
-function nothing(ready: Bool): Int {
+function nothing: Int {
+    let ready: Bool
     state n: 0
     ready -> { n: n + 1; n: n + 1 }
     return n

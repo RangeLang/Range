@@ -2,13 +2,14 @@
 // Array<@fruit>, checked after each against an Array<Int> that holds each
 // element as type * 1000 + grams.
 macro fruit(): Construct {
-    #graph { extension #target.name { function weight(): Int { return grams } } }
+    #graph { extension #target.name { function weight: Int { return grams } } }
 }
 @fruit construct Apple { let grams: Int }
 @fruit construct Banana { let grams: Int;  let peel: Array<Int> }
 @fruit construct Cherry { let grams: Int }
 
-function code(fruit: @fruit): Int {
+function code: Int {
+    let fruit: @fruit
     switch {
         fruit = Apple: return 1000 + fruit.grams,
         fruit = Banana: return 2000 + fruit.grams + fruit.peel.count - 1,
@@ -16,7 +17,9 @@ function code(fruit: @fruit): Int {
     }
 }
 
-function made(kind: Int, grams: Int): @fruit {
+function made: @fruit {
+    let kind: Int
+    let grams: Int
     switch {
         kind = 1: return Apple(grams: grams),
         kind = 2: {
@@ -28,7 +31,9 @@ function made(kind: Int, grams: Int): @fruit {
     }
 }
 
-function same(fruits: Array<@fruit>, model: Array<Int>): Bool {
+function same: Bool {
+    let fruits: Array<@fruit>
+    let model: Array<Int>
     switch { fruits.count != model.count: return false, default: {} }
     for i in 0..<model.count {
         switch { code(fruit: fruits.read(at: i)) != model.read(at: i): return false, default: {} }

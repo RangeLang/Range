@@ -1,4 +1,5 @@
-function total(xs: Array<Int>): Int {
+function total: Int {
+    let xs: Array<Int>
     state sum: 0
     state i: 0
     while i < xs.count {

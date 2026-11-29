@@ -6,24 +6,25 @@
 construct Box<T: @integer> {
     let a: T
     let b: T
-    function total(): T { return a + b }
-    function both(): T { return total() }
-    function same(): Bool { return a = b }
+    function total: T { return a + b }
+    function both: T { return total() }
+    function same: Bool { return a = b }
     // A generic method called from the construct's own body runs in the
     // receiver's specialization.
-    function picked(): Bool { return pick(other: a, mine: true) }
-    function pick<U>(other: U, mine: Bool): Bool { return mine }
+    function picked: Bool { return pick(other: a, mine: true) }
+    function pick<U>: Bool { let other: U;  let mine: Bool;  return mine }
 }
 
 construct Pair<T> {
     let a: T
     let b: T
-    function same(): Bool { return a = b }
+    function same: Bool { return a = b }
 }
 
 enum Either<L: @integer, R> {
     case left: L, right: R
-    function sum(other: L): L {
+    function sum: L {
+        let other: L
         return switch { Either = .left(let v): v + other, default: other }
     }
 }

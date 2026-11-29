@@ -1,16 +1,18 @@
 construct Bag {
     state items: Array<Int>()
 
-    function add(value: Int) {
+    function add {
+        let value: Int
         items.append(value: value)
     }
 
-    function snapshot(): Array<Int> {
+    function snapshot: Array<Int> {
         return items
     }
 }
 
-function filled(n: Int): Array<Int> {
+function filled: Array<Int> {
+    let n: Int
     state xs: Array<Int>()
     state i: 0
     while i < n {
@@ -20,7 +22,8 @@ function filled(n: Int): Array<Int> {
     return xs
 }
 
-function mutateCopy(xs: Array<Int>): Int {
+function mutateCopy: Int {
+    let xs: Array<Int>
     state local: xs
     local.append(value: 99)
     return local.count

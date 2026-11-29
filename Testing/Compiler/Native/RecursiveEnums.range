@@ -2,28 +2,32 @@
 // is stored out of line in a reference-counted block, released when its last
 // value ends. Other fields stay inline.
 enum Tree {
-    case leaf: (value: Int)
-    case node: (left: Tree, right: Tree)
+    case leaf: { let value: Int }
+    case node: { let left: Tree;  let right: Tree }
 }
 
 enum List {
     case end
-    case link: (value: Int, next: List)
+    case link: { let value: Int;  let next: List }
 }
 
-function build(depth: Int, start: Int): Tree {
+function build: Tree {
+    let depth: Int
+    let start: Int
     switch { depth = 0: return .leaf(value: start), default: {} }
     return .node(left: build(depth: depth - 1, start: start), right: build(depth: depth - 1, start: start + 1))
 }
 
-function sum(tree: Tree): Int {
+function sum: Int {
+    let tree: Tree
     switch {
     tree = .leaf(let value): return value,
     tree = .node(let left, let right): return sum(tree: left) + sum(tree: right)
     }
 }
 
-function count(list: List): Int {
+function count: Int {
+    let list: List
     state total: 0
     state rest: list
     state going: true
@@ -39,7 +43,8 @@ function count(list: List): Int {
     return total
 }
 
-function range(n: Int): List {
+function range: List {
+    let n: Int
     state list: List.end
     state i: n
     while i > 0 {

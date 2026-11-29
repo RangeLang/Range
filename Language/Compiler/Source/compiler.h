@@ -205,6 +205,11 @@ int resolveGraphApplications(RangeArena *arena, RangeNode **units, size_t count,
 int spliceChain(const RangeNode *node);
 void spliceDeclarationType(RangeNode *copy, const RangeNode *original);
 int argumentFits(const RangeNode *argument, const RangeNode *function, size_t index);
+RangeNode *functionLine(const RangeNode *function, const char *name);
+int filledLet(const RangeNode *function, const RangeNode *line);
+size_t filledIndex(const RangeNode *function, const RangeNode *let);
+int lineBefore(const RangeNode *a, const RangeNode *b);
+void callInputs(const RangeNode *function, const RangeNode *call, RangeNode **inputs);
 RangeNode *insertionFunction(const RangeNode *declaration, size_t *count);
 void sourceDiagnostic(SourceReport *report, RangeNode *at, int warning, const char *category, const char *format, ...);
 RangeNode *methodReceiver(SourceReport *report, RangeNode *function);

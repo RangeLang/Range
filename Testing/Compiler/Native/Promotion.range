@@ -7,19 +7,24 @@ construct Person {
     state manager: Int?.absent
     state mentor: Int?
 }
-function find(xs: Array<Int>, wanted: Int): Int? {
+function find: Int? {
+    let xs: Array<Int>
+    let wanted: Int
     for x in xs { switch { x = wanted: return x, default: {} } }
     return .absent
 }
-function small(n: Int): Int<bits: 8>? {
+function small: Int<bits: 8>? {
+    let n: Int
     switch { n > 100: return .absent, default: {} }
     return 5
 }
-function heading(up: Bool): Direction? {
+function heading: Direction? {
+    let up: Bool
     switch { up: return .north, default: {} }
     return .absent
 }
-function describe(maybe: Int?): Int {
+function describe: Int {
+    let maybe: Int?
     let value: switch { maybe = .present(let value): value, maybe = .absent: { return -1 } }
     return value
 }

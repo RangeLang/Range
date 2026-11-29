@@ -1,0 +1,61 @@
+// A top line of a function written `let name: value` is a default the call
+// may replace, as a construct member with a value is at construction. The
+// arguments follow the order of the lines; an open slot is required, a
+// filled let may be left out. A replaced let's value is not computed.
+construct Greeter {
+    let name: "Range"
+
+    function greet: String {
+        let greeting: "hello "
+        return greeting + name
+    }
+}
+
+function ask: String {
+    let text: String
+    let greeting: "hi "
+    return greeting + text
+}
+
+function pick<Element>: Element {
+    let first: Element
+    let chosen: first             // reads the slot above
+    return chosen
+}
+
+function scaled: Int {
+    let value: Int
+    let doubled: value * 2        // reads the slot above
+    return doubled
+}
+
+function noisy: Int {
+    let value: loud(number: 5)    // prints when it is computed
+    return value
+}
+
+function loud: Int {
+    let number: Int
+    print(message: "computed \(number)")
+    return number
+}
+
+function sum: Int {
+    let a: 1
+    let b: 2
+    return a * 10 + b
+}
+
+@main {
+    print(message: ask(text: "George"))
+    print(message: ask(text: "George", greeting: "yo "))
+    let greeter: Greeter()
+    print(message: greeter.greet())
+    print(message: greeter.greet(greeting: "hey "))
+    print(message: "\(pick(first: 3)) \(pick(first: 3, chosen: 4)) \(pick(first: "a", chosen: "b"))")
+    print(message: "\(scaled(value: 4)) \(scaled(value: 4, doubled: 1))")
+    print(message: "\(noisy(value: 7))")
+    print(message: "\(noisy())")
+    print(message: "\(sum()) \(sum(b: 5))")
+    return 42
+}

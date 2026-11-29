@@ -3,28 +3,37 @@
 // marks the result out of date. It is kept only when every such write is
 // seen in the body that declares it. Each function writes a line when it
 // runs; the lines before a result are the computations its reads ran.
-function slow(n: Int): Int {
+function slow: Int {
+    let n: Int
     print(message: "  slow \(n)")
     return n * 2
 }
-function join(a: String, b: String): String {
+function join: String {
+    let a: String
+    let b: String
     print(message: "  join")
     return a + b
 }
-function even(xs: Array<Int>): Array<Int> {
+function even: Array<Int> {
+    let xs: Array<Int>
     print(message: "  even")
     return xs.filter { x in x % 2 = 0 }
 }
-function bump($value: Int) { value: value + 1 }
-function reads($value: Int): Int { return value }
-function each($total: Int, times: Int, step: (Int) -> Int) {
+function bump { binding value: Int;  value: value + 1 }
+function reads: Int { binding value: Int;  return value }
+function each {
+    binding total: Int
+    let times: Int
+    let step: (Int) -> Int
     state index: 0
     while index < times {
         total: total + step(index)
         index: index + 1
     }
 }
-function repeat(times: Int, body: (Int) -> Int): Int {
+function repeat: Int {
+    let times: Int
+    let body: (Int) -> Int
     state index: 0
     state last: 0
     while index < times {
@@ -37,14 +46,15 @@ function repeat(times: Int, body: (Int) -> Int): Int {
 construct Cart {
     state count: 0
     derived doubled: slow(n: count)
-    function add() { count: count + 1 }
+    function add { count: count + 1 }
     // A local that reads the receiver's members is computed on each read.
-    function twice(): Int {
+    function twice: Int {
         derived both: slow(n: count)
         return both + both
     }
     // One that reads only the body's own values is kept.
-    function scaled(by: Int): Int {
+    function scaled: Int {
+        let by: Int
         state factor: by
         derived product: slow(n: factor)
         let first: product + product
@@ -54,7 +64,7 @@ construct Cart {
 }
 construct Stepper {
     binding quantity: Int
-    function bump() { quantity: quantity + 1 }
+    function bump { quantity: quantity + 1 }
 }
 
 @main {

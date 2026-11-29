@@ -4,20 +4,23 @@
 // writes a line when it runs, so the output shows when a result was computed:
 // the lines before a result are the computations its reads ran. A derived
 // value must not perform effects, which is not checked yet.
-function slow(n: Int): Int {
+function slow: Int {
+    let n: Int
     print(message: "  slow \(n)")
     return n * 2
 }
-function decorate(text: String): String {
+function decorate: String {
+    let text: String
     print(message: "  decorate")
     return text + "!"
 }
-function bump($value: Int) { value: value + 1 }
-function twice($value: Int) {
+function bump { binding value: Int;  value: value + 1 }
+function twice {
+    binding value: Int
     bump(value: $value)
     bump(value: $value)
 }
-function reads($value: Int): Int { return value }
+function reads: Int { binding value: Int;  return value }
 
 construct Cart {
     state count: 0
@@ -29,33 +32,33 @@ construct Cart {
     // Reads a kept result; it is out of date when count is written.
     derived fourfold: slow(n: doubled)
     derived label: decorate(text: name)
-    function add() { count: count + 1 }
-    function touch() { other: other + 1 }
-    function own() { bump(value: $count) }
-    function rename(to: String) { name: to }
+    function add { count: count + 1 }
+    function touch { other: other + 1 }
+    function own { bump(value: $count) }
+    function rename { let to: String;  name: to }
 }
 
 // Each value marks the results it keeps: Inner for count, Outer for inner.
 construct Inner {
     state count: 0
     derived half: slow(n: count)
-    function bump() { count: count + 1 }
+    function bump { count: count + 1 }
 }
 construct Outer {
     state inner: Inner()
     state title: 1
     derived total: slow(n: inner.half + title)
-    function reset() { inner: Inner() }
-    function step() { inner.bump() }
+    function reset { inner: Inner() }
+    function step { inner.bump() }
 }
 
-function move($inner: Inner) { inner.count: inner.count + 10 }
+function move { binding inner: Inner;  inner.count: inner.count + 10 }
 
 // A state given to a binding member can be written where the graph does not
 // follow it, so a result read from it is not kept.
 construct Stepper {
     binding quantity: Int
-    function bump() { quantity: quantity + 1 }
+    function bump { quantity: quantity + 1 }
 }
 construct Held {
     state count: 0
@@ -67,14 +70,15 @@ construct Box<Element> {
     derived size: slow(n: items.count)
 }
 
-function even(xs: Array<Int>): Array<Int> {
+function even: Array<Int> {
+    let xs: Array<Int>
     print(message: "  even")
     return xs.filter { x in x % 2 = 0 }
 }
 construct Numbers {
     state all: Array<Int>()
     derived evens: even(xs: all)
-    function add(n: Int) { all.append(value: n) }
+    function add { let n: Int;  all.append(value: n) }
 }
 
 // A default reads a derived member while the value is being built; the
@@ -86,14 +90,19 @@ construct Early {
     state b: 2
 }
 
-function each($total: Int, times: Int, step: (Int) -> Int) {
+function each {
+    binding total: Int
+    let times: Int
+    let step: (Int) -> Int
     state index: 0
     while index < times {
         total: total + step(index)
         index: index + 1
     }
 }
-function both($cart: Cart, $n: Int) {
+function both {
+    binding cart: Cart
+    binding n: Int
     n: n + 1
     cart.other: 5
 }

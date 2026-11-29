@@ -3,16 +3,17 @@ construct Point {
     state y: Int
     let label: 3
 
-    function sum(): Int {
+    function sum: Int {
         return x + y + label
     }
 
-    function shift(by: Int) {
+    function shift {
+        let by: Int
         x: x + by
         bump()
     }
 
-    function bump() {
+    function bump {
         y: y + 1
     }
 }
@@ -23,11 +24,13 @@ construct Line {
     let narrow: Int(7)
 }
 
-function mirror(p: Point): Point {
+function mirror: Point {
+    let p: Point
     return Point(x: p.y, y: p.x)
 }
 
-function length(line: Line): Int {
+function length: Int {
+    let line: Line
     return (line.to.x - line.from.x) + (line.to.y - line.from.y) + line.narrow
 }
 

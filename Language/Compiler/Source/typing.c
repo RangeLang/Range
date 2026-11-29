@@ -1067,10 +1067,17 @@ RangeNode *findCalledFunction(RangeNode *owner, const char *name, const RangeNod
 {
     for (size_t i = 0; call && i < owner->itemCount; ++i) {
         RangeNode *function = owner->items[i];
-        if (function->kind != RangeNodeFunction || !same(function->name,name) || function->itemCount != call->itemCount) continue;
+        if (function->kind != RangeNodeFunction || !same(function->name,name) || call->itemCount < function->itemCount) continue;
+        // An argument fills the next open slot, or replaces the filled let it names.
+        RangeNode *inputs[64];
+        if (call->itemCount > 64) continue;
+        callInputs(function,call,inputs);
+        size_t slots = 0;
         int labels = 1;
-        for (size_t j = 0; j < call->itemCount && labels; ++j) labels = argumentFits(call->items[j],function,j);
-        if (labels) return function;
+        for (size_t j = 0; j < call->itemCount && labels; ++j)
+            if (!inputs[j] || inputs[j]->kind != RangeNodeLet)
+                labels = inputs[j] && inputs[j]->kind == RangeNodeParameter && argumentFits(call->items[j],function,slots++);
+        if (labels && slots == function->itemCount) return function;
     }
     return findFunction(owner,name);
 }
@@ -2412,6 +2419,79 @@ static int fillNarrowed(Typer *typer, RangeNode *function, RangeNode *parameter,
     return 1;
 }
 
+/* ---- filled lets ----
+ * A call fills a function's top lines in their order: each argument the
+ * next open slot, or the filled let its label names, `let greeting: "hi "`,
+ * which it replaces; a let left out keeps its value. The arguments for open
+ * slots go into `slots`, in order; returns how many. A label naming a state
+ * or derived line, and an argument out of the order of the lines, are
+ * reported here. */
+static size_t slotArguments(Typer *typer, RangeNode *call, RangeNode *callable, RangeNode **slots)
+{
+    size_t count = 0;
+    if (callable->kind != RangeNodeFunction) {
+        for (size_t i = 0; i < call->itemCount; ++i) slots[count++] = call->items[i];
+        return count;
+    }
+    RangeNode **inputs = rangeArenaAllocate(typer->report->arena,(call->itemCount ? call->itemCount : 1) * sizeof(*inputs));
+    callInputs(callable,call,inputs);
+    const RangeNode *last = NULL;
+    int ordered = 1, lets = 0;
+    for (size_t i = 0; callable->a && i < callable->a->itemCount && !lets; ++i) lets = filledLet(callable,callable->a->items[i]);
+    for (size_t i = 0; i < call->itemCount; ++i) {
+        RangeNode *argument = call->items[i], *input = inputs[i];
+        int named = !argument->name || functionLine(callable,argument->name);
+        for (size_t j = 0; !named && j < callable->itemCount; ++j) named = same(callable->items[j]->name,argument->name);
+        if (lets && !named) {
+            typeError(typer,argument,"'%s' has no open slot or let named '%s'",callable->name,argument->name);
+            continue;
+        }
+        if (input && input->kind != RangeNodeParameter && input->kind != RangeNodeLet) {
+            typeError(typer,argument,"'%s' is a %s of '%s'; a call fills an open slot or replaces a let",input->name,
+                      input->kind == RangeNodeState ? "state" : input->kind == RangeNodeDerived ? "derived value" : "binding",callable->name);
+            continue;
+        }
+        if (input && input->kind == RangeNodeLet) {
+            if (filledIndex(callable,input) >= 64)
+                sourceDiagnostic(typer->report,argument,0,"not-implemented","replacing a let after the 64th filled let of '%s' is not implemented",
+                                 callable->name);
+        } else {
+            slots[count++] = argument;
+            if (!input || !argumentFits(argument,callable,count - 1)) continue; /* reported with the open slots */
+        }
+        if (last && ordered && !lineBefore(last,input)) {
+            typeError(typer,argument,"argument '%s' of '%s' is out of order: arguments follow the order of the lines of its body",
+                      input->name,callable->name);
+            ordered = 0;
+        }
+        last = input;
+    }
+    return count;
+}
+
+/* The arguments of a call that replace filled lets, each typed as the
+ * let's value is, under the key the callee's body is typed under. */
+static void typeFilledLets(Typer *typer, SourceScope *scope, RangeNode *call, RangeNode *function, RangeNode *key, RangeNode *context)
+{
+    for (size_t i = 0; i < call->itemCount; ++i) {
+        RangeNode *argument = call->items[i], *let = argument->name ? functionLine(function,argument->name) : NULL;
+        int slot = 0;
+        for (size_t j = 0; j < function->itemCount && !slot; ++j) slot = same(function->items[j]->name,argument->name);
+        if (slot || !filledLet(function,let)) continue;
+        RangeNode *expected = found(key,let)->type;
+        if (argument->a && argument->a->kind == RangeNodeBindingArgument) {
+            (void)typeOf(typer,scope,argument->a->a,NULL,context);
+            const char *place = placeText(typer,argument->a->a);
+            typeError(typer,argument,"$%s passes a state to a binding; '%s' is not a binding",place ? place : "",let->name);
+            continue;
+        }
+        RangeNode *actual = typeOf(typer,scope,argument->a,expected,context);
+        char what[200];
+        snprintf(what,sizeof(what),"argument '%s' of '%s'",let->name,function->name);
+        coerce(typer,argument->a,expected,actual,what);
+    }
+}
+
 /* A call of a generic function: infer its type arguments, then call the
  * specialization for them. Arguments are typed once each: those whose parameter
  * names no type parameter first, with that parameter's type; then the others
@@ -2424,12 +2504,14 @@ static RangeNode *typeGenericCall(Typer *typer, SourceScope *scope, RangeNode *c
     size_t count = typeParameterCount(function), conflict = SIZE_MAX;
     RangeNode **bound = rangeArenaAllocate(typer->report->arena,(count ? count : 1) * sizeof(*bound));
     memset(bound,0,(count ? count : 1) * sizeof(*bound));
-    if (call->itemCount != function->itemCount)
-        typeError(typer,call,"'%s' takes %zu arguments; %zu supplied",function->name,function->itemCount,call->itemCount);
-    size_t n = call->itemCount < function->itemCount ? call->itemCount : function->itemCount;
+    RangeNode **arguments = rangeArenaAllocate(typer->report->arena,(call->itemCount ? call->itemCount : 1) * sizeof(*arguments));
+    size_t supplied = slotArguments(typer,call,function,arguments);
+    if (supplied != function->itemCount)
+        typeError(typer,call,"'%s' takes %zu arguments; %zu supplied",function->name,function->itemCount,supplied);
+    size_t n = supplied < function->itemCount ? supplied : function->itemCount;
     for (size_t i = 0; i < n; ++i)
-        if (callee->name && !argumentFits(call->items[i],function,i))
-            typeError(typer,call->items[i],"argument %zu of '%s' requires label '%s'",i + 1,function->name,function->items[i]->name);
+        if (callee->name && !argumentFits(arguments[i],function,i))
+            typeError(typer,arguments[i],"argument %zu of '%s' requires label '%s'",i + 1,function->name,function->items[i]->name);
     // Value generics: written by label, or their defaults.
     size_t valueCount = valueGenericCount(function);
     RangeNode **values = rangeArenaAllocate(typer->report->arena,(valueCount ? valueCount : 1) * sizeof(*values));
@@ -2463,7 +2545,7 @@ static RangeNode *typeGenericCall(Typer *typer, SourceScope *scope, RangeNode *c
         if (pass == 2 && expected && function->b)
             (void)unifyType(typer,function,function->b->name,function->b->generics,function->b->flags,expected,bound,&(size_t){0});
         for (size_t i = 0; i < n; ++i) {
-            RangeNode *parameter = function->items[i], *value = call->items[i]->a;
+            RangeNode *parameter = function->items[i], *value = arguments[i]->a;
             int generic = parameter->b && mentionsParameter(function,parameter->b->name,parameter->b->generics);
             int closure = (parameter->flags & RangeFlagFunction) != 0;
             if (done[i] || (pass == 0 && generic) || (pass == 1 && (!generic || contextual(value) || closure))
@@ -2484,7 +2566,7 @@ static RangeNode *typeGenericCall(Typer *typer, SourceScope *scope, RangeNode *c
                 actual[i] = typeBindingArgument(typer,scope,value,NULL,"",context);
             } else {
                 actual[i] = typeOf(typer,scope,value,want,context);
-                typeError(typer,call->items[i],"'%s' is a binding; pass a state with $, as in $%s",parameter->name,
+                typeError(typer,arguments[i],"'%s' is a binding; pass a state with $, as in $%s",parameter->name,
                           value && value->kind == RangeNodeName ? value->name : parameter->name);
             }
             typer->closureSite = site;
@@ -2543,9 +2625,11 @@ static RangeNode *typeGenericCall(Typer *typer, SourceScope *scope, RangeNode *c
         snprintf(what,sizeof(what),"argument '%s' of '%s'",function->items[i]->name,function->name);
         // A binding is the state itself, so its type is the parameter's own: nothing is promoted.
         if (function->items[i]->flags & RangeFlagBinding)
-            expectType(typer,call->items[i]->a,found(specialization,function->items[i])->type,actual[i],what);
-        else coerce(typer,call->items[i]->a,found(specialization,function->items[i])->type,actual[i],what);
+            expectType(typer,arguments[i]->a,found(specialization,function->items[i])->type,actual[i],what);
+        else coerce(typer,arguments[i]->a,found(specialization,function->items[i])->type,actual[i],what);
     }
+    // A replaced let takes the type its value has in this specialization.
+    typeFilledLets(typer,scope,call,function,specialization,context);
     return found(specialization,function)->type;
 }
 
@@ -2849,10 +2933,15 @@ static void typeArguments(Typer *typer, SourceScope *scope, RangeNode *site, Ran
 {
     char name[160];
     snprintf(name,sizeof(name),"%s%s",callable->kind == RangeNodeMacro ? "@" : "",callable->name);
-    if (site->itemCount != callable->itemCount)
-        typeError(typer,site,"'%s' takes %zu arguments; %zu supplied",name,callable->itemCount,site->itemCount);
-    for (size_t i = 0; i < site->itemCount && i < callable->itemCount; ++i) {
-        RangeNode *argument = site->items[i], *parameter = callable->items[i];
+    RangeNode **arguments = rangeArenaAllocate(typer->report->arena,(site->itemCount ? site->itemCount : 1) * sizeof(*arguments));
+    size_t supplied = slotArguments(typer,site,callable,arguments);
+    if (supplied != callable->itemCount)
+        typeError(typer,site,"'%s' takes %zu arguments; %zu supplied",name,callable->itemCount,supplied);
+    // A replaced let is typed in the callee's body, typed first if it is not yet.
+    if (supplied != site->itemCount && callable->kind == RangeNodeFunction)
+        typeFilledLets(typer,scope,site,callable,typeOnDemand(typer,callable,receiver),context);
+    for (size_t i = 0; i < supplied && i < callable->itemCount; ++i) {
+        RangeNode *argument = arguments[i], *parameter = callable->items[i];
         if (labeled && !argumentFits(argument,callable,i))
             typeError(typer,argument,"argument %zu of '%s' requires label '%s'",i + 1,name,parameter->name);
         RangeNode *expected = declaredTypeIn(typer,signature,parameter,receiver);
@@ -3795,7 +3884,7 @@ static void checkIteration(Typer *typer, RangeNode *declaration, RangeNode *view
     int position = function->itemCount == 1 && integer && signatureType(typer,function,function->items[0],view) == integer;
     int optional = isEnum(output) && appliesBuiltin(output->resolvedDeclaration,"optional");
     if (!position || !optional)
-        typeError(typer,function,"@iteration function '%s' of '%s' must take one Int position and return an optional, such as (at: Int): Element?",
+        typeError(typer,function,"@iteration function '%s' of '%s' must take one Int position and return an optional, as in function next: Element? { let at: Int }",
             function->name,declaration->name);
 }
 
@@ -5115,9 +5204,12 @@ static int derivedWrites(Typer *typer, RangeNode *derived, RangeNode *node)
     if (node->kind == RangeNodeCall && node->a) {
         RangeFacts *call = found(typer->key,node->a);
         RangeNode *function = call->resolvedDeclaration;
-        for (size_t i = 0; function && function->kind == RangeNodeFunction && i < node->itemCount && i < function->itemCount; ++i) {
-            RangeNode *parameter = function->items[i], *passed = node->items[i]->a;
-            if (!(parameter->flags & RangeFlagBinding) || !passed || passed->kind != RangeNodeBindingArgument) continue;
+        RangeNode **inputs = function && function->kind == RangeNodeFunction
+            ? rangeArenaAllocate(typer->report->arena,(node->itemCount ? node->itemCount : 1) * sizeof(*inputs)) : NULL;
+        if (inputs) callInputs(function,node,inputs);
+        for (size_t i = 0; inputs && i < node->itemCount; ++i) {
+            RangeNode *parameter = inputs[i], *passed = node->items[i]->a;
+            if (!parameter || !(parameter->flags & RangeFlagBinding) || !passed || passed->kind != RangeNodeBindingArgument) continue;
             RangeNode *root = passed->a;
             while (root && root->kind == RangeNodeMemberAccess) root = root->a;
             RangeNode *declaration = root && root->kind == RangeNodeName ? found(typer->key,root)->resolvedDeclaration : NULL;

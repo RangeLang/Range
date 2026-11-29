@@ -680,6 +680,74 @@ static RangeNode *namedDeclaration(Resolver *vm, RangeNode *from, const char *na
     return found;
 }
 
+/* Whether a value named `name` is in reach of a function: a member of an
+ * owner, or a value parameter of the function's or an owner's generics. */
+static int valueInReach(const RangeNode *function, const char *name)
+{
+    for (const RangeNode *scope = function; scope; scope = scope->owner) {
+        for (size_t i = 0; scope->generics && i < scope->generics->itemCount; ++i) {
+            const RangeNode *generic = scope->generics->items[i];
+            if (generic->kind != RangeNodeTypeParameter && generic->name && !strcmp(generic->name,name)) return 1;
+        }
+        if (scope == function) continue;
+        for (size_t i = 0; i < scope->itemCount; ++i)
+            if (rangeNodeDeclaresValue(scope->items[i]->kind) && scope->items[i]->name && !strcmp(scope->items[i]->name,name)) return 1;
+    }
+    return 0;
+}
+
+/* `let copy: width` at a function's top is written as an open slot is,
+ * `let text: String`. The parser reads both as a slot; here, where the
+ * members and the literal words are known, a slot whose type names a value in
+ * reach goes back into the body as the copy it is, at the line it stood on. */
+static void settleOpenSlots(Resolver *vm, RangeNode *function)
+{
+    size_t kept = 0, returned = 0;
+    for (size_t i = 0; i < function->itemCount; ++i) {
+        RangeNode *slot = function->items[i];
+        const char *written = slot->kind == RangeNodeParameter && (slot->flags & RangeFlagOpen) && slot->b ? slot->b->name : NULL;
+        const char *dot = written ? strchr(written,'.') : NULL;
+        /* A path is a slot when it names a nested type; a bare name is one
+         * unless it names a value or is a literal word, as `true` is. */
+        if (!written || !function->a
+            || (dot ? namedDeclaration(vm,function,written,0,slot->b,"slot type") != NULL
+                    : !valueInReach(function,written) && !selectedLiteralRule(vm,slot,written))) {
+            function->items[kept++] = slot;
+            continue;
+        }
+        RangeNode *copy = rangeNodeCreate(vm->arena,RangeNodeLet,slot->path,slot->line,slot->column);
+        copy->name = slot->name;
+        if (dot) {
+            RangeNode *read = NULL;
+            for (const char *part = written; part; ) {
+                const char *end = strchr(part,'.');
+                size_t size = end ? (size_t)(end - part) : strlen(part);
+                RangeNode *next = rangeNodeCreate(vm->arena,read ? RangeNodeMemberAccess : RangeNodeName,slot->path,slot->b->line,slot->b->column);
+                next->name = rangeArenaIntern(vm->arena,part,size);
+                next->a = read;
+                read = next;
+                part = end ? end + 1 : NULL;
+            }
+            RangeNode *argument = rangeNodeCreate(vm->arena,RangeNodeArgument,slot->path,slot->b->line,slot->b->column);
+            argument->a = read;
+            rangeNodeAppend(vm->arena,copy,argument);
+        } else {
+            copy->typeName = written;
+            copy->rhsReference = slot->b;
+        }
+        copy->rhsStart = slot->rhsStart;
+        copy->rhsEnd = slot->rhsEnd;
+        copy->annotations = slot->c;
+        RangeNode *body = function->a;
+        size_t at = (size_t)slot->integer + returned++;
+        if (at > body->itemCount) at = body->itemCount;
+        rangeNodeAppend(vm->arena,body,copy);
+        for (size_t j = body->itemCount - 1; j > at; --j) body->items[j] = body->items[j - 1];
+        body->items[at] = copy;
+    }
+    function->itemCount = kept;
+}
+
 /* A function's output and parameter types link to the constructs and enums
  * they name, and a method to its owner, without replacing source nodes; the
  * graph exposes them as Function.output, Parameter.type, and
@@ -690,6 +758,7 @@ void resolveSignatureTypes(Resolver *vm, RangeNode *node, RangeNode *owner)
     if (!node) return;
     if (node->kind == RangeNodeFunction) {
         if (owner) node->owner = owner;
+        settleOpenSlots(vm,node);
         RangeNode *output = node->b;
         if (output && output->kind == RangeNodeName)
             output->resolvedDeclaration = namedDeclaration(vm,node,output->name,output->flags,output,"graph output");
@@ -724,6 +793,9 @@ int resolveGraphApplications(RangeArena *arena, RangeNode **units, size_t count,
             for (size_t i = 0; i < units[u]->itemCount; ++i) resolveGraphTarget(vm,units[u]->items[i]);
         for (size_t u = 0; u < count; ++u) resolveSignatureTypes(vm,units[u],NULL);
         registerLiteralDefaults(vm);
+        // A literal word such as `true` is known only now: a top `let ok: true`
+        // read as an open slot settles as the value it is.
+        for (size_t u = 0; u < count; ++u) resolveSignatureTypes(vm,units[u],NULL);
         for (size_t u = 0; u < count; ++u) resolveLiteralDefaults(vm,units[u]);
         ok = 1;
     }
@@ -777,6 +849,56 @@ int argumentFits(const RangeNode *argument, const RangeNode *function, size_t in
 {
     if (same(argument->name,function->items[index]->name)) return 1;
     return !argument->name && (argument->flags & RangeFlagImplicit) && trailingParameter(function) == index;
+}
+
+/* The top line of a function's body that declares `name`: a let, state or
+ * derived value; NULL when none does or the function has no body. */
+RangeNode *functionLine(const RangeNode *function, const char *name)
+{
+    const RangeNode *body = function && function->kind == RangeNodeFunction
+        && !(function->flags & (RangeFlagBuiltin | RangeFlagExtern)) ? function->a : NULL;
+    for (size_t i = 0; body && name && i < body->itemCount; ++i)
+        if (rangeNodeDeclaresValue(body->items[i]->kind) && body->items[i]->name && !strcmp(body->items[i]->name,name))
+            return body->items[i];
+    return NULL;
+}
+
+/* A top line `let name: value`: a default a call may replace. */
+int filledLet(const RangeNode *function, const RangeNode *line)
+{
+    return line && line->kind == RangeNodeLet && (line->typeName || line->itemCount) && functionLine(function,line->name) == line;
+}
+
+/* The place of a filled let among its function's filled lets, in line order. */
+size_t filledIndex(const RangeNode *function, const RangeNode *let)
+{
+    size_t index = 0;
+    for (size_t i = 0; i < function->a->itemCount && function->a->items[i] != let; ++i)
+        index += filledLet(function,function->a->items[i]);
+    return index;
+}
+
+/* Whether line `a` stands before line `b` in the source. */
+int lineBefore(const RangeNode *a, const RangeNode *b)
+{
+    return a->line < b->line || (a->line == b->line && a->column < b->column);
+}
+
+/* What each argument of a call fills, in the call's order: the filled let
+ * its label names, which it replaces, or else the next open slot (NULL past
+ * the last). Typing checked that the order is the order of the lines, and
+ * refused a label naming a state or derived line, which is given here. */
+void callInputs(const RangeNode *function, const RangeNode *call, RangeNode **inputs)
+{
+    size_t k = 0;
+    for (size_t i = 0; i < call->itemCount; ++i) {
+        const char *label = call->items[i]->name;
+        int slot = 0;
+        for (size_t j = 0; label && j < function->itemCount && !slot; ++j) slot = function->items[j]->name && !strcmp(function->items[j]->name,label);
+        RangeNode *line = label && !slot ? functionLine(function,label) : NULL;
+        if (filledLet(function,line) || (line && line->kind != RangeNodeLet)) inputs[i] = line; /* a state or derived line: refused */
+        else inputs[i] = k < function->itemCount ? function->items[k++] : NULL;
+    }
 }
 
 /* The function a construct or enum declares with @insertion, which C calls to

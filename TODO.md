@@ -27,7 +27,7 @@ is a type, so `Logger()` is always a value.
 - Leaning: namespaces as a real thing.
   ```range
   namespace Math {
-      function clamp(value: Int, low: Int, high: Int): Int { … }
+      function clamp: Int { let value: Int;  let low: Int;  let high: Int;  … }
   }
   Math.clamp(value: x, low: 0, high: 10)
   ```
@@ -111,6 +111,39 @@ Open:
   the zero-parameter question parked on 2026-10-23.
 - A value block needs its last value even when its branches cover every
   case of an enum.
+- Removing `switch` waits on one thing it does that branches do not: of
+  several actions, only the first whose condition holds runs, without
+  leaving the function or loop. About 975 uses remain; value switches,
+  one arm with `default: {}`, and arms that all leave convert mechanically.
+- Decided (George, 2026-11-28): a block is a space of outcomes, of which
+  one happens, and each kind of block has its own exit: `return` for a
+  function, `continue` for a loop body, its first value for a value block.
+  A value is an outcome; an action is not. An action runs whenever it is
+  reached, bare or behind a condition, and the block goes on. So choosing
+  one of several is choosing a value, and the action comes after it,
+  written once: `total: { n > 0 -> total + 10;  total }`. No form is added
+  for "only the first matching action".
+- What keeps the two kinds of block apart: where a value is expected a
+  block is a value block, elsewhere its lines are actions. A plain block
+  warns of a value it does not use (implemented 2026-11-28, a warning by
+  George's choice): `5`, `"x"`, a name, a member, operators over them, and
+  `n > 0 -> 5`. A call does not warn (George, 2026-11-28): meaning comes
+  from where a line sits, not from a marker, so `fruits.remove(at: 1)` is
+  an action and `let removed: fruits.remove(at: 1)` the same action with a
+  name for what it gave. A discard form `_: value` and a warning for an
+  unused call result were built and removed the same day for that reason.
+  Gap: the compiler does not know which functions change anything, so a
+  bare call that only computes, `three()`, does nothing and is not warned
+  of.
+  Equal warnings in one source are reported once, at the first, with their
+  count.
+- A call is a value or an action by whether its function has a result,
+  which the line does not show. Once statements are allowed in a value
+  block, giving a function a result of the block's type would turn
+  `ready -> notify()` from an action into the block's outcome.
+- A `{ … }` at the start of a statement is read as a value block, so
+  `{ n: 2 }` reports "an assignment in a block given as a value"; a nested
+  plain block has no meaning yet.
 - A function's body as a value block, so its last line is its result.
 - A function with a result that can reach its end returns 0 natively and
   fails at macro time. Refuse it, which is the same "yields on every path"
@@ -147,39 +180,6 @@ outside.
 ```range
 {
     let area: width * height     // refers to branches written below
-- Removing `switch` waits on one thing it does that branches do not: of
-  several actions, only the first whose condition holds runs, without
-  leaving the function or loop. About 975 uses remain; value switches,
-  one arm with `default: {}`, and arms that all leave convert mechanically.
-- Decided (George, 2026-11-28): a block is a space of outcomes, of which
-  one happens, and each kind of block has its own exit: `return` for a
-  function, `continue` for a loop body, its first value for a value block.
-  A value is an outcome; an action is not. An action runs whenever it is
-  reached, bare or behind a condition, and the block goes on. So choosing
-  one of several is choosing a value, and the action comes after it,
-  written once: `total: { n > 0 -> total + 10;  total }`. No form is added
-  for "only the first matching action".
-- What keeps the two kinds of block apart: where a value is expected a
-  block is a value block, elsewhere its lines are actions. A plain block
-  warns of a value it does not use (implemented 2026-11-28, a warning by
-  George's choice): `5`, `"x"`, a name, a member, operators over them, and
-  `n > 0 -> 5`. A call does not warn (George, 2026-11-28): meaning comes
-  from where a line sits, not from a marker, so `fruits.remove(at: 1)` is
-  an action and `let removed: fruits.remove(at: 1)` the same action with a
-  name for what it gave. A discard form `_: value` and a warning for an
-  unused call result were built and removed the same day for that reason.
-  Gap: the compiler does not know which functions change anything, so a
-  bare call that only computes, `three()`, does nothing and is not warned
-  of.
-  Equal warnings in one source are reported once, at the first, with their
-  count.
-- A call is a value or an action by whether its function has a result,
-  which the line does not show. Once statements are allowed in a value
-  block, giving a function a result of the block's type would turn
-  `ready -> notify()` from an action into the block's outcome.
-- A `{ … }` at the start of a statement is read as a value block, so
-  `{ n: 2 }` reports "an assignment in a block given as a value"; a nested
-  plain block has no meaning yet.
     let width: 4
     let height: 3
     count > 10 -> print(area)    // a condition, no name
@@ -243,10 +243,14 @@ Open:
   meanings above. The other: a many is built of pluralities, which is the
   shape of a list or tree. Which is meant, where the value lives
   (`case one: T`?), and what `many: none` is.
-- Enum payloads are declared as a member is (implemented 2026-11-27):
-  `case loaded: Array<Item>`, and several or labelled payloads grouped,
-  `case failed: (reason: String, code: Int)`, `case pair: (Int, Int)`.
-  `case loaded(Int)` and `case loaded: (Int)` are refused. A case is a
+- Enum payloads are declared as a member is (implemented 2026-11-27, in
+  a block since 2026-11-29): `case loaded: Array<Item>` for one value, and
+  named slots in a block, `case failed: { let reason: String;  let code:
+  Int }`. `case loaded(Int)` and `case failed: (reason: String)` are
+  refused: parentheses fill slots, a block declares them. A slot without a
+  name is `let _: Int`, filled by its position, `case pair: { let _: Int;
+  let _: Int }`; that spelling is Claude's, to keep unnamed payloads
+  working, and George has not seen it. A case is a
   named branch: a construct is all of its named branches and an enum exactly
   one of them. Building and testing are unchanged, `.loaded(items)` and
   `phase = .loaded(let items)`. Open: whether those stay.
@@ -270,6 +274,7 @@ Open:
 - Half-formed (George, 2026-11-28): once blocks give values, `enum` may be
   a macro on a construct that makes exactly one of its named branches hold,
   where a plain construct holds all of them. Not thought through.
+- One shape for a declaration: see "One block" below.
 - A named branch with a condition, `let big: count > 10 -> count`: an
   optional, or refused?
 - A `let` that reads a `state`: pinned to where it is written, or refused
@@ -279,6 +284,183 @@ Open:
 - One declaration of a name per block, since "the one above" has no meaning.
 - The C compiler narrows with a stack and orders members in a separate pass.
   One resolver over facts is a rewrite, likely for the self-hosted compiler.
+
+### One block: types, functions and values
+
+A model discussed with George on 2026-11-29; the parts marked decided are
+his. Built on his request that day: payloads in a block, and a function's
+open slots as lines of its body (points 2 and 5, see "What is built"
+below), and filled lets as defaults (point 6). Not built: everything
+under "not settled".
+
+The model:
+
+1. A line is a name, a colon and what fills it, at every level. A type on
+   the right is an open slot, a value a filled one, a block more lines:
+   `let width: Int`, `let width: 5`, `Box: { … }`.
+2. Decided: `{ … }` holds statements (declarations, actions, branches),
+   separated by a line end or `;`. `( … )` holds expressions, separated by
+   `,`. So `{ … }` declares slots and `( … )` fills them, at a construction
+   and a call. Only `switch` breaks this today: its arms are statements
+   separated by `,`.
+3. Decided: the word `construct` stays, `construct Box { let width: Int;
+   let height: Int }`, though `Box: { … }` would say the same by shape.
+   Members keep `let`, `state`, `derived`, `binding`, which say how a slot
+   behaves over time.
+4. What a block is follows from its lines:
+   - nothing open, ends in a value: a value, had at once (a value block);
+   - something open, ends in a value: a function, which waits to be filled;
+   - something open, no value: a type; filling it gives the filled block;
+   - actions and no value: it runs each time it is called, `tick()`.
+5. A function has no parameter list. Its open slots are lines of its body,
+   and a call fills them as a construction does:
+   `function ask: String { let text: String;  return "hi " + text }`,
+   `ask(text: "George")`. A function with nothing open that ends in a
+   value is a value block.
+6. A filled `let` is a default the caller may replace, as in a construct
+   today (`let value: 0`). So every `let` of a function is reachable from
+   outside, and parameter defaults need no form of their own.
+
+What is built (2026-11-29):
+
+- `function name<…>: Result { … }`; a parameter list is refused. A top
+  line of the body with a type and no value is an open slot and becomes
+  the function's parameter, in line order: `let text: String`, `let where:
+  (Element) -> Bool`, `binding count: Int`. A slot may stand after an
+  action. Lines inside a nested block are not slots.
+- A `@builtin` or `@extern` function states its slots alone,
+  `@builtin function read: Element { let at: Int }`.
+- `let name: Name` with a bare name is written as a copy is. A value wins:
+  a name declared on a line above (the parser), a member of an owner, a
+  value generic or a literal word such as `true` (resolution) makes it a
+  copy; otherwise it is a slot. `let c: Light.Color` is a slot when the
+  path names a nested type and a member read otherwise.
+- `state name: Type` and `derived` are never slots.
+- A top `let name: value` is a default: `ask(text: "George", greeting:
+  "yo ")`. Arguments follow the order of the lines; a replaced let's value
+  is not computed. Native code compiles one variant per set of replaced
+  lets, which takes them as parameters and skips their lines; the
+  evaluator binds them before the body runs.
+
+What that changed or left, to decide:
+
+- `let empty: Int?` at the top of a function used to be a local that
+  starts absent; it is now an open slot. `state empty: Int?` still starts
+  absent.
+- In a function inside `#graph`, a #splice alone on a top `let` line is
+  read as the slot's type, `let other: #target.name`. A spliced value
+  there has no form (`let value: #off`); a test uses `state` for it. The
+  parser cannot tell the two, and the evaluator is not asked.
+- Macros keep their parameter list, `macro counted(limit: Int): Parameter`,
+  with `$name` for a binding. Functions and macros now differ.
+- `let w: (Int)` and `let v: Int | Bool` at a function's top are read as
+  values, so they report "'Int' names a type, not a value" where a
+  parameter list gave a hint about function types and unions.
+- Filled lets: which ones a call replaces is a bit set, so a function's
+  65th filled let and later ones cannot be replaced. Order is compared by
+  source position. A label naming nothing is reported as such only when
+  the function has a filled let; otherwise the count is. Replaced lets
+  count toward the 8 registers a call has.
+- The slot rule is decided in two places, the parser and resolution
+  (`settleOpenSlots`), which runs three times because members, extensions
+  and literal words become known at different points. One resolver over
+  facts would decide it once.
+
+The same five things, as written before 2026-11-29 and now:
+
+```range
+construct Box { let width: Int;  let height: Int }               // unchanged
+
+function ask(text: String): String { let greeting: "hi ";  return greeting + text }
+function ask: String { let text: String;  let greeting: "hi ";  return greeting + text }
+
+case failed: (reason: String, code: Int)
+case failed: { let reason: String;  let code: Int }
+
+let size: { n > 10 -> "big";  n > 5 -> "medium";  "small" }     // unchanged
+
+function tick() { count: count + 1 }
+function tick { count: count + 1 }
+```
+
+A block gives its result, or itself (George, 2026-11-29; a model, not built):
+
+- A block with a declared result gives that and is dropped; with none it
+  gives itself, filled. So a construct is a function with no result, and
+  `return` is a `derived` read once where a kept block's `derived` is read
+  by name as often as wanted. A thing runs logic and answers reads.
+
+```range
+function ask: String { let text: String;  return "hi " + text }   // String comes out
+construct Surface {                                               // the block comes out
+    let alpha: Float
+    let light: Float
+    derived seen: light * alpha
+}
+```
+
+- Set aside, undecided (George, 2026-11-29): "there should only be
+  functions", so `construct` would go and a resultless function would be
+  the type. Nothing is to be built toward either side until this is
+  picked up again; `construct` stays as it is meanwhile.
+- If the keyword stays, it is the spelling of "no result, kept"; it refuses a
+  result type and `return`. `enum` does not collapse: a function's slots
+  are all filled together, so none says "exactly one of these".
+- First step that adds behaviour: statements at the top of a construct,
+  run when it is filled. Not built; a construct body holds members only.
+- Costs if the keyword went: every top `let` of a resultless function is a
+  field (needs scope control by macros); a function name is a type name;
+  `extension` and `#target.members` apply to functions; constructs and
+  functions are separate node kinds in C.
+
+Where it contradicts itself or is not settled:
+
+- "Each of these" and "exactly one of these" have no shape of their own.
+  It is the same gap in three places: a construct against an enum, a block
+  of actions against a choice of one action (what `switch` did, with its
+  `default`), and a value block that must name its last case as a bare
+  value, losing the check that every case is covered. A proposal: a
+  `{ … }` standing alone as a statement is a choice, read as a value block
+  is. Everything else waits on this.
+- A word may go only where the shape alone says what the line is, without
+  reading its body. `construct` passes and stays anyway. `function` does not: `log: { let
+  message: String;  print(message: message) }` is written as a type and
+  as a value block are. `enum` does not, by the point above.
+- Every `let` public is more parameters than anyone wants. Decided
+  (George, 2026-11-29): nothing in the language closes a line; scope
+  control comes later as macros, which annotate what is separate and not
+  to be filled from outside. Until then every `let` of a function is open.
+  Set aside: `derived` as the closed kind, "no value means open", and
+  position.
+- `derived` in a construct is computed again when what it reads changes;
+  a local in a function is computed once, at its line. One word needs one
+  meaning.
+- Slots are free of order and actions are not. What a `let` written after
+  an action or inside a loop is, and whether it can be filled.
+- A function's signature is no longer one line; its inputs are found by
+  reading the top of its body. The form with slots in a block of their
+  own, `function ask { text: String }: String { … }`, keeps it together
+  but puts two blocks in a row, and a function with nothing open is then
+  ambiguous.
+- Value generics declare slots in `<let bits: 64>`, and a macro's
+  parameters in `( … )`; neither is discussed.
+- Inline slots split the same way: the type `{ let x: Int;  let y: Int }`,
+  the value `(x: 1, y: 2)`. A value block is `{ … }` too, so a block of
+  slots and a block of branches are told apart only by their lines.
+- A call inside a value block is the block's outcome or an action by
+  whether its function has a result.
+- Macros select a declaration by its grammar type (`Construct`,
+  `Function`). Dropping a word does not drop the type, but the parser must
+  then find it by shape.
+- Decided (George, 2026-11-29): a binding parameter, as a line of the
+  body, is `binding count: Int`, as a member is; it has no default, so it
+  is always open and the call must pass it, `bump(count: $total)`. The
+  `$count: Int` parameter spelling of 2026-11-28 goes with the parameter
+  list. A parameter has one name, which is its label; that is already the
+  rule ("parameters require a single name used as the argument label"), so
+  nothing is lost.
+- The departure from Swift is large. A file in which every line is
+  `name: something {` has no landmarks for a reader.
 
 ### How optionality is spelled
 Optionality on the type is fine; the bare `?` (`Int?`, `Int?.absent`,
@@ -412,6 +594,29 @@ Revisit the `$` spelling for passing a state to a binding
 (`Stepper(quantity: $amount)`); George chose `$` for visibility at the call
 site on 2026-10-29, to be revisited.
 
+Implemented 2026-11-28 and, for functions, replaced on 2026-11-29 (see
+"One block"): a function's binding is the line `binding count: Int`, as a
+member's is. A macro's parameter is still `name: Type`, or `$name: Type`
+for a binding. At a call `$` gives the state, `bump(count: $total)`.
+
+George considered `$Int`, a mark on the type beside `Int?`, and chose the
+name: a binding says who owns the place, which is a fact about the name,
+and `$count: Int?` needs no rule for combining marks. `$5` has no meaning.
+He is against `binding quantity: Int` on members becoming `$` for now, so
+the concept is spelled two ways by position until members are decided. He
+also floated members without `let` (`width: Int`) and a sigil for `state`,
+and doubted both.
+
+Open:
+- Members: `binding quantity: Int` or `$quantity: Int`, so that a binding
+  has one spelling.
+- Value generics still write the word, `<let bits: 64>`: there it tells a
+  value from a type parameter, `<T: @integer>`.
+- Members without `let`: in a block `width: 4` is already an assignment, so
+  a bare `name: value` cannot also declare once blocks and constructs are
+  one thing.
+- A sigil for `state`: `#` belongs to `#target` and `#graph`.
+
 ### Enum cases as a macro target
 For example `@cyclic` on a case for custom equality (360° = 0°).
 
@@ -448,36 +653,6 @@ of a generic declaration would differ between its own run and its law runs.
   receiver, called on a let, is caught per use: "'bump' changes its
   receiver, which must be declared with state; in bumped<T: Tally>,
   specialized at …".
-Implemented 2026-11-28: a parameter of a function or a macro is a slot,
-written without a member word. `name: Type` takes a value and `$name: Type`
-a binding, the mark that also gives one at the call. The body reads the
-name bare and passes it on with `$`. `let`, `binding`, `state` and
-`derived` before a parameter are refused.
-
-```range
-function ask(text: String): String
-function bump($count: Int) { count: count + 1 }
-bump(count: $total)
-```
-
-George considered `$Int`, a mark on the type beside `Int?`, and chose the
-name: a binding says who owns the place, which is a fact about the name,
-and `$count: Int?` needs no rule for combining marks. `$5` has no meaning.
-He is against `binding quantity: Int` on members becoming `$` for now, so
-the concept is spelled two ways by position until members are decided. He
-also floated members without `let` (`width: Int`) and a sigil for `state`,
-and doubted both.
-
-Open:
-- Members: `binding quantity: Int` or `$quantity: Int`, so that a binding
-  has one spelling.
-- Value generics still write the word, `<let bits: 64>`: there it tells a
-  value from a type parameter, `<T: @integer>`.
-- Members without `let`: in a block `width: 4` is already an assignment, so
-  a bare `name: value` cannot also declare once blocks and constructs are
-  one thing.
-- A sigil for `state`: `#` belongs to `#target` and `#graph`.
-
 - `state` as a run-time cell only; values known before run are not yet
   followed through writes.
 - Passing a state to a binding is not run at macro time: "passing a state to

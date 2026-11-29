@@ -1,8 +1,10 @@
-function square(x: Int): Int {
+function square: Int {
+    let x: Int
     return x * x
 }
 
-function sumTo(n: Int): Int {
+function sumTo: Int {
+    let n: Int
     state total: 0
     state i: 1
     while i <= n {
@@ -12,20 +14,24 @@ function sumTo(n: Int): Int {
     return total
 }
 
-function fib(n: Int): Int {
+function fib: Int {
+    let n: Int
     switch { n < 2: return n, default: {} }
     return fib(n: n - 1) + fib(n: n - 2)
 }
 
-function check(n: Int): Bool {
+function check: Bool {
+    let n: Int
     return n != 0 & 10 / n = 5
 }
 
-function step(x: Int<bits: 8>): Int<bits: 8> {
+function step: Int<bits: 8> {
+    let x: Int<bits: 8>
     return x + 100
 }
 
-function down(a: Int<bits: 8, signed: false>): Int<bits: 8, signed: false> {
+function down: Int<bits: 8, signed: false> {
+    let a: Int<bits: 8, signed: false>
     return a - 1
 }
 

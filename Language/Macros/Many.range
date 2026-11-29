@@ -11,8 +11,8 @@ macro many(): State
 // that construct's single @many member:
 //
 //   @builtin function resize(to: Int)             make exactly n slots available
-//   @builtin function read(at: Int): Element      the element in slot i
-//   @builtin function write(at: Int, value: Element)
+//   @builtin function read: Element      the element in slot i { let at: Int }
+//   @builtin function write { let at: Int;  let value: Element }
 //   @builtin function drop(at: Int)               remove slot i; the slots after it move down one,
 //                                                     and the last slot is left empty
 //

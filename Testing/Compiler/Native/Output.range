@@ -1,4 +1,5 @@
-function greet(name: String): Int {
+function greet: Int {
+    let name: String
     print(message: "hello, \(name)")
     return 0
 }

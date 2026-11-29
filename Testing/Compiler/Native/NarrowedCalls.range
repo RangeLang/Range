@@ -4,12 +4,14 @@
 // is read as Kept holds it: an Apple held in a @fruit is read out of it, and
 // a present String? is its String.
 macro fruit(): Construct {
-    #graph { extension #target.name { function weight(): Int { return grams } } }
+    #graph { extension #target.name { function weight: Int { return grams } } }
 }
 @fruit construct Apple { let grams: Int;  let color: String }
 @fruit construct Banana { let grams: Int;  let length: Int }
 
-function chosen<Kept>(all: Array<@fruit>, @narrows(to: Kept) where: (@fruit) -> Bool): Array<Kept> {
+function chosen<Kept>: Array<Kept> {
+    let all: Array<@fruit>
+    @narrows(to: Kept) let where: (@fruit) -> Bool
     state result: Array<Kept>()
     for index in 0..<all.count {
         let element: all.read(at: index)
@@ -19,7 +21,9 @@ function chosen<Kept>(all: Array<@fruit>, @narrows(to: Kept) where: (@fruit) -> 
 }
 
 // Through `&`, and in a for loop's condition.
-function chosenNames<Kept>(all: Array<String?>, @narrows(to: Kept) where: (String?) -> Bool): Array<Kept> {
+function chosenNames<Kept>: Array<Kept> {
+    let all: Array<String?>
+    @narrows(to: Kept) let where: (String?) -> Bool
     state result: Array<Kept>()
     for index in 0..<all.count {
         let element: all.read(at: index)
@@ -31,7 +35,9 @@ function chosenNames<Kept>(all: Array<String?>, @narrows(to: Kept) where: (Strin
     return result
 }
 
-function firstKept<Kept>(all: Array<Int>, @narrows(to: Kept) where: (Int) -> Bool): Kept? {
+function firstKept<Kept>: Kept? {
+    let all: Array<Int>
+    @narrows(to: Kept) let where: (Int) -> Bool
     for n in all { switch { where(n): return n, default: {} } }
     return .absent
 }

@@ -8,7 +8,9 @@ enum Power { case on, off }
 enum Shape { case circle: Int, square: Int, group: Array<Int>, nothing }
 
 // Two subjects, alternatives joined by `|`.
-function same(a: Power, b: Power): Int {
+function same: Int {
+    let a: Power
+    let b: Power
     switch {
         a = .on & b = .on | a = .off & b = .off: return 1,
         a = .on & b = .off: return 2,
@@ -17,7 +19,9 @@ function same(a: Power, b: Power): Int {
 }
 
 // A group: (d.north | d.south) & p.on is two alternatives.
-function axis(d: Direction, p: Power): Int {
+function axis: Int {
+    let d: Direction
+    let p: Power
     return switch {
         (d = .north | d = .south) & p = .on: 1,
         (d = .east | d = .west) & p = .on: 2,
@@ -26,7 +30,10 @@ function axis(d: Direction, p: Power): Int {
 }
 
 // Three subjects, some untested in an arm, and bindings from several.
-function mix(a: Int?, b: Int?, c: Power): Int {
+function mix: Int {
+    let a: Int?
+    let b: Int?
+    let c: Power
     return switch {
         a = .present(let x) & b = .present(let y) & c = .on: x + y,
         a = .present(let x) & c = .off: x,
@@ -37,7 +44,10 @@ function mix(a: Int?, b: Int?, c: Power): Int {
 
 // A guard narrows only its own alternative: in
 // `d.north & p.on | d.south & p.off & ready` it guards the second.
-function perRow(d: Direction, p: Power, ready: Bool): Int {
+function perRow: Int {
+    let d: Direction
+    let p: Power
+    let ready: Bool
     switch {
         d = .north & p = .on | d = .south & p = .off & ready: return 1,
         default: return 0
@@ -45,7 +55,10 @@ function perRow(d: Direction, p: Power, ready: Bool): Int {
 }
 
 // Parenthesized alternatives share the guard after them.
-function wholeArm(d: Direction, p: Power, ready: Bool): Int {
+function wholeArm: Int {
+    let d: Direction
+    let p: Power
+    let ready: Bool
     switch {
         (d = .north & p = .on | d = .south & p = .off) & ready: return 1,
         default: return 0
@@ -54,7 +67,8 @@ function wholeArm(d: Direction, p: Power, ready: Bool): Int {
 
 // One subject takes guards the same way; a guard reads the bindings to its
 // left, and guards join with `&`.
-function single(o: Int?): Int {
+function single: Int {
+    let o: Int?
     return switch {
         o = .present(let x) & x > 3 & x < 10: 1,
         o = .present(let x) & (x = 0 | x = 1): 2,
@@ -64,7 +78,9 @@ function single(o: Int?): Int {
 }
 
 // Alternatives that bind the same names, with a guard on each.
-function measure(s: Shape, limit: Int): Int {
+function measure: Int {
+    let s: Shape
+    let limit: Int
     return switch {
         s = .circle(let n) & limit < 10 | s = .square(let n) & limit < 10 & n > 0: n,
         s = .group(let items) & items.count > 2: 1000,
@@ -73,7 +89,10 @@ function measure(s: Shape, limit: Int): Int {
 }
 
 // Comparisons with arithmetic operands, and a parenthesized operand.
-function bounded(n: Int, limit: Int, open: Bool): Int {
+function bounded: Int {
+    let n: Int
+    let limit: Int
+    let open: Bool
     return switch {
         n < limit + 1 & open: 1,
         n = limit * 2 | n = limit * 3: 2,
@@ -81,7 +100,10 @@ function bounded(n: Int, limit: Int, open: Bool): Int {
     }
 }
 
-function agrees(flag: Bool, a: Bool, b: Bool): Int {
+function agrees: Int {
+    let flag: Bool
+    let a: Bool
+    let b: Bool
     return switch {
         flag = (a & b): 1,
         default: 0
@@ -89,7 +111,9 @@ function agrees(flag: Bool, a: Bool, b: Bool): Int {
 }
 
 // Exhaustive over combinations without a default.
-function both(a: Bool, b: Bool): Int {
+function both: Int {
+    let a: Bool
+    let b: Bool
     return switch {
         a = .true & b = .true: 3,
         a = .true & b = .false: 2,

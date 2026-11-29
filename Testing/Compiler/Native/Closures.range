@@ -2,7 +2,9 @@
 // for a function-typed parameter: labeled, or trailing after the call. It sees
 // the names where it is written and runs only while that call runs.
 
-function count(xs: Array<Int>, where: (Int) -> Bool): Int {
+function count: Int {
+    let xs: Array<Int>
+    let where: (Int) -> Bool
     state found: 0
     state index: 0
     while index < xs.count {
@@ -12,7 +14,9 @@ function count(xs: Array<Int>, where: (Int) -> Bool): Int {
     return found
 }
 
-function repeat(times: Int, body: (Int) -> Void) {
+function repeat {
+    let times: Int
+    let body: (Int) -> Void
     state index: 0
     while index < times {
         body(index)
@@ -21,21 +25,28 @@ function repeat(times: Int, body: (Int) -> Void) {
 }
 
 // A closure is passed on to another function-typed parameter.
-function countBoth(xs: Array<Int>, where: (Int) -> Bool): Int {
+function countBoth: Int {
+    let xs: Array<Int>
+    let where: (Int) -> Bool
     return count(xs: xs, where: where) + count(xs: xs) { x in where(x) }
 }
 
-function combine(a: Int, b: Int, with: (Int, Int) -> Int): Int {
+function combine: Int {
+    let a: Int
+    let b: Int
+    let with: (Int, Int) -> Int
     return with(a, b)
 }
 
 construct Counter {
     state total: 0
     state items: Array<Int>()
-    function add(value: Int) {
+    function add {
+        let value: Int
         items.append(value: value)
     }
-    function each(body: (Int) -> Void) {
+    function each {
+        let body: (Int) -> Void
         state index: 0
         while index < items.count {
             body(items.read(at: index))
@@ -43,14 +54,15 @@ construct Counter {
         }
     }
     // A closure in a method changes the receiver's state.
-    function absorb() {
+    function absorb {
         each { x in total: total + x }
     }
 }
 
 construct Box<T> {
     state items: Array<T>()
-    function matching(where: (T) -> Bool): Int {
+    function matching: Int {
+        let where: (T) -> Bool
         state found: 0
         state index: 0
         while index < items.count {

@@ -4,7 +4,7 @@ construct HomePage {
         Header()
     }
 
-    function renderTitle(): String {
+    function renderTitle: String {
         let title: String("nearest")
         return title
     }

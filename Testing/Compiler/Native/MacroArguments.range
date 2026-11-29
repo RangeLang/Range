@@ -25,7 +25,7 @@ macro sized(atLeast: Int): Construct {
 construct Line { let a: Int;  let b: Int;  let c: Int }
 
 // An argument is any expression known at macro time, such as a call.
-function two(): Int { return 2 }
+function two: Int { return 2 }
 
 @sized(width: two() - 1)
 construct Wrap<Element> { let value: Element }
@@ -46,7 +46,7 @@ construct Holder { let tag: Int }
 // the same arguments make one value; one holding only its declaration's
 // defaults is the declaration its bare name names.
 macro measuring(type: @nominal): Construct {
-    #graph { extension #target.name { function measure(of: #type): Int { return of.count } } }
+    #graph { extension #target.name { function measure: Int { let of: #type;  return of.count } } }
 }
 
 macro matching(left: @nominal, right: @nominal): Construct {

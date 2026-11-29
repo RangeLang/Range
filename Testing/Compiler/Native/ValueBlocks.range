@@ -1,13 +1,14 @@
 // A block where a value is expected: its lines are branches tried in order,
 // and it is the value of the first whose condition holds; its last line is
 // a value with no condition.
-enum Phase { case loading, loaded: Int, failed: (reason: String, code: Int) }
+enum Phase { case loading, loaded: Int, failed: { let reason: String;  let code: Int } }
 construct Counter {
     state count: 0
     derived label: { count = 0 -> "none";  count = 1 -> "one";  "many" }
 }
 
-function label(n: Int): String {
+function label: String {
+    let n: Int
     let text: {
         n = 0 -> "zero"
         n < 0 -> "negative"
@@ -17,21 +18,24 @@ function label(n: Int): String {
 }
 
 // A case test binds and narrows inside its branch's value.
-function size(phase: Phase): Int {
+function size: Int {
+    let phase: Phase
     return { phase = .loaded(let items) -> items;  phase = .failed(_, let code) -> code;  0 }
 }
 
 // A branch's value may be a block of its own, and a branch may leave.
-function sign(n: Int): Int {
+function sign: Int {
+    let n: Int
     let s: { n > 0 -> { n > 100 -> 2;  1 };  n < 0 -> return -1;  0 }
     return s
 }
 
-function next(found: Int?): Int {
+function next: Int {
+    let found: Int?
     return { found = .present(let value) -> value + 1;  0 }
 }
 
-function twice(n: Int): Int { return n * 2 }
+function twice: Int { let n: Int;  return n * 2 }
 
 @main {
     print(message: "\(label(n: 0)) \(label(n: -4)) \(label(n: 9))")

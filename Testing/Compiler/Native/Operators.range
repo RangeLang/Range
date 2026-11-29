@@ -5,23 +5,24 @@ construct Vector {
     let x: Int
     let y: Int
 
-    function +(other: Vector): Vector { return Vector(x: x + other.x, y: y + other.y) }
-    function -(other: Vector): Vector { return Vector(x: x - other.x, y: y - other.y) }
-    function *(other: Int): Vector { return Vector(x: x * other, y: y * other) }
-    function -(): Vector { return Vector(x: -x, y: -y) }
-    function <(other: Vector): Bool { return x * x + y * y < other.x * other.x + other.y * other.y }
+    function +: Vector { let other: Vector;  return Vector(x: x + other.x, y: y + other.y) }
+    function -: Vector { let other: Vector;  return Vector(x: x - other.x, y: y - other.y) }
+    function *: Vector { let other: Int;  return Vector(x: x * other, y: y * other) }
+    function -: Vector { return Vector(x: -x, y: -y) }
+    function <: Bool { let other: Vector;  return x * x + y * y < other.x * other.x + other.y * other.y }
 }
 
 enum Level {
     case low, high
 
-    function <(other: Level): Bool {
+    function <: Bool {
+        let other: Level
         switch {
         Level = .low: return other = .high,
         Level = .high: return false
         }
     }
-    function !(): Level {
+    function !: Level {
         switch {
         Level = .low: return .high,
         Level = .high: return .low
@@ -33,7 +34,8 @@ enum Level {
 construct Tally {
     state items: Array<Int>()
 
-    function +(other: Int): Tally {
+    function +: Tally {
+        let other: Int
         state next: Array<Int>()
         for item in items { next.append(value: item) }
         next.append(value: other)
@@ -41,14 +43,15 @@ construct Tally {
     }
 }
 
-function ranked(v: Vector): Int {
+function ranked: Int {
+    let v: Vector
     switch {
     v < Vector(x: 1, y: 1): return 0,
     default: return 1
     }
 }
 
-function width(n: Int<bits: 8, signed: false>): Int<bits: 8, signed: false> { return n * 2 + 1 }
+function width: Int<bits: 8, signed: false> { let n: Int<bits: 8, signed: false>;  return n * 2 + 1 }
 
 @main {
     let a: Vector(x: 1, y: 2)

@@ -46,9 +46,10 @@ typedef struct {
      * its mark, 1 while the result is current, and reads are the locals a write to which clears it. */
     int32_t mark; RangeNode **reads; size_t readCount;
 } NativeSlot;
-typedef struct { size_t at; RangeNode *function, *key, *self; } NativeCall;
+/* shape: the filled lets of the function the call replaces, one bit each in line order. */
+typedef struct { size_t at; RangeNode *function, *key, *self; uint64_t shape; } NativeCall;
 typedef struct { size_t at; uint32_t branch; const char *message; } NativeTrap;
-typedef struct { RangeNode *function, *key, *self; size_t offset; int compiled; } NativeInstance;
+typedef struct { RangeNode *function, *key, *self; uint64_t shape; size_t offset; int compiled; } NativeInstance;
 typedef struct { size_t at; const char *bytes; size_t length; } NativeText;
 /* A temporary that owns references until it is moved into place or its
  * statement ends. */
@@ -2058,13 +2059,13 @@ static RangeNode *nativeSlotCall(Native *native, RangeNode *call, RangeNode *fun
     return NULL;
 }
 
-static NativeInstance *nativeInstance(Native *, RangeNode *, RangeNode *, RangeNode *);
+static NativeInstance *nativeInstance(Native *, RangeNode *, RangeNode *, RangeNode *, uint64_t);
 
-static void nativeCallFunction(Native *native, RangeNode *function, RangeNode *key, RangeNode *self)
+static void nativeCallFunction(Native *native, RangeNode *function, RangeNode *key, RangeNode *self, uint64_t shape)
 {
-    NativeCall site = {.at=nativeEmit(native,armBl(0)),.function=function,.key=key,.self=self};
+    NativeCall site = {.at=nativeEmit(native,armBl(0)),.function=function,.key=key,.self=self,.shape=shape};
     NATIVE_PUSH(native->calls,native->callCount,native->callCapacity,site);
-    nativeInstance(native,function,key,self);
+    nativeInstance(native,function,key,self,shape);
 }
 
 /* x0 = 1 when the values in x0 and x1 (scalars, or aggregates' addresses) are
@@ -2078,7 +2079,7 @@ static void nativeEquals(Native *native, RangeNode *type)
     if (function) {
         // The receiver is an address: a scalar is passed through the stack.
         if (type->scalarBits) { nativeEmit(native,armPush(0)); nativeEmit(native,armAddImm(0,31,0)); }
-        nativeCallFunction(native,function,keyOf(function->owner,type),type);
+        nativeCallFunction(native,function,keyOf(function->owner,type),type,0);
         if (type->scalarBits) nativeEmit(native,armAddImm(31,31,16));
         native->resultTemp = -1;
     } else if (type->scalarBits) {
@@ -2392,12 +2393,16 @@ static void nativeHelperBody(Native *native, size_t index)
     nativeEmit(native,armRet());
 }
 
-static NativeInstance *nativeInstance(Native *native, RangeNode *function, RangeNode *key, RangeNode *self)
+/* One compiled function per function, specialization, receiver and shape:
+ * a call that replaces filled lets runs a variant that takes them as
+ * parameters and skips their lines. */
+static NativeInstance *nativeInstance(Native *native, RangeNode *function, RangeNode *key, RangeNode *self, uint64_t shape)
 {
     for (size_t i = 0; i < native->instanceCount; ++i)
-        if (native->instances[i].function == function && native->instances[i].key == key && native->instances[i].self == self)
+        if (native->instances[i].function == function && native->instances[i].key == key && native->instances[i].self == self
+            && native->instances[i].shape == shape)
             return &native->instances[i];
-    NativeInstance instance = {.function=function,.key=key,.self=self};
+    NativeInstance instance = {.function=function,.key=key,.self=self,.shape=shape};
     NATIVE_PUSH(native->instances,native->instanceCount,native->instanceCapacity,instance);
     return &native->instances[native->instanceCount - 1];
 }
@@ -2417,6 +2422,37 @@ static void nativeBlock(Native *, RangeNode *);
 static void nativeReleaseSlots(Native *, size_t);
 static void nativeEndTemps(Native *, size_t);
 static void nativeReleaseTemps(Native *, size_t);
+
+/* What each argument of a call to `function` fills: an open slot, or a
+ * filled let it replaces; and the call's shape, the replaced lets' bits. */
+static RangeNode **nativeInputs(Native *native, RangeNode *function, RangeNode *call, uint64_t *shape)
+{
+    RangeNode **inputs = rangeArenaAllocate(native->report->arena,(call->itemCount ? call->itemCount : 1) * sizeof(*inputs));
+    callInputs(function,call,inputs);
+    *shape = 0;
+    for (size_t i = 0; i < call->itemCount; ++i)
+        if (inputs[i] && inputs[i]->kind == RangeNodeLet) *shape |= (uint64_t)1 << filledIndex(function,inputs[i]);
+    return inputs;
+}
+
+/* An instance's parameters, in line order: the open slots and the filled
+ * lets its shape replaces. */
+static size_t nativeShapeInputs(Native *native, RangeNode *function, uint64_t shape, RangeNode ***inputs)
+{
+    size_t count = 0;
+    *inputs = rangeArenaAllocate(native->report->arena,(function->itemCount + 64) * sizeof(**inputs));
+    for (size_t i = 0; i < function->itemCount; ++i) (*inputs)[count++] = function->items[i];
+    for (size_t i = 0, k = 0; shape && function->a && i < function->a->itemCount; ++i) {
+        RangeNode *line = function->a->items[i];
+        if (!filledLet(function,line)) continue;
+        if (k++ < 64 && (shape >> (k - 1) & 1)) {
+            size_t at = count++;
+            while (at > 0 && lineBefore(line,(*inputs)[at - 1])) { (*inputs)[at] = (*inputs)[at - 1]; --at; }
+            (*inputs)[at] = line;
+        }
+    }
+    return count;
+}
 
 /* Whether a function takes a closure, and so is compiled only inline. */
 static int nativeInlined(const RangeNode *function)
@@ -2569,8 +2605,11 @@ static RangeNode *nativeInline(Native *native, RangeNode *call, RangeNode *targe
     NativeContext caller = {.owner=native->owner,.self=native->self,.function=native->function,.key=native->key,
                             .selfSlot=native->selfSlot};
     size_t slots = native->slotCount, closures = native->closureCount;
-    for (size_t i = 0; i < call->itemCount && i < target->itemCount; ++i) {
-        RangeNode *parameter = target->items[i], *value = call->items[i]->a;
+    uint64_t shape;
+    RangeNode **inputs = nativeInputs(native,target,call,&shape);
+    for (size_t i = 0; i < call->itemCount; ++i) {
+        RangeNode *parameter = inputs[i], *value = call->items[i]->a;
+        if (!parameter) continue;
         if (parameter->flags & RangeFlagFunction) {
             NativeClosure bound = {.parameter=parameter,.closure=value,.site=call,.context=&caller,.slots=slots,.closures=closures};
             if (value->kind != RangeNodeClosure) {
@@ -2737,9 +2776,11 @@ static RangeNode *nativeCallOf(Native *native, RangeNode *call)
     }
     size_t registers = call->itemCount + (size_t)hasSelf;
     if (registers > 8) { nativeMissing(native,call,"calls with more than 8 arguments are not implemented"); return NULL; }
+    uint64_t shape;
+    RangeNode **inputs = nativeInputs(native,target,call,&shape);
     for (size_t i = 0; i < call->itemCount; ++i) {
         RangeNode *value = call->items[i]->a;
-        if (i < target->itemCount && (target->items[i]->flags & RangeFlagBinding)) {
+        if (inputs[i] && (inputs[i]->flags & RangeFlagBinding)) {
             // `$amount`: the address of the state's cell is the argument.
             int frameSlot = 0;
             if (value->kind != RangeNodeBindingArgument || !nativeAddress(native,value->a,&frameSlot)) return NULL;
@@ -2757,7 +2798,7 @@ static RangeNode *nativeCallOf(Native *native, RangeNode *call)
     if (outputKind == NativeAggregate) result = nativeReserve(native,output->size ? output->size : 1,output->alignment);
     for (size_t i = registers; i-- > 0;) nativeEmit(native,armPop((int)i));
     if (result) nativeFrameAddress(native,8,result);
-    nativeCallFunction(native,target,key,self);
+    nativeCallFunction(native,target,key,self,shape);
     native->resultTemp = -1;
     if (result) { nativeTrackTemp(native,result,output); nativeFrameAddress(native,0,result); }
     return output;
@@ -2775,9 +2816,12 @@ static void nativeMarkCall(Native *native, RangeNode *call, int keep)
     RangeNode *target = facts ? facts->resolvedDeclaration : NULL;
     if (!target || target->kind != RangeNodeFunction) return;
     if (callee->kind == RangeNodeMemberAccess && changesReceiver(native->typer,target,facts->specialization)) nativeMark(native,callee->a,keep);
-    for (size_t i = 0; i < call->itemCount && i < target->itemCount; ++i) {
+    uint64_t shape;
+    RangeNode **inputs = nativeInputs(native,target,call,&shape);
+    for (size_t i = 0; i < call->itemCount; ++i) {
         RangeNode *value = call->items[i]->a;
-        if (value && value->kind == RangeNodeBindingArgument && changesBinding(native->typer,target,facts->specialization,target->items[i]))
+        if (value && value->kind == RangeNodeBindingArgument && inputs[i] && inputs[i]->kind == RangeNodeParameter
+            && changesBinding(native->typer,target,facts->specialization,inputs[i]))
             nativeMark(native,value->a,keep);
     }
 }
@@ -3741,6 +3785,8 @@ static void nativeStatementBody(Native *native, RangeNode *node)
     switch (node->kind) {
     case RangeNodeBlock: nativeBlock(native,node); break;
     case RangeNodeLet: case RangeNodeState: {
+        // A filled let the call replaced holds the argument already; its value is not computed.
+        if (filledLet(native->function,node) && nativeSlotOf(native,node)) break;
         RangeNode *type = found(native->key,node)->type;
         int kind = nativeKind(native,type,node);
         if (kind == NativeNone) break;
@@ -4199,9 +4245,11 @@ static void nativeFunction(Native *native, NativeInstance *instance)
     int base = 0;
     if (native->owner) { native->selfSlot = nativeReserve(native,8,8); nativeStore(native,0,native->selfSlot); base = 1; }
     if (function->kind == RangeNodeFunction) {
-        if (function->itemCount + (size_t)base > 8) nativeMissing(native,function,"functions with more than 8 parameters are not implemented");
-        for (size_t i = 0; i < function->itemCount && i + (size_t)base < 8; ++i) {
-            RangeNode *parameter = function->items[i], *type = found(native->key,parameter)->type;
+        RangeNode **inputs;
+        size_t count = nativeShapeInputs(native,function,instance->shape,&inputs);
+        if (count + (size_t)base > 8) nativeMissing(native,function,"functions with more than 8 parameters are not implemented");
+        for (size_t i = 0; i < count && i + (size_t)base < 8; ++i) {
+            RangeNode *parameter = inputs[i], *type = found(native->key,parameter)->type;
             int kind = nativeKind(native,type,parameter);
             if (kind == NativeNone) continue;
             int reg = (int)i + base;
@@ -4287,7 +4335,7 @@ static void nativeMethods(Native *native, RangeNode *construct)
         // A type's function '=' is compiled only when the type is compared.
         if (function->kind == RangeNodeFunction && !(function->flags & (RangeFlagBuiltin | RangeFlagExtern))
             && !same(function->name,"=") && !genericTemplate(function) && !nativeInlined(function))
-            nativeInstance(native,function,NULL,self);
+            nativeInstance(native,function,NULL,self,0);
     }
 }
 
@@ -4305,7 +4353,7 @@ int emitNative(SourceReport *report, Typer *typer, const char *path, int asWritt
     for (size_t u = 0; u < report->count; ++u) for (size_t i = 0; i < report->units[u]->itemCount; ++i)
         if (report->units[u]->items[i]->kind == RangeNodeMain && appliesBuiltin(report->units[u]->items[i],"main")) { entry = report->units[u]->items[i]; ++entries; }
     if (entries > 1) { sourceDiagnostic(report,entry,0,"entry","@main is applied to %zu blocks; a program has one",entries); return 0; }
-    if (entry) nativeInstance(&native,entry,NULL,NULL);
+    if (entry) nativeInstance(&native,entry,NULL,NULL,0);
     // Compiled as written, or without an entry block, every function is
     // compiled, reached or not; otherwise only what the entry block reaches.
     if (asWritten || !entry) {
@@ -4313,7 +4361,7 @@ int emitNative(SourceReport *report, Typer *typer, const char *path, int asWritt
             RangeNode *item = report->units[u]->items[i];
             if (item->kind == RangeNodeFunction && !(item->flags & (RangeFlagBuiltin | RangeFlagExtern)) && !genericTemplate(item)
                 && !nativeInlined(item))
-                nativeInstance(&native,item,NULL,NULL);
+                nativeInstance(&native,item,NULL,NULL,0);
         }
         // Generic functions: one compiled function per specialization. A
         // generic method's is compiled for its receiver's specialization; one a
@@ -4322,7 +4370,7 @@ int emitNative(SourceReport *report, Typer *typer, const char *path, int asWritt
             RangeNode *key = typer->instances->items[i], *context = key->outer;
             if (nativeGraphValues(&native,key) || (context && nativeGraphValues(&native,context))
                 || nativeInlined(key->resolvedDeclaration) || abstractType(key)) continue;
-            nativeInstance(&native,key->resolvedDeclaration,key,context);
+            nativeInstance(&native,key->resolvedDeclaration,key,context,0);
         }
         for (size_t u = 0; u < report->count; ++u) for (size_t i = 0; i < report->units[u]->itemCount; ++i)
             if (report->units[u]->items[i]->kind == RangeNodeConstruct || report->units[u]->items[i]->kind == RangeNodeEnum)
@@ -4343,7 +4391,7 @@ int emitNative(SourceReport *report, Typer *typer, const char *path, int asWritt
         rangePatch(&native.machine,native.helperCalls[i].at,armBl((int32_t)(((int64_t)helper->offset - (int64_t)native.helperCalls[i].at) / 4)));
     }
     for (size_t i = 0; i < native.callCount; ++i) {
-        NativeInstance *instance = nativeInstance(&native,native.calls[i].function,native.calls[i].key,native.calls[i].self);
+        NativeInstance *instance = nativeInstance(&native,native.calls[i].function,native.calls[i].key,native.calls[i].self,native.calls[i].shape);
         if (!instance->compiled) continue; /* reported where it was compiled */
         rangePatch(&native.machine,native.calls[i].at,armBl((int32_t)(((int64_t)instance->offset - (int64_t)native.calls[i].at) / 4)));
     }

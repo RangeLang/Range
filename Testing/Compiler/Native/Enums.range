@@ -11,7 +11,8 @@ construct Heading {
     let fallback: Direction
 }
 
-function turn(d: Direction): Direction {
+function turn: Direction {
+    let d: Direction
     switch { d = .north: return .east, default: {} }
     switch { d = Direction.east: return .south, default: {} }
     switch { .south = d: return Direction.west, default: {} }

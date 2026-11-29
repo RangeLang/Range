@@ -98,7 +98,7 @@ for mode in ordinary sanitized; do
         "$work_root/$mode-power-program" || status=$?
         [[ "$status" == 42 ]] || fail "$mode a second word literal exited $status"
     fi
-    printf 'function f(): Power { return idle }\n{ return 0 }\n' > "$work_root/idle.range"
+    printf 'function f: Power { return idle }\n{ return 0 }\n' > "$work_root/idle.range"
     status=0
     "$work_root/$mode-power" -o "$work_root/$mode-idle" "${power_core[@]}" "$work_root/idle.range" > "$work_root/out" 2> "$work_root/error" || status=$?
     [[ "$status" == 65 ]] || fail "$mode a word naming no case compiled"
