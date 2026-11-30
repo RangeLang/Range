@@ -107,7 +107,7 @@ send({
             "version": 1,
             "text": (
                 "construct Draft {}\n"
-                "construct use: Draft { Draft() }\n"
+                "construct use { return Draft() }\n"
             ),
         }
     },

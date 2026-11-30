@@ -13,21 +13,18 @@ construct RequiredUser {
     let original: User()
     let user: original
     let required: RequiredUser(user: user)
-    switch { required.user.score != 42: return 1, default: {} }
+    required.user.score != 42 -> return 1
     state number: Int(42)
     let snapshot: number
     number: 9
-    switch { snapshot != 42: return 2, default: {} }
+    snapshot != 42 -> return 2
     let User: Int(42)
     let selected: User
-    switch { selected != 42: return 3, default: {} }
-    switch {
-        true: {
-            let number: Int(7)
-            let nested: number
-            switch { nested != 7: return 4, default: {} }
-        },
-        default: {}
+    selected != 42 -> return 3
+    true -> {
+        let number: Int(7)
+        let nested: number
+        nested != 7 -> return 4
     }
     return snapshot
 }

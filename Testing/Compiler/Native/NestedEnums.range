@@ -13,12 +13,10 @@ construct Light {
     state color: Color.red
     let shade: Color.Shade
 
-    construct next: Color {
-        switch {
-        color = .red: return .green,
-        color = .green: return Color.amber,
-        color = .amber: return .red
-        }
+    construct next {
+        color = .red -> return .green
+        color = .green -> return Color.amber
+        return .red
     }
 
     construct advance {
@@ -30,31 +28,29 @@ construct Holder {
     let inner: Light.Color
 }
 
-construct name: Int {
+construct name {
     let c: Light.Color
-    switch {
-    c = .red: return 1,
-    c = .amber: return 2,
-    c = .green: return 3
-    }
+    c = .red -> return 1
+    c = .amber -> return 2
+    return 3
 }
 
-construct bright: Bool {
+construct bright {
     let s: Light.Color.Shade
     return s = .bright
 }
 
-construct lights: Int {
+construct lights {
     state light: Light(shade: .bright)
     light.advance()
-    switch { name(c: light.color) != 3: return 1, default: {} }
+    name(c: light.color) != 3 -> return 1
     light.advance()
-    switch { light.color != Light.Color.amber: return 2, default: {} }
+    light.color != Light.Color.amber -> return 2
     let h: Holder(inner: .green)
-    switch { name(c: h.inner) != 3: return 3, default: {} }
-    switch { !bright(s: light.shade): return 4, default: {} }
+    name(c: h.inner) != 3 -> return 3
+    !bright(s: light.shade) -> return 4
     let c: Light.Color.amber
-    switch { name(c: c) != 2: return 5, default: {} }
+    name(c: c) != 2 -> return 5
     return 42
 }
 
@@ -79,22 +75,19 @@ enum Statement {
     case block: Array<Statement>
 }
 
-construct evaluate: Int {
+construct evaluate {
     let e: Expr
-    switch {
-    e = .number(let n): return n,
-    e = .add(let pair): return evaluate(e: pair.left) + evaluate(e: pair.right),
-    e = .negate(let inner): return -evaluate(e: inner),
-    e = .scaled(by: .double, let inner): return 2 * evaluate(e: inner),
-    e = .scaled(by: .triple, let inner): return 3 * evaluate(e: inner)
-    }
+    e = .number(let n) -> return n
+    e = .add(let pair) -> return evaluate(e: pair.left) + evaluate(e: pair.right)
+    e = .negate(let inner) -> return -evaluate(e: inner)
+    e = .scaled(by: .double, let inner) -> return 2 * evaluate(e: inner)
+    e = .scaled(by: .triple, let inner) -> return 3 * evaluate(e: inner)
 }
 
-construct run: Int {
+construct run {
     let s: Statement
-    switch {
-    s = .print(let e): return evaluate(e: e),
-    s = .block(let statements): {
+    s = .print(let e) -> return evaluate(e: e)
+    s = .block(let statements) -> {
         state total: 0
         state i: 0
         while i < statements.count {
@@ -103,29 +96,28 @@ construct run: Int {
         }
         return total
     }
-    }
 }
 
-construct expressions: Int {
+construct expressions {
     let one: Expr.number(1)
     let sum: Expr.add(Pair(left: one, right: .negate(.number(5))))
-    switch { evaluate(e: sum) != -4: return 1, default: {} }
+    evaluate(e: sum) != -4 -> return 1
     let f: Expr.Factor.triple
     let scaled: Expr.scaled(by: f, of: sum)
-    switch { evaluate(e: scaled) != -12: return 2, default: {} }
-    switch { evaluate(e: .scaled(by: Expr.Factor.double, of: .number(21))) != 42: return 3, default: {} }
+    evaluate(e: scaled) != -12 -> return 2
+    evaluate(e: .scaled(by: Expr.Factor.double, of: .number(21))) != 42 -> return 3
     state body: Array<Statement>()
     body.append(value: .print(scaled))
     body.append(value: .print(.number(50)))
     state inner: Array<Statement>()
     inner.append(value: .print(one))
     body.append(value: .block(inner))
-    switch { run(s: .block(body)) != 39: return 4, default: {} }
+    run(s: .block(body)) != 39 -> return 4
     return 42
 }
 
 @main {
-    switch { lights() != 42: return 1, default: {} }
-    switch { expressions() != 42: return 2, default: {} }
+    lights() != 42 -> return 1
+    expressions() != 42 -> return 2
     return 42
 }

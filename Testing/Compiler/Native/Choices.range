@@ -1,0 +1,55 @@
+// Choosing one of several: branches that leave, several alternatives per
+// branch, guards, and a value chosen by a block and assigned once.
+enum Direction {
+    case north, east, south, west
+}
+
+construct horizontal {
+    let d: Direction
+    d = .east | d = .west -> return true
+    return false
+}
+
+construct score {
+    let d: Direction
+    state total: 0
+    total: { d = .north -> 1;  d = .east -> 2;  10 }
+    return total
+}
+
+construct classify {
+    let n: Int
+    n = 0 -> return 100
+    n = 1 | n = 2 | n = 3 -> return 200
+    n < 0 -> return 300
+    n > 1000 -> return n
+    return 400
+}
+
+construct flip {
+    let b: Bool
+    b -> return 1;  return 0
+}
+
+construct both {
+    let a: Bool
+    let b: Bool
+    state result: 0
+    result: { a & b -> 2;  1 }
+    return result
+}
+
+@main {
+    !horizontal(d: .east) -> return 1
+    horizontal(d: .south) -> return 2
+    score(d: .east) != 2 -> return 3
+    score(d: .west) != 10 -> return 4
+    classify(n: 0) != 100 -> return 5
+    classify(n: 2) != 200 -> return 6
+    classify(n: -5) != 300 -> return 7
+    classify(n: 5000) != 5000 -> return 8
+    classify(n: 50) != 400 -> return 9
+    flip(b: true) != 1 | flip(b: 1 > 2) != 0 -> return 10
+    both(a: true, b: !false) != 2 | both(a: true, b: false) != 1 -> return 11
+    return 42
+}

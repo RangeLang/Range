@@ -2,41 +2,44 @@
 // Array<@fruit>, checked after each against an Array<Int> that holds each
 // element as type * 1000 + grams.
 macro fruit(): Construct {
-    #graph { extension #target.name { construct weight: Int { return grams } } }
+    #graph { extension #target.name { construct weight { return grams } } }
 }
 @fruit construct Apple { let grams: Int }
 @fruit construct Banana { let grams: Int;  let peel: Array<Int> }
 @fruit construct Cherry { let grams: Int }
 
-construct code: Int {
+construct code {
     let fruit: @fruit
-    switch {
-        fruit = Apple: return 1000 + fruit.grams,
-        fruit = Banana: return 2000 + fruit.grams + fruit.peel.count - 1,
-        default: return 3000 + fruit.weight()
-    }
+    fruit = Apple -> return 1000 + fruit.grams
+    fruit = Banana -> return 2000 + fruit.grams + fruit.peel.count - 1
+    return 3000 + fruit.weight()
 }
 
-construct made: @fruit {
+// Its returns give one type, so the @fruit it gives is held first.
+construct made {
     let kind: Int
     let grams: Int
-    switch {
-        kind = 1: return Apple(grams: grams),
-        kind = 2: {
-            state peel: Array<Int>()
-            peel.append(value: grams)
-            return Banana(grams: grams, peel: peel)
-        },
-        default: return Cherry(grams: grams)
+    state made: Array<@fruit>()
+    kind = 1 -> {
+        made.append(value: Apple(grams: grams))
+        return made.read(at: 0)
     }
+    kind = 2 -> {
+        state peel: Array<Int>()
+        peel.append(value: grams)
+        made.append(value: Banana(grams: grams, peel: peel))
+        return made.read(at: 0)
+    }
+    made.append(value: Cherry(grams: grams))
+    return made.read(at: 0)
 }
 
-construct same: Bool {
+construct same {
     let fruits: Array<@fruit>
     let model: Array<Int>
-    switch { fruits.count != model.count: return false, default: {} }
+    fruits.count != model.count -> return false
     for i in 0..<model.count {
-        switch { code(fruit: fruits.read(at: i)) != model.read(at: i): return false, default: {} }
+        code(fruit: fruits.read(at: i)) != model.read(at: i) -> return false
     }
     return true
 }
@@ -52,28 +55,28 @@ construct same: Bool {
         let choice: seed / 65536 % 10
         let kind: seed / 1024 % 3 + 1
         let grams: seed / 16 % 100
-        switch {
-            choice < 4 | model.count = 0: {
-                fruits.append(value: made(kind: kind, grams: grams))
-                model.append(value: kind * 1000 + grams)
-            },
-            choice < 7: {
-                let at: seed / 8 % model.count
-                fruits.write(at: at, value: made(kind: kind, grams: grams))
-                model.write(at: at, value: kind * 1000 + grams)
-            },
-            choice < 9: {
-                let at: seed / 8 % model.count
-                fruits.remove(at: at)
-                model.remove(at: at)
-            },
-            default: {
-                saved: fruits
-                savedModel: model
-            }
+        // One of four steps: chosen once, before any of them changes the model.
+        let action: { choice < 4 | model.count = 0 -> 1;  choice < 7 -> 2;  choice < 9 -> 3;  4 }
+        action = 1 -> {
+            fruits.append(value: made(kind: kind, grams: grams))
+            model.append(value: kind * 1000 + grams)
         }
-        switch { !same(fruits: fruits, model: model): return step % 200 + 1, default: {} }
-        switch { !same(fruits: saved, model: savedModel): return 250, default: {} }
+        action = 2 -> {
+            let at: seed / 8 % model.count
+            fruits.write(at: at, value: made(kind: kind, grams: grams))
+            model.write(at: at, value: kind * 1000 + grams)
+        }
+        action = 3 -> {
+            let at: seed / 8 % model.count
+            fruits.remove(at: at)
+            model.remove(at: at)
+        }
+        action = 4 -> {
+            saved: fruits
+            savedModel: model
+        }
+        !same(fruits: fruits, model: model) -> return step % 200 + 1
+        !same(fruits: saved, model: savedModel) -> return 250
     }
     print(message: "count \(model.count)")
     return 42

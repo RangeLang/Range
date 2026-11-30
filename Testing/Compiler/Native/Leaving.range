@@ -2,19 +2,19 @@
 // call that never returns) narrows the statements after it in its block:
 // they run only when its condition failed.
 macro fruit(): Construct {
-    #graph { extension #target.name { construct weight: Int { return grams } } }
+    #graph { extension #target.name { construct weight { return grams } } }
 }
 @fruit construct Apple { let grams: Int;  let color: String }
 @fruit construct Banana { let grams: Int;  let length: Int }
 construct Box { let size: Int? }
 
-construct lookup: Int? {
+construct lookup {
     let name: String
-    name = "x" -> return .present(33)
+    name = "x" -> return Int?.present(33)
     return .absent
 }
 
-construct apples: Int {
+construct apples {
     let fruits: Array<@fruit>
     state colors: 0
     for fruit in fruits {
@@ -24,20 +24,20 @@ construct apples: Int {
     return colors
 }
 
-construct both: Int {
+construct both {
     let a: Int?
     let b: Int?
     a = .absent | b = .absent -> return 0
     return a + b
 }
 
-construct measure: Int {
+construct measure {
     let box: Box
     box.size = .absent -> return -1
     return box.size * 2
 }
 
-construct first: Int {
+construct first {
     let xs: Array<Int>
     let limit: Int
     state found: 0
@@ -50,7 +50,7 @@ construct first: Int {
     return found
 }
 
-construct demand: Int {
+construct demand {
     let o: Int?
     o = .absent -> diagnostic(message: "missing")
     return o + 1

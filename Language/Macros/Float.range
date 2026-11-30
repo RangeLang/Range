@@ -3,13 +3,8 @@ macro float(): Construct {
   // The law runs per specialization, so bits is the specialized one here.
   let stored: #target.members.first(where: { member in member.name = "value" })
   let bits: #target.generics.first(where: { generic in generic.name = "bits" })
-  switch {
-      stored = .present & bits = .present & bits.value != 32 & bits.value != 64:
-          diagnostic(message: "Float bits must be 32 or 64"),
-
-      stored = .present & bits = .present: {},
-      default: diagnostic(message: "Construct must specify value and bits")
-  }
+  stored = .absent | bits = .absent -> diagnostic(message: "Construct must specify value and bits")
+  bits.value != 32 & bits.value != 64 -> diagnostic(message: "Float bits must be 32 or 64")
 
   // Layout: a construct applying this macro is a scalar, exactly `bits` wide,
   // as each specialization holds that generic. C finds this macro as the one

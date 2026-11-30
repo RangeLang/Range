@@ -3,10 +3,7 @@
 @literal(pattern: "\".*\"")
 macro string(): Construct {
   let value: #target.members.first(where: { member in member.name = "value" })
-  switch {
-    value = .absent: diagnostic(message: "Construct must specify value"),
-    value = .present: {}
-  }
+  value = .absent -> diagnostic(message: "Construct must specify value")
 
   // Layout: a construct applying this macro holds UTF-8 bytes in C, as an
   // address, a byte count, and the reference-counted block that owns them

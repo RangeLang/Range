@@ -1,4 +1,4 @@
-construct filled: Array<Int> {
+construct filled {
     let n: Int
     state xs: Array<Int>()
     state i: 0
@@ -9,7 +9,7 @@ construct filled: Array<Int> {
     return xs
 }
 
-construct sum: Int {
+construct sum {
     let xs: Array<Int>
     state total: 0
     state i: 0
@@ -20,7 +20,7 @@ construct sum: Int {
     return total
 }
 
-construct grid: Array<Array<Int>> {
+construct grid {
     let rows: Int
     state g: Array<Array<Int>>()
     state r: 0
@@ -48,6 +48,6 @@ construct grid: Array<Array<Int>> {
         checksum: checksum + sum(xs: a) + sum(xs: filled(n: 3)) + g.count + grid(rows: 3).count
         round: round + 1
     }
-    switch { checksum != 200 * (1226 + 3 + 6 + 3): return 1, default: {} }
+    checksum != 200 * (1226 + 3 + 6 + 3) -> return 1
     return 42
 }

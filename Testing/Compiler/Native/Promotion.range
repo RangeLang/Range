@@ -7,58 +7,58 @@ construct Person {
     state manager: Int?.absent
     state mentor: Int?
 }
-construct find: Int? {
+construct find {
     let xs: Array<Int>
     let wanted: Int
-    for x in xs { switch { x = wanted: return x, default: {} } }
+    for x in xs { x = wanted -> return x }
     return .absent
 }
-construct small: Int<bits: 8>? {
+construct small {
     let n: Int
-    switch { n > 100: return .absent, default: {} }
+    n > 100 -> return .absent
     return 5
 }
-construct heading: Direction? {
+construct heading {
     let up: Bool
-    switch { up: return .north, default: {} }
+    up -> return Direction.north
     return .absent
 }
-construct describe: Int {
+construct describe {
     let maybe: Int?
-    let value: switch { maybe = .present(let value): value, maybe = .absent: { return -1 } }
+    let value: { maybe = .present(let value) -> value;  -> return -1 }
     return value
 }
 @main {
     state xs: Array<Int>()
     xs.append(value: 3); xs.append(value: 9)
-    switch { describe(maybe: find(xs: xs, wanted: 9)) != 9: return 1, default: {} }
-    switch { describe(maybe: find(xs: xs, wanted: 4)) != -1: return 2, default: {} }
-    switch { describe(maybe: 12) != 12: return 3, default: {} }
+    describe(maybe: find(xs: xs, wanted: 9)) != 9 -> return 1
+    describe(maybe: find(xs: xs, wanted: 4)) != -1 -> return 2
+    describe(maybe: 12) != 12 -> return 3
     let x: Int?.present(5)
-    switch { x != 5 | x = 6 | x = .absent: return 4, default: {} }
+    x != 5 | x = 6 | x = .absent -> return 4
     state y: Int?.absent
     y: 7
-    switch { describe(maybe: y) != 7: return 5, default: {} }
+    describe(maybe: y) != 7 -> return 5
     state p: Person(age: 30, manager: 2)
-    switch { p.manager != 2: return 6, default: {} }
+    p.manager != 2 -> return 6
     p.manager: .absent
-    switch { p.manager != .absent: return 7, default: {} }
-    let s: switch { small(n: 1) = .present(let s): s, default: { return 8 } }
-    switch { s != 5: return 9, default: {} }
-    switch { heading(up: true) != .north | heading(up: false) != .absent: return 10, default: {} }
+    p.manager != .absent -> return 7
+    let s: { small(n: 1) = .present(let s) -> s;  -> return 8 }
+    s != 5 -> return 9
+    heading(up: true) != .north | heading(up: false) != .absent -> return 10
     state names: Array<String?>()
     names.append(value: "Ada")
     names.append(value: .absent)
     state count: 0
     for name in names { name = .present -> { count: count + 1 } }
-    switch { count != 1: return 11, default: {} }
+    count != 1 -> return 11
     // A binding of T? with no value starts absent, locals and members alike.
     state z: Int?
-    switch { z != .absent: return 12, default: {} }
+    z != .absent -> return 12
     z: 4
-    switch { z != 4: return 13, default: {} }
-    switch { p.mentor != .absent: return 14, default: {} }
+    z != 4 -> return 13
+    p.mentor != .absent -> return 14
     let q: Person(age: 1, mentor: 9)
-    switch { q.mentor != 9: return 15, default: {} }
+    q.mentor != 9 -> return 15
     return 42
 }

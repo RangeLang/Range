@@ -63,7 +63,7 @@ int main(void)
         "macro collection(): Construct { "
         "#graph { extension #target.name { "
         "state count: 0; state capacity: 0; state elements: Element; "
-        "construct isEmpty: Truth { return count = 0 } } } }; "
+        "construct isEmpty { return count = 0 } } } }; "
         "@collection construct Array<Element> {}; "
         "extension Array { let written: capacity }");
     RangeNode *array = declaration(c.unit,"Array");

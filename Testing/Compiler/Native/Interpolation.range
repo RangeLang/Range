@@ -9,13 +9,13 @@ construct Cart {
     state name: "cart"
     state count: 0
     derived label: "\(name) holds \(count)"
-    construct rename: String {
+    construct rename {
         name: name + "!"
         return name
     }
 }
 
-construct describe: String {
+construct describe {
     let n: Int
     let ratio: Float
     let on: Bool
@@ -24,17 +24,17 @@ construct describe: String {
     return "n \(n) ratio \(ratio) on \(on) light \(light) who \(who)."
 }
 
-construct only: String {
+construct only {
     let n: Int
     return "\(n)"
 }
 
-construct echo: String {
+construct echo {
     let text: String
     return "\(text)"
 }
 
-construct narrow: String {
+construct narrow {
     let small: Int<bits: 8>
     let byte: Int<bits: 8, signed: false>
     let half: Float<bits: 32>
@@ -79,9 +79,6 @@ construct narrow: String {
         all: all + line + ";"
     }
     print(message: all)
-    switch {
-        "line \(n - 9)" = lines.read(at: 1): print(message: "same"),
-        default: print(message: "different")
-    }
+    print(message: { "line \(n - 9)" = lines.read(at: 1) -> "same";  "different" })
     return all.count * 2
 }

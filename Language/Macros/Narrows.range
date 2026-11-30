@@ -2,7 +2,7 @@
 // one argument returning Bool, where Kept is one of its function's own type
 // parameters, as in
 //
-//   construct filter<Kept>: Array<Kept> { @narrows(to: Kept) let where: (Element) -> Bool }
+//   construct filter<Kept> { @narrows(to: Kept) let where: (Element) -> Bool;  … }
 //
 // At each call, Kept is what a true result of the closure written there
 // narrows the closure's parameter to: an Apple for `{ fruit in fruit = Apple }`,
@@ -12,8 +12,8 @@
 // closure written there, such as a parameter passed on.
 //
 // Inside the function, a call of the parameter in a condition, as in
-// `switch { where(element): … }`, narrows its argument, a stable value, to
-// Kept for the rest of the `&` chain and the arm, as a type test does, so
+// `where(element) -> …`, narrows its argument, a stable value, to
+// Kept for the rest of the `&` chain and the action, as a type test does, so
 // the body is checked once against Kept. At run nothing changes: the
 // argument is read as Kept holds it, the Apple out of its @fruit, the
 // String out of its present String?.

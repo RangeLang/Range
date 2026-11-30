@@ -2,25 +2,23 @@
 // `:` below sits next to an `=` comparison, which needs no parentheses.
 enum Shade { case light, dark: { let level: Int } }
 construct Box { let size: Int }
-construct flagged: Int {
+construct flagged {
     let flag: Bool
-    switch { flag: return 1, default: {} }
+    flag -> return 1
     return 0
 }
-construct same: Bool { let a: Int;  let b: Int;  return a = b }
-construct width: Bool { let n: Int<bits: 8>;  return n = 8 }
-construct bucket: Int {
+construct same { let a: Int;  let b: Int;  return a = b }
+construct width { let n: Int<bits: 8>;  return n = 8 }
+construct bucket {
     let n: Int
-    switch {
-    n = 0: return 0,
-    n = 1: return 1,
-    n % 2 = 0: return 2,
-    default: return 3
-    }
+    n = 0 -> return 0
+    n = 1 -> return 1
+    n % 2 = 0 -> return 2
+    return 3
 }
-construct level: Int {
+construct level {
     let s: Shade
-    let l: switch { s = .dark(let l): l, default: { return -1 } }
+    let l: { s = .dark(let l) -> l;  -> return -1 }
     return l
 }
 @main {
@@ -29,44 +27,44 @@ construct level: Int {
     // Assignment and construction take a comparison as their value.
     state x: false
     x: a = b
-    switch { !x: return 1, default: {} }
+    !x -> return 1
     x: a = b + 1
-    switch { x: return 2, default: {} }
+    x -> return 2
     let direct: a = b
     let typed: (a = b)
     state held: a + 1 = b
-    switch { !direct | !typed | held: return 3, default: {} }
+    !direct | !typed | held -> return 3
     let member: Box(size: 4)
     let measured: member.size = 4
-    switch { !measured: return 4, default: {} }
+    !measured -> return 4
     // A named argument whose value is a comparison.
-    switch { flagged(flag: a = b) != 1 | flagged(flag: a != b) != 0: return 5, default: {} }
-    switch { !same(a: a, b: 3) | same(a: 1, b: 2): return 6, default: {} }
+    flagged(flag: a = b) != 1 | flagged(flag: a != b) != 0 -> return 5
+    !same(a: a, b: 3) | same(a: 1, b: 2) -> return 6
     // Generic `<bits: 8>` and return types `): T` beside `=`.
     let small: Int<bits: 8>(8)
-    switch { !width(n: small) | small = 9: return 7, default: {} }
+    !width(n: small) | small = 9 -> return 7
     // Precedence: arithmetic binds tighter, `&` and `|` looser.
-    switch { !((a + 1 = b * 2 - 2)): return 8, default: {} }
-    switch { !(a = 3 & b = 3) | (a = 4 | b = 4): return 9, default: {} }
-    switch { a < b = true: return 10, default: {} }
-    // Case tests, payload bindings, and arm bodies next to `=`.
+    !((a + 1 = b * 2 - 2)) -> return 8
+    !(a = 3 & b = 3) | (a = 4 | b = 4) -> return 9
+    a < b = true -> return 10
+    // Case tests, payload bindings, and branch actions next to `=`.
     let maybe: Int?.present(3)
-    switch { maybe = .present(let m): switch { !((m = a)): return 11, default: {} }, maybe = .absent: return 12 }
-    switch { maybe = .present(let m): x: m = 3, default: return 13 }
-    switch { !x: return 14, default: {} }
-    switch { level(s: .dark(level: 2)) != 2 | level(s: .light) != -1: return 15, default: {} }
-    switch { bucket(n: 0) != 0 | bucket(n: 1) != 1 | bucket(n: 4) != 2 | bucket(n: 5) != 3: return 16, default: {} }
+    maybe = .present(let m) & !((m = a)) -> return 11
+    x: { maybe = .present(let m) -> m = 3;  -> return 13 }
+    !x -> return 14
+    level(s: .dark(level: 2)) != 2 | level(s: .light) != -1 -> return 15
+    bucket(n: 0) != 0 | bucket(n: 1) != 1 | bucket(n: 4) != 2 | bucket(n: 5) != 3 -> return 16
     // Optional promotion, enums with payloads, and strings.
-    switch { maybe = .absent | !(maybe = 3): return 17, default: {} }
-    switch { !(Shade.dark(level: 1) = .dark(level: 1)) | Shade.light = .dark(level: 0): return 18, default: {} }
+    maybe = .absent | !(maybe = 3) -> return 17
+    !(Shade.dark(level: 1) = .dark(level: 1)) | Shade.light = .dark(level: 0) -> return 18
     let word: String("hi")
-    switch { !(word = "hi") | word = "ho": return 19, default: {} }
+    !(word = "hi") | word = "ho" -> return 19
     // while conditions and for-in filters.
     state i: 0
     while !(i = 3) { i: i + 1 }
-    switch { i != 3: return 20, default: {} }
+    i != 3 -> return 20
     state evens: 0
     for n in 0..<6 { n % 2 = 0 -> { evens: evens + 1 } }
-    switch { evens != 3: return 21, default: {} }
+    evens != 3 -> return 21
     return 42
 }

@@ -6,98 +6,92 @@ enum Slot {
     case none
 }
 
-// A test of each case: no default.
-construct bare: Int {
+// A test of one case; the other is what is left.
+construct bare {
     let b: Bool
-    switch { b = true: return 1, b = false: return 2 }
+    b = true -> return 1;  return 2
 }
 
-construct dotted: Int {
+construct dotted {
     let b: Bool
-    switch { b = .true: return 1, b = .false: return 2 }
+    b = .true -> return 1;  return 2
 }
 
-construct mixed: Int {
+construct mixed {
     let b: Bool
-    switch { b = true: return 1, b = Bool.false: return 2 }
+    b = true -> return 1;  return 2
 }
 
 // Inside a form, a literal tests the payload as a case does.
-construct held: Int {
+construct held {
     let o: Bool?
-    switch {
-        o = .present(true): return 1,
-        o = .present(false): return 2,
-        o = .absent: return 3
-    }
+    o = .present(true) -> return 1
+    o = .present(false) -> return 2
+    return 3
 }
 
-construct heldDotted: Int {
+construct heldDotted {
     let o: Bool?
-    switch {
-        o = .present(.true): return 1,
-        o = .present(false): return 2,
-        o = Bool?.absent: return 3
-    }
+    o = .present(.true) -> return 1
+    o = .present(false) -> return 2
+    return 3
 }
 
 // Beside `_` it is a test; every case of the payload is covered.
-construct slotted: Int {
+construct slotted {
     let s: Slot
-    switch {
-        s = .pair(true, _): return 1,
-        s = .pair(false, let n): return n,
-        s = .flag(true): return 3,
-        s = .flag(.false): return 4,
-        s = .none: return 5
-    }
+    s = .pair(true, _) -> return 1
+    s = .pair(false, let n) -> return n
+    s = .flag(true) -> return 3
+    s = .flag(.false) -> return 4
+    return 5
 }
 
 // Beside a value it is a value: the form is compared, as with `.true`.
-construct compared: Bool { let s: Slot;  return s = .pair(true, 1) }
-construct comparedDotted: Bool { let s: Slot;  return s = .pair(.true, 1) }
+construct compared { let s: Slot;  return s = .pair(true, 1) }
+construct comparedDotted { let s: Slot;  return s = .pair(.true, 1) }
 
 // As a value it is what `.true` is, where a context names the enum or none does.
-construct yes: Bool { return true }
-construct no: Bool { return .false }
-construct given: Bool { let b: Bool;  return b }
-construct not: Bool { let b: Bool;  return b != true }
-construct flipped: Bool { let b: Bool;  return true = b }
-construct promoted: Bool { let o: Bool?;  return o = true }
-construct nested: Int {
+construct yes { return true }
+construct no { return Bool.false }
+construct given { let b: Bool;  return b }
+construct not { let b: Bool;  return b != true }
+construct flipped { let b: Bool;  return true = b }
+construct promoted { let o: Bool?;  return o = true }
+construct nested {
     let s: Slot
-    return switch { s = .flag(let b) & b = true: 1, default: 0 }
+    return { s = .flag(let b) & b = true -> 1;  0 }
 }
 
 // The name is never read: it stays the literal.
-construct shadowed: Bool { let true: Int;  return true }
+construct shadowed { let true: Int;  return true }
 
 // A value generic holds it, in either spelling, as one specialization.
 construct Tagged<let on: true> {
     let weight: Int
-    construct isOn: Bool { return on }
+    construct isOn { return on }
 }
-construct weighed: Int { let t: Tagged<on: .false>;  return t.weight }
+construct weighed { let t: Tagged<on: .false>;  return t.weight }
 
 // A type parameter whose constraint selects the literal: each use types it.
-construct truth<T: @boolean>: T { return true }
-construct isTrue<T: @boolean>: Bool { let value: T;  return value = true }
-construct heldTrue<T: @boolean>: Bool {
+construct truth<T: @boolean> { return true }
+construct isTrue<T: @boolean> { let value: T;  return value = true }
+construct heldTrue<T: @boolean> {
     let value: T?
-    return switch { value = .present(true): true, default: false }
+    return { value = .present(true) -> true;  false }
 }
 
 // Macro time reads the same case, and a splice writes it back.
 macro decided(): Construct {
     let on: true
     let off: !on
-    switch { on = true: {}, on = false: diagnostic(message: "true is case true") }
-    switch { off = .false: {}, default: diagnostic(message: "false is case false") }
+    on = false -> diagnostic(message: "true is case true")
+    off != .false -> diagnostic(message: "false is case false")
     #graph {
         extension #target.name {
-            construct on: Bool { return #on }
-            construct off: Bool { state value: #off; return value }
-            construct tested: Int { let b: Bool;  switch { b = true: return 7, b = false: return 8 } }
+            construct on { return #on }
+            construct off { state value: #off; return value }
+            construct tested { let b: Bool;  b = true -> return 7;  return 8 }
         }
     }
 }
@@ -106,35 +100,35 @@ macro decided(): Construct {
 @main {
     let c: true
     state s: false
-    switch { bare(b: true) != 1 | bare(b: .false) != 2 | dotted(b: .true) != 1 | dotted(b: false) != 2: return 1, default: {} }
-    switch { mixed(b: c) != 1 | mixed(b: s) != 2: return 2, default: {} }
-    switch { held(o: true) != 1 | held(o: .present(false)) != 2 | held(o: .absent) != 3: return 3, default: {} }
-    switch { heldDotted(o: .present(.true)) != 1 | heldDotted(o: false) != 2 | heldDotted(o: Bool?.absent) != 3: return 4, default: {} }
-    switch { slotted(s: Slot.pair(true, 9)) != 1 | slotted(s: Slot.pair(.false, 9)) != 9: return 5, default: {} }
-    switch { slotted(s: Slot.flag(true)) != 3 | slotted(s: Slot.flag(.false)) != 4 | slotted(s: Slot.none) != 5: return 6, default: {} }
-    switch { !compared(s: Slot.pair(.true, 1)) | compared(s: Slot.pair(true, 2)) | compared(s: Slot.pair(false, 1)): return 7, default: {} }
-    switch { !comparedDotted(s: Slot.pair(true, 1)) | comparedDotted(s: Slot.none): return 8, default: {} }
-    switch { !yes() | no() | !given(b: true) | given(b: .false): return 9, default: {} }
-    switch { not(b: true) | !not(b: false) | !flipped(b: .true) | flipped(b: false): return 10, default: {} }
-    switch { !promoted(o: true) | promoted(o: .false) | promoted(o: .absent): return 11, default: {} }
-    switch { nested(s: Slot.flag(.true)) != 1 | nested(s: Slot.flag(false)) != 0: return 12, default: {} }
-    switch { !shadowed(true: 0): return 13, default: {} }
+    bare(b: true) != 1 | bare(b: .false) != 2 | dotted(b: .true) != 1 | dotted(b: false) != 2 -> return 1
+    mixed(b: c) != 1 | mixed(b: s) != 2 -> return 2
+    held(o: true) != 1 | held(o: .present(false)) != 2 | held(o: .absent) != 3 -> return 3
+    heldDotted(o: .present(.true)) != 1 | heldDotted(o: false) != 2 | heldDotted(o: Bool?.absent) != 3 -> return 4
+    slotted(s: Slot.pair(true, 9)) != 1 | slotted(s: Slot.pair(.false, 9)) != 9 -> return 5
+    slotted(s: Slot.flag(true)) != 3 | slotted(s: Slot.flag(.false)) != 4 | slotted(s: Slot.none) != 5 -> return 6
+    !compared(s: Slot.pair(.true, 1)) | compared(s: Slot.pair(true, 2)) | compared(s: Slot.pair(false, 1)) -> return 7
+    !comparedDotted(s: Slot.pair(true, 1)) | comparedDotted(s: Slot.none) -> return 8
+    !yes() | no() | !given(b: true) | given(b: .false) -> return 9
+    not(b: true) | !not(b: false) | !flipped(b: .true) | flipped(b: false) -> return 10
+    !promoted(o: true) | promoted(o: .false) | promoted(o: .absent) -> return 11
+    nested(s: Slot.flag(.true)) != 1 | nested(s: Slot.flag(false)) != 0 -> return 12
+    !shadowed(true: 0) -> return 13
     // A literal stands in a let with Bool as its type, and is what state holds.
-    switch { c = false | !(c = .true) | s = true: return 14, default: {} }
+    c = false | !(c = .true) | s = true -> return 14
     s: true
-    switch { s != .true: return 15, default: {} }
+    s != .true -> return 15
     s: .false
-    switch { s != false: return 16, default: {} }
+    s != false -> return 16
     // One specialization, whichever way its value is written.
     let tagged: Tagged<on: false>(weight: 3)
-    switch { tagged.isOn() | weighed(t: tagged) != 3 | !Tagged<on: .true>(weight: 1).isOn(): return 17, default: {} }
+    tagged.isOn() | weighed(t: tagged) != 3 | !Tagged<on: .true>(weight: 1).isOn() -> return 17
     // Int's own generic is one of these literals.
     let narrow: Int<bits: 8, signed: .false>(200)
     let same: Int<bits: 8, signed: false>(200)
-    switch { narrow != same: return 18, default: {} }
+    narrow != same -> return 18
     let t: truth<T: Bool>()
-    switch { !t | !isTrue(value: t) | !heldTrue(value: Bool?.present(true)) | heldTrue(value: Bool?.present(false)): return 19, default: {} }
+    !t | !isTrue(value: t) | !heldTrue(value: Bool?.present(true)) | heldTrue(value: Bool?.present(false)) -> return 19
     let decision: Decision(weight: 1)
-    switch { !decision.on() | decision.off() | decision.tested(b: true) != 7 | decision.tested(b: .false) != 8: return 20, default: {} }
+    !decision.on() | decision.off() | decision.tested(b: true) != 7 | decision.tested(b: .false) != 8 -> return 20
     return 42
 }

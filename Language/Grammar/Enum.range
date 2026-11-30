@@ -2,7 +2,7 @@
 // enums, and functions (methods) are listed among the cases but are not
 // cases; generics are C-backed and have no field adapter yet. Inside the
 // enum's own functions, its bare name on the left of `=` or `!=` tests the
-// current value: `switch { Direction = .north: …, default: {} }`. Its cases
+// current value: `Direction = .north -> …`. Its cases
 // and its functions are read differently, so they may share a name.
 @nominal
 construct Enum {

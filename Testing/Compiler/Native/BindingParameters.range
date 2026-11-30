@@ -4,8 +4,8 @@
 construct bump { binding value: Int;  value: value + 1 }
 // A binding passed on to another binding.
 construct twice { binding value: Int;  bump(value: $value);  bump(value: $value) }
-construct read: Int { binding value: Int;  return value * 2 }
-construct scale: Int { binding value: Int;  let by: Int;  value: value * by;  return value }
+construct read { binding value: Int;  return value * 2 }
+construct scale { binding value: Int;  let by: Int;  value: value * by;  return value }
 
 construct Cart { state count: 0;  state names: Array<String>() }
 construct Point { state x: 0;  state y: 0;  construct shift { x: x + 1 } }
@@ -67,7 +67,7 @@ construct Account {
 
     state maybe: Int?.present(1)
     clear(value: $maybe)
-    switch { maybe = .absent: print(message: "cleared"), default: {} }
+    maybe = .absent -> print(message: "cleared")
 
     state left: 1
     state right: 2

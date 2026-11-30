@@ -83,7 +83,16 @@ struct Typer {
     RangeNode *typing[64]; size_t typingCount; /* declarations whose type is being derived from their value */
     RangeNode *functionTypes;   /* interned RangeNodeFunctionType nodes */
     RangeNode *closureSite;     /* the argument being typed for a function-typed parameter */
-    int inferring; RangeNode *inferred; /* a closure whose result its returns decide */
+    /* A closure whose result its returns decide (1), or a function's body
+     * typed first to find what its returns give (2). */
+    int inferring; RangeNode *inferred;
+    /* What the returns of the functions being decided gave, innermost last:
+     * the return, its type, and its form (see decideResult); a `.case` is
+     * typed once the result is known, where it was written: in its scope,
+     * with the narrowings there, path, entry, and type in turn. */
+    struct { RangeNode *at, *type; int form; SourceScope *scope; RangeNode **narrowings; size_t narrowingCount; } *returns;
+    size_t returnCount, returnCapacity;
+    int pending; /* a call read the result of the function whose returns are deciding it */
     int closures; /* closure bodies being typed in the function being typed */
     /* Values narrowed to their optional's payload where they are read now;
      * the function being typed sees those from narrowedFloor on. */
@@ -313,6 +322,6 @@ int evalApplication(Resolver *vm, RangeMacroApplication *app, int shape);
 size_t nativeMemberIndex(RangeNode *declaration, RangeNode *member);
 void nativeRemember(struct Native *native, RangeNode *node, int status, const RangeValue *value);
 int nativeKnownName(struct Native *native, RangeNode *declaration, RangeValue *out);
-int emitNative(SourceReport *report, Typer *typer, const char *path, int asWritten, int checking);
+int emitNative(SourceReport *report, Typer *typer, const char *path, int asWritten, int checking, int tracing);
 
 #endif

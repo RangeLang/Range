@@ -1,4 +1,4 @@
-construct greet: Int {
+construct greet {
     let name: String
     print(message: "hello, \(name)")
     return 0
@@ -19,6 +19,6 @@ construct greet: Int {
     let min: (-9223372036854775807 - 1)
     print(message: "\(small) \(big) \(min) \(0) \(true)")
     print(message: "done")
-    switch { xs.count > 3: diagnostic(message: "count is \(xs.count), expected at most 3"), default: {} }
+    xs.count > 3 -> diagnostic(message: "count is \(xs.count), expected at most 3")
     return 0
 }

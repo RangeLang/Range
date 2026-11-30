@@ -60,7 +60,7 @@ int main(void)
         "@inspect construct First<let width: 8> { let payload: 11; "
         "@inspect construct nested { return } }; "
         "@inspect construct Second<let width: 16> { let payload: 22 }; "
-        "@inspect construct start: First { let input: Any;  return 0 }; "
+        "@inspect construct start { let input: Any;  return 0 }; "
         "@inspect enum Choice { case alpha; case beta }; "
         "@inspect macro recipe(): Construct { let original: #target.members; "
         "#graph { construct Deferred {} } }");
@@ -87,7 +87,9 @@ int main(void)
         assert(rangeGraphStoredField(&arena,first,"macros").nodes[0] == first->c->items[0]);
         application(function,macros->items[1]);
         assert(rangeGraphStoredField(&arena,function,"parameters").nodes[0] == function->items[0]);
-        assert(rangeGraphStoredField(&arena,function,"output").node == first);
+        // A function with a body writes no result type: it gives what its
+        // returns give, which macro time, before typing, does not see.
+        assert(rangeGraphStoredField(&arena,function,"output").kind == RangeGraphNone);
         assert(rangeGraphStoredField(&arena,function,"body").node == function->a);
         application(first->items[1],macros->items[1]);
         application(enumeration,macros->items[2]);
@@ -119,7 +121,7 @@ int main(void)
     reject("macro mark(): Array<Construct> {}","macro target requires one declaration type");
     reject("macro mark(): Construct { let old: #target.target.members }","field 'target' is not declared by @type Construct");
     reject("macro mark(): Construct { let old: #target.body }","field 'body' is not declared by @type Construct");
-    reject("macro mark(): Function { switch { false: { let bad: #target.members }, default: {} } }","field 'members' is not declared by @type Function");
+    reject("macro mark(): Function { false -> { let bad: #target.members } }","field 'members' is not declared by @type Function");
     reject("macro mark() { let bad: #target.name }","#target requires a declared macro target");
     // `#` names #target, the declaration the macro is attached to, and #graph;
     // the target's fields are members of #target.

@@ -1,28 +1,24 @@
-// A switch whose conditions test every case of an enum needs no default;
-// one that compares integers ends with a default.
+// Branches that leave, then the line for what is left: for the last case of
+// an enum, and for the integers no comparison above took.
 enum Direction { case north, south }
 
-construct classify: Int {
+construct classify {
     let direction: Direction
-    switch {
-    direction = .north: return 40,
-    direction = .south: return 9
-    }
+    direction = .north -> return 40
+    return 9
 }
 
-construct small: Int {
+construct small {
     let value: Int
-    switch {
-    value < 0: return 8,
-    value = 0: return 2,
-    default: return 5
-    }
+    value < 0 -> return 8
+    value = 0 -> return 2
+    return 5
 }
 
 @main {
     let direction: Direction.north
     state values: Array<Int>()
     values.append(value: 10)
-    switch { values.count != 1 | small(value: -1) != 8 | small(value: 3) != 5: return 1, default: {} }
+    values.count != 1 | small(value: -1) != 8 | small(value: 3) != 5 -> return 1
     return classify(direction: direction) + small(value: 0)
 }

@@ -1,27 +1,25 @@
 // Optional is an enum: `T?` is Optional<T>, and a case test of its present
-// case unwraps it, as a statement or nested in another arm.
+// case unwraps it, in a branch's condition, alone or joined with `&`.
 construct Person {
     let age: Int
     let manager: Int?
 }
 
-construct find: Int? {
+construct find {
     let xs: Array<Int>
     let wanted: Int
     state i: 0
     while i < xs.count {
-        switch { xs.read(at: i) = wanted: return .present(i), default: {} }
+        xs.read(at: i) = wanted -> return Int?.present(i)
         i: i + 1
     }
     return .absent
 }
 
-construct describe: Int {
+construct describe {
     let maybe: Int?
-    switch {
-        maybe = .present(let value): return value,
-        maybe = .absent: return -1
-    }
+    maybe = .present(let value) -> return value
+    return -1
     return -2
 }
 
@@ -30,26 +28,20 @@ construct describe: Int {
     xs.append(value: 5)
     xs.append(value: 9)
     let nine: find(xs: xs, wanted: 9)
-    switch {
-        nine = .present(let index): switch { index != 1: return 1, default: {} },
-        nine = .absent: return 2
-    }
-    switch { find(xs: xs, wanted: 4) = .present: return 3, default: {} }
+    nine = .present(let index) & index != 1 -> return 1
+    nine = .absent -> return 2
+    find(xs: xs, wanted: 4) = .present -> return 3
     let boss: Person(age: 40, manager: .absent)
     let worker: Person(age: 30, manager: .present(1))
-    switch { describe(maybe: boss.manager) != -1: return 4, default: {} }
-    switch { describe(maybe: worker.manager) != 1: return 5, default: {} }
+    describe(maybe: boss.manager) != -1 -> return 4
+    describe(maybe: worker.manager) != 1 -> return 5
     let found: find(xs: xs, wanted: 5)
-    switch {
-        found = .present: switch { found != 0: return 6, default: {} },
-        found = .absent: return 7
-    }
+    found = .present & found != 0 -> return 6
+    found = .absent -> return 7
     state names: Array<String?>()
     names.append(value: .present("Ada"))
     names.append(value: .absent)
     let second: names.read(at: 1)
-    switch {
-    second = .present: return 8,
-    second = .absent: return 42
-    }
+    second = .present -> return 8
+    return 42
 }

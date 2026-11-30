@@ -5,42 +5,42 @@
 construct Greeter {
     let name: "Range"
 
-    construct greet: String {
+    construct greet {
         let greeting: "hello "
         return greeting + name
     }
 }
 
-construct ask: String {
+construct ask {
     let text: String
     let greeting: "hi "
     return greeting + text
 }
 
-construct pick<Element>: Element {
+construct pick<Element> {
     let first: Element
     let chosen: first             // reads the slot above
     return chosen
 }
 
-construct scaled: Int {
+construct scaled {
     let value: Int
     let doubled: value * 2        // reads the slot above
     return doubled
 }
 
-construct noisy: Int {
+construct noisy {
     let value: loud(number: 5)    // prints when it is computed
     return value
 }
 
-construct loud: Int {
+construct loud {
     let number: Int
     print(message: "computed \(number)")
     return number
 }
 
-construct sum: Int {
+construct sum {
     let a: 1
     let b: 2
     return a * 10 + b

@@ -5,31 +5,27 @@
 enum Direction {
     case north, east, south, west
 
-    construct turned: Direction {
-        switch {
-        Direction = .north: return .east,
-        Direction = .east: return .south,
-        Direction = .south: return .west,
-        Direction = .west: return .north
-        }
+    construct turned {
+        Direction = .north -> return Direction.east
+        Direction = .east -> return .south
+        Direction = .south -> return .west
+        return .north
     }
 
-    construct opposite: Direction {
+    construct opposite {
         return turned().turned()
     }
 }
 
 extension Direction {
-    construct vertical: Bool {
-        switch {
-        Direction = .north | Direction = .south: return true,
-        default: return false
-        }
+    construct vertical {
+        Direction = .north | Direction = .south -> return true
+        return false
     }
 
     // Direction.north makes a value, which `=` tests in turn.
-    construct isStart: Bool {
-        switch { Direction = .north: return Direction.north = .north, default: {} }
+    construct isStart {
+        Direction = .north -> return Direction.north = .north
         return false
     }
 }
@@ -38,11 +34,9 @@ enum Tree {
     case leaf: { let value: Int }
     case node: { let left: Tree;  let right: Tree }
 
-    construct sum: Int {
-        switch {
-        Tree = .leaf(let value): return value,
-        Tree = .node(let left, let right): return left.sum() + right.sum()
-        }
+    construct sum {
+        Tree = .leaf(let value) -> return value
+        Tree = .node(let left, let right) -> return left.sum() + right.sum()
     }
 }
 
@@ -53,21 +47,21 @@ enum Either<Left, Right> {
 }
 
 extension Either {
-    construct isLeft: Bool {
-        switch { Either = .left(_): return true, default: {} }
+    construct isLeft {
+        Either = .left(_) -> return true
         return false
     }
 
-    construct leftOr: Left {
+    construct leftOr {
         let fallback: Left
-        let value: switch { Either = .left(let value): value, default: { return fallback } }
+        let value: { Either = .left(let value) -> value;  -> return fallback }
         return value
     }
 }
 
 extension Optional {
-    construct isPresent: Bool {
-        switch { Optional = .present(_): return true, default: {} }
+    construct isPresent {
+        Optional = .present(_) -> return true
         return false
     }
 }
@@ -79,19 +73,15 @@ enum Light {
     enum Color {
         case red, green
 
-        construct swapped: Color {
-            switch {
-            Color = .red: return .green,
-            Color = .green: return .red
-            }
+        construct swapped {
+            Color = .red -> return Color.green
+            return .red
         }
     }
 
-    construct color: Color {
-        switch {
-        Light = .on(let c): return c,
-        Light = .off: return .red
-        }
+    construct color {
+        Light = .on(let c) -> return c
+        return .red
     }
 }
 
@@ -99,30 +89,30 @@ enum Light {
 construct Walker {
     state facing: Direction.north
     construct step { facing: facing.turned() }
-    construct current: Direction { return facing }
+    construct current { return facing }
 }
 
 @main {
     let d: Direction.north
-    switch { d.turned() != .east: return 1, default: {} }
-    switch { d.opposite() != .south: return 2, default: {} }
-    switch { !d.vertical() | Direction.east.vertical(): return 3, default: {} }
-    switch { d.turned().turned().turned().vertical(): return 4, default: {} }
+    d.turned() != .east -> return 1
+    d.opposite() != .south -> return 2
+    !d.vertical() | Direction.east.vertical() -> return 3
+    d.turned().turned().turned().vertical() -> return 4
     let t: Tree.node(left: .leaf(value: 4), right: .node(left: .leaf(value: 5), right: .leaf(value: 6)))
-    switch { t.sum() != 15: return 5, default: {} }
+    t.sum() != 15 -> return 5
     let e: Either<Int, Bool>.left(3)
-    switch { !e.isLeft() | e.leftOr(fallback: 9) != 3: return 6, default: {} }
+    !e.isLeft() | e.leftOr(fallback: 9) != 3 -> return 6
     let r: Either<Int, Bool>.right(true)
-    switch { r.isLeft() | r.leftOr(fallback: 9) != 9: return 7, default: {} }
+    r.isLeft() | r.leftOr(fallback: 9) != 9 -> return 7
     state w: Walker()
     w.step()
-    switch { w.current() != .east: return 8, default: {} }
-    switch { !d.isStart() | Direction.west.isStart(): return 9, default: {} }
+    w.current() != .east -> return 8
+    !d.isStart() | Direction.west.isStart() -> return 9
     let maybe: Int?.present(4)
     let none: Int?.absent
-    switch { !maybe.isPresent() | none.isPresent(): return 10, default: {} }
+    !maybe.isPresent() | none.isPresent() -> return 10
     let lit: Light.on(.green)
-    switch { lit.color() != .green | lit.color().swapped() != .red | Light.off.color() != .red: return 11, default: {} }
+    lit.color() != .green | lit.color().swapped() != .red | Light.off.color() != .red -> return 11
     print(message: "\(d.opposite()) \(t.sum())")
     return 42
 }

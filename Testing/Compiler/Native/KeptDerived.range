@@ -1,17 +1,15 @@
 // A derived member whose expression calls a function keeps its result in the
 // value. A write to a state it reads marks the result out of date where the
-// write is compiled, and the next read computes it again. Each function here
-// writes a line when it runs, so the output shows when a result was computed:
-// the lines before a result are the computations its reads ran. A derived
-// value must not perform effects, which is not checked yet.
-construct slow: Int {
+// write is compiled, and the next read computes it again. Compiled with
+// --trace-derived, each computation of a kept result writes a line, so the
+// output shows when a result was computed: the lines before a result are the
+// computations its reads ran.
+construct slow {
     let n: Int
-    print(message: "  slow \(n)")
     return n * 2
 }
-construct decorate: String {
+construct decorate {
     let text: String
-    print(message: "  decorate")
     return text + "!"
 }
 construct bump { binding value: Int;  value: value + 1 }
@@ -20,7 +18,7 @@ construct twice {
     bump(value: $value)
     bump(value: $value)
 }
-construct reads: Int { binding value: Int;  return value }
+construct reads { binding value: Int;  return value }
 
 construct Cart {
     state count: 0
@@ -70,9 +68,8 @@ construct Box<Element> {
     derived size: slow(n: items.count)
 }
 
-construct even: Array<Int> {
+construct even {
     let xs: Array<Int>
-    print(message: "  even")
     return xs.filter { x in x % 2 = 0 }
 }
 construct Numbers {
@@ -142,7 +139,7 @@ construct both {
     state one: Cart()
     state two: Cart()
     print(message: "\(one.doubled) warm")
-    switch { one = two: print(message: "equal"), default: print(message: "differ") }
+    print(message: { one = two -> "equal";  "differ" })
     cart: Cart()
     print(message: "\(cart.doubled) replaced")
 

@@ -4,7 +4,7 @@ construct Store {
     state values: Array<Int>()
     state revision: 0
 
-    construct replace: Int {
+    construct replace {
         let index: Int
         let value: Int
         values.write(at: index, value: value)
@@ -20,28 +20,28 @@ enum Outcome {
     case failure: { let code: Int }
 }
 
-construct mutate: Envelope {
+construct mutate {
     let store: Store
     state changed: store
     changed.values.append(value: 4294967297)
     changed.values.append(value: 5)
     let replaced: changed.replace(index: 1, value: 42)
-    switch { replaced != 42: return Envelope(store: store), default: {} }
+    replaced != 42 -> return Envelope(store: store)
     return Envelope(store: changed)
 }
 
-construct choose: Outcome {
+construct choose {
     let store: Store
-    return .success(value: mutate(store: store))
+    return Outcome.success(value: mutate(store: store))
 }
 
-construct identity: Int { let value: Int;  return value }
+construct identity { let value: Int;  return value }
 
-construct early: Int {
+construct early {
     let value: Int
     state index: 0
     while index < 4 {
-        switch { index = value: return index, default: {} }
+        index = value -> return index
         index: index + 1
     }
     return 9
@@ -51,23 +51,23 @@ construct early: Int {
     state original: 7
     let copied: original
     original: 8
-    switch { copied != 7: return 16, default: {} }
+    copied != 7 -> return 16
     let store: Store()
     let result: choose(store: store)
-    let nested: switch { result = .success(let nested): nested, default: { return 1 } }
-    switch { store.revision != 0 | nested.store.revision != 1: return 2, default: {} }
-    switch { nested.store.values.read(at: 0) != 4294967297 | nested.store.values.read(at: 1) != 42: return 3, default: {} }
-    switch { store.values.count != 0: return 4, default: {} }
+    let nested: { result = .success(let nested) -> nested;  -> return 1 }
+    store.revision != 0 | nested.store.revision != 1 -> return 2
+    nested.store.values.read(at: 0) != 4294967297 | nested.store.values.read(at: 1) != 42 -> return 3
+    store.values.count != 0 -> return 4
     state total: 0
     state index: 0
     while index < 4 {
         total: total + early(value: index)
         index: index + 1
     }
-    switch { total != 6: return 7, default: {} }
+    total != 6 -> return 7
     // The right side would read outside the storage; it never runs.
-    switch { false & store.values.read(at: 999) = 0: return 8, default: {} }
-    switch { !((true | store.values.read(at: 999) = 0)): return 9, default: {} }
-    switch { identity(value: 42) != 42: return 11, default: {} }
+    false & store.values.read(at: 999) = 0 -> return 8
+    !((true | store.values.read(at: 999) = 0)) -> return 9
+    identity(value: 42) != 42 -> return 11
     return nested.store.values.read(at: 1)
 }

@@ -3,7 +3,7 @@ construct Point {
     state y: Int
     let label: 3
 
-    construct sum: Int {
+    construct sum {
         return x + y + label
     }
 
@@ -24,12 +24,12 @@ construct Line {
     let narrow: Int(7)
 }
 
-construct mirror: Point {
+construct mirror {
     let p: Point
     return Point(x: p.y, y: p.x)
 }
 
-construct length: Int {
+construct length {
     let line: Line
     return (line.to.x - line.from.x) + (line.to.y - line.from.y) + line.narrow
 }
@@ -37,18 +37,18 @@ construct length: Int {
 @main {
     state p: Point(x: 1, y: 2)
     p.shift(by: 10)
-    switch { p.x != 11: return 1, default: {} }
-    switch { p.y != 3: return 2, default: {} }
+    p.x != 11 -> return 1
+    p.y != 3 -> return 2
     p.y: 20
     let m: mirror(p: p)
-    switch { m.x != 20: return 3, default: {} }
-    switch { m.y != 11: return 4, default: {} }
-    switch { m.sum() != 34: return 5, default: {} }
+    m.x != 20 -> return 3
+    m.y != 11 -> return 4
+    m.sum() != 34 -> return 5
     state line: Line(to: Point(x: 4, y: 6))
     line.from.x: 1
-    switch { length(line: line) != 16: return 6, default: {} }
+    length(line: line) != 16 -> return 6
     let copy: line
     line.to.y: 100
-    switch { copy.to.y != 6: return 7, default: {} }
+    copy.to.y != 6 -> return 7
     return 42
 }

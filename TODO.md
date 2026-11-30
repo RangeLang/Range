@@ -52,10 +52,91 @@ is a type, so `Logger()` is always a value.
   for namespacing.
 
 ### Branches in place of `switch`
+**Implemented 2026-11-29**, as George decided that day: `switch` is gone,
+statement, value and `default:` alike, and `->` covers it. `switch` is an
+ordinary name, so `switch { b: return 1 }` reads as a name and then a second
+statement on its line, refused as "statements on one line are separated by
+';'", as `if` and `guard` are.
+
+- After `->` a call (other than one that builds a case, `.present(n)`),
+  an assignment, `#graph`, a block, and `return`, `break` or `continue` are
+  actions: the action runs when the condition holds and the body carries
+  on, `count = capacity -> grow()`. Any other expression is a value, the
+  outcome: outside a block given as a value it leaves the construct with
+  it, exactly as `-> return value`, at the top, in a loop or in a nested
+  block (`for x in xs { x > 10 -> x }`), and the result inferred from the
+  returns counts it as one. `n > 0 -> n + bonus()` is an outcome too.
+- A branch may have no condition, read as "otherwise": `-> grow()` is the
+  action, `-> "small"` the outcome, `-> return x` is `return x`, and
+  `-> { … }` runs its statements. As the last line of a construct's body
+  (or `@main`'s), a call is the outcome, `-> total()` is `return total()`;
+  anywhere else a conditionless call is an action. In a block given as a
+  value the last line is `"small"`, `-> "small"` or `-> return x`.
+- A `->` that starts a line starts a branch of its own; a branch's `->`
+  is on the line its condition ends on.
+- Exclusive actions say so: `n > 10 -> return print(message: "big")`. A
+  `return` of a call that gives nothing leaves a construct that gives
+  nothing; where a value is expected it is refused, "return requires Int…;
+  'print' gives no value", which also closed `@main { return print(…) }`,
+  accepted before.
+- Coverage is checked only in a block given as a value: "this condition is
+  already handled by earlier branches", and "the last line is never
+  reached: the branches above match every value".
+
+See Outcomes.range, BranchForms.range and Choices.range.
+
+Of the 1016 `switch {` in Language/ and Testing/, 71 became blocks given as
+values, 797 branches whose arms all leave (the default as the lines after,
+or as a last line with no condition), 41 a single branch (one arm beside
+`default: {}`), and 44 a guard (`cond: {}, default: return 3` as `x !=
+.present(8) -> return 3`). About 70 were rewritten by hand: a value chosen
+once and acted on once, `capacity: { capacity = 0 -> 1;  capacity * 2 }`;
+an early leave, `written = .absent -> return warning(…)`, or `continue` at
+a loop body's end; conditions on one `let` that exclude each other; an
+outer and an inner condition joined with `&`. None needed a named
+construct. 67 that covered every case dropped the last case's condition,
+which became the line for what is left.
+
+What `switch` checked that branches do not, and other gaps:
+
+- Exhaustiveness is gone. A switch without `default` had to cover every
+  case of an enum, or every combination of several subjects' cases:
+  "switch must be exhaustive: 'd = .west' is not handled". Branches have no
+  such check, and a block given as a value always ends in a line for what
+  is left, so a case added to an enum is taken by that line, or, in
+  statements, by nothing. 20 tests of it were removed.
+- In statements, an unreachable branch is not reported: `d = .north ->
+  return 1;  d = .north -> return 2` is accepted.
+- A construct whose every case binds has no last line, since a line with no
+  condition binds nothing: `tree = .leaf(let v) -> return v;  tree =
+  .node(let l, let r) -> return sum(tree: l) + sum(tree: r)`. Its end is
+  reachable as far as the compiler knows, so it is not refused and natively
+  returns 0 there (the gap below). NestedEnums, RecursiveEnums, EnumMethods
+  and the known-blocks test are written so.
+- Of several actions, only the first whose condition holds running and the
+  body carrying on after it has no form, as decided on 2026-11-28; it is
+  written as a value chosen once, an early leave, or conditions that
+  exclude each other.
+- A negated test binds nothing, so "leave unless `x = .present(let v) &
+  v > 0`" is a block whose last line leaves: `let v: { x = .present(let v) &
+  v > 0 -> v;  -> return 0 }`.
+- After `x = .present: {}, default: return 0` a switch did not narrow `x`
+  (a written default ran when no arm held); `x != .present -> return 0`
+  does. The test of the old behaviour was removed.
+- A comparison after `->` is an outcome now, where it was refused as an
+  unused comparison: `n = 0 -> m < 1` returns a Bool.
+- As a construct's last line, `-> fruits.remove(at: 0)` gives the construct
+  a result, where the same call one line up is an action.
+- C keeps the switch node as the mechanism: a branch is one with one arm and
+  a default the parser writes, `-> { … }` one with only a default, a block
+  given as a value one of its branches and last line, and `for` and a read
+  through a macro type's face lower to ones with a subject, whose coverage
+  is not checked: they match every value by how they are written.
+
 **Implemented 2026-11-26:** a branch, `condition -> action`, is a statement
 in any block. Its action is one statement or a block, and runs when the
 condition holds; every branch whose condition holds runs, top to bottom.
-Inside the action a case test narrows and binds as in a switch arm. A branch
+Inside the action a case test narrows and binds. A branch
 whose action never falls through (`return`, `break`, `continue`, a call that
 never returns) narrows the statements after it in its block by what its
 failing condition proves:
@@ -69,8 +150,7 @@ for fruit in fruits {
 
 `for … in` takes no condition: `for x in xs & c { … }` is refused, and is
 written `for x in xs { c -> … }`. A `return`'s value starts on its own line.
-See Branches.range and Leaving.range. Internally a branch is a one-arm switch
-with a default the compiler writes.
+See Branches.range and Leaving.range.
 
 **Implemented 2026-11-28:** a block where a value is expected. Its lines
 are branches tried in order, and it is the value of the first whose
@@ -88,18 +168,13 @@ let label: {
 It stands wherever a value does: a `let`, `derived`, an assignment, a
 `return`, an argument, an operand. A branch's value may be a block of its
 own, and a branch may leave with `return`, `break` or `continue`. See
-ValueBlocks.range. Internally it is the switch expression its branches and
-last value make.
+ValueBlocks.range.
 
 Not implemented in a value block, and refused: `let`, `state` and other
 statements before the value, and assignments. A branch whose `{ … }` runs
 statements must leave; it cannot run statements and then yield.
 
 Leaning (George, 2026-11-26), not implemented:
-- `switch` goes: a block of branches does everything it did. Nothing a
-  `switch` expresses is missing now except statements inside a value block.
-- Until then switch arms still use `:`; the `->` arms proposed on
-  2026-11-24 are superseded.
 - Closures as `{ n -> … }` in place of `{ n in … }`: decide after living
   with branches. Inside a block, `{ ready -> go() }` would read as a branch.
 
@@ -111,10 +186,6 @@ Open:
   the zero-parameter question parked on 2026-10-23.
 - A value block needs its last value even when its branches cover every
   case of an enum.
-- Removing `switch` waits on one thing it does that branches do not: of
-  several actions, only the first whose condition holds runs, without
-  leaving the function or loop. About 975 uses remain; value switches,
-  one arm with `default: {}`, and arms that all leave convert mechanically.
 - Decided (George, 2026-11-28): a block is a space of outcomes, of which
   one happens, and each kind of block has its own exit: `return` for a
   function, `continue` for a loop body, its first value for a value block.
@@ -126,32 +197,46 @@ Open:
 - What keeps the two kinds of block apart: where a value is expected a
   block is a value block, elsewhere its lines are actions. A plain block
   warns of a value it does not use (implemented 2026-11-28, a warning by
-  George's choice): `5`, `"x"`, a name, a member, operators over them, and
-  `n > 0 -> 5`. A call does not warn (George, 2026-11-28): meaning comes
+  George's choice): `5`, `"x"`, a name, a member, operators over them.
+  After `->` a value is the outcome (2026-11-29). A call does not warn (George, 2026-11-28): meaning comes
   from where a line sits, not from a marker, so `fruits.remove(at: 1)` is
   an action and `let removed: fruits.remove(at: 1)` the same action with a
   name for what it gave. A discard form `_: value` and a warning for an
   unused call result were built and removed the same day for that reason.
-  Gap: the compiler does not know which functions change anything, so a
-  bare call that only computes, `three()`, does nothing and is not warned
-  of.
+  Since 2026-11-30 (George) a call that nothing uses and that changes
+  nothing warns too: `double(n: 2)`, `Book(author: "x")`, `c.peek()`. It
+  changes nothing when it writes no state outside the function called,
+  gives none with `$`, reaches no effect and cannot end the program;
+  `fruits.remove(at: 1)`, `print(…)` and `bump(count: $n)` stay actions.
+  Gaps: a call of a closure a caller gave counts as doing something, so
+  `xs.filter(where: …)` alone is not warned of; which methods C implements
+  write their receiver is still picked by name (`write`, `resize`); a call
+  inside a macro is not looked at.
   Equal warnings in one source are reported once, at the first, with their
   count.
-- A call is a value or an action by whether its function has a result,
-  which the line does not show. Once statements are allowed in a value
-  block, giving a function a result of the block's type would turn
-  `ready -> notify()` from an action into the block's outcome.
+- After `->` in a block of statements a call is an action whatever its
+  function gives; in a block given as a value it is the branch's value.
+  Once statements are allowed in a value block, giving a function a result
+  of the block's type would turn `ready -> notify()` there from an action
+  into the block's outcome.
 - A `{ … }` at the start of a statement is read as a value block, so
   `{ n: 2 }` reports "an assignment in a block given as a value"; a nested
   plain block has no meaning yet.
-- A function's body as a value block, so its last line is its result.
+- A function's body as a value block, so its last line is its result. Since
+  2026-11-29 a last line `-> value` or `-> total()` is; a bare last value
+  still warns as unused.
 - A function with a result that can reach its end returns 0 natively and
   fails at macro time. Refuse it, which is the same "yields on every path"
-  check as value blocks.
+  check as value blocks. A construct whose every case binds has no other
+  form (above).
 - Statement blocks have no coverage check, so a branch per enum case
   silently skips a case added later.
 - A line starting with `-`, `(` or `.` continues the expression on the line
-  before it; with branches more lines start with a condition.
+  before it, and with `switch` gone more lines start with a condition:
+  after `d = .east -> return .south`, a line `.south = d -> …` continues
+  it, and a last line `-1` in a block given as a value is `… - 1`. The
+  tests write `;` before such a line, start it differently (`p = .on & (d
+  = .east | d = .west)`), or write `-> -1`.
 - `ready -> log(); start()` runs `start()` always; `;` after a one-line
   branch may need refusing.
 - A negated test binds nothing, so `phase != .loaded(let items) -> return`
@@ -301,8 +386,7 @@ The model:
 2. Decided: `{ … }` holds statements (declarations, actions, branches),
    separated by a line end or `;`. `( … )` holds expressions, separated by
    `,`. So `{ … }` declares slots and `( … )` fills them, at a construction
-   and a call. Only `switch` breaks this today: its arms are statements
-   separated by `,`.
+   and a call.
 3. Decided: the word `construct` stays, `construct Box { let width: Int;
    let height: Int }`, though `Box: { … }` would say the same by shape.
    Members keep `let`, `state`, `derived`, `binding`, which say how a slot
@@ -427,6 +511,71 @@ construct tick { count: count + 1 }                         // runs: a statement
     read as a statement.
   - A kept construct still takes no statements: `construct Box { let w: Int;
     print(message: "made") }` is read as a function with no result.
+- Built 2026-11-29 on George's word: a construct that runs does not write
+  its result's type; `return` says what comes out, "a script of what this
+  thing is". `construct describe { let n: Int;  return "small" }`,
+  `construct = { let other: Fraction;  return numerator = other.numerator }`.
+  - `: Type` is refused on a construct with a body; it stays only where C
+    or a library implements the construct, `@builtin construct read:
+    Element { let at: Int }`, `@extern`.
+  - The result is the one type the returns give. A literal takes the
+    others' type (`return 0` beside `return count`, an `Int<bits: 8>`),
+    or its default with nothing to lean on (`construct seven { return 7 }`
+    is Int). `.absent` beside T, or T? beside T, gives T?; `.red` takes
+    the others' enum. Returns of two types are refused, naming both and
+    where; `return .absent` or `return .red` alone is refused, pointing at
+    `Light.red` and `Int?.absent`. No return of a value: no result; and
+    when every path also ends in a call that never returns (`diagnostic`),
+    the call's type, Never, so a call of it diverges.
+  - A construct that calls itself takes its type from the returns that do
+    not; when every return reads its own result it is refused.
+  - How: typing a call types the callee's body on demand, in its key, once
+    (`typeOnDemand`). The body is typed with no result while its returns
+    are noted (`RangeFlagResulting` marks it); literals and `.case`
+    returns are kept with their scope and typed once the result is known
+    (`decideResult`, `settleReturns`). A call of itself in that pass reads
+    no result; then the whole body is typed again in the result. Generics
+    are typed per specialization, so the result is per specialization.
+- What that left (gaps, C shortcuts, limits):
+  - Macro time runs before typing, so `#target.output` is absent for a
+    construct with a body: it names a written result type only. @equatable
+    no longer checks that `=` returns Bool; C checks it as `=` is typed,
+    for every type ("Bad's '=' must return Bool; it returns Int"): a C
+    shortcut where Range checked before.
+  - Calls in a cycle through another construct are refused while the first
+    one's returns decide: `isEven` calling `isOdd` calling `isEven` reports
+    "the result of 'isEven' is not known here". Only a construct calling
+    itself directly is decided.
+  - A generic argument is no longer inferred from the expected result,
+    except for a @builtin or @extern construct: `construct nothing<Value>
+    { return Value?.absent }` is called `nothing<Int>()`.
+  - `.absent` beside a T that is itself optional takes T's own absence, per
+    specialization: in Array<String?>, `return .absent` beside
+    `return read(at: at)` gives String?, not String??. Collection writes
+    `return Element?.absent`.
+  - Only a literal itself leans: `return { c -> 1;  2 }`
+    beside an `Int<bits: 8>` gives Int and is refused as two types.
+  - Values that a macro type admits do not join: `return apple` and
+    `return banana` are two types, even where both apply @fruit. A test
+    holds the @fruit first (`state made: Array<@fruit>()`). Refusing keeps
+    a union open (below).
+  - A face holds a constraint's emitted functions without bodies, so a
+    generic body checked once reads a face function's result as known only
+    per specialization (`T: @greets`, `a.greeting().count`): that check
+    no longer catches a misuse of the result; each specialization does.
+  - A body that calls itself is typed twice, so what the first pass
+    lowered there (a call an operator stands for) stays in memory unread.
+  - A return in a nested closure is the closure's, as before; a closure's
+    result is still decided by its first return.
+  - George, 2026-11-29: do several returns make `enum` unnecessary? The
+    returns of a block are "exactly one of these", the shape the model
+    lacked. It would need returns of different types to give their union,
+    and a case to be a construct. Open: a name for the set that nothing
+    has to run to get, cases that are plain words (`true`, `.red`), and
+    checking that every case is handled. Refusing mixed returns for now
+    keeps this open: a refusal can later become a union.
+    George's lean the same day: keep them separate, "one is a thing,
+    another one is a state or one of the things". `enum` stays.
 - First step that adds behaviour: statements at the top of a construct,
   run when it is filled. Not built; a construct body holds members only.
 - What making the two one kind in C would mean: every top `let` of a
@@ -439,7 +588,7 @@ Where it contradicts itself or is not settled:
 - "Each of these" and "exactly one of these" have no shape of their own.
   It is the same gap in three places: a construct against an enum, a block
   of actions against a choice of one action (what `switch` did, with its
-  `default`), and a value block that must name its last case as a bare
+  `default`, until 2026-11-29), and a value block that must name its last case as a bare
   value, losing the check that every case is covered. A proposal: a
   `{ … }` standing alone as a statement is a choice, read as a value block
   is. Everything else waits on this.
@@ -453,6 +602,18 @@ Where it contradicts itself or is not settled:
   to be filled from outside. Until then every `let` of a function is open.
   Set aside: `derived` as the closed kind, "no value means open", and
   position.
+- Discussed with George on 2026-11-30, not built: a construct is still
+  there after it runs. A call always gives the construct, and `return`
+  says only what it reads as where a value is wanted:
+  `let a: ask(text: "George")`, then `a` reads as what `ask` returned and
+  `a.text` is "George". A type is the same thing without a `return`, so
+  it reads as itself, and nothing is told apart by the body's lines. His
+  words: stop thinking object or function, "more like merged behavior and
+  property list". Today a construct that runs gives only its result and
+  `a.text` is refused. Open: a slot named as a member of the result
+  (`count` beside a String result) needs a rule; what is kept when only
+  the result is read; whether `return` in the middle leaves later lets
+  unset.
 - `derived` in a construct is computed again when what it reads changes;
   a local in a function is computed once, at its line. One word needs one
   meaning.
@@ -590,6 +751,64 @@ their constraints, so there is nothing for biunification to solve.
 - If union types return, they are joins, with `Never` as bottom.
 - Value collections are copy-on-write, so `Array<T>` can be covariant safely.
 
+### A macro's inputs, and `:` as "bound to"
+George, 2026-11-29. Decided, not built: a macro has no parameter list; its
+inputs are open slots in its body, as a construct's are.
+`macro counted: Parameter { let limit: Int;  … }`, `@counted(limit: 10)`.
+
+Decided the same day, not built: `:` is allowed after any
+declared name and always says what the name is bound to, and the body then
+reads that thing and its properties. `macro collection: Construct` is
+bound to a construct; `construct last: Array { … }` would be bound to
+Array, which is what `extension Array { construct last { … } }` says now.
+With it the keyword `extension` goes ("everything is a mapped
+relationship"). The name before `:` is the handle for what follows it, as
+`something.bits` is for `let something: Int`: `collection.members` in
+place of `#target.members`.
+Open: stored members and nested types added from outside a type, and a
+macro applied to a type from outside (`@equatable extension Fraction {}`),
+have no form without `extension`; inside a construct its own name is also
+a call of itself; an operator has no name to be a handle; C's blocks still write a result there, `@builtin construct read:
+Element`; whether the body reads the bound thing's properties bare or by a
+name (`#target` today, and bare names in a macro are lexical).
+
+### One thing under two sets of names
+George, 2026-11-29, exploring, not decided: `construct Color: Vector<3> {
+let r: x;  let g: y;  let b: z }`. A filled let is a default the maker may
+replace, so this reads a vector and offers its values. He wants it
+symmetrical, neither side first: a Color and a Vector as the same thing
+named two ways. That holds only while every line is a rename; a line with
+logic (`let r: x * 2`) goes one way. Open: whether a Color is then a
+Vector where one is wanted, and how writing through (`binding r: x`,
+a binding filled from what the block is made from) relates to it.
+
+### No `macro` keyword
+George, 2026-11-29, an idea, not decided: no `macro`; `#graph` may stand in
+any construct, and any construct bound to a kind of thing is attached with
+`@`: `construct collection: Construct { #graph { … } }`, then
+`@collection construct Array<Element> {}`. A macro and an addition from
+outside are then one shape: bound to a kind (`: Construct`) or to one type
+(`: Array`). Open: what says a construct runs at macro time (today the
+keyword does; it would be `#graph` in its body or the kind it is bound to),
+what `@name` means for a construct that emits nothing, and the uses of a
+macro as a type (`T: @boolean`, `Array<@fruit>`).
+The same day: `#graph` may also be opened in place, inside the type it adds
+to, landing where it stands. Open: `#graph` is only the output; what marks
+the code around it that runs while compiling, when it is not in a macro.
+
+### `#graph` lands in the target
+George, 2026-11-29, decided, not built: `extension` stays for code, but a
+macro no longer writes `extension #target.name { … }` inside `#graph`;
+what `#graph` holds lands in the thing the macro is attached to. (Dropping
+`extension` altogether was considered the same day and not taken.) To
+settle while building:
+- Landing beside the target: no library macro does it; tests emit
+  `#graph { construct Label { … } }` as a top-level type.
+- A macro applying another to its target: Collection.range writes
+  `@equatable extension #target.name { … }`.
+- What "into the target" means for a macro on a parameter, a function or a
+  member.
+
 ### Parameter macros
 Parameter macros are also the way to auto-closures later (a parameter whose
 argument is wrapped in a closure at the call). `#graph` in a macro applied to
@@ -651,7 +870,23 @@ of a generic declaration would differ between its own run and its law runs.
 ## Implementation
 
 ### Next
-- `derived` and `binding`, compiled to the accepted wire-scheduler rules.
+- `derived` and `binding` are built as values. What is left of the rules
+  accepted for them:
+  - A derived value performs no effects: built. Its expression calls no
+    top-level `@builtin` or `@extern` construct, directly or through any
+    construct written in Range it calls, per specialization; one whose
+    result is `Never` (`diagnostic`) ends the program and is allowed. Left:
+    - An `@extern` construct is taken as an effect whatever it does, and a
+      method C implements on a type as none; neither can say otherwise.
+    - `--trace-derived` shows only kept results being computed. That a
+      result that is not kept is computed on each read (`Held.doubled`,
+      `cart.twice()`'s `both`) is seen only from its values, not from a
+      line per computation as `print` in `slow` showed before.
+  - A result computed again to an equal value still marks what reads it;
+    skipping with `=` is accepted and not built.
+  - A result that reads through a stored binding or @many storage is not
+    kept; it waits on lifetimes for values holding bindings.
+  - Which results are kept is a policy C holds (see Code generation).
 
 ### Language gaps
 - An interpolated string built at run joins its pieces one at a time, each
@@ -719,8 +954,11 @@ of a generic declaration would differ between its own run and its law runs.
   - a face function that changes its receiver is not called through a
     `@fruit` value: each case's arm holds a copy;
   - `Array<@fruit>` is not compiled when a type applying `@fruit` holds
-    `@fruit` values itself, and its storage cannot shrink below the
-    elements it holds.
+    `@fruit` values itself.
+  - Array's `drop`, written in Range, moves each later element with a
+    `write`, and writing another type into a position is O(n), so
+    `fruits.remove(at: 0)` on mixed types is O(n²); the C `drop` it replaced
+    moved the order entries once.
 
 - A float as a value generic is reported as not implemented: value generics
   compare as written, so `1.5` and `1.50` would be different specializations.
@@ -741,7 +979,7 @@ of a generic declaration would differ between its own run and its law runs.
 
 ### C shortcuts to replace
 - Builtins selected by name:
-  - `resize`, `read`, `write`, `drop`, `byte` and `count`;
+  - `resize`, `read`, `write`, `byte` and `count`;
   - a scalar's generics `bits` and `signed`: a construct applying the macro
     integer literals select is a scalar, and C reads its width and
     signedness from those two generics; one applying the macro float
@@ -768,7 +1006,8 @@ of a generic declaration would differ between its own run and its law runs.
   four slots, a policy C holds.
 
 ### Code generation
-- Jump tables for `switch`.
+- Jump tables for the branches of a block given as a value over one
+  subject's cases.
 - Flat, numbered storage.
 - A float operator moves its operands between x and d registers and checks its
   result each time. The cost is unmeasured. A chain of `+ - *` needs one check
@@ -796,6 +1035,13 @@ of a generic declaration would differ between its own run and its law runs.
   - `--check-derived` computes every kept result again where it is read and
     traps on one out of date. No test makes it trap, since no write is known
     to go unmarked; it was seen to trap with the marks disabled by hand.
+  - `--trace-derived` writes `File.range:12:5: computed total` to standard
+    error at each computation of a kept result; the kept-derived tests
+    assert those lines interleaved with the program's own output.
+- Array's `drop` empties the slot the last element held by `resize(to:
+  count - 1)` then `resize(to: capacity)`: two reallocations per `remove`,
+  and correct only while `capacity` is the slot count, which `append` keeps
+  and a direct `xs.capacity: 3` can break. No primitive empties one slot.
 
 ### Tooling and site
 - The Website's Range samples are still written in the earlier

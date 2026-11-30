@@ -3,6 +3,6 @@ macro component(): Construct -> Void {}
 @component
 construct Header {}
 
-construct title: String {
+construct title {
     return String("workspace")
 }

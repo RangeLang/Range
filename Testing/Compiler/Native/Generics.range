@@ -4,33 +4,33 @@
 construct Point { let x: Int;  let y: Int }
 enum Shade { case light, dark }
 
-construct first<Element>: Element? {
+construct first<Element> {
     let xs: Array<Element>
     for x in xs { return x }
     return .absent
 }
 
-construct pick<Value>: Value {
+construct pick<Value> {
     let a: Value
     let b: Value
     let flag: Bool
-    switch { flag: return a, default: {} }
+    flag -> return a
     return b
 }
 
 // Generic functions calling generic functions, and recursion.
-construct second<Element>: Element? {
+construct second<Element> {
     let xs: Array<Element>
     state rest: Array<Element>()
     state skipped: false
     for x in xs {
-        switch { skipped: rest.append(value: x), default: {} }
+        skipped -> rest.append(value: x)
         skipped: true
     }
     return first(xs: rest)
 }
 
-construct count<Element>: Int {
+construct count<Element> {
     let xs: Array<Element>
     let value: Element
     state n: 0
@@ -38,92 +38,89 @@ construct count<Element>: Int {
     return n
 }
 
-construct repeated<Element>: Array<Element> {
+construct repeated<Element> {
     let value: Element
     let times: Int
     state xs: Array<Element>()
-    switch {
-        times > 0: {
-            xs: repeated(value: value, times: times - 1)
-            xs.append(value: value)
-        },
-        default: {}
+    times > 0 -> {
+        xs: repeated(value: value, times: times - 1)
+        xs.append(value: value)
     }
     return xs
 }
 
-construct orDefault<Value>: Value {
+construct orDefault<Value> {
     let maybe: Value?
     let fallback: Value
-    switch { maybe = .present(let v): return v, maybe = .absent: {} }
+    maybe = .present(let v) -> return v
     return fallback
 }
 
-// The type comes only from the expected result.
-construct nothing<Value>: Value? { return .absent }
+// The type comes only from the generic argument the call writes.
+construct nothing<Value> { return Value?.absent }
 
 // A generic construct's methods are typed per specialization, as they are
 // used: with Box<Int>, T is Int, and each calls the instance for its type.
 construct Box<T> {
     state items: Array<T>()
-    construct head: T? { return first(xs: items) }
-    construct written: T? { return first<T>(xs: items) }
-    construct tally: Int { let value: T;  return count(xs: items, value: value) }
+    construct head { return first(xs: items) }
+    construct written { return first<T>(xs: items) }
+    construct tally { let value: T;  return count(xs: items, value: value) }
 }
 
 // Value generics are constants per instantiation: a default, or a value
 // written at the call; `<let n: Int>` has no default and is always written.
-construct scaled<let factor: 2>: Int { let n: Int;  return n * factor }
-construct times<let n: Int>: Int { let value: Int;  return value * n }
-construct filled<Element, let size: Int>: Array<Element> {
+construct scaled<let factor: 2> { let n: Int;  return n * factor }
+construct times<let n: Int> { let value: Int;  return value * n }
+construct filled<Element, let size: Int> {
     let value: Element
     state xs: Array<Element>()
     for i in 0..<size { xs.append(value: value) }
     return xs
 }
-construct chosen<let flag: Bool, let small: Int<bits: 8>>: Int<bits: 8> {
-    switch { flag: return small, default: {} }
+construct chosen<let flag: Bool, let small: Int<bits: 8>> {
+    flag -> return small
     return -small
 }
 
 // A construct's required value generic, read in its methods.
 construct Grid<let width: Int> {
     let cells: 0
-    construct size: Int { let rows: Int;  return width * rows }
+    construct size { let rows: Int;  return width * rows }
 }
 
 @main {
     state numbers: Array<Int>()
     numbers.append(value: 7)
     numbers.append(value: 8)
-    switch { first(xs: numbers) != 7 | second(xs: numbers) != 8: return 1, default: {} }
-    switch { first(xs: Array<Int>()) != .absent: return 2, default: {} }
-    switch { pick(a: 1, b: 2, flag: true) != 1 | pick(a: 1, b: 2, flag: false) != 2: return 3, default: {} }
+    first(xs: numbers) != 7 | second(xs: numbers) != 8 -> return 1
+    first(xs: Array<Int>()) != .absent -> return 2
+    pick(a: 1, b: 2, flag: true) != 1 | pick(a: 1, b: 2, flag: false) != 2 -> return 3
     let p: pick(a: Point(x: 1, y: 2), b: Point(x: 3, y: 4), flag: false)
-    switch { p.x != 3: return 4, default: {} }
-    switch { pick(a: Shade.light, b: .dark, flag: false) != .dark: return 5, default: {} }
+    p.x != 3 -> return 4
+    pick(a: Shade.light, b: .dark, flag: false) != .dark -> return 5
     let narrow: Int<bits: 8>(5)
-    switch { pick(a: narrow, b: 6, flag: false) != 6: return 6, default: {} }
-    switch { pick<Int>(a: 1, b: 2, flag: true) != 1: return 7, default: {} }
+    pick(a: narrow, b: 6, flag: false) != 6 -> return 6
+    pick<Int>(a: 1, b: 2, flag: true) != 1 -> return 7
     let words: repeated(value: "ab", times: 3)
-    switch { words.count != 3 | first(xs: words) != "ab" | count(xs: words, value: "ab") != 3: return 8, default: {} }
-    switch { count(xs: numbers, value: 8) != 1: return 9, default: {} }
-    switch { orDefault(maybe: first(xs: Array<Point>()), fallback: p) != Point(x: 3, y: 4): return 10, default: {} }
+    words.count != 3 | first(xs: words) != "ab" | count(xs: words, value: "ab") != 3 -> return 8
+    count(xs: numbers, value: 8) != 1 -> return 9
+    orDefault(maybe: first(xs: Array<Point>()), fallback: p) != Point(x: 3, y: 4) -> return 10
     let none: nothing<Int>()
-    switch { none != .absent: return 11, default: {} }
+    none != .absent -> return 11
     state box: Box<Int>()
     box.items.append(value: 5)
     box.items.append(value: 5)
-    switch { box.head() != 5 | box.written() != 5 | box.tally(value: 5) != 2: return 12, default: {} }
+    box.head() != 5 | box.written() != 5 | box.tally(value: 5) != 2 -> return 12
     state named: Box<String>()
-    switch { named.head() != .absent: return 13, default: {} }
+    named.head() != .absent -> return 13
     named.items.append(value: "x")
-    switch { named.written() != "x": return 14, default: {} }
-    switch { scaled(n: 5) != 10 | scaled<factor: 3>(n: 5) != 15 | scaled<factor: -1>(n: 5) != -5: return 15, default: {} }
-    switch { times<n: 4>(value: 2) != 8: return 16, default: {} }
+    named.written() != "x" -> return 14
+    scaled(n: 5) != 10 | scaled<factor: 3>(n: 5) != 15 | scaled<factor: -1>(n: 5) != -5 -> return 15
+    times<n: 4>(value: 2) != 8 -> return 16
     let three: filled<size: 3>(value: "ab")
-    switch { three.count != 3 | first(xs: three) != "ab" | filled<size: 0>(value: 1).count != 0: return 17, default: {} }
-    switch { chosen<flag: true, small: 7>() != 7 | chosen<flag: false, small: 7>() != -7: return 18, default: {} }
-    switch { Grid<width: 3>().size(rows: 2) != 6 | Grid<width: 5>().size(rows: 2) != 10: return 19, default: {} }
+    three.count != 3 | first(xs: three) != "ab" | filled<size: 0>(value: 1).count != 0 -> return 17
+    chosen<flag: true, small: 7>() != 7 | chosen<flag: false, small: 7>() != -7 -> return 18
+    Grid<width: 3>().size(rows: 2) != 6 | Grid<width: 5>().size(rows: 2) != 10 -> return 19
     return 42
 }

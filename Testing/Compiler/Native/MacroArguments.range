@@ -2,11 +2,8 @@
 // arguments are checked as a call's are, run once at macro time where the
 // application is written, and bound to the macro's parameters.
 macro sized(width: Int): Construct {
-    switch {
-        #target.members.count != width:
-            diagnostic(message: "\(#target.name) must have \(width) members"),
-        default: {}
-    }
+    #target.members.count != width ->
+        diagnostic(message: "\(#target.name) must have \(width) members")
 }
 
 @sized(width: 2)
@@ -14,18 +11,15 @@ construct Point { let x: Int;  let y: Int }
 
 // Overloads are selected by name, target type, and labels.
 macro sized(atLeast: Int): Construct {
-    switch {
-        #target.members.count < atLeast:
-            diagnostic(message: "\(#target.name) must have at least \(atLeast) members"),
-        default: {}
-    }
+    #target.members.count < atLeast ->
+        diagnostic(message: "\(#target.name) must have at least \(atLeast) members")
 }
 
 @sized(atLeast: 1)
 construct Line { let a: Int;  let b: Int;  let c: Int }
 
 // An argument is any expression known at macro time, such as a call.
-construct two: Int { return 2 }
+construct two { return 2 }
 
 @sized(width: two() - 1)
 construct Wrap<Element> { let value: Element }
@@ -46,14 +40,12 @@ construct Holder { let tag: Int }
 // the same arguments make one value; one holding only its declaration's
 // defaults is the declaration its bare name names.
 macro measuring(type: @nominal): Construct {
-    #graph { extension #target.name { construct measure: Int { let of: #type;  return of.count } } }
+    #graph { extension #target.name { construct measure { let of: #type;  return of.count } } }
 }
 
 macro matching(left: @nominal, right: @nominal): Construct {
-    switch {
-        left != right: diagnostic(message: "\(left) is not \(right)"),
-        default: print(message: "\(#target.name) holds \(left)")
-    }
+    left != right -> diagnostic(message: "\(left) is not \(right)")
+    print(message: "\(#target.name) holds \(left)")
 }
 
 @holding(type: Array<Int>)
@@ -73,7 +65,7 @@ construct Byte { let tag: Int }
     items.append(value: 7)
     let bag: Bag(tag: 2, inner: items)
     let byte: Byte(tag: 3, inner: 127)
-    switch { byte.inner != 127: return 1, default: {} }
+    byte.inner != 127 -> return 1
     return point.x + point.y + line.c + Wrap<Int>(value: 5).value + holder.inner.value
         + bag.measure(of: bag.inner) + bag.inner.count
 }

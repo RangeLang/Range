@@ -2,24 +2,24 @@
 // what a true result of the closure written there narrows the closure's
 // parameter to, or with that parameter's own type when it narrows nothing.
 macro fruit(): Construct {
-    #graph { extension #target.name { construct weight: Int { return grams } } }
+    #graph { extension #target.name { construct weight { return grams } } }
 }
 @fruit construct Apple { let grams: Int;  let color: String }
 @fruit construct Banana { let grams: Int;  let length: Int }
 
 // Each returns an empty Array<Kept>: the type alone is what is tested.
-construct kept<Kept>: Array<Kept> { @narrows(to: Kept) let where: (@fruit) -> Bool;  return Array<Kept>() }
-construct keptName<Kept>: Array<Kept> { @narrows(to: Kept) let where: (String?) -> Bool;  return Array<Kept>() }
-construct keptNumber<Kept>: Array<Kept> { @narrows(to: Kept) let where: (Int) -> Bool;  return Array<Kept>() }
+construct kept<Kept> { @narrows(to: Kept) let where: (@fruit) -> Bool;  return Array<Kept>() }
+construct keptName<Kept> { @narrows(to: Kept) let where: (String?) -> Bool;  return Array<Kept>() }
+construct keptNumber<Kept> { @narrows(to: Kept) let where: (Int) -> Bool;  return Array<Kept>() }
 
 // Each accepts only an Array of its own element type.
-construct apples: Int { let xs: Array<Apple>;  return xs.count + 1 }
-construct fruits: Int { let xs: Array<@fruit>;  return xs.count + 1 }
-construct names: Int { let xs: Array<String>;  return xs.count + 1 }
-construct numbers: Int { let xs: Array<Int>;  return xs.count + 1 }
+construct apples { let xs: Array<Apple>;  return xs.count + 1 }
+construct fruits { let xs: Array<@fruit>;  return xs.count + 1 }
+construct names { let xs: Array<String>;  return xs.count + 1 }
+construct numbers { let xs: Array<Int>;  return xs.count + 1 }
 
 // A closure passed on is not written at the call: Kept is its parameter's type.
-construct passed: Int { let test: (@fruit) -> Bool;  return fruits(xs: kept(where: test)) }
+construct passed { let test: (@fruit) -> Bool;  return fruits(xs: kept(where: test)) }
 
 @main {
     // A type test narrows to the type; `= .present`, to the payload.

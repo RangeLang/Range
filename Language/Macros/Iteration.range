@@ -12,7 +12,7 @@
 // one, also on `continue`. A condition on the element is a branch in the
 // body: `for s in shapes { s = .group(let items) -> … }`, or
 // `s != .circle -> continue` to narrow the rest of the body. C writes the loop as
-// switches and finds the function by this role; it never names the function,
+// switch nodes and finds the function by this role; it never names the function,
 // its parameter, or the type.
 @builtin
 macro iteration(): Function

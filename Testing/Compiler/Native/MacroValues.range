@@ -4,8 +4,8 @@
 macro fruit(): Construct {
     #graph {
         extension #target.name {
-            construct weight: Int { return mass() }
-            construct heavier: Bool { let than: Int;  return mass() > than }
+            construct weight { return mass() }
+            construct heavier { let than: Int;  return mass() > than }
             construct show { print(message: "mass \(mass())") }
         }
     }
@@ -14,8 +14,8 @@ macro fruit(): Construct {
 macro fruit(): Enum {
     #graph {
         extension #target.name {
-            construct weight: Int { return mass() }
-            construct heavier: Bool { let than: Int;  return mass() > than }
+            construct weight { return mass() }
+            construct heavier { let than: Int;  return mass() > than }
             construct show { print(message: "mass \(mass())") }
         }
     }
@@ -24,60 +24,59 @@ macro fruit(): Enum {
 @fruit construct Apple {
     let grams: Int
     let color: String
-    construct mass: Int { return grams }
+    construct mass { return grams }
 }
 @fruit construct Banana {
     let grams: Int
     let length: Int
-    construct mass: Int { return grams }
+    construct mass { return grams }
 }
 @fruit enum Cherry {
     case single
     case pair: Int
-    construct mass: Int { return 0 }
+    construct mass { return 0 }
 }
 
-construct total: Int { let a: @fruit;  let b: @fruit;  return a.weight() + b.weight() }
+construct total { let a: @fruit;  let b: @fruit;  return a.weight() + b.weight() }
 
-construct kind: Int {
+construct kind {
     let f: @fruit
-    switch {
-        f = Apple & f.color = "red": return 1,
-        f = Apple: return 2,
-        f = Banana & f.length > 10: return f.length,
-        f != Cherry: return 4,
-        default: return 5
-    }
+    f = Apple & f.color = "red" -> return 1
+    f = Apple -> return 2
+    f = Banana & f.length > 10 -> return f.length
+    f != Cherry -> return 4
+    return 5
 }
 
-construct largest: @fruit {
-    let a: Apple
-    let b: Banana
-    switch { a.grams > b.grams: return a, default: return b }
+// Its returns give one type: each is a @fruit.
+construct largest {
+    let a: @fruit
+    let b: @fruit
+    a.weight() > b.weight() -> return a;  return b
 }
 
 @main {
     let apple: Apple(grams: 150, color: "red")
     let banana: Banana(grams: 120, length: 20)
-    switch { total(a: apple, b: banana) != 270: return 1, default: {} }
-    switch { kind(f: apple) != 1: return 2, default: {} }
-    switch { kind(f: Apple(grams: 1, color: "green")) != 2: return 3, default: {} }
-    switch { kind(f: banana) != 20: return 4, default: {} }
-    switch { kind(f: Banana(grams: 1, length: 5)) != 4: return 5, default: {} }
-    switch { kind(f: Cherry.pair(2)) != 5: return 6, default: {} }
+    total(a: apple, b: banana) != 270 -> return 1
+    kind(f: apple) != 1 -> return 2
+    kind(f: Apple(grams: 1, color: "green")) != 2 -> return 3
+    kind(f: banana) != 20 -> return 4
+    kind(f: Banana(grams: 1, length: 5)) != 4 -> return 5
+    kind(f: Cherry.pair(2)) != 5 -> return 6
 
     // Equality: the same type, then that type's `=`.
     let big: largest(a: apple, b: banana)
-    switch { big != apple: return 7, default: {} }
-    switch { big = banana: return 8, default: {} }
-    switch { big = Apple(grams: 150, color: "green"): return 9, default: {} }
-    switch { !big.heavier(than: 100): return 10, default: {} }
+    big != apple -> return 7
+    big = banana -> return 8
+    big = Apple(grams: 150, color: "green") -> return 9
+    !big.heavier(than: 100) -> return 10
     let other: largest(a: Apple(grams: 1, color: "red"), b: banana)
-    switch { other = big: return 11, default: {} }
+    other = big -> return 11
 
-    // A switch expression's arm promotes to the @fruit an earlier arm yields.
-    let picked: switch { big.weight() > 200: big, default: apple }
-    switch { picked != apple: return 12, default: {} }
+    // A branch's value promotes to the @fruit an earlier branch yields.
+    let picked: { big.weight() > 200 -> big;  apple }
+    picked != apple -> return 12
 
     // An Array<@fruit> holds them all, in order.
     state fruits: Array<@fruit>()
@@ -87,12 +86,12 @@ construct largest: @fruit {
     fruits.append(value: Apple(grams: 90, color: "green"))
     state weights: 0
     for fruit in fruits { weights: weights + fruit.weight() }
-    switch { weights != 360: return 13, default: {} }
+    weights != 360 -> return 13
     state colors: 0
     for fruit in fruits { fruit = Apple -> { colors: colors + fruit.color.count } }
-    switch { colors != 8: return 14, default: {} }
+    colors != 8 -> return 14
     let head: fruits.first()
-    switch { head = .present & head = apple & head = Apple: {}, default: return 15 }
+    !(head = .present & head = apple & head = Apple) -> return 15
     // A function without a result is called on whichever type the value holds.
     big.show()
     print(message: "fruits \(fruits.count)")

@@ -1,26 +1,24 @@
 // A local derived value whose expression calls a function keeps its result
 // in the frame, under the rule a member does: a write to a local it reads
 // marks the result out of date. It is kept only when every such write is
-// seen in the body that declares it. Each function writes a line when it
-// runs; the lines before a result are the computations its reads ran.
-construct slow: Int {
+// seen in the body that declares it. Compiled with --trace-derived, each
+// computation of a kept result writes a line; the lines before a result are
+// the computations its reads ran.
+construct slow {
     let n: Int
-    print(message: "  slow \(n)")
     return n * 2
 }
-construct join: String {
+construct join {
     let a: String
     let b: String
-    print(message: "  join")
     return a + b
 }
-construct even: Array<Int> {
+construct even {
     let xs: Array<Int>
-    print(message: "  even")
     return xs.filter { x in x % 2 = 0 }
 }
 construct bump { binding value: Int;  value: value + 1 }
-construct reads: Int { binding value: Int;  return value }
+construct reads { binding value: Int;  return value }
 construct each {
     binding total: Int
     let times: Int
@@ -31,7 +29,7 @@ construct each {
         index: index + 1
     }
 }
-construct repeat: Int {
+construct repeat {
     let times: Int
     let body: (Int) -> Int
     state index: 0
@@ -48,12 +46,12 @@ construct Cart {
     derived doubled: slow(n: count)
     construct add { count: count + 1 }
     // A local that reads the receiver's members is computed on each read.
-    construct twice: Int {
+    construct twice {
         derived both: slow(n: count)
         return both + both
     }
     // One that reads only the body's own values is kept.
-    construct scaled: Int {
+    construct scaled {
         let by: Int
         state factor: by
         derived product: slow(n: factor)
@@ -125,7 +123,7 @@ construct Stepper {
         state step: round * 10
         derived stepped: slow(n: step)
         sum: sum + stepped + stepped
-        switch { round = 1: { round: round + 1;  continue }, default: {} }
+        round = 1 -> { round: round + 1;  continue }
         step: step + 1
         sum: sum + stepped
         round: round + 1

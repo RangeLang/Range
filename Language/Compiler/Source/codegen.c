@@ -66,7 +66,7 @@ enum { NativeReleaseValue, NativeReleaseBlock, NativeWriteSigned, NativeWriteUns
        /* Partitioned @many storage (see its section): x0 = the member's address,
         * or for release and read its block; and a block of one type's values
         * made a block of its own (x0 = its address). */
-       NativePartsRelease, NativePartsUnique, NativePartsResize, NativePartsRead, NativePartsWrite, NativePartsDrop,
+       NativePartsRelease, NativePartsUnique, NativePartsResize, NativePartsRead, NativePartsWrite,
        NativePartsTake, NativeUniqueBlock };
 typedef struct { RangeNode *type; int block; size_t offset; int compiled; } NativeHelper;
 typedef struct { size_t at; size_t helper; } NativeHelperCall;
@@ -121,6 +121,7 @@ typedef struct Native {
     int failed;
     int asWritten; /* every expression compiled as written: nothing is filled before run */
     int checking;  /* every kept derived result is computed again where it is read, and compared */
+    int tracing;   /* each computation of a kept derived result writes a line to standard error */
     int marking;   /* the address being computed is of a place just written: what reads it is out of date */
     NativeFold *folds; size_t foldCount, foldCapacity, serial, serials;
     /* The function being compiled, and the key its findings are read under. */
@@ -1049,9 +1050,9 @@ static void nativeReleaseSlots(Native *native, size_t from)
  * copying a value retains each block it reaches, and resize or write on a
  * shared block first give the writer its own block (cloned with libSystem
  * malloc and memcpy, retaining its elements; the old block loses a reference).
- * resize grows with realloc and zero-fills new slots; read, write, and drop
- * check the index against the count C keeps, and drop moves the slots after
- * the index down one and zero-fills the last. Blocks are never released when values end,
+ * resize grows with realloc and zero-fills new slots, or releases the slots
+ * it gives back; read and write check the index against the count C keeps.
+ * Blocks are never released when values end,
  * and never freed. The block belongs to the construct's single @many member;
  * its element size comes from that member's declared type in this
  * specialization. */
@@ -1246,10 +1247,11 @@ static void nativeUnique(Native *native, NativeSlots *slots, uint32_t depth, Ran
  * entry is zero for an empty position, else (case + 1) << 32 | the index in
  * that case's block. Each case's block is [references][slots][values], its
  * slots past its count zero. Copies share the member's block and each
- * case's, each copied on write apart. resize, read, write, and drop act on it
+ * case's, each copied on write apart. resize, read and write act on it
  * through subroutines emitted once per element type; reading a position is
- * O(1), and writing another type there, or dropping one, moves the entries
- * after it, O(n). */
+ * O(1), and writing another type there moves the entries after it, O(n).
+ * resize to fewer positions than live takes the elements past them out of
+ * their cases' blocks, the last first. */
 
 static int nativePartitioned(const RangeNode *element) { return macroUnion(element); }
 
@@ -1435,11 +1437,31 @@ static void nativePartsBody(Native *native, RangeNode *type, int kind)
         nativeLocalStore(native,1,2);
         nativeEmit(native,armMovz(2,0,0));
         size_t none = nativeEmit(native,armCbz(1,0));
-        nativeEmit(native,armLdr(2,1,8));
-        nativeEmit(native,armLdr(3,1,16));
+        // Fewer slots than live: the elements at positions n and past end,
+        // the last first, each leaving its case's block, as resize of
+        // storage that is not partitioned releases the slots past n.
+        size_t top = native->machine.size;
+        nativePartsBlock(native,1);
+        nativeEmit(native,armLdr(3,1,16));       /* live */
         nativeLocalLoad(native,4,1);
         nativeEmit(native,armCmp(4,3));
-        nativeTrap(native,armBcond(RangeLO,0),declaration,"partitioned @many storage cannot shrink below the elements it holds");
+        size_t within = nativeEmit(native,armBcond(RangeHS,0));
+        nativeEmit(native,armSubImm(3,3,1));
+        nativeEmit(native,armStr(3,1,16));
+        nativeConstant(native,6,header);
+        nativeEmit(native,armAdd(6,1,6));
+        nativeEmit(native,armLsl(7,3,3));
+        nativeEmit(native,armAdd(6,6,7));
+        nativeEmit(native,armLdr(4,6,0));
+        nativeEmit(native,armStr(31,6,0));       /* the entry empties */
+        nativeEmit(native,armCbz(4,-(int32_t)((native->machine.size - top) / 4)));
+        nativeLocalLoad(native,0,0);
+        nativeEmit(native,armLsr(1,4,32));
+        nativeEmit(native,armUbfx(2,4,32));
+        nativeCallHelper(native,type,NativePartsTake);
+        nativeEmit(native,armB(-(int32_t)((native->machine.size - top) / 4)));
+        nativeBranchHere(native,within,armBcond(RangeHS,0));
+        nativeEmit(native,armLdr(2,1,8));        /* the old slot count */
         nativeBranchHere(native,none,armCbz(1,0));
         nativeLocalStore(native,2,3);
         nativeLocalLoad(native,1,1);
@@ -1568,54 +1590,6 @@ static void nativePartsBody(Native *native, RangeNode *type, int kind)
         for (size_t i = 0; i < endCount; ++i) nativeBranchHere(native,ends[i].at,ends[i].base);
         nativeLocalLoad(native,5,1);
         nativePartsShift(native,header,2,RangeHI,-1);
-        break;
-    }
-    case NativePartsDrop: {
-        // x0 = the member's address, x1 = the position: its element leaves
-        // its case's block, and the entries after it move down one.
-        nativeLocalStore(native,0,0);
-        nativeLocalStore(native,1,1);
-        nativeCallHelper(native,type,NativePartsUnique);
-        nativePartsBlock(native,0);
-        nativeConstant(native,3,header);
-        nativeEmit(native,armAdd(3,0,3));
-        nativeLocalLoad(native,1,1);
-        nativeEmit(native,armLsl(4,1,3));
-        nativeEmit(native,armAdd(3,3,4));
-        nativeLocalStore(native,3,2);
-        nativeEmit(native,armLdr(4,3,0));
-        size_t empty = nativeEmit(native,armCbz(4,0));
-        nativeLocalLoad(native,0,0);
-        nativeEmit(native,armLsr(1,4,32));
-        nativeEmit(native,armUbfx(2,4,32));
-        nativeCallHelper(native,type,NativePartsTake);
-        nativeBranchHere(native,empty,armCbz(4,0));
-        // memmove(entry, entry + 8, (slots - position - 1) * 8)
-        nativePartsBlock(native,5);
-        nativeEmit(native,armLdr(6,5,8));
-        nativeLocalLoad(native,1,1);
-        nativeEmit(native,armSub(2,6,1));
-        nativeEmit(native,armSubImm(2,2,1));
-        nativeEmit(native,armLsl(2,2,3));
-        nativeLocalLoad(native,0,2);
-        nativeEmit(native,armAddImm(1,0,8));
-        rangeCallImport(&native->machine,"_memmove");
-        // The last entry empties, and live drops by one past the position.
-        nativePartsBlock(native,5);
-        nativeEmit(native,armLdr(6,5,8));
-        nativeEmit(native,armSubImm(6,6,1));
-        nativeEmit(native,armLsl(6,6,3));
-        nativeConstant(native,7,header);
-        nativeEmit(native,armAdd(7,5,7));
-        nativeEmit(native,armAdd(7,7,6));
-        nativeEmit(native,armStr(31,7,0));
-        nativeEmit(native,armLdr(3,5,16));
-        nativeLocalLoad(native,1,1);
-        nativeEmit(native,armCmp(1,3));
-        size_t past = nativeEmit(native,armBcond(RangeHS,0));
-        nativeEmit(native,armSubImm(3,3,1));
-        nativeEmit(native,armStr(3,5,16));
-        nativeBranchHere(native,past,armBcond(RangeHS,0));
         break;
     }
     case NativePartsWrite: {
@@ -1836,7 +1810,7 @@ static void nativePartsPosition(Native *native, NativeSlots *slots, uint32_t dep
     nativeTrap(native,armBcond(RangeHS,0),at,"slot index is outside the @many storage");
 }
 
-/* resize, read, write, and drop on partitioned storage, the receiver's
+/* resize, read and write on partitioned storage, the receiver's
  * address pushed. */
 static RangeNode *nativePartsCall(Native *native, RangeNode *call, RangeNode *function, NativeSlots *slots)
 {
@@ -1879,15 +1853,6 @@ static RangeNode *nativePartsCall(Native *native, RangeNode *call, RangeNode *fu
     if (!nativeExpression(native,call->items[0]->a)) return NULL;
     nativeEmit(native,armPush(0));                /* the position */
     nativePartsPosition(native,slots,16,call);
-    if (same(function->name,"drop")) {
-        nativeEmit(native,armPop(1));
-        nativeEmit(native,armLdr(0,31,0));
-        nativeAddOffset(native,0,0,slots->offset);
-        nativeCallHelper(native,element,NativePartsDrop);
-        nativeEmit(native,armAddImm(31,31,16));
-        native->resultTemp = -1;
-        return NULL;
-    }
     int32_t copy = nativeReserve(native,element->size,element->alignment);
     nativeEmit(native,armPop(1));
     nativeEmit(native,armLdr(0,31,0));
@@ -1956,40 +1921,6 @@ static RangeNode *nativeSlotCall(Native *native, RangeNode *call, RangeNode *fun
         nativeEmit(native,armPop(1));
         nativeEmit(native,armPop(0));
         nativeCopy(native,0,1,size);
-        return NULL;
-    }
-    if (same(function->name,"drop")) {
-        // Release slot i, move the slots after it down one, and zero the last.
-        if (!nativeExpression(native,call->items[0]->a)) return NULL;
-        nativeEmit(native,armPush(0));          /* index */
-        nativeUnique(native,&slots,16,call);   /* receiver below the index */
-        nativeEmit(native,armLdr(3,31,0));
-        nativeLoadBlock(native,&slots,16);
-        nativeSlotAddress(native,&slots,call);
-        if (nativeSharesSlots(element)) nativeRelease(native,element);
-        nativeEmit(native,armLdr(3,31,0));
-        nativeLoadBlock(native,&slots,16);     /* x1 = block, x2 = count */
-        nativeConstant(native,4,size);
-        nativeEmit(native,armSub(5,2,3));
-        nativeEmit(native,armSubImm(5,5,1));
-        nativeEmit(native,armMul(5,5,4));      /* bytes after the slot */
-        nativeEmit(native,armMul(6,3,4));
-        nativeEmit(native,armAddImm(0,1,16));
-        nativeEmit(native,armAdd(0,0,6));      /* the slot */
-        nativeEmit(native,armAdd(1,0,4));      /* the one after it */
-        nativeEmit(native,armMov(2,5));
-        rangeCallImport(&native->machine,"_memmove");
-        nativeLoadBlock(native,&slots,16);
-        nativeConstant(native,4,size);
-        nativeEmit(native,armSubImm(2,2,1));
-        nativeEmit(native,armMul(2,2,4));
-        nativeEmit(native,armAddImm(0,1,16));
-        nativeEmit(native,armAdd(0,0,2));      /* the last slot */
-        nativeEmit(native,armMovz(1,0,0));
-        nativeEmit(native,armMov(2,4));
-        rangeCallImport(&native->machine,"_memset");
-        nativeEmit(native,armAddImm(31,31,32)); /* drop the index and the receiver */
-        native->resultTemp = -1;
         return NULL;
     }
     // resize(to: n): count checks, a block of its own, then realloc(block, 16 + n * size).
@@ -2849,6 +2780,23 @@ static RangeNode *nativeDerivedValue(Native *native, RangeNode *at, RangeNode *d
     return built;
 }
 
+static void nativeWriteText(Native *, int, const char *, size_t);
+
+/* Compiled with --trace-derived, a kept result just computed, its value in
+ * x0, writes "File.range:line:column: computed name" to standard error,
+ * located at its declaration by the file's name, so a test sees when a result is computed without an
+ * effect in the derived value. */
+static void nativeTraceDerived(Native *native, RangeNode *derived)
+{
+    if (!native->tracing) return;
+    char line[512];
+    const char *file = strrchr(derived->path,'/');
+    snprintf(line,sizeof(line),"%s:%d:%d: computed %s\n",file ? file + 1 : derived->path,derived->line,derived->column,derived->name);
+    nativeEmit(native,armPush(0));
+    nativeWriteText(native,2,rangeArenaIntern(native->report->arena,line,strlen(line)),strlen(line));
+    nativeEmit(native,armPop(0));
+}
+
 /* A derived value where it is read: a member's on its receiver, whose
  * address is in x0 when `receiver` is its type, else the running method's;
  * a local's in the running body. Its value is left as an expression's: a
@@ -2874,6 +2822,7 @@ static RangeNode *nativeDerived(Native *native, RangeNode *at, RangeNode *derive
         }
         RangeNode *built = value == derived ? nativeConstruct(native,derived,type,derived->items,derived->itemCount,0) : nativeExpression(native,value);
         if (!mark || !built) return built;
+        nativeTraceDerived(native,derived);
         int scalar = nativeKind(native,type,at) == NativeScalar;
         if (native->checking && compares(native->typer,type)) {
             long computed = native->resultTemp;
@@ -2936,6 +2885,7 @@ static RangeNode *nativeDerived(Native *native, RangeNode *at, RangeNode *derive
     }
     size_t temps = native->tempCount;
     if (!nativeDerivedValue(native,at,derived,context)) return NULL;
+    nativeTraceDerived(native,derived);
     if (native->checking && compares(native->typer,type)) {
         // The result just computed against the one kept, when the mark says it is current.
         long result = native->resultTemp;
@@ -4345,9 +4295,9 @@ static void nativeMethods(Native *native, RangeNode *construct)
  * every concrete specialization is compiled, reached or not; with
  * `asWritten`, every expression is compiled as written: nothing is filled in
  * before run. Returns 1 when an executable was written. */
-int emitNative(SourceReport *report, Typer *typer, const char *path, int asWritten, int checking)
+int emitNative(SourceReport *report, Typer *typer, const char *path, int asWritten, int checking, int tracing)
 {
-    Native native = {.report=report,.typer=typer,.asWritten=asWritten,.checking=checking};
+    Native native = {.report=report,.typer=typer,.asWritten=asWritten,.checking=checking,.tracing=tracing};
     RangeNode *entry = NULL;
     size_t entries = 0;
     for (size_t u = 0; u < report->count; ++u) for (size_t i = 0; i < report->units[u]->itemCount; ++i)

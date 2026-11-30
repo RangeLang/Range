@@ -9,7 +9,7 @@ construct print { let message: String }
 // Report the message. Called at macro time, it fails validation; in a
 // program it writes the located message to standard error and exits with
 // status 134. It never returns, so its result type is Never, and a call of
-// it diverges as return does: it can end an arm of a switch expression.
+// it diverges as return does: it can end a branch of a block given as a value.
 @builtin
 construct diagnostic: Never { let message: String }
 

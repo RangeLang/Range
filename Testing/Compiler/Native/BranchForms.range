@@ -1,0 +1,191 @@
+// Branches and blocks given as values: every form of a branch's action, a
+// block in each place a value goes, and the conditions branches are written
+// with.
+enum Shape {
+    case circle: { let radius: Int }
+    case square: { let side: Int }
+    case group: Array<Int>
+    case nothing
+}
+
+enum Light {
+    case red, amber, green
+}
+
+// Every form of a branch's action: return, an assignment, a block, a call,
+// a nested branch, and a call that gives a value, which is still an action.
+// The conditions test one let, so at most one of them holds.
+construct forms {
+    let n: Int
+    state total: 0
+    n = 0 -> return 100
+    n = 1 -> total: 1
+    n = 2 -> {
+        total: 20
+        total: total + 2
+    }
+    n = 3 -> print(message: "three")
+    n = 4 -> { n > 3 -> total: 4 }
+    n = 5 -> note(total: total)
+    return total
+}
+
+construct note {
+    let total: Int
+    return total
+}
+
+// break and continue in branches leave the loop; a branch is not their target.
+construct loop {
+    let xs: Array<Int>
+    state sum: 0
+    for x in xs {
+        x = 2 -> continue
+        x = 5 -> break
+        sum: sum + x
+    }
+    return sum
+}
+
+// A block given as a value in a return, with `|` alternatives that bind, a
+// guard for both, and a payload binding.
+construct measure {
+    let s: Shape
+    return {
+        (s = .circle(radius: let n) | s = .square(side: let n)) & n > 10 -> 1000
+        s = .circle(let n) | s = .square(let n) -> n
+        s = .group(let items) -> items.count
+        0
+    }
+}
+
+// Branches comparing Int and String values.
+construct classify {
+    let n: Int
+    return {
+        n = 0 -> 1
+        n = -1 -> 2
+        n < 0 -> 3
+        n >= 100 -> 4
+        n = 7 -> 5
+        6
+    }
+}
+
+construct command {
+    let word: String
+    return {
+        word = "quit" -> 1
+        word = "go" -> 2
+        0
+    }
+}
+
+// A branch that diverges with return: the value is bound for the rest.
+construct first {
+    let xs: Array<Int>
+    let value: {
+        xs.count = 0 -> { return -1 }
+        xs.read(at: 0)
+    }
+    return value + 1
+}
+
+construct twice {
+    let n: Int
+    return n * 2
+}
+
+construct next {
+    let l: Light
+    return { l = .red -> Light.green;  l = .amber -> .red;  .amber }
+}
+
+construct lookup {
+    let found: Bool
+    return { found -> 5;  Int?.absent }
+}
+
+// An aggregate value: the chosen branch's value moves or is retained into place.
+construct pick {
+    let left: Bool
+    let a: Array<Int>
+    let b: Array<Int>
+    return { left -> a;  b }
+}
+
+construct made {
+    let n: Int
+    state xs: Array<Int>()
+    for i in 0..<n { xs.append(value: i) }
+    return xs
+}
+
+// Nested branches, as statements and as values.
+construct nested {
+    let a: Bool
+    let b: Bool
+    a -> { b -> return 1;  return 2 }
+    return { b -> 3;  -> { a -> 9;  4 } }
+}
+
+// break and continue inside a branch of a block given as a value, with the left operand
+// of `+` already evaluated: the loop leaves it behind.
+construct partial {
+    let xs: Array<Int>
+    state sum: 0
+    for x in xs {
+        sum: sum + {
+            x = 3 -> continue
+            x = 9 -> { break }
+            x
+        }
+    }
+    return sum
+}
+
+@main {
+    forms(n: 0) != 100 | forms(n: 1) != 1 | forms(n: 2) != 22 -> return 1
+    forms(n: 3) != 0 | forms(n: 4) != 4 | forms(n: 5) != 0 | forms(n: 6) != 0 -> return 2
+    state xs: Array<Int>()
+    for i in 1..<8 { xs.append(value: i) }
+    loop(xs: xs) != 1 + 3 + 4 -> return 3
+    measure(s: .circle(radius: 4)) + measure(s: .square(side: 11)) != 1004 -> return 4
+    measure(s: .group(xs)) != 7 | measure(s: .nothing) != 0 -> return 5
+    classify(n: 0) != 1 | classify(n: -1) != 2 | classify(n: -5) != 3 -> return 6
+    classify(n: 100) != 4 | classify(n: 7) != 5 | classify(n: 8) != 6 -> return 7
+    command(word: "quit") + command(word: "go") + command(word: "stay") != 3 -> return 8
+    state empty: Array<Int>()
+    first(xs: empty) != -1 | first(xs: xs) != 2 -> return 9
+    // In a let, an argument, and an operand.
+    let light: { xs.count > 3 -> Light.red;  .green }
+    next(l: light) != .green -> return 10
+    let doubled: twice(n: { light = .red -> 21;  0 })
+    doubled != 42 -> return 11
+    let sum: 1 + { light = .red -> 2;  0 } * 10
+    sum != 21 -> return 12
+    // Optional promotion across branches, and Type?.case.
+    lookup(found: true) != Int?.present(5) | lookup(found: false) != .absent -> return 13
+    let none: Int?.absent
+    none = .present -> return 14
+    let chosen: pick(left: false, a: xs, b: made(n: 3))
+    chosen.count != 3 | pick(left: true, a: made(n: 2), b: xs).count != 2 -> return 15
+    let text: { chosen.count = 3 -> "three";  "other" }
+    text != "three" -> return 16
+    nested(a: true, b: true) != 1 | nested(a: true, b: false) != 2 -> return 17
+    nested(a: false, b: true) != 3 | nested(a: false, b: false) != 4 -> return 18
+    state ys: Array<Int>()
+    for i in 1..<12 { ys.append(value: i) }
+    partial(xs: ys) != 1 + 2 + 4 + 5 + 6 + 7 + 8 -> return 19
+    // for with a case test and a filter in its condition.
+    state shapes: Array<Shape>()
+    shapes.append(value: .group(made(n: 2)))
+    shapes.append(value: .nothing)
+    shapes.append(value: .group(made(n: 5)))
+    shapes.append(value: .circle(radius: 1))
+    state counted: 0
+    for s in shapes { s = .group(let items) & items.count > 3 -> { counted: counted + items.count } }
+    for s in shapes { s = .group -> { counted: counted + 100 } }
+    counted != 205 -> return 20
+    return 42
+}

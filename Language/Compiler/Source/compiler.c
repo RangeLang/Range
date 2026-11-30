@@ -102,7 +102,7 @@ int main(int argc, char **argv)
 {
     RangeArena arena;
     rangeArenaInit(&arena);
-    int treeMode = 0, asWritten = 0, checking = 0;
+    int treeMode = 0, asWritten = 0, checking = 0, tracing = 0;
     const char *literalMacro = NULL, *literalInput = NULL;
     int first = 1;
     int option = first;
@@ -113,11 +113,12 @@ int main(int argc, char **argv)
     else for (; argc > first; ++first) {
         if (strcmp(argv[first],"--as-written") == 0) asWritten = 1;
         else if (strcmp(argv[first],"--check-derived") == 0) checking = 1;
+        else if (strcmp(argv[first],"--trace-derived") == 0) tracing = 1;
         else break;
     }
     const char *output = "a.out";
     if (!treeMode && !literalMacro && argc > first + 1 && strcmp(argv[first],"-o") == 0) { output = argv[first + 1]; first += 2; }
-    if (first >= argc) { fprintf(stderr, "usage: compiler [--as-written] [--check-derived] [-o executable | --tree | --match-literal macro text] files-or-directories...\n"); return 64; }
+    if (first >= argc) { fprintf(stderr, "usage: compiler [--as-written] [--check-derived] [--trace-derived] [-o executable | --tree | --match-literal macro text] files-or-directories...\n"); return 64; }
     Sources sources = {0};
     RangeNode **units = NULL;
     int status = 66;
@@ -163,7 +164,7 @@ int main(int argc, char **argv)
         for (size_t u = 0; u < unitCount; ++u) diagnoseBuiltinFunctions(&report,units[u]);
         if (typer) typeCheck(typer);
         // Native code is generated from a complete, well-typed graph only.
-        int written = typer && !report.errors && emitNative(&report,typer,output,asWritten,checking);
+        int written = typer && !report.errors && emitNative(&report,typer,output,asWritten,checking,tracing);
         if (typer) diagnoseWritten(typer);
         writeSourceDiagnostics(&report,stderr);
         if (report.errors || failures) {

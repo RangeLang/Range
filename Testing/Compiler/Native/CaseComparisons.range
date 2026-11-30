@@ -20,129 +20,111 @@ enum Nested {
     case other
 }
 
-// Every case of the subject is tested, with a guard and with a bare case that
-// ignores its payload: no default.
-construct describe: Int {
+// The cases of the subject are tested, with a guard and with a bare case
+// that ignores its payload; the case left, loading, is the last line.
+construct describe {
     let phase: Phase
-    switch {
-        phase = .loading: return 1,
-        phase = .loaded(let n) & n > 10: return n,
-        phase = .loaded(let n): return n + 100,
-        phase = .failed: return 1000
-    }
+    phase = .loaded(let n) & n > 10 -> return n
+    phase = .loaded(let n) -> return n + 100
+    phase = .failed -> return 1000
+    return 1
 }
 
 // The same subject with its type written on the right.
-construct described: Int {
+construct described {
     let phase: Phase
-    switch {
-        phase = Phase.loading: return 1,
-        phase = Phase.loaded(let n) & n > 10: return n,
-        phase = Phase.loaded(let n): return n + 100,
-        phase = Phase.failed(reason: let r, code: _): return r.count + 1000
-    }
+    phase = Phase.loaded(let n) & n > 10 -> return n
+    phase = Phase.loaded(let n) -> return n + 100
+    phase = Phase.failed(reason: let r, code: _) -> return r.count + 1000
+    -> return 1
 }
 
 // Two subjects; bindings flow right through `&`; both sides of `|` bind the
 // same names.
-construct combine: Int {
+construct combine {
     let a: Phase
     let b: Phase
-    return switch {
-        a = .loaded(let x) & b = .loaded(let y): x + y,
-        a = .loaded(let x) | b = .loaded(let x): x,
-        default: 0
+    return {
+        a = .loaded(let x) & b = .loaded(let y) -> x + y
+        a = .loaded(let x) | b = .loaded(let x) -> x
+        0
     }
 }
 
 // Inside the parentheses, `_` ignores a field and a case tests it.
-construct lights: Int {
+construct lights {
     let p: Pair
-    switch {
-        p = .pair(_, Light.on): return 1,
-        p = .pair(.off, .off): return 2,
-        p = .pair(.on, Light.off): return 3,
-        p = .none: return 4
-    }
+    p = .pair(_, Light.on) -> return 1
+    p = .pair(.off, .off) -> return 2
+    p = .pair(.on, Light.off) -> return 3
+    return 4
 }
 
 // A nested test binds and covers.
-construct deep: Int {
+construct deep {
     let n: Nested
-    switch {
-        n = .outer(.loaded(let v)): return v,
-        n = .outer(.loading): return 1,
-        n = .outer(.failed): return 2,
-        n = .other: return 3
-    }
+    n = .outer(.loaded(let v)) -> return v
+    n = .outer(.loading) -> return 1
+    n = .outer(.failed) -> return 2
+    return 3
 }
 
-// A form of values is a value: compared by `=`, it covers nothing, so a
-// default still ends the switch, and it agrees with the value held in a name.
-construct compared: Int {
+// A form of values is a value: compared by `=`, it covers nothing, and it
+// agrees with the value held in a name.
+construct compared {
     let phase: Phase
     let zero: Phase.loaded(0)
-    switch {
-        phase = .loaded(0) & phase = zero: return 1,
-        phase = Phase.loaded(1): return 2,
-        phase = .failed(reason: "slow", code: 3): return 3,
-        default: return 0
-    }
+    phase = .loaded(0) & phase = zero -> return 1
+    phase = Phase.loaded(1) -> return 2
+    phase = .failed(reason: "slow", code: 3) -> return 3
+    return 0
 }
 
 // A form binds or compares, so a test binds its field and `&` compares it:
 // in a group, or on each side of `|`, which bind the same names.
-construct coded: Int {
+construct coded {
     let phase: Phase
-    switch {
-        phase = .failed(reason: let r, code: let c) & (c = 0 | c = 1): return r.count,
-        phase = .failed(reason: let r, code: let c) & c = 2 | phase = .failed(reason: let r, code: let c) & c = 3: return 10 + r.count,
-        default: return 0
-    }
+    phase = .failed(reason: let r, code: let c) & (c = 0 | c = 1) -> return r.count
+    phase = .failed(reason: let r, code: let c) & c = 2 | phase = .failed(reason: let r, code: let c) & c = 3 -> return 10 + r.count
+    return 0
 }
 
 // A case among values is a value too.
 enum Slot { case held: { let _: Light;  let _: Int }, free }
 
-construct slotted: Bool { let slot: Slot;  return slot = .held(.on, 1) }
+construct slotted { let slot: Slot;  return slot = .held(.on, 1) }
 
 // An enum that writes its own `=` still has its payload-less cases tested:
 // `.a` is a case test, whatever `=` says, while a form of values calls `=`.
 enum Odd {
     case a, b, value: Int
-    construct =: Bool { let other: Odd;  return false }
+    construct = { let other: Odd;  return false }
 }
 
 // Optional narrowing: a stable optional is its payload to the right of the
-// test and in the arm.
-construct unwrapped: Int {
+// test and in the branch's action.
+construct unwrapped {
     let value: Int?
-    switch {
-        value = .present: return value,
-        value = .absent: return 0
-    }
+    value = .present -> return value
+    return 0
 }
 
-construct guarded: Int {
+construct guarded {
     let o: Int?
     let limit: Int
-    switch {
-        o = .present(let v) & v > limit: return 2,
-        o = Int?.present: return 1,
-        o = Int?.absent: return 0
-    }
+    o = .present(let v) & v > limit -> return 2
+    o = Int?.present -> return 1
+    return 0
 }
 
 // `!=` is the negation of the test, and narrows nothing.
-construct other: Int {
+construct other {
     let phase: Phase
     let o: Int?
-    switch {
-        phase != .loading & phase != .failed(_, _): return 1,
-        o != .absent: return 2,
-        phase != Phase.loaded: return 3,
-        default: return 4
-    }
+    phase != .loading & phase != .failed(_, _) -> return 1
+    o != .absent -> return 2
+    phase != Phase.loaded -> return 3
+    return 4
 }
 
 // Inside an enum's own functions the receiver is the enum's name, a stable
@@ -152,25 +134,21 @@ enum Message {
     case pair: { let _: String;  let _: String }
     case empty
 
-    construct length: Int {
-        switch {
-            Message = .text(let s): return s.count,
-            Message = .pair(let a, let b): return a.count + b.count,
-            Message = Message.empty: return 0
-        }
+    construct length {
+        Message = .text(let s) -> return s.count
+        Message = .pair(let a, let b) -> return a.count + b.count
+        return 0
     }
 
-    construct blank: Bool { return Message = .empty }
-    construct filled: Bool { return Message != .empty }
-    construct hello: Bool { return Message = .text("hello") }
+    construct blank { return Message = .empty }
+    construct filled { return Message != .empty }
+    construct hello { return Message = .text("hello") }
 }
 
 extension Message {
-    construct wordy: Bool {
-        switch {
-            Message = .text | Message = .pair: return true,
-            default: return false
-        }
+    construct wordy {
+        Message = .text | Message = .pair -> return true
+        return false
     }
 }
 
@@ -181,54 +159,54 @@ enum Either<Left, Right> {
 }
 
 extension Either {
-    construct isLeft: Bool { return Either = .left }
-    construct leftOr: Left {
+    construct isLeft { return Either = .left }
+    construct leftOr {
         let fallback: Left
-        let value: switch { Either = .left(let value): value, default: { return fallback } }
+        let value: { Either = .left(let value) -> value;  -> return fallback }
         return value
     }
 }
 
 extension Optional {
-    construct isPresent: Bool { return Optional = .present }
+    construct isPresent { return Optional = .present }
 }
 
 // A value on the left stays a value: `Direction.north` makes one.
 enum Direction {
     case north, east
-    construct northIsNorth: Bool { return Direction.north = .north }
+    construct northIsNorth { return Direction.north = .north }
 }
 
 @main {
     let phase: Phase.loaded(5)
     let busy: phase = .loading
-    switch { busy: return 1, default: {} }
-    switch { !(phase = .loaded): return 2, default: {} }
-    switch { describe(phase: Phase.loading) != 1 | described(phase: Phase.loading) != 1: return 3, default: {} }
-    switch { describe(phase: Phase.loaded(20)) != 20 | described(phase: Phase.loaded(20)) != 20: return 4, default: {} }
-    switch { describe(phase: Phase.loaded(2)) != 102 | described(phase: Phase.loaded(2)) != 102: return 5, default: {} }
-    switch { describe(phase: Phase.failed(reason: "slow", code: 9)) != 1000: return 6, default: {} }
-    switch { described(phase: Phase.failed(reason: "slow", code: 9)) != 1004: return 7, default: {} }
-    switch { combine(a: Phase.loaded(1), b: Phase.loaded(2)) != 3: return 8, default: {} }
-    switch { combine(a: Phase.loading, b: Phase.loaded(4)) != 4: return 9, default: {} }
-    switch { combine(a: Phase.loading, b: Phase.loading) != 0: return 10, default: {} }
-    switch { lights(p: Pair.pair(.off, .on)) != 1 | lights(p: Pair.pair(.off, .off)) != 2: return 11, default: {} }
-    switch { lights(p: Pair.pair(.on, .off)) != 3 | lights(p: Pair.none) != 4: return 12, default: {} }
-    switch { deep(n: Nested.outer(.loaded(9))) != 9 | deep(n: Nested.outer(.loading)) != 1: return 13, default: {} }
-    switch { deep(n: Nested.outer(.failed(reason: "", code: 0))) != 2 | deep(n: Nested.other) != 3: return 14, default: {} }
-    switch { compared(phase: Phase.loaded(0)) != 1 | compared(phase: Phase.loaded(1)) != 2: return 15, default: {} }
-    switch { compared(phase: Phase.failed(reason: "slow", code: 3)) != 3 | compared(phase: Phase.loading) != 0: return 16, default: {} }
+    busy -> return 1
+    !(phase = .loaded) -> return 2
+    describe(phase: Phase.loading) != 1 | described(phase: Phase.loading) != 1 -> return 3
+    describe(phase: Phase.loaded(20)) != 20 | described(phase: Phase.loaded(20)) != 20 -> return 4
+    describe(phase: Phase.loaded(2)) != 102 | described(phase: Phase.loaded(2)) != 102 -> return 5
+    describe(phase: Phase.failed(reason: "slow", code: 9)) != 1000 -> return 6
+    described(phase: Phase.failed(reason: "slow", code: 9)) != 1004 -> return 7
+    combine(a: Phase.loaded(1), b: Phase.loaded(2)) != 3 -> return 8
+    combine(a: Phase.loading, b: Phase.loaded(4)) != 4 -> return 9
+    combine(a: Phase.loading, b: Phase.loading) != 0 -> return 10
+    lights(p: Pair.pair(.off, .on)) != 1 | lights(p: Pair.pair(.off, .off)) != 2 -> return 11
+    lights(p: Pair.pair(.on, .off)) != 3 | lights(p: Pair.none) != 4 -> return 12
+    deep(n: Nested.outer(.loaded(9))) != 9 | deep(n: Nested.outer(.loading)) != 1 -> return 13
+    deep(n: Nested.outer(.failed(reason: "", code: 0))) != 2 | deep(n: Nested.other) != 3 -> return 14
+    compared(phase: Phase.loaded(0)) != 1 | compared(phase: Phase.loaded(1)) != 2 -> return 15
+    compared(phase: Phase.failed(reason: "slow", code: 3)) != 3 | compared(phase: Phase.loading) != 0 -> return 16
 
     let odd: Odd.a
-    switch { !(odd = .a) | odd = .b | odd = .value: return 17, default: {} }
+    !(odd = .a) | odd = .b | odd = .value -> return 17
     let valued: Odd.value(1)
-    switch { valued = .value(1) | !(valued = .value): return 18, default: {} }
-    switch { odd = Odd.b | !(odd != .b): return 19, default: {} }
+    valued = .value(1) | !(valued = .value) -> return 18
+    odd = Odd.b | !(odd != .b) -> return 19
 
-    switch { unwrapped(value: 7) != 7 | unwrapped(value: .absent) != 0: return 20, default: {} }
-    switch { guarded(o: 5, limit: 3) != 2 | guarded(o: 2, limit: 3) != 1 | guarded(o: .absent, limit: 3) != 0: return 21, default: {} }
-    switch { other(phase: Phase.loaded(1), o: .absent) != 1 | other(phase: Phase.loading, o: 1) != 2: return 22, default: {} }
-    switch { other(phase: Phase.loading, o: .absent) != 3 | other(phase: Phase.loaded(1), o: .absent) != 1: return 23, default: {} }
+    unwrapped(value: 7) != 7 | unwrapped(value: .absent) != 0 -> return 20
+    guarded(o: 5, limit: 3) != 2 | guarded(o: 2, limit: 3) != 1 | guarded(o: .absent, limit: 3) != 0 -> return 21
+    other(phase: Phase.loaded(1), o: .absent) != 1 | other(phase: Phase.loading, o: 1) != 2 -> return 22
+    other(phase: Phase.loading, o: .absent) != 3 | other(phase: Phase.loaded(1), o: .absent) != 1 -> return 23
 
     // A for filter reads cases too, binds for the body, and narrows.
     state messages: Array<Message>()
@@ -238,13 +216,13 @@ enum Direction {
     messages.append(value: Message.text("x"))
     state total: 0
     for m in messages { m = .text(let s) & s.count > 1 -> { total: total + s.count } }
-    switch { total != 5: return 24, default: {} }
+    total != 5 -> return 24
     state lengths: 0
     for m in messages { m != .empty -> { lengths: lengths + m.length() } }
-    switch { lengths != 11: return 25, default: {} }
-    switch { !Message.empty.blank() | Message.text("a").blank() | Message.empty.filled(): return 26, default: {} }
-    switch { !Message.text("hello").hello() | Message.text("a").hello(): return 27, default: {} }
-    switch { !Message.pair("a", "b").wordy() | Message.empty.wordy(): return 28, default: {} }
+    lengths != 11 -> return 25
+    !Message.empty.blank() | Message.text("a").blank() | Message.empty.filled() -> return 26
+    !Message.text("hello").hello() | Message.text("a").hello() -> return 27
+    !Message.pair("a", "b").wordy() | Message.empty.wordy() -> return 28
 
     state names: Array<String?>()
     names.append(value: "abc")
@@ -252,31 +230,31 @@ enum Direction {
     names.append(value: "de")
     state letters: 0
     for name in names { name = .present -> { letters: letters + name.count } }
-    switch { letters != 5: return 29, default: {} }
+    letters != 5 -> return 29
 
     let e: Either<Int, Bool>.left(3)
-    switch { !e.isLeft() | e.leftOr(fallback: 9) != 3: return 30, default: {} }
+    !e.isLeft() | e.leftOr(fallback: 9) != 3 -> return 30
     let r: Either<Int, Bool>.right(true)
-    switch { r.isLeft() | r.leftOr(fallback: 9) != 9: return 31, default: {} }
+    r.isLeft() | r.leftOr(fallback: 9) != 9 -> return 31
     let maybe: Int?.present(4)
     let none: Int?.absent
-    switch { !maybe.isPresent() | none.isPresent(): return 32, default: {} }
-    switch { !Direction.east.northIsNorth(): return 33, default: {} }
+    !maybe.isPresent() | none.isPresent() -> return 32
+    !Direction.east.northIsNorth() -> return 33
 
     // A case of what an optional holds compares with the value it is promoted to.
     let lit: Light?.present(.on)
-    switch { !(lit = .on) | lit = Light.off: return 34, default: {} }
+    !(lit = .on) | lit = Light.off -> return 34
 
     let failing: Phase.failed(reason: "abc", code: 1)
-    switch { coded(phase: failing) != 3 | coded(phase: Phase.failed(reason: "abc", code: 3)) != 13: return 36, default: {} }
-    switch { coded(phase: Phase.failed(reason: "abc", code: 4)) != 0 | coded(phase: Phase.loading) != 0: return 37, default: {} }
-    switch { !slotted(slot: Slot.held(.on, 1)) | slotted(slot: Slot.held(.off, 1)) | slotted(slot: Slot.free): return 38, default: {} }
+    coded(phase: failing) != 3 | coded(phase: Phase.failed(reason: "abc", code: 3)) != 13 -> return 36
+    coded(phase: Phase.failed(reason: "abc", code: 4)) != 0 | coded(phase: Phase.loading) != 0 -> return 37
+    !slotted(slot: Slot.held(.on, 1)) | slotted(slot: Slot.held(.off, 1)) | slotted(slot: Slot.free) -> return 38
 
-    // A switch's value reads what its arm's test bound.
-    let doubled: switch {
-        maybe = .present(let x): switch { x > 3: x * 2, default: x },
-        maybe = .absent: 0
+    // A block's value reads what its branch's test bound.
+    let doubled: {
+        maybe = .present(let x) -> { x > 3 -> x * 2;  x }
+        0
     }
-    switch { doubled != 8: return 35, default: {} }
+    doubled != 8 -> return 35
     return 42
 }

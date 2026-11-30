@@ -2,29 +2,29 @@
 // follows: then the whole value is an expression, so `Int(2) + 1` is a
 // construction plus one. Positional generics such as Array<Int>() parse in
 // expressions and as arguments.
-construct f: Int { let n: Int;  return n * 2 }
+construct f { let n: Int;  return n * 2 }
 
 @main {
     let a: Int(2) + 1
-    switch { a != 3: return 1, default: {} }
+    a != 3 -> return 1
     let b: f(n: 1) = 2
-    switch { !b: return 2, default: {} }
+    !b -> return 2
     let c: f(n: 3) + 1
-    switch { c != 7: return 3, default: {} }
+    c != 7 -> return 3
     state xs: Array<Int>()
     xs.append(value: 4)
     let d: xs.count = 1
-    switch { !d: return 4, default: {} }
+    !d -> return 4
     let e: Int(5)
-    switch { e != 5: return 5, default: {} }
+    e != 5 -> return 5
     let g: 1 < 2
-    switch { !g: return 6, default: {} }
+    !g -> return 6
     let h: Array<Int>().count + 1
-    switch { h != 1: return 7, default: {} }
+    h != 1 -> return 7
     state ys: Array<Array<Int>>()
     ys.append(value: Array<Int>())
-    switch { ys.count != 1: return 8, default: {} }
+    ys.count != 1 -> return 8
     let k: 3 < 4 = true
-    switch { !k: return 9, default: {} }
+    !k -> return 9
     return 42
 }

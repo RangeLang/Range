@@ -6,38 +6,38 @@
 construct Box<T: @integer> {
     let a: T
     let b: T
-    construct total: T { return a + b }
-    construct both: T { return total() }
-    construct same: Bool { return a = b }
+    construct total { return a + b }
+    construct both { return total() }
+    construct same { return a = b }
     // A generic method called from the construct's own body runs in the
     // receiver's specialization.
-    construct picked: Bool { return pick(other: a, mine: true) }
-    construct pick<U>: Bool { let other: U;  let mine: Bool;  return mine }
+    construct picked { return pick(other: a, mine: true) }
+    construct pick<U> { let other: U;  let mine: Bool;  return mine }
 }
 
 construct Pair<T> {
     let a: T
     let b: T
-    construct same: Bool { return a = b }
+    construct same { return a = b }
 }
 
 enum Either<L: @integer, R> {
     case left: L, right: R
-    construct sum: L {
+    construct sum {
         let other: L
-        return switch { Either = .left(let v): v + other, default: other }
+        return { Either = .left(let v) -> v + other;  other }
     }
 }
 
 @main {
     let ints: Box<Int>(a: 1, b: 2)
-    switch { ints.total() != 3: return 1, default: {} }
+    ints.total() != 3 -> return 1
     let small: Box<Int<bits: 8>>(a: 10, b: 20)
-    switch { small.both() != 30: return 2, default: {} }
-    switch { !ints.picked() | ints.same(): return 3, default: {} }
+    small.both() != 30 -> return 2
+    !ints.picked() | ints.same() -> return 3
     let flags: Pair<Bool>(a: true, b: true)
-    switch { !flags.same(): return 4, default: {} }
+    !flags.same() -> return 4
     let either: Either<Int, Bool>.left(4)
-    switch { either.sum(other: 1) != 5: return 5, default: {} }
+    either.sum(other: 1) != 5 -> return 5
     return 42
 }

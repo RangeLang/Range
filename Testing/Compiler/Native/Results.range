@@ -1,0 +1,96 @@
+// A construct that runs writes no result type: it gives what its returns
+// give. Each rule below is checked by the value a call yields.
+enum Light { case red, amber, green }
+
+// Every return gives one type.
+construct twice { let n: Int;  return n + n }
+
+// No return gives a value: no result, so a call is a statement.
+construct note { let n: Int;  print(message: "note \(n)") }
+
+// A literal takes the type the other returns give: Int<bits: 8> here.
+construct clamp {
+    let count: Int<bits: 8>
+    count > 100 -> return 0
+    return count
+}
+
+// With nothing to lean on, a literal has its default type.
+construct seven { return 7 }
+
+// An absence beside T gives T?, as does a T? beside a T.
+construct found {
+    let xs: Array<Int>
+    let wanted: Int
+    for x in xs { x = wanted -> return x }
+    return .absent
+}
+construct either {
+    let first: Bool
+    let maybe: Int?
+    first -> return 1
+    return maybe
+}
+
+// A case written bare takes its enum from the other returns.
+construct next {
+    let l: Light
+    l = .red -> return Light.green;  l = .green -> return .amber
+    return .red
+}
+
+// A construct that calls itself takes its type from the returns that do not.
+construct factorial {
+    let n: Int
+    n <= 1 -> return 1
+    return n * factorial(n: n - 1)
+}
+construct steps {
+    let n: Int
+    let count: Int<bits: 16>
+    n <= 1 -> return count
+    let rest: steps(n: n / 2, count: count + 1)
+    return rest
+}
+
+// Per specialization: pick<Int> gives Int, pick<String> String.
+construct pick<T> {
+    let a: T
+    let b: T
+    let first: Bool
+    first -> return a
+    return b
+}
+
+// Methods, operators, and derived members read the results too.
+construct Money {
+    let cents: Int
+    construct + { let other: Money;  return Money(cents: cents + other.cents) }
+    construct = { let other: Money;  return cents = other.cents }
+    construct doubled { return copied() + copied() }
+    construct copied { return Money(cents: cents) }
+    derived dollars: cents / 100
+    derived total: doubled()
+}
+
+@main {
+    twice(n: 21) != 42 -> return 1
+    note(n: 1)
+    let narrow: clamp(count: Int<bits: 8>(120))
+    let same: Int<bits: 8>(0)
+    narrow != same | clamp(count: Int<bits: 8>(5)) != Int<bits: 8>(5) -> return 2
+    let wide: seven()
+    wide + 9223372036854775800 != 9223372036854775807 -> return 3
+    state xs: Array<Int>()
+    xs.append(value: 4)
+    found(xs: xs, wanted: 4) != 4 | found(xs: xs, wanted: 5) != .absent -> return 4
+    either(first: true, maybe: .absent) != 1 | either(first: false, maybe: .absent) != .absent -> return 5
+    next(l: .red) != .green | next(l: .green) != .amber | next(l: .amber) != .red -> return 6
+    factorial(n: 5) != 120 -> return 7
+    let counted: steps(n: 16, count: Int<bits: 16>(0))
+    counted != Int<bits: 16>(4) -> return 8
+    pick(a: 1, b: 2, first: false) != 2 | pick(a: "x", b: "y", first: true) != "x" -> return 9
+    let m: Money(cents: 250)
+    m + m != Money(cents: 500) | m.total != Money(cents: 500) | m.dollars != 2 -> return 10
+    return 42
+}

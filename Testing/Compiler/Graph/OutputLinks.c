@@ -10,11 +10,14 @@ int main(void)
     rangeArenaInit(&arena);
     char error[512];
     rangeGraphInitTypes(&arena);
+    // Only a function C or a library implements writes a result type: its
+    // output links to the declaration it names. One with a body gives what
+    // its returns give, which typing finds, so it has no output here.
     const char *sources[] = {
-        ("construct start: Whole { return 42 }; construct deferred: Missing { return 0 }; "
-         "construct throughCall: Whole { return start() }; construct finish { return }; "
-         "construct take: Whole { let w: Whole;  let m: Missing;  return w }"),
-        "@integer construct Whole<let bits: 64, let signed: true> { let value: 0;  construct same: Whole { let other: Whole;  return other } }",
+        ("@builtin construct made: Whole { let at: Int }; @builtin construct deferred: Missing; "
+         "construct start { return 42 }; construct throughCall { return start() }; construct finish { return }; "
+         "construct take { let w: Whole;  let m: Missing;  return w }"),
+        "@integer construct Whole<let bits: 64, let signed: true> { let value: 0;  construct same { let other: Whole;  return other } }",
         "macro integer(): Construct { let bits: #target.generics; let first: #target.generics.first { generic in generic.name = \"bits\" } }"
     };
     RangeNode *units[3];
@@ -27,21 +30,24 @@ int main(void)
     assert(function->b->resolvedDeclaration == construct);
     assert(rangeGraphStoredField(&arena,function,"output").node == construct);
     assert(!units[0]->items[1]->b->resolvedDeclaration);
+    assert(rangeGraphStoredField(&arena,units[0]->items[1],"output").kind == RangeGraphNone);
+    RangeNode *start = units[0]->items[2];
+    assert(!start->b && rangeGraphStoredField(&arena,start,"output").kind == RangeGraphNone);
     RangeMacroApplication *app = construct->c->items[0]->macroApplication;
     assert(app && app->target == construct && app->declaration == units[2]->items[0]);
     // #target.generics reads the construct's own generics; a generic's value is its literal.
     RangeGraphValue generics = rangeGraphStoredField(&arena,construct,"generics");
     assert(generics.kind == RangeGraphNodes && generics.nodes[0] == construct->generics->items[0]);
     assert(rangeNodeRHS(generics.nodes[0])->integer == 64);
-    assert(function->a->items[0]->a->integer == 42);
-    RangeNode *call = units[0]->items[2]->a->items[0]->a;
-    assert(units[0]->items[2]->b->resolvedDeclaration == construct);
+    assert(start->a->items[0]->a->integer == 42);
+    RangeNode *call = units[0]->items[3]->a->items[0]->a;
+    assert(!units[0]->items[3]->b);
     assert(call->kind == RangeNodeCall && same(call->a->name,"start"));
-    assert(units[0]->items[3]->a->items[0]->kind == RangeNodeReturn);
-    assert(!units[0]->items[3]->a->items[0]->a);
+    assert(units[0]->items[4]->a->items[0]->kind == RangeNodeReturn);
+    assert(!units[0]->items[4]->a->items[0]->a);
     assert(rangeNodeRHS(construct->items[0])->integer == 0);
     // Parameter.type and Function.receiver are declarations, absent when unresolved.
-    RangeNode *take = units[0]->items[4], *method = construct->items[1];
+    RangeNode *take = units[0]->items[5], *method = construct->items[1];
     assert(rangeGraphStoredField(&arena,take->items[0],"type").node == construct);
     assert(rangeGraphStoredField(&arena,take->items[1],"type").kind == RangeGraphNone);
     assert(rangeGraphStoredField(&arena,take,"receiver").kind == RangeGraphNone);

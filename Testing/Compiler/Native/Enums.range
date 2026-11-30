@@ -11,33 +11,33 @@ construct Heading {
     let fallback: Direction
 }
 
-construct turn: Direction {
+construct turn {
     let d: Direction
-    switch { d = .north: return .east, default: {} }
-    switch { d = Direction.east: return .south, default: {} }
-    switch { .south = d: return Direction.west, default: {} }
+    d = .north -> return .east
+    // A line starting with '.' continues the line before it, so ';' ends that one.
+    d = Direction.east -> return .south;  .south = d -> return Direction.west
     return .north
 }
 
 @main {
     let a: Direction.north
     let b: turn(d: a)
-    switch { b != .east: return 1, default: {} }
-    switch { a = b: return 2, default: {} }
+    b != .east -> return 1
+    a = b -> return 2
     state h: Heading(fallback: .west)
     h.facing: turn(d: h.facing)
-    switch { h.facing != Direction.east | h.fallback != .west: return 3, default: {} }
+    h.facing != Direction.east | h.fallback != .west -> return 3
     let copy: h
     h.facing: .south
-    switch { copy.facing != .east: return 4, default: {} }
+    copy.facing != .east -> return 4
     state xs: Array<Direction>()
     xs.append(value: .south)
     xs.append(value: turn(d: .south))
     xs.append(value: turn(d: xs.read(at: 1)))
-    switch { xs.read(at: 1) != .west | xs.read(at: 2) != .north: return 5, default: {} }
+    xs.read(at: 1) != .west | xs.read(at: 2) != .north -> return 5
     state d: Direction.west
     d: turn(d: d)
-    switch { d != .north: return 6, default: {} }
+    d != .north -> return 6
     print(message: "\(a) \(b) \(xs.read(at: 1)) \(h.fallback)")
     return 42
 }

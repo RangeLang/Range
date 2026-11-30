@@ -173,10 +173,10 @@ int main(void)
     compile(&c,"macro sized(): Construct { "
         "let extra: #target.members.first(where: { member in member.name = \"extra\" }); "
         "let n: #target.generics.first(where: { generic in generic.name = \"n\" }); "
-        "switch { extra = .present: diagnostic(message: \"sees what it emits\"), n = .present & n.value > 2: diagnostic(message: \"n is too big\"), default: {} }; "
+        "extra = .present -> diagnostic(message: \"sees what it emits\");  n = .present & n.value > 2 -> diagnostic(message: \"n is too big\"); "
         "let zero: 0; #graph { extension #target.name { let extra: #zero } } }; "
         "@sized construct Pair<T, let n: 1> { let first: T }; "
-        "construct pairs: Int { let small: Pair<Int, n: 2>(first: 1); let big: Pair<Bool, n: 3>(first: true); return small.extra + big.extra }");
+        "construct pairs { let small: Pair<Int, n: 2>(first: 1); let big: Pair<Bool, n: 3>(first: true); return small.extra + big.extra }");
     assert(!errorsIn(&c,"type"));
     SourceDiagnostic *big = reported(&c,"law","Pair<T: Bool, n: 3> does not satisfy @sized");
     assert(big && strstr(big->message,"n is too big"));
@@ -241,7 +241,7 @@ int main(void)
     rangeArenaDestroy(&c.arena);
 
     // A trailing closure fills the parameter it fits; its label stays as written.
-    compile(&c,"construct labels: Bool { let xs: Array<Int>;  let flags: xs.map { x in return x > 1 }; "
+    compile(&c,"construct labels { let xs: Array<Int>;  let flags: xs.map { x in return x > 1 }; "
         "return xs.contains { x in return x > 1 } }");
     assert(!errorsIn(&c,"type"));
     expectDescription(local(&c,"labels","flags")->type,"Array<Element: Bool>");
@@ -249,8 +249,8 @@ int main(void)
     rangeArenaDestroy(&c.arena);
 
     // An operator with a body and `..<` run as the calls typing lowers them to, beside the written code.
-    compile(&c,"construct Money { let cents: Int; construct +: Money { let other: Money;  return Money(cents: cents + other.cents) } }; "
-        "construct sums: Money { let a: Money;  let b: Money;  let r: 0..<3; let total: a + b; return total }");
+    compile(&c,"construct Money { let cents: Int; construct + { let other: Money;  return Money(cents: cents + other.cents) } }; "
+        "construct sums { let a: Money;  let b: Money;  let r: 0..<3; let total: a + b; return total }");
     assert(!errorsIn(&c,"type"));
     RangeNode *sum = rangeNodeRHS(local(&c,"sums","total")), *span = rangeNodeRHS(local(&c,"sums","r"));
     assert(sum->kind == RangeNodeBinary && sum->lowered && sum->lowered->kind == RangeNodeCall);
@@ -261,8 +261,8 @@ int main(void)
 
     // A case test runs as the test typing records beside the comparison.
     compile(&c,"enum Phase { case idle; case failed: { let reason: Int }; "
-        "construct quiet: Bool { return Phase = .idle | Phase = .failed(reason: 3) } }; "
-        "construct check: Int { let p: Phase;  switch { p = .failed(let r) & r > 0: return r, p = .idle | p.quiet(): return 0, default: {} }; return 1 }");
+        "construct quiet { return Phase = .idle | Phase = .failed(reason: 3) } }; "
+        "construct check { let p: Phase;  p = .failed(let r) & r > 0 -> return r;  p = .idle | p.quiet() -> return 0; return 1 }");
     assert(!errorsIn(&c,"type"));
     RangeNode *test = named(c.project,"check")->a->items[0]->items[0]->items[0]->b->a;
     assert(test->kind == RangeNodeBinary && test->lowered && test->lowered->kind == RangeNodeCaseTest);
@@ -270,7 +270,7 @@ int main(void)
     rangeArenaDestroy(&c.arena);
 
     // A narrowed read keeps its written form; the present case it reads through is recorded beside it.
-    compile(&c,"construct sizes: Int { let a: Int?;  let b: Int?;  switch { a = .present & b = .present: return a + b, default: {} }; return 0 }");
+    compile(&c,"construct sizes { let a: Int?;  let b: Int?;  a = .present & b = .present -> return a + b; return 0 }");
     assert(!errorsIn(&c,"type"));
     RangeNode *payload = named(c.project,"sizes")->a->items[0]->items[0]->b->items[0]->a->a;
     assert(payload->kind == RangeNodeName && same(payload->name,"a") && payload->narrowed && same(payload->narrowed->name,"present"));
@@ -279,11 +279,11 @@ int main(void)
     rangeArenaDestroy(&c.arena);
 
     // A promoted value keeps its written form and type; the optional it is promoted to is recorded beside it.
-    compile(&c,"construct wrap: Int? { let n: Int;  return n }; "
-        "construct pick: Int? { let flag: Bool;  return switch { flag: 1, default: wrap(n: 2) } }; "
-        "construct equal: Bool { let a: Int?;  return a = 5 | a = -5 }");
+    compile(&c,"construct wrap { let n: Int;  let flag: Bool;  flag -> return Int?.absent;  return n }; "
+        "construct pick { let flag: Bool;  return { flag -> 1;  wrap(n: 2, flag: false) } }; "
+        "construct equal { let a: Int?;  return a = 5 | a = -5 }");
     assert(!errorsIn(&c,"type") && !errorsIn(&c,"law"));
-    RangeNode *wrapped = named(c.project,"wrap")->a->items[0]->a;
+    RangeNode *wrapped = named(c.project,"wrap")->a->items[1]->a;
     assert(wrapped->kind == RangeNodeName && wrapped->promoted);
     expectDescription(wrapped->type,"Int<bits: 64, signed: true>");
     expectDescription(wrapped->promoted,"Optional<Wrapped: Int<bits: 64, signed: true>>");
@@ -296,13 +296,13 @@ int main(void)
 
     // `let v: T?` keeps its written form; the absent case it starts as is recorded beside it.
     compile(&c,"construct Box { let size: Int?; let label: Int }; "
-        "construct boxes: Int { let box: Box?;  state empty: Int?; let made: Box(label: 1); "
-        "switch { box = .present & box.size = .present: return 1, box = .absent: return 0 } }; "
+        "construct boxes { let box: Box?;  state empty: Int?; let made: Box(label: 1); "
+        "return { box = .present & box.size = .present -> 1;  box = .present & box.size = .absent -> 2;  box = .absent -> 3;  0 } }; "
         "macro probe(): Construct { let first: #target.members.first(); "
-        "switch { first = .present(let m) & m.value = .absent: warning(message: \"starts absent\"), default: {} } }; "
+        "first = .present(let m) & m.value = .absent -> warning(message: \"starts absent\") }; "
         "@probe construct Starts { let size: Int? }");
     assert(errorsIn(&c,"type") == 1);
-    assert(reported(&c,"type","switch must be exhaustive: 'box = .present & box.size = .absent' is not handled"));
+    assert(reported(&c,"type","the last line is never reached: the branches above match every value"));
     RangeNode *empty = local(&c,"boxes","empty");
     assert(same(empty->typeName,"Int") && empty->lowered && empty->lowered->kind == RangeNodeCase && same(empty->lowered->name,"absent"));
     expectDescription(empty->type,"Optional<Wrapped: Int<bits: 64, signed: true>>");
@@ -314,7 +314,7 @@ int main(void)
     rangeArenaDestroy(&c.arena);
 
     // `let r: step(x: 1)` keeps its written form; the call it makes is recorded beside it.
-    compile(&c,"construct step: Int { let x: Int;  return x + 1 }; construct calls: Int { let r: step(x: 1); return r }");
+    compile(&c,"construct step { let x: Int;  return x + 1 }; construct calls { let r: step(x: 1); return r }");
     assert(!errorsIn(&c,"type"));
     RangeNode *called = local(&c,"calls","r");
     assert(same(called->typeName,"step") && called->itemCount == 1 && !called->a);
@@ -326,7 +326,7 @@ int main(void)
     // A type path is a requirement recorded beside the declaration, the same in
     // code typed in order and in code a macro runs first.
     compile(&c,"enum Outer { case a; enum Inner { case x } }; construct Keeps { let inner: Outer.Inner }; "
-        "construct later: Int { state i: Outer.Inner; return 0 }; construct early: Int { state j: Outer.Inner; return 0 }; "
+        "construct later { state i: Outer.Inner; return 0 }; construct early { state j: Outer.Inner; return 0 }; "
         "macro calls(): Construct { let n: early() }; @calls construct Applied {}");
     RangeNode *inner = named(named(c.project,"Keeps"),"inner");
     assert((inner->found & RangeFlagRequired) && !inner->typeName && inner->itemCount == 1);
@@ -337,7 +337,7 @@ int main(void)
     rangeArenaDestroy(&c.arena);
 
     // `for … in` writes the case it unwraps without a name; typing resolves it beside the pattern.
-    compile(&c,"construct total: Int { let xs: Array<Int>;  state sum: 0; for x in xs { x > 1 -> { sum: sum + x } }; "
+    compile(&c,"construct total { let xs: Array<Int>;  state sum: 0; for x in xs { x > 1 -> { sum: sum + x } }; "
         "for i in 0..<3 { sum: sum + i }; return sum }");
     assert(!errorsIn(&c,"type"));
     RangeNode *loop = named(c.project,"total")->a->items[1]->a;
@@ -348,7 +348,7 @@ int main(void)
     rangeArenaDestroy(&c.arena);
 
     // A closure whose body is one expression yields it; typing does not store it in the closure.
-    compile(&c,"construct anyBig: Bool { let xs: Array<Int>;  return xs.contains { x in x > 9 } }");
+    compile(&c,"construct anyBig { let xs: Array<Int>;  return xs.contains { x in x > 9 } }");
     assert(!errorsIn(&c,"type"));
     RangeNode *closure = named(c.project,"anyBig")->a->items[0]->a->items[0]->a;
     assert(closure->kind == RangeNodeClosure && !closure->c);
@@ -360,8 +360,8 @@ int main(void)
     // A generic function is checked once, with T its face, and typed into
     // each specialization: its own nodes keep nothing from any of them, and
     // each specialization finds its own types.
-    compile(&c,"construct sum<T: @integer>: T { let a: T;  let b: T;  return a + b }; "
-        "construct sums: Int { let small: Int<bits: 8>(1); let narrow: sum(a: small, b: small); return sum(a: 1, b: 2) }");
+    compile(&c,"construct sum<T: @integer> { let a: T;  let b: T;  return a + b }; "
+        "construct sums { let small: Int<bits: 8>(1); let narrow: sum(a: small, b: small); return sum(a: 1, b: 2) }");
     assert(!errorsIn(&c,"type"));
     RangeNode *generic = named(c.project,"sum"), *plus = generic->a->items[0]->a, *specializations[2], *once = NULL;
     size_t count = 0;
@@ -388,8 +388,8 @@ int main(void)
     // A generic construct's method is typed per specialization it is called
     // on, under that specialization's key: its own nodes keep nothing, and a
     // call records the specialization its callee runs in.
-    compile(&c,"construct Box<T: @integer> { let a: T;  let b: T;  construct total: T { return a + b } }; "
-        "construct totals: Int { let narrow: Box<Int<bits: 8>>(a: 1, b: 2).total(); let wide: Box<Int>(a: 1, b: 2); return wide.total() }");
+    compile(&c,"construct Box<T: @integer> { let a: T;  let b: T;  construct total { return a + b } }; "
+        "construct totals { let narrow: Box<Int<bits: 8>>(a: 1, b: 2).total(); let wide: Box<Int>(a: 1, b: 2); return wide.total() }");
     assert(!errorsIn(&c,"type"));
     RangeNode *method = named(named(c.project,"Box"),"total"), *added = method->a->items[0]->a;
     RangeNode *narrowBox = rangeNodeRHS(local(&c,"totals","narrow"))->a->specialization, *wideBox = local(&c,"totals","wide")->type;
@@ -403,7 +403,7 @@ int main(void)
     // A generic construct's member is typed per specialization it is read in:
     // each keeps the absent case its optional starts as.
     compile(&c,"construct Box<T> { let v: T? }; "
-        "construct boxes: Bool { let a: Box<Int>;  let b: Box<Bool>;  let x: a.v; let y: b.v; return x = .absent & y = .absent }");
+        "construct boxes { let a: Box<Int>;  let b: Box<Bool>;  let x: a.v; let y: b.v; return x = .absent & y = .absent }");
     assert(!errorsIn(&c,"type"));
     RangeNode *boxes = named(c.project,"boxes"), *v = named(named(c.project,"Box"),"v");
     RangeNode *ints = boxes->items[0]->type, *bools = boxes->items[1]->type;
@@ -418,7 +418,7 @@ int main(void)
     // A specialization holds one value per generic, in declaration order: a
     // value generic's literal, which a negative literal writes as one value.
     compile(&c,"construct Grid<T, let width: Int> { let cells: 0 }; "
-        "construct grids: Int { let a: Grid<Bool, width: 3>(); let b: Grid<Int, width: -1>(); let d: Grid<Int, width: -1>(); return 0 }");
+        "construct grids { let a: Grid<Bool, width: 3>(); let b: Grid<Int, width: -1>(); let d: Grid<Int, width: -1>(); return 0 }");
     assert(!errorsIn(&c,"type"));
     RangeNode *grid = named(c.project,"Grid"), *wide = local(&c,"grids","a")->type, *negative = local(&c,"grids","b")->type;
     expectDescription(wide,"Grid<T: Bool, width: 3>");

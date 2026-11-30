@@ -3,8 +3,8 @@
 // caller marks the values that hold the receiver; so does a call given a
 // state with $. Compiled with --check-derived, every read here computes its
 // result again, and one that was not marked traps.
-construct id: Int { let n: Int;  return n }
-construct text: String { let n: Int;  return switch { n > 2: "big", default: "small" } }
+construct id { let n: Int;  return n }
+construct text { let n: Int;  return { n > 2 -> "big";  "small" } }
 construct bump { binding value: Int;  value: value + 1 }
 construct swap<T> {
     binding a: T
@@ -13,7 +13,7 @@ construct swap<T> {
     a: b
     b: held
 }
-construct sum: Int {
+construct sum {
     let xs: Array<Int>
     state total: 0
     for x in xs { total: total + x }
@@ -53,7 +53,7 @@ construct Tree {
     state values: Array<Int>()
     derived top: id(n: branch.sum + 1)
     derived all: sum(xs: values)
-    derived kind: switch { branch.sum > 10: id(n: 1), default: id(n: 0) }
+    derived kind: { branch.sum > 10 -> id(n: 1);  id(n: 0) }
     construct grow { branch.grow() }
     construct fill {
         let times: Int
@@ -81,7 +81,7 @@ construct Account {
         from: 0
     }
 }
-construct peek: Int { let tree: Tree;  return tree.top + tree.all }
+construct peek { let tree: Tree;  return tree.top + tree.all }
 construct check {
     let tree: Tree
     let label: String
@@ -173,9 +173,6 @@ construct check {
     print(message: "fed \(tree.branch.leaf.n) \(tree.top)")
 
     state leaf: Leaf?.present(Leaf(n: 3))
-    switch {
-        leaf = .present(let inner): print(message: "inner \(inner.twice) \(inner.word)"),
-        default: {}
-    }
+    leaf = .present(let inner) -> print(message: "inner \(inner.twice) \(inner.word)")
     return 42
 }

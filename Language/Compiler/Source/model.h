@@ -104,8 +104,9 @@ enum {
     RangeFlagHeld = 1 << 27,       /* state: given with $ to a binding member somewhere, so a write may reach
                                     * it through a value the graph does not follow */
     RangeFlagFeeds = 1 << 28,      /* member: a kept derived member reads it, in some specialization */
-    RangeFlagOpen = 1 << 29        /* parameter: written `let name: Name` with a bare name, which is an open
+    RangeFlagOpen = 1 << 29,       /* parameter: written `let name: Name` with a bare name, which is an open
                                     * slot unless a value of that name is in reach, when it is a copy */
+    RangeFlagResulting = 1 << 30   /* function: its returns are still deciding its result, under this key */
 };
 
 /* A name's integer: written where an expression reads it, so a literal rule may

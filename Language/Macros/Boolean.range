@@ -2,11 +2,8 @@
 macro boolean(): Enum {
   let no: #target.cases.first(where: { entry in entry.name = "false" })
   let yes: #target.cases.first(where: { entry in entry.name = "true" })
-  switch {
-    no = .present & yes = .present: {},
-    no = .absent: diagnostic(message: "Enum must declare case false"),
-    yes = .absent: diagnostic(message: "Enum must declare case true")
-  }
+  no = .absent -> diagnostic(message: "Enum must declare case false")
+  yes = .absent -> diagnostic(message: "Enum must declare case true")
 
   // A literal of an enum is the case with the same text: `true` is `.true`,
   // read once, and needs no context because the pattern above names this enum.
@@ -22,7 +19,7 @@ macro boolean(): Enum {
   // `a & b` writes no closure that could delay b, so these two stay C
   // control-flow primitives. They are declared here so the operators exist only on this
   // type, and C writes the branch. No other type may declare `&` or `|`:
-  // they also join the case tests of a switch arm's condition.
+  // they also join the case tests of a branch's condition.
   #graph {
     extension #target.name {
       @builtin construct !: #target.name

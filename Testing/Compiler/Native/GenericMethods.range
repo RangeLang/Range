@@ -2,21 +2,21 @@
 // and its own type arguments, inferred or written.
 construct Picker {
     let first: Bool
-    construct choose<U>: U {
+    construct choose<U> {
         let a: U
         let b: U
-        return switch { first: a, default: b }
+        return { first -> a;  b }
     }
 }
 
 construct Box<T> {
     let item: T
-    construct pick<U>: Bool {
+    construct pick<U> {
         let other: U
         let mine: Bool
         return mine
     }
-    construct same<U>: U {
+    construct same<U> {
         let other: U
         return other
     }
@@ -24,10 +24,10 @@ construct Box<T> {
 
 @main {
     let picker: Picker(first: false)
-    switch { picker.choose(a: 1, b: 2) != 2: return 1, default: {} }
-    switch { picker.choose(a: "x", b: "yy").count != 2: return 2, default: {} }
+    picker.choose(a: 1, b: 2) != 2 -> return 1
+    picker.choose(a: "x", b: "yy").count != 2 -> return 2
     let box: Box<Int>(item: 5)
-    switch { !box.pick(other: "s", mine: true): return 3, default: {} }
-    switch { !(box.same<Bool>(other: true)): return 4, default: {} }
+    !box.pick(other: "s", mine: true) -> return 3
+    !(box.same<Bool>(other: true)) -> return 4
     return 42
 }

@@ -50,6 +50,23 @@ run() {
     programs=$((programs + 1))
 }
 case_file() { printf '%s\n' "$2" > "$work_root/$1.range"; echo "$work_root/$1.range"; }
+# trace NAME SOURCE-FILE...
+# Compiled with --trace-derived, as written and with known values filled
+# in, the program must exit 42 and write the same; its standard output and
+# standard error, interleaved as written, are left in $work_root/traced.
+trace() {
+    local name="$1" program="$work_root/$1-traced" mode actual
+    shift
+    for mode in --as-written ""; do
+        "$compiler" $mode --trace-derived -o "$program" "${core[@]}" "$@" > /dev/null 2> "$work_root/traced-log" \
+            || fail "$name $mode --trace-derived did not compile: $(grep -v 'warning\[' "$work_root/traced-log")"
+        actual=0
+        perl -e 'alarm 10; exec @ARGV' "$program" > "$work_root/traced" 2>&1 || actual=$?
+        [[ "$actual" == 42 ]] || fail "$name $mode --trace-derived exited $actual: $(cat "$work_root/traced")"
+        [[ -z "$mode" ]] || cp "$work_root/traced" "$work_root/written-traced"
+    done
+    cmp -s "$work_root/traced" "$work_root/written-traced" || fail "$name traced differently from the program compiled as written"
+}
 
 run arithmetic 42 "" Testing/Compiler/Native/Arithmetic.range
 run aggregates 42 "" Testing/Compiler/Native/Aggregates.range
@@ -57,20 +74,23 @@ run aggregates 42 "" Testing/Compiler/Native/Aggregates.range
 # Array's emitted methods over @many storage.
 run arrays 42 "" Testing/Compiler/Native/Arrays.range
 run copy-on-write 42 "" Testing/Compiler/Native/CopyOnWrite.range
-# remove(at:) and slice(at:) on every collection, over the drop slot primitive.
+# remove(at:) and slice(at:) on every collection; remove over drop, which
+# Range writes over read, write and resize.
 run array-editing 42 "" Testing/Compiler/Native/ArrayEditing.range
 run remove-outside 134 "remove(at:) names a position outside the collection" \
     "$(case_file remove-outside '@main { state xs: Array<Int>(); xs.append(value: 1); xs.remove(at: 1); return 0 }')"
+run drop-outside 134 "drop(at:) names a position outside the collection" \
+    "$(case_file drop-outside '@main { state xs: Array<Int>(); xs.append(value: 1); xs.drop(at: 1); return 0 }')"
 run slice-outside 134 "slice(at:) names positions outside the collection" \
     "$(case_file slice-outside '@main { state xs: Array<Int>(); xs.append(value: 1); let s: xs.slice(at: 0..<2); return s.count }')"
 run lifetimes 42 "" Testing/Compiler/Native/Lifetimes.range
-run output 134 "Output.range:22:28: count is 5, expected at most 3" Testing/Compiler/Native/Output.range
+run output 134 "Output.range:22:21: count is 5, expected at most 3" Testing/Compiler/Native/Output.range
 printf '%s\n' "Hello from Range!" "hello, world" "count: 5, last: 25, empty: false, capacity: 8" \
     "-128 4294967295 -9223372036854775808 0 true" "done" | cmp -s - "$work_root/stdout" \
     || fail "print wrote: $(cat "$work_root/stdout")"
 run enums 42 "" Testing/Compiler/Native/Enums.range
 [[ "$(cat "$work_root/stdout")" == "north east west west" ]] || fail "enum cases printed: $(cat "$work_root/stdout")"
-run switches 42 "" Testing/Compiler/Native/Switches.range
+run choices 42 "" Testing/Compiler/Native/Choices.range
 run payloads 42 "" Testing/Compiler/Native/Payloads.range
 run patterns 42 "" Testing/Compiler/Native/Patterns.range
 run recursive-enums 42 "" Testing/Compiler/Native/RecursiveEnums.range
@@ -79,8 +99,8 @@ run optionals 42 "" Testing/Compiler/Native/Optionals.range
 run loops 42 "" Testing/Compiler/Native/Loops.range
 run intervals 42 "" Testing/Compiler/Native/Intervals.range
 run guards 42 "" Testing/Compiler/Native/Guards.range
-run switch-expressions 42 "" Testing/Compiler/Native/SwitchExpressions.range
-[[ "$(cat "$work_root/stdout")" == "three" ]] || fail "switch arms printed: $(cat "$work_root/stdout")"
+run branch-forms 42 "" Testing/Compiler/Native/BranchForms.range
+[[ "$(cat "$work_root/stdout")" == "three" ]] || fail "branch forms printed: $(cat "$work_root/stdout")"
 run enum-methods 42 "" Testing/Compiler/Native/EnumMethods.range
 [[ "$(cat "$work_root/stdout")" == "south 15" ]] || fail "enum methods printed: $(cat "$work_root/stdout")"
 run subjects 42 "" Testing/Compiler/Native/Subjects.range
@@ -102,7 +122,7 @@ run array-equality 42 "" Testing/Compiler/Native/ArrayEquality.range
 run extension-equality 42 "" Testing/Compiler/Native/ExtensionTypes.range Testing/Compiler/Native/ExtensionEquality.range
 grep -Fq "ExtensionEquality.range:20:1: warning[macro]: Plain applies @equatable but declares no '='; the built-in structural '=' is used" \
     "$work_root/log" || fail "@equatable extension without '=' was not warned"
-grep -Fq "ExtensionTypes.range:21:1: warning[macro]: Written writes @equatable" "$work_root/log" \
+grep -Fq "ExtensionTypes.range:19:1: warning[macro]: Written writes @equatable" "$work_root/log" \
     || fail "#target.macros does not list an application written through an extension"
 ! grep -Eq "(Fraction|Parity|Coin) applies @equatable but declares no" "$work_root/log" \
     || fail "@equatable on an extension missed the '=' beside it"
@@ -115,34 +135,52 @@ printf '%s\n' "count 2 double 4" "area 12 double 24 report 36 twice 24 initial 7
     "total 22 further 44" "total 32 further 64" "large 1" "large 2" "square 16 fixed 12" "box 0 true" "box 1 false" \
     | cmp -s - "$work_root/stdout" || fail "derived printed: $(cat "$work_root/stdout")"
 # A derived member that calls a function keeps its result until a state it
-# reads is written: by assignment, by a method, or through a binding. The
-# lines "slow", "decorate" and "even" are written when a result is computed.
+# reads is written: by assignment, by a method, or through a binding.
+# Compiled with --trace-derived, each computation of a kept result writes
+# "File.range:line:column: computed name" to standard error; without it
+# nothing is written, which run checks. The program's lines and the trace
+# interleave in $work_root/traced, as each is written as it happens, so the
+# lines before a result are the computations its reads ran. A result that is
+# not kept, as Held's is, is computed where it is read and writes no line.
 run kept-derived 42 "" Testing/Compiler/Native/KeptDerived.range
-printf '%s\n' "  slow 0" "0 0 first" "  slow 1" "2 2 next 2 added" "2 touched" "  slow 10" "20 fourfold   slow 20" \
-    "40 40 assigned" "  slow 11" "22 own" "  slow 12" "24 bumped" "  slow 14" "28 twice" "14 28 read" \
-    "  slow 17" "34 each" "  slow 18" "36 both" "  decorate" "cart!" "cart!" "  decorate" "basket!" \
-    "36 cart   slow 19" "38 copy" "  slow 0" "0 warm" "equal" "  slow 0" "0 replaced" "  slow 0" "  slow 1" \
-    "2 2 half 0 outer" "  slow 4" "  slow 9" "18 half 8 written" "  slow 5" "  slow 11" "22 bumped" "  slow 6" \
-    "  slow 13" "26 stepped" "  slow 16" "  slow 33" "66 moved" "  slow 17" "  slow 35" "70 through" \
-    "  slow 36" "72 half 34 titled" "  slow 0" "  slow 2" "4 reset" "  slow 0" "0   slow 0" "0 held" \
-    "  slow 1" "2 held" "  slow 0" "0 0 box" "  slow 1" "2 2 box" "  even" "1 1 evens" "  even" "2 evens" \
-    "  slow 1" "2   slow 1" "2 2 early" "36 sum" \
-    | cmp -s - "$work_root/stdout" || fail "kept derived printed: $(cat "$work_root/stdout")"
+trace kept-derived Testing/Compiler/Native/KeptDerived.range
+doubled="KeptDerived.range:27:5: computed doubled" fourfold="KeptDerived.range:31:5: computed fourfold" label="KeptDerived.range:32:5: computed label" half="KeptDerived.range:42:5: computed half" total="KeptDerived.range:48:5: computed total" size="KeptDerived.range:68:5: computed size" evens="KeptDerived.range:77:5: computed evens" double="KeptDerived.range:85:5: computed double"
+printf '%s\n' "${doubled}" "0 0 first" "${doubled}" "2 2 next 2 added" "2 touched" "${doubled}" \
+    "20 fourfold ${fourfold}" "40 40 assigned" "${doubled}" "22 own" "${doubled}" "24 bumped" "${doubled}" \
+    "28 twice" "14 28 read" "${doubled}" "34 each" "${doubled}" "36 both" "${label}" "cart!" "cart!" \
+    "${label}" "basket!" "36 cart ${doubled}" "38 copy" "${doubled}" "0 warm" "equal" "${doubled}" \
+    "0 replaced" "${half}" "${total}" "2 2 half 0 outer" "${half}" "${total}" "18 half 8 written" "${half}" \
+    "${total}" "22 bumped" "${half}" "${total}" "26 stepped" "${half}" "${total}" "66 moved" "${half}" \
+    "${total}" "70 through" "${total}" "72 half 34 titled" "${half}" "${total}" "4 reset" "0 0 held" "2 held" \
+    "${size}" "0 0 box" "${size}" "2 2 box" "${evens}" "1 1 evens" "${evens}" "2 evens" "${double}" \
+    "2 ${double}" "2 2 early" "36 sum" \
+    | cmp -s - "$work_root/traced" || fail "kept derived traced: $(cat "$work_root/traced")"
 run kept-derived-paths 42 "" Testing/Compiler/Native/KeptDerivedPaths.range
 grep -Fxq "take top 15 sum 14 twice 0 spare 14 all 106 kind 1" "$work_root/stdout" && grep -Fxq "total 7790" "$work_root/stdout" \
     || fail "kept derived paths printed: $(cat "$work_root/stdout")"
 grep -Fxq "fed 13 27" "$work_root/stdout" || fail "kept derived paths printed: $(cat "$work_root/stdout")"
+# Growing the leaf computes again what reads it, and not spare's twice or all.
+trace kept-derived-paths Testing/Compiler/Native/KeptDerivedPaths.range
+twice="KeptDerivedPaths.range:36:5: computed twice" word="KeptDerivedPaths.range:37:5: computed word" sum="KeptDerivedPaths.range:44:5: computed sum"
+top="KeptDerivedPaths.range:54:5: computed top" kind="KeptDerivedPaths.range:56:5: computed kind"
+printf '%s\n' "grow top ${twice}" "${sum}" "${top}" "3 sum 2 twice 2 spare 0 all 0 kind ${kind}" "0" "${word}" "small" \
+    | cmp -s - <(sed -n '/^grow top /,/^branch\.grow top /p' "$work_root/traced" | sed '$d') \
+    || fail "kept derived paths traced: $(cat "$work_root/traced")"
 # A local derived value that calls a function keeps its result in the frame
 # when every write to what it reads is seen in the body that declares it.
+# One that reads the receiver's members, or a state a binding member holds,
+# is computed on each read and writes no line.
 run kept-locals 42 "" Testing/Compiler/Native/KeptLocals.range
-printf '%s\n' "  slow 1" "2 2   slow 3" "6 6 first" "  slow 5" "10   slow 11" "22 assigned" "  slow 6" "12   slow 13" \
-    "26 bumped" "6 12 read" "  slow 6" "  slow 7" "14 14 closure" "  slow 7" "  slow 21" "63   slow 63" \
-    "126 each" "  slow 0" "  slow 100" "200 200 cart" "  slow 1" "  slow 102" "204 add" "  slow 7" \
-    "  slow 114" "228 count" "  slow 8" "  slow 116" "232 through" "  slow 0" "  slow 100" "200 replaced" \
-    "  slow 0" "  slow 0" "0   slow 3" "  slow 4" "20 methods" "  join" "a!" "a!" "  join" "b!" "  even" \
-    "1 1 evens" "  even" "2 evens" "  slow 0" "  slow 1" "  slow 10" "  slow 20" "  slow 21" "164 loop" \
-    "  slow 0" "0   slow 0" "0 held" "  slow 1" "2 held" \
-    | cmp -s - "$work_root/stdout" || fail "kept locals printed: $(cat "$work_root/stdout")"
+trace kept-locals Testing/Compiler/Native/KeptLocals.range
+total="KeptLocals.range:70:5: computed total" further="KeptLocals.range:72:5: computed further" doubled="KeptLocals.range:46:5: computed doubled" shown="KeptLocals.range:92:5: computed shown" product="KeptLocals.range:57:9: computed product" label="KeptLocals.range:107:5: computed label" evens="KeptLocals.range:108:5: computed evens" stepped="KeptLocals.range:124:9: computed stepped"
+printf '%s\n' "${total}" "2 2 ${further}" "6 6 first" "${total}" "10 ${further}" "22 assigned" "${total}" \
+    "12 ${further}" "26 bumped" "6 12 read" "${total}" "${total}" "14 14 closure" "${total}" "${total}" \
+    "63 ${total}" "126 each" "${doubled}" "${shown}" "200 200 cart" "${doubled}" "${shown}" "204 add" \
+    "${doubled}" "${shown}" "228 count" "${doubled}" "${shown}" "232 through" "${doubled}" "${shown}" \
+    "200 replaced" "0 ${product}" "${product}" "20 methods" "${label}" "a!" "a!" "${label}" "b!" "${evens}" \
+    "1 1 evens" "${evens}" "2 evens" "${stepped}" "${stepped}" "${stepped}" "${stepped}" "${stepped}" \
+    "164 loop" "0 0 held" "2 held" \
+    | cmp -s - "$work_root/traced" || fail "kept locals traced: $(cat "$work_root/traced")"
 # An argument, a left operand and a read-only receiver are their values
 # where they are written, whatever a later argument writes.
 run argument-order 42 "" Testing/Compiler/Native/ArgumentOrder.range
@@ -235,27 +273,27 @@ printf '%s\n' "Bag holds Array<Element: Int<bits: 64, signed: true>>" "Byte hold
     || fail "macro-time specializations printed: $(cat "$work_root/out")"
 run promotion 42 "" Testing/Compiler/Native/Promotion.range
 # A name a pattern binds and nothing reads is a warning, in native code and
-# in macros alike; a read in the arm's condition or body uses it.
+# in macros alike; a read in the branch's condition or action uses it.
 run unused-bindings 1 "" "$(case_file unused-bindings 'enum Pair { case one: Int, two: { let _: Int;  let _: Int } }
-construct f: Int {
+construct f {
     let p: Pair
-    switch { p = .one(let v): return 1, p = .two(let a, let b) & a > 2: return a, p = .two: return 0 }
+    p = .one(let v) -> return 1;  p = .two(let a, let b) & a > 2 -> return a;  return 0
 }
-construct g: Int {
+construct g {
     let o: Int?
     let p: Int?
-    switch { o = .present(let x) & x > 0 | p = .present(let x): return 1, default: return 0 }
+    o = .present(let x) & x > 0 | p = .present(let x) -> return 1;  return 0
 }
 macro checked(): Enum {
     let on: #target.cases.first(where: { c in c.name = "on" })
-    switch { on = .present(let c): {}, on = .absent: diagnostic(message: "\(#target.name) has no case on") }
+    on = .present(let c) -> {};  on = .absent -> diagnostic(message: "\(#target.name) has no case on")
 }
 @checked
 enum Light { case on, off }
 @main { return f(p: .one(1)) + g(o: .absent, p: .absent) }')"
-for unused in "4:27: warning[unused]: 'v' is bound but never used; write the pattern without 'let v'" \
-    "4:61: warning[unused]: 'b' is bound but never used; write the pattern without 'let b'" \
-    "13:32: warning[unused]: 'c' is bound but never used; write the pattern without 'let c'"; do
+for unused in "4:18: warning[unused]: 'v' is bound but never used; write the pattern without 'let v'" \
+    "4:55: warning[unused]: 'b' is bound but never used; write the pattern without 'let b'" \
+    "13:23: warning[unused]: 'c' is bound but never used; write the pattern without 'let c'"; do
     grep -Fq "unused-bindings.range:$unused" "$work_root/log" || fail "unused binding was not warned: $unused"
 done
 ! grep -Eq "'(a|x)' is bound but never used" "$work_root/log" || fail "a binding read in a condition or body was warned"
@@ -289,13 +327,13 @@ run collections 42 "" Testing/Compiler/Native/Collections.range
 [[ "$(cat "$work_root/stdout")" == "new read 3" ]] || fail "collections printed: $(cat "$work_root/stdout")"
 # Macros run closures at compile time: a Range function's closure parameter
 # holds one, which sees and changes the macro's own values.
-run compile-time-closures 0 "" "$(case_file compile-time-closures 'construct count: Int {
+run compile-time-closures 0 "" "$(case_file compile-time-closures 'construct count {
     let cases: Array<EnumCase>
     let where: (EnumCase) -> Bool
     state found: 0
     state index: 0
     while index < cases.count {
-        switch { where(cases.read(at: index)): found: found + 1, default: {} }
+        where(cases.read(at: index)) -> found: found + 1
         index: index + 1
     }
     return found
@@ -304,7 +342,7 @@ macro counted(): Enum {
     state seen: 0
     let others: count(cases: #target.cases) { c in
         seen: seen + 1
-        switch { c.name = "on": return false, default: {} }
+        c.name = "on" -> return false
         return true
     }
     warning(message: "\(#target.name) has \(others) other cases of \(seen)")
@@ -317,10 +355,8 @@ grep -Fq "compile-time-closures.range:21:1: warning[macro]: Light has 2 other ca
 # Array's functions take closures at compile time too, on reflection lists.
 run compile-time-collections 0 "" "$(case_file compile-time-collections 'macro checked(): Enum {
     let wanted: "on"
-    switch {
-        #target.cases.first(where: { c in c.name = wanted }) = .present(let c): warning(message: "\(#target.name) has \(c.name)"),
-        default: diagnostic(message: "\(#target.name) has no case on")
-    }
+    let found: { #target.cases.first(where: { c in c.name = wanted }) = .present(let c) -> c;  -> diagnostic(message: "\(#target.name) has no case on") }
+    warning(message: "\(#target.name) has \(found.name)")
     state seen: 0
     let others: #target.cases.filter { c in
         seen: seen + 1
@@ -328,21 +364,15 @@ run compile-time-collections 0 "" "$(case_file compile-time-collections 'macro c
     }
     let total: #target.cases.reduce(initial: 0) { sum, c in sum + 1 }
     let names: #target.cases.map { c in c.name }
-    switch {
-        names.first() = .present(let n): warning(message: "\(#target.name) has \(others.count) other cases of \(seen), \(total) in all, first \(n)"),
-        default: {}
-    }
-    switch {
-        #target.cases.contains(where: { c in #target.cases.contains(where: { d in d.name = c.name & c.name = "dim" }) }): warning(message: "\(#target.name) dims"),
-        default: {}
-    }
+    names.first() = .present(let n) -> warning(message: "\(#target.name) has \(others.count) other cases of \(seen), \(total) in all, first \(n)")
+    #target.cases.contains(where: { c in #target.cases.contains(where: { d in d.name = c.name & c.name = "dim" }) }) -> warning(message: "\(#target.name) dims")
 }
 @checked
 enum Light { case on, off, dim }
 @main { return 0 }')"
 for expected in "warning[macro]: Light has on" "warning[macro]: Light has 2 other cases of 3, 3 in all, first on" \
     "warning[macro]: Light dims"; do
-    grep -Fq "compile-time-collections.range:23:1: $expected" "$work_root/log" || fail "compile-time collections did not report: $expected"
+    grep -Fq "compile-time-collections.range:15:1: $expected" "$work_root/log" || fail "compile-time collections did not report: $expected"
 done
 run strings-native 42 "" Testing/Compiler/Native/Strings.range
 printf '%s\n' "local: hi" "hello, world" "ababab ab! ababab?" | cmp -s - "$work_root/stdout" \
@@ -350,8 +380,8 @@ printf '%s\n' "local: hi" "hello, world" "ababab ab! ababab?" | cmp -s - "$work_
 # A known value holding blocks is built from its image where it is used: an
 # array and a recursive enum; a let holding one is built once and read in place.
 run known-blocks 0 "" "$(case_file known-blocks 'enum Tree { case leaf: Int, node: { let _: Tree;  let _: Tree } }
-construct sum: Int { let t: Tree;  switch { t = .leaf(let v): return v, t = .node(let a, let b): return sum(t: a) + sum(t: b) } }
-construct words: Array<String> { state ws: Array<String>();  ws.append(value: "one");  ws.append(value: "two");  return ws }
+construct sum { let t: Tree;  t = .leaf(let v) -> return v;  t = .node(let a, let b) -> return sum(t: a) + sum(t: b) }
+construct words { state ws: Array<String>();  ws.append(value: "one");  ws.append(value: "two");  return ws }
 @main {
     let ws: words()
     state copy: ws
@@ -364,8 +394,9 @@ construct words: Array<String> { state ws: Array<String>();  ws.append(value: "o
 # Every block is freed when its last reference ends, and none twice.
 if command -v leaks > /dev/null; then
     for program in arrays copy-on-write lifetimes known-blocks payloads patterns recursive-enums nested-enums optionals \
-                   loops intervals guards switch-expressions enum-methods equality equatable equality-syntax operators array-equality extension-equality member-defaults derived interpolation kept-derived kept-derived-paths kept-locals argument-order bindings binding-parameters expressions generics promotion strings-native \
-                   bytes control evaluation identity-references subjects case-tests closures collections generic-methods generic-bodies; do
+                   loops intervals guards branch-forms enum-methods equality equatable equality-syntax operators array-equality extension-equality member-defaults derived interpolation kept-derived kept-derived-paths kept-locals argument-order bindings binding-parameters expressions generics promotion strings-native \
+                   bytes control evaluation identity-references subjects case-tests closures collections generic-methods generic-bodies \
+                   array-editing partitioned partitioned-model; do
         MallocScribble=1 MallocCheckHeapStart=1 MallocCheckHeapEach=100 "$work_root/$program" > /dev/null 2>&1 \
             || [[ $? == 42 ]] || fail "$program failed under heap checking"
         leaks --atExit -- "$work_root/$program" 2>&1 | grep -q ": 0 leaks for 0 total leaked bytes" \
@@ -378,27 +409,27 @@ run strings 7 "" "$(case_file strings '@main { let greeting: "hello"; return 7 }
 run byte-bounds 134 "byte index is outside the bytes" "$(case_file byte-bounds \
     '@main { let s: String("hi"); let b: s.byte(at: 2); return 0 }')"
 run narrow-overflow 134 "result of '+' does not fit Int<bits: 8, signed: true>" "$(case_file narrow-overflow \
-    'construct step: Int<bits: 8> { let x: Int<bits: 8>;  return x + 100 }
+    'construct step { let x: Int<bits: 8>;  return x + 100 }
 @main { let r: step(x: 100); return 0 }')"
 run unsigned-underflow 134 "result of '-' does not fit Int<bits: 8, signed: false>" "$(case_file unsigned-underflow \
-    'construct down: Int<bits: 8, signed: false> { let a: Int<bits: 8, signed: false>;  return a - 1 }
+    'construct down { let a: Int<bits: 8, signed: false>;  return a - 1 }
 @main { let z: down(a: 0); return 0 }')"
 run division-by-zero 134 "division by zero in '/'" "$(case_file division-by-zero \
-    'construct divide: Int { let a: Int;  let b: Int;  return a / b }
+    'construct divide { let a: Int;  let b: Int;  return a / b }
 @main { return divide(a: 7, b: 0) }')"
 run wide-overflow 134 "result of '*' does not fit Int<bits: 64, signed: true>" "$(case_file wide-overflow \
-    'construct big: Int { let a: Int;  return a * a }
+    'construct big { let a: Int;  return a * a }
 @main { return big(a: 4294967296) }')"
 run minimum-quotient 134 "result of '/' does not fit Int<bits: 64, signed: true>" "$(case_file minimum-quotient \
-    'construct min: Int { return -9223372036854775807 - 1 }
-construct divide: Int { let a: Int;  let b: Int;  return a / b }
+    'construct min { return -9223372036854775807 - 1 }
+construct divide { let a: Int;  let b: Int;  return a / b }
 @main { return divide(a: min(), b: -1) }')"
 run narrow-negation 134 "result of '-' does not fit Int<bits: 8, signed: true>" "$(case_file narrow-negation \
-    'construct flip: Int<bits: 8> { let a: Int<bits: 8>;  return -a }
-@main { switch { flip(a: -127) != 127: return 1, default: {} }; let z: flip(a: -128); return 0 }')"
+    'construct flip { let a: Int<bits: 8>;  return -a }
+@main { flip(a: -127) != 127 -> return 1; let z: flip(a: -128); return 0 }')"
 run unsigned-negation 134 "result of '-' does not fit Int<bits: 64, signed: false>" "$(case_file unsigned-negation \
-    'construct flip: Int<bits: 64, signed: false> { let a: Int<bits: 64, signed: false>;  return -a }
-@main { switch { flip(a: 0) != 0: return 1, default: {} }; let z: flip(a: 1); return 0 }')"
+    'construct flip { let a: Int<bits: 64, signed: false>;  return -a }
+@main { flip(a: 0) != 0 -> return 1; let z: flip(a: 1); return 0 }')"
 run constant-overflow 134 "result of '+' does not fit Int<bits: 64, signed: true>" "$(case_file constant-overflow \
     '@main { return 9223372036854775807 + 1 }')"
 run constant-division 134 "division by zero in '/'" "$(case_file constant-division '@main { return 4 / 0 }')"
@@ -407,8 +438,8 @@ locals="@main { $(for i in $(seq 1 40); do printf 'state v%s: %s; ' "$i" "$i"; d
 run large-frame 39 "" "$(case_file large-frame "$locals")"
 
 # The law rejects a literal at compile time; nothing is written.
-source="$(case_file literal-law 'construct id: Int<bits: 8> { let a: Int<bits: 8>;  return a }
-@main { switch { id(a: -129) = 0: return 1, default: {} }; return 0 }')"
+source="$(case_file literal-law 'construct id { let a: Int<bits: 8>;  return a }
+@main { id(a: -129) = 0 -> return 1; return 0 }')"
 status=0
 "$compiler" -o "$work_root/literal-law" "${core[@]}" "$source" > /dev/null 2> "$work_root/log" || status=$?
 [[ "$status" == 65 && ! -e "$work_root/literal-law" ]] || fail "literal law violation compiled"
@@ -434,12 +465,12 @@ printf '%s\n' "0.30000000000000004 false 3.75 1.0" "100.0 1000000.0 1.5 -1.5 -0.
     | cmp -s - "$work_root/stdout" || fail "floats printed: $(cat "$work_root/stdout")"
 run float-values 42 "" Testing/Compiler/Native/FloatValues.range
 printf '%s\n' "pair 0.1 -0.1 7 true" "narrow 0.1" "narrow 1.5" "scaled 1.5 3.0" "counter 0.75" "binding 2.5" "generic 2.5 1.75" \
-    "switch 2.5 -2.5" "optional true false" "held 1.5" "fruits 5.0" "same true 7.5 true" "neg -2.5 2.5 1.5" \
+    "choice 2.5 -2.5" "optional true false" "held 1.5" "fruits 5.0" "same true 7.5 true" "neg -2.5 2.5 1.5" \
     | cmp -s - "$work_root/stdout" || fail "float values printed: $(cat "$work_root/stdout")"
 # A float with no answer traps: it is never NaN, and division by zero stops,
 # whatever the zero's sign. Run values, so each is reported where it runs.
-float_traps='construct divide: Float { let a: Float;  let b: Float;  return a / b }
-construct huge: Float { state x: 1.5; state i: 0; while i < 3000 { x: x * 2.0; i: i + 1 }; return x }'
+float_traps='construct divide { let a: Float;  let b: Float;  return a / b }
+construct huge { state x: 1.5; state i: 0; while i < 3000 { x: x * 2.0; i: i + 1 }; return x }'
 run float-divide 134 "division by zero in '/'" "$(case_file float-divide "$float_traps
 @main { print(message: \"before\"); let a: divide(a: 15.0, b: 0.0); print(message: \"after\"); return 0 }")"
 [[ "$(cat "$work_root/stdout")" == "before" ]] || fail "float-divide went on: $(cat "$work_root/stdout")"
@@ -455,7 +486,7 @@ run float-quotient 134 "result of '/' is not a number in Float<bits: 64>" "$(cas
 @main { let h: huge(); let a: h / h; return 0 }")"
 run float-add 134 "result of '+' is not a number in Float<bits: 64>" "$(case_file float-add "$float_traps
 @main { let h: huge(); let a: h + -h; return 0 }")"
-run float-narrow-divide 134 "division by zero in '/'" "$(case_file float-narrow-divide 'construct divide: Float<bits: 32> { let a: Float<bits: 32>;  let b: Float<bits: 32>;  return a / b }
+run float-narrow-divide 134 "division by zero in '/'" "$(case_file float-narrow-divide 'construct divide { let a: Float<bits: 32>;  let b: Float<bits: 32>;  return a / b }
 @main { let a: divide(a: 1.5, b: 0.0); return 0 }')"
 reject float-int-operand "operator '+' requires matching types; found Float<bits: 64> and Int<bits: 64, signed: true>" '@main { let a: 1.5 + 1; return 0 }'
 reject int-float-operand "operator '+' requires matching types; found Int<bits: 64, signed: true> and Float<bits: 64>" '@main { let a: 1 + 1.5; return 0 }'
@@ -468,7 +499,7 @@ reject conversion-float-to-int "Int<bits: 64, signed: true> is not made from Flo
     '@main { state f: 2.5; let n: Int(f); return n }'
 reject conversion-labeled "input 'value' of Float<bits: 64> requires Float<bits: 64>; found Int<bits: 64, signed: true>" \
     '@main { state n: 3; let f: Float(value: n); return 0 }'
-reject float-argument "argument 'n' of 'f' requires Float<bits: 64>; found Int<bits: 64, signed: true>" 'construct f: Int { let n: Float;  return 1 }; @main { return f(n: 1) }'
+reject float-argument "argument 'n' of 'f' requires Float<bits: 64>; found Int<bits: 64, signed: true>" 'construct f { let n: Float;  return 1 }; @main { return f(n: 1) }'
 reject float-bits "Float bits must be 32 or 64" '@main { let a: Float<bits: 16>(value: 1.5); return 0 }'
 reject float-remainder "'%' is not declared on Float<bits: 64>" '@main { let a: 7.5 % 2.0; return 0 }'
 reject float-interval "input 'lower' of Interval requires Int<bits: 64, signed: true>; found Float<bits: 64>" '@main { let a: 0.0..<1.0; return 0 }'
@@ -482,7 +513,7 @@ reject float-generic-default "generic s holds a float: a float as a value generi
 reject float-generic-argument "generic s holds a float: a float as a value generic is not implemented" \
     'construct C<let s: Float> { let v: 1 }; @main { let c: C<s: 2.5>(); return c.v }'
 reject float-generic-function "generic s holds a float: a float as a value generic is not implemented" \
-    'construct f<let s: 1.5>: Int { return 1 }; @main { return f() }'
+    'construct f<let s: 1.5> { return 1 }; @main { return f() }'
 # Macro time runs the same primitives: a trap there stops compilation, a float
 # argument is a value, and a float spliced into emitted code reads back the same.
 float_macro='macro scaled(by: Float): Construct {
@@ -491,8 +522,8 @@ float_macro='macro scaled(by: Float): Construct {
     print(message: "doubled \(doubled) \(by = 0.25) \(doubled > 0.0)")
     #graph {
         extension #target.name {
-            construct factor: Float { return #doubled }
-            construct small: Float { return #quarter }
+            construct factor { return #doubled }
+            construct small { return #quarter }
         }
     }
 }
@@ -533,85 +564,114 @@ reject float-splice-infinity "cannot splice infinity: no literal writes it" 'mac
         i: i + 1
     }
     let held: h
-    #graph { extension #target.name { construct top: Float { return #held } } }
+    #graph { extension #target.name { construct top { return #held } } }
 }
 @broken
 construct Thing { }
 @main { return 0 }'
-reject non-exhaustive "switch must be exhaustive: 'd = .west' is not handled; add an arm for it or a default" \
-    'enum Direction { case north, east, south, west }
-construct f: Int { let d: Direction;  switch { d = .north | d = .south: return 1, d = .east: return 2 } }
-@main { return f(d: .east) }'
-reject integer-default "switch must be exhaustive; add a default" \
-    'construct f: Int { let n: Int;  switch { n = 0: return 1, n < 0: return 2 } }
-@main { return f(n: 1) }'
 reject unknown-case "Direction has no case 'up'" \
     'enum Direction { case north, south }
-construct f: Int { let d: Direction;  switch { d = .north: return 1, d = .up: return 2, default: return 3 } }
+construct f { let d: Direction;  d = .north -> return 1;  d = .up -> return 2;  return 3 }
 @main { return f(d: .north) }'
 reject unknown-case-value "Direction has no case 'up'" \
     'enum Direction { case north, south }
 @main { let d: Direction.up; return 0 }'
-reject duplicate-case "this condition is already handled by earlier arms" \
+reject duplicate-case "this condition is already handled by earlier branches" \
     'enum Direction { case north, south }
-construct f: Int { let d: Direction;  switch { d = .north: return 1, d = .south | d = .north: return 2 } }
+construct f { let d: Direction;  return { d = .north -> 1;  d = .north -> 2;  3 } }
 @main { return f(d: .north) }'
-reject unreachable-default "'default' is never reached" \
-    'construct f: Int { let b: Bool;  switch { b = .true: return 1, b = .false: return 0, default: return 2 } }
+reject unreachable-last "the last line is never reached" \
+    'construct f { let b: Bool;  return { b = .true -> 1;  b = .false -> 0;  2 } }
 @main { return f(b: true) }'
 reject duplicate-declaration "'north' is declared more than once in Direction" \
     'enum Direction { case north, south, north }
 @main { return 0 }'
 reject binding-outside "no declaration for 'n' in the loaded sources" \
     'enum Token { case value: Int, end }
-construct f: Int { let t: Token;  switch { t.value(let n): return n, t.end: return 0 }; return n }
+construct f { let t: Token;  t.value(let n) -> return n;  return 0; return n }
 @main { return f(t: .end) }'
-reject binding-outside-arm "no declaration for 'n' in the loaded sources" \
-    'construct f: Int { let o: Int?;  switch { o = .present(let n): return n, o = .absent: {} }; return n }
+reject binding-outside-branch "no declaration for 'n' in the loaded sources" \
+    'construct f { let o: Int?;  o = .present(let n) -> return n; return n }
 @main { return f(o: .absent) }'
 reject unshared-binding "'b' is bound on one side of '|' only; both sides bind the same names" \
     'enum Pair { case one: Int, two: { let _: Int;  let _: Int } }
-construct f: Int { let p: Pair;  switch { p.one(let a) | p.two(let a, let b): return a } }
+construct f { let p: Pair;  p.one(let a) | p.two(let a, let b) -> return a;  return 0 }
 @main { return f(p: .one(1)) }'
 reject missing-payload "case 'value' carries a payload" \
     'enum Token { case value: Int, end }
 @main { let t: Token.value; return 0 }'
 reject case-of-integer "'.present' matches an enum case, but the subject is Int<bits: 64, signed: true>" \
-    '@main { let n: 3; switch { n = .present(let m): return m, default: {} }; return 0 }'
+    '@main { let n: 3; n = .present(let m) -> return m; return 0 }'
 reject break-outside "'break' is only allowed inside a loop" \
     '@main { break; return 0 }'
 reject continue-outside "'continue' is only allowed inside a loop" \
-    'construct f: Int { let b: Bool;  switch { b: continue, default: return 0 } }
+    'construct f { let b: Bool;  b -> continue;  return 0 }
 @main { return f(b: true) }'
-reject arm-falls-through "an arm of a switch expression yields a value or diverges; this block ends without return, break, continue, or a call that never returns" \
-    'construct f: Int { let n: Int;  let m: switch { n > 0: n, default: { print(message: "no") } }; return m }
+reject branch-falls-through "a branch of a block given as a value yields a value or diverges; this block ends without return, break, continue, or a call that never returns" \
+    'construct f { let n: Int;  let m: { n > 0 -> n;  -> { print(message: "no");  print(message: "again") } }; return m }
 @main { return f(n: 1) }'
 # print, diagnostic, and warning are ordinary builtin functions: calls with
 # labels, typed as any call is. diagnostic returns Never, an enum without
-# cases: a call whose result type has no values diverges, so it can be an arm
-# of a switch expression; a call of print yields nothing, so it cannot.
-run diagnostic-arm 134 "diagnostic-arm.range:1:68: n must be positive" "$(case_file diagnostic-arm \
-    'construct f: Int { let n: Int;  let m: switch { n > 0: n, default: diagnostic(message: "n must be positive") }; return m }
+# cases: a call whose result type has no values diverges, so it can end a
+# block given as a value; a call of print yields nothing, so it cannot.
+run diagnostic-branch 134 "diagnostic-branch.range:1:50: n must be positive" "$(case_file diagnostic-branch \
+    'construct f { let n: Int;  let m: { n > 0 -> n;  diagnostic(message: "n must be positive") }; return m }
 @main { print(message: "\(f(n: 2))"); return f(n: 0) }')"
-[[ "$(cat "$work_root/stdout")" == "2" ]] || fail "diagnostic arm printed: $(cat "$work_root/stdout")"
-reject print-arm "an arm of a switch expression yields a value or diverges; 'print' returns no value" \
-    'construct f: Int { let n: Int;  let m: switch { n > 0: n, default: print(message: "no") }; return m }
+[[ "$(cat "$work_root/stdout")" == "2" ]] || fail "diagnostic branch printed: $(cat "$work_root/stdout")"
+reject print-branch "a branch of a block given as a value yields a value or diverges; 'print' returns no value" \
+    'construct f { let n: Int;  let m: { n > 0 -> n;  print(message: "no") }; return m }
 @main { return f(n: 1) }'
 # Any function whose result type has no values never returns, so every path
 # of its body ends in such a call, and nothing constructs a value of it.
-run never-arm 134 "never-arm.range:3:69: stopped at 3" "$(case_file never-arm 'construct stop: Never {
+run never-branch 134 "never-branch.range:3:54: stopped at 3" "$(case_file never-branch 'construct stop {
     let n: Int
-    switch { n = 1: diagnostic(message: "stopped at one"), default: diagnostic(message: "stopped at \(n)") }
+    n = 1 -> diagnostic(message: "stopped at one");  diagnostic(message: "stopped at \(n)")
 }
-construct pick: Int { let n: Int;  return switch { n > 5: n, default: stop(n: n) } }
+construct pick { let n: Int;  return { n > 5 -> n;  stop(n: n) } }
 @main { print(message: "\(pick(n: 6))"); let v: pick(n: 3); print(message: "after"); return v }')"
-[[ "$(cat "$work_root/stdout")" == "6" ]] || fail "never arm printed: $(cat "$work_root/stdout")"
-reject never-returns "never-returns.range:1:1: error[type]: 'stop' returns Never, which has no values: every path of its body ends in a call that never returns" \
-    'construct stop: Never { let n: Int;  switch { n = 1: diagnostic(message: "one"), default: {} } }
-@main { stop(n: 1); return 0 }'
-reject never-return-value "return requires Never; found Int<bits: 64, signed: true>" \
-    'construct stop: Never { return 1 }
-@main { stop(); return 0 }'
+[[ "$(cat "$work_root/stdout")" == "6" ]] || fail "never branch printed: $(cat "$work_root/stdout")"
+# A construct whose returns give no value and whose every path ends in a call
+# that never returns gives that call's type, Never: a call of it diverges. One
+# with a path that reaches its end gives no result, so it is a statement.
+run never-inferred 134 "never-inferred.range:2:31: one" "$(case_file never-inferred 'construct stop { let n: Int;  n = 1 -> diagnostic(message: "one") }
+construct halt { let n: Int;  diagnostic(message: "one") }
+construct pick { let n: Int;  return { n > 5 -> n;  halt(n: n) } }
+@main { stop(n: 2); print(message: "\(pick(n: 6))"); return pick(n: 1) }')"
+[[ "$(cat "$work_root/stdout")" == "6" ]] || fail "never inferred printed: $(cat "$work_root/stdout")"
+reject never-not-inferred "a branch of a block given as a value yields a value or diverges; 'stop' returns no value" \
+    'construct stop { let n: Int;  n = 1 -> diagnostic(message: "one") }
+construct pick { let n: Int;  return { n > 5 -> n;  stop(n: n) } }
+@main { return pick(n: 1) }'
+# A construct that runs writes no result type: it gives what its returns give.
+run results 42 "" Testing/Compiler/Native/Results.range
+[[ "$(cat "$work_root/stdout")" == "note 1" ]] || fail "results printed: $(cat "$work_root/stdout")"
+reject result-written "result-written.range:1:14: a construct's result is what it returns; ': Type' is written only where C or a library implements it, as in @builtin construct read: Element { let at: Int }" \
+    'construct ask: String { let text: String;  return "hi " + text }
+@main { return 0 }'
+reject result-two-types "result-two-types.range:2:41 and String at " \
+    'construct named { let name: String;  return name }
+construct mixed { let n: Int;  n > 0 -> return n;  return named(name: "none") }
+@main { return 0 }'
+reject result-literal-family "result-literal-family.range:1:41 and String at " \
+    'construct mixed { let n: Int;  n > 0 -> return n;  return "none" }
+@main { return 0 }'
+reject result-case-only "return .green has no type to take its case from: no other return of 'paint' gives one; write its type with it, as in Light.red, or Int?.absent for an absence" \
+    'enum Light { case red, green }
+construct paint { let on: Bool;  on -> return .green;  return .red }
+@main { return 0 }'
+reject result-absent-only "result-absent-only.range:1:21: error[type]: return .absent has no type to take its case from: no other return of 'nothing' gives one" \
+    'construct nothing { return .absent }
+@main { return 0 }'
+reject result-only-itself "result-only-itself.range:1:1: error[type]: 'loop' has no result to take: each of its returns reads what 'loop' itself returns" \
+    'construct loop { let n: Int;  return loop(n: n + 1) }
+@main { return 0 }'
+reject result-through-another "the result of 'isEven' is not known here: this call is reached through 'isOdd' while the returns of 'isEven' are still deciding it" \
+    'construct isEven { let n: Int;  n = 0 -> return true;  return isOdd(n: n - 1) }
+construct isOdd { let n: Int;  n = 0 -> return false;  return isEven(n: n - 1) }
+@main { return 0 }'
+reject result-literal-law "Integer value does not fit the declared bits and signedness" \
+    'construct wide { let n: Int<bits: 8>;  n > 0 -> return n;  return 300 }
+@main { return 0 }'
 reject never-constructed "an enum is not constructed, and Never has no cases, so it has no values" \
     '@main { let x: Never(); return 0 }'
 # A construct holds a value of each stored member, so a member whose type
@@ -628,76 +688,67 @@ reject never-member-nested "never-member-nested.range:1:37: error[type]: 'x' has
     'construct Outer { construct Inner { let x: Never };  let n: Int }
 @main { return 0 }'
 run never-unreached 7 "" "$(case_file never-unreached 'enum Outcome { case done: Int, failed: Never }
-construct absurd: Int { let n: Never;  return 1 }
+construct absurd { let n: Never;  return 1 }
 construct Box<T> { let value: T }
-construct open: Int { let b: Box<Never>;  return 0 }
-@main { let o: Outcome.done(7); switch { o = .done(let v): return v, default: return 0 } }')"
+construct open { let b: Box<Never>;  return 0 }
+@main { let o: Outcome.done(7); o = .done(let v) -> return v;  return 0 }')"
 reject print-label "argument 1 of 'print' requires label 'message'" '@main { print(text: "hi"); return 0 }'
 reject print-arguments "'print' takes 1 arguments; 2 supplied" '@main { print(message: "hi", message: "again"); return 0 }'
 reject print-interpolation "an interpolated value is an integer, a float, a case without payloads, or a string; this one is Array<Element: Int<bits: 64, signed: true>>" \
     '@main { let xs: Array<Int>(); print(message: "\(xs)"); return 0 }'
 # At run, warning writes its message to standard error, located at the call
 # and marked a warning, and the program continues.
-run warning-run 0 "warning-run.range:3:22: warning: 3 is low" "$(case_file warning-run 'construct check: Int {
+run warning-run 0 "warning-run.range:3:15: warning: 3 is low" "$(case_file warning-run 'construct check {
     let n: Int
-    switch { n < 10: warning(message: "\(n) is low"), default: {} }
+    n < 10 -> warning(message: "\(n) is low")
     return n
 }
 @main { print(message: "ran"); return check(n: 3) - 3 }')"
 [[ "$(cat "$work_root/stdout")" == "ran" && "$(wc -l < "$work_root/stderr")" -eq 1 ]] \
     || fail "warning at run wrote: $(cat "$work_root/stdout") / $(cat "$work_root/stderr")"
 reject effect-attribute "'@print' applies to the declaration written after it, and none follows" '@main { @print("hi") return 0 }'
-reject binding-in-other-arm "no declaration for 'v' in the loaded sources" \
-    'construct f: Int { let o: Int?;  let w: switch { o = .present(let v): v, o = .absent: { return v } }; return w }
+reject binding-in-other-branch "no declaration for 'v' in the loaded sources" \
+    'construct f { let o: Int?;  let w: { o = .present(let v) -> v;  -> return v }; return w }
 @main { return f(o: .absent) }'
-# switch is the only selector: if, else, and guard are ordinary names, so
+# Branches are the only selector: if, else, and guard are ordinary names, so
 # what follows one on its line is read as a second statement.
 reject removed-if "removed-if.range:1:25: statements on one line are separated by ';'" \
     '@main { let c: true; if c { return 1 }; return 0 }'
 reject removed-else "removed-else.range:1:14: statements on one line are separated by ';'" '@main { else { return 1 }; return 0 }'
-reject removed-if-let "removed-if-let.range:1:37: statements on one line are separated by ';'" \
-    'construct f: Int { let o: Int?;  if let n: o { return n }; return 0 }
+reject removed-if-let "removed-if-let.range:1:32: statements on one line are separated by ';'" \
+    'construct f { let o: Int?;  if let n: o { return n }; return 0 }
 @main { return f(o: .absent) }'
-reject removed-if-case "removed-if-case.range:1:37: statements on one line are separated by ';'" \
-    'construct f: Int { let o: Int?;  if case .absent: o { return 1 }; return 0 }
+reject removed-if-case "removed-if-case.range:1:32: statements on one line are separated by ';'" \
+    'construct f { let o: Int?;  if case .absent: o { return 1 }; return 0 }
 @main { return f(o: .absent) }'
-reject removed-guard "removed-guard.range:1:39: statements on one line are separated by ';'" \
-    'construct f: Int { let n: Int;  guard n > 0 else { return 0 }; return n }
+reject removed-guard "removed-guard.range:1:34: statements on one line are separated by ';'" \
+    'construct f { let n: Int;  guard n > 0 else { return 0 }; return n }
 @main { return f(n: 1) }'
-reject removed-guard-let "removed-guard-let.range:1:40: statements on one line are separated by ';'" \
-    'construct f: Int { let o: Int?;  guard let n: o else { return 0 }; return n }
+reject removed-guard-let "removed-guard-let.range:1:35: statements on one line are separated by ';'" \
+    'construct f { let o: Int?;  guard let n: o else { return 0 }; return n }
 @main { return f(o: .absent) }'
-reject removed-guard-case "removed-guard-case.range:1:40: statements on one line are separated by ';'" \
-    'construct f: Int { let o: Int?;  guard case .present(let n): o else { return 0 }; return n }
+reject removed-guard-case "removed-guard-case.range:1:35: statements on one line are separated by ';'" \
+    'construct f { let o: Int?;  guard case .present(let n): o else { return 0 }; return n }
 @main { return f(o: .absent) }'
-# The subject forms are gone: each arm is a condition.
-reject removed-subject "expected '{' after 'switch', found 'n'" \
-    'construct f: Int { let n: Int;  switch n { 0: return 1, default: return 0 } }
-@main { return f(n: 0) }'
-reject removed-subjects "expected '{' after 'switch', found 'a'" \
-    'construct f: Int { let a: Int;  let b: Int;  switch a, b { default: return 0 } }
-@main { return f(a: 0, b: 1) }'
+# So is switch: what follows it on its line is read as a second statement.
+reject removed-switch "removed-switch.range:1:36: statements on one line are separated by ';'" \
+    'construct f { let b: Bool;  switch { b: return 1, default: return 0 } }
+@main { return f(b: true) }'
+reject removed-switch-value "removed-switch-value.range:1:43: statements on one line are separated by ';'" \
+    'construct f { let b: Bool;  return switch { b: 1, default: 0 } }
+@main { return f(b: true) }'
 reject removed-for-case "expected 'in', found '.'" \
     '@main { state xs: Array<Int?>(); for case .present(let x) in xs { } return 0 }'
 # Arms are separated by commas, with none after the last; so are arguments.
-reject trailing-arm-comma "no ',' after the last switch arm" \
-    'construct f: Int { let b: Bool;  switch { b: return 1, default: return 0, } }
-@main { return f(b: true) }'
-reject missing-arm-comma "expected ',' between switch arms or '}', found 'default'" \
-    'construct f: Int { let b: Bool;  switch { b: { return 1 } default: { return 0 } } }
-@main { return f(b: true) }'
 reject trailing-argument-comma "no ',' after the last of the arguments" \
-    'construct f: Int { let a: Int;  let b: Int;  return a }
+    'construct f { let a: Int;  let b: Int;  return a }
 @main { return f(a: 1, b: 2,) }'
 reject missing-argument-comma "expected ',' between arguments or ')', found 'b'" \
-    'construct f: Int { let a: Int;  let b: Int;  return a }
+    'construct f { let a: Int;  let b: Int;  return a }
 @main { return f(a: 1 b: 2) }'
-reject declaration-arm "'let' is not an arm body by itself; write the arm as a block, { let … }" \
-    'construct f: Int { let b: Bool;  switch { b: let x: 1, default: {} } return 0 }
+reject declaration-action "'let' is not a branch's action by itself; write the action as a block, { let … }" \
+    'construct f { let b: Bool;  b -> let x: 1 return 0 }
 @main { return f(b: true) }'
-reject default-not-last "'default' must be the last arm of a switch" \
-    'construct f: Int { let n: Int;  switch { default: return 0, n = 1: return 1 } }
-@main { return f(n: 1) }'
 # An enum value has one spelling: Type.case, or .case in context.
 reject case-construction "an enum value is written Direction.north, or .north where the context names its type; Direction(.north) is not Range" \
     'enum Direction { case north, south }
@@ -706,93 +757,70 @@ reject optional-case-construction "an enum value is written Int?.absent, or .abs
     '@main { let n: Int?(.absent); return 0 }'
 reject optional-value-construction "an enum is not constructed: write Int?.present(value), or bind the value directly to infer Int?" \
     '@main { let n: Int?(5); return 0 }'
-# A switch expression's arms yield one type, or diverge.
-reject empty-arm-in-expression "'{}' does nothing, so it is not an arm of a switch expression" \
-    'construct f: Int { let b: Bool;  return switch { b: 1, default: {} } }
+# The branches of a block given as a value yield one type, or diverge.
+reject empty-branch-in-value "'{}' does nothing, so it is not a branch of a block given as a value" \
+    'construct f { let b: Bool;  return { b -> {};  1 } }
 @main { return f(b: true) }'
-reject mismatched-arms "the arms of a switch expression yield one type; this arm yields Bool, an earlier one Int<bits: 64, signed: true>" \
-    'construct f: Int { let b: Bool;  let v: switch { b: 1, default: false }; return 0 }
+reject mismatched-branches "the branches of a block given as a value yield one type; this one yields Bool, an earlier one Int<bits: 64, signed: true>" \
+    'construct f { let b: Bool;  let v: { b -> 1;  false }; return 0 }
 @main { return f(b: true) }'
-reject assignment-in-expression "an assignment yields no value; an arm of a switch expression yields its value or diverges" \
-    'construct f: Int { let b: Bool;  state x: 0; let v: switch { b: x: 1, default: 2 } return v }
+reject assignment-in-value "an assignment yields no value; a branch of a block given as a value yields its value or diverges" \
+    'construct f { let b: Bool;  state x: 0; let v: { b -> x: 1;  2 } return v }
 @main { return f(b: true) }'
-reject no-arm-yields "no arm of this switch expression yields a value" \
-    'construct f: Int { let b: Bool;  let v: switch { b: { return 1 }, default: { return 2 } }; return 0 }
+reject no-branch-yields "no branch of this block given as a value yields a value" \
+    'construct f { let b: Bool;  let v: { b -> { return 1 };  -> return 2 }; return 0 }
 @main { return f(b: true) }'
-reject non-exhaustive-expression "switch must be exhaustive: 'l = .green' is not handled; add an arm for it or a default" \
-    'enum Light { case red, green }
-construct f: Int { let l: Light;  return switch { l = .red: 1 } }
-@main { return f(l: .red) }'
-# A case test's `let` binds only where an arm or a for filter receives the name. A function may share a case's name: `.` reads
+# A case test's `let` binds only where a branch receives the name. A function may share a case's name: `.` reads
 # the function, and `=` tests the case.
-run case-member-names 42 "" "$(case_file case-member-names 'enum Power { case on, off;  construct on: Bool { return Power = .on } }
-@main { let p: Power.on; switch { p.on() & p = .on & !Power.off.on(): return 42, default: return 1 } }')"
-reject binding-outside "'let x' binds a name only in the condition of a branch or a switch arm" \
-    'construct f: Bool { let o: Int?;  let b: o = .present(let x) return b }
+run case-member-names 42 "" "$(case_file case-member-names 'enum Power { case on, off;  construct on { return Power = .on } }
+@main { let p: Power.on; p.on() & p = .on & !Power.off.on() -> return 42;  return 1 }')"
+reject binding-outside "'let x' binds a name only in the condition of a branch" \
+    'construct f { let o: Int?;  let b: o = .present(let x) return b }
 @main { return 0 }'
 reject binding-negated "a negated test binds nothing; 'let x' is under a negation" \
-    'construct f: Int { let o: Int?;  switch { !(o = .present(let x)): return 1, default: return 0 } }
+    'construct f { let o: Int?;  !(o = .present(let x)) -> return 1;  return 0 }
 @main { return 0 }'
 reject binding-different "a negated test binds nothing; 'let x' is under a negation" \
-    'construct f: Int { let o: Int?;  switch { o != .present(let x): return 1, default: return 0 } }
+    'construct f { let o: Int?;  o != .present(let x) -> return 1;  return 0 }
 @main { return 0 }'
 reject binding-operand "'let x' binds a name only in a case test that '&' or '|' joins into the condition" \
-    'construct g: Bool { let b: Bool;  return b }
-construct f: Int { let o: Int?;  switch { g(b: o = .present(let x)): return x, default: return 0 } }
+    'construct g { let b: Bool;  return b }
+construct f { let o: Int?;  g(b: o = .present(let x)) -> return x;  return 0 }
 @main { return 0 }'
 reject binding-call "'let x' binds a payload field only in a case test" \
-    'construct g: Bool { let a: Int;  return true }
-construct f: Int { let o: Int?;  switch { g(a: let x): return 1, default: return 0 } }
+    'construct g { let a: Int;  return true }
+construct f { let o: Int?;  g(a: let x) -> return 1;  return 0 }
 @main { return 0 }'
 reject binding-one-side "'y' is bound on one side of '|' only; both sides bind the same names" \
-    'construct f: Int { let o: Int?;  let p: Int?;  switch { o = .present(let x) | p = .present(let y): return 1, default: return 0 } }
+    'construct f { let o: Int?;  let p: Int?;  o = .present(let x) | p = .present(let y) -> return 1;  return 0 }
 @main { return 0 }'
 reject binding-types "both sides of '|' bind 'x' with one type; the left side binds Int<bits: 64, signed: true>, this side String" \
-    'construct f: Int { let o: Int?;  let p: String?;  switch { o = .present(let x) | p = .present(let x): return 1, default: return 0 } }
+    'construct f { let o: Int?;  let p: String?;  o = .present(let x) | p = .present(let x) -> return 1;  return 0 }
 @main { return 0 }'
 reject binding-before "no declaration for 'x' here; the case test that binds it is to its right" \
-    'construct f: Int { let o: Int?;  switch { x > 0 & o = .present(let x): return x, default: return 0 } }
+    'construct f { let o: Int?;  x > 0 & o = .present(let x) -> return x;  return 0 }
 @main { return 0 }'
 reject binding-twice "'x' is bound twice in this condition" \
-    'construct f: Int { let o: Int?;  let p: Int?;  switch { o = .present(let x) & p = .present(let x): return x, default: return 0 } }
+    'construct f { let o: Int?;  let p: Int?;  o = .present(let x) & p = .present(let x) -> return x;  return 0 }
 @main { return 0 }'
-# A switch's case tests on one subject are a table: the arms must cover
-# every combination of their subjects' cases unless a default ends them, a
-# guarded arm covers nothing after it, and every arm must be reachable.
-reject missing-case "switch must be exhaustive: 'phase = .loaded' is not handled; add an arm for it or a default" \
+# In a block given as a value, case tests on one subject are a table: a
+# guarded branch covers nothing after it, and every branch, and the last
+# line, must be reachable.
+reject condition-unreachable "this condition is already handled by earlier branches" \
     'enum Phase { case loading, loaded: Int, failed: String }
-construct f: Int { let phase: Phase;  switch { phase = .loading: return 1, phase = .failed: return 2 } }
+construct f { let phase: Phase;  return { phase = .loading | phase = .failed -> 1;  phase = .failed(let s) -> 2;  0 } }
 @main { return 0 }'
-reject missing-combinations "switch must be exhaustive: 'value = .present & bits = .absent' is not handled; add an arm for it or a default" \
-    'construct f: Int { let value: Int?;  let bits: Int?;  switch { value = .present & bits = .present: return 1, value = .absent: return 0 } }
-@main { return 0 }'
-reject missing-guarded "switch must be exhaustive: 'value = .present & bits = .absent', 'value = .present & bits = .present' are not handled; add arms for them or a default" \
-    'construct f: Int { let value: Int?;  let bits: Int?;  switch { value = .present(let v) & v > 0 & bits = .present: return 1, value = .absent: return 0 } }
-@main { return 0 }'
-reject guards-only "switch must be exhaustive; add a default" \
-    'construct f: Int { let n: Int;  switch { n > 0: return 1, n <= 0: return 0 } }
-@main { return 0 }'
-reject call-subject "switch must be exhaustive; add a default" \
-    'construct g: Int? { return 1 }
-construct f: Int { switch { g() = .present: return 1, g() = .absent: return 0 } }
-@main { return 0 }'
-reject condition-unreachable "this condition is already handled by earlier arms" \
-    'enum Phase { case loading, loaded: Int, failed: String }
-construct f: Int { let phase: Phase;  switch { phase = .loading | phase = .failed: return 1, phase = .failed(let s): return 2, default: return 0 } }
-@main { return 0 }'
-reject condition-default-unreached "'default' is never reached: the arms above match every value" \
-    'construct f: Int { let o: Int?;  switch { o = .present: return 1, o = .absent: return 0, default: return 2 } }
+reject condition-last-unreached "the last line is never reached: the branches above match every value" \
+    'construct f { let o: Int?;  return { o = .present -> 1;  o = .absent -> 0;  2 } }
 @main { return 0 }'
 # Case tests run at compile time too, in conditions and as plain Bools.
 paired='macro paired(): Enum {
     let on: #target.cases.first(where: { c in c.name = "on" })
     let off: #target.cases.first(where: { c in c.name = "off" })
     let both: on = .present & off = .present
-    switch {
-        on = .present(let c) & c.name != "on": diagnostic(message: "\(#target.name) misnames on"),
-        both: warning(message: "\(#target.name) has on and off"),
-        default: diagnostic(message: "\(#target.name) needs on and off")
-    }
+    on = .present(let c) & c.name != "on" -> diagnostic(message: "\(#target.name) misnames on")
+    both -> return warning(message: "\(#target.name) has on and off")
+    diagnostic(message: "\(#target.name) needs on and off")
 }'
 run macro-case-tests 0 "" "$(case_file macro-case-tests "$paired
 @paired
@@ -803,18 +831,10 @@ reject macro-case-missing "Half needs on and off" "$paired
 @paired
 enum Half { case on }
 @main { return 0 }"
-reject macro-case-coverage "switch must be exhaustive: 'off = .absent' is not handled; add an arm for it or a default" \
+reject macro-case-unreachable "this condition is already handled by earlier branches" \
     'macro both(): Enum {
     let off: #target.cases.first(where: { c in c.name = "off" })
-    switch { off = .present(let c) & c.name = "off": {}, off = .present: {} }
-}
-@both
-enum Light { case on, off }
-@main { return 0 }'
-reject macro-case-unreachable "this condition is already handled by earlier arms" \
-    'macro both(): Enum {
-    let off: #target.cases.first(where: { c in c.name = "off" })
-    switch { off = .present: {}, off = .absent: {}, off = .present(let c): {} }
+    let seen: { off = .present -> 1;  off = .absent -> 2;  off = .present(let c) -> 3;  4 }
 }
 @both
 enum Light { case on, off }
@@ -822,190 +842,173 @@ enum Light { case on, off }
 
 # `subject = .case`: the right side decides what `=` does.
 phase='enum Phase { case loading, loaded: Int, failed: String }'
-reject equality-missing "switch must be exhaustive: 'phase = .loaded' is not handled; add an arm for it or a default" \
+run equality-value-covers-nothing 4 "" "$(case_file equality-value-covers-nothing "$phase
+construct f { let phase: Phase;  return { phase = .loading -> 1;  phase = .loaded(0) -> 2;  phase = .failed -> 3;  4 } }
+@main { return f(phase: .loaded(1)) }")"
+reject equality-unreachable "this condition is already handled by earlier branches" \
     "$phase
-construct f: Int { let phase: Phase;  switch { phase = .loading: return 1, phase = .failed: return 2 } }
+construct f { let phase: Phase;  return { phase = .failed -> 1;  phase = Phase.failed(let s) -> 2;  0 } }
 @main { return 0 }"
-reject equality-value-covers-nothing "switch must be exhaustive: 'phase = .loaded' is not handled; add an arm for it or a default" \
+reject equality-last-unreached "the last line is never reached: the branches above match every value" \
     "$phase
-construct f: Int { let phase: Phase;  switch { phase = .loading: return 1, phase = .loaded(0): return 2, phase = .failed: return 2 } }
-@main { return 0 }"
-reject equality-unreachable "this condition is already handled by earlier arms" \
-    "$phase
-construct f: Int { let phase: Phase;  switch { phase = .failed: return 1, phase = Phase.failed(let s): return 2, default: return 0 } }
-@main { return 0 }"
-reject equality-default-unreached "'default' is never reached: the arms above match every value" \
-    "$phase
-construct f: Int { let phase: Phase;  switch { phase = .loading: return 1, phase = .loaded: return 2, phase = .failed(_): return 3, default: return 4 } }
+construct f { let phase: Phase;  return { phase = .loading -> 1;  phase = .loaded -> 2;  phase = .failed(_) -> 3;  4 } }
 @main { return 0 }"
 reject equality-no-case "Phase has no case 'gone'" \
     "$phase
-construct f: Bool { let phase: Phase;  return phase = .gone }
+construct f { let phase: Phase;  return phase = .gone }
 @main { return 0 }"
 reject equality-not-enum "'.gone' matches an enum case, but the subject is Int" \
-    'construct f: Bool { let n: Int;  return n = .gone }
+    'construct f { let n: Int;  return n = .gone }
 @main { return 0 }'
 reject equality-no-payload "case 'loading' has no payload to match" \
     "$phase
-construct f: Int { let phase: Phase;  switch { phase = .loading(let x): return x, default: return 0 } }
+construct f { let phase: Phase;  phase = .loading(let x) -> return x;  return 0 }
 @main { return 0 }"
 reject equality-arity "case 'loaded' has 1 payload fields; the pattern matches 2" \
     "$phase
-construct f: Int { let phase: Phase;  switch { phase = .loaded(_, _): return 0, default: return 0 } }
+construct f { let phase: Phase;  phase = .loaded(_, _) -> return 0;  return 0 }
 @main { return 0 }"
 reject equality-other-type "operator '=' requires matching types; found Phase and Other" \
     "$phase
 enum Other { case loading }
-construct f: Bool { let phase: Phase;  return phase = Other.loading }
+construct f { let phase: Phase;  return phase = Other.loading }
 @main { return 0 }"
 reject equality-other-type-bound "'Other.failed' is a case of Other; the subject is Phase" \
     "$phase
 enum Other { case failed: String }
-construct f: Int { let phase: Phase;  switch { phase = Other.failed(let s): return s.count, default: return 0 } }
+construct f { let phase: Phase;  phase = Other.failed(let s) -> return s.count;  return 0 }
 @main { return 0 }"
-reject equality-binding-outside "'let x' binds a name only in the condition of a branch or a switch arm" \
-    'construct f: Bool { let o: Int?;  let b: o = .present(let x) return b }
+reject equality-binding-outside "'let x' binds a name only in the condition of a branch" \
+    'construct f { let o: Int?;  let b: o = .present(let x) return b }
 @main { return 0 }'
 reject equality-narrowing-shadow "'x' is already narrowed to the payload here; related: a test of an optional value for its present case narrows that value" \
-    'construct f: Int { let x: Int?;  switch { x = .present(let x): return x, default: return 0 } }
+    'construct f { let x: Int?;  x = .present(let x) -> return x;  return 0 }
 @main { return f(x: 1) }'
 reject equality-negation-narrows-nothing "'+' is not declared on Optional" \
-    'construct f: Int { let x: Int?;  switch { x != .absent: return x + 1, default: return 0 } }
+    'construct f { let x: Int?;  x != .absent -> return x + 1;  return 0 }
 @main { return f(x: 1) }'
 reject equality-macro-values "@fruit has no cases; related: 'value = Apple' tests whether a @fruit value holds Apple" \
     'macro fruit(): Construct
 @fruit construct Apple { let weight: Int }
-construct f: Bool { let v: @fruit;  return v = .Apple }
+construct f { let v: @fruit;  return v = .Apple }
 @main { return 0 }'
 # A form of a case binds or compares, not both.
 coded='enum Coded { case failed: { let reason: String;  let code: Int }, pair: { let _: Coded;  let _: Int }, done }'
 reject form-mixed "a case form binds or compares, not both: bind 'code' with let and test it with &" \
     "$coded
-construct f: Int { let a: Coded;  switch { a = .failed(reason: let r, code: 0): return r.count, default: return 0 } }
+construct f { let a: Coded;  a = .failed(reason: let r, code: 0) -> return r.count;  return 0 }
 @main { return 0 }"
 reject form-mixed-typed "a case form binds or compares, not both: bind 'code' with let and test it with &" \
     "$coded
-construct f: Int { let a: Coded;  switch { a = Coded.failed(reason: let r, code: 0): return r.count, default: return 0 } }
+construct f { let a: Coded;  a = Coded.failed(reason: let r, code: 0) -> return r.count;  return 0 }
 @main { return 0 }"
 reject form-mixed-ignored "a case form binds or compares, not both: bind this field with let and test it with &" \
     "$coded
-construct f: Bool { let a: Coded;  return a = .failed(_, 0) }
+construct f { let a: Coded;  return a = .failed(_, 0) }
 @main { return 0 }"
 reject form-mixed-negated "a case form binds or compares, not both: bind this field with let and test it with &" \
     "$coded
-construct f: Bool { let a: Coded;  return a != .pair(_, 0) }
+construct f { let a: Coded;  return a != .pair(_, 0) }
 @main { return 0 }"
 reject form-mixed-nested "a case form binds or compares, not both: bind 'code' with let and test it with &" \
     "$coded
-construct f: Int { let a: Coded;  switch { a = .pair(.failed(reason: let r, code: 0), _): return r.count, default: return 0 } }
+construct f { let a: Coded;  a = .pair(.failed(reason: let r, code: 0), _) -> return r.count;  return 0 }
 @main { return 0 }"
 reject form-mixed-receiver "a case form binds or compares, not both: bind 'code' with let and test it with &" \
     'enum Coded { case failed: { let reason: String;  let code: Int }, done
-    construct f: Int { switch { Coded = .failed(reason: let r, code: 0): return r.count, default: return 0 } } }
+    construct f { Coded = .failed(reason: let r, code: 0) -> return r.count;  return 0 } }
 @main { return 0 }'
 # A literal of an enum is the case with the same text: it tests and covers as
 # the case does, and elsewhere is an ordinary value of its own enum.
-reject literal-missing "switch must be exhaustive: 'b = .false' is not handled; add an arm for it or a default" \
-    'construct f: Int { let b: Bool;  switch { b = true: return 1 } }
+reject literal-unreachable "this condition is already handled by earlier branches" \
+    'construct f { let b: Bool;  return { b = true -> 1;  b = true -> 2;  3 } }
 @main { return 0 }'
-reject literal-unreachable "this condition is already handled by earlier arms" \
-    'construct f: Int { let b: Bool;  switch { b = true: return 1, b = true: return 2, default: return 3 } }
+reject literal-unreachable-dotted "this condition is already handled by earlier branches" \
+    'construct f { let b: Bool;  return { b = .true -> 1;  b = true -> 2;  3 } }
 @main { return 0 }'
-reject literal-unreachable-dotted "this condition is already handled by earlier arms" \
-    'construct f: Int { let b: Bool;  switch { b = .true: return 1, b = true: return 2, default: return 3 } }
-@main { return 0 }'
-reject literal-unreachable-nested "this condition is already handled by earlier arms" \
-    'construct f: Int { let o: Bool?;  switch { o = .present(true): return 1, o = .present(.true): return 2, default: return 3 } }
-@main { return 0 }'
-reject literal-held-missing "switch must be exhaustive: 'o = .present' is not handled; add an arm for it or a default" \
-    'construct f: Int { let o: Bool?;  switch { o = .present(true): return 1, o = .absent: return 2 } }
+reject literal-unreachable-nested "this condition is already handled by earlier branches" \
+    'construct f { let o: Bool?;  return { o = .present(true) -> 1;  o = .present(.true) -> 2;  3 } }
 @main { return 0 }'
 # Beside a value the form is a value, which covers nothing; a binding beside a
 # literal is a test.
-reject literal-beside-value "switch must be exhaustive: 'e = .pair' is not handled; add an arm for it or a default" \
-    'enum E { case pair: { let _: Bool;  let _: Int }, none }
-construct f: Int { let e: E;  switch { e = .pair(true, 1): return 1, e = .pair(false, _): return 2, e = .none: return 3 } }
-@main { return 0 }'
+run literal-beside-value 3 "" "$(case_file literal-beside-value 'enum E { case pair: { let _: Bool;  let _: Int }, none }
+construct f { let e: E;  return { e = .pair(true, 1) -> 1;  e = .pair(false, _) -> 2;  3 } }
+@main { return f(e: .pair(true, 2)) }')"
 reject literal-non-enum "operator '=' requires matching types; found Int<bits: 64, signed: true> and Bool" \
-    'construct f: Bool { let x: Int;  return x = true }
+    'construct f { let x: Int;  return x = true }
 @main { return 0 }'
 reject literal-non-enum-negated "operator '!=' requires matching types; found String and Bool" \
-    'construct f: Bool { let s: String;  return s != false }
+    'construct f { let s: String;  return s != false }
 @main { return 0 }'
 reject literal-non-enum-held "operator '=' requires matching types; found Optional<Wrapped: Int<bits: 64, signed: true>> and Bool" \
-    'construct f: Bool { let o: Int?;  return o = true }
+    'construct f { let o: Int?;  return o = true }
 @main { return 0 }'
 reject literal-non-enum-field "'Bool.true' is a case of Bool; the subject is Int<bits: 64, signed: true>" \
-    'construct f: Bool { let o: Int?;  return o = .present(true) }
+    'construct f { let o: Int?;  return o = .present(true) }
 @main { return 0 }'
 # A case spelled like a literal is not that literal, unless its enum applies the macro.
 reject literal-other-enum "operator '=' requires matching types; found E and Bool" \
     'enum E { case true, other }
-construct f: Bool { let e: E;  return e = true }
+construct f { let e: E;  return e = true }
 @main { return 0 }'
 reject literal-other-enum-field "'Bool.true' is a case of Bool; the subject is E" \
     'enum E { case true, other, held: E }
-construct f: Bool { let e: E;  return e = .held(true) }
+construct f { let e: E;  return e = .held(true) }
 @main { return 0 }'
 reject literal-no-payload "case 'true' has no payload; write .true" \
-    'construct f: Bool { return true(1) }
+    'construct f { return true(1) }
 @main { return 0 }'
 # Unlike a literal, `.true` needs a context that names its enum.
 reject literal-dotted-context "'.true' needs a context that names its enum" \
-    'construct f: Bool { let c: .true; return c }
+    'construct f { let c: .true; return c }
 @main { return 0 }'
 # The literal is never a name: a declaration spelled like it is not read, and it names no type.
-reject literal-shadow "return requires Int<bits: 64, signed: true>; found Bool" \
-    'construct f: Int { let true: Int;  return true }
+reject literal-shadow "literal-shadow.range:1:43: error[type]: '+' is not declared on Bool" \
+    'construct f { let true: Int;  return true + 1 }
 @main { return 0 }'
-reject literal-shadow-local "return requires Int<bits: 64, signed: true>; found Bool" \
-    'construct f: Int { let false: 1; return false }
+reject literal-shadow-local "literal-shadow-local.range:1:42: error[type]: '+' is not declared on Bool" \
+    'construct f { let false: 1; return false + 1 }
 @main { return 0 }'
 reject literal-not-a-type "no declaration for 'true' in the loaded sources" \
-    'construct f: true { return 1 }
+    '@builtin construct f: true { let n: Int }
 @main { return 0 }'
 reject literal-not-extended "extension of undeclared 'true'" \
-    'extension true { construct f: Int { return 1 } }
+    'extension true { construct f { return 1 } }
 @main { return 0 }'
 # The receiver is the enum's name, in the enum's own functions only.
 reject receiver-outside "'Phase' names a type; its receiver is available only in its own functions" \
     "$phase
-construct f: Bool { return Phase = .loading }
+construct f { return Phase = .loading }
 @main { return 0 }"
 reject receiver-other-enum "'Other' names a type; its receiver is available only in its own functions" \
     "enum Other { case loading }
-enum Phase { case loading;  construct f: Bool { return Other = .loading } }
+enum Phase { case loading;  construct f { return Other = .loading } }
 @main { return 0 }"
 reject receiver-construct "'Phase' names a type; its receiver is available only in its own functions" \
     "$phase
-construct Holder { construct f: Bool { return Phase != Phase.loading } }
+construct Holder { construct f { return Phase != Phase.loading } }
 @main { return 0 }"
-reject receiver-missing "switch must be exhaustive: 'Phase = .loaded' is not handled; add an arm for it or a default" \
-    'enum Phase { case loading, loaded: Int;  construct f: Int { switch { Phase = .loading: return 1 } } }
-@main { return 0 }'
-reject receiver-unreachable "this condition is already handled by earlier arms" \
-    'enum Phase { case loading, loaded: Int;  construct f: Int { switch { Phase = .loaded: return 1, Phase = .loaded(let n): return n, default: return 0 } } }
+reject receiver-unreachable "this condition is already handled by earlier branches" \
+    'enum Phase { case loading, loaded: Int;  construct f { return { Phase = .loaded -> 1;  Phase = .loaded(let n) -> n;  0 } } }
 @main { return 0 }'
 # Emitted functions are the enum's own, with its name written or spliced.
 run receiver-emitted 3 "" "$(case_file receiver-emitted 'macro emits(): Enum {
     #graph { extension #target.name {
-        construct isOn: Bool { return Light = .on }
-        construct count: Int { switch { #target.name = .on: return 3, #target.name = .off: return 2 } }
+        construct isOn { return Light = .on }
+        construct count { #target.name = .on -> return 3;  return 2 }
     } }
 }
 @emits
 enum Light { case on, off }
-@main { let l: Light.on; switch { l.isOn(): return l.count(), default: return 0 } }')"
+@main { let l: Light.on; l.isOn() -> return l.count();  return 0 }')"
 # At macro time a case test reads the value's case when it runs.
 run macro-case-comparisons 0 "" "$(case_file macro-case-comparisons 'macro paired(): Enum {
     let on: #target.cases.first(where: { c in c.name = "on" })
     let off: #target.cases.first(where: { c in c.name = "off" })
     let both: on = .present & off != .absent
-    switch {
-        on = .present(let c) & c.name != "on": diagnostic(message: "\(#target.name) misnames on"),
-        both: warning(message: "\(#target.name) has on and off"),
-        default: diagnostic(message: "\(#target.name) needs on and off")
-    }
+    on = .present(let c) & c.name != "on" -> diagnostic(message: "\(#target.name) misnames on")
+    both -> return warning(message: "\(#target.name) has on and off")
+    diagnostic(message: "\(#target.name) needs on and off")
 }
 @paired
 enum Light { case on, off }
@@ -1013,90 +1016,85 @@ enum Light { case on, off }
 grep -Fq "warning[macro]: Light has on and off" "$work_root/log" || fail "a compile-time comparison of a case did not hold"
 
 # A test of a stable optional's present case, with no pattern, narrows it to
-# the payload: right of the test in its `&` chain and in the arm's body.
+# the payload: right of the test in its `&` chain and in the branch's action.
 run narrowing 42 "" Testing/Compiler/Native/Narrowing.range
 optional='Optional<Wrapped: Int<bits: 64, signed: true>>'
-reject narrowing-shadow "narrowing-shadow.range:1:60: error[type]: 'x' is already narrowed to the payload here; related: a test of an optional value for its present case narrows that value" \
-    'construct f: Int { let x: Int?;  switch { x = .present(let x): return x, default: return 0 } }
+reject narrowing-shadow "narrowing-shadow.range:1:46: error[type]: 'x' is already narrowed to the payload here; related: a test of an optional value for its present case narrows that value" \
+    'construct f { let x: Int?;  x = .present(let x) -> return x;  return 0 }
 @main { return f(x: 1) }'
-# A state can change in the arm, and a call is computed again: neither narrows.
+# A state can change in the action, and a call is computed again: neither narrows.
 reject narrowing-state "'+' is not declared on $optional" \
-    '@main { state s: Int?.absent;  s: 3;  switch { s = .present: return s + 1, default: return 0 } }'
+    '@main { state s: Int?.absent;  s: 3;  s = .present -> return s + 1;  return 0 }'
 reject narrowing-call "'+' is not declared on $optional" \
-    'construct g: Int? { return 3 }
-@main { switch { g() = .present: return g() + 1, default: return 0 } }'
+    'construct g { return Int?.present(3) }
+@main { g() = .present -> return g() + 1;  return 0 }'
 # Under `!`, on one side of `|`, and left of the test, nothing is narrowed.
 reject narrowing-negated "'+' is not declared on $optional" \
-    'construct f: Int { let x: Int?;  switch { !(x != .present): return x + 1, default: return 0 } }
+    'construct f { let x: Int?;  !(x != .present) -> return x + 1;  return 0 }
 @main { return f(x: 1) }'
 reject narrowing-one-side "'+' is not declared on $optional" \
-    'construct f: Int { let x: Int?;  let y: Int?;  switch { x = .present | y = .present: return x + 1, default: return 0 } }
+    'construct f { let x: Int?;  let y: Int?;  x = .present | y = .present -> return x + 1;  return 0 }
 @main { return f(x: 1, y: 2) }'
 reject narrowing-left "'>' is not declared on $optional" \
-    'construct f: Int { let x: Int?;  switch { x > 0 & x = .present: return 1, default: return 0 } }
-@main { return f(x: 1) }'
-reject narrowing-after-switch "'+' is not declared on $optional" \
-    'construct f: Int { let x: Int?;  switch { x = .present: {}, default: return 0 }; return x + 1 }
+    'construct f { let x: Int?;  x > 0 & x = .present -> return 1;  return 0 }
 @main { return f(x: 1) }'
 # A @fruit value shows what @fruit gives every type, and names none of its cases.
-fruit='macro fruit(): Construct { #graph { extension #target.name { construct weight: Int { return 1 } } } }
+fruit='macro fruit(): Construct { #graph { extension #target.name { construct weight { return 1 } } } }
 @fruit construct Apple { let color: Int }
 @fruit construct Banana { let length: Int }'
 reject macro-value-member "@fruit has no member 'color': a @fruit value has what @fruit gives every type applying it; related: 'value = Apple' narrows a value to the type it holds" \
     "$fruit"'
-construct f: Int { let x: @fruit;  return x.color }
+construct f { let x: @fruit;  return x.color }
 @main { return f(x: Apple(color: 1)) }'
 reject macro-value-case "@fruit has no member 'Apple'" \
     "$fruit"'
-construct f: Bool { let x: @fruit;  return x.Apple }
+construct f { let x: @fruit;  return x.Apple }
 @main { return 0 }'
 reject macro-value-case-value "@fruit has no cases; related: 'value = Apple' tests whether a @fruit value holds Apple" \
     "$fruit"'
-construct f: Int { let x: @fruit;  return 1 }
+construct f { let x: @fruit;  return 1 }
 @main { return f(x: .Apple) }'
 reject macro-value-foreign "Pear does not apply @fruit, so a @fruit value never holds one" \
     "$fruit"'
 construct Pear { let size: Int }
-construct f: Bool { let x: @fruit;  return x = Pear }
+construct f { let x: @fruit;  return x = Pear }
 @main { return 0 }'
 reject macro-value-plain "'Int' names a type; '=' tests which type a value holds only on a value of a macro type, and this one is Int<bits: 64, signed: true>" \
-    '@main { let n: 3; switch { n = Int: return 1, default: return 0 } }'
+    '@main { let n: 3; n = Int -> return 1;  return 0 }'
 reject macro-value-generic "values of @fruit are not implemented for generic types: Crate applies @fruit, so a @fruit value would hold any specialization of it" \
     "$fruit"'
 @fruit construct Crate<T> { let held: T }
-construct f: Int { let x: @fruit;  return x.weight() }
+construct f { let x: @fruit;  return x.weight() }
 @main { return f(x: Apple(color: 1)) }'
 reject macro-value-own-type "a @fruit value has no 'same': its signature names the type applying @fruit, which differs from value to value" \
-    'macro fruit(): Construct { #graph { extension #target.name { construct same: Bool { let other: #target.name;  return true } } } }
+    'macro fruit(): Construct { #graph { extension #target.name { construct same { let other: #target.name;  return true } } } }
 @fruit construct Apple { let color: Int }
-construct f: Bool { let x: @fruit;  return x.same(other: x) }
+construct f { let x: @fruit;  return x.same(other: x) }
 @main { return 0 }'
 reject macro-value-mutating "Apple's 'ripen' changes its receiver; calling it on a @fruit value is not implemented" \
     'macro fruit(): Construct { #graph { extension #target.name { construct ripen { grams: grams + 1 } } } }
 @fruit construct Apple { state grams: Int }
-construct pick: @fruit { return Apple(grams: 1) }
-@main { state f: pick(); f.ripen(); return 0 }'
+construct pick { let f: @fruit;  return f }
+@main { state f: pick(f: Apple(grams: 1)); f.ripen(); return 0 }'
 reject macro-value-unpromoted "requires @fruit; found Pear" \
     "$fruit"'
 construct Pear { let size: Int }
-construct f: Int { let x: @fruit;  return 1 }
+construct f { let x: @fruit;  return 1 }
 @main { return f(x: Pear(size: 1)) }'
 # Only the enum applying @optional narrows; other enums bind their payloads.
 reject narrowing-other-enum "'+' is not declared on Box" \
     'enum Box { case empty
     case full: Int }
-construct f: Int { let b: Box;  switch { b = .full: return b + 1, default: return 0 } }
+construct f { let b: Box;  b = .full -> return b + 1;  return 0 }
 @main { return f(b: .full(1)) }'
 # At compile time too: a macro's lets narrow through `&`, through `|` when
-# both sides narrow, and in the arm's body.
+# both sides narrow, and in the branch's action.
 run macro-narrowing 0 "" "$(case_file macro-narrowing 'macro named(): Enum {
     let on: #target.cases.first(where: { c in c.name = "on" })
     let off: #target.cases.first(where: { c in c.name = "off" })
-    switch {
-        on = .present & on.name != "on": diagnostic(message: "\(#target.name) misnames on"),
-        on = .present & off = .present | on = .present & on.name = "on": warning(message: "\(#target.name) has \(on.name)"),
-        default: diagnostic(message: "\(#target.name) has no case on")
-    }
+    on = .present & on.name != "on" -> diagnostic(message: "\(#target.name) misnames on")
+    on = .present & off = .present | on = .present & on.name = "on" -> return warning(message: "\(#target.name) has \(on.name)")
+    diagnostic(message: "\(#target.name) has no case on")
 }
 @named
 enum Light { case on, off }
@@ -1105,7 +1103,7 @@ grep -Fq "warning[macro]: Light has on" "$work_root/log" || fail "a compile-time
 reject macro-narrowing-shadow "'on' is already narrowed to the payload here" \
     'macro named(): Enum {
     let on: #target.cases.first(where: { c in c.name = "on" })
-    switch { on = .present(let on): warning(message: "\(on.name)"), default: {} }
+    on = .present(let on) -> warning(message: "\(on.name)")
 }
 @named
 enum Light { case on, off }
@@ -1113,7 +1111,7 @@ enum Light { case on, off }
 reject macro-narrowing-state "Optional<Wrapped: EnumCase> has no member 'name'" \
     'macro named(): Enum {
     state on: #target.cases.first(where: { c in c.name = "on" })
-    switch { on = .present: warning(message: "\(on.name)"), default: {} }
+    on = .present -> warning(message: "\(on.name)")
 }
 @named
 enum Light { case on, off }
@@ -1144,15 +1142,12 @@ reject macro-grammar-field "Macro has no member 'target'" \
 @main { return 0 }'
 run macro-time-value 0 "" "$(case_file macro-time-value 'macro sized(): Construct {
     let width: #target.generics.first(where: { generic in generic.name = "width" })
-    switch {
-        width = .present & width.value > 4: warning(message: "\(#target.name) is \(width.value) wide"),
-        default: {}
-    }
+    width = .present & width.value > 4 -> warning(message: "\(#target.name) is \(width.value) wide")
 }
 @sized
 construct Grid<let width: 8> { let cells: 0 }
 @main { return 0 }')"
-grep -Fq "macro-time-value.range:8:1: warning[macro]: Grid is 8 wide" "$work_root/log" \
+grep -Fq "macro-time-value.range:5:1: warning[macro]: Grid is 8 wide" "$work_root/log" \
     || fail "a value known at macro time did not run: $(grep 'error\[' "$work_root/log")"
 reject macro-local-type "assignment to 'count' requires Int<bits: 64, signed: true>; found String" \
     'macro counted(): Enum {
@@ -1165,28 +1160,28 @@ reject macro-effect-type "argument 'message' of 'diagnostic' requires String; fo
 @main { return 0 }'
 
 reject case-test-not-enum "Int<bits: 64, signed: true> has no member 'present'" \
-    'construct f: Int { let o: Int;  switch { o.present: return 1, default: return 0 } }
+    'construct f { let o: Int;  o.present -> return 1;  return 0 }
 @main { return 0 }'
 # `.` is member access: a case is no member, and a bare case name is no test.
 reject case-off-value "Phase has no member 'loading'; 'loading' is a case, tested with =" \
     "$phase
-construct f: Bool { let phase: Phase;  return phase.loading }
+construct f { let phase: Phase;  return phase.loading }
 @main { return 0 }"
 reject case-off-value-call "Phase has no member 'failed'; 'failed' is a case, tested with =" \
     "$phase
-construct f: Int { let phase: Phase;  switch { phase.failed(let r): return r.count, default: return 0 } }
+construct f { let phase: Phase;  phase.failed(let r) -> return r.count;  return 0 }
 @main { return 0 }"
 reject case-off-optional "Optional<Wrapped: Int<bits: 64, signed: true>> has no member 'present'; 'present' is a case, tested with =" \
-    'construct f: Bool { let o: Int?;  return o.present }
+    'construct f { let o: Int?;  return o.present }
 @main { return 0 }'
 reject case-off-macro-value "Optional<Wrapped: EnumCase> has no member 'present'; 'present' is a case, tested with =" \
-    'macro named(): Enum { switch { #target.cases.first().present: {}, default: {} } }
+    'macro named(): Enum { #target.cases.first().present -> {} }
 @named
 enum Light { case on, off }
 @main { return 0 }'
 reject case-off-macro-time "has no member 'present'; 'present' is a case, tested with =" \
     'macro named(): Construct {
-    switch { #target.members.first() = .present(let m): switch { m.value.present: {}, default: {} }, default: {} }
+    #target.members.first() = .present(let m) -> { m.value.present -> {} }
 }
 @named
 construct Holder { let x: Int? }
@@ -1194,35 +1189,35 @@ construct Holder { let x: Int? }
 # A value known only at macro time gives a form of values no context; the known gap in TODO.md.
 reject case-values-macro-time "'.present' needs a context that names its enum" \
     'macro named(): Construct {
-    switch { #target.members.first() = .present(let m): switch { m.value = .present(1): {}, default: {} }, default: {} }
+    #target.members.first() = .present(let m) -> { m.value = .present(1) -> {} }
 }
 @named
 construct Holder { let x: Int? }
 @main { return 0 }'
 reject no-member-of-enum "Phase has no member 'gone'" \
     "$phase
-construct f: Bool { let phase: Phase;  return phase.gone }
+construct f { let phase: Phase;  return phase.gone }
 @main { return 0 }"
 reject bare-case "no declaration for 'loading' in the loaded sources" \
-    'enum Phase { case loading, done;  construct busy: Bool { return loading } }
+    'enum Phase { case loading, done;  construct busy { return loading } }
 @main { return 0 }'
 reject bare-case-call "no declaration for 'done' in the loaded sources" \
-    'enum Phase { case loading, done: Int;  construct busy: Int { switch { done(let n): return n, default: return 0 } } }
+    'enum Phase { case loading, done: Int;  construct busy { done(let n) -> return n;  return 0 } }
 @main { return 0 }'
 reject for-non-iterable "'for … in' cannot iterate Int<bits: 64, signed: true>: it declares no @iteration function" \
     '@main { let n: 5; for x in n { }; return 0 }'
 reject two-iterations "construct 'Twice' declares 2 @iteration functions; a type declares exactly one" \
     'construct Twice {
     let n: Int
-    @iteration construct first: Int? { let at: Int;  return .absent }
-    @iteration construct second: Int? { let at: Int;  return .absent }
+    @iteration construct first { let at: Int;  return .absent }
+    @iteration construct second { let at: Int;  return .absent }
 }
 @main { for x in Twice(n: 1) { }; return 0 }'
 reject iteration-signature "@iteration function 'next' of 'Bad' must take one Int position and return an optional" \
-    'construct Bad { @iteration construct next: Int { let at: Int;  return at } }
+    'construct Bad { @iteration construct next { let at: Int;  return at } }
 @main { return 0 }'
 reject iteration-not-method "@iteration function 'next' must be a method of the type it iterates" \
-    '@iteration construct next: Int? { let at: Int;  return .absent }
+    '@iteration construct next { let at: Int;  return .absent }
 @main { return 0 }'
 # C builds reflection lists through the one @insertion function a collection
 # declares; the law is checked in C like @iteration's.
@@ -1234,7 +1229,7 @@ reject two-insertions "construct 'Twice' declares 2 @insertion functions; a type
 @main { return 0 }'
 reject insertion-element "@insertion function 'add' of 'Bag' must take one Int<bits: 64, signed: true>, the element its @iteration function yields" \
     'construct Bag {
-    @iteration construct element: Int? { let at: Int;  return .absent }
+    @iteration construct element { let at: Int;  return Int?.absent }
     @insertion construct add { let value: Bool;  return }
 }
 @main { return 0 }'
@@ -1260,60 +1255,60 @@ raw='construct Raw { @many state slots: Int }
 construct Bag { let items: Raw }'
 reject uncomparable-field "'=' cannot compare Bag: field 'items' is Raw, and field 'slots' of Raw is @many storage, which the structural '=' does not compare" \
     "$raw
-@main { let a: Bag(items: Raw()); switch { a = a: return 1, default: {} }; return 0 }"
+@main { let a: Bag(items: Raw()); a = a -> return 1; return 0 }"
 reject uncomparable-payload "'=' cannot compare Place: payload field '0' of case 'at' is Bag, and field 'items' is Raw" \
     "$raw
 enum Place { case at: Bag, nowhere }
-construct f: Int { let p: Place;  switch { p = .nowhere: return 0, default: return 1 } }
-@main { let p: Place.nowhere; let q: Place.nowhere; switch { p = q: return 1, default: {} }; return 0 }"
+construct f { let p: Place;  p = .nowhere -> return 0;  return 1 }
+@main { let p: Place.nowhere; let q: Place.nowhere; p = q -> return 1; return 0 }"
 # A case test compares nothing, so it needs no `=`.
 run case-test-compares-nothing 7 "" "$(case_file case-test-compares-nothing "$raw
 enum Place { case at: Bag, nowhere }
-@main { let p: Place.nowhere; switch { p = .nowhere: return 7, default: {} }; return 0 }")"
+@main { let p: Place.nowhere; p = .nowhere -> return 7; return 0 }")"
 reject uncomparable-specialization "'=' cannot compare Bag: field 'items' is Raw, and field 'slots' of Raw is @many storage, which the structural '=' does not compare; in Pair<Value: Bag>, specialized at" \
     "$raw
-construct Pair<Value> { let first: Value;  let second: Value;  construct same: Bool { return first = second } }
-@main { let a: Bag(items: Raw()); switch { Pair<Bag>(first: a, second: a).same(): return 1, default: {} }; return 0 }"
+construct Pair<Value> { let first: Value;  let second: Value;  construct same { return first = second } }
+@main { let a: Bag(items: Raw()); Pair<Bag>(first: a, second: a).same() -> return 1; return 0 }"
 reject uncomparable-element "'=' cannot compare Bag: field 'items' is Raw, and field 'slots' of Raw is @many storage, which the structural '=' does not compare; in Array<Element: Bag>, specialized at" \
     "$raw
-@main { state xs: Array<Bag>(); switch { xs = xs: return 1, default: {} }; return 0 }"
+@main { state xs: Array<Bag>(); xs = xs -> return 1; return 0 }"
 # Demand-driven: an Array's `=`, and its element's '=', exist only when
 # such arrays are compared, so an array of an uncomparable type compiles.
 run uncompared-element 7 "" "$(case_file uncompared-element "$raw
 @main { state xs: Array<Bag>(); xs.append(value: Bag(items: Raw())); return 6 + xs.count }")"
 # @equatable checks a written '=' in Range; the operator rules check the rest.
-reject equality-label "the parameter of Bad's '=' must be labeled 'other', as in 'construct =: Bool { let other: Bad }'; it is labeled 'value'" \
+reject equality-label "the parameter of Bad's '=' must be labeled 'other', as in 'construct = { let other: Bad;  return … }'; it is labeled 'value'" \
     '@equatable
-construct Bad { let n: Int;  construct =: Bool { let value: Bad;  return true } }
+construct Bad { let n: Int;  construct = { let value: Bad;  return true } }
 @main { return 0 }'
 reject equality-type "the parameter of Bad's '=' must be of type Bad, the type it compares" \
     '@equatable
-construct Bad { let n: Int;  construct =: Bool { let other: Int;  return true } }
+construct Bad { let n: Int;  construct = { let other: Int;  return true } }
 @main { return 0 }'
 reject equality-result "Bad's '=' must return Bool" \
     '@equatable
-construct Bad { let n: Int;  construct =: Int { let other: Bad;  return 1 } }
+construct Bad { let n: Int;  construct = { let other: Bad;  return 1 } }
 @main { return 0 }'
 reject equality-count "operator '=' takes one parameter, the right operand; Bad.= takes 2" \
     '@equatable
-enum Bad { case one, two;  construct =: Bool { let other: Bad;  let again: Bad;  return true } }
+enum Bad { case one, two;  construct = { let other: Bad;  let again: Bad;  return true } }
 @main { return 0 }'
 reject equality-enum-type "the parameter of Bad's '=' must be of type Bad, the type it compares" \
     '@equatable
-enum Bad { case one, two;  construct =: Bool { let other: Bool;  return true } }
+enum Bad { case one, two;  construct = { let other: Bool;  return true } }
 @main { return 0 }'
 # A type may write '=' without @equatable, in the type or an extension.
-run written-equality 0 "" "$(case_file written-equality 'construct Own { let n: Int;  construct =: Bool { let other: Own;  return true } }
-@main { switch { Own(n: 1) != Own(n: 2): return 1, default: {} }; return 0 }')"
+run written-equality 0 "" "$(case_file written-equality 'construct Own { let n: Int;  construct = { let other: Own;  return true } }
+@main { Own(n: 1) != Own(n: 2) -> return 1; return 0 }')"
 run written-equality-extension 0 "" "$(case_file written-equality-extension 'enum Own { case one, two }
-extension Own { construct =: Bool { let other: Own;  return true } }
-@main { let two: Own.two; switch { Own.one != two: return 1, default: {} }; return 0 }')"
+extension Own { construct = { let other: Own;  return true } }
+@main { let two: Own.two; Own.one != two -> return 1; return 0 }')"
 # An application's arguments are a call's: labeled, typed, and known at
 # macro time, where the application is written; it cannot see its target.
 sized='macro sized(width: Int): Construct {
-    switch { #target.members.count != width: diagnostic(message: "\(#target.name) must have \(width) members"), default: {} }
+    #target.members.count != width -> diagnostic(message: "\(#target.name) must have \(width) members")
 }'
-reject macro-argument-diagnostic "macro-argument-diagnostic.range:2:46: Point must have 3 members" "$sized
+reject macro-argument-diagnostic "macro-argument-diagnostic.range:2:39: Point must have 3 members" "$sized
 @sized(width: 3)
 construct Point { let x: Int;  let y: Int }
 @main { return 0 }"
@@ -1358,11 +1353,11 @@ construct Point { let x: Int;  let y: Int }
 @main { return 0 }"
 ! grep -Fq "note[" "$work_root/log" || fail "macro-argument-trap repeated its trap as a note"
 reject macro-argument-trap-call "macro-argument-trap-call.range:5:8: error[macro-validation]: the argument 'width' of @sized traps at macro time: result of '*' does not fit Int<bits: 64, signed: true>" "$sized
-construct square: Int { let n: Int;  return n * n }
+construct square { let n: Int;  return n * n }
 @sized(width: square(n: 4294967296))
 construct Point { let x: Int;  let y: Int }
 @main { return 0 }"
-grep -Fq "macro-argument-trap-call.range:4:47: note[macro-validation]: result of '*' does not fit Int<bits: 64, signed: true>" "$work_root/log" \
+grep -Fq "macro-argument-trap-call.range:4:42: note[macro-validation]: result of '*' does not fit Int<bits: 64, signed: true>" "$work_root/log" \
     || fail "macro-argument-trap-call gave no place: $(cat "$work_root/log")"
 reject macro-argument-target "#target is written only in a macro's body" "$sized
 @sized(width: #target.members.count)
@@ -1391,12 +1386,12 @@ construct Point { let x: Int;  let y: Int }
 reject twice-written "twice-written.range:2:1: @equatable is already applied to 'Twice' at" \
     '@equatable
 @equatable
-construct Twice { let n: Int;  construct =: Bool { let other: Twice;  return true } }
+construct Twice { let n: Int;  construct = { let other: Twice;  return true } }
 @main { return 0 }'
 grep -Fq "twice-written.range:1:1; a macro applies once per declaration" "$work_root/log" || fail "twice-written named no first application"
 reject twice-extension "twice-extension.range:3:1: @equatable is already applied to 'Twice' at" \
     '@equatable
-construct Twice { let n: Int;  construct =: Bool { let other: Twice;  return true } }
+construct Twice { let n: Int;  construct = { let other: Twice;  return true } }
 @equatable
 extension Twice {}
 @main { return 0 }'
@@ -1416,65 +1411,65 @@ grep -Fq "a macro applies once per declaration; @collection emits it again" "$wo
 # A macro may target Parameter: written before a parameter's let, it reads the
 # parameter through #target and runs once per parameter, arguments and all.
 run parameter-macros 42 "" Testing/Compiler/Native/ParameterMacros.range
-for expected in "27:23: warning[macro]: 'value' is counted" "29:24: warning[macro]: 'body' takes a closure" \
-    "29:59: warning[macro]: 'at' is limited below 10" "29:79: warning[macro]: 'at' is counted" "34:26: warning[macro]: 'count' is counted"; do
+for expected in "21:18: warning[macro]: 'value' is counted" "23:19: warning[macro]: 'body' takes a closure" \
+    "23:54: warning[macro]: 'at' is limited below 10" "23:74: warning[macro]: 'at' is counted" "28:21: warning[macro]: 'count' is counted"; do
     grep -Fq "ParameterMacros.range:$expected" "$work_root/log" || fail "a parameter macro did not report: $expected"
 done
 counted='macro counted(): Parameter {
-    switch { #target.type != Int: diagnostic(message: "'"'"'\(#target.name)'"'"' must be an Int"), default: {} }
+    #target.type != Int -> diagnostic(message: "'"'"'\(#target.name)'"'"' must be an Int")
 }'
-reject parameter-macro-diagnostic "parameter-macro-diagnostic.range:2:35: 'value' must be an Int" "$counted
-construct keep: String { @counted let value: String;  return value }
+reject parameter-macro-diagnostic "parameter-macro-diagnostic.range:2:28: 'value' must be an Int" "$counted
+construct keep { @counted let value: String;  return value }
 @main { return 0 }"
-reject parameter-macro-closure "parameter-macro-closure.range:2:35: 'body' must be an Int" "$counted
-construct apply: Int { @counted let body: (Int) -> Int;  return body(1) }
+reject parameter-macro-closure "parameter-macro-closure.range:2:28: 'body' must be an Int" "$counted
+construct apply { @counted let body: (Int) -> Int;  return body(1) }
 @main { return apply { n in n } }"
 reject parameter-macro-target "parameter-macro-target.range:4:1: no macro 'counted' targets Construct" "$counted
 @counted
 construct Box { let n: Int }
 @main { return 0 }"
-reject parameter-macro-kind "parameter-macro-kind.range:1:23: no macro 'equatable' targets Parameter" \
-    'construct keep: Int { @equatable let value: Int;  return value }
+reject parameter-macro-kind "parameter-macro-kind.range:1:18: no macro 'equatable' targets Parameter" \
+    'construct keep { @equatable let value: Int;  return value }
 @main { return 0 }'
-reject parameter-macro-twice "parameter-macro-twice.range:4:32: @counted is already applied to 'value' at" "$counted
-construct keep: Int { @counted @counted let value: Int;  return value }
+reject parameter-macro-twice "parameter-macro-twice.range:4:27: @counted is already applied to 'value' at" "$counted
+construct keep { @counted @counted let value: Int;  return value }
 @main { return 0 }"
-grep -Fq "parameter-macro-twice.range:4:23; a macro applies once per declaration" "$work_root/log" || fail "parameter-macro-twice named no first application"
+grep -Fq "parameter-macro-twice.range:4:18; a macro applies once per declaration" "$work_root/log" || fail "parameter-macro-twice named no first application"
 reject parameter-macro-argument "argument 'below' of '@limited' requires Int<bits: 64, signed: true>; found String" \
     'macro limited(below: Int): Parameter {}
-construct keep: Int { @limited(below: "ten") let value: Int;  return value }
+construct keep { @limited(below: "ten") let value: Int;  return value }
 @main { return 0 }'
 reject parameter-macro-graph "parameter-macro-graph.range:1:38: #graph in a macro applied to a parameter is not implemented: where code emitted for parameter 'value' of 'keep' would land is not decided" \
-    'macro emitting(): Parameter { #graph { construct extra: Int { return 1 } } }
-construct keep: Int { @emitting let value: Int;  return value }
+    'macro emitting(): Parameter { #graph { construct extra { return 1 } } }
+construct keep { @emitting let value: Int;  return value }
 @main { return 0 }'
 # @narrows(to: Kept) fills Kept at each call with what a true result of the
 # closure written there narrows the closure's parameter to.
 run narrows 42 "" Testing/Compiler/Native/Narrows.range
 grep -Fq "warning[C-implementation]: @narrows is checked and applied in C" "$work_root/log" || fail "@narrows is not reported as C's"
-fruit='macro fruit(): Construct { #graph { extension #target.name { construct weight: Int { return grams } } } }
+fruit='macro fruit(): Construct { #graph { extension #target.name { construct weight { return grams } } } }
 @fruit construct Apple { let grams: Int;  let color: String }
 @fruit construct Banana { let grams: Int;  let length: Int }
-construct kept<Kept>: Array<Kept> { @narrows(to: Kept) let where: (@fruit) -> Bool;  return Array<Kept>() }'
+construct kept<Kept> { @narrows(to: Kept) let where: (@fruit) -> Bool;  return Array<Kept>() }'
 reject narrows-filled "argument 'xs' of 'names' requires Array<Element: String>; found Array<Element: Apple>" "$fruit
-construct names: Int { let xs: Array<String>;  return xs.count }
+construct names { let xs: Array<String>;  return xs.count }
 @main { return names(xs: kept { fruit in fruit = Apple }) }"
 reject narrows-written "type parameter Kept of 'kept' is Apple, what a true result of 'where' narrows its argument to; it cannot also be Banana" "$fruit
 @main { return kept<Banana>(where: { fruit in fruit = Apple }).count }"
 reject narrows-either "@fruit has no member 'length'" "$fruit
-construct long: Int { let fruit: @fruit;  switch { fruit = Apple | fruit = Banana: return fruit.length, default: return 0 } }
+construct long { let fruit: @fruit;  fruit = Apple | fruit = Banana -> return fruit.length;  return 0 }
 @main { return 0 }"
 for shape in 'Int' '(Int) -> Int' '(Int, Int) -> Bool'; do
-    reject "narrows-shape" "1:37: @narrows applies to a parameter that takes a closure of one argument returning Bool, as in (Element) -> Bool; 'where' of 'kept' does not" \
-        "construct kept<Kept>: Array<Kept> { @narrows(to: Kept) let where: $shape;  return Array<Kept>() }
+    reject "narrows-shape" "1:24: @narrows applies to a parameter that takes a closure of one argument returning Bool, as in (Element) -> Bool; 'where' of 'kept' does not" \
+        "construct kept<Kept> { @narrows(to: Kept) let where: $shape;  return Array<Kept>() }
 @main { return 0 }"
 done
-reject narrows-foreign "narrows-foreign.range:2:50: @narrows(to:) names a type parameter of 'kept' itself, which each call fills; T is not one" \
+reject narrows-foreign "narrows-foreign.range:2:37: @narrows(to:) names a type parameter of 'kept' itself, which each call fills; T is not one" \
     'construct Box<T> { let value: T
-    construct kept<Kept>: Array<Kept> { @narrows(to: T) let where: (T) -> Bool;  return Array<Kept>() } }
+    construct kept<Kept> { @narrows(to: T) let where: (T) -> Bool;  return Array<Kept>() } }
 @main { return 0 }'
 reject narrows-type "argument 'to' of '@narrows' requires TypeParameter; found Construct" \
-    'construct kept<Kept>: Array<Kept> { @narrows(to: Int) let where: (Int) -> Bool;  return Array<Kept>() }
+    'construct kept<Kept> { @narrows(to: Int) let where: (Int) -> Bool;  return Array<Kept>() }
 @main { return 0 }'
 # A call of a @narrows parameter in a condition narrows its argument to Kept
 # there; the element is read as Kept holds it.
@@ -1483,21 +1478,21 @@ run narrowed-calls 42 "" Testing/Compiler/Native/NarrowedCalls.range
 if command -v leaks > /dev/null; then
     leaks --atExit -- "$work_root/narrowed-calls" 2>&1 | grep -q ": 0 leaks for 0 total leaked bytes" || fail "narrowed-calls leaks heap storage"
 fi
-filtered='macro fruit(): Construct { #graph { extension #target.name { construct weight: Int { return grams } } } }
+filtered='macro fruit(): Construct { #graph { extension #target.name { construct weight { return grams } } } }
 @fruit construct Apple { let grams: Int;  let color: String }
 @fruit construct Banana { let grams: Int;  let length: Int }
-construct all: Int { let fruits: Array<@fruit>;  return fruits.count }'
+construct all { let fruits: Array<@fruit>;  return fruits.count }'
 reject filter-narrowed "argument 'fruits' of 'all' requires Array<Element: @fruit>; found Array<Element: Apple>" "$filtered
 @main { state fruits: Array<@fruit>(); return all(fruits: fruits.filter { fruit in fruit = Apple }) }"
 reject filter-either "@fruit has no member 'length'" "$filtered
 @main { state fruits: Array<@fruit>(); let some: fruits.filter { fruit in fruit = Apple | fruit = Banana }; return some.read(at: 0).length }"
 for condition in 'where(n) | n > 3' '!where(n)'; do
     reject narrowed-call-outside "argument 'value' of 'append' requires Kept; found Int<bits: 64, signed: true>; in chosen<Kept>" \
-        "construct chosen<Kept>: Array<Kept> {
+        "construct chosen<Kept> {
             let all: Array<Int>
             @narrows(to: Kept) let where: (Int) -> Bool
     state result: Array<Kept>()
-    for n in all { switch { $condition: result.append(value: n), default: {} } }
+    for n in all { $condition -> result.append(value: n) }
     return result
 }
 @main { return 0 }"
@@ -1506,93 +1501,86 @@ done
 # spliced alone into #graph it names that declaration.
 run target-value 2 "" "$(case_file target-value 'macro sized(): Construct {
     let target: #target
-    switch { target.members.count != 2: diagnostic(message: "\(target.name) must have 2 members"), default: {} }
-    #graph { extension #target { construct size: Int { return #target.members.count } } }
+    target.members.count != 2 -> diagnostic(message: "\(target.name) must have 2 members")
+    #graph { extension #target { construct size { return #target.members.count } } }
 }
 @sized construct Point { let x: Int;  let y: Int }
 @main { return Point(x: 1, y: 2).size() }')"
 reject top-level-equality "'=' must be declared on the type it compares, in the type or an extension of it" \
-    'construct =: Bool { let other: Int;  return true }
+    'construct = { let other: Int;  return true }
 @main { return 0 }'
 # Every other operator is the function its left operand's type declares.
 reject undeclared-operator "'<' is not declared on Point" \
     'construct Point { let x: Int }
-@main { switch { Point(x: 1) < Point(x: 2): return 1, default: {} }; return 0 }'
+@main { Point(x: 1) < Point(x: 2) -> return 1; return 0 }'
 reject undeclared-prefix "'-' is not declared on Point" \
     'construct Point { let x: Int }
 @main { let p: -Point(x: 1); return 0 }'
 reject undeclared-relation "'<' is not declared on Point" \
     'construct Point { let x: Int }
-construct f: Int { let p: Point;  switch { p < Point(x: 0): return 1, default: return 0 } }
+construct f { let p: Point;  p < Point(x: 0) -> return 1;  return 0 }
 @main { return f(p: Point(x: 1)) }'
 reject mixed-widths "operator '+' requires matching types; found Int<bits: 8, signed: true> and Int<bits: 64, signed: true>" \
-    'construct f: Int<bits: 8> { let a: Int<bits: 8>;  let b: Int;  return a + b }
+    'construct f { let a: Int<bits: 8>;  let b: Int;  return a + b }
 @main { return 0 }'
 reject not-equal-declared "operator '!=' cannot be declared: it is the negation of '='" \
-    'construct N { let n: Int;  construct !=: Bool { let other: N;  return true } }
+    'construct N { let n: Int;  construct != { let other: N;  return true } }
 @main { return 0 }'
 reject top-level-operator "'+' must be declared on the type of its left operand, in the type or an extension of it" \
-    'construct +: Int { let other: Int;  return other }
+    'construct + { let other: Int;  return other }
 @main { return 0 }'
 reject operator-arity "operator '+' takes one parameter, the right operand; N.+ takes 2" \
-    'construct N { let n: Int;  construct +: N { let a: N;  let b: N;  return a } }
+    'construct N { let n: Int;  construct + { let a: N;  let b: N;  return a } }
 @main { return 0 }'
 reject builtin-logical "builtin '!' is a C primitive of the condition type only; Flag declares it" \
     'enum Flag { case up, down;  @builtin construct !: Flag }
 @main { let f: Flag.up; let g: !f; return 0 }'
 # Overloads differ in labels or parameter types; identical ones are ambiguous.
 reject duplicate-method "ambiguous: f is declared twice with the same signature; first declared at" \
-    'construct Twice { let n: Int;  construct f: Int { let x: Int;  return x };  construct f: Bool { let x: Int;  return true } }
+    'construct Twice { let n: Int;  construct f { let x: Int;  return x };  construct f { let x: Int;  return true } }
 @main { return Twice(n: 1).f(x: 1) }'
 reject duplicate-function "ambiguous: g is declared twice with the same signature; first declared at" \
-    'construct g: Int { let x: Int<bits: 8>;  return 1 }
-construct g: Int { let y: Int<bits: 8>;  return 2 }
-construct g: Int { let x: Int<bits: 8>;  return 3 }
+    'construct g { let x: Int<bits: 8>;  return 1 }
+construct g { let y: Int<bits: 8>;  return 2 }
+construct g { let x: Int<bits: 8>;  return 3 }
 @main { return g(x: 1) }'
 # Range has no self: members are bare names, and a bare case name tests the
 # current value only inside its own enum's functions.
 reject self-rejected "no declaration for 'self' in the loaded sources" \
-    'construct Counter { let n: Int;  construct get: Int { return self.n } }
+    'construct Counter { let n: Int;  construct get { return self.n } }
 @main { return 0 }'
 reject case-outside-enum "no declaration for 'north' in the loaded sources" \
     'enum Direction { case north, south }
-construct f: Int { switch { north: return 1, default: return 0 } }
+construct f { north -> return 1;  return 0 }
 @main { return f() }'
 reject case-other-enum "no declaration for 'on' in the loaded sources" \
     'enum Light { case on, off
-    enum Color { case red;  construct f: Int { switch { on: return 1, default: return 0 } } } }
+    enum Color { case red;  construct f { on -> return 1;  return 0 } } }
 @main { return 0 }'
 # Equality is a single `=`; `==` is no Range symbol.
-reject double-equals "double-equals.range:1:30: unexpected '=='" \
-    '@main { let a: 1; switch { a == 1: return 1, default: {} } return 0 }'
-# Case tests on several subjects are checked as a table of their combinations;
-# a guard narrows its arm, which then covers nothing after it.
+reject double-equals "double-equals.range:1:21: unexpected '=='" \
+    '@main { let a: 1; a == 1 -> return 1 return 0 }'
+# In a block given as a value, case tests on several subjects are checked as a
+# table of their combinations; a guard narrows its branch, which then covers
+# nothing after it.
 power='enum Power { case on, off }'
-reject combinations "switch must be exhaustive: 'p = .on & q = .off' is not handled; add an arm for it or a default" \
+reject handled-row "this condition is already handled by earlier branches" \
     "$power
-construct f: Int { let p: Power;  let q: Power;  switch { p = .on & q = .on: return 1, p = .off: return 0 } }
+construct f { let p: Power;  let q: Power;  return { q = .on -> 1;  p = .off & q = .on -> 2;  0 } }
 @main { return f(p: .on, q: .on) }"
-reject guarded-combinations "switch must be exhaustive: 'p = .on & q = .off' is not handled; add an arm for it or a default" \
+reject unreachable-last-rows "the last line is never reached: the branches above match every value" \
     "$power
-construct f: Int { let p: Power;  let q: Power;  let ready: Bool;  switch { p = .on & ready & q = .off: return 1, p = .on & q = .on: return 2, p = .off: return 0 } }
-@main { return f(p: .on, q: .on, ready: true) }"
-reject handled-row "this condition is already handled by earlier arms" \
-    "$power
-construct f: Int { let p: Power;  let q: Power;  switch { q = .on: return 1, p = .off & q = .on: return 2, default: return 0 } }
+construct f { let p: Power;  let q: Power;  return { p = .on -> 1;  p = .off -> 2;  0 } }
 @main { return f(p: .on, q: .on) }"
-reject unreachable-default-rows "'default' is never reached: the arms above match every value" \
-    "$power
-construct f: Int { let p: Power;  let q: Power;  switch { p = .on: return 1, p = .off: return 2, default: return 0 } }
-@main { return f(p: .on, q: .on) }"
-reject condition-other-arm "no declaration for 'x' in the loaded sources" \
-    'construct f: Int { let o: Int?;  switch { o = .present(let x): return x, o = .absent & x > 0: return 1, o = .absent: return 0 } }
+reject condition-other-branch "no declaration for 'x' in the loaded sources" \
+    'construct f { let o: Int?;  o = .present(let x) -> return x;  o = .absent & x > 0 -> return 1;  return 0 }
 @main { return f(o: .absent) }'
 reject condition-type "condition requires Bool; found Int<bits: 64, signed: true>" \
-    'construct f: Int { let n: Int;  switch { n + 1: return n, default: return 0 } }
+    'construct f { let n: Int;  n + 1 -> return n;  return 0 }
 @main { return f(n: 1) }'
 # `where` is not Range: a condition joins its parts with `&`.
-reject where-arm "expected ':', found 'where'" \
-    'construct f: Int { let o: Int?;  switch { o = .present(let x) where x > 3: return x, default: return 0 } }
+reject where-branch "'let x' binds a name only in the condition of a branch" \
+    'construct f { let o: Int?;  o = .present(let x) where x > 3 -> return x;  return 0 }
 @main { return f(o: .absent) }'
 reject where-for "expected '{', found 'where'" \
     '@main { state n: 0;  for x in 0..<5 where x > 2 { n: n + x } return n }'
@@ -1601,18 +1589,18 @@ reject for-filter "'for … in' names a sequence; a condition on the element is 
 # A for names its element; a case test belongs in its condition.
 reject for-dot-case "for-dot-case.range:3:9: expected a name, found '.'" \
     'enum Shape { case circle: { let radius: Int }; case nothing }
-construct f: Int { let shapes: Array<Shape>;  state n: 0
+construct f { let shapes: Array<Shape>;  state n: 0
     for .circle(let r) in shapes { n: n + r }
     return n }
 @main { return f(shapes: Array<Shape>()) }'
 # One symbol per gate: `&` and `|`; `&&` and `||` are no Range symbols.
-reject double-and "double-and.range:1:33: unexpected '&&'" \
-    '@main { let a: true; switch { a && true: return 1, default: {} } return 0 }'
-reject double-or "double-or.range:1:33: unexpected '||'" \
-    '@main { let a: true; switch { a || true: return 1, default: {} } return 0 }'
+reject double-and "double-and.range:1:24: unexpected '&&'" \
+    '@main { let a: true; a && true -> return 1 return 0 }'
+reject double-or "double-or.range:1:24: unexpected '||'" \
+    '@main { let a: true; a || true -> return 1 return 0 }'
 # `&` and `|` are reserved for Bool logic.
 reject declared-and "'&' is reserved for Bool logic; Flags cannot declare it" \
-    'construct Flags { let bits: Int;  construct &: Flags { let other: Flags;  return Flags(bits: bits) } }
+    'construct Flags { let bits: Int;  construct & { let other: Flags;  return Flags(bits: bits) } }
 @main { return 0 }'
 reject declared-builtin-or "'|' is reserved for Bool logic; Mode cannot declare it" \
     'enum Mode { case a, b }
@@ -1621,9 +1609,6 @@ extension Mode { @builtin construct |: Mode { let other: Mode } }
 # A comparison changes nothing, so it is not a statement.
 reject comparison-statement "comparison-statement.range:1:32: the result of this comparison is unused; related: assigning a value is written name: value" \
     '@main { state count: 0;  count = count + 1 return count }'
-reject comparison-arm "the result of this comparison is unused" \
-    'construct f: Int { let n: Int;  state m: n;  switch { n = 0: m < 1, default: {} } return m }
-@main { return f(n: 1) }'
 # Text known before run is written as it reads; an interpolated string of
 # known values is filled in.
 run known-text 0 "" "$(case_file known-text 'construct Tag { let name: String;  let size: Int }
@@ -1635,14 +1620,14 @@ run known-interpolation 0 "" "$(case_file known-interpolation '@main { let k: 7;
 # (here Point), never for types it only declares or constructs.
 text_size() { size -m "$1" | awk '/Section __text:/ { print $3 }'; }
 base='construct Point { let x: Int;  let y: Int }
-construct make: Point { let n: Int;  return Point(x: n, y: n) }'
-compare='@main { state p: make(n: 1); state q: make(n: 2); switch { p = q: return 1, default: {} }; return 0 }'
-ignore='@main { state p: make(n: 1); state q: make(n: 2); switch { p.x = q.x: return 1, default: {} }; return 0 }'
+construct make { let n: Int;  return Point(x: n, y: n) }'
+compare='@main { state p: make(n: 1); state q: make(n: 2); p = q -> return 1; return 0 }'
+ignore='@main { state p: make(n: 1); state q: make(n: 2); p.x = q.x -> return 1; return 0 }'
 unused='construct Unused { let a: Int;  let b: Point }
 enum Shape { case dot: Point, line: { let _: Point;  let _: Point }, none }
 @equatable
-construct Custom { let n: Int;  construct =: Bool { let other: Custom;  return n = other.n } }'
-loose='construct Custom { let n: Int;  construct equals: Bool { let other: Custom;  return n = other.n } }'
+construct Custom { let n: Int;  construct = { let other: Custom;  return n = other.n } }'
+loose='construct Custom { let n: Int;  construct equals { let other: Custom;  return n = other.n } }'
 for mode in --as-written ""; do
     for variant in compared:"$base
 $compare" ignored:"$base
@@ -1670,120 +1655,120 @@ done
 # A generic body is checked once, against its constraints, which the error
 # names; a type parameter without one has only the built-in '='.
 reject generic-operation "'+' is not declared on T: T has no constraint, so it has only the built-in '='; in sum<T>" \
-    'construct sum<T>: T { let a: T;  let b: T;  return a + b }
+    'construct sum<T> { let a: T;  let b: T;  return a + b }
 @main { return sum(a: 1, b: 2) }'
-reject generic-unused "generic-unused.range:1:72: error[type]: '+' is not declared on T: T has no constraint, so it has only the built-in '='; in Unused<T>" \
-    'construct Unused<T> { let item: T;  construct doubled: T { return item + item } }
+reject generic-unused "generic-unused.range:1:69: error[type]: '+' is not declared on T: T has no constraint, so it has only the built-in '='; in Unused<T>" \
+    'construct Unused<T> { let item: T;  construct doubled { return item + item } }
 @main { return 0 }'
 reject generic-face "'&' is not declared on T: its constraint @integer does not give it; in both<T>" \
-    'construct both<T: @integer>: T { let a: T;  let b: T;  return a & b }
+    'construct both<T: @integer> { let a: T;  let b: T;  return a & b }
 @main { return both(a: 1, b: 2) }'
 reject generic-construction "T cannot be constructed: a type parameter stands for any type its constraint admits, and their members differ; in Box<T>" \
-    'construct Box<T> { let a: T;  construct made: T { return T(a) } }
+    'construct Box<T> { let a: T;  construct made { return T(a) } }
 @main { return 0 }'
 reject generic-equality "'=' cannot compare Bag: field 'items' is Raw, and field 'slots' of Raw is @many storage, which the structural '=' does not compare; in same<T: Bag>" \
     "$raw
-construct same<T>: Bool { let a: T;  let b: T;  return a = b }
-@main { let b: Bag(items: Raw()); switch { same(a: b, b: b): return 1, default: {} }; return 0 }"
+construct same<T> { let a: T;  let b: T;  return a = b }
+@main { let b: Bag(items: Raw()); same(a: b, b: b) -> return 1; return 0 }"
 # A generic construct's method is checked once too, and not again per use.
-reject generic-construct-operation "generic-construct-operation.range:1:72: error[type]: '+' is not declared on T: T has no constraint, so it has only the built-in '='; in Box<T>" \
-    'construct Box<T> { let a: T;  let b: T;  construct total: T { return a + b } }
+reject generic-construct-operation "generic-construct-operation.range:1:69: error[type]: '+' is not declared on T: T has no constraint, so it has only the built-in '='; in Box<T>" \
+    'construct Box<T> { let a: T;  let b: T;  construct total { return a + b } }
 @main { return Box<Int>(a: 1, b: 2).total() }'
 ! grep -Fq "specialized at" "$work_root/log" || fail "a body that failed its check once was checked again per use"
 
 reject generic-uninferred "cannot infer type parameter Value of 'nothing'; write it, as in nothing<…>(…)" \
-    'construct nothing<Value>: Value? { return .absent }
+    'construct nothing<Value> { return .absent }
 @main { let x: nothing(); return 0 }'
 reject generic-conflict "type parameter Value of 'pick' is Int<bits: 64, signed: true> from an earlier argument, but argument 'b' is Bool" \
-    'construct pick<Value>: Value { let a: Value;  let b: Value;  return a }
+    'construct pick<Value> { let a: Value;  let b: Value;  return a }
 @main { let x: pick(a: 1, b: true); return 0 }'
 reject generic-arity "'id' takes 1 type argument" \
-    'construct id<T>: T { let a: T;  return a }
+    'construct id<T> { let a: T;  return a }
 @main { return id<Bool, Int>(a: 1) }'
 # Value generics on functions: a literal per instantiation, required unless defaulted.
 reject value-generic-missing "'times' requires generic n; write it, as in times<n: …>(…)" \
-    'construct times<let n: Int>: Int { let value: Int;  return value * n }
+    'construct times<let n: Int> { let value: Int;  return value * n }
 @main { return times(value: 2) }'
 reject value-generic-literal "generic n of 'times' requires a literal value" \
-    'construct times<let n: Int>: Int { let value: Int;  return value * n }
+    'construct times<let n: Int> { let value: Int;  return value * n }
 @main { let k: 3; return times<n: k>(value: 2) }'
 reject value-generic-type "generic n of 'times' requires Int<bits: 64, signed: true>; found Bool" \
-    'construct times<let n: Int>: Int { let value: Int;  return value * n }
+    'construct times<let n: Int> { let value: Int;  return value * n }
 @main { return times<n: true>(value: 2) }'
 reject value-generic-law "Int<bits: 8, signed: true> does not satisfy @integer" \
-    'construct small<let n: Int<bits: 8>>: Int<bits: 8> { return n }
+    'construct small<let n: Int<bits: 8>> { return n }
 @main { let x: small<n: 300>(); return 0 }'
 reject value-generic-unknown "'f' has no generic 'm'" \
-    'construct f<let n: 2>: Int { return n }
+    'construct f<let n: 2> { return n }
 @main { return f<m: 3>() }'
 reject construct-value-required "'Grid' requires generic width" \
     'construct Grid<let width: Int> { let cells: 0 }
 @main { let g: Grid(); return 0 }'
 reject generic-method-inference "cannot infer type parameter T of 'get'; write it, as in get<…>(…)" \
-    'construct Box { let n: Int;  construct get<T>: Int { return n } }
+    'construct Box { let n: Int;  construct get<T> { return n } }
 @main { return Box(n: 1).get() }'
 # A type given for a constrained type parameter applies the macro types it names.
 reject constraint-unapplied "'larger' requires T: @integer; Bool does not apply @integer" \
-    'construct larger<T: @integer>: T { let a: T;  let b: T;  return a }
+    'construct larger<T: @integer> { let a: T;  let b: T;  return a }
 @main { let x: larger(a: true, b: false); return 0 }'
 reject constraint-either "'Labeled' requires T: @integer | @string; Bool does not satisfy it" \
     'construct Labeled<T: @integer | @string> { let value: T }
 @main { let b: Labeled<Bool>(value: true); return 0 }'
 reject constraint-both "'kept' requires T: @integer & @equatable; Int<bits: 64, signed: true> does not satisfy it" \
-    'construct kept<T: @integer & @equatable>: T { let value: T;  return value }
+    'construct kept<T: @integer & @equatable> { let value: T;  return value }
 @main { return kept(value: 1) }'
 # A constraint gives T its face: what the macro's #graph statements emit,
 # with #target.name read as T. A face naming what only each target declares,
 # or splicing what depends on it, cannot be given.
 reject constraint-shared "'<' is not declared on T: its constraint @integer | @string does not give it; in less<T>" \
-    'construct less<T: @integer | @string>: Bool { let a: T;  let b: T;  return a < b }
+    'construct less<T: @integer | @string> { let a: T;  let b: T;  return a < b }
 @main { return 0 }'
 reject constraint-foreign "@collection cannot be a constraint: its 'elements' names Element, which each target declares for itself" \
-    'construct size<C: @collection>: Int { let c: C;  return c.count }
+    'construct size<C: @collection> { let c: C;  return c.count }
 @main { return 0 }'
 reject constraint-splice "@wide cannot be a constraint: a #graph block it always emits splices #w, which depends on the target" \
     'macro wide(): Construct { let w: 8; #graph { extension #target.name { let width: #w } } }
-construct f<T: @wide>: T { let a: T;  return a }
+construct f<T: @wide> { let a: T;  return a }
 @main { return 0 }'
 # A literal is a value of T when every type T admits is written with it.
-reject constraint-literal-shared "return requires T; found Int<bits: 64, signed: true>; in zero<T>" \
-    'construct zero<T: @integer | @string>: T { return 0 }
+reject constraint-literal-shared "constraint-literal-shared.range:1:77 and Int<bits: 64, signed: true> at " \
+    'construct zero<T: @integer | @string> { let t: T;  let keep: Bool;  keep -> return t;  return 0 }
 @main { return 0 }'
-reject constraint-literal-law "constraint-literal-law.range:1:40: error[law]: Int<bits: 8, signed: true> does not satisfy @integer" \
-    'construct big<T: @integer>: T { return 300 }
-@main { let x: big<Int<bits: 8>>(); return 0 }'
+reject constraint-literal-law "constraint-literal-law.range:1:84: error[law]: Int<bits: 8, signed: true> does not satisfy @integer" \
+    'construct big<T: @integer> { let t: T;  let keep: Bool;  keep -> return t;  return 300 }
+@main { let x: big(t: Int<bits: 8>(1), keep: false); return 0 }'
 reject constraint-undeclared "no declaration for macro 'intger' in the loaded sources" \
-    'construct larger<T: @intger>: T { let a: T;  return a }
+    'construct larger<T: @intger> { let a: T;  return a }
 @main { return larger(a: 1) }'
 # A closure runs only while the call it is passed to runs: it is an argument
 # for a function-typed parameter, and nothing else holds it.
-take='construct count: Int { let xs: Array<Int>;  let where: (Int) -> Bool;  return 0 }'
+take='construct count { let xs: Array<Int>;  let where: (Int) -> Bool;  return 0 }'
 escape="it runs only while the call it was passed to runs, so it is not stored, returned, or held in a value"
 reject closure-let "a closure is an argument for a function-typed parameter, as in xs.filter(where: { x in … })" \
     "$take
 @main { let f: { x in x > 1 }; return 0 }"
 reject closure-return "a closure is an argument for a function-typed parameter" \
-    'construct make: Int { return { x in x } }
+    'construct make { return { x in x } }
 @main { return 0 }'
 reject parameter-let "'where' holds a closure: call it, as in where(…), or pass it on to a function-typed parameter; $escape" \
-    'construct keep: Int { let where: (Int) -> Bool;  let f: where; return 0 }
+    'construct keep { let where: (Int) -> Bool;  let f: where; return 0 }
 @main { return 0 }'
 reject parameter-return "'where' holds a closure" \
-    'construct keep: Bool { let where: (Int) -> Bool;  return where }
+    'construct keep { let where: (Int) -> Bool;  return where }
 @main { return true }'
 reject parameter-member "'where' holds a closure" \
     'construct Holder { let flag: Bool }
-construct keep: Bool { let where: (Int) -> Bool;  return Holder(flag: where).flag }
+construct keep { let where: (Int) -> Bool;  return Holder(flag: where).flag }
 @main { return 0 }'
 reject parameter-captured "'where' holds a closure" \
     "$take
-construct keep: Int { let where: (Int) -> Bool;  state xs: Array<Int>(); return count(xs: xs) { x in where } }
+construct keep { let where: (Int) -> Bool;  state xs: Array<Int>(); return count(xs: xs) { x in where } }
 @main { return 0 }"
 stored="a function type is only a parameter's type: a closure runs only while the call it is passed to runs, so it is not stored, returned, or held in a value"
 reject function-member "$stored" 'construct Box { let f: (Int) -> Bool }
 @main { return 0 }'
 reject function-local "$stored" '@main { state f: (Int) -> Bool return 0 }'
-reject function-result "$stored" 'construct make: (Int) -> Bool { }
+reject function-result "$stored" '@builtin construct make: (Int) -> Bool
 @main { return 0 }'
 reject function-payload "$stored" 'enum Held { case f: (Int) -> Bool }
 @main { return 0 }'
@@ -1803,17 +1788,17 @@ reject payload-slot-word "a payload's slot is declared as let name: Type" \
     'enum Phase { case idle, loaded: { items: Int } }
 @main { return 0 }'
 reject function-of-function "a function type's parameters are values: a closure does not take a closure" \
-    'construct f: Int { let w: ((Int) -> Bool) -> Bool;  return 0 }
+    'construct f { let w: ((Int) -> Bool) -> Bool;  return 0 }
 @main { return 0 }'
 reject function-returning-function "a function type's result is a value: a closure does not return a closure" \
-    'construct f: Int { let w: (Int) -> (Int) -> Bool;  return 0 }
+    'construct f { let w: (Int) -> (Int) -> Bool;  return 0 }
 @main { return 0 }'
 reject unparenthesized-function "a function type puts its parameter types in parentheses: write (Element) -> Bool" \
-    'construct Bag<Element> { construct keep: Int { let where: Element -> Bool;  return 0 } }
+    'construct Bag<Element> { construct keep { let where: Element -> Bool;  return 0 } }
 @main { return 0 }'
 # Without `->` the parentheses group a value, and a type is not one.
 reject function-without-result "'Int' names a type, not a value" \
-    'construct f: Int { let w: (Int);  return 0 }
+    'construct f { let w: (Int);  return 0 }
 @main { return 0 }'
 reject closure-parameters "this closure takes 2 parameters; (Int<bits: 64, signed: true>) -> Bool takes 1" \
     "$take
@@ -1825,49 +1810,49 @@ reject closure-missing-return "this closure returns Bool: return a value on ever
     "$take
 @main { state xs: Array<Int>(); state n: 0; return count(xs: xs) { x in n: x } }"
 reject closure-argument-label "a closure's arguments take no labels: write where(…) with argument 1 unlabeled" \
-    'construct f: Bool { let where: (Int) -> Bool;  return where(x: 1) }
+    'construct f { let where: (Int) -> Bool;  return where(x: 1) }
 @main { return 0 }'
 reject closure-argument-type "argument 1 of 'where' requires Int<bits: 64, signed: true>; found Bool" \
-    'construct f: Bool { let where: (Int) -> Bool;  return where(true) }
+    'construct f { let where: (Int) -> Bool;  return where(true) }
 @main { return 0 }'
 reject closure-argument-count "'where' is (Int<bits: 64, signed: true>) -> Bool: it takes 1 argument; 2 supplied" \
-    'construct f: Bool { let where: (Int) -> Bool;  return where(1, 2) }
+    'construct f { let where: (Int) -> Bool;  return where(1, 2) }
 @main { return 0 }'
 reject closure-parameter-twice "'x' names two parameters of this closure" \
-    'construct f: Int { let with: (Int, Int) -> Int;  return with(1, 2) }
+    'construct f { let with: (Int, Int) -> Int;  return with(1, 2) }
 @main { return f { x, x in x } }'
 reject closure-break "'break' is only allowed inside a loop; a closure's body does not leave a loop around the closure" \
     'construct each { let body: (Int) -> Void;  body(1) }
 @main { state xs: Array<Int>(); for x in xs { each { y in break } }; return 0 }'
 reject closure-to-value "a closure is an argument for a function-typed parameter" \
-    'construct f: Int { let value: Int;  return value }
+    'construct f { let value: Int;  return value }
 @main { return f(value: { x in x }) }'
 reject closure-recursion "'again' takes a closure, so it is compiled inline where it is called; it cannot reach itself" \
     'construct again { let body: (Int) -> Void;  again(body: body) }
 @main { again { x in }; return 0 }'
 # Declarations and calls the parser and type checker refuse.
 reject slot-unfilled "'ask' takes 1 arguments; 0 supplied" \
-    'construct ask: Int { let value: Int;  return value }
+    'construct ask { let value: Int;  return value }
 @main { return ask() }'
 reject let-unknown "'ask' has no open slot or let named 'colour'" \
-    'construct ask: String { let text: String;  let greeting: "hi ";  return greeting + text }
+    'construct ask { let text: String;  let greeting: "hi ";  return greeting + text }
 @main { print(message: ask(text: "G", colour: "red")); return 0 }'
 reject let-type "argument 'greeting' of 'ask' requires String; found Int<bits: 64, signed: true>" \
-    'construct ask: String { let text: String;  let greeting: "hi ";  return greeting + text }
+    'construct ask { let text: String;  let greeting: "hi ";  return greeting + text }
 @main { print(message: ask(text: "G", greeting: 5)); return 0 }'
 reject let-order "argument 'text' of 'ask' is out of order: arguments follow the order of the lines of its body" \
-    'construct ask: String { let text: String;  let greeting: "hi ";  return greeting + text }
+    'construct ask { let text: String;  let greeting: "hi ";  return greeting + text }
 @main { print(message: ask(greeting: "yo ", text: "G")); return 0 }'
 reject let-state "'total' is a state of 'tally'; a call fills an open slot or replaces a let" \
-    'construct tally: Int { let by: Int;  state total: 0;  total: total + by;  return total }
+    'construct tally { let by: Int;  state total: 0;  total: total + by;  return total }
 @main { return tally(by: 1, total: 5) }'
 reject slot-inside "'value' needs an initial value" \
-    'construct ask: Int { state n: 1;  n > 0 -> { let value: Int;  return value };  return 0 }
+    'construct ask { state n: 1;  n > 0 -> { let value: Int;  return value };  return 0 }
 @main { return ask() }'
 reject slot-state "'value' needs an initial value" \
-    'construct ask: Int { state value: Int;  return value }
+    'construct ask { state value: Int;  return value }
 @main { return ask() }'
-reject function-parameter-list "a function has no parameter list: its open slots are lines of its body, as in construct identity: Int { let value: Int }" \
+reject function-parameter-list "a function has no parameter list: its open slots are lines of its body, as in construct identity { let value: Int }" \
     'construct identity(value: Int): Int { return value }
 @main { return 0 }'
 reject colon-macro-default "parameter defaults require construction syntax, not a second colon" \
@@ -1898,7 +1883,7 @@ reject default-cycle "the type of 'a' depends on itself" \
 # A derived value is computed, never written: its expression changes nothing
 # outside it, and nothing assigns or supplies it.
 reject derived-writes "'double' is derived; it cannot write 'count'" \
-    'construct count: Int { let xs: Array<Int>;  let where: (Int) -> Bool;  return 0 }
+    'construct count { let xs: Array<Int>;  let where: (Int) -> Bool;  return 0 }
 construct Cart {
     state count: 0
     state xs: Array<Int>()
@@ -1909,13 +1894,50 @@ reject derived-calls-changing "'double' is derived; it cannot call 'bump', which
     'construct Cart {
     state count: 0
     derived double: bump()
-    construct bump: Int { count: count + 1;  return count }
+    construct bump { count: count + 1;  return count }
 }
 @main { state c: Cart(); return c.double }'
 reject derived-changes-value "'size' is derived; it cannot write 'xs' by calling 'append'" \
     '@main { state xs: Array<Int>(); derived size: xs.append(value: 1); return 0 }'
-run derived-local-writes 0 "" "$(case_file derived-local-writes 'construct count: Int { let xs: Array<Int>;  let where: (Int) -> Bool;  return 0 }
+run derived-local-writes 0 "" "$(case_file derived-local-writes 'construct count { let xs: Array<Int>;  let where: (Int) -> Bool;  return 0 }
 @main { state xs: Array<Int>(); derived seen: count(xs: xs) { x in state n: 0;  n: n + 1;  return x > n }; return seen }')"
+# Nor does it perform an effect: it calls no top-level @builtin or @extern
+# construct, directly or through what it calls. One that never returns, as
+# diagnostic, ends the program as a trap does, and may be called.
+reject derived-prints "'shown' is derived; it cannot call 'print', which writes outside the program" \
+    'construct apply { let n: Int;  let step: (Int) -> Int;  return step(n) }
+construct Cart {
+    state count: 0
+    derived shown: apply(n: count) { x in
+        print(message: "x")
+        return x
+    }
+}
+@main { state c: Cart(); return c.shown }'
+reject derived-local-warns "'d' is derived; it cannot call 'warning', which writes outside the program" \
+    'construct apply { let n: Int;  let step: (Int) -> Int;  return step(n) }
+@main {
+    state a: 1
+    derived d: apply(n: a) { x in
+        warning(message: "low")
+        return x
+    }
+    return d
+}'
+reject derived-reaches-print "'total' is derived; it cannot call 'outer', which reaches 'print'" \
+    'construct note { let n: Int;  print(message: "n \(n)");  return n }
+construct outer { let n: Int;  return note(n: n) + 1 }
+construct Cart {
+    state count: 0
+    derived total: outer(n: count)
+}
+@main { state c: Cart(); return c.total }'
+run derived-may-stop 3 "" "$(case_file derived-may-stop 'construct checked { let n: Int;  return { n > 100 -> diagnostic(message: "too big");  n } }
+construct Cart {
+    state count: 3
+    derived safe: checked(n: count)
+}
+@main { state c: Cart(); derived local: checked(n: c.safe); return local }')"
 reject derived-assigned "'double' is derived from other values; it is not assigned" \
     'construct Cart { state count: 0;  derived double: count * 2 }
 @main { state c: Cart(); c.double: 3; return 0 }'
@@ -1960,7 +1982,7 @@ reject dollar-derived "\$ binds to a state; 'amount' is derived" \
 @main { state a: 3; derived amount: a * 2; let s: Stepper(quantity: \$amount); return 0 }"
 reject dollar-expression "\$ binds to a state; this is an expression" \
     "$stepper
-construct three: Int { return 3 }
+construct three { return 3 }
 @main { let s: Stepper(quantity: \$three()); return 0 }"
 reject dollar-member-default "\$ binds to a state; 'count' is a member here, and only a method passes its receiver's state" \
     "$stepper
@@ -1970,7 +1992,7 @@ reject dollar-not-binding "\$amount passes a state to a binding; 'x' is not a bi
     'construct P { let x: Int }
 @main { state amount: 3; let p: P(x: $amount); return 0 }'
 reject dollar-function "\$amount passes a state to a binding; 'x' is not a binding" \
-    'construct f: Int { let x: Int;  return x }
+    'construct f { let x: Int;  return x }
 @main { state amount: 3; return f(x: $amount) }'
 reject dollar-elsewhere "\$amount passes a state to a binding input; this is not one" '@main { state amount: 3; let y: $amount; return 0 }'
 # A function's binding parameter is given a state with $, of the parameter's own type.
@@ -2014,13 +2036,13 @@ construct twice { binding value: Int;  bump(value: \$value) }
 # A value made with a state given to its binding member may write that state
 # later, so a derived value gives none.
 reject derived-gives-binding "'next' is derived; it cannot give 'count' with \$ to a binding member, which may write it" \
-    'construct Stepper { binding quantity: Int;  construct bump: Int { quantity: quantity + 1; return quantity } }
+    'construct Stepper { binding quantity: Int;  construct bump { quantity: quantity + 1; return quantity } }
 @main { state count: 0; derived next: Stepper(quantity: $count).bump(); return next }'
 # Statements on one line are separated by `;`, and so are declarations; a
 # line end separates them without one, and `;` is written nowhere else.
 reject separator-statements "separator-statements.range:1:19: statements on one line are separated by ';'" '@main { let a: 1  return a }'
-reject separator-after-block "separator-after-block.range:1:42: statements on one line are separated by ';'" \
-    '@main { let a: 1; switch { default: {} } return a }'
+reject separator-after-block "separator-after-block.range:1:39: statements on one line are separated by ';'" \
+    '@main { state a: 1; a > 0 -> { a: 2 } return a }'
 reject separator-members "separator-members.range:1:31: declarations on one line are separated by ';'" \
     'construct Point { let x: Int  let y: Int }
 @main { return 0 }'
@@ -2037,67 +2059,108 @@ reject separator-line-end "separator-line-end.range:1:17: ';' separates two stat
     '@main { let a: 1;
 return a }'
 # A branch's action is one statement or a block, never another branch.
-# In a plain block a value is used by nothing, and so is what a call gives
-# back: a warning, and the program still compiles. A call without a result,
-# and a closure's one expression, are not such values.
-run unused-values 7 "" "$(case_file unused-values 'construct three: Int { return 3 }
-construct count: Int { let xs: Array<Int>;  return xs.filter(where: { x in x > 1 }).count }
+# In a plain block a value is used by nothing: a warning, and the program
+# still compiles. So is a call that nothing uses and that changes nothing: it
+# writes no state, gives none with $, and reaches no effect, as a
+# construction and a call that only computes do. A call that prints, writes
+# its receiver or a binding, or may end the program is an action; a
+# closure's one expression is its value.
+run unused-values 7 "" "$(case_file unused-values 'construct Book { let author: String }
+construct three { return 3 }
+construct count { let xs: Array<Int>;  return xs.filter(where: { x in x > 1 }).count }
 construct nothing { return }
+construct shout { let text: String;  print(message: text) }
+construct bump { binding count: Int;  count: count + 1 }
+construct positive { let n: Int;  n < 0 -> diagnostic(message: "negative");  return n }
+construct Counter {
+    state total: 0
+    construct add { total: total + 1 }
+    construct peek { return total }
+}
 @main {
     let n: 1
+    state m: 0
+    state c: Counter()
+    state xs: Array<Int>()
     5
-    n > 0 -> "x"
     n + 1
     three()
     nothing()
+    Book(author: "x")
+    c.peek()
     n > 0 -> three()
+    shout(text: "")
+    bump(count: $m)
+    positive(n: n)
+    c.add()
+    xs.append(value: 1)
     return 7
 }')"
-grep -Fq "unused-values.range:6:5: warning[unused]: this value is used by nothing; related: a value is what a block yields only where the block is given as a value (3 uses in this source)" "$work_root/log" \
+grep -Fq "unused-values.range:18:5: warning[unused]: this value is used by nothing; related: after '->' a value is the outcome, as in n > 10 -> \"big\", and a block given as a value yields one (2 uses in this source)" "$work_root/log" \
     || fail "unused values were not warned of: $(grep -F 'warning[unused]' "$work_root/log")"
-! grep -Fq "'three'" "$work_root/log" || fail "a call was warned of: it is an action, named or not"
+for unused in "20:10: warning[unused]: nothing uses what 'three' gives, and the call changes nothing: it writes no state and performs no effect (2 uses in this source)" \
+    "21:12: warning[unused]: nothing uses what 'nothing' gives, and the call changes nothing: it writes no state and performs no effect" \
+    "22:9: warning[unused]: nothing uses what 'Book' gives, and the call changes nothing: it writes no state and performs no effect" \
+    "23:11: warning[unused]: nothing uses what 'peek' gives, and the call changes nothing: it writes no state and performs no effect"; do
+    grep -Fq "unused-values.range:$unused" "$work_root/log" || fail "a call that does nothing was not warned of: $unused; $(grep -F 'warning[unused]' "$work_root/log")"
+done
+for action in shout bump positive add append; do
+    ! grep -Fq "nothing uses what '$action' gives" "$work_root/log" || fail "an action was warned of: $action"
+done
 # A block given as a value: what it refuses.
-reject value-block-open "a block given as a value yields on every path; its last line is a value with no condition" \
+reject value-block-open "a block given as a value yields on every path; its last line has no condition" \
     '@main { let n: 3;  let x: { n > 0 -> 1 };  return x }'
 reject value-block-empty "'{}' yields no value" '@main { let x: {};  return 0 }'
-reject value-block-early "a value with no condition ends its block; nothing follows it" \
+reject value-block-early "a line with no condition ends its block; nothing follows it" \
     '@main { let n: 3;  let x: { 1;  n > 0 -> 2 };  return x }'
 reject value-block-let "'let' in a block given as a value is not implemented: its lines are branches, as in n = 0 -> \"zero\", and a last value" \
     '@main { let n: 3;  let x: { let m: n;  m };  return x }'
 reject value-block-assignment "an assignment in a block given as a value is not implemented: its lines are branches and a last value" \
     '@main { state n: 3;  let x: { n > 0 -> 1;  n: 2 };  return x }'
-reject value-block-default "'default' is an arm of a switch; a block's last value has no condition" \
-    '@main { let n: 3;  let x: { n > 0 -> 1;  default -> 2 };  return x }'
-reject value-block-types "the branches of a block given as a value yield one type; this one yields String, an earlier one Int" \
-    '@main { let n: 3;  let x: { n > 0 -> 1;  "x" };  return 0 }'
-reject value-block-no-value "a branch of a block given as a value yields a value or diverges; 'log' returns no value" \
-    'construct log { return }
-@main { let n: 3;  let x: { n > 0 -> log();  2 };  return x }'
-reject value-block-condition "condition requires Bool" '@main { let n: 3;  let x: { n -> 1;  2 };  return x }'
-reject branch-chained "a branch's action is one statement or a block; conditions are joined with '&', as in a & b -> action" \
-    '@main { state n: 1; n = 1 -> n = 1 -> return 1; return 0 }'
-reject branch-default "'default' is an arm of a switch; a block has none" '@main { default -> return 1 }'
 reject branch-after-value "a branch is a statement and its condition starts it; found '->' after a value" \
     '@main { state n: 1; let x: n = 1 -> 2; return 0 }'
-reject branch-declaration "'let' is not an arm body by itself; write the arm as a block, { let … }" \
+reject branch-declaration "'let' is not a branch's action by itself; write the action as a block, { let … }" \
     '@main { state n: 1; n = 1 -> let m: 2; return 0 }'
-reject branch-binding-alone "'let v' binds a name only in the condition of a branch or a switch arm" \
+reject branch-binding-alone "'let v' binds a name only in the condition of a branch" \
     'construct f { let o: Int?;  o = .present(let v) }
 @main { f(o: .absent); return 0 }'
 reject branch-int-condition "condition requires Bool" '@main { let n: 1; n -> return 1; return 0 }'
+# After `->` a call, an assignment or a block is an action and the body
+# carries on; any other expression is the outcome, as `return` is. A branch
+# with no condition reads as "otherwise"; as a construct's last line it makes
+# a call the outcome too.
+run outcomes 42 "" Testing/Compiler/Native/Outcomes.range
+printf '%s\n' "positive" "big" "medium" "small" "full now" "three" "carried on" | cmp -s - "$work_root/stdout" \
+    || fail "outcomes printed: $(cat "$work_root/stdout")"
+reject outcome-two-types "outcome-two-types.range:1:45: error[type]: 'f' returns String at " \
+    'construct f { let n: Int;  n > 0 -> "big";  return 0 }
+@main { return 0 }'
+reject outcome-in-macro "outcome-in-macro.range:1:46: error[type]: this function returns no value" \
+    'macro m(): Construct { #target.name = "X" -> 5 }
+@m construct X {}
+@main { return 0 }'
+reject outcome-in-main "outcome-in-main.range:1:29: error[type]: return requires Int<bits: 64, signed: true>; found String" \
+    '@main { let n: 1;  n > 0 -> "x";  return 0 }'
+reject outcome-nothing "outcome-nothing.range:1:71: error[type]: return requires Int<bits: 64, signed: true>; 'print' gives no value" \
+    'construct f { let n: Int;  n > 0 -> return 1;  -> print(message: "x") }
+@main { return f(n: 1) }'
+reject return-nothing "return-nothing.range:1:9: error[type]: return requires Int<bits: 64, signed: true>; 'print' gives no value" \
+    '@main { return print(message: "x") }'
+reject value-block-after-otherwise "value-block-after-otherwise.range:1:49: a line with no condition ends its block; nothing follows it" \
+    '@main { let n: 3;  let x: { n > 0 -> 1;  -> 2;  3 };  return x }'
 # Only a branch that never falls through narrows, only by what its failing
 # condition proves, only a stable value, and only within its block.
 reject leaving-falls-through "'+' is not declared on Optional<Wrapped: Int<bits: 64, signed: true>>" \
-    'construct f: Int { let o: Int?;  o = .absent -> print(message: "none"); return o + 1 }
+    'construct f { let o: Int?;  o = .absent -> print(message: "none"); return o + 1 }
 @main { return 0 }'
 reject leaving-and "'+' is not declared on Optional<Wrapped: Int<bits: 64, signed: true>>" \
-    'construct f: Int { let o: Int?;  let flag: Bool;  o = .absent & flag -> return 1; return o + 1 }
+    'construct f { let o: Int?;  let flag: Bool;  o = .absent & flag -> return 1; return o + 1 }
 @main { return 0 }'
 reject leaving-state "'+' is not declared on Optional<Wrapped: Int<bits: 64, signed: true>>" \
-    'construct f: Int { let o: Int?;  state s: o; s = .absent -> return 1; return s + 1 }
+    'construct f { let o: Int?;  state s: o; s = .absent -> return 1; return s + 1 }
 @main { return 0 }'
 reject leaving-inner-block "'+' is not declared on Optional<Wrapped: Int<bits: 64, signed: true>>" \
-    'construct f: Int { let o: Int?;  let flag: Bool;  flag -> { o = .absent -> return 1 }; return o + 1 }
+    'construct f { let o: Int?;  let flag: Bool;  flag -> { o = .absent -> return 1 }; return o + 1 }
 @main { return 0 }'
 reject separator-first "unexpected ';' in expression" '@main { ; return 0 }'
 # The program's entry is the top-level block applying @main; it exits with
@@ -2111,10 +2174,10 @@ reject main-twice "main-twice.range:2:7: error[entry]: @main is applied to 2 blo
 @main { return 2 }'
 reject main-applied-twice "@main is already applied to" '@main @main { return 1 }'
 reject main-on-function "no macro 'main' targets Function" \
-    '@main construct start: Int { return 0 }'
+    '@main construct start { return 0 }'
 # A macro may target Block: #target is the block it is applied to.
-reject block-macro "block-macro.range:1:60: two members" \
-    'macro count(): Block { switch { #target.members.count = 2: diagnostic(message: "two members"), default: {} } }
+reject block-macro "block-macro.range:1:53: two members" \
+    'macro count(): Block { #target.members.count = 2 -> diagnostic(message: "two members") }
 @count @main { let a: 1; let b: 2; return a + b }'
 reject binding-type "input 'quantity' of Stepper requires Int<bits: 64, signed: true>; found Bool" \
     "$stepper
@@ -2131,17 +2194,17 @@ construct C { state own: 0;  construct link { let s: Stepper(quantity: \$own); s
 @main { let c: C(); c.link(); return 0 }"
 reject binding-compared "field 'quantity' of Stepper is a binding, which the structural '=' does not compare" \
     "$stepper
-@main { state a: 1; let s: Stepper(quantity: \$a); let t: Stepper(quantity: \$a); switch { s = t: return 1, default: {} }; return 0 }"
+@main { state a: 1; let s: Stepper(quantity: \$a); let t: Stepper(quantity: \$a); s = t -> return 1; return 0 }"
 # A value holding a binding, directly or through a member, never outlives
 # the block that made it.
 reject binding-returned "'s' holds a binding to 'amount' and cannot outlive it" \
     "$stepper
-construct make: Stepper { state amount: 3;  let s: Stepper(quantity: \$amount);  return s }
+construct make { state amount: 3;  let s: Stepper(quantity: \$amount);  return s }
 @main { return 0 }"
 reject binding-held-returned "'h' holds a binding to 'amount' and cannot outlive it" \
     "$stepper
 construct Holder { let inner: Stepper }
-construct make: Holder { state amount: 3;  let h: Holder(inner: Stepper(quantity: \$amount));  return h }
+construct make { state amount: 3;  let h: Holder(inner: Stepper(quantity: \$amount));  return h }
 @main { return 0 }"
 reject binding-state-member "'s' holds a binding to 'amount' and cannot outlive it" \
     "$stepper
@@ -2155,7 +2218,7 @@ reject binding-captured "'t' holds a binding to 'inner' and cannot outlive it" \
 @main {
     state amount: 3
     state s: Stepper(quantity: \$amount)
-    switch { amount > 0: { state inner: 4;  let t: Stepper(quantity: \$inner);  s: t }, default: {} }
+    amount > 0 -> { state inner: 4;  let t: Stepper(quantity: \$inner);  s: t }
     s.bump()
     return 0
 }"
@@ -2167,19 +2230,19 @@ reject syntax-deferred "@syntax is deferred; structural syntax is defined in C" 
 reject trailing-interpolation "trailing tokens in interpolation" '@main { let value: String("\(1 2)") return value.count }'
 reject immutable "cannot assign to let 'value'" '@main { let value: Int(1); value: 2; return value }'
 reject missing-label "argument 1 of 'identity' requires label 'value'" \
-    'construct identity: Int { let value: Int;  return value }
+    'construct identity { let value: Int;  return value }
 @main { return identity(42) }'
 reject wrong-label "argument 1 of 'f' requires label 'value'" \
-    'construct f: Int { let value: Int;  return value }
+    'construct f { let value: Int;  return value }
 @main { return f(other: 1) }'
 reject type-mismatch "argument 'value' of 'f' requires Bool; found Int<bits: 64, signed: true>" \
-    'construct f: Int { let value: Bool;  return 1 }
+    'construct f { let value: Bool;  return 1 }
 @main { return f(value: 3) }'
 reject undefined-unreached "no declaration for 'missing' in the loaded sources" \
-    '@main { switch { false: return missing(value: 1), default: {} }; return 0 }'
+    '@main { false -> return missing(value: 1); return 0 }'
 reject unknown-reference "no declaration for 'missing' in the loaded sources" '@main { let user: missing; return 0 }'
 reject union-type "a type is a single name, not several joined by '|'; related: an enum's cases are its alternatives" \
-    'construct f: Int | Bool { return 1 }
+    '@builtin construct f: Int | Bool
 @main { return f() }'
 reject macro-target "unknown macro target type 'Int'" \
     'macro transform(): Int { return 3 }
@@ -2195,5 +2258,5 @@ core=("${full[@]}")
 # A macro reads a reflection element's name as its own field; compiled code
 # has no declarations, and Array has no name lookup of its own.
 reject named-removed "'first' takes 0 arguments; 1 supplied" \
-    '@main { state xs: Array<Int>(); xs.append(value: 3); switch { xs.first(named: "a") = .present(let v): return v, default: return 0 } }'
-echo "compiler native: programs=$programs rejections=$rejections case-tests=pass closures=pass collections=pass logic=pass subjects=pass signatures=pass traps=pass literal-law=pass aggregates=pass arrays=pass copy-on-write=pass lifetimes=pass output=pass floats=pass enums=pass switches=pass payloads=pass recursive-enums=pass optionals=pass loops=pass intervals=pass guards=pass switch-expressions=pass enum-methods=pass equality=pass equatable=pass equality-on-demand=pass equality-syntax=pass operators=pass array-equality=pass extension-macros=pass member-defaults=pass expressions=pass generics=pass promotion=pass unused-bindings=pass strings=pass converted=pass"
+    '@main { state xs: Array<Int>(); xs.append(value: 3); xs.first(named: "a") = .present(let v) -> return v;  return 0 }'
+echo "compiler native: programs=$programs rejections=$rejections case-tests=pass closures=pass collections=pass logic=pass subjects=pass signatures=pass traps=pass literal-law=pass aggregates=pass arrays=pass copy-on-write=pass lifetimes=pass output=pass floats=pass enums=pass choices=pass payloads=pass recursive-enums=pass optionals=pass loops=pass intervals=pass guards=pass branch-forms=pass enum-methods=pass equality=pass equatable=pass equality-on-demand=pass equality-syntax=pass operators=pass array-equality=pass extension-macros=pass member-defaults=pass expressions=pass generics=pass promotion=pass unused-bindings=pass strings=pass converted=pass"

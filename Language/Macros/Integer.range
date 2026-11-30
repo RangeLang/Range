@@ -1,24 +1,17 @@
 @literal(pattern: "[0-9]+")
 macro integer(): Construct {
   // The law runs per specialization and per supplied literal, so the stored
-  // value and bits are the specialized ones here. Each `= .present` test narrows its
-  // value to the declaration it holds, for the rest of the arm. An arm with a
-  // guard covers nothing for the arms after it, so the third arm accepts
-  // every value that passed.
+  // value and bits are the specialized ones here. The first branch leaves
+  // unless all three are present, so after it each holds the declaration it
+  // found, and the checks below read their values.
   let stored: #target.members.first(where: { member in member.name = "value" })
   let bits: #target.generics.first(where: { generic in generic.name = "bits" })
   let signed: #target.generics.first(where: { generic in generic.name = "signed" })
-  switch {
-      stored = .present & bits = .present & signed = .present & bits.value <= 0:
-          diagnostic(message: "Integer bits must be positive"),
-
-      stored = .present & bits = .present & signed = .present &
-      !integerValueFits(value: stored.value, bits: bits.value, signed: signed.value):
-          diagnostic(message: "Integer value does not fit the declared bits and signedness"),
-
-      stored = .present & bits = .present & signed = .present: {},
-      default: diagnostic(message: "Construct must specify value, bits and signed")
-  }
+  stored = .absent | bits = .absent | signed = .absent ->
+      diagnostic(message: "Construct must specify value, bits and signed")
+  bits.value <= 0 -> diagnostic(message: "Integer bits must be positive")
+  !integerValueFits(value: stored.value, bits: bits.value, signed: signed.value) ->
+      diagnostic(message: "Integer value does not fit the declared bits and signedness")
 
   // Layout: a construct applying this macro is a scalar, exactly `bits` wide
   // and signed as `signed` says, as each specialization holds those generics.
@@ -53,23 +46,21 @@ macro integer(): Construct {
 }
 
 // Bounds are language rules. C evaluates the arithmetic and control flow.
-construct integerValueFits: Bool {
+construct integerValueFits {
   let value: Int
   let bits: Int
   let signed: Bool
-  switch { bits <= 0: return false, default: {} }
+  bits <= 0 -> return false
   state remaining: value
   state available: bits
-  switch {
-    signed: {
-      available: available - 1
-      // -1 - value maps negatives to their required magnitude bits without
-      // negating the minimum signed integer or computing overflowing powers.
-      switch { remaining < 0: remaining: -1 - remaining, default: {} }
-    },
-
-    default: switch { remaining < 0: return false, default: {} }
+  signed -> {
+    available: available - 1
+    // -1 - value maps negatives to their required magnitude bits without
+    // negating the minimum signed integer or computing overflowing powers.
+    remaining < 0 -> remaining: -1 - remaining
   }
+  // Only an unsigned value is still negative here.
+  remaining < 0 -> return false
   while remaining > 0 & available > 0 {
     remaining: remaining / 2
     available: available - 1

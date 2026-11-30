@@ -13,8 +13,12 @@ macro many(): State
 //   @builtin construct resize { let to: Int }             make exactly n slots available
 //   @builtin construct read: Element { let at: Int }      the element in slot i
 //   @builtin construct write { let at: Int;  let value: Element }
-//   @builtin construct drop { let at: Int }        remove slot i; the slots after it move down one,
-//                                                     and the last slot is left empty
+//
+// resize to fewer slots releases the elements in the slots it gives back,
+// partitioned storage too; to more, the new slots are empty. Everything
+// else is written in Range over these three: Array's drop moves the later
+// elements down with read and write, then empties the last slot by resizing
+// below it and back.
 //
 // @many does not track count, capacity, or growth policy; the owning macro
 // declares those as ordinary members. The member is not a standalone value.
@@ -23,8 +27,9 @@ macro many(): State
 // the slots by type: one block per type applying the macro, holding its
 // values in their order among the elements, and one order list of (type,
 // index) per slot. The primitives behave the same; reading a slot is O(1),
-// and writing another type into one, or dropping one, is O(n). Each type's
-// block grows by doubling, a policy C holds.
+// and writing another type into one is O(n), so Array's drop, a write per
+// later slot, is O(n²) when the types differ. Each type's block grows by
+// doubling, a policy C holds.
 //
 // Open: behavior for out-of-range slots; layout computation for Element;
 // the allocator behind resize.

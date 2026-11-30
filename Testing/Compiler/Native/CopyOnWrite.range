@@ -6,12 +6,12 @@ construct Bag {
         items.append(value: value)
     }
 
-    construct snapshot: Array<Int> {
+    construct snapshot {
         return items
     }
 }
 
-construct filled: Array<Int> {
+construct filled {
     let n: Int
     state xs: Array<Int>()
     state i: 0
@@ -22,7 +22,7 @@ construct filled: Array<Int> {
     return xs
 }
 
-construct mutateCopy: Int {
+construct mutateCopy {
     let xs: Array<Int>
     state local: xs
     local.append(value: 99)
@@ -33,30 +33,30 @@ construct mutateCopy: Int {
     state a: filled(n: 3)
     state b: a
     b.append(value: 10)
-    switch { a.count != 3: return 1, default: {} }
-    switch { b.count != 4: return 2, default: {} }
+    a.count != 3 -> return 1
+    b.count != 4 -> return 2
     a.write(at: 0, value: 50)
-    switch { b.read(at: 0) != 0: return 3, default: {} }
-    switch { a.read(at: 0) != 50: return 4, default: {} }
-    switch { mutateCopy(xs: a) != 4: return 5, default: {} }
-    switch { a.count != 3: return 6, default: {} }
+    b.read(at: 0) != 0 -> return 3
+    a.read(at: 0) != 50 -> return 4
+    mutateCopy(xs: a) != 4 -> return 5
+    a.count != 3 -> return 6
 
     state bag: Bag()
     bag.add(value: 1)
     state snap: bag.snapshot()
     bag.add(value: 2)
-    switch { snap.count != 1: return 7, default: {} }
+    snap.count != 1 -> return 7
     snap.write(at: 0, value: 7)
-    switch { bag.items.read(at: 0) != 1: return 8, default: {} }
+    bag.items.read(at: 0) != 1 -> return 8
 
     state grid: Array<Array<Int>>()
     grid.append(value: filled(n: 2))
     state other: grid
     state row: other.read(at: 0)
     row.write(at: 1, value: 42)
-    switch { grid.read(at: 0).read(at: 1) != 1: return 9, default: {} }
+    grid.read(at: 0).read(at: 1) != 1 -> return 9
     other.write(at: 0, value: row)
-    switch { grid.read(at: 0).read(at: 1) != 1: return 10, default: {} }
-    switch { other.read(at: 0).read(at: 1) != 42: return 11, default: {} }
+    grid.read(at: 0).read(at: 1) != 1 -> return 10
+    other.read(at: 0).read(at: 1) != 42 -> return 11
     return 42
 }

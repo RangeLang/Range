@@ -3,14 +3,14 @@
 construct Box<let width: 64> { let value: 3 }
 construct Holder { let value: Int<bits: 32>(value: 3) }
 
-construct wide: Int { let value: Int<bits: 64>;  return value }
+construct wide { let value: Int<bits: 64>;  return value }
 
 @main {
     let box: Box()
-    switch { box.value != 3: return 1, default: {} }
+    box.value != 3 -> return 1
     let holder: Holder()
-    switch { holder.value != 3: return 2, default: {} }
-    switch { false: { let unused: Int<bits: 32>(value: 3) }, default: {} }
-    switch { wide(value: 3) != 3: return 3, default: {} }
+    holder.value != 3 -> return 2
+    false -> { let unused: Int<bits: 32>(value: 3) }
+    wide(value: 3) != 3 -> return 3
     return 42
 }

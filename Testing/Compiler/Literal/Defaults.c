@@ -18,8 +18,8 @@ int main(void)
         "@quoted construct Text { let value: \"\" }";
     const char *project =
         "@number construct ProjectNumber { let value: 9 }; "
-        "construct start: Whole { return 42 }; construct flag: Logical { return true }; "
-        "construct label: Text { let count: 3; return \"count \\(count)\" }";
+        "construct start { return 42 }; construct flag { return true }; "
+        "construct label { let count: 3; return \"count \\(count)\" }";
     RangeNode *units[3];
     units[0] = rangeParseUnit(&arena,RANGE_LANGUAGE_DIR "/Macros/Defaults.range",core,strlen(core),error,sizeof(error));
     units[1] = rangeParseUnit(&arena,"Project.range",project,strlen(project),error,sizeof(error));
@@ -62,7 +62,7 @@ int main(void)
     rangeGraphInitTypes(&arena);
     const char *word="@builtin macro literal(pattern: String): Macro; "
         "@literal(pattern: \"yes\") macro answer(): Construct {}; "
-        "@answer construct Answer {}; construct ask: Answer { return yes }";
+        "@answer construct Answer {}; construct ask { return yes }";
     units[0]=rangeParseUnit(&arena,RANGE_LANGUAGE_DIR "/Macros/Word.range",word,strlen(word),error,sizeof(error));
     assert(units[0]);
     assert(!resolveGraphApplications(&arena,units,1,error,sizeof(error)));

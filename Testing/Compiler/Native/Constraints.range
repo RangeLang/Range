@@ -4,67 +4,67 @@
 // constraint gives T, its face: the members the macro's #graph statements
 // emit into every type applying it. `&` gives both faces, `|` what both
 // share. Code is generated per use, with each type's own members.
-construct larger<T: @integer>: T {
+construct larger<T: @integer> {
     let a: T
     let b: T
-    switch { a > b: return a, default: return b }
+    a > b -> return a;  return b
 }
 
 // @integer selects integer literals, so every type T: @integer admits is
 // written with them: `T(0)` and `return 1` are values of T. Each use types
 // the literal as its own type, whose law checks it there.
-construct sum<T: @integer>: T {
+construct sum<T: @integer> {
     let values: Array<T>
     state total: T(0)
     for value in values { total: total + value }
     return total
 }
-construct negative<T: @integer>: T { return -1 }
+construct negative<T: @integer> { return -1 }
 
 // @integer and @string both emit `+`, taking and giving the target itself.
-construct joined<T: @integer | @string>: T { let a: T;  let b: T;  return a + b }
+construct joined<T: @integer | @string> { let a: T;  let b: T;  return a + b }
 
 construct Labeled<T: @integer | @string> {
     let value: T
     let label: String
-    construct twice: T { return value + value }
+    construct twice { return value + value }
 }
 
 // A face holds an emitted function's signature; each use calls its type's own.
 macro greets(): Construct {
-    #graph { extension #target.name { construct greeting: String { return "hi" } } }
+    #graph { extension #target.name { construct greeting { return "hi" } } }
 }
 @greets construct Dog { let name: String }
-construct greet<T: @greets>: Int { let a: T;  return a.greeting().count }
+construct greet<T: @greets> { let a: T;  return a.greeting().count }
 
 macro tagged(): Construct {}
 construct Point { let x: Int;  let y: Int }
 @tagged extension Point {}
 
-construct kept<T: @tagged & @equatable>: T { let value: T;  return value }
+construct kept<T: @tagged & @equatable> { let value: T;  return value }
 
 @equatable
 construct Money {
     let cents: Int
-    construct =: Bool { let other: Money;  return cents = other.cents }
+    construct = { let other: Money;  return cents = other.cents }
 }
 @tagged extension Money {}
 
 @main {
-    switch { larger(a: 3, b: 7) != 7: return 1, default: {} }
+    larger(a: 3, b: 7) != 7 -> return 1
     let small: Int<bits: 8>(5)
-    switch { larger(a: small, b: 2) != 5: return 2, default: {} }
-    switch { joined(a: 2, b: 3) != 5 | joined(a: "ab", b: "c") != "abc": return 3, default: {} }
+    larger(a: small, b: 2) != 5 -> return 2
+    joined(a: 2, b: 3) != 5 | joined(a: "ab", b: "c") != "abc" -> return 3
     let count: Labeled<Int>(value: 2, label: "count")
     let name: Labeled<String>(value: "Ada", label: "name")
-    switch { count.twice() != 4 | name.twice() != "AdaAda": return 4, default: {} }
-    switch { greet(a: Dog(name: "rex")) != 2: return 5, default: {} }
-    switch { kept(value: Money(cents: 4)).cents != 4: return 6, default: {} }
+    count.twice() != 4 | name.twice() != "AdaAda" -> return 4
+    greet(a: Dog(name: "rex")) != 2 -> return 5
+    kept(value: Money(cents: 4)).cents != 4 -> return 6
     state wide: Array<Int>()
     wide.append(value: 40)
     wide.append(value: 2)
     state narrow: Array<Int<bits: 8>>()
     narrow.append(value: 3)
-    switch { sum(values: wide) != 42 | sum(values: narrow) != 3 | negative<Int<bits: 8>>() != -1: return 7, default: {} }
+    sum(values: wide) != 42 | sum(values: narrow) != 3 | negative<Int<bits: 8>>() != -1 -> return 7
     return 42
 }

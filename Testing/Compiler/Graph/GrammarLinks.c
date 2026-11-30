@@ -59,7 +59,7 @@ int main(void)
         parse(&arena,"Project.range",
             "@probe construct Box { let empty; let value: 7 }; "
             "construct Return { let unrelated: 0 }; "
-            "construct start: Box { let local; return 42 }; construct finish { return }")
+            "construct start { let local; return 42 }; construct finish { return }")
     };
     char error[512];
     int ok = resolveGraphApplications(&arena,units,2,error,sizeof(error));

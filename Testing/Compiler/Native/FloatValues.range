@@ -2,17 +2,17 @@ construct Pair { let a: Float<bits: 32>;  let b: Float<bits: 32>;  let c: Int<bi
 construct Scaled { let scale: 1.5;  derived twice: scale * 2.0 }
 construct Counter { state amount: 0.5;  construct bump { amount: amount + 0.25 } }
 construct Gauge { binding level: Float;  construct raise { level: level + 1.0 } }
-construct offset<T: @float>: T { let a: T;  return a + 1.5 }
-construct pick: Float { let on: Bool;  return switch { on: 2.5, default: -2.5 } }
-construct maybe: Float? { let on: Bool;  switch { on: return 1.5, default: return .absent } }
+construct offset<T: @float> { let a: T;  return a + 1.5 }
+construct pick { let on: Bool;  return { on -> 2.5;  -2.5 } }
+construct maybe { let on: Bool;  on -> return 1.5;  return .absent }
 // A float where any scalar stands: packed members, narrow arrays, derived
-// values, state, bindings, generics, switch expressions, optionals, and a
+// values, state, bindings, generics, blocks given as values, optionals, and a
 // macro's values.
 @fruit
 construct Apple { let weight: 1.5 }
 @fruit
 construct Pear { let weight: 2.5 }
-macro fruit(): Construct { #graph { extension #target.name { construct mass: Float { return weight } } } }
+macro fruit(): Construct { #graph { extension #target.name { construct mass { return weight } } } }
 @main {
     let p: Pair(a: 0.1, b: -0.1, c: 7)
     let r: Pair(a: 0.1, b: -0.1, c: 7)
@@ -30,10 +30,10 @@ macro fruit(): Construct { #graph { extension #target.name { construct mass: Flo
     g.raise()
     print(message: "binding \(lvl)")
     print(message: "generic \(offset(a: 1.0)) \(offset(a: Float<bits: 32>(value: 0.25)))")
-    print(message: "switch \(pick(on: true)) \(pick(on: false))")
+    print(message: "choice \(pick(on: true)) \(pick(on: false))")
     let m: maybe(on: true)
     print(message: "optional \(m = 1.5) \(maybe(on: false) = 1.5)")
-    switch { m = .present(let v): print(message: "held \(v)"), default: {} }
+    m = .present(let v) -> print(message: "held \(v)")
     state fruits: Array<@fruit>()
     fruits.append(value: Apple())
     fruits.append(value: Pear(weight: 3.5))

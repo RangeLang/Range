@@ -1,65 +1,63 @@
-// Early exits: an arm diverges with return, break, continue, or diagnostic.
-// A switch expression whose other arms diverge binds the value that one yields,
-// in scope for the rest of the block.
+// Early exits: a branch leaves with return, break, continue, or diagnostic.
+// A block given as a value whose other line leaves binds the value its branch
+// yields, in scope for the rest of the block.
 enum Token {
     case value: { let number: Int }
     case end
 }
 
-construct first: Int? {
+construct first {
     let xs: Array<Int>
-    switch { xs.count <= 0: return .absent, default: {} }
+    xs.count <= 0 -> return Int?.absent
     return .present(xs.read(at: 0))
 }
 
-construct double: Int {
+construct double {
     let maybe: Int?
-    let n: switch { maybe = .present(let n): n, maybe = .absent: { return -1 } }
+    let n: { maybe = .present(let n) -> n;  -> return -1 }
     return n * 2
 }
 
-construct unwrap: Int {
+construct unwrap {
     let maybe: Int?
-    let value: switch { maybe = .present(let value): value, maybe = .absent: { return 0 } }
+    let value: { maybe = .present(let value) -> value;  -> return 0 }
     return value
 }
 
-construct number: Int {
+construct number {
     let t: Token
-    let n: switch { t = .value(let n): n, default: { return -1 } }
+    let n: { t = .value(let n) -> n;  -> return -1 }
     let twice: n + n
     return twice
 }
 
-construct filtered: Int {
+construct filtered {
     let xs: Array<Int>
     state total: 0
     for x in xs {
-        switch { x = 2: continue, default: {} }
-        switch { x >= 4: break, default: {} }
+        x = 2 -> continue
+        x >= 4 -> break
         total: total + x
     }
     return total
 }
 
-construct strict: Int {
+construct strict {
     let n: Int
-    switch { n <= 0: diagnostic(message: "n must be positive"), default: {} }
-    switch {
-    n = 1: {
-        switch { n != 1: return 0, default: {} }
+    n <= 0 -> diagnostic(message: "n must be positive")
+    n = 1 -> {
+        n != 1 -> return 0
         return 10
-    },
-    default: return n
     }
+    return n
     return 0
 }
 
-construct longest: Int {
+construct longest {
     let groups: Array<Array<Int>>
     state best: 0
     for group in groups {
-        switch { group.count <= best: continue, default: {} }
+        group.count <= best -> continue
         best: group.count
     }
     return best
@@ -67,23 +65,23 @@ construct longest: Int {
 
 @main {
     state xs: Array<Int>()
-    switch { first(xs: xs) = .present: return 1, default: {} }
+    first(xs: xs) = .present -> return 1
     xs.append(value: 1)
     xs.append(value: 2)
     xs.append(value: 3)
     xs.append(value: 4)
     xs.append(value: 5)
-    let f: switch { first(xs: xs) = .present(let f): f, default: { return 2 } }
-    switch { f != 1: return 3, default: {} }
-    switch { double(maybe: .present(4)) != 8 | double(maybe: .absent) != -1: return 4, default: {} }
-    switch { unwrap(maybe: .present(7)) != 7 | unwrap(maybe: .absent) != 0: return 5, default: {} }
-    switch { number(t: .value(number: 6)) != 12 | number(t: .end) != -1: return 6, default: {} }
-    switch { filtered(xs: xs) != 4: return 7, default: {} }
-    switch { strict(n: 1) != 10 | strict(n: 3) != 3: return 8, default: {} }
+    let f: { first(xs: xs) = .present(let f) -> f;  -> return 2 }
+    f != 1 -> return 3
+    double(maybe: .present(4)) != 8 | double(maybe: .absent) != -1 -> return 4
+    unwrap(maybe: .present(7)) != 7 | unwrap(maybe: .absent) != 0 -> return 5
+    number(t: .value(number: 6)) != 12 | number(t: .end) != -1 -> return 6
+    filtered(xs: xs) != 4 -> return 7
+    strict(n: 1) != 10 | strict(n: 3) != 3 -> return 8
     state groups: Array<Array<Int>>()
     groups.append(value: xs)
     state empty: Array<Int>()
     groups.append(value: empty)
-    switch { longest(groups: groups) != 5: return 9, default: {} }
+    longest(groups: groups) != 5 -> return 9
     return 42
 }

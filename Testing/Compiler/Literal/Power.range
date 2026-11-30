@@ -1,17 +1,15 @@
 // A literal of an enum is the case with the same text, for any enum the
 // literal's rule belongs to, not one the compiler knows by name.
-construct reading: Int {
+construct reading {
     let p: Power
-    switch { p = on: return 1, p = off: return 2 }
+    p = on -> return 1;  return 2
 }
 
-construct held: Int {
+construct held {
     let o: Power?
-    switch {
-        o = .present(on): return 1,
-        o = .present(.off): return 2,
-        o = .absent: return 3
-    }
+    o = .present(on) -> return 1
+    o = .present(.off) -> return 2
+    return 3
 }
 
 // Another enum applying the macro takes the literal from its context; the same
@@ -23,20 +21,21 @@ enum Breaker {
     case off
 }
 
-construct position: Int {
+construct position {
     let b: Breaker
-    switch { b = on: return 1, b = off: return 2, b = .tripped: return 3 }
+    b = on -> return 1;  b = off -> return 2;  return 3
 }
 
-construct opened: Breaker { return off }
-construct closed<T: @power>: T { return on }
+construct opened { return Breaker.off }
+// A literal takes its type from the other returns: T, in each specialization.
+construct closed<T: @power> { let from: T;  let keep: Bool;  keep -> return from;  return on }
 
 @main {
     let lit: on
-    switch { reading(p: lit) != 1 | reading(p: .off) != 2 | reading(p: Power.on) != 1: return 1, default: {} }
-    switch { held(o: on) != 1 | held(o: .present(off)) != 2 | held(o: .absent) != 3: return 2, default: {} }
-    switch { position(b: on) != 1 | position(b: opened()) != 2 | position(b: .tripped) != 3: return 3, default: {} }
-    let shut: closed<T: Breaker>()
-    switch { position(b: shut) != 1 | closed<T: Power>() != lit: return 4, default: {} }
+    reading(p: lit) != 1 | reading(p: .off) != 2 | reading(p: Power.on) != 1 -> return 1
+    held(o: on) != 1 | held(o: .present(off)) != 2 | held(o: .absent) != 3 -> return 2
+    position(b: on) != 1 | position(b: opened()) != 2 | position(b: .tripped) != 3 -> return 3
+    let shut: closed(from: Breaker.tripped, keep: false)
+    position(b: shut) != 1 | closed(from: Power.off, keep: false) != lit -> return 4
     return 42
 }

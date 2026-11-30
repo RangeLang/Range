@@ -9,7 +9,7 @@
 
 /* Binary operator precedence, loosest first: `|` (or), `&` (and), the
  * comparisons, `..<`, then arithmetic; the prefix `!` and `-` bind tightest.
- * Parentheses only override it. A switch arm's condition joins its case
+ * Parentheses only override it. A branch's condition joins its case
  * tests with the same `&` and `|`. `..<` forms an interval below arithmetic
  * and above comparison, and does not chain. */
 static const char *const RANGE_PRECEDENCE[][7] = {
@@ -110,6 +110,14 @@ static void parseSeparator(RangeParser *parser, const char *close, const char *w
         parserFail(parser, &parser->current, "no ',' after the last of the %s", what);
 }
 
+/* True when a line break stands before the current token. */
+static int newlineBefore(const RangeParser *parser)
+{
+    for (size_t at = parser->previousEnd; at < parser->current.offset; ++at)
+        if (parser->source[at] == '\n') return 1;
+    return 0;
+}
+
 /* Statements on one line are separated by `;`, and so are declarations:
  * `let held: a;  a: b`. Called before each one after the first of a body. */
 static void parseLineSeparator(RangeParser *parser, const char *what)
@@ -123,13 +131,11 @@ static void parseLineSeparator(RangeParser *parser, const char *what)
             parserFail(parser, &separator, "';' separates two %s on one line; none follows it", what);
         return;
     }
-    if (parserAt(parser, "}") || parserAtKind(parser, RangeTokenEnd)) return;
+    if (parserAt(parser, "}") || parserAtKind(parser, RangeTokenEnd) || newlineBefore(parser)) return;
     if (parserAt(parser, "->")) {
         parserFail(parser, &parser->current, "a branch is a statement and its condition starts it; found '->' after a value");
         return;
     }
-    for (size_t at = parser->previousEnd; at < parser->current.offset; ++at)
-        if (parser->source[at] == '\n') return;
     parserFail(parser, &parser->current, "%s on one line are separated by ';'", what);
 }
 
@@ -176,7 +182,6 @@ static RangeNode *parseGenericMembers(RangeParser *parser);
 static int parseDeclaration(RangeParser *parser, RangeNode *owner);
 static RangeNode *parseConstruct(RangeParser *parser, RangeNode *attributes);
 static RangeNode *parseEnum(RangeParser *parser, RangeNode *attributes);
-static RangeNode *parseSwitch(RangeParser *parser, int value);
 
 /* ---- types ---------------------------------------------------------- */
 
@@ -327,8 +332,6 @@ static int startsClosure(RangeParser *parser);
 static int atTypePosition(RangeParser *parser)
 {
     if (parser->current.kind == RangeTokenName) {
-        // `let x: switch { … }` is a value.
-        if (parserAt(parser, "switch")) return 0;
         // `let s: bag.snapshot()` and `let n: a + 1` are expressions; a `<`
         // after the name stays a generic list, as in `Array<Int>`.
         static const char *const expression[] = {".", "+", "-", "*", "/", "%", "=", "!=", "<=", ">=", "&", "|", ">", NULL};
@@ -528,7 +531,7 @@ static RangeNode *parseArgumentPattern(RangeParser *parser)
     if (parser->negated)
         parserFail(parser, &at, "a negated test binds nothing; 'let %s' is under a negation", binding->name);
     else if (!parser->bindings)
-        parserFail(parser, &at, "'let %s' binds a name only in the condition of a branch or a switch arm", binding->name);
+        parserFail(parser, &at, "'let %s' binds a name only in the condition of a branch", binding->name);
     else rangeNodeAppend(parser->arena, parser->bindings, binding);
     return pattern;
 }
@@ -594,8 +597,8 @@ static int startsGenericArguments(RangeParser *parser)
     parserAdvance(&probe);
     if (parserAt(&probe, ">")) return 1;
     if (probe.current.kind == RangeTokenName && rangeTokenIs(parserPeek(&probe), ":")) {
-        // `f<size: 3>(…)` and `Int<bits: 8>.max`; a switch arm's `at < count:`
-        // is a comparison: its `<` closes no list before the arm's body.
+        // `f<size: 3>(…)` and `Int<bits: 8>.max`; `at < count:` is a
+        // comparison: its `<` closes no list before what follows.
         int depth = 1;
         while (depth > 0) {
             if (parserAt(&probe, "<")) ++depth;
@@ -644,7 +647,6 @@ static int startsClosure(RangeParser *parser)
 }
 
 static RangeNode *parseStatement(RangeParser *parser);
-static RangeNode *parseSwitch(RangeParser *parser, int value);
 static RangeNode *parseValueBlock(RangeParser *parser);
 static void rejectComparisonStatement(RangeParser *parser, const RangeNode *expression);
 
@@ -669,9 +671,7 @@ static RangeNode *parseClosureBody(RangeParser *parser)
 
 /* `{ x in body }` and `{ a, b in body }`: the parameters are the closure's
  * items, untyped; their types come from the function type the closure is
- * passed as. The body is a block, its a. A body that is one switch is also
- * read as a switch expression, its b: as the only expression of a closure
- * that returns a value, it yields its arm's value, as in Swift. */
+ * passed as. The body is a block, its a. */
 static RangeNode *parseClosure(RangeParser *parser)
 {
     RangeNode *closure = parserNode(parser, RangeNodeClosure);
@@ -684,7 +684,7 @@ static RangeNode *parseClosure(RangeParser *parser)
     }
     parserExpect(parser, "in");
     if (parser->failed) return closure;
-    /* The body is its own statements, even inside a switch's subject; a
+    /* The body is its own statements, even inside a condition; a
      * condition's bindings do not reach into it. */
     int outerCondition = parser->conditionDepth, outerGeneric = parser->genericDepth, outerNegated = parser->negated;
     RangeNode *outerBindings = parser->bindings;
@@ -692,25 +692,7 @@ static RangeNode *parseClosure(RangeParser *parser)
     parser->genericDepth = 0;
     parser->bindings = NULL;
     parser->negated = 0;
-    RangeParser start = *parser;
-    RangeNode *body = parseClosureBody(parser);
-    if (parserAt(&start, "switch")) {
-        RangeParser value = start;
-        RangeNode *expression = parseSwitch(&value, 1);
-        if (!value.failed && parserAt(&value, "}")) {
-            closure->b = expression;
-            if (parser->failed) {
-                // Only the expression reads: `{ x in switch x { 0: true, default: x > 5 } }`.
-                *parser = value;
-                body = parserNode(parser, RangeNodeBlock);
-                RangeNode *statement = rangeNodeCreate(parser->arena, RangeNodeExpressionStatement,
-                                                       expression->path, expression->line, expression->column);
-                statement->a = expression;
-                rangeNodeAppend(parser->arena, body, statement);
-            }
-        }
-    }
-    closure->a = body;
+    closure->a = parseClosureBody(parser);
     parserExpect(parser, "}");
     parser->conditionDepth = outerCondition;
     parser->genericDepth = outerGeneric;
@@ -808,7 +790,6 @@ static RangeNode *parsePrimary(RangeParser *parser)
         parser->genericDepth = outerGenericDepth;
         return inner;
     }
-    if (parserAt(parser, "switch")) return parseSwitch(parser, 1);
     if (token.kind == RangeTokenName) {
         RangeNode *node = parserNode(parser, RangeNodeName);
         node->name = parserExpectName(parser);
@@ -879,8 +860,7 @@ static RangeNode *parsePostfix(RangeParser *parser)
         if (value && parser->conditionDepth == 0 && startsClosure(parser)) {
             /* A trailing closure, `xs.filter { m in m.unread }`: the last
              * argument, labeled by the function's last function-typed
-             * parameter. Only a `{ name in` block is one; `switch x.y {` is
-             * a condition, where none binds. */
+             * parameter. Only a `{ name in` block is one. */
             RangeNode *argument = parserNode(parser, RangeNodeArgument);
             argument->flags |= RangeFlagImplicit;
             argument->a = parseClosure(parser);
@@ -972,15 +952,9 @@ static void rejectComparisonStatement(RangeParser *parser, const RangeNode *expr
     }
 }
 
-/* One arm's body. In a statement switch: a block (`{}` does nothing), or one
- * statement: return, break, continue, an assignment, a switch, or an
- * expression, such as a call. In a switch expression: an expression, which
- * the arm yields (its a) unless it is a call that diverges, or a block, or
- * one return, break, or continue, which must diverge; `{}` and assignments
- * yield nothing. */
 /* A value that only reads: a literal, a name, a member, or operators over
  * them. Written as a statement it does nothing, since a value is a block's
- * outcome only where the block is given as a value. */
+ * outcome only after `->` or where the block is given as a value. */
 static int plainValue(const RangeNode *expression)
 {
     if (!expression) return 0;
@@ -992,6 +966,23 @@ static int plainValue(const RangeNode *expression)
     }
 }
 
+/* An expression that acts: a call, other than one that builds a case such
+ * as `.present(n)`, and #graph. After `->` any other expression is a value. */
+static int actionExpression(const RangeNode *expression)
+{
+    if (!expression) return 1;
+    if (expression->kind == RangeNodeEmission) return 1;
+    return expression->kind == RangeNodeCall && !(expression->a && expression->a->kind == RangeNodeCase);
+}
+
+/* What follows a branch's `->`, its entry's body. In a block of statements:
+ * a block (`{}` does nothing), or one statement: return, break, continue,
+ * an assignment, or an expression. A call is an action, and the block
+ * carries on after it; any other expression is a value, the outcome, which
+ * leaves the construct with it as `return` does: `n > 10 -> "big"`. In a block given as a value (`value`): an expression, which the
+ * branch yields (its a) unless it is a call that diverges, or a block, or
+ * one return, break, or continue, which must leave; `{}` and assignments
+ * yield nothing. */
 static void parseArm(RangeParser *parser, RangeNode *entry, int value)
 {
     RangeNode *body = parserNode(parser, RangeNodeBlock);
@@ -1000,32 +991,31 @@ static void parseArm(RangeParser *parser, RangeNode *entry, int value)
         RangeToken open = parser->current;
         entry->b = parseBlock(parser);
         if (value && !parser->failed && !entry->b->itemCount)
-            parserFail(parser, &open, "'{}' does nothing, so it is not an arm of a switch expression; "
-                       "yield a value, or diverge with return, break, continue, or a call that never returns");
+            parserFail(parser, &open, "'{}' does nothing, so it is not a branch of a block given as a value; "
+                       "yield a value, or leave with return, break, continue, or a call that never returns");
         return;
     }
     static const char *const blocks[] = {"let", "state", "derived", "binding", "while", "for", "construct", NULL};
     for (size_t i = 0; blocks[i]; ++i)
         if (parserAt(parser, blocks[i])) {
-            parserFail(parser, &parser->current, "'%s' is not an arm body by itself; write the arm as a block, { %s … }",
+            parserFail(parser, &parser->current, "'%s' is not a branch's action by itself; write the action as a block, { %s … }",
                        blocks[i], blocks[i]);
             return;
         }
-    if (parserAt(parser, "return") || parserAt(parser, "break") || parserAt(parser, "continue")
-        || (!value && parserAt(parser, "switch"))) {
+    if (parserAt(parser, "return") || parserAt(parser, "break") || parserAt(parser, "continue")) {
         RangeNode *statement = parseStatement(parser);
         if (statement) rangeNodeAppend(parser->arena, body, statement);
         return;
     }
     RangeNode *expression = parseExpression(parser, 0);
-    if (parserAt(parser, "->")) {
+    if (parserAt(parser, "->") && !newlineBefore(parser)) {
         parserFail(parser, &parser->current, "a branch's action is one statement or a block; conditions are joined with '&', "
                    "as in a & b -> action");
         return;
     }
     if (parserAt(parser, ":")) {
         if (value) {
-            parserFail(parser, &parser->current, "an assignment yields no value; an arm of a switch expression yields its value or diverges");
+            parserFail(parser, &parser->current, "an assignment yields no value; a branch of a block given as a value yields its value or diverges");
             return;
         }
         RangeNode *assign = parserNode(parser, RangeNodeAssign);
@@ -1036,18 +1026,23 @@ static void parseArm(RangeParser *parser, RangeNode *entry, int value)
         return;
     }
     if (value) { entry->a = expression; return; }
-    rejectComparisonStatement(parser, expression);
+    if (!parser->failed && !actionExpression(expression)) {
+        RangeNode *leave = rangeNodeCreate(parser->arena, RangeNodeReturn, expression->path, expression->line, expression->column);
+        leave->a = expression;
+        rangeNodeAppend(parser->arena, body, leave);
+        return;
+    }
     RangeNode *statement = parserNode(parser, RangeNodeExpressionStatement);
     statement->a = expression;
-    /* Typing warns of a plain value nothing uses (1); a call is an action. */
-    statement->integer = !parser->macroDepth && plainValue(expression);
+    /* Typing warns of a call that does nothing and that nothing uses (3). */
+    statement->integer = !parser->macroDepth && expression && expression->kind == RangeNodeCall ? 3 : 0;
     rangeNodeAppend(parser->arena, body, statement);
 }
 
 /* ---- conditions ------------------------------------------------------
- * A switch arm's condition, and a branch's, may bind names through case
+ * A branch's condition may bind names through case
  * tests, `phase = .failed(let reason)`. A name is bound only where the result
- * reaches the arm: in a case test that `&` and `|` join into the condition,
+ * reaches the branch: in a case test that `&` and `|` join into the condition,
  * not inside another expression's operand. It is visible to the right of
  * its test, through `&`, and in the body; to its left the same name is
  * what it names outside. Both sides of `|` bind the same names, the right
@@ -1210,9 +1205,9 @@ static void checkCondition(RangeParser *parser, RangeNode *condition, RangeNode 
 /* `fruit = Apple -> colors: colors + 1`: a branch, a statement whose action
  * runs when its condition holds; every branch of a block whose condition
  * holds runs, in order. Inside the action, the condition's case tests
- * narrow and its `let`s are bound, as in a switch arm. It is the switch the
- * `for` filter lowers to: one arm, and a default the compiler writes that
- * does nothing. */
+ * narrow and its `let`s are bound. It is a switch node with one arm, and a
+ * default the compiler writes that does nothing, as the `for` filter lowers
+ * to. */
 static RangeNode *parseBranch(RangeParser *parser, RangeNode *condition, RangeNode *bindings)
 {
     RangeNode *node = rangeNodeCreate(parser->arena, RangeNodeSwitch, condition->path, condition->line, condition->column);
@@ -1236,64 +1231,56 @@ static RangeNode *parseBranch(RangeParser *parser, RangeNode *condition, RangeNo
     return node;
 }
 
-/* `switch { condition: body, … }`: each arm's label is a Bool condition,
- * or `default`, which comes last. The arms are tried in order and the first
- * whose condition holds runs. The switch has no subjects (its c is an empty
- * list); each arm has one row, whose b is the condition and c the names its
- * case tests bind, which the arm's body sees. */
-static RangeNode *parseConditionSwitch(RangeParser *parser, RangeNode *node, int value)
+/* `-> action`: a branch with no condition, which reads as "otherwise". Its
+ * action is the statement itself, and a value is the outcome, as after a
+ * condition: `-> "small"` is `return "small"`, `-> return x` is
+ * `return x`. A call is an action, except as the last line of a construct's
+ * body, where it is the outcome (see outcomeAtEnd): its statement's integer
+ * is 2. `-> { … }` runs its statements, a switch node of only a default. */
+static RangeNode *parseConditionless(RangeParser *parser)
 {
-    node->c = parserNode(parser, RangeNodeBlock);
-    node->c->name = "subjects";
-    int outerCondition = parser->conditionDepth, outerGeneric = parser->genericDepth;
-    parser->conditionDepth = 0;
-    parser->genericDepth = 0;
-    parserExpect(parser, "{");
-    while (!parser->failed && !parserAt(parser, "}") && !parserAtKind(parser, RangeTokenEnd)) {
-        RangeNode *entry = parserNode(parser, RangeNodeSwitchCase);
-        if (parserAt(parser, "default") && rangeTokenIs(parserPeek(parser), ":")) {
-            parserAdvance(parser);
-            entry->flags |= RangeFlagLiteral; /* marks the default arm */
-        } else {
-            RangeNode *row = parserNode(parser, RangeNodePattern);
-            row->integer = RangePatternRow;
-            row->c = parserNode(parser, RangeNodeBlock);
-            row->c->name = "bindings";
-            row->b = parseCondition(parser, 0, row->c);
-            checkCondition(parser, row->b, row->c, 0);
-            entry->c = row->c;
-            rangeNodeAppend(parser->arena, entry, row);
-        }
-        parserExpect(parser, ":");
-        parseArm(parser, entry, value);
-        rangeNodeAppend(parser->arena, node, entry);
-        if (parser->failed || parserAt(parser, "}")) break;
-        if (!parserAt(parser, ",")) {
-            parserFail(parser, &parser->current, "expected ',' between switch arms or '}', found '%.*s'",
-                       (int)parser->current.length, parser->current.text);
-            break;
-        }
-        parserAdvance(parser);
-        if (parserAt(parser, "}")) parserFail(parser, &parser->current, "no ',' after the last switch arm");
+    RangeNode *entry = parserNode(parser, RangeNodeSwitchCase);
+    entry->flags |= RangeFlagLiteral; /* the default arm: it always runs */
+    parserExpect(parser, "->");
+    int braced = parserAt(parser, "{");
+    parseArm(parser, entry, 0);
+    if (parser->failed) return NULL;
+    if (!braced) {
+        RangeNode *statement = entry->b->itemCount ? entry->b->items[0] : NULL;
+        if (statement && statement->kind == RangeNodeExpressionStatement) statement->integer = 2;
+        return statement;
     }
-    parserExpect(parser, "}");
-    parser->conditionDepth = outerCondition;
-    parser->genericDepth = outerGeneric;
+    RangeNode *node = rangeNodeCreate(parser->arena, RangeNodeSwitch, entry->path, entry->line, entry->column);
+    node->c = rangeNodeCreate(parser->arena, RangeNodeBlock, entry->path, entry->line, entry->column);
+    node->c->name = "subjects";
+    rangeNodeAppend(parser->arena, node, entry);
     return node;
+}
+
+/* A construct's body whose last line is `-> call()` gives the call's value:
+ * there the conditionless branch is the outcome. */
+static void outcomeAtEnd(RangeParser *parser, RangeNode *body)
+{
+    if (!body || !body->itemCount) return;
+    RangeNode *last = body->items[body->itemCount - 1];
+    if (last->kind != RangeNodeExpressionStatement || last->integer != 2) return;
+    RangeNode *leave = rangeNodeCreate(parser->arena, RangeNodeReturn, last->path, last->line, last->column);
+    leave->a = last->a;
+    body->items[body->itemCount - 1] = leave;
 }
 
 /* `{ n = 0 -> "zero";  n < 0 -> "negative";  "positive" }`: a block where a
  * value is expected. Its lines are branches, `condition -> value`, tried in
  * order, and it is the value of the first whose condition holds; its last
- * line is a value with no condition, so it yields on every path. A branch
- * may also leave, with return, break or continue. It is the switch
- * expression those arms and that default make; a block with no branch is
+ * line has no condition, so it yields on every path: a value, written bare
+ * or as `-> "positive"`, or `-> return x`, which leaves. A branch may also
+ * leave, with return, break or continue. It is the switch node those
+ * branches and that last line, its default, make; a block with no branch is
  * its one value. Other statements inside it are not implemented. */
 static RangeNode *parseValueBlock(RangeParser *parser)
 {
     RangeNode *node = parserNode(parser, RangeNodeSwitch);
     node->flags |= RangeFlagValue;
-    node->name = "block"; /* written as a block: errors speak of its branches */
     node->c = parserNode(parser, RangeNodeBlock);
     node->c->name = "subjects";
     RangeToken open = parser->current;
@@ -1304,13 +1291,13 @@ static RangeNode *parseValueBlock(RangeParser *parser)
     parser->bindings = NULL;
     parser->negated = 0;
     parserExpect(parser, "{");
-    RangeNode *value = NULL;
+    RangeNode *rest = NULL; /* the last line, the default arm */
     size_t lines = 0;
     while (!parser->failed && !parserAt(parser, "}") && !parserAtKind(parser, RangeTokenEnd)) {
         if (lines++) parseLineSeparator(parser, "branches");
         if (parser->failed || parserAt(parser, "}")) break;
-        if (value) {
-            parserFail(parser, &parser->current, "a value with no condition ends its block; nothing follows it");
+        if (rest) {
+            parserFail(parser, &parser->current, "a line with no condition ends its block; nothing follows it");
             break;
         }
         static const char *const statements[] = {"let", "state", "derived", "binding", "while", "for", "construct", NULL};
@@ -1319,74 +1306,67 @@ static RangeNode *parseValueBlock(RangeParser *parser)
                 parserFail(parser, &parser->current, "'%s' in a block given as a value is not implemented: its lines are "
                            "branches, as in n = 0 -> \"zero\", and a last value", statements[i]);
         if (parser->failed) break;
-        if (parserAt(parser, "default") && rangeTokenIs(parserPeek(parser), "->")) {
-            parserFail(parser, &parser->current, "'default' is an arm of a switch; a block's last value has no condition");
-            break;
+        RangeNode *entry = parserNode(parser, RangeNodeSwitchCase);
+        RangeNode *condition = NULL;
+        if (parserAt(parser, "->")) {
+            entry->flags |= RangeFlagLiteral; /* the default arm */
+            rest = entry;
+        } else {
+            RangeNode *bindings = parserNode(parser, RangeNodeBlock);
+            bindings->name = "bindings";
+            condition = parseCondition(parser, 0, bindings);
+            if (parser->failed || !condition) break;
+            if (!parserAt(parser, "->") || newlineBefore(parser)) {
+                if (bindings->itemCount)
+                    parserFailAt(parser, bindings->items[0], "'let %s' binds a name only in the condition of a branch",
+                                 bindings->items[0]->name);
+                else if (parserAt(parser, ":"))
+                    parserFail(parser, &parser->current, "an assignment in a block given as a value is not implemented: "
+                               "its lines are branches and a last value");
+                entry->flags |= RangeFlagLiteral;
+                entry->b = rangeNodeCreate(parser->arena, RangeNodeBlock, condition->path, condition->line, condition->column);
+                entry->a = condition;
+                rest = entry;
+                continue;
+            }
+            RangeNode *row = rangeNodeCreate(parser->arena, RangeNodePattern, condition->path, condition->line, condition->column);
+            row->integer = RangePatternRow;
+            row->c = bindings;
+            row->b = condition;
+            checkCondition(parser, row->b, row->c, 0);
+            entry->c = row->c;
+            rangeNodeAppend(parser->arena, entry, row);
         }
-        RangeNode *bindings = parserNode(parser, RangeNodeBlock);
-        bindings->name = "bindings";
-        RangeNode *condition = parseCondition(parser, 0, bindings);
-        if (parser->failed || !condition) break;
-        if (!parserAt(parser, "->")) {
-            if (bindings->itemCount)
-                parserFailAt(parser, bindings->items[0], "'let %s' binds a name only in the condition of a branch or a switch arm",
-                             bindings->items[0]->name);
-            else if (parserAt(parser, ":"))
-                parserFail(parser, &parser->current, "an assignment in a block given as a value is not implemented: "
-                           "its lines are branches and a last value");
-            value = condition;
-            continue;
-        }
-        RangeNode *entry = rangeNodeCreate(parser->arena, RangeNodeSwitchCase, condition->path, condition->line, condition->column);
-        RangeNode *row = rangeNodeCreate(parser->arena, RangeNodePattern, condition->path, condition->line, condition->column);
-        row->integer = RangePatternRow;
-        row->c = bindings;
-        row->b = condition;
-        checkCondition(parser, row->b, row->c, 0);
-        entry->c = row->c;
-        rangeNodeAppend(parser->arena, entry, row);
         parserAdvance(parser);
         /* `-> { … }` is a nested value, or a block that leaves. */
         RangeParser probe = *parser;
-        RangeNode *inner = parserAt(parser, "{") && !startsClosure(parser) ? parseValueBlock(&probe) : NULL;
+        RangeNode *inner = NULL;
+        if (parserAt(parser, "{") && !startsClosure(parser)) {
+            const RangeToken *first = parserPeek(parser);
+            if (!rangeTokenIs(first, "return") && !rangeTokenIs(first, "break") && !rangeTokenIs(first, "continue"))
+                inner = parseValueBlock(&probe);
+        }
         if (inner && !probe.failed) {
             *parser = probe;
             entry->b = parserNode(parser, RangeNodeBlock);
             entry->a = inner;
         } else parseArm(parser, entry, 1);
+        if (!condition) continue;
         rangeNodeAppend(parser->arena, node, entry);
     }
-    if (!parser->failed && !value)
+    if (!parser->failed && !rest)
         parserFail(parser, &open, node->itemCount
-                   ? "a block given as a value yields on every path; its last line is a value with no condition"
+                   ? "a block given as a value yields on every path; its last line has no condition"
                    : "'{}' yields no value");
     parserExpect(parser, "}");
     parser->conditionDepth = outerCondition;
     parser->genericDepth = outerGeneric;
     parser->bindings = outerBindings;
     parser->negated = outerNegated;
-    if (parser->failed || !node->itemCount) return value;
-    RangeNode *rest = rangeNodeCreate(parser->arena, RangeNodeSwitchCase, value->path, value->line, value->column);
-    rest->flags |= RangeFlagLiteral; /* the default arm */
-    rest->b = rangeNodeCreate(parser->arena, RangeNodeBlock, value->path, value->line, value->column);
-    rest->a = value;
+    if (parser->failed) return rest ? rest->a : NULL;
+    if (!node->itemCount && rest->a) return rest->a;
     rangeNodeAppend(parser->arena, node, rest);
     return node;
-}
-
-/* `switch { condition: body, … }`, a statement, or with `value` an
- * expression (RangeFlagValue), the value its arm yields. */
-static RangeNode *parseSwitch(RangeParser *parser, int value)
-{
-    RangeNode *node = parserNode(parser, RangeNodeSwitch);
-    if (value) node->flags |= RangeFlagValue;
-    parserExpect(parser, "switch");
-    if (!parser->failed && !parserAt(parser, "{")) {
-        parserFail(parser, &parser->current, "expected '{' after 'switch', found '%.*s'; related: each arm of a switch "
-                   "is a condition, as in switch { phase = .loading: … }", (int)parser->current.length, parser->current.text);
-        return node;
-    }
-    return parseConditionSwitch(parser, node, value);
 }
 
 static RangeNode *forNode(RangeParser *parser, RangeNode *at, RangeNodeKind kind, const char *name)
@@ -1410,8 +1390,9 @@ static RangeNode *forInteger(RangeParser *parser, RangeNode *at, long long value
     return literal;
 }
 
-/* The one switch `for` lowers to: `switch subject { pattern & condition: body,
- * default: otherwise }`, its default written by the compiler. */
+/* The one switch node `for` lowers to: over `subject`, an arm for `pattern`
+ * and `condition` that runs `body`, and a default the compiler writes that
+ * runs `otherwise`. */
 static RangeNode *forSwitch(RangeParser *parser, RangeNode *at, RangeNode *subject, RangeNode *pattern,
                             RangeNode *condition, RangeNode *body, RangeNode *otherwise)
 {
@@ -1442,17 +1423,15 @@ static RangeNode *forSwitch(RangeParser *parser, RangeNode *at, RangeNode *subje
  *   let <for sequence>: sequence     (a copy: changing the sequence in the
  *   state <for index>: 0              body does not change the iteration)
  *   while {                          (a while without a condition)
- *       switch <for sequence>.<@iteration>(<position>: <for index>) {
- *           <present>(let element): {
+ *       a switch node over <for sequence>.<@iteration>(<position>: <for index>):
+ *           <present>(let element):
  *               <for index>: <for index> + 1
- *               switch { condition: body, default: {} }
- *           },
- *           default: break
- *       }
+ *               body
+ *           otherwise:
+ *               break
  *   }
  *
- * <present> is the payload case of the optional the function returns; the
- * inner switch is written only for a condition. The parser knows no member
+ * <present> is the payload case of the optional the function returns. The parser knows no member
  * or case names: the call's member and label and the case's name are left
  * empty, and the type checker finds the @iteration function of the
  * sequence's type once that type is known, which takes the position as its
@@ -1614,6 +1593,7 @@ static RangeNode *parseStatement(RangeParser *parser)
         if (parserAt(parser, "{")) {
             RangeNode *emitted = parserNode(parser, RangeNodeMain);
             emitted->a = parseBlock(parser);
+            outcomeAtEnd(parser, emitted->a);
             emitted->c = attributes;
             return emitted;
         }
@@ -1736,7 +1716,6 @@ static RangeNode *parseStatement(RangeParser *parser)
         }
         return node;
     }
-    if (parserAt(parser, "switch")) return parseSwitch(parser, 0);
     if (parserAt(parser, "extension")) {
         parserFail(parser, &parser->current, "extension is a top-level declaration");
         return NULL;
@@ -1759,27 +1738,23 @@ static RangeNode *parseStatement(RangeParser *parser)
     if (parserAt(parser,"return")) {
         RangeNode *node = parserNode(parser,RangeNodeReturn);
         parserAdvance(parser);
-        /* In a switch arm, `return` may end before the next arm's `,`, and
-         * its value starts on its own line: `found = .absent -> return`
+        /* A return's value starts on its own line: `found = .absent -> return`
          * followed by another line returns nothing. */
-        int ends = parserAt(parser,"}") || parserAt(parser,",") || parserAt(parser,";") || parserAtKind(parser,RangeTokenEnd);
-        for (size_t at = parser->previousEnd; !ends && at < parser->current.offset; ++at)
-            if (parser->source[at] == '\n') ends = 1;
+        int ends = parserAt(parser,"}") || parserAt(parser,",") || parserAt(parser,";") || parserAtKind(parser,RangeTokenEnd)
+            || newlineBefore(parser);
         if (!ends) node->a = parseExpression(parser,0);
         return node;
     }
-    if (parserAt(parser, "default") && rangeTokenIs(parserPeek(parser), "->")) {
-        parserFail(parser, &parser->current, "'default' is an arm of a switch; a block has none");
-        return NULL;
-    }
+    if (parserAt(parser, "->")) return parseConditionless(parser);
     /* A statement's leading expression may be a branch's condition, whose
-     * case tests bind names for its action. */
+     * case tests bind names for its action; a `->` on the next line starts
+     * a branch of its own. */
     RangeNode *bindings = parserNode(parser, RangeNodeBlock);
     bindings->name = "bindings";
     RangeNode *target = parseCondition(parser, 0, bindings);
-    if (!parser->failed && target && parserAt(parser, "->")) return parseBranch(parser, target, bindings);
+    if (!parser->failed && target && parserAt(parser, "->") && !newlineBefore(parser)) return parseBranch(parser, target, bindings);
     if (!parser->failed && bindings->itemCount) {
-        parserFailAt(parser, bindings->items[0], "'let %s' binds a name only in the condition of a branch or a switch arm",
+        parserFailAt(parser, bindings->items[0], "'let %s' binds a name only in the condition of a branch",
                      bindings->items[0]->name);
         return NULL;
     }
@@ -1794,7 +1769,7 @@ static RangeNode *parseStatement(RangeParser *parser)
     RangeNode *node = parserNode(parser, RangeNodeExpressionStatement);
     node->a = target;
     /* A closure's one expression is its value, and a macro's is its result. */
-    node->integer = !closure && !parser->macroDepth && plainValue(target);
+    node->integer = closure || parser->macroDepth ? 0 : plainValue(target) ? 1 : target && target->kind == RangeNodeCall ? 3 : 0;
     return node;
 }
 
@@ -1939,10 +1914,11 @@ static RangeNode *parseGenericMembers(RangeParser *parser)
 /* ---- declarations ---------------------------------------------------- */
 
 /* One keyword declares both: `construct Box { let width: Int }` is kept, and
- * `construct ask: String { … }` or `construct tick { count: count + 1 }`
- * runs. A block gives its declared result, or itself, so the two differ only
- * in what is lowered: a block runs when it names an operator, declares a
- * result, is implemented by C, or has a top line that is a statement. */
+ * `construct ask { let text: String;  return "hi " + text }` or
+ * `construct tick { count: count + 1 }` runs. The two differ only in what is
+ * lowered: a block runs when it names an operator, writes a result type (C
+ * or a library implements it), is implemented by C, or has a top line that
+ * is a statement. A block that runs gives what its returns give. */
 static int constructRuns(const RangeParser *parser, const RangeNode *attributes)
 {
     if (attributesContain(attributes, "builtin") || attributesContain(attributes, "extern")) return 1;
@@ -1959,19 +1935,22 @@ static int constructRuns(const RangeParser *parser, const RangeNode *attributes)
     }
     if (!parserAt(&probe, "{")) return 0;
     parserAdvance(&probe);
-    int depth = 1, start = 1;
+    int depth = 1, start = 1, angles = 0, closed = 0;
     while (depth > 0 && !probe.failed && !parserAtKind(&probe, RangeTokenEnd)) {
         if (depth == 1 && !start && !parserAt(&probe, "}")) {
+            /* A line ending in an operator goes on; one ending in the `>`
+             * that closes generic arguments, as `let xs: Array<Int>`, ends. */
             int open = 0;
             if (probe.previousEnd > 0) {
                 char last = probe.source[probe.previousEnd - 1];
-                open = strchr("+-*/%<>=&|!:,([.", last) != NULL;
+                open = strchr("+-*/%<>=&|!:,([.", last) != NULL && !(last == '>' && closed);
             }
             for (size_t at = probe.previousEnd; !open && !start && at < probe.current.offset; ++at)
                 if (probe.source[at] == '\n') start = 1;
         }
         if (depth == 1 && start && !parserAt(&probe, "}")) {
             start = 0;
+            angles = 0;
             while (parserAt(&probe, "@")) {
                 parserAdvance(&probe);
                 parserAdvance(&probe);
@@ -1990,9 +1969,12 @@ static int constructRuns(const RangeParser *parser, const RangeNode *attributes)
             if (!parserAt(&probe, "}")) parserAdvance(&probe);
             continue;
         }
+        closed = 0;
         if (parserAt(&probe, "{") || parserAt(&probe, "(") || parserAt(&probe, "[")) ++depth;
         else if (parserAt(&probe, "}") || parserAt(&probe, ")") || parserAt(&probe, "]")) --depth;
         else if (depth == 1 && parserAt(&probe, ";")) start = 1;
+        else if (depth == 1 && parserAt(&probe, "<")) ++angles;
+        else if (depth == 1 && parserAt(&probe, ">") && angles > 0) { --angles; closed = 1; }
         parserAdvance(&probe);
     }
     return 0;
@@ -2003,9 +1985,9 @@ static RangeNode *parseFunction(RangeParser *parser, RangeNode *attributes,
 {
     RangeNode *node = parserNode(parser, RangeNodeFunction);
     parserExpect(parser, "construct");
-    /* `construct +: T { let other: T }` declares the function `a + b` calls on
-     * a's type, and `construct -: T` the one `-a` calls: the operator symbol
-     * is the function's name. `!=` is the negation of `=` and `..<` the
+    /* `construct + { let other: T;  return … }` declares the function `a + b`
+     * calls on a's type, and `construct - { return … }` the one `-a` calls:
+     * the operator symbol is the function's name. `!=` is the negation of `=` and `..<` the
      * @interval sugar, so neither is declared. */
     static const char *const declarable[] = {"=", "+", "-", "*", "/", "%", "<", ">", "<=", ">=", "!", "&", "|", NULL};
     if (parser->current.kind == RangeTokenSymbol && !parserAt(parser, "(")) {
@@ -2027,7 +2009,14 @@ static RangeNode *parseFunction(RangeParser *parser, RangeNode *attributes,
     if (attributesContain(attributes, "builtin")) node->flags |= RangeFlagBuiltin;
     if (parserAt(parser, "(")) {
         parserFail(parser, &parser->current, "a function has no parameter list: its open slots are lines of its body, "
-                   "as in construct %s: Int { let value: Int }", node->name);
+                   "as in construct %s { let value: Int }", node->name);
+        return node;
+    }
+    /* A result type is written only where C or a library implements the
+     * function: one with a body gives what its returns give. */
+    if (parserAt(parser, ":") && !(node->flags & (RangeFlagExtern | RangeFlagBuiltin))) {
+        parserFail(parser, &parser->current, "a construct's result is what it returns; ': Type' is written only where "
+                   "C or a library implements it, as in @builtin construct read: Element { let at: Int }");
         return node;
     }
     if (parserAt(parser, ":") && parser->macroDepth && rangeTokenIs(parserPeek(parser), "#")) {
@@ -2062,12 +2051,13 @@ static RangeNode *parseFunction(RangeParser *parser, RangeNode *attributes,
             rangeNodeAppend(parser->arena, node, line);
         }
         body->itemCount = kept;
+        outcomeAtEnd(parser, body);
         /* A declaration C or a library implements states its slots alone. */
         node->a = kept || !(node->flags & (RangeFlagExtern | RangeFlagBuiltin)) ? body : NULL;
     } else if (!(node->flags & (RangeFlagExtern | RangeFlagBuiltin))) {
         /* Only @extern and @builtin declarations may omit a body. */
         parserFail(parser, &parser->current,
-                   "construct %s declares a result and has no body, and is neither @extern nor @builtin",
+                   "construct %s has no body, and is neither @extern nor @builtin",
                    node->name);
     }
     return node;
@@ -2369,6 +2359,7 @@ static int parseDeclaration(RangeParser *parser, RangeNode *owner)
     } else if (parserAt(parser, "{")) {
         RangeNode *emitted = parserNode(parser, RangeNodeMain);
         emitted->a = parseBlock(parser);
+        outcomeAtEnd(parser, emitted->a);
         emitted->c = attributes;
         rangeNodeAppend(parser->arena, owner, emitted);
     } else if (parserAtKind(parser, RangeTokenEnd)) {

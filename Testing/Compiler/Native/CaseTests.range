@@ -1,7 +1,7 @@
 // `=` with a case on the right is a Bool test: `phase = .loading`, and with its
-// payload's patterns, `phase = .failed(let reason)`. A switch's arms are
-// conditions; their case tests on one subject make a table the compiler
-// checks, so a switch whose tests cover every case needs no default.
+// payload's patterns, `phase = .failed(let reason)`, in a branch's condition.
+// In a block given as a value, case tests on one subject make a table the
+// compiler checks: every branch, and the last line, must be reachable.
 enum Phase {
     case loading
     case loaded: Int
@@ -15,83 +15,71 @@ enum Pair {
     case none
 }
 
-// Every case of the subject is tested: no default.
-construct describe: Int {
+// The case left over needs no test: the last line has no condition.
+construct describe {
     let phase: Phase
-    switch {
-        phase = .loading: return 1,
-        phase = .loaded(let n) & n > 10: return n,
-        phase = .loaded(let n): return n + 100,
-        phase = .failed(reason: let r, code: _): return r.count + 1000
-    }
+    phase = .loaded(let n) & n > 10 -> return n
+    phase = .loaded(let n) -> return n + 100
+    phase = .failed(reason: let r, code: _) -> return r.count + 1000
+    -> return 1
 }
 
 // Two subjects; bindings flow right through `&`; both sides of `|` bind the
 // same names.
-construct combine: Int {
+construct combine {
     let a: Phase
     let b: Phase
-    return switch {
-        a = .loaded(let x) & b = .loaded(let y): x + y,
-        a = .loaded(let x) | b = .loaded(let x): x,
-        default: 0
+    return {
+        a = .loaded(let x) & b = .loaded(let y) -> x + y
+        a = .loaded(let x) | b = .loaded(let x) -> x
+        0
     }
 }
 
 // Inside the parentheses, `_` ignores a field and a case tests it.
-construct lights: Int {
+construct lights {
     let p: Pair
-    switch {
-        p = .pair(_, Light.on): return 1,
-        p = .pair(.off, .off): return 2,
-        p = .pair(.on, .off): return 3,
-        p = .none: return 4
-    }
+    p = .pair(_, Light.on) -> return 1
+    p = .pair(.off, .off) -> return 2
+    p = .pair(.on, .off) -> return 3
+    return 4
 }
 
-// A guard: the arm counts for nothing after it, so the table still needs
-// its own arms for every case.
-construct guarded: Int {
+// A guard: the branch counts for nothing after it, so the case it tests is
+// tested again without one.
+construct guarded {
     let o: Int?
     let limit: Int
-    switch {
-        o = .present(let v) & v > limit: return 2,
-        o = .present: return 1,
-        o = .absent: return 0
-    }
+    o = .present(let v) & v > limit -> return 2
+    o = .present -> return 1
+    return 0
 }
 
-// Every combination of two optionals, without a default.
-construct both: Int {
+// Every combination of two optionals.
+construct both {
     let a: Int?
     let b: Int?
-    switch {
-        a = .present(let x) & b = .present(let y): return x * y,
-        a = .present(let x) & b = .absent: return x,
-        a = .absent & b = .present(let y): return y,
-        a = .absent & b = .absent: return 0
-    }
+    a = .present(let x) & b = .present(let y) -> return x * y
+    a = .present(let x) & b = .absent -> return x
+    a = .absent & b = .present(let y) -> return y
+    return 0
 }
 
-// A test of the parameter's present case narrows it: the arm's body reads
+// A test of the parameter's present case narrows it: the branch's action reads
 // the payload.
-construct unwrapped: Int {
+construct unwrapped {
     let value: Int?
-    switch {
-        value = .present: return value,
-        value = .absent: return 0
-    }
+    value = .present -> return value
+    return 0
 }
 
 // A failed test after a binding that holds a reference ends that binding.
-construct longer: Int {
+construct longer {
     let a: Phase
     let limit: Int
-    switch {
-        a = .failed(reason: let r, code: let c) & r.count > limit & c > 0: return r.count,
-        a = .failed(reason: let r, code: let c) & (c = 0 | c = 1): return 0 - r.count,
-        default: return 0
-    }
+    a = .failed(reason: let r, code: let c) & r.count > limit & c > 0 -> return r.count
+    a = .failed(reason: let r, code: let c) & (c = 0 | c = 1) -> return 0 - r.count
+    return 0
 }
 
 // Inside an enum's own functions the enum's name reads the receiver.
@@ -100,39 +88,37 @@ enum Message {
     case pair: { let _: String;  let _: String }
     case empty
 
-    construct length: Int {
-        switch {
-            Message = .text(let s): return s.count,
-            Message = .pair(let a, let b): return a.count + b.count,
-            Message = .empty: return 0
-        }
+    construct length {
+        Message = .text(let s) -> return s.count
+        Message = .pair(let a, let b) -> return a.count + b.count
+        return 0
     }
 
-    construct blank: Bool { return Message = .empty }
+    construct blank { return Message = .empty }
 }
 
 @main {
     let phase: Phase.loaded(5)
     let busy: phase = .loading
-    switch { busy: return 1, default: {} }
-    switch { phase != .loaded: return 2, default: {} }
-    switch { describe(phase: Phase.loading) != 1: return 3, default: {} }
-    switch { describe(phase: Phase.loaded(20)) != 20: return 4, default: {} }
-    switch { describe(phase: Phase.loaded(2)) != 102: return 5, default: {} }
-    switch { describe(phase: Phase.failed(reason: "slow", code: 9)) != 1004: return 6, default: {} }
-    switch { combine(a: Phase.loaded(1), b: Phase.loaded(2)) != 3: return 7, default: {} }
-    switch { combine(a: Phase.loading, b: Phase.loaded(4)) != 4: return 8, default: {} }
-    switch { combine(a: Phase.loading, b: Phase.loading) != 0: return 9, default: {} }
-    switch { lights(p: Pair.pair(.off, .on)) != 1: return 10, default: {} }
-    switch { lights(p: Pair.pair(.off, .off)) != 2: return 11, default: {} }
-    switch { lights(p: Pair.pair(.on, .off)) != 3: return 12, default: {} }
-    switch { lights(p: Pair.none) != 4: return 13, default: {} }
-    switch { guarded(o: 5, limit: 3) != 2 | guarded(o: 2, limit: 3) != 1 | guarded(o: .absent, limit: 3) != 0: return 14, default: {} }
-    switch { both(a: 6, b: 7) != 42 | both(a: 3, b: .absent) != 3 | both(a: .absent, b: 4) != 4 | both(a: .absent, b: .absent) != 0: return 15, default: {} }
-    switch { longer(a: Phase.failed(reason: "abcdef", code: 1), limit: 3) != 6: return 16, default: {} }
-    switch { longer(a: Phase.failed(reason: "ab", code: 1), limit: 3) != -2: return 17, default: {} }
-    switch { longer(a: Phase.loading, limit: 3) != 0: return 18, default: {} }
-    switch { unwrapped(value: 7) != 7 | unwrapped(value: .absent) != 0: return 24, default: {} }
+    busy -> return 1
+    phase != .loaded -> return 2
+    describe(phase: Phase.loading) != 1 -> return 3
+    describe(phase: Phase.loaded(20)) != 20 -> return 4
+    describe(phase: Phase.loaded(2)) != 102 -> return 5
+    describe(phase: Phase.failed(reason: "slow", code: 9)) != 1004 -> return 6
+    combine(a: Phase.loaded(1), b: Phase.loaded(2)) != 3 -> return 7
+    combine(a: Phase.loading, b: Phase.loaded(4)) != 4 -> return 8
+    combine(a: Phase.loading, b: Phase.loading) != 0 -> return 9
+    lights(p: Pair.pair(.off, .on)) != 1 -> return 10
+    lights(p: Pair.pair(.off, .off)) != 2 -> return 11
+    lights(p: Pair.pair(.on, .off)) != 3 -> return 12
+    lights(p: Pair.none) != 4 -> return 13
+    guarded(o: 5, limit: 3) != 2 | guarded(o: 2, limit: 3) != 1 | guarded(o: .absent, limit: 3) != 0 -> return 14
+    both(a: 6, b: 7) != 42 | both(a: 3, b: .absent) != 3 | both(a: .absent, b: 4) != 4 | both(a: .absent, b: .absent) != 0 -> return 15
+    longer(a: Phase.failed(reason: "abcdef", code: 1), limit: 3) != 6 -> return 16
+    longer(a: Phase.failed(reason: "ab", code: 1), limit: 3) != -2 -> return 17
+    longer(a: Phase.loading, limit: 3) != 0 -> return 18
+    unwrapped(value: 7) != 7 | unwrapped(value: .absent) != 0 -> return 24
 
     // A for filter reads cases too, and binds for the body.
     state messages: Array<Message>()
@@ -142,29 +128,21 @@ enum Message {
     messages.append(value: Message.text("x"))
     state total: 0
     for m in messages { m = .text(let s) & s.count > 1 -> { total: total + s.count } }
-    switch { total != 5: return 19, default: {} }
+    total != 5 -> return 19
     state lengths: 0
     for m in messages { m != .empty -> { lengths: lengths + m.length() } }
-    switch { lengths != 11: return 20, default: {} }
-    switch { !Message.empty.blank() | Message.text("a").blank(): return 21, default: {} }
+    lengths != 11 -> return 20
+    !Message.empty.blank() | Message.text("a").blank() -> return 21
 
-    // Nested switches, as statements and as values.
+    // Nested branches, as statements and as values.
     let maybe: Int?.present(4)
-    let doubled: switch {
-        maybe = .present(let x): switch { x > 3: x * 2, default: x },
-        maybe = .absent: 0
+    let doubled: {
+        maybe = .present(let x) -> { x > 3 -> x * 2;  x }
+        0
     }
-    switch { doubled != 8: return 22, default: {} }
+    doubled != 8 -> return 22
     state reached: 0
-    switch {
-        maybe = .present(let x): {
-            switch {
-                x = 4 & phase = .loaded(let y) & y = 5: reached: x + y,
-                default: reached: 1
-            }
-        },
-        maybe = .absent: {}
-    }
-    switch { reached != 9: return 23, default: {} }
+    maybe = .present(let x) -> reached: { x = 4 & phase = .loaded(let y) & y = 5 -> x + y;  1 }
+    reached != 9 -> return 23
     return 42
 }

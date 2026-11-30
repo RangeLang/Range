@@ -32,11 +32,11 @@ int main(void)
 {
     RangeArena arena;
     const char *source = "construct Packet { let words: Array<Word>; let label: Label }; "
-        "construct send: Output { let input: Input;  let copy: input; return copy }";
+        "construct send { let input: Input;  let copy: input; return copy }";
     SourceReport report = collect(&arena,source,NULL);
-    assert(report.errors == 5);
-    const char *missing[] = {"'Array'","'Word'","'Label'","'Input'","'Output'"};
-    for (size_t i = 0; i < 5; ++i) {
+    assert(report.errors == 4);
+    const char *missing[] = {"'Array'","'Word'","'Label'","'Input'"};
+    for (size_t i = 0; i < 4; ++i) {
         SourceDiagnostic *d = diagnostic(&report,"undeclared",missing[i]);
         assert(d && same(d->at->path,"Source.range") && d->at->column > 0);
     }
@@ -44,14 +44,14 @@ int main(void)
     assert(!diagnostic(&report,"undeclared","'copy'"));
     rangeArenaDestroy(&arena);
     report = collect(&arena,source,"construct Array<let Element: Word> {}; construct Word {}; "
-        "construct Label {}; construct Input {}; construct Output {}");
+        "construct Label {}; construct Input {}");
     assert(!report.errors && !report.warnings);
     rangeArenaDestroy(&arena);
 
-    report = collect(&arena,"construct Number {}; construct f: Bool { let Bool: Number;  return Bool }",NULL);
+    report = collect(&arena,"construct Number {}; @builtin construct f: Bool { let Bool: Number }",NULL);
     assert(report.errors == 1 && diagnostic(&report,"undeclared","'Bool'"));
     rangeArenaDestroy(&arena);
-    report = collect(&arena,"construct Kind {}; construct echo<let Element: Kind>: Element "
+    report = collect(&arena,"construct Kind {}; construct echo<let Element: Kind> "
         "{ let value: Element;  let copy: value; return copy }",NULL);
     assert(!report.errors);
     rangeArenaDestroy(&arena);
@@ -69,9 +69,9 @@ int main(void)
     // first and filter are Range functions on the reflection list's
     // collection; C builds that collection, and reports so.
     source = "construct Construct {}; macro inspect(): Construct { "
-        "let payload: #target.members.first(where: { member in member.name = \"payload\" }); switch { payload = .present: {}, payload = .absent: {} } }";
-    report = collect(&arena,source,"construct Bag { construct filter: Bag { let named: Bag;  return named }; "
-        "construct first: Bag { return Bag }; construct isTarget: Bag { return Bag } }");
+        "let payload: #target.members.first(where: { member in member.name = \"payload\" }); payload = .absent -> {} }";
+    report = collect(&arena,source,"construct Bag { construct filter { let named: Bag;  return named }; "
+        "construct first { return Bag }; construct isTarget { return Bag } }");
     assert(!report.errors);
     assert(diagnostic(&report,"C-implementation","'.members' is a reflection list: C builds"));
     assert(!diagnostic(&report,"C-implementation","'.first'"));

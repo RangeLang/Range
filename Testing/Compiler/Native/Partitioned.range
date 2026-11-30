@@ -2,31 +2,31 @@
 // writing either type, removing, copying, and comparing behave as for any
 // array, whatever position each type's values take in their own block.
 macro fruit(): Construct {
-    #graph { extension #target.name { construct weight: Int { return grams } } }
+    #graph { extension #target.name { construct weight { return grams } } }
 }
 @fruit construct Apple { let grams: Int }
 @fruit construct Banana { let grams: Int;  let spots: Array<Int> }
 @fruit construct Cherry { let grams: Int;  let pit: Bool }
 
 // Each element as one digit, in order: Apple 1, Banana 2, Cherry 3.
-construct kinds: Int {
+construct kinds {
     let fruits: Array<@fruit>
     state value: 0
     for fruit in fruits {
-        let digit: switch { fruit = Apple: 1, fruit = Banana: 2, default: 3 }
+        let digit: { fruit = Apple -> 1;  fruit = Banana -> 2;  3 }
         value: value * 10 + digit
     }
     return value
 }
 
-construct weights: Int {
+construct weights {
     let fruits: Array<@fruit>
     state value: 0
     for fruit in fruits { value: value * 10 + fruit.weight() }
     return value
 }
 
-construct spots: Array<Int> {
+construct spots {
     let n: Int
     state xs: Array<Int>()
     for i in 0..<n { xs.append(value: i) }
@@ -44,57 +44,55 @@ construct spots: Array<Int> {
     fruits.append(value: Apple(grams: 7))
     fruits.append(value: Apple(grams: 8))
     fruits.append(value: Apple(grams: 9))
-    switch { kinds(fruits: fruits) != 121213111: return 1, default: {} }
-    switch { weights(fruits: fruits) != 123456789: return 2, default: {} }
+    kinds(fruits: fruits) != 121213111 -> return 1
+    weights(fruits: fruits) != 123456789 -> return 2
 
     // A copy keeps what it held; each changes apart.
     let before: fruits
     fruits.write(at: 0, value: Apple(grams: 9))
-    switch { weights(fruits: fruits) != 923456789 | weights(fruits: before) != 123456789: return 3, default: {} }
+    weights(fruits: fruits) != 923456789 | weights(fruits: before) != 123456789 -> return 3
 
     // Another type at a position: it leaves one block and joins another.
     fruits.write(at: 2, value: Cherry(grams: 1, pit: false))
-    switch { kinds(fruits: fruits) != 123213111 | weights(fruits: fruits) != 921456789: return 4, default: {} }
+    kinds(fruits: fruits) != 123213111 | weights(fruits: fruits) != 921456789 -> return 4
     fruits.write(at: 5, value: Banana(grams: 2, spots: spots(n: 2)))
-    switch { kinds(fruits: fruits) != 123212111 | weights(fruits: fruits) != 921452789: return 5, default: {} }
-    switch { kinds(fruits: before) != 121213111: return 6, default: {} }
+    kinds(fruits: fruits) != 123212111 | weights(fruits: fruits) != 921452789 -> return 5
+    kinds(fruits: before) != 121213111 -> return 6
 
     // Removing moves the later positions down; the blocks follow.
     fruits.remove(at: 1)
     fruits.remove(at: 0)
-    switch { kinds(fruits: fruits) != 3212111 | weights(fruits: fruits) != 1452789: return 7, default: {} }
+    kinds(fruits: fruits) != 3212111 | weights(fruits: fruits) != 1452789 -> return 7
     fruits.append(value: Banana(grams: 3, spots: spots(n: 4)))
-    switch { kinds(fruits: fruits) != 32121112 | weights(fruits: fruits) != 14527893: return 8, default: {} }
+    kinds(fruits: fruits) != 32121112 | weights(fruits: fruits) != 14527893 -> return 8
     let third: fruits.read(at: 3)
-    switch { third = Banana & third.spots.count = 2: {}, default: return 9 }
+    !(third = Banana & third.spots.count = 2) -> return 9
 
     // Equality is element by element, whatever the blocks hold.
     state again: Array<@fruit>()
     for fruit in fruits { again.append(value: fruit) }
-    switch { again != fruits: return 10, default: {} }
+    again != fruits -> return 10
     again.write(at: 0, value: Apple(grams: 1))
-    switch { again = fruits: return 11, default: {} }
-    switch { kinds(fruits: fruits.slice(at: 1..<4)) != 212: return 12, default: {} }
+    again = fruits -> return 11
+    kinds(fruits: fruits.slice(at: 1..<4)) != 212 -> return 12
 
     // Removing every element empties every block.
     while !fruits.isEmpty() { fruits.remove(at: fruits.count - 1) }
     fruits.append(value: Cherry(grams: 5, pit: true))
-    switch { kinds(fruits: fruits) != 3 | weights(fruits: fruits) != 5: return 13, default: {} }
-    switch { weights(fruits: before) != 123456789: return 14, default: {} }
+    kinds(fruits: fruits) != 3 | weights(fruits: fruits) != 5 -> return 13
+    weights(fruits: before) != 123456789 -> return 14
 
     // Many of each, in turn.
     state many: Array<@fruit>()
     for i in 0..<300 {
-        switch {
-            i % 3 = 0: many.append(value: Apple(grams: 1)),
-            i % 3 = 1: many.append(value: Banana(grams: 2, spots: spots(n: 1))),
-            default: many.append(value: Cherry(grams: 3, pit: false))
-        }
+        i % 3 = 0 -> { many.append(value: Apple(grams: 1));  continue }
+        i % 3 = 1 -> { many.append(value: Banana(grams: 2, spots: spots(n: 1)));  continue }
+        many.append(value: Cherry(grams: 3, pit: false))
     }
     state total: 0
     for fruit in many { total: total + fruit.weight() }
-    switch { total != 600 | many.count != 300: return 15, default: {} }
+    total != 600 | many.count != 300 -> return 15
     many.remove(at: 150)
-    switch { many.read(at: 150).weight() != 2 | many.count != 299: return 16, default: {} }
+    many.read(at: 150).weight() != 2 | many.count != 299 -> return 16
     return 42
 }

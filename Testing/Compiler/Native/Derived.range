@@ -20,13 +20,13 @@ construct Rect {
     derived corner: Point(x: width, y: height)
     let label: "rect"
     derived name: label + "!"
-    derived size: switch { area > 10: "big", default: "small" }
+    derived size: { area > 10 -> "big";  "small" }
     derived twice: doubled()
     // A default is computed once, at construction, and may read a derived value.
     let initial: area + 1
     construct grow { width: width + 1 }
-    construct doubled: Int { return area * 2 }
-    construct report: Int { return double + area }
+    construct doubled { return area * 2 }
+    construct report { return double + area }
 }
 
 construct Box<Element> {
@@ -35,11 +35,11 @@ construct Box<Element> {
     derived empty: size = 0
 }
 
-construct count: Int {
+construct count {
     let xs: Array<Int>
     let where: (Int) -> Bool
     state found: 0
-    for x in xs { switch { where(x): found: found + 1, default: {} } }
+    for x in xs { where(x) -> found: found + 1 }
     return found
 }
 
