@@ -244,6 +244,19 @@ static void storedAbort(const char *what)
     abort();
 }
 
+/* What the parser reports for a failure of `reason` at `text`. */
+static void storedFailureText(int reason, const char *text, size_t length, char *out, size_t size)
+{
+    switch (reason) {
+    case 1: snprintf(out, size, "unterminated string literal"); break;
+    case 2: snprintf(out, size, "unterminated escape in string literal"); break;
+    case 3: snprintf(out, size, "unterminated string interpolation"); break;
+    case 4: snprintf(out, size, "unexpected '%.*s'", (int)length, text); break;
+    case 5: snprintf(out, size, "unexpected character '%c'", text[0]); break;
+    default: storedAbort("a failure of no known kind");
+    }
+}
+
 void compilerSpan(long start, long end, long line)
 {
     if (spanCount && !spans[spanCount - 1].count) storedAbort("a span has no tokens");
@@ -352,18 +365,51 @@ int rangeLexerNext(RangeLexer *lexer, RangeToken *token)
     const StoredToken *stored = &tokens[lexer->next];
     *token = stored->token;
     token->text = lexer->source + token->offset;
-    switch (stored->failure) {
-    case 0:
+    if (!stored->failure) {
         if (token->kind != RangeTokenEnd) lexer->next += 1;
         return 1;
-    case 1: rangeLexerFail(lexer, token, "unterminated string literal"); break;
-    case 2: rangeLexerFail(lexer, token, "unterminated escape in string literal"); break;
-    case 3: rangeLexerFail(lexer, token, "unterminated string interpolation"); break;
-    case 4: rangeLexerFail(lexer, token, "unexpected '%.*s'", (int)token->length, token->text); break;
-    case 5: rangeLexerFail(lexer, token, "unexpected character '%c'", token->text[0]); break;
-    default: storedAbort("a failure of no known kind");
     }
+    char detail[384];
+    storedFailureText(stored->failure, token->text, token->length, detail, sizeof(detail));
+    rangeLexerFail(lexer, token, "%s", detail);
     return 0;
+}
+
+/* Reading the stored tokens back, for Range: the spans in the order they
+ * start, the whole source's first, and every token by its position in the
+ * list, a span's tokens in a row. A failure marker reads as a token at the
+ * point lexing failed, with its reason. */
+long compilerSpans(void)
+{
+    if (!spansSorted) sortSpans();
+    return (long)spanCount;
+}
+long compilerSpanStart(long span) { return (long)spans[span].start; }
+long compilerSpanEnd(long span) { return (long)spans[span].end; }
+long compilerSpanFirst(long span) { return (long)spans[span].first; }
+long compilerSpanTokens(long span) { return (long)spans[span].count; }
+
+/* The whole source's span: its tokens are the first in the list. */
+long compilerTokenCount(void)
+{
+    return spanCount ? (long)compilerSpanTokens(0) : 0;
+}
+
+long compilerTokenKind(long index) { return (long)tokens[index].token.kind; }
+long compilerTokenOffset(long index) { return (long)tokens[index].token.offset; }
+long compilerTokenLength(long index) { return (long)tokens[index].token.length; }
+long compilerTokenLine(long index) { return (long)tokens[index].token.line; }
+long compilerTokenColumn(long index) { return (long)tokens[index].token.column; }
+long compilerTokenBodyStart(long index) { return (long)tokens[index].token.bodyStart; }
+long compilerTokenBodyEnd(long index) { return (long)tokens[index].token.bodyEnd; }
+long compilerTokenFailure(long index) { return (long)tokens[index].failure; }
+
+/* The message the parser reports for the failure marker at `index`, over
+ * `source`. */
+void rangeLexerFailureText(long index, const char *source, char *out, size_t size)
+{
+    const RangeToken *token = &tokens[index].token;
+    storedFailureText(tokens[index].failure, source + token->offset, token->length, out, size);
 }
 
 #endif

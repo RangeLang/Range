@@ -63,4 +63,21 @@ void compilerToken(long kind, long offset, long length, long line, long column,
                    long bodyStart, long bodyEnd);
 void compilerLexFailure(long reason, long offset, long length, long line, long column);
 
+/* The stored tokens read back: see lexer.c. */
+long compilerSpans(void);
+long compilerSpanStart(long span);
+long compilerSpanEnd(long span);
+long compilerSpanFirst(long span);
+long compilerSpanTokens(long span);
+long compilerTokenCount(void);
+long compilerTokenKind(long index);
+long compilerTokenOffset(long index);
+long compilerTokenLength(long index);
+long compilerTokenLine(long index);
+long compilerTokenColumn(long index);
+long compilerTokenBodyStart(long index);
+long compilerTokenBodyEnd(long index);
+long compilerTokenFailure(long index);
+void rangeLexerFailureText(long index, const char *source, char *out, size_t size);
+
 #endif

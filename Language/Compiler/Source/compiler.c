@@ -106,7 +106,7 @@ static struct {
     RangeArena arena;
     char **words;
     int count, capacity;
-    int treeMode, asWritten, checking, tracing, object, quiet;
+    int treeMode, lexedMode, asWritten, checking, tracing, object, quiet;
     const char *literalMacro, *literalInput, *output;
     Sources sources;
     RangeNode **units;
@@ -162,6 +162,7 @@ long compilerBegin(void)
         compilation.literalMacro=argv[option + 1]; compilation.literalInput=argv[option + 2]; first=option + 3;
     }
     else if (argc > option && strcmp(argv[option], "--tree") == 0) { compilation.treeMode = 1; first = option + 1; }
+    else if (argc > option && strcmp(argv[option], "--lexed") == 0) { compilation.lexedMode = 1; first = option + 1; }
     else for (; argc > first; ++first) {
         if (strcmp(argv[first],"--as-written") == 0) compilation.asWritten = 1;
         else if (strcmp(argv[first],"--check-derived") == 0) compilation.checking = 1;
@@ -171,8 +172,8 @@ long compilerBegin(void)
         else break;
     }
     compilation.output = "a.out";
-    if (!compilation.treeMode && !compilation.literalMacro && argc > first + 1 && strcmp(argv[first],"-o") == 0) { compilation.output = argv[first + 1]; first += 2; }
-    if (first >= argc) { fprintf(stderr, "usage: compiler [--as-written] [--check-derived] [--trace-derived] [--object] [--quiet] [-o output | --tree | --match-literal macro text] files-or-directories...\n"); compilerEnd(); return -64; }
+    if (!compilation.treeMode && !compilation.lexedMode && !compilation.literalMacro && argc > first + 1 && strcmp(argv[first],"-o") == 0) { compilation.output = argv[first + 1]; first += 2; }
+    if (first >= argc) { fprintf(stderr, "usage: compiler [--as-written] [--check-derived] [--trace-derived] [--object] [--quiet] [-o output | --tree | --lexed | --match-literal macro text] files-or-directories...\n"); compilerEnd(); return -64; }
     Sources *sources = &compilation.sources;
     int status = 66;
     rangeGraphInitTypes(&compilation.arena);
@@ -236,6 +237,31 @@ void compilerParse(long index)
     if (compilation.treeMode) rangeGraphWriteTree(stdout, unit, 0);
 }
 
+/* With --lexed, the driver lists each source's tokens in place of parsing
+ * it: whether it does, the path it lists, the message of a failure marker,
+ * and the source forgotten after, its lex failures counted. */
+#ifndef RANGE_SEED
+long compilerListsTokens(void) { return compilation.lexedMode; }
+const char *compilerSourcePath(long index) { return compilation.sources.paths[index]; }
+const char *compilerTokenMessage(long index)
+{
+    static char message[384];
+    rangeLexerFailureText(index, compilation.source, message, sizeof(message));
+    return message;
+}
+void compilerForget(long index)
+{
+    (void)index;
+    for (long span = 0, spans = compilerSpans(); span < spans; ++span) {
+        long last = compilerSpanFirst(span) + compilerSpanTokens(span) - 1;
+        if (compilerSpanTokens(span) && compilerTokenFailure(last)) compilation.failures += 1;
+    }
+    free(compilation.source);
+    compilation.source = NULL;
+    rangeLexerRelease();
+}
+#endif
+
 /* Everything after the parse: resolution, macros, typing and the program,
  * or the literal probe. Returns the command's status and ends the
  * compilation. */
@@ -251,7 +277,7 @@ long compilerFinish(void)
     size_t unitCount = compilation.unitCount;
     int failures = compilation.failures, quiet = compilation.quiet;
     int status;
-    if (!compilation.treeMode && !compilation.literalMacro) {
+    if (!compilation.treeMode && !compilation.lexedMode && !compilation.literalMacro) {
         SourceReport report = {.arena=arena,.units=units,.count=unitCount,.quiet=quiet};
         char error[512];
         int resolved = unitCount && resolveGraphApplications(arena,units,unitCount,error,sizeof(error));
