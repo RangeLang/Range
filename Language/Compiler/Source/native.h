@@ -19,7 +19,8 @@ typedef struct {
     size_t size, capacity;
     RangeImportUse *uses;
     size_t useCount, useCapacity;
-    const char **symbols; /* imported from libSystem, e.g. "_write" */
+    const char **symbols; /* imported, e.g. "_write" */
+    const char **libraries; /* per symbol: the library that provides it, or NULL for libSystem */
     size_t symbolCount, symbolCapacity;
 } RangeMachine;
 
@@ -30,6 +31,10 @@ size_t rangeEmitBytes(RangeMachine *machine, const void *bytes, size_t size);
 void rangeAlign(RangeMachine *machine, size_t alignment);
 /* Call a libSystem function through its GOT slot: adrp x16, ldr x16, blr x16. */
 void rangeCallImport(RangeMachine *machine, const char *symbol);
+/* The same for a function another library provides: an executable loads
+ * that library when it starts; an object leaves it to the linker. NULL is
+ * libSystem. */
+void rangeCallImportFrom(RangeMachine *machine, const char *symbol, const char *library);
 /* Lay out, bind, sign, and write the executable. `entry` is a __text offset. */
 int rangeWriteExecutable(RangeMachine *machine, size_t entry, const char *path,
                          char *error, size_t errorSize);

@@ -2377,9 +2377,50 @@ reject named-removed "'first' takes 0 arguments; 1 supplied" \
 # A program written without a linker finds the function in libSystem.
 run provided-system 0 "" "$(case_file provided-system '@extern getpid { return Int<bits: 32> }
 @main { getpid() <= 0 -> return 1;  return 0 }')"
-reject provided-float "'sqrt', which another language provides, takes integers and text so far; this is Float<bits: 64>" \
-    '@extern sqrt { let x: Float;  return Float }
-@main { sqrt(x: 4.0);  return 0 }'
+# Floats go in float registers, and a construct of scalars as C passes that
+# struct: four floats of one width in four float registers, anything else up
+# to 16 bytes as its bytes in x registers. @extern(symbol:) names C's own
+# name, and library: one loaded when the program starts.
+run provided-float 0 "" "$(case_file provided-float '@extern sqrt { let x: Float;  return Float }
+@extern(symbol: "sqrtf") root { let x: Float<bits: 32>;  return Float<bits: 32> }
+@extern(symbol: "objc_getClass", library: "/usr/lib/libobjc.A.dylib") classNamed { let name: String;  return Address }
+@main {
+    sqrt(x: 16.0) != 4.0 -> return 1
+    root(x: Float<bits: 32>(2.25)) != Float<bits: 32>(1.5) -> return 2
+    classNamed(name: "NSObject").value = 0 -> return 3
+    classNamed(name: "NoSuchClass").value != 0 -> return 4
+    return 0
+}')"
+reject provided-large "'far', which another language provides, takes integers, floats, text and constructs of scalars that C passes in registers so far; this is Big" \
+    'Big { let a: Int;  let b: Int;  let c: Int }
+@extern far { let big: Big }
+@main { far(big: Big(a: 1, b: 2, c: 3));  return 0 }'
+printf '%s\n' 'Rect { let x: Float;  let y: Float;  let width: Float;  let height: Float }' \
+    'Pair { let low: Int<bits: 32>;  let high: Int<bits: 32>;  let more: Int }' 'Scale { let by: Float<bits: 32>;  let and: Float<bits: 32> }' \
+    '@extern area { let at: Int;  let rect: Rect;  let factor: Float;  let pair: Pair;  return Float }' \
+    '@extern grown { let rect: Rect;  let by: Float;  return Rect }' '@extern swapped { let pair: Pair;  return Pair }' \
+    '@extern scaled { let scale: Scale;  return Scale }' \
+    '@main {' '    let r: Rect(x: 1.0, y: 2.0, width: 3.0, height: 4.0)' \
+    '    area(at: 7, rect: r, factor: 0.5, pair: Pair(low: 3, high: -4, more: 5)) != 17.0 -> return 1' \
+    '    let g: grown(rect: r, by: 1.5)' '    g.x != 2.5 | g.y != 3.5 | g.width != 4.5 | g.height != 5.5 -> return 2' \
+    '    let p: swapped(pair: Pair(low: 6, high: -7, more: 8))' '    p.low != -7 | p.high != 6 | p.more != 9 -> return 3' \
+    '    let s: scaled(scale: Scale(by: Float<bits: 32>(1.5), and: Float<bits: 32>(2.0)))' \
+    '    s.by != Float<bits: 32>(3.0) | s.and != Float<bits: 32>(4.0) -> return 4' '    return 42' '}' > "$work_root/shapes.range"
+printf '%s\n' 'typedef struct { double x, y, width, height; } Rect;' 'typedef struct { int low, high; long more; } Pair;' \
+    'typedef struct { float by, and_; } Scale;' \
+    'double area(long at, Rect r, double factor, Pair p) { return r.width * r.height * factor + at + p.low + p.high + p.more; }' \
+    'Rect grown(Rect r, double by) { return (Rect){r.x + by, r.y + by, r.width + by, r.height + by}; }' \
+    'Pair swapped(Pair p) { return (Pair){p.high, p.low, p.more + 1}; }' \
+    'Scale scaled(Scale s) { return (Scale){s.by * 2, s.and_ * 2}; }' > "$work_root/shapes.c"
+for mode in --as-written ""; do
+    "$compiler" $mode --object -o "$work_root/shapes.o" "${core[@]}" "$work_root/shapes.range" > /dev/null 2> "$work_root/log" \
+        || fail "shapes $mode did not compile: $(grep -v 'warning\[' "$work_root/log")"
+    clang "$work_root/shapes.o" "$work_root/shapes.c" -o "$work_root/shaped" 2> "$work_root/link-log" || fail "shapes $mode did not link: $(cat "$work_root/link-log")"
+    actual=0
+    "$work_root/shaped" || actual=$?
+    [[ "$actual" == 42 ]] || fail "constructs and floats across C ($mode) exited $actual, expected 42"
+done
+programs=$((programs + 1))
 # Text goes to C as the address of a copy ended by a zero byte, freed after
 # the call; text C gives is copied up to its zero byte, and none traps.
 HOME=/tmp/home run provided-text 42 "" "$(case_file provided-text '@extern strlen { let text: String;  return Int }

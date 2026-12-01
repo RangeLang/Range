@@ -25,6 +25,7 @@ void rangeMachineFree(RangeMachine *machine)
     free(machine->bytes);
     free(machine->uses);
     free(machine->symbols);
+    free(machine->libraries);
     memset(machine, 0, sizeof(*machine));
 }
 
@@ -59,12 +60,20 @@ void rangeAlign(RangeMachine *machine, size_t alignment)
 
 void rangeCallImport(RangeMachine *machine, const char *symbol)
 {
+    rangeCallImportFrom(machine,symbol,NULL);
+}
+
+void rangeCallImportFrom(RangeMachine *machine, const char *symbol, const char *library)
+{
     size_t index = 0;
     while (index < machine->symbolCount && strcmp(machine->symbols[index],symbol)) ++index;
     if (index == machine->symbolCount) {
+        size_t capacity = machine->symbolCapacity;
         machine->symbols = grow(machine->symbols,&machine->symbolCapacity,machine->symbolCount + 1,sizeof(*machine->symbols));
+        machine->libraries = grow(machine->libraries,&capacity,machine->symbolCount + 1,sizeof(*machine->libraries));
+        machine->libraries[machine->symbolCount] = library;
         machine->symbols[machine->symbolCount++] = symbol;
-    }
+    } else if (library && !machine->libraries[index]) machine->libraries[index] = library;
     machine->uses = grow(machine->uses,&machine->useCapacity,machine->useCount + 1,sizeof(*machine->uses));
     machine->uses[machine->useCount++] = (RangeImportUse){.at=machine->size,.symbol=index};
     rangeEmit(machine,0x90000010u); /* adrp x16, slot page (patched) */
@@ -175,8 +184,39 @@ static void stringCommand(Bytes *out, uint32_t command, const uint32_t *prefix, 
     while (out->size < start + size) put8(out,0);
 }
 
+/* The libraries beyond libSystem the imports name, in first-use order. A
+ * symbol's library ordinal is 1 for libSystem, else 2 + its index here. */
+static size_t libraryIndex(const char *library, const char **found, size_t count)
+{
+    for (size_t i = 0; i < count; ++i) if (!strcmp(found[i],library)) return i;
+    return count;
+}
+
+static const char **libraries(const RangeMachine *machine, size_t *count)
+{
+    const char **found = calloc(machine->symbolCount ? machine->symbolCount : 1,sizeof(*found));
+    if (!found) abort();
+    *count = 0;
+    for (size_t i = 0; i < machine->symbolCount; ++i) {
+        const char *library = machine->libraries ? machine->libraries[i] : NULL;
+        if (library && libraryIndex(library,found,*count) == *count) found[(*count)++] = library;
+    }
+    return found;
+}
+
+static uint32_t libraryOrdinal(const RangeMachine *machine, size_t symbol)
+{
+    const char *library = machine->libraries ? machine->libraries[symbol] : NULL;
+    if (!library) return 1;
+    size_t count = 0;
+    const char **found = libraries(machine,&count);
+    uint32_t ordinal = 2 + (uint32_t)libraryIndex(library,found,count);
+    free(found);
+    return ordinal;
+}
+
 /* Load commands; offsets that depend on the final layout are parameters. */
-static void loadCommands(Bytes *out, uint32_t *count, size_t codeOffset, size_t textSize, size_t textSegment,
+static void loadCommands(Bytes *out, const RangeMachine *machine, uint32_t *count, size_t codeOffset, size_t textSize, size_t textSegment,
                          size_t gotSize, size_t fixupsOffset, size_t fixupsSize, size_t signatureOffset, size_t signatureSize)
 {
     int imports = gotSize != 0;
@@ -197,6 +237,10 @@ static void loadCommands(Bytes *out, uint32_t *count, size_t codeOffset, size_t 
     stringCommand(out,0xE,dylinker,1,"/usr/lib/dyld"); ++*count;
     uint32_t dylib[] = {24,2,0x10000,0x10000};
     stringCommand(out,0xC,dylib,4,"/usr/lib/libSystem.B.dylib"); ++*count;
+    size_t libraryCount = 0;
+    const char **others = libraries(machine,&libraryCount);
+    for (size_t i = 0; i < libraryCount; ++i) { stringCommand(out,0xC,dylib,4,others[i]); ++*count; } /* LC_LOAD_DYLIB */
+    free(others);
     put32(out,0x32); put32(out,24); put32(out,1); put32(out,0x000E0000); put32(out,0x000E0000); put32(out,0); ++*count; /* macOS 14 */
     put32(out,0x80000028); put32(out,24); put64(out,codeOffset); put64(out,0); ++*count; /* LC_MAIN; entry patched by caller */
     put32(out,0x1D); put32(out,16); put32(out,(uint32_t)signatureOffset); put32(out,(uint32_t)signatureSize); ++*count;
@@ -226,7 +270,7 @@ static void chainedFixups(Bytes *out, RangeMachine *machine, int segments)
         put64(out,0); /* segment offset from the image base; written below */
         put32(out,0); put16(out,1); put16(out,0);   /* one page, chain starts at 0 */
     }
-    for (size_t i = 0; i < machine->symbolCount; ++i) put32(out,1u | nameOffsets[i] << 9); /* library ordinal 1: libSystem */
+    for (size_t i = 0; i < machine->symbolCount; ++i) put32(out,libraryOrdinal(machine,i) | nameOffsets[i] << 9); /* ordinal 1: libSystem */
     put(out,names.bytes,names.size);
     pad(out,8);
     free(names.bytes);
@@ -242,7 +286,7 @@ int rangeWriteExecutable(RangeMachine *machine, size_t entry, const char *path, 
     // left for nothing else. Offsets inside the commands do not change size.
     Bytes probe = {0};
     uint32_t count = 0;
-    loadCommands(&probe,&count,0,0,0,gotSize,0,0,0,0);
+    loadCommands(&probe,machine,&count,0,0,0,gotSize,0,0,0,0);
     size_t codeOffset = roundUp(32 + probe.size,16);
     free(probe.bytes);
     size_t textSegment = roundUp(codeOffset + machine->size,Page);
@@ -263,7 +307,7 @@ int rangeWriteExecutable(RangeMachine *machine, size_t entry, const char *path, 
     Bytes image = {0};
     put32(&image,0xFEEDFACF); put32(&image,0x0100000C); put32(&image,0); put32(&image,2);
     Bytes commands = {0};
-    loadCommands(&commands,&count,codeOffset,machine->size,textSegment,gotSize,fixupsOffset,fixups.size,signatureOffset,signatureSize);
+    loadCommands(&commands,machine,&count,codeOffset,machine->size,textSegment,gotSize,fixupsOffset,fixups.size,signatureOffset,signatureSize);
     // LC_MAIN's entry offset is the __text offset of the entry function.
     for (size_t at = 0; at + 24 <= commands.size;) {
         uint32_t command, size;

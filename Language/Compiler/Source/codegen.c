@@ -2058,13 +2058,80 @@ static RangeNode *nativeStartWord(Native *native, RangeNode *call, RangeNode *ta
     return output;
 }
 
-/* A call of a function another language provides, by its name: integers go
- * in x0-x7 and come back in x0, as C passes them, and the result is read at
- * the width its type has. Text goes as C reads it, the address of a copy of
- * its bytes ended by a zero byte, freed after the call; text that comes
- * back, an address C keeps, is copied up to its zero byte into a value of
- * its own. The linker finds the function; a program written without one
- * finds it in libSystem when it starts. */
+/* What an @extern declaration says in its arguments: `symbol`, the name C
+ * knows it by when that differs from the declaration's, as for the several
+ * shapes of objc_msgSend; `library`, the path of the library that provides
+ * it, when that is not libSystem. Each is text written as a literal. */
+static const char *nativeExternText(RangeNode *target, const char *label)
+{
+    RangeNode *attributes = target->c;
+    for (size_t i = 0; attributes && i < attributes->itemCount; ++i) {
+        RangeNode *attribute = attributes->items[i];
+        if (!attribute->name || strcmp(attribute->name,"extern")) continue;
+        for (size_t k = 0; k < attribute->itemCount; ++k) {
+            RangeNode *argument = attribute->items[k];
+            RangeNode *text = argument->a;
+            if (!argument->name || strcmp(argument->name,label) || !text || text->kind != RangeNodeString
+                || text->itemCount != 1 || !(text->items[0]->flags & RangeFlagLiteral)) continue;
+            return text->items[0]->name;
+        }
+    }
+    return NULL;
+}
+
+/* How C passes a value of `type`, by the Arm64 procedure call standard: an
+ * integer in one x register, a float in one v register, a construct of up
+ * to four floats of one width in that many v registers (a homogeneous
+ * floating-point aggregate), and any other construct of up to 16 bytes as
+ * its bytes in one or two x registers. A construct passes when every stored
+ * member is a `let` holding a scalar. */
+typedef struct {
+    int floats, wide, count;
+    size_t offsets[4], sizes[4];
+} NativeCShape;
+
+static int nativeCShape(RangeNode *type, NativeCShape *shape)
+{
+    memset(shape,0,sizeof(*shape));
+    if (!type || type->kind != RangeNodeSpecialization) return 0;
+    if (type->scalarBits) {
+        shape->floats = type->scalarFloat; shape->wide = type->scalarBits == 64; shape->count = 1;
+        shape->sizes[0] = 8;
+        return 1;
+    }
+    if (bytesType(type) || type->variantTag || !type->memberOffsets || !type->memberTypes) return 0;
+    RangeNode *declaration = type->resolvedDeclaration;
+    size_t members = 0;
+    int floats = 1, bits = 0;
+    for (size_t i = 0; i < declaration->itemCount; ++i) {
+        if (type->memberOffsets[i] == SIZE_MAX) continue;
+        RangeNode *item = declaration->items[i], *member = type->memberTypes[i];
+        if (item->kind != RangeNodeLet || (item->flags & RangeFlagMany) || !member || !member->scalarBits) return 0;
+        if (!member->scalarFloat || (bits && bits != member->scalarBits)) floats = 0;
+        bits = member->scalarBits;
+        if (members < 4) { shape->offsets[members] = type->memberOffsets[i]; shape->sizes[members] = member->size; }
+        members += 1;
+    }
+    if (!members) return 0;
+    if (floats && members <= 4) {
+        shape->floats = 1; shape->wide = bits == 64; shape->count = (int)members;
+        return 1;
+    }
+    if (type->size > 16) return 0;
+    shape->count = type->size > 8 ? 2 : 1;
+    shape->offsets[0] = 0; shape->offsets[1] = 8; shape->sizes[0] = shape->sizes[1] = 8;
+    return 1;
+}
+
+/* A call of a function another language provides, by its name or the
+ * symbol its @extern names, as C calls it: integers in x0-x7, floats in
+ * v0-v7, and a construct of scalars as nativeCShape lays it out; the result
+ * comes back the same way, an integer read at the width its type has. Text
+ * goes as C reads it, the address of a copy of its bytes ended by a zero
+ * byte, freed after the call; text that comes back, an address C keeps, is
+ * copied up to its zero byte into a value of its own. The linker finds the
+ * function; a program written without one finds it when it starts, in
+ * libSystem or the library the @extern names. */
 static RangeNode *nativeExternCall(Native *native, RangeNode *call, RangeNode *target)
 {
     RangeNode *key = native->key;
@@ -2074,9 +2141,13 @@ static RangeNode *nativeExternCall(Native *native, RangeNode *call, RangeNode *t
     }
     int32_t copies[8];
     size_t copied = 0;
+    RangeNode *types[8];
+    int integers = 0, floats = 0;
     for (size_t i = 0; i < call->itemCount; ++i) {
         RangeNode *type = nativeExpression(native,call->items[i]->a);
         if (!type) return NULL;
+        types[i] = type;
+        NativeCShape shape;
         if (bytesType(type)) {
             // x0 holds the text's address: its bytes and a zero byte, in a block of their own.
             nativeEmit(native,armPush(0));            /* the text: [sp] */
@@ -2095,30 +2166,73 @@ static RangeNode *nativeExternCall(Native *native, RangeNode *call, RangeNode *t
             nativeEmit(native,armStoreSized(1,9,3,0));
             copies[copied] = nativeReserve(native,8,8);
             nativeStore(native,0,copies[copied++]);
-        } else if (!type->scalarBits || type->scalarFloat) {
+            integers += 1;
+        } else if (!nativeCShape(type,&shape)) {
             char name[160]; describeType(name,sizeof(name),type);
-            nativeMissing(native,call->items[i],"'%s', which another language provides, takes integers and text so far; this is %s",target->name,name);
+            nativeMissing(native,call->items[i],"'%s', which another language provides, takes integers, floats, text and "
+                          "constructs of scalars that C passes in registers so far; this is %s",target->name,name);
             return NULL;
-        }
+        } else if (shape.floats) floats += shape.count;
+        else integers += shape.count;
         nativeEmit(native,armPush(0));
     }
-    for (size_t i = call->itemCount; i-- > 0;) nativeEmit(native,armPop((int)i));
-    size_t length = strlen(target->name);
+    if (integers > 8 || floats > 8) {
+        nativeMissing(native,call,"a call of '%s' needs more than 8 integer or 8 float registers; C would pass the rest on the stack, "
+                      "which is not implemented",target->name);
+        return NULL;
+    }
+    // Each value pushed is at [sp + 16 * (later values)]; each goes to the next registers of its kind.
+    int x = 0, v = 0;
+    for (size_t i = 0; i < call->itemCount; ++i) {
+        uint32_t at = 16 * (uint32_t)(call->itemCount - 1 - i);
+        NativeCShape shape;
+        if (bytesType(types[i]) || (nativeCShape(types[i],&shape) && types[i]->scalarBits && !shape.floats)) {
+            nativeEmit(native,armLdr(x++,31,at));
+        } else if (types[i]->scalarBits) {
+            nativeEmit(native,armLdr(9,31,at));
+            nativeEmit(native,armFmovToFloat(shape.wide,v++,9));
+        } else {
+            nativeEmit(native,armLdr(9,31,at));       /* the construct's address */
+            for (int k = 0; k < shape.count; ++k) {
+                if (!shape.floats) { nativeEmit(native,armLdr(x++,9,(uint32_t)shape.offsets[k])); continue; }
+                nativeEmit(native,armLoadSized(shape.sizes[k],0,10,9,(uint32_t)shape.offsets[k]));
+                nativeEmit(native,armFmovToFloat(shape.wide,v++,10));
+            }
+        }
+    }
+    if (call->itemCount) nativeEmit(native,armAddImm(31,31,16 * (uint32_t)call->itemCount));
+    const char *name = nativeExternText(target,"symbol");
+    if (!name) name = target->name;
+    size_t length = strlen(name);
     char *symbol = rangeArenaAllocate(native->report->arena,length + 2);
     symbol[0] = '_';
-    memcpy(symbol + 1,target->name,length + 1);
-    rangeCallImport(&native->machine,symbol);
+    memcpy(symbol + 1,name,length + 1);
+    rangeCallImportFrom(&native->machine,symbol,nativeExternText(target,"library"));
     native->resultTemp = -1;
     RangeNode *output = found(key,target)->type;
     int kind = output ? nativeKind(native,output,call) : NativeNone;
     int32_t value = 0;
+    NativeCShape shape = {0};
     if (kind != NativeNone && bytesType(output)) {
         nativeTrap(native,armCbz(0,0),call,"'%s' gave no text",target->name);
         value = nativeTextFromC(native,call,output);
-    } else if (kind != NativeNone && (!output->scalarBits || output->scalarFloat)) {
+    } else if (kind != NativeNone && !nativeCShape(output,&shape)) {
         char name[160]; describeType(name,sizeof(name),output);
-        nativeMissing(native,call,"'%s', which another language provides, gives an integer or text so far; this is %s",target->name,name);
+        nativeMissing(native,call,"'%s', which another language provides, gives an integer, a float, text or a construct of "
+                      "scalars that C returns in registers so far; this is %s",target->name,name);
         return NULL;
+    } else if (kind == NativeScalar && shape.floats) {
+        nativeEmit(native,armFmovFromFloat(shape.wide,0,0));
+    } else if (kind == NativeAggregate) {
+        // The registers C gave back are the construct's members, stored into a value of its own.
+        value = nativeReserve(native,output->size ? (output->size + 7) / 8 * 8 : 8,output->alignment);
+        nativeFrameAddress(native,9,value);
+        for (int k = 0; k < shape.count; ++k) {
+            if (!shape.floats) { nativeEmit(native,armStr(k,9,(uint32_t)shape.offsets[k])); continue; }
+            nativeEmit(native,armFmovFromFloat(shape.wide,10,k));
+            nativeEmit(native,armStoreSized(shape.sizes[k],10,9,(uint32_t)shape.offsets[k]));
+        }
+        nativeTrackTemp(native,value,output);
     }
     // The copies C read are freed once what it gave is taken: it may have given one back.
     if (copied) {
@@ -2128,7 +2242,7 @@ static RangeNode *nativeExternCall(Native *native, RangeNode *call, RangeNode *t
     }
     if (value) { nativeFrameAddress(native,0,value); return output; }
     if (kind == NativeNone) return output;
-    if (output->size < 8) {
+    if (output->size < 8 && !shape.floats) {
         // C leaves the bits above a narrower result unset: read it at its width.
         int32_t slot = nativeReserve(native,8,8);
         nativeStore(native,0,slot);
