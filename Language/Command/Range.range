@@ -1,0 +1,67 @@
+// Command Range: the `range` command.
+//
+//     range build <file-or-folder> [-o program]
+//     range run <file-or-folder> [words for the program...]
+//
+// It compiles a file, or a folder and everything in it, together with the
+// language's own sources, whose folder was fixed when `range` was built.
+// `build` writes the program in the current folder, named after the file or
+// folder (Window.range or Window/ makes Window), or where -o says. `run`
+// builds it into the temporary folder and becomes it: the program gets the
+// words after the source, and its exit status is the command's.
+//
+// The compiler is C, linked into this program: `compile` is the one function
+// it gives Range. `execute` is the one piece of C written for the command.
+
+@extern
+compile { let source: String;  let output: String;  return Int<bits: 32> }
+
+@extern
+execute { let program: String;  let from: Int;  return Int<bits: 32> }
+
+// From libSystem: the last part of a path, the first piece of text before
+// a separator, and a variable of the environment the command started in.
+// Range has no way to cut text yet, so the name of a program is found by C's
+// basename and strtok.
+@extern
+basename { let path: String;  return String }
+
+@extern
+strtok { let text: String;  let separators: String;  return String }
+
+@extern
+getenv { let name: String;  return String }
+
+// The name a program built from `path` gets: its file or folder name,
+// without ".range".
+programName {
+    let path: String
+    return strtok(text: basename(path: path), separators: ".")
+}
+
+usage {
+    print(message: "usage: range build <file-or-folder> [-o program]")
+    print(message: "       range run <file-or-folder> [words for the program...]")
+}
+
+@main {
+    let arguments: Array<String>
+    arguments.count < 3 -> { usage();  return 64 }
+    let command: argument(at: 1)
+    let source: argument(at: 2)
+    command = "build" -> {
+        arguments.count = 3 -> return Int(compile(source: source, output: programName(path: source)))
+        arguments.count = 5 & argument(at: 3) = "-o" -> return Int(compile(source: source, output: argument(at: 4)))
+        usage()
+        return 64
+    }
+    command = "run" -> {
+        // TMPDIR is the user's own temporary folder, and ends with a slash.
+        let program: "\(getenv(name: "TMPDIR"))range-\(programName(path: source))"
+        let status: compile(source: source, output: program)
+        status != 0 -> return Int(status)
+        return Int(execute(program: program, from: 3))
+    }
+    usage()
+    return 64
+}

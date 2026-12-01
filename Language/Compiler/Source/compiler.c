@@ -98,11 +98,13 @@ static char *readFile(const char *path, size_t *size)
     return buffer;
 }
 
-int main(int argc, char **argv)
+/* The compiler as a command: its options, then the files and folders it
+ * compiles. */
+static int compiler(int argc, char **argv)
 {
     RangeArena arena;
     rangeArenaInit(&arena);
-    int treeMode = 0, asWritten = 0, checking = 0, tracing = 0, object = 0;
+    int treeMode = 0, asWritten = 0, checking = 0, tracing = 0, object = 0, quiet = 0;
     const char *literalMacro = NULL, *literalInput = NULL;
     int first = 1;
     int option = first;
@@ -115,11 +117,12 @@ int main(int argc, char **argv)
         else if (strcmp(argv[first],"--check-derived") == 0) checking = 1;
         else if (strcmp(argv[first],"--trace-derived") == 0) tracing = 1;
         else if (strcmp(argv[first],"--object") == 0) object = 1;
+        else if (strcmp(argv[first],"--quiet") == 0) quiet = 1;
         else break;
     }
     const char *output = "a.out";
     if (!treeMode && !literalMacro && argc > first + 1 && strcmp(argv[first],"-o") == 0) { output = argv[first + 1]; first += 2; }
-    if (first >= argc) { fprintf(stderr, "usage: compiler [--as-written] [--check-derived] [--trace-derived] [--object] [-o output | --tree | --match-literal macro text] files-or-directories...\n"); return 64; }
+    if (first >= argc) { fprintf(stderr, "usage: compiler [--as-written] [--check-derived] [--trace-derived] [--object] [--quiet] [-o output | --tree | --match-literal macro text] files-or-directories...\n"); return 64; }
     Sources sources = {0};
     RangeNode **units = NULL;
     int status = 66;
@@ -154,7 +157,7 @@ int main(int argc, char **argv)
         if (treeMode) { rangeGraphWriteTree(stdout, unit, 0); continue; }
     }
     if (!treeMode && !literalMacro) {
-        SourceReport report = {.arena=&arena,.units=units,.count=unitCount};
+        SourceReport report = {.arena=&arena,.units=units,.count=unitCount,.quiet=quiet};
         char error[512];
         int resolved = unitCount && resolveGraphApplications(&arena,units,unitCount,error,sizeof(error));
         if (unitCount && !resolved) sourceDiagnostic(&report,NULL,0,"resolution","%s",error);
@@ -169,8 +172,12 @@ int main(int argc, char **argv)
         if (typer) diagnoseWritten(typer);
         writeSourceDiagnostics(&report,stderr);
         if (report.errors || failures) {
-            fprintf(stderr,"compilation failed: %zu errors, %zu C implementation warnings\n",report.errors+(size_t)failures,report.warnings);
+            if (quiet) fprintf(stderr,"compilation failed: %zu errors\n",report.errors+(size_t)failures);
+            else fprintf(stderr,"compilation failed: %zu errors, %zu C implementation warnings\n",report.errors+(size_t)failures,report.warnings);
             status = 65;
+        } else if (quiet) {
+            if (!written) fprintf(stderr,"checked %zu sources; no block applies @main, so no program was written\n",unitCount);
+            status = written ? 0 : 66;
         } else {
             if (written) fprintf(stderr,"wrote %s; %zu C implementation warnings\n",output,report.warnings);
             else fprintf(stderr,"checked %zu sources; no block applies @main, so no executable was written; %zu C implementation warnings\n",unitCount,report.warnings);
@@ -191,3 +198,32 @@ cleanup:
     rangeArenaDestroy(&arena);
     return status;
 }
+
+#ifndef RANGE_COMMAND
+int main(int argc, char **argv)
+{
+    return compiler(argc,argv);
+}
+#else
+#ifndef RANGE_LANGUAGE_DIR
+#error "build-range fixes RANGE_LANGUAGE_DIR: the folder holding the language's sources"
+#endif
+/* For Command Range, the `range` command: its Range code calls this to
+ * compile `source`, a file or a folder, with the language's own sources into
+ * the program `output`. The language's folder was fixed when `range` was
+ * built. Errors and warnings in the program go to standard error; the
+ * compiler's notes on its own C are left out. The status is the compiler's:
+ * 0 when the program was written. */
+int compile(const char *source, const char *output)
+{
+    static const char *const parts[] = {"Functions","Grammar","Macros","Types"};
+    char folders[4][4096];
+    char *argv[9] = {"range","--quiet","-o",(char *)output};
+    for (int i = 0; i < 4; ++i) {
+        snprintf(folders[i],sizeof(folders[i]),"%s/%s",RANGE_LANGUAGE_DIR,parts[i]);
+        argv[4 + i] = folders[i];
+    }
+    argv[8] = (char *)source;
+    return compiler(9,argv);
+}
+#endif

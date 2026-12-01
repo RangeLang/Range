@@ -1320,6 +1320,7 @@ void diagnoseSourceNode(SourceReport *report, SourceScope *scope, RangeNode *nod
 void writeSourceDiagnostics(SourceReport *report, FILE *output)
 {
     for (SourceDiagnostic *d = report->first; d; d = d->next) {
+        if (report->quiet && d->warning && !strcmp(d->category,"C-implementation")) continue;
         if (d->at) fprintf(output,"%s:%d:%d: ",d->at->path,d->at->line,d->at->column);
         else fputs("compiler: ",output);
         fprintf(output,"%s[%s]: %s",d->warning == 2 ? "note" : d->warning ? "warning" : "error",d->category,d->message);

@@ -45,6 +45,7 @@ typedef struct SourceReport {
     size_t count;
     SourceDiagnostic *first, *last;
     size_t errors, warnings;
+    int quiet; /* leave out the compiler's notes on its own C implementation */
 } SourceReport;
 
 typedef struct SourceScope {
