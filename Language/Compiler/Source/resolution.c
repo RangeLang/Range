@@ -271,6 +271,16 @@ int roleMacro(RangeNode *node)
     return macroBuiltin(node,"iteration") || macroBuiltin(node,"insertion");
 }
 
+/* The GPU's macros mark functions, parameters and members for the C pass
+ * that writes GPU code in the Metal Shading Language (gpu.c); applying one
+ * has no compile-time effect beyond computing its arguments. */
+int gpuMacro(RangeNode *node)
+{
+    static const char *const names[] = {"gpu","vertex","fragment","vertexIndex","instanceIndex","buffer","position","flat","metal",NULL};
+    for (size_t i = 0; names[i]; ++i) if (macroBuiltin(node,names[i])) return 1;
+    return 0;
+}
+
 static void registerLiteralRules(Resolver *vm)
 {
     RangeNode *builtin = NULL;
@@ -1235,6 +1245,9 @@ void diagnoseSourceNode(SourceReport *report, SourceScope *scope, RangeNode *nod
                              "and a call of the parameter in a condition narrows its argument to that type");
         else if (macroBuiltin(node,"main"))
             sourceDiagnostic(report,node,1,"C-implementation","the block applying @main is the program's entry: C runs it at start and exits with the Int it returns, 0 when it returns nothing");
+        else if (gpuMacro(node))
+            sourceDiagnostic(report,node,1,"C-implementation","@%s is read by C's pass that checks GPU code and writes it in the "
+                             "Metal Shading Language",node->name);
         else if (macroBuiltin(node,"interval"))
             sourceDiagnostic(report,node,1,"C-implementation","'a..<b' resolves to the construct applying @interval, constructed with lower: a, upper: b, in C");
         else if (node->kind == RangeNodeMacro && node->c && !macroBuiltin(node,"literal"))
@@ -1510,6 +1523,12 @@ void diagnoseBuiltinFunctions(SourceReport *report, RangeNode *owner)
         else if (builtinFunction(item,"argumentCount") || builtinFunction(item,"argument"))
             sourceDiagnostic(report,item,1,"C-implementation","builtin function '%s' reads what the program was started with "
                              "from libSystem in C; it has no value at macro time",item->name);
+        else if (builtinFunction(item,"metalSource"))
+            sourceDiagnostic(report,item,1,"C-implementation","builtin function 'metalSource' is the Metal Shading Language text C writes "
+                             "for the program's GPU code, held in the executable");
+        else if (appliesBuiltin(item,"metal"))
+            sourceDiagnostic(report,item,1,"C-implementation","builtin function '%s' is Metal's own: it has a value only in GPU code, "
+                             "and C refuses a call of it elsewhere",item->name);
         else if (same(item->name,"="))
             sourceDiagnostic(report,item,1,"C-implementation","builtin function '=' is C's structural comparison: every stored member, or the tag then the payload; it is emitted only for the types a program compares");
         else if (bytes && same(item->name,"byte"))

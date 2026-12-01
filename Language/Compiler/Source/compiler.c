@@ -167,6 +167,8 @@ static int compiler(int argc, char **argv)
         diagnoseDuplicates(&report);
         for (size_t u = 0; u < unitCount; ++u) diagnoseBuiltinFunctions(&report,units[u]);
         if (typer) typeCheck(typer);
+        // GPU code is checked and written in Metal's language once every type is known.
+        if (typer && !report.errors) gpuSource(typer);
         // Native code is generated from a complete, well-typed graph only.
         int written = typer && !report.errors && emitNative(&report,typer,output,asWritten,checking,tracing,object);
         if (typer) diagnoseWritten(typer);
@@ -216,14 +218,14 @@ int main(int argc, char **argv)
  * 0 when the program was written. */
 int compile(const char *source, const char *output)
 {
-    static const char *const parts[] = {"Functions","Grammar","Macros","Types"};
-    char folders[4][4096];
-    char *argv[9] = {"range","--quiet","-o",(char *)output};
-    for (int i = 0; i < 4; ++i) {
+    static const char *const parts[] = {"Functions","Gpu","Grammar","Macros","Types"};
+    char folders[5][4096];
+    char *argv[10] = {"range","--quiet","-o",(char *)output};
+    for (int i = 0; i < 5; ++i) {
         snprintf(folders[i],sizeof(folders[i]),"%s/%s",RANGE_LANGUAGE_DIR,parts[i]);
         argv[4 + i] = folders[i];
     }
-    argv[8] = (char *)source;
-    return compiler(9,argv);
+    argv[9] = (char *)source;
+    return compiler(10,argv);
 }
 #endif

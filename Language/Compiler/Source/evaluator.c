@@ -774,6 +774,13 @@ static int evalBuiltin(Eval *eval, RangeNode *function, RangeValue *self, RangeV
         return evalEffect(eval,function,arguments[0],at);
     // What the program is started with is known only when it runs.
     if (builtinFunction(function,"argumentCount") || builtinFunction(function,"argument")) return EvalUnknown;
+    // The GPU code's text is written once typing ends; Metal's own functions run only on the GPU.
+    if (builtinFunction(function,"metalSource")) {
+        if (!eval->typer->metal) return eval->outside ? EvalUnknown : evalFail(eval,at,"the program's GPU code is written once it is typed, after macro time");
+        *out = (RangeValue){.kind=ValueText,.type=found(NULL,function)->type,.text=eval->typer->metal,.length=eval->typer->metalLength};
+        return EvalNormal;
+    }
+    if (appliesBuiltin(function,"metal")) return evalFail(eval,at,"'%s' has a value only in GPU code",function->name);
     if (self && self->kind == ValueText && same(function->name,"byte") && function->itemCount == 1) {
         if (arguments[0].integer < 0 || (size_t)arguments[0].integer >= self->length) return evalTrap(eval,at,"byte index is outside the bytes");
         *out = (RangeValue){.kind=ValueScalar,.type=function->type,.integer=(unsigned char)self->text[arguments[0].integer]};

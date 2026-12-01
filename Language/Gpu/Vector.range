@@ -1,0 +1,67 @@
+// Two 32-bit floats: a point, a size, or a direction in the plane. On the
+// GPU it is Metal's float2, so its members and operators are float2's.
+// Operators act member by member, on the CPU as on the GPU.
+
+@metal(name: "float2")
+Vector2 {
+    let x: Float<bits: 32>
+    let y: Float<bits: 32>
+
+    + { let other: Vector2;  return Vector2(x: x + other.x, y: y + other.y) }
+    - { let other: Vector2;  return Vector2(x: x - other.x, y: y - other.y) }
+    * { let other: Vector2;  return Vector2(x: x * other.x, y: y * other.y) }
+    / { let other: Vector2;  return Vector2(x: x / other.x, y: y / other.y) }
+    - { return Vector2(x: -x, y: -y) }
+
+    // Each member times `by`.
+    @gpu
+    scaled { let by: Float<bits: 32>;  return Vector2(x: x * by, y: y * by) }
+
+    // The distance from zero.
+    @metal(name: "length")
+    length { return squareRoot(of: x * x + y * y) }
+
+    // Each member's distance from zero.
+    @metal(name: "abs")
+    absolute { return Vector2(x: { x < 0.0 -> -x;  x }, y: { y < 0.0 -> -y;  y }) }
+
+    // Member by member, the larger of this and `than`.
+    @metal(name: "max")
+    larger { let than: Vector2;  return Vector2(x: { than.x > x -> than.x;  x }, y: { than.y > y -> than.y;  y }) }
+
+    // Member by member, the smaller of this and `than`.
+    @metal(name: "min")
+    smaller { let than: Vector2;  return Vector2(x: { than.x < x -> than.x;  x }, y: { than.y < y -> than.y;  y }) }
+}
+
+// Four 32-bit floats: a point in clip space, a color, or four of a kind,
+// such as a rectangle's corner radii. On the GPU it is Metal's float4.
+@metal(name: "float4")
+Vector4 {
+    let x: Float<bits: 32>
+    let y: Float<bits: 32>
+    let z: Float<bits: 32>
+    let w: Float<bits: 32>
+
+    + { let other: Vector4;  return Vector4(x: x + other.x, y: y + other.y, z: z + other.z, w: w + other.w) }
+    - { let other: Vector4;  return Vector4(x: x - other.x, y: y - other.y, z: z - other.z, w: w - other.w) }
+    * { let other: Vector4;  return Vector4(x: x * other.x, y: y * other.y, z: z * other.z, w: w * other.w) }
+    / { let other: Vector4;  return Vector4(x: x / other.x, y: y / other.y, z: z / other.z, w: w / other.w) }
+    - { return Vector4(x: -x, y: -y, z: -z, w: -w) }
+
+    // The first two members, and the last two.
+    derived xy: Vector2(x: x, y: y)
+    derived zw: Vector2(x: z, y: w)
+
+    // Each member times `by`.
+    @gpu
+    scaled { let by: Float<bits: 32>;  return Vector4(x: x * by, y: y * by, z: z * by, w: w * by) }
+
+    // Member by member, the larger of this and `than`.
+    @metal(name: "max")
+    larger { let than: Vector4;  return Vector4(x: { than.x > x -> than.x;  x }, y: { than.y > y -> than.y;  y }, z: { than.z > z -> than.z;  z }, w: { than.w > w -> than.w;  w }) }
+
+    // Member by member, the smaller of this and `than`.
+    @metal(name: "min")
+    smaller { let than: Vector4;  return Vector4(x: { than.x < x -> than.x;  x }, y: { than.y < y -> than.y;  y }, z: { than.z < z -> than.z;  z }, w: { than.w < w -> than.w;  w }) }
+}

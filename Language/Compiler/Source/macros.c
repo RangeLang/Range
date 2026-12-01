@@ -46,6 +46,12 @@ RangeNode *runMacroApplication(Resolver *vm, RangeNode *attribute)
     if (macroBuiltin(app->declaration,"many") || macroBuiltin(app->declaration,"optional")
         || macroBuiltin(app->declaration,"interval") || macroBuiltin(app->declaration,"main")
         || roleMacro(app->declaration)) return emitted;
+    // The GPU's macros are read by the pass that writes GPU code; applying
+    // one computes its arguments, such as @buffer's index.
+    if (gpuMacro(app->declaration)) {
+        (void)evalApplication(vm,app,0);
+        return emitted;
+    }
     // @narrows fills a generic at each call, which typing does; applying it
     // computes its argument and checks where it is written.
     if (macroBuiltin(app->declaration,"narrows")) {

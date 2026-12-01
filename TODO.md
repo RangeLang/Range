@@ -1205,6 +1205,39 @@ of a generic declaration would differ between its own run and its law runs.
   and correct only while `capacity` is the slot count, which `append` keeps
   and a direct `xs.capacity: 3` can break. No primitive empties one slot.
 
+### GPU code
+C writes @gpu, @vertex and @fragment functions in the Metal Shading
+Language (gpu.c); the program reads the text with `metalSource()`.
+- Writing it is a C pass, not a Range macro: `Expression` has no fields,
+  so a macro cannot read a function body. Moving it to Range waits on
+  expression kinds in the grammar.
+- Metal compiles the text only when the program runs, so a mistake C did
+  not catch surfaces there. Not checked by C: names, which are Range's as
+  written, so a local that is a Metal keyword or that hides a Metal
+  function such as `length` breaks the text; that the members and derived
+  members of a type applying @metal (`xy`) exist in Metal.
+- Float literals are written as spelled, without `f`; Metal has no double,
+  but whether it rounds such a literal to float exactly as Range does is
+  unverified.
+- Not in GPU code yet: loops, derived locals, enums other than Bool, case
+  tests, generics, optionals, struct members with defaults left out.
+- `Int` (64-bit) is allowed, written `long`, only because `read(at:)` takes
+  an Int; a buffer position type, or Int<bits: 32> positions, would remove it.
+- A buffer's construct elements hold 32-bit scalars only: Metal aligns
+  float2 to 8 bytes and float4 to 16, Range to 4. Range would need an
+  alignment it can declare.
+- No overloading by parameter type, so vector math is methods
+  (`v.larger(than:)`, `v.scaled(by:)` for a vector times a number).
+- Scalar functions in Language/Gpu take Float<bits: 32> only. When
+  `@space Math` lands they belong there, generic, with @metal on each.
+- Language/Gpu is one of the folders `range` compiles every program with,
+  so its top-level names (absolute, smaller, larger, clamp, saturate, sine,
+  cosine, squareRoot, pixelChange, metalSource) are taken in every program.
+- `metalSource` is a @builtin function: nothing yet gives a declaration a
+  member filled at compile time.
+- The pipeline names its stages by text (`"quadVertex"`); a reference to the
+  function would let C check it.
+
 ### Tooling and site
 - The Website's Range samples are still written in the earlier
   `#environment` dialect: `#environment.target.Declaration`, `if`,

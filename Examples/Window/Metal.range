@@ -1,0 +1,48 @@
+// What drawing needs from the GPU, declared in Range. Metal is Objective-C
+// like AppKit: its objects answer messages sent through objc_msgSend. Only
+// the device comes from a plain C function.
+
+@extern(library: "/System/Library/Frameworks/Metal.framework/Metal")
+MTLCreateSystemDefaultDevice { return Address }
+
+// A width and a height, as Core Graphics holds a CGSize: two doubles, passed
+// in two float registers.
+Size {
+    let width: Float
+    let height: Float
+}
+
+// The shapes of objc_msgSend that drawing sends, beyond the window's.
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+askFloat { let to: Address;  let message: Address;  return Float }
+
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+askRect { let to: Address;  let message: Address;  return Rect }
+
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+sendFloat { let to: Address;  let message: Address;  let value: Float;  return Address }
+
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+sendSize { let to: Address;  let message: Address;  let size: Size;  return Address }
+
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+sendTwo { let to: Address;  let message: Address;  let first: Address;  let second: Address;  return Address }
+
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+sendThree { let to: Address;  let message: Address;  let first: Address;  let second: Address;  let third: Address;  return Address }
+
+// setVertexBytes:length:atIndex: with the quads, and with the viewport. Metal
+// copies the bytes while the call runs.
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+sendQuads { let to: Address;  let message: Address;  let quads: Array<Quad>;  let length: Int;  let index: Int;  return Address }
+
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+sendVectors { let to: Address;  let message: Address;  let vectors: Array<Vector2>;  let length: Int;  let index: Int;  return Address }
+
+// drawPrimitives:vertexStart:vertexCount:instanceCount:
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+sendDraw { let to: Address;  let message: Address;  let primitive: Int;  let start: Int;  let vertices: Int;  let instances: Int;  return Address }
+
+// The message with this name, and an object's answer to it.
+selector { let name: String;  return sel_registerName(name: name) }
+tell { let to: Address;  let message: String;  return send(to: to, message: selector(name: message)) }
