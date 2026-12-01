@@ -853,10 +853,29 @@ Gaps:
   itself, `struct { const char *bytes; long count; void *block; }`. Text C
   gives as no address traps, where an optional would say so: `return
   String?` is not read. A byte of zero inside a text ends it for C.
-- A float is held in an integer register here and passed in a float
-  register by C; an array and a construct have no rule for how C sees
-  them. A result narrower than 64 bits is read at its width; a parameter
-  narrower than 64 bits that C passes is not.
+- Built 2026-12-01: a call of a provided function passes values as the
+  Arm64 standard says: integers in x0-x7, floats in v0-v7, and a construct
+  whose stored members are all `let`s holding scalars as C passes that
+  struct. Up to four floats of one width go in that many float registers
+  (`Rect { let x: Float … }` is a CGRect), anything else up to 16 bytes as
+  its bytes in one or two x registers. A result comes back the same way.
+  Still refused: a construct over 16 bytes that is not four floats (C
+  passes it by address), an array, an enum, more than 8 registers of a
+  kind (C puts the rest on the stack), and a variadic function, which
+  Apple's C passes on the stack. A Range function C calls still takes
+  floats and constructs as it did. A result narrower than 64 bits is read
+  at its width; a parameter narrower than 64 bits that C passes is not.
+- `Address` (Language/Types) is a place the system handed out: one
+  `let value: Int<bits: 64, signed: false>`, passed as a pointer is.
+  `Address(value: 0)` is NULL. Range never reads through one; whether it
+  ever should, and whether it stays a construct or becomes a scalar of its
+  own, is open.
+- `@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")`:
+  `symbol` is the name C knows when it differs from the declaration's, so
+  one C function can be declared in several shapes; `library` is loaded
+  when a program starts, a load command beside libSystem's. With
+  `--object` the library is the linker's to find (`-l`, `-framework`).
+  Both are read as literals by C from the application.
 - Every top-level function is named, the language's own among them
   (`integerValueFits`); a name C also defines clashes at link time. A name
   two functions share, a method and a generic function are not named.
@@ -875,7 +894,37 @@ slot is. Typing records the call `arguments()` beside it as its value.
 - C finds `arguments` by name to fill the slot.
 - The slot is told from a local without a value only by standing at the
   top of the entry block; a block applying another macro has none.
-Next: `range build` and `range run`, finding the language sources untold.
+Built 2026-12-01: `range build <file-or-folder> [-o program]` and `range
+run <file-or-folder> [words…]`. Language/Command/Range.range is the
+command; `Language/Compiler/Tools/build-range <output>` compiles it with
+`--object` and links it with the compiler's C, where `compile(source,
+output)` replaces the compiler's `main` and the language's folder is the
+one the repository was in when `range` was built. `build` names the program
+after the file or folder, in the current folder. `run` builds into
+`$TMPDIR` and becomes the program with `execute(program, from)`, C written
+for the command, which passes on the words after the source. Through
+`range` the compiler leaves out its notes on its own C (`--quiet`).
+Gaps:
+- Range cannot cut text, so the program's name comes from C's `basename`
+  and `strtok`: `my.app.range` is named `my`.
+- `run` needs `TMPDIR`, which macOS always sets: with none `getenv` gives
+  no text and the command traps.
+- `execute` exists because a list of words cannot cross to C yet; with
+  arrays crossing, `execv` is declared in Range and it goes.
+- Moving the repository leaves `range` looking in the old folder.
+A window (Examples/Window, `range run Examples/Window`), 2026-12-01: Range
+opens an AppKit window and fills a rectangle in it, through the
+Objective-C runtime, with no C of its own, and drives the event loop
+itself, by polling. What it shows:
+- Each message's shape is declared by hand, one `objc_msgSend` per shape.
+  A macro could write them from a description of the class.
+- AppKit is loaded by calling `dlopen`, since nothing the program calls
+  lives in it.
+- The rectangle is a layer's background color. Drawing anything else needs
+  Core Graphics calls with a context, or a pixel buffer handed over, which
+  needs an array's bytes to cross.
+- There is no menu, so Command-Q does nothing; closing the window ends the
+  program.
 Open, George to decide: a reference without `@extern` or `@builtin`, told
 by its `return` naming a type (`getpid { return Int }`); one that gives
 nothing would write `return Void`, since slots alone are a type.

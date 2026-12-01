@@ -1,0 +1,71 @@
+// What the window needs from the system, declared in Range. AppKit is
+// Objective-C: a class is found by its name, a message by its selector, and
+// every message goes through objc_msgSend, which C calls with the shape that
+// message has. C knows one function; Range declares one shape per use, each
+// naming the symbol and the library it lives in.
+
+// A rectangle as AppKit and Core Graphics hold it: four doubles, which C
+// passes in four float registers.
+Rect {
+    let x: Float
+    let y: Float
+    let width: Float
+    let height: Float
+}
+
+// Loads a library, as the dynamic loader does at start: AppKit's classes
+// exist once it is loaded. Mode 2 resolves every symbol now.
+@extern
+dlopen { let path: String;  let mode: Int<bits: 32>;  return Address }
+
+@extern(library: "/usr/lib/libobjc.A.dylib")
+objc_getClass { let name: String;  return Address }
+
+@extern(library: "/usr/lib/libobjc.A.dylib")
+sel_registerName { let name: String;  return Address }
+
+// Objects AppKit gives back for a while are released when the pool they were
+// made in is.
+@extern(library: "/usr/lib/libobjc.A.dylib")
+objc_autoreleasePoolPush { return Address }
+
+@extern(library: "/usr/lib/libobjc.A.dylib")
+objc_autoreleasePoolPop { let pool: Address }
+
+// The shapes of objc_msgSend the window sends.
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+send { let to: Address;  let message: Address;  return Address }
+
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+sendAddress { let to: Address;  let message: Address;  let value: Address;  return Address }
+
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+sendInteger { let to: Address;  let message: Address;  let value: Int;  return Address }
+
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+sendText { let to: Address;  let message: Address;  let text: String;  return Address }
+
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+sendRect { let to: Address;  let message: Address;  let rect: Rect;  return Address }
+
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+sendColor { let to: Address;  let message: Address;  let red: Float;  let green: Float;  let blue: Float;  let alpha: Float;  return Address }
+
+// A BOOL comes back in the low byte.
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+ask { let to: Address;  let message: Address;  return Int<bits: 8, signed: false> }
+
+// initWithContentRect:styleMask:backing:defer:
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+sendWindow { let to: Address;  let message: Address;  let rect: Rect;  let style: Int;  let backing: Int;  let defer: Int;  return Address }
+
+// nextEventMatchingMask:untilDate:inMode:dequeue:
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+sendNextEvent { let to: Address;  let message: Address;  let mask: Int;  let until: Address;  let mode: Address;  let dequeue: Int;  return Address }
+
+// The class with this name, and a new, uninitialized object of it.
+classNamed { let name: String;  return objc_getClass(name: name) }
+allocate { let name: String;  return send(to: classNamed(name: name), message: sel_registerName(name: "alloc")) }
+
+// Text as an NSString.
+text { let value: String;  return sendText(to: classNamed(name: "NSString"), message: sel_registerName(name: "stringWithUTF8String:"), text: value) }

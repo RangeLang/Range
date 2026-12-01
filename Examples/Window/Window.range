@@ -1,0 +1,48 @@
+// A window with a rectangle in it, opened from Range through AppKit, with no
+// C of its own. Range drives the event loop: it asks AppKit for the next
+// event, hands it back to be handled, and stops once the window is closed.
+//
+//     range run Examples/Window
+
+@main {
+    dlopen(path: "/System/Library/Frameworks/AppKit.framework/AppKit", mode: 2)
+    let app: send(to: classNamed(name: "NSApplication"), message: sel_registerName(name: "sharedApplication"))
+    // A regular app: it has a Dock icon and comes to the front.
+    sendInteger(to: app, message: sel_registerName(name: "setActivationPolicy:"), value: 0)
+
+    // Titled, closable, miniaturizable and resizable; drawn into a buffer.
+    let frame: Rect(x: 200.0, y: 200.0, width: 480.0, height: 320.0)
+    let window: sendWindow(to: allocate(name: "NSWindow"), message: sel_registerName(name: "initWithContentRect:styleMask:backing:defer:"), rect: frame, style: 15, backing: 2, defer: 0)
+    sendAddress(to: window, message: sel_registerName(name: "setTitle:"), value: text(value: "Range"))
+    sendInteger(to: window, message: sel_registerName(name: "setReleasedWhenClosed:"), value: 0)
+
+    // The rectangle: a view whose layer is filled with one color.
+    let box: sendRect(to: allocate(name: "NSView"), message: sel_registerName(name: "initWithFrame:"), rect: Rect(x: 140.0, y: 90.0, width: 200.0, height: 140.0))
+    sendInteger(to: box, message: sel_registerName(name: "setWantsLayer:"), value: 1)
+    let color: sendColor(to: classNamed(name: "NSColor"), message: sel_registerName(name: "colorWithSRGBRed:green:blue:alpha:"), red: 0.95, green: 0.45, blue: 0.2, alpha: 1.0)
+    let layer: send(to: box, message: sel_registerName(name: "layer"))
+    sendAddress(to: layer, message: sel_registerName(name: "setBackgroundColor:"), value: send(to: color, message: sel_registerName(name: "CGColor")))
+    let content: send(to: window, message: sel_registerName(name: "contentView"))
+    sendAddress(to: content, message: sel_registerName(name: "addSubview:"), value: box)
+
+    sendAddress(to: window, message: sel_registerName(name: "makeKeyAndOrderFront:"), value: Address(value: 0))
+    sendInteger(to: app, message: sel_registerName(name: "activateIgnoringOtherApps:"), value: 1)
+    send(to: app, message: sel_registerName(name: "finishLaunching"))
+
+    // The loop: wait for any event (mask -1 is every kind), hand it to AppKit,
+    // and stop once the window is no longer on screen.
+    let forever: send(to: classNamed(name: "NSDate"), message: sel_registerName(name: "distantFuture"))
+    let mode: text(value: "kCFRunLoopDefaultMode")
+    let next: sel_registerName(name: "nextEventMatchingMask:untilDate:inMode:dequeue:")
+    let handle: sel_registerName(name: "sendEvent:")
+    let visible: sel_registerName(name: "isVisible")
+    state open: true
+    while open {
+        let pool: objc_autoreleasePoolPush()
+        let event: sendNextEvent(to: app, message: next, mask: -1, until: forever, mode: mode, dequeue: 1)
+        event.value != 0 -> sendAddress(to: app, message: handle, value: event)
+        ask(to: window, message: visible) = 0 -> open: false
+        objc_autoreleasePoolPop(pool: pool)
+    }
+    return 0
+}
