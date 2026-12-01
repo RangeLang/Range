@@ -322,6 +322,6 @@ int evalApplication(Resolver *vm, RangeMacroApplication *app, int shape);
 size_t nativeMemberIndex(RangeNode *declaration, RangeNode *member);
 void nativeRemember(struct Native *native, RangeNode *node, int status, const RangeValue *value);
 int nativeKnownName(struct Native *native, RangeNode *declaration, RangeValue *out);
-int emitNative(SourceReport *report, Typer *typer, const char *path, int asWritten, int checking, int tracing);
+int emitNative(SourceReport *report, Typer *typer, const char *path, int asWritten, int checking, int tracing, int object);
 
 #endif

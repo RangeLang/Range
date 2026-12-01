@@ -834,6 +834,35 @@ Gaps:
 - `return` in a reference is followed by a type and in a body by a value;
   nothing but `@builtin` or `@extern` tells which.
 
+### Range as the core of a C program
+George, 2026-12-01, wanted: C is not a place Range reaches out to. Range
+compiles into what C compiles into, so one linked program holds both and
+either side uses the other's names; the first project is the `range`
+command itself, Range at its center and the compiler's C around it.
+Built the same day, the first step: `compiler --object -o core.o …` writes
+a relocatable object in place of a finished program. The entry block is
+`main`, every top-level function is a symbol C calls (`half` is `_half`),
+and a function another language provides, `@extern triple { let n: Int;
+return Int }`, is found by the linker: `clang core.o host.c`. A program
+written without `--object` finds such a function in libSystem when it
+starts, so `@extern getpid { return Int<bits: 32> }` runs as is.
+Gaps:
+- Only integers cross. A float is held in an integer register here and
+  passed in a float register by C; a string, an array and a construct have
+  no rule for how C sees them. A result narrower than 64 bits is read at
+  its width; a parameter narrower than 64 bits that C passes is not.
+- Every top-level function is named, the language's own among them
+  (`integerValueFits`); a name C also defines clashes at link time. A name
+  two functions share, a method and a generic function are not named.
+- Without `--object`, a provided function missing from libSystem fails when
+  the program starts, not when it is compiled.
+- The object is one section with no debug information.
+Next, in order: strings to and from C; `@main` reading its arguments; then
+`range build` and `range run`, finding the language sources untold.
+Open, George to decide: a reference without `@extern` or `@builtin`, told
+by its `return` naming a type (`getpid { return Int }`); one that gives
+nothing would write `return Void`, since slots alone are a type.
+
 ### `#graph` lands in the target
 George, 2026-11-29, decided; built 2026-12-01. What `#graph` holds lands in
 the declaration the macro is applied to, a construct or an enum: values,

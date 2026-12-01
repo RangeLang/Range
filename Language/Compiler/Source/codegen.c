@@ -1992,6 +1992,51 @@ static RangeNode *nativeSlotCall(Native *native, RangeNode *call, RangeNode *fun
 
 static NativeInstance *nativeInstance(Native *, RangeNode *, RangeNode *, RangeNode *, uint64_t);
 
+/* A call of a function another language provides, by its name: integers go
+ * in x0-x7 and come back in x0, as C passes them, and the result is read at
+ * the width its type has. The linker finds the function; a program written
+ * without one finds it in libSystem when it starts. */
+static RangeNode *nativeExternCall(Native *native, RangeNode *call, RangeNode *target)
+{
+    RangeNode *key = native->key;
+    if (target->typeName || call->itemCount > 8) {
+        nativeMissing(native,call,"a call of '%s', which another language provides, takes up to 8 values and no receiver",target->name);
+        return NULL;
+    }
+    for (size_t i = 0; i < call->itemCount; ++i) {
+        RangeNode *type = nativeExpression(native,call->items[i]->a);
+        if (!type) return NULL;
+        if (!type->scalarBits || type->scalarFloat) {
+            char name[160]; describeType(name,sizeof(name),type);
+            nativeMissing(native,call->items[i],"'%s', which another language provides, takes integers so far; this is %s",target->name,name);
+            return NULL;
+        }
+        nativeEmit(native,armPush(0));
+    }
+    for (size_t i = call->itemCount; i-- > 0;) nativeEmit(native,armPop((int)i));
+    size_t length = strlen(target->name);
+    char *symbol = rangeArenaAllocate(native->report->arena,length + 2);
+    symbol[0] = '_';
+    memcpy(symbol + 1,target->name,length + 1);
+    rangeCallImport(&native->machine,symbol);
+    native->resultTemp = -1;
+    RangeNode *output = found(key,target)->type;
+    if (!output || nativeKind(native,output,call) == NativeNone) return output;
+    if (!output->scalarBits || output->scalarFloat) {
+        char name[160]; describeType(name,sizeof(name),output);
+        nativeMissing(native,call,"'%s', which another language provides, gives an integer so far; this is %s",target->name,name);
+        return NULL;
+    }
+    if (output->size < 8) {
+        // C leaves the bits above a narrower result unset: read it at its width.
+        int32_t slot = nativeReserve(native,8,8);
+        nativeStore(native,0,slot);
+        nativeFrameAddress(native,1,slot);
+        nativeLoadScalar(native,0,1,0,output);
+    }
+    return output;
+}
+
 static void nativeCallFunction(Native *native, RangeNode *function, RangeNode *key, RangeNode *self, uint64_t shape)
 {
     NativeCall site = {.at=nativeEmit(native,armBl(0)),.function=function,.key=key,.self=self,.shape=shape};
@@ -2698,6 +2743,7 @@ static RangeNode *nativeCallOf(Native *native, RangeNode *call)
         native->resultTemp = -1;
         return found(key,target)->type;
     }
+    if ((target->flags & RangeFlagExtern) && !(target->flags & RangeFlagBuiltin)) return nativeExternCall(native,call,target);
     if (target->flags & (RangeFlagBuiltin | RangeFlagExtern)) {
         if (!(target->flags & RangeFlagBuiltin) || !slotPrimitive(target) || !hasSelf) {
             nativeMissing(native,call,"native calls to builtin function '%s' are not implemented",target->name);
@@ -4295,7 +4341,7 @@ static void nativeMethods(Native *native, RangeNode *construct)
  * every concrete specialization is compiled, reached or not; with
  * `asWritten`, every expression is compiled as written: nothing is filled in
  * before run. Returns 1 when an executable was written. */
-int emitNative(SourceReport *report, Typer *typer, const char *path, int asWritten, int checking, int tracing)
+int emitNative(SourceReport *report, Typer *typer, const char *path, int asWritten, int checking, int tracing, int object)
 {
     Native native = {.report=report,.typer=typer,.asWritten=asWritten,.checking=checking,.tracing=tracing};
     RangeNode *entry = NULL;
@@ -4306,7 +4352,7 @@ int emitNative(SourceReport *report, Typer *typer, const char *path, int asWritt
     if (entry) nativeInstance(&native,entry,NULL,NULL,0);
     // Compiled as written, or without an entry block, every function is
     // compiled, reached or not; otherwise only what the entry block reaches.
-    if (asWritten || !entry) {
+    if (asWritten || !entry || object) {
         for (size_t u = 0; u < report->count; ++u) for (size_t i = 0; i < report->units[u]->itemCount; ++i) {
             RangeNode *item = report->units[u]->items[i];
             if (item->kind == RangeNodeFunction && !(item->flags & (RangeFlagBuiltin | RangeFlagExtern)) && !genericTemplate(item)
@@ -4348,7 +4394,38 @@ int emitNative(SourceReport *report, Typer *typer, const char *path, int asWritt
     nativeTraps(&native);
     drainLaws(typer); /* the specializations and instances code generation met */
     int written = 0;
-    if (!native.failed && entry) {
+    if (!native.failed && object) {
+        // An object: the entry block is C's main, and every top-level
+        // function compiled as written is named for other code to call. A
+        // name two functions share names neither.
+        RangeExport *exports = calloc(native.instanceCount + 1,sizeof(*exports));
+        if (!exports) abort();
+        size_t exportCount = 0;
+        for (size_t i = 0; i < native.instanceCount; ++i) {
+            NativeInstance *instance = &native.instances[i];
+            if (!instance->compiled || instance->key || instance->self || instance->shape) continue;
+            const char *name = instance->function == entry ? "main"
+                : instance->function->kind == RangeNodeFunction && !instance->function->typeName ? instance->function->name : NULL;
+            if (!name || !(name[0] == '_' || (name[0] >= 'a' && name[0] <= 'z') || (name[0] >= 'A' && name[0] <= 'Z'))) continue;
+            int shared = 0;
+            for (size_t j = 0; j < native.instanceCount && !shared; ++j) {
+                NativeInstance *other = &native.instances[j];
+                shared = j != i && other->compiled && !other->key && !other->self && !other->shape && other->function != entry
+                    && instance->function != entry && other->function->kind == RangeNodeFunction && !other->function->typeName
+                    && same(other->function->name,name);
+            }
+            if (shared) continue;
+            size_t length = strlen(name);
+            char *symbol = rangeArenaAllocate(report->arena,length + 2);
+            symbol[0] = '_';
+            memcpy(symbol + 1,name,length + 1);
+            exports[exportCount++] = (RangeExport){.symbol=symbol,.offset=instance->offset};
+        }
+        char error[512];
+        if (rangeWriteObject(&native.machine,exports,exportCount,path,error,sizeof(error))) written = 1;
+        else sourceDiagnostic(report,NULL,0,"output","%s",error);
+        free(exports);
+    } else if (!native.failed && entry) {
         char error[512];
         if (rangeWriteExecutable(&native.machine,0,path,error,sizeof(error))) written = 1;
         else sourceDiagnostic(report,NULL,0,"output","%s",error);

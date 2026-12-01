@@ -330,3 +330,79 @@ int rangeWriteExecutable(RangeMachine *machine, size_t entry, const char *path, 
     free(image.bytes);
     return ok;
 }
+
+/* ---- Mach-O object --------------------------------------------------------
+ * One section, __TEXT,__text, holding the code and its read-only data as one
+ * piece: what it reaches inside itself is pc-relative and needs no fixing.
+ * Each import is two relocations on its adrp/ldr pair, for the slot the
+ * linker makes; each export and import is a symbol. The linker lays out,
+ * binds and signs the program. */
+int rangeWriteObject(RangeMachine *machine, const RangeExport *exports, size_t exportCount, const char *path,
+                     char *error, size_t errorSize)
+{
+    enum { Header = 32, Segment = 72 + 80, Build = 24, Symtab = 24, Dysymtab = 80 };
+    size_t commands = Segment + Build + Symtab + Dysymtab;
+    size_t textOffset = roundUp(Header + commands,16);
+    size_t relocationOffset = roundUp(textOffset + machine->size,8);
+    size_t relocationCount = 2 * machine->useCount;
+    size_t symbolOffset = relocationOffset + 8 * relocationCount;
+    size_t symbolCount = exportCount + machine->symbolCount;
+    size_t stringOffset = symbolOffset + 16 * symbolCount;
+    Bytes strings = {0};
+    put8(&strings,0);
+    uint32_t *names = calloc(symbolCount ? symbolCount : 1,sizeof(*names));
+    if (!names) abort();
+    for (size_t i = 0; i < symbolCount; ++i) {
+        const char *name = i < exportCount ? exports[i].symbol : machine->symbols[i - exportCount];
+        names[i] = (uint32_t)strings.size;
+        put(&strings,name,strlen(name) + 1);
+    }
+    pad(&strings,8);
+
+    Bytes image = {0};
+    put32(&image,0xFEEDFACF); put32(&image,0x0100000C); put32(&image,0); put32(&image,1); /* MH_OBJECT */
+    put32(&image,4); put32(&image,(uint32_t)commands); put32(&image,0); put32(&image,0);
+    // LC_SEGMENT_64 with its one section.
+    put32(&image,0x19); put32(&image,Segment);
+    for (int i = 0; i < 16; ++i) put8(&image,0);
+    put64(&image,0); put64(&image,machine->size); put64(&image,textOffset); put64(&image,machine->size);
+    put32(&image,7); put32(&image,7); put32(&image,1); put32(&image,0);
+    char section[16] = "__text", segment[16] = "__TEXT";
+    put(&image,section,16); put(&image,segment,16);
+    put64(&image,0); put64(&image,machine->size); put32(&image,(uint32_t)textOffset); put32(&image,4); /* aligned to 16 */
+    put32(&image,relocationCount ? (uint32_t)relocationOffset : 0); put32(&image,(uint32_t)relocationCount);
+    put32(&image,0x80000400); put32(&image,0); put32(&image,0); put32(&image,0);
+    put32(&image,0x32); put32(&image,Build); put32(&image,1); put32(&image,0x000E0000); put32(&image,0x000E0000); put32(&image,0); /* macOS 14 */
+    put32(&image,0x2); put32(&image,Symtab); put32(&image,(uint32_t)symbolOffset); put32(&image,(uint32_t)symbolCount);
+    put32(&image,(uint32_t)stringOffset); put32(&image,(uint32_t)strings.size);
+    put32(&image,0xB); put32(&image,Dysymtab);
+    put32(&image,0); put32(&image,0); /* no local symbols */
+    put32(&image,0); put32(&image,(uint32_t)exportCount);
+    put32(&image,(uint32_t)exportCount); put32(&image,(uint32_t)machine->symbolCount);
+    for (int i = 0; i < 12; ++i) put32(&image,0);
+    while (image.size < textOffset) put8(&image,0);
+    put(&image,machine->bytes,machine->size);
+    while (image.size < relocationOffset) put8(&image,0);
+    // Highest address first, as linkers write them: the ldr, then its adrp.
+    for (size_t i = machine->useCount; i-- > 0;) {
+        uint32_t symbol = (uint32_t)(exportCount + machine->uses[i].symbol);
+        put32(&image,(uint32_t)machine->uses[i].at + 4);
+        put32(&image,symbol | 2u << 25 | 1u << 27 | 6u << 28);            /* ARM64_RELOC_GOT_LOAD_PAGEOFF12 */
+        put32(&image,(uint32_t)machine->uses[i].at);
+        put32(&image,symbol | 1u << 24 | 2u << 25 | 1u << 27 | 5u << 28); /* ARM64_RELOC_GOT_LOAD_PAGE21 */
+    }
+    for (size_t i = 0; i < symbolCount; ++i) {
+        int defined = i < exportCount;
+        put32(&image,names[i]); put8(&image,defined ? 0x0F : 0x01); put8(&image,defined ? 1 : 0); put16(&image,0);
+        put64(&image,defined ? exports[i].offset : 0);
+    }
+    put(&image,strings.bytes,strings.size);
+    free(strings.bytes);
+    free(names);
+    FILE *file = fopen(path,"wb");
+    int ok = file && fwrite(image.bytes,1,image.size,file) == image.size;
+    if (file && fclose(file)) ok = 0;
+    if (!ok) snprintf(error,errorSize,"cannot write %s: %s",path,strerror(errno));
+    free(image.bytes);
+    return ok;
+}

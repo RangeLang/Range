@@ -2370,4 +2370,38 @@ core=("${full[@]}")
 # has no declarations, and Array has no name lookup of its own.
 reject named-removed "'first' takes 0 arguments; 1 supplied" \
     '@main { state xs: Array<Int>(); xs.append(value: 3); xs.first(named: "a") = .present(let v) -> return v;  return 0 }'
+# A function another language provides is called by its name: integers go
+# and come back as C passes them, and a narrower result is read at its width.
+# A program written without a linker finds the function in libSystem.
+run provided-system 0 "" "$(case_file provided-system '@extern getpid { return Int<bits: 32> }
+@main { getpid() <= 0 -> return 1;  return 0 }')"
+reject provided-text "'shout', which another language provides, takes integers so far; this is String" \
+    '@extern shout { let text: String }
+@main { shout(text: "hi");  return 0 }'
+# Written with --object, the program is a relocatable object the linker
+# joins with C: the entry block is main, C's functions are found by name, and
+# every top-level function is a name C calls.
+printf '%s\n' '@extern triple { let n: Int;  return Int }' '@extern low { return Int<bits: 32> }' \
+    'half { let n: Int;  return n / 2 }' \
+    '@main { low() != -5 -> return 1;  return triple(n: half(n: 8)) + 30 }' > "$work_root/core.range"
+printf '%s\n' 'long half(long n);' 'long triple(long n) { return n * 3 + half(0); }' 'int low(void) { return -5; }' > "$work_root/host.c"
+for mode in --as-written ""; do
+    "$compiler" $mode --object -o "$work_root/core.o" "${core[@]}" "$work_root/core.range" > /dev/null 2> "$work_root/log" \
+        || fail "object $mode did not compile: $(grep -v 'warning\[' "$work_root/log")"
+    clang "$work_root/core.o" "$work_root/host.c" -o "$work_root/linked" 2> "$work_root/link-log" || fail "object $mode did not link: $(cat "$work_root/link-log")"
+    [[ ! -s "$work_root/link-log" ]] || fail "object $mode linked with: $(cat "$work_root/link-log")"
+    actual=0
+    "$work_root/linked" || actual=$?
+    [[ "$actual" == 42 ]] || fail "object $mode linked with C exited $actual, expected 42"
+done
+# Without an entry block the object is a library: C holds main.
+printf '%s\n' 'double { let n: Int;  return n * 2 }' > "$work_root/library.range"
+printf '%s\n' 'long double_(long n) __asm__("_double");' 'int main(void) { return (int)double_(21); }' > "$work_root/main.c"
+"$compiler" --object -o "$work_root/library.o" "${core[@]}" "$work_root/library.range" > /dev/null 2> "$work_root/log" \
+    || fail "library object did not compile: $(grep -v 'warning\[' "$work_root/log")"
+clang "$work_root/library.o" "$work_root/main.c" -o "$work_root/hosted" 2> "$work_root/link-log" || fail "library object did not link: $(cat "$work_root/link-log")"
+actual=0
+"$work_root/hosted" || actual=$?
+[[ "$actual" == 42 ]] || fail "library object called from C exited $actual, expected 42"
+programs=$((programs + 2))
 echo "compiler native: programs=$programs rejections=$rejections case-tests=pass closures=pass collections=pass logic=pass subjects=pass signatures=pass traps=pass literal-law=pass aggregates=pass arrays=pass copy-on-write=pass lifetimes=pass output=pass floats=pass enums=pass choices=pass payloads=pass recursive-enums=pass optionals=pass loops=pass intervals=pass guards=pass branch-forms=pass enum-methods=pass equality=pass equatable=pass equality-on-demand=pass equality-syntax=pass operators=pass array-equality=pass extension-macros=pass member-defaults=pass expressions=pass generics=pass promotion=pass unused-bindings=pass strings=pass converted=pass" }

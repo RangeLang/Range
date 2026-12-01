@@ -33,6 +33,13 @@ void rangeCallImport(RangeMachine *machine, const char *symbol);
 /* Lay out, bind, sign, and write the executable. `entry` is a __text offset. */
 int rangeWriteExecutable(RangeMachine *machine, size_t entry, const char *path,
                          char *error, size_t errorSize);
+/* A function other programs call by name: its symbol, as in "_zoom", and
+ * its __text offset. */
+typedef struct { const char *symbol; size_t offset; } RangeExport;
+/* Write a relocatable object: the same __text, its exports defined and its
+ * imports left for the linker, which joins it with C. */
+int rangeWriteObject(RangeMachine *machine, const RangeExport *exports, size_t exportCount, const char *path,
+                     char *error, size_t errorSize);
 void rangeSha256(const uint8_t *data, size_t size, uint8_t digest[32]);
 
 /* ARM64 condition codes. */
