@@ -1168,6 +1168,28 @@ of a generic declaration would differ between its own run and its law runs.
   four slots, a policy C holds.
 
 ### Code generation
+- Speed, after the first pass (held values and scalar locals in x19-x28,
+  constant and register operands, comparisons that branch on flags, small
+  leaf functions inlined). Measured losses still open, largest first:
+  - A switch over one call compiled inline branches from each return of a
+    known case straight to the arm that takes it, payload in a register
+    (built 2026-12-01; `for x in xs` is the case that matters). A return of
+    any other value, and a switch whose subject is not inlined, still builds
+    the optional in memory. Array iteration is still about 2 times slower
+    than C at -O0: the receiver, `count` and the block are loaded again for
+    each element, and the bounds check stays.
+  - A construct is always in memory, copied whole through x10-x12; small
+    ones (two or three scalars) could live in registers.
+  - A local a method is called on, or that is passed with `$`, stays in
+    its frame slot; so does an inlined method's receiver address.
+  - Every function keeps a full frame and five no-ops where the registers it
+    uses are saved. A branch to a branch is sent to the last target, but
+    the skipped branch stays in the code.
+  - Each arithmetic operator checks overflow and each `/` and `%` checks its
+    divisor unless it is a known constant; nothing proves a range to drop
+    a check.
+  - There is no instruction selection beyond one operator at a time:
+    immediates in `add`/`cmp`, multiply-add, and indexed loads.
 - Jump tables for the branches of a block given as a value over one
   subject's cases.
 - Flat, numbered storage.

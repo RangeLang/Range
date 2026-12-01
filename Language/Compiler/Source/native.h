@@ -113,6 +113,12 @@ static inline uint32_t armPushFrame(void) { return 0xA9BF7BFDu; }
 static inline uint32_t armPopFrame(void) { return 0xA8C17BFDu; }
 static inline uint32_t armPush(int rt) { return 0xF81F0FE0u | (uint32_t)rt; }
 static inline uint32_t armPop(int rt) { return 0xF84107E0u | (uint32_t)rt; }
+/* stp/ldp rt, rt2, [rn, #offset], offset a multiple of 8 in -512..504; nop. */
+static inline uint32_t armStp(int rt, int rt2, int rn, int32_t offset) { return 0xA9000000u | ((uint32_t)(offset / 8) & 0x7Fu) << 15 | (uint32_t)rt2 << 10 | (uint32_t)rn << 5 | (uint32_t)rt; }
+static inline uint32_t armLdp(int rt, int rt2, int rn, int32_t offset) { return 0xA9400000u | ((uint32_t)(offset / 8) & 0x7Fu) << 15 | (uint32_t)rt2 << 10 | (uint32_t)rn << 5 | (uint32_t)rt; }
+static inline uint32_t armNop(void) { return 0xD503201Fu; }
+/* ldrb wt, [rn, xm]: one byte, zero-extended. */
+static inline uint32_t armLdrbIndexed(int rt, int rn, int rm) { return 0x38606800u | (uint32_t)rm << 16 | (uint32_t)rn << 5 | (uint32_t)rt; }
 /* stur/ldur rt, [rn, #offset] for offsets in -256..255. */
 static inline uint32_t armStur(int rt, int rn, int32_t offset) { return 0xF8000000u | ((uint32_t)offset & 0x1FFu) << 12 | (uint32_t)rn << 5 | (uint32_t)rt; }
 static inline uint32_t armLdur(int rt, int rn, int32_t offset) { return 0xF8400000u | ((uint32_t)offset & 0x1FFu) << 12 | (uint32_t)rn << 5 | (uint32_t)rt; }
