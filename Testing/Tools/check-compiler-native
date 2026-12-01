@@ -305,6 +305,8 @@ run spaces 42 "" Language/Core Language/Gpu Testing/Compiler/Native/Spaces.range
 run imports 42 "" Language/Core Language/Gpu Testing/Compiler/Native/Imports.range
 # Core's colors, and integers written in hexadecimal.
 run colors 42 "" Language/Core Language/Gpu Testing/Compiler/Native/Colors.range
+# Members that depend on a value generic: @list, and Vector of 2, 3 and 4.
+run lists 42 "" Language/Core Language/Gpu Testing/Compiler/Native/Lists.range
 # A macro ordinary types apply is a type: a @fruit value holds any of them,
 # shows the macro's face, and `=` with a type tests and narrows it.
 run macro-values 42 "" Testing/Compiler/Native/MacroValues.range
@@ -466,6 +468,10 @@ reject() {
 reject import-undeclared "no declaration for 'Nowhere' to import" $'import Nowhere\n@main { return 0 }'
 reject import-values "'Point' holds values; only a declaration that holds nothing is imported" $'import Point\nPoint { let x: Int }\n@main { return 0 }'
 reject unimported "no declaration for 'clamp' in the loaded sources" '@main { return clamp(value: 1, low: 0, high: 2) }'
+reject list-names "has more members than names: this list holds at most 2" '@list(count: "n", of: Int, names: a, b)
+Trio<let n: 3> {}
+@main { let t: Trio(a: 1, b: 2);  return 0 }'
+reject vector-size "a Vector has 2, 3 or 4 dimensions" '@main { let v: Vector<dimensions: 5>(x: 1.0, y: 2.0, z: 3.0, w: 4.0, v: 5.0);  return 0 }' Language/Core Language/Gpu
 run floats 42 "" Testing/Compiler/Native/Floats.range
 printf '%s\n' "0.30000000000000004 false 3.75 1.0" "100.0 1000000.0 1.5 -1.5 -0.0" \
     "1e+16 1000000000000000.0 0.0001 1e-05" "inf -inf 0.0 inf true true true" \
@@ -2491,19 +2497,19 @@ reject provided-collection-text "'keep', which another language provides, takes 
 # constructs they use are Metal structs with the same members in order.
 run gpu-source 0 "" Language/Gpu Language/Core "$(case_file gpu-source 'import Math
 Corner {
-    @position let place: Vector4
-    @flat let tint: Vector4
+    @position let place: Vector<dimensions: 4>
+    @flat let tint: Vector<dimensions: 4>
 }
 @gpu
-dim { let color: Vector4;  let by: Float<bits: 32>;  return color.scaled(by: by) }
+dim { let color: Vector<dimensions: 4>;  let by: Float<bits: 32>;  return color.scaled(by: by) }
 @vertex
 corners {
     @vertexIndex let corner: Int<bits: 32, signed: false>
-    @buffer(index: 0) let points: Array<Vector2>
+    @buffer(index: 0) let points: Array<Vector>
     let point: points.read(at: Int(corner))
     state depth: Float<bits: 32>(corner % 2)
     corner > 2 -> depth: depth * 0.5
-    return Corner(place: Vector4(x: point.x, y: point.y, z: depth, w: 1.0), tint: Vector4(x: 1.0, y: 0.5, z: 0.0, w: 1.0))
+    return Corner(place: Vector<dimensions: 4>(x: point.x, y: point.y, z: depth, w: 1.0), tint: Vector<dimensions: 4>(x: 1.0, y: 0.5, z: 0.0, w: 1.0))
 }
 @fragment
 paint {
@@ -2524,11 +2530,11 @@ printf '%s\n' '#include <metal_stdlib>' 'using namespace metal;' \
     '    }' \
     '    return Corner{float4(point.x, point.y, depth, 1.0), float4(1.0, 0.5, 0.0, 1.0)};' \
     '}' \
-    'float4 Vector4_scaled(float4 receiver, float by) {' \
+    'float4 Vector_dimensions_4_scaled(float4 receiver, float by) {' \
     '    return float4(receiver.x * by, receiver.y * by, receiver.z * by, receiver.w * by);' \
     '}' \
     'float4 dim(float4 color, float by) {' \
-    '    return Vector4_scaled(color, by);' \
+    '    return Vector_dimensions_4_scaled(color, by);' \
     '}' \
     'fragment float4 paint(Corner corner [[stage_in]]) {' \
     '    return dim(corner.tint, ((corner.place.x < 0.5) && (!(corner.place.y > 0.5))) ? 0.5 : saturate(corner.place.z));' \
@@ -2537,9 +2543,9 @@ printf '%s\n' '#include <metal_stdlib>' 'using namespace metal;' \
 # cosf and sqrtf behind Math's sine, cosine and squareRoot.
 run gpu-on-cpu 42 "" Language/Gpu Language/Core "$(case_file gpu-on-cpu 'import Math
 @main {
-    let a: Vector2(x: 3.0, y: -4.0)
-    let b: (a + a * a - Vector2(x: 1.0, y: 1.0)).scaled(by: 0.5) / Vector2(x: 2.0, y: 4.0)
-    let c: Vector4(x: 1.0, y: -2.0, z: 3.0, w: -4.0)
+    let a: Vector(x: 3.0, y: -4.0)
+    let b: (a + a * a - Vector(x: 1.0, y: 1.0)).scaled(by: 0.5) / Vector(x: 2.0, y: 4.0)
+    let c: Vector<dimensions: 4>(x: 1.0, y: -2.0, z: 3.0, w: -4.0)
     print(message: "\(a.length()) \(a.absolute().x) \(a.larger(than: b).y) \(b.x) \(b.y) \(-a.x)")
     print(message: "\(c.xy.y) \(c.zw.x) \(c.smaller(than: c.scaled(by: -1.0)).w) \(clamp(value: 1.5, low: 0.0, high: 1.0)) \(saturate(value: -0.5))")
     print(message: "\(sine(of: 0.0)) \(cosine(of: 0.0)) \(squareRoot(of: 2.25)) \(absolute(of: -0.5))")
@@ -2558,7 +2564,7 @@ shade {
     @vertexIndex let corner: Int<bits: 32, signed: false>
     @buffer(index: 0) let spots: Array<Spot>
     let spot: spots.read(at: Int(corner))
-    return Vector4(x: spot.color.red, y: spot.color.green, z: spot.color.blue, w: spot.color.alpha * spot.x)
+    return Vector<dimensions: 4>(x: spot.color.red, y: spot.color.green, z: spot.color.blue, w: spot.color.alpha * spot.x)
 }
 @main {
     print(message: metalSource())
@@ -2579,7 +2585,7 @@ Shading {
 tone {
     @vertexIndex let corner: Int<bits: 32, signed: false>
     let level: Shading.soften(value: Math.squareRoot(of: Float<bits: 32>(corner)))
-    return Vector4(x: level, y: level, z: level, w: 1.0)
+    return Vector<dimensions: 4>(x: level, y: level, z: level, w: 1.0)
 }
 @main {
     print(message: metalSource())
@@ -2616,9 +2622,9 @@ reject gpu-wide "GPU code holds 32-bit floats and integers; this is Float" \
 wide { let value: Float;  return value }
 @main { return 0 }' Language/Gpu Language/Core
 reject gpu-buffer-layout "a buffer's constructs hold 32-bit numbers, or constructs of them, which Range and Metal lay out alike; 'offset' of Spot is not one" \
-    'Spot { let size: Float<bits: 32>;  let offset: Vector2 }
+    'Spot { let size: Float<bits: 32>;  let offset: Vector }
 @vertex
-place { @buffer(index: 0) let spots: Array<Spot>;  return Vector4(x: 0.0, y: 0.0, z: 0.0, w: 1.0) }
+place { @buffer(index: 0) let spots: Array<Spot>;  return Vector<dimensions: 4>(x: 0.0, y: 0.0, z: 0.0, w: 1.0) }
 @main { return 0 }' Language/Gpu Language/Core
 reject gpu-only "'pixelChange' has a value only in GPU code" \
     '@main { let rate: pixelChange(of: 1.0);  return 0 }' Language/Gpu Language/Core

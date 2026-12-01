@@ -102,6 +102,11 @@ static RangeValue *gpuArgument(RangeNode *attribute)
 static const char *gpuMetalName(Gpu *gpu, const RangeNode *node)
 {
     RangeValue *name = gpuArgument(gpuApplication(node,"metal"));
+    // Written in emitted code, as @vector gives each Vector, the name is
+    // still the string literal.
+    RangeNode *literal = name && name->kind == ValueLiteral ? name->node : NULL;
+    if (literal && literal->kind == RangeNodeString && literal->itemCount == 1 && (literal->items[0]->flags & RangeFlagLiteral))
+        return literal->items[0]->name;
     if (!name || name->kind != ValueText || !name->text) return NULL;
     return rangeArenaIntern(gpu->report->arena,name->text,name->length);
 }
@@ -122,6 +127,7 @@ static int gpuGeneric(const RangeNode *declaration)
 }
 
 static int gpuStruct(Gpu *gpu, RangeNode *type, RangeNode *at);
+static const char *gpuIdentifier(Gpu *gpu, const char *name);
 
 /* Metal's name for a value type GPU code may hold: 32-bit floats and
  * integers, Bool, a 64-bit integer as a collection's position, a type
@@ -150,7 +156,7 @@ static const char *gpuTypeName(Gpu *gpu, RangeNode *type, RangeNode *at)
     }
     const char *metal = gpuMetalName(gpu,declaration);
     if (metal) return metal;
-    return gpuStruct(gpu,type,at) ? declaration->name : NULL;
+    return gpuStruct(gpu,type,at) ? gpuIdentifier(gpu,declaration->name) : NULL;
 }
 
 /* A construct GPU code uses, written as a Metal struct with its stored
@@ -163,7 +169,7 @@ static int gpuStruct(Gpu *gpu, RangeNode *type, RangeNode *at)
     if (!layoutOf(gpu->typer,type,at) || !type->memberOffsets || !type->memberTypes || type->variantTag)
         return gpuRefuse(gpu,at,"%s has no layout GPU code can hold",declaration->name);
     GpuText text = {0};
-    gpuAppend(&text,"struct %s {",declaration->name);
+    gpuAppend(&text,"struct %s {",gpuIdentifier(gpu,declaration->name));
     int ok = 1;
     size_t members = 0;
     for (size_t i = 0; i < declaration->itemCount; ++i) {
@@ -236,7 +242,7 @@ static int gpuArguments(Gpu *gpu, GpuText *out, RangeNode *call, RangeNode *func
     return ok;
 }
 
-/* `Vector2(x: 1.0, y: 2.0)`: Metal's own type; `Float<bits: 32>(count)`:
+/* `Vector(x: 1.0, y: 2.0)`: Metal's own type; `Float<bits: 32>(count)`:
  * a number made from another; `Corner(…)`: a struct, every member given. */
 static int gpuConstruct(Gpu *gpu, GpuText *out, RangeNode *call, RangeNode *type)
 {
@@ -277,12 +283,31 @@ static int gpuReceiver(Gpu *gpu, GpuText *out, RangeNode *callee)
 
 /* What Metal calls a @gpu function: its name, or for a method its type's
  * name and its own. */
+/* A name Metal reads: a copy @specializes made is named as its
+ * specialization is written, `Vector<dimensions: 3>`, and becomes
+ * Vector_dimensions_3. */
+static const char *gpuIdentifier(Gpu *gpu, const char *name)
+{
+    if (!strpbrk(name,"<>:, ")) return name;
+    size_t length = strlen(name), used = 0;
+    char *text = rangeArenaAllocate(gpu->report->arena,length + 1);
+    for (size_t i = 0; i < length; ++i) {
+        int letter = (name[i] >= 'a' && name[i] <= 'z') || (name[i] >= 'A' && name[i] <= 'Z') || (name[i] >= '0' && name[i] <= '9') || name[i] == '_';
+        if (letter) text[used++] = name[i];
+        else if (used && text[used - 1] != '_') text[used++] = '_';
+    }
+    while (used && text[used - 1] == '_') --used;
+    text[used] = 0;
+    return text;
+}
+
 static const char *gpuFunctionName(Gpu *gpu, RangeNode *function)
 {
     if (!function->owner) return function->name;
-    size_t length = strlen(function->owner->name) + strlen(function->name) + 2;
+    const char *owner = gpuIdentifier(gpu,function->owner->name);
+    size_t length = strlen(owner) + strlen(function->name) + 2;
     char *name = rangeArenaAllocate(gpu->report->arena,length);
-    snprintf(name,length,"%s_%s",function->owner->name,function->name);
+    snprintf(name,length,"%s_%s",owner,function->name);
     return name;
 }
 
@@ -527,7 +552,7 @@ static int gpuStatements(Gpu *gpu, GpuText *out, RangeNode *block, int depth)
     return ok;
 }
 
-/* A construct with one @position member, a Vector4: what a vertex stage
+/* A construct with one @position member, a Vector<dimensions: 4>: what a vertex stage
  * returns and a fragment stage takes. */
 static int gpuStageValue(Gpu *gpu, RangeNode *type)
 {
@@ -640,8 +665,8 @@ static int gpuWrite(Gpu *gpu, RangeNode *function)
     int ok = 1;
     const char *output = "void";
     if (vertex && !gpuVector4(gpu,result) && !gpuStageValue(gpu,result))
-        ok = gpuRefuse(gpu,function,"the vertex stage returns a Vector4, or a construct with one @position member");
-    else if (fragment && !gpuVector4(gpu,result)) ok = gpuRefuse(gpu,function,"the fragment stage returns a Vector4, the pixel's color");
+        ok = gpuRefuse(gpu,function,"the vertex stage returns a Vector<dimensions: 4>, or a construct with one @position member");
+    else if (fragment && !gpuVector4(gpu,result)) ok = gpuRefuse(gpu,function,"the fragment stage returns a Vector<dimensions: 4>, the pixel's color");
     else if (result && !unitType(gpu->typer,result)) output = gpuTypeName(gpu,result,function);
     if (!output) ok = 0;
     gpuAppend(&text,"%s%s %s(",vertex ? "vertex " : fragment ? "fragment " : "",output ? output : "void",gpuFunctionName(gpu,function));
@@ -688,7 +713,8 @@ static void gpuCollect(RangeNode *owner, RangeNode ***list, size_t *count, size_
     for (size_t i = 0; i < owner->itemCount; ++i) {
         RangeNode *item = owner->items[i];
         if (item->kind == RangeNodeFunction && gpuFunction(item)) gpuPush(list,count,capacity,item);
-        if (item->kind == RangeNodeConstruct || item->kind == RangeNodeEnum) gpuCollect(item,list,count,capacity);
+        // A construct @specializes shapes is a template: its copies hold the code.
+        if ((item->kind == RangeNodeConstruct || item->kind == RangeNodeEnum) && !item->shapes) gpuCollect(item,list,count,capacity);
     }
 }
 

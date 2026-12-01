@@ -23,7 +23,7 @@ Color {
 
     // The color as a shader takes it: red, green, blue and alpha in x, y, z
     // and w.
-    derived vector: Vector4(x: red, y: green, z: blue, w: alpha)
+    derived vector: Vector<dimensions: 4>(x: red, y: green, z: blue, w: alpha)
 
     // The color in OKLab and OKLCH, with the same alpha.
     oklab { return Colors.oklab(red: red, green: green, blue: blue, alpha: alpha) }

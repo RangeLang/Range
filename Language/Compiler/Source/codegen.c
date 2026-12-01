@@ -4616,7 +4616,8 @@ static void nativeMethods(Native *native, RangeNode *construct)
 /* Compile the entry block and every function and specialization instance its
  * emitted code calls; write the executable when nothing is missing. With
  * `asWritten`, or without an entry block, every function and every method of
- * every concrete specialization is compiled, reached or not; with
+ * every concrete specialization is compiled, reached or not, GPU functions
+ * aside; with
  * `asWritten`, every expression is compiled as written: nothing is filled in
  * before run. Returns 1 when an executable was written. */
 int emitNative(SourceReport *report, Typer *typer, const char *path, int asWritten, int checking, int tracing, int object)
@@ -4633,8 +4634,10 @@ int emitNative(SourceReport *report, Typer *typer, const char *path, int asWritt
     if (asWritten || !entry || object) {
         for (size_t u = 0; u < report->count; ++u) for (size_t i = 0; i < report->units[u]->itemCount; ++i) {
             RangeNode *item = report->units[u]->items[i];
+            // GPU code is compiled for the CPU only where the CPU calls it: a
+            // stage's entry may use what has a value only on the GPU.
             if (item->kind == RangeNodeFunction && !(item->flags & (RangeFlagBuiltin | RangeFlagExtern)) && !genericTemplate(item)
-                && !nativeInlined(item))
+                && !nativeInlined(item) && !appliesBuiltin(item,"gpu") && !appliesBuiltin(item,"vertex") && !appliesBuiltin(item,"fragment"))
                 nativeInstance(&native,item,NULL,NULL,0);
         }
         // Generic functions: one compiled function per specialization. A

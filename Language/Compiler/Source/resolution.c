@@ -1248,6 +1248,10 @@ void diagnoseSourceNode(SourceReport *report, SourceScope *scope, RangeNode *nod
         else if (gpuMacro(node))
             sourceDiagnostic(report,node,1,"C-implementation","@%s is read by C's pass that checks GPU code and writes it in the "
                              "Metal Shading Language",node->name);
+        else if (macroBuiltin(node,"specializes"))
+            sourceDiagnostic(report,node,1,"C-implementation","C copies a construct that a macro applying @specializes shapes, once for "
+                             "each set of integers written for its value generics, before anything resolves; each copy runs its macros "
+                             "as its own declaration");
         else if (macroBuiltin(node,"interval"))
             sourceDiagnostic(report,node,1,"C-implementation","'a..<b' resolves to the construct applying @interval, constructed with lower: a, upper: b, in C");
         else if (node->kind == RangeNodeMacro && node->c && !macroBuiltin(node,"literal"))

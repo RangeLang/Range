@@ -4,10 +4,10 @@
 // reads as text with metalSource() and hands to Metal when it starts.
 //
 //     @gpu
-//     brightness { let color: Vector4;  return color.x * 0.3 + color.y * 0.6 + color.z * 0.1 }
+//     brightness { let color: Vector<dimensions: 4>;  return color.x * 0.3 + color.y * 0.6 + color.z * 0.1 }
 //
 // What GPU code may use: Float<bits: 32>, Int<bits: 32> signed or not, Bool,
-// Vector2 and Vector4, and constructs of those; `let` and `state` locals,
+// Vector of any size, and constructs of those; `let` and `state` locals,
 // assignments, arithmetic and comparisons, branches and blocks given as
 // values; calls of other @gpu functions and of functions that apply @metal.
 // No growing collections, no text, no effects such as print, no recursion.
@@ -20,7 +20,7 @@
 macro gpu(): Function
 
 // The vertex stage's entry: run once per corner of each instance. Its
-// parameters each take a role below. It returns a Vector4, the corner's
+// parameters each take a role below. It returns a Vector<dimensions: 4>, the corner's
 // place in clip space, or a construct with one @position member holding it,
 // whose other members the GPU blends across the shape for the fragment stage.
 @builtin
@@ -28,7 +28,7 @@ macro vertex(): Function
 
 // The fragment stage's entry: run once per pixel a shape covers. Its one
 // parameter is what the vertex stage returned, blended at that pixel. It
-// returns the pixel's color as a Vector4: red, green, blue and alpha.
+// returns the pixel's color as a Vector<dimensions: 4>: red, green, blue and alpha.
 @builtin
 macro fragment(): Function
 
@@ -49,7 +49,7 @@ macro instanceIndex(): Parameter
 macro buffer(index: Int): Parameter
 
 // The member of a vertex stage's result that holds the corner's place in
-// clip space; a Vector4.
+// clip space; a Vector<dimensions: 4>.
 @builtin
 macro position(): Let
 

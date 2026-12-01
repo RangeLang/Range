@@ -1,0 +1,22 @@
+// Lengths and areas. A Length is a distance in points, the unit the screen
+// is laid out in; an Area is square points. Each is one 32-bit float, on the
+// CPU and on the GPU, and each shares the float literal: a bare 120.0 is a
+// Length wherever a Length is expected.
+//
+//     let gap: Length(8.0)
+//     let wide: Size(width: 120.0, height: 40.0)
+//     let twice: gap * 2.0 + 4.0
+//
+// Lengths add, subtract, multiply and divide with Lengths, which a bare
+// number is. A Length is not a Float: where a plain number is wanted,
+// Float<bits: 32>(gap) reads it, and Length(number) makes one.
+
+@float
+Length<let bits: 32> {
+    let value: 0.0
+}
+
+@float
+Area<let bits: 32> {
+    let value: 0.0
+}

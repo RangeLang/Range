@@ -150,6 +150,27 @@ static void parserExpect(RangeParser *parser, const char *text)
     parserAdvance(parser);
 }
 
+static const char *parserExpectName(RangeParser *parser);
+static RangeNode *parserNode(RangeParser *parser, RangeNodeKind kind);
+
+/* A member's name, or in #graph a macro local holding it: `let #name: T`
+ * stands for a member named by the text #name holds when the block is
+ * emitted. The splice waits in the member's annotations, where the macro's
+ * typing finds it, and its name is written with the # until then. */
+static const char *parserExpectMemberName(RangeParser *parser, RangeNode *member)
+{
+    if (!parser->failed && parserAt(parser, "#") && parserPeek(parser)->kind == RangeTokenName) {
+        RangeNode *splice = parserNode(parser, RangeNodeEnvironment);
+        parserAdvance(parser);
+        splice->name = parserExpectName(parser);
+        member->annotations = splice;
+        char text[256];
+        snprintf(text, sizeof(text), "#%s", splice->name);
+        return rangeArenaIntern(parser->arena, text, strlen(text));
+    }
+    return parserExpectName(parser);
+}
+
 static const char *parserExpectName(RangeParser *parser)
 {
     if (parser->failed) return "";
@@ -1951,6 +1972,16 @@ static RangeNode *parseGenericMembers(RangeParser *parser)
                     parserFail(parser, &parser->current, "a type parameter takes one constraint; combine macros "
                                "with & (both faces) or | (what both share)");
             }
+            /* `<Element: @float = Float<bits: 32>>`: the type a use that
+             * names none gets. */
+            if (parserAt(parser, "=")) {
+                parserAdvance(parser);
+                parser->genericDepth += 1;
+                member->b = parseExpression(parser, 0);
+                parser->genericDepth -= 1;
+                if (member->b && member->b->kind != RangeNodeName)
+                    parserFail(parser, &parser->current, "a type parameter's default is a type");
+            }
             rangeNodeAppend(parser->arena, list, member);
             parseSeparator(parser, ">", "generic members");
             continue;
@@ -2153,6 +2184,15 @@ static int parseMember(RangeParser *parser, RangeNode *node, const char *receive
         rangeNodeAppend(parser->arena, node, parseEnum(parser, memberAttributes));
         return 1;
     }
+    // `#members` in an emitted construct or extension: the declarations the
+    // macro local holds as text, read where the macro emits them.
+    if (parserAt(parser, "#") && parserPeek(parser)->kind == RangeTokenName && (!memberAttributes || !memberAttributes->itemCount)) {
+        RangeNode *splice = parserNode(parser, RangeNodeEnvironment);
+        parserAdvance(parser);
+        splice->name = parserExpectName(parser);
+        rangeNodeAppend(parser->arena, node, splice);
+        return 1;
+    }
     RangeNodeKind kind;
     if (!valueDeclarationKind(parser, &kind)) {
         parserFail(parser, &parser->current,
@@ -2164,7 +2204,7 @@ static int parseMember(RangeParser *parser, RangeNode *node, const char *receive
     member->c = memberAttributes;
     if (attributesContain(memberAttributes, "many")) member->flags |= RangeFlagMany;
     parserAdvance(parser);
-    member->name = parserExpectName(parser);
+    member->name = parserExpectMemberName(parser, member);
     if (!parserAt(parser, ":") && kind == RangeNodeLet) {
         rangeNodeAppend(parser->arena, node, member);
         return 1;

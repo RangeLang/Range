@@ -159,6 +159,8 @@ static int compiler(int argc, char **argv)
     if (!treeMode && !literalMacro) {
         SourceReport report = {.arena=&arena,.units=units,.count=unitCount,.quiet=quiet};
         char error[512];
+        // Constructs a @specializes macro shapes are copied per written value first.
+        if (!failures) shapeDeclarations(&arena,units,unitCount);
         int resolved = unitCount && resolveGraphApplications(&arena,units,unitCount,error,sizeof(error));
         if (unitCount && !resolved) sourceDiagnostic(&report,NULL,0,"resolution","%s",error);
         // Build the graph, apply macros and merge their output, then resolve names.

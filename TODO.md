@@ -1067,7 +1067,9 @@ icon's counters were balanced by computing this by hand.
 
 ### Range core
 Language/Core is the library written in Range that every program gets:
-Math (its scalar math included), Vector2 and Vector4, and Color. Types,
+Math (its scalar math included), Vector<dimensions: n>, Color, Angle, and
+Geometry's Position, Size and Corners, which RangeView's Quad and layout
+are made of. Types,
 Macros, Grammar and Functions stay what the compiler needs to read the
 language. Started 2026-12-01.
 - Color is sRGB with straight alpha, four 32-bit floats; OKLab and OKLCH
@@ -1084,6 +1086,45 @@ language. Started 2026-12-01.
     CGColor) from a Color: AppKit.range's `sendColor` still takes four
     floats;
   - conversions run on the CPU only: Metal has no cbrt.
+- Angle holds radians as one float; `Angles.degrees(value:)`, `.radians` and
+  `.turns` make one, and `degrees` and `turns` read it back. Left: OKLCH's
+  hue is still a float in degrees, not an Angle; sine and cosine take
+  radians, not an Angle; `Angle(degrees:)` waits on a construct having more
+  than one way to be made.
+- Position<points: 2 or 3> and Size<dimensions: 2 or 3> are @list types with
+  `+`, `-` and `vector` (@positionMath, @sizeMath, one #graph per count);
+  Corners is four radii and `rounded(radius:)` gives one radius to all.
+  Metal passes only numbers and vectors between shader stages, so the
+  renderer's Corner stays Vectors.
+
+### Members by value: @specializes and @list
+Built 2026-12-01: a macro applying @specializes runs once for each set of
+values the program writes for its target's value generics, so
+Vector<dimensions: 3> holds x, y and z and Vector<dimensions: 2> x and y.
+C (shapes.c) copies the target before anything resolves, once per set of
+integers written as generic arguments (and once for the defaults, which a
+bare `Vector` names), names each copy as its specialization is written,
+and runs every macro on each copy; once macros have run, a copy without
+type parameters drops its value generics and is typed as a plain
+construct. @list (Language/Macros/List.range) gives one member per count,
+named by the letters of `names` and typed by the text `of` writes; Vector
+(Core) is @list plus @vector, its math for 2, 3 and 4. Left:
+- Only integers written in source count: a size reached through a value
+  generic of another declaration, or written only in emitted code, has no
+  copy, and its specialization falls back to the template's members.
+- A type parameter takes a default (`<Element: @float = Float<bits: 32>>`),
+  but copies are chosen by value generics alone, and a copy with type
+  parameters keeps its value generics, which GPU code refuses.
+- `let #name: T` in #graph names a member by a macro local's text, and
+  `let x: #text` reads the text as a type; @list spells each name a byte at
+  a time (letters only, words apart by spaces) because text has no slices.
+- A diagnostic from @list points into List.range, not at the use.
+- Written members of a shaped construct are copied into every size, so one
+  written for three breaks a size of two: Position's `+` is emitted per
+  count by @positionMath instead.
+- Per-count math is written once per count (Vector, Position, Size): a
+  macro cannot yet splice a member name into an argument label or a member
+  read (`other.#name`), which one loop over the names would need.
 
 ### Language gaps
 - An interpolated string built at run joins its pieces one at a time, each
@@ -1264,7 +1305,8 @@ Language (gpu.c); the program reads the text with `metalSource()`.
   (a Quad holding a Color), only: Metal aligns float2 to 8 bytes and float4
   to 16, Range to 4. Range would need an alignment it can declare.
 - GPU code reads derived members only of types applying @metal, so a
-  shader writes `Vector4(x: color.red, …)` where `color.vector` would do.
+  shader writes `Vector<dimensions: 4>(x: color.red, …)` where
+  `color.vector` would do.
 - No overloading by parameter type, so vector math is methods
   (`v.larger(than:)`, `v.scaled(by:)` for a vector times a number), apart
   from Math's scalar functions.
@@ -1285,7 +1327,7 @@ Language (gpu.c); the program reads the text with `metalSource()`.
   count as satisfying a wider one, so saturate repeats clamp's body.
 - Language/Core and Language/Gpu are among the folders `range` compiles
   every program with, so their top-level names (sinf, cosf, sqrtf, powf,
-  cbrtf, atan2f, pixelChange, metalSource, Math, Vector2, Vector4, Color,
+  cbrtf, atan2f, pixelChange, metalSource, Math, Vector, Color,
   OKLab, OKLCH, Colors) are taken in every program. Core uses @metal and
   @gpu, so it is loaded with Gpu.
 - `metalSource` is a @builtin function: nothing yet gives a declaration a

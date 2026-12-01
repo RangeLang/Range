@@ -232,6 +232,9 @@ struct RangeNode {
     RangeNode *literalDefault; /* unique Core construct for a literal macro */
     RangeNode *receiver; /* method: its implicit receiver declaration, made on first use */
     RangeNode *owner;    /* method: the construct or enum that declares it; derived member: its construct */
+    RangeNode *shapes;   /* construct a @specializes macro shapes: its copies, one per set of values written for its value generics */
+    RangeNode *shapedFrom; /* such a copy: the declaration it was copied from */
+    RangeNode *shapedAt;   /* such a copy: the first use that wrote its values, where its macros' diagnostics point */
 };
 
 /* Arena owning every node and interned string for the process lifetime. */

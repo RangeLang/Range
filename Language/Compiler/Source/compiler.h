@@ -218,6 +218,9 @@ int matchLiteralRule(RangeArena *arena, RangeNode **units, size_t count, const c
 int enclosing(RangeNode *within, RangeNode *node, RangeNode **chain, size_t *count, size_t capacity);
 void resolveSignatureTypes(Resolver *vm, RangeNode *node, RangeNode *owner);
 int resolveGraphApplications(RangeArena *arena, RangeNode **units, size_t count, char *error, size_t errorSize);
+void shapeDeclarations(RangeArena *arena, RangeNode **units, size_t count);
+RangeNode *shapeFor(RangeNode *declaration, RangeNode *arguments);
+void settleShapes(RangeNode **units, size_t count);
 int spliceChain(const RangeNode *node);
 void spliceDeclarationType(RangeNode *copy, const RangeNode *original);
 int argumentFits(const RangeNode *argument, const RangeNode *function, size_t index);

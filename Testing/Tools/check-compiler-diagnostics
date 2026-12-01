@@ -16,7 +16,7 @@ for mode in ordinary sanitized; do
     compiler="$work_root/$mode"
     Language/Compiler/Tools/build-range-compiler "$compiler" ${options[@]+"${options[@]}"}
     clang -std=c17 -Wall -Wextra -Werror -O1 ${link_options[@]+"${link_options[@]}"} \
-        Testing/Compiler/Graph/Diagnostics.c Language/Compiler/Source/{lexer,parser,model,graph,native}.c \
+        Testing/Compiler/Graph/Diagnostics.c Language/Compiler/Source/{lexer,parser,model,graph,native,shapes}.c \
         -o "$work_root/$mode-diagnostics"
     "$work_root/$mode-diagnostics"
     python3 - "$compiler" "$work_root" <<'PY'
