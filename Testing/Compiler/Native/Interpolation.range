@@ -1,7 +1,7 @@
 // A string with interpolated values known only at run is built at run:
 // integers and floats as print writes them, a case without payloads as its
 // name, a string as its bytes.
-enum Light {
+Light {
     case red, green
 }
 

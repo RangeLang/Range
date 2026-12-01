@@ -1,6 +1,6 @@
 // Equality is a single `=`; `:` assigns, binds, labels, and annotates. Each
 // `:` below sits next to an `=` comparison, which needs no parentheses.
-enum Shade { case light, dark: { let level: Int } }
+Shade { case light, dark: { let level: Int } }
 Box { let size: Int }
 flagged {
     let flag: Bool
@@ -61,7 +61,7 @@ level {
     !(word = "hi") | word = "ho" -> return 19
     // while conditions and for-in filters.
     state i: 0
-    while !(i = 3) { i: i + 1 }
+    !(i = 3) { i: i + 1 }
     i != 3 -> return 20
     state evens: 0
     for n in 0..<6 { n % 2 = 0 -> { evens: evens + 1 } }

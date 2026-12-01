@@ -2,7 +2,7 @@
 // enum's own functions the enum's name, on the left of `=` or `!=`, tests the
 // current value.
 // Calls are value.method().
-enum Direction {
+Direction {
     case north, east, south, west
 
     turned {
@@ -30,7 +30,7 @@ extension Direction {
     }
 }
 
-enum Tree {
+Tree {
     case leaf: { let value: Int }
     case node: { let left: Tree;  let right: Tree }
 
@@ -41,7 +41,7 @@ enum Tree {
 }
 
 // A generic enum uses its bare name.
-enum Either<Left, Right> {
+Either<Left, Right> {
     case left: Left
     case right: Right
 }
@@ -67,10 +67,10 @@ extension Optional {
 }
 
 // With nesting, the innermost name wins.
-enum Light {
+Light {
     case on: Color, off
 
-    enum Color {
+    Color {
         case red, green
 
         swapped {

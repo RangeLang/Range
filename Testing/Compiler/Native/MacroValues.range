@@ -31,7 +31,7 @@ macro fruit(): Enum {
     let length: Int
     mass { return grams }
 }
-@fruit enum Cherry {
+@fruit Cherry {
     case single
     case pair: Int
     mass { return 0 }

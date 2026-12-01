@@ -42,7 +42,7 @@ first {
     let limit: Int
     state found: 0
     state i: 0
-    while i < xs.count {
+    i < xs.count {
         let x: xs.read(at: i)
         i: i + 1
         x > limit -> { found: x; break }

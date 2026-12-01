@@ -1,6 +1,6 @@
 // Choosing one of several: branches that leave, several alternatives per
 // branch, guards, and a value chosen by a block and assigned once.
-enum Direction {
+Direction {
     case north, east, south, west
 }
 

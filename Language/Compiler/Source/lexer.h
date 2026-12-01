@@ -1,7 +1,8 @@
 /* Lexer for the Range compiler.
  *
  * Operates over an explicit [start, end) span so that interpolated string
- * segments can be lexed re-entrantly without copying source. */
+ * segments can be lexed re-entrantly without copying source. The Range
+ * lexer lexes every span before the parse; see lexer.c. */
 #ifndef RANGE_COMPILER_LEXER_H
 #define RANGE_COMPILER_LEXER_H
 
@@ -35,6 +36,9 @@ typedef struct {
     size_t cursor;
     int line;
     int column;
+    /* The span's tokens that the Range lexer gave, as positions in
+     * lexer.c's list: the next one read, and the one after its last. */
+    size_t next, last;
     /* Set when lexing fails; the compiler reports and exits. */
     char error[512];
     int failed;
@@ -46,5 +50,17 @@ int rangeLexerNext(RangeLexer *lexer, RangeToken *token);
 int rangeTokenIs(const RangeToken *token, const char *text);
 void rangeLexerFail(RangeLexer *lexer, const RangeToken *token,
                     const char *format, ...);
+
+/* Forgets the tokens of the source just parsed. */
+void rangeLexerRelease(void);
+
+/* Called by the Range lexer: a span starts, from byte start up to end, on
+ * line; a token of it; the point where lexing it fails, and why: 1 a string
+ * left open, 2 an escape left open, 3 an interpolation left open, 4 a
+ * symbol Range refuses (== && ||), 5 a byte no token starts with. */
+void compilerSpan(long start, long end, long line);
+void compilerToken(long kind, long offset, long length, long line, long column,
+                   long bodyStart, long bodyEnd);
+void compilerLexFailure(long reason, long offset, long length, long line, long column);
 
 #endif

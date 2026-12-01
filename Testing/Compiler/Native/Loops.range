@@ -1,7 +1,7 @@
 // for-in over Array, through the @iteration function @collection emits,
 // over a copy taken when the loop begins; break and continue in for and
 // while, releasing the values that end when they leave.
-enum Shape {
+Shape {
     case group: Array<Int>
     case nothing
 }
@@ -10,7 +10,7 @@ make {
     let n: Int
     state xs: Array<Int>()
     state i: 0
-    while i < n {
+    i < n {
         xs.append(value: i)
         i: i + 1
     }
@@ -36,13 +36,13 @@ sum {
 
     state rows: Array<Array<Int>>()
     state i: 0
-    while i < 6 {
+    i < 6 {
         rows.append(value: make(n: i))
         i: i + 1
     }
     state total: 0
     state round: 0
-    while round < 20 {
+    round < 20 {
         for row in rows {
             let copy: row
             copy.count = 1 -> continue
@@ -95,7 +95,7 @@ sum {
     visits != 2 | ys.count != 4 -> return 6
 
     state k: 0
-    while true {
+    true {
         k: k + 1
         k < 5 -> continue
         break

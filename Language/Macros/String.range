@@ -1,5 +1,5 @@
-// Selects String for quoted literals. C's lexer recognizes the literal itself,
-// including escapes and \( ) interpolation; this pattern only picks the construct.
+// Selects String for quoted literals. The Range lexer recognizes the literal
+// itself, with escapes and \( ) interpolation; this pattern only picks the construct.
 @literal(pattern: "\".*\"")
 macro string(): Construct {
   let value: #target.members.first(where: { member in member.name = "value" })
@@ -17,7 +17,7 @@ macro string(): Construct {
   // comparison, which compares the bytes.
   @builtin #graph {
     let count: Int
-    byte { let at: Int;  return Int<bits: 8, signed: false> }
+    byte { let at: Int;  return Byte }
     + { let other: #target.name;  return #target.name }
   }
 }

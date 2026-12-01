@@ -15,7 +15,7 @@ Store {
 
 Envelope { let store: Store }
 
-enum Outcome {
+Outcome {
     case success: { let value: Envelope }
     case failure: { let code: Int }
 }
@@ -40,7 +40,7 @@ identity { let value: Int;  return value }
 early {
     let value: Int
     state index: 0
-    while index < 4 {
+    index < 4 {
         index = value -> return index
         index: index + 1
     }
@@ -60,7 +60,7 @@ early {
     store.values.count != 0 -> return 4
     state total: 0
     state index: 0
-    while index < 4 {
+    index < 4 {
         total: total + early(value: index)
         index: index + 1
     }

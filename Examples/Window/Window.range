@@ -37,7 +37,7 @@
     let handle: sel_registerName(name: "sendEvent:")
     let visible: sel_registerName(name: "isVisible")
     state open: true
-    while open {
+    open {
         let pool: objc_autoreleasePoolPush()
         let event: sendNextEvent(to: app, message: next, mask: -1, until: forever, mode: mode, dequeue: 1)
         event.value != 0 -> sendAddress(to: app, message: handle, value: event)

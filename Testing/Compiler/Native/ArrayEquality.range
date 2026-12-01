@@ -3,7 +3,7 @@
 // own `=`. Capacity is storage, not value.
 Point { let x: Int;  let y: Int }
 Bag { let label: String;  let items: Array<Int> }
-enum Holding { case some: Array<Point>, none }
+Holding { case some: Array<Point>, none }
 
 ints {
     let values: Array<Int>

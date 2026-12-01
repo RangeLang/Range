@@ -1,7 +1,7 @@
 // A test of a stable optional value for its present case, with no pattern,
 // narrows the value to its payload: to the right in the same `&` chain, in
 // the branch's action, and in a for loop's body after its filter.
-enum Shape {
+Shape {
     case circle: { let radius: Int }
     case group: Array<Int>
 }

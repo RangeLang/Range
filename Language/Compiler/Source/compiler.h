@@ -95,6 +95,16 @@ struct Typer {
     struct { RangeNode *at, *type; int form; SourceScope *scope; RangeNode **narrowings; size_t narrowingCount; } *returns;
     size_t returnCount, returnCapacity;
     int pending; /* a call read the result of the function whose returns are deciding it */
+    /* The functions whose returns are deciding their results, outermost
+     * first, each under its key: a call of one from another is a cycle. */
+    struct { RangeNode *function, *key; } *deciding; size_t decidingCount, decidingCapacity;
+    /* The outermost of them the function being decided read, through a
+     * call: decidingCount or more when it read none. */
+    size_t reads;
+    /* Functions decided while one they call, through any others, was still
+     * deciding: what their returns gave without it is provisional, and they
+     * are typed again once that one is decided. reads is the outermost one. */
+    struct { RangeNode *function, *key; size_t reads; } *provisional; size_t provisionalCount, provisionalCapacity;
     int closures; /* closure bodies being typed in the function being typed */
     /* Values narrowed to their optional's payload where they are read now;
      * the function being typed sees those from narrowedFloor on. */
@@ -201,6 +211,7 @@ void resolveGraphTarget(Resolver *vm, RangeNode *target);
 void singleApplication(Resolver *vm, RangeNode *declaration, RangeNode *attribute);
 void validateGraphShape(Resolver *vm, RangeNode *node, const char *source);
 int literalMatch(Resolver *vm, RangeNode *at, const char *pattern, const char *input);
+int literalDefaultMarked(const RangeNode *declaration);
 int macroBuiltin(RangeNode *node, const char *name);
 int builtinFunction(const RangeNode *node, const char *name);
 int roleMacro(RangeNode *node);

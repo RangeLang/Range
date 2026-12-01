@@ -6,7 +6,7 @@ macro fruit(): Construct {
 }
 @fruit Apple { let grams: Int;  let color: String }
 @fruit Banana { let grams: Int;  let length: Int }
-enum Phase {
+Phase {
     case idle
     case loaded: { let items: Int }
 }

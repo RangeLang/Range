@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Builds Command Range, the `range` command: its Range code, compiled to an
-# object, linked with the compiler's C. The language's sources are found
-# where they are now: this repository's Language folder, fixed in `range`.
+# Builds Command Range, the `range` command: its Range code with the
+# compiler's own Range half, compiled to an object, linked with the
+# compiler's C. The language's sources are found where they are now: this
+# repository's Language folder, fixed in `range`.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
@@ -16,16 +17,17 @@ output="$1"
 work="$(mktemp -d "${TMPDIR:-/tmp}/build-range.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 
-# The compiler compiles the command's Range code into an object.
+# The compiler compiles the command's Range code, with the compiler's
+# driver and lexer, into an object.
 "$SCRIPT_DIR/build-range-compiler" "$work/compiler"
 "$work/compiler" --quiet --object -o "$work/range.o" \
     "$LANGUAGE/Functions" "$LANGUAGE/Grammar" "$LANGUAGE/Macros" "$LANGUAGE/Types" \
-    "$LANGUAGE/Command"
+    "$LANGUAGE/Compiler/Range" "$LANGUAGE/Command"
 
-# Then the compiler's C, with compile() in place of its main, joins it.
+# Then the compiler's C joins it; the command's entry is its Range @main.
 mkdir -p "$(dirname "$output")"
 clang -std=c17 -Wall -Wextra -Werror -O1 \
-    -DRANGE_COMMAND "-DRANGE_LANGUAGE_DIR=\"$LANGUAGE\"" \
+    "-DRANGE_LANGUAGE_DIR=\"$LANGUAGE\"" \
     "$LANGUAGE/Compiler/Source"/*.c "$LANGUAGE/Command"/*.c "$work/range.o" \
     -o "$work/range"
 mv -f "$work/range" "$output"

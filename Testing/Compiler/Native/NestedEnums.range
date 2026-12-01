@@ -2,10 +2,10 @@
 // and by their bare name inside Outer. Payloads hold other enums and
 // constructs, recursion through a construct included.
 Light {
-    enum Color {
+    Color {
         case red, amber, green
 
-        enum Shade {
+        Shade {
             case dim, bright
         }
     }
@@ -59,18 +59,18 @@ Pair {
     let right: Expr
 }
 
-enum Expr {
+Expr {
     case number: Int
     case add: Pair
     case negate: Expr
     case scaled: { let by: Factor;  let of: Expr }
 
-    enum Factor {
+    Factor {
         case double, triple
     }
 }
 
-enum Statement {
+Statement {
     case print: Expr
     case block: Array<Statement>
 }
@@ -90,7 +90,7 @@ run {
     s = .block(let statements) -> {
         state total: 0
         state i: 0
-        while i < statements.count {
+        i < statements.count {
             total: total + run(s: statements.read(at: i))
             i: i + 1
         }

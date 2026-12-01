@@ -24,7 +24,7 @@ each {
     let times: Int
     let step: (Int) -> Int
     state index: 0
-    while index < times {
+    index < times {
         total: total + step(index)
         index: index + 1
     }
@@ -34,7 +34,7 @@ repeat {
     let body: (Int) -> Int
     state index: 0
     state last: 0
-    while index < times {
+    index < times {
         last: body(index)
         index: index + 1
     }
@@ -119,7 +119,7 @@ Stepper {
     // Declared in a loop: each pass starts with no result kept.
     state round: 0
     state sum: 0
-    while round < 3 {
+    round < 3 {
         state step: round * 10
         derived stepped: slow(n: step)
         sum: sum + stepped + stepped

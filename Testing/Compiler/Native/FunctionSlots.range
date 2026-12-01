@@ -1,9 +1,9 @@
 // A function has no parameter list. A top line of its body with a type and no
 // value is an open slot, which a call fills as a construction fills a
 // construct's; a line with a value is a local.
-enum Light {
+Light {
     case on, off
-    enum Color { case red, green }
+    Color { case red, green }
 }
 
 Counter {

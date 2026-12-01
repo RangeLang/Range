@@ -1,4 +1,4 @@
-@string
+@string @default
 String {
     let value: ""
 }

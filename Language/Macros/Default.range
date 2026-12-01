@@ -1,0 +1,11 @@
+// A literal is shared by every type that applies its macro: Int and Byte
+// both apply @integer, and a type of your own may apply @string. Where a type
+// is expected, the literal is that type. Where none is, it is the one that
+// applies @default, as Int, Float, String and Bool do. Rules may overlap,
+// as "(" is a String and a Byte: the rule whose type applies @default
+// selects it, and one spelling has one default.
+@builtin
+macro default(): Construct
+
+@builtin
+macro default(): Enum

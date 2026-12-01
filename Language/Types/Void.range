@@ -2,5 +2,5 @@
 // (Element) -> Void. A construct without stored members has one value and
 // holds nothing, so a closure returning it yields no value and `return`
 // needs none; C reads that from the members, never from this name. A
-// function that never returns returns Never, an enum without cases.
+// function that never returns returns Never, which has no values.
 Void {}

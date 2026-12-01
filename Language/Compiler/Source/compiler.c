@@ -1,4 +1,5 @@
-/* Compiler driver: compile source directories, with parser and literal probes. */
+/* The compiler's steps, which its Range driver runs: the options and the
+ * sources, reading and parsing each, and everything after the parse. */
 #define _XOPEN_SOURCE 700
 #include "compiler.h"
 #include "parser.h"
@@ -98,68 +99,162 @@ static char *readFile(const char *path, size_t *size)
     return buffer;
 }
 
-/* The compiler as a command: its options, then the files and folders it
- * compiles. */
-static int compiler(int argc, char **argv)
-{
+/* The compiler as a command, driven one step at a time by its Range driver
+ * (Language/Compiler/Range/Driver.range): Range takes the command's words,
+ * lexes each source, and C does the rest. The steps share one compilation. */
+static struct {
     RangeArena arena;
-    rangeArenaInit(&arena);
-    int treeMode = 0, asWritten = 0, checking = 0, tracing = 0, object = 0, quiet = 0;
-    const char *literalMacro = NULL, *literalInput = NULL;
+    char **words;
+    int count, capacity;
+    int treeMode, asWritten, checking, tracing, object, quiet;
+    const char *literalMacro, *literalInput, *output;
+    Sources sources;
+    RangeNode **units;
+    size_t unitCount;
+    int failures;
+    /* Set when a source could not be read: the compilation ends with status. */
+    int stopped, status;
+    char *source;
+    size_t size;
+} compilation;
+
+/* Ends the compilation: what it allocated is freed. */
+static void compilerEnd(void)
+{
+    for (int i = 0; i < compilation.count; ++i) free(compilation.words[i]);
+    free(compilation.words);
+    free(compilation.units);
+    free(compilation.sources.paths);
+    free(compilation.source);
+    rangeArenaDestroy(&compilation.arena);
+    memset(&compilation,0,sizeof(compilation));
+}
+
+/* One word of the command, the program's own name first. C keeps a copy:
+ * the text Range hands over is freed after the call. */
+void compilerArgument(const char *text)
+{
+    if (compilation.count == compilation.capacity) {
+        int capacity = compilation.capacity ? compilation.capacity * 2 : 16;
+        char **words = realloc(compilation.words, (size_t)capacity * sizeof(*words));
+        if (!words) abort();
+        compilation.words = words;
+        compilation.capacity = capacity;
+    }
+    size_t length = strlen(text);
+    char *word = malloc(length + 1);
+    if (!word) abort();
+    memcpy(word,text,length + 1);
+    compilation.words[compilation.count++] = word;
+}
+
+/* Reads the options, then finds the sources: every file named, and every
+ * .range file in a folder named, sorted, each once. Returns how many there
+ * are, or, when the compilation ends here, its status negated. */
+long compilerBegin(void)
+{
+    int argc = compilation.count;
+    char **argv = compilation.words;
+    rangeArenaInit(&compilation.arena);
     int first = 1;
     int option = first;
     if (argc > option + 2 && strcmp(argv[option],"--match-literal") == 0) {
-        literalMacro=argv[option + 1]; literalInput=argv[option + 2]; first=option + 3;
+        compilation.literalMacro=argv[option + 1]; compilation.literalInput=argv[option + 2]; first=option + 3;
     }
-    else if (argc > option && strcmp(argv[option], "--tree") == 0) { treeMode = 1; first = option + 1; }
+    else if (argc > option && strcmp(argv[option], "--tree") == 0) { compilation.treeMode = 1; first = option + 1; }
     else for (; argc > first; ++first) {
-        if (strcmp(argv[first],"--as-written") == 0) asWritten = 1;
-        else if (strcmp(argv[first],"--check-derived") == 0) checking = 1;
-        else if (strcmp(argv[first],"--trace-derived") == 0) tracing = 1;
-        else if (strcmp(argv[first],"--object") == 0) object = 1;
-        else if (strcmp(argv[first],"--quiet") == 0) quiet = 1;
+        if (strcmp(argv[first],"--as-written") == 0) compilation.asWritten = 1;
+        else if (strcmp(argv[first],"--check-derived") == 0) compilation.checking = 1;
+        else if (strcmp(argv[first],"--trace-derived") == 0) compilation.tracing = 1;
+        else if (strcmp(argv[first],"--object") == 0) compilation.object = 1;
+        else if (strcmp(argv[first],"--quiet") == 0) compilation.quiet = 1;
         else break;
     }
-    const char *output = "a.out";
-    if (!treeMode && !literalMacro && argc > first + 1 && strcmp(argv[first],"-o") == 0) { output = argv[first + 1]; first += 2; }
-    if (first >= argc) { fprintf(stderr, "usage: compiler [--as-written] [--check-derived] [--trace-derived] [--object] [--quiet] [-o output | --tree | --match-literal macro text] files-or-directories...\n"); return 64; }
-    Sources sources = {0};
-    RangeNode **units = NULL;
+    compilation.output = "a.out";
+    if (!compilation.treeMode && !compilation.literalMacro && argc > first + 1 && strcmp(argv[first],"-o") == 0) { compilation.output = argv[first + 1]; first += 2; }
+    if (first >= argc) { fprintf(stderr, "usage: compiler [--as-written] [--check-derived] [--trace-derived] [--object] [--quiet] [-o output | --tree | --match-literal macro text] files-or-directories...\n"); compilerEnd(); return -64; }
+    Sources *sources = &compilation.sources;
     int status = 66;
-    rangeGraphInitTypes(&arena);
-    if (argv[first][0] == '-') { fprintf(stderr,"unsupported option: %s\n",argv[first]); status=64; goto cleanup; }
+    rangeGraphInitTypes(&compilation.arena);
+    if (argv[first][0] == '-') { fprintf(stderr,"unsupported option: %s\n",argv[first]); status=64; goto stop; }
     for (int index = first; index < argc; ++index) {
-        if (!collectSources(&arena, &sources, argv[index], 0)) goto cleanup;
+        if (!collectSources(&compilation.arena, sources, argv[index], 0)) goto stop;
     }
-    if (!sources.count) { fprintf(stderr, "no Range sources found\n"); goto cleanup; }
-    qsort(sources.paths, sources.count, sizeof(*sources.paths), comparePaths);
+    if (!sources->count) { fprintf(stderr, "no Range sources found\n"); goto stop; }
+    qsort(sources->paths, sources->count, sizeof(*sources->paths), comparePaths);
     size_t unique = 0;
-    for (size_t index = 0; index < sources.count; ++index) {
-        if (!unique || strcmp(sources.paths[index], sources.paths[unique - 1]))
-            sources.paths[unique++] = sources.paths[index];
+    for (size_t index = 0; index < sources->count; ++index) {
+        if (!unique || strcmp(sources->paths[index], sources->paths[unique - 1]))
+            sources->paths[unique++] = sources->paths[index];
     }
-    sources.count = unique;
-    units = calloc(sources.count, sizeof(*units));
-    if (!units) { status = 70; goto cleanup; }
-    size_t unitCount = 0;
-    int failures = 0;
-    for (size_t index = 0; index < sources.count; ++index) {
-        const char *path = sources.paths[index];
-        size_t size = 0;
-        char *source = readFile(path, &size);
-        if (!source) { fprintf(stderr, "cannot read %s\n", path); goto cleanup; }
-        char error[512];
-        RangeNode *unit = rangeParseUnit(&arena, path, source, size,
-                                         error, sizeof(error));
-        free(source);
-        if (!unit) { fprintf(stderr, "%s\n", error); failures += 1; continue; }
-        units[unitCount++] = unit;
-        if (treeMode) { rangeGraphWriteTree(stdout, unit, 0); continue; }
+    sources->count = unique;
+    compilation.units = calloc(sources->count, sizeof(*compilation.units));
+    if (!compilation.units) { status = 70; goto stop; }
+    return (long)sources->count;
+stop:
+    compilerEnd();
+    return -status;
+}
+
+/* Reads the source at a position in the sorted list. Returns 0 when it
+ * cannot be read: the compilation then ends with status 66. */
+long compilerRead(long index)
+{
+    const char *path = compilation.sources.paths[index];
+    compilation.source = readFile(path, &compilation.size);
+    if (!compilation.source) {
+        fprintf(stderr, "cannot read %s\n", path);
+        compilation.stopped = 1;
+        compilation.status = 66;
+        return 0;
     }
-    if (!treeMode && !literalMacro) {
-        SourceReport report = {.arena=&arena,.units=units,.count=unitCount,.quiet=quiet};
+    return 1;
+}
+
+/* The source just read, for Range to lex: its text, which ends for Range at
+ * a zero byte, its size in bytes, and any byte of it, zero past its end. */
+const char *compilerText(void) { return compilation.source; }
+long compilerSize(void) { return (long)compilation.size; }
+long compilerByte(long at)
+{
+    return at >= 0 && (size_t)at < compilation.size ? (unsigned char)compilation.source[at] : 0;
+}
+
+/* Parses the source just read and lexed; its tokens are what Range handed
+ * the lexer (lexer.c). A source that does not parse is reported now. */
+void compilerParse(long index)
+{
+    const char *path = compilation.sources.paths[index];
+    char error[512];
+    RangeNode *unit = rangeParseUnit(&compilation.arena, path, compilation.source, compilation.size,
+                                     error, sizeof(error));
+    free(compilation.source);
+    compilation.source = NULL;
+    rangeLexerRelease();
+    if (!unit) { fprintf(stderr, "%s\n", error); compilation.failures += 1; return; }
+    compilation.units[compilation.unitCount++] = unit;
+    if (compilation.treeMode) rangeGraphWriteTree(stdout, unit, 0);
+}
+
+/* Everything after the parse: resolution, macros, typing and the program,
+ * or the literal probe. Returns the command's status and ends the
+ * compilation. */
+long compilerFinish(void)
+{
+    if (compilation.stopped) {
+        int stopped = compilation.status;
+        compilerEnd();
+        return stopped;
+    }
+    RangeArena *arena = &compilation.arena;
+    RangeNode **units = compilation.units;
+    size_t unitCount = compilation.unitCount;
+    int failures = compilation.failures, quiet = compilation.quiet;
+    int status;
+    if (!compilation.treeMode && !compilation.literalMacro) {
+        SourceReport report = {.arena=arena,.units=units,.count=unitCount,.quiet=quiet};
         char error[512];
-        int resolved = unitCount && resolveGraphApplications(&arena,units,unitCount,error,sizeof(error));
+        int resolved = unitCount && resolveGraphApplications(arena,units,unitCount,error,sizeof(error));
         if (unitCount && !resolved) sourceDiagnostic(&report,NULL,0,"resolution","%s",error);
         // Build the graph, apply macros and merge their output, then resolve names.
         Typer *typer = resolved && !failures ? diagnoseMacroApplications(&report) : NULL;
@@ -168,7 +263,9 @@ static int compiler(int argc, char **argv)
         for (size_t u = 0; u < unitCount; ++u) diagnoseBuiltinFunctions(&report,units[u]);
         if (typer) typeCheck(typer);
         // Native code is generated from a complete, well-typed graph only.
-        int written = typer && !report.errors && emitNative(&report,typer,output,asWritten,checking,tracing,object);
+        const char *output = compilation.output;
+        int written = typer && !report.errors && emitNative(&report,typer,output,compilation.asWritten,
+                                                            compilation.checking,compilation.tracing,compilation.object);
         if (typer) diagnoseWritten(typer);
         writeSourceDiagnostics(&report,stderr);
         if (report.errors || failures) {
@@ -183,47 +280,40 @@ static int compiler(int argc, char **argv)
             else fprintf(stderr,"checked %zu sources; no block applies @main, so no executable was written; %zu C implementation warnings\n",unitCount,report.warnings);
             status = 0;
         }
-        goto cleanup;
+        compilerEnd();
+        return status;
     }
-    if (literalMacro && !failures) {
+    if (compilation.literalMacro && !failures) {
         char error[512]; int matched = 0;
-        if (!matchLiteralRule(&arena,units,unitCount,literalMacro,literalInput,&matched,error,sizeof(error))) {
+        if (!matchLiteralRule(arena,units,unitCount,compilation.literalMacro,compilation.literalInput,&matched,error,sizeof(error))) {
             fprintf(stderr,"%s\n",error); failures += 1;
         } else printf("match=%s\n",matched ? "true" : "false");
     }
     status = failures ? 65 : 0;
-cleanup:
-    free(units);
-    free(sources.paths);
-    rangeArenaDestroy(&arena);
+    compilerEnd();
     return status;
 }
 
-#ifndef RANGE_COMMAND
+#ifndef RANGE_LANGUAGE_DIR
+#define RANGE_LANGUAGE_DIR "Language"
+#endif
+/* The folder holding the language's sources, fixed when the compiler was
+ * built: Command Range compiles a program with them. */
+const char *compilerLanguage(void) { return RANGE_LANGUAGE_DIR; }
+
+#ifdef RANGE_SEED
+/* The seed compiler, built only to compile the Range half of the compiler:
+ * C drives the same steps, and lexer.c holds the C scanner the Range lexer
+ * replaced. */
 int main(int argc, char **argv)
 {
-    return compiler(argc,argv);
-}
-#else
-#ifndef RANGE_LANGUAGE_DIR
-#error "build-range fixes RANGE_LANGUAGE_DIR: the folder holding the language's sources"
-#endif
-/* For Command Range, the `range` command: its Range code calls this to
- * compile `source`, a file or a folder, with the language's own sources into
- * the program `output`. The language's folder was fixed when `range` was
- * built. Errors and warnings in the program go to standard error; the
- * compiler's notes on its own C are left out. The status is the compiler's:
- * 0 when the program was written. */
-int compile(const char *source, const char *output)
-{
-    static const char *const parts[] = {"Functions","Grammar","Macros","Types"};
-    char folders[4][4096];
-    char *argv[9] = {"range","--quiet","-o",(char *)output};
-    for (int i = 0; i < 4; ++i) {
-        snprintf(folders[i],sizeof(folders[i]),"%s/%s",RANGE_LANGUAGE_DIR,parts[i]);
-        argv[4 + i] = folders[i];
+    for (int i = 0; i < argc; ++i) compilerArgument(argv[i]);
+    long count = compilerBegin();
+    if (count < 0) return (int)-count;
+    for (long index = 0; index < count; ++index) {
+        if (!compilerRead(index)) break;
+        compilerParse(index);
     }
-    argv[8] = (char *)source;
-    return compiler(9,argv);
+    return (int)compilerFinish();
 }
 #endif

@@ -3,7 +3,7 @@ Point {
     let y: Float
 }
 
-enum Reading {
+Reading {
     case known: Float
     case missing
 }
@@ -29,7 +29,7 @@ overflowed {
     let start: Float
     state x: start
     state i: 0
-    while i < 3000 {
+    i < 3000 {
         x: x * 2.0
         i: i + 1
     }

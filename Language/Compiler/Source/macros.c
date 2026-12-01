@@ -10,7 +10,8 @@ int compilerAttribute(RangeNode *target, RangeNode *attribute)
 {
     return same(attribute->name,"builtin")
         || (target->kind == RangeNodeFunction && same(attribute->name,"extern"))
-        || macroBuiltin(attribute->resolvedDeclaration,"literal");
+        || macroBuiltin(attribute->resolvedDeclaration,"literal")
+        || macroBuiltin(attribute->resolvedDeclaration,"default");
 }
 
 /* An application's shape-only #graph blocks, emitted and merged once. Shape
@@ -45,6 +46,7 @@ RangeNode *runMacroApplication(Resolver *vm, RangeNode *attribute)
     // them has no compile-time effect.
     if (macroBuiltin(app->declaration,"many") || macroBuiltin(app->declaration,"optional")
         || macroBuiltin(app->declaration,"interval") || macroBuiltin(app->declaration,"main")
+        || macroBuiltin(app->declaration,"default")
         || roleMacro(app->declaration)) return emitted;
     // @narrows fills a generic at each call, which typing does; applying it
     // computes its argument and checks where it is written.

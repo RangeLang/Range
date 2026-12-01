@@ -9,7 +9,7 @@ find {
     let xs: Array<Int>
     let wanted: Int
     state i: 0
-    while i < xs.count {
+    i < xs.count {
         xs.read(at: i) = wanted -> return Int?.present(i)
         i: i + 1
     }

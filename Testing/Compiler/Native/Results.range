@@ -1,6 +1,6 @@
 // A construct that runs writes no result type: it gives what its returns
 // give. Each rule below is checked by the value a call yields.
-enum Light { case red, amber, green }
+Light { case red, amber, green }
 
 // Every return gives one type.
 twice { let n: Int;  return n + n }

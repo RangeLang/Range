@@ -1336,9 +1336,81 @@ static RangeNode *caseContext(Typer *typer, RangeNode *enumeration, const char *
 /* The law checks `value`: the literal itself, or `-literal` as one value. */
 static int faceLiteral(const RangeNode *, const RangeNode *);
 
+/* The literal macro `declaration` applies whose rule matches the literal's
+ * spelling, or NULL: the rule that makes it a value of that declaration. */
+static RangeNode *sharedLiteralRule(Typer *typer, RangeNode *declaration, RangeNode *literal)
+{
+    if (!declaration || !declaration->c || !typer->vm) return NULL;
+    char *spelling = NULL;
+    if (literal->kind == RangeNodeString) {
+        if (!literal->source || literal->spanEnd <= literal->spanStart) return NULL;
+        spelling = (char *)rangeArenaIntern(typer->report->arena,literal->source + literal->spanStart,literal->spanEnd - literal->spanStart);
+    } else spelling = (char *)literal->name;
+    for (size_t i = 0; spelling && i < declaration->c->itemCount; ++i) {
+        RangeNode *macro = declaration->c->items[i]->resolvedDeclaration;
+        if (macro && macro->kind == RangeNodeMacro && macro->literalPattern
+            && literalMatch(typer->vm,literal,macro->literalPattern,spelling)) return macro;
+    }
+    return NULL;
+}
+
+/* A string literal a scalar takes is its one byte, as the integer literal
+ * that runs in its place; the scalar's laws check that value. */
+static RangeNode *byteLiteral(Typer *typer, RangeNode *literal, RangeNode *type)
+{
+    RangeNode *part = literal->itemCount == 1 ? literal->items[0] : NULL;
+    if (!part || !(part->flags & RangeFlagLiteral) || part->integer != 1) {
+        char name[160]; describeType(name,sizeof(name),type);
+        typeError(typer,literal,"a string literal is %s only when it is one byte",name);
+        return NULL;
+    }
+    RangeNode *declaration = type->resolvedDeclaration, *rule = NULL;
+    for (size_t i = 0; declaration->c && i < declaration->c->itemCount; ++i) {
+        RangeNode *macro = declaration->c->items[i]->resolvedDeclaration;
+        if (macro && macro->kind == RangeNodeMacro && (macro->found & RangeFlagScalar) && !(macro->found & RangeFlagFloat)) rule = macro;
+    }
+    if (!rule) {
+        char name[160]; describeType(name,sizeof(name),type);
+        typeError(typer,literal,"a string literal is a byte of %s only when %s holds integers",name,name);
+        return NULL;
+    }
+    RangeArena *arena = typer->report->arena;
+    RangeNode *byte = rangeNodeCreate(arena,RangeNodeInteger,literal->path,literal->line,literal->column);
+    byte->integer = (unsigned char)part->name[0];
+    char digits[8]; snprintf(digits,sizeof(digits),"%lld",byte->integer);
+    byte->name = rangeArenaIntern(arena,digits,strlen(digits));
+    byte->resolvedDeclaration = rule;
+    byte->resolvedType = declaration;
+    finding(typer,byte)->type = type;
+    finding(typer,literal)->lowered = byte;
+    return byte;
+}
+
 static RangeNode *typeLiteral(Typer *typer, RangeNode *literal, RangeNode *value, RangeNode *expected)
 {
     RangeNode *rule = literal->resolvedDeclaration;
+    // Another construct that applies a literal macro whose rule matches the
+    // literal takes it where it is expected: a literal is shared by every
+    // type that applies its macro, and its default is only what it is where
+    // nothing gives it a type.
+    RangeNode *wanted = optionalWrapped(typer,expected,NULL);
+    if (!wanted) wanted = expected;
+    if (wanted && wanted->kind == RangeNodeSpecialization && wanted->resolvedDeclaration
+        && wanted->resolvedDeclaration->kind == RangeNodeConstruct && !faceDeclaration(wanted->resolvedDeclaration)
+        && (!rule || wanted->resolvedDeclaration != rule->literalDefault)) {
+        RangeNode *shared = sharedLiteralRule(typer,wanted->resolvedDeclaration,literal);
+        if (shared) {
+            RangeNode *type = wanted;
+            RangeNode *held = value;
+            if (literal->kind == RangeNodeString && scalarDeclaration(type->resolvedDeclaration)) {
+                held = byteLiteral(typer,literal,type);
+                if (!held) return NULL;
+            }
+            queueLaws(typer,type,held,held == value ? value : literal);
+            finding(typer,literal)->type = type;
+            return type;
+        }
+    }
     if (!rule || !rule->literalDefault) return NULL;
     // A literal of T, when every type T admits is written with it: each use
     // types it again as its own type, whose laws check it there.
@@ -3538,15 +3610,16 @@ static RangeNode *typeExpression(Typer *typer, SourceScope *scope, RangeNode *ex
     case RangeNodeInteger: case RangeNodeFloat: case RangeNodeString:
         type = typeLiteral(typer,expr,expr,expected);
         // An interpolated value is typed where it is written, and written as
-        // text: an integer, a float, a case without payloads (a boolean among
-        // them), or a string; at macro time also a declaration, by its name.
+        // text: an integer or a float of any type that holds one, a case
+        // without payloads (a boolean among them), or text of any type that
+        // holds it; at macro time also a declaration, by its name.
         for (size_t i = 0; expr->kind == RangeNodeString && i < expr->itemCount; ++i) {
             RangeNode *part = expr->items[i];
             if (part->flags & RangeFlagLiteral) continue;
             RangeNode *written = typeOf(typer,scope,part->a,NULL,context);
             if (!written || ((typer->macro || typer->arguments) && macroTimeType(typer,written))) continue;
             RangeNode *declaration = written->kind == RangeNodeSpecialization ? written->resolvedDeclaration : NULL;
-            if (declaration && (declaration == typer->integer || floatDeclaration(declaration) || declaration == typer->boolean
+            if (declaration && (scalarDeclaration(declaration) || bytesDeclaration(declaration) || declaration == typer->boolean
                 || (isEnum(written) && !enumPayloads(declaration)) || (type && declaration == type->resolvedDeclaration))) continue;
             char name[160]; describeType(name,sizeof(name),written);
             typeError(typer,part->a,"an interpolated value is an integer, a float, a case without payloads, or a string; this one is %s",name);
@@ -3815,11 +3888,95 @@ static int diverges(RangeNode *key, RangeNode *call)
 static int coveredRun(Typer *, RangeNode *, size_t, int, char *, size_t);
 static int leavingBranch(Typer *, RangeNode *, RangeNode *, int);
 
+/* Whether a `break` in `node` leaves the loop around it: one inside a
+ * nested loop leaves that loop, and none leaves a closure. */
+static int breaksOut(const RangeNode *node)
+{
+    if (!node) return 0;
+    switch (node->kind) {
+    case RangeNodeBreak: return 1;
+    case RangeNodeWhile: case RangeNodeFor: case RangeNodeClosure: return 0;
+    default: break;
+    }
+    if (breaksOut(node->a) || breaksOut(node->b) || breaksOut(node->c)) return 1;
+    for (size_t i = 0; i < node->itemCount; ++i) if (breaksOut(node->items[i])) return 1;
+    return 0;
+}
+
+/* A condition that always holds: the literal word of the condition type's
+ * true case, its case of tag 1. */
+static int alwaysHolds(Typer *typer, RangeNode *condition)
+{
+    if (!literalWord(condition) || !typer->boolean || !condition->name) return 0;
+    RangeNode *held = found(typer->key,condition)->type;
+    if (!held || held->resolvedDeclaration != typer->boolean) return 0;
+    RangeNode *yes = enumCase(typer->boolean,condition->name);
+    return yes && yes->integer == 1;
+}
+
+/* The declarations `node` reads: each name it resolves to one. */
+static size_t conditionReads(Typer *typer, RangeNode *node, RangeNode **reads, size_t count, size_t capacity)
+{
+    if (!node) return count;
+    if (node->kind == RangeNodeName) {
+        RangeNode *declaration = found(typer->key,node)->resolvedDeclaration;
+        if (declaration && count < capacity) reads[count++] = declaration;
+    }
+    count = conditionReads(typer,node->a,reads,count,capacity);
+    count = conditionReads(typer,node->b,reads,count,capacity);
+    count = conditionReads(typer,node->c,reads,count,capacity);
+    for (size_t i = 0; i < node->itemCount; ++i) count = conditionReads(typer,node->items[i],reads,count,capacity);
+    return count;
+}
+
+/* Whether `node` may change something in `reads`: it writes a path rooted at
+ * one, or passes one to a binding with $, or calls anything, since a call
+ * may write what it is given, its receiver's state, or a binding it holds. */
+static int writesAny(Typer *typer, RangeNode *node, RangeNode **reads, size_t count)
+{
+    if (!node) return 0;
+    if (node->kind == RangeNodeCall) return 1;
+    if (node->kind == RangeNodeAssign || node->kind == RangeNodeBindingArgument) {
+        RangeNode *root = node->a;
+        while (root && root->kind == RangeNodeMemberAccess) root = root->a;
+        RangeNode *declaration = root && root->kind == RangeNodeName ? found(typer->key,root)->resolvedDeclaration : NULL;
+        for (size_t i = 0; i < count; ++i) if (!declaration || reads[i] == declaration) return 1;
+    }
+    if (writesAny(typer,node->a,reads,count) || writesAny(typer,node->b,reads,count) || writesAny(typer,node->c,reads,count)) return 1;
+    for (size_t i = 0; i < node->itemCount; ++i) if (writesAny(typer,node->items[i],reads,count)) return 1;
+    return 0;
+}
+
+/* Whether running `body` may change what `condition` reads. Conservative: a
+ * call anywhere in the body counts as a change. The never-ending loop
+ * warning asks it; a loop that runs again only when its body changed what
+ * its condition reads would too. */
+static int bodyWritesCondition(Typer *typer, RangeNode *condition, RangeNode *body)
+{
+    RangeNode *reads[64];
+    size_t count = conditionReads(typer,condition,reads,0,sizeof(reads) / sizeof(*reads));
+    if (count == sizeof(reads) / sizeof(*reads)) return 1;
+    return writesAny(typer,body,reads,count);
+}
+
+/* Whether a return is written anywhere in `node`, outside closures. */
+static int returnsInside(const RangeNode *node)
+{
+    if (!node || node->kind == RangeNodeClosure) return 0;
+    if (node->kind == RangeNodeReturn) return 1;
+    if (returnsInside(node->a) || returnsInside(node->b) || returnsInside(node->c)) return 1;
+    for (size_t i = 0; i < node->itemCount; ++i) if (returnsInside(node->items[i])) return 1;
+    return 0;
+}
+
 static int exits(Typer *typer, RangeNode *key, RangeNode *node, int breaking)
 {
     if (!node) return 0;
     switch (node->kind) {
     case RangeNodeReturn: return 1;
+    // A loop whose condition always holds, with no break out of it, ends
+    // only by leaving the function.
+    case RangeNodeWhile: return node->a && alwaysHolds(typer,node->a) && !breaksOut(node->b);
     case RangeNodeBreak: case RangeNodeContinue: return breaking;
     case RangeNodeBlock:
         for (size_t i = 0; i < node->itemCount; ++i) {
@@ -3915,7 +4072,7 @@ static void typeStatementOnly(Typer *, SourceScope *, RangeNode *, RangeNode *, 
  * a value typed alone, a literal typed alone, `.case`, a value that reads the
  * function's own result, and `return` without a value. */
 enum { ReturnTyped, ReturnLiteral, ReturnCase, ReturnDependent, ReturnBare };
-static int decideResult(Typer *, RangeNode *, RangeNode *, size_t, RangeNode **, RangeNode **, RangeNode *);
+static int decideResult(Typer *, RangeNode *, RangeNode *, size_t, RangeNode **, RangeNode **, RangeNode *, int);
 
 /* A statement's case tests narrow nothing beyond it. */
 static void typeStatement(Typer *typer, SourceScope *scope, RangeNode *node, RangeNode *context, RangeNode *output)
@@ -4061,13 +4218,25 @@ static void typeStatementOnly(Typer *typer, SourceScope *scope, RangeNode *node,
     }
     case RangeNodeWhile: {
         // A while without a condition is the loop `for … in` is written as; it ends at break.
+        // A written one is a condition followed by a block: it runs while
+        // the condition holds.
+        int holds = node->a != NULL;
         if (node->a) {
             RangeNode *condition = typeOf(typer,scope,node->a,typer->booleanType,context);
-            expectType(typer,node->a,typer->booleanType,condition,"condition");
+            holds = condition == typer->booleanType;
+            if (condition && typer->booleanType && condition != typer->booleanType && !deferredType(typer,condition)
+                && !converts(typer->booleanType,condition)) {
+                char got[160]; describeType(got,sizeof(got),condition);
+                typeError(typer,node->a,"a value followed by a block runs the block while the value holds, so it is Bool; "
+                          "found %s. A closure passed to a call names its parameters first, as in { x in … }",got);
+            }
         }
         typer->loops += 1;
         typeStatement(typer,scope,node->b,context,output);
         typer->loops -= 1;
+        if (holds && !breaksOut(node->b) && !returnsInside(node->b) && !bodyWritesCondition(typer,node->a,node->b))
+            sourceDiagnostic(typer->report,node->a,1,"loop","this loop never ends: its block changes nothing its condition reads, "
+                             "and nothing in it leaves; related: '->' runs its action once, when the condition holds");
         break;
     }
     case RangeNodeFor: {
@@ -4665,7 +4834,7 @@ static RangeNode *typeKept(Typer *typer, size_t i, RangeNode *expected, RangeNod
  * optional's case; a return that reads the function's own result takes what
  * the others give. Returns 0 when the returns give no one type. */
 static int decideResult(Typer *typer, RangeNode *function, RangeNode *body, size_t base, RangeNode **result, RangeNode **giver,
-                        RangeNode *context)
+                        RangeNode *context, int provisional)
 {
     RangeNode *type = NULL, *from = NULL;
     int values = 0, dependent = 0, deferred = 0;
@@ -4703,7 +4872,7 @@ static int decideResult(Typer *typer, RangeNode *function, RangeNode *body, size
         if (optional && enumCase(optional->resolvedDeclaration,named->name)) type = optional;
     }
     if (!type && deferred) type = typer->deferred;
-    if (!type && dependent && dependent == values) {
+    if (!type && dependent && dependent == values && !provisional) {
         typeError(typer,function,"'%s' has no result to take: each of its returns reads what '%s' itself returns",
                   function->name,function->name);
         return 0;
@@ -4743,17 +4912,49 @@ static void settleReturns(Typer *typer, RangeNode *function, size_t base, RangeN
 }
 
 /* What a call of `function` typed under `key` gives. While the function's
- * returns are still deciding its result, a call of itself in its own body
- * reads none, and the returns that read it decide nothing; a call reached
- * from them through another function is refused. */
+ * returns are still deciding its result, a call of it reads none, in its own
+ * body or in another function's reached from there, and the returns that
+ * read it decide nothing; a function decided while it was is provisional,
+ * and a call of that one reads what its other returns gave. */
 static RangeNode *decidedResult(Typer *typer, RangeNode *function, RangeNode *key, RangeNode *at)
 {
+    (void)at;
     RangeFacts *facts = found(key,function);
-    if (!(facts->found & RangeFlagResulting)) return facts->type;
-    if (typer->function == function && typer->key == key) typer->pending = 1;
-    else typeError(typer,at,"the result of '%s' is not known here: this call is reached through '%s' while the returns of '%s' are still deciding it",
-                   function->name,typer->function ? typer->function->name : function->name,function->name);
-    return NULL;
+    if (facts->found & RangeFlagResulting) {
+        typer->pending = 1;
+        for (size_t depth = 0; depth < typer->decidingCount; ++depth)
+            if (typer->deciding[depth].function == function && typer->deciding[depth].key == key && depth < typer->reads)
+                typer->reads = depth;
+        return NULL;
+    }
+    for (size_t i = 0; i < typer->provisionalCount; ++i)
+        if (typer->provisional[i].function == function && typer->provisional[i].key == key) {
+            typer->pending = 1;
+            if (typer->provisional[i].reads < typer->reads) typer->reads = typer->provisional[i].reads;
+        }
+    return facts->type;
+}
+
+/* A function decided at `depth` settles the provisional ones that read it,
+ * or a function deciding inside it: when it is decided itself, they are
+ * typed again where they are next called, as its body is typed again, and
+ * when it is provisional too, they wait for what it waits for. Returns
+ * whether any was settled. */
+static int settleProvisional(Typer *typer, size_t depth, int decided, size_t reads)
+{
+    int settled = 0;
+    size_t kept = 0;
+    for (size_t i = 0; i < typer->provisionalCount; ++i) {
+        if (typer->provisional[i].reads < depth) { typer->provisional[kept++] = typer->provisional[i]; continue; }
+        if (!decided) { typer->provisional[i].reads = reads; typer->provisional[kept++] = typer->provisional[i]; continue; }
+        RangeNode *key = typer->key;
+        typer->key = typer->provisional[i].key;
+        finding(typer,typer->provisional[i].function)->found &= ~(RangeFlagTyped | RangeFlagInvalid);
+        typer->key = key;
+        settled = 1;
+    }
+    typer->provisionalCount = kept;
+    return settled;
 }
 
 /* What a call of `function` on `receiver` gives: the result type C or a
@@ -4822,23 +5023,54 @@ static void typeFunction(Typer *typer, SourceScope *parent, RangeNode *function,
     if (body && !function->b) {
         size_t base = typer->returnCount;
         int pending = typer->pending;
+        size_t reads = typer->reads;
         typer->pending = 0;
         finding(typer,function)->found |= RangeFlagResulting;
+        size_t depth = typer->decidingCount;
+        if (typer->decidingCount == typer->decidingCapacity) {
+            typer->decidingCapacity = typer->decidingCapacity ? typer->decidingCapacity * 2 : 16;
+            void *grown = rangeArenaAllocate(typer->report->arena,typer->decidingCapacity * sizeof(*typer->deciding));
+            if (depth) memcpy(grown,typer->deciding,depth * sizeof(*typer->deciding));
+            typer->deciding = grown;
+        }
+        typer->deciding[typer->decidingCount].function = function;
+        typer->deciding[typer->decidingCount++].key = typer->key;
+        typer->reads = depth + 1;
         typer->inferring = 2;
         typeBlock(typer,&scope,body,context,NULL);
         typer->inferring = 0;
+        // A body that read a function deciding outside it is provisional:
+        // its other returns decide, or nothing does yet.
+        int provisional = typer->reads < depth;
         RangeNode *giver = NULL;
-        int decided = decideResult(typer,function,body,base,&output,&giver,context);
+        int decided = decideResult(typer,function,body,base,&output,&giver,context,provisional);
+        typer->decidingCount = depth;
         finding(typer,function)->found &= ~RangeFlagResulting;
         finding(typer,function)->type = output;
         typer->output = output;
-        // A body that read its own result is typed again, in the result now
-        // known; in any other, only the returns are, where they need it.
-        if (!decided) finding(typer,function)->found |= RangeFlagInvalid;
-        else if (typer->pending) typeBlock(typer,&scope,body,context,output);
-        else settleReturns(typer,function,base,output,giver,context);
+        if (provisional) {
+            if (typer->provisionalCount == typer->provisionalCapacity) {
+                typer->provisionalCapacity = typer->provisionalCapacity ? typer->provisionalCapacity * 2 : 16;
+                void *grown = rangeArenaAllocate(typer->report->arena,typer->provisionalCapacity * sizeof(*typer->provisional));
+                if (typer->provisionalCount) memcpy(grown,typer->provisional,typer->provisionalCount * sizeof(*typer->provisional));
+                typer->provisional = grown;
+            }
+            (void)settleProvisional(typer,depth,0,typer->reads);
+            typer->provisional[typer->provisionalCount].function = function;
+            typer->provisional[typer->provisionalCount].key = typer->key;
+            typer->provisional[typer->provisionalCount++].reads = typer->reads;
+        } else {
+            // A body that read its own result, or a function that read it,
+            // is typed again, in the result now known; in any other, only
+            // the returns are, where they need it.
+            if (settleProvisional(typer,depth,decided,0)) typer->pending = 1;
+            if (!decided) finding(typer,function)->found |= RangeFlagInvalid;
+            else if (typer->pending) typeBlock(typer,&scope,body,context,output);
+            else settleReturns(typer,function,base,output,giver,context);
+        }
         typer->returnCount = base;
         typer->pending = pending;
+        typer->reads = reads;
         body = NULL;
     }
     finding(typer,function)->type = output;

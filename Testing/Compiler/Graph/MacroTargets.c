@@ -61,7 +61,7 @@ int main(void)
         "@inspect nested { return } }; "
         "@inspect Second<let width: 16> { let payload: 22 }; "
         "@inspect start { let input: Any;  return 0 }; "
-        "@inspect enum Choice { case alpha; case beta }; "
+        "@inspect Choice { case alpha; case beta }; "
         "@inspect macro recipe(): Construct { let original: #target.members; "
         "#graph { Deferred {} } }");
     RangeNode *grammar = parse(&arena,RANGE_LANGUAGE_DIR "/Grammar/Nodes.range",

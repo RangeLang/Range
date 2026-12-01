@@ -1,0 +1,59 @@
+// A condition followed by a block on its line runs the block while the
+// condition holds: `i < limit { … }` is a loop. A closure passed to a call
+// names its parameters, `{ x in … }`, so a block without them after a value
+// is never a closure: the condition may end in a call that takes one.
+
+count {
+    let limit: Int
+    state i: 0
+    state sum: 0
+    i < limit {
+        sum: sum + i
+        i: i + 1
+    }
+    return sum
+}
+
+// A Bool name alone is a condition too.
+drain {
+    let start: Int
+    state left: start
+    state going: left > 0
+    going {
+        left: left - 1
+        going: left > 0
+    }
+    return left
+}
+
+// The condition ends in a call with a trailing closure; the block after it
+// is the loop's.
+grow {
+    state xs: Array<Int>()
+    xs.append(value: 1)
+    !xs.contains { x in x > 40 } {
+        xs.append(value: xs.read(at: xs.count - 1) * 2)
+    }
+    return xs.count
+}
+
+@main {
+    count(limit: 10) != 45 -> return 1
+    drain(start: 5) != 0 -> return 2
+    grow() != 7 -> return 3
+    // Loops nest, and break and continue leave the innermost one.
+    state outer: 0
+    state total: 0
+    outer < 4 {
+        state inner: 0
+        inner < 10 {
+            inner: inner + 1
+            inner = 2 -> continue
+            inner > 3 -> break
+            total: total + inner
+        }
+        outer: outer + 1
+    }
+    total != 16 -> return 4
+    return 42
+}

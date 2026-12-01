@@ -1,14 +1,14 @@
 // Branches and blocks given as values: every form of a branch's action, a
 // block in each place a value goes, and the conditions branches are written
 // with.
-enum Shape {
+Shape {
     case circle: { let radius: Int }
     case square: { let side: Int }
     case group: Array<Int>
     case nothing
 }
 
-enum Light {
+Light {
     case red, amber, green
 }
 
