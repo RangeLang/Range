@@ -213,21 +213,23 @@ int main(int argc, char **argv)
 #error "build-range fixes RANGE_LANGUAGE_DIR: the folder holding the language's sources"
 #endif
 /* For Command Range, the `range` command: its Range code calls this to
- * compile `source`, a file or a folder, with the language's own sources into
- * the program `output`. The language's folder was fixed when `range` was
- * built. Errors and warnings in the program go to standard error; the
- * compiler's notes on its own C are left out. The status is the compiler's:
- * 0 when the program was written. */
+ * compile `source`, a file or a folder, with the language's own sources and
+ * RangeView, Range's UI framework beside the language's folder, into the
+ * program `output`. The language's folder was fixed when `range` was built.
+ * Errors and warnings in the program go to standard error; the compiler's
+ * notes on its own C are left out. The status is the compiler's: 0 when the
+ * program was written. */
 int compile(const char *source, const char *output)
 {
-    static const char *const parts[] = {"Core","Functions","Gpu","Grammar","Macros","Types"};
-    char folders[6][4096];
-    char *argv[11] = {"range","--quiet","-o",(char *)output};
-    for (int i = 0; i < 6; ++i) {
+    static const char *const parts[] = {"Core","Functions","Gpu","Grammar","Macros","Types","../RangeView"};
+    enum { count = sizeof(parts) / sizeof(parts[0]) };
+    char folders[count][4096];
+    char *argv[count + 5] = {"range","--quiet","-o",(char *)output};
+    for (int i = 0; i < count; ++i) {
         snprintf(folders[i],sizeof(folders[i]),"%s/%s",RANGE_LANGUAGE_DIR,parts[i]);
         argv[4 + i] = folders[i];
     }
-    argv[10] = (char *)source;
-    return compiler(11,argv);
+    argv[count + 4] = (char *)source;
+    return compiler(count + 5,argv);
 }
 #endif

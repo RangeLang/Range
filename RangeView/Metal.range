@@ -6,8 +6,8 @@
 MTLCreateSystemDefaultDevice { return Address }
 
 // A width and a height, as Core Graphics holds a CGSize: two doubles, passed
-// in two float registers.
-Size {
+// in two float registers. (Size is Range core's, in 32-bit floats.)
+Extent {
     let width: Float
     let height: Float
 }
@@ -23,7 +23,7 @@ askRect { let to: Address;  let message: Address;  return Rect }
 sendFloat { let to: Address;  let message: Address;  let value: Float;  return Address }
 
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-sendSize { let to: Address;  let message: Address;  let size: Size;  return Address }
+sendSize { let to: Address;  let message: Address;  let size: Extent;  return Address }
 
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
 sendTwo { let to: Address;  let message: Address;  let first: Address;  let second: Address;  return Address }
@@ -37,7 +37,7 @@ sendThree { let to: Address;  let message: Address;  let first: Address;  let se
 sendQuads { let to: Address;  let message: Address;  let quads: Array<Quad>;  let length: Int;  let index: Int;  return Address }
 
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-sendVectors { let to: Address;  let message: Address;  let vectors: Array<Vector2>;  let length: Int;  let index: Int;  return Address }
+sendVectors { let to: Address;  let message: Address;  let vectors: Array<Vector>;  let length: Int;  let index: Int;  return Address }
 
 // drawPrimitives:vertexStart:vertexCount:instanceCount:
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")

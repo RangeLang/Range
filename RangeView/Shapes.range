@@ -1,0 +1,75 @@
+// The primitive views, the ones layout knows: Stack, which places its
+// children, and Rectangle, plain geometry filled with one color. Each is its
+// own body; where it sits and how large it is drawn come from @view.
+
+// Which way a stack lays out its children: across (x), down (y), or one on
+// top of another (z), each the size its own sizing gives within the stack.
+enum Axis {
+    case x
+    case y
+    case z
+}
+
+// How large a view is along one axis: a fixed number of points; a share of
+// the space its parent has left, by weight against its siblings' shares;
+// or just large enough for its children and padding.
+enum Sizing {
+    case fixed: { let points: Length }
+    case fill: { let weight: Float<bits: 32> }
+    case fit
+}
+
+// Where children sit across a stack's axis when they are smaller than it,
+// and in a z stack along both: at the start (top, left), in the middle, or
+// at the end (bottom, right).
+enum Alignment {
+    case start
+    case center
+    case end
+}
+
+// Lays out its children along its axis, `gap` apart, inside `padding`.
+@view
+Stack {
+    let axis: Axis.y
+    // What a click on the stack reports; 0 for one that takes no clicks.
+    let id: 0
+    let padding: Length(0.0)
+    let gap: Length(0.0)
+    let alignment: Alignment.start
+    let width: Sizing.fit
+    let height: Sizing.fit
+    let children: Array<@view>()
+    derived body: Stack(axis: axis, id: id, padding: padding, gap: gap, alignment: alignment, width: width, height: height,
+        children: children, position: position, magnification: magnification)
+}
+
+// A rectangle filled with one color, with rounded corners. It fills what it
+// is given unless sized otherwise.
+@view
+Rectangle {
+    let id: 0
+    let width: Sizing.fill(weight: 1.0)
+    let height: Sizing.fill(weight: 1.0)
+    let corners: Corners(topLeft: 0.0, topRight: 0.0, bottomRight: 0.0, bottomLeft: 0.0)
+    let color: Color
+    derived body: Rectangle(id: id, width: width, height: height, corners: corners, color: color, position: position, magnification: magnification)
+}
+
+// A window onto its space inside the window: it shows its children through
+// the space's camera, cut to its own frame. Its children are laid out as a
+// z stack would lay them, but along each axis it scrolls, each is as large
+// as it fits, not as the lens: a tall column inside a lens that scrolls
+// down is as tall as its cards. A scroll over it moves the camera along
+// `axes`, and a pinch zooms it within `zoom`. The window is the lens of a
+// scene that has none.
+@view
+Lens {
+    let id: 0
+    let axes: Axes()
+    let zoom: Zoom()
+    let width: Sizing.fill(weight: 1.0)
+    let height: Sizing.fill(weight: 1.0)
+    let children: Array<@view>()
+    derived body: Lens(id: id, axes: axes, zoom: zoom, width: width, height: height, children: children, position: position, magnification: magnification)
+}

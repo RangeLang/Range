@@ -1335,6 +1335,90 @@ Language (gpu.c); the program reads the text with `metalSource()`.
 - The pipeline names its stages by text (`"quadVertex"`); a reference to the
   function would let C check it.
 
+### RangeView
+RangeView (the folder at the repository's root) is Range's GPU UI framework:
+AppKit for the window and events, the quad renderer and its @gpu shader.
+- `range` compiles every program with RangeView, as it does with Core and
+  Gpu, so its names (Quad, Renderer, renderer, Rect, send…) are taken in
+  every program. `import` cannot scope it yet: it brings a space's functions
+  into a file, and RangeView is mostly types, and types nested in a space
+  are open (see Namespacing).
+- Scenes, views and renderers: a view (View.range) is a construct that
+  applies @view, with data, one `derived body`, and the `position` and
+  `scale` @view brings; Stack (x, y or z) and Rectangle (Shapes.range) are
+  the primitives layout knows, and any other view is laid out as its body.
+  A scene (Scene.range) applies @scene: unbounded, with the state, the
+  `click` that answers input, and a body. Renderer2D (Renderer2D.range)
+  lays a scene's body out to what its Camera sees of the window, maps it
+  through the camera, flattens it to quads by z and draws it; Present.range
+  runs a scene in a window: `@main { return present(scene: Counter()) }`.
+  Open:
+  - `present` is generic, `present<S: @scene>`: a method that changes its
+    receiver cannot yet be called on a @scene value, so a scene cannot be
+    held as one. It opens a 520 by 360 window titled "Range"; a scene does
+    not yet say its title or a preferred size.
+  - A scene answers clicks through `click(id:)`, which @scene's `respond`
+    calls; one without it fails where respond is emitted. Other input
+    (keys, pointer movement, scrolling) and camera pan and zoom by input
+    are not there yet.
+  - Magnification grows a view about its center in x and y; its z is
+    carried but unused, as is z in drawing beyond ordering. Rotation is not
+    there yet.
+  - Spaces (Space.range): `@space(dimensions: "xy") Plane { state camera:
+    Camera() }`. The dimensions are a word in that one declaration until
+    @list takes letters (`Space<dimensions: .x, .y>`); `dimensions` and
+    `dimensionCount` are derived, because a `let` a macro splices in has no
+    runtime layout yet. A user type cannot take a generic type's place
+    (`Plane: Space<dimensions: "xy">`), so @space is applied instead. Axes is fixed x and y: @list of Bool fails on the math
+    @list gives every list.
+  - A scene declares `state space: Plane()`; `@scene(space: Plane())` does not
+    work yet: a #graph block that splices code (here the space's type) makes
+    the macro unusable as a constraint, and `present<S: @scene>` needs that.
+    Views cannot read an implicit `space`: that needs the compiler to bind a
+    name for every view built under a scene, though views are built in plain
+    functions the scene calls, not lexically inside it.
+  - One camera per space: the window applies it when the scene has no Lens;
+    otherwise the lens does, and nested lenses share it. A lens cuts to its
+    frame with hard edges in the shader; rounded and smooth clips are not
+    there yet. Pinch zooms about the camera's offset, not the pointer.
+  - The axis is a member, `Stack(axis: .x)`, not a value generic: a
+    specialization such as `Stack<axis: .x>` is not counted among the types
+    applying @view, so it cannot go in an Array<@view>, and a function
+    narrowing a @view to it crashed the compiler (exit 139).
+  - Every view has a `position`, a Position<points: 3> that @view emits at
+    zero: x and y move it from where its stack places it, and z is depth,
+    added down the tree, which orders drawing and clicks for now. @list
+    gives it a member per point; its `+` is written for three.
+  - @view reads a body through `content()`, which it emits into every view:
+    a one-element Array<@view> holding the body, read back, since a
+    function cannot declare that it returns a @view and `return body`
+    gives each view's own type. The primitives are their own bodies.
+  - @view checks there is one member named `body`, not that it is derived:
+    a macro cannot test which kind of member it reads (`member = Derived`
+    is refused), and `filter` over members at macro time failed where this
+    macro runs, so it counts with a loop.
+  - No text, images or scrolling; no min/max sizes; `fill` children get no
+    less than nothing, not their fitted size, when space runs out.
+  - Ids are plain integers the program picks; nothing checks they are
+    unique, and a handler is a branch on the id in the program's `click`.
+  - Every frame builds and lays out the whole tree again; nothing is kept
+    or diffed, and only the changed parts should be laid out again.
+  - Without array literals, children are built with `append` in a function
+    the body calls.
+  - The event loop lives in each example's @main; live resizing redraws
+    only once the resize ends, since AppKit runs its own loop meanwhile.
+  - RANGE_BACKGROUND=1 opens a window behind everything without activating
+    the app, and Examples/Layout takes RANGE_CLICK="x,y" as one click at
+    start, so examples run and are captured without taking focus.
+  - Mouse positions are converted from AppKit's doubles to 32-bit floats,
+    which traps if one has no exact float, as a fraction finer than
+    float precision would.
+  - GPU code may not name a local or parameter after a Metal type (`half`
+    broke the shader); C does not check this yet.
+- Glow and distance-contour styling: an exact distance field of a composed
+  shape (GPU jump flooding) colored by ranges of distance; tried 2026-12-01
+  for the icon, parked (patch kept outside the repository).
+
 ### Tooling and site
 - The Website's Range samples are still written in the earlier
   `#environment` dialect: `#environment.target.Declaration`, `if`,

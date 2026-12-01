@@ -1,0 +1,277 @@
+// Renderer2D: RangeView's renderer for a window, through Metal. It reads a
+// scene's views as layout places them, maps them through a Camera onto the
+// window, flattens them to quads ordered by z, and draws those. Every quad
+// is one instance of the same four corners; the fragment shader cuts the
+// rounded rectangle out of it by its distance to the edge, so corners stay
+// smooth at any size. Quads are drawn in order, each over the ones before
+// it.
+
+import Math
+
+// A rectangle in window points: its top left at `position`, from the
+// window's top left, each corner rounded by its own radius, turned by `angle` about its
+// center (positive turns clockwise on screen), filled with one color, and
+// cut to `clip`, in window points.
+// Each member is 32-bit floats, thirteen in all in the order the shader
+// reads them, the color's four last: an Array<Quad> is handed to Metal as
+// it lies in memory.
+Quad {
+    let position: Position
+    let size: Size
+    let corners: Corners(topLeft: 0.0, topRight: 0.0, bottomRight: 0.0, bottomLeft: 0.0)
+    let angle: Angle(radians: 0.0)
+    let color: Color
+    let clip: Frame(position: Position(x: -1000000.0, y: -1000000.0), size: Size(width: 2000000.0, height: 2000000.0))
+}
+
+// The bytes one Quad takes: seventeen 4-byte floats.
+quadSize { return 68 }
+
+// What the vertex stage hands the fragment stage for each corner: where it
+// is in clip space, where it is in the quad, measured from its center, and,
+// the same at every pixel, the quad's half size, corner radii and color.
+// Metal passes only numbers and vectors between stages, so these are
+// Vectors: radii clockwise from the top left, color as red, green, blue and
+// alpha.
+Corner {
+    @position let position: Vector<dimensions: 4>
+    let local: Vector
+    @flat let halfSize: Vector
+    @flat let radii: Vector<dimensions: 4>
+    @flat let color: Vector<dimensions: 4>
+    // Where the corner is in window points, and the quad's clip: left, top,
+    // right and bottom.
+    let point: Vector
+    @flat let clip: Vector<dimensions: 4>
+}
+
+// Places one corner of one quad. Corners 0 to 3 are the top left, top
+// right, bottom left and bottom right of a unit square, drawn as a triangle
+// strip. The corner is set out from the quad's center, turned by its angle,
+// and mapped from points in the window to clip space, where x runs from -1
+// to 1 rightward and y from -1 to 1 upward.
+@vertex
+quadVertex {
+    @vertexIndex let corner: Int<bits: 32, signed: false>
+    @instanceIndex let instance: Int<bits: 32, signed: false>
+    @buffer(index: 0) let quads: Array<Quad>
+    @buffer(index: 1) let viewport: Array<Vector>
+    let quad: quads.read(at: Int(instance))
+    let size: Vector(x: Float<bits: 32>(quad.size.width), y: Float<bits: 32>(quad.size.height))
+    let unit: Vector(x: Float<bits: 32>(corner % 2), y: Float<bits: 32>(corner / 2))
+    let local: (unit - Vector(x: 0.5, y: 0.5)) * size
+    let c: cosine(of: quad.angle.radians)
+    let s: sine(of: quad.angle.radians)
+    let turned: Vector(x: local.x * c - local.y * s, y: local.x * s + local.y * c)
+    let point: Vector(x: Float<bits: 32>(quad.position.x), y: Float<bits: 32>(quad.position.y)) + size.scaled(by: 0.5) + turned
+    let clip: point / viewport.read(at: 0) * Vector(x: 2.0, y: -2.0) + Vector(x: -1.0, y: 1.0)
+    // No corner is rounded by more than half the shorter side.
+    let most: smaller(a: size.x, b: size.y) * 0.5
+    let corners: quad.corners
+    let radii: Vector<dimensions: 4>(x: Float<bits: 32>(corners.topLeft), y: Float<bits: 32>(corners.topRight),
+        z: Float<bits: 32>(corners.bottomRight), w: Float<bits: 32>(corners.bottomLeft))
+    return Corner(
+        position: Vector<dimensions: 4>(x: clip.x, y: clip.y, z: 0.0, w: 1.0),
+        local: local,
+        halfSize: size.scaled(by: 0.5),
+        radii: radii.smaller(than: Vector<dimensions: 4>(x: most, y: most, z: most, w: most)),
+        color: Vector<dimensions: 4>(x: quad.color.red, y: quad.color.green, z: quad.color.blue, w: quad.color.alpha),
+        point: point,
+        clip: Vector<dimensions: 4>(x: Float<bits: 32>(quad.clip.position.x), y: Float<bits: 32>(quad.clip.position.y),
+            z: Float<bits: 32>(quad.clip.position.x + quad.clip.size.width), w: Float<bits: 32>(quad.clip.position.y + quad.clip.size.height)))
+}
+
+// How far `local`, a point measured from a rectangle's center, lies outside
+// the rectangle of half size `halfSize` with its corners rounded by `radius`;
+// negative inside. Drawing and hit-testing both measure with it.
+@gpu
+roundedOutside {
+    let local: Vector
+    let halfSize: Vector
+    let radius: Float<bits: 32>
+    let inside: local.absolute() - halfSize + Vector(x: radius, y: radius)
+    return inside.larger(than: Vector(x: 0.0, y: 0.0)).length() + smaller(a: larger(a: inside.x, b: inside.y), b: 0.0) - radius
+}
+
+// Colors one pixel of a quad: its distance outside the rounded rectangle,
+// rounded by the radius of the corner it is nearest, says how much of the
+// pixel the quad covers, and that thins the color's alpha at the edge. A
+// pixel outside the quad's clip is not covered.
+@fragment
+quadFragment {
+    let corner: Corner
+    let local: corner.local
+    let radius: {
+        local.x < 0.0 & local.y < 0.0 -> corner.radii.x
+        local.x < 0.0 -> corner.radii.w
+        local.y < 0.0 -> corner.radii.y
+        corner.radii.z
+    }
+    let outside: roundedOutside(local: local, halfSize: corner.halfSize, radius: radius)
+    let coverage: saturate(value: 0.5 - outside / larger(a: pixelChange(of: outside), b: 0.0001))
+    let p: corner.point
+    let clipped: { p.x < corner.clip.x | p.y < corner.clip.y | p.x > corner.clip.z | p.y > corner.clip.w -> Float<bits: 32>(0.0);  coverage }
+    return Vector<dimensions: 4>(x: corner.color.x, y: corner.color.y, z: corner.color.z, w: corner.color.w * clipped)
+}
+
+// The placed views as quads to draw in the window, through the camera,
+// lowest z first and in placing order among equal ones; clear ones are left
+// out.
+quads {
+    let placed: Array<Placed>
+    let camera: Camera
+    state result: Array<Quad>()
+    for each in byDepth(placed: placed) {
+        each.color.alpha > 0.0 -> result.append(value: Quad(position: camera.shown(at: each.frame.position),
+            size: each.frame.size.scaled(by: Length(camera.zoom)), corners: scaledCorners(corners: each.corners, by: camera.zoom), color: each.color,
+            clip: Frame(position: camera.shown(at: each.clip.position), size: each.clip.size.scaled(by: Length(camera.zoom)))))
+    }
+    return result
+}
+
+// The id of the view a click at `point` in the window lands on: the point
+// is taken back into the space through the camera, it must be inside each
+// view's clip, and of the views that
+// take clicks and contain it, the one drawn on top wins, highest z first
+// and then placed last, which lies deepest. A point counts as inside by the
+// same rounded-rectangle distance the shader draws with. 0 when it lands on
+// none.
+hit {
+    let placed: Array<Placed>
+    let point: Position
+    let camera: Camera
+    let inScene: camera.seen(at: point)
+    let ordered: byDepth(placed: placed)
+    state index: ordered.count - 1
+    while index >= 0 {
+        let each: ordered.read(at: index)
+        let half: each.frame.size.scaled(by: 0.5).vector
+        let center: each.frame.position.vector + half
+        let corners: each.corners
+        let radius: Float<bits: 32>(smaller(a: smaller(a: corners.topLeft, b: corners.topRight), b: smaller(a: corners.bottomRight, b: corners.bottomLeft)))
+        let outside: roundedOutside(local: inScene.vector - center, halfSize: half, radius: smaller(a: radius, b: smaller(a: half.x, b: half.y)))
+        each.id != 0 & outside <= 0.0 & each.clip.holds(point: inScene) -> return each.id
+        index: index - 1
+    }
+    return 0
+}
+
+// The innermost lens under `point` in the window, which a scroll or a
+// pinch there moves, or none.
+lensAt {
+    let placed: Array<Placed>
+    let point: Position
+    let camera: Camera
+    let inSpace: camera.seen(at: point)
+    state found: Placed?.absent
+    for each in byDepth(placed: placed) {
+        each.lens & each.frame.holds(point: inSpace) & each.clip.holds(point: inSpace) -> found: Placed?.present(each)
+    }
+    return found
+}
+
+// The camera the window itself looks through: the space's, unless the
+// scene shows the space through a lens of its own, which then looks
+// through it while the window shows the scene as laid out.
+windowCamera {
+    let root: @view
+    let camera: Camera
+    holdsLens(view: root) -> return Camera()
+    return camera
+}
+
+// What stays the same from frame to frame: the layer drawn into, the queue
+// that takes the GPU's work, and the compiled pipeline.
+Renderer2D {
+    let view: Address
+    let layer: Address
+    let queue: Address
+    let pipeline: Address
+
+    // The window's size in points, which follows resizing.
+    viewport {
+        let bounds: askRect(to: view, message: selector(name: "bounds"))
+        return Size(width: Length(Float<bits: 32>(bounds.width)), height: Length(Float<bits: 32>(bounds.height)))
+    }
+
+    // Lays out `root` to what the window's camera sees of the window, its
+    // lenses looking through `camera`, the space's, draws it, and gives
+    // where each view was placed, for clicks and scrolls.
+    show {
+        let root: @view
+        let camera: Camera
+        let window: windowCamera(root: root, camera: camera)
+        let placed: layout(root: root, size: window.covers(size: viewport()), camera: camera)
+        draw(quads: quads(placed: placed, camera: window))
+        return placed
+    }
+
+    // Draws the quads over a background color and shows the frame.
+    draw {
+        let quads: Array<Quad>
+        let bounds: askRect(to: view, message: selector(name: "bounds"))
+        let scale: askFloat(to: layer, message: selector(name: "contentsScale"))
+        sendSize(to: layer, message: selector(name: "setDrawableSize:"), size: Extent(width: bounds.width * scale, height: bounds.height * scale))
+        let drawable: tell(to: layer, message: "nextDrawable")
+        drawable.value = 0 -> return
+
+        let pass: tell(to: classNamed(name: "MTLRenderPassDescriptor"), message: "renderPassDescriptor")
+        let target: sendInteger(to: tell(to: pass, message: "colorAttachments"), message: selector(name: "objectAtIndexedSubscript:"), value: 0)
+        sendAddress(to: target, message: selector(name: "setTexture:"), value: tell(to: drawable, message: "texture"))
+        sendInteger(to: target, message: selector(name: "setLoadAction:"), value: 2)
+        sendInteger(to: target, message: selector(name: "setStoreAction:"), value: 1)
+        sendColor(to: target, message: selector(name: "setClearColor:"), red: 0.11, green: 0.11, blue: 0.13, alpha: 1.0)
+
+        let commands: tell(to: queue, message: "commandBuffer")
+        let encoder: sendAddress(to: commands, message: selector(name: "renderCommandEncoderWithDescriptor:"), value: pass)
+        quads.count > 0 -> {
+            state viewport: Array<Vector>()
+            viewport.append(value: Vector(x: Float<bits: 32>(bounds.width), y: Float<bits: 32>(bounds.height)))
+            sendAddress(to: encoder, message: selector(name: "setRenderPipelineState:"), value: pipeline)
+            sendQuads(to: encoder, message: selector(name: "setVertexBytes:length:atIndex:"), quads: quads, length: quads.count * quadSize(), index: 0)
+            sendVectors(to: encoder, message: selector(name: "setVertexBytes:length:atIndex:"), vectors: viewport, length: 8, index: 1)
+            // Four corners as a triangle strip (4), once per quad.
+            sendDraw(to: encoder, message: selector(name: "drawPrimitives:vertexStart:vertexCount:instanceCount:"), primitive: 4, start: 0, vertices: 4, instances: quads.count)
+        }
+        tell(to: encoder, message: "endEncoding")
+        sendAddress(to: commands, message: selector(name: "presentDrawable:"), value: drawable)
+        tell(to: commands, message: "commit")
+    }
+}
+
+// Gives the window's content view a Metal layer and compiles the shader:
+// the Metal source C wrote from quadVertex and quadFragment above.
+// The layer holds 8-bit blue, green, red and alpha (pixel format 80); quads
+// blend over what is behind them by their alpha.
+renderer2D {
+    let window: Address
+    let device: MTLCreateSystemDefaultDevice()
+    device.value = 0 -> diagnostic(message: "this computer has no Metal device")
+
+    let layer: tell(to: classNamed(name: "CAMetalLayer"), message: "layer")
+    sendAddress(to: layer, message: selector(name: "setDevice:"), value: device)
+    sendInteger(to: layer, message: selector(name: "setPixelFormat:"), value: 80)
+    sendFloat(to: layer, message: selector(name: "setContentsScale:"), value: askFloat(to: window, message: selector(name: "backingScaleFactor")))
+    let view: tell(to: window, message: "contentView")
+    sendAddress(to: view, message: selector(name: "setLayer:"), value: layer)
+    sendInteger(to: view, message: selector(name: "setWantsLayer:"), value: 1)
+
+    let nothing: Address(value: 0)
+    let library: sendThree(to: device, message: selector(name: "newLibraryWithSource:options:error:"), first: text(value: metalSource()), second: nothing, third: nothing)
+    library.value = 0 -> diagnostic(message: "the quad shader did not compile")
+    let described: tell(to: tell(to: classNamed(name: "MTLRenderPipelineDescriptor"), message: "alloc"), message: "init")
+    sendAddress(to: described, message: selector(name: "setVertexFunction:"), value: sendAddress(to: library, message: selector(name: "newFunctionWithName:"), value: text(value: "quadVertex")))
+    sendAddress(to: described, message: selector(name: "setFragmentFunction:"), value: sendAddress(to: library, message: selector(name: "newFunctionWithName:"), value: text(value: "quadFragment")))
+    let color: sendInteger(to: tell(to: described, message: "colorAttachments"), message: selector(name: "objectAtIndexedSubscript:"), value: 0)
+    sendInteger(to: color, message: selector(name: "setPixelFormat:"), value: 80)
+    sendInteger(to: color, message: selector(name: "setBlendingEnabled:"), value: 1)
+    // Source alpha (4) and one minus source alpha (5); alpha itself adds with one (1).
+    sendInteger(to: color, message: selector(name: "setSourceRGBBlendFactor:"), value: 4)
+    sendInteger(to: color, message: selector(name: "setDestinationRGBBlendFactor:"), value: 5)
+    sendInteger(to: color, message: selector(name: "setSourceAlphaBlendFactor:"), value: 1)
+    sendInteger(to: color, message: selector(name: "setDestinationAlphaBlendFactor:"), value: 5)
+    let pipeline: sendTwo(to: device, message: selector(name: "newRenderPipelineStateWithDescriptor:error:"), first: described, second: nothing)
+    pipeline.value = 0 -> diagnostic(message: "the quad pipeline could not be made")
+
+    return Renderer2D(view: view, layer: layer, queue: tell(to: device, message: "newCommandQueue"), pipeline: pipeline)
+}

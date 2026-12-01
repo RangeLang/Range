@@ -1,8 +1,7 @@
-// A window drawn by Range on the GPU, opened through AppKit with no C of its
-// own. AppKit gives the window and its events; everything inside it is a
-// scene of quads that Range hands to Metal each frame. Range drives the
-// event loop: it asks AppKit for the next event, hands it back to be
-// handled, draws, and stops once the window is closed.
+// Range's icon in a window, drawn on the GPU by RangeView's Renderer2D: a
+// list of quads in window points, shown as they are until the window is
+// closed. `range` compiles every program with RangeView, so this folder
+// holds only the icon.
 //
 //     range run Examples/Window
 
@@ -11,39 +10,41 @@ blue { return Colors.hex(value: 0x698DD6) }
 light { return Color(red: 1.0, green: 0.97, blue: 0.92) }
 
 // A rectangle at x and y from the icon's top left, its corners rounded:
-// the left two by `left`, the right two by `right`, turned by `angle`.
+// the left two by `left`, the right two by `right`, turned by `angle`
+// radians.
 part {
-    let x: Float<bits: 32>
-    let y: Float<bits: 32>
-    let width: Float<bits: 32>
-    let height: Float<bits: 32>
-    let left: Float<bits: 32>
-    let right: Float<bits: 32>
+    let x: Length
+    let y: Length
+    let width: Length
+    let height: Length
+    let left: Length
+    let right: Length
     let angle: Float<bits: 32>
     let color: Color
     // The icon's top left in the window is at 120, 40.
-    return Quad(x: x + 120.0, y: y + 40.0, width: width, height: height, topLeft: left, topRight: right, bottomRight: right, bottomLeft: left, angle: angle, color: color)
+    return Quad(position: Position(x: x + 120.0, y: y + 40.0), size: Size(width: width, height: height),
+        corners: Corners(topLeft: left, topRight: right, bottomRight: right, bottomLeft: left), angle: Angles.radians(value: angle), color: color)
 }
 
 // A plain light rectangle of the letter, at x and y from the letter's top
 // left, which sits 7 points left of the icon's so the letter is centered.
 ink {
-    let x: Float<bits: 32>
-    let y: Float<bits: 32>
-    let width: Float<bits: 32>
-    let height: Float<bits: 32>
-    let radius: Float<bits: 32>
+    let x: Length
+    let y: Length
+    let width: Length
+    let height: Length
+    let radius: Length
     return part(x: x - 7.0, y: y, width: width, height: height, left: radius, right: radius, angle: 0.0, color: light())
 }
 
 // An orange rectangle that cuts back into the letter.
 cut {
-    let x: Float<bits: 32>
-    let y: Float<bits: 32>
-    let width: Float<bits: 32>
-    let height: Float<bits: 32>
-    let left: Float<bits: 32>
-    let right: Float<bits: 32>
+    let x: Length
+    let y: Length
+    let width: Length
+    let height: Length
+    let left: Length
+    let right: Length
     return part(x: x - 7.0, y: y, width: width, height: height, left: left, right: right, angle: 0.0, color: orange())
 }
 
@@ -52,14 +53,14 @@ cut {
 // (x, y) is the corner; across and down are -1 or 1, the way it grows.
 bracket {
     let quads: Array<Quad>
-    let x: Float<bits: 32>
-    let y: Float<bits: 32>
+    let x: Length
+    let y: Length
     let across: Float<bits: 32>
     let down: Float<bits: 32>
-    let size: Float<bits: 32>(7.0)
+    let size: Length(7.0)
     state more: quads
-    more.append(value: ink(x: x + (across - 1.0) * size * 0.5, y: y + (down - 1.0) * size * 0.5, width: size, height: size, radius: 0.0))
-    more.append(value: cut(x: x + (across - 1.0) * size, y: y + (down - 1.0) * size, width: size * 2.0, height: size * 2.0, left: size, right: size))
+    more.append(value: ink(x: x + Length(across - 1.0) * size * 0.5, y: y + Length(down - 1.0) * size * 0.5, width: size, height: size, radius: 0.0))
+    more.append(value: cut(x: x + Length(across - 1.0) * size, y: y + Length(down - 1.0) * size, width: size * 2.0, height: size * 2.0, left: size, right: size))
     return more
 }
 
@@ -94,42 +95,4 @@ icon {
     return shaped
 }
 
-@main {
-    dlopen(path: "/System/Library/Frameworks/AppKit.framework/AppKit", mode: 2)
-    dlopen(path: "/System/Library/Frameworks/QuartzCore.framework/QuartzCore", mode: 2)
-    dlopen(path: "/System/Library/Frameworks/Metal.framework/Metal", mode: 2)
-    let app: send(to: classNamed(name: "NSApplication"), message: sel_registerName(name: "sharedApplication"))
-    // A regular app: it has a Dock icon and comes to the front.
-    sendInteger(to: app, message: sel_registerName(name: "setActivationPolicy:"), value: 0)
-
-    // Titled, closable, miniaturizable and resizable; drawn into a buffer.
-    let frame: Rect(x: 200.0, y: 200.0, width: 480.0, height: 320.0)
-    let window: sendWindow(to: allocate(name: "NSWindow"), message: sel_registerName(name: "initWithContentRect:styleMask:backing:defer:"), rect: frame, style: 15, backing: 2, defer: 0)
-    sendAddress(to: window, message: sel_registerName(name: "setTitle:"), value: text(value: "Range"))
-    sendInteger(to: window, message: sel_registerName(name: "setReleasedWhenClosed:"), value: 0)
-    let gpu: renderer(window: window)
-
-    sendAddress(to: window, message: sel_registerName(name: "makeKeyAndOrderFront:"), value: Address(value: 0))
-    sendInteger(to: app, message: sel_registerName(name: "activateIgnoringOtherApps:"), value: 1)
-    send(to: app, message: sel_registerName(name: "finishLaunching"))
-    let quads: icon()
-    gpu.draw(quads: quads)
-
-    // The loop: wait for any event (mask -1 is every kind), hand it to AppKit,
-    // draw, and stop once the window is no longer on screen.
-    let forever: send(to: classNamed(name: "NSDate"), message: sel_registerName(name: "distantFuture"))
-    let mode: text(value: "kCFRunLoopDefaultMode")
-    let next: sel_registerName(name: "nextEventMatchingMask:untilDate:inMode:dequeue:")
-    let handle: sel_registerName(name: "sendEvent:")
-    let visible: sel_registerName(name: "isVisible")
-    state open: true
-    while open {
-        let pool: objc_autoreleasePoolPush()
-        let event: sendNextEvent(to: app, message: next, mask: -1, until: forever, mode: mode, dequeue: 1)
-        event.value != 0 -> sendAddress(to: app, message: handle, value: event)
-        ask(to: window, message: visible) = 0 -> open: false
-        open -> gpu.draw(quads: quads)
-        objc_autoreleasePoolPop(pool: pool)
-    }
-    return 0
-}
+@main { return show(quads: icon(), title: "Range", width: 480.0, height: 320.0) }
