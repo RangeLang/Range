@@ -17,15 +17,15 @@ macro float(): Construct {
   // width is infinity, which is larger than every other value. Inside the
   // construct `#target.name` is the specialization itself, so Float<bits: 32>
   // adds only Float<bits: 32> values: mixed widths are rejected.
-  #graph {
-    @builtin construct +: #target.name { let other: #target.name }
-    @builtin construct -: #target.name { let other: #target.name }
-    @builtin construct *: #target.name { let other: #target.name }
-    @builtin construct /: #target.name { let other: #target.name }
-    @builtin construct -: #target.name
-    @builtin construct <: Bool { let other: #target.name }
-    @builtin construct >: Bool { let other: #target.name }
-    @builtin construct <=: Bool { let other: #target.name }
-    @builtin construct >=: Bool { let other: #target.name }
+  @builtin #graph {
+    construct +: #target.name { let other: #target.name }
+    construct -: #target.name { let other: #target.name }
+    construct *: #target.name { let other: #target.name }
+    construct /: #target.name { let other: #target.name }
+    construct -: #target.name
+    construct <: Bool { let other: #target.name }
+    construct >: Bool { let other: #target.name }
+    construct <=: Bool { let other: #target.name }
+    construct >=: Bool { let other: #target.name }
   }
 }

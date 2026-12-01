@@ -1441,6 +1441,25 @@ construct Other { }
     state other: Other()
     return c.total + side.code() + other.two()
 }')"
+# Macros written on a #graph block stand on each of its lines, with an
+# application of their own per line.
+run graph-macros 7 "" "$(case_file graph-macros 'macro noted(label: String): Function {
+    warning(message: "\(label) \(#target.name)")
+}
+macro counted(): Construct {
+    @noted(label: "gives") #graph {
+        construct three { return 3 }
+        construct four { return 4 }
+    }
+}
+@counted construct Counter { }
+@main {
+    state c: Counter()
+    return c.three() + c.four()
+}')"
+for expected in "gives three" "gives four"; do
+    grep -Fq "$expected" "$work_root/log" || fail "a macro on #graph did not reach a line: $expected"
+done
 reject graph-lands-enum "@stored gives enum 'Side' the stored member 'n'; an enum's values are its cases" \
     'macro stored(): Enum { #graph { state n: 0 } }
 @stored enum Side { case left, right }

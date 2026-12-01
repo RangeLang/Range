@@ -15,9 +15,9 @@ macro string(): Construct {
   // the index against that count. `a + b` calls `+`, which joins the two
   // values' bytes into a new block. `=` is the built-in structural
   // comparison, which compares the bytes.
-  #graph {
-    @builtin let count: Int
-    @builtin construct byte: Int<bits: 8, signed: false> { let at: Int }
-    @builtin construct +: #target.name { let other: #target.name }
+  @builtin #graph {
+    let count: Int
+    construct byte: Int<bits: 8, signed: false> { let at: Int }
+    construct +: #target.name { let other: #target.name }
   }
 }

@@ -806,6 +806,29 @@ Open:
   `#target.equatable.written`, from another macro. Not decided.
 - Taking another type's lines has no short form: the lines live in a macro.
 
+### No `construct` keyword
+George, 2026-12-01, wanted, checked on paper, not built: a declaration is
+`Name { … }` and a call has `()`. A primitive is a reference to something
+another language provides: its block holds its slots and one `return` line
+naming the type it gives, `@builtin read { let at: Int;  return Element }`,
+`@builtin ! { return Bool }`, `diagnostic { let message: String;  return
+Never }`. `:` after a name is then only a write. `enum`, `macro` and
+`extension` keep their keywords. Rewriting Effects.range, Integer.range,
+Collection.range and the native tests by hand closes; it needs:
+- A bare call with a closure takes `()`: `each { x in … }` becomes
+  `each() { x in … }` (one line in the tests; after a dot nothing changes).
+- `return` in a reference is followed by a type, in a body by a value. The
+  parser knows a reference by `@builtin`, on the line or on its `#graph`.
+- `filter<Kept> { … }` at the start of a line is a declaration, read ahead
+  to tell it from a comparison.
+- Operators are declared with a line that starts with one, `= { … }`,
+  `- { return #target.name }`; they stand in a type's body or `#graph`.
+- A mistyped call, `repeat { … }` for `repeat() { … }`, declares a nested
+  construct in silence; it needs a warning for a nested declaration nothing
+  uses, or that hides one already in reach.
+Unchanged: a type and a function are still told apart by the body, and a
+reference from a type with one member only by `@builtin`.
+
 ### `#graph` lands in the target
 George, 2026-11-29, decided; built 2026-12-01. What `#graph` holds lands in
 the declaration the macro is applied to, a construct or an enum: values,
@@ -813,6 +836,9 @@ functions and nested types. `#graph { state count: 0 }` is what
 `#graph { extension #target.name { state count: 0 } }` was; Boolean, Float,
 Integer and String are written so. `extension Other { … }` inside `#graph`
 still gives to another declaration, and the old wrapper still compiles.
+Built the same day: macros written on a `#graph` block stand on each of
+its lines, so `@builtin #graph { construct +: … }` marks every line; Boolean,
+Float and Integer are written so. The parser reads them again for each line.
 Changed with it: a type emitted by a macro on a construct is nested in
 that construct (`Box.Label`), no longer beside it, so two targets no longer
 clash on it.
@@ -821,7 +847,9 @@ Gaps:
   `#graph` in the program: nothing says what "into the target" means
   there. Applied to a parameter, `#graph` is refused as not implemented.
 - A macro applying another to its target still needs the wrapper:
-  Collection.range writes `@equatable extension #target.name { … }`.
+  Collection.range writes `@equatable extension #target.name { … }`. A
+  macro on `#graph` goes to the lines, not to the target.
+- Macros on an empty `#graph { }` reach nothing, and nothing says so.
 - Tests and Collection.range still use the wrapper; whether it is refused
   once nothing needs it is not decided.
 

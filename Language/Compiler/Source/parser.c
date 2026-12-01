@@ -369,7 +369,8 @@ static int atTypePosition(RangeParser *parser)
 
 static RangeNode *parseAttributes(RangeParser *parser)
 {
-    RangeNode *list = parserNode(parser, RangeNodeAttribute);
+    RangeNode *list = parser->leading ? parser->leading : parserNode(parser, RangeNodeAttribute);
+    parser->leading = NULL;
     while (parserAt(parser, "@")) {
         RangeNode *attribute = parserNode(parser, RangeNodeAttribute);
         parserAdvance(parser);
@@ -756,6 +757,17 @@ static RangeNode *parsePrimary(RangeParser *parser)
             while (!parser->failed && !parserAt(parser, "}")
                    && !parserAtKind(parser, RangeTokenEnd)) {
                 if (emission->b->itemCount) parseLineSeparator(parser, "declarations");
+                if (parser->failed) break;
+                if (parser->graphLead) {
+                    /* `@builtin #graph { … }`: each line applies the macros
+                     * written on the block, parsed again for it so that
+                     * every line has applications of its own. */
+                    RangeParser here = *parser;
+                    *parser = *(const RangeParser *)here.graphLead;
+                    RangeNode *lead = parseAttributes(parser);
+                    *parser = here;
+                    parser->leading = lead;
+                }
                 if (!parseDeclaration(parser, emission->b)) break;
             }
             parserExpect(parser, "}");
@@ -1588,6 +1600,22 @@ static RangeNode *parseStatement(RangeParser *parser)
     parser->closureStatement = 0;
     int slot = parser->slotLines;
     parser->slotLines = 0;
+    if (parserAt(parser, "@") && parser->macroDepth) {
+        /* `@builtin #graph { … }`: macros written on a #graph block stand on
+         * each of its lines. */
+        RangeParser probe = *parser;
+        (void)parseAttributes(&probe);
+        if (!probe.failed && parserAt(&probe, "#") && rangeTokenIs(parserPeek(&probe), "graph")) {
+            RangeParser *start = rangeArenaAllocate(parser->arena, sizeof(*start));
+            *start = *parser;
+            (void)parseAttributes(parser);
+            const void *outer = parser->graphLead;
+            parser->graphLead = start;
+            RangeNode *statement = parseStatement(parser);
+            parser->graphLead = outer;
+            return statement;
+        }
+    }
     if (parserAt(parser, "@")) {
         RangeNode *attributes = parseAttributes(parser);
         if (parserAt(parser, "{")) {
