@@ -4,6 +4,7 @@
 #include "compiler.h"
 #include "parser.h"
 #include "graph.h"
+#include "tokens.h"
 #include <dirent.h>
 #include <errno.h>
 #include <stdio.h>
@@ -163,6 +164,7 @@ long compilerBegin(void)
     }
     else if (argc > option && strcmp(argv[option], "--tree") == 0) { compilation.treeMode = 1; first = option + 1; }
     else if (argc > option && strcmp(argv[option], "--lexed") == 0) { compilation.lexedMode = 1; first = option + 1; }
+    else if (argc > option && strcmp(argv[option], "--tokens") == 0) { compilation.treeMode = 2; first = option + 1; }
     else for (; argc > first; ++first) {
         if (strcmp(argv[first],"--as-written") == 0) compilation.asWritten = 1;
         else if (strcmp(argv[first],"--check-derived") == 0) compilation.checking = 1;
@@ -173,7 +175,7 @@ long compilerBegin(void)
     }
     compilation.output = "a.out";
     if (!compilation.treeMode && !compilation.lexedMode && !compilation.literalMacro && argc > first + 1 && strcmp(argv[first],"-o") == 0) { compilation.output = argv[first + 1]; first += 2; }
-    if (first >= argc) { fprintf(stderr, "usage: compiler [--as-written] [--check-derived] [--trace-derived] [--object] [--quiet] [-o output | --tree | --lexed | --match-literal macro text] files-or-directories...\n"); compilerEnd(); return -64; }
+    if (first >= argc) { fprintf(stderr, "usage: compiler [--as-written] [--check-derived] [--trace-derived] [--object] [--quiet] [-o output | --tree | --lexed | --tokens | --match-literal macro text] files-or-directories...\n"); compilerEnd(); return -64; }
     Sources *sources = &compilation.sources;
     int status = 66;
     rangeGraphInitTypes(&compilation.arena);
@@ -229,12 +231,13 @@ void compilerParse(long index)
     char error[512];
     RangeNode *unit = rangeParseUnit(&compilation.arena, path, compilation.source, compilation.size,
                                      error, sizeof(error));
+    if (unit && compilation.treeMode == 2) rangeWriteTokens(stdout, unit, compilation.source, compilation.size);
     free(compilation.source);
     compilation.source = NULL;
     rangeLexerRelease();
     if (!unit) { fprintf(stderr, "%s\n", error); compilation.failures += 1; return; }
     compilation.units[compilation.unitCount++] = unit;
-    if (compilation.treeMode) rangeGraphWriteTree(stdout, unit, 0);
+    if (compilation.treeMode == 1) rangeGraphWriteTree(stdout, unit, 0);
 }
 
 /* With --lexed, the driver lists each source's tokens in place of parsing

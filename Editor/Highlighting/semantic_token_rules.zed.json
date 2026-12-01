@@ -99,7 +99,7 @@
   },
   {
     "token_type": "label",
-    "style": ["text", "label.range"]
+    "style": ["punctuation", "label.range"]
   },
   {
     "token_type": "macro",
@@ -109,5 +109,9 @@
   {
     "token_type": "macro",
     "style": ["macro.range", "function.range", "function"]
+  },
+  {
+    "token_type": "decorator",
+    "style": ["attribute", "macro.range"]
   }
 ]

@@ -1207,6 +1207,25 @@ specialization at macro time, so these fields differ from it. Making them
 specializations would mean typing references under a context, and the shape
 of a generic declaration would differ between its own run and its law runs.
 
+### Range's colours described in Range
+Proposal: the editor palette, now `Editor/Highlighting/codability-palette.yaml`
+with a Ruby generator, becomes a Range file that `range run` turns into the
+Zed theme, so one description serves the editor, the website and RangeView:
+
+    Palette {
+        let keyword: Colors.hex(value: 0x55A8FF)
+        let label: Colors.hex(value: 0x8B949E)
+    }
+
+Needs text building and file output from Range. The roles themselves already
+come from the compiler (`compiler --tokens`, served by the language server as
+semantic tokens); the tree-sitter grammar in the Zed extension remains the
+fallback for text that does not parse, and for keywords, literals and comments.
+Gaps in `--tokens`: it reads the parsed tree, not the resolved graph, so a
+name is a type by its capital letter rather than by what it resolves to; and
+the parser stops at the first error, so a file being edited loses its tokens
+until it parses again.
+
 ## Implementation
 
 ### Next

@@ -5,7 +5,9 @@ import argparse
 import json
 import os
 import pathlib
+import subprocess
 import sys
+import tempfile
 import urllib.parse
 from collections import deque
 from dataclasses import dataclass
@@ -453,6 +455,14 @@ class WorkspaceIndex:
         self.open_revision += 1
         self.open_documents[uri] = (source, self.open_revision)
 
+    def document_source(self, uri: str) -> str:
+        if uri in self.open_documents:
+            return self.open_documents[uri][0]
+        try:
+            return uri_to_path(uri).read_text(encoding="utf-8")
+        except OSError:
+            return ""
+
     def close_document(self, uri: str) -> None:
         if uri in self.open_documents:
             del self.open_documents[uri]
@@ -530,6 +540,13 @@ class LanguageServer:
                     "capabilities": {
                         "textDocumentSync": 1,
                         "definitionProvider": True,
+                        "semanticTokensProvider": {
+                            "legend": {
+                                "tokenTypes": TOKEN_TYPES,
+                                "tokenModifiers": TOKEN_MODIFIERS,
+                            },
+                            "full": True,
+                        },
                     },
                     "serverInfo": {
                         "name": "range-language-server",
@@ -565,6 +582,10 @@ class LanguageServer:
             return self.response(
                 request_id, declaration.location() if declaration else None
             )
+        if method == "textDocument/semanticTokens/full":
+            uri = params["textDocument"]["uri"]
+            source = self.index.document_source(uri)
+            return self.response(request_id, {"data": semantic_tokens(source)})
         if request_id is not None:
             return {
                 "jsonrpc": "2.0",
@@ -576,6 +597,96 @@ class LanguageServer:
     @staticmethod
     def response(request_id: object, result: object) -> Dict[str, object]:
         return {"jsonrpc": "2.0", "id": request_id, "result": result}
+
+
+# ── Semantic tokens ────────────────────────────────────────────────────────
+# What each name is comes from the compiler: `compiler --tokens` parses the
+# text as the compiler does and says, name by name, what the grammar makes it
+# (Language/Compiler/Source/tokens.c). Keywords, literals and comments are
+# left to the editor's grammar. A text that does not parse gives no tokens,
+# and the editor's grammar colours it alone.
+
+TOKEN_TYPES = [
+    "type",
+    "typeParameter",
+    "enumMember",
+    "function",
+    "method",
+    "macro",
+    "decorator",
+    "property",
+    "variable",
+    "parameter",
+    "label",
+]
+TOKEN_MODIFIERS = ["declaration"]
+REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
+COMPILER_SOURCES = REPO_ROOT / "Language" / "Compiler" / "Source"
+COMPILER = REPO_ROOT / ".range" / "editor" / "compiler"
+
+
+def compiler() -> Optional[pathlib.Path]:
+    """The compiler, built from this checkout when it is missing or older
+    than its sources."""
+    sources = list(COMPILER_SOURCES.glob("*.[ch]"))
+    newest = max((path.stat().st_mtime for path in sources), default=0)
+    if COMPILER.exists() and COMPILER.stat().st_mtime >= newest:
+        return COMPILER
+    build = REPO_ROOT / "Language" / "Compiler" / "Tools" / "build-range-compiler"
+    result = subprocess.run(
+        [str(build), str(COMPILER)], capture_output=True, text=True
+    )
+    if result.returncode != 0:
+        sys.stderr.write(result.stderr)
+        return None
+    return COMPILER
+
+
+def utf16_column(line: str, byte_column: int) -> int:
+    prefix = line.encode("utf-8")[:byte_column].decode("utf-8", errors="ignore")
+    return len(prefix.encode("utf-16-le")) // 2
+
+
+def semantic_tokens(source: str) -> List[int]:
+    command = compiler()
+    if command is None or not source:
+        return []
+    with tempfile.NamedTemporaryFile("w", suffix=".range", encoding="utf-8", delete=False) as file:
+        file.write(source)
+        path = file.name
+    try:
+        result = subprocess.run(
+            [str(command), "--tokens", path], capture_output=True, text=True, timeout=10
+        )
+    except subprocess.TimeoutExpired:
+        return []
+    finally:
+        os.unlink(path)
+    if result.returncode != 0:
+        return []
+    lines = source.split("\n")
+    found: Dict[Tuple[int, int], Tuple[int, int, int]] = {}
+    for row in result.stdout.splitlines():
+        parts = row.split()
+        if len(parts) < 4 or parts[3] not in TOKEN_TYPES:
+            continue
+        line, column, length = int(parts[0]) - 1, int(parts[1]) - 1, int(parts[2])
+        if line >= len(lines):
+            continue
+        text = lines[line]
+        start = utf16_column(text, column)
+        width = utf16_column(text, column + length) - start
+        modifiers = 1 if "declaration" in parts[4:] else 0
+        found[(line, start)] = (width, TOKEN_TYPES.index(parts[3]), modifiers)
+    data: List[int] = []
+    previous_line = previous_start = 0
+    for (line, start) in sorted(found):
+        width, kind, modifiers = found[(line, start)]
+        delta_line = line - previous_line
+        delta_start = start - previous_start if delta_line == 0 else start
+        data.extend([delta_line, delta_start, width, kind, modifiers])
+        previous_line, previous_start = line, start
+    return data
 
 
 def read_message(stream) -> Optional[Dict[str, object]]:
