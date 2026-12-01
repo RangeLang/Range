@@ -2080,7 +2080,13 @@ static RangeNode *macroFace(Typer *typer, RangeNode *macro, const char *name, Ra
     RangeNode *members = rangeNodeCreate(arena,RangeNodeBlock,at->path,at->line,at->column);
     for (size_t i = 0; i < emitted->itemCount; ++i) {
         RangeNode *extension = emitted->items[i];
-        if (extension->kind != RangeNodeExtension || !extension->a || !same(extension->a->name,name)) continue;
+        // A line of the #graph lands in the target, so the face has it.
+        if (extension->kind != RangeNodeExtension) {
+            if (extension->kind == RangeNodeFunction) { extension->a = NULL; extension->typeName = name; }
+            rangeNodeAppend(arena,members,extension);
+            continue;
+        }
+        if (!extension->a || !same(extension->a->name,name)) continue;
         for (size_t j = 0; j < extension->itemCount; ++j) {
             RangeNode *member = extension->items[j];
             if (member->kind == RangeNodeFunction) { member->a = NULL; member->typeName = name; }

@@ -87,6 +87,20 @@ static void attachApplication(Resolver *vm, RangeNode *declaration, RangeNode *a
     resolveApplication(vm,declaration,attribute);
 }
 
+/* One line joins a construct or an enum, from an extension or from the
+ * #graph of a macro applied to it. An enum's values are its cases: it takes
+ * functions and nested types. */
+static void landLine(Resolver *vm, RangeNode *declaration, RangeNode *item)
+{
+    if (declaration->kind == RangeNodeEnum && rangeNodeDeclaresValue(item->kind))
+        fail(vm,item,item->emittedBy ? "@%3$s gives enum '%1$s' the stored member '%2$s'; an enum's values are its cases"
+             : "an extension of enum '%s' cannot add stored member '%s'",declaration->name,item->name,
+             item->emittedBy ? item->emittedBy->name : "");
+    if (item->kind == RangeNodeFunction) { item->typeName = declaration->name; item->owner = declaration; }
+    rangeNodeAppend(vm->arena,declaration,item);
+    resolveMergedNode(vm,item);
+}
+
 /* An extension names its declaration; its members move there and resolve in
  * that declaration's scope, so an emitted `Element` finds Array<Element>. */
 static void mergeExtension(Resolver *vm, RangeNode *extension)
@@ -108,17 +122,7 @@ static void mergeExtension(Resolver *vm, RangeNode *extension)
         declaration = candidate;
     }
     if (!declaration) fail(vm,subject,"extension of undeclared '%s'",subject->name);
-    // An enum's values are its cases: an extension adds functions and nested types.
-    if (declaration->kind == RangeNodeEnum)
-        for (size_t i = 0; i < extension->itemCount; ++i)
-            if (rangeNodeDeclaresValue(extension->items[i]->kind))
-                fail(vm,extension->items[i],"an extension of enum '%s' cannot add stored member '%s'",declaration->name,extension->items[i]->name);
-    for (size_t i = 0; i < extension->itemCount; ++i) {
-        RangeNode *item = extension->items[i];
-        if (item->kind == RangeNodeFunction) { item->typeName = declaration->name; item->owner = declaration; }
-        rangeNodeAppend(vm->arena,declaration,item);
-        resolveMergedNode(vm,item);
-    }
+    for (size_t i = 0; i < extension->itemCount; ++i) landLine(vm,declaration,extension->items[i]);
     extension->itemCount = 0;
     extension->resolvedDeclaration = declaration;
     // Applications join only after the members: an application never runs
@@ -135,6 +139,14 @@ void mergeEmitted(Resolver *vm, RangeNode *emitted)
     for (size_t i = 0; i < emitted->itemCount; ++i) {
         RangeNode *node = emitted->items[i];
         if (node->kind == RangeNodeExtension) { mergeExtension(vm,node); continue; }
+        // What #graph holds lands in the declaration the macro is applied
+        // to, when that is a construct or an enum. Applied to a parameter, a
+        // function, a member or a block, it lands in the program.
+        RangeMacroApplication *emitter = node->emittedBy ? node->emittedBy->macroApplication : NULL;
+        if (emitter && emitter->target && (emitter->target->kind == RangeNodeConstruct || emitter->target->kind == RangeNodeEnum)) {
+            landLine(vm,emitter->target,node);
+            continue;
+        }
         rangeNodeAppend(vm->arena,vm->unit,node);
         resolveMergedNode(vm,node);
     }
@@ -172,6 +184,9 @@ static int applyTarget(Resolver *vm, SourceReport *report, RangeNode *unit, Rang
 {
     if (!target->graphType) return 0;
     int ran = 0;
+    // Members that land during this round, the target's own applications'
+    // among them, wait for the next one.
+    size_t members = target->itemCount;
     if (target->c) for (size_t i = 0; i < target->c->itemCount; ++i) {
         RangeNode *attribute = target->c->items[i];
         if (compilerAttribute(target,attribute)) continue;
@@ -185,10 +200,9 @@ static int applyTarget(Resolver *vm, SourceReport *report, RangeNode *unit, Rang
         ++vm->checked;
         guarded(vm,report,"macro-validation",applyAndMerge,attribute);
     }
-    // Members merged during this round wait for the next one. A function's
-    // items are its parameters.
+    // A function's items are its parameters.
     if (target->kind == RangeNodeConstruct || target->kind == RangeNodeEnum || target->kind == RangeNodeFunction)
-        for (size_t i = 0, n = target->itemCount; i < n; ++i)
+        for (size_t i = 0, n = members; i < n; ++i)
             ran |= applyTarget(vm,report,unit,target->items[i],shape);
     return ran;
 }

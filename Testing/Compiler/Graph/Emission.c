@@ -58,12 +58,12 @@ int main(void)
 {
     Compiled c;
 
-    // A collection-shaped macro extends its target; bare names resolve there.
+    // What #graph holds lands in the macro's target; bare names resolve there.
     compile(&c,CORE
         "macro collection(): Construct { "
-        "#graph { extension #target.name { "
+        "#graph { "
         "state count: 0; state capacity: 0; state elements: Element; "
-        "construct isEmpty { return count = 0 } } } }; "
+        "construct isEmpty { return count = 0 } } }; "
         "@collection construct Array<Element> {}; "
         "extension Array { let written: capacity }");
     RangeNode *array = declaration(c.unit,"Array");
@@ -78,13 +78,13 @@ int main(void)
     assert(!reported(&c,"duplicate",""));
     rangeArenaDestroy(&c.arena);
 
-    // Splices take literal values and field text; emitted declarations join the unit.
+    // Splices take literal values and field text; an emitted type lands in the target too.
     compile(&c,CORE
         "macro label(): Construct { let width: 8; "
         "#graph { construct Label { let size: #width; let owner: #target.name } } }; "
         "construct Owner {}; @label construct Box {}");
-    RangeNode *label = declaration(c.unit,"Label");
-    assert(label && label->emittedBy);
+    RangeNode *label = declaration(declaration(c.unit,"Box"),"Label");
+    assert(label && label->emittedBy && !declaration(c.unit,"Label"));
     RangeNode *size = declaration(label,"size");
     assert(size && size->itemCount == 1 && size->items[0]->a->kind == RangeNodeInteger
         && size->items[0]->a->integer == 8);
@@ -93,13 +93,15 @@ int main(void)
     assert(!reported(&c,"undeclared","") && !reported(&c,"macro-validation",""));
     rangeArenaDestroy(&c.arena);
 
-    // Duplicates follow the ordinary per-scope rule, however they arrive.
+    // Duplicates follow the ordinary per-scope rule, however they arrive: each
+    // target has its own Hello, and Tally has two counts.
     compile(&c,CORE
         "macro greeter(): Construct { #graph { construct Hello {} } }; "
-        "macro counted(): Construct { #graph { extension #target.name { let count: 0 } } }; "
+        "macro counted(): Construct { #graph { let count: 0 } }; "
         "@greeter construct A {}; @greeter construct B {}; "
         "@counted construct Tally { let count: 1 }");
-    assert(reported(&c,"duplicate","@greeter emits 'Hello', which is declared more than once in the program"));
+    assert(declaration(declaration(c.unit,"A"),"Hello") && declaration(declaration(c.unit,"B"),"Hello"));
+    assert(!reported(&c,"duplicate","'Hello'"));
     assert(reported(&c,"duplicate","@counted emits 'count', which is declared more than once in Tally"));
     rangeArenaDestroy(&c.arena);
 
@@ -108,7 +110,7 @@ int main(void)
         "macro mark(): Construct { #graph { extension #target.name { let marked: 1 } } }; "
         "macro build(): Construct { #graph { @mark construct Built {} } }; "
         "@build construct Seed {}");
-    RangeNode *built = declaration(c.unit,"Built");
+    RangeNode *built = declaration(declaration(c.unit,"Seed"),"Built");
     assert(built && declaration(built,"marked"));
     assert(!reported(&c,"macro-validation",""));
     rangeArenaDestroy(&c.arena);
@@ -121,7 +123,7 @@ int main(void)
         "macro clash(): Construct { let name: 1; #graph { construct Clash { let value: #names } } }; "
         "@clash construct Box {}");
     assert(reported(&c,"type","#names names no macro local declared before this #graph block"));
-    assert(!declaration(c.unit,"Clash"));
+    assert(!declaration(declaration(c.unit,"Box"),"Clash"));
     rangeArenaDestroy(&c.arena);
     // A failed application emits nothing from its body. A shape-only block,
     // which splices only the target's shape, landed before the body ran.
@@ -129,8 +131,8 @@ int main(void)
         "macro partial(): Construct { let size: 1; #graph { construct Partial { let value: #size } }; "
         "#graph { construct Shaped { let owner: #target.name } }; diagnostic(message: \"stop\") }; "
         "@partial construct Box {}");
-    assert(reported(&c,"macro-validation","stop") && !declaration(c.unit,"Partial"));
-    RangeNode *shaped = declaration(c.unit,"Shaped");
+    assert(reported(&c,"macro-validation","stop") && !declaration(declaration(c.unit,"Box"),"Partial"));
+    RangeNode *shaped = declaration(declaration(c.unit,"Box"),"Shaped");
     assert(shaped && shaped->emittedBy && same(declaration(shaped,"owner")->typeName,"Box"));
     rangeArenaDestroy(&c.arena);
 

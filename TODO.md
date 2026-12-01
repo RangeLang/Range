@@ -782,32 +782,48 @@ logic (`let r: x * 2`) goes one way. Open: whether a Color is then a
 Vector where one is wanted, and how writing through (`binding r: x`,
 a binding filled from what the block is made from) relates to it.
 
-### No `macro` keyword
-George, 2026-11-29, an idea, not decided: no `macro`; `#graph` may stand in
-any construct, and any construct bound to a kind of thing is attached with
-`@`: `construct collection: Construct { #graph { … } }`, then
-`@collection construct Array<Element> {}`. A macro and an addition from
-outside are then one shape: bound to a kind (`: Construct`) or to one type
-(`: Array`). Open: what says a construct runs at macro time (today the
-keyword does; it would be `#graph` in its body or the kind it is bound to),
-what `@name` means for a construct that emits nothing, and the uses of a
-macro as a type (`T: @boolean`, `Array<@fruit>`).
-The same day: `#graph` may also be opened in place, inside the type it adds
-to, landing where it stands. Open: `#graph` is only the output; what marks
-the code around it that runs while compiling, when it is not in a macro.
+### `macro` stays a keyword
+George, 2026-12-01, decided: `macro` stays, apart from `construct`. `@name`
+means one thing, "run this macro on the declaration below"; `#target` reads
+that declaration and `#graph` marks what is emitted. Giving to an existing
+type is `@addable extension Counter {}`; several `@` lines each run.
+Considered from 2026-11-29 to 2026-12-01 and dropped, because each gave
+`@` a second meaning or left a macro's own lines and its emitted lines
+unmarked: no `macro` keyword (`#graph` in any construct, or `@macro`);
+`@construct`, `@enum`, `@let` in place of the grammar types; `@` in both
+directions ("omnidirectional"), with `@Counter construct add` attaching add
+to Counter; a macro body with no `#graph`, every line landing;
+`#construct { }` and `#function { }` blocks in place of `#target`. Applying
+a plain construct with `@` (`@Array construct Stack<Element> {}`, the
+"maker") was built on 2026-11-30 and removed on 2026-12-01 with the two
+rules it changed: a macro's emitted line clashes again with one the target
+wrote, and a macro reaching a declaration twice is refused again.
+Open:
+- `equatable` is written twice, for `Construct` and for `Enum`, with the
+  same body: a macro names one target type. Proposal: a macro may name two.
+- What a macro computed is thrown away. Proposal, Claude's: a macro's own
+  `let` lines stay with the application and read by the macro's name,
+  `#target.equatable.written`, from another macro. Not decided.
+- Taking another type's lines has no short form: the lines live in a macro.
 
 ### `#graph` lands in the target
-George, 2026-11-29, decided, not built: `extension` stays for code, but a
-macro no longer writes `extension #target.name { … }` inside `#graph`;
-what `#graph` holds lands in the thing the macro is attached to. (Dropping
-`extension` altogether was considered the same day and not taken.) To
-settle while building:
-- Landing beside the target: no library macro does it; tests emit
-  `#graph { construct Label { … } }` as a top-level type.
-- A macro applying another to its target: Collection.range writes
-  `@equatable extension #target.name { … }`.
-- What "into the target" means for a macro on a parameter, a function or a
-  member.
+George, 2026-11-29, decided; built 2026-12-01. What `#graph` holds lands in
+the declaration the macro is applied to, a construct or an enum: values,
+functions and nested types. `#graph { state count: 0 }` is what
+`#graph { extension #target.name { state count: 0 } }` was; Boolean, Float,
+Integer and String are written so. `extension Other { … }` inside `#graph`
+still gives to another declaration, and the old wrapper still compiles.
+Changed with it: a type emitted by a macro on a construct is nested in
+that construct (`Box.Label`), no longer beside it, so two targets no longer
+clash on it.
+Gaps:
+- A macro applied to a function, a member or a block still lands its
+  `#graph` in the program: nothing says what "into the target" means
+  there. Applied to a parameter, `#graph` is refused as not implemented.
+- A macro applying another to its target still needs the wrapper:
+  Collection.range writes `@equatable extension #target.name { … }`.
+- Tests and Collection.range still use the wrapper; whether it is refused
+  once nothing needs it is not decided.
 
 ### Parameter macros
 Parameter macros are also the way to auto-closures later (a parameter whose

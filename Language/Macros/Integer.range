@@ -30,18 +30,16 @@ macro integer(): Construct {
   // `|`, each left-associative except `..<`, which does not chain. Declaring
   // precedence in Range is future work; C warns that it holds the table.
   #graph {
-    extension #target.name {
-      @builtin construct +: #target.name { let other: #target.name }
-      @builtin construct -: #target.name { let other: #target.name }
-      @builtin construct *: #target.name { let other: #target.name }
-      @builtin construct /: #target.name { let other: #target.name }
-      @builtin construct %: #target.name { let other: #target.name }
-      @builtin construct -: #target.name
-      @builtin construct <: Bool { let other: #target.name }
-      @builtin construct >: Bool { let other: #target.name }
-      @builtin construct <=: Bool { let other: #target.name }
-      @builtin construct >=: Bool { let other: #target.name }
-    }
+    @builtin construct +: #target.name { let other: #target.name }
+    @builtin construct -: #target.name { let other: #target.name }
+    @builtin construct *: #target.name { let other: #target.name }
+    @builtin construct /: #target.name { let other: #target.name }
+    @builtin construct %: #target.name { let other: #target.name }
+    @builtin construct -: #target.name
+    @builtin construct <: Bool { let other: #target.name }
+    @builtin construct >: Bool { let other: #target.name }
+    @builtin construct <=: Bool { let other: #target.name }
+    @builtin construct >=: Bool { let other: #target.name }
   }
 }
 

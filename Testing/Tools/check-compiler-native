@@ -1408,6 +1408,43 @@ reject twice-emitted "@equatable is already applied to 'Array' at" \
 extension Array {}
 @main { return 0 }'
 grep -Fq "a macro applies once per declaration; @collection emits it again" "$work_root/log" || fail "twice-emitted named no emitter"
+# What #graph holds lands in the declaration the macro is applied to: values,
+# functions and nested types alike, with bare names resolving there. Each
+# target has its own; `extension Other { … }` in #graph still gives elsewhere.
+run graph-lands 9 "" "$(case_file graph-lands 'macro counted(): Construct {
+    #graph {
+        state total: 0
+        construct add { let by: Int;  total: total + by }
+        construct Tag { let size: 1 }
+    }
+}
+macro named(): Enum {
+    #graph { construct code { return 4 } }
+}
+macro gives(): Construct {
+    #graph { extension Other { construct two { return 2 } } }
+}
+construct Other { }
+@counted construct Counter { }
+@counted construct Clock { state ticks: 0 }
+@gives construct Giver { }
+@named enum Side { case left, right }
+@main {
+    state c: Counter()
+    c.add(by: 3)
+    state k: Clock()
+    k.add(by: 100)
+    c.total != 3 | k.total != 100 -> return 1
+    let tag: Counter.Tag()
+    tag.size != 1 -> return 2
+    let side: Side.left
+    state other: Other()
+    return c.total + side.code() + other.two()
+}')"
+reject graph-lands-enum "@stored gives enum 'Side' the stored member 'n'; an enum's values are its cases" \
+    'macro stored(): Enum { #graph { state n: 0 } }
+@stored enum Side { case left, right }
+@main { return 0 }'
 # A macro may target Parameter: written before a parameter's let, it reads the
 # parameter through #target and runs once per parameter, arguments and all.
 run parameter-macros 42 "" Testing/Compiler/Native/ParameterMacros.range

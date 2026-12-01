@@ -741,7 +741,7 @@ static RangeNode *parsePrimary(RangeParser *parser)
         parserAdvance(parser);
         node->name = parserExpectName(parser);
         if (parser->conditionDepth == 0 && parserAt(parser, "{")) {
-            /* #graph quotes ordinary top-level declarations; inside it,
+            /* #graph quotes declarations and the lines of a construct; inside it,
              * #target.name or a macro local such as #width splices a
              * macro-time value and a bare name resolves where the code lands. */
             if (strcmp(node->name, "graph") != 0) {
@@ -2065,73 +2065,80 @@ static RangeNode *parseFunction(RangeParser *parser, RangeNode *attributes,
 
 /* Members, functions, and nested constructs; extensions share this body.
  * receiver names the owner of member functions, when known while parsing. */
-static void parseConstructBody(RangeParser *parser, RangeNode *node, const char *receiver)
+/* One line of a construct's body, after its attributes: a nested construct
+ * or enum, or a value. Returns 0 when parsing stops. */
+static int parseMember(RangeParser *parser, RangeNode *node, const char *receiver, RangeNode *memberAttributes)
 {
     const char *owner = receiver ? receiver : "extension";
+    if (parserAt(parser, "construct")) {
+        rangeNodeAppend(parser->arena, node, constructRuns(parser, memberAttributes)
+                        ? parseFunction(parser, memberAttributes, receiver)
+                        : parseConstruct(parser, memberAttributes));
+        return 1;
+    }
+    if (parserAt(parser, "enum")) {
+        rangeNodeAppend(parser->arena, node, parseEnum(parser, memberAttributes));
+        return 1;
+    }
+    RangeNodeKind kind;
+    if (!valueDeclarationKind(parser, &kind)) {
+        parserFail(parser, &parser->current,
+                   "expected a member declaration in construct %s, found '%.*s'",
+                   owner, (int)parser->current.length, parser->current.text);
+        return 0;
+    }
+    RangeNode *member = parserNode(parser, kind);
+    member->c = memberAttributes;
+    if (attributesContain(memberAttributes, "many")) member->flags |= RangeFlagMany;
+    parserAdvance(parser);
+    member->name = parserExpectName(parser);
+    if (!parserAt(parser, ":") && kind == RangeNodeLet) {
+        rangeNodeAppend(parser->arena, node, member);
+        return 1;
+    }
+    parserExpect(parser, ":");
+    member->rhsStart = parser->current.offset;
+    RangeToken rhsToken = parser->current;
+    int typeFlags = 0;
+    if (rejectStoredFunctionType(parser)) return 0;
+    if (atTypePosition(parser)) {
+        member->typeName = parseTypeName(parser, &typeFlags, &member->generics);
+        member->flags |= typeFlags;
+    } else {
+        /* Inferred member type: the initialiser stands in the type
+         * position, as in `let author: "George"`. */
+        member->typeName = NULL;
+        RangeNode *argument = parserNode(parser, RangeNodeArgument);
+        argument->a = parseExpression(parser, 0);
+        rangeNodeAppend(parser->arena, member, argument);
+        member->rhsEnd = parser->previousEnd;
+        rangeNodeAppend(parser->arena, node, member);
+        return 1;
+    }
+    if (parserAt(parser, "{")) {
+        member->a = parseBlock(parser);
+    } else if (parserAt(parser, "(")) {
+        member->flags |= RangeFlagApplication;
+        parseArgumentList(parser, member);
+    }
+    member->rhsEnd = parser->previousEnd;
+    if (member->typeName && !member->a && !member->itemCount && !member->flags) {
+        member->rhsReference = rangeNodeCreate(parser->arena, RangeNodeName,
+            parser->path, rhsToken.line, rhsToken.column);
+        member->rhsReference->name = member->typeName;
+        member->rhsReference->generics = member->generics;
+    }
+    rangeNodeAppend(parser->arena, node, member);
+    return 1;
+}
+
+static void parseConstructBody(RangeParser *parser, RangeNode *node, const char *receiver)
+{
     parserExpect(parser, "{");
     for (size_t members = node->itemCount; !parser->failed && !parserAt(parser, "}"); ) {
         if (node->itemCount > members) parseLineSeparator(parser, "declarations");
         if (parser->failed) break;
-        RangeNode *memberAttributes = parseAttributes(parser);
-        if (parserAt(parser, "construct")) {
-            rangeNodeAppend(parser->arena, node, constructRuns(parser, memberAttributes)
-                            ? parseFunction(parser, memberAttributes, receiver)
-                            : parseConstruct(parser, memberAttributes));
-            continue;
-        }
-        if (parserAt(parser, "enum")) {
-            rangeNodeAppend(parser->arena, node, parseEnum(parser, memberAttributes));
-            continue;
-        }
-        RangeNodeKind kind;
-        if (!valueDeclarationKind(parser, &kind)) {
-            parserFail(parser, &parser->current,
-                       "expected a member declaration in construct %s, found '%.*s'",
-                       owner, (int)parser->current.length, parser->current.text);
-            break;
-        }
-        RangeNode *member = parserNode(parser, kind);
-        member->c = memberAttributes;
-        if (attributesContain(memberAttributes, "many")) member->flags |= RangeFlagMany;
-        parserAdvance(parser);
-        member->name = parserExpectName(parser);
-        if (!parserAt(parser, ":") && kind == RangeNodeLet) {
-            rangeNodeAppend(parser->arena, node, member);
-            continue;
-        }
-        parserExpect(parser, ":");
-        member->rhsStart = parser->current.offset;
-        RangeToken rhsToken = parser->current;
-        int typeFlags = 0;
-        if (rejectStoredFunctionType(parser)) break;
-        if (atTypePosition(parser)) {
-            member->typeName = parseTypeName(parser, &typeFlags, &member->generics);
-            member->flags |= typeFlags;
-        } else {
-            /* Inferred member type: the initialiser stands in the type
-             * position, as in `let author: "George"`. */
-            member->typeName = NULL;
-            RangeNode *argument = parserNode(parser, RangeNodeArgument);
-            argument->a = parseExpression(parser, 0);
-            rangeNodeAppend(parser->arena, member, argument);
-            member->rhsEnd = parser->previousEnd;
-            rangeNodeAppend(parser->arena, node, member);
-            continue;
-        }
-        if (parserAt(parser, "{")) {
-            member->a = parseBlock(parser);
-        } else if (parserAt(parser, "(")) {
-            member->flags |= RangeFlagApplication;
-            parseArgumentList(parser, member);
-        }
-        member->rhsEnd = parser->previousEnd;
-        if (member->typeName && !member->a && !member->itemCount && !member->flags) {
-            member->rhsReference = rangeNodeCreate(parser->arena, RangeNodeName,
-                parser->path, rhsToken.line, rhsToken.column);
-            member->rhsReference->name = member->typeName;
-            member->rhsReference->generics = member->generics;
-        }
-        rangeNodeAppend(parser->arena, node, member);
+        if (!parseMember(parser, node, receiver, parseAttributes(parser))) break;
     }
     parserExpect(parser, "}");
 }
@@ -2342,8 +2349,9 @@ static RangeNode *parseMacro(RangeParser *parser, RangeNode *attributes)
     return node;
 }
 
-/* One top-level declaration. #graph blocks use the same loop, so emitted code
- * is ordinary file-scope Range code. Returns 0 when parsing stops. */
+/* One top-level declaration. #graph blocks use the same loop and take a
+ * value as well: what they hold lands in the declaration the macro is
+ * applied to. Returns 0 when parsing stops. */
 static int parseDeclaration(RangeParser *parser, RangeNode *owner)
 {
     RangeNode *attributes = parseAttributes(parser);
@@ -2364,6 +2372,9 @@ static int parseDeclaration(RangeParser *parser, RangeNode *owner)
         rangeNodeAppend(parser->arena, owner, emitted);
     } else if (parserAtKind(parser, RangeTokenEnd)) {
         return 0;
+    } else if (owner->name && strcmp(owner->name, "graph") == 0 && !parserAt(parser, "}")) {
+        /* A value in #graph: a line of the declaration the macro is applied to. */
+        return parseMember(parser, owner, NULL, attributes) && !parser->failed;
     } else {
         parserFail(parser, &parser->current,
                    "unexpected '%.*s' at top level",

@@ -18,16 +18,14 @@ macro float(): Construct {
   // construct `#target.name` is the specialization itself, so Float<bits: 32>
   // adds only Float<bits: 32> values: mixed widths are rejected.
   #graph {
-    extension #target.name {
-      @builtin construct +: #target.name { let other: #target.name }
-      @builtin construct -: #target.name { let other: #target.name }
-      @builtin construct *: #target.name { let other: #target.name }
-      @builtin construct /: #target.name { let other: #target.name }
-      @builtin construct -: #target.name
-      @builtin construct <: Bool { let other: #target.name }
-      @builtin construct >: Bool { let other: #target.name }
-      @builtin construct <=: Bool { let other: #target.name }
-      @builtin construct >=: Bool { let other: #target.name }
-    }
+    @builtin construct +: #target.name { let other: #target.name }
+    @builtin construct -: #target.name { let other: #target.name }
+    @builtin construct *: #target.name { let other: #target.name }
+    @builtin construct /: #target.name { let other: #target.name }
+    @builtin construct -: #target.name
+    @builtin construct <: Bool { let other: #target.name }
+    @builtin construct >: Bool { let other: #target.name }
+    @builtin construct <=: Bool { let other: #target.name }
+    @builtin construct >=: Bool { let other: #target.name }
   }
 }
