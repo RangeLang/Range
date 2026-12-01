@@ -4,8 +4,8 @@
 # where they are now: this repository's Language folder, fixed in `range`.
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd -P)"
 LANGUAGE="$REPO_ROOT/Language"
 
 if [[ $# -ne 1 ]]; then

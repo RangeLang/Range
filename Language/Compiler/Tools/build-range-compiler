@@ -2,8 +2,8 @@
 # Builds the C implementation of the Range compiler.
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd -P)"
 SOURCE_DIR="$REPO_ROOT/Language/Compiler/Source"
 
 if [[ $# -lt 1 || $# -gt 2 ]]; then
