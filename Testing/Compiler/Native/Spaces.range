@@ -1,0 +1,22 @@
+// A declaration that holds nothing has one value, so its functions are
+// called through its name: Math.clamp(…) is Math().clamp(…).
+Shelf {
+    capacity { return 12 }
+}
+
+@main {
+    Math.clamp(value: 12, low: 0, high: 10) != 10 -> return 1
+    Math.clamp(value: -3, low: 0, high: 10) != 0 -> return 2
+    Math.clamp(value: 4, low: 0, high: 10) != 4 -> return 3
+    Math.clamp(value: 0.5, low: 1.0, high: 2.0) != 1.0 -> return 4
+    Math.add(a: 40, b: 2) != 42 -> return 5
+    Math.add(a: 0.25, b: 0.5) != 0.75 -> return 6
+    Math.absolute(of: -7) != 7 | Math.absolute(of: 7) != 7 -> return 7
+    Math.absolute(of: -2.5) != 2.5 -> return 8
+    Math.smaller(a: 3, b: 9) != 3 | Math.larger(a: 3, b: 9) != 9 -> return 9
+    let small: Int<bits: 8>(5)
+    Math.larger(a: small, b: 2) != 5 -> return 10
+    Math().clamp(value: 12, low: 0, high: 10) != 10 -> return 11
+    Shelf.capacity() != 12 -> return 12
+    return 42
+}

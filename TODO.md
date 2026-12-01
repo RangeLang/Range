@@ -17,6 +17,22 @@ the same shape would give `Console.print(…)` and `Diagnostics.warning(…)`.
 Range has no static functions, not even without the keyword, and a construct
 is a type, so `Logger()` is always a value.
 
+- Decided by George and built 2026-12-01: a space is a declaration that
+  holds nothing, written bare, `Math { … }`. With no `let` or `state` it has
+  one value, so its functions are called through its name: `Math.clamp(…)`
+  is typed as `Math().clamp(…)`. `import Math` at the top of a file lets it
+  call `clamp(…)`; what is declared in scope or at the top level keeps its
+  name. Math (Language/Functions/Math.range) holds `add`, `clamp`,
+  `absolute`, `smaller` and `larger` for integers and floats. See
+  Spaces.range and Imports.range. Open:
+  - Constants (`Math.pi`): a `let` in a space makes it hold a value.
+  - `sign` written with `-x` traps on the smallest Int, and `x - x` on
+    infinity.
+  - Two imports that declare the same name: the first loaded wins, silently.
+  - Types nested in a space (`Math.Vector`), rounding (`floor`, `rounded`)
+    and functions from libSystem (`squareRoot`, `sine`), which wait on an
+    `@extern` that is not an effect and floats that cross to C.
+  - The editor's language server does not know `import`.
 - In place for now: `print`, `diagnostic` and `warning` are plain `@builtin`
   top-level functions, and `diagnostic` returns `Never`.
 - Ruled out:
