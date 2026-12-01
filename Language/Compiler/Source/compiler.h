@@ -73,6 +73,7 @@ struct Typer {
     LawResult *laws; size_t lawCount, lawCapacity;
     int loops; /* enclosing loops in this function: the targets of break and continue */
     RangeNode *function; /* the function being typed */
+    RangeNode *entryBlock, *entrySlot; /* the block @main runs while it is typed, and the slot it wrote */
     RangeNode *output;   /* what its `return` gives: the function's result, or the entry block's status */
     RangeNode *key;      /* whose findings typing writes: the specialization being typed, or NULL */
     /* Values compared with `=`, and the key they were typed under: checked once every type is known. */

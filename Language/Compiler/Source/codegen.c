@@ -1992,6 +1992,72 @@ static RangeNode *nativeSlotCall(Native *native, RangeNode *call, RangeNode *fun
 
 static NativeInstance *nativeInstance(Native *, RangeNode *, RangeNode *, RangeNode *, uint64_t);
 
+/* x0 holds the address of text as C keeps it, ended by a zero byte: its
+ * bytes are copied into a block a new value of `type` owns. The value's
+ * frame offset. */
+static int32_t nativeTextFromC(Native *native, RangeNode *at, RangeNode *type)
+{
+    nativeEmit(native,armPush(0));            /* C's text: [sp] */
+    rangeCallImport(&native->machine,"_strlen");
+    nativeEmit(native,armPush(0));            /* the count: [sp]; C's text: [sp + 16] */
+    nativeEmit(native,armAddImm(0,0,16));
+    rangeCallImport(&native->machine,"_malloc");
+    nativeTrap(native,armCbz(0,0),at,"could not allocate storage for text");
+    nativeEmit(native,armMovz(9,1,0));
+    nativeEmit(native,armStr(9,0,0));         /* one reference */
+    nativeEmit(native,armLdr(2,31,0));
+    nativeEmit(native,armStr(2,0,8));         /* the count */
+    nativeEmit(native,armPush(0));            /* the block: [sp]; the count: [sp + 16]; C's text: [sp + 32] */
+    nativeEmit(native,armAddImm(0,0,16));
+    nativeEmit(native,armLdr(1,31,32));
+    rangeCallImport(&native->machine,"_memcpy");
+    nativeEmit(native,armPop(0));             /* the block */
+    nativeEmit(native,armAddImm(31,31,32));
+    int32_t value = nativeReserve(native,type->size,type->alignment);
+    nativeFrameAddress(native,1,value);
+    nativeEmit(native,armAddImm(2,0,16));
+    nativeEmit(native,armStr(2,1,0));
+    nativeEmit(native,armLdr(2,0,8));
+    nativeEmit(native,armStr(2,1,8));
+    nativeEmit(native,armStr(0,1,16));
+    nativeTrackTemp(native,value,type);
+    return value;
+}
+
+/* What the program was started with, as the system holds it: how many
+ * words, and one of them as text of its own. */
+static RangeNode *nativeStartWord(Native *native, RangeNode *call, RangeNode *target)
+{
+    RangeNode *output = found(native->key,target)->type;
+    if (same(target->name,"argumentCount")) {
+        rangeCallImport(&native->machine,"__NSGetArgc");
+        nativeEmit(native,armLoadSized(4,1,0,0,0));
+        native->resultTemp = -1;
+        return output;
+    }
+    if (!output || nativeKind(native,output,call) != NativeAggregate || !bytesType(output)) {
+        nativeMissing(native,call,"'argument' gives text: a construct that holds bytes");
+        return NULL;
+    }
+    if (!nativeExpression(native,call->items[0]->a)) return NULL;
+    nativeEmit(native,armPush(0));            /* the position: [sp] */
+    rangeCallImport(&native->machine,"__NSGetArgc");
+    nativeEmit(native,armLoadSized(4,1,1,0,0));
+    nativeEmit(native,armLdr(0,31,0));
+    nativeEmit(native,armCmp(0,1));
+    nativeTrap(native,armBcond(RangeHS,0),call,"argument position is outside the arguments");
+    rangeCallImport(&native->machine,"__NSGetArgv");
+    nativeEmit(native,armLdr(0,0,0));
+    nativeEmit(native,armPop(1));
+    nativeEmit(native,armLsl(1,1,3));
+    nativeEmit(native,armAdd(0,0,1));
+    nativeEmit(native,armLdr(0,0,0));
+    int32_t value = nativeTextFromC(native,call,output);
+    native->resultTemp = -1;
+    nativeFrameAddress(native,0,value);
+    return output;
+}
+
 /* A call of a function another language provides, by its name: integers go
  * in x0-x7 and come back in x0, as C passes them, and the result is read at
  * the width its type has. Text goes as C reads it, the address of a copy of
@@ -2047,32 +2113,8 @@ static RangeNode *nativeExternCall(Native *native, RangeNode *call, RangeNode *t
     int kind = output ? nativeKind(native,output,call) : NativeNone;
     int32_t value = 0;
     if (kind != NativeNone && bytesType(output)) {
-        // The address C gave: its bytes, up to the zero byte, in a block this value owns.
         nativeTrap(native,armCbz(0,0),call,"'%s' gave no text",target->name);
-        nativeEmit(native,armPush(0));            /* C's text: [sp] */
-        rangeCallImport(&native->machine,"_strlen");
-        nativeEmit(native,armPush(0));            /* the count: [sp]; C's text: [sp + 16] */
-        nativeEmit(native,armAddImm(0,0,16));
-        rangeCallImport(&native->machine,"_malloc");
-        nativeTrap(native,armCbz(0,0),call,"could not allocate the text '%s' gave",target->name);
-        nativeEmit(native,armMovz(9,1,0));
-        nativeEmit(native,armStr(9,0,0));         /* one reference */
-        nativeEmit(native,armLdr(2,31,0));
-        nativeEmit(native,armStr(2,0,8));         /* the count */
-        nativeEmit(native,armPush(0));            /* the block: [sp]; the count: [sp + 16]; C's text: [sp + 32] */
-        nativeEmit(native,armAddImm(0,0,16));
-        nativeEmit(native,armLdr(1,31,32));
-        rangeCallImport(&native->machine,"_memcpy");
-        nativeEmit(native,armPop(0));             /* the block */
-        nativeEmit(native,armAddImm(31,31,32));
-        value = nativeReserve(native,output->size,output->alignment);
-        nativeFrameAddress(native,1,value);
-        nativeEmit(native,armAddImm(2,0,16));
-        nativeEmit(native,armStr(2,1,0));
-        nativeEmit(native,armLdr(2,0,8));
-        nativeEmit(native,armStr(2,1,8));
-        nativeEmit(native,armStr(0,1,16));
-        nativeTrackTemp(native,value,output);
+        value = nativeTextFromC(native,call,output);
     } else if (kind != NativeNone && (!output->scalarBits || output->scalarFloat)) {
         char name[160]; describeType(name,sizeof(name),output);
         nativeMissing(native,call,"'%s', which another language provides, gives an integer or text so far; this is %s",target->name,name);
@@ -2770,6 +2812,8 @@ static RangeNode *nativeCallOf(Native *native, RangeNode *call)
         nativeEffect(native,call,target);
         return NULL;
     }
+    if ((call->itemCount == 0 && builtinFunction(target,"argumentCount")) || (call->itemCount == 1 && builtinFunction(target,"argument")))
+        return nativeStartWord(native,call,target);
     RangeNode *self = NULL;
     int hasSelf = 0;
     if (callee->kind == RangeNodeMemberAccess) {

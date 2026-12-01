@@ -1,0 +1,17 @@
+// What the program was started with: the words of its command line, the
+// program's own name first. C reads them from the system; they have no
+// value at macro time.
+@builtin
+argumentCount { return Int }
+
+// The word at a position, counted from 0, as text of its own. A position
+// outside the arguments stops the program.
+@builtin
+argument { let at: Int;  return String }
+
+// All of them, in order.
+arguments {
+    state all: Array<String>()
+    for position in 0..<argumentCount() { all.append(value: argument(at: position)) }
+    return all
+}

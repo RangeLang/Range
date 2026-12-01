@@ -3909,6 +3909,41 @@ static RangeNode *typeInitializerCall(Typer *typer, SourceScope *scope, RangeNod
     return typeOf(typer,scope,call,NULL,context);
 }
 
+/* `@main { let words: Array<String>  … }`: a top line of the entry block
+ * that states a type alone is its open slot, as a function's is. What
+ * starts the program fills it with what it was started with: the call
+ * `arguments()`, recorded beside the declaration as its value. */
+static int entrySlot(Typer *typer, SourceScope *scope, RangeNode *node, RangeNode *context)
+{
+    if (!typer->entryBlock || node->kind != RangeNodeLet || !node->typeName || (node->flags & RangeFlagApplication)
+        || !memberOf(typer->entryBlock,node) || declarationValue(typer->key,node) || optionalWithoutValue(node)) return 0;
+    RangeNode *declared = found(typer->key,node)->type;
+    if (typer->entrySlot && typer->entrySlot != node) {
+        typeError(typer,node,"the entry block has one open slot, what the program was started with; '%s' is its second",node->name);
+        return 1;
+    }
+    typer->entrySlot = node;
+    RangeNode *callee = rangeNodeCreate(typer->report->arena,RangeNodeName,node->path,node->line,node->column);
+    callee->name = "arguments";
+    if (!lookupFunction(typer->report,scope,callee->name)) {
+        typeError(typer,node,"the entry block's open slot '%s' is given what the program was started with, and the loaded sources "
+                  "declare no 'arguments' that gives it",node->name);
+        return 1;
+    }
+    RangeNode *call = rangeNodeCreate(typer->report->arena,RangeNodeCall,node->path,node->line,node->column);
+    call->a = callee;
+    finding(typer,node)->lowered = call;
+    RangeNode *given = typeOf(typer,scope,call,NULL,context);
+    if (given && declared && given != declared) {
+        char gives[160], written[160];
+        describeType(gives,sizeof(gives),given); describeType(written,sizeof(written),declared);
+        if (strcmp(gives,written))
+            typeError(typer,node,"the entry block's open slot '%s' is given what the program was started with, %s; it is written %s",
+                      node->name,gives,written);
+    }
+    return 1;
+}
+
 static void typeStatementOnly(Typer *typer, SourceScope *scope, RangeNode *node, RangeNode *context, RangeNode *output)
 {
     if (!node) return;
@@ -3925,6 +3960,7 @@ static void typeStatementOnly(Typer *typer, SourceScope *scope, RangeNode *node,
             break;
         }
         finding(typer,node)->type = declaredType(typer,scope,node,context);
+        if (entrySlot(typer,scope,node,context)) break;
         // A local names a value: `let v: Int` alone states a type, and only a
         // construct's member may leave its value to construction.
         if ((node->typeName || (found(typer->key,node)->found & RangeFlagRequired)) && !(node->flags & RangeFlagApplication)
@@ -6026,7 +6062,10 @@ void typeCheck(Typer *typer)
                 if (!item->c || !item->c->itemCount)
                     typeError(typer,item,"a top-level block is run by the macro applied to it; none is applied");
                 typer->output = status;
+                typer->entryBlock = appliesBuiltin(item,"main") ? item->a : NULL;
+                typer->entrySlot = NULL;
                 typeBlock(typer,&unit,item->a,NULL,status);
+                typer->entryBlock = NULL;
                 typer->output = NULL;
             }
         }

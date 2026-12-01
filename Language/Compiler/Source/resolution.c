@@ -1466,6 +1466,9 @@ void diagnoseBuiltinFunctions(SourceReport *report, RangeNode *owner)
             sourceDiagnostic(report,item,1,"C-implementation","builtin function 'warning' reports a compile-time warning at the "
                              "application through C's diagnostics; in a program it writes its located message, marked a warning, "
                              "to standard error in C and continues");
+        else if (builtinFunction(item,"argumentCount") || builtinFunction(item,"argument"))
+            sourceDiagnostic(report,item,1,"C-implementation","builtin function '%s' reads what the program was started with "
+                             "from libSystem in C; it has no value at macro time",item->name);
         else if (same(item->name,"="))
             sourceDiagnostic(report,item,1,"C-implementation","builtin function '=' is C's structural comparison: every stored member, or the tag then the payload; it is emitted only for the types a program compares");
         else if (bytes && same(item->name,"byte"))

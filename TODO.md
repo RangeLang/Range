@@ -863,8 +863,19 @@ Gaps:
 - Without `--object`, a provided function missing from libSystem fails when
   the program starts, not when it is compiled.
 - The object is one section with no debug information.
-Next, in order: `@main` reading its arguments; then
-`range build` and `range run`, finding the language sources untold.
+The project is named Command Range, and the command typed is `range`
+(George, 2026-12-01).
+Built: a program reads what it was started with. `argumentCount()` and
+`argument(at: 1)` are C primitives that read it from the system, and
+`arguments()`, written in Range on them, gives every word as an
+`Array<String>`. They have no value at macro time.
+The entry block takes them as its open slot, `@main { let arguments:
+Array<String>  … }`: a top line that states a type alone, as a function's
+slot is. Typing records the call `arguments()` beside it as its value.
+- C finds `arguments` by name to fill the slot.
+- The slot is told from a local without a value only by standing at the
+  top of the entry block; a block applying another macro has none.
+Next: `range build` and `range run`, finding the language sources untold.
 Open, George to decide: a reference without `@extern` or `@builtin`, told
 by its `return` naming a type (`getpid { return Int }`); one that gives
 nothing would write `return Void`, since slots alone are a type.
@@ -1071,6 +1082,8 @@ of a generic declaration would differ between its own run and its law runs.
   - the labels `lower`, `upper`, `at` and `value`;
   - `print`, `diagnostic` and `warning`, in `nativeCall`, `nativeEffect`,
     `evalBuiltin` and `evalEffect`.
+  - `argumentCount` and `argument`, in `nativeCallOf` and `evalBuiltin`.
+  - `arguments`, which typing calls to fill the entry block's open slot.
   - the macro `@narrows`, applied in `runMacroApplication` and read by
     typing at calls of its function and of its parameter.
 - `@literal` patterns are registered by C while reading, before typing.

@@ -772,6 +772,8 @@ static int evalBuiltin(Eval *eval, RangeNode *function, RangeValue *self, RangeV
     if (function->itemCount == 1 && (builtinFunction(function,"print") || builtinFunction(function,"warning")
                                      || builtinFunction(function,"diagnostic")))
         return evalEffect(eval,function,arguments[0],at);
+    // What the program is started with is known only when it runs.
+    if (builtinFunction(function,"argumentCount") || builtinFunction(function,"argument")) return EvalUnknown;
     if (self && self->kind == ValueText && same(function->name,"byte") && function->itemCount == 1) {
         if (arguments[0].integer < 0 || (size_t)arguments[0].integer >= self->length) return evalTrap(eval,at,"byte index is outside the bytes");
         *out = (RangeValue){.kind=ValueScalar,.type=function->type,.integer=(unsigned char)self->text[arguments[0].integer]};

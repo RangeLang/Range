@@ -1931,7 +1931,9 @@ for alias in external _; do
 @main { return 0 }"
 done
 # A local states its value; only construct members leave it to construction.
-reject local-let-value "'v' needs an initial value" '@main { let v: Int; return 0 }'
+# A local names a value; at the top of the entry block a let that states a
+# type alone is its open slot instead (see entry-slot-type).
+reject local-let-value "'v' needs an initial value" '@main { let n: 1;  n > 0 -> { let v: Int;  return 0 };  return 0 }'
 reject local-state-value "'v' needs an initial value" '@main { state v: Int; v: 3; return v }'
 reject local-array-value "'xs' needs an initial value" '@main { state xs: Array<Int>; return xs.count }'
 # A member default sees only the members declared before it.
@@ -2395,6 +2397,48 @@ leaks --atExit -- "$work_root/provided-text" > "$work_root/leaks" 2>&1 || true
 grep -q ' 0 leaks for 0 total leaked bytes' "$work_root/leaks" || fail "text passed to C leaked: $(grep -i 'leak' "$work_root/leaks" | head -3)"
 run provided-text-none 134 "provided-text-none.range:2:9: 'getenv' gave no text" "$(case_file provided-text-none '@extern getenv { let name: String;  return String }
 @main { let value: getenv(name: "RANGE_NOT_SET_ANYWHERE");  return value.count }')"
+# What the program was started with: argumentCount and argument(at:) read it
+# from the system, and arguments, written in Range, gives every word in
+# order. A position outside them stops the program.
+run arguments-own 1 "" "$(case_file arguments-own '@main { return argumentCount() }')"
+run arguments-outside 134 "arguments-outside.range:1:9: argument position is outside the arguments" \
+    "$(case_file arguments-outside '@main { let word: argument(at: 5);  return word.count }')"
+printf '%s\n' '@main {' '    let all: arguments()' '    all.count < 3 -> { print(message: "usage");  return 1 }' \
+    '    let command: argument(at: 1)' '    command = "build" -> { print(message: "building \(argument(at: 2)) of \(all.count)");  return 0 }' \
+    '    print(message: "unknown \(command)")' '    return 2' '}' > "$work_root/command.range"
+for mode in --as-written ""; do
+    "$compiler" $mode -o "$work_root/command" "${core[@]}" "$work_root/command.range" > /dev/null 2> "$work_root/log" \
+        || fail "command $mode did not compile: $(grep -v 'warning\[' "$work_root/log")"
+    actual=0; "$work_root/command" > "$work_root/stdout" || actual=$?
+    [[ "$actual" == 1 && "$(cat "$work_root/stdout")" == "usage" ]] || fail "command $mode alone exited $actual: $(cat "$work_root/stdout")"
+    actual=0; "$work_root/command" build scene.range > "$work_root/stdout" || actual=$?
+    [[ "$actual" == 0 && "$(cat "$work_root/stdout")" == "building scene.range of 3" ]] || fail "command $mode build exited $actual: $(cat "$work_root/stdout")"
+    actual=0; "$work_root/command" fly now > "$work_root/stdout" || actual=$?
+    [[ "$actual" == 2 && "$(cat "$work_root/stdout")" == "unknown fly" ]] || fail "command $mode fly exited $actual: $(cat "$work_root/stdout")"
+done
+leaks --atExit -- "$work_root/command" build scene.range > "$work_root/leaks" 2>&1 || true
+grep -q ' 0 leaks for 0 total leaked bytes' "$work_root/leaks" || fail "reading arguments leaked: $(grep -i 'leak' "$work_root/leaks" | head -3)"
+programs=$((programs + 1))
+# The entry block's open slot: a top line that states a type alone is given
+# what the program was started with. It has one, of the type arguments gives.
+printf '%s\n' '@main {' '    let arguments: Array<String>' '    arguments.count < 3 -> { print(message: "usage");  return 1 }' \
+    '    let command: arguments.element(at: 1)' '    command = .present(let word) & word = "build" -> { print(message: "building \(argument(at: 2))");  return 0 }' \
+    '    return arguments.count' '}' > "$work_root/slot.range"
+for mode in --as-written ""; do
+    "$compiler" $mode -o "$work_root/slot" "${core[@]}" "$work_root/slot.range" > /dev/null 2> "$work_root/log" \
+        || fail "entry slot $mode did not compile: $(grep -v 'warning\[' "$work_root/log")"
+    actual=0; "$work_root/slot" > "$work_root/stdout" || actual=$?
+    [[ "$actual" == 1 && "$(cat "$work_root/stdout")" == "usage" ]] || fail "entry slot $mode alone exited $actual: $(cat "$work_root/stdout")"
+    actual=0; "$work_root/slot" build scene.range > "$work_root/stdout" || actual=$?
+    [[ "$actual" == 0 && "$(cat "$work_root/stdout")" == "building scene.range" ]] || fail "entry slot $mode build exited $actual: $(cat "$work_root/stdout")"
+    actual=0; "$work_root/slot" fly a b > "$work_root/stdout" || actual=$?
+    [[ "$actual" == 4 ]] || fail "entry slot $mode fly exited $actual"
+done
+programs=$((programs + 1))
+reject entry-slot-type "entry-slot-type.range:1:9: error[type]: the entry block's open slot 'words' is given what the program was started with, Array<Element: String>; it is written Int<bits: 64, signed: true>" \
+    '@main { let words: Int;  return words }'
+reject entry-slot-second "the entry block has one open slot, what the program was started with; 'b' is its second" \
+    '@main { let a: Array<String>;  let b: Array<String>;  return a.count + b.count }'
 # Written with --object, the program is a relocatable object the linker
 # joins with C: the entry block is main, C's functions are found by name, and
 # every top-level function is a name C calls.
