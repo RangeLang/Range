@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# The Mach-O writer is Range (Language/Compiler/Range/MachO.range); the seed
+# compiler still writes with the C writer it replaced. Compiles each native
+# test program, the window example and the compiler's own Range half with
+# both, as executables and as objects, and requires the same bytes.
+set -euo pipefail
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd -P)"
+cd "$REPO_ROOT"
+work="$(mktemp -d "${TMPDIR:-/tmp}/range-compiler-macho.XXXXXX")"
+trap 'rm -rf "$work"' EXIT
+fail() { echo "compiler macho: $*" >&2; exit 1; }
+[[ "$(uname -sm)" == "Darwin arm64" ]] || { echo "compiler macho: skipped (needs Apple silicon)"; exit 0; }
+LANGUAGE="$REPO_ROOT/Language"
+clang -std=c17 -Wall -Wextra -Werror -O1 -DRANGE_SEED "-DRANGE_LANGUAGE_DIR=\"$LANGUAGE\"" \
+    Language/Compiler/Source/*.c -o "$work/seed"
+Language/Compiler/Tools/build-range-compiler "$work/compiler"
+core=(Language/Functions Language/Grammar Language/Macros Language/Types)
+mkdir -p "$work/c" "$work/range"
+
+# check NAME SOURCES... and checkObject NAME SOURCES...: both compilers
+# write the file under one name, so the signature's identifier is the same.
+# A program the seed refuses is left out; one only the Range writer fails
+# to write, or writes differently, fails the check.
+compared=0
+check() {
+    local name="$1" status=0
+    shift
+    "$work/seed" --quiet -o "$work/c/$name" "${core[@]}" "$@" > /dev/null 2>&1 || status=$?
+    [[ $status == 0 && -f "$work/c/$name" ]] || return 0
+    "$work/compiler" --quiet -o "$work/range/$name" "${core[@]}" "$@" > /dev/null 2> "$work/log" \
+        || fail "$name: the Range writer did not write it: $(cat "$work/log")"
+    cmp -s "$work/c/$name" "$work/range/$name" || fail "$name: the Range writer's bytes differ ($(cmp "$work/c/$name" "$work/range/$name" || true))"
+    compared=$((compared + 1))
+}
+checkObject() {
+    local name="$1" status=0
+    shift
+    "$work/seed" --quiet --object -o "$work/c/$name.o" "${core[@]}" "$@" > /dev/null 2>&1 || status=$?
+    [[ $status == 0 && -f "$work/c/$name.o" ]] || return 0
+    "$work/compiler" --quiet --object -o "$work/range/$name.o" "${core[@]}" "$@" > /dev/null 2> "$work/log" \
+        || fail "$name.o: the Range writer did not write it: $(cat "$work/log")"
+    cmp -s "$work/c/$name.o" "$work/range/$name.o" || fail "$name.o: the Range writer's bytes differ ($(cmp "$work/c/$name.o" "$work/range/$name.o" || true))"
+    compared=$((compared + 1))
+}
+
+for source in Testing/Compiler/Native/*.range; do
+    name="$(basename "$source" .range)"
+    check "$name" "$source"
+    checkObject "$name" "$source"
+done
+check Window Examples/Window
+checkObject Window Examples/Window
+checkObject Compiler Language/Compiler/Range Language/Compiler/Main
+# A signed executable the Range writer wrote verifies and runs.
+codesign -v "$work/range/Arithmetic" 2> /dev/null || fail "the signature does not verify"
+echo "compiler macho: $compared files byte-identical"

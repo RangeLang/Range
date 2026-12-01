@@ -81,11 +81,68 @@ void rangeCallImportFrom(RangeMachine *machine, const char *symbol, const char *
     rangeEmit(machine,armBlr(16));
 }
 
+/* ---- the Mach-O writer ----------------------------------------------------
+ * The Range writer (Language/Compiler/Range/MachO.range) lays out and writes
+ * the file; C hands it the machine one piece at a time through these. The
+ * seed compiler, which compiles the Range half, writes with the C writer
+ * below instead. */
+
+static const RangeMachine *written;
+static const RangeExport *writtenExports;
+static size_t writtenExportCount;
+static const char *writtenPath;
+
+long machineSize(void) { return (long)written->size; }
+long machineByte(long at) { return written->bytes[at]; }
+long machineUseCount(void) { return (long)written->useCount; }
+long machineUseAt(long index) { return (long)written->uses[index].at; }
+long machineUseSymbol(long index) { return (long)written->uses[index].symbol; }
+long machineSymbolCount(void) { return (long)written->symbolCount; }
+const char *machineSymbol(long index) { return written->symbols[index]; }
+long machineHasLibrary(long index) { return written->libraries && written->libraries[index]; }
+const char *machineLibrary(long index) { return written->libraries[index]; }
+long machineExportCount(void) { return (long)writtenExportCount; }
+const char *machineExportSymbol(long index) { return writtenExports[index].symbol; }
+long machineExportOffset(long index) { return (long)writtenExports[index].offset; }
+const char *machinePath(void) { return writtenPath; }
+
+#ifndef RANGE_SEED
+
+long writeExecutable(long entry);
+long writeObject(void);
+
+/* 0 is written; 1 is the old file not removed, 2 the new one not written. */
+static int finishWriting(long status, const char *path, char *error, size_t errorSize)
+{
+    int failure = errno;
+    written = NULL; writtenExports = NULL; writtenExportCount = 0; writtenPath = NULL;
+    if (status == 1) snprintf(error,errorSize,"cannot replace %s: %s",path,strerror(failure));
+    else if (status) snprintf(error,errorSize,"cannot write %s: %s",path,strerror(failure));
+    return status == 0;
+}
+
+int rangeWriteExecutable(RangeMachine *machine, size_t entry, const char *path, char *error, size_t errorSize)
+{
+    written = machine; writtenPath = path;
+    errno = 0;
+    return finishWriting(writeExecutable((long)entry),path,error,errorSize);
+}
+
+int rangeWriteObject(RangeMachine *machine, const RangeExport *exports, size_t exportCount, const char *path,
+                     char *error, size_t errorSize)
+{
+    written = machine; writtenExports = exports; writtenExportCount = exportCount; writtenPath = path;
+    errno = 0;
+    return finishWriting(writeObject(),path,error,errorSize);
+}
+
+#else
+
 /* ---- SHA-256 (FIPS 180-4), for code signature page hashes --------------- */
 
 static uint32_t rotr(uint32_t x, int n) { return x >> n | x << (32 - n); }
 
-void rangeSha256(const uint8_t *data, size_t size, uint8_t digest[32])
+static void rangeSha256(const uint8_t *data, size_t size, uint8_t digest[32])
 {
     static const uint32_t k[64] = {
         0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
@@ -450,3 +507,5 @@ int rangeWriteObject(RangeMachine *machine, const RangeExport *exports, size_t e
     free(image.bytes);
     return ok;
 }
+
+#endif
