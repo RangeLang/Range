@@ -216,6 +216,14 @@ long compilerRead(long index)
  * a zero byte, its size in bytes, and any byte of it, zero past its end. */
 const char *compilerText(void) { return compilation.source; }
 long compilerSize(void) { return (long)compilation.size; }
+
+/* The bytes of the source just read from `start`, `length` of them, as text:
+ * Range's String cannot be cut yet. Kept in the compilation's arena. */
+const char *compilerSlice(long start, long length)
+{
+    if (start < 0 || length < 0 || (size_t)(start + length) > compilation.size) return "";
+    return rangeArenaIntern(&compilation.arena, compilation.source + start, (size_t)length);
+}
 long compilerByte(long at)
 {
     return at >= 0 && (size_t)at < compilation.size ? (unsigned char)compilation.source[at] : 0;
