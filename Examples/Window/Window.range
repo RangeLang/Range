@@ -7,6 +7,7 @@
 //     range run Examples/Window
 
 orange { return Color(red: 0.95, green: 0.45, blue: 0.2) }
+blue { return Colors.hex(value: 0x698DD6) }
 light { return Color(red: 1.0, green: 0.97, blue: 0.92) }
 
 // A rectangle at x and y from the icon's top left, its corners rounded:
@@ -62,21 +63,23 @@ bracket {
     return more
 }
 
-// The icon: an orange rounded square with a serif R in it, built from
-// rectangles alone, each painted over the ones before it. The bowl is a
-// light shape with an orange counter cut back into it, so its right side is
-// thick and its top and bottom thin, as a serif face's are. The leg starts
-// inside the bowl and runs past the baseline; the counter and an orange
-// strip under the baseline trim it, so it grows out of the bowl and stands
-// squarely on its foot.
+// The icon: an orange rounded square with a serif R in it, on a soft blue
+// squircle, built from rectangles alone, each painted over the ones before
+// it. The bowl is a light shape with an orange counter cut back into it, so
+// its right side is thick and its top and bottom thin, as a serif face's
+// are. The leg starts inside the bowl and runs past the baseline; the
+// counter and an orange strip under the baseline trim it, so it grows out of
+// the bowl and stands squarely on its foot. The counter and the open space
+// under the bowl hold about the same area, 2,128 square points each.
 icon {
     state quads: Array<Quad>()
-    quads.append(value: part(x: 0.0, y: 0.0, width: 240.0, height: 240.0, left: 54.0, right: 54.0, angle: 0.0, color: orange()))
+    quads.append(value: part(x: -20.0, y: -20.0, width: 280.0, height: 280.0, left: 64.0, right: 64.0, angle: 0.0, color: blue()))
+    quads.append(value: part(x: 0.0, y: 0.0, width: 240.0, height: 240.0, left: 22.0, right: 22.0, angle: 0.0, color: orange()))
     // The bowl, then the leg, then the counter and the strip under the baseline.
-    quads.append(value: ink(x: 90.0, y: 45.0, width: 80.0, height: 82.0, radius: 0.0))
-    quads.append(value: part(x: 90.0 - 7.0, y: 45.0, width: 80.0, height: 82.0, left: 0.0, right: 41.0, angle: 0.0, color: light()))
-    quads.append(value: part(x: 140.0 - 7.0, y: 111.35, width: 26.0, height: 100.3, left: 0.0, right: 0.0, angle: -0.5216, color: light()))
-    quads.append(value: cut(x: 88.0, y: 54.0, width: 60.0, height: 64.0, left: 0.0, right: 32.0))
+    quads.append(value: ink(x: 90.0, y: 45.0, width: 80.0, height: 75.0, radius: 0.0))
+    quads.append(value: part(x: 90.0 - 7.0, y: 45.0, width: 80.0, height: 75.0, left: 0.0, right: 37.5, angle: 0.0, color: light()))
+    quads.append(value: part(x: 140.0 - 7.0, y: 104.35, width: 26.0, height: 100.3, left: 0.0, right: 0.0, angle: -0.5216, color: light()))
+    quads.append(value: cut(x: 88.0, y: 55.0, width: 60.0, height: 56.0, left: 0.0, right: 28.0))
     quads.append(value: cut(x: 140.0, y: 195.0, width: 80.0, height: 30.0, left: 0.0, right: 0.0))
     // The stem and its serifs: one at the top, reaching left, and one at the foot.
     quads.append(value: ink(x: 76.0, y: 45.0, width: 28.0, height: 150.0, radius: 0.0))

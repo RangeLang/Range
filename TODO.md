@@ -1033,6 +1033,17 @@ specialization at macro time, so these fields differ from it. Making them
 specializations would mean typing references under a context, and the shape
 of a generic declaration would differ between its own run and its law runs.
 
+### Shapes with constraints
+George, 2026-12-01: paths whose empty spaces are controlled directly, such
+as the two counters of the R icon having exactly equal area, or a given
+perimeter. Proposal, not decided: a path's area, perimeter and bounds are
+derived values of its anchors; a shape names some of its numbers as free
+(a `let` the solver may move) and states targets as constraints
+(`upper.area = lower.area`); at compile time, when everything is known,
+Range solves for the free numbers (Newton or bisection over the derived
+values) and reports a constraint it cannot meet as a diagnostic. The R
+icon's counters were balanced by computing this by hand.
+
 ## Implementation
 
 ### Next
