@@ -1,11 +1,11 @@
 // A bare name that resolves to a value copies it; one that resolves to a
 // construct is a requirement. A value of the same spelling as a construct
 // wins, and an inner block's name shadows an outer one.
-construct User {
+User {
     let score: Int(42)
 }
 
-construct RequiredUser {
+RequiredUser {
     let user: User
 }
 

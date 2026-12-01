@@ -9,7 +9,7 @@ macro collection(): Construct {
 
     // The construct itself holds the header; count and capacity are ordinary
     // members, and only the element slots use the @many primitive. The slot
-    // operations belong to the construct too: C implements them on its single
+    // operations belong to the too { return C implements them on its single }
     // @many member. Bare names such as Element resolve in the target once this
     // code lands there.
     //
@@ -23,15 +23,15 @@ macro collection(): Construct {
             @many
             state elements: Element
 
-            @builtin construct resize { let to: Int }
-            @builtin construct read: Element { let at: Int }
-            @builtin construct write { let at: Int;  let value: Element }
+            @builtin resize { let to: Int }
+            @builtin read { let at: Int;  return Element }
+            @builtin write { let at: Int;  let value: Element }
 
             // Takes the element at `at` out of the slots: the elements after
             // it move down one, and the slot the last one held is left empty,
             // by giving the slots back past it and making them again. count
             // is left to the caller, as remove does.
-            construct drop {
+            drop {
                 let at: Int
                 at < 0 | at >= count -> diagnostic(message: "drop(at:) names a position outside the collection")
                 for index in at..<count - 1 { write(at: index, value: read(at: index + 1)) }
@@ -39,7 +39,7 @@ macro collection(): Construct {
                 resize(to: capacity)
             }
 
-            construct isEmpty {
+            isEmpty {
                 return count = 0
             }
 
@@ -47,7 +47,7 @@ macro collection(): Construct {
             // Its absence names Element?: an Element that is itself an optional
             // has an absence of its own, which a bare `.absent` would take.
             @iteration
-            construct element {
+            element {
                 let at: Int
                 at < count -> return read(at: at)
                 return Element?.absent
@@ -56,7 +56,7 @@ macro collection(): Construct {
             // Two collections are equal when they hold equal elements in the
             // same order, each pair compared with Element's own `=`; capacity
             // is storage, not value, so it never takes part.
-            construct = {
+            = {
                 let other: #target.name
                 count != other.count -> return false
                 for index in 0..<count {
@@ -68,7 +68,7 @@ macro collection(): Construct {
             // C builds reflection lists through this function: it applies
             // @insertion, and C finds it by that role, not by its name.
             @insertion
-            construct append {
+            append {
                 let value: Element
                 count = capacity -> {
                     capacity: { capacity = 0 -> 1;  capacity * 2 }
@@ -80,7 +80,7 @@ macro collection(): Construct {
 
             // Removes the element at `at` and returns it; the elements after
             // it move down one position.
-            construct remove {
+            remove {
                 let at: Int
                 at < 0 | at >= count -> diagnostic(message: "remove(at:) names a position outside the collection")
                 let removed: read(at: at)
@@ -91,7 +91,7 @@ macro collection(): Construct {
 
             // The elements at the positions `at` holds, in order, as a new
             // collection.
-            construct slice {
+            slice {
                 let at: Interval
                 at.lower < 0 | at.upper > count | at.lower > at.upper ->
                     diagnostic(message: "slice(at:) names positions outside the collection")
@@ -102,7 +102,7 @@ macro collection(): Construct {
 
             // The first element, or absence when there is none. A function, not
             // a property: `derived` members are not compiled yet.
-            construct first {
+            first {
                 count > 0 -> return read(at: 0)
                 return Element?.absent
             }
@@ -113,7 +113,7 @@ macro collection(): Construct {
             // name = .present }` Array<String>, and a predicate that narrows
             // nothing keeps Element. Like every function that takes a
             // closure, it is compiled inline where it is called.
-            construct filter<Kept> {
+            filter<Kept> {
                 @narrows(to: Kept) let where: (Element) -> Bool
                 state result: Array<Kept>()
                 state index: 0
@@ -126,7 +126,7 @@ macro collection(): Construct {
             }
 
             // The first element for which `where` is true, or absence.
-            construct first {
+            first {
                 let where: (Element) -> Bool
                 state index: 0
                 while index < count {
@@ -138,13 +138,13 @@ macro collection(): Construct {
             }
 
             // Whether any element makes `where` true.
-            construct contains {
+            contains {
                 let where: (Element) -> Bool
                 return first(where: where) = .present
             }
 
             // Each element transformed, in order, as an Array of the results.
-            construct map<Result> {
+            map<Result> {
                 let transform: (Element) -> Result
                 state result: Array<Result>()
                 state index: 0
@@ -157,7 +157,7 @@ macro collection(): Construct {
 
             // `initial` combined with each element in order, as in
             // combine(combine(initial, first), second).
-            construct reduce<Result> {
+            reduce<Result> {
                 let initial: Result
                 let combine: (Result, Element) -> Result
                 state result: initial

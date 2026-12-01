@@ -1669,7 +1669,7 @@ static RangeNode *typeConstruction(Typer *typer, SourceScope *scope, RangeNode *
 }
 
 /* ---- generic functions ----
- * `construct first<Element> { let xs: Array<Element>;  … }` is specialized
+ * `first<Element> { let xs: Array<Element>;  … }` is specialized
  * per instantiation, as a construct is: each distinct set of type arguments
  * is one specialization of the declaration, into which its body is typed and
  * compiled with the type parameters naming those types, and the types it
@@ -1691,7 +1691,7 @@ int genericTemplate(const RangeNode *function)
     return function && function->kind == RangeNodeFunction && function->generics && function->generics->itemCount;
 }
 
-/* `construct scaled<let factor: 2>: Int { … }`: value generics, constants per
+/* `scaled<let factor: 2> { … }`: value generics, constants per
  * instantiation as a construct's are per specialization. */
 static size_t valueGenericCount(const RangeNode *function)
 {
@@ -3837,7 +3837,7 @@ static void checkIteration(Typer *typer, RangeNode *declaration, RangeNode *view
     int position = function->itemCount == 1 && integer && signatureType(typer,function,function->items[0],view) == integer;
     int optional = isEnum(output) && appliesBuiltin(output->resolvedDeclaration,"optional");
     if (!position || !optional)
-        typeError(typer,function,"@iteration function '%s' of '%s' must take one Int position and return an optional, as in construct next { let at: Int;  … return Element?.absent }",
+        typeError(typer,function,"@iteration function '%s' of '%s' must take one Int position and return an optional, as in next { let at: Int;  … return Element?.absent }",
             function->name,declaration->name);
 }
 

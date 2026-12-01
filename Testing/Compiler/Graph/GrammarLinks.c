@@ -49,17 +49,17 @@ int main(void)
         assert(!isLanguageNode(&pathProbe));
     }
     const char *core =
-        "construct Construct { let name: String; let members: Array<Member>; let generics: Array<Generic>; let macros: Array<Macro> }; "
-        "construct Function { let name: String; let parameters: Array<Parameter>; let output: Construct?; let body: Array<Return> }; "
-        "construct Let { let name: String; let value: Any? }; "
-        "construct Return { let value: Any? }; "
+        "Construct { let name: String; let members: Array<Member>; let generics: Array<Generic>; let macros: Array<Macro> }; "
+        "Function { let name: String; let parameters: Array<Parameter>; let output: Construct?; let body: Array<Return> }; "
+        "Let { let name: String; let value: Any? }; "
+        "Return { let value: Any? }; "
         "macro probe(): Construct { let chosen: #target.members }";
     RangeNode *units[] = {
         parse(&arena,RANGE_LANGUAGE_DIR "/Grammar/Grammar.range",core),
         parse(&arena,"Project.range",
-            "@probe construct Box { let empty; let value: 7 }; "
-            "construct Return { let unrelated: 0 }; "
-            "construct start { let local; return 42 }; construct finish { return }")
+            "@probe Box { let empty; let value: 7 }; "
+            "Return { let unrelated: 0 }; "
+            "start { let local; return 42 }; finish { return }")
     };
     char error[512];
     int ok = resolveGraphApplications(&arena,units,2,error,sizeof(error));
@@ -99,23 +99,23 @@ int main(void)
     assert(resolveGraphApplications(&arena,units,2,error,sizeof(error)));
     assert(start->a->items[1]->grammarDefinition == returns);
     RangeNode *arrays = parse(&arena,"Arrays.range",
-        "construct Arrays { let nested: Array<Array<Member>>; let named: Array<element: Member> }; "
-        "construct compare { return a < b }");
+        "Arrays { let nested: Array<Array<Member>>; let named: Array<element: Member> }; "
+        "compare { return a < b }");
     RangeNode *nested = arrays->items[0]->items[0]->generics->items[0]->a;
     assert(same(nested->name,"Array"));
     assert(same(nested->generics->items[0]->a->name,"Member"));
     assert(same(arrays->items[0]->items[1]->generics->items[0]->name,"element"));
     assert(arrays->items[1]->a->items[0]->a->kind == RangeNodeBinary);
-    const char *broken = "construct Broken { let members: Array<Member }";
+    const char *broken = "Broken { let members: Array<Member }";
     assert(!rangeParseUnit(&arena,"Broken.range",broken,strlen(broken),error,sizeof(error)));
     rangeArenaDestroy(&arena);
 
-    reject("construct Return {}; construct Return {}","ambiguous language grammar construct");
-    reject("construct Return { let value: Any?; let value: Any? }","duplicate language grammar field");
-    reject("construct Return { let extra: Any? }","no C field adapter");
+    reject("Return {}; Return {}","ambiguous language grammar construct");
+    reject("Return { let value: Any?; let value: Any? }","duplicate language grammar field");
+    reject("Return { let extra: Any? }","no C field adapter");
     // Structural syntax stays in C; old @syntax annotations fail explicitly.
     RangeArena rejected; rangeArenaInit(&rejected);
-    const char *template = "@syntax { return value } construct Return { let value: Any? }";
+    const char *template = "@syntax { return value } Return { let value: Any? }";
     assert(!rangeParseUnit(&rejected,"Deferred.range",template,strlen(template),error,sizeof(error)));
     assert(strstr(error,"@syntax is deferred"));
     rangeArenaDestroy(&rejected);

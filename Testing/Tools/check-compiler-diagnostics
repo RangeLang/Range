@@ -82,19 +82,19 @@ assert "function types are C's: a parameter typed (A) -> R takes a closure" in a
 assert 'uses in this source' in active, active
 
 first, second = folder/'First.range', folder/'Second.range'
-first.write_text('@absent construct Broken {}\n')
-second.write_text('construct Independent { let member: NotDefined }\n')
+first.write_text('@absent Broken {}\n')
+second.write_text('Independent { let member: NotDefined }\n')
 errors = compile_sources(first, second)
 assert "macro 'absent'" in errors and "'NotDefined'" in errors, errors
-first.write_text('construct Broken { let missing: }\n')
+first.write_text('Broken { let missing: }\n')
 errors = compile_sources(first, second)
 assert 'First.range:' in errors and "'NotDefined'" in errors, errors
-first.write_text('construct TooLarge { let value: 9223372036854775808 }\n')
+first.write_text('TooLarge { let value: 9223372036854775808 }\n')
 assert "C parser's signed 64-bit storage" in compile_sources(first, second)
 
 # Defining a previously missing type removes that error without inventing support.
-first.write_text('construct Holder { let item: NotDefined }\n')
-second.write_text('construct NotDefined {}\n')
+first.write_text('Holder { let item: NotDefined }\n')
+second.write_text('NotDefined {}\n')
 # With nothing missing and no block applying @main, the sources check cleanly and no
 # executable is claimed.
 result = subprocess.run([compiler, str(first), str(second)], capture_output=True, text=True)
@@ -105,8 +105,8 @@ assert 'no block applies @main, so no executable was written' in result.stderr, 
 # Normal compilation invokes the evaluator and reports independent macro failures.
 first.write_text('''macro first(): Construct { diagnostic(message: "first application failed") }
 macro second(): Construct { diagnostic(message: "second application failed") }
-@first construct First {}
-@second construct Second {}
+@first First {}
+@second Second {}
 ''')
 errors = compile_sources('Language/Functions', 'Language/Grammar', 'Language/Macros', 'Language/Types', first)
 assert 'first application failed' in errors and 'second application failed' in errors, errors

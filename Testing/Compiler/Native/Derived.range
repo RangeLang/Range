@@ -3,15 +3,15 @@
 // before it. It is never supplied or assigned. A read gives the value its
 // expression has now; KeptDerived.range covers the members that keep a
 // result between writes.
-construct Cart {
+Cart {
     state count: 0
     derived double: count * 2
-    construct add { count: count + 1 }
+    add { count: count + 1 }
 }
 
-construct Point { let x: Int;  let y: Int }
+Point { let x: Int;  let y: Int }
 
-construct Rect {
+Rect {
     state width: 2
     state height: 3
     derived area: width * height
@@ -24,18 +24,18 @@ construct Rect {
     derived twice: doubled()
     // A default is computed once, at construction, and may read a derived value.
     let initial: area + 1
-    construct grow { width: width + 1 }
-    construct doubled { return area * 2 }
-    construct report { return double + area }
+    grow { width: width + 1 }
+    doubled { return area * 2 }
+    report { return double + area }
 }
 
-construct Box<Element> {
+Box<Element> {
     state items: Array<Element>()
     derived size: items.count
     derived empty: size = 0
 }
 
-construct count {
+count {
     let xs: Array<Int>
     let where: (Int) -> Bool
     state found: 0

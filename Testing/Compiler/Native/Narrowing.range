@@ -5,17 +5,17 @@ enum Shape {
     case circle: { let radius: Int }
     case group: Array<Int>
 }
-construct Person {
+Person {
     let age: Int
     let manager: Person?
     let shape: Shape?
 }
-construct boss { let p: Person;  return p.manager }
-construct twice {
+boss { let p: Person;  return p.manager }
+twice {
     let maybe: Int?
     maybe = .present -> return maybe * 2;  return 0
 }
-construct largest {
+largest {
     let a: Int?
     let b: Int?
     let best: {
@@ -27,19 +27,19 @@ construct largest {
     }
     return best
 }
-construct chain {
+chain {
     let p: Person
     // A member path narrows, and a path through a narrowed value narrows in turn.
     p.manager = .present & p.manager.manager = .present -> return p.manager.manager.age
     p.manager = .present -> return p.manager.age
     return 0
 }
-construct radius {
+radius {
     let p: Person
     // The payload is an enum: its cases are tested on the narrowed value.
     p.shape = .present & p.shape = .circle(let r) -> return r;  return -1
 }
-construct either {
+either {
     let a: Int?
     let b: Int?
     // Both sides of `|` narrow a, so the body reads a's payload.

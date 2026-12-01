@@ -21,8 +21,8 @@ macro boolean(): Enum {
   // type, and C writes the branch. No other type may declare `&` or `|`:
   // they also join the case tests of a branch's condition.
   @builtin #graph {
-    construct !: #target.name
-    construct &: #target.name { let other: #target.name }
-    construct |: #target.name { let other: #target.name }
+    ! { return #target.name }
+    & { let other: #target.name;  return #target.name }
+    | { let other: #target.name;  return #target.name }
   }
 }

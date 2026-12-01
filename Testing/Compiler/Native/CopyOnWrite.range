@@ -1,17 +1,17 @@
-construct Bag {
+Bag {
     state items: Array<Int>()
 
-    construct add {
+    add {
         let value: Int
         items.append(value: value)
     }
 
-    construct snapshot {
+    snapshot {
         return items
     }
 }
 
-construct filled {
+filled {
     let n: Int
     state xs: Array<Int>()
     state i: 0
@@ -22,7 +22,7 @@ construct filled {
     return xs
 }
 
-construct mutateCopy {
+mutateCopy {
     let xs: Array<Int>
     state local: xs
     local.append(value: 99)

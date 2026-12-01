@@ -1,7 +1,7 @@
 // type is the construct or enum the parameter's written type names, its
 // generic arguments aside, or the @optional enum for `T?`; it is absent for
 // a type parameter.
-construct Parameter {
+Parameter {
     let name: String
     let type: @nominal?
 }

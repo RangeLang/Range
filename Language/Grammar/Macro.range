@@ -1,7 +1,7 @@
 // body is absent for a @builtin macro. target is C-backed but not declared
 // here: it is a grammar declaration such as Construct, or a macro type such
 // as @member, and Range has no type that is either one.
-construct Macro {
+Macro {
     let name: String
     let parameters: Array<Parameter>
     let generics: Array<@generic>

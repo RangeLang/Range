@@ -4,7 +4,7 @@
 // function writes one, so a function with a body, which gives what its returns
 // give, has no output at macro time. body is absent for a @builtin or
 // @extern function.
-construct Function {
+Function {
     let name: String
     let receiver: @nominal?
     let parameters: Array<Parameter>

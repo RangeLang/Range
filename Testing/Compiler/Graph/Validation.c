@@ -100,7 +100,7 @@ static void validateLanguage(const char *source, const char *expected, size_t co
     "payload = .absent -> diagnostic(message: \"missing payload\"); " \
     "ceiling = .absent -> diagnostic(message: \"missing ceiling\"); " \
     "!accepts(candidate: payload.value, limit: ceiling.value) -> diagnostic(message: \"source policy rejected\") }; " \
-    "construct accepts { let candidate: Int;  let limit: Int;  " \
+    "accepts { let candidate: Int;  let limit: Int;  " \
     "state remaining: candidate; state consumed: 0; " \
     "while remaining > 0 { remaining: remaining - 1; consumed: consumed + 1 }; " \
     "return consumed <= limit }; "
@@ -114,130 +114,130 @@ static void validateInteger(const char *source, int accepted)
 int main(void)
 {
     // Exercise the actual Range rule independently of unfinished compilation.
-    validateInteger("@integer construct Wide<let bits: 128, let signed: true> { let value: 0 }",1);
-    validateInteger("@integer construct Narrow<let bits: 8, let signed: true> { let value: 128 }",0);
-    validateInteger("@integer construct Negative<let bits: 8, let signed: true> { let value: -128 }",1);
-    validateLanguage("@integer construct Empty<let bits: 0, let signed: true> { let value: 0 }","Integer bits must be positive",0);
-    validateLanguage("@integer construct Unsized<let signed: true> { let value: 0 }","Construct must specify value, bits and signed",0);
-    validateInteger("@integer construct Unsigned<let bits: 8, let signed: false> { let value: -1 }",0);
-    validateLanguage(POLICY "@assess construct Parcel<let ceiling: 7> { let payload: 7 }",NULL,1);
-    validateLanguage(POLICY "@assess construct Parcel<let ceiling: 7> { let payload: 8 }","source policy rejected",0);
-    validateLanguage(POLICY "@assess construct Parcel<let ceiling: 8> { let payload: 8 }",NULL,1);
-    validateLanguage(POLICY "@assess construct Parcel<let ceiling: 7> { let payload: 3 + 4 }",NULL,1);
-    validateLanguage(POLICY "@assess construct Parcel<let ceiling: 7> {}","missing payload",0);
-    validateLanguage(POLICY "@assess construct Parcel { let payload: 1 }","missing ceiling",0);
-    validateLanguage(POLICY "@assess construct First<let ceiling: 7> { let payload: 7 }; "
-                    "@assess construct Second<let ceiling: 2> { let payload: 2 }",NULL,2);
-    validateLanguage(POLICY "@assess construct First<let ceiling: 7> { let payload: 7 }; "
-                    "@assess construct Second<let ceiling: 2> { let payload: 3 }","source policy rejected",0);
+    validateInteger("@integer Wide<let bits: 128, let signed: true> { let value: 0 }",1);
+    validateInteger("@integer Narrow<let bits: 8, let signed: true> { let value: 128 }",0);
+    validateInteger("@integer Negative<let bits: 8, let signed: true> { let value: -128 }",1);
+    validateLanguage("@integer Empty<let bits: 0, let signed: true> { let value: 0 }","Integer bits must be positive",0);
+    validateLanguage("@integer Unsized<let signed: true> { let value: 0 }","Construct must specify value, bits and signed",0);
+    validateInteger("@integer Unsigned<let bits: 8, let signed: false> { let value: -1 }",0);
+    validateLanguage(POLICY "@assess Parcel<let ceiling: 7> { let payload: 7 }",NULL,1);
+    validateLanguage(POLICY "@assess Parcel<let ceiling: 7> { let payload: 8 }","source policy rejected",0);
+    validateLanguage(POLICY "@assess Parcel<let ceiling: 8> { let payload: 8 }",NULL,1);
+    validateLanguage(POLICY "@assess Parcel<let ceiling: 7> { let payload: 3 + 4 }",NULL,1);
+    validateLanguage(POLICY "@assess Parcel<let ceiling: 7> {}","missing payload",0);
+    validateLanguage(POLICY "@assess Parcel { let payload: 1 }","missing ceiling",0);
+    validateLanguage(POLICY "@assess First<let ceiling: 7> { let payload: 7 }; "
+                    "@assess Second<let ceiling: 2> { let payload: 2 }",NULL,2);
+    validateLanguage(POLICY "@assess First<let ceiling: 7> { let payload: 7 }; "
+                    "@assess Second<let ceiling: 2> { let payload: 3 }","source policy rejected",0);
     validateLanguage("macro assess(): Construct { #target.members.first() = .present(let m) & m.value < 0 -> diagnostic(message: \"negative\") }; "
                      "macro assess(): Function { let input: #target.parameters.first(); input = .absent -> diagnostic(message: \"missing input\") }; "
-                     "@assess construct Parcel { let payload: 8 }; @assess construct start { let input: Int;  return input }",NULL,2);
+                     "@assess Parcel { let payload: 8 }; @assess start { let input: Int;  return input }",NULL,2);
     // A call of diagnostic is the builtin function, never a macro of that name.
     validateLanguage("macro diagnostic(): Construct {}; macro assess(): Function { diagnostic(message: \"selected effect\") }; "
-                     "@assess construct start { return }","selected effect",0);
+                     "@assess start { return }","selected effect",0);
     // Whole rule bodies are executed. Reversing the source condition changes validity.
 #define FIRST_VALUE "let first: #target.members.first(); first = .present(let m) -> { "
     validateLanguage("macro assess(): Construct { " FIRST_VALUE "m.value < 10 -> diagnostic(message: \"too small\") } }; "
-                     "@assess construct Parcel { let payload: 8 }","too small",0);
+                     "@assess Parcel { let payload: 8 }","too small",0);
     validateLanguage("macro assess(): Construct { " FIRST_VALUE "m.value > 10 -> diagnostic(message: \"too large\") } }; "
-                     "@assess construct Parcel { let payload: 8 }",NULL,1);
+                     "@assess Parcel { let payload: 8 }",NULL,1);
     // No concrete type, helper, or parameter spelling is an intrinsic;
     // builtin macros and functions are selected by their own names.
     languageEdits = (const char *const[]){"String","Text","Bool","Truth","diagnostic(message:","diagnostic(text:",
-                                          "construct diagnostic: Never { let message:","construct diagnostic: Never { let text:",NULL};
+                                          "diagnostic { let message:","diagnostic { let text:",NULL};
     validateLanguage("@literal(pattern: \"[0-9]+\") macro decimalRule(): Construct { "
                      "!small(text: #target.name) -> diagnostic(text: \"too big\") }; "
-                     "construct small { let text: Text;  return text = \"Quantity\" }; "
-                     "@decimalRule construct Quantity { let storage: 3 }",NULL,1);
+                     "small { let text: Text;  return text = \"Quantity\" }; "
+                     "@decimalRule Quantity { let storage: 3 }",NULL,1);
     languageEdits = NULL;
     // `&` and `|` evaluate their right operand only when the left does not decide.
     validateLanguage("macro assess(): Construct { false & 1 / 0 = 0 -> diagnostic(message: \"bad\"); "
-                     "true | 1 / 0 = 0 -> { let ok: true } }; @assess construct Parcel {}",NULL,1);
-    validateLanguage("macro assess(): Construct { let fixed: 0; fixed: 1 }; @assess construct Parcel {}","cannot assign to let 'fixed'",0);
-    validateLanguage("macro assess(): Construct { let result: 1 / 0 }; @assess construct Parcel {}","division by zero",0);
-    validateLanguage("macro assess(): Construct { let result: 9223372036854775807 + 1 }; @assess construct Parcel {}","result of '+' does not fit Int<bits: 64, signed: true>",0);
-    validateLanguage("macro assess(): Construct { while true {} }; @assess construct Parcel {}","step limit",0);
-    validateLanguage("construct recurse { let n: Int;  n < 0 -> return 0;  return recurse(n: n + 1) }; "
-                     "macro assess(): Construct { let result: recurse(n: 0) }; @assess construct Parcel {}","call depth",0);
-    validateLanguage("construct helper { #graph {}; return 0 }; "
-                     "macro assess(): Construct { let value: helper() }; @assess construct Parcel {}","#graph is written only in a macro's body",0);
-    validateLanguage("macro assess(): Construct { @unknown(\"bad\") let marked: 1 }; @assess construct Parcel {}","no declaration for macro 'unknown' in the loaded sources",0);
-    validateLanguage("construct f { let a: Int;  let b: Int;  return a }; "
-                     "macro assess(): Construct { let result: f(a: 1, a: 2) }; @assess construct Parcel {}","argument 2 of 'f' requires label 'b'",0);
-    validateLanguage("macro assess(): Construct { let n: 1; n = .true -> {} }; @assess construct Parcel {}",
+                     "true | 1 / 0 = 0 -> { let ok: true } }; @assess Parcel {}",NULL,1);
+    validateLanguage("macro assess(): Construct { let fixed: 0; fixed: 1 }; @assess Parcel {}","cannot assign to let 'fixed'",0);
+    validateLanguage("macro assess(): Construct { let result: 1 / 0 }; @assess Parcel {}","division by zero",0);
+    validateLanguage("macro assess(): Construct { let result: 9223372036854775807 + 1 }; @assess Parcel {}","result of '+' does not fit Int<bits: 64, signed: true>",0);
+    validateLanguage("macro assess(): Construct { while true {} }; @assess Parcel {}","step limit",0);
+    validateLanguage("recurse { let n: Int;  n < 0 -> return 0;  return recurse(n: n + 1) }; "
+                     "macro assess(): Construct { let result: recurse(n: 0) }; @assess Parcel {}","call depth",0);
+    validateLanguage("helper { #graph {}; return 0 }; "
+                     "macro assess(): Construct { let value: helper() }; @assess Parcel {}","#graph is written only in a macro's body",0);
+    validateLanguage("macro assess(): Construct { @unknown(\"bad\") let marked: 1 }; @assess Parcel {}","no declaration for macro 'unknown' in the loaded sources",0);
+    validateLanguage("f { let a: Int;  let b: Int;  return a }; "
+                     "macro assess(): Construct { let result: f(a: 1, a: 2) }; @assess Parcel {}","argument 2 of 'f' requires label 'b'",0);
+    validateLanguage("macro assess(): Construct { let n: 1; n = .true -> {} }; @assess Parcel {}",
                      "'.true' matches an enum case, but the subject is Int<bits: 64, signed: true>",0);
     // Branches run at compile time: conditions joined by `|`, comparisons,
     // text, and blocks given as values.
 #define SIZES "macro assess(): Construct { " FIRST_VALUE "let n: m.value; " \
     "n = 1 | n = 2 -> diagnostic(message: \"small\");  n < 0 -> diagnostic(message: \"negative\");  " \
     "n > 100 -> diagnostic(message: \"big \\(n)\");  n = 7 -> diagnostic(message: \"seven\") } }; "
-    validateLanguage(SIZES "@assess construct Parcel { let payload: 500 }","big 500",0);
-    validateLanguage(SIZES "@assess construct Parcel { let payload: 2 }","small",0);
-    validateLanguage(SIZES "@assess construct Parcel { let payload: -3 }","negative",0);
-    validateLanguage(SIZES "@assess construct Parcel { let payload: 7 }","seven",0);
-    validateLanguage(SIZES "@assess construct Parcel { let payload: 50 }",NULL,1);
+    validateLanguage(SIZES "@assess Parcel { let payload: 500 }","big 500",0);
+    validateLanguage(SIZES "@assess Parcel { let payload: 2 }","small",0);
+    validateLanguage(SIZES "@assess Parcel { let payload: -3 }","negative",0);
+    validateLanguage(SIZES "@assess Parcel { let payload: 7 }","seven",0);
+    validateLanguage(SIZES "@assess Parcel { let payload: 50 }",NULL,1);
     validateLanguage("macro assess(): Construct { let first: #target.members.first(); let kind: { first = .present -> \"filled\";  \"empty\" }; "
-                     "diagnostic(message: \"\\(#target.name) is \\(kind)\") }; @assess construct Parcel {}","Parcel is empty",0);
+                     "diagnostic(message: \"\\(#target.name) is \\(kind)\") }; @assess Parcel {}","Parcel is empty",0);
     validateLanguage("macro assess(): Construct { let first: #target.members.first(); let size: { first = .present(let m) -> { m.value = 3 -> 30;  0 };  0 }; "
-                     "size = 30 -> diagnostic(message: \"thirty\") }; @assess construct Parcel { let payload: 3 }","thirty",0);
+                     "size = 30 -> diagnostic(message: \"thirty\") }; @assess Parcel { let payload: 3 }","thirty",0);
     validateLanguage("macro assess(): Construct { #target.name = \"Parcel\" -> diagnostic(message: \"named\") }; "
-                     "@assess construct Parcel {}","named",0);
-    validateLanguage("macro assess(): Construct { let b: true; let v: { b = .true -> 1;  b = .false -> 2;  3 } }; @assess construct Parcel {}",
+                     "@assess Parcel {}","named",0);
+    validateLanguage("macro assess(): Construct { let b: true; let v: { b = .true -> 1;  b = .false -> 2;  3 } }; @assess Parcel {}",
                      "the last line is never reached",0);
     // Compile-time values include enum values with payloads. The optional is
     // the enum applying @optional, whatever its cases are named.
     languageEdits = (const char *const[]){"absent","nothing","present","just",NULL};
 #define CASES "enum Shape { case circle: { let radius: Int }; case square: Int; case empty }; " \
-    "construct half { let n: Int;  n < 0 -> return .nothing; return n / 2 }; " \
-    "construct shape { let n: Int;  n = 0 -> return .empty;  n = 1 -> return Shape.circle(radius: 5);  return .square(n) }; "
+    "half { let n: Int;  n < 0 -> return .nothing; return n / 2 }; " \
+    "shape { let n: Int;  n = 0 -> return .empty;  n = 1 -> return Shape.circle(radius: 5);  return .square(n) }; "
     validateLanguage(CASES "macro assess(): Construct { let h: half(n: 8); h = .just(let v) & v > 10 -> diagnostic(message: \"big\");  "
                      "h = .just(4) -> diagnostic(message: \"four\");  h = .nothing -> diagnostic(message: \"none\") }; "
-                     "@assess construct Parcel {}","four",0);
+                     "@assess Parcel {}","four",0);
     validateLanguage(CASES "macro assess(): Construct { let h: half(n: -1); h = .nothing -> diagnostic(message: \"none\") }; "
-                     "@assess construct Parcel {}","none",0);
+                     "@assess Parcel {}","none",0);
     validateLanguage(CASES "macro assess(): Construct { let s: shape(n: 9); let w: { s = .square(let w) | s = .circle(radius: let w) -> w;  0 }; "
                      "w != 9 -> diagnostic(message: \"wrong payload\"); "
                      "shape(n: 1) != Shape.circle(radius: 5) -> diagnostic(message: \"unequal\"); "
                      "half(n: 6) != 3 -> diagnostic(message: \"not promoted\"); "
                      "half(n: -2) != .nothing -> diagnostic(message: \"not absent\"); "
                      "let held: Int?.just(5); held != .just(5) -> diagnostic(message: \"not held\") }; "
-                     "@assess construct Parcel {}",NULL,1);
+                     "@assess Parcel {}",NULL,1);
     validateLanguage(CASES "macro assess(): Construct { let s: shape(n: 2); let v: { s = .circle -> 1;  s = .square -> 2;  s = .empty -> 3;  4 } }; "
-                     "@assess construct Parcel {}","the last line is never reached",0);
+                     "@assess Parcel {}","the last line is never reached",0);
     validateLanguage(CASES "macro assess(): Construct { let s: shape(n: 2); let v: { s = .square -> 1;  s = .square(let k) -> 2;  3 } }; "
-                     "@assess construct Parcel {}","this condition is already handled by earlier branches",0);
-    validateLanguage(CASES "macro assess(): Construct { let s: shape(n: 2); s = .round -> {} }; @assess construct Parcel {}",
+                     "@assess Parcel {}","this condition is already handled by earlier branches",0);
+    validateLanguage(CASES "macro assess(): Construct { let s: shape(n: 2); s = .round -> {} }; @assess Parcel {}",
                      "Shape has no case 'round'",0);
-    validateLanguage(CASES "macro assess(): Construct { let s: shape(n: 2); s = .empty(let x) -> {} }; @assess construct Parcel {}",
+    validateLanguage(CASES "macro assess(): Construct { let s: shape(n: 2); s = .empty(let x) -> {} }; @assess Parcel {}",
                      "case 'empty' has no payload to match",0);
-    validateLanguage(CASES "macro assess(): Construct { let v: .empty }; @assess construct Parcel {}","needs a context that names its enum",0);
+    validateLanguage(CASES "macro assess(): Construct { let v: .empty }; @assess Parcel {}","needs a context that names its enum",0);
     // Case tests on several subjects: bindings joined by `&`, alternatives
     // grouped in parentheses, and guards on one alternative or on the whole.
     validateLanguage(CASES "macro assess(): Construct { let h: half(n: 8); let s: shape(n: 2); "
                      "h = .just(let v) & s = .square(let w) & v = w * 2 -> diagnostic(message: \"rows \\(v) \\(w)\") }; "
-                     "@assess construct Parcel {}","rows 4 2",0);
+                     "@assess Parcel {}","rows 4 2",0);
     validateLanguage(CASES "macro assess(): Construct { let h: half(n: -1); let s: shape(n: 0); "
-                     "(h = .nothing | h = .just) & s = .empty -> diagnostic(message: \"grouped\") }; @assess construct Parcel {}","grouped",0);
+                     "(h = .nothing | h = .just) & s = .empty -> diagnostic(message: \"grouped\") }; @assess Parcel {}","grouped",0);
     validateLanguage(CASES "macro assess(): Construct { let h: half(n: 8); let s: shape(n: 0); "
                      "(h = .just & s = .empty | h = .nothing & s = .square) & false -> diagnostic(message: \"guarded\");  "
                      "h = .nothing & s = .empty | h = .just & s = .empty & true -> diagnostic(message: \"second row\") }; "
-                     "@assess construct Parcel {}","second row",0);
+                     "@assess Parcel {}","second row",0);
     validateLanguage(CASES "macro assess(): Construct { let h: half(n: 2); let s: shape(n: 0); let v: { s = .empty -> 1;  h = .just & s = .empty -> 2;  3 } }; "
-                     "@assess construct Parcel {}","this condition is already handled by earlier branches",0);
+                     "@assess Parcel {}","this condition is already handled by earlier branches",0);
     languageEdits = NULL;
-    validateLanguage("macro assess(): Construct { let b: true; let v: { b = .true -> { let x: 1 };  1 } }; @assess construct Parcel {}",
+    validateLanguage("macro assess(): Construct { let b: true; let v: { b = .true -> { let x: 1 };  1 } }; @assess Parcel {}",
                      "a branch of a block given as a value yields a value or diverges",0);
-    validateLanguage("@builtin macro assess(): Construct; @assess construct Parcel {}","no C primitive is implemented for builtin macro 'assess'",0);
+    validateLanguage("@builtin macro assess(): Construct; @assess Parcel {}","no C primitive is implemented for builtin macro 'assess'",0);
     validateLanguage("macro assess(): Construct { let leaked: 7; " FIRST_VALUE
-                     "m.value = 7 -> {} } }; @assess construct Parcel { let payload: leaked }",
+                     "m.value = 7 -> {} } }; @assess Parcel { let payload: leaked }",
                      "the value of 'leaked' is not known at macro time",0);
     // Reflection lists are Array values: count is its member, and first,
     // first(where:), filter(where:), and map(transform:) are the Range
     // functions @collection emits, run here with the closures a macro writes.
     // Any function Array declares runs the same way.
 #define LIGHT "enum Light { case red; case green: Int; case blue }; " \
-    "extension Array { construct last { count > 0 -> return read(at: count - 1); return .absent } }; "
+    "extension Array { last { count > 0 -> return read(at: count - 1); return .absent } }; "
     validateLanguage(LIGHT "macro probe(): Enum { "
                      "#target.cases.count != 3 -> diagnostic(message: \"count\"); "
                      "let first: { #target.cases.first() = .present(let c) & c.name = \"red\" -> c;  -> diagnostic(message: \"first\") }; "
@@ -259,15 +259,15 @@ int main(void)
     // declarations written in it.
     validateLanguage("macro probe(): Function { let body: #target.body; body = .absent -> diagnostic(message: \"no body\");  "
                      "body.members.count != 2 -> diagnostic(message: \"members\") }; "
-                     "@probe construct work { let a: 1; let b: 2; return a + b }; "
-                     "construct Holder { @probe @builtin construct read: Int }",
+                     "@probe work { let a: 1; let b: 2; return a + b }; "
+                     "Holder { @probe @builtin read { return Int } }",
                      "no body",0);
     validateLanguage("macro probe(): Function { let body: #target.body; "
                      "body = .present(let b) & b.members.count != 2 -> diagnostic(message: \"members\") }; "
-                     "@probe construct work { let a: 1; let b: 2; return a + b }",NULL,1);
+                     "@probe work { let a: 1; let b: 2; return a + b }",NULL,1);
     // C builds reflection lists through the collection's @insertion function,
     // found by that role: renamed, it still builds them, under its own label.
-    languageEdits = (const char *const[]){"construct append {\n                let value: Element","construct add {\n                let element: Element",
+    languageEdits = (const char *const[]){"append {\n                let value: Element","add {\n                let element: Element",
                                           "result.append(value:","result.add(element:",
                                           "write(at: count, value: value)","write(at: count, value: element)",NULL};
     validateLanguage(LIGHT "macro probe(): Enum { "
@@ -284,7 +284,7 @@ int main(void)
                      "which declares no @iteration function; a reflection list's collection declares both @iteration and @insertion",0);
     // Without a grammar member for the field, it has no Range type: typing the macro says so.
     languageEdits = (const char *const[]){"    let members: Array<@member>\n","",NULL};
-    validateLanguage("macro assess(): Construct { let none: #target.members.first() }; @assess construct Parcel {}",
+    validateLanguage("macro assess(): Construct { let none: #target.members.first() }; @assess Parcel {}",
                      "Construct has no member 'members'",0);
     languageEdits = NULL;
     puts("macro validation: source policies, renamed declarations, diagnostics, scopes, control flow, limits=pass");

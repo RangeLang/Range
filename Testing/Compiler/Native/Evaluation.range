@@ -1,10 +1,10 @@
 // A method changes its construct's state through bare member names; values
 // are copies, so changing one never changes another. & and | short-circuit.
-construct Store {
+Store {
     state values: Array<Int>()
     state revision: 0
 
-    construct replace {
+    replace {
         let index: Int
         let value: Int
         values.write(at: index, value: value)
@@ -13,14 +13,14 @@ construct Store {
     }
 }
 
-construct Envelope { let store: Store }
+Envelope { let store: Store }
 
 enum Outcome {
     case success: { let value: Envelope }
     case failure: { let code: Int }
 }
 
-construct mutate {
+mutate {
     let store: Store
     state changed: store
     changed.values.append(value: 4294967297)
@@ -30,14 +30,14 @@ construct mutate {
     return Envelope(store: changed)
 }
 
-construct choose {
+choose {
     let store: Store
     return Outcome.success(value: mutate(store: store))
 }
 
-construct identity { let value: Int;  return value }
+identity { let value: Int;  return value }
 
-construct early {
+early {
     let value: Int
     state index: 0
     while index < 4 {

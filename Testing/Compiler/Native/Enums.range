@@ -6,12 +6,12 @@ enum Direction {
     case west
 }
 
-construct Heading {
+Heading {
     state facing: Direction.north
     let fallback: Direction
 }
 
-construct turn {
+turn {
     let d: Direction
     d = .north -> return .east
     // A line starting with '.' continues the line before it, so ';' ends that one.

@@ -2,28 +2,28 @@
 // construction, arguments, assignments, members, and either side of =.
 // A binding of T? with no value starts as .absent.
 enum Direction { case north, south }
-construct Person {
+Person {
     let age: Int
     state manager: Int?.absent
     state mentor: Int?
 }
-construct find {
+find {
     let xs: Array<Int>
     let wanted: Int
     for x in xs { x = wanted -> return x }
     return .absent
 }
-construct small {
+small {
     let n: Int
     n > 100 -> return .absent
     return 5
 }
-construct heading {
+heading {
     let up: Bool
     up -> return Direction.north
     return .absent
 }
-construct describe {
+describe {
     let maybe: Int?
     let value: { maybe = .present(let value) -> value;  -> return -1 }
     return value

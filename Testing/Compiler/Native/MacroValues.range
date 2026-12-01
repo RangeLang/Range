@@ -4,9 +4,9 @@
 macro fruit(): Construct {
     #graph {
         extension #target.name {
-            construct weight { return mass() }
-            construct heavier { let than: Int;  return mass() > than }
-            construct show { print(message: "mass \(mass())") }
+            weight { return mass() }
+            heavier { let than: Int;  return mass() > than }
+            show { print(message: "mass \(mass())") }
         }
     }
 }
@@ -14,32 +14,32 @@ macro fruit(): Construct {
 macro fruit(): Enum {
     #graph {
         extension #target.name {
-            construct weight { return mass() }
-            construct heavier { let than: Int;  return mass() > than }
-            construct show { print(message: "mass \(mass())") }
+            weight { return mass() }
+            heavier { let than: Int;  return mass() > than }
+            show { print(message: "mass \(mass())") }
         }
     }
 }
 
-@fruit construct Apple {
+@fruit Apple {
     let grams: Int
     let color: String
-    construct mass { return grams }
+    mass { return grams }
 }
-@fruit construct Banana {
+@fruit Banana {
     let grams: Int
     let length: Int
-    construct mass { return grams }
+    mass { return grams }
 }
 @fruit enum Cherry {
     case single
     case pair: Int
-    construct mass { return 0 }
+    mass { return 0 }
 }
 
-construct total { let a: @fruit;  let b: @fruit;  return a.weight() + b.weight() }
+total { let a: @fruit;  let b: @fruit;  return a.weight() + b.weight() }
 
-construct kind {
+kind {
     let f: @fruit
     f = Apple & f.color = "red" -> return 1
     f = Apple -> return 2
@@ -49,7 +49,7 @@ construct kind {
 }
 
 // Its returns give one type: each is a @fruit.
-construct largest {
+largest {
     let a: @fruit
     let b: @fruit
     a.weight() > b.weight() -> return a;  return b

@@ -17,7 +17,7 @@ enum Tree {
     case node: { let left: Tree;  let right: Tree }
 }
 
-construct size {
+size {
     let s: Shape
     s = .circle(let n) | s = .square(let n) -> return n
     s = .group(let xs) & xs.count > 2 -> return 1000
@@ -29,14 +29,14 @@ construct size {
     return 0
 }
 
-construct shallow {
+shallow {
     let t: Tree
     t = .node(.leaf(let a), .leaf(let b)) -> return a * b
     t = .leaf(let v) -> return v
     return -1
 }
 
-construct pick {
+pick {
     let e: Either<Int, Bool>
     e = .left(let n) -> return n
     e = .right(.true) -> return 1

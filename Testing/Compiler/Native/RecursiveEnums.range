@@ -11,20 +11,20 @@ enum List {
     case link: { let value: Int;  let next: List }
 }
 
-construct build {
+build {
     let depth: Int
     let start: Int
     depth = 0 -> return Tree.leaf(value: start)
     return .node(left: build(depth: depth - 1, start: start), right: build(depth: depth - 1, start: start + 1))
 }
 
-construct sum {
+sum {
     let tree: Tree
     tree = .leaf(let value) -> return value
     tree = .node(let left, let right) -> return sum(tree: left) + sum(tree: right)
 }
 
-construct count {
+count {
     let list: List
     state total: 0
     state rest: list
@@ -39,7 +39,7 @@ construct count {
     return total
 }
 
-construct range {
+range {
     let n: Int
     state list: List.end
     state i: n

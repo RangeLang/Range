@@ -7,18 +7,18 @@ enum Token {
     case end
 }
 
-construct Lexer {
+Lexer {
     state last: Token.end
     state seen: Array<Token>()
 
-    construct push {
+    push {
         let token: Token
         last: token
         seen.append(value: token)
     }
 }
 
-construct weigh {
+weigh {
     let t: Token
     t = .value(let number) & number > 100 -> return 100
     t = .value(let number) -> return number
@@ -27,7 +27,7 @@ construct weigh {
     return 0
 }
 
-construct make {
+make {
     let n: Int
     n = 0 -> return .end
     n < 0 -> return Token.pair(n, 3)

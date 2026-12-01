@@ -1,9 +1,9 @@
-construct square {
+square {
     let x: Int
     return x * x
 }
 
-construct sumTo {
+sumTo {
     let n: Int
     state total: 0
     state i: 1
@@ -14,23 +14,23 @@ construct sumTo {
     return total
 }
 
-construct fib {
+fib {
     let n: Int
     n < 2 -> return n
     return fib(n: n - 1) + fib(n: n - 2)
 }
 
-construct check {
+check {
     let n: Int
     return n != 0 & 10 / n = 5
 }
 
-construct step {
+step {
     let x: Int<bits: 8>
     return x + 100
 }
 
-construct down {
+down {
     let a: Int<bits: 8, signed: false>
     return a - 1
 }

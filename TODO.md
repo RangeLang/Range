@@ -807,27 +807,32 @@ Open:
 - Taking another type's lines has no short form: the lines live in a macro.
 
 ### No `construct` keyword
-George, 2026-12-01, wanted, checked on paper, not built: a declaration is
-`Name { … }` and a call has `()`. A primitive is a reference to something
-another language provides: its block holds its slots and one `return` line
-naming the type it gives, `@builtin read { let at: Int;  return Element }`,
-`@builtin ! { return Bool }`, `diagnostic { let message: String;  return
-Never }`. `:` after a name is then only a write. `enum`, `macro` and
-`extension` keep their keywords. Rewriting Effects.range, Integer.range,
-Collection.range and the native tests by hand closes; it needs:
-- A bare call with a closure takes `()`: `each { x in … }` becomes
-  `each() { x in … }` (one line in the tests; after a dot nothing changes).
-- `return` in a reference is followed by a type, in a body by a value. The
-  parser knows a reference by `@builtin`, on the line or on its `#graph`.
-- `filter<Kept> { … }` at the start of a line is a declaration, read ahead
-  to tell it from a comparison.
-- Operators are declared with a line that starts with one, `= { … }`,
-  `- { return #target.name }`; they stand in a type's body or `#graph`.
-- A mistyped call, `repeat { … }` for `repeat() { … }`, declares a nested
-  construct in silence; it needs a warning for a nested declaration nothing
-  uses, or that hides one already in reach.
-Unchanged: a type and a function are still told apart by the body, and a
-reference from a type with one member only by `@builtin`.
+George, 2026-12-01, built the same day. A declaration is a name and its
+block, `Counter { state total: 0;  add { let by: Int;  total: total + by } }`,
+and a call has `()`. `enum`, `macro` and `extension` keep their keywords.
+What C or a library implements is a reference: its block holds its slots
+and one `return` line naming the type it gives, `@builtin read { let at:
+Int;  return Element }`; `: Type` after a name is no longer written
+anywhere, so `:` after a name is only a write. The language sources, the
+tests and the editor's language server are in this form; the word
+`construct` at the start of a line is now only a name.
+How the parser tells:
+- `name {` or `name<T> {` at the start of a line declares, unless the block
+  opens with `x in`: `each { x in … }` is still a call with a closure.
+- An operator that starts a line and opens a block, `+ { … }`, declares
+  that operator; it does not carry on the line before it.
+- At the top level `name(` is read as a declaration, to say that slots are
+  lines of the body.
+Unchanged: a type and a function are told apart by the body, and a
+reference from a type with one member only by `@builtin`. C still has two
+node kinds, and messages still say "construct" for the thing.
+Gaps:
+- Examples in the earlier sections of this file, the website posts and
+  source snapshots, Development and Benchmarks still show `construct`.
+- A block declared inside a block that runs is parsed, and native code for
+  it is still not implemented, as before.
+- `return` in a reference is followed by a type and in a body by a value;
+  nothing but `@builtin` or `@extern` tells which.
 
 ### `#graph` lands in the target
 George, 2026-11-29, decided; built 2026-12-01. What `#graph` holds lands in

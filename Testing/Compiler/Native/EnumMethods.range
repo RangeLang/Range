@@ -5,26 +5,26 @@
 enum Direction {
     case north, east, south, west
 
-    construct turned {
+    turned {
         Direction = .north -> return Direction.east
         Direction = .east -> return .south
         Direction = .south -> return .west
         return .north
     }
 
-    construct opposite {
+    opposite {
         return turned().turned()
     }
 }
 
 extension Direction {
-    construct vertical {
+    vertical {
         Direction = .north | Direction = .south -> return true
         return false
     }
 
     // Direction.north makes a value, which `=` tests in turn.
-    construct isStart {
+    isStart {
         Direction = .north -> return Direction.north = .north
         return false
     }
@@ -34,7 +34,7 @@ enum Tree {
     case leaf: { let value: Int }
     case node: { let left: Tree;  let right: Tree }
 
-    construct sum {
+    sum {
         Tree = .leaf(let value) -> return value
         Tree = .node(let left, let right) -> return left.sum() + right.sum()
     }
@@ -47,12 +47,12 @@ enum Either<Left, Right> {
 }
 
 extension Either {
-    construct isLeft {
+    isLeft {
         Either = .left(_) -> return true
         return false
     }
 
-    construct leftOr {
+    leftOr {
         let fallback: Left
         let value: { Either = .left(let value) -> value;  -> return fallback }
         return value
@@ -60,7 +60,7 @@ extension Either {
 }
 
 extension Optional {
-    construct isPresent {
+    isPresent {
         Optional = .present(_) -> return true
         return false
     }
@@ -73,23 +73,23 @@ enum Light {
     enum Color {
         case red, green
 
-        construct swapped {
+        swapped {
             Color = .red -> return Color.green
             return .red
         }
     }
 
-    construct color {
+    color {
         Light = .on(let c) -> return c
         return .red
     }
 }
 
 // A construct's own functions reach its members by their bare names.
-construct Walker {
+Walker {
     state facing: Direction.north
-    construct step { facing: facing.turned() }
-    construct current { return facing }
+    step { facing: facing.turned() }
+    current { return facing }
 }
 
 @main {

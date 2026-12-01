@@ -3,29 +3,29 @@
 enum Light { case red, amber, green }
 
 // Every return gives one type.
-construct twice { let n: Int;  return n + n }
+twice { let n: Int;  return n + n }
 
 // No return gives a value: no result, so a call is a statement.
-construct note { let n: Int;  print(message: "note \(n)") }
+note { let n: Int;  print(message: "note \(n)") }
 
 // A literal takes the type the other returns give: Int<bits: 8> here.
-construct clamp {
+clamp {
     let count: Int<bits: 8>
     count > 100 -> return 0
     return count
 }
 
 // With nothing to lean on, a literal has its default type.
-construct seven { return 7 }
+seven { return 7 }
 
 // An absence beside T gives T?, as does a T? beside a T.
-construct found {
+found {
     let xs: Array<Int>
     let wanted: Int
     for x in xs { x = wanted -> return x }
     return .absent
 }
-construct either {
+either {
     let first: Bool
     let maybe: Int?
     first -> return 1
@@ -33,19 +33,19 @@ construct either {
 }
 
 // A case written bare takes its enum from the other returns.
-construct next {
+next {
     let l: Light
     l = .red -> return Light.green;  l = .green -> return .amber
     return .red
 }
 
 // A construct that calls itself takes its type from the returns that do not.
-construct factorial {
+factorial {
     let n: Int
     n <= 1 -> return 1
     return n * factorial(n: n - 1)
 }
-construct steps {
+steps {
     let n: Int
     let count: Int<bits: 16>
     n <= 1 -> return count
@@ -54,7 +54,7 @@ construct steps {
 }
 
 // Per specialization: pick<Int> gives Int, pick<String> String.
-construct pick<T> {
+pick<T> {
     let a: T
     let b: T
     let first: Bool
@@ -63,12 +63,12 @@ construct pick<T> {
 }
 
 // Methods, operators, and derived members read the results too.
-construct Money {
+Money {
     let cents: Int
-    construct + { let other: Money;  return Money(cents: cents + other.cents) }
-    construct = { let other: Money;  return cents = other.cents }
-    construct doubled { return copied() + copied() }
-    construct copied { return Money(cents: cents) }
+    + { let other: Money;  return Money(cents: cents + other.cents) }
+    = { let other: Money;  return cents = other.cents }
+    doubled { return copied() + copied() }
+    copied { return Money(cents: cents) }
     derived dollars: cents / 100
     derived total: doubled()
 }

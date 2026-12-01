@@ -6,32 +6,32 @@ enum Token {
     case end
 }
 
-construct first {
+first {
     let xs: Array<Int>
     xs.count <= 0 -> return Int?.absent
     return .present(xs.read(at: 0))
 }
 
-construct double {
+double {
     let maybe: Int?
     let n: { maybe = .present(let n) -> n;  -> return -1 }
     return n * 2
 }
 
-construct unwrap {
+unwrap {
     let maybe: Int?
     let value: { maybe = .present(let value) -> value;  -> return 0 }
     return value
 }
 
-construct number {
+number {
     let t: Token
     let n: { t = .value(let n) -> n;  -> return -1 }
     let twice: n + n
     return twice
 }
 
-construct filtered {
+filtered {
     let xs: Array<Int>
     state total: 0
     for x in xs {
@@ -42,7 +42,7 @@ construct filtered {
     return total
 }
 
-construct strict {
+strict {
     let n: Int
     n <= 0 -> diagnostic(message: "n must be positive")
     n = 1 -> {
@@ -53,7 +53,7 @@ construct strict {
     return 0
 }
 
-construct longest {
+longest {
     let groups: Array<Array<Int>>
     state best: 0
     for group in groups {

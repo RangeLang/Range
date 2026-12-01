@@ -7,7 +7,7 @@ macro sized(width: Int): Construct {
 }
 
 @sized(width: 2)
-construct Point { let x: Int;  let y: Int }
+Point { let x: Int;  let y: Int }
 
 // Overloads are selected by name, target type, and labels.
 macro sized(atLeast: Int): Construct {
@@ -16,13 +16,13 @@ macro sized(atLeast: Int): Construct {
 }
 
 @sized(atLeast: 1)
-construct Line { let a: Int;  let b: Int;  let c: Int }
+Line { let a: Int;  let b: Int;  let c: Int }
 
 // An argument is any expression known at macro time, such as a call.
-construct two { return 2 }
+two { return 2 }
 
 @sized(width: two() - 1)
-construct Wrap<Element> { let value: Element }
+Wrap<Element> { let value: Element }
 
 // A type's name is a value at macro time: its declaration. Spliced into
 // #graph it names that type.
@@ -30,17 +30,17 @@ macro holding(type: @nominal): Construct {
     #graph { extension #target.name { let inner: #type } }
 }
 
-construct Box { let value: Int }
+Box { let value: Int }
 
 @holding(type: Box)
-construct Holder { let tag: Int }
+Holder { let tag: Int }
 
 // Written with generic arguments, a type at macro time is the specialization
 // they select, spliced as a reference to it. Specializations are interned, so
 // the same arguments make one value; one holding only its declaration's
 // defaults is the declaration its bare name names.
 macro measuring(type: @nominal): Construct {
-    #graph { extension #target.name { construct measure { let of: #type;  return of.count } } }
+    #graph { extension #target.name { measure { let of: #type;  return of.count } } }
 }
 
 macro matching(left: @nominal, right: @nominal): Construct {
@@ -51,11 +51,11 @@ macro matching(left: @nominal, right: @nominal): Construct {
 @holding(type: Array<Int>)
 @measuring(type: Array<Int>)
 @matching(left: Array<Int>, right: Array<Int>)
-construct Bag { let tag: Int }
+Bag { let tag: Int }
 
 @holding(type: Int<bits: 8>)
 @matching(left: Int<bits: 64, signed: true>, right: Int)
-construct Byte { let tag: Int }
+Byte { let tag: Int }
 
 @main {
     let point: Point(x: 10, y: 20)

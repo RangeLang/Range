@@ -20,6 +20,7 @@ typedef struct {
     int macroDepth;       /* macro bodies permit a bare implicit result */
     const void *graphLead; /* where the macros written on the open #graph start */
     RangeNode *leading;   /* those macros, parsed again for the next line of that #graph */
+    RangeNode **reference; /* inside a block C or a library implements: where its `return Type` goes */
     int functionTypes;    /* a function type may be written here: a parameter's type */
     int closureStatement; /* the next statement is a closure body's: it may be one comparison */
     size_t previousEnd;   /* end of last consumed token, excluding trivia */

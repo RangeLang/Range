@@ -1,4 +1,4 @@
-construct filled {
+filled {
     let n: Int
     state xs: Array<Int>()
     state i: 0
@@ -9,7 +9,7 @@ construct filled {
     return xs
 }
 
-construct sum {
+sum {
     let xs: Array<Int>
     state total: 0
     state i: 0
@@ -20,7 +20,7 @@ construct sum {
     return total
 }
 
-construct grid {
+grid {
     let rows: Int
     state g: Array<Array<Int>>()
     state r: 0

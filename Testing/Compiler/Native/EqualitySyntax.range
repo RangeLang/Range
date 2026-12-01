@@ -1,22 +1,22 @@
 // Equality is a single `=`; `:` assigns, binds, labels, and annotates. Each
 // `:` below sits next to an `=` comparison, which needs no parentheses.
 enum Shade { case light, dark: { let level: Int } }
-construct Box { let size: Int }
-construct flagged {
+Box { let size: Int }
+flagged {
     let flag: Bool
     flag -> return 1
     return 0
 }
-construct same { let a: Int;  let b: Int;  return a = b }
-construct width { let n: Int<bits: 8>;  return n = 8 }
-construct bucket {
+same { let a: Int;  let b: Int;  return a = b }
+width { let n: Int<bits: 8>;  return n = 8 }
+bucket {
     let n: Int
     n = 0 -> return 0
     n = 1 -> return 1
     n % 2 = 0 -> return 2
     return 3
 }
-construct level {
+level {
     let s: Shade
     let l: { s = .dark(let l) -> l;  -> return -1 }
     return l

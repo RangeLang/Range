@@ -5,17 +5,17 @@ enum Light {
     case red, green
 }
 
-construct Cart {
+Cart {
     state name: "cart"
     state count: 0
     derived label: "\(name) holds \(count)"
-    construct rename {
+    rename {
         name: name + "!"
         return name
     }
 }
 
-construct describe {
+describe {
     let n: Int
     let ratio: Float
     let on: Bool
@@ -24,17 +24,17 @@ construct describe {
     return "n \(n) ratio \(ratio) on \(on) light \(light) who \(who)."
 }
 
-construct only {
+only {
     let n: Int
     return "\(n)"
 }
 
-construct echo {
+echo {
     let text: String
     return "\(text)"
 }
 
-construct narrow {
+narrow {
     let small: Int<bits: 8>
     let byte: Int<bits: 8, signed: false>
     let half: Float<bits: 32>

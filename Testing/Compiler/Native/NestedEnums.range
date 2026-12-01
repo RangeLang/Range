@@ -1,7 +1,7 @@
 // Nested enums: declared in constructs and in other enums, named Outer.Inner,
 // and by their bare name inside Outer. Payloads hold other enums and
 // constructs, recursion through a construct included.
-construct Light {
+Light {
     enum Color {
         case red, amber, green
 
@@ -13,34 +13,34 @@ construct Light {
     state color: Color.red
     let shade: Color.Shade
 
-    construct next {
+    next {
         color = .red -> return .green
         color = .green -> return Color.amber
         return .red
     }
 
-    construct advance {
+    advance {
         color: next()
     }
 }
 
-construct Holder {
+Holder {
     let inner: Light.Color
 }
 
-construct name {
+name {
     let c: Light.Color
     c = .red -> return 1
     c = .amber -> return 2
     return 3
 }
 
-construct bright {
+bright {
     let s: Light.Color.Shade
     return s = .bright
 }
 
-construct lights {
+lights {
     state light: Light(shade: .bright)
     light.advance()
     name(c: light.color) != 3 -> return 1
@@ -54,7 +54,7 @@ construct lights {
     return 42
 }
 
-construct Pair {
+Pair {
     let left: Expr
     let right: Expr
 }
@@ -75,7 +75,7 @@ enum Statement {
     case block: Array<Statement>
 }
 
-construct evaluate {
+evaluate {
     let e: Expr
     e = .number(let n) -> return n
     e = .add(let pair) -> return evaluate(e: pair.left) + evaluate(e: pair.right)
@@ -84,7 +84,7 @@ construct evaluate {
     e = .scaled(by: .triple, let inner) -> return 3 * evaluate(e: inner)
 }
 
-construct run {
+run {
     let s: Statement
     s = .print(let e) -> return evaluate(e: e)
     s = .block(let statements) -> {
@@ -98,7 +98,7 @@ construct run {
     }
 }
 
-construct expressions {
+expressions {
     let one: Expr.number(1)
     let sum: Expr.add(Pair(left: one, right: .negate(.number(5))))
     evaluate(e: sum) != -4 -> return 1

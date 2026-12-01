@@ -17,7 +17,7 @@ macro string(): Construct {
   // comparison, which compares the bytes.
   @builtin #graph {
     let count: Int
-    construct byte: Int<bits: 8, signed: false> { let at: Int }
-    construct +: #target.name { let other: #target.name }
+    byte { let at: Int;  return Int<bits: 8, signed: false> }
+    + { let other: #target.name;  return #target.name }
   }
 }

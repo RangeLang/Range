@@ -4,7 +4,7 @@
 // constraint gives T, its face: the members the macro's #graph statements
 // emit into every type applying it. `&` gives both faces, `|` what both
 // share. Code is generated per use, with each type's own members.
-construct larger<T: @integer> {
+larger<T: @integer> {
     let a: T
     let b: T
     a > b -> return a;  return b
@@ -13,40 +13,40 @@ construct larger<T: @integer> {
 // @integer selects integer literals, so every type T: @integer admits is
 // written with them: `T(0)` and `return 1` are values of T. Each use types
 // the literal as its own type, whose law checks it there.
-construct sum<T: @integer> {
+sum<T: @integer> {
     let values: Array<T>
     state total: T(0)
     for value in values { total: total + value }
     return total
 }
-construct negative<T: @integer> { return -1 }
+negative<T: @integer> { return -1 }
 
 // @integer and @string both emit `+`, taking and giving the target itself.
-construct joined<T: @integer | @string> { let a: T;  let b: T;  return a + b }
+joined<T: @integer | @string> { let a: T;  let b: T;  return a + b }
 
-construct Labeled<T: @integer | @string> {
+Labeled<T: @integer | @string> {
     let value: T
     let label: String
-    construct twice { return value + value }
+    twice { return value + value }
 }
 
 // A face holds an emitted function's signature; each use calls its type's own.
 macro greets(): Construct {
-    #graph { extension #target.name { construct greeting { return "hi" } } }
+    #graph { extension #target.name { greeting { return "hi" } } }
 }
-@greets construct Dog { let name: String }
-construct greet<T: @greets> { let a: T;  return a.greeting().count }
+@greets Dog { let name: String }
+greet<T: @greets> { let a: T;  return a.greeting().count }
 
 macro tagged(): Construct {}
-construct Point { let x: Int;  let y: Int }
+Point { let x: Int;  let y: Int }
 @tagged extension Point {}
 
-construct kept<T: @tagged & @equatable> { let value: T;  return value }
+kept<T: @tagged & @equatable> { let value: T;  return value }
 
 @equatable
-construct Money {
+Money {
     let cents: Int
-    construct = { let other: Money;  return cents = other.cents }
+    = { let other: Money;  return cents = other.cents }
 }
 @tagged extension Money {}
 

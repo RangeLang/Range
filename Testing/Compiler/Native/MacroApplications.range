@@ -3,7 +3,7 @@
 macro change(): Construct {}
 
 @change
-construct Thing { let value: Int }
+Thing { let value: Int }
 
 @main {
     let thing: Thing(value: 42)

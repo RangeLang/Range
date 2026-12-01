@@ -2,20 +2,20 @@
 // local, a state member path from a state, or another binding. A method that
 // writes only through bindings does not change its receiver, so it is
 // called on a let.
-construct Stepper {
+Stepper {
     binding quantity: Int
     // A default and a derived value read through the binding too.
     let start: quantity
     derived double: quantity * 2
-    construct bump { quantity: quantity + 1 }
+    bump { quantity: quantity + 1 }
 }
 
-construct Cart { state count: 0;  state names: Array<String>() }
+Cart { state count: 0;  state names: Array<String>() }
 
-construct Pair {
+Pair {
     binding value: Int
     // A binding passed on to another binding.
-    construct bumpTwice {
+    bumpTwice {
         let inner: Stepper(quantity: $value)
         inner.bump()
         inner.bump()
@@ -23,21 +23,21 @@ construct Pair {
 }
 
 // A narrow state is read and written at its own size.
-construct Small { binding cell: Int<bits: 8>;  construct down { cell: cell - 50 } }
+Small { binding cell: Int<bits: 8>;  down { cell: cell - 50 } }
 
 // A binding to a value holding blocks writes it in place.
-construct Names {
+Names {
     binding list: Array<String>
-    construct add { let name: String;  list.append(value: name) }
-    construct reset { list: Array<String>() }
+    add { let name: String;  list.append(value: name) }
+    reset { list: Array<String>() }
 }
 
-construct Counter {
+Counter {
     state own: 0
     binding total: Int
     // Writing its own state changes the receiver, as passing it to a binding does.
-    construct tick { own: own + 1;  total: total + 10 }
-    construct link {
+    tick { own: own + 1;  total: total + 10 }
+    link {
         let s: Stepper(quantity: $own)
         s.bump()
     }

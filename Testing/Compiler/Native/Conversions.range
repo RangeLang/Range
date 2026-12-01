@@ -1,27 +1,27 @@
 // A number made from a value of another number type is that value,
 // converted: `Float(n)`, `Int<bits: 8>(n)`. A conversion keeps the value or
 // traps; none rounds.
-construct narrow {
+narrow {
     let n: Int
     return Int<bits: 8>(n)
 }
 
-construct unsigned {
+unsigned {
     let n: Int
     return Int<bits: 64, signed: false>(n)
 }
 
-construct real {
+real {
     let n: Int
     return Float(n)
 }
 
-construct single {
+single {
     let f: Float
     return Float<bits: 32>(f)
 }
 
-construct Reading {
+Reading {
     let count: Int
     derived share: Float(count) / 4.0
 }

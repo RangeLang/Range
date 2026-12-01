@@ -25,24 +25,24 @@ grep -q 'attribute name=integer' "$work_root/int-tree" || fail "Int integer macr
 grep -Eq '^[[:space:]]+emission($| )' "$work_root/graph-tree" || fail "#graph block was skipped"
 
 probe="$work_root/malformed.range"
-printf 'construct Broken<let bits: > {}\n' > "$probe"
+printf 'Broken<let bits: > {}\n' > "$probe"
 if "$compiler" "$probe" > /dev/null 2> "$work_root/error"; then
     fail "malformed generic was accepted"
 fi
 grep -Eq ':[0-9]+:[0-9]+:' "$work_root/error" || fail "diagnostic lacks a source location"
 
 # Type parameters are bare names; value generics keep explicit let.
-printf 'construct Pair<First, let size: 2, Second> { let first: First }\n' > "$probe"
+printf 'Pair<First, let size: 2, Second> { let first: First }\n' > "$probe"
 "$compiler" --tree "$probe" > "$work_root/generic-tree"
 grep -Eq '^ +typeParameter name=First$' "$work_root/generic-tree" || fail "type parameter is missing"
 grep -Eq '^ +let name=size rhs=' "$work_root/generic-tree" || fail "value generic beside type parameter is missing"
 grep -Eq '^ +typeParameter name=Second$' "$work_root/generic-tree" || fail "trailing type parameter is missing"
-printf 'construct Broken<T: Int> {}\n' > "$probe"
+printf 'Broken<T: Int> {}\n' > "$probe"
 if "$compiler" "$probe" > /dev/null 2> "$work_root/error"; then
     fail "a type as a constraint was accepted"
 fi
 grep -q "a type parameter's constraint is a macro type, such as @integer" "$work_root/error" || fail "constraint diagnostic changed"
-printf 'construct Listed<T: @integer, @string> {}\n' > "$probe"
+printf 'Listed<T: @integer, @string> {}\n' > "$probe"
 if "$compiler" "$probe" > /dev/null 2> "$work_root/error"; then
     fail "a plain list of constraints was accepted"
 fi
@@ -56,10 +56,10 @@ grep -q '@builtin takes no arguments' "$work_root/error" || fail "builtin argume
 printf 'macro m(): Construct { #environment {} }\n' > "$probe"
 "$compiler" "$probe" > /dev/null 2> "$work_root/error" && fail "non-graph emission block was accepted"
 grep -q 'only #graph opens emitted code' "$work_root/error" || fail "emission block diagnostic changed"
-printf 'construct f { extension Box {} }\n' > "$probe"
+printf 'f { extension Box {} }\n' > "$probe"
 "$compiler" "$probe" > /dev/null 2> "$work_root/error" && fail "statement extension was accepted"
 grep -q 'extension is a top-level declaration' "$work_root/error" || fail "extension placement diagnostic changed"
-printf 'construct Broken<let bits: > {}\n' > "$probe"
+printf 'Broken<let bits: > {}\n' > "$probe"
 
 directory="$work_root/source directory"
 mkdir -p "$directory/nested" "$work_root/empty"

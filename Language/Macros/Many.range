@@ -10,9 +10,9 @@ macro many(): State
 // declares the slot primitives as builtin functions, and C implements them on
 // that construct's single @many member:
 //
-//   @builtin construct resize { let to: Int }             make exactly n slots available
-//   @builtin construct read: Element { let at: Int }      the element in slot i
-//   @builtin construct write { let at: Int;  let value: Element }
+//   @builtin resize { let to: Int }             make exactly n slots available
+//   @builtin read { let at: Int;  return Element }      the element in slot i
+//   @builtin write { let at: Int;  let value: Element }
 //
 // resize to fewer slots releases the elements in the slots it gives back,
 // partitioned storage too; to more, the new slots are empty. Everything

@@ -1,35 +1,35 @@
-construct Point {
+Point {
     state x: Int
     state y: Int
     let label: 3
 
-    construct sum {
+    sum {
         return x + y + label
     }
 
-    construct shift {
+    shift {
         let by: Int
         x: x + by
         bump()
     }
 
-    construct bump {
+    bump {
         y: y + 1
     }
 }
 
-construct Line {
+Line {
     state from: Point(x: 0, y: 0)
     state to: Point
     let narrow: Int(7)
 }
 
-construct mirror {
+mirror {
     let p: Point
     return Point(x: p.y, y: p.x)
 }
 
-construct length {
+length {
     let line: Line
     return (line.to.x - line.from.x) + (line.to.y - line.from.y) + line.narrow
 }

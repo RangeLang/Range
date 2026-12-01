@@ -36,7 +36,7 @@ usage_uri = pathlib.Path(sys.argv[5]).resolve().as_uri()
 assert macro["uri"] == declarations_uri, macro
 assert macro["range"]["start"] == {"line": 0, "character": 6}, macro
 assert construct["uri"] == declarations_uri, construct
-assert construct["range"]["start"] == {"line": 3, "character": 10}, construct
+assert construct["range"]["start"] == {"line": 3, "character": 0}, construct
 assert nearest["uri"] == usage_uri, nearest
 assert nearest["range"]["start"] == {"line": 7, "character": 12}, nearest
 PY
@@ -106,8 +106,8 @@ send({
             "languageId": "range",
             "version": 1,
             "text": (
-                "construct Draft {}\n"
-                "construct use { return Draft() }\n"
+                "Draft {}\n"
+                "use { return Draft() }\n"
             ),
         }
     },
@@ -118,12 +118,12 @@ send({
     "method": "textDocument/definition",
     "params": {
         "textDocument": {"uri": usage.as_uri()},
-        "position": {"line": 1, "character": 24},
+        "position": {"line": 1, "character": 14},
     },
 })
 definition = receive()["result"]
 assert definition["uri"] == usage.as_uri(), definition
-assert definition["range"]["start"] == {"line": 0, "character": 10}, definition
+assert definition["range"]["start"] == {"line": 0, "character": 0}, definition
 
 send({"jsonrpc": "2.0", "id": 3, "method": "shutdown", "params": {}})
 receive()

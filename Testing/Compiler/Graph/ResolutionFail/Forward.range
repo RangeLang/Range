@@ -5,4 +5,4 @@ macro forward(): Construct {
     let other: #target.name
 }
 @forward
-construct Example {}
+Example {}

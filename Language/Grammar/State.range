@@ -3,7 +3,7 @@
 // Expression), so its type is known only then, from the value it holds. It is
 // a @builtin member without a type; C warns that it provides it.
 @member
-construct State {
+State {
     let name: String
     @builtin let value
 }

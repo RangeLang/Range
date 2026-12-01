@@ -5,7 +5,7 @@
 // current value: `Direction = .north -> …`. Its cases
 // and its functions are read differently, so they may share a name.
 @nominal
-construct Enum {
+Enum {
     let name: String
     let cases: Array<EnumCase>
     let functions: Array<Function>

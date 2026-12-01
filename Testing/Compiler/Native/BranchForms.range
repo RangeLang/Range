@@ -15,7 +15,7 @@ enum Light {
 // Every form of a branch's action: return, an assignment, a block, a call,
 // a nested branch, and a call that gives a value, which is still an action.
 // The conditions test one let, so at most one of them holds.
-construct forms {
+forms {
     let n: Int
     state total: 0
     n = 0 -> return 100
@@ -30,13 +30,13 @@ construct forms {
     return total
 }
 
-construct note {
+note {
     let total: Int
     return total
 }
 
 // break and continue in branches leave the loop; a branch is not their target.
-construct loop {
+loop {
     let xs: Array<Int>
     state sum: 0
     for x in xs {
@@ -49,7 +49,7 @@ construct loop {
 
 // A block given as a value in a return, with `|` alternatives that bind, a
 // guard for both, and a payload binding.
-construct measure {
+measure {
     let s: Shape
     return {
         (s = .circle(radius: let n) | s = .square(side: let n)) & n > 10 -> 1000
@@ -60,7 +60,7 @@ construct measure {
 }
 
 // Branches comparing Int and String values.
-construct classify {
+classify {
     let n: Int
     return {
         n = 0 -> 1
@@ -72,7 +72,7 @@ construct classify {
     }
 }
 
-construct command {
+command {
     let word: String
     return {
         word = "quit" -> 1
@@ -82,7 +82,7 @@ construct command {
 }
 
 // A branch that diverges with return: the value is bound for the rest.
-construct first {
+first {
     let xs: Array<Int>
     let value: {
         xs.count = 0 -> { return -1 }
@@ -91,30 +91,30 @@ construct first {
     return value + 1
 }
 
-construct twice {
+twice {
     let n: Int
     return n * 2
 }
 
-construct next {
+next {
     let l: Light
     return { l = .red -> Light.green;  l = .amber -> .red;  .amber }
 }
 
-construct lookup {
+lookup {
     let found: Bool
     return { found -> 5;  Int?.absent }
 }
 
 // An aggregate value: the chosen branch's value moves or is retained into place.
-construct pick {
+pick {
     let left: Bool
     let a: Array<Int>
     let b: Array<Int>
     return { left -> a;  b }
 }
 
-construct made {
+made {
     let n: Int
     state xs: Array<Int>()
     for i in 0..<n { xs.append(value: i) }
@@ -122,7 +122,7 @@ construct made {
 }
 
 // Nested branches, as statements and as values.
-construct nested {
+nested {
     let a: Bool
     let b: Bool
     a -> { b -> return 1;  return 2 }
@@ -131,7 +131,7 @@ construct nested {
 
 // break and continue inside a branch of a block given as a value, with the left operand
 // of `+` already evaluated: the loop leaves it behind.
-construct partial {
+partial {
     let xs: Array<Int>
     state sum: 0
     for x in xs {

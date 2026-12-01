@@ -14,10 +14,10 @@ int main(void)
     // output links to the declaration it names. One with a body gives what
     // its returns give, which typing finds, so it has no output here.
     const char *sources[] = {
-        ("@builtin construct made: Whole { let at: Int }; @builtin construct deferred: Missing; "
-         "construct start { return 42 }; construct throughCall { return start() }; construct finish { return }; "
-         "construct take { let w: Whole;  let m: Missing;  return w }"),
-        "@integer construct Whole<let bits: 64, let signed: true> { let value: 0;  construct same { let other: Whole;  return other } }",
+        ("@builtin made { let at: Int;  return Whole }; @builtin deferred { return Missing }; "
+         "start { return 42 }; throughCall { return start() }; finish { return }; "
+         "take { let w: Whole;  let m: Missing;  return w }"),
+        "@integer Whole<let bits: 64, let signed: true> { let value: 0;  same { let other: Whole;  return other } }",
         "macro integer(): Construct { let bits: #target.generics; let first: #target.generics.first { generic in generic.name = \"bits\" } }"
     };
     RangeNode *units[3];

@@ -2,13 +2,13 @@
 // an enum, and for the integers no comparison above took.
 enum Direction { case north, south }
 
-construct classify {
+classify {
     let direction: Direction
     direction = .north -> return 40
     return 9
 }
 
-construct small {
+small {
     let value: Int
     value < 0 -> return 8
     value = 0 -> return 2

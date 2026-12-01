@@ -1,4 +1,4 @@
-construct greet {
+greet {
     let name: String
     print(message: "hello, \(name)")
     return 0

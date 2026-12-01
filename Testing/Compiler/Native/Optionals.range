@@ -1,11 +1,11 @@
 // Optional is an enum: `T?` is Optional<T>, and a case test of its present
 // case unwraps it, in a branch's condition, alone or joined with `&`.
-construct Person {
+Person {
     let age: Int
     let manager: Int?
 }
 
-construct find {
+find {
     let xs: Array<Int>
     let wanted: Int
     state i: 0
@@ -16,7 +16,7 @@ construct find {
     return .absent
 }
 
-construct describe {
+describe {
     let maybe: Int?
     maybe = .present(let value) -> return value
     return -1

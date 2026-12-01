@@ -1,18 +1,18 @@
-construct Pair { let a: Float<bits: 32>;  let b: Float<bits: 32>;  let c: Int<bits: 8> }
-construct Scaled { let scale: 1.5;  derived twice: scale * 2.0 }
-construct Counter { state amount: 0.5;  construct bump { amount: amount + 0.25 } }
-construct Gauge { binding level: Float;  construct raise { level: level + 1.0 } }
-construct offset<T: @float> { let a: T;  return a + 1.5 }
-construct pick { let on: Bool;  return { on -> 2.5;  -2.5 } }
-construct maybe { let on: Bool;  on -> return 1.5;  return .absent }
+Pair { let a: Float<bits: 32>;  let b: Float<bits: 32>;  let c: Int<bits: 8> }
+Scaled { let scale: 1.5;  derived twice: scale * 2.0 }
+Counter { state amount: 0.5;  bump { amount: amount + 0.25 } }
+Gauge { binding level: Float;  raise { level: level + 1.0 } }
+offset<T: @float> { let a: T;  return a + 1.5 }
+pick { let on: Bool;  return { on -> 2.5;  -2.5 } }
+maybe { let on: Bool;  on -> return 1.5;  return .absent }
 // A float where any scalar stands: packed members, narrow arrays, derived
 // values, state, bindings, generics, blocks given as values, optionals, and a
 // macro's values.
 @fruit
-construct Apple { let weight: 1.5 }
+Apple { let weight: 1.5 }
 @fruit
-construct Pear { let weight: 2.5 }
-macro fruit(): Construct { #graph { extension #target.name { construct mass { return weight } } } }
+Pear { let weight: 2.5 }
+macro fruit(): Construct { #graph { extension #target.name { mass { return weight } } } }
 @main {
     let p: Pair(a: 0.1, b: -0.1, c: 7)
     let r: Pair(a: 0.1, b: -0.1, c: 7)

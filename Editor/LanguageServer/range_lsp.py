@@ -13,7 +13,6 @@ from typing import Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
 
 ROOT_DECLARATIONS = {
-    "construct": "class",
     "enum": "enum",
     "extension": "class",
     "function": "function",
@@ -25,6 +24,8 @@ MEMBER_DECLARATIONS = {
     "let": "variable",
     "state": "variable",
 }
+# Words that start a line and are followed by a block without declaring one.
+STATEMENT_WORDS = {"return", "while", "for", "break", "continue", "in", "case"}
 IGNORED_DIRECTORIES = {
     ".build",
     ".git",
@@ -190,6 +191,40 @@ def is_identifier(token: Token) -> bool:
     )
 
 
+def declares_block(tokens: Sequence[Token], index: int) -> bool:
+    """Whether the name at `index` starts a line and opens its own block."""
+    token = tokens[index]
+    if not is_identifier(token) or token.text in STATEMENT_WORDS:
+        return False
+    if token.text in ROOT_DECLARATIONS or token.text in MEMBER_DECLARATIONS:
+        return False
+    if index > 0:
+        before = tokens[index - 1]
+        applied = index > 1 and tokens[index - 2].text == "@"
+        if before.line == token.line and before.text not in {";", "{", "}"} and not applied:
+            return False
+        if before.text in ROOT_DECLARATIONS:
+            return False
+    cursor = index + 1
+    if cursor < len(tokens) and tokens[cursor].text == "<":
+        depth = 0
+        while cursor < len(tokens):
+            if tokens[cursor].text == "<":
+                depth += 1
+            elif tokens[cursor].text == ">":
+                depth -= 1
+                if depth == 0:
+                    cursor += 1
+                    break
+            elif tokens[cursor].text in {"{", "}", ";"}:
+                return False
+            cursor += 1
+    if cursor >= len(tokens) or tokens[cursor].text != "{":
+        return False
+    # `each { x in … }` passes a closure: a call.
+    return not (cursor + 2 < len(tokens) and tokens[cursor + 2].text == "in")
+
+
 def file_graph(
     uri: str, source: str, signature: Tuple[int, int, int]
 ) -> FileGraph:
@@ -213,6 +248,10 @@ def file_graph(
         if kind is not None and index + 1 < len(tokens):
             if is_identifier(tokens[index + 1]):
                 name_index = index + 1
+        elif declares_block(tokens, index):
+            # `Name { … }`: a declaration is a name and its block.
+            kind = "class"
+            name_index = index
         elif token.text in MEMBER_DECLARATIONS:
             kind = MEMBER_DECLARATIONS[token.text]
             cursor = index + 1

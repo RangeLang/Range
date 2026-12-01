@@ -6,7 +6,7 @@ enum Shape {
     case nothing
 }
 
-construct make {
+make {
     let n: Int
     state xs: Array<Int>()
     state i: 0
@@ -17,7 +17,7 @@ construct make {
     return xs
 }
 
-construct sum {
+sum {
     let xs: Array<Int>
     state total: 0
     for x in xs { total: total + x }

@@ -2,45 +2,45 @@
 // may replace, as a construct member with a value is at construction. The
 // arguments follow the order of the lines; an open slot is required, a
 // filled let may be left out. A replaced let's value is not computed.
-construct Greeter {
+Greeter {
     let name: "Range"
 
-    construct greet {
+    greet {
         let greeting: "hello "
         return greeting + name
     }
 }
 
-construct ask {
+ask {
     let text: String
     let greeting: "hi "
     return greeting + text
 }
 
-construct pick<Element> {
+pick<Element> {
     let first: Element
     let chosen: first             // reads the slot above
     return chosen
 }
 
-construct scaled {
+scaled {
     let value: Int
     let doubled: value * 2        // reads the slot above
     return doubled
 }
 
-construct noisy {
+noisy {
     let value: loud(number: 5)    // prints when it is computed
     return value
 }
 
-construct loud {
+loud {
     let number: Int
     print(message: "computed \(number)")
     return number
 }
 
-construct sum {
+sum {
     let a: 1
     let b: 2
     return a * 10 + b

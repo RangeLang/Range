@@ -2,7 +2,7 @@
 // for a function-typed parameter: labeled, or trailing after the call. It sees
 // the names where it is written and runs only while that call runs.
 
-construct count {
+count {
     let xs: Array<Int>
     let where: (Int) -> Bool
     state found: 0
@@ -14,7 +14,7 @@ construct count {
     return found
 }
 
-construct repeat {
+repeat {
     let times: Int
     let body: (Int) -> Void
     state index: 0
@@ -25,27 +25,27 @@ construct repeat {
 }
 
 // A closure is passed on to another function-typed parameter.
-construct countBoth {
+countBoth {
     let xs: Array<Int>
     let where: (Int) -> Bool
     return count(xs: xs, where: where) + count(xs: xs) { x in where(x) }
 }
 
-construct combine {
+combine {
     let a: Int
     let b: Int
     let with: (Int, Int) -> Int
     return with(a, b)
 }
 
-construct Counter {
+Counter {
     state total: 0
     state items: Array<Int>()
-    construct add {
+    add {
         let value: Int
         items.append(value: value)
     }
-    construct each {
+    each {
         let body: (Int) -> Void
         state index: 0
         while index < items.count {
@@ -54,14 +54,14 @@ construct Counter {
         }
     }
     // A closure in a method changes the receiver's state.
-    construct absorb {
+    absorb {
         each { x in total: total + x }
     }
 }
 
-construct Box<T> {
+Box<T> {
     state items: Array<T>()
-    construct matching {
+    matching {
         let where: (T) -> Bool
         state found: 0
         state index: 0

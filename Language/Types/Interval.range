@@ -1,12 +1,12 @@
 // `a..<b` is Interval(lower: a, upper: b): the integers from lower up to, not
 // including, upper. `for i in 0..<n` visits them in order.
 @interval
-construct Interval {
+Interval {
     let lower: Int
     let upper: Int
 
     @iteration
-    construct element {
+    element {
         let at: Int
         lower + at < upper -> return lower + at
         return .absent

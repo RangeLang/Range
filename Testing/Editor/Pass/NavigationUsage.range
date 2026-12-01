@@ -1,10 +1,10 @@
 @component
-construct HomePage {
+HomePage {
     derived body: Array<@component> {
         Header()
     }
 
-    construct renderTitle {
+    renderTitle {
         let title: String("nearest")
         return title
     }

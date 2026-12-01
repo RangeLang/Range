@@ -4,7 +4,7 @@
 // reads as "otherwise".
 
 // Outcome branches at a construct's top, the last with no condition.
-construct size {
+size {
     let n: Int
     n > 10 -> "big"
     n > 5 -> "medium"
@@ -12,7 +12,7 @@ construct size {
 }
 
 // An outcome inside a loop leaves the construct, not the loop.
-construct firstBig {
+firstBig {
     let xs: Array<Int>
     for x in xs {
         x > 10 -> x
@@ -22,7 +22,7 @@ construct firstBig {
 
 // An outcome inside a nested block of statements leaves the construct too;
 // the action beside it runs and the body carries on.
-construct nested {
+nested {
     let n: Int
     n > 0 -> {
         n > 100 -> "huge"
@@ -33,27 +33,27 @@ construct nested {
 
 // A value that is not a call is an outcome, whatever its operands: an
 // operator over a call, and a case built of one.
-construct sum {
+sum {
     let n: Int
     n > 0 -> n + twice(n: 1)
     return 0
 }
 
-construct wrap {
+wrap {
     let n: Int
     n > 0 -> .present(twice(n: n))
     return Int?.absent
 }
 
-construct twice { let n: Int;  -> n * 2 }
+twice { let n: Int;  -> n * 2 }
 
 // As the last line of a construct's body, a call with no condition is the
 // outcome; anywhere else it is an action.
-construct total { let n: Int;  -> twice(n: n) }
+total { let n: Int;  -> twice(n: n) }
 
 // Exclusive actions say so with return: `return` of a call that gives
 // nothing leaves a construct that gives nothing.
-construct report {
+report {
     let n: Int
     n > 10 -> return print(message: "big")
     n > 5 -> return print(message: "medium")
@@ -62,7 +62,7 @@ construct report {
 
 // The action that carries on, beside an outcome: an action with no
 // condition is just the action, a block of them included.
-construct grows {
+grows {
     state count: 0
     let capacity: 2
     count = capacity -> print(message: "full")
@@ -75,17 +75,17 @@ construct grows {
 }
 
 // A case test binds in an outcome branch's condition.
-construct orElse { let value: Int?;  let other: Int;  value = .present(let v) -> return v;  return other }
+orElse { let value: Int?;  let other: Int;  value = .present(let v) -> return v;  return other }
 
 // In a block given as a value the last line may be written with `->`, and
 // may leave.
-construct pick {
+pick {
     let o: Int?
     let w: { o = .present(let v) -> v;  -> return 7 }
     return w + 1
 }
 
-construct label {
+label {
     let n: Int
     return { n > 0 -> "positive";  -> "other" }
 }

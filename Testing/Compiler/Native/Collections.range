@@ -1,6 +1,6 @@
 // Array's filter, first, contains, map, and reduce: Range code on
 // @collection that takes closures.
-construct Message {
+Message {
     let unread: Bool
     let size: Int
     let subject: String

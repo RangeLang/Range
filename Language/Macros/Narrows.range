@@ -2,7 +2,7 @@
 // one argument returning Bool, where Kept is one of its function's own type
 // parameters, as in
 //
-//   construct filter<Kept> { @narrows(to: Kept) let where: (Element) -> Bool;  … }
+//   filter<Kept> { @narrows(to: Kept) let where: (Element) -> Bool;  … }
 //
 // At each call, Kept is what a true result of the closure written there
 // narrows the closure's parameter to: an Apple for `{ fruit in fruit = Apple }`,

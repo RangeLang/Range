@@ -7,7 +7,7 @@
 // recursively. Its code is generated only for the types, per specialization,
 // that a program compares, and for the field and payload types those reach.
 //
-// A type replaces it by writing `construct = { let other: <Type>;  return … }`,
+// A type replaces it by writing `= { let other: <Type>;  return … }`,
 // in the type or an extension of it. @equatable checks that written `=`: it
 // emits nothing, and a type may write `=` without it. The operator rules check
 // the rest: `=` takes one parameter, is declared on the type it compares, and
@@ -23,7 +23,7 @@ macro equatable(): Construct {
         return warning(message: "\(#target.name) applies @equatable but declares no '='; the built-in structural '=' is used")
     let parameter: written.parameters.first()
     parameter = .present & parameter.name != "other" ->
-        diagnostic(message: "the parameter of \(#target.name)'s '=' must be labeled 'other', as in 'construct = { let other: \(#target.name);  return … }'; it is labeled '\(parameter.name)'")
+        diagnostic(message: "the parameter of \(#target.name)'s '=' must be labeled 'other', as in '= { let other: \(#target.name);  return … }'; it is labeled '\(parameter.name)'")
     parameter = .present & parameter.type != written.receiver ->
         diagnostic(message: "the parameter of \(#target.name)'s '=' must be of type \(#target.name), the type it compares")
 }
@@ -36,7 +36,7 @@ macro equatable(): Enum {
         return warning(message: "\(#target.name) applies @equatable but declares no '='; the built-in structural '=' is used")
     let parameter: written.parameters.first()
     parameter = .present & parameter.name != "other" ->
-        diagnostic(message: "the parameter of \(#target.name)'s '=' must be labeled 'other', as in 'construct = { let other: \(#target.name);  return … }'; it is labeled '\(parameter.name)'")
+        diagnostic(message: "the parameter of \(#target.name)'s '=' must be labeled 'other', as in '= { let other: \(#target.name);  return … }'; it is labeled '\(parameter.name)'")
     parameter = .present & parameter.type != written.receiver ->
         diagnostic(message: "the parameter of \(#target.name)'s '=' must be of type \(#target.name), the type it compares")
 }

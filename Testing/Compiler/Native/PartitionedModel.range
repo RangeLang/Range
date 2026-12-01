@@ -2,13 +2,13 @@
 // Array<@fruit>, checked after each against an Array<Int> that holds each
 // element as type * 1000 + grams.
 macro fruit(): Construct {
-    #graph { extension #target.name { construct weight { return grams } } }
+    #graph { extension #target.name { weight { return grams } } }
 }
-@fruit construct Apple { let grams: Int }
-@fruit construct Banana { let grams: Int;  let peel: Array<Int> }
-@fruit construct Cherry { let grams: Int }
+@fruit Apple { let grams: Int }
+@fruit Banana { let grams: Int;  let peel: Array<Int> }
+@fruit Cherry { let grams: Int }
 
-construct code {
+code {
     let fruit: @fruit
     fruit = Apple -> return 1000 + fruit.grams
     fruit = Banana -> return 2000 + fruit.grams + fruit.peel.count - 1
@@ -16,7 +16,7 @@ construct code {
 }
 
 // Its returns give one type, so the @fruit it gives is held first.
-construct made {
+made {
     let kind: Int
     let grams: Int
     state made: Array<@fruit>()
@@ -34,7 +34,7 @@ construct made {
     return made.read(at: 0)
 }
 
-construct same {
+same {
     let fruits: Array<@fruit>
     let model: Array<Int>
     fruits.count != model.count -> return false

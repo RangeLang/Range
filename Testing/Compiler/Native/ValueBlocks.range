@@ -2,12 +2,12 @@
 // and it is the value of the first whose condition holds; its last line is
 // a value with no condition.
 enum Phase { case loading, loaded: Int, failed: { let reason: String;  let code: Int } }
-construct Counter {
+Counter {
     state count: 0
     derived label: { count = 0 -> "none";  count = 1 -> "one";  "many" }
 }
 
-construct label {
+label {
     let n: Int
     let text: {
         n = 0 -> "zero"
@@ -18,24 +18,24 @@ construct label {
 }
 
 // A case test binds and narrows inside its branch's value.
-construct size {
+size {
     let phase: Phase
     return { phase = .loaded(let items) -> items;  phase = .failed(_, let code) -> code;  0 }
 }
 
 // A branch's value may be a block of its own, and a branch may leave.
-construct sign {
+sign {
     let n: Int
     let s: { n > 0 -> { n > 100 -> 2;  1 };  n < 0 -> return -1;  0 }
     return s
 }
 
-construct next {
+next {
     let found: Int?
     return { found = .present(let value) -> value + 1;  0 }
 }
 
-construct twice { let n: Int;  return n * 2 }
+twice { let n: Int;  return n * 2 }
 
 @main {
     print(message: "\(label(n: 0)) \(label(n: -4)) \(label(n: 9))")

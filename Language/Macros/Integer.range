@@ -30,21 +30,21 @@ macro integer(): Construct {
   // `|`, each left-associative except `..<`, which does not chain. Declaring
   // precedence in Range is future work; C warns that it holds the table.
   @builtin #graph {
-    construct +: #target.name { let other: #target.name }
-    construct -: #target.name { let other: #target.name }
-    construct *: #target.name { let other: #target.name }
-    construct /: #target.name { let other: #target.name }
-    construct %: #target.name { let other: #target.name }
-    construct -: #target.name
-    construct <: Bool { let other: #target.name }
-    construct >: Bool { let other: #target.name }
-    construct <=: Bool { let other: #target.name }
-    construct >=: Bool { let other: #target.name }
+    + { let other: #target.name;  return #target.name }
+    - { let other: #target.name;  return #target.name }
+    * { let other: #target.name;  return #target.name }
+    / { let other: #target.name;  return #target.name }
+    % { let other: #target.name;  return #target.name }
+    - { return #target.name }
+    < { let other: #target.name;  return Bool }
+    > { let other: #target.name;  return Bool }
+    <= { let other: #target.name;  return Bool }
+    >= { let other: #target.name;  return Bool }
   }
 }
 
 // Bounds are language rules. C evaluates the arithmetic and control flow.
-construct integerValueFits {
+integerValueFits {
   let value: Int
   let bits: Int
   let signed: Bool

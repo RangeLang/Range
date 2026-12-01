@@ -2,4 +2,4 @@ macro unknown(): Construct {
     let value: #target.unknown
 }
 @unknown
-construct Example {}
+Example {}

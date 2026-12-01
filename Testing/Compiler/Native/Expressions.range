@@ -2,7 +2,7 @@
 // follows: then the whole value is an expression, so `Int(2) + 1` is a
 // construction plus one. Positional generics such as Array<Int>() parse in
 // expressions and as arguments.
-construct f { let n: Int;  return n * 2 }
+f { let n: Int;  return n * 2 }
 
 @main {
     let a: Int(2) + 1

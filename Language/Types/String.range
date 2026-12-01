@@ -1,4 +1,4 @@
 @string
-construct String {
+String {
     let value: ""
 }

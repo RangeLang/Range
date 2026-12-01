@@ -4,7 +4,7 @@
 // count and elements, never capacity.
 
 @collection
-construct Array<Element> {}
+Array<Element> {}
 
 // Elements are ordered, and filtering preserves that order. The result is an
 // Array of what a true result of the predicate narrows each element to, or

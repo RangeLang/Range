@@ -16,7 +16,7 @@ enum Pair {
 }
 
 // The case left over needs no test: the last line has no condition.
-construct describe {
+describe {
     let phase: Phase
     phase = .loaded(let n) & n > 10 -> return n
     phase = .loaded(let n) -> return n + 100
@@ -26,7 +26,7 @@ construct describe {
 
 // Two subjects; bindings flow right through `&`; both sides of `|` bind the
 // same names.
-construct combine {
+combine {
     let a: Phase
     let b: Phase
     return {
@@ -37,7 +37,7 @@ construct combine {
 }
 
 // Inside the parentheses, `_` ignores a field and a case tests it.
-construct lights {
+lights {
     let p: Pair
     p = .pair(_, Light.on) -> return 1
     p = .pair(.off, .off) -> return 2
@@ -47,7 +47,7 @@ construct lights {
 
 // A guard: the branch counts for nothing after it, so the case it tests is
 // tested again without one.
-construct guarded {
+guarded {
     let o: Int?
     let limit: Int
     o = .present(let v) & v > limit -> return 2
@@ -56,7 +56,7 @@ construct guarded {
 }
 
 // Every combination of two optionals.
-construct both {
+both {
     let a: Int?
     let b: Int?
     a = .present(let x) & b = .present(let y) -> return x * y
@@ -67,14 +67,14 @@ construct both {
 
 // A test of the parameter's present case narrows it: the branch's action reads
 // the payload.
-construct unwrapped {
+unwrapped {
     let value: Int?
     value = .present -> return value
     return 0
 }
 
 // A failed test after a binding that holds a reference ends that binding.
-construct longer {
+longer {
     let a: Phase
     let limit: Int
     a = .failed(reason: let r, code: let c) & r.count > limit & c > 0 -> return r.count
@@ -88,13 +88,13 @@ enum Message {
     case pair: { let _: String;  let _: String }
     case empty
 
-    construct length {
+    length {
         Message = .text(let s) -> return s.count
         Message = .pair(let a, let b) -> return a.count + b.count
         return 0
     }
 
-    construct blank { return Message = .empty }
+    blank { return Message = .empty }
 }
 
 @main {

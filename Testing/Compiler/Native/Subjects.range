@@ -8,7 +8,7 @@ enum Power { case on, off }
 enum Shape { case circle: Int, square: Int, group: Array<Int>, nothing }
 
 // Two subjects, alternatives joined by `|`.
-construct same {
+same {
     let a: Power
     let b: Power
     a = .on & b = .on | a = .off & b = .off -> return 1
@@ -17,7 +17,7 @@ construct same {
 }
 
 // A group: (d.north | d.south) & p.on is two alternatives.
-construct axis {
+axis {
     let d: Direction
     let p: Power
     return {
@@ -28,7 +28,7 @@ construct axis {
 }
 
 // Three subjects, some untested in a branch, and bindings from several.
-construct mix {
+mix {
     let a: Int?
     let b: Int?
     let c: Power
@@ -43,7 +43,7 @@ construct mix {
 
 // A guard narrows only its own alternative: in
 // `d.north & p.on | d.south & p.off & ready` it guards the second.
-construct perRow {
+perRow {
     let d: Direction
     let p: Power
     let ready: Bool
@@ -52,7 +52,7 @@ construct perRow {
 }
 
 // Parenthesized alternatives share the guard after them.
-construct wholeArm {
+wholeArm {
     let d: Direction
     let p: Power
     let ready: Bool
@@ -62,7 +62,7 @@ construct wholeArm {
 
 // One subject takes guards the same way; a guard reads the bindings to its
 // left, and guards join with `&`.
-construct single {
+single {
     let o: Int?
     return {
         o = .present(let x) & x > 3 & x < 10 -> 1
@@ -73,7 +73,7 @@ construct single {
 }
 
 // Alternatives that bind the same names, with a guard on each.
-construct measure {
+measure {
     let s: Shape
     let limit: Int
     return {
@@ -84,7 +84,7 @@ construct measure {
 }
 
 // Comparisons with arithmetic operands, and a parenthesized operand.
-construct bounded {
+bounded {
     let n: Int
     let limit: Int
     let open: Bool
@@ -95,7 +95,7 @@ construct bounded {
     }
 }
 
-construct agrees {
+agrees {
     let flag: Bool
     let a: Bool
     let b: Bool
@@ -106,7 +106,7 @@ construct agrees {
 }
 
 // Combinations of two subjects; the last line is what is left.
-construct both {
+both {
     let a: Bool
     let b: Bool
     return {

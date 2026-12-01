@@ -1,5 +1,5 @@
 @nominal
-construct Construct {
+Construct {
     let name: String
     let members: Array<@member>
     let functions: Array<Function>

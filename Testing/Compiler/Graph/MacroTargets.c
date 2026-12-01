@@ -57,20 +57,20 @@ int main(void)
         "macro inspect(): Macro { let targetName: #target.name; let targetType: #target.target; "
         "let body: #target.body; let original: #target.body.members; let expansions: #target.body.graph }");
     RangeNode *targets = parse(&arena,"Targets.range",
-        "@inspect construct First<let width: 8> { let payload: 11; "
-        "@inspect construct nested { return } }; "
-        "@inspect construct Second<let width: 16> { let payload: 22 }; "
-        "@inspect construct start { let input: Any;  return 0 }; "
+        "@inspect First<let width: 8> { let payload: 11; "
+        "@inspect nested { return } }; "
+        "@inspect Second<let width: 16> { let payload: 22 }; "
+        "@inspect start { let input: Any;  return 0 }; "
         "@inspect enum Choice { case alpha; case beta }; "
         "@inspect macro recipe(): Construct { let original: #target.members; "
-        "#graph { construct Deferred {} } }");
+        "#graph { Deferred {} } }");
     RangeNode *grammar = parse(&arena,RANGE_LANGUAGE_DIR "/Grammar/Nodes.range",
-        "construct Construct { let name: String; let members: Array<Member>; "
+        "Construct { let name: String; let members: Array<Member>; "
         "let generics: Array<Generic>; let macros: Array<Macro> }; "
-        "construct Function { let name: String; let parameters: Array<Parameter>; "
+        "Function { let name: String; let parameters: Array<Parameter>; "
         "let output: Construct?; let body: Array<Return> }; "
-        "construct Enum { let name: String; let cases: Array<EnumCase>; let macros: Array<Macro> }; "
-        "construct Macro { let name: String; let target: Construct? }");
+        "Enum { let name: String; let cases: Array<EnumCase>; let macros: Array<Macro> }; "
+        "Macro { let name: String; let target: Construct? }");
     RangeNode *units[] = {targets,macros,grammar};
     RangeNode *first = targets->items[0], *second = targets->items[1];
     RangeNode *function = targets->items[2], *enumeration = targets->items[3], *recipe = targets->items[4];
@@ -112,10 +112,10 @@ int main(void)
     application(first,macros->items[2]); application(enumeration,macros->items[0]);
     rangeArenaDestroy(&arena);
 
-    reject("macro mark(): Construct {}; macro mark(): Construct {}; @mark construct Box {}",
+    reject("macro mark(): Construct {}; macro mark(): Construct {}; @mark Box {}",
            "ambiguous graph macro 'mark' for target Construct");
-    reject("macro mark(): Function {}; @mark construct Box {}","no macro 'mark' targets Construct");
-    reject("macro mark() {}; @mark construct Box {}","no macro 'mark' targets Construct");
+    reject("macro mark(): Function {}; @mark Box {}","no macro 'mark' targets Construct");
+    reject("macro mark() {}; @mark Box {}","no macro 'mark' targets Construct");
     reject("macro mark(): Missing {}","unknown macro target type 'Missing'");
     reject("macro mark(): Construct? {}","macro target requires one declaration type");
     reject("macro mark(): Array<Construct> {}","macro target requires one declaration type");
@@ -135,8 +135,8 @@ int main(void)
         "macro literal(): Construct { let targetName: #target.name }; "
         "@literal(pattern: \"[0-9]+\") macro digits(): Construct {}; "
         "macro digits(): Function {}; "
-        "@digits construct Quantity {}; @digits construct start { return }; "
-        "@literal construct Tagged {}");
+        "@digits Quantity {}; @digits start { return }; "
+        "@literal Tagged {}");
     resolve(&arena,&literal,1);
     application(literal->items[4],literal->items[2]);
     application(literal->items[5],literal->items[3]);
