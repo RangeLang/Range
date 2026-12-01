@@ -1170,7 +1170,7 @@ of a generic declaration would differ between its own run and its law runs.
 ### Code generation
 - Speed, after the first pass (held values and scalar locals in x19-x28,
   constant and register operands, comparisons that branch on flags, small
-  leaf functions inlined). Measured losses still open, largest first:
+  functions inlined three deep). Measured losses still open, largest first:
   - A switch over one call compiled inline branches from each return of a
     known case straight to the arm that takes it, payload in a register
     (built 2026-12-01; `for x in xs` is the case that matters). A return of
@@ -1179,17 +1179,24 @@ of a generic declaration would differ between its own run and its law runs.
     than C at -O0: the receiver, `count` and the block are loaded again for
     each element, and the bounds check stays.
   - A construct is always in memory, copied whole through x10-x12; small
-    ones (two or three scalars) could live in registers.
+    ones (two or three scalars) could live in registers. A construction is
+    built in place for a declaration, an inlined parameter and an inlined
+    result, and skips zeroing when scalar members fill it.
   - A local a method is called on, or that is passed with `$`, stays in
-    its frame slot; so does an inlined method's receiver address.
+    its frame slot. A receiver's address is kept in a register, but each
+    member read loads the member again.
   - Every function keeps a full frame and five no-ops where the registers it
     uses are saved. A branch to a branch is sent to the last target, but
     the skipped branch stays in the code.
   - Each arithmetic operator checks overflow and each `/` and `%` checks its
     divisor unless it is a known constant; nothing proves a range to drop
     a check.
-  - There is no instruction selection beyond one operator at a time:
-    immediates in `add`/`cmp`, multiply-add, and indexed loads.
+  - Instruction selection covers only comparisons and 64-bit `+`/`-` on a
+    register local: other operators still move both operands through x0
+    and x1, and there is no multiply-add or indexed load.
+  - Inlining is by size alone (64 nodes, three deep); it does not weigh how
+    often a call runs, and a function that reads a derived value is never
+    inlined.
 - Jump tables for the branches of a block given as a value over one
   subject's cases.
 - Flat, numbered storage.
