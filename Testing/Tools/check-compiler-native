@@ -301,6 +301,8 @@ done
 run generic-methods 42 "" Testing/Compiler/Native/GenericMethods.range
 run generic-bodies 42 "" Testing/Compiler/Native/GenericBodies.range
 run constraints 42 "" Testing/Compiler/Native/Constraints.range
+run spaces 42 "" Testing/Compiler/Native/Spaces.range
+run imports 42 "" Testing/Compiler/Native/Imports.range
 # A macro ordinary types apply is a type: a @fruit value holds any of them,
 # shows the macro's face, and `=` with a type tests and narrows it.
 run macro-values 42 "" Testing/Compiler/Native/MacroValues.range
@@ -458,6 +460,9 @@ reject() {
     done
     rejections=$((rejections + 1))
 }
+reject import-undeclared "no declaration for 'Nowhere' to import" $'import Nowhere\n@main { return 0 }'
+reject import-values "'Point' holds values; only a declaration that holds nothing is imported" $'import Point\nPoint { let x: Int }\n@main { return 0 }'
+reject unimported "no declaration for 'clamp' in the loaded sources" '@main { return clamp(value: 1, low: 0, high: 2) }'
 run floats 42 "" Testing/Compiler/Native/Floats.range
 printf '%s\n' "0.30000000000000004 false 3.75 1.0" "100.0 1000000.0 1.5 -1.5 -0.0" \
     "1e+16 1000000000000000.0 0.0001 1e-05" "inf -inf 0.0 inf true true true" \

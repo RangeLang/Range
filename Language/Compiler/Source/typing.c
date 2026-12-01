@@ -2930,9 +2930,24 @@ static void caseOffValue(Typer *typer, RangeNode *access, RangeNode *type)
     typeError(typer,access,"%s has no member '%s'; '%s' is a case, tested with =",t,access->name,access->name);
 }
 
+/* A space: a construct with no stored members and no generics, such as
+ * Math, whose functions are called through its name. Since it holds
+ * nothing it has one value, so no call can tell one receiver from another. */
+static int spaceMember(Typer *typer, RangeNode *owner, const char *name)
+{
+    if (owner->kind != RangeNodeConstruct || owner->generics || graphConstruct(typer,owner)) return 0;
+    int found = 0;
+    for (size_t i = 0; i < owner->itemCount; ++i) {
+        RangeNode *item = owner->items[i];
+        if (rangeNodeDeclaresValue(item->kind)) return 0;
+        if (item->kind == RangeNodeFunction && item->name && !strcmp(item->name,name)) found = 1;
+    }
+    return found;
+}
+
 static RangeNode *typeCall(Typer *typer, SourceScope *scope, RangeNode *call, RangeNode *expected, RangeNode *context)
 {
-    RangeNode *callee = call->a, *function = NULL, *receiver = NULL;
+    RangeNode *callee = call->a, *function = NULL, *receiver = NULL, *space = NULL;
     if (!callee) return NULL;
     if (callee->kind == RangeNodeCase) {
         // `.value(number: 7)`: a case with its payload, of the enum the context expects.
@@ -2955,10 +2970,26 @@ static RangeNode *typeCall(Typer *typer, SourceScope *scope, RangeNode *call, Ra
                 return typeConstructionOf(typer,scope,call,specialize(typer,scope,nested,callee->generics,context,call),
                                           call->items,call->itemCount,context);
             }
-            if (owner->kind != RangeNodeEnum) {
+            if (owner->kind != RangeNodeEnum && spaceMember(typer,owner,callee->name)) {
+                // `Math.clamp(…)` calls a function of a declaration that
+                // holds nothing through its name: it has one value, so the
+                // call is `Math().clamp(…)`, written for the reader.
+                RangeNode *name = callee->a, *value = rangeNodeCreate(typer->report->arena,RangeNodeCall,name->path,name->line,name->column);
+                value->a = rangeNodeCreate(typer->report->arena,RangeNodeName,name->path,name->line,name->column);
+                value->a->name = owner->name;
+                finding(typer,value->a)->resolvedDeclaration = owner;
+                space = specialize(typer,scope,owner,NULL,context,name);
+                if (!space) return NULL;
+                finding(typer,value)->type = typeConstructionOf(typer,scope,value,space,NULL,0,context);
+                finding(typer,name)->lowered = value;
+                finding(typer,name)->type = space;
+                owner = NULL;
+            } else if (owner->kind != RangeNodeEnum) {
                 typeError(typer,callee,"'%s' has no case or nested type '%s'",owner->name,callee->name);
                 return NULL;
             }
+        }
+        if (owner) {
             RangeNode *type = optional ? optional : pathEnum(typer,scope,owner,callee->a,expected,context,callee);
             RangeNode *entry = type ? namedCase(typer,type,callee->name,callee) : NULL;
             if (!entry) return NULL;
@@ -2975,6 +3006,21 @@ static RangeNode *typeCall(Typer *typer, SourceScope *scope, RangeNode *call, Ra
             return typeClosureCall(typer,scope,call,value,context);
         function = lookupFunction(typer->report,scope,callee->name);
         if (function && function->owner) function = findCalledFunction(function->owner,callee->name,call);
+        RangeNode *imported = function ? NULL : value ? value : importedFunction(typer->report,callee->path,callee->name);
+        if (imported && imported->kind == RangeNodeFunction && imported->owner && spaceMember(typer,imported->owner,callee->name)) {
+            // `clamp(…)` in a file that imports Math is `Math.clamp(…)`.
+            RangeArena *arena = typer->report->arena;
+            RangeNode *access = rangeNodeCreate(arena,RangeNodeMemberAccess,callee->path,callee->line,callee->column);
+            access->a = rangeNodeCreate(arena,RangeNodeName,callee->path,callee->line,callee->column);
+            access->a->name = imported->owner->name;
+            access->name = callee->name;
+            access->generics = callee->generics;
+            RangeNode *spaced = rangeNodeCreate(arena,RangeNodeCall,call->path,call->line,call->column);
+            spaced->a = access;
+            for (size_t i = 0; i < call->itemCount; ++i) rangeNodeAppend(arena,spaced,call->items[i]);
+            finding(typer,call)->lowered = spaced;
+            return finding(typer,spaced)->type = typeCall(typer,scope,spaced,expected,context);
+        }
         if (!function) {
             RangeNode *declaration = sourceLookup(typer->report,scope,callee->name,0);
             if (!declaration) declaration = sourceLookup(typer->report,scope,callee->name,2);
@@ -2990,7 +3036,7 @@ static RangeNode *typeCall(Typer *typer, SourceScope *scope, RangeNode *call, Ra
         if (callee->generics) { typeError(typer,callee,"'%s' takes no type arguments",function->name); return NULL; }
         receiver = function->typeName ? context : NULL;
     } else if (callee->kind == RangeNodeMemberAccess) {
-        receiver = typeOf(typer,scope,callee->a,NULL,context);
+        receiver = space ? space : typeOf(typer,scope,callee->a,NULL,context);
         if (!receiver) return NULL;
         if (macroOperand(typer,receiver)) {
             // Which function this calls depends on the declaration the value
@@ -3952,7 +3998,7 @@ static void typeStatementOnly(Typer *typer, SourceScope *scope, RangeNode *node,
     case RangeNodeLet: case RangeNodeState: case RangeNodeDerived:
         if (node->typeName && (node->flags & RangeFlagApplication)) {
             // `let r: step(x: 1)` calls a function; a construct here is construction.
-            if (!lookupFunction(typer->report,scope,node->typeName)) {
+            if (!lookupFunction(typer->report,scope,node->typeName) && !importedFunction(typer->report,node->path,node->typeName)) {
                 finding(typer,node)->type = typeConstruction(typer,scope,node,node->typeName,node->generics,node->flags,node->items,node->itemCount,context);
                 break;
             }
@@ -5016,7 +5062,7 @@ static void typeMember(Typer *typer, SourceScope *scope, RangeNode *item, RangeN
     }
     if (item->typeName && (item->flags & RangeFlagApplication)) {
         // A member initialized by construction, e.g. `state from: Point(x: 0)`.
-        if (!lookupFunction(typer->report,scope,item->typeName))
+        if (!lookupFunction(typer->report,scope,item->typeName) && !importedFunction(typer->report,item->path,item->typeName))
             finding(typer,item)->type = typeConstruction(typer,scope,item,item->typeName,item->generics,item->flags,
                                           item->items,item->itemCount,context);
         else if (item->kind == RangeNodeDerived) finding(typer,item)->type = typeInitializerCall(typer,scope,item,context); /* computed on each read */
