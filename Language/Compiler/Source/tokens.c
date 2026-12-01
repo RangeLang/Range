@@ -90,6 +90,8 @@ static void emit(const Tokens *tokens, size_t at, const char *name, const char *
     size_t width = 0;
     if (name[0] == '@' || name[0] == '#') width = 1; /* the sign of a macro or a splice */
     else while (name[width] && nameByte(name[width])) width += 1;
+    /* A desugaring's own names, as "for index", are spelled nowhere. */
+    if (name[width] && name[width] != '.' && name[0] != '@' && name[0] != '#') return;
     if (!width || at + width > tokens->length || memcmp(tokens->source + at, name, width) != 0) return;
     if (width > 1 && at + width < tokens->length && nameByte(tokens->source[at + width])) return;
     if (width == 1 && nameByte(name[0]) && at + 1 < tokens->length && nameByte(tokens->source[at + 1])) return;
@@ -120,6 +122,13 @@ static void emitTypeText(const Tokens *tokens, size_t at, const char *typeName)
         return;
     }
     const char *part = typeName;
+    /* `let command: argument(at: 1)` reads as a type applied; it is a call. */
+    if (typeName[0] >= 'a' && typeName[0] <= 'z') {
+        if (!strcmp(typeName, "true") || !strcmp(typeName, "false")) return;
+        size_t after = skipSpace(tokens, at + strlen(typeName));
+        emit(tokens, at, typeName, after < tokens->length && tokens->source[after] == '(' ? "function" : "variable", 0);
+        return;
+    }
     while (*part) {
         emit(tokens, at, part, "type", 0);
         size_t width = 0;
@@ -247,7 +256,12 @@ static void walk(const Tokens *tokens, const RangeNode *node, const RangeNode *o
         return;
     case RangeNodeName:
         /* true and false are the lexer's words, as literals are. */
-        if (node->name && strcmp(node->name, "true") && strcmp(node->name, "false"))
+        if (node->flags & RangeFlagMacroType) {
+            /* `@integer` as a type or a constraint. */
+            size_t at = offsetOf(tokens, node->line, node->column);
+            if (at < tokens->length && tokens->source[at] == '@') emit(tokens, at, "@", "decorator", 0);
+            emitNode(tokens, node, "decorator", 0);
+        } else if (node->name && strcmp(node->name, "true") && strcmp(node->name, "false"))
             emitNode(tokens, node, nameRole(node->name), 0);
         walkChildren(tokens, node, owner);
         return;

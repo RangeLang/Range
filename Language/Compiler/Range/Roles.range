@@ -1,0 +1,200 @@
+// What each name in a source is, read from the Range lexer's tokens, for an
+// editor to colour. `compiler --roles file` writes one line per name, as
+// `compiler --tokens` does:
+//
+//     line column length role [declaration]
+//
+// with the roles in the Language Server Protocol's words: type, function,
+// method, property, variable, parameter, enumMember, decorator for a macro
+// application such as `@flat`, macro for a macro's declaration and a splice
+// such as `#target`, and label for an argument's label. Keywords, literals
+// and comments are the lexer's alone, so an editor colours them itself.
+//
+// `--tokens` reads the parser's tree, which is C's. This reads only the
+// tokens, so a name is what the tokens around it make it: the name after
+// `let` declares, a name before `(` is called, a name before `:` inside
+// parentheses labels an argument. Where the two disagree the tree is right;
+// once declarations come from the name index, they come from there instead.
+// The tokens inside a string's \( ) are left out: they count lines from the
+// string's and columns from 1, so they have no place in the file of their own.
+
+// The words the lexer hands over as names but that are not names.
+roleKeyword {
+    let source: Source
+    let index: Int
+    let words: Array<String>
+    for word in words { tokenIs(source: source, index: index, text: word) -> return true }
+    return false
+}
+
+// Whether the token at index spells text.
+tokenIs {
+    let source: Source
+    let index: Int
+    let text: String
+    index < 0 -> return false
+    compilerTokenKind(index: index) = 0 -> return false
+    compilerTokenLength(index: index) != text.count -> return false
+    let offset: compilerTokenOffset(index: index)
+    state at: 0
+    at < text.count {
+        source.byte(at: offset + at) != text.byte(at: at) -> return false
+        at: at + 1
+    }
+    return true
+}
+
+// A capital first letter names a type.
+capitalized {
+    let source: Source
+    let index: Int
+    let first: source.byte(at: compilerTokenOffset(index: index))
+    return first >= "A" & first <= "Z"
+}
+
+isName {
+    let index: Int
+    index < 0 -> return false
+    return compilerTokenKind(index: index) = 1
+}
+
+// Whether the token at index starts its line, or follows a `;` or `{`.
+startsLine {
+    let source: Source
+    let index: Int
+    index = 0 -> return true
+    compilerTokenLine(index: index - 1) != compilerTokenLine(index: index) -> return true
+    return tokenIs(source: source, index: index - 1, text: ";") | tokenIs(source: source, index: index - 1, text: "{")
+}
+
+writeRole {
+    let index: Int
+    let role: String
+    let declaration: Bool
+    let place: "\(compilerTokenLine(index: index)) \(compilerTokenColumn(index: index)) \(compilerTokenLength(index: index))"
+    declaration -> {
+        print(message: "\(place) \(role) declaration")
+        return
+    }
+    print(message: "\(place) \(role)")
+}
+
+// The index of the token after a generic list that opens at index, or
+// index itself when no `<` opens there.
+pastGenerics {
+    let source: Source
+    let index: Int
+    let last: Int
+    !tokenIs(source: source, index: index, text: "<") -> return index
+    state at: index
+    state depth: 0
+    at < last {
+        tokenIs(source: source, index: at, text: "<") -> depth: depth + 1
+        tokenIs(source: source, index: at, text: ">") -> depth: depth - 1
+        tokenIs(source: source, index: at, text: "{") | tokenIs(source: source, index: at, text: "}") -> return index
+        at: at + 1
+        depth = 0 -> return at
+    }
+    return index
+}
+
+// Writes the role of every name in the source's own span, span 0.
+writeRoles {
+    let source: Source
+    state keywords: Array<String>()
+    keywords.append(value: "let")
+    keywords.append(value: "state")
+    keywords.append(value: "derived")
+    keywords.append(value: "binding")
+    keywords.append(value: "return")
+    keywords.append(value: "for")
+    keywords.append(value: "in")
+    keywords.append(value: "break")
+    keywords.append(value: "continue")
+    keywords.append(value: "macro")
+    keywords.append(value: "extension")
+    keywords.append(value: "import")
+    keywords.append(value: "case")
+    keywords.append(value: "enum")
+    keywords.append(value: "true")
+    keywords.append(value: "false")
+    let first: compilerSpanFirst(span: 0)
+    let last: first + compilerSpanTokens(span: 0)
+    // What each open bracket is, and for a `{`, whether the block it opens
+    // belongs to a type, as `Quad {` does: its value lines are properties.
+    state brackets: Array<String>()
+    state owners: Array<Bool>()
+    state index: first
+    index < last {
+        compilerTokenFailure(index: index) != 0 -> return
+        let kind: compilerTokenKind(index: index)
+        kind = 5 -> {
+            tokenIs(source: source, index: index, text: "{") -> {
+                brackets.append(value: "{")
+                // `Quad {`, `Box<T> {`: a block a capitalized name opens.
+                state owner: index - 1
+                tokenIs(source: source, index: owner, text: ">") -> {
+                    state depth: 0
+                    owner >= first {
+                        tokenIs(source: source, index: owner, text: ">") -> depth: depth + 1
+                        tokenIs(source: source, index: owner, text: "<") -> depth: depth - 1
+                        owner: owner - 1
+                        depth = 0 -> break
+                    }
+                }
+                owners.append(value: isName(index: owner) & capitalized(source: source, index: owner))
+            }
+            tokenIs(source: source, index: index, text: "(") -> brackets.append(value: "(")
+            brackets.count > 0 & (tokenIs(source: source, index: index, text: "}") | tokenIs(source: source, index: index, text: ")")) -> {
+                tokenIs(source: source, index: index, text: "}") & owners.count > 0 -> owners.remove(at: owners.count - 1)
+                brackets.remove(at: brackets.count - 1)
+            }
+            isName(index: index + 1) & (tokenIs(source: source, index: index, text: "@") | tokenIs(source: source, index: index, text: "#")) -> {
+                tokenIs(source: source, index: index, text: "@") -> writeRole(index: index, role: "decorator", declaration: false)
+                tokenIs(source: source, index: index, text: "#") -> writeRole(index: index, role: "macro", declaration: false)
+            }
+            index: index + 1
+            continue
+        }
+        kind != 1 | roleKeyword(source: source, index: index, words: keywords) -> {
+            index: index + 1
+            continue
+        }
+        let inType: owners.count > 0 & owners.read(at: owners.count - 1)
+        let inParentheses: brackets.count > 0 & brackets.read(at: brackets.count - 1) = "("
+        let after: pastGenerics(source: source, index: index + 1, last: last)
+        let role: {
+            tokenIs(source: source, index: index - 1, text: "@") -> "decorator"
+            tokenIs(source: source, index: index - 1, text: "#") -> "macro"
+            tokenIs(source: source, index: index - 1, text: "let") | tokenIs(source: source, index: index - 1, text: "state")
+                | tokenIs(source: source, index: index - 1, text: "derived") | tokenIs(source: source, index: index - 1, text: "binding") ->
+                { inType -> "property";  "variable" }
+            tokenIs(source: source, index: index - 1, text: "for") -> "variable"
+            tokenIs(source: source, index: index - 1, text: "macro") -> "macro"
+            tokenIs(source: source, index: index - 1, text: "case") -> "enumMember"
+            tokenIs(source: source, index: index - 1, text: ".") & tokenIs(source: source, index: index + 1, text: "(") -> "method"
+            tokenIs(source: source, index: index - 1, text: ".") & !isName(index: index - 2) & !tokenIs(source: source, index: index - 2, text: ")")
+                & !tokenIs(source: source, index: index - 2, text: ">") & !tokenIs(source: source, index: index - 2, text: "?") -> "enumMember"
+            tokenIs(source: source, index: index - 1, text: ".") -> "property"
+            inParentheses & tokenIs(source: source, index: index + 1, text: ":") -> "label"
+            tokenIs(source: source, index: index + 1, text: ":") & (tokenIs(source: source, index: index - 1, text: "<") | tokenIs(source: source, index: index - 1, text: ",")) -> "label"
+            tokenIs(source: source, index: index + 1, text: "in") -> "parameter"
+            startsLine(source: source, index: index) & tokenIs(source: source, index: after, text: "{") & capitalized(source: source, index: index) -> "type"
+            startsLine(source: source, index: index) & tokenIs(source: source, index: after, text: "{") -> { inType -> "method";  "function" }
+            capitalized(source: source, index: index) -> "type"
+            tokenIs(source: source, index: after, text: "(") -> "function"
+            "variable"
+        }
+        let declares: {
+            tokenIs(source: source, index: index - 1, text: "let") | tokenIs(source: source, index: index - 1, text: "state")
+                | tokenIs(source: source, index: index - 1, text: "derived") | tokenIs(source: source, index: index - 1, text: "binding") -> true
+            tokenIs(source: source, index: index - 1, text: "for") | tokenIs(source: source, index: index - 1, text: "macro")
+                | tokenIs(source: source, index: index - 1, text: "case") -> true
+            tokenIs(source: source, index: index + 1, text: "in") -> true
+            startsLine(source: source, index: index) & tokenIs(source: source, index: after, text: "{") -> true
+            false
+        }
+        writeRole(index: index, role: role, declaration: declares)
+        index: index + 1
+    }
+}
