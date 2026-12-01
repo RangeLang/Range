@@ -847,17 +847,23 @@ return Int }`, is found by the linker: `clang core.o host.c`. A program
 written without `--object` finds such a function in libSystem when it
 starts, so `@extern getpid { return Int<bits: 32> }` runs as is.
 Gaps:
-- Only integers cross. A float is held in an integer register here and
-  passed in a float register by C; a string, an array and a construct have
-  no rule for how C sees them. A result narrower than 64 bits is read at
-  its width; a parameter narrower than 64 bits that C passes is not.
+- Integers and text cross. Text goes to C as the address of a copy of its
+  bytes ended by a zero byte, freed after the call, and text C gives is
+  copied up to its zero byte; a Range function C calls takes the value
+  itself, `struct { const char *bytes; long count; void *block; }`. Text C
+  gives as no address traps, where an optional would say so: `return
+  String?` is not read. A byte of zero inside a text ends it for C.
+- A float is held in an integer register here and passed in a float
+  register by C; an array and a construct have no rule for how C sees
+  them. A result narrower than 64 bits is read at its width; a parameter
+  narrower than 64 bits that C passes is not.
 - Every top-level function is named, the language's own among them
   (`integerValueFits`); a name C also defines clashes at link time. A name
   two functions share, a method and a generic function are not named.
 - Without `--object`, a provided function missing from libSystem fails when
   the program starts, not when it is compiled.
 - The object is one section with no debug information.
-Next, in order: strings to and from C; `@main` reading its arguments; then
+Next, in order: `@main` reading its arguments; then
 `range build` and `range run`, finding the language sources untold.
 Open, George to decide: a reference without `@extern` or `@builtin`, told
 by its `return` naming a type (`getpid { return Int }`); one that gives

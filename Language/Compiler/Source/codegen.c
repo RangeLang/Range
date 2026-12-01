@@ -1994,8 +1994,11 @@ static NativeInstance *nativeInstance(Native *, RangeNode *, RangeNode *, RangeN
 
 /* A call of a function another language provides, by its name: integers go
  * in x0-x7 and come back in x0, as C passes them, and the result is read at
- * the width its type has. The linker finds the function; a program written
- * without one finds it in libSystem when it starts. */
+ * the width its type has. Text goes as C reads it, the address of a copy of
+ * its bytes ended by a zero byte, freed after the call; text that comes
+ * back, an address C keeps, is copied up to its zero byte into a value of
+ * its own. The linker finds the function; a program written without one
+ * finds it in libSystem when it starts. */
 static RangeNode *nativeExternCall(Native *native, RangeNode *call, RangeNode *target)
 {
     RangeNode *key = native->key;
@@ -2003,12 +2006,32 @@ static RangeNode *nativeExternCall(Native *native, RangeNode *call, RangeNode *t
         nativeMissing(native,call,"a call of '%s', which another language provides, takes up to 8 values and no receiver",target->name);
         return NULL;
     }
+    int32_t copies[8];
+    size_t copied = 0;
     for (size_t i = 0; i < call->itemCount; ++i) {
         RangeNode *type = nativeExpression(native,call->items[i]->a);
         if (!type) return NULL;
-        if (!type->scalarBits || type->scalarFloat) {
+        if (bytesType(type)) {
+            // x0 holds the text's address: its bytes and a zero byte, in a block of their own.
+            nativeEmit(native,armPush(0));            /* the text: [sp] */
+            nativeEmit(native,armLdr(0,0,8));
+            nativeEmit(native,armAddImm(0,0,1));
+            rangeCallImport(&native->machine,"_malloc");
+            nativeTrap(native,armCbz(0,0),call->items[i],"could not allocate the text passed to '%s'",target->name);
+            nativeEmit(native,armLdr(1,31,0));
+            nativeEmit(native,armLdr(2,1,8));
+            nativeEmit(native,armLdr(1,1,0));
+            rangeCallImport(&native->machine,"_memcpy"); /* x0 = the copy */
+            nativeEmit(native,armPop(1));
+            nativeEmit(native,armLdr(2,1,8));
+            nativeEmit(native,armAdd(3,0,2));
+            nativeEmit(native,armMovz(9,0,0));
+            nativeEmit(native,armStoreSized(1,9,3,0));
+            copies[copied] = nativeReserve(native,8,8);
+            nativeStore(native,0,copies[copied++]);
+        } else if (!type->scalarBits || type->scalarFloat) {
             char name[160]; describeType(name,sizeof(name),type);
-            nativeMissing(native,call->items[i],"'%s', which another language provides, takes integers so far; this is %s",target->name,name);
+            nativeMissing(native,call->items[i],"'%s', which another language provides, takes integers and text so far; this is %s",target->name,name);
             return NULL;
         }
         nativeEmit(native,armPush(0));
@@ -2021,12 +2044,48 @@ static RangeNode *nativeExternCall(Native *native, RangeNode *call, RangeNode *t
     rangeCallImport(&native->machine,symbol);
     native->resultTemp = -1;
     RangeNode *output = found(key,target)->type;
-    if (!output || nativeKind(native,output,call) == NativeNone) return output;
-    if (!output->scalarBits || output->scalarFloat) {
+    int kind = output ? nativeKind(native,output,call) : NativeNone;
+    int32_t value = 0;
+    if (kind != NativeNone && bytesType(output)) {
+        // The address C gave: its bytes, up to the zero byte, in a block this value owns.
+        nativeTrap(native,armCbz(0,0),call,"'%s' gave no text",target->name);
+        nativeEmit(native,armPush(0));            /* C's text: [sp] */
+        rangeCallImport(&native->machine,"_strlen");
+        nativeEmit(native,armPush(0));            /* the count: [sp]; C's text: [sp + 16] */
+        nativeEmit(native,armAddImm(0,0,16));
+        rangeCallImport(&native->machine,"_malloc");
+        nativeTrap(native,armCbz(0,0),call,"could not allocate the text '%s' gave",target->name);
+        nativeEmit(native,armMovz(9,1,0));
+        nativeEmit(native,armStr(9,0,0));         /* one reference */
+        nativeEmit(native,armLdr(2,31,0));
+        nativeEmit(native,armStr(2,0,8));         /* the count */
+        nativeEmit(native,armPush(0));            /* the block: [sp]; the count: [sp + 16]; C's text: [sp + 32] */
+        nativeEmit(native,armAddImm(0,0,16));
+        nativeEmit(native,armLdr(1,31,32));
+        rangeCallImport(&native->machine,"_memcpy");
+        nativeEmit(native,armPop(0));             /* the block */
+        nativeEmit(native,armAddImm(31,31,32));
+        value = nativeReserve(native,output->size,output->alignment);
+        nativeFrameAddress(native,1,value);
+        nativeEmit(native,armAddImm(2,0,16));
+        nativeEmit(native,armStr(2,1,0));
+        nativeEmit(native,armLdr(2,0,8));
+        nativeEmit(native,armStr(2,1,8));
+        nativeEmit(native,armStr(0,1,16));
+        nativeTrackTemp(native,value,output);
+    } else if (kind != NativeNone && (!output->scalarBits || output->scalarFloat)) {
         char name[160]; describeType(name,sizeof(name),output);
-        nativeMissing(native,call,"'%s', which another language provides, gives an integer so far; this is %s",target->name,name);
+        nativeMissing(native,call,"'%s', which another language provides, gives an integer or text so far; this is %s",target->name,name);
         return NULL;
     }
+    // The copies C read are freed once what it gave is taken: it may have given one back.
+    if (copied) {
+        nativeEmit(native,armPush(0));
+        for (size_t i = 0; i < copied; ++i) { nativeLoad(native,0,copies[i]); rangeCallImport(&native->machine,"_free"); }
+        nativeEmit(native,armPop(0));
+    }
+    if (value) { nativeFrameAddress(native,0,value); return output; }
+    if (kind == NativeNone) return output;
     if (output->size < 8) {
         // C leaves the bits above a narrower result unset: read it at its width.
         int32_t slot = nativeReserve(native,8,8);

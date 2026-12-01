@@ -2375,9 +2375,26 @@ reject named-removed "'first' takes 0 arguments; 1 supplied" \
 # A program written without a linker finds the function in libSystem.
 run provided-system 0 "" "$(case_file provided-system '@extern getpid { return Int<bits: 32> }
 @main { getpid() <= 0 -> return 1;  return 0 }')"
-reject provided-text "'shout', which another language provides, takes integers so far; this is String" \
-    '@extern shout { let text: String }
-@main { shout(text: "hi");  return 0 }'
+reject provided-float "'sqrt', which another language provides, takes integers and text so far; this is Float<bits: 64>" \
+    '@extern sqrt { let x: Float;  return Float }
+@main { sqrt(x: 4.0);  return 0 }'
+# Text goes to C as the address of a copy ended by a zero byte, freed after
+# the call; text C gives is copied up to its zero byte, and none traps.
+HOME=/tmp/home run provided-text 42 "" "$(case_file provided-text '@extern strlen { let text: String;  return Int }
+@extern getenv { let name: String;  return String }
+@main {
+    strlen(text: "hello") != 5 -> return 1
+    let joined: "ab" + "cd"
+    strlen(text: joined) != 4 -> return 2
+    let home: getenv(name: "HOME")
+    home.count != 9 -> return 3
+    home.byte(at: 0) != 47 -> return 4
+    return 42
+}')"
+leaks --atExit -- "$work_root/provided-text" > "$work_root/leaks" 2>&1 || true
+grep -q ' 0 leaks for 0 total leaked bytes' "$work_root/leaks" || fail "text passed to C leaked: $(grep -i 'leak' "$work_root/leaks" | head -3)"
+run provided-text-none 134 "provided-text-none.range:2:9: 'getenv' gave no text" "$(case_file provided-text-none '@extern getenv { let name: String;  return String }
+@main { let value: getenv(name: "RANGE_NOT_SET_ANYWHERE");  return value.count }')"
 # Written with --object, the program is a relocatable object the linker
 # joins with C: the entry block is main, C's functions are found by name, and
 # every top-level function is a name C calls.
@@ -2394,6 +2411,20 @@ for mode in --as-written ""; do
     "$work_root/linked" || actual=$?
     [[ "$actual" == 42 ]] || fail "object $mode linked with C exited $actual, expected 42"
 done
+# Text across a linked object, both ways: C reads a zero-ended copy and
+# gives an address; a Range function C calls takes the value itself, an
+# address, a byte count and the block that owns the bytes.
+printf '%s\n' '@extern greet { let name: String;  return String }' 'length { let text: String;  return text.count }' \
+    '@main { let greeting: greet(name: "Range");  print(message: greeting);  return greeting.count }' > "$work_root/text.range"
+printf '%s\n' '#include <stdio.h>' 'struct Text { const char *bytes; long count; void *block; };' 'long length(struct Text text);' \
+    'const char *greet(const char *name) {' '    static char buffer[64];' '    struct Text given = {name, 5, 0};' \
+    '    snprintf(buffer, sizeof buffer, "hello %s, %ld", name, length(given));' '    return buffer;' '}' > "$work_root/text.c"
+"$compiler" --object -o "$work_root/text.o" "${core[@]}" "$work_root/text.range" > /dev/null 2> "$work_root/log" \
+    || fail "text object did not compile: $(grep -v 'warning\[' "$work_root/log")"
+clang "$work_root/text.o" "$work_root/text.c" -o "$work_root/texted" 2> "$work_root/link-log" || fail "text object did not link: $(cat "$work_root/link-log")"
+actual=0
+"$work_root/texted" > "$work_root/stdout" || actual=$?
+[[ "$actual" == 14 && "$(cat "$work_root/stdout")" == "hello Range, 5" ]] || fail "text across C exited $actual and wrote: $(cat "$work_root/stdout")"
 # Without an entry block the object is a library: C holds main.
 printf '%s\n' 'double { let n: Int;  return n * 2 }' > "$work_root/library.range"
 printf '%s\n' 'long double_(long n) __asm__("_double");' 'int main(void) { return (int)double_(21); }' > "$work_root/main.c"
@@ -2403,5 +2434,5 @@ clang "$work_root/library.o" "$work_root/main.c" -o "$work_root/hosted" 2> "$wor
 actual=0
 "$work_root/hosted" || actual=$?
 [[ "$actual" == 42 ]] || fail "library object called from C exited $actual, expected 42"
-programs=$((programs + 2))
+programs=$((programs + 3))
 echo "compiler native: programs=$programs rejections=$rejections case-tests=pass closures=pass collections=pass logic=pass subjects=pass signatures=pass traps=pass literal-law=pass aggregates=pass arrays=pass copy-on-write=pass lifetimes=pass output=pass floats=pass enums=pass choices=pass payloads=pass recursive-enums=pass optionals=pass loops=pass intervals=pass guards=pass branch-forms=pass enum-methods=pass equality=pass equatable=pass equality-on-demand=pass equality-syntax=pass operators=pass array-equality=pass extension-macros=pass member-defaults=pass expressions=pass generics=pass promotion=pass unused-bindings=pass strings=pass converted=pass" }
