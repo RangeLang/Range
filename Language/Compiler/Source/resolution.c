@@ -968,6 +968,25 @@ RangeNode *methodReceiver(SourceReport *report, RangeNode *function)
     return function->receiver;
 }
 
+/* What a file's `import Math` brings in: a function of Math, found by its
+ * own name when nothing declared in scope or at the top level has it. The
+ * file is the one the name is written in. */
+RangeNode *importedFunction(SourceReport *report, const char *path, const char *name)
+{
+    for (size_t u = 0; path && u < report->count; ++u) {
+        RangeNode *unit = report->units[u], *imports = unit->annotations;
+        if (!imports || !same(unit->path,path)) continue;
+        for (size_t i = 0; i < imports->itemCount; ++i)
+            for (size_t v = 0; v < report->count; ++v) for (size_t d = 0; d < report->units[v]->itemCount; ++d) {
+                RangeNode *space = report->units[v]->items[d];
+                if (space->kind != RangeNodeConstruct || !same(space->name,imports->items[i]->name)) continue;
+                for (size_t f = 0; f < space->itemCount; ++f)
+                    if (space->items[f]->kind == RangeNodeFunction && same(space->items[f]->name,name)) return space->items[f];
+            }
+    }
+    return NULL;
+}
+
 RangeNode *sourceLookup(SourceReport *report, SourceScope *scope,
                         const char *name, int kind)
 {
@@ -1070,6 +1089,7 @@ static RangeNode *sourceReference(SourceReport *report, SourceScope *scope,
         return nested;
     }
     RangeNode *declaration = sourceLookup(report,scope,name,kind);
+    if (!declaration && !kind) declaration = importedFunction(report,at->path,name);
     if (!declaration) {
         if (kind != 1 && rangeGraphType(report->arena,name))
             sourceDiagnostic(report,at,0,"undeclared","'%s' has a C graph shape but no Range declaration",name);
@@ -1148,11 +1168,31 @@ static void diagnoseUnusedBindings(SourceReport *report, RangeNode *arm)
 
 static void diagnoseDuplicate(SourceReport *, RangeNode *, RangeNode *, const char *);
 
+/* `import Math` names a top-level declaration that holds nothing, whose
+ * functions the file then calls by their own names. */
+static void diagnoseImport(SourceReport *report, RangeNode *imported)
+{
+    RangeNode *space = NULL;
+    for (size_t u = 0; u < report->count && !space; ++u)
+        for (size_t i = 0; i < report->units[u]->itemCount && !space; ++i) {
+            RangeNode *item = report->units[u]->items[i];
+            if (item->kind == RangeNodeConstruct && same(item->name,imported->name)) space = item;
+        }
+    if (!space) { sourceDiagnostic(report,imported,0,"undeclared","no declaration for '%s' to import",imported->name); return; }
+    for (size_t i = 0; i < space->itemCount; ++i)
+        if (rangeNodeDeclaresValue(space->items[i]->kind) || space->generics) {
+            sourceDiagnostic(report,imported,0,"type","'%s' holds values; only a declaration that holds nothing is imported",imported->name);
+            return;
+        }
+}
+
 void diagnoseSourceNode(SourceReport *report, SourceScope *scope, RangeNode *node, int metadata)
 {
     if (!node) return;
     switch (node->kind) {
     case RangeNodeUnit: case RangeNodeBlock: {
+        for (size_t i = 0; node->kind == RangeNodeUnit && node->annotations && i < node->annotations->itemCount; ++i)
+            diagnoseImport(report,node->annotations->items[i]);
         SourceScope block = {.owner=node,.parent=scope,.meta=scope && scope->meta};
         for (size_t i = 0; i < node->itemCount; ++i) {
             RangeNode *item = node->items[i];

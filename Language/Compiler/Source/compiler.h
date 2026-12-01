@@ -193,6 +193,7 @@ enum { OperatorShortCircuit, OperatorEquality, OperatorJoin, OperatorScalar };
 
 /* resolution.c */
 int same(const char *a, const char *b);
+RangeNode *importedFunction(SourceReport *report, const char *path, const char *name);
 _Noreturn void fail(Resolver *vm, RangeNode *at, const char *format, ...);
 RangeNode *grammarDeclaration(Resolver *vm, RangeNode *node);
 void resolveApplication(Resolver *vm, RangeNode *target, RangeNode *attribute);

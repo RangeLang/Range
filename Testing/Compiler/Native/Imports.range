@@ -1,0 +1,22 @@
+// `import Math` lets this file call Math's functions by their own names.
+// A declaration in scope or at the top level keeps its name: `larger` here
+// is this file's own, not Math's.
+import Math
+
+larger { let a: Int;  let b: Int;  return a + b }
+
+Box {
+    let size: Int
+    derived fitted: clamp(value: size, low: 0, high: 10)
+}
+
+@main {
+    clamp(value: 12, low: 0, high: 10) != 10 -> return 1
+    let n: clamp(value: -4, low: 0, high: 10)
+    n != 0 -> return 2
+    absolute(of: -2.5) != 2.5 -> return 3
+    Box(size: 40).fitted != 10 -> return 4
+    larger(a: 2, b: 3) != 5 -> return 5
+    Math.larger(a: 2, b: 3) != 3 -> return 6
+    return 42
+}

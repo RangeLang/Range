@@ -2425,6 +2425,19 @@ static RangeNode *parseMacro(RangeParser *parser, RangeNode *attributes)
  * applied to. Returns 0 when parsing stops. */
 static int parseDeclaration(RangeParser *parser, RangeNode *owner)
 {
+    if (owner->kind == RangeNodeUnit && parserAt(parser, "import")) {
+        /* `import Math`: the file calls Math's functions by their own names. */
+        RangeParser probe = *parser;
+        parserAdvance(&probe);
+        if (probe.current.kind == RangeTokenName && probe.current.line == parser->current.line) {
+            RangeNode *imported = parserNode(parser, RangeNodeName);
+            parserAdvance(parser);
+            imported->name = parserExpectName(parser);
+            if (!owner->annotations) owner->annotations = parserNode(parser, RangeNodeBlock);
+            rangeNodeAppend(parser->arena, owner->annotations, imported);
+            return !parser->failed;
+        }
+    }
     RangeNode *attributes = parseAttributes(parser);
     if (!parserAt(parser, "{") && declares(parser, 2)) {
         rangeNodeAppend(parser->arena, owner, constructRuns(parser, attributes)
