@@ -1,0 +1,27 @@
+// A text made on the right of & or | that the left side skips: its
+// temporaries end on the right operand's own path, never where the two join.
+word {
+    let at: Int
+    return "in\(at)"
+}
+
+check {
+    let at: Int
+    at > 100 & word(at: at) = "in" -> return
+}
+
+either {
+    let at: Int
+    return at < 100 | word(at: at) = "in500"
+}
+
+@main {
+    check(at: 5)
+    check(at: 500)
+    state n: argumentCount()
+    n > 1 & word(at: n) = "x" -> return 1
+    !either(at: 5) | !either(at: 500) | either(at: 600) -> return 2
+    let joined: n > 1 & word(at: n) = "x" | n = 1 & word(at: n) = "in1"
+    !joined -> return 3
+    return 42
+}

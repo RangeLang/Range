@@ -1,0 +1,47 @@
+// Loops whose shape proves a check cannot fail, and look-alikes that do not:
+// the program's results are the same either way, and an index that starts
+// below zero still stops at the first read outside the bytes.
+count {
+    let text: String
+    state k: 0
+    state n: 0
+    while k < text.count {
+        text.byte(at: k) = 97 -> { n: n + 1 }
+        k: k + 1
+    }
+    return n
+}
+
+// The bytes change in the loop: the read is checked.
+shrinking {
+    state text: "abcdef"
+    state k: 0
+    state n: 0
+    while k < text.count {
+        text.byte(at: k) = 97 -> { text: "ab" }
+        n: n + 1
+        k: k + 1
+    }
+    return n
+}
+
+// The index changes twice in the loop: neither step is proved.
+skipping {
+    let text: String
+    state k: 0
+    state n: 0
+    while k < text.count {
+        text.byte(at: k) = 98 -> { k: k + 1 }
+        n: n + 1
+        k: k + 1
+    }
+    return n
+}
+
+@main {
+    count(text: "banana") != 3 -> return 1
+    count(text: "") != 0 -> return 2
+    shrinking() != 2 -> return 3
+    skipping(text: "abba") != 3 -> return 4
+    return 42
+}
