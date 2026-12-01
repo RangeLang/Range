@@ -99,20 +99,19 @@ which became the line for what is left.
 
 What `switch` checked that branches do not, and other gaps:
 
-- Exhaustiveness is gone. A switch without `default` had to cover every
-  case of an enum, or every combination of several subjects' cases:
-  "switch must be exhaustive: 'd = .west' is not handled". Branches have no
-  such check, and a block given as a value always ends in a line for what
-  is left, so a case added to an enum is taken by that line, or, in
-  statements, by nothing. 20 tests of it were removed.
+- Exhaustiveness is back for a construct that returns a value (George,
+  2026-11-30): such a construct returns on every path, and branches in a
+  row that each leave cover every value when their case tests name every
+  case of what they test, or every combination of several subjects':
+  "'describe' returns String, and returns nothing for '.yellow'". A
+  construct written with a branch per case needs no last line, and a case
+  added to the enum is reported there. Still unchecked: a block given as a
+  value always ends in a line for what is left, which takes a new case;
+  branches whose actions carry on, `light = .red -> stop()`, skip a new
+  case silently; a construct that ends in a line for what is left takes it
+  too. 20 tests of the old check were removed, 6 written for this one.
 - In statements, an unreachable branch is not reported: `d = .north ->
   return 1;  d = .north -> return 2` is accepted.
-- A construct whose every case binds has no last line, since a line with no
-  condition binds nothing: `tree = .leaf(let v) -> return v;  tree =
-  .node(let l, let r) -> return sum(tree: l) + sum(tree: r)`. Its end is
-  reachable as far as the compiler knows, so it is not refused and natively
-  returns 0 there (the gap below). NestedEnums, RecursiveEnums, EnumMethods
-  and the known-blocks test are written so.
 - Of several actions, only the first whose condition holds running and the
   body carrying on after it has no form, as decided on 2026-11-28; it is
   written as a value chosen once, an early leave, or conditions that
@@ -225,10 +224,11 @@ Open:
 - A function's body as a value block, so its last line is its result. Since
   2026-11-29 a last line `-> value` or `-> total()` is; a bare last value
   still warns as unused.
-- A function with a result that can reach its end returns 0 natively and
-  fails at macro time. Refuse it, which is the same "yields on every path"
-  check as value blocks. A construct whose every case binds has no other
-  form (above).
+- A construct with a result that can reach its end is refused since
+  2026-11-30: "'sign' returns Int, and its end can be reached without
+  returning". Only case tests count as covering: `n > 0 -> 1;  n <= 0 -> 2`
+  is refused, and so is a `for` whose body always returns. A construct
+  without a result, and `@main`, may still reach their end.
 - Statement blocks have no coverage check, so a branch per enum case
   silently skips a case added later.
 - A line starting with `-`, `(` or `.` continues the expression on the line

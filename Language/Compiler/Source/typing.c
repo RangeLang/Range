@@ -2586,7 +2586,7 @@ static RangeNode *typeGenericCall(Typer *typer, SourceScope *scope, RangeNode *c
  * holding one, is only called or passed on to a function-typed parameter. */
 
 static void typeBlock(Typer *, SourceScope *, RangeNode *, RangeNode *, RangeNode *);
-static int exits(RangeNode *, RangeNode *, int);
+static int exits(Typer *, RangeNode *, RangeNode *, int);
 
 /* The expression a closure body is: its one expression statement. */
 static RangeNode *closureValue(RangeNode *closure)
@@ -2658,7 +2658,7 @@ static RangeNode *typeClosure(Typer *typer, SourceScope *scope, RangeNode *closu
         typeBlock(typer,&own,closure->a,context,result);
         if (!result) result = typer->inferred;
         if (!result) typeError(typer,closure,"the result of this closure is not known: return a value, or make its body one expression");
-        else if (!unit && !exits(typer->key,closure->a,0))
+        else if (!unit && !exits(typer,typer->key,closure->a,0))
             typeError(typer,closure,"this closure returns %s: return a value on every path, or make its body one expression",
                       (describeType(t,sizeof(t),result),t));
     }
@@ -3760,20 +3760,28 @@ static int diverges(RangeNode *key, RangeNode *call)
  * continues on every path, or calls a function that never returns. `break`
  * and `continue` leave the innermost loop; a branch is never their target. A
  * loop nested here ends its own breaks, so they do not leave `node`. */
-static int exits(RangeNode *key, RangeNode *node, int breaking)
+static int coveredRun(Typer *, RangeNode *, size_t, int, char *, size_t);
+static int leavingBranch(Typer *, RangeNode *, RangeNode *, int);
+
+static int exits(Typer *typer, RangeNode *key, RangeNode *node, int breaking)
 {
     if (!node) return 0;
     switch (node->kind) {
     case RangeNodeReturn: return 1;
     case RangeNodeBreak: case RangeNodeContinue: return breaking;
     case RangeNodeBlock:
-        for (size_t i = 0; i < node->itemCount; ++i) if (exits(key,node->items[i],breaking)) return 1;
+        for (size_t i = 0; i < node->itemCount; ++i) {
+            if (exits(typer,key,node->items[i],breaking)) return 1;
+            // Branches in a row that each leave, and whose case tests cover every case, leave together.
+            if (key == typer->key && leavingBranch(typer,key,node->items[i],breaking)
+                && (!i || !leavingBranch(typer,key,node->items[i - 1],breaking)) && coveredRun(typer,node,i,breaking,NULL,0)) return 1;
+        }
         return 0;
     case RangeNodeSwitch:
         if (!node->itemCount) return 0;
         for (size_t i = 0; i < node->itemCount; ++i) {
             RangeNode *entry = node->items[i];
-            if (!exits(key,entry->a ? entry->a : entry->b,breaking)) return 0;
+            if (!exits(typer,key,entry->a ? entry->a : entry->b,breaking)) return 0;
         }
         return 1;
     case RangeNodeExpressionStatement: return diverges(key,node->a);
@@ -4171,6 +4179,110 @@ static int useful(Typer *typer, RangeNode ***rows, size_t count, RangeNode **q, 
     return useful(typer,rest,n,q + 1,types + 1,width - 1);
 }
 
+/* `light = .red -> return "stop"`: a branch written as a statement whose
+ * action leaves whenever its condition holds. */
+static int leavingBranch(Typer *typer, RangeNode *key, RangeNode *node, int breaking)
+{
+    return node && node->kind == RangeNodeSwitch && !(node->flags & RangeFlagValue) && node->itemCount == 2
+        && (node->items[1]->flags & RangeFlagImplicit) && node->items[0]->itemCount
+        && exits(typer,key,node->items[0]->b,breaking);
+}
+
+/* A subject as it is written: `light`, `box.light`. */
+static size_t pathText(const RangeNode *path, char *text, size_t size)
+{
+    size_t used = path && path->kind == RangeNodeMemberAccess ? pathText(path->a,text,size) : 0;
+    if (used && used + 1 < size) text[used++] = '.';
+    if (used < size) used += (size_t)snprintf(text + used,size - used,"%s",path && path->name ? path->name : "_");
+    return used < size ? used : size - 1;
+}
+
+/* The combinations of the subjects' cases that no row covers, written into
+ * missing as '.yellow', or with several subjects as 'a = .on & b = .off'. */
+static void patternMissing(Typer *typer, RangeNode ***rows, size_t count, RangeNode **types, RangeNode **subjects, size_t width,
+                           char *missing, size_t size)
+{
+    RangeArena *arena = typer->report->arena;
+    size_t *index = rangeArenaAllocate(arena,width * sizeof(*index)), found = 0, length = 0;
+    RangeNode **q = rangeArenaAllocate(arena,width * sizeof(*q));
+    for (size_t k = 0; k < width; ++k) index[k] = 0;
+    *missing = '\0';
+    for (size_t tried = 0; tried < 4096; ++tried) {
+        int valid = 1;
+        for (size_t k = 0; k < width; ++k) {
+            RangeNode *cases = isEnum(types[k]) ? types[k]->resolvedDeclaration : NULL;
+            q[k] = NULL;
+            if (!cases) continue;
+            size_t seen = 0;
+            for (size_t i = 0; i < cases->itemCount && !q[k]; ++i)
+                if (cases->items[i]->kind == RangeNodeEnumCase && seen++ == index[k]) {
+                    q[k] = rangeNodeCreate(arena,RangeNodePattern,cases->path,cases->line,cases->column);
+                    q[k]->integer = RangePatternCase;
+                    q[k]->name = cases->items[i]->name;
+                    q[k]->resolvedDeclaration = cases->items[i];
+                }
+            if (!q[k]) valid = 0;
+        }
+        if (valid && useful(typer,rows,count,q,types,width)) {
+            char text[256]; size_t used = 0;
+            for (size_t k = 0, written = 0; k < width; ++k) {
+                if (!q[k]) continue;
+                if (written++) used += (size_t)snprintf(text + used,sizeof(text) > used ? sizeof(text) - used : 0," & ");
+                if (width > 1 && used < sizeof(text)) {
+                    used += pathText(subjects[k],text + used,sizeof(text) - used);
+                    used += (size_t)snprintf(text + used,sizeof(text) > used ? sizeof(text) - used : 0," = ");
+                }
+                used += (size_t)snprintf(text + used,sizeof(text) > used ? sizeof(text) - used : 0,".%s",q[k]->name);
+            }
+            if (used && length + strlen(text) + 8 < size)
+                length += (size_t)snprintf(missing + length,size - length,"%s'%s'",found ? ", " : "",text);
+            ++found;
+        }
+        // The next combination: the last subject's case advances first.
+        size_t k = width;
+        for (;;) {
+            if (k == 0) return;
+            --k;
+            RangeNode *cases = isEnum(types[k]) ? types[k]->resolvedDeclaration : NULL;
+            size_t total = 0;
+            for (size_t i = 0; cases && i < cases->itemCount; ++i) total += cases->items[i]->kind == RangeNodeEnumCase;
+            if (index[k] + 1 < total) { ++index[k]; break; }
+            index[k] = 0;
+        }
+    }
+}
+
+/* Whether the branches of `block` from `start` on that each leave cover
+ * every value between them, so that nothing passes the last: their case
+ * tests name every case of each subject they test. A condition that needs
+ * anything else covers nothing. With `missing`, the combinations left over
+ * are written there. */
+static int coveredRun(Typer *typer, RangeNode *block, size_t start, int breaking, char *missing, size_t size)
+{
+    RangeArena *arena = typer->report->arena;
+    size_t end = start;
+    while (end < block->itemCount && leavingBranch(typer,typer->key,block->items[end],breaking)) ++end;
+    if (missing) *missing = '\0';
+    if (end == start) return 0;
+    RangeNode *run = rangeArenaAllocate(arena,sizeof(*run));
+    memset(run,0,sizeof(*run));
+    run->kind = RangeNodeSwitch;
+    run->itemCount = end - start;
+    run->items = rangeArenaAllocate(arena,run->itemCount * sizeof(*run->items));
+    for (size_t i = start; i < end; ++i) run->items[i - start] = block->items[i]->items[0];
+    ConditionShape shape;
+    conditionShape(arena,typer->key,run,&shape);
+    size_t width = shape.width, count = 0;
+    if (!width) return 0;
+    RangeNode **types = rangeArenaAllocate(arena,width * sizeof(*types)), **wild = rangeArenaAllocate(arena,width * sizeof(*wild));
+    RangeNode ***rows = rangeArenaAllocate(arena,(shape.count ? shape.count : 1) * sizeof(*rows));
+    for (size_t k = 0; k < width; ++k) { types[k] = found(typer->key,shape.subjects[k])->type; wild[k] = NULL; }
+    for (size_t i = 0; i < shape.count; ++i) if (!shape.guarded[i]) rows[count++] = shape.rows[i];
+    if (!useful(typer,rows,count,wild,types,width)) return 1;
+    if (missing) patternMissing(typer,rows,count,types,shape.subjects,width,missing,size);
+    return 0;
+}
+
 static void typePattern(Typer *typer, SourceScope *scope, RangeNode *pattern, RangeNode *type, RangeNode *context)
 {
     if (!pattern) return;
@@ -4331,7 +4443,7 @@ static RangeNode *typeSwitch(Typer *typer, SourceScope *scope, RangeNode *node, 
         }
         typeBlock(typer,&body,entry->b,context,output);
         typer->narrowedCount = narrowed;
-        if (value && !exits(typer->key,entry->b,typer->loops > 0))
+        if (value && !exits(typer,typer->key,entry->b,typer->loops > 0))
             typeError(typer,entry->b,"a branch of a block given as a value yields a value or diverges; this block ends without return, break, continue, or a call that never returns");
     }
     if (value && !type && typer->report->errors == errors)
@@ -4390,7 +4502,7 @@ static void typeBlock(Typer *typer, SourceScope *parent, RangeNode *block, Range
         // A branch is a switch node of its arm and a default the parser wrote.
         if (!node || node->kind != RangeNodeSwitch || node->a || (node->flags & RangeFlagValue) || node->itemCount != 2) continue;
         RangeNode *entry = node->items[0];
-        if (entry->itemCount && exits(typer->key,entry->b,typer->loops > 0)) narrowWhen(typer,entry->items[0]->b,0);
+        if (entry->itemCount && exits(typer,typer->key,entry->b,typer->loops > 0)) narrowWhen(typer,entry->items[0]->b,0);
     }
     typer->narrowedCount = mark;
 }
@@ -4400,14 +4512,14 @@ static int checkOnce(Typer *, RangeNode *);
 
 /* The type without values that every path of a body ends in, as a call of
  * diagnostic ends in Never; NULL when some path reaches the end. */
-static RangeNode *divergence(RangeNode *key, RangeNode *node)
+static RangeNode *divergence(Typer *typer, RangeNode *key, RangeNode *node)
 {
-    if (!node || !exits(key,node,0)) return NULL;
+    if (!node || !exits(typer,key,node,0)) return NULL;
     switch (node->kind) {
     case RangeNodeBlock:
-        for (size_t i = 0; i < node->itemCount; ++i) if (exits(key,node->items[i],0)) return divergence(key,node->items[i]);
+        for (size_t i = 0; i < node->itemCount; ++i) if (exits(typer,key,node->items[i],0)) return divergence(typer,key,node->items[i]);
         return NULL;
-    case RangeNodeSwitch: return divergence(key,node->items[0]->a ? node->items[0]->a : node->items[0]->b);
+    case RangeNodeSwitch: return divergence(typer,key,node->items[0]->a ? node->items[0]->a : node->items[0]->b);
     case RangeNodeExpressionStatement: return found(key,node->a)->type;
     case RangeNodeCall: return found(key,node)->type;
     default: return NULL;
@@ -4508,7 +4620,7 @@ static int decideResult(Typer *typer, RangeNode *function, RangeNode *body, size
                   function->name,function->name);
         return 0;
     }
-    *result = type ? type : typer->returnCount == base ? divergence(typer->key,body) : NULL;
+    *result = type ? type : typer->returnCount == base ? divergence(typer,typer->key,body) : NULL;
     *giver = from;
     return 1;
 }
@@ -4618,6 +4730,7 @@ static void typeFunction(Typer *typer, SourceScope *parent, RangeNode *function,
     RangeNode *output = function->b
         ? resolveTypeReference(typer,&scope,function->b->name,function->b->generics,function->b->flags,context,function->b) : NULL;
     int gives = function->b || body;
+    RangeNode *whole = body;
     if (body && !function->b) {
         size_t base = typer->returnCount;
         int pending = typer->pending;
@@ -4643,6 +4756,17 @@ static void typeFunction(Typer *typer, SourceScope *parent, RangeNode *function,
     finding(typer,function)->type = output;
     typer->output = output;
     if (body) typeBlock(typer,&scope,body,context,output);
+    // A construct that returns a value returns one on every path.
+    if (whole && output && !unitType(typer,output) && !uninhabited(output) && !deferredType(typer,output)
+        && !(found(typer->key,function)->found & RangeFlagInvalid) && !exits(typer,typer->key,whole,0)) {
+        char name[160], missing[512] = "";
+        describeType(name,sizeof(name),output);
+        size_t start = whole->itemCount;
+        while (start && leavingBranch(typer,typer->key,whole->items[start - 1],0)) --start;
+        if (start < whole->itemCount) (void)coveredRun(typer,whole,start,0,missing,sizeof(missing));
+        if (*missing) typeError(typer,function,"'%s' returns %s, and returns nothing for %s",function->name,name,missing);
+        else typeError(typer,function,"'%s' returns %s, and its end can be reached without returning",function->name,name);
+    }
     // `a = b` is a condition, so a type's own `=` gives the condition type.
     if (function->typeName && same(function->name,"=") && typer->booleanType && output != typer->booleanType && !deferredType(typer,output)
         && gives && !(found(typer->key,function)->found & RangeFlagInvalid)) {

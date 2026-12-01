@@ -2107,6 +2107,53 @@ done
 for action in shout bump positive add append; do
     ! grep -Fq "nothing uses what '$action' gives" "$work_root/log" || fail "an action was warned of: $action"
 done
+# A construct that returns a value returns one on every path. Branches in a
+# row that each leave cover every value when their case tests name every case
+# of what they test, so such a construct needs no last line; a case left out
+# is named, and a new case of the enum is reported wherever it is missing.
+run covered-cases 7 "" "$(case_file covered-cases 'enum Light { case red, yellow, green }
+enum Shape { case circle: { let r: Int }, square: { let side: Int }, dot }
+construct describe { let light: Light
+    light = .red -> "stop"
+    light = .green -> "go"
+    light = .yellow -> "wait" }
+construct orElse { let value: Int?;  let other: Int
+    value = .present(let v) -> v
+    value = .absent -> other }
+construct area { let s: Shape
+    s = .circle(let r) -> r * r * 3
+    s = .square(let side) -> side * side
+    s = .dot -> 0 }
+construct pair { let a: Light;  let b: Bool
+    a = .red & b = .true -> 1
+    a = .red & b = .false -> 2
+    a = .yellow | a = .green -> 3 }
+@main {
+    describe(light: Light.yellow) != "wait" -> return 1
+    orElse(value: Int?.absent, other: 4) != 4 | orElse(value: 9, other: 4) != 9 -> return 2
+    area(s: Shape.square(side: 3)) != 9 | area(s: Shape.dot) != 0 -> return 3
+    pair(a: Light.red, b: false) != 2 | pair(a: Light.green, b: true) != 3 -> return 4
+    return 7
+}')"
+reject case-missing "case-missing.range:2:1: error[type]: 'describe' returns String, and returns nothing for '.yellow'" \
+    'enum Light { case red, yellow, green }
+construct describe { let light: Light;  light = .red -> "stop";  light = .green -> "go" }
+@main { print(message: describe(light: Light.red)) }'
+reject case-missing-pair "'pair' returns Int<bits: 64, signed: true>, and returns nothing for 'a = .yellow & b = .false', 'a = .yellow & b = .true'" \
+    'enum Light { case red, yellow, green }
+construct pair { let a: Light;  let b: Bool;  a = .red & b = .true -> 1;  a = .red & b = .false -> 2;  a = .green -> 3 }
+@main { return pair(a: Light.red, b: true) }'
+# A condition that needs anything besides a case covers nothing.
+reject case-guarded "'guarded' returns Int<bits: 64, signed: true>, and returns nothing for '.yellow'" \
+    'enum Light { case red, yellow, green }
+construct guarded { let a: Light;  let n: Int;  a = .red -> 1;  a = .yellow & n > 0 -> 2;  a = .green -> 3 }
+@main { return guarded(a: Light.red, n: 1) }'
+reject end-reached "'sign' returns Int<bits: 64, signed: true>, and its end can be reached without returning" \
+    'construct sign { let n: Int;  n > 0 -> 1;  n <= 0 -> 2 }
+@main { return sign(n: 1) }'
+reject end-reached-loop "'first' returns Int<bits: 64, signed: true>, and its end can be reached without returning" \
+    'construct first { let xs: Array<Int>;  for x in xs { return x } }
+@main { state xs: Array<Int>();  xs.append(value: 1);  return first(xs: xs) }'
 # A block given as a value: what it refuses.
 reject value-block-open "a block given as a value yields on every path; its last line has no condition" \
     '@main { let n: 3;  let x: { n > 0 -> 1 };  return x }'
