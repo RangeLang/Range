@@ -301,8 +301,10 @@ done
 run generic-methods 42 "" Testing/Compiler/Native/GenericMethods.range
 run generic-bodies 42 "" Testing/Compiler/Native/GenericBodies.range
 run constraints 42 "" Testing/Compiler/Native/Constraints.range
-run spaces 42 "" Testing/Compiler/Native/Spaces.range
-run imports 42 "" Testing/Compiler/Native/Imports.range
+run spaces 42 "" Language/Core Language/Gpu Testing/Compiler/Native/Spaces.range
+run imports 42 "" Language/Core Language/Gpu Testing/Compiler/Native/Imports.range
+# Core's colors, and integers written in hexadecimal.
+run colors 42 "" Language/Core Language/Gpu Testing/Compiler/Native/Colors.range
 # A macro ordinary types apply is a type: a @fruit value holds any of them,
 # shows the macro's face, and `=` with a type tests and narrows it.
 run macro-values 42 "" Testing/Compiler/Native/MacroValues.range
@@ -2487,7 +2489,8 @@ reject provided-collection-text "'keep', which another language provides, takes 
 # Metal Shading Language, and metalSource() gives the text. It holds the
 # stage entries and what they reach, each before its first use; the
 # constructs they use are Metal structs with the same members in order.
-run gpu-source 0 "" Language/Gpu "$(case_file gpu-source 'Corner {
+run gpu-source 0 "" Language/Gpu Language/Core "$(case_file gpu-source 'import Math
+Corner {
     @position let place: Vector4
     @flat let tint: Vector4
 }
@@ -2531,8 +2534,9 @@ printf '%s\n' '#include <metal_stdlib>' 'using namespace metal;' \
     '    return dim(corner.tint, ((corner.place.x < 0.5) && (!(corner.place.y > 0.5))) ? 0.5 : saturate(corner.place.z));' \
     '}' '' | cmp -s - "$work_root/stdout" || fail "gpu source written: $(cat "$work_root/stdout")"
 # The same types and math run on the CPU: Range bodies, and libSystem's sinf,
-# cosf and sqrtf behind sine, cosine and squareRoot.
-run gpu-on-cpu 42 "" Language/Gpu "$(case_file gpu-on-cpu '@main {
+# cosf and sqrtf behind Math's sine, cosine and squareRoot.
+run gpu-on-cpu 42 "" Language/Gpu Language/Core "$(case_file gpu-on-cpu 'import Math
+@main {
     let a: Vector2(x: 3.0, y: -4.0)
     let b: (a + a * a - Vector2(x: 1.0, y: 1.0)).scaled(by: 0.5) / Vector2(x: 2.0, y: 4.0)
     let c: Vector4(x: 1.0, y: -2.0, z: 3.0, w: -4.0)
@@ -2543,35 +2547,81 @@ run gpu-on-cpu 42 "" Language/Gpu "$(case_file gpu-on-cpu '@main {
 }')"
 printf '%s\n' "5.0 3.0 1.375 2.75 1.375 -3.0" "-2.0 3.0 -4.0 1.0 0.0" "0.0 1.0 1.5 0.5" \
     | cmp -s - "$work_root/stdout" || fail "gpu math on the cpu printed: $(cat "$work_root/stdout")"
+# A buffer may hold constructs of constructs of 32-bit scalars, such as a
+# spot holding a Color: Range and Metal both lay them out 4 bytes apart.
+run gpu-nested 0 "" Language/Gpu Language/Core "$(case_file gpu-nested 'Spot {
+    let x: Float<bits: 32>
+    let color: Color
+}
+@vertex
+shade {
+    @vertexIndex let corner: Int<bits: 32, signed: false>
+    @buffer(index: 0) let spots: Array<Spot>
+    let spot: spots.read(at: Int(corner))
+    return Vector4(x: spot.color.red, y: spot.color.green, z: spot.color.blue, w: spot.color.alpha * spot.x)
+}
+@main {
+    print(message: metalSource())
+    return 0
+}')"
+for line in 'struct Color { float red; float green; float blue; float alpha; };' 'struct Spot { float x; Color color; };'; do
+    grep -Fq "$line" "$work_root/stdout" || fail "gpu nested source written: $(cat "$work_root/stdout")"
+done
+# A space's functions take no receiver in Metal: Math's by their Metal
+# names, called through Math's name or by their own after `import Math`,
+# and a space's own @gpu function by the space's name and its own.
+run gpu-space 0 "" Language/Gpu Language/Core "$(case_file gpu-space 'import Math
+Shading {
+    @gpu
+    soften { let value: Float<bits: 32>;  return Math.clamp(value: value * 0.5, low: 0.0, high: larger(a: value, b: 0.25)) }
+}
+@vertex
+tone {
+    @vertexIndex let corner: Int<bits: 32, signed: false>
+    let level: Shading.soften(value: Math.squareRoot(of: Float<bits: 32>(corner)))
+    return Vector4(x: level, y: level, z: level, w: 1.0)
+}
+@main {
+    print(message: metalSource())
+    return 0
+}')"
+printf '%s\n' '#include <metal_stdlib>' 'using namespace metal;' \
+    'float Shading_soften(float value) {' \
+    '    return clamp(value * 0.5, 0.0, max(value, 0.25));' \
+    '}' \
+    'vertex float4 tone(uint corner [[vertex_id]]) {' \
+    '    float level = Shading_soften(sqrt(float(corner)));' \
+    '    return float4(level, level, level, 1.0);' \
+    '}' '' | cmp -s - "$work_root/stdout" || fail "gpu space source written: $(cat "$work_root/stdout")"
 # What GPU code may not do is reported where it is written.
 reject gpu-effect "'print' has an effect, and GPU code has none" \
     '@gpu
 tell { let value: Float<bits: 32>;  print(message: "on the GPU");  return value }
-@main { return 0 }' Language/Gpu
+@main { return 0 }' Language/Gpu Language/Core
 reject gpu-recursion "GPU code does not recurse; 'down' calls itself through this call" \
     '@gpu
 down { let value: Float<bits: 32>;  value > 1.0 -> return down(value: value * 0.5);  return value }
-@main { return 0 }' Language/Gpu
+@main { return 0 }' Language/Gpu Language/Core
 reject gpu-loop "GPU code has no loops yet" \
     '@gpu
 sum { let value: Float<bits: 32>;  state total: value;  while total < 10.0 { total: total + value };  return total }
-@main { return 0 }' Language/Gpu
+@main { return 0 }' Language/Gpu Language/Core
 reject gpu-unmarked "'twice' is not GPU code: GPU code calls functions that apply @gpu, and Metal's, which apply @metal" \
     'twice { let value: Float<bits: 32>;  return value * 2.0 }
 @gpu
 four { let value: Float<bits: 32>;  return twice(value: twice(value: value)) }
-@main { return 0 }' Language/Gpu
+@main { return 0 }' Language/Gpu Language/Core
 reject gpu-wide "GPU code holds 32-bit floats and integers; this is Float" \
     '@gpu
 wide { let value: Float;  return value }
-@main { return 0 }' Language/Gpu
-reject gpu-buffer-layout "a buffer's constructs hold 32-bit numbers only, which Range and Metal lay out alike; 'offset' of Spot is not one" \
+@main { return 0 }' Language/Gpu Language/Core
+reject gpu-buffer-layout "a buffer's constructs hold 32-bit numbers, or constructs of them, which Range and Metal lay out alike; 'offset' of Spot is not one" \
     'Spot { let size: Float<bits: 32>;  let offset: Vector2 }
 @vertex
 place { @buffer(index: 0) let spots: Array<Spot>;  return Vector4(x: 0.0, y: 0.0, z: 0.0, w: 1.0) }
-@main { return 0 }' Language/Gpu
+@main { return 0 }' Language/Gpu Language/Core
 reject gpu-only "'pixelChange' has a value only in GPU code" \
-    '@main { let rate: pixelChange(of: 1.0);  return 0 }' Language/Gpu
+    '@main { let rate: pixelChange(of: 1.0);  return 0 }' Language/Gpu Language/Core
 # What the program was started with: argumentCount and argument(at:) read it
 # from the system, and arguments, written in Range, gives every word in
 # order. A position outside them stops the program.

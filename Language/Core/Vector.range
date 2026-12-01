@@ -2,6 +2,8 @@
 // GPU it is Metal's float2, so its members and operators are float2's.
 // Operators act member by member, on the CPU as on the GPU.
 
+import Math
+
 @metal(name: "float2")
 Vector2 {
     let x: Float<bits: 32>

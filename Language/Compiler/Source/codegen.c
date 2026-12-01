@@ -2123,6 +2123,23 @@ static int nativeCShape(RangeNode *type, NativeCShape *shape)
     return 1;
 }
 
+/* A construct C reads in place: its stored members are `let`s holding
+ * scalars, or constructs like it in turn, such as a Quad holding a Color,
+ * laid out inside it with no storage of their own. */
+static int nativePlainConstruct(RangeNode *element)
+{
+    if (!element || element->kind != RangeNodeSpecialization || bytesType(element) || element->variantTag
+        || !element->memberOffsets || nativeSharesSlots(element)) return 0;
+    RangeNode *inner = element->resolvedDeclaration;
+    for (size_t i = 0; i < inner->itemCount; ++i) {
+        if (element->memberOffsets[i] == SIZE_MAX) continue;
+        RangeNode *member = element->memberTypes[i];
+        if (inner->items[i]->kind != RangeNodeLet || !member) return 0;
+        if (!member->scalarBits && !nativePlainConstruct(member)) return 0;
+    }
+    return 1;
+}
+
 /* A collection C reads in place: a construct whose one @many member holds
  * plain elements, scalars or constructs of scalars with no storage of their
  * own, so its slots are laid out as a C array of them. C gets the address
@@ -2141,14 +2158,7 @@ static int nativePlainSlots(Native *native, RangeNode *type, size_t *offset)
     if (found != 1 || type->memberOffsets[index] == SIZE_MAX) return 0;
     RangeNode *element = manyElement(native->typer,type,member);
     if (!element || element->kind != RangeNodeSpecialization || !layoutOf(native->typer,element,member)) return 0;
-    if (!element->scalarBits) {
-        if (bytesType(element) || element->variantTag || !element->memberOffsets || nativeSharesSlots(element)) return 0;
-        RangeNode *inner = element->resolvedDeclaration;
-        for (size_t i = 0; i < inner->itemCount; ++i) {
-            if (element->memberOffsets[i] == SIZE_MAX) continue;
-            if (inner->items[i]->kind != RangeNodeLet || !element->memberTypes[i] || !element->memberTypes[i]->scalarBits) return 0;
-        }
-    }
+    if (!element->scalarBits && !nativePlainConstruct(element)) return 0;
     *offset = type->memberOffsets[index];
     return 1;
 }

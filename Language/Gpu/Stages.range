@@ -73,3 +73,10 @@ macro metal(name: String): Construct
 // when the program is compiled.
 @builtin
 metalSource { return String }
+
+// How much `of` changes from one pixel to the next on screen: the sum of
+// its changes across and down. Only the fragment stage knows its
+// neighbors, so this has a value only there; the CPU has none.
+@metal(name: "fwidth")
+@builtin
+pixelChange { let of: Float<bits: 32>;  return Float<bits: 32> }

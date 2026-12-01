@@ -732,7 +732,8 @@ static RangeNode *parsePrimary(RangeParser *parser)
         buffer[width] = '\0';
         node->name = rangeArenaIntern(parser->arena, token.text, token.length);
         errno = 0;
-        node->integer = strtoll(buffer, NULL, 10);
+        int hexadecimal = width > 2 && buffer[0] == '0' && buffer[1] == 'x';
+        node->integer = strtoll(hexadecimal ? buffer + 2 : buffer, NULL, hexadecimal ? 16 : 10);
         if (errno == ERANGE || token.length >= sizeof(buffer)) {
             parserFail(parser, &token, "numeric literal exceeds the C parser's signed 64-bit storage; Range literal materialization is not implemented");
         }

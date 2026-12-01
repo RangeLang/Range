@@ -3,11 +3,13 @@
 // of it by its distance to the edge, so corners stay smooth at any size.
 // Quads are drawn in order, each over the ones before it.
 
+import Math
+
 // A rectangle in points, from the window's top left: each corner rounded by
 // its own radius, turned by `angle` radians about its center (positive turns
 // clockwise on screen), and filled with one color. Its members are 32-bit
-// floats in the order the shader reads them: an Array<Quad> is handed to
-// Metal as it lies in memory.
+// floats in the order the shader reads them, the color's four last: an
+// Array<Quad> is handed to Metal as it lies in memory.
 Quad {
     let x: Float<bits: 32>
     let y: Float<bits: 32>
@@ -18,10 +20,7 @@ Quad {
     let bottomRight: Float<bits: 32>
     let bottomLeft: Float<bits: 32>
     let angle: Float<bits: 32>
-    let red: Float<bits: 32>
-    let green: Float<bits: 32>
-    let blue: Float<bits: 32>
-    let alpha: Float<bits: 32>
+    let color: Color
 }
 
 // The bytes one Quad takes: thirteen 4-byte floats.
@@ -66,7 +65,7 @@ quadVertex {
         local: local,
         halfSize: size.scaled(by: 0.5),
         radii: radii.smaller(than: Vector4(x: most, y: most, z: most, w: most)),
-        color: Vector4(x: quad.red, y: quad.green, z: quad.blue, w: quad.alpha))
+        color: Vector4(x: quad.color.red, y: quad.color.green, z: quad.color.blue, w: quad.color.alpha))
 }
 
 // Colors one pixel of a quad: its distance outside the rounded rectangle,

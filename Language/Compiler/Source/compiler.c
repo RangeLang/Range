@@ -218,14 +218,14 @@ int main(int argc, char **argv)
  * 0 when the program was written. */
 int compile(const char *source, const char *output)
 {
-    static const char *const parts[] = {"Functions","Gpu","Grammar","Macros","Types"};
-    char folders[5][4096];
-    char *argv[10] = {"range","--quiet","-o",(char *)output};
-    for (int i = 0; i < 5; ++i) {
+    static const char *const parts[] = {"Core","Functions","Gpu","Grammar","Macros","Types"};
+    char folders[6][4096];
+    char *argv[11] = {"range","--quiet","-o",(char *)output};
+    for (int i = 0; i < 6; ++i) {
         snprintf(folders[i],sizeof(folders[i]),"%s/%s",RANGE_LANGUAGE_DIR,parts[i]);
         argv[4 + i] = folders[i];
     }
-    argv[9] = (char *)source;
-    return compiler(10,argv);
+    argv[10] = (char *)source;
+    return compiler(11,argv);
 }
 #endif

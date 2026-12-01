@@ -22,7 +22,7 @@ is a type, so `Logger()` is always a value.
   one value, so its functions are called through its name: `Math.clamp(…)`
   is typed as `Math().clamp(…)`. `import Math` at the top of a file lets it
   call `clamp(…)`; what is declared in scope or at the top level keeps its
-  name. Math (Language/Functions/Math.range) holds `add`, `clamp`,
+  name. Math (Language/Core/Math.range) holds `add`, `clamp`,
   `absolute`, `smaller` and `larger` for integers and floats. See
   Spaces.range and Imports.range. Open:
   - Constants (`Math.pi`): a `let` in a space makes it hold a value.
@@ -693,6 +693,12 @@ Testing/Compiler/Native/Floats.range and FloatValues.range. Still to decide:
 - `%` on floats: proposed left out at first; when added, truncating to match
   `Int`'s `%`, with the IEEE remainder as a named function.
 
+### Richer than color
+George, 2026-12-01: a color is one value per pixel, and something richer
+may serve better later: a fill that varies across a shape (gradients,
+noise), materials that answer light, or a spectrum rather than three
+numbers. Color comes first; this waits for shapes and the scene.
+
 ### Union types
 They were removed in 798beab7: `A | B` in a type is an error that points to
 an enum with one case per alternative, because `|` is logical or. Reusing
@@ -1048,6 +1054,26 @@ of a generic declaration would differ between its own run and its law runs.
     kept; it waits on lifetimes for values holding bindings.
   - Which results are kept is a policy C holds (see Code generation).
 
+### Range core
+Language/Core is the library written in Range that every program gets:
+Math (its scalar math included), Vector2 and Vector4, and Color. Types,
+Macros, Grammar and Functions stay what the compiler needs to read the
+language. Started 2026-12-01.
+- Color is sRGB with straight alpha, four 32-bit floats; OKLab and OKLCH
+  convert to it and back, and `mixed` blends in OKLab. Left:
+  - conversions are methods (`card.oklch()`), not derived members: libSystem's
+    powf, cbrtf and atan2f are @extern, and an @extern counts as an effect
+    (see Next), so a derived value cannot call them;
+  - named colors are calls (`Colors.white()`) until a space holds values;
+  - a color outside sRGB is clamped per component, not mapped into the
+    gamut along its hue as CSS does;
+  - `Colors.hex` takes three bytes; four (with alpha) and hex text
+    (`"#F2733A"`) are not built;
+  - Display P3 and other wide gamuts, and colors for AppKit (NSColor,
+    CGColor) from a Color: AppKit.range's `sendColor` still takes four
+    floats;
+  - conversions run on the CPU only: Metal has no cbrt.
+
 ### Language gaps
 - An interpolated string built at run joins its pieces one at a time, each
   join a new block: n pieces copy the early ones n times. One block sized
@@ -1223,16 +1249,34 @@ Language (gpu.c); the program reads the text with `metalSource()`.
   tests, generics, optionals, struct members with defaults left out.
 - `Int` (64-bit) is allowed, written `long`, only because `read(at:)` takes
   an Int; a buffer position type, or Int<bits: 32> positions, would remove it.
-- A buffer's construct elements hold 32-bit scalars only: Metal aligns
-  float2 to 8 bytes and float4 to 16, Range to 4. Range would need an
-  alignment it can declare.
+- A buffer's construct elements hold 32-bit scalars, or constructs of them
+  (a Quad holding a Color), only: Metal aligns float2 to 8 bytes and float4
+  to 16, Range to 4. Range would need an alignment it can declare.
+- GPU code reads derived members only of types applying @metal, so a
+  shader writes `Vector4(x: color.red, …)` where `color.vector` would do.
 - No overloading by parameter type, so vector math is methods
-  (`v.larger(than:)`, `v.scaled(by:)` for a vector times a number).
-- Scalar functions in Language/Gpu take Float<bits: 32> only. When
-  `@space Math` lands they belong there, generic, with @metal on each.
-- Language/Gpu is one of the folders `range` compiles every program with,
-  so its top-level names (absolute, smaller, larger, clamp, saturate, sine,
-  cosine, squareRoot, pixelChange, metalSource) are taken in every program.
+  (`v.larger(than:)`, `v.scaled(by:)` for a vector times a number), apart
+  from Math's scalar functions.
+- Scalar math lives in Math (Language/Core/Math.range), each function with
+  @metal. absolute, smaller, larger, clamp and saturate are generic; GPU
+  code calls them by Metal's name without specializing them, so a call
+  Metal has no overload for surfaces only when Metal compiles the text.
+  sine, cosine, squareRoot, power, cubeRoot and arcTangent take
+  Float<bits: 32> only: on the CPU they wrap libSystem's sinf, cosf, sqrtf,
+  powf, cbrtf and atan2f, which are top-level @extern declarations because
+  a function another language provides takes no receiver, and a space's
+  function has one. cubeRoot has no Metal function and runs on the CPU only.
+- GPU code calls a space's function without a receiver, through the space's
+  name or, after an import, by its own; GPU code still calls no generic
+  function that lacks @metal.
+- Inside generic `saturate<T: @float>`, a call of `clamp<T: @integer |
+  @float>` is refused ("T does not satisfy it"): a constraint does not yet
+  count as satisfying a wider one, so saturate repeats clamp's body.
+- Language/Core and Language/Gpu are among the folders `range` compiles
+  every program with, so their top-level names (sinf, cosf, sqrtf, powf,
+  cbrtf, atan2f, pixelChange, metalSource, Math, Vector2, Vector4, Color,
+  OKLab, OKLCH, Colors) are taken in every program. Core uses @metal and
+  @gpu, so it is loaded with Gpu.
 - `metalSource` is a @builtin function: nothing yet gives a declaration a
   member filled at compile time.
 - The pipeline names its stages by text (`"quadVertex"`); a reference to the

@@ -6,15 +6,8 @@
 //
 //     range run Examples/Window
 
-Color {
-    let red: Float<bits: 32>
-    let green: Float<bits: 32>
-    let blue: Float<bits: 32>
-    let alpha: Float<bits: 32>
-}
-
-orange { return Color(red: 0.95, green: 0.45, blue: 0.2, alpha: 1.0) }
-light { return Color(red: 1.0, green: 0.97, blue: 0.92, alpha: 1.0) }
+orange { return Color(red: 0.95, green: 0.45, blue: 0.2) }
+light { return Color(red: 1.0, green: 0.97, blue: 0.92) }
 
 // A rectangle at x and y from the icon's top left, its corners rounded:
 // the left two by `left`, the right two by `right`, turned by `angle`.
@@ -28,7 +21,7 @@ part {
     let angle: Float<bits: 32>
     let color: Color
     // The icon's top left in the window is at 120, 40.
-    return Quad(x: x + 120.0, y: y + 40.0, width: width, height: height, topLeft: left, topRight: right, bottomRight: right, bottomLeft: left, angle: angle, red: color.red, green: color.green, blue: color.blue, alpha: color.alpha)
+    return Quad(x: x + 120.0, y: y + 40.0, width: width, height: height, topLeft: left, topRight: right, bottomRight: right, bottomLeft: left, angle: angle, color: color)
 }
 
 // A plain light rectangle of the letter, at x and y from the letter's top

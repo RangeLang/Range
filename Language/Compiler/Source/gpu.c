@@ -286,8 +286,22 @@ static const char *gpuFunctionName(Gpu *gpu, RangeNode *function)
     return name;
 }
 
+/* A space, such as Math: a construct holding no values, whose functions
+ * are called through its name. Its one value is nothing to hand Metal, so
+ * its functions take no receiver there. */
+static int gpuSpace(const RangeNode *owner)
+{
+    if (!owner || owner->kind != RangeNodeConstruct || gpuGeneric(owner)) return 0;
+    for (size_t i = 0; i < owner->itemCount; ++i)
+        if (rangeNodeDeclaresValue(owner->items[i]->kind)) return 0;
+    return 1;
+}
+
 static int gpuCall(Gpu *gpu, GpuText *out, RangeNode *call)
 {
+    // `clamp(…)` in a file that imports Math was typed as `Math.clamp(…)`.
+    RangeNode *lowered = found(NULL,call)->lowered;
+    if (lowered && lowered->kind == RangeNodeCall) call = lowered;
     RangeNode *callee = call->a, *target = found(NULL,callee)->resolvedDeclaration;
     int form = callForm(target);
     if (form == CallConstruct) return gpuConstruct(gpu,out,call,gpuType(call));
@@ -302,10 +316,11 @@ static int gpuCall(Gpu *gpu, GpuText *out, RangeNode *call)
         gpuAppend(out,"]");
         return ok;
     }
-    if (found(NULL,callee)->specialization || gpuGeneric(target))
-        return gpuRefuse(gpu,call,"GPU code calls no generic function; '%s' is one",target->name);
-    int method = callee->kind == RangeNodeMemberAccess || target->owner;
+    // Metal's own functions are generic over its types already.
     const char *metal = gpuMetalName(gpu,target);
+    if (!metal && (found(NULL,callee)->specialization || gpuGeneric(target)))
+        return gpuRefuse(gpu,call,"GPU code calls no generic function; '%s' is one",target->name);
+    int method = (callee->kind == RangeNodeMemberAccess || target->owner) && !gpuSpace(target->owner);
     if (metal) {
         gpuAppend(out,"%s(",metal);
         if (method && !gpuReceiver(gpu,out,callee)) return 0;
@@ -530,6 +545,28 @@ static int gpuVector4(Gpu *gpu, RangeNode *type)
     return name && same(name,"float4");
 }
 
+/* A construct whose stored members are 32-bit scalars, or constructs of
+ * them in turn, such as a Quad holding a Color: Range and Metal both lay
+ * it out as its scalars one after another, 4 bytes apart. One of Metal's
+ * own types is not one, since Metal aligns a float2 or float4 wider. */
+static int gpuPlainConstruct(Gpu *gpu, RangeNode *type, RangeNode *at)
+{
+    for (size_t i = 0; i < type->resolvedDeclaration->itemCount; ++i) {
+        if (type->memberOffsets[i] == SIZE_MAX) continue;
+        RangeNode *member = type->memberTypes[i];
+        if (member && member->scalarBits == 32) continue;
+        if (member && !member->scalarBits && member->kind == RangeNodeSpecialization && member->memberOffsets
+            && member->resolvedDeclaration && member->resolvedDeclaration->kind == RangeNodeConstruct
+            && !gpuMetalName(gpu,member->resolvedDeclaration)) {
+            if (!gpuPlainConstruct(gpu,member,at)) return 0;
+            continue;
+        }
+        return gpuRefuse(gpu,at,"a buffer's constructs hold 32-bit numbers, or constructs of them, which Range and Metal lay out alike; "
+                         "'%s' of %s is not one",type->resolvedDeclaration->items[i]->name,type->resolvedDeclaration->name);
+    }
+    return 1;
+}
+
 /* A buffer's element is laid out by Range and read by Metal as it lies:
  * a 32-bit scalar, one of Metal's types, or a construct of 32-bit scalars,
  * which both lay out the same way. */
@@ -538,14 +575,7 @@ static int gpuPlainElement(Gpu *gpu, RangeNode *type, RangeNode *at)
     if (!gpuTypeName(gpu,type,at)) return 0;
     if (type->scalarBits) return type->scalarBits == 32 || gpuRefuse(gpu,at,"a buffer holds 32-bit numbers or constructs of them");
     if (gpuMetalName(gpu,type->resolvedDeclaration)) return 1;
-    for (size_t i = 0; i < type->resolvedDeclaration->itemCount; ++i) {
-        if (type->memberOffsets[i] == SIZE_MAX) continue;
-        RangeNode *member = type->memberTypes[i];
-        if (!member || member->scalarBits != 32)
-            return gpuRefuse(gpu,at,"a buffer's constructs hold 32-bit numbers only, which Range and Metal lay out alike; "
-                             "'%s' of %s is not one",type->resolvedDeclaration->items[i]->name,type->resolvedDeclaration->name);
-    }
-    return 1;
+    return gpuPlainConstruct(gpu,type,at);
 }
 
 /* One parameter of a function, as Metal declares it: an entry's take a role. */
@@ -616,7 +646,7 @@ static int gpuWrite(Gpu *gpu, RangeNode *function)
     if (!output) ok = 0;
     gpuAppend(&text,"%s%s %s(",vertex ? "vertex " : fragment ? "fragment " : "",output ? output : "void",gpuFunctionName(gpu,function));
     int first = 1;
-    if (function->owner) {
+    if (function->owner && !gpuSpace(function->owner)) {
         RangeNode *own = ownSpecialization(gpu->typer,function->owner);
         const char *receiver = own ? gpuTypeName(gpu,own,function) : NULL;
         if (!receiver) ok = 0;

@@ -42,6 +42,7 @@ void rangeLexerFail(RangeLexer *lexer, const RangeToken *token,
 static int isNameStart(int c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_'; }
 static int isNameByte(int c) { return isNameStart(c) || (c >= '0' && c <= '9'); }
 static int isDigit(int c) { return c >= '0' && c <= '9'; }
+static int isHexDigit(int c) { return isDigit(c) || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'); }
 
 static void advance(RangeLexer *lexer)
 {
@@ -148,6 +149,18 @@ int rangeLexerNext(RangeLexer *lexer, RangeToken *token)
     if (c == '"') {
         token->kind = RangeTokenString;
         if (!scanStringBody(lexer, token)) return 0;
+        token->length = lexer->cursor - token->offset;
+        return 1;
+    }
+
+    /* 0x then hexadecimal digits: an integer written in base 16, as in
+     * 0xF2733A for a color's red, green and blue bytes. */
+    if (c == '0' && lexer->cursor + 2 < lexer->length && lexer->source[lexer->cursor + 1] == 'x'
+        && isHexDigit(lexer->source[lexer->cursor + 2])) {
+        token->kind = RangeTokenInteger;
+        advance(lexer);
+        advance(lexer);
+        while (lexer->cursor < lexer->length && isHexDigit(lexer->source[lexer->cursor])) advance(lexer);
         token->length = lexer->cursor - token->offset;
         return 1;
     }
