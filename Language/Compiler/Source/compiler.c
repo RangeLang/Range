@@ -3,6 +3,7 @@
 #include "compiler.h"
 #include "parser.h"
 #include "graph.h"
+#include "tokens.h"
 #include <dirent.h>
 #include <errno.h>
 #include <stdio.h>
@@ -112,6 +113,7 @@ static int compiler(int argc, char **argv)
         literalMacro=argv[option + 1]; literalInput=argv[option + 2]; first=option + 3;
     }
     else if (argc > option && strcmp(argv[option], "--tree") == 0) { treeMode = 1; first = option + 1; }
+    else if (argc > option && strcmp(argv[option], "--tokens") == 0) { treeMode = 2; first = option + 1; }
     else for (; argc > first; ++first) {
         if (strcmp(argv[first],"--as-written") == 0) asWritten = 1;
         else if (strcmp(argv[first],"--check-derived") == 0) checking = 1;
@@ -122,7 +124,7 @@ static int compiler(int argc, char **argv)
     }
     const char *output = "a.out";
     if (!treeMode && !literalMacro && argc > first + 1 && strcmp(argv[first],"-o") == 0) { output = argv[first + 1]; first += 2; }
-    if (first >= argc) { fprintf(stderr, "usage: compiler [--as-written] [--check-derived] [--trace-derived] [--object] [--quiet] [-o output | --tree | --match-literal macro text] files-or-directories...\n"); return 64; }
+    if (first >= argc) { fprintf(stderr, "usage: compiler [--as-written] [--check-derived] [--trace-derived] [--object] [--quiet] [-o output | --tree | --tokens | --match-literal macro text] files-or-directories...\n"); return 64; }
     Sources sources = {0};
     RangeNode **units = NULL;
     int status = 66;
@@ -151,10 +153,11 @@ static int compiler(int argc, char **argv)
         char error[512];
         RangeNode *unit = rangeParseUnit(&arena, path, source, size,
                                          error, sizeof(error));
+        if (unit && treeMode == 2) rangeWriteTokens(stdout, unit, source, size);
         free(source);
         if (!unit) { fprintf(stderr, "%s\n", error); failures += 1; continue; }
         units[unitCount++] = unit;
-        if (treeMode) { rangeGraphWriteTree(stdout, unit, 0); continue; }
+        if (treeMode) { if (treeMode == 1) rangeGraphWriteTree(stdout, unit, 0); continue; }
     }
     if (!treeMode && !literalMacro) {
         SourceReport report = {.arena=&arena,.units=units,.count=unitCount,.quiet=quiet};
