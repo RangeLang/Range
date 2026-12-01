@@ -1,9 +1,9 @@
 // Enums without payloads: a value is its tag. Cases are written Type.case,
 // or .case wherever the context names the enum.
 Direction {
-    case north
-    case east, south
-    case west
+    north
+    east, south
+    west
 }
 
 Heading {

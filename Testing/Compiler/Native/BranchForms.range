@@ -2,14 +2,14 @@
 // block in each place a value goes, and the conditions branches are written
 // with.
 Shape {
-    case circle: { let radius: Int }
-    case square: { let side: Int }
-    case group: Array<Int>
-    case nothing
+    circle: { let radius: Int }
+    square: { let side: Int }
+    group: Array<Int>
+    nothing
 }
 
 Light {
-    case red, amber, green
+    red, amber, green
 }
 
 // Every form of a branch's action: return, an assignment, a block, a call,

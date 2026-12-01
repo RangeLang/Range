@@ -22,7 +22,7 @@ Pair<T> {
 }
 
 Either<L: @integer, R> {
-    case left: L, right: R
+    left: L, right: R
     sum {
         let other: L
         return { Either = .left(let v) -> v + other;  other }

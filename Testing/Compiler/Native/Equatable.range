@@ -4,8 +4,8 @@
 // it; @equatable checks a written `=`.
 Point { let x: Int;  let y: Int }
 Segment { let from: Point;  let to: Point }
-Shape { case dot: Point, line: Segment, none }
-Tree { case leaf: Int, node: { let left: Tree;  let right: Tree } }
+Shape { dot: Point, line: Segment, none }
+Tree { leaf: Int, node: { let left: Tree;  let right: Tree } }
 Box<Value> { let value: Value }
 
 // A generic body is typed per specialization: `=` on Value compares with
@@ -30,12 +30,12 @@ Fraction {
 
 // Default equality cascades into a field with its own `=`.
 Measure { let amount: Fraction;  let unit: String }
-Reading { case exact: Fraction, unknown }
+Reading { exact: Fraction, unknown }
 
 // Every parity is equal to every other: the custom equality is used.
 @equatable
 Parity {
-    case even, odd
+    even, odd
 
     = { let other: Parity;  return true }
 }

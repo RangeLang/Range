@@ -1,6 +1,6 @@
 // Branches that leave, then the line for what is left: for the last case of
 // an enum, and for the integers no comparison above took.
-Direction { case north, south }
+Direction { north, south }
 
 classify {
     let direction: Direction

@@ -2,13 +2,13 @@
 // is stored out of line in a reference-counted block, released when its last
 // value ends. Other fields stay inline.
 Tree {
-    case leaf: { let value: Int }
-    case node: { let left: Tree;  let right: Tree }
+    leaf: { let value: Int }
+    node: { let left: Tree;  let right: Tree }
 }
 
 List {
-    case end
-    case link: { let value: Int;  let next: List }
+    end
+    link: { let value: Int;  let next: List }
 }
 
 build {

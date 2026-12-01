@@ -1,20 +1,20 @@
 // Patterns: shared bindings, guards, nested cases, generic enums, and
 // payloads that hold @many storage, copied on write.
 Shape {
-    case circle: { let radius: Int }
-    case square: { let side: Int }
-    case group: Array<Int>
-    case nothing
+    circle: { let radius: Int }
+    square: { let side: Int }
+    group: Array<Int>
+    nothing
 }
 
 Either<Left, Right> {
-    case left: Left
-    case right: Right
+    left: Left
+    right: Right
 }
 
 Tree {
-    case leaf: { let value: Int }
-    case node: { let left: Tree;  let right: Tree }
+    leaf: { let value: Int }
+    node: { let left: Tree;  let right: Tree }
 }
 
 size {

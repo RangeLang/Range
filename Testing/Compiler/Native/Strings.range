@@ -1,6 +1,6 @@
 // String in native code: count (bytes), byte(at:), =, + into a new
 // reference-counted block, construction from a literal, and print.
-Token { case word: String, end }
+Token { word: String, end }
 Named { let name: String }
 greet {
     let name: String

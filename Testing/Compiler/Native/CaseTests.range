@@ -3,16 +3,16 @@
 // In a block given as a value, case tests on one subject make a table the
 // compiler checks: every branch, and the last line, must be reachable.
 Phase {
-    case loading
-    case loaded: Int
-    case failed: { let reason: String;  let code: Int }
+    loading
+    loaded: Int
+    failed: { let reason: String;  let code: Int }
 }
 
-Light { case on, off }
+Light { on, off }
 
 Pair {
-    case pair: { let _: Light;  let _: Light }
-    case none
+    pair: { let _: Light;  let _: Light }
+    none
 }
 
 // The case left over needs no test: the last line has no condition.
@@ -84,9 +84,9 @@ longer {
 
 // Inside an enum's own functions the enum's name reads the receiver.
 Message {
-    case text: String
-    case pair: { let _: String;  let _: String }
-    case empty
+    text: String
+    pair: { let _: String;  let _: String }
+    empty
 
     length {
         Message = .text(let s) -> return s.count

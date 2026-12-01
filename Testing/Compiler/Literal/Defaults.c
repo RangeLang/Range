@@ -13,7 +13,7 @@ int main(void)
         "@literal(pattern: \"[0-9]+\") macro number(): Construct {}; "
         "@number Whole<let bits: 64> { let value: 0 }; "
         "@literal(pattern: \"true|false\") macro truth(): Enum {}; "
-        "@truth Logical { case false; case true }; "
+        "@truth Logical { false; true }; "
         "@literal(pattern: \"\\\".*\\\"\") macro quoted(): Construct {}; "
         "@quoted Text { let value: \"\" }";
     const char *project =

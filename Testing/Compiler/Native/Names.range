@@ -1,0 +1,42 @@
+// A declaration of names: each value is one of them. A name may carry a
+// slot of a type, `present: Wrapped`, slots in a block, `circle: { … }`, or
+// a fixed value, `north: "N"`, which value() reads. Equality and branches go
+// by the name.
+
+Direction {
+    north: "N",
+    east: "E",
+    south: "S",
+    west: "W"
+
+    turned {
+        Direction = .north -> return Direction.east
+        Direction = .east -> return Direction.south
+        Direction = .south -> return Direction.west
+        return Direction.north
+    }
+}
+
+Weight { light: 1, heavy: 10 }
+
+Shape {
+    circle: { let radius: Int }
+    square: Int
+    empty
+}
+
+area {
+    let shape: Shape
+    shape = .circle(let r) -> return 3 * r * r
+    shape = .square(let side) -> return side * side
+    return 0
+}
+
+@main {
+    let d: Direction.south
+    print(message: "\(d.value()) \(Direction.north.value()) \(d.turned().value())")
+    d != .south | d = .north -> return 1
+    Weight.heavy.value() + Weight.light.value() != 11 -> return 2
+    area(shape: .circle(radius: 2)) != 12 | area(shape: .square(3)) != 9 | area(shape: .empty) != 0 -> return 3
+    return 42
+}

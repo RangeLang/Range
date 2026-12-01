@@ -32,8 +32,8 @@ macro fruit(): Enum {
     mass { return grams }
 }
 @fruit Cherry {
-    case single
-    case pair: Int
+    single
+    pair: Int
     mass { return 0 }
 }
 

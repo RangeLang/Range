@@ -41,8 +41,8 @@ third { let n: Int;  first(n: n) }
 
 // Recursion through a payload enum.
 Tree {
-    case leaf: Int
-    case node: Pair
+    leaf: Int
+    node: Pair
 }
 
 Pair {

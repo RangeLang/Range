@@ -16,9 +16,9 @@ held {
 // text is a different tag here.
 @power
 Breaker {
-    case on
-    case tripped
-    case off
+    on
+    tripped
+    off
 }
 
 position {
