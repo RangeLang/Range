@@ -1,0 +1,50 @@
+// What a scene and its views hand down the tree: values of constructs marked
+// @environment, such as a palette or a spacing. A scene or a view provides
+// one by holding a member of its type, to everything in its body, whatever
+// is between; a view reads one with `@environment palette: Palette`, and
+// layout fills it with the nearest provider's, or leaves its default where
+// nothing above provides one. Only the type decides which is read: the
+// members' names may differ.
+//
+//     @environment
+//     Palette { let card: Colors.hex(value: 0xFFF8F0) }
+//
+//     @view
+//     Card {
+//         @environment palette: Palette
+//         derived body: Rectangle(color: palette.card)
+//     }
+
+// The value of `like`'s type nearest the reader, or `like` itself when
+// nothing provides one. `within` holds what is provided, nearest first.
+nearest<T: @environment> {
+    let within: Array<@environment>
+    let like: T
+    for each in within { each = T -> return each }
+    return like
+}
+
+// What is provided above a scene.
+nothingProvided {
+    state none: Array<@environment>()
+    return none
+}
+
+// What is provided below a view or scene that provides `values`, where
+// `over` is provided above it: its own first, so they are the nearest.
+layered {
+    let values: Array<@environment>
+    let over: Array<@environment>
+    values.isEmpty() -> return over
+    state result: values
+    for each in over { result.append(value: each) }
+    return result
+}
+
+// The code of `provided`, for @view and @scene: the values of a construct's
+// members that provide to the environment, in order, which `appends`
+// appends.
+providedCode {
+    let appends: String
+    return "provided { state values: Array<@environment>()\n" + appends + "return values }"
+}

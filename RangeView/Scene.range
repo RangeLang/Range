@@ -15,8 +15,10 @@
 
 // A scene declares its `space`, one derived body and a `click` that takes
 // the id of the view a click lands on. @scene gives it `content()`, its body
-// as a @view, and `respond(id:)`, which hands a click to its `click`: so a
-// renderer reads and answers any scene the same way.
+// as a @view; `respond(id:)`, which hands a click to its `click`; and
+// `providing(into:)`, what its members provide to the views in it
+// (Environment.range): so a renderer reads and answers any scene the same
+// way. Nothing is above a scene, so it reads no environment.
 macro scene(): Construct {
     state named: 0
     for member in #target.members { member.name = "body" -> named: named + 1 }
@@ -24,8 +26,17 @@ macro scene(): Construct {
     state spaces: 0
     for member in #target.members { member.name = "space" -> spaces: spaces + 1 }
     spaces != 1 -> diagnostic(message: "\(#target.name) is a @scene, so it declares the `space` it shows, as in `state space: Plane()`")
+    state appends: ""
+    for member in #target.members {
+        #target.functions.contains { function in function.name = member.name } -> continue
+        member.environment = .present -> diagnostic(message: "\(#target.name) is a @scene: nothing is above it to provide '\(member.name)'; a scene provides one by holding it, as in `let \(member.name): …`")
+        member.provided = .present -> appends: appends + "values.append(value: " + member.name + ")\n"
+    }
+    let code: providedCode(appends: appends)
+    named = 1 -> #graph { extension #target.name { #code } }
     #graph {
         extension #target.name {
+            providing { let into: Array<@environment>;  return layered(values: provided(), over: into) }
             content {
                 state made: Array<@view>()
                 made.append(value: body)

@@ -7,6 +7,8 @@
 // center, and both carry its children; z adds up. A Lens shows its
 // children as it looks into its space, cut to its frame. The result is in
 // window points. A view other than a primitive is laid out as its body.
+// What a view provides to the environment goes down with it, to its body
+// and its children (Environment.range).
 
 import Math
 
@@ -68,38 +70,44 @@ Placed {
     let lens: Looking?
 }
 
-// The primitive a view comes down to: itself if it is a Stack or a
-// Rectangle, otherwise its body's.
-primitive {
-    let view: @view
-    view = Stack | view = Rectangle | view = Lens -> return view
-    return primitive(view: view.content())
+// The looks present keeps for a scene's lenses, which layout hands down
+// the tree as it does what the scene provides.
+@environment
+Looks { let kept: Array<Look>() }
+
+// What a view comes down to, where `within` is provided above it.
+Resolved {
+    // The primitive: the view itself if it is one, otherwise its body's; a
+    // lens looks as present keeps it, by its id, or as it is written.
+    let leaf: @view
+    // How far the view is moved from where its stack places it, and how much
+    // it is grown: its own and its body's, down to the primitive.
+    let moved: Position<points: 3>
+    let growth: Magnification
+    // What is provided to the primitive's children.
+    let within: Array<@environment>
 }
 
-// How far a view is moved from where its stack places it: its position and
-// its body's, down to the primitive it comes to.
-offset {
+resolve {
     let view: @view
-    view = Stack | view = Rectangle | view = Lens -> return view.position
-    return view.position + offset(view: view.content())
+    let within: Array<@environment>
+    view = Lens -> {
+        let lens: view.looking(looks: nearest(within: within, like: Looks()).kept)
+        // A lens's magnification enlarges what it shows, not the lens.
+        return Resolved(leaf: lens, moved: lens.position, growth: Magnification(), within: lens.providing(into: within))
+    }
+    let below: view.providing(into: within)
+    view = Stack | view = Rectangle -> return Resolved(leaf: view, moved: view.position, growth: view.magnification, within: below)
+    let inner: resolve(view: view.content(within: within), within: below)
+    let own: view.magnification
+    return Resolved(leaf: inner.leaf, moved: view.position + inner.moved,
+        growth: Magnification(x: own.x * inner.growth.x, y: own.y * inner.growth.y, z: own.z * inner.growth.z), within: inner.within)
 }
 
-// How much a view is grown: its magnification times its body's, down to its
-// primitive.
-grown {
-    let view: @view
-    // A lens's magnification enlarges what it shows, not the lens.
-    view = Lens -> return Magnification()
-    view = Stack | view = Rectangle -> return view.magnification
-    let inner: grown(view: view.content())
-    return Magnification(x: view.magnification.x * inner.x, y: view.magnification.y * inner.y, z: view.magnification.z * inner.z)
-}
-
-// How a view is sized across (x) and down (y).
+// How a primitive is sized across (x) and down (y).
 sizing {
-    let view: @view
+    let leaf: @view
     let x: Bool
-    let leaf: primitive(view: view)
     leaf = Stack -> return { x -> leaf.width;  leaf.height }
     leaf = Rectangle -> return { x -> leaf.width;  leaf.height }
     leaf = Lens -> return { x -> leaf.width;  leaf.height }
@@ -110,14 +118,15 @@ sizing {
 // fixed sizing says. One that fills is measured as if it fit: that is the
 // least it needs. A rectangle fits in nothing.
 measure {
-    let view: @view
-    let leaf: primitive(view: view)
+    let found: Resolved
+    let leaf: found.leaf
     state along: Length(0.0)
     state across: Length(0.0)
     state padding: Length(0.0)
     leaf = Stack -> {
         for child in leaf.children {
-            let size: measure(view: child)
+            let one: resolve(view: child, within: found.within)
+            let size: measure(found: one)
             state main: size.height
             state cross: size.width
             leaf.axis = .x | leaf.axis = .z -> {
@@ -138,7 +147,8 @@ measure {
     }
     leaf = Lens -> {
         for child in leaf.children {
-            let size: measure(view: child)
+            let one: resolve(view: child, within: found.within)
+            let size: measure(found: one)
             along: larger(a: along, b: size.width)
             across: larger(a: across, b: size.height)
         }
@@ -146,8 +156,8 @@ measure {
     let row: leaf = Stack & leaf.axis = .y
     state width: { row -> across;  along } + padding * 2.0
     state height: { row -> along;  across } + padding * 2.0
-    sizing(view: view, x: true) = .fixed(let points) -> width: points
-    sizing(view: view, x: false) = .fixed(let points) -> height: points
+    sizing(leaf: leaf, x: true) = .fixed(let points) -> width: points
+    sizing(leaf: leaf, x: false) = .fixed(let points) -> height: points
     return Size(width: width, height: height)
 }
 
@@ -169,23 +179,22 @@ scaledCorners {
     return Corners(topLeft: corners.topLeft * scale, topRight: corners.topRight * scale, bottomRight: corners.bottomRight * scale, bottomLeft: corners.bottomLeft * scale)
 }
 
-// The views `view` comes down to, placed in `given`, the frame its stack
+// The views a view comes down to, placed in `given`, the frame its stack
 // gives it, then moved by its offset and grown by its magnification about its
 // center, all through `outer`, its stacks' transform, at `depth` plus its
 // own z, cut to `clip`, after `placed`: each stack and lens, then its
-// children's in order, and each rectangle. A lens looks as `looks` keeps
-// it, by its id, or as it is written.
+// children's in order, and each rectangle. `found` is what the view comes
+// down to.
 place {
-    let view: @view
+    let found: Resolved
     let given: Frame
     let outer: Transform
     let depth: Length
     let clip: Frame
-    let looks: Array<Look>
     let placed: Array<Placed>
     state result: placed
-    let moved: offset(view: view)
-    let growth: grown(view: view)
+    let moved: found.moved
+    let growth: found.growth
     let frame: Frame(position: given.position + Position(x: moved.x, y: moved.y), size: given.size)
     // Grown about the frame's center: p goes to center + (p - center) * scale.
     let center: frame.position.vector + frame.size.scaled(by: 0.5).vector
@@ -193,35 +202,35 @@ place {
     let transform: Transform(scale: Vector(x: outer.scale.x * growth.x, y: outer.scale.y * growth.y),
         shift: Vector(x: outer.scale.x * local.x + outer.shift.x, y: outer.scale.y * local.y + outer.shift.y))
     let z: depth + moved.z
-    let leaf: primitive(view: view)
+    let leaf: found.leaf
     leaf = Rectangle -> {
         result.append(value: Placed(id: leaf.id, frame: transform.applied(to: frame), color: leaf.color,
             corners: scaledCorners(corners: leaf.corners, by: smaller(a: transform.scale.x, b: transform.scale.y)), z: z, clip: clip, lens: Looking?.absent))
         return result
     }
     leaf = Lens -> {
-        let lens: leaf.looking(looks: looks)
         let shown: transform.applied(to: frame)
-        result.append(value: Placed(id: lens.id, frame: shown, color: Colors.clear(), corners: rounded(radius: 0.0), z: z, clip: clip,
-            lens: Looking?.present(lens.look)))
+        result.append(value: Placed(id: leaf.id, frame: shown, color: Colors.clear(), corners: rounded(radius: 0.0), z: z, clip: clip,
+            lens: Looking?.present(leaf.look)))
         // Its space, as it looks: a point p of the space goes to the
-        // frame's corner plus lens.shown(at: p), along the axes it scrolls.
-        let origin: lens.shown(at: Position(x: 0.0, y: 0.0))
+        // frame's corner plus leaf.shown(at: p), along the axes it scrolls.
+        let origin: leaf.shown(at: Position(x: 0.0, y: 0.0))
         let corner: frame.position
-        let looking: Transform(scale: Vector(x: transform.scale.x * lens.zoomed, y: transform.scale.y * lens.zoomed),
-            shift: Vector(x: transform.scale.x * Float<bits: 32>(corner.x + { lens.axes.x -> origin.x;  Length(0.0) }) + transform.shift.x,
-                y: transform.scale.y * Float<bits: 32>(corner.y + { lens.axes.y -> origin.y;  Length(0.0) }) + transform.shift.y))
-        for child in lens.children {
-            let size: measure(view: child)
+        let looking: Transform(scale: Vector(x: transform.scale.x * leaf.zoomed, y: transform.scale.y * leaf.zoomed),
+            shift: Vector(x: transform.scale.x * Float<bits: 32>(corner.x + { leaf.axes.x -> origin.x;  Length(0.0) }) + transform.shift.x,
+                y: transform.scale.y * Float<bits: 32>(corner.y + { leaf.axes.y -> origin.y;  Length(0.0) }) + transform.shift.y))
+        for child in leaf.children {
+            let one: resolve(view: child, within: found.within)
+            let size: measure(found: one)
             state width: size.width
             state height: size.height
             // Along an axis it scrolls, a child is as large as it fits;
             // along any other, and wherever it fills, the lens's size. A
             // fixed size stays fixed.
-            sizing(view: child, x: true) = .fill(_) | (!lens.axes.x & sizing(view: child, x: true) = .fit) -> width: frame.size.width
-            sizing(view: child, x: false) = .fill(_) | (!lens.axes.y & sizing(view: child, x: false) = .fit) -> height: frame.size.height
-            result: place(view: child, given: Frame(position: Position(x: 0.0, y: 0.0), size: Size(width: width, height: height)), outer: looking,
-                depth: z, clip: clip.overlap(with: shown), looks: looks, placed: result)
+            sizing(leaf: one.leaf, x: true) = .fill(_) | (!leaf.axes.x & sizing(leaf: one.leaf, x: true) = .fit) -> width: frame.size.width
+            sizing(leaf: one.leaf, x: false) = .fill(_) | (!leaf.axes.y & sizing(leaf: one.leaf, x: false) = .fit) -> height: frame.size.height
+            result: place(found: one, given: Frame(position: Position(x: 0.0, y: 0.0), size: Size(width: width, height: height)), outer: looking,
+                depth: z, clip: clip.overlap(with: shown), placed: result)
         }
         return result
     }
@@ -235,14 +244,15 @@ place {
     // sizing says, aligned along both axes.
     leaf.axis = .z -> {
         for child in leaf.children {
-            let size: measure(view: child)
+            let one: resolve(view: child, within: found.within)
+            let size: measure(found: one)
             state width: size.width
             state height: size.height
-            sizing(view: child, x: true) = .fill(_) -> width: inner.size.width
-            sizing(view: child, x: false) = .fill(_) -> height: inner.size.height
+            sizing(leaf: one.leaf, x: true) = .fill(_) -> width: inner.size.width
+            sizing(leaf: one.leaf, x: false) = .fill(_) -> height: inner.size.height
             let at: Frame(position: inner.position + Position(x: aligned(alignment: leaf.alignment, length: inner.size.width, size: width),
                 y: aligned(alignment: leaf.alignment, length: inner.size.height, size: height)), size: Size(width: width, height: height))
-            result: place(view: child, given: at, outer: transform, depth: z, clip: clip, looks: looks, placed: result)
+            result: place(found: one, given: at, outer: transform, depth: z, clip: clip, placed: result)
         }
         return result
     }
@@ -255,11 +265,12 @@ place {
     state used: Length(0.0)
     state weights: Float<bits: 32>(0.0)
     for child in leaf.children {
+        let one: resolve(view: child, within: found.within)
         state weight: Float<bits: 32>(0.0)
-        sizing(view: child, x: row) = .fill(let share) -> weight: share
+        sizing(leaf: one.leaf, x: row) = .fill(let share) -> weight: share
         weights: weights + weight
         weight = 0.0 -> {
-            let size: measure(view: child)
+            let size: measure(found: one)
             used: used + { row -> size.width;  size.height }
         }
     }
@@ -268,39 +279,46 @@ place {
 
     state at: { row -> inner.position.x;  inner.position.y }
     for child in leaf.children {
-        let size: measure(view: child)
+        let one: resolve(view: child, within: found.within)
+        let size: measure(found: one)
         state along: { row -> size.width;  size.height }
         state across: { row -> size.height;  size.width }
-        sizing(view: child, x: row) = .fill(let share) & weights > 0.0 -> along: left * Length(share) / Length(weights)
-        sizing(view: child, x: !row) = .fill(_) -> across: breadth
+        sizing(leaf: one.leaf, x: row) = .fill(let share) & weights > 0.0 -> along: left * Length(share) / Length(weights)
+        sizing(leaf: one.leaf, x: !row) = .fill(_) -> across: breadth
         let offset: aligned(alignment: leaf.alignment, length: breadth, size: across)
         let placedFrame: {
             row -> Frame(position: Position(x: at, y: inner.position.y + offset), size: Size(width: along, height: across))
             Frame(position: Position(x: inner.position.x + offset, y: at), size: Size(width: across, height: along))
         }
-        result: place(view: child, given: placedFrame, outer: transform, depth: z, clip: clip, looks: looks, placed: result)
+        result: place(found: one, given: placedFrame, outer: transform, depth: z, clip: clip, placed: result)
         at: at + along + leaf.gap
     }
     return result
 }
 
 // The views of `root`, placed with its top left at the window's in `size`,
-// the window's: its lenses look as `looks` keeps them.
+// the window's, where `within` is provided to it; its lenses look as `looks`
+// keeps them.
 layout {
     let root: @view
     let size: Size
     let looks: Array<Look>
-    return place(view: root, given: Frame(position: Position(x: 0.0, y: 0.0), size: size), outer: Transform(), depth: 0.0,
-        clip: unclipped(), looks: looks, placed: Array<Placed>())
+    let within: Array<@environment>
+    state kept: Array<@environment>()
+    kept.append(value: Looks(kept: looks))
+    return place(found: resolve(view: root, within: layered(values: kept, over: within)), given: Frame(position: Position(x: 0.0, y: 0.0), size: size),
+        outer: Transform(), depth: 0.0, clip: unclipped(), placed: Array<Placed>())
 }
 
 // Whether a view holds a lens anywhere under it.
 holdsLens {
     let view: @view
-    let leaf: primitive(view: view)
+    let within: Array<@environment>
+    let found: resolve(view: view, within: within)
+    let leaf: found.leaf
     leaf = Lens -> return true
     leaf = Stack -> {
-        for child in leaf.children { holdsLens(view: child) -> return true }
+        for child in leaf.children { holdsLens(view: child, within: found.within) -> return true }
     }
     return false
 }

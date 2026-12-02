@@ -2669,6 +2669,19 @@ reject scene-without-space "Bare is a @scene, so it declares the" \
     '@scene
 Bare { click { let id: Int };  derived body: Rectangle(color: Colors.white()) }
 @main { return 0 }' Language/Core Language/Gpu RangeView
+# The environment through layout: the default where nothing provides, the
+# nearest provider's value otherwise, one provider inside another, a view
+# that reads and provides the same type, sizes measured from what is read, a
+# scene providing from its state, and a lens providing how it looks.
+run layout-environment 42 "" Language/Core Language/Gpu RangeView Testing/Compiler/Native/LayoutEnvironment.range
+printf '%s\n' "1:1.0 " "1:5.0 2:9.0 3:3.0 4:9.0 5:5.0 6:10.0 " "0.0 40.0 40.0" "2.0 9.0 6.0" "4.0 3.0 2.0" "10.0 10.0 2.0" \
+    "1:7.0 2:9.0 3:3.0 4:9.0 5:7.0 6:14.0 " "30:40.0 8:4.0 " "30:40.0 8:11.0 " \
+    | cmp -s - "$work_root/stdout" || fail "layout environment printed: $(cat "$work_root/stdout")"
+reject scene-reads-environment "Board is a @scene: nothing is above it to provide 'gap'" \
+    '@environment Gap { let points: Length(1.0) }
+@scene
+Board { state space: Plane();  @environment gap: Gap;  click { let id: Int };  derived body: Rectangle(color: Colors.red()) }
+@main { return 0 }' Language/Core Language/Gpu RangeView
 # What the program was started with: argumentCount and argument(at:) read it
 # from the system, and arguments, written in Range, gives every word in
 # order. A position outside them stops the program.

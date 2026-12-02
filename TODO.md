@@ -1443,9 +1443,19 @@ AppKit for the window and events, the quad renderer and its @gpu shader.
     float precision would.
   - GPU code may not name a local or parameter after a Metal type (`half`
     broke the shader); C does not check this yet.
-- @environment runtime: layout swaps each reader for the nearest provider's
-  version (graph nearest-resolution); readers currently keep their default
-  unless passed.
+- The environment in layout (RangeView/Environment.range): what a scene or a
+  view holds of an @environment type is provided to its body and children,
+  and layout fills each `@environment` member with the nearest one of its
+  type. Open:
+  - A view that reads has no derived member but its body: @view builds the
+    view again to fill it, and a macro cannot tell a derived member from one
+    to supply (`member = Derived` is refused). It is reported as "Panel has no
+    input 'twice': it is derived", in the code @view emits.
+  - A value given to a reader at construction is replaced by the nearest
+    provider's; it is kept only where nothing provides the type. Nothing at
+    run tells a given value from the default.
+  - A view is resolved again each time layout measures it, its body with it.
+  - Copying what is provided costs its length at each provider.
 - @environment is a @builtin macro (Language/Macros/Environment.range), so
   `Array<@environment>` and `each = Spacing` work; C still marks the
   construct by the attribute's name as it parses, checks defaults, and

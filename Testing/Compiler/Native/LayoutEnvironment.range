@@ -1,0 +1,107 @@
+// What layout hands down the tree. Each Probe reads a Measure and is that
+// wide: the default where nothing provides one, the nearest provider's
+// otherwise, whatever the members are called. A provider's own views read
+// its value and those beside it do not; one provider inside another wins
+// for what is in it, and a view that reads and provides the same type reads
+// what is above it. Sizes are measured from the same values, so a stack
+// fits its probes. A scene provides from its state, so a click changes what
+// is read, and a lens provides how it looks, as scrolling last left it.
+
+@environment
+Measure { let points: Length(1.0) }
+
+@view
+Probe {
+    @environment measure: Measure
+    let id: Int
+    derived body: Rectangle(id: id, width: .fixed(points: measure.points), height: .fixed(points: 2.0), color: Colors.red())
+}
+
+@view
+Within {
+    let given: Measure
+    let inside: Array<@view>
+    derived body: Stack(children: inside)
+}
+
+// Provides twice what it reads.
+@view
+Doubling {
+    @environment outer: Measure
+    let inner: Array<@view>
+    derived body: Within(given: Measure(points: outer.points * 2.0), inside: inner)
+}
+
+// As wide as the nearest lens has scrolled down.
+@view
+Depth {
+    @environment lens: Looking
+    let id: Int
+    derived body: Rectangle(id: id, width: .fixed(points: lens.focus.y), height: .fixed(points: 2.0), color: Colors.red())
+}
+
+@scene
+Board {
+    state space: Plane()
+    state width: Measure(points: 5.0)
+    click { let id: Int;  width: Measure(points: 7.0) }
+    derived body: Stack(children: parts())
+
+    parts {
+        state deep: Array<@view>()
+        deep.append(value: Probe(id: 3))
+        state middle: Array<@view>()
+        middle.append(value: Probe(id: 2))
+        middle.append(value: Within(given: Measure(points: 3.0), inside: deep))
+        middle.append(value: Probe(id: 4))
+        state doubled: Array<@view>()
+        doubled.append(value: Probe(id: 6))
+        state all: Array<@view>()
+        all.append(value: Probe(id: 1))
+        all.append(value: Within(given: Measure(points: 9.0), inside: middle))
+        all.append(value: Probe(id: 5))
+        all.append(value: Doubling(inner: doubled))
+        return all
+    }
+}
+
+// The width of each placed view that has an id, and what the first stack
+// under the root measures.
+widths {
+    let placed: Array<Placed>
+    state text: ""
+    for each in placed { each.id != 0 -> text: text + "\(each.id):\(each.frame.size.width) " }
+    return text
+}
+
+shown<S: @scene> {
+    let scene: S
+    let looks: Array<Look>
+    return layout(root: scene.content(), size: Size(width: 40.0, height: 40.0), looks: looks, within: scene.providing(into: nothingProvided()))
+}
+
+@main {
+    let none: Array<Look>()
+    // Nothing above: the default.
+    state alone: Array<@view>()
+    alone.append(value: Probe(id: 1))
+    print(message: widths(placed: layout(root: Stack(children: alone), size: Size(width: 40.0, height: 40.0), looks: none, within: nothingProvided())))
+
+    state board: Board()
+    let first: shown(scene: board, looks: none)
+    print(message: widths(placed: first))
+    // The stack in the outer Within fits its widest probe, the 9.
+    for each in first { each.id = 0 -> print(message: "\(each.frame.position.y) \(each.frame.size.width) \(each.frame.size.height)") }
+    board.respond(id: 1)
+    print(message: widths(placed: shown(scene: board, looks: none)))
+
+    // A lens's own look, and then the one kept for it.
+    state inside: Array<@view>()
+    inside.append(value: Depth(id: 8))
+    let lens: Lens(id: 30, focus: Position(x: 0.0, y: 4.0), children: inside)
+    print(message: widths(placed: layout(root: lens, size: Size(width: 40.0, height: 40.0), looks: none, within: nothingProvided())))
+    state looks: Array<Look>()
+    looks.append(value: Look(id: 30, focus: Position(x: 0.0, y: 11.0), magnification: 1.0))
+    print(message: widths(placed: layout(root: lens, size: Size(width: 40.0, height: 40.0), looks: looks, within: nothingProvided())))
+    return 42
+}

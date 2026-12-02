@@ -20,16 +20,19 @@ present<S: @scene> {
     state current: scene
     state looks: Array<Look>()
     let opened: renderer.viewport()
+    let opening: current.providing(into: nothingProvided())
     startingClick() = .present(let point) ->
-        current.respond(id: hit(placed: layout(root: windowRoot(body: current.content()), size: opened, looks: looks), point: point))
+        current.respond(id: hit(placed: layout(root: windowRoot(body: current.content(), within: opening), size: opened, looks: looks, within: opening), point: point))
     startingScroll() = .present(let down) -> {
-        let placed: layout(root: windowRoot(body: current.content()), size: opened, looks: looks)
+        let placed: layout(root: windowRoot(body: current.content(), within: opening), size: opened, looks: looks, within: opening)
         let middle: Position(x: opened.width * 0.5, y: opened.height * 0.5)
         lensAt(placed: placed, point: middle) = .present(let lens) -> looks: keeping(look: lens.scrolled(by: Position(x: 0.0, y: Length(down))), looks: looks)
     }
     window.isOpen() {
         let pool: objc_autoreleasePoolPush()
-        let placed: renderer.show(root: windowRoot(body: current.content()), looks: looks)
+        // What the scene provides now, from its state.
+        let within: current.providing(into: nothingProvided())
+        let placed: renderer.show(root: windowRoot(body: current.content(), within: within), looks: looks, within: within)
         let input: window.nextInput()
         input = .click(let at) -> current.respond(id: hit(placed: placed, point: at))
         input = .scroll(let at, let by) & lensAt(placed: placed, point: at) = .present(let lens) ->
