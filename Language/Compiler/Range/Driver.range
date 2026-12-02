@@ -36,7 +36,9 @@ compilerFinish { return Int }
 @extern
 compilerLanguage { return String }
 
-// With --lexed, each source's tokens are listed in place of parsing it.
+// With --lexed, each source's tokens are listed in place of parsing it, and
+// with --roles what each name is (Roles.range); compilerListsTokens says 1
+// or 2.
 // C reads back what the lexer handed over (lexer.c): the spans in the order
 // they start, the whole source's first, and each token by its position.
 @extern
@@ -159,6 +161,11 @@ compileArguments {
     for source in 0..<count {
         compilerRead(source: source) = 0 -> return compilerFinish()
         lexSpan(source: Source(text: compilerText()), start: 0, end: compilerSize(), line: 1)
+        compilerListsTokens() = 2 -> {
+            writeRoles(source: Source(text: compilerText()))
+            compilerForget(source: source)
+            continue
+        }
         compilerListsTokens() = 1 -> {
             listSpan(path: compilerSourcePath(source: source), span: 0, indent: "")
             compilerForget(source: source)

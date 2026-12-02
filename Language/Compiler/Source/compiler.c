@@ -164,6 +164,7 @@ long compilerBegin(void)
     }
     else if (argc > option && strcmp(argv[option], "--tree") == 0) { compilation.treeMode = 1; first = option + 1; }
     else if (argc > option && strcmp(argv[option], "--lexed") == 0) { compilation.lexedMode = 1; first = option + 1; }
+    else if (argc > option && strcmp(argv[option], "--roles") == 0) { compilation.lexedMode = 2; first = option + 1; }
     else if (argc > option && strcmp(argv[option], "--tokens") == 0) { compilation.treeMode = 2; first = option + 1; }
     else for (; argc > first; ++first) {
         if (strcmp(argv[first],"--as-written") == 0) compilation.asWritten = 1;
@@ -175,7 +176,7 @@ long compilerBegin(void)
     }
     compilation.output = "a.out";
     if (!compilation.treeMode && !compilation.lexedMode && !compilation.literalMacro && argc > first + 1 && strcmp(argv[first],"-o") == 0) { compilation.output = argv[first + 1]; first += 2; }
-    if (first >= argc) { fprintf(stderr, "usage: compiler [--as-written] [--check-derived] [--trace-derived] [--object] [--quiet] [-o output | --tree | --lexed | --tokens | --match-literal macro text] files-or-directories...\n"); compilerEnd(); return -64; }
+    if (first >= argc) { fprintf(stderr, "usage: compiler [--as-written] [--check-derived] [--trace-derived] [--object] [--quiet] [-o output | --tree | --lexed | --roles | --tokens | --match-literal macro text] files-or-directories...\n"); compilerEnd(); return -64; }
     Sources *sources = &compilation.sources;
     int status = 66;
     rangeGraphInitTypes(&compilation.arena);
@@ -242,7 +243,8 @@ void compilerParse(long index)
 
 /* With --lexed, the driver lists each source's tokens in place of parsing
  * it: whether it does, the path it lists, the message of a failure marker,
- * and the source forgotten after, its lex failures counted. */
+ * and the source forgotten after, its lex failures counted. With --roles,
+ * it writes what each name is instead (Roles.range): the status says 2. */
 #ifndef RANGE_SEED
 long compilerListsTokens(void) { return compilation.lexedMode; }
 const char *compilerSourcePath(long index) { return compilation.sources.paths[index]; }
