@@ -1,3 +1,4 @@
+import { frame as perfFrame } from "$lib/local-perf";
 export const RANGE_LAYOUT_TRACKER_CONTEXT = Symbol("range-layout-tracker");
 
 export type RangeLayoutRect = {
@@ -146,7 +147,7 @@ export function createRangeLayoutTracker(): RangeLayoutTracker {
 
   const refresh = () => {
     if (frame !== undefined || typeof window === "undefined") return;
-    frame = window.requestAnimationFrame(refreshNow);
+    frame = perfFrame("layout/frame", refreshNow);
   };
 
   const startListening = () => {

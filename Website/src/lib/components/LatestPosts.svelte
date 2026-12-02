@@ -6,7 +6,7 @@
   import { allPosts, postHref, publishedPosts } from "$lib/posts";
 
   const visiblePosts = (dev ? allPosts : publishedPosts).filter(
-    (post) => !post.slug.startsWith("intro-to-range"),
+    (post) => !post.slug.startsWith("intro-to-range") && !post.featured,
   );
 
   let hoveredPost = $state<number | null>(null);
@@ -33,6 +33,7 @@
   });
 </script>
 
+{#if visiblePosts.length > 0}
 <section class="latestPosts" aria-labelledby="latest-posts-title">
   <header class="latestPostsHeader">
     <h2 id="latest-posts-title">Latest posts</h2>
@@ -62,3 +63,4 @@
     {/each}
   </div>
 </section>
+{/if}

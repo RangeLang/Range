@@ -38,5 +38,8 @@ export default defineConfig({
       allow: ["..", sveltelyRoot],
     },
   },
+  // RANGE_PERF_MAPS=1 (local builds for the performance telemetry only):
+  // source maps beside the chunks, unreferenced, to name the code in samples.
+  build: process.env.RANGE_PERF_MAPS === "1" ? { sourcemap: "hidden" } : {},
   plugins: [sveltekit()],
 });

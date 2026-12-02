@@ -1,37 +1,99 @@
 <script lang="ts">
-  import CodeBlock from "$lib/components/CodeBlock.svelte";
   import EssayPage from "$lib/components/EssayPage.svelte";
-  import SkyShader from "$lib/components/SkyShader.svelte";
+  import CodePiece, { codeLines, type CodeLine, type CodeToken } from "$lib/components/CodePiece.svelte";
+  import { codeRhythm } from "$lib/audio/code-rhythm.svelte";
+  import { clampLineParts, highlightPiece, steppedLine, tagParts } from "$lib/range-highlight";
+  import HeldPoint from "$lib/components/HeldPoint.svelte";
   import MacroWordCloud from "$lib/components/MacroWordCloud.svelte";
+  import SkyShader from "$lib/components/SkyShader.svelte";
+  import SongKeyOverlay from "$lib/components/SongKeyOverlay.svelte";
+  import Point from "$lib/components/Point.svelte";
+  import BlackHole from "$lib/components/BlackHole.svelte";
+  import Processor from "$lib/components/Processor.svelte";
+
+  // The statement in the empty space after the whirlpool.
+  const UNDERSTAND = "This is how you understand.";
   import ThreeFourRhythm from "$lib/components/ThreeFourRhythm.svelte";
 
-  const bindingIntents = `construct Counter {
-    let seed: Int           // immutable  · owned storage
-    state count: Int        // mutable    · owned storage
-    binding source: Int     // read/write · projected access
+  // The members figure: "pentacle" (a pentagon of five kinds of member,
+  // with case) or "square" (the earlier four). One line switches both
+  // figure and text.
+  const memberShape: "pentacle" | "square" = "square";
 
-    derived total: Int {    // read-only  · computed access
-        self.seed + self.count
-    }
-}`;
+  // After the collapse: the same things as Range writes them today, each
+  // animated and sounding on the page rhythm (see code-rhythm.svelte.ts).
+  // Color and clamp are from Language/Core/Color.range (ui-framework) and
+  // Language/Functions/Math.range; the enum is the bare-name shape George
+  // intends for it (not something the compiler accepts yet).
 
-  const substrateForms = `construct Point {
-    let x: Int
-    let y: Int
-}
+  // The sources live in src/lib/code-pieces.ts (edit them there); their
+  // highlighting comes from the compiler's roles or the hand-marked ones.
+  const enumTodayLines = highlightPiece("directionToday");
+  const colorTodayLines = highlightPiece("colorToday");
+  const clampTodayLines = highlightPiece("clampToday");
 
-enum Direction {
-    case north
-    case east
-    case south
-    case west
-}
+  // The enum lights its cases in turn on the rhythm's off-beats.
+  // Each lights on its turn, then fades to grey until its next turn.
+  const enumNow = $derived(
+    enumTodayLines.map((line, index) =>
+      index > 0 && index < enumTodayLines.length - 1
+        ? steppedLine(line, codeRhythm.enumFades[index - 1] ?? 0)
+        : line),
+  );
 
-function clamp(value: Int, min: Int, max: Int): Int {
-    if value < min { return min }
-    if value > max { return max }
-    return value
-}`;
+  // The construct strums: its members flash in turn, then glow and fade.
+  const colorNow = $derived(
+    colorTodayLines.map((line, index) =>
+      index > 0 && index < colorTodayLines.length - 1
+        ? steppedLine(line, codeRhythm.constructGlow[index - 1] ?? 0)
+        : line),
+  );
+
+  // Today's clamp runs the same call as the one above, half a call later:
+  // condition first, then the outcome if it holds; numbers roll.
+  // Today's clamp steps on the highlighted source: each body line is split
+  // into its condition and outcome parts; a part is lit while it runs, half
+  // lit once run this call, grey otherwise (flushed each call).
+  const clampBodyLines = [4, 5, 6, 7];
+  function clampNow(): CodeLine[] {
+    const call = codeRhythm.call;
+    const step = call && call.activeStep >= 0 ? call.steps[call.activeStep] : undefined;
+    return clampTodayLines.map((line, index) => {
+      const bodyLine = clampBodyLines.indexOf(index);
+      if (bodyLine < 0) return line;
+      const here = step?.line === bodyLine ? step.part : undefined;
+      const ran = (call?.steps ?? [])
+        .slice(0, call && call.activeStep >= 0 ? call.activeStep + 1 : call?.doneSteps ?? 0)
+        .filter((done) => done.line === bodyLine)
+        .map((done) => done.part);
+      const fade = call && call.activeStep >= 0 ? 1 : call?.pathFade ?? 1;
+      const text = line.tokens.map((token) => token.text).join("");
+      return {
+        indent: line.indent,
+        tokens: tagParts(line.tokens, clampLineParts(text)).map((token) => ({
+          ...token,
+          lit: token.part !== undefined && ran.includes(token.part),
+          fade: token.part !== undefined && ran.includes(token.part) ? fade : undefined,
+        })),
+        active: here !== undefined,
+        partial: true,
+        dim: true,
+      };
+    });
+  }
+  type CodeStepPart = "condition" | "outcome" | "whole";
+  const functionNow = $derived(clampNow());
+  // The call, its numbers rolling together, and the result rolling in.
+  const callNow = $derived<CodeToken[]>([
+    { text: "Math.clamp(value: ", kind: "plain" },
+    { text: "", kind: "number", value: codeRhythm.call?.example.value ?? 12 },
+    { text: ", low: ", kind: "plain" },
+    { text: "", kind: "number", value: codeRhythm.call?.example.low ?? 0 },
+    { text: ", high: ", kind: "plain" },
+    { text: "", kind: "number", value: codeRhythm.call?.example.high ?? 10 },
+    { text: ")", kind: "plain" },
+    { text: "", kind: "number", value: codeRhythm.shownResult, accent: true },
+  ]);
 </script>
 
 {#snippet heroShader()}
@@ -40,7 +102,7 @@ function clamp(value: Int, min: Int, max: Int): Int {
 
 <EssayPage
   title="Intro to Range"
-  description="The basic building blocks of the graph"
+  description="From the graph down to one point"
   category="Introduction"
   date="July 30, 2026"
   {heroShader}
@@ -50,102 +112,299 @@ function clamp(value: Int, min: Int, max: Int): Int {
   heroTone="inverse"
   heroVariant="saturated-p3"
 >
-  <section>
-    <ThreeFourRhythm>
-      {#snippet identityIntro()}
-        <p>
-          Range begins with one base concept:
-          <span class="accentTerm">Identity : Value</span>. It is the smallest
-          unit of meaning in the graph. Nothing smaller is tracked.
-        </p>
-      {/snippet}
+  <!-- The page is a list of points, each one default gap (--gap-thing)
+       below the last. kind="text" marks real paragraphs; everything else is
+       a figure. A point's parameters modify the default. -->
+  <div class="introBody">
+    <Point spaceAbove={2.5}>
+      <MacroWordCloud graphOnly />
+    </Point>
 
-      {#snippet identityDetail()}
-        <p>
-          Lowering can represent the two sides of
-          <span class="accentTerm">Identity : Value</span> separately, and that
-          separation is where full control over the architecture comes from.
-          But the meaning never splits.
-        </p>
-        <blockquote class="identityQuote">
-          Without identity there is only
-          <span class="accentTerm">value</span> |
-          <span class="accentTerm">no value</span> |
-          <span class="accentTerm">many values</span><span class="accentTerm">—</span>never
-          <em>this</em> value.
-        </blockquote>
-      {/snippet}
+    <Point kind="text">
+      <p>
+        The world is made of things and the relationships between them. It
+        is a vast space, where context keeps shifting, gradually, in the
+        understanding of whoever is looking. Every program you have ever
+        written was a piece of that space, drawn in a language that kept the
+        lines out of sight.
+      </p>
+      <p>
+        Range draws the lines. Every declaration is the same kind of node, a
+        name and what lives inside it, and the
+        <span class="accentTerm">macro</span> written on top says what it is.
+        A macro reads the node it sits on and gives back more graph.
+      </p>
+    </Point>
 
+    <ThreeFourRhythm members={memberShape}>
       {#snippet bindingIntro()}
-        <p>
-          Range names each storage and access relationship directly. Before we
-          read a body, the declaration tells us whether a value is immutable,
-          mutable, projected, or computed:
-        </p>
-      {/snippet}
-
-      {#snippet bindingCode()}
-        <CodeBlock
-          source={bindingIntents}
-          syntax="range"
-          label="Binding access"
-        />
+        <Point kind="text">
+          <p>
+            Come closer to one node. Inside it, every member says how it holds
+            what it holds. Fixed, or free to change. Its own, or seen through
+            someone else. Kept, or worked out each time it is asked.
+          </p>
+        </Point>
       {/snippet}
 
       {#snippet bindingDetail()}
-        <p>
-          Many languages make a coarse type-level choice—class or
-          struct—before individual properties are considered. Range moves that
-          choice onto each property’s storage and access relationship, making
-          the resulting representation more composable.
-        </p>
+        <Point>
+          <p class="statement">
+            {#if memberShape === "pentacle"}
+              Five points: <span class="accentTerm">let</span>,
+              <span class="accentTerm">state</span>,
+              <span class="accentTerm">binding</span>,
+              <span class="accentTerm">derived</span>,
+              <span class="accentTerm">case</span>.
+            {:else}
+              Four corners: <span class="accentTerm">let</span>,
+              <span class="accentTerm">state</span>,
+              <span class="accentTerm">binding</span>,
+              <span class="accentTerm">derived</span>.
+            {/if}
+            Other languages choose
+            once for the whole type. Range lets each member choose, so the
+            pieces fit together any way they need to.
+          </p>
+        </Point>
       {/snippet}
 
       {#snippet functionIntro()}
-        <p>
-          Range keeps its concrete substrate small.
-          <span class="accentTerm">Construct</span> describes composed values,
-          <span class="accentTerm">Enum</span> describes alternatives, and
-          <span class="accentTerm">Function</span> describes the logic between
-          them. Together they account for shape, choice, and behavior without
-          introducing a new kind for every pattern.
-        </p>
+        <Point kind="text">
+          <p>
+            Pull back one step. The nodes themselves come in three forms.
+            <span class="accentTerm">Construct</span> gathers values together,
+            <span class="accentTerm">enum</span> chooses between them, and
+            <span class="accentTerm">function</span> is what moves between
+            them. Shape, choice, and behavior. Three corners, and nothing else is
+            needed.
+          </p>
+        </Point>
       {/snippet}
 
-      {#snippet functionCode()}
-        <CodeBlock
-          source={substrateForms}
-          syntax="range"
-          label="Three concrete substrate forms"
-        />
+      {#snippet identityIntro()}
+        <Point>
+          <p class="statement">
+            Start with one line. A name, and what it holds.
+          </p>
+        </Point>
+      {/snippet}
+
+      {#snippet identityDetail()}
+        <Point kind="text">
+          <p>
+            The two ends can be laid out apart, here and there, copied or
+            shared. That is where control comes from. But the meaning never
+            splits.
+          </p>
+        </Point>
+        <Point>
+          <blockquote class="identityQuote">
+            Without identity there is only
+            <span class="accentTerm">value</span> |
+            <span class="accentTerm">no value</span> |
+            <span class="accentTerm">many values</span><span class="accentTerm">—</span>never
+            <em>this</em> value.
+          </blockquote>
+        </Point>
       {/snippet}
     </ThreeFourRhythm>
 
-    <div class="macroPrelude">
-      <p>
-        Those forms describe the source itself: its shape, alternatives, and
-        behavior. This is where the concrete vocabulary ends.
-        <span class="accentTerm">Macros</span> begin one layer above, receiving
-        source structure as input and returning a transformed execution graph.
-      </p>
-    </div>
-    <MacroWordCloud />
-  </section>
+    <HeldPoint
+      name="the collapse of meaning"
+      dot={{ extraAbove: "70vh" }}
+      thing={{ extraAbove: "18vh" }}
+    >
+      <Point kind="text" spaceAbove={0}>
+        <p class="closing">
+          A shape is only a name. Construct, enum, switch, all of them names for
+          what we need to do. Under the names, one structure, hollow the way bone
+          is hollow. Nothing fills it, and it holds.
+        </p>
+      </Point>
+    </HeldPoint>
+
+    <section class="nowShapes" aria-label="The same shapes, written as Range writes them now">
+      <Point>
+        <div class="nowPiece spread" data-now="enum">
+          <CodePiece lines={enumNow} label="An enum, as Range means to write it" />
+          <p class="nowCaption">A name that names groups.</p>
+        </div>
+      </Point>
+      <Point extraAbove="10vh">
+        <div class="nowPiece" data-now="construct">
+          <CodePiece lines={colorNow} label="A construct today: Color" />
+        </div>
+      </Point>
+      <Point extraAbove="30vh">
+        <div class="nowPiece" data-now="function">
+          <CodePiece lines={functionNow} eyebrow={callNow} label="A function today: Math.clamp" />
+        </div>
+      </Point>
+    </section>
+
+    <Point>
+      <BlackHole />
+    </Point>
+
+    <!-- After the whirlpool, emptiness, and one statement in the middle of it. -->
+    <Point extraAbove="45vh" extraBelow="45vh">
+      <p class="statement understand">{UNDERSTAND}</p>
+    </Point>
+
+    <Point spaceBelow={1}>
+      <Processor />
+    </Point>
+  </div>
 </EssayPage>
+
+<SongKeyOverlay />
 
 <style>
   .accentTerm {
     color: var(--range);
   }
 
-  .macroPrelude {
-    margin: 56px 0 32px;
+  /* One default gap between any two points, and the paragraphs' measure,
+     size and leading (read by Point.svelte). */
+  .introBody {
+    display: flex;
+    flex-direction: column;
+    --gap-thing: clamp(40px, 6vw, 64px);
+    --text-measure: 32em;
+    --text-size: 14px;
+    --text-leading: 1.62;
+    --text-paragraph-gap: 0.85em;
+  }
+
+  .introBody :global(p) {
+    color: oklch(0.4 0.004 255);
+  }
+
+  /* Statements are figures: they keep the size they had. */
+  .introBody :global(p.statement) {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.8;
+  }
+
+  .closing,
+  .understand {
+    text-align: center;
+  }
+
+  /* Phones: the page's own 14px edge plus 2px makes a 16px gutter for text. */
+  @media (max-width: 520px) {
+    .introBody :global(.textPoint) {
+      padding-inline: 2px;
+    }
+  }
+
+  /* Full width like the code figures above; each piece is centred as a
+     block, its lines left-aligned inside. */
+  /* The whirlpool's arms run on over the page (a fixed layer, z-index 1).
+     What they would cross sits above them on a soft, nearly opaque backing. */
+  .nowPiece,
+  .understand {
+    position: relative;
+    z-index: 2;
+    --backing: rgb(255 255 255 / 0.93);
+    background: var(--backing);
+    box-shadow: 0 0 36px 28px var(--backing);
+  }
+
+  .understand {
+    width: fit-content;
+    margin-inline: auto !important;
+  }
+
+  .nowPiece {
+    display: grid;
+    justify-items: center;
+    gap: 22px;
+  }
+
+  /* One screen, the piece and its caption spread evenly in it. */
+  .nowPiece.spread {
+    align-content: space-evenly;
+    gap: 0;
+    min-height: 100vh;
+  }
+
+  .nowCaption {
+    margin: 0;
+    color: color-mix(in oklch, var(--ink), transparent 38%);
+    font-family: var(--font-geist-mono), monospace;
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .nowShapes {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    box-sizing: border-box;
+    width: 100vw;
+    margin-left: calc(50% - 50vw);
+    padding: 0 clamp(28px, 10vw, 176px);
+  }
+
+  .identityQuote .accentTerm {
+    white-space: nowrap;
   }
 
   .identityQuote {
-    margin: 24px 0;
+    margin: 0;
     padding-left: 18px;
     border-left: 2px solid var(--range);
     color: color-mix(in oklch, var(--ink), transparent 14%);
+  }
+
+  /* Phones: everything that is read is smaller and centred, like the hero's
+     all-caps eyebrow. Code keeps its left edge (its indentation means
+     something); its block is centred. The doubled class outranks the essay
+     page's own paragraph sizes. */
+  @media (max-width: 640px) {
+    .introBody {
+      --text-size: 13px;
+      text-align: center;
+    }
+
+    .introBody.introBody :global(p),
+    .introBody.introBody :global(.statement) {
+      font-size: 13px;
+      line-height: 1.62;
+      text-align: center;
+      text-wrap: balance;
+    }
+
+    /* Inside the #graph drawing, which is itself scaled down: 13px as seen. */
+    .introBody.introBody :global(.macroBridge p) {
+      font-size: 16px;
+    }
+
+    /* The all-caps lines: the hero eyebrow's size. */
+    .introBody.introBody :global(p.description),
+    .introBody.introBody :global(p.nowCaption),
+    .introBody.introBody :global(.expression) {
+      font-size: 10px;
+      line-height: 1.6;
+      letter-spacing: 0.1em;
+      text-align: center;
+    }
+
+    .introBody.introBody :global(.figureHeader) {
+      justify-content: center;
+      text-align: center;
+    }
+
+    .introBody.introBody .identityQuote {
+      padding: 0;
+      border: 0;
+      font-size: 18px;
+      text-align: center;
+      text-wrap: balance;
+    }
   }
 </style>

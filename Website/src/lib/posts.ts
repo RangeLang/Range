@@ -10,6 +10,7 @@ export type Post = {
   description: string;
   palette: number;
   draft?: boolean;
+  featured?: boolean;
   socialShader?: "fibonacci-sphere" | "sphere-lines";
   cardPalette: {
     foreground: string;
@@ -26,12 +27,13 @@ export function postHref(post: Post) {
 export const posts: Post[] = [
   {
     slug: "intro-to-range",
+    featured: true,
     href: "/posts/intro-to-range",
     category: "Introduction",
     cardTitle: "Introduction to Range",
-    cardDescription: "The basic building blocks of the graph",
+    cardDescription: "From the graph down to one point",
     description:
-      "Range begins with Identity : Value, then binding intents and the three concrete substrate forms.",
+      "Range starts from a graph of things and meanings, and condenses it down to one point: Identity : Value.",
     palette: 5,
     socialShader: "fibonacci-sphere",
     cardPalette: {
@@ -94,6 +96,7 @@ export const posts: Post[] = [
   },
   {
     slug: "codability-under-100",
+    draft: true,
     href: "/features/macros/codability-under-100",
     category: "Macro breakdown",
     cardTitle: "Codability under 100",

@@ -1,0 +1,96 @@
+{
+ "_comment": "Corrections on top of `compiler --roles` (same shape: line, column, length, role, modifier, declaration depth). Each entry is something the compiler does not say yet: the older keywords (enum, construct, function, if) that today's compiler no longer parses, the names they declare (depth 0), and the parameters of the old function spelling (depth 1, as in the modern spelling's members). An override replaces any compiler role it overlaps.",
+ "pieces": {},
+ "overrides": {
+  "directionOld": [
+   [
+    1,
+    1,
+    4,
+    "keyword"
+   ],
+   [
+    1,
+    6,
+    9,
+    "type",
+    "declaration",
+    0
+   ]
+  ],
+  "colorOld": [
+   [
+    1,
+    1,
+    9,
+    "keyword"
+   ],
+   [
+    1,
+    11,
+    5,
+    "type",
+    "declaration",
+    0
+   ]
+  ],
+  "clampOld": [
+   [
+    1,
+    1,
+    8,
+    "keyword"
+   ],
+   [
+    1,
+    10,
+    5,
+    "function",
+    "declaration",
+    0
+   ],
+   [
+    2,
+    5,
+    2,
+    "keyword"
+   ],
+   [
+    3,
+    5,
+    2,
+    "keyword"
+   ],
+   [
+    4,
+    5,
+    2,
+    "keyword"
+   ],
+   [
+    1,
+    16,
+    5,
+    "variable",
+    "declaration",
+    1
+   ],
+   [
+    1,
+    28,
+    3,
+    "variable",
+    "declaration",
+    1
+   ],
+   [
+    1,
+    38,
+    4,
+    "variable",
+    "declaration",
+    1
+   ]
+  ]
+ }
+}

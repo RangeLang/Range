@@ -539,49 +539,9 @@
   }
 
 
-  .sourceLayer.language-range :global(.token.keyword[data-keyword-index]) {
-    --syntax-color: oklch(0.56 0.2 var(--range-hue));
-  }
-
-  .sourceLayer.language-range :global(.token.keyword) {
-    --syntax-color: oklch(0.56 0.2 var(--range-hue));
-  }
-
-  .sourceLayer.language-range :global(.token.macro) {
-    --syntax-color: oklch(0.63 0.19 315);
-  }
-
-  .sourceLayer.language-range :global(.token.splice) {
-    --syntax-color: oklch(0.62 0.18 290);
-  }
-
-  .sourceLayer.language-range :global(.token.property) {
-    --syntax-color: oklch(0.51 0.11 190);
-  }
-
-  .sourceLayer.language-range :global(.token.type),
-  .sourceLayer.language-range :global(.token.type-declaration) {
-    --syntax-color: oklch(0.55 0.16 190);
-  }
-
-  .sourceLayer.language-range :global(.token.number) {
-    --syntax-color: #1c00cf;
-  }
-
-  .sourceLayer.language-range :global(.token.comment) {
-    --syntax-color: #5d6c79;
-  }
-
-  .sourceLayer.language-range :global(.token.punctuation) {
-    --syntax-color: #8a8f98;
-  }
-
-  .sourceLayer.language-range :global(.token.brace) {
-    --syntax-color: #565d66;
-  }
-
+  /* Each token's colour is its role's, from the shared table (range-render.ts). */
   .sourceLayer.language-range :global(.token) {
-    --syntax-color: #000000d9;
+    --syntax-color: var(--token-color, var(--role-plain));
     color: color-mix(
       in oklch,
       color-mix(in oklch, var(--syntax-color), white 64%),

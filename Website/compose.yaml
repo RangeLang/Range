@@ -1,5 +1,7 @@
+# The site runs in one of two colours; a release starts in the other one and
+# then takes over (scripts/switch-release.sh).
 services:
-  website:
+  website-blue: &website
     image: range-website:${RANGE_WEBSITE_TAG:-latest}
     build:
       context: .
@@ -28,12 +30,13 @@ services:
         max-file: "3"
     stop_grace_period: 35s
 
+  website-green:
+    <<: *website
+    profiles: [green]
+
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
-    depends_on:
-      website:
-        condition: service_healthy
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:-http://localhost}
       SITE_ALIAS_ADDRESS: ${SITE_ALIAS_ADDRESS:-http://www.localhost}

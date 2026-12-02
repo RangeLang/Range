@@ -5,7 +5,7 @@
 </script>
 
 <range-code-block>
-  <section class="codeBlock" aria-label={label}>
+  <section class="codeBlock" data-code-palette="webPanel" aria-label={label}>
     <header>{label}</header>
     <div class="codeBlockBody">
       <RangeCode {source} {syntax} />
@@ -23,7 +23,8 @@
     overflow: hidden;
     border: 1px solid var(--line);
     border-radius: 10px;
-    background: oklch(0.97 0.006 255);
+    /* The panel palette's own background (see rangeRoleStylesheet). */
+    background: var(--code-background);
   }
 
   .codeBlock > header {

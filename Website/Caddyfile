@@ -12,10 +12,15 @@
 	@geistFonts path /fonts/geist/*
 	header @geistFonts Cache-Control "public, max-age=31536000, immutable"
 
-	reverse_proxy website:3000 {
+	# Two colours, one of them live (scripts/switch-release.sh). The first that
+	# is healthy answers; a request that finds it just stopped tries the other.
+	reverse_proxy website-blue:3000 website-green:3000 {
+		lb_policy first
+		lb_try_duration 5s
+		lb_try_interval 100ms
 		health_uri /health
-		health_interval 30s
-		health_timeout 5s
+		health_interval 2s
+		health_timeout 2s
 	}
 
 	log {

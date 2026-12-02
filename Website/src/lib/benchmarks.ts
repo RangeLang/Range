@@ -70,87 +70,14 @@ export function benchmarkFromLeaf(subcategory: string, leaf: any): Benchmark {
   };
 }
 
-const rangeKeywords = new Set([
-  "background", "binding", "break", "builder", "capture", "case", "closed",
-  "construct", "continue", "core", "default", "derived", "else", "enum",
-  "extension", "function", "get", "if", "in", "infix", "init", "let",
-  "macro", "main", "marker", "namespace", "nil", "on", "open", "operator",
-  "package", "postfix", "precedencegroup", "prefix", "protocol", "return",
-  "self", "set", "state", "switch", "var", "while",
-]);
-
-const rangeTypeDeclarationKeywords = new Set([
-  "construct", "enum", "namespace", "protocol",
-]);
-
-const rangeBindingKeywords = new Set([
-  "binding", "let", "state", "var",
-]);
-
-function rangeSemanticTokenType(
-  token: string,
-  previous: string,
-  next: string,
-) {
-  if (token.startsWith("//")) return "comment";
-  if (token.startsWith('"')) return "string";
-  if (token === "@stored") return "type";
-  if (token.startsWith("@")) return "macro";
-  if (token.startsWith("#")) return "splice";
-  if (/^\d/.test(token)) return "number";
-  if (/^[{}]$/.test(token)) return "brace";
-  if (/^[{}[\]();,.:<>]$/.test(token)) return "punctuation";
-  if (!/^[A-Za-z_]/.test(token)) return "";
-
-  if (previous === "." && next === "(") return "method";
-  if (previous === ".") return "property";
-  if (rangeKeywords.has(token)) return "keyword";
-  if (previous === "macro" || previous === "marker") {
-    return "macro-declaration";
-  }
-  if (rangeTypeDeclarationKeywords.has(previous)) {
-    return "type-declaration";
-  }
-  if (/^[A-Z]/.test(token)) return "type";
-  if (previous === "function") return "function-declaration";
-  if (next === "(") return "function";
-  if (next === ":") return "parameter";
-  if (rangeBindingKeywords.has(previous)) return "variable-declaration";
-  return "variable";
-}
-
-export function escapeHtml(value: unknown): string {
-  return String(value)
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
-}
+// Range code is highlighted from the compiler's roles and the shared
+// colours: see src/lib/range-render.ts. These keep the old names working.
+export { escapeHtml } from "$lib/range-render";
+import { renderRange } from "$lib/range-render";
 
 export function highlightRange(
   source: string,
   indexedKeywords: ReadonlySet<string> = new Set(),
 ): string {
-  const pattern = /([@#][A-Za-z_]\w*|\/\/.*$|"(?:\\.|[^"\\])*"|\b[A-Za-z_]\w*\b|\b\d(?:_?\d)*(?:\.\d(?:_?\d)*)?\b|[{}[\]();,.:<>])/gm;
-  const matches = Array.from(source.matchAll(pattern));
-  let output = "";
-  let cursor = 0;
-  let keywordIndex = 0;
-  for (const [matchIndex, match] of matches.entries()) {
-    const token = match[0];
-    const index = match.index ?? 0;
-    output += escapeHtml(source.slice(cursor, index));
-    const previous = matches[matchIndex - 1]?.[0] ?? "";
-    const next = matches[matchIndex + 1]?.[0] ?? "";
-    const type = rangeSemanticTokenType(token, previous, next);
-    const indexAttribute = type === "keyword" && indexedKeywords.has(token)
-      ? ` data-keyword-index="${keywordIndex++}"`
-      : "";
-    output += type
-      ? `<span class="token ${type}"${indexAttribute}>${escapeHtml(token)}</span>`
-      : escapeHtml(token);
-    cursor = index + token.length;
-  }
-  return output + escapeHtml(source.slice(cursor));
+  return renderRange(source, indexedKeywords);
 }

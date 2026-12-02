@@ -4,7 +4,6 @@
   import FeaturedIntroPost from "$lib/components/FeaturedIntroPost.svelte";
   import GithubIcon from "$lib/components/GithubIcon.svelte";
   import LatestPosts from "$lib/components/LatestPosts.svelte";
-  import RangeNucleus from "$lib/components/RangeNucleus.svelte";
   import SiteHeader from "$lib/components/SiteHeader.svelte";
   import RangeTitle from "$lib/components/RangeTitle.svelte";
 
@@ -74,7 +73,6 @@
   </section>
   <FeaturedIntroPost />
   <LatestPosts />
-  <RangeNucleus />
 </VStack>
 
 <style>

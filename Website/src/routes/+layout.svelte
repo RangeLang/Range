@@ -1,5 +1,6 @@
 <script lang="ts">
   import { beforeNavigate } from "$app/navigation";
+  import { rangeRoleStylesheet } from "$lib/range-render";
   import { page, updated } from "$app/state";
   import { onMount, setContext } from "svelte";
   import {
@@ -97,6 +98,8 @@
 </script>
 
 <svelte:head>
+  <!-- The colours of Range code, from the shared table (Editor/Highlighting/colors.json). -->
+  {@html `<style>${rangeRoleStylesheet}</style>`}
   {#if seo}
     <title>{seo.title}</title>
     <meta name="description" content={seo.description} />

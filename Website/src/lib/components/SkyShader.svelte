@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { frame as perfFrame } from "$lib/local-perf";
   import { onMount } from "svelte";
 
   let {
@@ -526,7 +527,7 @@
       if (!visible || document.hidden) return;
       draw(now);
       if (!reducedMotion.matches) {
-        frame = requestAnimationFrame(render);
+        frame = perfFrame(viewportLayer ? "sky+layer/frame" : "sky/frame", render);
       }
     };
 
@@ -534,7 +535,7 @@
       if (requiresMeasure) layoutDirty = true;
       // One pending animation frame is the complete render queue for this canvas.
       if (frame) return;
-      if (visible && !document.hidden) frame = requestAnimationFrame(render);
+      if (visible && !document.hidden) frame = perfFrame(viewportLayer ? "sky+layer/frame" : "sky/frame", render);
     };
     invalidateRender = () => schedule();
 
@@ -580,6 +581,7 @@
   class:viewportLayer
   aria-hidden="true"
   data-shader="range-sky"
+  data-perf={viewportLayer ? "sky layer" : "sky"}
   data-concreteness={concreteness.toFixed(2)}
   bind:this={canvas}
 ></canvas>

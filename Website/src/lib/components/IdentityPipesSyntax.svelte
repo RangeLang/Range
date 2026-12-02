@@ -264,7 +264,7 @@
   });
 </script>
 
-<div class="identityDisplay" bind:this={display} aria-label="Identity relationship progression">
+<div class="identityDisplay" data-code-palette="webPanel" bind:this={display} aria-label="Identity relationship progression">
   <svg class="pipeLayer" bind:this={pipeLayer} aria-hidden="true"></svg>
   <pre class="sourceLayer language-range" bind:this={sourceLayer}><code>{@html highlighted}</code></pre>
   <p>identity → identity → value → value → value</p>
@@ -277,7 +277,7 @@
     min-height: 250px;
     border: 1px solid var(--line);
     border-radius: 10px;
-    background: oklch(0.97 0.006 255);
+    background: var(--code-background);
   }
 
   .sourceLayer {
@@ -298,10 +298,6 @@
     transition:
       color 280ms ease,
       text-shadow 280ms ease;
-  }
-
-  .sourceLayer :global(.token.keyword) {
-    color: oklch(0.56 0.2 var(--range-hue));
   }
 
   .sourceLayer :global(.activeIdentityToken) {

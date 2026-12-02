@@ -1,0 +1,157 @@
+// After the whirlpool, in Range: the three strips straight again, as the
+// lexer reads them, and the cosmos their tokens fall into. Compiled with
+// BlackHole.range (it uses its Corner); the website runs it on WebGPU from
+// cosmos.wgsl, a line-by-line translation by hand.
+//
+// A strip is a row of characters, whitespace gone. Before the lexer line
+// they are raw: evenly spaced, grey, growing out of a point. Past it,
+// characters stand together as tokens with a space between tokens (the gap
+// opens as the line passes it). A while later each token lets go and falls:
+// fast at first, then almost not at all, drifting its own way, fading, and
+// now and then twinkling. Nothing here knows more than the lexer does.
+
+import Math
+
+// One character of a strip: its shape in the atlas, its token's colour, the
+// token it belongs to (index in the strip, and this character's place in
+// it, in characters), and the token's three seeds.
+LexedGlyph {
+    let column: Float<bits: 32>
+    let row: Float<bits: 32>
+    let red: Float<bits: 32>
+    let green: Float<bits: 32>
+    let blue: Float<bits: 32>
+    let token: Float<bits: 32>
+    let offset: Float<bits: 32>
+    let seedA: Float<bits: 32>
+    let seedB: Float<bits: 32>
+    let seedC: Float<bits: 32>
+}
+
+// One strip: where its characters begin in the buffer, how many there are,
+// its token count, its line, the first character drawn (text position),
+// and how many token gaps the lexer has opened so far.
+Line {
+    let first: Int<bits: 32>
+    let length: Int<bits: 32>
+    let tokens: Float<bits: 32>
+    let y: Float<bits: 32>
+    let start: Int<bits: 32>
+    let opened: Float<bits: 32>
+}
+
+// The field one frame draws.
+Field {
+    let flow: Float<bits: 32>
+    let advance: Float<bits: 32>
+    let size: Float<bits: 32>
+    let lexerX: Float<bits: 32>
+    let emerge: Float<bits: 32>
+    let pointY: Float<bits: 32>
+    let fallAfter: Float<bits: 32>
+    let fallDepth: Float<bits: 32>
+    let fallLength: Float<bits: 32>
+    let driftWidth: Float<bits: 32>
+    let fadeLength: Float<bits: 32>
+    let twinklePeriod: Float<bits: 32>
+    let twinkleSharpness: Float<bits: 32>
+    let seconds: Float<bits: 32>
+    let viewportWidth: Float<bits: 32>
+    let viewportHeight: Float<bits: 32>
+    let cellWidth: Float<bits: 32>
+    let cellHeight: Float<bits: 32>
+    let gridColumns: Float<bits: 32>
+    let gridRows: Float<bits: 32>
+    let rawRed: Float<bits: 32>
+    let rawGreen: Float<bits: 32>
+    let rawBlue: Float<bits: 32>
+}
+
+// e to the power of `of`.
+@gpu
+natural {
+    let of: Float<bits: 32>
+    return power(of: Float<bits: 32>(2.7182817), exponent: of)
+}
+
+// Smooth step from 0 to 1.
+@gpu
+smoothly {
+    let x: Float<bits: 32>
+    let t: saturate<Float<bits: 32>>(value: x)
+    return t * t * (Float<bits: 32>(3.0) - Float<bits: 32>(2.0) * t)
+}
+
+// How bright a token is, twinkling: almost always 0, briefly up to 1.
+@gpu
+twinkleOf {
+    let seed: Float<bits: 32>
+    let field: Field
+    let wave: sine(of: Float<bits: 32>(6.2831855) * (field.seconds / (field.twinklePeriod * (Float<bits: 32>(0.7) + Float<bits: 32>(0.6) * seed)) + seed))
+    return power(of: larger(a: wave, b: Float<bits: 32>(0.0)), exponent: field.twinkleSharpness)
+}
+
+// One corner of one character. Instance i is character i % 1024 drawn of
+// line i / 1024, counted from the line's first character drawn.
+@vertex
+lexedVertex {
+    @vertexIndex let corner: Int<bits: 32, signed: false>
+    @instanceIndex let instance: Int<bits: 32, signed: false>
+    @buffer(index: 0) let glyphs: Array<LexedGlyph>
+    @buffer(index: 1) let lines: Array<Line>
+    @buffer(index: 2) let fields: Array<Field>
+    let field: fields.read(at: 0)
+    let line: lines.read(at: Int(instance / 1024))
+    let u: line.start + Int<bits: 32>(instance % 1024)
+    let remainder: u % line.length
+    let at: { remainder < 0 -> remainder + line.length;  remainder }
+    let cycle: Float<bits: 32>((u - at) / line.length)
+    let glyph: glyphs.read(at: Int(line.first + at))
+    // Where the lexer is, as a text position; a token is past it when its
+    // first character is.
+    let lexerU: field.lexerX / field.advance - field.flow
+    let tokenStart: Float<bits: 32>(u) - glyph.offset
+    let raw: Float<bits: 32>(u) < lexerU
+    let past: tokenStart >= lexerU
+    // Raw: evenly spaced, growing out of the point.
+    let rawX: (field.flow + Float<bits: 32>(u)) * field.advance
+    let grown: smoothly(x: rawX / field.emerge)
+    // A token: its characters together, a gap before it for every token the
+    // lexer has opened between it and the line.
+    let gaps: glyph.token + cycle * line.tokens - line.opened
+    let tokenX: (field.flow + tokenStart + gaps) * field.advance
+    let travelled: tokenX - field.lexerX
+    // Falling: slowing until it almost stands still, drifting its own way.
+    let fall: larger(a: travelled - field.fallAfter, b: Float<bits: 32>(0.0))
+    let slowed: Float<bits: 32>(1.0) - natural(of: Float<bits: 32>(0.0) - fall / field.fallLength)
+    let drifted: Float<bits: 32>(1.0) - natural(of: Float<bits: 32>(0.0) - fall / (field.fallLength * Float<bits: 32>(1.6)))
+    let falling: travelled >= field.fallAfter
+    let twinkle: twinkleOf(seed: glyph.seedC, field: field)
+    let turn: { falling -> (glyph.seedB - Float<bits: 32>(0.5)) * Float<bits: 32>(0.25) * slowed;  Float<bits: 32>(0.0) }
+    let breath: { falling -> Float<bits: 32>(1.0) + Float<bits: 32>(0.06) * twinkle;  Float<bits: 32>(1.0) }
+    let originX: { falling -> field.lexerX + field.fallAfter + field.viewportWidth * field.driftWidth * (glyph.seedB * Float<bits: 32>(2.0) - Float<bits: 32>(1.2)) * drifted;  tokenX }
+    let originY: { falling -> line.y + field.fallDepth * (Float<bits: 32>(0.35) + Float<bits: 32>(0.65) * glyph.seedA) * slowed;  line.y }
+    let fade: natural(of: Float<bits: 32>(0.0) - fall / field.fadeLength)
+    // This character: where, how large, how turned, what colour.
+    let along: glyph.offset * field.advance * breath
+    let x: { raw -> rawX;  originX + cosine(of: turn) * along }
+    let y: { raw -> field.pointY + (line.y - field.pointY) * grown;  originY + sine(of: turn) * along }
+    // Atlas px to screen px: the atlas cell is 1.3 font sizes tall.
+    let grow: { raw -> grown;  breath }
+    let scale: grow * field.size * Float<bits: 32>(1.3) / field.cellHeight
+    let axis: Vector(x: cosine(of: turn) * scale, y: sine(of: turn) * scale)
+    let up: Vector(x: Float<bits: 32>(0.0) - axis.y, y: axis.x)
+    let unit: Vector(x: Float<bits: 32>(corner % 2), y: Float<bits: 32>(corner / 2))
+    let local: Vector(x: (unit.x - Float<bits: 32>(0.12)) * field.cellWidth, y: (unit.y - Float<bits: 32>(0.72)) * field.cellHeight)
+    let point: Vector(x: x + axis.x * local.x + up.x * local.y, y: y + axis.y * local.x + up.y * local.y)
+    let clip: Vector(x: point.x / field.viewportWidth * Float<bits: 32>(2.0) - Float<bits: 32>(1.0), y: Float<bits: 32>(1.0) - point.y / field.viewportHeight * Float<bits: 32>(2.0))
+    let alpha: { raw -> grown * Float<bits: 32>(0.85);  past & falling -> smaller(a: Float<bits: 32>(1.0), b: fade * (Float<bits: 32>(0.7) + Float<bits: 32>(0.3) * twinkle));  past -> Float<bits: 32>(1.0);  Float<bits: 32>(0.0) }
+    let shown: { alpha < Float<bits: 32>(0.03) | glyph.column < Float<bits: 32>(0.0) -> Float<bits: 32>(0.0);  Float<bits: 32>(1.0) }
+    let red: { raw -> field.rawRed;  glyph.red }
+    let green: { raw -> field.rawGreen;  glyph.green }
+    let blue: { raw -> field.rawBlue;  glyph.blue }
+    return Corner(
+        place: Vector<dimensions: 4>(x: clip.x * shown, y: clip.y * shown, z: Float<bits: 32>(0.0), w: Float<bits: 32>(1.0)),
+        atlas: Vector(x: (glyph.column + unit.x) / field.gridColumns, y: (glyph.row + unit.y) / field.gridRows),
+        tint: Vector<dimensions: 4>(x: red * alpha, y: green * alpha, z: blue * alpha, w: alpha))
+}

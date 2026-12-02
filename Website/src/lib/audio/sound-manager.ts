@@ -16,7 +16,8 @@ export type RangeRhythmBeat = {
 
 export type RangeSoundManager = {
   resume: () => Promise<AudioContext | undefined>;
-  register: (name: string, level?: number) => RangeSoundRoute | undefined;
+  // `open`: outside #graph's space, which darkens and distances the rest.
+  register: (name: string, level?: number, options?: { open?: boolean }) => RangeSoundRoute | undefined;
   isEnabled: () => boolean;
   setEnabled: (enabled: boolean) => void;
   subscribe: (listener: (enabled: boolean) => void) => () => void;
@@ -47,17 +48,23 @@ function audioContextConstructor(): AudioContextConstructor | undefined {
   ) as AudioContextConstructor | undefined;
 }
 
+
+// The level of everything the site plays, after the mix and before the
+// safety limiter: the song's loudest sections peak around -6 dBFS.
+const MASTER_LEVEL = 10;
+
 export function createRangeSoundManager(): RangeSoundManager {
   let audioContext: AudioContext | undefined;
   let masterInput: GainNode | undefined;
+  let openInput: GainNode | undefined;
   let masterDry: GainNode | undefined;
   let environmentFilter: BiquadFilterNode | undefined;
   let environmentCompressor: DynamicsCompressorNode | undefined;
   let environmentWet: GainNode | undefined;
-  let environmentNoiseSource: AudioBufferSourceNode | undefined;
-  let environmentNoiseStarted = false;
-  let environmentNoiseFilter: BiquadFilterNode | undefined;
-  let environmentNoiseGain: GainNode | undefined;
+  // Glue: every route (the song, #graph's hush, the collapse note …) passes
+  // one gentle, slow compressor before the safety limiter, so they breathe
+  // together as one piece instead of sitting side by side.
+  let glue: DynamicsCompressorNode | undefined;
   let masterLimiter: DynamicsCompressorNode | undefined;
   let masterOutput: GainNode | undefined;
   let enabled = false;
@@ -69,27 +76,6 @@ export function createRangeSoundManager(): RangeSoundManager {
     string,
     Set<(presence: number) => void>
   >();
-
-  function createBrownNoise(context: AudioContext) {
-    const duration = 6;
-    const buffer = context.createBuffer(
-      2,
-      Math.floor(context.sampleRate * duration),
-      context.sampleRate,
-    );
-    for (let channel = 0; channel < buffer.numberOfChannels; channel += 1) {
-      const samples = buffer.getChannelData(channel);
-      let randomState = 0x42524f57 + channel * 0x13579;
-      let brown = 0;
-      for (let index = 0; index < samples.length; index += 1) {
-        randomState = (randomState * 1664525 + 1013904223) >>> 0;
-        const white = (randomState / 4294967296) * 2 - 1;
-        brown = (brown + white * 0.018) / 1.018;
-        samples[index] = Math.max(-1, Math.min(1, brown * 3.4));
-      }
-    }
-    return buffer;
-  }
 
   function applyEnvironmentSpace(presence: number, immediate = false) {
     if (!audioContext) return;
@@ -111,8 +97,8 @@ export function createRangeSoundManager(): RangeSoundManager {
       environmentFilter!.frequency,
       18_000 * Math.pow(280 / 18_000, amount),
     );
-    setSmooth(environmentNoiseGain!.gain, amount * 0.007);
-    setSmooth(environmentNoiseFilter!.frequency, 190 + amount * 130);
+    // (The air around it is #graph's own hush, in MacroWordCloud, on an open
+    // route: it is the space, so it is not put behind itself.)
   }
 
   function createGraph() {
@@ -122,48 +108,52 @@ export function createRangeSoundManager(): RangeSoundManager {
 
     audioContext = new Constructor();
     masterInput = audioContext.createGain();
+    openInput = audioContext.createGain();
     masterDry = audioContext.createGain();
     environmentFilter = audioContext.createBiquadFilter();
     environmentCompressor = audioContext.createDynamicsCompressor();
     environmentWet = audioContext.createGain();
-    environmentNoiseSource = audioContext.createBufferSource();
-    environmentNoiseFilter = audioContext.createBiquadFilter();
-    environmentNoiseGain = audioContext.createGain();
+    glue = audioContext.createDynamicsCompressor();
     masterLimiter = audioContext.createDynamicsCompressor();
     masterOutput = audioContext.createGain();
-    masterInput.gain.value = 1;
+    masterInput.gain.value = MASTER_LEVEL;
+    openInput.gain.value = MASTER_LEVEL;
     masterDry.gain.value = 1;
     environmentFilter.type = "lowpass";
     environmentFilter.frequency.value = 18_000;
     environmentFilter.Q.value = 0.36;
-    environmentCompressor.threshold.value = -30;
+    // Its threshold follows the master level (20 dB above the -30 dB it
+    // had at level 1), so the space compresses as it did.
+    environmentCompressor.threshold.value = -30 + 20 * Math.log10(MASTER_LEVEL);
     environmentCompressor.knee.value = 18;
     environmentCompressor.ratio.value = 7;
     environmentCompressor.attack.value = 0.08;
     environmentCompressor.release.value = 0.72;
     environmentWet.gain.value = 0.0001;
-    environmentNoiseSource.buffer = createBrownNoise(audioContext);
-    environmentNoiseSource.loop = true;
-    environmentNoiseFilter.type = "lowpass";
-    environmentNoiseFilter.frequency.value = 260;
-    environmentNoiseFilter.Q.value = 0.28;
-    environmentNoiseGain.gain.value = 0.0001;
-    masterLimiter.threshold.value = -6;
-    masterLimiter.knee.value = 8;
-    masterLimiter.ratio.value = 4;
-    masterLimiter.attack.value = 0.003;
-    masterLimiter.release.value = 0.16;
-    masterOutput.gain.value = enabled ? 1 : 0;
-    masterInput.connect(masterDry).connect(masterLimiter);
+    // About 2 dB on the song's loudest moments, slow enough not to pump.
+    glue.threshold.value = -20;
+    glue.knee.value = 14;
+    glue.ratio.value = 1.6;
+    glue.attack.value = 0.03;
+    glue.release.value = 0.45;
+    // A safety limiter: nothing stray can come out loud. It sits above the
+    // song's loudest moments (about -6 dBFS), so in normal playing it does
+    // nothing; anything over -3 dBFS is held under about -2.5 dBFS.
+    masterLimiter.threshold.value = -3;
+    masterLimiter.knee.value = 0;
+    masterLimiter.ratio.value = 20;
+    masterLimiter.attack.value = 0.001;
+    masterLimiter.release.value = 0.1;
+    masterOutput.gain.value = 0;
+    if (enabled) fadeMaster(1);
+    masterInput.connect(masterDry).connect(glue);
+    openInput.connect(glue);
     masterInput
       .connect(environmentFilter)
       .connect(environmentCompressor)
       .connect(environmentWet)
-      .connect(masterLimiter);
-    environmentNoiseSource
-      .connect(environmentNoiseFilter)
-      .connect(environmentNoiseGain)
-      .connect(masterLimiter);
+      .connect(glue);
+    glue.connect(masterLimiter);
     masterLimiter.connect(masterOutput).connect(
       audioContext.destination,
     );
@@ -179,27 +169,22 @@ export function createRangeSoundManager(): RangeSoundManager {
       if (activation && !activation.isActive) return undefined;
       await context.resume();
     }
-    if (
-      context.state === "running"
-      && environmentNoiseSource
-      && !environmentNoiseStarted
-    ) {
-      environmentNoiseSource.start();
-      environmentNoiseStarted = true;
-    }
     // WebKit may briefly report `interrupted` after a successful user-gesture
     // resume. The context is still valid and becomes running as the page gains
     // audio focus, so only reject a context that has actually been closed.
     return context.state === "closed" ? undefined : context;
   }
 
-  function register(name: string, level = 1) {
+  function register(name: string, level = 1, { open = false } = {}) {
     const context = createGraph();
-    if (!context || !masterInput) return undefined;
+    if (!context || !masterInput || !openInput) return undefined;
 
+    // A new route starts silent and ramps up to its level.
     const input = context.createGain();
-    input.gain.value = level;
-    input.connect(masterInput);
+    input.gain.value = 0;
+    input.gain.setValueAtTime(0, context.currentTime);
+    input.gain.linearRampToValueAtTime(level, context.currentTime + 0.3);
+    input.connect(open ? openInput : masterInput);
 
     let route: RangeSoundRoute;
     route = {
@@ -220,14 +205,30 @@ export function createRangeSoundManager(): RangeSoundManager {
     return enabled;
   }
 
+  // All sound passes one master gain that only ever moves by linear ramps
+  // from where it currently is: in over 1.5 s, out over 0.6 s.
+  function fadeMaster(target: number) {
+    if (!audioContext || !masterOutput) return;
+    const now = audioContext.currentTime;
+    const gain = masterOutput.gain;
+    const current = gain.value;
+    gain.cancelScheduledValues(now);
+    gain.setValueAtTime(current, now);
+    gain.linearRampToValueAtTime(target, now + (target > current ? 1.5 : 0.6));
+  }
+
+  let pageHidden = typeof document !== "undefined" && document.hidden;
+  if (typeof document !== "undefined") {
+    document.addEventListener("visibilitychange", () => {
+      pageHidden = document.hidden;
+      fadeMaster(enabled && !pageHidden ? 1 : 0);
+    });
+  }
+
   function setEnabled(nextEnabled: boolean) {
     if (enabled === nextEnabled) return;
     enabled = nextEnabled;
-    if (audioContext && masterOutput) {
-      const now = audioContext.currentTime;
-      masterOutput.gain.cancelScheduledValues(now);
-      masterOutput.gain.setTargetAtTime(enabled ? 1 : 0, now, enabled ? 0.18 : 0.8);
-    }
+    fadeMaster(enabled && !pageHidden ? 1 : 0);
     for (const listener of enabledListeners) listener(enabled);
   }
 
@@ -250,6 +251,8 @@ export function createRangeSoundManager(): RangeSoundManager {
     const boundedPresence = Math.max(0, Math.min(1, presence));
     if (layerPresence.get(name) === boundedPresence) return;
     layerPresence.set(name, boundedPresence);
+    // Only the graph's space at the top colours the whole mix; the collapse
+    // at the end is real quiet, so it adds nothing here.
     if (name === "environment") applyEnvironmentSpace(boundedPresence);
     for (const listener of layerPresenceListeners.get(name) ?? []) {
       listener(boundedPresence);
@@ -280,32 +283,24 @@ export function createRangeSoundManager(): RangeSoundManager {
     layerPresence.clear();
     layerPresenceListeners.clear();
     for (const route of [...routes]) route.dispose();
-    try {
-      environmentNoiseSource?.stop();
-    } catch {
-      // The source may already have stopped with its context.
-    }
     masterInput?.disconnect();
+    openInput?.disconnect();
     masterDry?.disconnect();
     environmentFilter?.disconnect();
     environmentCompressor?.disconnect();
     environmentWet?.disconnect();
-    environmentNoiseSource?.disconnect();
-    environmentNoiseFilter?.disconnect();
-    environmentNoiseGain?.disconnect();
+    glue?.disconnect();
     masterLimiter?.disconnect();
     masterOutput?.disconnect();
     const context = audioContext;
     audioContext = undefined;
     masterInput = undefined;
+    openInput = undefined;
     masterDry = undefined;
     environmentFilter = undefined;
     environmentCompressor = undefined;
     environmentWet = undefined;
-    environmentNoiseSource = undefined;
-    environmentNoiseStarted = false;
-    environmentNoiseFilter = undefined;
-    environmentNoiseGain = undefined;
+    glue = undefined;
     masterLimiter = undefined;
     masterOutput = undefined;
     if (context) void context.close();

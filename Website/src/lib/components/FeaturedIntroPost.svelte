@@ -1,12 +1,9 @@
 <script lang="ts">
-  import { dev } from "$app/environment";
   import PostCard from "$lib/components/PostCard.svelte";
   import PostNoiseShader from "$lib/components/PostNoiseShader.svelte";
-  import { allPosts, postHref, publishedPosts } from "$lib/posts";
+  import { postHref, publishedPosts } from "$lib/posts";
 
-  const introPosts = (dev ? allPosts : publishedPosts).filter(
-    (post) => post.slug.startsWith("intro-to-range"),
-  );
+  const introPosts = publishedPosts.filter((post) => post.featured);
 </script>
 
 <section class="featuredIntroSeries" aria-labelledby="intro-series-title">

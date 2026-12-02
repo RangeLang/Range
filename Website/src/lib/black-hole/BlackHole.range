@@ -1,0 +1,220 @@
+// The whirlpool at the end of the intro, in Range: the one description of
+// a glyph of the three strips and of the path it travels.
+// The ui compiler writes these GPU functions in Metal (metalSource(),
+// generated/BlackHole.metal); the website runs them on WebGPU from
+// black-hole.wgsl, a line-by-line translation of this file, by hand for
+// now: this file is the truth.
+//
+// A strip is a closed loop of code, and each arm is one spiral, the path
+// its text runs along: the radius falls by the same share every radian (a
+// logarithmic spiral), so the gaps between the strips and the text close
+// together, evenly, and never bunch up. On the way each strip sways toward
+// the viewer and away again, like a strand of DNA, each a step behind the
+// next: nearer it is larger and darker, further away smaller and lighter.
+// It fades out long before the centre.
+//
+// Glyphs are always one monospace advance apart. Where a glyph sits along
+// the path (its angle) depends on all the glyphs before it, which the GPU
+// cannot sum cheaply, so the page sums them once per resize, from these
+// same functions, into `steps`: the angle and radius of each glyph slot.
+
+import Math
+
+// One glyph as the GPU reads it: where its shape is in the glyph atlas,
+// its colour, and which side of the scale walk owns it (-1: none).
+Glyph {
+    let column: Float<bits: 32>
+    let row: Float<bits: 32>
+    let red: Float<bits: 32>
+    let green: Float<bits: 32>
+    let blue: Float<bits: 32>
+    let side: Float<bits: 32>
+}
+
+// One arm: where its strip's glyphs begin in the glyph buffer, how many
+// there are, and the angle its spiral starts at.
+Arm {
+    let first: Int<bits: 32>
+    let length: Int<bits: 32>
+    let angle: Float<bits: 32>
+}
+
+// Where a glyph slot of an arm is along the path: its angle, in radians,
+// and the spiral's radius there (plane units), before the sway.
+Step {
+    let angle: Float<bits: 32>
+    let radius: Float<bits: 32>
+}
+
+// The space one frame draws.
+Space {
+    // The strip glyph in slot 0 (beyond the window's edge), how far the
+    // strip has moved past it, and how many slots `steps` holds.
+    let head: Int<bits: 32>
+    let fraction: Float<bits: 32>
+    let slots: Int<bits: 32>
+    let viewportWidth: Float<bits: 32>
+    let viewportHeight: Float<bits: 32>
+    let centreX: Float<bits: 32>
+    let centreY: Float<bits: 32>
+    // The plane's unit (px); the spiral's pitch (the share of its radius it
+    // loses per radian); the largest glyph (px), and the radius (plane units)
+    // at which glyphs are half that size; which way the arms turn inward.
+    let radius: Float<bits: 32>
+    let pitch: Float<bits: 32>
+    let glyph: Float<bits: 32>
+    let knee: Float<bits: 32>
+    let spin: Float<bits: 32>
+    // The plane: cosine and sine of its tilt away and of its turn in the page.
+    let tiltCosine: Float<bits: 32>
+    let tiltSine: Float<bits: 32>
+    let turnCosine: Float<bits: 32>
+    let turnSine: Float<bits: 32>
+    let perspective: Float<bits: 32>
+    // Below this size (px) glyphs fade into the white.
+    let fade: Float<bits: 32>
+    // Far from the centre (px) the strips fade, so arms that run over the
+    // rest of the page stay light there: from farStart over farLength.
+    let farStart: Float<bits: 32>
+    let farLength: Float<bits: 32>
+    // The sounding side of the score, and how quiet the rest of it is.
+    let sounding: Float<bits: 32>
+    let quiet: Float<bits: 32>
+    // The atlas: one cell's size in px, how many cells across and down.
+    let cellWidth: Float<bits: 32>
+    let cellHeight: Float<bits: 32>
+    let gridColumns: Float<bits: 32>
+    let gridRows: Float<bits: 32>
+    // The strips' sway in depth: how far (in camera distances), how many
+    // times a turn, and how much lighter a strip is at its furthest.
+    let depth: Float<bits: 32>
+    let sway: Float<bits: 32>
+    let haze: Float<bits: 32>
+}
+
+// How far away a strip is at `angle`: 1 at its furthest, -1 at its nearest.
+@gpu
+depthAt {
+    let angle: Float<bits: 32>
+    let space: Space
+    return cosine(of: angle * space.sway)
+}
+
+// The perspective's scale there: above 1 near, below 1 far.
+@gpu
+liftAt {
+    let angle: Float<bits: 32>
+    let space: Space
+    return Float<bits: 32>(1.0) / (Float<bits: 32>(1.0) + space.depth * depthAt(angle: angle, space: space))
+}
+
+// The font size (px, on the plane) at a step: `glyph` far out, shrinking
+// toward the centre, and with the strip's distance.
+@gpu
+sizeAt {
+    let angle: Float<bits: 32>
+    let radius: Float<bits: 32>
+    let space: Space
+    return space.glyph * radius / (radius + space.knee) * liftAt(angle: angle, space: space)
+}
+
+// A point of an arm's path on the plane, in plane units.
+@gpu
+pathPoint {
+    let angle: Float<bits: 32>
+    let radius: Float<bits: 32>
+    let start: Float<bits: 32>
+    let space: Space
+    let turn: start + space.spin * angle
+    let r: radius * liftAt(angle: angle, space: space)
+    return Vector(x: r * cosine(of: turn), y: r * sine(of: turn))
+}
+
+// A plane point to the screen, in px, with the perspective's scale in z.
+@gpu
+project {
+    let point: Vector
+    let space: Space
+    let x: point.x * space.turnCosine - point.y * space.turnSine
+    let y: point.x * space.turnSine + point.y * space.turnCosine
+    let scale: space.perspective / (space.perspective + y * space.tiltSine)
+    return Vector<dimensions: 3>(x: space.centreX + x * scale * space.radius, y: space.centreY + y * space.tiltCosine * scale * space.radius, z: scale)
+}
+
+// What a glyph's corner carries to its pixels.
+Corner {
+    @position let place: Vector<dimensions: 4>
+    let atlas: Vector
+    @flat let tint: Vector<dimensions: 4>
+}
+
+// One corner of one glyph. Each arm has 2048 instances, glyph slots from
+// beyond the window's edge (slot 0) inward. A glyph lies on the plane, its
+// baseline along the path, reading outward against its travel, so the code
+// reads forward as it comes in: turned, never mirrored.
+@vertex
+glyphVertex {
+    @vertexIndex let corner: Int<bits: 32, signed: false>
+    @instanceIndex let instance: Int<bits: 32, signed: false>
+    @buffer(index: 0) let glyphs: Array<Glyph>
+    @buffer(index: 1) let arms: Array<Arm>
+    @buffer(index: 2) let spaces: Array<Space>
+    @buffer(index: 3) let steps: Array<Step>
+    let space: spaces.read(at: 0)
+    let arm: arms.read(at: Int(instance / 2048))
+    let slot: Int<bits: 32>(instance % 2048)
+    let last: slot + 1 >= space.slots
+    let current: steps.read(at: Int(smaller(a: slot, b: space.slots - 1)))
+    let following: steps.read(at: Int(smaller(a: slot + 1, b: space.slots - 1)))
+    // Where along the arm, and which glyph of the strip.
+    let angle: current.angle + (following.angle - current.angle) * space.fraction
+    let radius: current.radius + (following.radius - current.radius) * space.fraction
+    let j: space.head - slot
+    let remainder: j % arm.length
+    let index: { remainder < 0 -> remainder + arm.length;  remainder }
+    let glyph: glyphs.read(at: Int(arm.first + index))
+    let size: sizeAt(angle: angle, radius: radius, space: space)
+    let height: size / space.radius
+    let here: pathPoint(angle: angle, radius: radius, start: arm.angle, space: space)
+    let ahead: pathPoint(angle: angle + Float<bits: 32>(0.001), radius: radius * (Float<bits: 32>(1.0) - space.pitch * Float<bits: 32>(0.001)), start: arm.angle, space: space)
+    let toward: Vector(x: ahead.x - here.x, y: ahead.y - here.y)
+    let distance: larger(a: toward.length(), b: Float<bits: 32>(0.000001))
+    let reading: Vector(x: Float<bits: 32>(0.0) - toward.x / distance, y: Float<bits: 32>(0.0) - toward.y / distance)
+    let across: Vector(x: Float<bits: 32>(0.0) - reading.y, y: reading.x)
+    let screen: project(point: here, space: space)
+    let alongScreen: project(point: Vector(x: here.x + reading.x * Float<bits: 32>(0.001), y: here.y + reading.y * Float<bits: 32>(0.001)), space: space)
+    let acrossScreen: project(point: Vector(x: here.x + across.x * Float<bits: 32>(0.001), y: here.y + across.y * Float<bits: 32>(0.001)), space: space)
+    // The atlas cell set on the plane. `size` is the font size; the atlas
+    // cell is 1.3 font sizes tall.
+    let perAtlas: height * Float<bits: 32>(1.3) / space.cellHeight / Float<bits: 32>(0.001)
+    let axis: Vector(x: (alongScreen.x - screen.x) * perAtlas, y: (alongScreen.y - screen.y) * perAtlas)
+    let upward: Vector(x: (acrossScreen.x - screen.x) * perAtlas, y: (acrossScreen.y - screen.y) * perAtlas)
+    let turned: { axis.x * upward.y - axis.y * upward.x < Float<bits: 32>(0.0) -> Float<bits: 32>(-1.0);  Float<bits: 32>(1.0) }
+    let up: upward.scaled(by: turned)
+    let unit: Vector(x: Float<bits: 32>(corner % 2), y: Float<bits: 32>(corner / 2))
+    let local: Vector(x: (unit.x - Float<bits: 32>(0.12)) * space.cellWidth, y: (unit.y - Float<bits: 32>(0.72)) * space.cellHeight)
+    let point: Vector(x: screen.x + axis.x * local.x + up.x * local.y, y: screen.y + axis.y * local.x + up.y * local.y)
+    let clip: Vector(x: point.x / space.viewportWidth * Float<bits: 32>(2.0) - Float<bits: 32>(1.0), y: Float<bits: 32>(1.0) - point.y / space.viewportHeight * Float<bits: 32>(2.0))
+    let seen: size * screen.z
+    let shown: { last | seen < Float<bits: 32>(0.3) | glyph.column < Float<bits: 32>(0.0) -> Float<bits: 32>(0.0);  Float<bits: 32>(1.0) }
+    let away: Vector(x: screen.x - space.centreX, y: screen.y - space.centreY).length()
+    let far: saturate<Float<bits: 32>>(value: Float<bits: 32>(1.0) - (away - space.farStart) / space.farLength)
+    let sounding: { glyph.side >= Float<bits: 32>(0.0) & glyph.side != space.sounding & space.sounding >= Float<bits: 32>(0.0) -> space.quiet;  Float<bits: 32>(1.0) }
+    let haze: Float<bits: 32>(1.0) - space.haze * (Float<bits: 32>(0.5) + Float<bits: 32>(0.5) * depthAt(angle: angle, space: space))
+    let fade: far * saturate<Float<bits: 32>>(value: seen / space.fade) * sounding * haze
+    return Corner(
+        place: Vector<dimensions: 4>(x: clip.x * shown, y: clip.y * shown, z: Float<bits: 32>(0.0), w: Float<bits: 32>(1.0)),
+        atlas: Vector(x: (glyph.column + unit.x) / space.gridColumns, y: (glyph.row + unit.y) / space.gridRows),
+        tint: Vector<dimensions: 4>(x: glyph.red * fade, y: glyph.green * fade, z: glyph.blue * fade, w: fade))
+}
+
+// A glyph's pixel: its colour, times how much of the pixel the glyph's
+// shape covers. Range's GPU code cannot sample a texture yet, so the shape
+// comes in as `coverage`, read from the atlas by the one line the WGSL
+// adds by hand (see black-hole.wgsl).
+@gpu
+glyphPixel {
+    let corner: Corner
+    let coverage: Float<bits: 32>
+    return corner.tint.scaled(by: coverage)
+}
