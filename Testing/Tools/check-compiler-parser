@@ -117,16 +117,9 @@ Lexed.range:3:3 failure 70 unexpected character '`'
 LISTED
 cmp -s "$work_root/lexed.expected" "$work_root/lexed.listed" || fail "--lexed listed: $(diff "$work_root/lexed.expected" "$work_root/lexed.listed")"
 
-# --tokens says what each name is, where the source spells it, for editors.
+# --roles says what each name is, where the source spells it, for editors,
+# from the Range lexer's tokens alone (Roles.range).
 printf '@flat\nBox { let width: Int<bits: 8>\n  grow { let by: Int;  return Box(width: width + by) } }\n' > "$probe"
-"$compiler" --tokens "$probe" | sort -n -k1 -k2 > "$work_root/tokens"
-for expected in '1 1 1 decorator' '1 2 4 decorator' '2 1 3 type declaration' '2 11 5 property declaration' \
-                '2 18 3 type' '2 22 4 label' '3 3 4 method declaration' '3 14 2 parameter declaration' '3 18 3 type' \
-                '3 31 3 type' '3 35 5 label' '3 42 5 variable' '3 50 2 variable'; do
-    grep -qx "$expected" "$work_root/tokens" || fail "--tokens lacks '$expected'"
-done
-
-# --roles says the same from the Range lexer's tokens alone (Roles.range).
 "$compiler" --roles "$probe" > "$work_root/roles"
 for expected in '1 1 1 decorator' '1 2 4 decorator' '2 1 3 type declaration 0' '2 11 5 property declaration 1' \
                 '2 18 3 type' '2 22 4 label' '3 3 4 method declaration 1' '3 14 2 variable declaration 2' '3 18 3 type' \

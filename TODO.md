@@ -1915,3 +1915,6 @@ AppKit for the window and events, the quad renderer and its @gpu shader.
   `switch x { case … }`, and `#name` splices of macro locals such as
   `#fields.map` and `#property.identity`. Rewriting them is a choice
   between updating dated essays and keeping them as written.
+- `--roles` writes a function's parameter as a variable: in
+  `grow { let by: Int; … }`, `by` is `variable declaration 2`, where the
+  parser makes it a parameter (Roles.range reads tokens, not the tree).

@@ -1,5 +1,5 @@
 // What each name in a source is, for an editor to colour. `compiler --roles
-// file` writes one line per name, as `compiler --tokens` does:
+// file` writes one line per token:
 //
 //     line column length role [declaration depth]
 //
@@ -16,9 +16,8 @@
 // is a member, an attribute, a label or a keyword. The tokens around a name
 // say what kind of thing it is: a block a capitalized name opens is a type,
 // one a lowercase name opens a function, or a method inside a type; a name
-// before `(` is called. `--tokens` reads the parser's tree, which is C's,
-// and where the two disagree the tree is right. The tokens inside a
-// string's \( ) are not indexed yet, so they are left out.
+// before `(` is called. The tokens inside a string's \( ) are not indexed
+// yet, so they are left out.
 
 Roles {
     let text: Source
