@@ -64,7 +64,7 @@ value {
     let p: Point(x: 1.5, y: -2.5)
     let q: Point(x: 1.5, y: -2.5)
     print(message: "\(p.x) \(p.y) \(p = q) \(p != Point(x: 1.5, y: 2.5))")
-    print(message: "\(value(reading: .known(0.5))) \(value(reading: .missing)) \(largest(a: 1.5, b: 2.5))")
+    print(message: "\(value(reading: Reading.known(0.5))) \(value(reading: Reading.missing)) \(largest(a: 1.5, b: 2.5))")
     state xs: Array<Float>()
     xs.append(value: 1.25)
     xs.append(value: 2.5)

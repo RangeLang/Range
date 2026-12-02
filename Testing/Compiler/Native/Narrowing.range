@@ -47,25 +47,25 @@ either {
 }
 @main {
     twice(maybe: 21) != 42 -> return 1
-    twice(maybe: .absent) != 0 -> return 2
+    twice(maybe: Int?.absent) != 0 -> return 2
     largest(a: 3, b: 9) != 9 -> return 3
-    largest(a: 9, b: .absent) != 9 -> return 4
-    largest(a: .absent, b: .absent) != 0 -> return 5
-    let top: Person(age: 70, manager: .absent, shape: .absent)
-    let middle: Person(age: 50, manager: top, shape: .circle(radius: 4))
-    let low: Person(age: 20, manager: middle, shape: .group(Array<Int>()))
+    largest(a: 9, b: Int?.absent) != 9 -> return 4
+    largest(a: Int?.absent, b: Int?.absent) != 0 -> return 5
+    let top: Person(age: 70, manager: Person?.absent, shape: Shape?.absent)
+    let middle: Person(age: 50, manager: top, shape: Shape.circle(radius: 4))
+    let low: Person(age: 20, manager: middle, shape: Shape.group(Array<Int>()))
     chain(p: low) != 70 -> return 6
     chain(p: middle) != 70 -> return 7
     chain(p: top) != 0 -> return 8
     radius(p: middle) != 4 -> return 9
     radius(p: low) != -1 -> return 10
-    either(a: 5, b: .absent) != 5 -> return 11
+    either(a: 5, b: Int?.absent) != 5 -> return 11
     either(a: 12, b: 1) != 12 -> return 12
     either(a: 5, b: 1) != -1 -> return 13
     // A for filter narrows the element for the body.
     state names: Array<String?>()
     names.append(value: "Ada")
-    names.append(value: .absent)
+    names.append(value: String?.absent)
     names.append(value: "Grace")
     state letters: 0
     for name in names { name = .present -> { letters: letters + name.count } }

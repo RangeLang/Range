@@ -13,7 +13,7 @@ find {
         xs.read(at: i) = wanted -> return Int?.present(i)
         i: i + 1
     }
-    return .absent
+    return Int?.absent
 }
 
 describe {
@@ -31,16 +31,16 @@ describe {
     nine = .present(let index) & index != 1 -> return 1
     nine = .absent -> return 2
     find(xs: xs, wanted: 4) = .present -> return 3
-    let boss: Person(age: 40, manager: .absent)
-    let worker: Person(age: 30, manager: .present(1))
+    let boss: Person(age: 40, manager: Int?.absent)
+    let worker: Person(age: 30, manager: Int?.present(1))
     describe(maybe: boss.manager) != -1 -> return 4
     describe(maybe: worker.manager) != 1 -> return 5
     let found: find(xs: xs, wanted: 5)
     found = .present & found != 0 -> return 6
     found = .absent -> return 7
     state names: Array<String?>()
-    names.append(value: .present("Ada"))
-    names.append(value: .absent)
+    names.append(value: String?.present("Ada"))
+    names.append(value: String?.absent)
     let second: names.read(at: 1)
     second = .present -> return 8
     return 42

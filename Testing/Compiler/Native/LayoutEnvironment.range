@@ -14,7 +14,7 @@ Measure { let points: Length(1.0) }
 Probe {
     @environment measure: Measure
     let id: Int
-    derived body: Rectangle(id: id, width: .fixed(points: measure.points), height: .fixed(points: 2.0), color: Colors.red())
+    derived body: Rectangle(id: id, width: Sizing.fixed(points: measure.points), height: Sizing.fixed(points: 2.0), color: Colors.red())
 }
 
 @view
@@ -37,7 +37,7 @@ Doubling {
 Depth {
     @environment lens: Looking
     let id: Int
-    derived body: Rectangle(id: id, width: .fixed(points: lens.focus.y), height: .fixed(points: 2.0), color: Colors.red())
+    derived body: Rectangle(id: id, width: Sizing.fixed(points: lens.focus.y), height: Sizing.fixed(points: 2.0), color: Colors.red())
 }
 
 @scene

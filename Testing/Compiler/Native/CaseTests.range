@@ -109,16 +109,16 @@ Message {
     combine(a: Phase.loaded(1), b: Phase.loaded(2)) != 3 -> return 7
     combine(a: Phase.loading, b: Phase.loaded(4)) != 4 -> return 8
     combine(a: Phase.loading, b: Phase.loading) != 0 -> return 9
-    lights(p: Pair.pair(.off, .on)) != 1 -> return 10
-    lights(p: Pair.pair(.off, .off)) != 2 -> return 11
-    lights(p: Pair.pair(.on, .off)) != 3 -> return 12
+    lights(p: Pair.pair(Light.off, Light.on)) != 1 -> return 10
+    lights(p: Pair.pair(Light.off, Light.off)) != 2 -> return 11
+    lights(p: Pair.pair(Light.on, Light.off)) != 3 -> return 12
     lights(p: Pair.none) != 4 -> return 13
-    guarded(o: 5, limit: 3) != 2 | guarded(o: 2, limit: 3) != 1 | guarded(o: .absent, limit: 3) != 0 -> return 14
-    both(a: 6, b: 7) != 42 | both(a: 3, b: .absent) != 3 | both(a: .absent, b: 4) != 4 | both(a: .absent, b: .absent) != 0 -> return 15
+    guarded(o: 5, limit: 3) != 2 | guarded(o: 2, limit: 3) != 1 | guarded(o: Int?.absent, limit: 3) != 0 -> return 14
+    both(a: 6, b: 7) != 42 | both(a: 3, b: Int?.absent) != 3 | both(a: Int?.absent, b: 4) != 4 | both(a: Int?.absent, b: Int?.absent) != 0 -> return 15
     longer(a: Phase.failed(reason: "abcdef", code: 1), limit: 3) != 6 -> return 16
     longer(a: Phase.failed(reason: "ab", code: 1), limit: 3) != -2 -> return 17
     longer(a: Phase.loading, limit: 3) != 0 -> return 18
-    unwrapped(value: 7) != 7 | unwrapped(value: .absent) != 0 -> return 24
+    unwrapped(value: 7) != 7 | unwrapped(value: Int?.absent) != 0 -> return 24
 
     // A for filter reads cases too, and binds for the body.
     state messages: Array<Message>()

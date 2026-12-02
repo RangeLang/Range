@@ -34,7 +34,7 @@ first<Element> {
     let xs: Array<Element>
     let where: (Element) -> Bool
     for x in xs { where(x) -> return x }
-    return .absent
+    return Element?.absent
 }
 
 shade {
@@ -67,6 +67,6 @@ orElse {
     xs.append(value: 8)
     let found: first(xs: xs, where: { x in x > 5 })
     let eight: orElse(value: found, other: 0)
-    print(message: "\(before) \(counter.count) \(total) \(eight) \(shade(color: .red)) \(shade(color: .green)) \(late(more: 5)) \(orElse(value: .absent, other: 9))")
+    print(message: "\(before) \(counter.count) \(total) \(eight) \(shade(color: Light.Color.red)) \(shade(color: Light.Color.green)) \(late(more: 5)) \(orElse(value: Int?.absent, other: 9))")
     return 42
 }

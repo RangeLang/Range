@@ -7,7 +7,7 @@ Shade { light, dark }
 first<Element> {
     let xs: Array<Element>
     for x in xs { return x }
-    return .absent
+    return Element?.absent
 }
 
 pick<Value> {
@@ -98,7 +98,7 @@ Grid<let width: Int> {
     pick(a: 1, b: 2, flag: true) != 1 | pick(a: 1, b: 2, flag: false) != 2 -> return 3
     let p: pick(a: Point(x: 1, y: 2), b: Point(x: 3, y: 4), flag: false)
     p.x != 3 -> return 4
-    pick(a: Shade.light, b: .dark, flag: false) != .dark -> return 5
+    pick(a: Shade.light, b: Shade.dark, flag: false) != .dark -> return 5
     let narrow: Int<bits: 8>(5)
     pick(a: narrow, b: 6, flag: false) != 6 -> return 6
     pick<Int>(a: 1, b: 2, flag: true) != 1 -> return 7

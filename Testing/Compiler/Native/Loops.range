@@ -53,9 +53,9 @@ sum {
             row.count = 5 -> break
         }
         state shapes: Array<Shape>()
-        shapes.append(value: .group(make(n: 3)))
-        shapes.append(value: .nothing)
-        shapes.append(value: .group(make(n: 4)))
+        shapes.append(value: Shape.group(make(n: 3)))
+        shapes.append(value: Shape.nothing)
+        shapes.append(value: Shape.group(make(n: 4)))
         for s in shapes {
             s = .group(let items) -> {
                 items.count = 3 -> continue
@@ -69,10 +69,10 @@ sum {
     total != 20 * 114 -> return 4
 
     state maybes: Array<Int?>()
-    maybes.append(value: .present(1))
-    maybes.append(value: .absent)
-    maybes.append(value: .present(4))
-    maybes.append(value: .present(9))
+    maybes.append(value: Int?.present(1))
+    maybes.append(value: Int?.absent)
+    maybes.append(value: Int?.present(4))
+    maybes.append(value: Int?.present(9))
     state found: 0
     for m in maybes {
         m = .present(let v) -> {

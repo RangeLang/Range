@@ -29,22 +29,22 @@ weigh {
 
 make {
     let n: Int
-    n = 0 -> return .end
+    n = 0 -> return Token.end
     n < 0 -> return Token.pair(n, 3)
-    return .value(number: n)
+    return Token.value(number: n)
 }
 
 @main {
     let t: Token.value(number: 7)
     weigh(t: t) != 7 -> return 1
-    weigh(t: .value(number: 700)) != 100 -> return 2
-    weigh(t: .pair(4, -2)) != 2 -> return 3
+    weigh(t: Token.value(number: 700)) != 100 -> return 2
+    weigh(t: Token.pair(4, -2)) != 2 -> return 3
     weigh(t: Token.word(text: "hi", count: 5)) != 5 -> return 4
     weigh(t: make(n: 0)) != 0 -> return 5
     weigh(t: make(n: -10)) != -7 -> return 6
     state lexer: Lexer()
     lexer.push(token: make(n: 9))
-    lexer.push(token: .word(text: "x", count: 2))
+    lexer.push(token: Token.word(text: "x", count: 2))
     weigh(t: lexer.last) != 2 -> return 7
     weigh(t: lexer.seen.read(at: 0)) != 9 -> return 8
     let seen: { lexer.seen.read(at: 0) = .value(let n) -> n;  -> return 10 }

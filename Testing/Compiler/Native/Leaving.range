@@ -11,7 +11,7 @@ Box { let size: Int? }
 lookup {
     let name: String
     name = "x" -> return Int?.present(33)
-    return .absent
+    return Int?.absent
 }
 
 apples {
@@ -65,10 +65,10 @@ demand {
     found = .absent -> return 1
     let other: lookup(name: "y")
     other = .present -> return 2
-    print(message: "both \(both(a: .present(3), b: .present(4))) \(both(a: .present(3), b: .absent))")
-    print(message: "box \(measure(box: Box(size: .present(5)))) \(measure(box: Box(size: .absent)))")
+    print(message: "both \(both(a: Int?.present(3), b: Int?.present(4))) \(both(a: Int?.present(3), b: Int?.absent))")
+    print(message: "box \(measure(box: Box(size: Int?.present(5)))) \(measure(box: Box(size: Int?.absent)))")
     state xs: Array<Int>()
     xs.append(value: 2);  xs.append(value: 9);  xs.append(value: 4)
-    print(message: "first \(first(xs: xs, limit: 3)) demand \(demand(o: .present(6)))")
+    print(message: "first \(first(xs: xs, limit: 3)) demand \(demand(o: Int?.present(6)))")
     return found + apples(fruits: fruits) + 1
 }

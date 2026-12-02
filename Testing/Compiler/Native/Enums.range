@@ -13,10 +13,10 @@ Heading {
 
 turn {
     let d: Direction
-    d = .north -> return .east
+    d = .north -> return Direction.east
     // A line starting with '.' continues the line before it, so ';' ends that one.
-    d = Direction.east -> return .south;  .south = d -> return Direction.west
-    return .north
+    d = Direction.east -> return Direction.south;  Direction.south = d -> return Direction.west
+    return Direction.north
 }
 
 @main {
@@ -24,15 +24,15 @@ turn {
     let b: turn(d: a)
     b != .east -> return 1
     a = b -> return 2
-    state h: Heading(fallback: .west)
+    state h: Heading(fallback: Direction.west)
     h.facing: turn(d: h.facing)
     h.facing != Direction.east | h.fallback != .west -> return 3
     let copy: h
-    h.facing: .south
+    h.facing: Direction.south
     copy.facing != .east -> return 4
     state xs: Array<Direction>()
-    xs.append(value: .south)
-    xs.append(value: turn(d: .south))
+    xs.append(value: Direction.south)
+    xs.append(value: turn(d: Direction.south))
     xs.append(value: turn(d: xs.read(at: 1)))
     xs.read(at: 1) != .west | xs.read(at: 2) != .north -> return 5
     state d: Direction.west

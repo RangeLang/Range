@@ -52,7 +52,7 @@ level {
     maybe = .present(let m) & !((m = a)) -> return 11
     x: { maybe = .present(let m) -> m = 3;  -> return 13 }
     !x -> return 14
-    level(s: .dark(level: 2)) != 2 | level(s: .light) != -1 -> return 15
+    level(s: Shade.dark(level: 2)) != 2 | level(s: Shade.light) != -1 -> return 15
     bucket(n: 0) != 0 | bucket(n: 1) != 1 | bucket(n: 4) != 2 | bucket(n: 5) != 3 -> return 16
     // Optional promotion, enums with payloads, and strings.
     maybe = .absent | !(maybe = 3) -> return 17

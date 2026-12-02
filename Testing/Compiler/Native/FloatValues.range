@@ -4,7 +4,7 @@ Counter { state amount: 0.5;  bump { amount: amount + 0.25 } }
 Gauge { binding level: Float;  raise { level: level + 1.0 } }
 offset<T: @float> { let a: T;  return a + 1.5 }
 pick { let on: Bool;  return { on -> 2.5;  -2.5 } }
-maybe { let on: Bool;  on -> return 1.5;  return .absent }
+maybe { let on: Bool;  on -> return 1.5;  return Float?.absent }
 // A float where any scalar stands: packed members, narrow arrays, derived
 // values, state, bindings, generics, blocks given as values, optionals, and a
 // macro's values.

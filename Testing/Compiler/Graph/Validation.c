@@ -189,8 +189,8 @@ int main(void)
     // the enum applying @optional, whatever its cases are named.
     languageEdits = (const char *const[]){"absent","nothing","present","just",NULL};
 #define CASES "Shape { circle: { let radius: Int }; square: Int; empty }; " \
-    "half { let n: Int;  n < 0 -> return .nothing; return n / 2 }; " \
-    "shape { let n: Int;  n = 0 -> return .empty;  n = 1 -> return Shape.circle(radius: 5);  return .square(n) }; "
+    "half { let n: Int;  n < 0 -> return Int?.nothing; return n / 2 }; " \
+    "shape { let n: Int;  n = 0 -> return Shape.empty;  n = 1 -> return Shape.circle(radius: 5);  return Shape.square(n) }; "
     validateLanguage(CASES "macro assess(): Construct { let h: half(n: 8); h = .just(let v) & v > 10 -> diagnostic(message: \"big\");  "
                      "h = .just(4) -> diagnostic(message: \"four\");  h = .nothing -> diagnostic(message: \"none\") }; "
                      "@assess Parcel {}","four",0);
@@ -211,7 +211,6 @@ int main(void)
                      "Shape has no case 'round'",0);
     validateLanguage(CASES "macro assess(): Construct { let s: shape(n: 2); s = .empty(let x) -> {} }; @assess Parcel {}",
                      "case 'empty' has no payload to match",0);
-    validateLanguage(CASES "macro assess(): Construct { let v: .empty }; @assess Parcel {}","needs a context that names its enum",0);
     // Case tests on several subjects: bindings joined by `&`, alternatives
     // grouped in parentheses, and guards on one alternative or on the whole.
     validateLanguage(CASES "macro assess(): Construct { let h: half(n: 8); let s: shape(n: 2); "
@@ -237,7 +236,7 @@ int main(void)
     // functions @collection emits, run here with the closures a macro writes.
     // Any function Array declares runs the same way.
 #define LIGHT "Light { red; green: Int; blue }; " \
-    "extension Array { last { count > 0 -> return read(at: count - 1); return .absent } }; "
+    "extension Array { last { count > 0 -> return read(at: count - 1); return Element?.absent } }; "
     validateLanguage(LIGHT "macro probe(): Enum { "
                      "#target.cases.count != 3 -> diagnostic(message: \"count\"); "
                      "let first: { #target.cases.first() = .present(let c) & c.name = \"red\" -> c;  -> diagnostic(message: \"first\") }; "

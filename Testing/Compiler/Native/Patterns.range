@@ -53,14 +53,14 @@ pick {
         xs.count != 1 -> return 2
         xs.append(value: 2)
         xs.append(value: 3)
-        size(s: .group(xs)) != 1000 -> return 3
+        size(s: Shape.group(xs)) != 1000 -> return 3
         size(s: g) != 2 -> return 4
         round: round + 1
     }
-    size(s: .circle(radius: 4)) + size(s: .square(side: 5)) != 9 -> return 5
-    shallow(t: .node(left: .leaf(value: 6), right: .leaf(value: 7))) != 42 -> return 6
-    shallow(t: .node(left: .leaf(value: 6), right: .node(left: .leaf(value: 1), right: .leaf(value: 2)))) != -1 -> return 7
-    pick(e: .left(9)) + pick(e: .right(true)) != 10 -> return 8
+    size(s: Shape.circle(radius: 4)) + size(s: Shape.square(side: 5)) != 9 -> return 5
+    shallow(t: Tree.node(left: Tree.leaf(value: 6), right: Tree.leaf(value: 7))) != 42 -> return 6
+    shallow(t: Tree.node(left: Tree.leaf(value: 6), right: Tree.node(left: Tree.leaf(value: 1), right: Tree.leaf(value: 2)))) != -1 -> return 7
+    pick(e: Either.left(9)) + pick(e: Either.right(true)) != 10 -> return 8
     let either: Either<Int, Bool>.right(false)
     pick(e: either) != 0 -> return 9
     return 42

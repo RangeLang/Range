@@ -37,6 +37,6 @@ area {
     print(message: "\(d.value()) \(Direction.north.value()) \(d.turned().value())")
     d != .south | d = .north -> return 1
     Weight.heavy.value() + Weight.light.value() != 11 -> return 2
-    area(shape: .circle(radius: 2)) != 12 | area(shape: .square(3)) != 9 | area(shape: .empty) != 0 -> return 3
+    area(shape: Shape.circle(radius: 2)) != 12 | area(shape: Shape.square(3)) != 9 | area(shape: Shape.empty) != 0 -> return 3
     return 42
 }

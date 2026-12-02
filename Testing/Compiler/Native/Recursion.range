@@ -67,7 +67,7 @@ sides {
     !even(n: 10) | even(n: 7) | !odd(n: 3) -> return 2
     countDown(n: 6) != 6 -> return 3
     first(n: 5)
-    let tree: Tree.node(Pair(left: .leaf(40), right: .node(Pair(left: .leaf(1), right: .leaf(1)))))
+    let tree: Tree.node(Pair(left: Tree.leaf(40), right: Tree.node(Pair(left: Tree.leaf(1), right: Tree.leaf(1)))))
     total(tree: tree) != 42 -> return 4
     return 42
 }

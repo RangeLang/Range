@@ -7,9 +7,9 @@ Direction {
 
     turned {
         Direction = .north -> return Direction.east
-        Direction = .east -> return .south
-        Direction = .south -> return .west
-        return .north
+        Direction = .east -> return Direction.south
+        Direction = .south -> return Direction.west
+        return Direction.north
     }
 
     opposite {
@@ -75,13 +75,13 @@ Light {
 
         swapped {
             Color = .red -> return Color.green
-            return .red
+            return Color.red
         }
     }
 
     color {
         Light = .on(let c) -> return c
-        return .red
+        return Color.red
     }
 }
 
@@ -98,7 +98,7 @@ Walker {
     d.opposite() != .south -> return 2
     !d.vertical() | Direction.east.vertical() -> return 3
     d.turned().turned().turned().vertical() -> return 4
-    let t: Tree.node(left: .leaf(value: 4), right: .node(left: .leaf(value: 5), right: .leaf(value: 6)))
+    let t: Tree.node(left: Tree.leaf(value: 4), right: Tree.node(left: Tree.leaf(value: 5), right: Tree.leaf(value: 6)))
     t.sum() != 15 -> return 5
     let e: Either<Int, Bool>.left(3)
     !e.isLeft() | e.leftOr(fallback: 9) != 3 -> return 6
@@ -111,7 +111,7 @@ Walker {
     let maybe: Int?.present(4)
     let none: Int?.absent
     !maybe.isPresent() | none.isPresent() -> return 10
-    let lit: Light.on(.green)
+    let lit: Light.on(Light.Color.green)
     lit.color() != .green | lit.color().swapped() != .red | Light.off.color() != .red -> return 11
     print(message: "\(d.opposite()) \(t.sum())")
     return 42
