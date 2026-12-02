@@ -543,8 +543,12 @@ construct tick { count: count + 1 }                         // runs: a statement
     `Light.red` and `Int?.absent`. No return of a value: no result; and
     when every path also ends in a call that never returns (`diagnostic`),
     the call's type, Never, so a call of it diverges.
-  - A construct that calls itself takes its type from the returns that do
-    not; when every return reads its own result it is refused.
+  - A construct that calls itself, directly or through others, takes its
+    type from the returns that do not; when every return reads its own
+    result it is refused. Built 2026-12-01 for cycles through others: a
+    function decided while one it reaches is still deciding is
+    provisional (what its own base cases give, or nothing), and is typed
+    again once that one is decided (`decidedResult`, `settleProvisional`).
   - How: typing a call types the callee's body on demand, in its key, once
     (`typeOnDemand`). The body is typed with no result while its returns
     are noted (`RangeFlagResulting` marks it); literals and `.case`
@@ -558,10 +562,14 @@ construct tick { count: count + 1 }                         // runs: a statement
     no longer checks that `=` returns Bool; C checks it as `=` is typed,
     for every type ("Bad's '=' must return Bool; it returns Int"): a C
     shortcut where Range checked before.
-  - Calls in a cycle through another construct are refused while the first
-    one's returns decide: `isEven` calling `isOdd` calling `isEven` reports
-    "the result of 'isEven' is not known here". Only a construct calling
-    itself directly is decided.
+  - In a cycle whose base cases give different types, the first decided
+    takes the provisional type of the other, so the mismatch is reported
+    at a base case ("return requires Int; found Bool"), not as two types.
+  - A loop on the literal `true` that no `break` leaves ends only by
+    returning, so nothing need follow it (built 2026-12-01). `true { … }`
+    compiles because `true` is a Bool, but it is not a form Range teaches:
+    a loop that runs until something stops it is written on a real
+    condition, a state the body clears or a check on the cursor.
   - A generic argument is no longer inferred from the expected result,
     except for a @builtin or @extern construct: `construct nothing<Value>
     { return Value?.absent }` is called `nothing<Int>()`.
@@ -913,13 +921,13 @@ slot is. Typing records the call `arguments()` beside it as its value.
 Built 2026-12-01: `range build <file-or-folder> [-o program]` and `range
 run <file-or-folder> [words…]`. Language/Command/Range.range is the
 command; `Language/Compiler/Tools/build-range <output>` compiles it with
-`--object` and links it with the compiler's C, where `compile(source,
-output)` replaces the compiler's `main` and the language's folder is the
-one the repository was in when `range` was built. `build` names the program
-after the file or folder, in the current folder. `run` builds into
-`$TMPDIR` and becomes the program with `execute(program, from)`, C written
-for the command, which passes on the words after the source. Through
-`range` the compiler leaves out its notes on its own C (`--quiet`).
+`--object`, with the compiler's driver and lexer, and links it with the
+compiler's C; the driver's `compile(source:output:)` compiles with the
+language's folder the repository was in when `range` was built. `build`
+names the program after the file or folder, in the current folder. `run`
+builds into `$TMPDIR` and becomes the program with `execute(program,
+from)`, C written for the command, which passes on the words after the
+source. Through `range` the compiler leaves out its notes on its own C (`--quiet`).
 Gaps:
 - Range cannot cut text, so the program's name comes from C's `basename`
   and `strtok`: `my.app.range` is named `my`.
@@ -944,6 +952,177 @@ itself, by polling. What it shows:
 Open, George to decide: a reference without `@extern` or `@builtin`, told
 by its `return` naming a type (`getpid { return Int }`); one that gives
 nothing would write `return Void`, since slots alone are a type.
+
+### The compiler's lexer in Range
+Built 2026-12-01: the first part of the compiler written in Range.
+Language/Compiler/Range/Lexer.range lexes, Driver.range runs the compiler,
+and Language/Compiler/Main/Main.range is the `range-compiler` entry; the
+rest is C. C cannot call Range yet, so Range is the caller: the driver hands
+C the command's words and drives its steps (`compilerBegin`, `compilerRead`,
+`compilerParse`, `compilerFinish` in compiler.c), and the lexer hands C one
+token per call (`compilerSpan`, `compilerToken`, `compilerLexFailure` in
+lexer.c), since arrays do not cross. The parser reads them as it read the C
+scanner's, and a lex error is still reported only when the parser reaches
+it. The output is byte for byte the pure C compiler's.
+Gaps:
+- The C scanner stays as the seed: built with `RANGE_SEED`,
+  build-range-compiler compiles the Range half with it, then links that
+  object with the C. The C tests that parse text of their own
+  (Testing/Compiler/Graph, Literal) use it too, so they do not exercise the
+  Range lexer. It goes once a released compiler can build the next one.
+- The parser lexes each `\( )` in a string as a span of its own, on the
+  string's line from column 1. The lexer finds those spans by walking each
+  string as parseString does, so the rule is written twice, in Range and in
+  C; C aborts if the parser asks for a span the lexer did not hand over.
+- Messages stay in C: Range cannot make text from one byte, so a failure is
+  handed over as a number, and C writes "unexpected character '%c'". Waits
+  on text from bytes (`String(byte:)`, `String(bytes:)`), whose spelling
+  George has not decided: a construction form C provides needs a way to be
+  declared, since construction labels are members.
+- A carriage return has no string escape, so the lexer writes it as 13.
+- Text from C ends at its first zero byte, so the lexer reads the bytes from
+  one on through `compilerByte`.
+
+### A condition followed by braces
+George, 2026-12-01: a name followed by braces declares that thing; a
+condition followed by braces declares how that condition behaves: the block
+runs again while it holds. `->` is the once-branch. Built the same day:
+`while` is gone, an ordinary name, and `i < count { i: i + 1 }` is a loop.
+- A block after a value on its line, at the start of a statement, is the
+  loop's block. A closure passed to a call names its parameters (`{ x in
+  … }`), so a block without them is never a closure, and a condition may end
+  in a call with a trailing closure: `!xs.contains { x in x > 40 } { … }`.
+- The condition is Bool, or it is refused naming both readings: "a value
+  followed by a block runs the block while the value holds, so it is Bool;
+  found Int… A closure passed to a call names its parameters first".
+- A warning: a loop whose block changes nothing its condition reads and
+  that nothing leaves (no `break`, no `return`) never ends. Any call in the
+  block counts as a change, so it stays quiet when unsure
+  (`bodyWritesCondition` in typing.c).
+- Inside a block that runs, `name { … }` is a loop on `name`, as `going {
+  … }` is; a block declared there needs generics to be one (`name<T> { … }`),
+  and none was written anywhere.
+Conflicts left:
+- A function whose top lines are all declarations (`let`, `state`) and a
+  loop on a bare name is read as a construct with a method: `f { state i:
+  0;  running { … } }`. Any statement among its top lines, a branch or a
+  call, makes it run.
+- A parenthesized condition at the start of a line continues the line
+  before as a call: `state i: 0` then `(ready) { … }` is `0(ready)`.
+- The loop node is placed at its condition, not at a keyword, so a message
+  about the loop itself points there.
+Open, George to decide:
+- One shape for both: a block runs again only when its body changes
+  something its condition reads, as a rule does. It would remove `->` and
+  the forever form. It costs seeing at a glance that code repeats, and it
+  needs the effects of @extern calls to be known, since such a call may
+  change what the condition reads. `bodyWritesCondition` is the one place
+  that question is asked.
+- "Give this back as long as it exists" (George, 2026-12-01), not built:
+  a source has `next()` returning an optional, and `let i: numbers.next()
+  { … }` runs the block while the value is present, with `i` bound to it.
+  It is the same rule as a condition with a block, where existence is the
+  condition; the long form would be `numbers.next() = .present(let i) { … }`,
+  which today is refused, since a case test binds only for a branch. It
+  would cover counting (an interval as a source), lists, and the lexer's
+  tokens, and could make `for x in xs` unnecessary.
+- A case test on a collection (George, 2026-12-01), not built:
+  `things = .present(let thing) { … }` on an Array runs the block once per
+  element that matches, in order, with `thing` bound to it, and
+  `fruits = .ripe(let fruit) { … }` filters for free. It is "Blocks as
+  rules" applied to collections: a name is rows, and a condition keeps the
+  rows it holds for. Costs: `=` on an Array is whole-array equality today,
+  so a pattern on a collection would read as "each element that is", a
+  meaning chosen by type; and it goes through the elements once, where a
+  condition with a block repeats while it holds, though both are written
+  as a condition followed by braces.
+
+### Declarations of names
+George, 2026-12-01: an enum is a name that just contains other names and
+the values associated with them. `enum` and `case` are gone, and the member
+kinds are again let, state, derived and binding. Built the same day:
+- `Direction { north, east, south, west }`: names, comma-separated or one
+  per line, beside functions and nested declarations. A name carries a slot
+  of a type, `present: Wrapped`, slots in a block, `circle: { let radius:
+  Float }`, or a fixed value, `north: "N"`. Everything after parsing reads
+  them as it read cases, so programs, messages and executables are the same.
+- A fixed value is read by the function each such declaration gets,
+  `direction.value()`: `value { Direction = .north -> return "N";  … }`,
+  so its returns give one type (two types are refused as returns of two
+  types), and equality and branches still go by the name. Every name has a
+  fixed value, or none does. A literal enum (`@boolean Bool { false; true
+  }`) still reads its words as names; a fixed value does not make "N" read
+  as `.north`.
+- `enum` and `case` are ordinary words; written before a declaration or a
+  name they are refused, pointing at the form.
+- `Never {}` is written as a declaration that holds nothing, which alone is
+  one value, as `Void {}` is. It has none because it is the type the
+  builtin `diagnostic` returns: resolution makes that declaration the one
+  with no names (`settleNoValues`). C names `diagnostic`, as it already did,
+  and never `Never`.
+- For macros nothing changed: a declaration of names is still an `Enum` to
+  a macro's target, with `.cases`; Grammar Enum.range and EnumCase.range
+  stay. Renaming them, and merging Enum into Construct, is open.
+Rules the parser uses, and their edges:
+- A block that does not run holds names when a line is a name alone, a list
+  of names, or a name followed by ':'.
+- Whether a declaration's block runs is decided by its top lines. A name
+  alone, a list, or a name carrying a block of slots is a name; `name: X`
+  is a name when X is a type, and a type is named with a capital, so
+  `present: Wrapped` carries a slot while `a: b` is an assignment and makes
+  the block run. That capital is a new rule; the alternative was to decide
+  by resolution, after parsing.
+- A fixed value alone on its line, `north: "N"`, reads as an assignment, so
+  fixed values are written as a list, `north: "N", east: "E"`.
+- A function whose top lines are only declarations and a name alone, `f {
+  let x: 1;  x }`, now reads as a declaration of names; none was written.
+Not built, George to decide:
+- `let` and `state` beside names, shared by every one: the layout would be
+  the tag, then the shared members, then the slots, in codegen, the
+  evaluator, equality and copies. Questions: how a name with shared members
+  is made (`Shape.circle(radius: 2, color: .red)`, or the shared members
+  first); whether they take defaults, so `.north` alone still builds one;
+  how a branch reads them (`shape.color` on any name); whether the
+  @optional declaration, Bool and literal enums may have them; and what a
+  macro sees (`.members` beside `.cases`).
+- How a fixed value is read: `value()` is a function today; `direction.value`
+  as a member, or the name converting where its value's type is expected,
+  are the other readings.
+- Compiler messages still say "enum" and "case" ("an enum is not
+  constructed", "matches an enum case").
+- The editor's language server still knows `enum` and `case` as keywords;
+  the website's posts and source snapshots keep the old forms.
+
+### Shared literals
+George, 2026-12-01: a literal is shared by default. Built the same day:
+- Any number of constructs may apply a literal macro (`@integer`,
+  `@string`, …), and literal rules may overlap. Where a type is expected,
+  the literal is that type, when that type applies a literal macro whose
+  rule matches it (`typeLiteral`, `sharedLiteralRule`). Where none is, it
+  is the construct that applies `@default` (Int, Float, String, Bool), or
+  the only one the language declares.
+- `Byte` (Language/Types) is an unsigned 8-bit `@integer` that also applies
+  `@character`, whose rule matches a one-byte string literal: `"("`, `"\n"`.
+  Where a Byte is expected, `"("` is its byte, the integer literal that runs
+  in its place; elsewhere it is a String. `text.byte(at:)` gives a Byte.
+- A program's own type may apply `@string` and take string literals where
+  it is expected (SharedLiterals.range, `Tagged`).
+- Refused: two constructs applying `@default` for one macro, or two
+  overlapping rules whose constructs both do; several language constructs
+  of one macro and none applying `@default`; a value the chosen type's law
+  rejects (`Byte(300)`); a string of more than one byte where a Byte is
+  expected.
+Gaps:
+- `@default` counts on any construct, the program's own too, so a program
+  cannot make its own type the default beside String; it is refused as two
+  defaults. Whether a program may ever choose its own default is open.
+- The language now declares `Byte`, so a program's own `Byte` is a
+  duplicate (MacroArguments.range renamed its `Byte` to `Small`).
+- An interpolated value may be any type that holds an integer, a float or
+  text, not only Int, Float and String.
+- A method of a type applying `@string` cannot read its `value` in native
+  code ("native access to 'value' is not implemented").
+- No `\r` escape, so a carriage return is written as 13.
 
 ### `#graph` lands in the target
 George, 2026-11-29, decided; built 2026-12-01. What `#graph` holds lands in

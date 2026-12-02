@@ -4,7 +4,7 @@
 macro power(): Enum {}
 
 @power
-enum Power {
-    case off
-    case on
+Power {
+    off
+    on
 }

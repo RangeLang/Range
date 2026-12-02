@@ -6,9 +6,9 @@ macro fruit(): Construct {
 }
 @fruit Apple { let grams: Int;  let color: String }
 @fruit Banana { let grams: Int;  let length: Int }
-enum Phase {
-    case idle
-    case loaded: { let items: Int }
+Phase {
+    idle
+    loaded: { let items: Int }
 }
 tally {
     let fruits: Array<@fruit>

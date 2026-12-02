@@ -26,7 +26,7 @@ each {
     let times: Int
     let step: (Int) -> Int
     state index: 0
-    while index < times { total: total + step(index);  index: index + 1 }
+    index < times { total: total + step(index);  index: index + 1 }
 }
 
 Counter {

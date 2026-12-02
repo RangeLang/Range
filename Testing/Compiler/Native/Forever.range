@@ -1,0 +1,54 @@
+// A loop whose condition is `true` and that no break leaves ends only by
+// returning, so a function can end with one, with no last return after it.
+// A break inside a loop nested in it leaves that loop, not this one. (A
+// body whose top lines are all declarations and such a loop would be read
+// as a construct and its method, so each function here branches first.)
+
+firstEven {
+    let xs: Array<Int>
+    state i: 0
+    xs.count = 0 -> return -1
+    true {
+        i >= xs.count -> return -1
+        xs.read(at: i) % 2 = 0 -> return xs.read(at: i)
+        i: i + 1
+    }
+}
+
+// The first row, counted from 0, whose sum is above limit.
+rowOver {
+    let rows: Array<Array<Int>>
+    let limit: Int
+    state at: 0
+    rows.count = 0 -> return -1
+    true {
+        at = rows.count -> return -1
+        state sum: 0
+        for x in rows.read(at: at) {
+            sum > limit -> break
+            sum: sum + x
+        }
+        sum > limit -> return at
+        at: at + 1
+    }
+}
+
+@main {
+    state xs: Array<Int>()
+    xs.append(value: 3)
+    xs.append(value: 8)
+    firstEven(xs: xs) != 8 -> return 1
+    state none: Array<Int>()
+    none.append(value: 5)
+    firstEven(xs: none) != -1 -> return 2
+    state rows: Array<Array<Int>>()
+    rows.append(value: xs)
+    rows.append(value: none)
+    state big: Array<Int>()
+    big.append(value: 40)
+    big.append(value: 40)
+    rows.append(value: big)
+    rowOver(rows: rows, limit: 50) != 2 -> return 3
+    rowOver(rows: rows, limit: 500) != -1 -> return 4
+    return 42
+}

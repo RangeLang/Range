@@ -2,17 +2,17 @@
 // payload's patterns, `phase = .failed(let reason)`, in a branch's condition.
 // In a block given as a value, case tests on one subject make a table the
 // compiler checks: every branch, and the last line, must be reachable.
-enum Phase {
-    case loading
-    case loaded: Int
-    case failed: { let reason: String;  let code: Int }
+Phase {
+    loading
+    loaded: Int
+    failed: { let reason: String;  let code: Int }
 }
 
-enum Light { case on, off }
+Light { on, off }
 
-enum Pair {
-    case pair: { let _: Light;  let _: Light }
-    case none
+Pair {
+    pair: { let _: Light;  let _: Light }
+    none
 }
 
 // The case left over needs no test: the last line has no condition.
@@ -83,10 +83,10 @@ longer {
 }
 
 // Inside an enum's own functions the enum's name reads the receiver.
-enum Message {
-    case text: String
-    case pair: { let _: String;  let _: String }
-    case empty
+Message {
+    text: String
+    pair: { let _: String;  let _: String }
+    empty
 
     length {
         Message = .text(let s) -> return s.count

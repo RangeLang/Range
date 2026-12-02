@@ -55,7 +55,7 @@ Bag { let tag: Int }
 
 @holding(type: Int<bits: 8>)
 @matching(left: Int<bits: 64, signed: true>, right: Int)
-Byte { let tag: Int }
+Small { let tag: Int }
 
 @main {
     let point: Point(x: 10, y: 20)
@@ -64,7 +64,7 @@ Byte { let tag: Int }
     state items: Array<Int>()
     items.append(value: 7)
     let bag: Bag(tag: 2, inner: items)
-    let byte: Byte(tag: 3, inner: 127)
+    let byte: Small(tag: 3, inner: 127)
     byte.inner != 127 -> return 1
     return point.x + point.y + line.c + Wrap<Int>(value: 5).value + holder.inner.value
         + bag.measure(of: bag.inner) + bag.inner.count

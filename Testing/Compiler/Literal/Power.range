@@ -15,10 +15,10 @@ held {
 // Another enum applying the macro takes the literal from its context; the same
 // text is a different tag here.
 @power
-enum Breaker {
-    case on
-    case tripped
-    case off
+Breaker {
+    on
+    tripped
+    off
 }
 
 position {

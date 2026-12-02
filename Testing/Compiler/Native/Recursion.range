@@ -1,0 +1,73 @@
+// A function that calls itself, directly or through others, gives what its
+// returns that do not call it give: the base cases decide the result, and
+// the returns that do call it are checked against it.
+
+// Direct recursion: the base case decides the result.
+factorial {
+    let n: Int
+    n <= 1 -> return 1
+    return n * factorial(n: n - 1)
+}
+
+// Mutual recursion: each side's base case decides its result.
+even {
+    let n: Int
+    n = 0 -> return true
+    return odd(n: n - 1)
+}
+
+odd {
+    let n: Int
+    n = 0 -> return false
+    return even(n: n - 1)
+}
+
+// One side has no base case of its own: it takes the other's result.
+countDown {
+    let n: Int
+    n = 0 -> return 0
+    return step(n: n)
+}
+
+step {
+    let n: Int
+    return countDown(n: n - 1) + 1
+}
+
+// Three functions in a cycle, giving nothing.
+first { let n: Int;  n > 0 -> second(n: n - 1) }
+second { let n: Int;  third(n: n) }
+third { let n: Int;  first(n: n) }
+
+// Recursion through a payload enum.
+Tree {
+    leaf: Int
+    node: Pair
+}
+
+Pair {
+    let left: Tree
+    let right: Tree
+}
+
+total {
+    let tree: Tree
+    tree = .leaf(let value) -> return value
+    tree = .node(let pair) -> return sides(pair: pair)
+    return 0
+}
+
+sides {
+    let pair: Pair
+    return total(tree: pair.left) + total(tree: pair.right)
+}
+
+@main {
+    factorial(n: 5) != 120 -> return 1
+    !even(n: 10) | even(n: 7) | !odd(n: 3) -> return 2
+    countDown(n: 6) != 6 -> return 3
+    first(n: 5)
+    let tree: Tree.node(Pair(left: .leaf(40), right: .node(Pair(left: .leaf(1), right: .leaf(1)))))
+    total(tree: tree) != 42 -> return 4
+    return 42
+}

@@ -5,7 +5,7 @@ count {
     let text: String
     state k: 0
     state n: 0
-    while k < text.count {
+    k < text.count {
         text.byte(at: k) = 97 -> { n: n + 1 }
         k: k + 1
     }
@@ -17,7 +17,7 @@ shrinking {
     state text: "abcdef"
     state k: 0
     state n: 0
-    while k < text.count {
+    k < text.count {
         text.byte(at: k) = 97 -> { text: "ab" }
         n: n + 1
         k: k + 1
@@ -30,7 +30,7 @@ skipping {
     let text: String
     state k: 0
     state n: 0
-    while k < text.count {
+    k < text.count {
         text.byte(at: k) = 98 -> { k: k + 1 }
         n: n + 1
         k: k + 1

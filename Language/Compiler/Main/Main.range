@@ -1,0 +1,6 @@
+// The compiler's entry, `range-compiler`: its words go to the driver
+// (Compiler/Range/Driver.range), and its status is the compilation's.
+@main {
+    let arguments: Array<String>
+    return compileArguments(words: arguments)
+}

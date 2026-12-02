@@ -7,7 +7,7 @@ count {
     let where: (Int) -> Bool
     state found: 0
     state index: 0
-    while index < xs.count {
+    index < xs.count {
         where(xs.read(at: index)) -> found: found + 1
         index: index + 1
     }
@@ -18,7 +18,7 @@ repeat {
     let times: Int
     let body: (Int) -> Void
     state index: 0
-    while index < times {
+    index < times {
         body(index)
         index: index + 1
     }
@@ -48,7 +48,7 @@ Counter {
     each {
         let body: (Int) -> Void
         state index: 0
-        while index < items.count {
+        index < items.count {
             body(items.read(at: index))
             index: index + 1
         }
@@ -65,7 +65,7 @@ Box<T> {
         let where: (T) -> Bool
         state found: 0
         state index: 0
-        while index < items.count {
+        index < items.count {
             where(items.read(at: index)) -> found: found + 1
             index: index + 1
         }
@@ -111,7 +111,7 @@ Box<T> {
     state found: 0
     repeat(times: 3) { i in
         state j: 0
-        while j < 10 {
+        j < 10 {
             j = i -> break
             j: j + 1
         }

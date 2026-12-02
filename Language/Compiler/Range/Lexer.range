@@ -1,0 +1,275 @@
+// The compiler's lexer. It reads a source's bytes and hands C its tokens,
+// one call at a time, before the source is parsed; C keeps them, and the
+// parser reads them as it reads any lexer's (Compiler/Source/lexer.c).
+//
+// The parser reads the source as spans: the whole source, and the inside of
+// each \( ) in a string, which it lexes on its own, on the string's line and
+// from column 1. The lexer hands over every span the parser can reach,
+// each ended by an end token, or by a failure where lexing it fails. A
+// failure is reported only if the parser reaches it.
+
+// A span starts: the tokens that follow are its own, from byte start up to
+// end, counted from line.
+@extern
+compilerSpan { let start: Int;  let end: Int;  let line: Int }
+
+// A token: kind is 1 for a name, 2 an integer, 3 a float, 4 a string, 5 a
+// symbol, and 0 the end of the span. A string's body is the bytes between
+// its quotes.
+@extern
+compilerToken { let kind: Int;  let offset: Int;  let length: Int;  let line: Int;  let column: Int;  let bodyStart: Int;  let bodyEnd: Int }
+
+// The span fails here, at the token that starts at offset. reason is 1 for
+// a string left open, 2 an escape left open, 3 an interpolation left open,
+// 4 a symbol Range refuses (`==`, `&&`, `||`), 5 a byte no token starts
+// with. C writes the message.
+@extern
+compilerLexFailure { let reason: Int;  let offset: Int;  let length: Int;  let line: Int;  let column: Int }
+
+// A byte of the source as C read it. The text C hands Range ends at a zero
+// byte, so the bytes from one on are read from C, which gives 0 past the end.
+@extern
+compilerByte { let at: Int;  return Int }
+
+Source {
+    let text: String
+    byte {
+        let at: Int
+        at < text.count -> return text.byte(at: at)
+        return Byte(compilerByte(at: at))
+    }
+}
+
+// A string the lexer passed: its body, and the line it starts on.
+Quoted {
+    let bodyStart: Int
+    let bodyEnd: Int
+    let line: Int
+}
+
+// Lexes the source from byte start up to end, beginning on line, then the
+// interpolations of every string in it.
+lexSpan {
+    let source: Source
+    let start: Int
+    let end: Int
+    let line: Int
+    compilerSpan(start: start, end: end, line: line)
+    state scanner: Scanner(source: source, end: end, cursor: start, line: line)
+    scanner.tokens()
+    for quoted in scanner.strings { lexInterpolations(source: source, quoted: quoted) }
+}
+
+// Walks a string's body as the parser does, and lexes each \( ) in it from
+// after `\(` up to the `)` that closes it, on the string's line. Any other
+// escape is two bytes.
+lexInterpolations {
+    let source: Source
+    let quoted: Quoted
+    let end: quoted.bodyEnd
+    state cursor: quoted.bodyStart
+    cursor < end {
+        source.byte(at: cursor) = "\\" & cursor + 1 < end -> {
+            source.byte(at: cursor + 1) = "(" -> {
+                let start: cursor + 2
+                state scan: start
+                state depth: 0
+                scan < end {
+                    let inner: source.byte(at: scan)
+                    inner = "(" -> depth: depth + 1
+                    inner = ")" & depth = 0 -> break
+                    inner = ")" -> depth: depth - 1
+                    inner = "\"" -> {
+                        scan: scan + 1
+                        scan < end & source.byte(at: scan) != "\"" {
+                            source.byte(at: scan) = "\\" -> scan: scan + 1
+                            scan: scan + 1
+                        }
+                    }
+                    scan: scan + 1
+                }
+                lexSpan(source: source, start: start, end: scan, line: quoted.line)
+                cursor: scan + 1
+                continue
+            }
+            cursor: cursor + 2
+            continue
+        }
+        cursor: cursor + 1
+    }
+}
+
+// Reads one span, counting lines and columns as it passes each byte.
+Scanner {
+    let source: Source
+    let end: Int
+    state cursor: Int
+    state line: Int
+    state column: 1
+    state strings: Array<Quoted>()
+
+    here { return source.byte(at: cursor) }
+
+    advance {
+        here() = "\n" -> {
+            line: line + 1
+            column: 0
+        }
+        column: column + 1
+        cursor: cursor + 1
+    }
+
+    digit { let byte: Byte;  return byte >= "0" & byte <= "9" }
+    nameStart { let byte: Byte;  return byte >= "a" & byte <= "z" | byte >= "A" & byte <= "Z" | byte = "_" }
+
+    // Spaces, tabs, returns, newlines and comments from `//` to the line's end.
+    skipSpace {
+        cursor < end {
+            let c: here()
+            // 13 is a carriage return, which a string has no escape for.
+            c = " " | c = "\t" | c = 13 | c = "\n" -> {
+                advance()
+                continue
+            }
+            c = "/" & cursor + 1 < end & source.byte(at: cursor + 1) = "/" -> {
+                cursor < end & here() != "\n" { advance() }
+                continue
+            }
+            break
+        }
+    }
+
+    // How many bytes the symbol here has, longest first, or 0 for none.
+    // Past the span's end, a byte is 0, which starts no symbol.
+    symbolWidth {
+        let first: here()
+        state second: Byte(0)
+        cursor + 1 < end -> second: source.byte(at: cursor + 1)
+        state third: Byte(0)
+        cursor + 2 < end -> third: source.byte(at: cursor + 2)
+        first = "." & second = "." & third = "<" -> return 3
+        first = "&" & second = "&" | first = "|" & second = "|" | first = "=" & second = "=" -> return 2
+        first = "!" & second = "=" | first = "<" & second = "=" | first = ">" & second = "=" | first = "-" & second = ">" -> return 2
+        first = "(" | first = ")" | first = "{" | first = "}" | first = "[" | first = "]" | first = "," | first = ":" -> return 1
+        first = "." | first = "@" | first = "?" | first = "|" | first = "&" | first = "+" | first = "-" | first = "*" -> return 1
+        first = "/" | first = "%" | first = "<" | first = ">" | first = "!" | first = "=" | first = "#" | first = "$" | first = ";" -> return 1
+        return 0
+    }
+
+    // A string from its opening quote to its closing one, past escapes and
+    // past \( ) with strings of its own inside. Gives false when it is left
+    // open, after handing over the failure.
+    string {
+        let offset: Int
+        let startLine: Int
+        let startColumn: Int
+        advance()
+        let bodyStart: cursor
+        cursor < end {
+            let c: here()
+            c = "\"" -> {
+                let bodyEnd: cursor
+                advance()
+                compilerToken(kind: 4, offset: offset, length: cursor - offset, line: startLine, column: startColumn,
+                              bodyStart: bodyStart, bodyEnd: bodyEnd)
+                strings.append(value: Quoted(bodyStart: bodyStart, bodyEnd: bodyEnd, line: startLine))
+                return true
+            }
+            c = "\\" -> {
+                cursor + 1 >= end -> {
+                    compilerLexFailure(reason: 2, offset: offset, length: 0, line: startLine, column: startColumn)
+                    return false
+                }
+                source.byte(at: cursor + 1) = "(" -> {
+                    advance()
+                    advance()
+                    state depth: 0
+                    cursor < end {
+                        let inner: here()
+                        inner = "(" -> depth: depth + 1
+                        inner = ")" & depth = 0 -> break
+                        inner = ")" -> depth: depth - 1
+                        inner = "\"" -> {
+                            advance()
+                            cursor < end & here() != "\"" {
+                                here() = "\\" -> advance()
+                                advance()
+                            }
+                        }
+                        advance()
+                    }
+                    cursor >= end -> {
+                        compilerLexFailure(reason: 3, offset: offset, length: 0, line: startLine, column: startColumn)
+                        return false
+                    }
+                    advance()
+                    continue
+                }
+                advance()
+                advance()
+                continue
+            }
+            advance()
+        }
+        compilerLexFailure(reason: 1, offset: offset, length: 0, line: startLine, column: startColumn)
+        return false
+    }
+
+    // Skips space and comments, and tells whether a token starts before
+    // the span's end.
+    more {
+        skipSpace()
+        return cursor < end
+    }
+
+    // Every token of the span, then its end. A failure ends the span.
+    tokens {
+        more() {
+            let offset: cursor
+            let startLine: line
+            let startColumn: column
+            let c: here()
+            c = "\"" -> {
+                !string(offset: offset, startLine: startLine, startColumn: startColumn) -> return
+                continue
+            }
+            digit(byte: c) -> {
+                cursor < end & digit(byte: here()) { advance() }
+                // A '.' followed by a digit begins a fraction; any other
+                // begins an operator or a member, as in `0..<n` and `5.clamp`.
+                state kind: 2
+                cursor + 1 < end & here() = "." & digit(byte: source.byte(at: cursor + 1)) -> {
+                    kind: 3
+                    advance()
+                    cursor < end & digit(byte: here()) { advance() }
+                }
+                compilerToken(kind: kind, offset: offset, length: cursor - offset, line: startLine, column: startColumn, bodyStart: 0, bodyEnd: 0)
+                continue
+            }
+            nameStart(byte: c) -> {
+                cursor < end & (nameStart(byte: here()) | digit(byte: here())) { advance() }
+                compilerToken(kind: 1, offset: offset, length: cursor - offset, line: startLine, column: startColumn, bodyStart: 0, bodyEnd: 0)
+                continue
+            }
+            let width: symbolWidth()
+            width = 0 -> {
+                compilerLexFailure(reason: 5, offset: offset, length: 0, line: startLine, column: startColumn)
+                return
+            }
+            // `==`, `&&` and `||` are no Range symbols; they are lexed whole
+            // so the diagnostic points at them, and never accepted.
+            let second: source.byte(at: cursor + 1)
+            width = 2 & (c = "=" & second = "=" | c = "&" & second = "&" | c = "|" & second = "|") -> {
+                compilerLexFailure(reason: 4, offset: offset, length: 2, line: startLine, column: startColumn)
+                return
+            }
+            state step: 0
+            step < width {
+                advance()
+                step: step + 1
+            }
+            compilerToken(kind: 5, offset: offset, length: width, line: startLine, column: startColumn, bodyStart: 0, bodyEnd: 0)
+        }
+        compilerToken(kind: 0, offset: cursor, length: 0, line: line, column: column, bodyStart: 0, bodyEnd: 0)
+    }
+}

@@ -1,0 +1,6 @@
+// Selects a one-byte string literal, as "(" or "\n", for a type that holds
+// one byte: Byte. String's rule matches it too, and String is the default,
+// so it is a Byte only where a Byte is expected. Escapes are the ones a
+// string has: \n, \t, \0, \\ and \".
+@literal(pattern: "\"([^\"\\\\]|\\\\[nt0\\\\\"])\"")
+macro character(): Construct {}

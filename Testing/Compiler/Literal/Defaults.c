@@ -13,7 +13,7 @@ int main(void)
         "@literal(pattern: \"[0-9]+\") macro number(): Construct {}; "
         "@number Whole<let bits: 64> { let value: 0 }; "
         "@literal(pattern: \"true|false\") macro truth(): Enum {}; "
-        "@truth enum Logical { case false; case true }; "
+        "@truth Logical { false; true }; "
         "@literal(pattern: \"\\\".*\\\"\") macro quoted(): Construct {}; "
         "@quoted Text { let value: \"\" }";
     const char *project =
@@ -57,6 +57,42 @@ int main(void)
     assert(!resolveGraphApplications(&arena,units,3,error,sizeof(error)));
     assert(strstr(error,"ambiguous Core literal"));
     rangeArenaDestroy(&arena);
+    // Constructs share a literal macro, and rules overlap: @default picks what
+    // a literal is where nothing gives it a type, and one spelling has one.
+    const char *shared[] = {
+        /* two constructs, one default: resolves, and the default takes it */
+        "@builtin macro literal(pattern: String): Macro; @builtin macro default(): Construct; "
+        "@literal(pattern: \"[0-9]+\") macro number(): Construct {}; "
+        "@number Small { let value: 0 }; @number @default Whole { let value: 0 }; take { return 7 }",
+        /* two defaults for one macro */
+        "@builtin macro literal(pattern: String): Macro; @builtin macro default(): Construct; "
+        "@literal(pattern: \"[0-9]+\") macro number(): Construct {}; "
+        "@number @default Small { let value: 0 }; @number @default Whole { let value: 0 }",
+        /* overlapping rules, each selecting a default */
+        "@builtin macro literal(pattern: String): Macro; @builtin macro default(): Construct; "
+        "@literal(pattern: \"[0-9]+\") macro number(): Construct {}; @literal(pattern: \"[0-9]\") macro digit(): Construct {}; "
+        "@number @default Whole { let value: 0 }; @digit @default Digit { let value: 0 }; take { return 7 }",
+        /* overlapping rules, one default */
+        "@builtin macro literal(pattern: String): Macro; @builtin macro default(): Construct; "
+        "@literal(pattern: \"[0-9]+\") macro number(): Construct {}; @literal(pattern: \"[0-9]\") macro digit(): Construct {}; "
+        "@number @default Whole { let value: 0 }; @digit Digit { let value: 0 }; take { return 7 }",
+    };
+    const char *expected[] = {NULL, "has two defaults: 'Small' and 'Whole' both apply @default",
+        "more than one of the rules it matches selects a construct applying @default", NULL};
+    for (size_t i = 0; i < sizeof(shared) / sizeof(*shared); ++i) {
+        rangeArenaInit(&arena);
+        rangeGraphInitTypes(&arena);
+        units[0]=rangeParseUnit(&arena,RANGE_LANGUAGE_DIR "/Macros/Shared.range",shared[i],strlen(shared[i]),error,sizeof(error));
+        assert(units[0]);
+        int resolved = resolveGraphApplications(&arena,units,1,error,sizeof(error));
+        if (expected[i]) { if (resolved || !strstr(error,expected[i])) fprintf(stderr,"case %zu: %s\n",i,resolved ? "resolved" : error); assert(!resolved && strstr(error,expected[i])); }
+        else {
+            assert(resolved);
+            RangeNode *seven = units[0]->items[units[0]->itemCount - 1]->a->items[0]->a;
+            assert(seven->resolvedType && same(seven->resolvedType->name,"Whole"));
+        }
+        rangeArenaDestroy(&arena);
+    }
     // A word names a case: a rule that selects one for a construct has no meaning.
     rangeArenaInit(&arena);
     rangeGraphInitTypes(&arena);
@@ -68,6 +104,6 @@ int main(void)
     assert(!resolveGraphApplications(&arena,units,1,error,sizeof(error)));
     assert(strstr(error,"the literal 'yes' names a case, and macro 'answer' selects Answer, which is not an enum"));
     rangeArenaDestroy(&arena);
-    puts("literal defaults: Core uniqueness, project isolation, number/word/string links, self literals, missing and ambiguous, words of constructs=pass");
+    puts("literal defaults: shared constructs, overlapping rules, one default per spelling, Core uniqueness, project isolation, number/word/string links, self literals, missing and ambiguous, words of constructs=pass");
     return 0;
 }

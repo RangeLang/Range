@@ -9,7 +9,7 @@ greet {
     let zero: greet(name: "world")
     state xs: Array<Int>()
     state i: 1
-    while i <= 5 {
+    i <= 5 {
         xs.append(value: i * i)
         i: i + 1
     }

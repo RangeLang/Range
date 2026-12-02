@@ -94,6 +94,8 @@ run choices 42 "" Testing/Compiler/Native/Choices.range
 run payloads 42 "" Testing/Compiler/Native/Payloads.range
 run patterns 42 "" Testing/Compiler/Native/Patterns.range
 run recursive-enums 42 "" Testing/Compiler/Native/RecursiveEnums.range
+run recursion 42 "" Testing/Compiler/Native/Recursion.range
+run forever 42 "" Testing/Compiler/Native/Forever.range
 run nested-enums 42 "" Testing/Compiler/Native/NestedEnums.range
 run optionals 42 "" Testing/Compiler/Native/Optionals.range
 run loops 42 "" Testing/Compiler/Native/Loops.range
@@ -102,7 +104,7 @@ run proven-checks 42 "" Testing/Compiler/Native/ProvenChecks.range
 run unpacked 42 "" Testing/Compiler/Native/Unpacked.range
 run skipped-temporaries 42 "" Testing/Compiler/Native/SkippedTemporaries.range
 run below-zero 134 "byte index is outside the bytes" \
-    "$(case_file below-zero '@main { state text: "abc";  state k: -1;  while k < text.count { text.byte(at: k) = 97 -> return 1;  k: k + 1 };  return 0 }')"
+    "$(case_file below-zero '@main { state text: "abc";  state k: -1;  k < text.count { text.byte(at: k) = 97 -> return 1;  k: k + 1 };  return 0 }')"
 run intervals 42 "" Testing/Compiler/Native/Intervals.range
 run guards 42 "" Testing/Compiler/Native/Guards.range
 run branch-forms 42 "" Testing/Compiler/Native/BranchForms.range
@@ -275,12 +277,12 @@ run identity-references 42 "" Testing/Compiler/Native/IdentityReferences.range
 run value-generics 42 "" Testing/Compiler/Native/ValueGenerics.range
 run macro-applications 42 "" Testing/Compiler/Native/MacroApplications.range
 run macro-arguments 42 "" Testing/Compiler/Native/MacroArguments.range
-printf '%s\n' "Bag holds Array<Element: Int<bits: 64, signed: true>>" "Byte holds Int" | cmp -s - "$work_root/out" \
+printf '%s\n' "Bag holds Array<Element: Int<bits: 64, signed: true>>" "Small holds Int" | cmp -s - "$work_root/out" \
     || fail "macro-time specializations printed: $(cat "$work_root/out")"
 run promotion 42 "" Testing/Compiler/Native/Promotion.range
 # A name a pattern binds and nothing reads is a warning, in native code and
 # in macros alike; a read in the branch's condition or action uses it.
-run unused-bindings 1 "" "$(case_file unused-bindings 'enum Pair { case one: Int, two: { let _: Int;  let _: Int } }
+run unused-bindings 1 "" "$(case_file unused-bindings 'Pair { one: Int, two: { let _: Int;  let _: Int } }
 f {
     let p: Pair
     p = .one(let v) -> return 1;  p = .two(let a, let b) & a > 2 -> return a;  return 0
@@ -295,7 +297,7 @@ macro checked(): Enum {
     on = .present(let c) -> {};  on = .absent -> diagnostic(message: "\(#target.name) has no case on")
 }
 @checked
-enum Light { case on, off }
+Light { on, off }
 @main { return f(p: .one(1)) + g(o: .absent, p: .absent) }')"
 for unused in "4:18: warning[unused]: 'v' is bound but never used; write the pattern without 'let v'" \
     "4:55: warning[unused]: 'b' is bound but never used; write the pattern without 'let b'" \
@@ -340,7 +342,7 @@ run compile-time-closures 0 "" "$(case_file compile-time-closures 'count {
     let where: (EnumCase) -> Bool
     state found: 0
     state index: 0
-    while index < cases.count {
+    index < cases.count {
         where(cases.read(at: index)) -> found: found + 1
         index: index + 1
     }
@@ -356,7 +358,7 @@ macro counted(): Enum {
     warning(message: "\(#target.name) has \(others) other cases of \(seen)")
 }
 @counted
-enum Light { case on, off, dim }
+Light { on, off, dim }
 @main { return 0 }')"
 grep -Fq "compile-time-closures.range:21:1: warning[macro]: Light has 2 other cases of 3" "$work_root/log" \
     || fail "a compile-time closure did not run: $(grep 'error\[' "$work_root/log")"
@@ -376,7 +378,7 @@ run compile-time-collections 0 "" "$(case_file compile-time-collections 'macro c
     #target.cases.contains(where: { c in #target.cases.contains(where: { d in d.name = c.name & c.name = "dim" }) }) -> warning(message: "\(#target.name) dims")
 }
 @checked
-enum Light { case on, off, dim }
+Light { on, off, dim }
 @main { return 0 }')"
 for expected in "warning[macro]: Light has on" "warning[macro]: Light has 2 other cases of 3, 3 in all, first on" \
     "warning[macro]: Light dims"; do
@@ -387,7 +389,7 @@ printf '%s\n' "local: hi" "hello, world" "ababab ab! ababab?" | cmp -s - "$work_
     || fail "strings printed: $(cat "$work_root/stdout")"
 # A known value holding blocks is built from its image where it is used: an
 # array and a recursive enum; a let holding one is built once and read in place.
-run known-blocks 0 "" "$(case_file known-blocks 'enum Tree { case leaf: Int, node: { let _: Tree;  let _: Tree } }
+run known-blocks 0 "" "$(case_file known-blocks 'Tree { leaf: Int, node: { let _: Tree;  let _: Tree } }
 sum { let t: Tree;  t = .leaf(let v) -> return v;  t = .node(let a, let b) -> return sum(t: a) + sum(t: b) }
 words { state ws: Array<String>();  ws.append(value: "one");  ws.append(value: "two");  return ws }
 @main {
@@ -481,7 +483,7 @@ printf '%s\n' "pair 0.1 -0.1 7 true" "narrow 0.1" "narrow 1.5" "scaled 1.5 3.0" 
 # A float with no answer traps: it is never NaN, and division by zero stops,
 # whatever the zero's sign. Run values, so each is reported where it runs.
 float_traps='divide { let a: Float;  let b: Float;  return a / b }
-huge { state x: 1.5; state i: 0; while i < 3000 { x: x * 2.0; i: i + 1 }; return x }'
+huge { state x: 1.5; state i: 0; i < 3000 { x: x * 2.0; i: i + 1 }; return x }'
 run float-divide 134 "division by zero in '/'" "$(case_file float-divide "$float_traps
 @main { print(message: \"before\"); let a: divide(a: 15.0, b: 0.0); print(message: \"after\"); return 0 }")"
 [[ "$(cat "$work_root/stdout")" == "before" ]] || fail "float-divide went on: $(cat "$work_root/stdout")"
@@ -558,7 +560,7 @@ Thing { }
 reject float-macro-nan "result of '-' is not a number in Float<bits: 64>" 'macro broken(): Construct {
     state h: 1.5
     state i: 0
-    while i < 3000 {
+    i < 3000 {
         h: h * 2.0
         i: i + 1
     }
@@ -570,7 +572,7 @@ Thing { }
 reject float-splice-infinity "cannot splice infinity: no literal writes it" 'macro broken(): Construct {
     state h: 1.5
     state i: 0
-    while i < 3000 {
+    i < 3000 {
         h: h * 2.0
         i: i + 1
     }
@@ -581,35 +583,35 @@ reject float-splice-infinity "cannot splice infinity: no literal writes it" 'mac
 Thing { }
 @main { return 0 }'
 reject unknown-case "Direction has no case 'up'" \
-    'enum Direction { case north, south }
+    'Direction { north, south }
 f { let d: Direction;  d = .north -> return 1;  d = .up -> return 2;  return 3 }
 @main { return f(d: .north) }'
 reject unknown-case-value "Direction has no case 'up'" \
-    'enum Direction { case north, south }
+    'Direction { north, south }
 @main { let d: Direction.up; return 0 }'
 reject duplicate-case "this condition is already handled by earlier branches" \
-    'enum Direction { case north, south }
+    'Direction { north, south }
 f { let d: Direction;  return { d = .north -> 1;  d = .north -> 2;  3 } }
 @main { return f(d: .north) }'
 reject unreachable-last "the last line is never reached" \
     'f { let b: Bool;  return { b = .true -> 1;  b = .false -> 0;  2 } }
 @main { return f(b: true) }'
 reject duplicate-declaration "'north' is declared more than once in Direction" \
-    'enum Direction { case north, south, north }
+    'Direction { north, south, north }
 @main { return 0 }'
 reject binding-outside "no declaration for 'n' in the loaded sources" \
-    'enum Token { case value: Int, end }
+    'Token { value: Int, end }
 f { let t: Token;  t.value(let n) -> return n;  return 0; return n }
 @main { return f(t: .end) }'
 reject binding-outside-branch "no declaration for 'n' in the loaded sources" \
     'f { let o: Int?;  o = .present(let n) -> return n; return n }
 @main { return f(o: .absent) }'
 reject unshared-binding "'b' is bound on one side of '|' only; both sides bind the same names" \
-    'enum Pair { case one: Int, two: { let _: Int;  let _: Int } }
+    'Pair { one: Int, two: { let _: Int;  let _: Int } }
 f { let p: Pair;  p.one(let a) | p.two(let a, let b) -> return a;  return 0 }
 @main { return f(p: .one(1)) }'
 reject missing-payload "case 'value' carries a payload" \
-    'enum Token { case value: Int, end }
+    'Token { value: Int, end }
 @main { let t: Token.value; return 0 }'
 reject case-of-integer "'.present' matches an enum case, but the subject is Int<bits: 64, signed: true>" \
     '@main { let n: 3; n = .present(let m) -> return m; return 0 }'
@@ -667,7 +669,7 @@ reject result-literal-family "result-literal-family.range:1:31 and String at " \
     'mixed { let n: Int;  n > 0 -> return n;  return "none" }
 @main { return 0 }'
 reject result-case-only "return .green has no type to take its case from: no other return of 'paint' gives one; write its type with it, as in Light.red, or Int?.absent for an absence" \
-    'enum Light { case red, green }
+    'Light { red, green }
 paint { let on: Bool;  on -> return .green;  return .red }
 @main { return 0 }'
 reject result-absent-only "result-absent-only.range:1:11: error[type]: return .absent has no type to take its case from: no other return of 'nothing' gives one" \
@@ -676,10 +678,56 @@ reject result-absent-only "result-absent-only.range:1:11: error[type]: return .a
 reject result-only-itself "result-only-itself.range:1:1: error[type]: 'loop' has no result to take: each of its returns reads what 'loop' itself returns" \
     'loop { let n: Int;  return loop(n: n + 1) }
 @main { return 0 }'
-reject result-through-another "the result of 'isEven' is not known here: this call is reached through 'isOdd' while the returns of 'isEven' are still deciding it" \
-    'isEven { let n: Int;  n = 0 -> return true;  return isOdd(n: n - 1) }
-isOdd { let n: Int;  n = 0 -> return false;  return isEven(n: n - 1) }
+# Through another function too: each return that calls back takes what the
+# base cases give, and with none, nothing decides.
+reject result-through-another "result-through-another.range:1:1: error[type]: 'ping' has no result to take: each of its returns reads what 'ping' itself returns" \
+    'ping { let n: Int;  return pong(n: n) }
+pong { let n: Int;  return ping(n: n) }
 @main { return 0 }'
+reject result-through-another-type "result-through-another-type.range:1:39: error[type]: return requires Int<bits: 64, signed: true>; found Bool" \
+    'parity { let n: Int;  n = 0 -> return true;  return other(n: n - 1) }
+other { let n: Int;  n = 0 -> return 1;  return parity(n: n - 1) }
+@main { return 0 }'
+reject forever-breaks "forever-breaks.range:1:1: error[type]: 'f' returns Int<bits: 64, signed: true>, and its end can be reached without returning" \
+    'f { let n: Int;  state i: 0;  n < 0 -> return 0;  true { i = n -> return i;  i > 100 -> break;  i: i + 1 } }
+@main { return f(n: 3) }'
+run shared-literals 42 "" Testing/Compiler/Native/SharedLiterals.range
+[[ "$(cat "$work_root/stdout")" == "[hi] [x] 255 (" ]] || fail "shared literals printed: $(cat "$work_root/stdout")"
+reject byte-law "byte-law.range:1:21: error[law]: Byte<bits: 8, signed: false> does not satisfy @integer" \
+    '@main { let b: Byte(300); return 0 }'
+reject byte-two-bytes "byte-two-bytes.range:1:21: error[type]: input 'value' of Byte<bits: 8, signed: false> requires Byte<bits: 8, signed: false>; found String" \
+    '@main { let b: Byte("ab"); return 0 }'
+reject two-defaults "literal macro 'string' has two defaults: 'String' and 'Tagged' both apply @default" \
+    $'@string\n@default\nTagged { let value: "" }\n@main { return 0 }'
+run conditions 42 "" Testing/Compiler/Native/Conditions.range
+reject condition-loop-type "condition-loop-type.range:1:31: error[type]: a value followed by a block runs the block while the value holds, so it is Bool; found Int<bits: 64, signed: true>" \
+    'f { let n: Int;  state i: 0;  n { i: i + 1 };  return i }
+@main { return f(n: 1) }'
+reject while-is-a-name "while-is-a-name.range:1:37: statements on one line are separated by ';'" \
+    'f { let n: Int;  state i: 0;  while i < n { i: i + 1 };  return i }
+@main { return f(n: 1) }'
+# A loop whose block changes nothing its condition reads, and that nothing
+# leaves, never ends: compiled, with a warning.
+printf '%s\n' 'f { let n: Int;  state i: 0;  state k: 0;  i < n { k: k + 1 };  return k }' '@main { return f(n: 0) }' > "$work_root/never.range"
+"$compiler" -o "$work_root/never" "${core[@]}" "$work_root/never.range" > /dev/null 2> "$work_root/log" || fail "a never-ending loop did not compile: $(grep -v 'warning\[C' "$work_root/log")"
+grep -Fq "never.range:1:46: warning[loop]: this loop never ends: its block changes nothing its condition reads, and nothing in it leaves" "$work_root/log" \
+    || fail "a never-ending loop was not reported: $(grep -v 'warning\[C' "$work_root/log")"
+printf '%s\n' 'f { let n: Int;  state i: 0;  i < n { i: i + 1 };  return i }' '@main { return f(n: 3) }' > "$work_root/ends.range"
+"$compiler" -o "$work_root/ends" "${core[@]}" "$work_root/ends.range" > /dev/null 2> "$work_root/log" || fail "a counting loop did not compile"
+if grep -Fq 'warning[loop]' "$work_root/log"; then fail "a loop that ends was reported as never ending"; fi
+rejections=$((rejections + 1))
+# A declaration of names is its name and a block of them; enum and case
+# are words.
+reject enum-is-a-word "enum-is-a-word.range:1:1: a declaration of names is written as its name and a block of them, as in Direction { north, south }" \
+    $'enum Light { red, green }\n@main { return 0 }'
+run names 42 "" Testing/Compiler/Native/Names.range
+[[ "$(cat "$work_root/stdout")" == "S N W" ]] || fail "names printed: $(cat "$work_root/stdout")"
+reject case-is-a-word "case-is-a-word.range:1:9: a declaration's names are written bare, as in Direction { north, south }; a value it carries follows ':', as in present: Wrapped" \
+    $'Light { case red, green }\n@main { return 0 }'
+reject fixed-values-one-type "error[type]: 'value' returns Int<bits: 64, signed: true> at " \
+    $'Light { red: 1, green: "G" }\n@main { return 0 }'
+reject fixed-values-all "fixed-values-all.range:1:9: every name of Light has a fixed value, or none does" \
+    $'Light { red: 1, green }\n@main { return 0 }'
 reject result-literal-law "Integer value does not fit the declared bits and signedness" \
     'wide { let n: Int<bits: 8>;  n > 0 -> return n;  return 300 }
 @main { return 0 }'
@@ -698,7 +746,7 @@ reject never-member-state "never-member-state.range:1:24: error[type]: 'x' has t
 reject never-member-nested "never-member-nested.range:1:17: error[type]: 'x' has type Never, which has no values, so Inner could never be constructed" \
     'Outer { Inner { let x: Never };  let n: Int }
 @main { return 0 }'
-run never-unreached 7 "" "$(case_file never-unreached 'enum Outcome { case done: Int, failed: Never }
+run never-unreached 7 "" "$(case_file never-unreached 'Outcome { done: Int, failed: Never }
 absurd { let n: Never;  return 1 }
 Box<T> { let value: T }
 open { let b: Box<Never>;  return 0 }
@@ -725,7 +773,7 @@ reject binding-in-other-branch "no declaration for 'v' in the loaded sources" \
 # what follows one on its line is read as a second statement.
 reject removed-if "removed-if.range:1:25: statements on one line are separated by ';'" \
     '@main { let c: true; if c { return 1 }; return 0 }'
-reject removed-else "removed-else.range:1:9: error[not-implemented]: nested function declarations are not implemented natively" '@main { else { return 1 }; return 0 }'
+reject removed-else "removed-else.range:1:9: error[undeclared]: no declaration for 'else' in the loaded sources" '@main { else { return 1 }; return 0 }'
 reject removed-if-let "removed-if-let.range:1:22: statements on one line are separated by ';'" \
     'f { let o: Int?;  if let n: o { return n }; return 0 }
 @main { return f(o: .absent) }'
@@ -762,7 +810,7 @@ reject declaration-action "'let' is not a branch's action by itself; write the a
 @main { return f(b: true) }'
 # An enum value has one spelling: Type.case, or .case in context.
 reject case-construction "an enum value is written Direction.north, or .north where the context names its type; Direction(.north) is not Range" \
-    'enum Direction { case north, south }
+    'Direction { north, south }
 @main { let d: Direction(.north); return 0 }'
 reject optional-case-construction "an enum value is written Int?.absent, or .absent where the context names its type; Int?(.absent) is not Range" \
     '@main { let n: Int?(.absent); return 0 }'
@@ -783,7 +831,7 @@ reject no-branch-yields "no branch of this block given as a value yields a value
 @main { return f(b: true) }'
 # A case test's `let` binds only where a branch receives the name. A function may share a case's name: `.` reads
 # the function, and `=` tests the case.
-run case-member-names 42 "" "$(case_file case-member-names 'enum Power { case on, off;  on { return Power = .on } }
+run case-member-names 42 "" "$(case_file case-member-names 'Power { on, off;  on { return Power = .on } }
 @main { let p: Power.on; p.on() & p = .on & !Power.off.on() -> return 42;  return 1 }')"
 reject binding-outside "'let x' binds a name only in the condition of a branch" \
     'f { let o: Int?;  let b: o = .present(let x) return b }
@@ -818,7 +866,7 @@ reject binding-twice "'x' is bound twice in this condition" \
 # guarded branch covers nothing after it, and every branch, and the last
 # line, must be reachable.
 reject condition-unreachable "this condition is already handled by earlier branches" \
-    'enum Phase { case loading, loaded: Int, failed: String }
+    'Phase { loading, loaded: Int, failed: String }
 f { let phase: Phase;  return { phase = .loading | phase = .failed -> 1;  phase = .failed(let s) -> 2;  0 } }
 @main { return 0 }'
 reject condition-last-unreached "the last line is never reached: the branches above match every value" \
@@ -835,12 +883,12 @@ paired='macro paired(): Enum {
 }'
 run macro-case-tests 0 "" "$(case_file macro-case-tests "$paired
 @paired
-enum Light { case on, off }
+Light { on, off }
 @main { return 0 }")"
 grep -Fq "warning[macro]: Light has on and off" "$work_root/log" || fail "a compile-time case test did not hold"
 reject macro-case-missing "Half needs on and off" "$paired
 @paired
-enum Half { case on }
+Half { on }
 @main { return 0 }"
 reject macro-case-unreachable "this condition is already handled by earlier branches" \
     'macro both(): Enum {
@@ -848,11 +896,11 @@ reject macro-case-unreachable "this condition is already handled by earlier bran
     let seen: { off = .present -> 1;  off = .absent -> 2;  off = .present(let c) -> 3;  4 }
 }
 @both
-enum Light { case on, off }
+Light { on, off }
 @main { return 0 }'
 
 # `subject = .case`: the right side decides what `=` does.
-phase='enum Phase { case loading, loaded: Int, failed: String }'
+phase='Phase { loading, loaded: Int, failed: String }'
 run equality-value-covers-nothing 4 "" "$(case_file equality-value-covers-nothing "$phase
 f { let phase: Phase;  return { phase = .loading -> 1;  phase = .loaded(0) -> 2;  phase = .failed -> 3;  4 } }
 @main { return f(phase: .loaded(1)) }")"
@@ -881,12 +929,12 @@ f { let phase: Phase;  phase = .loaded(_, _) -> return 0;  return 0 }
 @main { return 0 }"
 reject equality-other-type "operator '=' requires matching types; found Phase and Other" \
     "$phase
-enum Other { case loading }
+Other { loading }
 f { let phase: Phase;  return phase = Other.loading }
 @main { return 0 }"
 reject equality-other-type-bound "'Other.failed' is a case of Other; the subject is Phase" \
     "$phase
-enum Other { case failed: String }
+Other { failed: String }
 f { let phase: Phase;  phase = Other.failed(let s) -> return s.count;  return 0 }
 @main { return 0 }"
 reject equality-binding-outside "'let x' binds a name only in the condition of a branch" \
@@ -904,7 +952,7 @@ reject equality-macro-values "@fruit has no cases; related: 'value = Apple' test
 f { let v: @fruit;  return v = .Apple }
 @main { return 0 }'
 # A form of a case binds or compares, not both.
-coded='enum Coded { case failed: { let reason: String;  let code: Int }, pair: { let _: Coded;  let _: Int }, done }'
+coded='Coded { failed: { let reason: String;  let code: Int }, pair: { let _: Coded;  let _: Int }, done }'
 reject form-mixed "a case form binds or compares, not both: bind 'code' with let and test it with &" \
     "$coded
 f { let a: Coded;  a = .failed(reason: let r, code: 0) -> return r.count;  return 0 }
@@ -926,7 +974,7 @@ reject form-mixed-nested "a case form binds or compares, not both: bind 'code' w
 f { let a: Coded;  a = .pair(.failed(reason: let r, code: 0), _) -> return r.count;  return 0 }
 @main { return 0 }"
 reject form-mixed-receiver "a case form binds or compares, not both: bind 'code' with let and test it with &" \
-    'enum Coded { case failed: { let reason: String;  let code: Int }, done
+    'Coded { failed: { let reason: String;  let code: Int }, done
     f { Coded = .failed(reason: let r, code: 0) -> return r.count;  return 0 } }
 @main { return 0 }'
 # A literal of an enum is the case with the same text: it tests and covers as
@@ -942,7 +990,7 @@ reject literal-unreachable-nested "this condition is already handled by earlier 
 @main { return 0 }'
 # Beside a value the form is a value, which covers nothing; a binding beside a
 # literal is a test.
-run literal-beside-value 3 "" "$(case_file literal-beside-value 'enum E { case pair: { let _: Bool;  let _: Int }, none }
+run literal-beside-value 3 "" "$(case_file literal-beside-value 'E { pair: { let _: Bool;  let _: Int }, none }
 f { let e: E;  return { e = .pair(true, 1) -> 1;  e = .pair(false, _) -> 2;  3 } }
 @main { return f(e: .pair(true, 2)) }')"
 reject literal-non-enum "operator '=' requires matching types; found Int<bits: 64, signed: true> and Bool" \
@@ -959,11 +1007,11 @@ reject literal-non-enum-field "'Bool.true' is a case of Bool; the subject is Int
 @main { return 0 }'
 # A case spelled like a literal is not that literal, unless its enum applies the macro.
 reject literal-other-enum "operator '=' requires matching types; found E and Bool" \
-    'enum E { case true, other }
+    'E { true, other }
 f { let e: E;  return e = true }
 @main { return 0 }'
 reject literal-other-enum-field "'Bool.true' is a case of Bool; the subject is E" \
-    'enum E { case true, other, held: E }
+    'E { true, other, held: E }
 f { let e: E;  return e = .held(true) }
 @main { return 0 }'
 reject literal-no-payload "case 'true' has no payload; write .true" \
@@ -992,15 +1040,15 @@ reject receiver-outside "'Phase' names a type; its receiver is available only in
 f { return Phase = .loading }
 @main { return 0 }"
 reject receiver-other-enum "'Other' names a type; its receiver is available only in its own functions" \
-    "enum Other { case loading }
-enum Phase { case loading;  f { return Other = .loading } }
+    "Other { loading }
+Phase { loading;  f { return Other = .loading } }
 @main { return 0 }"
 reject receiver-construct "'Phase' names a type; its receiver is available only in its own functions" \
     "$phase
 Holder { f { return Phase != Phase.loading } }
 @main { return 0 }"
 reject receiver-unreachable "this condition is already handled by earlier branches" \
-    'enum Phase { case loading, loaded: Int;  f { return { Phase = .loaded -> 1;  Phase = .loaded(let n) -> n;  0 } } }
+    'Phase { loading, loaded: Int;  f { return { Phase = .loaded -> 1;  Phase = .loaded(let n) -> n;  0 } } }
 @main { return 0 }'
 # Emitted functions are the enum's own, with its name written or spliced.
 run receiver-emitted 3 "" "$(case_file receiver-emitted 'macro emits(): Enum {
@@ -1010,7 +1058,7 @@ run receiver-emitted 3 "" "$(case_file receiver-emitted 'macro emits(): Enum {
     } }
 }
 @emits
-enum Light { case on, off }
+Light { on, off }
 @main { let l: Light.on; l.isOn() -> return l.count();  return 0 }')"
 # At macro time a case test reads the value's case when it runs.
 run macro-case-comparisons 0 "" "$(case_file macro-case-comparisons 'macro paired(): Enum {
@@ -1022,7 +1070,7 @@ run macro-case-comparisons 0 "" "$(case_file macro-case-comparisons 'macro paire
     diagnostic(message: "\(#target.name) needs on and off")
 }
 @paired
-enum Light { case on, off }
+Light { on, off }
 @main { return 0 }')"
 grep -Fq "warning[macro]: Light has on and off" "$work_root/log" || fail "a compile-time comparison of a case did not hold"
 
@@ -1094,8 +1142,8 @@ f { let x: @fruit;  return 1 }
 @main { return f(x: Pear(size: 1)) }'
 # Only the enum applying @optional narrows; other enums bind their payloads.
 reject narrowing-other-enum "'+' is not declared on Box" \
-    'enum Box { case empty
-    case full: Int }
+    'Box { empty
+    full: Int }
 f { let b: Box;  b = .full -> return b + 1;  return 0 }
 @main { return f(b: .full(1)) }'
 # At compile time too: a macro's lets narrow through `&`, through `|` when
@@ -1108,7 +1156,7 @@ run macro-narrowing 0 "" "$(case_file macro-narrowing 'macro named(): Enum {
     diagnostic(message: "\(#target.name) has no case on")
 }
 @named
-enum Light { case on, off }
+Light { on, off }
 @main { return 0 }')"
 grep -Fq "warning[macro]: Light has on" "$work_root/log" || fail "a compile-time narrowing did not hold"
 reject macro-narrowing-shadow "'on' is already narrowed to the payload here" \
@@ -1117,7 +1165,7 @@ reject macro-narrowing-shadow "'on' is already narrowed to the payload here" \
     on = .present(let on) -> warning(message: "\(on.name)")
 }
 @named
-enum Light { case on, off }
+Light { on, off }
 @main { return 0 }'
 reject macro-narrowing-state "Optional<Wrapped: EnumCase> has no member 'name'" \
     'macro named(): Enum {
@@ -1125,7 +1173,7 @@ reject macro-narrowing-state "Optional<Wrapped: EnumCase> has no member 'name'" 
     on = .present -> warning(message: "\(on.name)")
 }
 @named
-enum Light { case on, off }
+Light { on, off }
 @main { return 0 }'
 # A macro's body is typed as a function's is: #target.members is Array<@member>, so
 # a member's name is a String, and the same mistake is the same type error.
@@ -1188,7 +1236,7 @@ reject case-off-optional "Optional<Wrapped: Int<bits: 64, signed: true>> has no 
 reject case-off-macro-value "Optional<Wrapped: EnumCase> has no member 'present'; 'present' is a case, tested with =" \
     'macro named(): Enum { #target.cases.first().present -> {} }
 @named
-enum Light { case on, off }
+Light { on, off }
 @main { return 0 }'
 reject case-off-macro-time "has no member 'present'; 'present' is a case, tested with =" \
     'macro named(): Construct {
@@ -1210,10 +1258,10 @@ reject no-member-of-enum "Phase has no member 'gone'" \
 f { let phase: Phase;  return phase.gone }
 @main { return 0 }"
 reject bare-case "no declaration for 'loading' in the loaded sources" \
-    'enum Phase { case loading, done;  busy { return loading } }
+    'Phase { loading, done;  busy { return loading } }
 @main { return 0 }'
 reject bare-case-call "no declaration for 'done' in the loaded sources" \
-    'enum Phase { case loading, done: Int;  busy { done(let n) -> return n;  return 0 } }
+    'Phase { loading, done: Int;  busy { done(let n) -> return n;  return 0 } }
 @main { return 0 }'
 reject for-non-iterable "'for … in' cannot iterate Int<bits: 64, signed: true>: it declares no @iteration function" \
     '@main { let n: 5; for x in n { }; return 0 }'
@@ -1257,7 +1305,7 @@ reject interval-chain "'..<' does not chain; parenthesize one interval" \
 reject loop-variable "cannot assign to let 'x'" \
     '@main { state xs: Array<Int>(); for x in xs { x: 3 }; return 0 }'
 reject enum-extension-member "an extension of enum 'Direction' cannot add stored member 'speed'" \
-    'enum Direction { case north, south }
+    'Direction { north, south }
 extension Direction { let speed: 1 }
 @main { return 0 }'
 # A type compares only when every field it reaches compares. Array compares
@@ -1269,12 +1317,12 @@ reject uncomparable-field "'=' cannot compare Bag: field 'items' is Raw, and fie
 @main { let a: Bag(items: Raw()); a = a -> return 1; return 0 }"
 reject uncomparable-payload "'=' cannot compare Place: payload field '0' of case 'at' is Bag, and field 'items' is Raw" \
     "$raw
-enum Place { case at: Bag, nowhere }
+Place { at: Bag, nowhere }
 f { let p: Place;  p = .nowhere -> return 0;  return 1 }
 @main { let p: Place.nowhere; let q: Place.nowhere; p = q -> return 1; return 0 }"
 # A case test compares nothing, so it needs no `=`.
 run case-test-compares-nothing 7 "" "$(case_file case-test-compares-nothing "$raw
-enum Place { case at: Bag, nowhere }
+Place { at: Bag, nowhere }
 @main { let p: Place.nowhere; p = .nowhere -> return 7; return 0 }")"
 reject uncomparable-specialization "'=' cannot compare Bag: field 'items' is Raw, and field 'slots' of Raw is @many storage, which the structural '=' does not compare; in Pair<Value: Bag>, specialized at" \
     "$raw
@@ -1302,16 +1350,16 @@ Bad { let n: Int;  = { let other: Bad;  return 1 } }
 @main { return 0 }'
 reject equality-count "operator '=' takes one parameter, the right operand; Bad.= takes 2" \
     '@equatable
-enum Bad { case one, two;  = { let other: Bad;  let again: Bad;  return true } }
+Bad { one, two;  = { let other: Bad;  let again: Bad;  return true } }
 @main { return 0 }'
 reject equality-enum-type "the parameter of Bad's '=' must be of type Bad, the type it compares" \
     '@equatable
-enum Bad { case one, two;  = { let other: Bool;  return true } }
+Bad { one, two;  = { let other: Bool;  return true } }
 @main { return 0 }'
 # A type may write '=' without @equatable, in the type or an extension.
 run written-equality 0 "" "$(case_file written-equality 'Own { let n: Int;  = { let other: Own;  return true } }
 @main { Own(n: 1) != Own(n: 2) -> return 1; return 0 }')"
-run written-equality-extension 0 "" "$(case_file written-equality-extension 'enum Own { case one, two }
+run written-equality-extension 0 "" "$(case_file written-equality-extension 'Own { one, two }
 extension Own { = { let other: Own;  return true } }
 @main { let two: Own.two; Own.one != two -> return 1; return 0 }')"
 # An application's arguments are a call's: labeled, typed, and known at
@@ -1439,7 +1487,7 @@ Other { }
 @counted Counter { }
 @counted Clock { state ticks: 0 }
 @gives Giver { }
-@named enum Side { case left, right }
+@named Side { left, right }
 @main {
     state c: Counter()
     c.add(by: 3)
@@ -1473,7 +1521,7 @@ for expected in "gives three" "gives four"; do
 done
 reject graph-lands-enum "@stored gives enum 'Side' the stored member 'n'; an enum's values are its cases" \
     'macro stored(): Enum { #graph { state n: 0 } }
-@stored enum Side { case left, right }
+@stored Side { left, right }
 @main { return 0 }'
 # A macro may target Parameter: written before a parameter's let, it reads the
 # parameter through #target and runs once per parameter, arguments and all.
@@ -1600,7 +1648,7 @@ reject operator-arity "operator '+' takes one parameter, the right operand; N.+ 
     'N { let n: Int;  + { let a: N;  let b: N;  return a } }
 @main { return 0 }'
 reject builtin-logical "builtin '!' is a C primitive of the condition type only; Flag declares it" \
-    'enum Flag { case up, down;  @builtin ! { return Flag } }
+    'Flag { up, down;  @builtin ! { return Flag } }
 @main { let f: Flag.up; let g: !f; return 0 }'
 # Overloads differ in labels or parameter types; identical ones are ambiguous.
 reject duplicate-method "ambiguous: f is declared twice with the same signature; first declared at" \
@@ -1617,12 +1665,12 @@ reject self-rejected "no declaration for 'self' in the loaded sources" \
     'Counter { let n: Int;  get { return self.n } }
 @main { return 0 }'
 reject case-outside-enum "no declaration for 'north' in the loaded sources" \
-    'enum Direction { case north, south }
+    'Direction { north, south }
 f { north -> return 1;  return 0 }
 @main { return f() }'
 reject case-other-enum "no declaration for 'on' in the loaded sources" \
-    'enum Light { case on, off
-    enum Color { case red;  f { on -> return 1;  return 0 } } }
+    'Light { on, off
+    Color { red;  f { on -> return 1;  return 0 } } }
 @main { return 0 }'
 # Equality is a single `=`; `==` is no Range symbol.
 reject double-equals "double-equals.range:1:21: unexpected '=='" \
@@ -1630,7 +1678,7 @@ reject double-equals "double-equals.range:1:21: unexpected '=='" \
 # In a block given as a value, case tests on several subjects are checked as a
 # table of their combinations; a guard narrows its branch, which then covers
 # nothing after it.
-power='enum Power { case on, off }'
+power='Power { on, off }'
 reject handled-row "this condition is already handled by earlier branches" \
     "$power
 f { let p: Power;  let q: Power;  return { q = .on -> 1;  p = .off & q = .on -> 2;  0 } }
@@ -1655,7 +1703,7 @@ reject for-filter "'for … in' names a sequence; a condition on the element is 
     '@main { state n: 0;  for x in 0..<5 & x > 3 { n: n + x }; return n }'
 # A for names its element; a case test belongs in its condition.
 reject for-dot-case "for-dot-case.range:3:9: expected a name, found '.'" \
-    'enum Shape { case circle: { let radius: Int }; case nothing }
+    'Shape { circle: { let radius: Int }; nothing }
 f { let shapes: Array<Shape>;  state n: 0
     for .circle(let r) in shapes { n: n + r }
     return n }
@@ -1670,7 +1718,7 @@ reject declared-and "'&' is reserved for Bool logic; Flags cannot declare it" \
     'Flags { let bits: Int;  & { let other: Flags;  return Flags(bits: bits) } }
 @main { return 0 }'
 reject declared-builtin-or "'|' is reserved for Bool logic; Mode cannot declare it" \
-    'enum Mode { case a, b }
+    'Mode { a, b }
 extension Mode { @builtin | { let other: Mode;  return Mode } }
 @main { return 0 }'
 # A comparison changes nothing, so it is not a statement.
@@ -1691,7 +1739,7 @@ make { let n: Int;  return Point(x: n, y: n) }'
 compare='@main { state p: make(n: 1); state q: make(n: 2); p = q -> return 1; return 0 }'
 ignore='@main { state p: make(n: 1); state q: make(n: 2); p.x = q.x -> return 1; return 0 }'
 unused='Unused { let a: Int;  let b: Point }
-enum Shape { case dot: Point, line: { let _: Point;  let _: Point }, none }
+Shape { dot: Point, line: { let _: Point;  let _: Point }, none }
 @equatable
 Custom { let n: Int;  = { let other: Custom;  return n = other.n } }'
 loose='Custom { let n: Int;  equals { let other: Custom;  return n = other.n } }'
@@ -1837,22 +1885,22 @@ reject function-member "$stored" 'Box { let f: (Int) -> Bool }
 reject function-local "$stored" '@main { state f: (Int) -> Bool return 0 }'
 reject function-result "$stored" '@builtin make { return (Int) -> Bool
 @main { return 0 }'
-reject function-payload "$stored" 'enum Held { case f: (Int) -> Bool }
+reject function-payload "$stored" 'Held { idle, f: (Int) -> Bool }
 @main { return 0 }'
-reject payload-in-parentheses "a case declares its payload after ':', as in case loaded: Int" \
-    'enum Phase { case idle, loaded(Int) }
+reject payload-in-parentheses "a name carries its slot after ':', as in loaded: Int" \
+    'Phase { idle, loaded(Int) }
 @main { return 0 }'
-reject payload-single-group "one slot without a name is written as its type, as in case loaded: Int" \
-    'enum Phase { case idle, loaded: { let _: Int } }
+reject payload-single-group "one slot without a name is written as its type, as in loaded: Int" \
+    'Phase { idle, loaded: { let _: Int } }
 @main { return 0 }'
-reject payload-empty-group "a payload needs at least one slot; omit the ':'" \
-    'enum Phase { case idle, loaded: {} }
+reject payload-empty-group "a block of slots needs at least one slot; omit the ':'" \
+    'Phase { idle, loaded: {} }
 @main { return 0 }'
-reject payload-parentheses "a payload's slots are declared in a block, as in case loaded: { let reason: String }; parentheses fill them, as in .loaded(reason: \"x\")" \
-    'enum Phase { case idle, loaded: (items: Int) }
+reject payload-parentheses "a name's slots are declared in a block, as in loaded: { let reason: String }; parentheses fill them, as in .loaded(reason: \"x\")" \
+    'Phase { idle, loaded: (items: Int) }
 @main { return 0 }'
 reject payload-slot-word "a payload's slot is declared as let name: Type" \
-    'enum Phase { case idle, loaded: { items: Int } }
+    'Phase { idle, loaded: { items: Int } }
 @main { return 0 }'
 reject function-of-function "a function type's parameters are values: a closure does not take a closure" \
     'f { let w: ((Int) -> Bool) -> Bool;  return 0 }
@@ -2123,8 +2171,8 @@ reject separator-after-block "separator-after-block.range:1:39: statements on on
 reject separator-members "separator-members.range:1:21: declarations on one line are separated by ';'" \
     'Point { let x: Int  let y: Int }
 @main { return 0 }'
-reject separator-cases "separator-cases.range:1:23: declarations on one line are separated by ';'" \
-    'enum Light { case red case green }
+reject separator-cases "separator-cases.range:1:13: statements on one line are separated by ';'" \
+    'Light { red green }
 @main { return 0 }'
 reject separator-declarations "separator-declarations.range:1:6: declarations on one line are separated by ';'" \
     'A {} B {}
@@ -2188,8 +2236,8 @@ done
 # row that each leave cover every value when their case tests name every case
 # of what they test, so such a construct needs no last line; a case left out
 # is named, and a new case of the enum is reported wherever it is missing.
-run covered-cases 7 "" "$(case_file covered-cases 'enum Light { case red, yellow, green }
-enum Shape { case circle: { let r: Int }, square: { let side: Int }, dot }
+run covered-cases 7 "" "$(case_file covered-cases 'Light { red, yellow, green }
+Shape { circle: { let r: Int }, square: { let side: Int }, dot }
 describe { let light: Light
     light = .red -> "stop"
     light = .green -> "go"
@@ -2213,16 +2261,16 @@ pair { let a: Light;  let b: Bool
     return 7
 }')"
 reject case-missing "case-missing.range:2:1: error[type]: 'describe' returns String, and returns nothing for '.yellow'" \
-    'enum Light { case red, yellow, green }
+    'Light { red, yellow, green }
 describe { let light: Light;  light = .red -> "stop";  light = .green -> "go" }
 @main { print(message: describe(light: Light.red)) }'
 reject case-missing-pair "'pair' returns Int<bits: 64, signed: true>, and returns nothing for 'a = .yellow & b = .false', 'a = .yellow & b = .true'" \
-    'enum Light { case red, yellow, green }
+    'Light { red, yellow, green }
 pair { let a: Light;  let b: Bool;  a = .red & b = .true -> 1;  a = .red & b = .false -> 2;  a = .green -> 3 }
 @main { return pair(a: Light.red, b: true) }'
 # A condition that needs anything besides a case covers nothing.
 reject case-guarded "'guarded' returns Int<bits: 64, signed: true>, and returns nothing for '.yellow'" \
-    'enum Light { case red, yellow, green }
+    'Light { red, yellow, green }
 guarded { let a: Light;  let n: Int;  a = .red -> 1;  a = .yellow & n > 0 -> 2;  a = .green -> 3 }
 @main { return guarded(a: Light.red, n: 1) }'
 reject end-reached "'sign' returns Int<bits: 64, signed: true>, and its end can be reached without returning" \
@@ -2373,7 +2421,7 @@ reject macro-target "unknown macro target type 'Int'" \
 @main { return 0 }'
 # Without a construct applying @interval, `..<` has no meaning.
 full=("${core[@]}")
-core=(Language/Functions Language/Grammar Language/Types/{Array,Bool,Float,Int,Optional,String}.range)
+core=(Language/Functions Language/Grammar Language/Types/{Array,Bool,Byte,Float,Int,Optional,String}.range)
 for macro in Language/Macros/*.range; do [[ "$macro" == */Interval.range ]] || core+=("$macro"); done
 reject interval-undeclared "'..<' needs exactly one construct applying @interval; found 0" \
     '@main { let r: 0..<3; return 0 }'

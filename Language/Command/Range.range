@@ -10,11 +10,9 @@
 // builds it into the temporary folder and becomes it: the program gets the
 // words after the source, and its exit status is the command's.
 //
-// The compiler is C, linked into this program: `compile` is the one function
-// it gives Range. `execute` is the one piece of C written for the command.
-
-@extern
-compile { let source: String;  let output: String;  return Int<bits: 32> }
+// The compiler is linked into this program: `compile` is its driver's
+// (Language/Compiler/Range/Driver.range), and the rest of it is C. `execute`
+// is the one piece of C written for the command.
 
 @extern
 execute { let program: String;  let from: Int;  return Int<bits: 32> }
@@ -50,8 +48,8 @@ usage {
     let command: argument(at: 1)
     let source: argument(at: 2)
     command = "build" -> {
-        arguments.count = 3 -> return Int(compile(source: source, output: programName(path: source)))
-        arguments.count = 5 & argument(at: 3) = "-o" -> return Int(compile(source: source, output: argument(at: 4)))
+        arguments.count = 3 -> return compile(source: source, output: programName(path: source))
+        arguments.count = 5 & argument(at: 3) = "-o" -> return compile(source: source, output: argument(at: 4))
         usage()
         return 64
     }
@@ -59,7 +57,7 @@ usage {
         // TMPDIR is the user's own temporary folder, and ends with a slash.
         let program: "\(getenv(name: "TMPDIR"))range-\(programName(path: source))"
         let status: compile(source: source, output: program)
-        status != 0 -> return Int(status)
+        status != 0 -> return status
         return Int(execute(program: program, from: 3))
     }
     usage()

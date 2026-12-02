@@ -186,11 +186,11 @@ int main(void)
 
     // Refusals: mixed widths, non-Bool conditions, labels, members, generics, storage, immutability.
     compile(&c,"refuse { let a: 0; state narrow: Int<bits: 8>; "
-        "let mixed: (a + narrow); while a {}; let neg: -true; let nope: (a.missing); "
+        "let mixed: (a + narrow); a {}; let neg: -true; let nope: (a.missing); "
         "state xs: Array<Int>; xs.append(value: true); xs.append(7); xs.nothing(); let slots: (xs.elements); "
         "let bare: Array; let twice: Array<Int, Int>; let wide: Int<width: 8>; a: 5 }");
     assert(reported(&c,"type","operator '+' requires matching types; found Int<bits: 64, signed: true> and Int<bits: 8, signed: true>"));
-    assert(reported(&c,"type","condition requires Bool; found Int<bits: 64, signed: true>"));
+    assert(reported(&c,"type","a value followed by a block runs the block while the value holds, so it is Bool; found Int<bits: 64, signed: true>. A closure passed to a call names its parameters first, as in { x in … }"));
     assert(reported(&c,"type","'-' is not declared on Bool"));
     assert(reported(&c,"type","Int<bits: 64, signed: true> has no member 'missing'"));
     assert(reported(&c,"type","argument 'value' of 'append' requires Int<bits: 64, signed: true>; found Bool"));
@@ -260,7 +260,7 @@ int main(void)
     rangeArenaDestroy(&c.arena);
 
     // A case test runs as the test typing records beside the comparison.
-    compile(&c,"enum Phase { case idle; case failed: { let reason: Int }; "
+    compile(&c,"Phase { idle; failed: { let reason: Int }; "
         "quiet { return Phase = .idle | Phase = .failed(reason: 3) } }; "
         "check { let p: Phase;  p = .failed(let r) & r > 0 -> return r;  p = .idle | p.quiet() -> return 0; return 1 }");
     assert(!errorsIn(&c,"type"));
@@ -325,7 +325,7 @@ int main(void)
 
     // A type path is a requirement recorded beside the declaration, the same in
     // code typed in order and in code a macro runs first.
-    compile(&c,"enum Outer { case a; enum Inner { case x } }; Keeps { let inner: Outer.Inner }; "
+    compile(&c,"Outer { a; Inner { x } }; Keeps { let inner: Outer.Inner }; "
         "later { state i: Outer.Inner; return 0 }; early { state j: Outer.Inner; return 0 }; "
         "macro calls(): Construct { let n: early() }; @calls Applied {}");
     RangeNode *inner = named(named(c.project,"Keeps"),"inner");

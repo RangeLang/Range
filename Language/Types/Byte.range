@@ -1,0 +1,9 @@
+// One byte: an unsigned 8-bit integer. An integer literal is a Byte where a
+// Byte is expected, and so is a one-byte string literal, as in
+// `text.byte(at: i) = "("`; where nothing gives a type, 40 is an Int and "("
+// a String.
+@integer
+@character
+Byte<let bits: 8, let signed: false> {
+    let value: 0
+}

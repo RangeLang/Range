@@ -3,9 +3,9 @@
 // of a condition guards the alternative it joins, or every alternative of a
 // parenthesized group it follows.
 
-enum Direction { case north, east, south, west }
-enum Power { case on, off }
-enum Shape { case circle: Int, square: Int, group: Array<Int>, nothing }
+Direction { north, east, south, west }
+Power { on, off }
+Shape { circle: Int, square: Int, group: Array<Int>, nothing }
 
 // Two subjects, alternatives joined by `|`.
 same {

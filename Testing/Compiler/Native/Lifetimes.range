@@ -2,7 +2,7 @@ filled {
     let n: Int
     state xs: Array<Int>()
     state i: 0
-    while i < n {
+    i < n {
         xs.append(value: i)
         i: i + 1
     }
@@ -13,7 +13,7 @@ sum {
     let xs: Array<Int>
     state total: 0
     state i: 0
-    while i < xs.count {
+    i < xs.count {
         total: total + xs.read(at: i)
         i: i + 1
     }
@@ -24,7 +24,7 @@ grid {
     let rows: Int
     state g: Array<Array<Int>>()
     state r: 0
-    while r < rows {
+    r < rows {
         g.append(value: filled(n: r))
         r: r + 1
     }
@@ -34,7 +34,7 @@ grid {
 @main {
     state round: 0
     state checksum: 0
-    while round < 200 {
+    round < 200 {
         state a: filled(n: 50)
         state b: a
         b.append(value: 1)

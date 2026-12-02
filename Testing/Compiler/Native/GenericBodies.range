@@ -21,8 +21,8 @@ Pair<T> {
     same { return a = b }
 }
 
-enum Either<L: @integer, R> {
-    case left: L, right: R
+Either<L: @integer, R> {
+    left: L, right: R
     sum {
         let other: L
         return { Either = .left(let v) -> v + other;  other }

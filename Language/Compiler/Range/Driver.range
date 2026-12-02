@@ -1,0 +1,191 @@
+// The compiler's driver: the compiler as a command, in Range. It hands C
+// the command's words, then for each source C finds, has C read it, lexes
+// it, and has C parse it; C does everything after the parse. Each step's
+// messages are C's, and the status is the command's.
+
+// One word of the command, the program's own name first.
+@extern
+compilerArgument { let text: String }
+
+// Reads the options and finds the sources. Gives how many there are, or,
+// when the compilation ends here, its status negated.
+@extern
+compilerBegin { return Int }
+
+// Reads the source at a position in C's sorted list. Gives 0 when it cannot
+// be read, and the compilation ends.
+@extern
+compilerRead { let source: Int;  return Int }
+
+// The source just read: its text and its size in bytes.
+@extern
+compilerText { return String }
+
+@extern
+compilerSize { return Int }
+
+// Parses the source just read, from the tokens the lexer handed over.
+@extern
+compilerParse { let source: Int }
+
+// Everything after the parse; gives the status and ends the compilation.
+@extern
+compilerFinish { return Int }
+
+// The folder of the language's own sources, fixed when the compiler was built.
+@extern
+compilerLanguage { return String }
+
+// With --lexed, each source's tokens are listed in place of parsing it.
+// C reads back what the lexer handed over (lexer.c): the spans in the order
+// they start, the whole source's first, and each token by its position.
+@extern
+compilerListsTokens { return Int }
+
+@extern
+compilerSourcePath { let source: Int;  return String }
+
+@extern
+compilerSpans { return Int }
+
+@extern
+compilerSpanStart { let span: Int;  return Int }
+
+@extern
+compilerSpanEnd { let span: Int;  return Int }
+
+@extern
+compilerSpanFirst { let span: Int;  return Int }
+
+@extern
+compilerSpanTokens { let span: Int;  return Int }
+
+@extern
+compilerTokenKind { let index: Int;  return Int }
+
+@extern
+compilerTokenOffset { let index: Int;  return Int }
+
+@extern
+compilerTokenLength { let index: Int;  return Int }
+
+@extern
+compilerTokenLine { let index: Int;  return Int }
+
+@extern
+compilerTokenColumn { let index: Int;  return Int }
+
+@extern
+compilerTokenBodyStart { let index: Int;  return Int }
+
+@extern
+compilerTokenBodyEnd { let index: Int;  return Int }
+
+// The reason lexing failed at a marker, 0 for a token, and its message.
+@extern
+compilerTokenFailure { let index: Int;  return Int }
+
+@extern
+compilerTokenMessage { let index: Int;  return String }
+
+// Forgets the source just listed, counting its lex failures for the status.
+@extern
+compilerForget { let source: Int }
+
+// The tokens of a source, one line each:
+//
+//     path:line:column kind offset length
+//
+// kind is name, integer, float, string, symbol or end, and offset and
+// length count bytes of the file. After a string, each \( ) in it is listed
+// as the parser lexes it, indented two spaces a level under a line
+// `span start end`, its bytes; its tokens count lines from the string's and
+// columns from 1, as the parser reads them. A failure is listed where it
+// stops its span, in place of the rest:
+//
+//     path:line:column failure offset message
+//
+// and the status is then 65.
+tokenKind {
+    let kind: Int
+    kind = 1 -> return "name"
+    kind = 2 -> return "integer"
+    kind = 3 -> return "float"
+    kind = 4 -> return "string"
+    kind = 5 -> return "symbol"
+    return "end"
+}
+
+listSpan {
+    let path: String
+    let span: Int
+    let indent: String
+    let first: compilerSpanFirst(span: span)
+    state index: first
+    index < first + compilerSpanTokens(span: span) {
+        let place: "\(indent)\(path):\(compilerTokenLine(index: index)):\(compilerTokenColumn(index: index))"
+        compilerTokenFailure(index: index) != 0 -> {
+            print(message: "\(place) failure \(compilerTokenOffset(index: index)) \(compilerTokenMessage(index: index))")
+            return
+        }
+        let kind: compilerTokenKind(index: index)
+        print(message: "\(place) \(tokenKind(kind: kind)) \(compilerTokenOffset(index: index)) \(compilerTokenLength(index: index))")
+        // The interpolations of a string: the spans that start in its body,
+        // each past the one before it, which holds its own.
+        kind = 4 -> {
+            state inner: span + 1
+            state after: compilerTokenBodyStart(index: index)
+            inner < compilerSpans() {
+                let start: compilerSpanStart(span: inner)
+                start >= compilerTokenBodyStart(index: index) & start < compilerTokenBodyEnd(index: index) & start >= after -> {
+                    print(message: "\(indent)  span \(start) \(compilerSpanEnd(span: inner))")
+                    listSpan(path: path, span: inner, indent: indent + "  ")
+                    after: compilerSpanEnd(span: inner)
+                }
+                inner: inner + 1
+            }
+        }
+        index: index + 1
+    }
+}
+
+// Compiles as the command's words say: the program's name, the options,
+// then the files and folders to compile.
+compileArguments {
+    let words: Array<String>
+    for word in words { compilerArgument(text: word) }
+    let count: compilerBegin()
+    count < 0 -> return -count
+    for source in 0..<count {
+        compilerRead(source: source) = 0 -> return compilerFinish()
+        lexSpan(source: Source(text: compilerText()), start: 0, end: compilerSize(), line: 1)
+        compilerListsTokens() = 1 -> {
+            listSpan(path: compilerSourcePath(source: source), span: 0, indent: "")
+            compilerForget(source: source)
+            continue
+        }
+        compilerParse(source: source)
+    }
+    return compilerFinish()
+}
+
+// For Command Range: compiles `source`, a file or a folder, with the
+// language's own sources into the program `output`. Errors and warnings in
+// the program go to standard error; the compiler's notes on its own C are
+// left out. The status is the compiler's: 0 when the program was written.
+compile {
+    let source: String
+    let output: String
+    let language: compilerLanguage()
+    state words: Array<String>()
+    words.append(value: "range")
+    words.append(value: "--quiet")
+    words.append(value: "-o")
+    words.append(value: output)
+    words.append(value: "\(language)/Functions")
+    words.append(value: "\(language)/Grammar")
+    words.append(value: "\(language)/Macros")
+    words.append(value: "\(language)/Types")
+    words.append(value: source)
+    return compileArguments(words: words)
+}

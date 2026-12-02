@@ -12,8 +12,8 @@ Vector {
     < { let other: Vector;  return x * x + y * y < other.x * other.x + other.y * other.y }
 }
 
-enum Level {
-    case low, high
+Level {
+    low, high
 
     < {
         let other: Level

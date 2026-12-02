@@ -117,7 +117,7 @@ macro collection(): Construct {
                 @narrows(to: Kept) let where: (Element) -> Bool
                 state result: Array<Kept>()
                 state index: 0
-                while index < count {
+                index < count {
                     let element: read(at: index)
                     where(element) -> result.append(value: element)
                     index: index + 1
@@ -129,7 +129,7 @@ macro collection(): Construct {
             first {
                 let where: (Element) -> Bool
                 state index: 0
-                while index < count {
+                index < count {
                     let element: read(at: index)
                     where(element) -> return element
                     index: index + 1
@@ -148,7 +148,7 @@ macro collection(): Construct {
                 let transform: (Element) -> Result
                 state result: Array<Result>()
                 state index: 0
-                while index < count {
+                index < count {
                     result.append(value: transform(read(at: index)))
                     index: index + 1
                 }
@@ -162,7 +162,7 @@ macro collection(): Construct {
                 let combine: (Result, Element) -> Result
                 state result: initial
                 state index: 0
-                while index < count {
+                index < count {
                     result: combine(result, read(at: index))
                     index: index + 1
                 }

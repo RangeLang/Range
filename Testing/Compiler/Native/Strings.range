@@ -1,6 +1,6 @@
 // String in native code: count (bytes), byte(at:), =, + into a new
 // reference-counted block, construction from a literal, and print.
-enum Token { case word: String, end }
+Token { word: String, end }
 Named { let name: String }
 greet {
     let name: String
@@ -10,7 +10,7 @@ vowels {
     let s: String
     state found: 0
     state i: 0
-    while i < s.count {
+    i < s.count {
         let b: s.byte(at: i)
         b = 97 | b = 101 | b = 105 | b = 111 | b = 117 -> found: found + 1
         i: i + 1
@@ -37,7 +37,7 @@ kind {
     state words: Array<String>()
     state round: 0
     state joined: ""
-    while round < 3 {
+    round < 3 {
         joined: joined + "ab"
         words.append(value: joined + "!")
         round: round + 1

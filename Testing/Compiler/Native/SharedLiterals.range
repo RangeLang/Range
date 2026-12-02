@@ -1,0 +1,48 @@
+// A literal is shared by every type that applies its macro. Where a type is
+// expected the literal is that type; where none is, it is the type that
+// applies @default: 40 is an Int, "(" a String.
+
+// Byte applies @integer and @character: an integer literal or a one-byte
+// string literal is a Byte where a Byte is expected, and text.byte(at:)
+// gives a Byte.
+count {
+    let text: String
+    let wanted: Byte
+    state found: 0
+    for i in 0..<text.count { text.byte(at: i) = wanted -> found: found + 1 }
+    return found
+}
+
+// A text type of the program's own: it applies @string, so a string literal
+// is a Tagged where a Tagged is expected, and it holds its bytes as String
+// does.
+@string
+Tagged {
+    let value: ""
+}
+
+tagged {
+    let label: Tagged
+    return "[" + label + "]"
+}
+
+@main {
+    let text: "a(b(c"
+    text.byte(at: 1) != "(" | text.byte(at: 0) = "(" -> return 1
+    count(text: text, wanted: "(") != 2 -> return 2
+    let newline: Byte("\n")
+    newline != 10 | newline != "\n" -> return 3
+    state b: Byte(0)
+    b: "z"
+    b != 122 -> return 4
+    b: 255
+    b + 0 != 255 -> return 5
+    // Where nothing gives a type, the default.
+    let n: 40
+    let s: "("
+    n + 1 != 41 | s.count != 1 -> return 6
+    let t: tagged(label: "hi")
+    t != "[hi]" | t.count != 4 -> return 7
+    print(message: "\(t) \(tagged(label: "x")) \(b) \(s)")
+    return 42
+}

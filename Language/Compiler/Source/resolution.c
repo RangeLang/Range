@@ -489,6 +489,18 @@ static void registerGrammarDefinitions(Resolver *vm)
     for (size_t u = 0; u < vm->count; ++u) linkGrammarNodes(vm,vm->units[u]);
 }
 
+/* Whether a construct or enum applies @default: it is what a literal its
+ * rule selects is where nothing gives the literal a type. */
+int literalDefaultMarked(const RangeNode *declaration)
+{
+    for (size_t i = 0; declaration && declaration->c && i < declaration->c->itemCount; ++i)
+        if (macroBuiltin(declaration->c->items[i]->resolvedDeclaration,"default")) return 1;
+    return 0;
+}
+
+/* Any number of constructs may apply a literal macro; the expected type picks
+ * one. Where none is expected, the literal is the construct that applies
+ * @default, or the only one the language declares. */
 static void registerLiteralDefaults(Resolver *vm)
 {
     for (size_t u = 0; u < vm->count; ++u) for (size_t i = 0; i < vm->units[u]->itemCount; ++i) {
@@ -502,21 +514,28 @@ static void registerLiteralDefaults(Resolver *vm)
         if (literalMatch(vm,macro,macro->literalPattern,"0")) macro->found |= RangeFlagScalar;
         if (literalMatch(vm,macro,macro->literalPattern,"0.0")) macro->found |= RangeFlagFloat;
         if (literalMatch(vm,macro,macro->literalPattern,"\"\"")) macro->found |= RangeFlagBytes;
+        RangeNode *only = NULL, *marked = NULL;
+        size_t count = 0;
         for (size_t v = 0; v < vm->count; ++v) for (size_t j = 0; j < vm->units[v]->itemCount; ++j) {
             RangeNode *construct = vm->units[v]->items[j];
-            if ((construct->kind != RangeNodeConstruct && construct->kind != RangeNodeEnum)
-                || !isLanguageNode(construct) || !construct->c) continue;
+            if ((construct->kind != RangeNodeConstruct && construct->kind != RangeNodeEnum) || !construct->c) continue;
             for (size_t k = 0; k < construct->c->itemCount; ++k) {
                 RangeNode *attribute = construct->c->items[k];
                 if (attribute->resolvedDeclaration != macro) continue;
-                if (macro->literalDefault && macro->literalDefault != construct)
-                    fail(vm,attribute,"literal macro '%s' has multiple Core constructs: '%s' and '%s'",
-                        macro->name,macro->literalDefault->name,construct->name);
-                macro->literalDefault = construct;
+                // A program's own type takes the literal where it is expected;
+                // it is the default only by applying @default.
+                if (isLanguageNode(construct) && only != construct) { count += 1; only = construct; }
+                if (!literalDefaultMarked(construct)) continue;
+                if (marked && marked != construct)
+                    fail(vm,attribute,"literal macro '%s' has two defaults: '%s' and '%s' both apply @default",
+                        macro->name,marked->name,construct->name);
+                marked = construct;
             }
         }
-        if (!macro->literalDefault)
-            fail(vm,macro,"literal macro '%s' requires one Core construct",macro->name);
+        if (!count) fail(vm,macro,"literal macro '%s' requires one Core construct",macro->name);
+        if (!marked && count > 1)
+            fail(vm,macro,"literal macro '%s' has multiple Core constructs and none applies @default",macro->name);
+        macro->literalDefault = marked ? marked : only;
     }
 }
 
@@ -527,18 +546,25 @@ static const char *stringSpelling(Resolver *vm, const RangeNode *node)
     return rangeArenaIntern(vm->arena,node->source + node->spanStart,node->spanEnd - node->spanStart);
 }
 
-/* The literal rule that selects this spelling. */
+/* The literal rule that selects this spelling where nothing gives it a
+ * type. Rules may overlap, as `"("` is a String and a Byte; then the one
+ * whose construct applies @default selects it, and the type expected where
+ * it is written may choose another (typeLiteral). */
 static RangeNode *selectedLiteralRule(Resolver *vm, RangeNode *at, const char *spelling)
 {
-    RangeNode *selected = NULL;
+    RangeNode *selected = NULL, *marked = NULL;
+    size_t count = 0, defaults = 0;
     for (size_t u = 0; u < vm->count; ++u) for (size_t i = 0; i < vm->units[u]->itemCount; ++i) {
         RangeNode *macro = vm->units[u]->items[i];
         if (!macro->literalPattern || !macro->literalDefault || !spelling
             || !literalMatch(vm,at,macro->literalPattern,spelling)) continue;
-        if (selected) fail(vm,at,"ambiguous Core literal '%s'",spelling);
         selected = macro;
+        count += 1;
+        if (literalDefaultMarked(macro->literalDefault)) { marked = macro; defaults += 1; }
     }
-    return selected;
+    if (count > 1 && defaults > 1) fail(vm,at,"ambiguous Core literal '%s': more than one of the rules it matches selects a construct applying @default",spelling);
+    if (count > 1 && !defaults) fail(vm,at,"ambiguous Core literal '%s': it matches more than one rule, and none selects a construct applying @default",spelling);
+    return count > 1 ? marked : selected;
 }
 
 /* A word is a name until a rule selects it, since rules are known only after
@@ -775,6 +801,21 @@ void resolveSignatureTypes(Resolver *vm, RangeNode *node, RangeNode *owner)
         resolveSignatureTypes(vm,node->items[i],node->kind == RangeNodeUnit ? NULL : node);
 }
 
+/* The type `diagnostic` returns has no values: a call of it never returns.
+ * `Never {}` is written as a declaration that holds nothing, which is one
+ * value, as Void is; the builtin function's result makes it the declaration
+ * with no cases, so every later pass reads it from its cases, as before. */
+static void settleNoValues(Resolver *vm)
+{
+    for (size_t u = 0; u < vm->count; ++u) for (size_t i = 0; i < vm->units[u]->itemCount; ++i) {
+        RangeNode *function = vm->units[u]->items[i];
+        if (!builtinFunction(function,"diagnostic") || !function->b) continue;
+        RangeNode *result = function->b->resolvedDeclaration;
+        if (result && result->kind == RangeNodeConstruct && !result->itemCount && !result->generics)
+            result->kind = RangeNodeEnum;
+    }
+}
+
 int resolveGraphApplications(RangeArena *arena, RangeNode **units, size_t count,
                              char *error, size_t errorSize)
 {
@@ -792,6 +833,7 @@ int resolveGraphApplications(RangeArena *arena, RangeNode **units, size_t count,
         for (size_t u = 0; u < count; ++u)
             for (size_t i = 0; i < units[u]->itemCount; ++i) resolveGraphTarget(vm,units[u]->items[i]);
         for (size_t u = 0; u < count; ++u) resolveSignatureTypes(vm,units[u],NULL);
+        settleNoValues(vm);
         registerLiteralDefaults(vm);
         // A literal word such as `true` is known only now: a top `let ok: true`
         // read as an open slot settles as the value it is.
@@ -1235,6 +1277,9 @@ void diagnoseSourceNode(SourceReport *report, SourceScope *scope, RangeNode *nod
                              "and a call of the parameter in a condition narrows its argument to that type");
         else if (macroBuiltin(node,"main"))
             sourceDiagnostic(report,node,1,"C-implementation","the block applying @main is the program's entry: C runs it at start and exits with the Int it returns, 0 when it returns nothing");
+        else if (macroBuiltin(node,"default"))
+            sourceDiagnostic(report,node,1,"C-implementation","C reads a literal as the construct applying @default when nothing gives it a type, "
+                             "and as the expected type when that type applies a literal macro whose rule matches it");
         else if (macroBuiltin(node,"interval"))
             sourceDiagnostic(report,node,1,"C-implementation","'a..<b' resolves to the construct applying @interval, constructed with lower: a, upper: b, in C");
         else if (node->kind == RangeNodeMacro && node->c && !macroBuiltin(node,"literal"))

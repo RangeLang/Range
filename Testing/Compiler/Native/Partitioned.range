@@ -77,7 +77,7 @@ spots {
     kinds(fruits: fruits.slice(at: 1..<4)) != 212 -> return 12
 
     // Removing every element empties every block.
-    while !fruits.isEmpty() { fruits.remove(at: fruits.count - 1) }
+    !fruits.isEmpty() { fruits.remove(at: fruits.count - 1) }
     fruits.append(value: Cherry(grams: 5, pit: true))
     kinds(fruits: fruits) != 3 | weights(fruits: fruits) != 5 -> return 13
     weights(fruits: before) != 123456789 -> return 14

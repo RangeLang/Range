@@ -82,6 +82,41 @@ result=0
 [[ "$result" == 65 ]] || fail "malformed nested source exited $result, expected 65"
 grep -Eq 'Broken.range:[0-9]+:[0-9]+:' "$work_root/error" || fail "nested diagnostic lacks source location"
 
+# --lexed lists what the lexer handed over: each token's place, kind and
+# bytes, each interpolation under its string, and a failure where it stops.
+lexed="$work_root/lexed"
+mkdir -p "$lexed"
+printf 'greet { let name: String\n  return "hi \\(name + "!\\(1)") and \\(2)" }\nx ` 3\n' > "$lexed/Lexed.range"
+result=0
+(cd "$lexed" && "$compiler" --lexed Lexed.range) > "$work_root/lexed.out" 2> "$work_root/error" || result=$?
+[[ "$result" == 65 && ! -s "$work_root/error" ]] || fail "--lexed with a lex error exited $result: $(cat "$work_root/error")"
+sed -E 's|^( *)/.*/Lexed\.range|\1Lexed.range|' "$work_root/lexed.out" > "$work_root/lexed.listed"
+cat > "$work_root/lexed.expected" <<'LISTED'
+Lexed.range:1:1 name 0 5
+Lexed.range:1:7 symbol 6 1
+Lexed.range:1:9 name 8 3
+Lexed.range:1:13 name 12 4
+Lexed.range:1:17 symbol 16 1
+Lexed.range:1:19 name 18 6
+Lexed.range:2:3 name 27 6
+Lexed.range:2:10 string 34 31
+  span 40 54
+  Lexed.range:2:1 name 40 4
+  Lexed.range:2:6 symbol 45 1
+  Lexed.range:2:8 string 47 7
+    span 51 52
+    Lexed.range:2:1 integer 51 1
+    Lexed.range:2:2 end 52 0
+  Lexed.range:2:15 end 54 0
+  span 62 63
+  Lexed.range:2:1 integer 62 1
+  Lexed.range:2:2 end 63 0
+Lexed.range:2:42 symbol 66 1
+Lexed.range:3:1 name 68 1
+Lexed.range:3:3 failure 70 unexpected character '`'
+LISTED
+cmp -s "$work_root/lexed.expected" "$work_root/lexed.listed" || fail "--lexed listed: $(diff "$work_root/lexed.expected" "$work_root/lexed.listed")"
+
 # --tokens says what each name is, where the source spells it, for editors.
 printf '@flat\nBox { let width: Int<bits: 8>\n  grow { let by: Int;  return Box(width: width + by) } }\n' > "$probe"
 "$compiler" --tokens "$probe" | sort -n -k1 -k2 > "$work_root/tokens"
@@ -91,4 +126,4 @@ for expected in '1 1 1 decorator' '1 2 4 decorator' '2 1 3 type declaration' '2 
     grep -qx "$expected" "$work_root/tokens" || fail "--tokens lacks '$expected'"
 done
 
-echo "compiler parser: sources=$(grep -c '^unit ' <<<"$structure") int-structure=pass malformed=pass directory=pass"
+echo "compiler parser: sources=$(grep -c '^unit ' <<<"$structure") int-structure=pass malformed=pass directory=pass lexed=pass"

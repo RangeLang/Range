@@ -27,7 +27,7 @@ MEMBER_DECLARATIONS = {
     "state": "variable",
 }
 # Words that start a line and are followed by a block without declaring one.
-STATEMENT_WORDS = {"return", "while", "for", "break", "continue", "in", "case"}
+STATEMENT_WORDS = {"return", "for", "break", "continue", "in", "case"}
 IGNORED_DIRECTORIES = {
     ".build",
     ".git",
