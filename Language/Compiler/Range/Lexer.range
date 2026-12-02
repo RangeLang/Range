@@ -60,6 +60,18 @@ lexSpan {
     for quoted in scanner.strings { lexInterpolations(source: source, quoted: quoted) }
 }
 
+// Lexes a whole source, as lexSpan does, and gives its tokens. The tokens
+// inside a string's \( ) are handed to C but not kept.
+lexSource {
+    let source: Source
+    let end: Int
+    compilerSpan(start: 0, end: end, line: 1)
+    state scanner: Scanner(source: source, end: end, cursor: 0, line: 1)
+    scanner.tokens()
+    for quoted in scanner.strings { lexInterpolations(source: source, quoted: quoted) }
+    return scanner.row
+}
+
 // Walks a string's body as the parser does, and lexes each \( ) in it from
 // after `\(` up to the `)` that closes it, on the string's line. Any other
 // escape is two bytes.
@@ -107,6 +119,21 @@ Scanner {
     state line: Int
     state column: 1
     state strings: Array<Quoted>()
+    // The span's tokens, kept for the passes after the lexer (Names.range).
+    state row: Array<Token>()
+
+    // Hands C a token, and keeps it in the row.
+    hand {
+        let kind: Int
+        let offset: Int
+        let length: Int
+        let line: Int
+        let column: Int
+        let bodyStart: Int
+        let bodyEnd: Int
+        compilerToken(kind: kind, offset: offset, length: length, line: line, column: column, bodyStart: bodyStart, bodyEnd: bodyEnd)
+        row.append(value: Token(kind: kind, offset: offset, length: length, line: line, column: column))
+    }
 
     here { return source.byte(at: cursor) }
 
@@ -170,7 +197,7 @@ Scanner {
             c = "\"" -> {
                 let bodyEnd: cursor
                 advance()
-                compilerToken(kind: 4, offset: offset, length: cursor - offset, line: startLine, column: startColumn,
+                hand(kind: 4, offset: offset, length: cursor - offset, line: startLine, column: startColumn,
                               bodyStart: bodyStart, bodyEnd: bodyEnd)
                 strings.append(value: Quoted(bodyStart: bodyStart, bodyEnd: bodyEnd, line: startLine))
                 return true
@@ -243,12 +270,12 @@ Scanner {
                     advance()
                     cursor < end & digit(byte: here()) { advance() }
                 }
-                compilerToken(kind: kind, offset: offset, length: cursor - offset, line: startLine, column: startColumn, bodyStart: 0, bodyEnd: 0)
+                hand(kind: kind, offset: offset, length: cursor - offset, line: startLine, column: startColumn, bodyStart: 0, bodyEnd: 0)
                 continue
             }
             nameStart(byte: c) -> {
                 cursor < end & (nameStart(byte: here()) | digit(byte: here())) { advance() }
-                compilerToken(kind: 1, offset: offset, length: cursor - offset, line: startLine, column: startColumn, bodyStart: 0, bodyEnd: 0)
+                hand(kind: 1, offset: offset, length: cursor - offset, line: startLine, column: startColumn, bodyStart: 0, bodyEnd: 0)
                 continue
             }
             let width: symbolWidth()
@@ -268,8 +295,8 @@ Scanner {
                 advance()
                 step: step + 1
             }
-            compilerToken(kind: 5, offset: offset, length: width, line: startLine, column: startColumn, bodyStart: 0, bodyEnd: 0)
+            hand(kind: 5, offset: offset, length: width, line: startLine, column: startColumn, bodyStart: 0, bodyEnd: 0)
         }
-        compilerToken(kind: 0, offset: cursor, length: 0, line: line, column: column, bodyStart: 0, bodyEnd: 0)
+        hand(kind: 0, offset: cursor, length: 0, line: line, column: column, bodyStart: 0, bodyEnd: 0)
     }
 }

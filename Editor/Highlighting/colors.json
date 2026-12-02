@@ -1,0 +1,21 @@
+{
+  "plain": { "dark": "#FFFFFFD9", "light": "#000000D9", "weight": 400, "italic": false },
+  "comment": { "dark": "#8D9AA6", "light": "#5D6C79", "weight": 400, "italic": true },
+  "keyword": { "dark": "#55A8FF", "light": "#0073E4", "weight": 700, "italic": false },
+  "boolean": { "dark": "#BF956A", "light": "#AD6E25", "weight": 400, "italic": false },
+  "number": { "dark": "#9D8CFF", "light": "#1C00CF", "weight": 400, "italic": false },
+  "string": { "dark": "#F5A524", "light": "#B45309", "weight": 400, "italic": false },
+  "operator": { "dark": "#6EB4BF", "light": "#3882B7", "weight": 400, "italic": false },
+  "punctuation": { "dark": "#8B949E", "light": "#8A8F98", "weight": 400, "italic": false },
+  "type": { "dark": "#70D9D1", "light": "#008C86", "weight": 400, "italic": false },
+  "typeParameter": { "dark": "#B2A4FF", "light": "#5947D6", "weight": 400, "italic": false },
+  "function": { "dark": "#FFFFFFD9", "light": "#000000D9", "weight": 400, "italic": false },
+  "method": { "dark": "#FFFFFFD9", "light": "#000000D9", "weight": 400, "italic": false },
+  "property": { "dark": "#62C5BE", "light": "#007974", "weight": 400, "italic": false },
+  "variable": { "dark": "#92A1B1", "light": "#4A5560", "weight": 400, "italic": false },
+  "parameter": { "dark": "#FFFFFFD9", "light": "#000000D9", "weight": 400, "italic": false },
+  "enumMember": { "dark": "#FFFFFFD9", "light": "#000000D9", "weight": 400, "italic": false },
+  "macro": { "dark": "#B6A0FF", "light": "#886DE9", "weight": 600, "italic": false },
+  "decorator": { "dark": "#E392FF", "light": "#B35ED6", "weight": 400, "italic": false },
+  "label": { "dark": "#8B949E", "light": "#8A8F98", "weight": 400, "italic": false }
+}
