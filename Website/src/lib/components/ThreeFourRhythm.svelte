@@ -1574,14 +1574,19 @@
   let todayConstructAt = -Infinity;
   let todayView = functionFrame(functionLoopLength(functionExamples[0]) - 0.7);
 
-  function elementProximity(selector: string) {
+  // How near the middle of the window an element is: 0 off screen, 1 from
+  // `full` of the way in (1: only in the exact middle).
+  function elementProximity(selector: string, full = 1) {
     const element = document.querySelector<HTMLElement>(selector);
-    if (!element) return 0;
+    return element ? proximityOf(element, full) : 0;
+  }
+
+  function proximityOf(element: Element, full: number) {
     const rect = element.getBoundingClientRect();
     const viewportHeight = window.innerHeight;
     if (rect.bottom <= 0 || rect.top >= viewportHeight) return 0;
     const offset = Math.abs(rect.top + rect.height / 2 - viewportHeight / 2);
-    const linear = Math.max(0, 1 - offset / (viewportHeight / 2 + rect.height / 2));
+    const linear = Math.min(1, Math.max(0, 1 - offset / (viewportHeight / 2 + rect.height / 2)) / full);
     return linear * linear * (3 - 2 * linear);
   }
 
@@ -1747,7 +1752,7 @@
     // Construct (Color): its rolled strum.
     if (colorPlaysOn(tick)) {
       todayConstructAt = sweepClock() + 0.005;
-      const level = 0.007 * elementProximity('[data-now="construct"]');
+      const level = 0.007 * elementProximity('[data-now="construct"]', 0.55);
       // A quick dry rattle across the members, almost cut.
       const step = constructStrumSeconds / (todayConstructNotes.length - 1);
       todayConstructNotes.forEach((frequency, index) => {
@@ -1809,16 +1814,11 @@
   let functionSwimFrame: number | undefined;
   let functionSwimProximity = 0;
 
-  // Full in the middle of the viewport, smoothly to zero at the edges.
+  // Color is at its full level while it is well in view, not only in the
+  // exact middle, and falls smoothly to zero at the window's edges.
   function functionProximity() {
-    if (!constructFigure) return 0;
-    const glyph = constructFigure.querySelector(".constructStage") ?? constructFigure;
-    const rect = glyph.getBoundingClientRect();
-    const viewportHeight = window.innerHeight;
-    if (rect.bottom <= 0 || rect.top >= viewportHeight) return 0;
-    const offset = Math.abs(rect.top + rect.height / 2 - viewportHeight / 2);
-    const linear = Math.max(0, 1 - offset / (viewportHeight / 2 + rect.height / 2));
-    return linear * linear * (3 - 2 * linear);
+    const glyph = constructFigure?.querySelector(".constructStage") ?? constructFigure;
+    return glyph ? proximityOf(glyph, 0.55) : 0;
   }
 
   function functionNoiseBuffer(context: AudioContext) {
@@ -2120,19 +2120,27 @@
   }
 
   function startConstructSweep() {
-    const at = sweepClock() + 0.01;
-    constructSweepAt = at;
+    constructSweepAt = sweepClock() + 0.01;
+    singConstructSweep();
+  }
+
+  // Schedules the running cycle on the voices, from now on: all of it on its
+  // downbeat, or what is left of it when the voices only start part way.
+  function singConstructSweep() {
     const voices = functionSwimVoices;
     if (!voices || !audioContext) return;
-    // The whole cycle in one set of curves, ending just before the next.
-    const duration = constructCycleSeconds - 0.05;
+    const at = Math.max(constructSweepAt, audioContext.currentTime + 0.01);
+    const begun = at - constructSweepAt;
+    // One set of curves, ending just before the next cycle.
+    const duration = constructCycleSeconds - 0.05 - begun;
+    if (!(duration > 0.1 && duration < constructCycleSeconds)) return;
     const points = Math.ceil(duration / 0.005);
     const notes = voices.noteLevels.length;
     const breath = new Float32Array(points);
     const brightness = new Float32Array(points);
     const noteCurves = voices.noteLevels.map(() => new Float32Array(points));
     for (let index = 0; index < points; index += 1) {
-      const since = (index / (points - 1)) * duration;
+      const since = begun + (index / (points - 1)) * duration;
       let energy = 0;
       for (let member = 0; member < constructMemberCount; member += 1) {
         // Member m sings chord tone m (low to high), wrapping if needed.
@@ -2146,7 +2154,7 @@
         energy = Math.max(energy, level);
       }
       // A short fade at the end of the cycle so the next strum starts clean.
-      const end = Math.min(1, (duration - since) / 0.08);
+      const end = Math.min(1, (begun + duration - since) / 0.08);
       breath[index] = Math.max(0, end);
       // Bright as the strings are struck, darkening as the chord rings.
       brightness[index] = 1_300 + 1_400 * energy;
@@ -2168,9 +2176,12 @@
     duration: number,
   ) {
     try {
+      // A late beat can start before the last cycle's curve has ended; that
+      // curve gives way, or the new strum would be refused and silent.
+      parameter.cancelScheduledValues(from);
       parameter.setValueCurveAtTime(curve, from, duration);
     } catch {
-      // A window that overlaps an earlier one keeps the earlier curve.
+      // Still refused: the voices keep what they have for this cycle.
     }
   }
 
@@ -2269,7 +2280,10 @@
       stopFunctionSwimVoices();
       return;
     }
-    startFunctionSwimVoices();
+    if (!functionSwimVoices) {
+      startFunctionSwimVoices();
+      singConstructSweep();
+    }
     if (!functionSwimVoices || !audioContext) return;
     const now = audioContext.currentTime;
     // Only write a new gain target when the distance actually changed.

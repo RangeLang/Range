@@ -7,6 +7,7 @@
   import MacroWordCloud from "$lib/components/MacroWordCloud.svelte";
   import SkyShader from "$lib/components/SkyShader.svelte";
   import GraphChip from "$lib/components/GraphChip.svelte";
+  import ReadingText from "$lib/components/ReadingText.svelte";
   import SongKeyOverlay from "$lib/components/SongKeyOverlay.svelte";
   import Point from "$lib/components/Point.svelte";
   import BlackHole from "$lib/components/BlackHole.svelte";
@@ -252,6 +253,7 @@
 </EssayPage>
 
 <GraphChip />
+<ReadingText />
 <SongKeyOverlay />
 
 <style>
@@ -266,7 +268,7 @@
     flex-direction: column;
     --gap-thing: clamp(40px, 6vw, 64px);
     --text-measure: 32em;
-    --text-size: 14px;
+    --text-size: 20px; /* full size, while read (ReadingText) */
     --text-leading: 1.62;
     --text-paragraph-gap: 0.85em;
   }
@@ -280,8 +282,10 @@
   /* Statements are figures: they keep the size they had. */
   .introBody :global(p.statement) {
     margin: 0;
-    font-size: 15px;
-    line-height: 1.8;
+    font-size: var(--text-size);
+    line-height: var(--text-leading);
+    max-width: 32em;
+    margin-inline: auto;
   }
 
   /* Phones: the page's own 14px edge plus 2px makes a 16px gutter for text. */
@@ -358,13 +362,13 @@
      page's own paragraph sizes. */
   @media (max-width: 640px) {
     .introBody {
-      --text-size: 13px;
+      --text-size: 16px;
       text-align: center;
     }
 
     .introBody.introBody :global(p),
     .introBody.introBody :global(.statement) {
-      font-size: 13px;
+      font-size: var(--text-size);
       line-height: 1.62;
       text-align: center;
       text-wrap: balance;
