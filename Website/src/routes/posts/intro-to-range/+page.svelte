@@ -209,7 +209,7 @@
       thing={{ extraAbove: "18vh" }}
     >
       <Point kind="text" spaceAbove={0}>
-        <p class="closing">
+        <p>
           A shape is only a name. Construct, enum, switch, all of them names for
           what we need to do. Under the names, one structure, hollow the way bone
           is hollow. Nothing fills it, and it holds.
@@ -273,6 +273,8 @@
 
   .introBody :global(p) {
     color: oklch(0.4 0.004 255);
+    text-align: center;
+    text-wrap: balance;
   }
 
   /* Statements are figures: they keep the size they had. */
@@ -280,11 +282,6 @@
     margin: 0;
     font-size: 15px;
     line-height: 1.8;
-  }
-
-  .closing,
-  .understand {
-    text-align: center;
   }
 
   /* Phones: the page's own 14px edge plus 2px makes a 16px gutter for text. */
