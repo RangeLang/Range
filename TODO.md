@@ -1113,6 +1113,29 @@ Accepted by George on 2026-12-02, not built:
   conditions and returns. Forms the language dropped (`enum`/`case`,
   `while`, `if`, `guard`) are never written into the processor; C keeps them
   until the Range side replaces it.
+- A value is made with its type's name, and the leading dot only tests one.
+  A return and an argument are where the value is made, the boundary it
+  crosses, so the name is written there:
+
+      flip { return Power.on }
+      Card(width: Length.fixed(points: 2.0))
+      power = .voltage(let volts) -> ...
+
+  The name check then finds `Power` and looks for `on` in its block with no
+  types. A case and a function of one name do not clash: `Power.on` and
+  `power.on()`. Today C accepts both spellings of a made value; the
+  language's own sources write 24 with the name and 21 with the dot, and
+  RangeView writes `.fixed(points:)` in arguments.
+
+Measured on 2026-12-02, the name check as it stands against C over every
+test compile (1,528): it reports a name in 91 compiles C accepts, and says
+nothing in 174 where C reports `undeclared`.
+- Reported wrongly: names a macro gives (`@list(names: x, y, z)` and their
+  uses, `@environment spacing: Spacing`, `Element` in the collection macros,
+  a macro's argument read in its `#graph`); `Construct` as a macro's result
+  when the grammar is not loaded; a case and a function of one name.
+- Missed: `Names` as the type of a macro's argument (128), `true` (26), a
+  macro applied that nothing declares, a name bound to the right of its use.
 
 Proposed, not yet accepted:
 - The fields, with `Parameter` as a `let` member, `Enum` as a construct of
