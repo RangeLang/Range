@@ -28,14 +28,15 @@ Scope { let open: Int;  let parent: Int;  let declares: Bool;  let owner: Int;  
 
 // The role a name plays where it is written.
 Role {
-    case use          // a bare name: names a declaration, a type by default
-    case application  // a name and `(`: makes or calls what it names, Int(4), print(…)
-    case declaration  // let, state, derived, binding, case, macro, a block's name,
-                      // a for's element, a closure's parameter, a case test's let
-    case member       // after `.` or `#`: found through a type, later
-    case attribute    // after `@`: a macro's name
-    case label        // an argument's label, `name:` inside ( ) or < >
-    case keyword      // a word of the language
+    use          // a bare name: names a declaration, a type by default
+    application  // a name and `(`: makes or calls what it names, Int(4), print(…)
+    declaration  // let, state, derived, binding, macro, a block's name, a name a
+                 // declaration contains, a for's element, a closure's parameter,
+                 // a case test's let
+    member       // after `.` or `#`: found through a type, later
+    attribute    // after `@`: a macro's name
+    label        // an argument's label, `name:` inside ( ) or < >
+    keyword      // a word of the language
 }
 
 // What a declaration carries, read from what follows its name. `{ }`
@@ -46,11 +47,11 @@ Role {
 // way (`4`, `""`, `a + b`, `.absent`). Each holds its tokens, first to last,
 // and their text.
 Value {
-    case none
-    case shape: { let first: Int;  let last: Int;  let text: String }
-    case application: { let first: Int;  let last: Int;  let text: String }
-    case written: { let first: Int;  let last: Int;  let text: String }
-    case block: Int
+    none
+    shape: { let first: Int;  let last: Int;  let text: String }
+    application: { let first: Int;  let last: Int;  let text: String }
+    written: { let first: Int;  let last: Int;  let text: String }
+    block: Int
 }
 
 // Two names of one source by their positions: an attribute and the name of
@@ -110,11 +111,10 @@ Indexer {
     // declaration they are applied to.
     state attributes: Array<Int>()
     state applied: Array<Pair>()
-    // Inside ( ) and < > of a call or a list, and the `case` line being read.
+    // Inside ( ) and < > of a call or a list.
     state parens: 0
     // Inside a `<` list of labeled arguments, `Int<bits: 64, signed: false>`.
     state angles: 0
-    state caseLine: -1
 
     token { let at: Int;  return tokens.read(at: at) }
     kind { let at: Int;  return tokens.read(at: at).kind }
@@ -149,7 +149,7 @@ Indexer {
 
     keyword {
         let text: String
-        return text = "let" | text = "state" | text = "derived" | text = "binding" | text = "case" | text = "macro"
+        return text = "let" | text = "state" | text = "derived" | text = "binding" | text = "macro"
             | text = "extension" | text = "for" | text = "in" | text = "return" | text = "break" | text = "continue"
             | text = "import" | text = "switch" | text = "true" | text = "false" | text = "_"
     }
@@ -286,7 +286,8 @@ Indexer {
                 scan: scan + 1
                 continue
             }
-            depth = 0 & startsLine(at: scan) -> {
+            // A line after one ending in an operator or a comma goes on.
+            depth = 0 & startsLine(at: scan) & !continues(at: scan) -> {
                 state first: scan
                 symbol(at: first, byte: "@") {
                     first: first + 2
@@ -310,7 +311,7 @@ Indexer {
                 }
                 isName(at: first) -> {
                     let w: word(at: first)
-                    w = "let" | w = "state" | w = "derived" | w = "binding" | w = "case" | w = "macro" | w = "extension" -> {
+                    w = "let" | w = "state" | w = "derived" | w = "binding" | w = "macro" | w = "extension" -> {
                         scan: first + 1
                         continue
                     }
@@ -319,11 +320,45 @@ Indexer {
                         continue
                     }
                 }
+                containedName(at: first) -> {
+                    scan: first + 1
+                    continue
+                }
                 first < end -> return true
             }
             scan: scan + 1
         }
         return false
+    }
+
+    capital {
+        let at: Int
+        let first: text.byte(at: token(at: at).offset)
+        return first >= "A" & first <= "Z"
+    }
+
+    // Whether a line starting at `at` writes names a declaration contains:
+    // a name alone, a list of names, a name carrying a
+    // shape or a block of slots (`present: Wrapped`, `failed: { … }`), or
+    // a fixed value in a list (`north: "N",`). A name given a value alone,
+    // `x: 1`, is an assignment.
+    containedName {
+        let at: Int
+        !isName(at: at) -> return false
+        keyword(text: word(at: at)) -> return false
+        symbol(at: at + 1, byte: ",") | symbol(at: at + 1, byte: ";") | symbol(at: at + 1, byte: "}") -> return true
+        !symbol(at: at + 1, byte: ":") -> return startsLine(at: at + 1)
+        let value: at + 2
+        symbol(at: value, byte: "{") -> return true
+        // Types are named with a capital, values without, as the parser
+        // reads them: `present: Wrapped` carries a slot, `a: b` assigns.
+        isName(at: value) & capital(at: value) -> {
+            state after: pastAngles(at: value + 1)
+            symbol(at: after, byte: "?") -> after: after + 1
+            startsLine(at: after) | symbol(at: after, byte: ",") | symbol(at: after, byte: ";")
+                | symbol(at: after, byte: "}") -> return true
+        }
+        return symbol(at: valueEnd(first: value, listed: false) + 1, byte: ",")
     }
 
     current { return open.read(at: open.count - 1) }
@@ -495,13 +530,12 @@ Indexer {
         }
         keyword(text: w) -> {
             add(at: at, scope: current(), role: .keyword, overloads: false, pattern: false)
-            w = "case" -> caseLine: token(at: at).line
             w = "extension" -> declaringNext: true
             return
         }
         isName(at: at - 1) -> {
             let before: word(at: at - 1)
-            before = "let" | before = "state" | before = "derived" | before = "binding" | before = "case" -> {
+            before = "let" | before = "state" | before = "derived" | before = "binding" -> {
                 let _: declare(at: at, overloads: false, pattern: parens > 0 & !header)
                 return
             }
@@ -527,8 +561,18 @@ Indexer {
                 return
             }
         }
-        // `case north, east`: each name after a comma on the case line.
-        symbol(at: at - 1, byte: ",") & token(at: at).line = caseLine & parens = 0 -> {
+        // `north, east` or `present: Wrapped` at a line's start in a block
+        // that declares: names the declaration contains, and the names after
+        // a comma on that line.
+        scope.declares & parens = 0 & current() > 0 & startsLine(at: at) & containedName(at: at) -> {
+            let _: declare(at: at, overloads: false, pattern: false)
+            return
+        }
+        // `north, east` and `north: "N",\n east: "E"`: each name after a
+        // comma in such a list, on its line or the next.
+        symbol(at: at - 1, byte: ",") & parens = 0 & angles = 0 & scope.declares & current() > 0
+            & (symbol(at: at + 1, byte: ",") | symbol(at: at + 1, byte: ":") | symbol(at: at + 1, byte: ";")
+               | symbol(at: at + 1, byte: "}") | startsLine(at: at + 1)) -> {
             let _: declare(at: at, overloads: false, pattern: false)
             return
         }
@@ -600,9 +644,9 @@ Identity { let source: Int;  let name: Int }
 
 // How one name relates to another.
 Relation {
-    case refers   // a use, to the declaration it names
-    case applies  // an attribute, to the declaration it is applied to
-    case belongs  // a declaration, to the declaration whose block holds it
+    refers   // a use, to the declaration it names
+    applies  // an attribute, to the declaration it is applied to
+    belongs  // a declaration, to the declaration whose block holds it
 }
 
 Edge { let from: Identity;  let relation: Relation;  let to: Identity }
