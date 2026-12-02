@@ -1187,6 +1187,47 @@ until it parses again.
   four slots, a policy C holds.
 
 ### Code generation
+- Speed, after the first pass (held values and scalar locals in x19-x28,
+  constant and register operands, comparisons that branch on flags, small
+  functions inlined three deep). Measured losses still open, largest first:
+  - A switch over one call compiled inline branches from each return of a
+    known case straight to the arm that takes it, payload in a register
+    (built 2026-12-01; `for x in xs` is the case that matters). A return of
+    any other value, and a switch whose subject is not inlined, still builds
+    the optional in memory. Array iteration is still about 2 times slower
+    than C at -O0: the receiver, `count` and the block are loaded again for
+    each element, and the bounds check stays.
+  - A local construct of at most four scalar members, never passed with
+    `$`, lives in one register per member (Unpacked.range); so do an
+    inlined function's parameters and results of such a type, and an
+    inlined method that only reads its receiver reads those registers.
+    Any other construct is in memory, copied whole through x10-x12, and a
+    member of a larger construct is loaded on each read.
+  - A local a method is called on, or that is passed with `$`, stays in
+    its frame slot. A receiver's address is kept in a register, but each
+    member read loads the member again.
+  - Every function keeps a full frame and five no-ops where the registers it
+    uses are saved. A branch to a branch is sent to the last target, but
+    the skipped branch stays in the code.
+  - Each arithmetic operator checks overflow and each `/` and `%` checks its
+    divisor unless it is a known constant. Two loop shapes drop a check:
+    `while i < n { …; i: i + 1 }`, where i changes only in that last
+    statement, drops the step's overflow check; and with i starting at a
+    literal of zero or more, changing nowhere else in the function, and
+    `while i < text.count` over bytes the loop never changes,
+    `text.byte(at: i)` drops its bounds check (ProvenChecks.range). The
+    same rules hold for the condition-and-block loop form (`i < n { … }`).
+    For-in and array reads keep both checks: dropping them needs the fact
+    that a collection's `count` never exceeds its storage, which only
+    `@collection`'s code makes true. Open for George: whether Range states
+    such a fact (a law the macro declares and C trusts, or one C proves
+    from the emitted code), or the checks stay.
+  - Instruction selection covers only comparisons and 64-bit `+`/`-` on a
+    register local: other operators still move both operands through x0
+    and x1, and there is no multiply-add or indexed load.
+  - Inlining is by size alone (64 nodes, three deep); it does not weigh how
+    often a call runs, and a function that reads a derived value is never
+    inlined.
 - Jump tables for the branches of a block given as a value over one
   subject's cases.
 - Flat, numbered storage.

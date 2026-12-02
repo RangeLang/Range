@@ -97,6 +97,12 @@ run recursive-enums 42 "" Testing/Compiler/Native/RecursiveEnums.range
 run nested-enums 42 "" Testing/Compiler/Native/NestedEnums.range
 run optionals 42 "" Testing/Compiler/Native/Optionals.range
 run loops 42 "" Testing/Compiler/Native/Loops.range
+# Checks a loop's shape proves, and look-alikes that keep them.
+run proven-checks 42 "" Testing/Compiler/Native/ProvenChecks.range
+run unpacked 42 "" Testing/Compiler/Native/Unpacked.range
+run skipped-temporaries 42 "" Testing/Compiler/Native/SkippedTemporaries.range
+run below-zero 134 "byte index is outside the bytes" \
+    "$(case_file below-zero '@main { state text: "abc";  state k: -1;  while k < text.count { text.byte(at: k) = 97 -> return 1;  k: k + 1 };  return 0 }')"
 run intervals 42 "" Testing/Compiler/Native/Intervals.range
 run guards 42 "" Testing/Compiler/Native/Guards.range
 run branch-forms 42 "" Testing/Compiler/Native/BranchForms.range
