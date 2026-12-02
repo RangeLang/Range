@@ -1,28 +1,33 @@
 <script lang="ts">
-  // The page's text comes up like a genie: out of a narrow neck at the
-  // bottom of the window, widening line by line along an S, until it has its
-  // full size, which it keeps all the way up. Scrolling back rolls it up
-  // again. No timing and no memory: the size comes from the line's height in
-  // the window (0 the top, 1 the bottom):
+  // The page's text comes up like a genie, out of one tube that runs up the
+  // window: narrow and round at the bottom, opening along an S, and flat and
+  // at full size from the middle up. All the text on the page lies on that
+  // one tube, seen a little from above, so it bends as a whole, letters and
+  // all, and never line by line. No timing and no memory: the tube's shape
+  // depends only on the height in the window (0 the top, 1 the bottom), and
+  // scrolling back rolls the text up again.
   //
-  //   0 ============ FULL_TO ............ 1
-  //     full size       NECK to full, S-curve
+  //   0 ====== FULL_TO ......... NECK_FROM ====== 1
+  //       flat, full     S-curve      the tube
   //
-  // Full size is the page's own layout, so nothing is ever pushed into its
-  // neighbours. A smaller line shrinks toward the middle of the page, and
-  // the lines of one text close up around that text's own middle.
+  // A bent text is a drawing (text-tube.ts) over the page's own, which stays
+  // in place, see-through, for selecting, searching and reading aloud.
+  // Without WebGL the text is simply there.
   //
   // A funnel text (Point's funnel) also gets its lines broken here, into an
   // upside-down triangle.
   import { onMount } from "svelte";
   import { funnelBreaks } from "./funnel";
+  import { createTextTube, type Picture, type Place } from "./text-tube";
 
-  const FULL_TO = 0.46;
-  const NECK = 0.42;
+  const FULL_TO = 0.5;
+  const NECK_FROM = 0.94;
+  const NECK = 0.3; // the tube's width, of the text's
+  const ROUND = 1.2; // how far round the tube the text reaches each side, radians
+  const FROM_ABOVE = 0.5; // how much the lines sag round the tube
+  const ABOVE = 90; // px over a text that its drawing may use: the sides rise
+  const STRETCH = 0.7; // 1: letters keep their proportions, 0: their height
   const FUNNEL_POINT = 12; // em, the width a funnel's last line aims for
-
-  type Line = { words: { element: HTMLElement; x: number }[]; y: number };
-  type Text = { element: HTMLElement; lines: Line[] };
 
   function wordsOf(element: HTMLElement): HTMLElement[] {
     const words: HTMLElement[] = [];
@@ -59,7 +64,7 @@
     pen.font = `${text.fontWeight} ${text.fontSize} ${text.fontFamily}`;
     const breaks = funnelBreaks(
       words.map((word) => ({
-        width: word.getBoundingClientRect().width,
+        width: pen.measureText(word.textContent ?? "").width,
         paragraph: paragraphs.indexOf(word.closest("p")!),
       })),
       {
@@ -78,79 +83,98 @@
     const bounded = Math.max(0, Math.min(1, t));
     return bounded * bounded * (3 - 2 * bounded);
   };
-  const sizeAt = (at: number) => NECK + (1 - NECK) * smooth((1 - at) / (1 - FULL_TO));
+  const sizeAt = (at: number) => NECK + (1 - NECK) * smooth((NECK_FROM - at) / (NECK_FROM - FULL_TO));
+
+  type Text = { element: HTMLElement; canvas: HTMLCanvasElement; picture?: Picture; bent: boolean };
+
+  // Where each point of a text goes whose top is `top` down a window `view`
+  // tall. `reach`: half the width of the column of text, the same for all.
+  function onTube({ height, rows }: Picture, top: number, view: number, reach: number): Place {
+    const sizes: number[] = [];
+    const downs = [0];
+    const tall = height / rows;
+    for (let row = 0; row <= rows; row += 1) {
+      sizes.push(sizeAt((top + row * tall) / view));
+      if (row) downs.push(downs[row - 1]! + tall * ((sizes[row - 1]! + sizes[row]!) / 2) ** STRETCH);
+    }
+    // It stays around its own middle.
+    const start = (height - downs[rows]!) / 2;
+    return (x, row, out) => {
+      const size = sizes[row]!;
+      const round = ROUND * (1 - size) / (1 - NECK);
+      const angle = (x / reach) * round;
+      const radius = round > 0.001 ? (reach * size) / round : 0;
+      const back = 1 - Math.cos(angle);
+      out.x = radius ? radius * Math.sin(angle) : x * size;
+      out.y = start + downs[row]! - radius * back * FROM_ABOVE;
+      out.light = 1 - 0.6 * back;
+    };
+  }
 
   onMount(() => {
+    const elements = [...document.querySelectorAll<HTMLElement>(".introBody .textPoint, .introBody p.statement")];
+    const funnels = elements
+      .filter((element) => element.classList.contains("funnel"))
+      .map((element) => ({ element, words: wordsOf(element) }));
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const texts = [...document.querySelectorAll<HTMLElement>(".introBody .textPoint, .introBody p.statement")]
-      .map((element) => ({
-        words: wordsOf(element),
-        text: { element, lines: [] } as Text,
-      }));
-
-    // The lines as they lie at full size.
-    const measure = ({ words, text }: (typeof texts)[number]) => {
-      for (const word of words) word.style.transform = "";
-      if (text.element.classList.contains("funnel")) breakFunnel(text.element, words);
-      const box = text.element.getBoundingClientRect();
-      const width = document.documentElement.clientWidth;
-      const lines: Line[] = [];
-      for (const element of words) {
-        const bounds = element.getBoundingClientRect();
-        const y = bounds.top + bounds.height / 2 - box.top;
-        let line = lines.at(-1);
-        if (!line || Math.abs(line.y - y) > bounds.height / 2) {
-          line = { words: [], y };
-          lines.push(line);
-        }
-        line.words.push({ element, x: bounds.left + bounds.width / 2 - width / 2 });
-      }
-      text.lines = lines;
-    };
+    const tube = still ? undefined : createTextTube();
+    const texts: Text[] = elements.map((element) => {
+      const canvas = document.createElement("canvas");
+      canvas.className = "tubeText";
+      canvas.ariaHidden = "true";
+      if (tube) element.append(canvas);
+      return { element, canvas, bent: false };
+    });
+    let reach = 0;
+    let scale = 1;
 
     const draw = () => {
-      if (still) return;
-      const tall = window.innerHeight;
-      const tops = texts.map(({ text }) => text.element.getBoundingClientRect().top);
-      texts.forEach(({ text }, index) => {
+      if (!tube) return;
+      const view = window.innerHeight;
+      const tops = texts.map(({ element }) => element.getBoundingClientRect().top);
+      texts.forEach((text, index) => {
+        const { element, canvas, picture } = text;
+        if (!picture) return;
         const top = tops[index]!;
-        if (!text.lines.length) return;
-        const sizes = text.lines.map((line) => sizeAt((top + line.y) / tall));
-        // Each gap between two lines closes with the two.
-        const places = [0];
-        for (let at = 1; at < sizes.length; at += 1) {
-          const gap = text.lines[at]!.y - text.lines[at - 1]!.y;
-          places.push(places[at - 1]! + (gap * (sizes[at - 1]! + sizes[at]!)) / 2);
+        const bent = !tube.lost() && (top + picture.height) / view > FULL_TO;
+        if (bent !== text.bent) {
+          text.bent = bent;
+          element.classList.toggle("inTube", bent);
         }
-        const first = text.lines[0]?.y ?? 0;
-        const last = text.lines.at(-1)?.y ?? 0;
-        const start = (first + last - places.at(-1)!) / 2;
-        text.lines.forEach((line, at) => {
-          const size = sizes[at]!;
-          const down = start + places[at]! - line.y;
-          for (const { element, x } of line.words) {
-            element.style.transform = size === 1 && Math.abs(down) < 0.01
-              ? ""
-              : `translate(${(x * (size - 1)).toFixed(2)}px, ${down.toFixed(2)}px) scale(${size.toFixed(4)})`;
-          }
-        });
+        // Drawn a little before it comes up, so it is never late.
+        if (!bent || top > view * 1.4) return;
+        tube.draw(picture, onTube(picture, top, view, reach), canvas, ABOVE, scale);
       });
     };
 
     const again = () => {
-      texts.forEach(measure);
+      for (const { element, words } of funnels) breakFunnel(element, words);
+      if (!tube) return;
+      scale = Math.min(2, window.devicePixelRatio || 1);
+      reach = Math.max(...elements.map((element) => element.clientWidth)) / 2;
+      for (const text of texts) {
+        text.picture = tube.picture(text.element, scale, text.picture);
+        if (!text.picture) continue;
+        text.canvas.style.width = `${Math.ceil(text.picture.width * scale) / scale}px`;
+        text.canvas.style.height = `${Math.ceil((text.picture.height + ABOVE) * scale) / scale}px`;
+        text.canvas.style.top = `${-ABOVE}px`;
+      }
       draw();
     };
     const sizes = new ResizeObserver(again);
-    for (const { text } of texts) sizes.observe(text.element);
+    for (const element of elements) sizes.observe(element);
     void document.fonts?.ready.then(again);
     window.addEventListener("scroll", draw, { passive: true });
-    // (A phone's address bar coming or going measures nothing again.)
     window.addEventListener("resize", draw);
     return () => {
       sizes.disconnect();
       window.removeEventListener("scroll", draw);
       window.removeEventListener("resize", draw);
+      for (const { element, canvas } of texts) {
+        canvas.remove();
+        element.classList.remove("inTube");
+      }
+      tube?.close();
     };
   });
 </script>
@@ -158,5 +182,25 @@
 <style>
   :global(.readingWord) {
     display: inline-block;
+  }
+
+  :global(.introBody .textPoint),
+  :global(.introBody p.statement) {
+    position: relative;
+  }
+
+  :global(.tubeText) {
+    position: absolute;
+    left: 0;
+    display: none;
+    pointer-events: none;
+  }
+
+  :global(.inTube) {
+    -webkit-text-fill-color: transparent;
+  }
+
+  :global(.inTube > .tubeText) {
+    display: block;
   }
 </style>
