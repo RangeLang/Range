@@ -1140,23 +1140,23 @@ nothing in 174 where C reports `undeclared`.
 Direction George gave on 2026-12-03, drawn on the whiteboard, not built:
 - The processor is not a step in a line. It is the node that holds the
   parts and understands them, and it has a direction: glyphs, then names and
-  symbols, then members, then shape understanding (rules, Construct, laws).
+  symbols, then what is reserved, then resolution, then shape understanding
+  (rules, Construct, laws).
 - Glyphs come first, not a list of symbols: where a glyph is, and where
   there is none. A space is no kind of glyph, only the absence of one; bytes
   are a detail under glyphs that nothing above sees.
 - Names are runs of glyphs, and symbols are their byproduct: what is left
   between names. Symbols are their own spelling, never named (`open: "("`
   was refused as lossy).
-- Members is a part of the processor: it describes the words that say what
-  kind a name is (`let`, `state`, `derived`, `binding`). Open: whether every
-  reserved word lives there.
-- Members is the home of every reserved word, and members carry the
-  relationship data: each thing is asked what it was seen with (`power`
-  with `let` before it, `:` after it, `Power.on` as its value). One open
-  relation in place of fixed ones; a rule is a question over it ("seen with
-  `{` after it" declares). Exhaustive when the source can be written back
-  from the records, byte for byte. Open: the few places a thing is seen
-  (before, after, inside, as its value).
+- Reserved is a space of the processor: the reserved names (`let`, `state`,
+  `derived`, `binding`, `return`, `for`, ...) and the reserved symbols, in
+  one place. It took the place of a "Members" part.
+- Resolution is what was seen with what: each thing is asked what it was
+  seen with (`power` with `let` before it, `:` after it, `Power.on` as its
+  value). One open relation in place of fixed ones; a rule is a question
+  over it ("seen with `{` after it" declares). Exhaustive when the source
+  can be written back from the records, byte for byte. Open: the few places
+  a thing is seen (before, after, inside, as its value).
 - The shape is understood through the rules, described in Range so the
   system on top can be written from the description.
 - Needed first: a way to write a list of values. Proposed spelling,
