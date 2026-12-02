@@ -587,7 +587,9 @@ static RangeNode *parseArgumentPattern(RangeParser *parser)
 static void parseArgumentList(RangeParser *parser, RangeNode *owner)
 {
     int outerGenericDepth = parser->genericDepth;
+    int pattern = parser->pattern;
     parser->genericDepth = 0;
+    parser->pattern = 0;
     parserExpect(parser, "(");
     while (!parser->failed && !parserAt(parser, ")")) {
         RangeNode *argument = parserNode(parser, RangeNodeArgument);
@@ -597,6 +599,8 @@ static void parseArgumentList(RangeParser *parser, RangeNode *owner)
             parserExpect(parser, ":");
         }
         argument->a = parseArgumentPattern(parser);
+        // A case test's payload is tested too: `p = .pair(.on, let n)`.
+        parser->tested = pattern && parserAt(parser, ".");
         if (!argument->a) argument->a = parseExpression(parser, 0);
         rangeNodeAppend(parser->arena, owner, argument);
         parseSeparator(parser, ")", "arguments");
@@ -780,7 +784,7 @@ static RangeNode *parsePrimary(RangeParser *parser)
     }
     if (token.kind == RangeTokenString) return parseString(parser);
     if (parserAt(parser, ".")) {
-        if (!parser->tested) {
+        if (!parser->tested && parserPeek(parser)->kind == RangeTokenName) {
             parserFail(parser, &parser->current, "a leading '.' tests a case, after '=' or '!='; a value is made with its type's name");
             return parserNode(parser, RangeNodeCase);
         }
@@ -918,6 +922,9 @@ static RangeNode *parsePostfix(RangeParser *parser)
         if (parserAt(parser, "(")) {
             RangeNode *call = parserNode(parser, RangeNodeCall);
             call->a = value;
+            /* A leading-dot case is read only where it tests, so its
+             * arguments are patterns, tested in turn. */
+            parser->pattern = value && value->kind == RangeNodeCase;
             parseArgumentList(parser, call);
             value = call;
             continue;
@@ -1035,12 +1042,16 @@ static int plainValue(const RangeNode *expression)
 }
 
 /* An expression that acts: a call, other than one that builds a case such
- * as `.present(n)`, and #graph. After `->` any other expression is a value. */
+ * as `.present(n)` or `Int?.present(n)`, and #graph. After `->` any other
+ * expression is a value. */
 static int actionExpression(const RangeNode *expression)
 {
     if (!expression) return 1;
     if (expression->kind == RangeNodeEmission) return 1;
-    return expression->kind == RangeNodeCall && !(expression->a && expression->a->kind == RangeNodeCase);
+    const RangeNode *callee = expression->kind == RangeNodeCall ? expression->a : NULL;
+    if (callee && callee->kind == RangeNodeMemberAccess && callee->a && callee->a->kind == RangeNodeName
+        && (callee->a->flags & RangeFlagOptional)) return 0;
+    return expression->kind == RangeNodeCall && !(callee && callee->kind == RangeNodeCase);
 }
 
 /* What follows a branch's `->`, its entry's body. In a block of statements:
@@ -2625,7 +2636,7 @@ static RangeNode *parseEnum(RangeParser *parser, RangeNode *attributes)
                 parserAdvance(parser);
                 if (parserAt(parser, "(") && !rejectStoredFunctionType(parser))
                     parserFail(parser, &parser->current, "a name's slots are declared in a block, as in %s: { let reason: String }; "
-                               "parentheses fill them, as in .%s(reason: \"x\")", entry->name, entry->name);
+                               "parentheses fill them, as in %s.%s(reason: \"x\")", entry->name, node->name, entry->name);
                 if (!parser->failed && !parserAt(parser, "{") && !atTypePosition(parser)) {
                     entry->a = parseExpression(parser, 0);
                     rangeNodeAppend(parser->arena, node, entry);
