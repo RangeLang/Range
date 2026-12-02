@@ -1065,6 +1065,91 @@ Testing/Compiler/Projects, run by check-compiler-native.
   RangeView coming only from a project's import, rather than being compiled
   into every program.
 
+Accepted by George on 2026-12-02, not built; it replaces parts of the first
+version above:
+- A project is not a file name. Range gathers the sources under the path
+  being compiled, and the project is the construct that applied `@project`,
+  in whichever file; the name index already holds each attribute with what
+  it is applied to. One `@project` under a compiled path, for now; a second
+  is an error.
+- `import` is written at the top level only. It leaves the body of
+  `@project`, and the construct-body `import` built today goes, with its
+  refusals.
+
+      import View, Math
+
+      @project Notes { }
+
+- Every `import` under the path is seen, and the folder it names joins the
+  whole compilation. Nothing is compiled that nothing imports (RangeView
+  included), an imported folder's own imports follow by the same rule, and
+  what is used is known for linking. Calling a space's functions bare stays
+  per file: the file that writes `import Math`.
+- Several entry points: a `@main` may be named, and each is a program. At
+  most one unnamed `@main`, the project's own.
+
+      @main { … }            // Notes
+      @main server { … }     // server
+
+Open: how `range run` picks a named main; what a named `@main` in a lone
+file with no `@project` writes.
+
+### The processor, and Construct as the one thing
+Accepted by George on 2026-12-02, not built:
+- The Range lexer becomes a processor. It lays the source out as names, each
+  with what follows it and where it sits, and simple rules read that: a name
+  and `{ }` declares, a name and `( )` uses. Names.range is most of this
+  already (roles `use`, `application`, `declaration`, `attribute`, `label`;
+  `applied`; a declaration's value as shape, application or block).
+- Checking starts as a name check over it: a name and how it is used say
+  that something does not exist, first as warnings beside C.
+- The record is `Construct`. Everything is named: there is no bare block. A
+  construct is named by its own name or by the attribute it is written with
+  (`@main { }`, `@test { }`), and a named one with an attribute applies that
+  macro.
+- A construct holds members in the predeclared sets (let, state, derived,
+  binding), conditions with their outcomes, and returns.
+- `Function` leaves the grammar: a function is a construct that carries
+  conditions and returns. Forms the language dropped (`enum`/`case`,
+  `while`, `if`, `guard`) are never written into the processor; C keeps them
+  until the Range side replaces it.
+
+Proposed, not yet accepted:
+- The fields, with `Parameter` as a `let` member, `Enum` as a construct of
+  names, `EnumCase` as one of them, and `Block` gone (braces without a name
+  are the outcome of a condition or the value of a member):
+
+      Construct {
+          let name: String
+          let members: Array<@member>
+          let conditions: Array<Condition>
+          let returns: Array<Return>
+          let constructs: Array<Construct>
+          let generics: Array<@generic>
+          let macros: Array<Macro>
+      }
+
+- The name check in steps: run it on every compile as warnings and require
+  its "names nothing" list to agree with C's `undeclared` errors over every
+  test source; then usage that needs no type (a name applied that is no
+  function or type, a value used as a shape); then labels and their count;
+  then errors, and C's check in resolution.c is deleted.
+- The parser left to port is expressions only: the value after `:`, the
+  condition before `->`, the outcome, the value after `return`.
+
+Open:
+- Order. Lines of a construct that runs are ordered; separate arrays lose
+  it. One ordered list with members, conditions and returns as views?
+- A line that only does something, `image.put8(value: 0)`: an outcome with
+  no condition, or a kind of its own.
+- `Function.receiver` (the owner is known from where a construct sits) and
+  `Function.output`, the written result type of a `@builtin` or `@extern`.
+- How the processor tells a loop, a condition and a block, from a condition
+  with a braced outcome.
+- Names a macro emits are not in the source: run the processor over the
+  emitted text. `a.b` and overloads need types and stay marked.
+- Only Equatable.range and Project.range read `#target.functions` today.
+
 ### The compiler's Mach-O writer in Range
 Built 2026-12-01: Language/Compiler/Range/MachO.range lays out and writes
 the executable (header, load commands, `__text`, GOT, chained fixups, the
