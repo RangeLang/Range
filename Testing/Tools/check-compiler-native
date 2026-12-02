@@ -2582,4 +2582,40 @@ actual=0
 "$work_root/hosted" || actual=$?
 [[ "$actual" == 42 ]] || fail "library object called from C exited $actual, expected 42"
 programs=$((programs + 3))
-echo "compiler native: programs=$programs rejections=$rejections case-tests=pass closures=pass collections=pass logic=pass subjects=pass signatures=pass traps=pass literal-law=pass aggregates=pass arrays=pass copy-on-write=pass lifetimes=pass output=pass floats=pass enums=pass choices=pass payloads=pass recursive-enums=pass optionals=pass loops=pass intervals=pass guards=pass branch-forms=pass enum-methods=pass equality=pass equatable=pass equality-on-demand=pass equality-syntax=pass operators=pass array-equality=pass extension-macros=pass member-defaults=pass expressions=pass generics=pass promotion=pass unused-bindings=pass strings=pass converted=pass" }
+# Projects, through Command Range: built with a language of its own, so the
+# fixture folders sit beside it as a project's imports do beside Language.
+projects="$work_root/projects"
+mkdir -p "$projects/out"
+projects="$(cd "$projects" && pwd -P)"
+mkdir "$projects/Language"
+cp -R "${core[@]}" "$projects/Language/"
+cp -R Testing/Compiler/Projects/. "$projects/"
+Language/Compiler/Tools/build-range "$work_root/range" --language "$projects/Language" > /dev/null
+# A project is named by Project.range, and compiled with the folders it imports.
+(cd "$projects/out" && "$work_root/range" build "$projects/App" 2> "$work_root/log") \
+    || fail "project did not build: $(cat "$work_root/log")"
+[[ -x "$projects/out/Notes" ]] || fail "project program is not named after the project: $(ls "$projects/out")"
+actual=0
+"$projects/out/Notes" > "$work_root/stdout" || actual=$?
+greeted=$'hello from Greeting\ngoodbye from Farewell'
+[[ "$actual" == 42 && "$(cat "$work_root/stdout")" == "$greeted" ]] || fail "project exited $actual and wrote: $(cat "$work_root/stdout")"
+actual=0
+"$work_root/range" run "$projects/App" > "$work_root/stdout" 2> "$work_root/log" || actual=$?
+[[ "$actual" == 42 && "$(cat "$work_root/stdout")" == "$greeted" ]] || fail "range run of a project exited $actual: $(cat "$work_root/log")"
+"$work_root/range" build "$projects/App" -o "$projects/out/named" 2> "$work_root/log" || fail "project with -o did not build: $(cat "$work_root/log")"
+[[ -x "$projects/out/named" ]] || fail "-o did not name the project's program"
+programs=$((programs + 1))
+# reject_project FOLDER MESSAGE: range build refuses the project with 65.
+reject_project() {
+    actual=0
+    "$work_root/range" build "$projects/$1" -o "$projects/out/$1" > /dev/null 2> "$work_root/log" || actual=$?
+    [[ "$actual" == 65 ]] || fail "project $1 exited $actual, expected 65: $(cat "$work_root/log")"
+    grep -Fq -- "$2" "$work_root/log" || fail "project $1 wrong error: $(cat "$work_root/log")"
+    [[ ! -e "$projects/out/$1" ]] || fail "project $1 wrote a program"
+    rejections=$((rejections + 1))
+}
+reject_project Unknown "$projects/Unknown/Project.range:4:22: error[project]: Lost imports 'Missing', and there is no folder $projects/Language/../Missing"
+if grep -Fq "'Greeting'" "$work_root/log"; then fail "project Unknown reported a folder that is there"; fi
+reject_project Extra "project Extra declares 'version'; a project declares only what it imports"
+reject_project Nameless "Nameless/Project.range:2:1: no macro 'project' targets Block"
+echo "compiler native: programs=$programs rejections=$rejections case-tests=pass closures=pass collections=pass logic=pass subjects=pass signatures=pass traps=pass literal-law=pass projects=pass aggregates=pass arrays=pass copy-on-write=pass lifetimes=pass output=pass floats=pass enums=pass choices=pass payloads=pass recursive-enums=pass optionals=pass loops=pass intervals=pass guards=pass branch-forms=pass enum-methods=pass equality=pass equatable=pass equality-on-demand=pass equality-syntax=pass operators=pass array-equality=pass extension-macros=pass member-defaults=pass expressions=pass generics=pass promotion=pass unused-bindings=pass strings=pass converted=pass" }

@@ -1,0 +1,93 @@
+// A project: a folder holding Project.range, which names the program and the
+// folders it imports (Language/Macros/Project.range):
+//
+//     @project Notes {
+//         import View, Math
+//     }
+//
+// The driver reads it before the compilation, through the compiler's own
+// steps: C reads the file, the lexer and the name index (Names.range) read it
+// in Range, and nothing is parsed. The project is the declaration @project is
+// applied to; what it uses are the names it imports. Each names the folder of
+// that name beside the language's folder: View is
+// <language>/../View. The compilation then parses Project.range with the rest
+// of the program, where @project checks it.
+
+// From libSystem: whether a path can be reached (mode 0), and writing bytes to
+// a file descriptor, its count of bytes written left unread. print writes to
+// standard output only, and a project's errors go to standard error, as the
+// compiler's do.
+@extern
+access { let path: String;  let mode: Int<bits: 32>;  return Int<bits: 32> }
+
+@extern(symbol: "write")
+writeBytes { let descriptor: Int<bits: 32>;  let text: String;  let count: Int }
+
+// A folder's project: none without Project.range; named, with the paths of
+// the folders it imports; or failed, with the status, its errors written.
+Project {
+    none
+    named: { let name: String;  let uses: Array<String> }
+    failed: Int
+}
+
+reportError {
+    let message: String
+    let line: "\(message)\n"
+    writeBytes(descriptor: 2, text: line, count: line.count)
+}
+
+// The project of a folder, or none when `folder` is a file or holds no
+// Project.range. A Project.range with no @project names nothing: the folder
+// is compiled as any folder, and the compilation says what is wrong in it.
+readProject {
+    let folder: String
+    let path: "\(folder)/Project.range"
+    access(path: path, mode: 0) != 0 -> return Project.none
+    // --lexed only keeps C from writing a program: the driver reads the
+    // file's tokens itself and ends the compilation without parsing.
+    compilerArgument(text: "range")
+    compilerArgument(text: "--lexed")
+    compilerArgument(text: path)
+    let count: compilerBegin()
+    count < 0 -> return Project.failed(-count)
+    compilerRead(source: 0) = 0 -> return Project.failed(compilerFinish())
+    let text: Source(text: compilerText())
+    let index: indexSource(source: 0, text: text, tokens: lexSource(source: text, end: compilerSize()))
+    compilerForget(source: 0)
+    // A source that fails to lex is reported when the program is compiled.
+    let _: compilerFinish()
+    for pair in index.applied {
+        index.names.read(at: pair.from).text = "project" -> return projectAt(index: index, path: path, at: pair.to)
+    }
+    return Project.none
+}
+
+// The project declared by the name at `at`: its name, and the folders its
+// imports name, each beside the language's folder. A name with no folder
+// there is an error at the name.
+projectAt {
+    let index: SourceNames
+    let path: String
+    let at: Int
+    let project: index.names.read(at: at)
+    let root: "\(compilerLanguage())/.."
+    state uses: Array<String>()
+    state failed: false
+    project.value = .block(let body) -> {
+        for position in index.imported {
+            let used: index.names.read(at: position)
+            used.scope = body -> {
+                let folder: "\(root)/\(used.text)"
+                access(path: "\(folder)/.", mode: 0) = 0 -> {
+                    uses.append(value: folder)
+                    continue
+                }
+                reportError(message: "\(path):\(used.line):\(used.column): error[project]: \(project.text) imports '\(used.text)', and there is no folder \(folder) beside the language's")
+                failed: true
+            }
+        }
+    }
+    failed -> return Project.failed(65)
+    return Project.named(name: project.text, uses: uses)
+}

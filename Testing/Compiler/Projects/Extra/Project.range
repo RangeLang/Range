@@ -1,0 +1,6 @@
+// A project declaring more than what it imports: @project refuses it when the
+// program is compiled.
+@project Extra {
+    import Greeting
+    let version: 1
+}

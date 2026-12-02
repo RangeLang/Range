@@ -3,17 +3,20 @@
 # compiler's own Range half, compiled to an object, linked with the
 # compiler's C. The language's sources are found where they are now: this
 # repository's Language folder, fixed in `range`.
+#
+# --language <folder> fixes another folder as the language's sources, as
+# build-range-compiler's does; a project's uses are found beside it. The
+# command's Range code is compiled with this repository's.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd -P)"
 LANGUAGE="$REPO_ROOT/Language"
 
-if [[ $# -ne 1 ]]; then
-    echo "usage: build-range <output>" >&2
-    exit 64
-fi
+usage() { echo "usage: build-range <output> [--language folder]" >&2; exit 64; }
+[[ $# -eq 1 || ( $# -eq 3 && "$2" == --language ) ]] || usage
 output="$1"
+language="${3:-$LANGUAGE}"
 work="$(mktemp -d "${TMPDIR:-/tmp}/build-range.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 
@@ -27,7 +30,7 @@ trap 'rm -rf "$work"' EXIT
 # Then the compiler's C joins it; the command's entry is its Range @main.
 mkdir -p "$(dirname "$output")"
 clang -std=c17 -Wall -Wextra -Werror -O1 \
-    "-DRANGE_LANGUAGE_DIR=\"$LANGUAGE\"" \
+    "-DRANGE_LANGUAGE_DIR=\"$language\"" \
     "$LANGUAGE/Compiler/Source"/*.c "$LANGUAGE/Command"/*.c "$work/range.o" \
     -o "$work/range"
 mv -f "$work/range" "$output"

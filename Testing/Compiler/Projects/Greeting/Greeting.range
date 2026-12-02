@@ -1,0 +1,6 @@
+// A folder a project imports (Projects/App), compiled with it.
+greeting { return "hello from Greeting" }
+
+Greeting {
+    answer { return 42 }
+}

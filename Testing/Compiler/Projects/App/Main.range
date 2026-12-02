@@ -1,0 +1,6 @@
+// greeting(), Greeting.answer() and farewell() are the imported folders'.
+@main {
+    print(message: greeting())
+    print(message: farewell())
+    return Greeting.answer()
+}

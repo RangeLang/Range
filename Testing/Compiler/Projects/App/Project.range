@@ -1,0 +1,7 @@
+// A project in the folder App, named Notes: `range build App` writes Notes,
+// compiled with the folders Greeting and Farewell beside the language's
+// folder. The check script (Testing/Tools/check-compiler-native) puts them
+// there.
+@project Notes {
+    import Greeting, Farewell
+}

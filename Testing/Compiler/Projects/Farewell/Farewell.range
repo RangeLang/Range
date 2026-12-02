@@ -1,0 +1,2 @@
+// A second folder a project imports (Projects/App).
+farewell { return "goodbye from Farewell" }

@@ -922,7 +922,7 @@ Built 2026-12-01: `range build <file-or-folder> [-o program]` and `range
 run <file-or-folder> [words…]`. Language/Command/Range.range is the
 command; `Language/Compiler/Tools/build-range <output>` compiles it with
 `--object`, with the compiler's driver and lexer, and links it with the
-compiler's C; the driver's `compile(source:output:)` compiles with the
+compiler's C; the driver's `compile(source:uses:output:)` compiles with the
 language's folder the repository was in when `range` was built. `build`
 names the program after the file or folder, in the current folder. `run`
 builds into `$TMPDIR` and becomes the program with `execute(program,
@@ -982,6 +982,40 @@ Gaps:
 - A carriage return has no string escape, so the lexer writes it as 13.
 - Text from C ends at its first zero byte, so the lexer reads the bytes from
   one on through `compilerByte`.
+
+### Projects
+Built 2026-12-02, a first version: a folder holding Project.range is a
+project, which names the program and the folders it imports.
+
+    @project Notes {
+        import View, Math
+    }
+
+`range build Notes/` writes `Notes` (unless `-o`), compiled with the
+folders `<language>/../View` and `<language>/../Math`, beside the language's
+folder, where they are to be git submodules. The language (Functions,
+Grammar, Macros, Types) is always compiled and never imported. The driver
+reads Project.range before the compilation (Compiler/Range/Project.range)
+through the compiler's own steps: C reads the file, the Range lexer and name
+index read it, nothing is parsed. A name with no folder is an error at the
+name, `Project.range:4:22: error[project]: …`, and nothing is compiled.
+Project.range is then compiled with the program, where `@project`
+(Language/Macros/Project.range) refuses any member or function, and a
+project without a name, `@project { }`, is a block no macro targets. Tests:
+Testing/Compiler/Projects, run by check-compiler-native.
+`import` takes a list, `import Math, Text`, at a file's top (each name as
+`import X` alone) and in a construct's body.
+- In a construct, C keeps the imports and looks nothing up: they are for the
+  macros applied to it, and one applying no macro is refused. Construct has
+  no `imports` field yet, so `@project` cannot read them; the driver does.
+  Whether `import` in an ordinary construct should mean what it means at the
+  top, scoped to the construct, is open.
+- Errors from `@project` are located in the macro's file, as every macro's
+  are.
+- Left: programs inside a project (several `@main`s, each named); Range's
+  own root Project.range, whose program is "core"; a version; the imports of
+  an imported folder (its own Project.range is compiled, but its imports are
+  not followed); and folders from anywhere but beside the language's.
 
 ### A condition followed by braces
 George, 2026-12-01: a name followed by braces declares that thing; a
