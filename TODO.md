@@ -1150,6 +1150,13 @@ Direction George gave on 2026-12-03, drawn on the whiteboard, not built:
 - Members is a part of the processor: it describes the words that say what
   kind a name is (`let`, `state`, `derived`, `binding`). Open: whether every
   reserved word lives there.
+- Members is the home of every reserved word, and members carry the
+  relationship data: each thing is asked what it was seen with (`power`
+  with `let` before it, `:` after it, `Power.on` as its value). One open
+  relation in place of fixed ones; a rule is a question over it ("seen with
+  `{` after it" declares). Exhaustive when the source can be written back
+  from the records, byte for byte. Open: the few places a thing is seen
+  (before, after, inside, as its value).
 - The shape is understood through the rules, described in Range so the
   system on top can be written from the description.
 - Needed first: a way to write a list of values. Proposed spelling,
