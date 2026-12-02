@@ -1,7 +1,7 @@
 // A block where a value is expected: its lines are branches tried in order,
 // and it is the value of the first whose condition holds; its last line is
 // a value with no condition.
-Phase { case loading, loaded: Int, failed: { let reason: String;  let code: Int } }
+Phase { loading, loaded: Int, failed: { let reason: String;  let code: Int } }
 Counter {
     state count: 0
     derived label: { count = 0 -> "none";  count = 1 -> "one";  "many" }

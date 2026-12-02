@@ -2,7 +2,7 @@
 // integers and floats as print writes them, a case without payloads as its
 // name, a string as its bytes.
 Light {
-    case red, green
+    red, green
 }
 
 Cart {

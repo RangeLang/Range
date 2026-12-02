@@ -6,6 +6,6 @@
 // of the condition's `&` chain and the branch's action.
 @optional
 Optional<Wrapped> {
-    case absent
-    case present: Wrapped
+    absent
+    present: Wrapped
 }

@@ -183,6 +183,9 @@ static int parseDeclaration(RangeParser *parser, RangeNode *owner);
 static RangeNode *parseConstruct(RangeParser *parser, RangeNode *attributes);
 static RangeNode *parseEnum(RangeParser *parser, RangeNode *attributes);
 static int holdsCases(RangeParser *parser);
+static int nameLine(RangeParser *probe, int *colon);
+static int typeAlone(RangeParser *probe);
+static void fixedValues(RangeParser *parser, RangeNode *node);
 
 /* ---- types ---------------------------------------------------------- */
 
@@ -2064,6 +2067,26 @@ static int constructRuns(const RangeParser *parser, const RangeNode *attributes)
                     } while (nested > 0 && !probe.failed && !parserAtKind(&probe, RangeTokenEnd));
                 }
             }
+            /* A name standing alone, a list of names, or a name carrying a
+             * type or a block of slots, is one of a declaration's names; a
+             * name given a value, `x: 1`, is an assignment, a statement. */
+            int colon;
+            if (nameLine(&probe, &colon)) {
+                RangeParser after = probe;
+                parserAdvance(&after);
+                if (colon) parserAdvance(&after);
+                /* A name carrying a type, `present: Wrapped`, is one of a
+                 * declaration's names; given a value, `a: b`, it is an
+                 * assignment, which makes the block run. */
+                if (colon && !parserAt(&after, "{") && !typeAlone(&after)) {
+                    /* `north: "N",` is a fixed value in a list of names;
+                     * `x: 1` alone on its line is an assignment. */
+                    (void)parseExpression(&after, 0);
+                    if (after.failed || !parserAt(&after, ",")) return 1;
+                }
+                parserAdvance(&probe);
+                continue;
+            }
             RangeNodeKind kind;
             if (!valueDeclarationKind(&probe, &kind) && !declares(&probe, 1) && !parserAt(&probe, "case")
                 && !parserAt(&probe, "#") && !parserAt(&probe, "}")) return 1;
@@ -2140,14 +2163,24 @@ static RangeNode *parseFunction(RangeParser *parser, RangeNode *attributes,
     return node;
 }
 
-/* `enum` is an ordinary word: a declaration with cases is written with its
- * name and its cases, `Direction { case north … }`. Fails there when `enum`
+/* `case` is an ordinary word: a declaration's names are written bare.
+ * Fails where `case` stands before a name in a declaration's block. */
+static int caseWord(RangeParser *parser)
+{
+    if (!parserAt(parser, "case") || parserPeek(parser)->kind != RangeTokenName) return 0;
+    parserFail(parser, &parser->current, "a declaration's names are written bare, as in Direction { north, south }; "
+               "a value it carries follows ':', as in present: Wrapped");
+    return 1;
+}
+
+/* `enum` is an ordinary word: a declaration of names is written with its
+ * name and its names, `Direction { north … }`. Fails there when `enum`
  * stands before such a declaration's name. */
 static int enumWord(RangeParser *parser)
 {
     if (!parserAt(parser, "enum") || parserPeek(parser)->kind != RangeTokenName) return 0;
-    parserFail(parser, &parser->current, "a declaration with cases is written as its name and a block of them, "
-               "as in Direction { case north, south }");
+    parserFail(parser, &parser->current, "a declaration of names is written as its name and a block of them, "
+               "as in Direction { north, south }");
     return 1;
 }
 
@@ -2164,7 +2197,7 @@ static int parseMember(RangeParser *parser, RangeNode *node, const char *receive
                         : parseConstruct(parser, memberAttributes));
         return 1;
     }
-    if (enumWord(parser)) return 0;
+    if (enumWord(parser) || caseWord(parser)) return 0;
     RangeNodeKind kind;
     if (!valueDeclarationKind(parser, &kind)) {
         parserFail(parser, &parser->current,
@@ -2266,29 +2299,140 @@ static RangeNode *parseExtension(RangeParser *parser, RangeNode *attributes)
     return node;
 }
 
-/* `enum Name<Generics> { case a, b  case value: (number: Int)  case present: Wrapped }`.
- * Functions in the body are methods, as in a construct.
- * Each case carries its payload as Let fields: a labeled field is named by its
- * label, an unlabeled one by its position ("0", "1", …), as a Swift tuple
- * element is. Constructs and enums may nest among the cases. */
-/* Whether the block at the parser holds a `case` line: a declaration with
- * cases, a value of which is one of them, as `Direction { case north … }`. */
+/* Whether a type reference stands here alone on its line or item: what a
+ * name carries in `present: Wrapped`, never a value such as `Cart()`. */
+static int typeAlone(RangeParser *probe)
+{
+    if (probe->current.kind != RangeTokenName || !atTypePosition(probe)) return 0;
+    /* Types are named with a capital, values without: `present: Wrapped`
+     * carries a slot, `a: b` assigns a value. */
+    if (!(probe->current.text[0] >= 'A' && probe->current.text[0] <= 'Z')) return 0;
+    RangeParser after = *probe;
+    int flags = 0;
+    RangeNode *generics = NULL;
+    (void)parseTypeName(&after, &flags, &generics);
+    return !after.failed && (parserAt(&after, ",") || parserAt(&after, ";") || parserAt(&after, "}") || newlineBefore(&after));
+}
+
+static const char *const RANGE_WORDS[] = {"let", "state", "derived", "binding", "return", "for", "break", "continue",
+                                         "macro", "extension", "import", "in"};
+
+/* `Direction { north: "N", south: "S" }`: each name has its fixed value,
+ * and `direction.value` reads it: the declaration gets the function
+ *
+ *     value { Direction = .north -> return "N";  return "S" }
+ *
+ * so its returns give one type, and equality and branches still go by the
+ * name. Every name has a fixed value, or none does. */
+static void fixedValues(RangeParser *parser, RangeNode *node)
+{
+    size_t names = 0, valued = 0;
+    RangeNode *last = NULL;
+    for (size_t i = 0; i < node->itemCount; ++i) {
+        RangeNode *entry = node->items[i];
+        if (entry->kind != RangeNodeEnumCase) continue;
+        names += 1;
+        if (entry->a) { valued += 1; last = entry; }
+    }
+    if (!valued || parser->failed) return;
+    if (valued != names) {
+        parserFailAt(parser, last, "every name of %s has a fixed value, or none does", node->name);
+        return;
+    }
+    RangeArena *arena = parser->arena;
+    RangeNode *function = rangeNodeCreate(arena, RangeNodeFunction, last->path, last->line, last->column);
+    function->name = "value";
+    function->typeName = node->name;
+    function->c = rangeNodeCreate(arena, RangeNodeAttribute, last->path, last->line, last->column);
+    RangeNode *body = rangeNodeCreate(arena, RangeNodeBlock, last->path, last->line, last->column);
+    for (size_t i = 0; i < node->itemCount; ++i) {
+        RangeNode *entry = node->items[i];
+        if (entry->kind != RangeNodeEnumCase) continue;
+        RangeNode *leave = rangeNodeCreate(arena, RangeNodeReturn, entry->a->path, entry->a->line, entry->a->column);
+        leave->a = entry->a;
+        entry->a = NULL;
+        if (entry == last) { rangeNodeAppend(arena, body, leave); break; }
+        RangeNode *subject = rangeNodeCreate(arena, RangeNodeName, entry->path, entry->line, entry->column);
+        subject->name = node->name;
+        subject->integer = RangeNameRead;
+        RangeNode *named = rangeNodeCreate(arena, RangeNodeCase, entry->path, entry->line, entry->column);
+        named->name = entry->name;
+        RangeNode *test = rangeNodeCreate(arena, RangeNodeBinary, entry->path, entry->line, entry->column);
+        test->name = "=";
+        test->a = subject;
+        test->b = named;
+        RangeNode *branch = rangeNodeCreate(arena, RangeNodeSwitch, entry->path, entry->line, entry->column);
+        branch->c = rangeNodeCreate(arena, RangeNodeBlock, entry->path, entry->line, entry->column);
+        branch->c->name = "subjects";
+        RangeNode *arm = rangeNodeCreate(arena, RangeNodeSwitchCase, entry->path, entry->line, entry->column);
+        RangeNode *row = rangeNodeCreate(arena, RangeNodePattern, entry->path, entry->line, entry->column);
+        row->integer = RangePatternRow;
+        row->c = rangeNodeCreate(arena, RangeNodeBlock, entry->path, entry->line, entry->column);
+        row->c->name = "bindings";
+        row->b = test;
+        checkCondition(parser, row->b, row->c, 0);
+        arm->c = row->c;
+        rangeNodeAppend(arena, arm, row);
+        arm->b = rangeNodeCreate(arena, RangeNodeBlock, entry->path, entry->line, entry->column);
+        rangeNodeAppend(arena, arm->b, leave);
+        rangeNodeAppend(arena, branch, arm);
+        RangeNode *rest = rangeNodeCreate(arena, RangeNodeSwitchCase, entry->path, entry->line, entry->column);
+        rest->flags |= RangeFlagLiteral | RangeFlagImplicit;
+        rest->b = rangeNodeCreate(arena, RangeNodeBlock, entry->path, entry->line, entry->column);
+        rangeNodeAppend(arena, branch, rest);
+        rangeNodeAppend(arena, body, branch);
+    }
+    function->a = body;
+    rangeNodeAppend(arena, node, function);
+}
+
+/* Whether a line of a block starts here with a name that stands alone, or
+ * carries a value after ':': `north`, `north, east`, `present: Wrapped`,
+ * `circle: { … }`, `north: "N"`. */
+static int nameLine(RangeParser *probe, int *colon)
+{
+    *colon = 0;
+    if (probe->current.kind != RangeTokenName || parserAt(probe, "case")) return 0;
+    for (size_t i = 0; i < sizeof(RANGE_WORDS) / sizeof(*RANGE_WORDS); ++i)
+        if (parserAt(probe, RANGE_WORDS[i])) return 0;
+    const RangeToken *ahead = parserPeek(probe);
+    if (rangeTokenIs(ahead, ",") || rangeTokenIs(ahead, ";") || rangeTokenIs(ahead, "}")) return 1;
+    if (rangeTokenIs(ahead, ":")) { *colon = 1; return 1; }
+    /* A name alone on its line. */
+    RangeParser next = *probe;
+    parserAdvance(&next);
+    return newlineBefore(&next);
+}
+
+/* Whether the block at the parser, one that does not run, holds names: a
+ * declaration of which each value is one of them, as `Direction { north,
+ * east, south, west }`. */
 static int holdsCases(RangeParser *parser)
 {
     if (!parserAt(parser, "{")) return 0;
     RangeParser probe = *parser;
-    int depth = 0;
+    int depth = 0, start = 0, alone = 0, colons = 0, listing = 0;
     do {
+        if (depth == 1 && start && !parserAt(&probe, "}")) {
+            int colon;
+            while (parserAt(&probe, "@")) { parserAdvance(&probe); parserAdvance(&probe); }
+            listing = nameLine(&probe, &colon);
+            if (listing) { if (colon) ++colons; else ++alone; }
+        }
+        start = 0;
         if (parserAt(&probe, "{") || parserAt(&probe, "(") || parserAt(&probe, "[")) ++depth;
         else if (parserAt(&probe, "}") || parserAt(&probe, ")") || parserAt(&probe, "]")) --depth;
-        else if (depth == 1 && parserAt(&probe, "case")) return 1;
+        if (depth == 1 && (parserAt(&probe, "{") || parserAt(&probe, ";") || (listing && parserAt(&probe, ",")))) start = 1;
         parserAdvance(&probe);
+        if (depth == 1 && newlineBefore(&probe)) start = 1;
     } while (depth > 0 && !probe.failed && !parserAtKind(&probe, RangeTokenEnd));
-    return 0;
+    return alone > 0 || colons > 0;
 }
 
-/* `Direction { case north, east … }`: the cases of a declaration, one of
- * which each value is, beside its functions and nested declarations. */
+/* `Direction { north, east … }`: the names of a declaration, one of which
+ * each value is, beside its functions and nested declarations. A name's
+ * slots are Let fields: a labeled one is named by its label, one without a
+ * name by its position ("0", "1", …). */
 static RangeNode *parseEnum(RangeParser *parser, RangeNode *attributes)
 {
     RangeNode *node = parserNode(parser, RangeNodeEnum);
@@ -2307,34 +2451,42 @@ static RangeNode *parseEnum(RangeParser *parser, RangeNode *attributes)
                             : parseConstruct(parser, memberAttributes));
             continue;
         }
-        if (memberAttributes->itemCount && parserAt(parser, "case"))
-            parserFail(parser, &parser->current, "cases do not take macro applications");
-        if (!parserAt(parser, "case")) {
-            parserFail(parser, &parser->current, "expected 'case' or a function in %s, a declaration with cases, found '%.*s'",
+        if (caseWord(parser)) break;
+        if (memberAttributes->itemCount)
+            parserFail(parser, &parser->current, "a declaration's names do not take macro applications");
+        if (parser->current.kind != RangeTokenName) {
+            parserFail(parser, &parser->current, "expected a name or a function in %s, found '%.*s'",
                        node->name, (int)parser->current.length, parser->current.text);
             break;
         }
-        parserAdvance(parser);
         for (;;) {
             RangeNode *entry = parserNode(parser, RangeNodeEnumCase);
             entry->name = parserExpectName(parser);
             entry->integer = ordinal++;
-            /* A case is a named branch, declared as a member is: its
-             * payload follows ':'. One value is a bare type; named slots
-             * are a block of `let` lines, as a construct's are, since a
-             * block declares slots and parentheses fill them. */
+            /* A name may carry a value after ':', as a member does: a type
+             * is a slot of that type, `present: Wrapped`; a block of `let`
+             * lines is named slots, `circle: { let radius: Float }`, since
+             * a block declares slots and parentheses fill them; a value,
+             * `north: "N"`, is the one the name always has. */
             if (parserAt(parser, "("))
                 parserFail(parser, &parser->current,
-                           "a case declares its payload after ':', as in case %s: Int", entry->name);
+                           "a name carries its slot after ':', as in %s: Int", entry->name);
             if (!parser->failed && parserAt(parser, ":")) {
                 parserAdvance(parser);
                 if (parserAt(parser, "(") && !rejectStoredFunctionType(parser))
-                    parserFail(parser, &parser->current, "a payload's slots are declared in a block, as in case %s: { let reason: String }; "
+                    parserFail(parser, &parser->current, "a name's slots are declared in a block, as in %s: { let reason: String }; "
                                "parentheses fill them, as in .%s(reason: \"x\")", entry->name, entry->name);
+                if (!parser->failed && !parserAt(parser, "{") && !atTypePosition(parser)) {
+                    entry->a = parseExpression(parser, 0);
+                    rangeNodeAppend(parser->arena, node, entry);
+                    if (!parserAt(parser, ",")) break;
+                    parserAdvance(parser);
+                    continue;
+                }
                 int grouped = !parser->failed && parserAt(parser, "{");
                 if (grouped) {
                     parserAdvance(parser);
-                    if (parserAt(parser, "}")) parserFail(parser, &parser->current, "a payload needs at least one slot; omit the ':'");
+                    if (parserAt(parser, "}")) parserFail(parser, &parser->current, "a block of slots needs at least one slot; omit the ':'");
                 }
                 if (!parser->failed) do {
                     RangeNode *field = parserNode(parser, RangeNodeLet);
@@ -2365,7 +2517,7 @@ static RangeNode *parseEnum(RangeParser *parser, RangeNode *attributes)
                     rangeNodeAppend(parser->arena, entry, field);
                 } while (grouped && !parser->failed && !parserAt(parser, "}"));
                 if (grouped && !parser->failed && entry->itemCount == 1 && strcmp(entry->items[0]->name, "0") == 0)
-                    parserFailAt(parser, entry->items[0], "one slot without a name is written as its type, as in case %s: %s",
+                    parserFailAt(parser, entry->items[0], "one slot without a name is written as its type, as in %s: %s",
                                  entry->name, entry->items[0]->typeName);
                 if (grouped) parserExpect(parser, "}");
             }
@@ -2375,6 +2527,7 @@ static RangeNode *parseEnum(RangeParser *parser, RangeNode *attributes)
         }
     }
     parserExpect(parser, "}");
+    fixedValues(parser, node);
     return node;
 }
 

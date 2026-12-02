@@ -2,8 +2,8 @@
 // over a copy taken when the loop begins; break and continue in for and
 // while, releasing the values that end when they leave.
 Shape {
-    case group: Array<Int>
-    case nothing
+    group: Array<Int>
+    nothing
 }
 
 make {

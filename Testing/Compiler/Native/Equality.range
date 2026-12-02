@@ -1,16 +1,16 @@
 // = on enums with payloads is structural: equal cases, then equal fields,
 // recursively. A case test's value argument of such a type compares with =.
 Token {
-    case value: { let number: Int }
-    case pair: { let _: Int;  let _: Int }
-    case flag: Bool
-    case end
+    value: { let number: Int }
+    pair: { let _: Int;  let _: Int }
+    flag: Bool
+    end
 }
 Tree {
-    case leaf: { let value: Int }
-    case node: { let left: Tree;  let right: Tree }
+    leaf: { let value: Int }
+    node: { let left: Tree;  let right: Tree }
 }
-Wrapper { case token: Token, none }
+Wrapper { token: Token, none }
 classify {
     let t: Token
     t = .pair(1, 2) -> return 12

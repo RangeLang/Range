@@ -1,5 +1,5 @@
 @boolean @default
 Bool {
-    case false
-    case true
+    false
+    true
 }

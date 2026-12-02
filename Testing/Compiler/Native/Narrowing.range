@@ -2,8 +2,8 @@
 // narrows the value to its payload: to the right in the same `&` chain, in
 // the branch's action, and in a for loop's body after its filter.
 Shape {
-    case circle: { let radius: Int }
-    case group: Array<Int>
+    circle: { let radius: Int }
+    group: Array<Int>
 }
 Person {
     let age: Int

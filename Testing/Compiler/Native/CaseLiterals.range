@@ -1,9 +1,9 @@
 // A literal of an enum is the case with the same text: `true` is `.true`, and
 // names its own enum where `.true` needs a context.
 Slot {
-    case pair: { let _: Bool;  let _: Int }
-    case flag: Bool
-    case none
+    pair: { let _: Bool;  let _: Int }
+    flag: Bool
+    none
 }
 
 // A test of one case; the other is what is left.

@@ -4,8 +4,8 @@ Point {
 }
 
 Reading {
-    case known: Float
-    case missing
+    known: Float
+    missing
 }
 
 half {

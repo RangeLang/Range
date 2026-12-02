@@ -2,8 +2,8 @@
 // A block given as a value whose other line leaves binds the value its branch
 // yields, in scope for the rest of the block.
 Token {
-    case value: { let number: Int }
-    case end
+    value: { let number: Int }
+    end
 }
 
 first {

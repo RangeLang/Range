@@ -1,10 +1,10 @@
 // Payload cases: a tag plus the largest payload, inline. Construction labels
 // the fields as declared; patterns bind them by position.
 Token {
-    case value: { let number: Int }
-    case pair: { let _: Int;  let _: Int }
-    case word: { let text: String;  let count: Int }
-    case end
+    value: { let number: Int }
+    pair: { let _: Int;  let _: Int }
+    word: { let text: String;  let count: Int }
+    end
 }
 
 Lexer {

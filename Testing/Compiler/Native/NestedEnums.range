@@ -3,10 +3,10 @@
 // constructs, recursion through a construct included.
 Light {
     Color {
-        case red, amber, green
+        red, amber, green
 
         Shade {
-            case dim, bright
+            dim, bright
         }
     }
 
@@ -60,19 +60,19 @@ Pair {
 }
 
 Expr {
-    case number: Int
-    case add: Pair
-    case negate: Expr
-    case scaled: { let by: Factor;  let of: Expr }
+    number: Int
+    add: Pair
+    negate: Expr
+    scaled: { let by: Factor;  let of: Expr }
 
     Factor {
-        case double, triple
+        double, triple
     }
 }
 
 Statement {
-    case print: Expr
-    case block: Array<Statement>
+    print: Expr
+    block: Array<Statement>
 }
 
 evaluate {

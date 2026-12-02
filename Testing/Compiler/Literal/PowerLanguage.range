@@ -5,6 +5,6 @@ macro power(): Enum {}
 
 @power
 Power {
-    case off
-    case on
+    off
+    on
 }

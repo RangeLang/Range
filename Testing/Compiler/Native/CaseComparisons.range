@@ -3,21 +3,21 @@
 // narrows, and counts for coverage and reachability. A form of values only is
 // compared by `=`, the enum's own if it writes one, and covers nothing.
 Phase {
-    case loading
-    case loaded: Int
-    case failed: { let reason: String;  let code: Int }
+    loading
+    loaded: Int
+    failed: { let reason: String;  let code: Int }
 }
 
-Light { case on, off }
+Light { on, off }
 
 Pair {
-    case pair: { let _: Light;  let _: Light }
-    case none
+    pair: { let _: Light;  let _: Light }
+    none
 }
 
 Nested {
-    case outer: Phase
-    case other
+    outer: Phase
+    other
 }
 
 // The cases of the subject are tested, with a guard and with a bare case
@@ -90,14 +90,14 @@ coded {
 }
 
 // A case among values is a value too.
-Slot { case held: { let _: Light;  let _: Int }, free }
+Slot { held: { let _: Light;  let _: Int }, free }
 
 slotted { let slot: Slot;  return slot = .held(.on, 1) }
 
 // An enum that writes its own `=` still has its payload-less cases tested:
 // `.a` is a case test, whatever `=` says, while a form of values calls `=`.
 Odd {
-    case a, b, value: Int
+    a, b, value: Int
     = { let other: Odd;  return false }
 }
 
@@ -130,9 +130,9 @@ other {
 // Inside an enum's own functions the receiver is the enum's name, a stable
 // subject for coverage.
 Message {
-    case text: String
-    case pair: { let _: String;  let _: String }
-    case empty
+    text: String
+    pair: { let _: String;  let _: String }
+    empty
 
     length {
         Message = .text(let s) -> return s.count
@@ -154,8 +154,8 @@ extension Message {
 
 // A generic enum uses its bare name.
 Either<Left, Right> {
-    case left: Left
-    case right: Right
+    left: Left
+    right: Right
 }
 
 extension Either {
@@ -173,7 +173,7 @@ extension Optional {
 
 // A value on the left stays a value: `Direction.north` makes one.
 Direction {
-    case north, east
+    north, east
     northIsNorth { return Direction.north = .north }
 }
 

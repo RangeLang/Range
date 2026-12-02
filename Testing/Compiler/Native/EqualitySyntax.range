@@ -1,6 +1,6 @@
 // Equality is a single `=`; `:` assigns, binds, labels, and annotates. Each
 // `:` below sits next to an `=` comparison, which needs no parentheses.
-Shade { case light, dark: { let level: Int } }
+Shade { light, dark: { let level: Int } }
 Box { let size: Int }
 flagged {
     let flag: Bool

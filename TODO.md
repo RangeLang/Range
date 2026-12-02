@@ -1037,62 +1037,61 @@ Open, George to decide:
   condition with a block repeats while it holds, though both are written
   as a condition followed by braces.
 
-### No `enum` keyword
-George, 2026-12-01: `case` is a member kind of any named declaration, next
-to `let`, `state`, `derived` and `binding`, and this is the only shape.
-Built the same day for cases alone:
-- `Direction { case north, east }` declares what `enum Direction` did; a
-  payload keeps its form, `case leaf: { let value: Int }`, and functions
-  and nested declarations stand beside the cases. A block with a `case`
-  line is a declaration with cases; the parser reads it as before, so
-  everything after parsing is unchanged, and the program, the messages and
-  the executables are the same as with `enum`.
-- `enum` is an ordinary word; `enum Light { … }` is refused: "a declaration
-  with cases is written as its name and a block of them, as in Direction {
-  case north, south }".
+### Declarations of names
+George, 2026-12-01: an enum is a name that just contains other names and
+the values associated with them. `enum` and `case` are gone, and the member
+kinds are again let, state, derived and binding. Built the same day:
+- `Direction { north, east, south, west }`: names, comma-separated or one
+  per line, beside functions and nested declarations. A name carries a slot
+  of a type, `present: Wrapped`, slots in a block, `circle: { let radius:
+  Float }`, or a fixed value, `north: "N"`. Everything after parsing reads
+  them as it read cases, so programs, messages and executables are the same.
+- A fixed value is read by the function each such declaration gets,
+  `direction.value()`: `value { Direction = .north -> return "N";  … }`,
+  so its returns give one type (two types are refused as returns of two
+  types), and equality and branches still go by the name. Every name has a
+  fixed value, or none does. A literal enum (`@boolean Bool { false; true
+  }`) still reads its words as names; a fixed value does not make "N" read
+  as `.north`.
+- `enum` and `case` are ordinary words; written before a declaration or a
+  name they are refused, pointing at the form.
 - `Never {}` is written as a declaration that holds nothing, which alone is
   one value, as `Void {}` is. It has none because it is the type the
   builtin `diagnostic` returns: resolution makes that declaration the one
-  with no cases (`settleNoValues`). C names `diagnostic`, as it already
-  did, and never `Never`. A plain rule "nothing in it, so no values" would
-  have made Void valueless too.
-- For macros nothing changed: a declaration with cases is still an `Enum`
-  to a macro's target (`macro boolean(): Enum`), with `.cases`; Grammar
-  Enum.range and EnumCase.range stay. Merging them into Construct is open.
+  with no names (`settleNoValues`). C names `diagnostic`, as it already did,
+  and never `Never`.
+- For macros nothing changed: a declaration of names is still an `Enum` to
+  a macro's target, with `.cases`; Grammar Enum.range and EnumCase.range
+  stay. Renaming them, and merging Enum into Construct, is open.
+Rules the parser uses, and their edges:
+- A block that does not run holds names when a line is a name alone, a list
+  of names, or a name followed by ':'.
+- Whether a declaration's block runs is decided by its top lines. A name
+  alone, a list, or a name carrying a block of slots is a name; `name: X`
+  is a name when X is a type, and a type is named with a capital, so
+  `present: Wrapped` carries a slot while `a: b` is an assignment and makes
+  the block run. That capital is a new rule; the alternative was to decide
+  by resolution, after parsing.
+- A fixed value alone on its line, `north: "N"`, reads as an assignment, so
+  fixed values are written as a list, `north: "N", east: "E"`.
+- A function whose top lines are only declarations and a name alone, `f {
+  let x: 1;  x }`, now reads as a declaration of names; none was written.
 Not built, George to decide:
-- `let` and `state` beside cases, shared by every case: the layout would be
-  the tag, then the shared members, then the payload, in codegen, the
-  evaluator, equality and copies. Questions: how a case with shared members
+- `let` and `state` beside names, shared by every one: the layout would be
+  the tag, then the shared members, then the slots, in codegen, the
+  evaluator, equality and copies. Questions: how a name with shared members
   is made (`Shape.circle(radius: 2, color: .red)`, or the shared members
-  first and the case after); whether shared members take defaults, so that
-  `.north` alone still builds one; how a branch reads them (`shape.color`
-  on any case, and inside `shape = .circle(let r)`); whether the @optional
-  declaration, Bool and literal enums may have them; and what a macro sees
-  (`.members` beside `.cases`).
-- Compiler messages still say "enum" ("an enum is not constructed", "matches
-  an enum case"); they could say "a declaration with cases".
-- The editor's language server still knows `enum` as the keyword that
-  declares one; the website's posts and source snapshots keep the old form.
-Open, George to decide (2026-12-01): whether `case` goes too.
-- A bare word as a case: `Direction { north, east, south, west }`. A bare
-  word in a declaration body is refused today, so nothing clashes; shared
-  `let`/`state` lines would stand beside the cases.
-- Payloads collide, whatever the spelling:
-  - `leaf: Int` reads as an assignment, `x: 1`, which is what makes a body
-    a function; `Tree { leaf: Int;  node: Pair }` and `f { x: 1 }` differ
-    only in whether the right side is a type or a value.
-  - `circle { let radius: Float }` reads as a nested declaration or a
-    method.
-  - `let color` without a type as a case collides with `let` as a stored
-    value: beside shared state, `let color` (a case) and `let color: Color`
-    (shared) differ only by the annotation.
-- Keeping `case` only for payload cases splits one concept in two spellings.
-- `case` is today the one mark that a line is one of the alternatives where
-  every other member line is what every value has; without it, a bare word
-  needs another mark to be told from shared state.
-- The least ambiguous payload spelling is `name: { slots }`, since braces
-  after `:` are never a value in a declaration body; the rule that tells a
-  declaration from a function by its top lines would have to learn it.
+  first); whether they take defaults, so `.north` alone still builds one;
+  how a branch reads them (`shape.color` on any name); whether the
+  @optional declaration, Bool and literal enums may have them; and what a
+  macro sees (`.members` beside `.cases`).
+- How a fixed value is read: `value()` is a function today; `direction.value`
+  as a member, or the name converting where its value's type is expected,
+  are the other readings.
+- Compiler messages still say "enum" and "case" ("an enum is not
+  constructed", "matches an enum case").
+- The editor's language server still knows `enum` and `case` as keywords;
+  the website's posts and source snapshots keep the old forms.
 
 ### Shared literals
 George, 2026-12-01: a literal is shared by default. Built the same day:

@@ -2,7 +2,7 @@
 // Type arguments are inferred from the arguments, then from the expected
 // result, or written: first<Int>(xs: …).
 Point { let x: Int;  let y: Int }
-Shade { case light, dark }
+Shade { light, dark }
 
 first<Element> {
     let xs: Array<Element>

@@ -260,7 +260,7 @@ int main(void)
     rangeArenaDestroy(&c.arena);
 
     // A case test runs as the test typing records beside the comparison.
-    compile(&c,"Phase { case idle; case failed: { let reason: Int }; "
+    compile(&c,"Phase { idle; failed: { let reason: Int }; "
         "quiet { return Phase = .idle | Phase = .failed(reason: 3) } }; "
         "check { let p: Phase;  p = .failed(let r) & r > 0 -> return r;  p = .idle | p.quiet() -> return 0; return 1 }");
     assert(!errorsIn(&c,"type"));
@@ -325,7 +325,7 @@ int main(void)
 
     // A type path is a requirement recorded beside the declaration, the same in
     // code typed in order and in code a macro runs first.
-    compile(&c,"Outer { case a; Inner { case x } }; Keeps { let inner: Outer.Inner }; "
+    compile(&c,"Outer { a; Inner { x } }; Keeps { let inner: Outer.Inner }; "
         "later { state i: Outer.Inner; return 0 }; early { state j: Outer.Inner; return 0 }; "
         "macro calls(): Construct { let n: early() }; @calls Applied {}");
     RangeNode *inner = named(named(c.project,"Keeps"),"inner");

@@ -3,7 +3,7 @@
 // current value.
 // Calls are value.method().
 Direction {
-    case north, east, south, west
+    north, east, south, west
 
     turned {
         Direction = .north -> return Direction.east
@@ -31,8 +31,8 @@ extension Direction {
 }
 
 Tree {
-    case leaf: { let value: Int }
-    case node: { let left: Tree;  let right: Tree }
+    leaf: { let value: Int }
+    node: { let left: Tree;  let right: Tree }
 
     sum {
         Tree = .leaf(let value) -> return value
@@ -42,8 +42,8 @@ Tree {
 
 // A generic enum uses its bare name.
 Either<Left, Right> {
-    case left: Left
-    case right: Right
+    left: Left
+    right: Right
 }
 
 extension Either {
@@ -68,10 +68,10 @@ extension Optional {
 
 // With nesting, the innermost name wins.
 Light {
-    case on: Color, off
+    on: Color, off
 
     Color {
-        case red, green
+        red, green
 
         swapped {
             Color = .red -> return Color.green

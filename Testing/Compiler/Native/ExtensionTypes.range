@@ -5,7 +5,7 @@ Fraction {
     let denominator: Int
 }
 
-Parity { case even, odd }
+Parity { even, odd }
 
 Plain { let n: Int }
 
@@ -33,4 +33,4 @@ macro alwaysEqual(): Enum {
 }
 
 @alwaysEqual
-Coin { case heads, tails }
+Coin { heads, tails }

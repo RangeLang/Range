@@ -2,8 +2,8 @@
 // value is an open slot, which a call fills as a construction fills a
 // construct's; a line with a value is a local.
 Light {
-    case on, off
-    Color { case red, green }
+    on, off
+    Color { red, green }
 }
 
 Counter {

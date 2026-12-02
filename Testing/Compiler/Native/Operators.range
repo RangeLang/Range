@@ -13,7 +13,7 @@ Vector {
 }
 
 Level {
-    case low, high
+    low, high
 
     < {
         let other: Level

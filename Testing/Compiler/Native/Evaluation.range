@@ -16,8 +16,8 @@ Store {
 Envelope { let store: Store }
 
 Outcome {
-    case success: { let value: Envelope }
-    case failure: { let code: Int }
+    success: { let value: Envelope }
+    failure: { let code: Int }
 }
 
 mutate {
