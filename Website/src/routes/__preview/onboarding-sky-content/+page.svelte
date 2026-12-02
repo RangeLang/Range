@@ -76,12 +76,6 @@
     filter: brightness(0) invert(1);
   }
 
-  .homepage :global(.primaryAction),
-  .homepage :global(.secondaryAction) {
-    border-color: oklch(1 0 0 / 0.48);
-    background: oklch(1 0 0 / 0.07);
-  }
-
   @media (max-width: 720px) {
     .statePreview {
       min-height: 100svh;

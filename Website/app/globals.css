@@ -347,21 +347,26 @@ range-spline-nav a:focus-visible {
 .landingActions {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 24px;
   justify-content: flex-end;
 }
 
+/* Plain buttons: only their words, the last one ending on the window's right
+   edge. */
 .landingActions a {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
   gap: 8px;
   min-height: 42px;
-  padding: 0 16px;
-  border-radius: 9px;
+  color: var(--ink);
   font-size: 13px;
   font-weight: 500;
   text-decoration: none;
+  transition: opacity 160ms ease;
+}
+
+.landingActions a:hover {
+  opacity: 0.6;
 }
 
 .latestPosts {
@@ -565,16 +570,6 @@ range-spline-nav a:focus-visible {
       color-mix(in oklch, var(--post-foreground, var(--ink)), transparent 64%),
     0 0 0.28em
       color-mix(in oklch, var(--post-foreground, var(--ink)), transparent 86%);
-}
-
-.primaryAction {
-  background: var(--ink);
-  color: white;
-}
-
-.secondaryAction {
-  border: 1px solid var(--line);
-  color: var(--ink);
 }
 
 .sectionHeader {

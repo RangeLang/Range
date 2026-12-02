@@ -68,7 +68,7 @@
           <span class="landingLowerScaleEnd" data-scale-end></span>
         </div>
       </div>
-      <div class="landingActions"><a class="primaryAction" href="/benchmarks">Benchmarks</a><a class="secondaryAction" href={githubUrl} target="_blank" rel="noreferrer"><GithubIcon />GitHub</a></div>
+      <div class="landingActions"><a href="/benchmarks">Benchmarks</a><a href={githubUrl} target="_blank" rel="noreferrer"><GithubIcon />GitHub</a></div>
     </VStack>
   </section>
   <FeaturedIntroPost />
@@ -182,11 +182,6 @@
   .heroPad p {
     margin-block: -0.26em;
     margin-left: -0.177em;
-  }
-
-  /* The actions end where the description does. */
-  .landingActions {
-    margin-right: var(--hero-pad-inline);
   }
 
   @media (max-width: 720px) {
