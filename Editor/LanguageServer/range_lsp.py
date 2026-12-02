@@ -600,11 +600,12 @@ class LanguageServer:
 
 
 # ── Semantic tokens ────────────────────────────────────────────────────────
-# What each name is comes from the compiler: `compiler --tokens` parses the
-# text as the compiler does and says, name by name, what the grammar makes it
-# (Language/Compiler/Source/tokens.c). Keywords, literals and comments are
-# left to the editor's grammar. A text that does not parse gives no tokens,
-# and the editor's grammar colours it alone.
+# What each token is comes from the compiler: `compiler --roles` reads the
+# text with the Range lexer and the name index and says, token by token,
+# what it is (Language/Compiler/Range/Roles.range), and for a declaration
+# how many blocks are around it, sent as depth0, depth1 or depth2 (and
+# deeper). It needs no parse, so a text being edited keeps its colours.
+# Comments are no tokens and are left to the editor's grammar.
 
 TOKEN_TYPES = [
     "type",
@@ -618,8 +619,14 @@ TOKEN_TYPES = [
     "variable",
     "parameter",
     "label",
+    "keyword",
+    "boolean",
+    "number",
+    "string",
+    "operator",
+    "punctuation",
 ]
-TOKEN_MODIFIERS = ["declaration"]
+TOKEN_MODIFIERS = ["declaration", "depth0", "depth1", "depth2"]
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 COMPILER_SOURCES = REPO_ROOT / "Language" / "Compiler" / "Source"
 COMPILER = REPO_ROOT / ".range" / "editor" / "compiler"
@@ -628,7 +635,7 @@ COMPILER = REPO_ROOT / ".range" / "editor" / "compiler"
 def compiler() -> Optional[pathlib.Path]:
     """The compiler, built from this checkout when it is missing or older
     than its sources."""
-    sources = list(COMPILER_SOURCES.glob("*.[ch]"))
+    sources = list(COMPILER_SOURCES.glob("*.[ch]")) + list(COMPILER_SOURCES.parent.glob("Range/*.range"))
     newest = max((path.stat().st_mtime for path in sources), default=0)
     if COMPILER.exists() and COMPILER.stat().st_mtime >= newest:
         return COMPILER
@@ -656,7 +663,7 @@ def semantic_tokens(source: str) -> List[int]:
         path = file.name
     try:
         result = subprocess.run(
-            [str(command), "--tokens", path], capture_output=True, text=True, timeout=10
+            [str(command), "--roles", path], capture_output=True, text=True, timeout=10
         )
     except subprocess.TimeoutExpired:
         return []
@@ -676,7 +683,10 @@ def semantic_tokens(source: str) -> List[int]:
         text = lines[line]
         start = utf16_column(text, column)
         width = utf16_column(text, column + length) - start
-        modifiers = 1 if "declaration" in parts[4:] else 0
+        modifiers = 0
+        if len(parts) > 4 and parts[4] == "declaration":
+            depth = int(parts[5]) if len(parts) > 5 else 0
+            modifiers = 1 | (1 << (1 + min(depth, 2)))
         found[(line, start)] = (width, TOKEN_TYPES.index(parts[3]), modifiers)
     data: List[int] = []
     previous_line = previous_start = 0
