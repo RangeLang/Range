@@ -1,0 +1,45 @@
+// Core's colors: hexadecimal literals, sRGB to OKLab and OKLCH and back,
+// mixing in OKLab, and laying one color over another.
+near {
+    let a: Float<bits: 32>
+    let b: Float<bits: 32>
+    let within: Float<bits: 32>
+    let gap: a - b
+    return gap < within & gap > -within
+}
+
+same {
+    let a: Color
+    let b: Color
+    return near(a: a.red, b: b.red, within: 0.001) & near(a: a.green, b: b.green, within: 0.001)
+        & near(a: a.blue, b: b.blue, within: 0.001) & near(a: a.alpha, b: b.alpha, within: 0.001)
+}
+
+@main {
+    0xFF != 255 | 0x10 != 16 | 0xffffff != 16777215 -> return 1
+    let card: Colors.hex(value: 0xF2733A)
+    card.red != 242.0 / 255.0 | card.green != 115.0 / 255.0 | card.blue != 58.0 / 255.0 | card.alpha != 1.0 -> return 2
+
+    // #F2733A is oklch(0.697 0.171 42.8).
+    let shown: card.oklch()
+    !near(a: shown.lightness, b: 0.6971, within: 0.001) | !near(a: shown.chroma, b: 0.1714, within: 0.001)
+        | !near(a: shown.hue, b: 42.85, within: 0.05) -> return 3
+    !same(a: shown.color(), b: card) | !same(a: card.oklab().color(), b: card) -> return 4
+    let white: Colors.white().oklab()
+    !near(a: white.lightness, b: 1.0, within: 0.001) | !near(a: white.a, b: 0.0, within: 0.001) -> return 5
+
+    // Halfway from black to white in OKLab is lightness 0.5: 0.389 in sRGB.
+    let middle: Colors.black().mixed(with: Colors.white(), amount: 0.5)
+    !same(a: middle, b: Color(red: 0.3886, green: 0.3886, blue: 0.3886)) -> return 6
+    !same(a: card.mixed(with: Colors.white(), amount: 0.0), b: card) -> return 7
+    !same(a: card.mixed(with: Colors.white(), amount: 1.0), b: Colors.white()) -> return 8
+
+    // Too colorful for sRGB: clamped into it.
+    let vivid: OKLCH(lightness: 0.7, chroma: 0.4, hue: 145.0).color()
+    vivid.red < 0.0 | vivid.green > 1.0 | vivid.blue < 0.0 -> return 9
+
+    let laid: Colors.red().with(alpha: 0.5).over(under: Colors.blue())
+    !same(a: laid, b: Color(red: 0.5, green: 0.0, blue: 0.5)) -> return 10
+    !same(a: Colors.clear().over(under: Colors.clear()), b: Colors.clear()) -> return 11
+    return 42
+}

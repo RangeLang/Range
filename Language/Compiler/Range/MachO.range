@@ -1,0 +1,729 @@
+// The Mach-O writer: lays out the machine code C generated as a signed ARM64
+// executable, or as a relocatable object for the linker, and writes the
+// file. C generates the code (Compiler/Source/codegen.c) and hands it over
+// one piece at a time; everything from there to the file is here.
+//
+// Range has no hexadecimal literals yet, so numbers from the Mach-O format
+// are written in decimal with their usual hexadecimal beside them.
+
+// The machine C generated: code and read-only data, the adrp/ldr pairs that
+// load an import's GOT slot, and the imports with the libraries that
+// provide them.
+@extern
+machineSize { return Int }
+
+@extern
+machineByte { let at: Int;  return Int }
+
+@extern
+machineUseCount { return Int }
+
+// Where a use's adrp is in the code, and which import it loads.
+@extern
+machineUseAt { let index: Int;  return Int }
+
+@extern
+machineUseSymbol { let index: Int;  return Int }
+
+// An import's symbol, as in "_write".
+@extern
+machineSymbolCount { return Int }
+
+@extern
+machineSymbol { let index: Int;  return String }
+
+// 1 when another library than libSystem provides the import, and its path.
+@extern
+machineHasLibrary { let index: Int;  return Int }
+
+@extern
+machineLibrary { let index: Int;  return String }
+
+// An object's exports: each symbol, and its offset in the code.
+@extern
+machineExportCount { return Int }
+
+@extern
+machineExportSymbol { let index: Int;  return String }
+
+@extern
+machineExportOffset { let index: Int;  return Int }
+
+// The file to write.
+@extern
+machinePath { return String }
+
+// What writes the file, from libSystem.
+@extern
+access { let path: String;  let mode: Int<bits: 32>;  return Int<bits: 32> }
+
+@extern
+unlink { let path: String;  return Int<bits: 32> }
+
+@extern
+fopen { let path: String;  let mode: String;  return Address }
+
+@extern
+fputc { let byte: Int<bits: 32>;  let file: Address;  return Int<bits: 32> }
+
+@extern
+fclose { let file: Address;  return Int<bits: 32> }
+
+@extern
+chmod { let path: String;  let mode: Int<bits: 32>;  return Int<bits: 32> }
+
+// The machine, read from C.
+Machine {
+    let code: Array<Byte>
+    let useAt: Array<Int>
+    let useSymbol: Array<Int>
+    let symbols: Array<String>
+    // Per symbol: the library that provides it, or "" for libSystem.
+    let libraries: Array<String>
+
+    // The libraries beyond libSystem the imports name, in first-use order.
+    others {
+        state found: Array<String>()
+        for library in libraries {
+            library != "" & !found.contains(where: { known in known = library }) -> found.append(value: library)
+        }
+        return found
+    }
+
+    // A symbol's library ordinal: 1 for libSystem, else 2 and its library's
+    // position among the others.
+    ordinal {
+        let symbol: Int
+        let library: libraries.read(at: symbol)
+        library = "" -> return 1
+        let found: others()
+        state index: 0
+        index < found.count & found.read(at: index) != library { index: index + 1 }
+        return 2 + index
+    }
+}
+
+readMachine {
+    state code: Array<Byte>()
+    for at in 0..<machineSize() { code.append(value: Byte(machineByte(at: at))) }
+    state useAt: Array<Int>()
+    state useSymbol: Array<Int>()
+    for index in 0..<machineUseCount() {
+        useAt.append(value: machineUseAt(index: index))
+        useSymbol.append(value: machineUseSymbol(index: index))
+    }
+    state symbols: Array<String>()
+    state libraries: Array<String>()
+    for index in 0..<machineSymbolCount() {
+        symbols.append(value: machineSymbol(index: index))
+        let library: {
+            machineHasLibrary(index: index) = 0 -> ""
+            machineLibrary(index: index)
+        }
+        libraries.append(value: library)
+    }
+    return Machine(code: code, useAt: useAt, useSymbol: useSymbol, symbols: symbols, libraries: libraries)
+}
+
+// The file's bytes as they are laid out. Numbers are little-endian, except
+// in the code signature, which is big-endian. Every number put is whole and
+// not negative, below 2^64.
+Image {
+    state bytes: Array<Byte>()
+
+    size { return bytes.count }
+
+    put8 {
+        let value: Int
+        bytes.append(value: Byte(value % 256))
+    }
+
+    put16 {
+        let value: Int
+        put8(value: value)
+        put8(value: value / 256)
+    }
+
+    put32 {
+        let value: Int
+        put16(value: value % 65536)
+        put16(value: value / 65536)
+    }
+
+    put64 {
+        let value: Int
+        put32(value: value % 4294967296)
+        put32(value: value / 4294967296)
+    }
+
+    putBig32 {
+        let value: Int
+        put8(value: value / 16777216)
+        put8(value: value / 65536)
+        put8(value: value / 256)
+        put8(value: value)
+    }
+
+    putBig64 {
+        let value: Int
+        putBig32(value: value / 4294967296)
+        putBig32(value: value % 4294967296)
+    }
+
+    putBytes {
+        let more: Array<Byte>
+        for byte in more { bytes.append(value: byte) }
+    }
+
+    // A string and the zero byte that ends it.
+    putText {
+        let text: String
+        for at in 0..<text.count { bytes.append(value: text.byte(at: at)) }
+        put8(value: 0)
+    }
+
+    // A name in a field of `width` bytes, cut or filled with zeros to fit.
+    putName {
+        let name: String
+        let width: Int
+        for at in 0..<width {
+            let byte: {
+                at < name.count -> name.byte(at: at)
+                Byte(0)
+            }
+            bytes.append(value: byte)
+        }
+    }
+
+    // Zeros up to the size `to`.
+    fill {
+        let to: Int
+        bytes.count < to { put8(value: 0) }
+    }
+
+    // Zeros up to a multiple of `alignment`.
+    pad {
+        let alignment: Int
+        bytes.count % alignment != 0 { put8(value: 0) }
+    }
+
+    // A 32-bit number in place of the four bytes at `at`.
+    patch32 {
+        let at: Int
+        let value: Int
+        bytes.write(at: at, value: Byte(value % 256))
+        bytes.write(at: at + 1, value: Byte(value / 256 % 256))
+        bytes.write(at: at + 2, value: Byte(value / 65536 % 256))
+        bytes.write(at: at + 3, value: Byte(value / 16777216 % 256))
+    }
+
+    // LC_SEGMENT_64 (0x19), followed by its `sections`.
+    segment {
+        let name: String
+        let address: Int
+        let memorySize: Int
+        let file: Extent
+        let protection: Int
+        let flags: Int
+        let sections: Int
+        put32(value: 25)
+        put32(value: 72 + 80 * sections)
+        putName(name: name, width: 16)
+        put64(value: address)
+        put64(value: memorySize)
+        put64(value: file.offset)
+        put64(value: file.size)
+        put32(value: protection)
+        put32(value: protection)
+        put32(value: sections)
+        put32(value: flags)
+    }
+
+    section {
+        let name: String
+        let segmentName: String
+        let address: Int
+        let size: Int
+        let offset: Int
+        let alignment: Int
+        let flags: Int
+        putName(name: name, width: 16)
+        putName(name: segmentName, width: 16)
+        put64(value: address)
+        put64(value: size)
+        put32(value: offset)
+        put32(value: alignment)
+        put32(value: 0)
+        put32(value: 0)
+        put32(value: flags)
+        put32(value: 0)
+        put32(value: 0)
+        put32(value: 0)
+    }
+
+    // A load command that ends in a path: its words, then the path, filled
+    // to a multiple of 8 bytes.
+    pathCommand {
+        let command: Int
+        let words: Array<Int>
+        let path: String
+        let start: bytes.count
+        let size: roundUp(value: 8 + 4 * words.count + path.count + 1, to: 8)
+        put32(value: command)
+        put32(value: size)
+        for word in words { put32(value: word) }
+        putText(text: path)
+        fill(to: start + size)
+    }
+}
+
+// Where a segment lies in the file.
+Extent {
+    let offset: Int
+    let size: Int
+}
+
+roundUp {
+    let value: Int
+    let to: Int
+    return (value + to - 1) / to * to
+}
+
+// The executable's layout, all page-aligned (16 KB):
+//   __PAGEZERO | __TEXT: header, load commands, __text | __DATA_CONST: __got
+//   | __LINKEDIT: chained fixups, code signature
+// dyld binds each GOT slot to its symbol; code reaches a slot with adrp/ldr.
+// The signature is ad-hoc and linker-style: one CodeDirectory with a SHA-256
+// hash per 4 KB page, so no signing tool is involved.
+Layout {
+    let machine: Machine
+
+    page { return 16384 }
+    signaturePage { return 4096 }
+    base { return 4294967296 }
+    imports { return machine.symbols.count != 0 }
+
+    // The load commands; offsets that depend on the final layout are
+    // parameters, and none of them changes the commands' size.
+    commands {
+        let entry: Int
+        let codeOffset: Int
+        let textSegment: Int
+        let fixupsOffset: Int
+        let fixupsSize: Int
+        let signatureOffset: Int
+        let signatureSize: Int
+        state out: Image()
+        let dataSegment: {
+            imports() -> page()
+            0
+        }
+        out.segment(name: "__PAGEZERO", address: 0, memorySize: base(), file: Extent(offset: 0, size: 0), protection: 0, flags: 0, sections: 0)
+        out.segment(name: "__TEXT", address: base(), memorySize: textSegment, file: Extent(offset: 0, size: textSegment), protection: 5, flags: 0, sections: 1)
+        // Aligned to 2^4; 0x80000400 is pure instructions with some.
+        out.section(name: "__text", segmentName: "__TEXT", address: base() + codeOffset, size: machine.code.count, offset: codeOffset, alignment: 4, flags: 2147484672)
+        imports() -> {
+            // 0x10 is SG_READ_ONLY; 6 is S_NON_LAZY_SYMBOL_POINTERS.
+            out.segment(name: "__DATA_CONST", address: base() + textSegment, memorySize: page(), file: Extent(offset: textSegment, size: page()), protection: 3, flags: 16, sections: 1)
+            out.section(name: "__got", segmentName: "__DATA_CONST", address: base() + textSegment, size: 8 * machine.symbols.count, offset: textSegment, alignment: 3, flags: 6)
+        }
+        let linkeditSize: signatureOffset + signatureSize - fixupsOffset
+        let linkeditPages: {
+            linkeditSize = 0 -> roundUp(value: 1, to: page())
+            roundUp(value: linkeditSize, to: page())
+        }
+        out.segment(name: "__LINKEDIT", address: base() + textSegment + dataSegment, memorySize: linkeditPages, file: Extent(offset: fixupsOffset, size: linkeditSize), protection: 1, flags: 0, sections: 0)
+        // LC_DYLD_CHAINED_FIXUPS, 0x80000034.
+        out.put32(value: 2147483700)
+        out.put32(value: 16)
+        out.put32(value: fixupsOffset)
+        out.put32(value: fixupsSize)
+        // LC_LOAD_DYLINKER, 0xE.
+        state dylinker: Array<Int>()
+        dylinker.append(value: 12)
+        out.pathCommand(command: 14, words: dylinker, path: "/usr/lib/dyld")
+        // LC_LOAD_DYLIB, 0xC: the path at offset 24, timestamp 2, versions 1.0.
+        state dylib: Array<Int>()
+        dylib.append(value: 24)
+        dylib.append(value: 2)
+        dylib.append(value: 65536)
+        dylib.append(value: 65536)
+        out.pathCommand(command: 12, words: dylib, path: "/usr/lib/libSystem.B.dylib")
+        for library in machine.others() { out.pathCommand(command: 12, words: dylib, path: library) }
+        // LC_BUILD_VERSION, 0x32: macOS, 14.0 (0x000E0000), no tools.
+        out.put32(value: 50)
+        out.put32(value: 24)
+        out.put32(value: 1)
+        out.put32(value: 917504)
+        out.put32(value: 917504)
+        out.put32(value: 0)
+        // LC_MAIN, 0x80000028: the entry's file offset, no stack size.
+        out.put32(value: 2147483688)
+        out.put32(value: 24)
+        out.put64(value: codeOffset + entry)
+        out.put64(value: 0)
+        // LC_CODE_SIGNATURE, 0x1D.
+        out.put32(value: 29)
+        out.put32(value: 16)
+        out.put32(value: signatureOffset)
+        out.put32(value: signatureSize)
+        return out
+    }
+
+    // As many as commands writes.
+    commandCount {
+        let data: {
+            imports() -> 1
+            0
+        }
+        return 9 + data + machine.others().count
+    }
+
+    // Chained fixups: every import is a bind in the GOT, chained 8 bytes
+    // apart, in __DATA_CONST at textSegment.
+    fixups {
+        let textSegment: Int
+        let count: machine.symbols.count
+        let segments: {
+            imports() -> 4
+            3
+        }
+        state names: Image()
+        names.put8(value: 0)
+        state nameOffsets: Array<Int>()
+        for symbol in machine.symbols {
+            nameOffsets.append(value: names.size())
+            names.putText(text: symbol)
+        }
+        let startsOffset: 32
+        let startsSize: 4 + 4 * segments
+        let segmentStartsSize: {
+            imports() -> 24
+            0
+        }
+        let importsOffset: startsOffset + startsSize + segmentStartsSize
+        let symbolsOffset: importsOffset + 4 * count
+        state out: Image()
+        // Version 0, the three offsets, the import count, the import format
+        // DYLD_CHAINED_IMPORT (1), uncompressed symbols.
+        out.put32(value: 0)
+        out.put32(value: startsOffset)
+        out.put32(value: importsOffset)
+        out.put32(value: symbolsOffset)
+        out.put32(value: count)
+        out.put32(value: 1)
+        out.put32(value: 0)
+        out.put32(value: 0)
+        // Each segment's starts; only __DATA_CONST, segment 2, has any.
+        out.put32(value: segments)
+        for index in 0..<segments {
+            let offset: {
+                imports() & index = 2 -> startsSize
+                0
+            }
+            out.put32(value: offset)
+        }
+        imports() -> {
+            // 16 KB pages, DYLD_CHAINED_PTR_64_OFFSET (6), the segment's
+            // offset from the image's start, one page whose chain starts at 0.
+            out.put32(value: 24)
+            out.put16(value: page())
+            out.put16(value: 6)
+            out.put64(value: textSegment)
+            out.put32(value: 0)
+            out.put16(value: 1)
+            out.put16(value: 0)
+        }
+        // Each import: its library ordinal, then its name's offset from bit 9.
+        for index in 0..<count { out.put32(value: machine.ordinal(symbol: index) + nameOffsets.read(at: index) * 512) }
+        out.putBytes(more: names.bytes)
+        out.pad(alignment: 8)
+        return out
+    }
+}
+
+// The bytes of a path after its last slash, the program's name: the
+// signature's identifier.
+identifierOf {
+    let path: String
+    state start: 0
+    for at in 0..<path.count { path.byte(at: at) = "/" -> start: at + 1 }
+    state name: Array<Byte>()
+    for at in start..<path.count { name.append(value: path.byte(at: at)) }
+    return name
+}
+
+// Writes the image to path: a new file, not the old one rewritten, since the
+// kernel keeps an executed file's signature and kills a program whose pages
+// no longer match it. Gives 0, or 1 when the old file cannot be removed, or
+// 2 when the new one cannot be written; C says why.
+writeFile {
+    let image: Image
+    let path: String
+    let executable: Bool
+    executable & access(path: path, mode: 0) = 0 & unlink(path: path) != 0 -> return 1
+    let file: fopen(path: path, mode: "wb")
+    file.value = 0 -> return 2
+    state failed: false
+    for byte in image.bytes { fputc(byte: Int<bits: 32>(Int(byte)), file: file) < 0 -> failed: true }
+    fclose(file: file) != 0 -> return 2
+    failed -> return 2
+    executable & chmod(path: path, mode: 493) != 0 -> return 2
+    return 0
+}
+
+// Lays out, binds, signs and writes the executable machinePath() names.
+// `entry` is the entry function's offset in the code.
+writeExecutable {
+    let entry: Int
+    let machine: readMachine()
+    let path: machinePath()
+    let layout: Layout(machine: machine)
+    let count: machine.symbols.count
+    // A first pass sizes the load commands; the code starts after them.
+    let probe: layout.commands(entry: 0, codeOffset: 0, textSegment: 0, fixupsOffset: 0, fixupsSize: 0, signatureOffset: 0, signatureSize: 0)
+    let codeOffset: roundUp(value: 32 + probe.size(), to: 16)
+    let textSegment: roundUp(value: codeOffset + machine.code.count, to: layout.page())
+    let dataSegment: {
+        layout.imports() -> layout.page()
+        0
+    }
+    let fixupsOffset: textSegment + dataSegment
+    let fixups: layout.fixups(textSegment: textSegment)
+    let signatureOffset: roundUp(value: fixupsOffset + fixups.size(), to: 16)
+    let identifier: identifierOf(path: path)
+    let slots: (signatureOffset + layout.signaturePage() - 1) / layout.signaturePage()
+    let directorySize: 88 + identifier.count + 1 + 32 * slots
+    let signatureSize: roundUp(value: 20 + directorySize, to: 16)
+    let commands: layout.commands(entry: entry, codeOffset: codeOffset, textSegment: textSegment, fixupsOffset: fixupsOffset, fixupsSize: fixups.size(), signatureOffset: signatureOffset, signatureSize: signatureSize)
+
+    state image: Image()
+    // MH_MAGIC_64 (0xFEEDFACF), ARM64 (0x0100000C), MH_EXECUTE (2).
+    image.put32(value: 4277009103)
+    image.put32(value: 16777228)
+    image.put32(value: 0)
+    image.put32(value: 2)
+    image.put32(value: layout.commandCount())
+    image.put32(value: commands.size())
+    // MH_NOUNDEFS | MH_DYLDLINK | MH_TWOLEVEL | MH_PIE (0x200085).
+    image.put32(value: 2097285)
+    image.put32(value: 0)
+    image.putBytes(more: commands.bytes)
+    image.fill(to: codeOffset)
+    image.putBytes(more: machine.code)
+    // Bind each adrp/ldr pair to its GOT slot now that addresses are final:
+    // adrp x16 (0x90000010) by pages, ldr x16 (0xF9400210) by the slot's
+    // offset in its page, in 8-byte steps.
+    for index in 0..<machine.useAt.count {
+        let at: codeOffset + machine.useAt.read(at: index)
+        let pc: layout.base() + at
+        let slot: layout.base() + textSegment + 8 * machine.useSymbol.read(at: index)
+        let pages: slot / 4096 - pc / 4096
+        image.patch32(at: at, value: 2415919120 + pages % 4 * 536870912 + pages / 4 % 524288 * 32)
+        image.patch32(at: at + 4, value: 4181721616 + slot % 4096 / 8 * 1024)
+    }
+    image.fill(to: textSegment)
+    layout.imports() -> {
+        // Each slot: a bind to import `index`, the next slot 8 bytes on
+        // (2 strides of 4) unless it is the last, bit 63 marking a bind.
+        for index in 0..<count {
+            let next: {
+                index + 1 < count -> 2
+                0
+            }
+            image.put32(value: index)
+            image.put32(value: next * 524288 + 2147483648)
+        }
+        image.fill(to: textSegment + layout.page())
+    }
+    image.putBytes(more: fixups.bytes)
+    image.fill(to: signatureOffset)
+    // The code signature: a SuperBlob (0xFADE0CC0) holding one CodeDirectory
+    // (0xFADE0C02), version 0x20400, flags adhoc and linker-signed (0x20002).
+    let signatureStart: image.size()
+    image.putBig32(value: 4208856256)
+    image.putBig32(value: 20 + directorySize)
+    image.putBig32(value: 1)
+    image.putBig32(value: 0)
+    image.putBig32(value: 20)
+    image.putBig32(value: 4208856066)
+    image.putBig32(value: directorySize)
+    image.putBig32(value: 132096)
+    image.putBig32(value: 131074)
+    // The hashes' offset, the identifier's, no special slots, the code
+    // slots, and how far the code runs.
+    image.putBig32(value: 88 + identifier.count + 1)
+    image.putBig32(value: 88)
+    image.putBig32(value: 0)
+    image.putBig32(value: slots)
+    image.putBig32(value: signatureOffset)
+    // 32-byte SHA-256 hashes, of 4 KB (2^12) pages.
+    image.put8(value: 32)
+    image.put8(value: 2)
+    image.put8(value: 0)
+    image.put8(value: 12)
+    image.putBig32(value: 0)
+    image.putBig32(value: 0)
+    image.putBig32(value: 0)
+    image.putBig32(value: 0)
+    // The executable segment, __TEXT, from 0, and that this is the main
+    // binary.
+    image.putBig64(value: 0)
+    image.putBig64(value: 0)
+    image.putBig64(value: textSegment)
+    image.putBig64(value: 1)
+    image.putBytes(more: identifier)
+    image.put8(value: 0)
+    for slot in 0..<slots {
+        let start: slot * layout.signaturePage()
+        let rest: signatureOffset - start
+        let size: { rest < layout.signaturePage() -> rest;  layout.signaturePage() }
+        image.putBytes(more: sha256(bytes: image.bytes, start: start, size: size))
+    }
+    image.fill(to: signatureStart + signatureSize)
+    return writeFile(image: image, path: path, executable: true)
+}
+
+// Writes a relocatable object to machinePath(). One section, __TEXT,__text,
+// holds the code and its read-only data as one piece: what it reaches inside
+// itself is pc-relative and needs no fixing. Each import is two relocations
+// on its adrp/ldr pair, for the slot the linker makes; each export and import
+// is a symbol. The linker lays out, binds and signs the program.
+writeObject {
+    let machine: readMachine()
+    let path: machinePath()
+    state exports: Array<String>()
+    state offsets: Array<Int>()
+    for index in 0..<machineExportCount() {
+        exports.append(value: machineExportSymbol(index: index))
+        offsets.append(value: machineExportOffset(index: index))
+    }
+    // The header; LC_SEGMENT_64 with one section; LC_BUILD_VERSION;
+    // LC_SYMTAB; LC_DYSYMTAB.
+    let commandsSize: 72 + 80 + 24 + 24 + 80
+    let textOffset: roundUp(value: 32 + commandsSize, to: 16)
+    let codeSize: machine.code.count
+    let relocationOffset: roundUp(value: textOffset + codeSize, to: 8)
+    let relocationCount: 2 * machine.useAt.count
+    let symbolOffset: relocationOffset + 8 * relocationCount
+    let symbolCount: exports.count + machine.symbols.count
+    let stringOffset: symbolOffset + 16 * symbolCount
+    state strings: Image()
+    strings.put8(value: 0)
+    state names: Array<Int>()
+    for name in exports {
+        names.append(value: strings.size())
+        strings.putText(text: name)
+    }
+    for name in machine.symbols {
+        names.append(value: strings.size())
+        strings.putText(text: name)
+    }
+    strings.pad(alignment: 8)
+
+    state image: Image()
+    // MH_MAGIC_64, ARM64, MH_OBJECT (1), 4 commands, no flags.
+    image.put32(value: 4277009103)
+    image.put32(value: 16777228)
+    image.put32(value: 0)
+    image.put32(value: 1)
+    image.put32(value: 4)
+    image.put32(value: commandsSize)
+    image.put32(value: 0)
+    image.put32(value: 0)
+    // The one segment, unnamed, read, write and execute.
+    image.put32(value: 25)
+    image.put32(value: 152)
+    image.putName(name: "", width: 16)
+    image.put64(value: 0)
+    image.put64(value: codeSize)
+    image.put64(value: textOffset)
+    image.put64(value: codeSize)
+    image.put32(value: 7)
+    image.put32(value: 7)
+    image.put32(value: 1)
+    image.put32(value: 0)
+    // __TEXT,__text, aligned to 16, its relocations.
+    image.putName(name: "__text", width: 16)
+    image.putName(name: "__TEXT", width: 16)
+    image.put64(value: 0)
+    image.put64(value: codeSize)
+    image.put32(value: textOffset)
+    image.put32(value: 4)
+    let relocations: {
+        relocationCount != 0 -> relocationOffset
+        0
+    }
+    image.put32(value: relocations)
+    image.put32(value: relocationCount)
+    image.put32(value: 2147484672)
+    image.put32(value: 0)
+    image.put32(value: 0)
+    image.put32(value: 0)
+    // LC_BUILD_VERSION: macOS 14.
+    image.put32(value: 50)
+    image.put32(value: 24)
+    image.put32(value: 1)
+    image.put32(value: 917504)
+    image.put32(value: 917504)
+    image.put32(value: 0)
+    // LC_SYMTAB (0x2).
+    image.put32(value: 2)
+    image.put32(value: 24)
+    image.put32(value: symbolOffset)
+    image.put32(value: symbolCount)
+    image.put32(value: stringOffset)
+    image.put32(value: strings.size())
+    // LC_DYSYMTAB (0xB): no local symbols, the exports defined, then the
+    // imports undefined.
+    image.put32(value: 11)
+    image.put32(value: 80)
+    image.put32(value: 0)
+    image.put32(value: 0)
+    image.put32(value: 0)
+    image.put32(value: exports.count)
+    image.put32(value: exports.count)
+    image.put32(value: machine.symbols.count)
+    for field in 0..<12 { image.put32(value: 0) }
+    image.fill(to: textOffset)
+    image.putBytes(more: machine.code)
+    image.fill(to: relocationOffset)
+    // Highest address first, as linkers write them: the ldr,
+    // ARM64_RELOC_GOT_LOAD_PAGEOFF12 (6), then its adrp,
+    // ARM64_RELOC_GOT_LOAD_PAGE21 (5), pc-relative; both 4 bytes long and
+    // external.
+    state index: machine.useAt.count
+    index > 0 {
+        index: index - 1
+        let at: machine.useAt.read(at: index)
+        let symbol: exports.count + machine.useSymbol.read(at: index)
+        image.put32(value: at + 4)
+        image.put32(value: symbol + 2 * 33554432 + 134217728 + 6 * 268435456)
+        image.put32(value: at)
+        image.put32(value: symbol + 16777216 + 2 * 33554432 + 134217728 + 5 * 268435456)
+    }
+    // Each symbol: its name, defined in section 1 and external (0x0F), or
+    // undefined and external (0x01).
+    for symbol in 0..<symbolCount {
+        let defined: exports.count > symbol
+        image.put32(value: names.read(at: symbol))
+        let kind: {
+            defined -> 15
+            1
+        }
+        let section: {
+            defined -> 1
+            0
+        }
+        let value: {
+            defined -> offsets.read(at: symbol)
+            0
+        }
+        image.put8(value: kind)
+        image.put8(value: section)
+        image.put16(value: 0)
+        image.put64(value: value)
+    }
+    image.putBytes(more: strings.bytes)
+    return writeFile(image: image, path: path, executable: false)
+}

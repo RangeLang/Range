@@ -193,7 +193,8 @@ compileArguments {
 }
 
 // For Command Range: compiles `source`, a file or a folder, with the
-// language's own sources into the program `output`. Errors and warnings in
+// language's own sources and RangeView, Range's UI framework beside the
+// language's folder, into the program `output`. Errors and warnings in
 // the program go to standard error; the compiler's notes on its own C are
 // left out. The status is the compiler's: 0 when the program was written.
 compile {
@@ -205,10 +206,13 @@ compile {
     words.append(value: "--quiet")
     words.append(value: "-o")
     words.append(value: output)
+    words.append(value: "\(language)/Core")
     words.append(value: "\(language)/Functions")
+    words.append(value: "\(language)/Gpu")
     words.append(value: "\(language)/Grammar")
     words.append(value: "\(language)/Macros")
     words.append(value: "\(language)/Types")
+    words.append(value: "\(language)/../RangeView")
     words.append(value: source)
     return compileArguments(words: words)
 }

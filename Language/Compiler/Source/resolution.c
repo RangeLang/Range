@@ -175,7 +175,7 @@ void validateGraphShape(Resolver *vm, RangeNode *node, const char *source)
         type = node->graphType->name;
         /* These are physical storage adapters, not a list of permitted fields. */
         static const char *const storage[] = {"name","target","members","graph","macros","generics","value",
-            "receiver","parameters","output","body","cases","functions","type"};
+            "receiver","parameters","output","body","cases","functions","type","environment","provided"};
         for (size_t i = 0; i < sizeof(storage)/sizeof(*storage); ++i) {
             RangeGraphValue value = rangeGraphStoredField(vm->arena,node,storage[i]);
             if (graphValueCount(value) && !rangeGraphField(node->graphType,storage[i]))
@@ -269,6 +269,16 @@ int builtinFunction(const RangeNode *node, const char *name)
 int roleMacro(RangeNode *node)
 {
     return macroBuiltin(node,"iteration") || macroBuiltin(node,"insertion");
+}
+
+/* The GPU's macros mark functions, parameters and members for the C pass
+ * that writes GPU code in the Metal Shading Language (gpu.c); applying one
+ * has no compile-time effect beyond computing its arguments. */
+int gpuMacro(RangeNode *node)
+{
+    static const char *const names[] = {"gpu","vertex","fragment","vertexIndex","instanceIndex","buffer","position","flat","metal",NULL};
+    for (size_t i = 0; names[i]; ++i) if (macroBuiltin(node,names[i])) return 1;
+    return 0;
 }
 
 static void registerLiteralRules(Resolver *vm)
@@ -1254,6 +1264,15 @@ void diagnoseSourceNode(SourceReport *report, SourceScope *scope, RangeNode *nod
         if (node->kind == RangeNodeFunction)
             (void)sourceReference(report,scope,node,node->typeName,2);
         if (node->kind == RangeNodeFunction || node->kind == RangeNodeMacro) diagnoseType(report,&declaration,node->b);
+        // An @environment thing always exists, made with its defaults.
+        for (size_t i = 0; node->kind == RangeNodeConstruct && (node->flags & RangeFlagEnvironment) && i < node->itemCount; ++i) {
+            RangeNode *member = node->items[i];
+            if ((member->kind == RangeNodeLet || member->kind == RangeNodeState || member->kind == RangeNodeBinding)
+                && !member->a && !member->itemCount && !(member->flags & (RangeFlagApplication | RangeFlagOptional))) {
+                sourceDiagnostic(report,member,0,"type","every member of the @environment thing '%s' needs a default",node->name);
+                break;
+            }
+        }
         if (node->kind == RangeNodeConstruct && scalarDeclaration(node))
             sourceDiagnostic(report,node,1,"C-implementation","%s made from a value of another number type converts it in C, "
                              "trapping when the value does not fit or has no exact %s",node->name,node->name);
@@ -1280,6 +1299,13 @@ void diagnoseSourceNode(SourceReport *report, SourceScope *scope, RangeNode *nod
         else if (macroBuiltin(node,"default"))
             sourceDiagnostic(report,node,1,"C-implementation","C reads a literal as the construct applying @default when nothing gives it a type, "
                              "and as the expected type when that type applies a literal macro whose rule matches it");
+        else if (gpuMacro(node))
+            sourceDiagnostic(report,node,1,"C-implementation","@%s is read by C's pass that checks GPU code and writes it in the "
+                             "Metal Shading Language",node->name);
+        else if (macroBuiltin(node,"specializes"))
+            sourceDiagnostic(report,node,1,"C-implementation","C copies a construct that a macro applying @specializes shapes, once for "
+                             "each set of integers written for its value generics, before anything resolves; each copy runs its macros "
+                             "as its own declaration");
         else if (macroBuiltin(node,"interval"))
             sourceDiagnostic(report,node,1,"C-implementation","'a..<b' resolves to the construct applying @interval, constructed with lower: a, upper: b, in C");
         else if (node->kind == RangeNodeMacro && node->c && !macroBuiltin(node,"literal"))
@@ -1302,10 +1328,14 @@ void diagnoseSourceNode(SourceReport *report, SourceScope *scope, RangeNode *nod
     case RangeNodeLet: case RangeNodeState: case RangeNodeDerived: case RangeNodeBinding: {
         // `let xs: filled<size: 3>(value: 1)` calls a generic function; `let
         // xs: Array<Int>` names a type.
-        (void)sourceReference(report,scope,node,node->typeName,
+        RangeNode *typed = sourceReference(report,scope,node,node->typeName,
             node->flags & RangeFlagMacroType ? 1
+            : node->environment ? 2
             : (node->flags & RangeFlagApplication) && !(node->flags & RangeFlagOptional) ? 0
             : node->generics || (node->flags & RangeFlagOptional) ? 2 : 0);
+        // `@environment spacing: Spacing` reads a construct marked @environment.
+        if (node->environment && typed && !(typed->kind == RangeNodeConstruct && (typed->flags & RangeFlagEnvironment)))
+            sourceDiagnostic(report,node,0,"type","'%s' is not an @environment thing; mark it @environment",node->typeName);
         // A type path is a requirement, recorded beside the declaration; it is not read as a value.
         if (requiredPath(report,scope,node)) {
             node->found |= RangeFlagRequired;
@@ -1555,6 +1585,12 @@ void diagnoseBuiltinFunctions(SourceReport *report, RangeNode *owner)
         else if (builtinFunction(item,"argumentCount") || builtinFunction(item,"argument"))
             sourceDiagnostic(report,item,1,"C-implementation","builtin function '%s' reads what the program was started with "
                              "from libSystem in C; it has no value at macro time",item->name);
+        else if (builtinFunction(item,"metalSource"))
+            sourceDiagnostic(report,item,1,"C-implementation","builtin function 'metalSource' is the Metal Shading Language text C writes "
+                             "for the program's GPU code, held in the executable");
+        else if (appliesBuiltin(item,"metal"))
+            sourceDiagnostic(report,item,1,"C-implementation","builtin function '%s' is Metal's own: it has a value only in GPU code, "
+                             "and C refuses a call of it elsewhere",item->name);
         else if (same(item->name,"="))
             sourceDiagnostic(report,item,1,"C-implementation","builtin function '=' is C's structural comparison: every stored member, or the tag then the payload; it is emitted only for the types a program compares");
         else if (bytes && same(item->name,"byte"))

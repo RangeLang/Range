@@ -5,4 +5,6 @@
 #include "../../Language/Compiler/Source/typing.c"
 #include "../../Language/Compiler/Source/evaluator.c"
 #include "../../Language/Compiler/Source/codegen.c"
+#include "../../Language/Compiler/Source/tokens.c"
+#include "../../Language/Compiler/Source/gpu.c"
 #include "../../Language/Compiler/Source/compiler.c"

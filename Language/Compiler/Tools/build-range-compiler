@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Builds the Range compiler: its driver and lexer in Range
+# Builds the Range compiler: its driver, lexer and Mach-O writer in Range
 # (Language/Compiler/Range, entered from Language/Compiler/Main), and the
 # rest in C (Language/Compiler/Source). A seed compiler, the C with the C
-# scanner the Range lexer replaced (RANGE_SEED), compiles the Range half
-# into an object; the C, with no scanner, is linked with it.
+# scanner and Mach-O writer the Range half replaced (RANGE_SEED), compiles
+# the Range half into an object; the C, without them, is linked with it.
 #
 # --language <folder> fixes another folder as the language's sources, the
 # folder C reads as the language's own; the Range half is compiled with

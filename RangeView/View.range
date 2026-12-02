@@ -1,0 +1,61 @@
+// RangeView is a world engine. A view is the ability of a thing to exist
+// inside a space; a scene is that space, unbounded, and holds the state and
+// answers input; renderers read the same scene and show it: Renderer2D
+// through Metal in a window now, a 3D renderer later. A Lens looks into the
+// space; the window is the lens of a scene that has none.
+//
+// A view is a construct that applies @view: what it holds, `let` and
+// `state`, and one `derived body`, the view it is made of. @view brings
+// where it sits in space and how much larger it is drawn, `position` and
+// `magnification`. Two views
+// are primitive, the ones layout knows (Shapes.range): Stack, which lays out
+// its children, and Rectangle, a filled rounded rectangle. Layout reads any
+// other view through its body, and that body's body, down to those two.
+//
+//     @view
+//     Card {
+//         let weight: Float<bits: 32>
+//         derived body: Rectangle(width: .fill(weight: weight), color: Colors.white(), corners: rounded(radius: 14.0))
+//     }
+
+// How much larger a view is drawn than laid out, along each axis: 1 is as
+// laid out. Its stack gives it a place, and it grows or shrinks about that
+// place's center, its children with it.
+Magnification {
+    let x: Float<bits: 32>(1.0)
+    let y: Float<bits: 32>(1.0)
+    let z: Float<bits: 32>(1.0)
+}
+
+// The same magnification along every axis.
+uniform {
+    let by: Float<bits: 32>
+    return Magnification(x: by, y: by, z: by)
+}
+
+// A view declares one derived body. @view gives every view `position`, a
+// Position<points: 3> moved from where its stack places it, x and y in
+// points across and down and z as depth toward the viewer, at zero unless
+// given; `magnification`, 1 unless given; and `content()`, its body as a @view,
+// which is how layout reads a view whatever its type. For now z orders
+// drawing and clicks: a higher z draws on top and is hit first. Each passes
+// down the tree: a view's position, z and magnification carry its
+// children.
+macro view(): Construct {
+    // That it is derived is not checked: a macro cannot yet test which kind
+    // of member it reads.
+    state named: 0
+    for member in #target.members { member.name = "body" -> named: named + 1 }
+    named != 1 -> diagnostic(message: "\(#target.name) is a @view, so it declares one derived body: the view it is made of")
+    #graph {
+        extension #target.name {
+            let position: Position<points: 3>(x: 0.0, y: 0.0, z: 0.0)
+            let magnification: Magnification()
+            content {
+                state made: Array<@view>()
+                made.append(value: body)
+                return made.read(at: 0)
+            }
+        }
+    }
+}

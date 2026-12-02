@@ -47,7 +47,14 @@ RangeNode *runMacroApplication(Resolver *vm, RangeNode *attribute)
     if (macroBuiltin(app->declaration,"many") || macroBuiltin(app->declaration,"optional")
         || macroBuiltin(app->declaration,"interval") || macroBuiltin(app->declaration,"main")
         || macroBuiltin(app->declaration,"default")
+        || macroBuiltin(app->declaration,"specializes")
         || roleMacro(app->declaration)) return emitted;
+    // The GPU's macros are read by the pass that writes GPU code; applying
+    // one computes its arguments, such as @buffer's index.
+    if (gpuMacro(app->declaration)) {
+        (void)evalApplication(vm,app,0);
+        return emitted;
+    }
     // @narrows fills a generic at each call, which typing does; applying it
     // computes its argument and checks where it is written.
     if (macroBuiltin(app->declaration,"narrows")) {
@@ -231,6 +238,7 @@ static void applyMacros(Resolver *vm, SourceReport *report)
             if (vm->units[u]->items[i]->kind == RangeNodeExtension)
                 guarded(vm,report,"resolution",mergeExtension,vm->units[u]->items[i]);
     if (applyRounds(vm,report,1)) (void)applyRounds(vm,report,0);
+    settleShapes(vm->units,vm->count);
 }
 
 /* Apply every macro. The type checker exists from the start, so macro time

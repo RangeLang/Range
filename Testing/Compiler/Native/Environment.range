@@ -1,0 +1,64 @@
+// The environment: a construct marked @environment always exists, made with
+// its defaults. A member whose type is one provides it to what lies below;
+// `@environment spacing: Spacing` reads it, holding Spacing() until layout
+// replaces it with the nearest provider's, and a value given at
+// construction is kept. Macros read both as `environment` and `provided`.
+
+@environment
+Spacing { let gap: Int(8) }
+
+@environment
+Camera { state x: Int(0) }
+
+Viewer {
+    let spacing: Spacing(gap: 12)
+}
+
+Scene {
+    state camera: Camera(x: 3)
+    let title: 1
+}
+
+Card {
+    @environment spacing: Spacing
+    @environment camera: Camera
+    let id: Int
+    derived gap: spacing.gap
+}
+
+macro asking(): Construct {
+    state asked: ""
+    for member in #target.members {
+        member.environment = .present(let name) -> asked: asked + name + " "
+    }
+    asked != "spacing camera " -> diagnostic(message: "asking: read '\(asked)'")
+}
+
+macro providing(): Construct {
+    state given: ""
+    for member in #target.members {
+        member.provided = .present(let name) -> given: given + name + " "
+    }
+    given != "camera spacing " -> diagnostic(message: "providing: read '\(given)'")
+}
+
+@asking
+Probe { @environment spacing: Spacing;  @environment camera: Camera;  let other: Int }
+
+@providing
+Stage {
+    state camera: Camera(x: 1)
+    let title: 2
+    let spacing: Spacing
+}
+
+@main {
+    let card: Card(id: 1)
+    card.spacing.gap != 8 | card.gap != 8 | card.camera.x != 0 -> return 1
+    let spaced: Card(spacing: Spacing(gap: 12), id: 2)
+    spaced.spacing.gap != 12 | spaced.gap != 12 -> return 2
+    let filmed: Card(camera: Scene().camera, id: 3)
+    filmed.camera.x != 3 -> return 3
+    Viewer().spacing.gap != 12 -> return 4
+    return 42
+}

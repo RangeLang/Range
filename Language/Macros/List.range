@@ -1,0 +1,139 @@
+// Gives its target one member per count a value generic holds, each named
+// by the next of `names`, written bare, and holding the type `of`:
+//
+//     @list(count: "dimensions", of: Float<bits: 32>, names: x, y, z, w)
+//     Vector<let dimensions: 2> {}
+//
+//     @list(count: "dimensions", of: Length, names: width, height, depth)
+//     Size<let dimensions: 2> {}
+//
+// Vector<dimensions: 3> then holds x, y and z, and Size holds width and
+// height. Every list also gets its math, member by member: `+`, `-`, and
+// `scaled(by:)` by one value of its members' type. The names are as many
+// members as a list can hold, so Size<dimensions: 4> is an error; a list
+// that needs more is one more line, with names of its own. @list applies
+// @specializes, so it runs once for each set of values the program writes
+// for the target's value generics.
+@specializes
+macro list(count: String, of: @nominal, names: Names): Construct {
+  let size: #target.generics.first(where: { generic in generic.name = count })
+  size = .absent -> diagnostic(message: "list: the target has no value generic of that name")
+  size.value < 1 -> diagnostic(message: "list: a list holds at least one member")
+  let most: listNameCount(names: names)
+  most < size.value -> diagnostic(message: "list: \(#target.name) has more members than names: this list holds at most \(most); a longer one is a @list of its own with more names")
+  state sums: ""
+  state differences: ""
+  state products: ""
+  for index in 0..<size.value {
+    let name: listName(names: names, index: index)
+    #graph { let #name: #of }
+    let comma: { index = 0 -> "";  ", " }
+    sums: sums + comma + name + ": " + name + " + other." + name
+    differences: differences + comma + name + ": " + name + " - other." + name
+    products: products + comma + name + ": " + name + " * by"
+  }
+  let type: "\(#target.name)"
+  let held: "\(of)"
+  state math: "+ { let other: " + type + ";  return " + type + "(" + sums + ") }\n"
+  math: math + "- { let other: " + type + ";  return " + type + "(" + differences + ") }\n"
+  math: math + "@gpu\nscaled { let by: " + held + ";  return " + type + "(" + products + ") }"
+  #graph { extension #target.name { #math } }
+}
+
+// How many names `names` holds, apart by spaces.
+listNameCount {
+    let names: String
+    state count: 0
+    state inWord: false
+    state at: 0
+    at < names.count {
+        let space: names.byte(at: at) = 32
+        space -> inWord: false
+        space = false & inWord = false -> {
+            count: count + 1
+            inWord: true
+        }
+        at: at + 1
+    }
+    return count
+}
+
+// The name at `index` in `names`. Text has no slices yet, so a name is
+// spelled a letter at a time.
+listName {
+    let names: String
+    let index: Int
+    state word: ""
+    state count: 0
+    state at: 0
+    at < names.count {
+        let byte: names.byte(at: at)
+        byte = 32 -> {
+            word != "" & count = index -> return word
+            word != "" -> count: count + 1
+            word: ""
+        }
+        byte != 32 -> word: word + listLetter(byte: byte)
+        at: at + 1
+    }
+    return word
+}
+
+// A name's letter, from its byte.
+listLetter {
+    let byte: Byte
+    byte = 65 -> return "A"
+    byte = 66 -> return "B"
+    byte = 67 -> return "C"
+    byte = 68 -> return "D"
+    byte = 69 -> return "E"
+    byte = 70 -> return "F"
+    byte = 71 -> return "G"
+    byte = 72 -> return "H"
+    byte = 73 -> return "I"
+    byte = 74 -> return "J"
+    byte = 75 -> return "K"
+    byte = 76 -> return "L"
+    byte = 77 -> return "M"
+    byte = 78 -> return "N"
+    byte = 79 -> return "O"
+    byte = 80 -> return "P"
+    byte = 81 -> return "Q"
+    byte = 82 -> return "R"
+    byte = 83 -> return "S"
+    byte = 84 -> return "T"
+    byte = 85 -> return "U"
+    byte = 86 -> return "V"
+    byte = 87 -> return "W"
+    byte = 88 -> return "X"
+    byte = 89 -> return "Y"
+    byte = 90 -> return "Z"
+    byte = 97 -> return "a"
+    byte = 98 -> return "b"
+    byte = 99 -> return "c"
+    byte = 100 -> return "d"
+    byte = 101 -> return "e"
+    byte = 102 -> return "f"
+    byte = 103 -> return "g"
+    byte = 104 -> return "h"
+    byte = 105 -> return "i"
+    byte = 106 -> return "j"
+    byte = 107 -> return "k"
+    byte = 108 -> return "l"
+    byte = 109 -> return "m"
+    byte = 110 -> return "n"
+    byte = 111 -> return "o"
+    byte = 112 -> return "p"
+    byte = 113 -> return "q"
+    byte = 114 -> return "r"
+    byte = 115 -> return "s"
+    byte = 116 -> return "t"
+    byte = 117 -> return "u"
+    byte = 118 -> return "v"
+    byte = 119 -> return "w"
+    byte = 120 -> return "x"
+    byte = 121 -> return "y"
+    byte = 122 -> return "z"
+    diagnostic(message: "list: a name holds letters only")
+    return ""
+}

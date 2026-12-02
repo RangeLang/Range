@@ -4,3 +4,11 @@ macro generic(): Construct {
   let name: #target.members.first(where: { member in member.name = "name" })
   name = .absent -> diagnostic(message: "Generic kind must declare name")
 }
+
+// A macro that applies @specializes runs once for each set of values the
+// program writes for its target's value generics, so what it emits can
+// depend on them: @list gives Vector<dimensions: 3> three members and
+// Vector<dimensions: 2> two. C copies the target for each set before
+// anything resolves; only integers written as generic arguments count.
+@builtin
+macro specializes(): Macro

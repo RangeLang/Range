@@ -1,0 +1,43 @@
+// A construct of a few scalar members held in registers: its members read,
+// written, copied out where an address is needed, and read back after a
+// method changes it.
+Point {
+    state x: Int
+    state y: Int
+    plus { let other: Point;  return Point(x: x + other.x, y: y + other.y) }
+    shift { let by: Int;  x: x + by;  y: y - by }
+    sum { return x + y }
+}
+bump { let p: Point;  return p.x * 10 + p.y }
+grow {
+    let cell: Point
+    return cell.sum()
+}
+@main {
+    state p: Point(x: 1, y: 2)
+    p.shift(by: 3)
+    p.sum() != 3 -> return 1
+    p.x: 7
+    p.x != 7 | p.y != -1 -> return 2
+    bump(p: p) != 69 -> return 3
+    let q: p.plus(other: Point(x: 1, y: 1))
+    q.x != 8 | q.y != 0 -> return 4
+    p = q -> return 5
+    p: q
+    p = q -> { }
+    p != q -> return 6
+    state xs: Array<Point>()
+    xs.append(value: p)
+    xs.append(value: Point(x: 2, y: 2))
+    state total: 0
+    for e in xs { total: total + e.sum();  p: e }
+    total != 12 -> return 7
+    p.x != 2 -> return 8
+    grow(cell: p) != 4 -> return 9
+    p.shift(by: 1)
+    p.sum() != 4 | p.x != 3 -> return 10
+    // x * 1 and x + 0 are x, whether x is a member or a local in a register.
+    state m: argumentCount() + 4
+    m * 1 != 5 | m + 0 != 5 | p.x * 1 != 3 | p.y - 0 != 1 -> return 11
+    return 42
+}

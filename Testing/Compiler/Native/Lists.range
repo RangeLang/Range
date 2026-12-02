@@ -1,0 +1,54 @@
+// Constructs whose members depend on a value generic: @list gives each size
+// written its own members, and Vector is built on it.
+@list(count: "points", of: Int, names: a, b, c)
+Places<let points: 2> {}
+
+// Names written as words, one per member.
+@list(count: "size", of: Int, names: first, second, third)
+Ranks<let size: 2> {}
+
+@list(count: "size", of: Float<bits: 32>, names: r, g, b, a)
+Channels<let size: 3> {}
+
+total { let p: Places<points: 3>;  return p.a + p.b + p.c }
+
+@main {
+    let flat: Places(a: 1, b: 2)
+    let deep: Places<points: 3>(a: 1, b: 2, c: 39)
+    flat.a + flat.b != 3 -> return 1
+    total(p: deep) != 42 -> return 2
+    let solid: Channels<size: 4>(r: 1.0, g: 0.5, b: 0.25, a: 1.0)
+    let plain: Channels(r: 0.0, g: 0.0, b: 0.0)
+    solid.a != 1.0 | plain.b != 0.0 -> return 3
+
+    let v: Vector(x: 3.0, y: 4.0)
+    v.length() != 5.0 -> return 4
+    let w: Vector<dimensions: 3>(x: 1.0, y: 2.0, z: 2.0)
+    w.length() != 3.0 | (w + w).z != 4.0 | w.xy.y != 2.0 -> return 5
+    let q: Vector<dimensions: 4>(x: 1.0, y: -2.0, z: 3.0, w: -4.0)
+    q.absolute().w != 4.0 | q.zw.x != 3.0 | q.xyz.z != 3.0 | q.scaled(by: 2.0).y != -4.0 -> return 6
+
+    let ranks: Ranks<size: 3>(first: 1, second: 2, third: 3)
+    ranks.third != 3 | Ranks(first: 4, second: 5).second != 5 -> return 7
+
+    // Core's measures: Position, Size and Length, Corners and Angle.
+    let at: Position(x: 1.0, y: 2.0) + Position(x: 2.0, y: 2.0)
+    let deepAt: Position<points: 3>(x: 1.0, y: 2.0, z: 3.0) - Position<points: 3>(x: 1.0, y: 1.0, z: 1.0)
+    at.x != 3.0 | at.y != 4.0 | deepAt.z != 2.0 -> return 8
+    let size: Size(width: 3.0, height: 4.0).scaled(by: 2.0)
+    let box: Size<dimensions: 3>(width: 1.0, height: 2.0, depth: 2.0)
+    let wide: Size(width: 160.0, height: 80.0)
+    size.height != 8.0 | box.depth != 2.0 | wide.aspect != 2.0 | wide.area != 12800.0 -> return 9
+    let gap: Length(8.0)
+    gap * 2.0 + 4.0 != 20.0 | Float<bits: 32>(gap) != 8.0 -> return 13
+    let doubled: Vector(x: 1.0, y: 2.0).scaled(by: 2.0) + Vector(x: 1.0, y: 1.0)
+    doubled.y != 5.0 -> return 14
+    let card: rounded(radius: 6.0)
+    card.topLeft + card.bottomLeft != 12.0 -> return 10
+    let right: Angles.degrees(value: 90.0)
+    let turn: Angles.turns(value: 0.25)
+    right.degrees < 89.999 | right.degrees > 90.001 | (turn - right).radians > 0.0001 -> return 11
+    let straight: right + right
+    straight.turns < 0.4999 | Angles.radians(value: 1.0).scaled(by: 2.0).radians != 2.0 -> return 12
+    return 42
+}

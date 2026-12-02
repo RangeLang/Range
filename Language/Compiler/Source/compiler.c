@@ -293,6 +293,8 @@ long compilerFinish(void)
     if (!compilation.treeMode && !compilation.lexedMode && !compilation.literalMacro) {
         SourceReport report = {.arena=arena,.units=units,.count=unitCount,.quiet=quiet};
         char error[512];
+        // Constructs a @specializes macro shapes are copied per written value first.
+        if (!failures) shapeDeclarations(arena,units,unitCount);
         int resolved = unitCount && resolveGraphApplications(arena,units,unitCount,error,sizeof(error));
         if (unitCount && !resolved) sourceDiagnostic(&report,NULL,0,"resolution","%s",error);
         // Build the graph, apply macros and merge their output, then resolve names.
@@ -301,6 +303,8 @@ long compilerFinish(void)
         diagnoseDuplicates(&report);
         for (size_t u = 0; u < unitCount; ++u) diagnoseBuiltinFunctions(&report,units[u]);
         if (typer) typeCheck(typer);
+        // GPU code is checked and written in Metal's language once every type is known.
+        if (typer && !report.errors) gpuSource(typer);
         // Native code is generated from a complete, well-typed graph only.
         const char *output = compilation.output;
         int written = typer && !report.errors && emitNative(&report,typer,output,compilation.asWritten,
@@ -339,6 +343,33 @@ long compilerFinish(void)
 /* The folder holding the language's sources, fixed when the compiler was
  * built: Command Range compiles a program with them. */
 const char *compilerLanguage(void) { return RANGE_LANGUAGE_DIR; }
+
+/* Parses text a macro built, as the declarations a person would have
+ * written there. The Range lexer lexes it first, as it lexes every source:
+ * C calls lexText (Lexer.range), which reads the text through compilerText
+ * and compilerByte, then parses its tokens and forgets them. The seed has
+ * the C scanner and parses at once. */
+#ifndef RANGE_SEED
+long lexText(void);
+#endif
+RangeNode *compilerParseText(RangeArena *arena, const char *path, const char *text, size_t length,
+                             char *error, size_t errorSize)
+{
+#ifdef RANGE_SEED
+    return rangeParseUnit(arena, path, text, length, error, errorSize);
+#else
+    char *held = compilation.source;
+    size_t heldSize = compilation.size;
+    compilation.source = (char *)text;
+    compilation.size = length;
+    lexText();
+    RangeNode *unit = rangeParseUnit(arena, path, text, length, error, errorSize);
+    rangeLexerRelease();
+    compilation.source = held;
+    compilation.size = heldSize;
+    return unit;
+#endif
+}
 
 #ifdef RANGE_SEED
 /* The seed compiler, built only to compile the Range half of the compiler:

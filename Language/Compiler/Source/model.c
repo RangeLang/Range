@@ -168,6 +168,10 @@ RangeGraphValue rangeGraphStoredField(RangeArena *arena, RangeNode *node, const 
     if (!strcmp(name,"type") && node->kind == RangeNodeParameter)
         return node->b && node->b->resolvedDeclaration
             ? (RangeGraphValue){.kind=RangeGraphNode,.node=node->b->resolvedDeclaration} : none;
+    if (!strcmp(name,"environment") && rangeNodeDeclaresValue(node->kind)) return node->environment
+        ? (RangeGraphValue){.kind=RangeGraphText,.text=node->environment} : none;
+    if (!strcmp(name,"provided") && rangeNodeDeclaresValue(node->kind)) return node->provided
+        ? (RangeGraphValue){.kind=RangeGraphText,.text=node->provided} : none;
     if (!strcmp(name,"name")) return node->name
         ? (RangeGraphValue){.kind=RangeGraphText,.text=node->name} : none;
     if (!strcmp(name,"target") && node->kind == RangeNodeMacro)
@@ -237,10 +241,10 @@ void rangeGraphInitTypes(RangeArena *arena)
         {"Macro","target",RangeFlagOptional},
         {"Macro","parameters",RangeFlagMany|RangeFlagOptional},
         {"Macro","body",RangeFlagOptional},
-        {"Let","name",0}, {"Let","value",RangeFlagOptional},
-        {"State","name",0}, {"State","value",RangeFlagOptional},
-        {"Derived","name",0}, {"Derived","value",RangeFlagOptional},
-        {"Binding","name",0}, {"Binding","value",RangeFlagOptional},
+        {"Let","name",0}, {"Let","value",RangeFlagOptional}, {"Let","environment",RangeFlagOptional}, {"Let","provided",RangeFlagOptional},
+        {"State","name",0}, {"State","value",RangeFlagOptional}, {"State","environment",RangeFlagOptional}, {"State","provided",RangeFlagOptional},
+        {"Derived","name",0}, {"Derived","value",RangeFlagOptional}, {"Derived","environment",RangeFlagOptional}, {"Derived","provided",RangeFlagOptional},
+        {"Binding","name",0}, {"Binding","value",RangeFlagOptional}, {"Binding","environment",RangeFlagOptional}, {"Binding","provided",RangeFlagOptional},
         {"TypeParameter","name",0},
         {"Parameter","name",0},
         {"Parameter","type",RangeFlagOptional},
