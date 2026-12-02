@@ -16,6 +16,8 @@
   // with none gets exactly the default.
   //   kind        "text" for real paragraphs (narrow, compact), "figure"
   //               for everything else (keeps its own size and width)
+  //   funnel      a text whose lines narrow toward the point below it, an
+  //               upside-down triangle (ReadingText breaks the lines)
   //   spaceAbove  the gap above, in default gaps (1 by default)
   //   spaceBelow  extra space below, in default gaps (0 by default)
   //   extraAbove  extra space above on top of that, any CSS length ("70vh")
@@ -24,6 +26,7 @@
 
   let {
     kind = "figure",
+    funnel = false,
     spaceAbove = 1,
     spaceBelow = 0,
     extraAbove = "0px",
@@ -31,6 +34,7 @@
     children,
   }: {
     kind?: "text" | "figure";
+    funnel?: boolean;
     spaceAbove?: number;
     spaceBelow?: number;
     extraAbove?: string;
@@ -42,6 +46,7 @@
 <div
   class="pagePoint"
   class:textPoint={kind === "text"}
+  class:funnel
   style={`--space-above: ${spaceAbove}; --space-below: ${spaceBelow}; --extra-above: ${extraAbove}; --extra-below: ${extraBelow}`}
 >
   {@render children()}
@@ -71,6 +76,11 @@
     max-width: var(--text-measure, 32em);
     margin-inline: auto;
     font-size: var(--text-size, 14px);
+  }
+
+  /* Wider at the top, since it gives up its corners below. */
+  .textPoint.funnel {
+    max-width: 36em;
   }
 
   .textPoint :global(p) {

@@ -1,9 +1,9 @@
 <script lang="ts">
   // The page's text comes up like a genie: out of a narrow neck at the
   // bottom of the window, widening line by line along an S, until it has its
-  // full size. It only ever grows: a line keeps the largest size it has had,
-  // whichever way the page is scrolled after that. No timing: the size comes
-  // from the line's height in the window (0 the top, 1 the bottom):
+  // full size, which it keeps all the way up. Scrolling back rolls it up
+  // again. No timing and no memory: the size comes from the line's height in
+  // the window (0 the top, 1 the bottom):
   //
   //   0 ============ FULL_TO ............ 1
   //     full size       NECK to full, S-curve
@@ -11,13 +11,18 @@
   // Full size is the page's own layout, so nothing is ever pushed into its
   // neighbours. A smaller line shrinks toward the middle of the page, and
   // the lines of one text close up around that text's own middle.
+  //
+  // A funnel text (Point's funnel) also gets its lines broken here, into an
+  // upside-down triangle.
   import { onMount } from "svelte";
+  import { funnelBreaks } from "./funnel";
 
   const FULL_TO = 0.46;
   const NECK = 0.42;
+  const FUNNEL_POINT = 12; // em, the width a funnel's last line aims for
 
-  type Line = { words: { element: HTMLElement; x: number }[]; y: number; size: number };
-  type Text = { element: HTMLElement; lines: Line[]; grown: boolean };
+  type Line = { words: { element: HTMLElement; x: number }[]; y: number };
+  type Text = { element: HTMLElement; lines: Line[] };
 
   function wordsOf(element: HTMLElement): HTMLElement[] {
     const words: HTMLElement[] = [];
@@ -43,6 +48,32 @@
     return words;
   }
 
+  function breakFunnel(element: HTMLElement, words: HTMLElement[]) {
+    for (const old of element.querySelectorAll("br")) old.remove();
+    const style = getComputedStyle(element);
+    const size = parseFloat(style.fontSize);
+    const paragraphs = [...element.querySelectorAll("p")];
+    const text = getComputedStyle(paragraphs[0]!);
+    const pen = document.createElement("canvas").getContext("2d");
+    if (!pen) return;
+    pen.font = `${text.fontWeight} ${text.fontSize} ${text.fontFamily}`;
+    const breaks = funnelBreaks(
+      words.map((word) => ({
+        width: word.getBoundingClientRect().width,
+        paragraph: paragraphs.indexOf(word.closest("p")!),
+      })),
+      {
+        width: paragraphs[0]!.clientWidth - 2,
+        point: FUNNEL_POINT * size,
+        space: pen.measureText(" ").width,
+        paragraphGap: paragraphs[1]
+          ? parseFloat(getComputedStyle(paragraphs[1]).marginTop) / parseFloat(text.lineHeight)
+          : 0,
+      },
+    );
+    for (const at of breaks) words[at]!.before(document.createElement("br"));
+  }
+
   const smooth = (t: number) => {
     const bounded = Math.max(0, Math.min(1, t));
     return bounded * bounded * (3 - 2 * bounded);
@@ -50,16 +81,17 @@
   const sizeAt = (at: number) => NECK + (1 - NECK) * smooth((1 - at) / (1 - FULL_TO));
 
   onMount(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const texts = [...document.querySelectorAll<HTMLElement>(".introBody .textPoint, .introBody p.statement")]
       .map((element) => ({
         words: wordsOf(element),
-        text: { element, lines: [], grown: false } as Text,
+        text: { element, lines: [] } as Text,
       }));
 
     // The lines as they lie at full size.
     const measure = ({ words, text }: (typeof texts)[number]) => {
       for (const word of words) word.style.transform = "";
+      if (text.element.classList.contains("funnel")) breakFunnel(text.element, words);
       const box = text.element.getBoundingClientRect();
       const width = document.documentElement.clientWidth;
       const lines: Line[] = [];
@@ -68,7 +100,7 @@
         const y = bounds.top + bounds.height / 2 - box.top;
         let line = lines.at(-1);
         if (!line || Math.abs(line.y - y) > bounds.height / 2) {
-          line = { words: [], y, size: text.lines[lines.length]?.size ?? NECK };
+          line = { words: [], y };
           lines.push(line);
         }
         line.words.push({ element, x: bounds.left + bounds.width / 2 - width / 2 });
@@ -77,13 +109,13 @@
     };
 
     const draw = () => {
+      if (still) return;
       const tall = window.innerHeight;
       const tops = texts.map(({ text }) => text.element.getBoundingClientRect().top);
       texts.forEach(({ text }, index) => {
         const top = tops[index]!;
-        if (text.grown || !text.lines.length) return;
-        const sizes = text.lines.map((line) => (line.size = Math.max(line.size, sizeAt((top + line.y) / tall))));
-        text.grown = sizes.every((size) => size === 1);
+        if (!text.lines.length) return;
+        const sizes = text.lines.map((line) => sizeAt((top + line.y) / tall));
         // Each gap between two lines closes with the two.
         const places = [0];
         for (let at = 1; at < sizes.length; at += 1) {
