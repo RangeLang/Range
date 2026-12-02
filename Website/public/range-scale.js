@@ -343,27 +343,14 @@ class RangeScale extends HTMLElement {
     const end = sequence?.querySelector("[data-scale-end]");
     if (!sequence || !zero || !end) return;
     const zeroGlyph = zero.parentElement?.querySelector(".rangeWord");
-    const endGlyph = end.parentElement?.querySelector(".rangeTitleMeasure");
 
     const config = this.#config();
     const sequenceRect = sequence.getBoundingClientRect();
     const zeroRect = zero.getBoundingClientRect();
     const endRect = end.getBoundingClientRect();
     const startStem = this.#measureLeadingStem(zeroGlyph);
-    const endStem = this.#measureLeadingStem(endGlyph);
     const startX = startStem?.left
       ?? zeroRect.left + zeroRect.width / 2;
-    const measuredEndX = endStem?.left
-      ?? endRect.left + endRect.width / 2;
-    const renderedTitleShift = Number.parseFloat(
-      getComputedStyle(sequence).getPropertyValue("--range-title-ink-shift"),
-    ) || 0;
-    const rawEndX = measuredEndX - renderedTitleShift;
-    const titleInkShift = startX - rawEndX;
-    sequence.style.setProperty(
-      "--range-title-ink-shift",
-      `${titleInkShift}px`,
-    );
     const localStartX = startX - sequenceRect.left;
     const startY = zeroRect.bottom - sequenceRect.top + config.endpointGap;
     const endY = endRect.top - sequenceRect.top - config.endpointGapEnd;
