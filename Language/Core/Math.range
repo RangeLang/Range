@@ -1,0 +1,97 @@
+// Math holds no value of its own, so its functions are called through its
+// name, Math.clamp(value: x, low: 0, high: 10), or after `import Math` by
+// their own, clamp(value: x, low: 0, high: 10). The CPU runs each one's
+// Range body, or libSystem's function where one exists; GPU code calls
+// Metal's function of the name @metal gives. The generic ones take integers
+// and floats alike; a result that does not fit traps, as the operators they
+// use do.
+Math {
+    // a + b, for a sum that reads as a call.
+    add<T: @integer | @float> {
+        let a: T
+        let b: T
+        return a + b
+    }
+
+    // value, held between low and high.
+    @metal(name: "clamp")
+    clamp<T: @integer | @float> {
+        let value: T
+        let low: T
+        let high: T
+        low > high -> diagnostic(message: "clamp: low is above high")
+        value < low -> return low
+        value > high -> return high
+        return value
+    }
+
+    // The distance of of from zero. The smallest signed integer has none
+    // that fits, and traps.
+    @metal(name: "abs")
+    absolute<T: @integer | @float> {
+        let of: T
+        of < -of -> return -of
+        return of
+    }
+
+    // The smaller of a and b.
+    @metal(name: "min")
+    smaller<T: @integer | @float> {
+        let a: T
+        let b: T
+        b < a -> return b
+        return a
+    }
+
+    // The larger of a and b.
+    @metal(name: "max")
+    larger<T: @integer | @float> {
+        let a: T
+        let b: T
+        b > a -> return b
+        return a
+    }
+
+    // value, held between 0 and 1.
+    @metal(name: "saturate")
+    saturate<T: @float> {
+        let value: T
+        value < 0.0 -> return 0.0
+        value > 1.0 -> return 1.0
+        return value
+    }
+
+    // Sine and cosine of an angle in radians, and the square root.
+    @metal(name: "sin")
+    sine { let of: Float<bits: 32>;  return sinf(of: of) }
+
+    @metal(name: "cos")
+    cosine { let of: Float<bits: 32>;  return cosf(of: of) }
+
+    @metal(name: "sqrt")
+    squareRoot { let of: Float<bits: 32>;  return sqrtf(of: of) }
+
+    // `of` raised to `exponent`. A negative `of` with an exponent that is
+    // not a whole number has no real power, and gives NaN, as libSystem's
+    // powf does.
+    @metal(name: "pow")
+    power { let of: Float<bits: 32>;  let exponent: Float<bits: 32>;  return powf(of: of, exponent: exponent) }
+
+    // The cube root, negative for a negative `of`. Metal has none, so it
+    // runs on the CPU only.
+    cubeRoot { let of: Float<bits: 32>;  return cbrtf(of: of) }
+
+    // The angle in radians, from -pi to pi, of the point x, y, measured
+    // from the positive x axis toward the positive y axis.
+    @metal(name: "atan2")
+    arcTangent { let y: Float<bits: 32>;  let x: Float<bits: 32>;  return atan2f(y: y, x: x) }
+}
+
+// libSystem's functions Math's call on the CPU. A function another language
+// provides takes no receiver, so these are not Math's own members.
+@extern sinf { let of: Float<bits: 32>;  return Float<bits: 32> }
+@extern cosf { let of: Float<bits: 32>;  return Float<bits: 32> }
+@extern sqrtf { let of: Float<bits: 32>;  return Float<bits: 32> }
+@extern powf { let of: Float<bits: 32>;  let exponent: Float<bits: 32>;  return Float<bits: 32> }
+@extern cbrtf { let of: Float<bits: 32>;  return Float<bits: 32> }
+@extern atan2f { let y: Float<bits: 32>;  let x: Float<bits: 32>;  return Float<bits: 32> }

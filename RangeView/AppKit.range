@@ -1,0 +1,173 @@
+// What the window needs from the system, declared in Range. AppKit is
+// Objective-C: a class is found by its name, a message by its selector, and
+// every message goes through objc_msgSend, which C calls with the shape that
+// message has. C knows one function; Range declares one shape per use, each
+// naming the symbol and the library it lives in.
+
+// A rectangle as AppKit and Core Graphics hold it: four doubles, which C
+// passes in four float registers.
+Rect {
+    let x: Float
+    let y: Float
+    let width: Float
+    let height: Float
+}
+
+// A point as AppKit holds it: two doubles, in two float registers. In a
+// window, AppKit counts y up from the bottom.
+Point {
+    let x: Float
+    let y: Float
+}
+
+// Loads a library, as the dynamic loader does at start: AppKit's classes
+// exist once it is loaded. Mode 2 resolves every symbol now.
+@extern
+dlopen { let path: String;  let mode: Int<bits: 32>;  return Address }
+
+@extern(library: "/usr/lib/libobjc.A.dylib")
+objc_getClass { let name: String;  return Address }
+
+@extern(library: "/usr/lib/libobjc.A.dylib")
+sel_registerName { let name: String;  return Address }
+
+// Objects AppKit gives back for a while are released when the pool they were
+// made in is.
+@extern(library: "/usr/lib/libobjc.A.dylib")
+objc_autoreleasePoolPush { return Address }
+
+@extern(library: "/usr/lib/libobjc.A.dylib")
+objc_autoreleasePoolPop { let pool: Address }
+
+// The shapes of objc_msgSend the window sends.
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+send { let to: Address;  let message: Address;  return Address }
+
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+sendAddress { let to: Address;  let message: Address;  let value: Address;  return Address }
+
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+sendInteger { let to: Address;  let message: Address;  let value: Int;  return Address }
+
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+sendText { let to: Address;  let message: Address;  let text: String;  return Address }
+
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+sendRect { let to: Address;  let message: Address;  let rect: Rect;  return Address }
+
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+sendColor { let to: Address;  let message: Address;  let red: Float;  let green: Float;  let blue: Float;  let alpha: Float;  return Address }
+
+// A BOOL comes back in the low byte.
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+ask { let to: Address;  let message: Address;  return Int<bits: 8, signed: false> }
+
+// A message whose answer is an integer, such as an event's type.
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+askInteger { let to: Address;  let message: Address;  return Int }
+
+// A message whose answer is a point, such as an event's locationInWindow.
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+askPoint { let to: Address;  let message: Address;  return Point }
+
+// initWithContentRect:styleMask:backing:defer:
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+sendWindow { let to: Address;  let message: Address;  let rect: Rect;  let style: Int;  let backing: Int;  let defer: Int;  return Address }
+
+// nextEventMatchingMask:untilDate:inMode:dequeue:
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+sendNextEvent { let to: Address;  let message: Address;  let mask: Int;  let until: Address;  let mode: Address;  let dequeue: Int;  return Address }
+
+// The environment variable `name`, as its address, which is 0 when it is
+// not set, and as text, which it must be to be read.
+@extern(symbol: "getenv")
+environmentAddress { let name: String;  return Address }
+
+@extern(symbol: "getenv")
+environmentText { let name: String;  return String }
+
+// Whether the program was started with RANGE_BACKGROUND set: then its
+// windows open behind whatever is in front, and the app never comes
+// forward, so it can be run and captured while someone works.
+inBackground { return environmentAddress(name: "RANGE_BACKGROUND").value != 0 }
+
+// A window and the application it belongs to.
+Window {
+    let window: Address
+    let app: Address
+
+    // Puts the window on screen: in front, with the app made active, or,
+    // in the background, behind every other window.
+    reveal {
+        inBackground() -> {
+            sendAddress(to: window, message: sel_registerName(name: "orderBack:"), value: Address(value: 0))
+            send(to: app, message: sel_registerName(name: "finishLaunching"))
+            return
+        }
+        sendAddress(to: window, message: sel_registerName(name: "makeKeyAndOrderFront:"), value: Address(value: 0))
+        sendInteger(to: app, message: sel_registerName(name: "activateIgnoringOtherApps:"), value: 1)
+        send(to: app, message: sel_registerName(name: "finishLaunching"))
+    }
+
+    // Whether the window is still on screen; closing it ends the program.
+    isOpen { return ask(to: window, message: sel_registerName(name: "isVisible")) != 0 }
+
+    // Waits for the next event and hands it to AppKit, and gives what it
+    // means to a scene: a left mouse-down (type 1) is a click, a scroll
+    // wheel or trackpad swipe (22) a scroll, a trackpad pinch (30) a zoom,
+    // each where it happened, in points from the window's top left.
+    nextInput {
+        let forever: send(to: classNamed(name: "NSDate"), message: sel_registerName(name: "distantFuture"))
+        let event: sendNextEvent(to: app, message: sel_registerName(name: "nextEventMatchingMask:untilDate:inMode:dequeue:"),
+            mask: -1, until: forever, mode: text(value: "kCFRunLoopDefaultMode"), dequeue: 1)
+        event.value = 0 -> return Input.none
+        let kind: askInteger(to: event, message: sel_registerName(name: "type"))
+        let location: askPoint(to: event, message: sel_registerName(name: "locationInWindow"))
+        let height: askRect(to: send(to: window, message: sel_registerName(name: "contentView")), message: sel_registerName(name: "bounds")).height
+        let at: Position(x: Length(Float<bits: 32>(location.x)), y: Length(Float<bits: 32>(height - location.y)))
+        state input: Input.none
+        kind = 1 -> input: Input.click(at: at)
+        kind = 22 -> input: Input.scroll(at: at, by: Position(x: Length(Float<bits: 32>(askFloat(to: event, message: sel_registerName(name: "scrollingDeltaX")))),
+            y: Length(Float<bits: 32>(askFloat(to: event, message: sel_registerName(name: "scrollingDeltaY"))))))
+        kind = 30 -> input: Input.pinch(at: at, by: Float<bits: 32>(askFloat(to: event, message: sel_registerName(name: "magnification"))))
+        sendAddress(to: app, message: sel_registerName(name: "sendEvent:"), value: event)
+        return input
+    }
+}
+
+// What an event means to a scene, where it happened in the window: a
+// click; a scroll by so many points across and down; a pinch, zooming in by
+// the share it gives, 0.1 for ten percent; or nothing a scene answers.
+Input {
+    none
+    click: { let at: Position }
+    scroll: { let at: Position;  let by: Position }
+    pinch: { let at: Position;  let by: Float<bits: 32> }
+}
+
+// Opens a window `width` by `height` points, titled, closable,
+// miniaturizable and resizable, for a regular app with a Dock icon, after
+// loading AppKit, Core Animation and Metal. It is not on screen until it is
+// revealed.
+openWindow {
+    let title: String
+    let width: Float
+    let height: Float
+    dlopen(path: "/System/Library/Frameworks/AppKit.framework/AppKit", mode: 2)
+    dlopen(path: "/System/Library/Frameworks/QuartzCore.framework/QuartzCore", mode: 2)
+    dlopen(path: "/System/Library/Frameworks/Metal.framework/Metal", mode: 2)
+    let app: send(to: classNamed(name: "NSApplication"), message: sel_registerName(name: "sharedApplication"))
+    sendInteger(to: app, message: sel_registerName(name: "setActivationPolicy:"), value: 0)
+    let frame: Rect(x: 200.0, y: 200.0, width: width, height: height)
+    let window: sendWindow(to: allocate(name: "NSWindow"), message: sel_registerName(name: "initWithContentRect:styleMask:backing:defer:"), rect: frame, style: 15, backing: 2, defer: 0)
+    sendAddress(to: window, message: sel_registerName(name: "setTitle:"), value: text(value: title))
+    sendInteger(to: window, message: sel_registerName(name: "setReleasedWhenClosed:"), value: 0)
+    return Window(window: window, app: app)
+}
+
+// The class with this name, and a new, uninitialized object of it.
+classNamed { let name: String;  return objc_getClass(name: name) }
+allocate { let name: String;  return send(to: classNamed(name: name), message: sel_registerName(name: "alloc")) }
+
+// Text as an NSString.
+text { let value: String;  return sendText(to: classNamed(name: "NSString"), message: sel_registerName(name: "stringWithUTF8String:"), text: value) }

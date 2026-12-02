@@ -1,0 +1,94 @@
+// A scene of RangeView views: a header, a row of three cards that share its
+// width one, two and one, and a button. Each click on the button counts once
+// more, and the count shows as that many dots on the button. The scene's
+// body is read again each frame, so a write to `count` is what changes the
+// window, and it is laid out to the window's size, so it follows the window
+// as it is resized.
+//
+//     range run Examples/Layout
+
+orange { return Colors.hex(value: 0xE07A44) }
+blue { return Colors.hex(value: 0x698DD6) }
+paper { return Colors.hex(value: 0xFFF8F0) }
+
+// One card of the row, sharing the row's width by `weight`.
+@view
+Card {
+    let weight: Float<bits: 32>
+    derived body: Rectangle(width: .fill(weight: weight), color: paper(), corners: rounded(radius: 14.0))
+}
+
+// A card with a small blue badge lifted over its top left corner: moved
+// out past the corner and raised one step in z, so it draws on top.
+@view
+BadgedCard {
+    let weight: Float<bits: 32>
+    derived body: Stack(axis: .z, width: .fill(weight: weight), height: .fill(weight: 1.0), children: layers())
+    layers {
+        state all: Array<@view>()
+        all.append(value: Rectangle(color: paper(), corners: rounded(radius: 14.0)))
+        all.append(value: Rectangle(width: .fixed(points: 22.0), height: .fixed(points: 22.0), color: blue(), corners: rounded(radius: 11.0),
+            position: Position<points: 3>(x: -7.0, y: -7.0, z: 1.0)))
+        return all
+    }
+}
+
+// `count` small dots in a row.
+@view
+Dots {
+    let count: Int
+    derived body: Stack(axis: .x, gap: 6.0, children: dots())
+    dots {
+        state all: Array<@view>()
+        for each in 0..<count { all.append(value: Rectangle(width: .fixed(points: 10.0), height: .fixed(points: 10.0), color: paper(), corners: rounded(radius: 5.0))) }
+        return all
+    }
+}
+
+// The button: an orange shape with the dots of the count on top of it.
+@view
+Button {
+    let id: Int
+    let count: Int
+    derived body: Stack(axis: .z, id: id, alignment: .center, width: .fixed(points: 120.0), height: .fixed(points: 40.0), children: layers())
+    layers {
+        state all: Array<@view>()
+        all.append(value: Rectangle(color: orange(), corners: rounded(radius: 12.0)))
+        all.append(value: Dots(count: count))
+        return all
+    }
+}
+
+@scene
+Counter {
+    state space: Plane()
+    state count: 0
+    // What a click on the button reports.
+    let button: 1
+
+    // The button was pressed.
+    press { count: count + 1 }
+
+    // A click landed on the view with `id`.
+    click {
+        let id: Int
+        id = button -> press()
+    }
+
+    derived body: Stack(padding: 16.0, gap: 12.0, children: parts())
+
+    // The header, the row of cards, and the button.
+    parts {
+        state cards: Array<@view>()
+        cards.append(value: Card(weight: 1.0))
+        cards.append(value: BadgedCard(weight: 2.0))
+        cards.append(value: Card(weight: 1.0))
+        state all: Array<@view>()
+        all.append(value: Rectangle(height: .fixed(points: 44.0), color: blue(), corners: rounded(radius: 10.0)))
+        all.append(value: Stack(axis: .x, gap: 12.0, width: .fill(weight: 1.0), height: .fill(weight: 1.0), children: cards))
+        all.append(value: Button(id: button, count: count))
+        return all
+    }
+}
+
+@main { return present(scene: Counter()) }

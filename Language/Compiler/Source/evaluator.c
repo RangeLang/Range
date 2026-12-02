@@ -2,6 +2,7 @@
  * folds with. */
 #define _XOPEN_SOURCE 700
 #include "compiler.h"
+#include "parser.h"
 #include <math.h>
 #include <stdarg.h>
 #include <stdint.h>
@@ -674,9 +675,55 @@ static int evalEmitNode(Eval *eval, EvalFrame *frame, RangeNode *node, int splic
     for (size_t i = 0; i < node->itemCount; ++i) {
         RangeNode *item;
         if ((status = evalEmitNode(eval,frame,node->items[i],splice,&item))) return status;
+        // `#members` among a construct's members: the text it holds is read
+        // as the declarations a person would have written there.
+        if (splice && node->items[i]->kind == RangeNodeEnvironment
+            && (copy->kind == RangeNodeConstruct || copy->kind == RangeNodeExtension)) {
+            const char *text = !item ? NULL : item->kind == RangeNodeName && !item->resolvedDeclaration ? item->name
+                : item->kind == RangeNodeString && item->itemCount == 1 && (item->items[0]->flags & RangeFlagLiteral) ? item->items[0]->name : NULL;
+            if (!text) return evalFail(eval,node->items[i],"#%s stands for members only when it holds text",node->items[i]->name);
+            size_t length = strlen(text) + 16;
+            char *source = rangeArenaAllocate(eval->vm->arena,length + 1), error[256];
+            snprintf(source,length + 1,"Spliced {\n%s\n}\n",text);
+            RangeNode *unit = compilerParseText(eval->vm->arena,node->path,source,strlen(source),error,sizeof(error));
+            if (!unit || unit->itemCount != 1) return evalFail(eval,node->items[i],"#%s does not read as members: %s",node->items[i]->name,error);
+            RangeNode *held = unit->items[0];
+            for (size_t j = 0; j < held->itemCount; ++j) {
+                held->items[j]->emittedBy = copy->emittedBy;
+                rangeNodeAppend(eval->vm->arena,copy,held->items[j]);
+            }
+            continue;
+        }
         rangeNodeAppend(eval->vm->arena,copy,item);
     }
     if (splice) spliceDeclarationType(copy,node);
+    // `let x: #type`, where #type holds text such as "Float<bits: 32>": the
+    // text is read as the type a person would have written there.
+    if (splice && rangeNodeDeclaresValue(copy->kind) && !copy->typeName && copy->itemCount == 1
+        && copy->items[0]->kind == RangeNodeArgument && spliceChain(node->items[0]->a)) {
+        RangeNode *text = copy->items[0]->a;
+        if (text && text->kind == RangeNodeString && text->itemCount == 1 && (text->items[0]->flags & RangeFlagLiteral)) {
+            char source[600], error[256];
+            int length = snprintf(source,sizeof(source),"Spliced { let held: %s }\n",text->items[0]->name);
+            RangeNode *unit = length > 0 && (size_t)length < sizeof(source)
+                ? compilerParseText(eval->vm->arena,node->path,source,(size_t)length,error,sizeof(error)) : NULL;
+            RangeNode *held = unit && unit->itemCount == 1 && unit->items[0]->itemCount == 1 ? unit->items[0]->items[0] : NULL;
+            if (!held || !held->typeName) return evalFail(eval,node,"'%s' is not a type",text->items[0]->name);
+            copy->typeName = held->typeName;
+            copy->generics = held->generics;
+            copy->rhsReference = held->rhsReference;
+            copy->itemCount = 0;
+        }
+    }
+    // `let #name: T`: the member takes the text the macro local holds.
+    if (splice && node->name && node->name[0] == '#' && node->annotations && node->annotations->kind == RangeNodeEnvironment) {
+        RangeNode *held = copy->annotations;
+        const char *name = held && held->kind == RangeNodeName ? held->name
+            : held && held->kind == RangeNodeString && held->itemCount == 1 && (held->items[0]->flags & RangeFlagLiteral) ? held->items[0]->name : NULL;
+        if (!name || !*name) return evalFail(eval,node,"#%s names a member only when it holds text",node->annotations->name);
+        copy->name = name;
+        copy->annotations = NULL;
+    }
     *out = copy;
     return EvalNormal;
 }
@@ -758,6 +805,10 @@ static int evalEffect(Eval *eval, RangeNode *function, RangeValue message, Range
             sourceDiagnostic(eval->vm->report,application,1,"macro","%.*s",(int)length,text);
         return EvalNormal;
     }
+    // A macro shaping a copy reports at the use that wrote its values, or at
+    // the declaration it shapes.
+    RangeNode *target = eval->application ? eval->application->target : NULL;
+    if (target && (target->shapedAt || target->shapedFrom || target->shapes)) site = target->shapedAt ? target->shapedAt : target;
     if (builtinFunction(function,"diagnostic")) return evalFail(eval,site,"%.*s",(int)length,text);
     printf("%.*s\n",(int)length,text);
     return EvalNormal;
@@ -774,6 +825,13 @@ static int evalBuiltin(Eval *eval, RangeNode *function, RangeValue *self, RangeV
         return evalEffect(eval,function,arguments[0],at);
     // What the program is started with is known only when it runs.
     if (builtinFunction(function,"argumentCount") || builtinFunction(function,"argument")) return EvalUnknown;
+    // The GPU code's text is written once typing ends; Metal's own functions run only on the GPU.
+    if (builtinFunction(function,"metalSource")) {
+        if (!eval->typer->metal) return eval->outside ? EvalUnknown : evalFail(eval,at,"the program's GPU code is written once it is typed, after macro time");
+        *out = (RangeValue){.kind=ValueText,.type=found(NULL,function)->type,.text=eval->typer->metal,.length=eval->typer->metalLength};
+        return EvalNormal;
+    }
+    if (appliesBuiltin(function,"metal")) return evalFail(eval,at,"'%s' has a value only in GPU code",function->name);
     if (self && self->kind == ValueText && same(function->name,"byte") && function->itemCount == 1) {
         if (arguments[0].integer < 0 || (size_t)arguments[0].integer >= self->length) return evalTrap(eval,at,"byte index is outside the bytes");
         *out = (RangeValue){.kind=ValueScalar,.type=function->type,.integer=(unsigned char)self->text[arguments[0].integer]};

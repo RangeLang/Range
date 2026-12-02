@@ -193,10 +193,11 @@ compileArguments {
 }
 
 // For Command Range: compiles `source`, a file or a folder, with the
-// language's own sources and the folders in `uses` (a project's,
-// Project.range) into the program `output`. Errors and warnings in the
-// program go to standard error; the compiler's notes on its own C are left
-// out. The status is the compiler's: 0 when the program was written.
+// language's own sources, RangeView (Range's UI framework, beside the
+// language's folder) and the folders in `uses` (a project's, Project.range)
+// into the program `output`. Errors and warnings in the program go to
+// standard error; the compiler's notes on its own C are left out. The status
+// is the compiler's: 0 when the program was written.
 compile {
     let source: String
     let uses: Array<String>
@@ -207,11 +208,17 @@ compile {
     words.append(value: "--quiet")
     words.append(value: "-o")
     words.append(value: output)
+    words.append(value: "\(language)/Core")
     words.append(value: "\(language)/Functions")
+    words.append(value: "\(language)/Gpu")
     words.append(value: "\(language)/Grammar")
     words.append(value: "\(language)/Macros")
     words.append(value: "\(language)/Types")
-    for folder in uses { words.append(value: folder) }
+    let view: "\(language)/../RangeView"
+    words.append(value: view)
+    // RangeView is compiled into every program, so a project importing it
+    // gets it once.
+    for folder in uses { folder != view -> words.append(value: folder) }
     words.append(value: source)
     return compileArguments(words: words)
 }

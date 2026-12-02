@@ -72,6 +72,13 @@ lexSource {
     return scanner.row
 }
 
+// Lexes text a macro built, which C then parses: C calls this, with the text
+// in place of a source's (compilerParseText in compiler.c). Gives how many
+// tokens the text has.
+lexText {
+    return lexSource(source: Source(text: compilerText()), end: compilerSize()).count
+}
+
 // Walks a string's body as the parser does, and lexes each \( ) in it from
 // after `\(` up to the `)` that closes it, on the string's line. Any other
 // escape is two bytes.
@@ -147,6 +154,7 @@ Scanner {
     }
 
     digit { let byte: Byte;  return byte >= "0" & byte <= "9" }
+    hexDigit { let byte: Byte;  return digit(byte: byte) | byte >= "a" & byte <= "f" | byte >= "A" & byte <= "F" }
     nameStart { let byte: Byte;  return byte >= "a" & byte <= "z" | byte >= "A" & byte <= "Z" | byte = "_" }
 
     // Spaces, tabs, returns, newlines and comments from `//` to the line's end.
@@ -258,6 +266,15 @@ Scanner {
             let c: here()
             c = "\"" -> {
                 !string(offset: offset, startLine: startLine, startColumn: startColumn) -> return
+                continue
+            }
+            // 0x then hexadecimal digits: an integer written in base 16, as in
+            // 0xF2733A for a color's red, green and blue bytes.
+            c = "0" & cursor + 2 < end & source.byte(at: cursor + 1) = "x" & hexDigit(byte: source.byte(at: cursor + 2)) -> {
+                advance()
+                advance()
+                cursor < end & hexDigit(byte: here()) { advance() }
+                hand(kind: 2, offset: offset, length: cursor - offset, line: startLine, column: startColumn, bodyStart: 0, bodyEnd: 0)
                 continue
             }
             digit(byte: c) -> {

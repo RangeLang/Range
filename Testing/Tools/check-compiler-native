@@ -309,8 +309,14 @@ done
 run generic-methods 42 "" Testing/Compiler/Native/GenericMethods.range
 run generic-bodies 42 "" Testing/Compiler/Native/GenericBodies.range
 run constraints 42 "" Testing/Compiler/Native/Constraints.range
-run spaces 42 "" Testing/Compiler/Native/Spaces.range
-run imports 42 "" Testing/Compiler/Native/Imports.range
+run spaces 42 "" Language/Core Language/Gpu Testing/Compiler/Native/Spaces.range
+run imports 42 "" Language/Core Language/Gpu Testing/Compiler/Native/Imports.range
+# Core's colors, and integers written in hexadecimal.
+run colors 42 "" Language/Core Language/Gpu Testing/Compiler/Native/Colors.range
+# Members that depend on a value generic: @list, and Vector of 2, 3 and 4.
+run lists 42 "" Language/Core Language/Gpu Testing/Compiler/Native/Lists.range
+# The environment: @environment things, the members that provide them, and readers.
+run environment 42 "" Testing/Compiler/Native/Environment.range
 # A macro ordinary types apply is a type: a @fruit value holds any of them,
 # shows the macro's face, and `=` with a type tests and narrows it.
 run macro-values 42 "" Testing/Compiler/Native/MacroValues.range
@@ -457,12 +463,13 @@ grep -q "does not satisfy @integer" "$work_root/log" || fail "literal law report
 
 # Matching is checked before code is generated: nothing is written.
 # reject NAME EXPECTED-ERROR SOURCE
+# reject NAME MESSAGE SOURCE [LANGUAGE-FOLDER...]
 reject() {
     local status source mode
     source="$(case_file "$1" "$3")"
     for mode in --as-written ""; do
         status=0
-        "$compiler" $mode -o "$work_root/$1" "${core[@]}" "$source" > /dev/null 2> "$work_root/log" || status=$?
+        "$compiler" $mode -o "$work_root/$1" "${core[@]}" "${@:4}" "$source" > /dev/null 2> "$work_root/log" || status=$?
         [[ "$status" == 65 && ! -e "$work_root/$1" ]] || fail "$1 $mode compiled"
         grep -Fq "$2" "$work_root/log" || fail "$1 $mode reported wrongly: $(grep -v 'warning\[' "$work_root/log" | grep -m1 -E '\.range:[0-9]+:[0-9]+: ')"
     done
@@ -474,6 +481,15 @@ reject import-listed "no declaration for 'Nowhere' to import" $'import Math, Now
 reject import-in-construct "Plain imports 'Math' and applies no macro that reads it" $'Plain {\n    import Math\n    let x: Int\n}\n@main { return 0 }'
 reject import-in-block "'import' is written at a file's top level or in a construct, not in a block that runs" $'@main {\n    import Math\n    return 0\n}'
 reject unimported "no declaration for 'clamp' in the loaded sources" '@main { return clamp(value: 1, low: 0, high: 2) }'
+reject list-names "has more members than names: this list holds at most 2" '@list(count: "n", of: Int, names: a, b)
+Trio<let n: 3> {}
+@main { let t: Trio(a: 1, b: 2);  return 0 }'
+reject environment-not-marked "'Lens' is not an @environment thing; mark it @environment" $'Lens { let zoom: Int(1) }\nCard { @environment lens: Lens }\n@main { return 0 }'
+reject environment-untyped "the @environment member 'lens' needs a type" $'Card { @environment lens }\n@main { return 0 }'
+reject environment-old-spelling "a member reading the environment is written @environment lens: Type" $'@environment\nLens { let zoom: Int(1) }\nCard { let lens: @environment.lens }\n@main { return 0 }'
+reject environment-default "every member of the @environment thing 'Spacing' needs a default" $'@environment\nSpacing { let gap: Int }\n@main { return 0 }'
+reject environment-block "@environment marks a construct" $'@environment { let gap: Int(8) }\n@main { return 0 }'
+reject vector-size "a Vector has 2, 3 or 4 dimensions" '@main { let v: Vector<dimensions: 5>(x: 1.0, y: 2.0, z: 3.0, w: 4.0, v: 5.0);  return 0 }' Language/Core Language/Gpu
 run floats 42 "" Testing/Compiler/Native/Floats.range
 printf '%s\n' "0.30000000000000004 false 3.75 1.0" "100.0 1000000.0 1.5 -1.5 -0.0" \
     "1e+16 1000000000000000.0 0.0001 1e-05" "inf -inf 0.0 inf true true true" \
@@ -2453,7 +2469,7 @@ run provided-float 0 "" "$(case_file provided-float '@extern sqrt { let x: Float
     classNamed(name: "NoSuchClass").value != 0 -> return 4
     return 0
 }')"
-reject provided-large "'far', which another language provides, takes integers, floats, text and constructs of scalars that C passes in registers so far; this is Big" \
+reject provided-large "'far', which another language provides, takes integers, floats, text, constructs of scalars that C passes in registers, and collections of plain elements so far; this is Big" \
     'Big { let a: Int;  let b: Int;  let c: Int }
 @extern far { let big: Big }
 @main { far(big: Big(a: 1, b: 2, c: 3));  return 0 }'
@@ -2500,6 +2516,216 @@ leaks --atExit -- "$work_root/provided-text" > "$work_root/leaks" 2>&1 || true
 grep -q ' 0 leaks for 0 total leaked bytes' "$work_root/leaks" || fail "text passed to C leaked: $(grep -i 'leak' "$work_root/leaks" | head -3)"
 run provided-text-none 134 "provided-text-none.range:2:9: 'getenv' gave no text" "$(case_file provided-text-none '@extern getenv { let name: String;  return String }
 @main { let value: getenv(name: "RANGE_NOT_SET_ANYWHERE");  return value.count }')"
+# A collection of plain elements, scalars or constructs of scalars, goes to
+# C as the address of its first element, laid out as a C array of them, or
+# NULL while it is empty. C reads it during the call.
+run provided-collection 42 "" "$(case_file provided-collection '@extern write { let descriptor: Int<bits: 32>;  let bytes: Array<Int<bits: 8>>;  let count: Int;  return Int }
+@extern(symbol: "memcmp") samePairs { let pairs: Array<Pair>;  let halves: Array<Int<bits: 16>>;  let count: Int;  return Int<bits: 32> }
+@extern(symbol: "memcmp") sameFloats { let floats: Array<Float<bits: 32>>;  let quads: Array<Quad>;  let count: Int;  return Int<bits: 32> }
+Pair { let low: Int<bits: 16>;  let high: Int<bits: 16> }
+Quad { let x: Float<bits: 32>;  let y: Float<bits: 32>;  let size: Float<bits: 32> }
+@main {
+    state none: Array<Int<bits: 8>>()
+    write(descriptor: 1, bytes: none, count: 0) != 0 -> return 1
+    state bytes: Array<Int<bits: 8>>()
+    bytes.append(value: 104)
+    bytes.append(value: 105)
+    bytes.append(value: 10)
+    write(descriptor: 1, bytes: bytes, count: 3) != 3 -> return 2
+    state pairs: Array<Pair>()
+    pairs.append(value: Pair(low: 1, high: -2))
+    pairs.append(value: Pair(low: 300, high: 4))
+    state halves: Array<Int<bits: 16>>()
+    halves.append(value: 1)
+    halves.append(value: -2)
+    halves.append(value: 300)
+    halves.append(value: 4)
+    samePairs(pairs: pairs, halves: halves, count: 8) != 0 -> return 3
+    halves.write(at: 3, value: 5)
+    samePairs(pairs: pairs, halves: halves, count: 8) = 0 -> return 4
+    state quads: Array<Quad>()
+    quads.append(value: Quad(x: 0.5, y: 1.5, size: 2.5))
+    state floats: Array<Float<bits: 32>>()
+    floats.append(value: 0.5)
+    floats.append(value: 1.5)
+    floats.append(value: 2.5)
+    sameFloats(floats: floats, quads: quads, count: 12) != 0 -> return 5
+    return 42
+}')"
+reject provided-collection-text "'keep', which another language provides, takes integers, floats, text, constructs of scalars that C passes in registers, and collections of plain elements so far; this is Array<Element: String>" \
+    '@extern keep { let words: Array<String> }
+@main { state words: Array<String>();  keep(words: words);  return 0 }'
+# GPU code: functions marked @gpu, @vertex and @fragment are written in the
+# Metal Shading Language, and metalSource() gives the text. It holds the
+# stage entries and what they reach, each before its first use; the
+# constructs they use are Metal structs with the same members in order.
+run gpu-source 0 "" Language/Gpu Language/Core "$(case_file gpu-source 'import Math
+Corner {
+    @position let place: Vector<dimensions: 4>
+    @flat let tint: Vector<dimensions: 4>
+}
+@gpu
+dim { let color: Vector<dimensions: 4>;  let by: Float<bits: 32>;  return color.scaled(by: by) }
+@vertex
+corners {
+    @vertexIndex let corner: Int<bits: 32, signed: false>
+    @buffer(index: 0) let points: Array<Vector>
+    let point: points.read(at: Int(corner))
+    state depth: Float<bits: 32>(corner % 2)
+    corner > 2 -> depth: depth * 0.5
+    return Corner(place: Vector<dimensions: 4>(x: point.x, y: point.y, z: depth, w: 1.0), tint: Vector<dimensions: 4>(x: 1.0, y: 0.5, z: 0.0, w: 1.0))
+}
+@fragment
+paint {
+    let corner: Corner
+    return dim(color: corner.tint, by: { corner.place.x < 0.5 & !(corner.place.y > 0.5) -> 0.5;  saturate(value: corner.place.z) })
+}
+@main {
+    print(message: metalSource())
+    return 0
+}')"
+printf '%s\n' '#include <metal_stdlib>' 'using namespace metal;' \
+    'struct Corner { float4 place [[position]]; float4 tint [[flat]]; };' \
+    'vertex Corner corners(uint corner [[vertex_id]], constant float2 *points [[buffer(0)]]) {' \
+    '    float2 point = points[long(corner)];' \
+    '    float depth = float(corner % 2u);' \
+    '    if (corner > 2u) {' \
+    '        depth = depth * 0.5;' \
+    '    }' \
+    '    return Corner{float4(point.x, point.y, depth, 1.0), float4(1.0, 0.5, 0.0, 1.0)};' \
+    '}' \
+    'float4 Vector_dimensions_4_scaled(float4 receiver, float by) {' \
+    '    return float4(receiver.x * by, receiver.y * by, receiver.z * by, receiver.w * by);' \
+    '}' \
+    'float4 dim(float4 color, float by) {' \
+    '    return Vector_dimensions_4_scaled(color, by);' \
+    '}' \
+    'fragment float4 paint(Corner corner [[stage_in]]) {' \
+    '    return dim(corner.tint, ((corner.place.x < 0.5) && (!(corner.place.y > 0.5))) ? 0.5 : saturate(corner.place.z));' \
+    '}' '' | cmp -s - "$work_root/stdout" || fail "gpu source written: $(cat "$work_root/stdout")"
+# The same types and math run on the CPU: Range bodies, and libSystem's sinf,
+# cosf and sqrtf behind Math's sine, cosine and squareRoot.
+run gpu-on-cpu 42 "" Language/Gpu Language/Core "$(case_file gpu-on-cpu 'import Math
+@main {
+    let a: Vector(x: 3.0, y: -4.0)
+    let b: (a + a * a - Vector(x: 1.0, y: 1.0)).scaled(by: 0.5) / Vector(x: 2.0, y: 4.0)
+    let c: Vector<dimensions: 4>(x: 1.0, y: -2.0, z: 3.0, w: -4.0)
+    print(message: "\(a.length()) \(a.absolute().x) \(a.larger(than: b).y) \(b.x) \(b.y) \(-a.x)")
+    print(message: "\(c.xy.y) \(c.zw.x) \(c.smaller(than: c.scaled(by: -1.0)).w) \(clamp(value: 1.5, low: 0.0, high: 1.0)) \(saturate(value: -0.5))")
+    print(message: "\(sine(of: 0.0)) \(cosine(of: 0.0)) \(squareRoot(of: 2.25)) \(absolute(of: -0.5))")
+    return 42
+}')"
+printf '%s\n' "5.0 3.0 1.375 2.75 1.375 -3.0" "-2.0 3.0 -4.0 1.0 0.0" "0.0 1.0 1.5 0.5" \
+    | cmp -s - "$work_root/stdout" || fail "gpu math on the cpu printed: $(cat "$work_root/stdout")"
+# A buffer may hold constructs of constructs of 32-bit scalars, such as a
+# spot holding a Color: Range and Metal both lay them out 4 bytes apart.
+run gpu-nested 0 "" Language/Gpu Language/Core "$(case_file gpu-nested 'Spot {
+    let x: Float<bits: 32>
+    let color: Color
+}
+@vertex
+shade {
+    @vertexIndex let corner: Int<bits: 32, signed: false>
+    @buffer(index: 0) let spots: Array<Spot>
+    let spot: spots.read(at: Int(corner))
+    return Vector<dimensions: 4>(x: spot.color.red, y: spot.color.green, z: spot.color.blue, w: spot.color.alpha * spot.x)
+}
+@main {
+    print(message: metalSource())
+    return 0
+}')"
+for line in 'struct Color { float red; float green; float blue; float alpha; };' 'struct Spot { float x; Color color; };'; do
+    grep -Fq "$line" "$work_root/stdout" || fail "gpu nested source written: $(cat "$work_root/stdout")"
+done
+# A space's functions take no receiver in Metal: Math's by their Metal
+# names, called through Math's name or by their own after `import Math`,
+# and a space's own @gpu function by the space's name and its own.
+run gpu-space 0 "" Language/Gpu Language/Core "$(case_file gpu-space 'import Math
+Shading {
+    @gpu
+    soften { let value: Float<bits: 32>;  return Math.clamp(value: value * 0.5, low: 0.0, high: larger(a: value, b: 0.25)) }
+}
+@vertex
+tone {
+    @vertexIndex let corner: Int<bits: 32, signed: false>
+    let level: Shading.soften(value: Math.squareRoot(of: Float<bits: 32>(corner)))
+    return Vector<dimensions: 4>(x: level, y: level, z: level, w: 1.0)
+}
+@main {
+    print(message: metalSource())
+    return 0
+}')"
+printf '%s\n' '#include <metal_stdlib>' 'using namespace metal;' \
+    'float Shading_soften(float value) {' \
+    '    return clamp(value * 0.5, 0.0, max(value, 0.25));' \
+    '}' \
+    'vertex float4 tone(uint corner [[vertex_id]]) {' \
+    '    float level = Shading_soften(sqrt(float(corner)));' \
+    '    return float4(level, level, level, 1.0);' \
+    '}' '' | cmp -s - "$work_root/stdout" || fail "gpu space source written: $(cat "$work_root/stdout")"
+# What GPU code may not do is reported where it is written.
+reject gpu-effect "'print' has an effect, and GPU code has none" \
+    '@gpu
+tell { let value: Float<bits: 32>;  print(message: "on the GPU");  return value }
+@main { return 0 }' Language/Gpu Language/Core
+reject gpu-recursion "GPU code does not recurse; 'down' calls itself through this call" \
+    '@gpu
+down { let value: Float<bits: 32>;  value > 1.0 -> return down(value: value * 0.5);  return value }
+@main { return 0 }' Language/Gpu Language/Core
+reject gpu-loop "GPU code has no loops yet" \
+    '@gpu
+sum { let value: Float<bits: 32>;  state total: value;  total < 10.0 { total: total + value };  return total }
+@main { return 0 }' Language/Gpu Language/Core
+reject gpu-unmarked "'twice' is not GPU code: GPU code calls functions that apply @gpu, and Metal's, which apply @metal" \
+    'twice { let value: Float<bits: 32>;  return value * 2.0 }
+@gpu
+four { let value: Float<bits: 32>;  return twice(value: twice(value: value)) }
+@main { return 0 }' Language/Gpu Language/Core
+reject gpu-wide "GPU code holds 32-bit floats and integers; this is Float" \
+    '@gpu
+wide { let value: Float;  return value }
+@main { return 0 }' Language/Gpu Language/Core
+reject gpu-buffer-layout "a buffer's constructs hold 32-bit numbers, or constructs of them, which Range and Metal lay out alike; 'offset' of Spot is not one" \
+    'Spot { let size: Float<bits: 32>;  let offset: Vector }
+@vertex
+place { @buffer(index: 0) let spots: Array<Spot>;  return Vector<dimensions: 4>(x: 0.0, y: 0.0, z: 0.0, w: 1.0) }
+@main { return 0 }' Language/Gpu Language/Core
+reject gpu-only "'pixelChange' has a value only in GPU code" \
+    '@main { let rate: pixelChange(of: 1.0);  return 0 }' Language/Gpu Language/Core
+# RangeView's views, layout, camera and scenes: a y stack with a fixed
+# header, an x stack of Card views (each laid out as its body) sharing what
+# is left by weight, an x stack fitting two squares and a z stack aligned to
+# its end; clicks hit-tested with the shader's rounded-rectangle distance,
+# deepest view first; a badge moved by its position and lifted in z, drawn
+# last and hit first; a stack grown by its scale about its center, its child
+# with it; a camera at zoom 2 that doubles what is drawn and takes clicks
+# back through its inverse; a scene answering clicks through respond; a
+# lens that looks at magnification 2 and one that scrolls down only: a
+# sideways scroll leaves its focus, its children move by it, are cut to its
+# frame and are hit inside it; and two nested lenses scrolling apart.
+run layout 42 "" Language/Core Language/Gpu RangeView Testing/Compiler/Native/Layout.range
+printf '%s\n' "0 0.0 0.0 200.0 100.0" "1 10.0 10.0 180.0 20.0" "0 10.0 40.0 180.0 32.0" "2 10.0 40.0 40.0 32.0" \
+    "3 60.0 40.0 80.0 32.0" "4 150.0 40.0 40.0 32.0" "0 10.0 82.0 36.0 8.0" "0 10.0 84.0 6.0 6.0" \
+    "0 18.0 86.0 6.0 4.0" "0 26.0 82.0 20.0 8.0" "0 26.0 82.0 20.0 8.0" "5 31.0 84.0 10.0 4.0" \
+    "8" "3 0 1 0 5" "0 0.0 0.0 40.0 40.0 z 0.0" "7 4.0 -2.0 10.0 10.0 z 1.0" \
+    "8 0.0 0.0 40.0 40.0 z 0.0" "10.0 7 8" "0 0.0 0.0 40.0 40.0 r 0.0" "0 0.0 0.0 40.0 40.0 r 0.0" \
+    "6 10.0 10.0 20.0 20.0 r 4.0" "10.0 40.0 6 20 1.5" "2" "lens 10 false true" \
+    "0.0 20.0" "0 0.0 0.0 40.0 100.0 clip -1000000.0 2000000.0" "10 0.0 0.0 40.0 50.0 clip -1000000.0 2000000.0" "0 0.0 -20.0 40.0 60.0 clip 0.0 50.0" \
+    "11 0.0 -20.0 40.0 30.0 clip 0.0 50.0" "12 0.0 10.0 40.0 30.0 clip 0.0 50.0" "11 12 10 0" "2 0.0 50.0" \
+    "30 0.0 0.0 40.0 60.0 clip -1000000.0 2000000.0" "31 0.0 10.0 40.0 30.0 clip 0.0 60.0" "41 0.0 5.0 40.0 30.0 clip 10.0 30.0" \
+    | cmp -s - "$work_root/stdout" || fail "layout printed: $(cat "$work_root/stdout")"
+reject view-without-body "Panel is a @view, so it declares one derived body: the view it is made of" \
+    '@view
+Panel { let width: 10 }
+@main { return 0 }' Language/Core Language/Gpu RangeView
+reject scene-without-body "Board is a @scene, so it declares one derived body: the view at its root" \
+    '@scene
+Board { state space: Plane();  state count: 0;  click { let id: Int } }
+@main { return 0 }' Language/Core Language/Gpu RangeView
+reject scene-without-space "Bare is a @scene, so it declares the" \
+    '@scene
+Bare { click { let id: Int };  derived body: Rectangle(color: Colors.white()) }
+@main { return 0 }' Language/Core Language/Gpu RangeView
 # What the program was started with: argumentCount and argument(at:) read it
 # from the system, and arguments, written in Range, gives every word in
 # order. A position outside them stops the program.
@@ -2583,12 +2809,14 @@ actual=0
 [[ "$actual" == 42 ]] || fail "library object called from C exited $actual, expected 42"
 programs=$((programs + 3))
 # Projects, through Command Range: built with a language of its own, so the
-# fixture folders sit beside it as a project's imports do beside Language.
+# fixture folders sit beside it as a project's imports do beside Language,
+# and RangeView, which every program is compiled with, beside it too.
 projects="$work_root/projects"
 mkdir -p "$projects/out"
 projects="$(cd "$projects" && pwd -P)"
 mkdir "$projects/Language"
-cp -R "${core[@]}" "$projects/Language/"
+cp -R "${core[@]}" Language/Core Language/Gpu "$projects/Language/"
+cp -R RangeView "$projects/"
 cp -R Testing/Compiler/Projects/. "$projects/"
 Language/Compiler/Tools/build-range "$work_root/range" --language "$projects/Language" > /dev/null
 # A project is named by Project.range, and compiled with the folders it imports.

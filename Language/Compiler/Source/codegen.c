@@ -144,6 +144,8 @@ typedef struct NativeRegion {
     struct NativeRegion *outer;
 } NativeRegion;
 
+typedef struct { size_t from, to; } NativeData; /* bytes of data among the code */
+
 typedef struct Native {
     SourceReport *report;
     Typer *typer;
@@ -186,6 +188,9 @@ typedef struct Native {
     long resultTemp; /* the temporary the last expression produced, or -1 */
     NativeHelper *helpers; size_t helperCount, helperCapacity;
     NativeHelperCall *helperCalls; size_t helperCallCount, helperCallCapacity;
+    /* Traps and texts placed so far, and where data sits among the code. */
+    size_t trapsPlaced, textsPlaced;
+    NativeData *data; size_t dataCount, dataCapacity;
 } Native;
 
 #define NATIVE_PUSH(array,count,capacity,value) do { \
@@ -2473,6 +2478,46 @@ static int nativeCShape(RangeNode *type, NativeCShape *shape)
     return 1;
 }
 
+/* A construct C reads in place: its stored members are `let`s holding
+ * scalars, or constructs like it in turn, such as a Quad holding a Color,
+ * laid out inside it with no storage of their own. */
+static int nativePlainConstruct(RangeNode *element)
+{
+    if (!element || element->kind != RangeNodeSpecialization || bytesType(element) || element->variantTag
+        || !element->memberOffsets || nativeSharesSlots(element)) return 0;
+    RangeNode *inner = element->resolvedDeclaration;
+    for (size_t i = 0; i < inner->itemCount; ++i) {
+        if (element->memberOffsets[i] == SIZE_MAX) continue;
+        RangeNode *member = element->memberTypes[i];
+        if (inner->items[i]->kind != RangeNodeLet || !member) return 0;
+        if (!member->scalarBits && !nativePlainConstruct(member)) return 0;
+    }
+    return 1;
+}
+
+/* A collection C reads in place: a construct whose one @many member holds
+ * plain elements, scalars or constructs of scalars with no storage of their
+ * own, so its slots are laid out as a C array of them. C gets the address
+ * of the first slot, or NULL while there are none; `*offset` is where the
+ * construct keeps its block. C reads the elements during the call only. */
+static int nativePlainSlots(Native *native, RangeNode *type, size_t *offset)
+{
+    if (!type || type->kind != RangeNodeSpecialization || type->scalarBits || bytesType(type)
+        || type->variantTag || !type->memberOffsets) return 0;
+    RangeNode *declaration = type->resolvedDeclaration, *member = NULL;
+    size_t index = SIZE_MAX, found = 0;
+    for (size_t i = 0; i < declaration->itemCount; ++i)
+        if (rangeNodeDeclaresValue(declaration->items[i]->kind) && (declaration->items[i]->flags & RangeFlagMany)) {
+            member = declaration->items[i]; index = i; ++found;
+        }
+    if (found != 1 || type->memberOffsets[index] == SIZE_MAX) return 0;
+    RangeNode *element = manyElement(native->typer,type,member);
+    if (!element || element->kind != RangeNodeSpecialization || !layoutOf(native->typer,element,member)) return 0;
+    if (!element->scalarBits && !nativePlainConstruct(element)) return 0;
+    *offset = type->memberOffsets[index];
+    return 1;
+}
+
 /* A call of a function another language provides, by its name or the
  * symbol its @extern names, as C calls it: integers in x0-x7, floats in
  * v0-v7, and a construct of scalars as nativeCShape lays it out; the result
@@ -2498,7 +2543,15 @@ static RangeNode *nativeExternCall(Native *native, RangeNode *call, RangeNode *t
         if (!type) return NULL;
         types[i] = type;
         NativeCShape shape;
-        if (bytesType(type)) {
+        size_t slots;
+        if (nativePlainSlots(native,type,&slots)) {
+            // x0 holds the collection's address: C gets its first slot's, past the block's header.
+            nativeAddOffset(native,0,0,slots);
+            nativeEmit(native,armLdr(0,0,0));
+            nativeEmit(native,armCbz(0,2));
+            nativeEmit(native,armAddImm(0,0,16));
+            integers += 1;
+        } else if (bytesType(type)) {
             // x0 holds the text's address: its bytes and a zero byte, in a block of their own.
             nativeEmit(native,armPush(0));            /* the text: [sp] */
             nativeEmit(native,armLdr(0,0,8));
@@ -2519,8 +2572,8 @@ static RangeNode *nativeExternCall(Native *native, RangeNode *call, RangeNode *t
             integers += 1;
         } else if (!nativeCShape(type,&shape)) {
             char name[160]; describeType(name,sizeof(name),type);
-            nativeMissing(native,call->items[i],"'%s', which another language provides, takes integers, floats, text and "
-                          "constructs of scalars that C passes in registers so far; this is %s",target->name,name);
+            nativeMissing(native,call->items[i],"'%s', which another language provides, takes integers, floats, text, "
+                          "constructs of scalars that C passes in registers, and collections of plain elements so far; this is %s",target->name,name);
             return NULL;
         } else if (shape.floats) floats += shape.count;
         else integers += shape.count;
@@ -2536,7 +2589,8 @@ static RangeNode *nativeExternCall(Native *native, RangeNode *call, RangeNode *t
     for (size_t i = 0; i < call->itemCount; ++i) {
         uint32_t at = 16 * (uint32_t)(call->itemCount - 1 - i);
         NativeCShape shape;
-        if (bytesType(types[i]) || (nativeCShape(types[i],&shape) && types[i]->scalarBits && !shape.floats)) {
+        size_t slots;
+        if (bytesType(types[i]) || nativePlainSlots(native,types[i],&slots) || (nativeCShape(types[i],&shape) && types[i]->scalarBits && !shape.floats)) {
             nativeEmit(native,armLdr(x++,31,at));
         } else if (types[i]->scalarBits) {
             nativeEmit(native,armLdr(9,31,at));
@@ -3415,6 +3469,18 @@ static RangeNode *nativeCallOf(Native *native, RangeNode *call)
     }
     if ((call->itemCount == 0 && builtinFunction(target,"argumentCount")) || (call->itemCount == 1 && builtinFunction(target,"argument")))
         return nativeStartWord(native,call,target);
+    // The text of the program's GPU code, in the executable as a literal's bytes are.
+    if (call->itemCount == 0 && builtinFunction(target,"metalSource")) {
+        RangeNode *output = found(native->key,call)->type;
+        if (!native->typer->metal || !output || !bytesType(output)) { nativeMissing(native,call,"the program's GPU code was not written"); return NULL; }
+        RangeValue text = {.kind=ValueText,.type=output,.text=native->typer->metal,.length=native->typer->metalLength};
+        nativeKnownValue(native,&text,output,call);
+        return output;
+    }
+    if ((target->flags & RangeFlagBuiltin) && appliesBuiltin(target,"metal")) {
+        nativeMissing(native,call,"'%s' has a value only in GPU code",target->name);
+        return NULL;
+    }
     RangeNode *self = NULL;
     int hasSelf = 0;
     size_t unpackedSelf = callee->kind == RangeNodeMemberAccess ? nativeUnpackedName(native,callee->a) : 0;
@@ -5537,8 +5603,11 @@ static uint32_t nativeWord(const Native *native, size_t at)
 
 static void nativeThreadBranches(Native *native)
 {
-    size_t size = native->machine.size;
+    size_t size = native->machine.size, island = 0;
     for (size_t at = 0; at + 4 <= size; at += 4) {
+        // Trap messages and texts sit after each function: they are not code.
+        while (island < native->dataCount && native->data[island].to <= at) ++island;
+        if (island < native->dataCount && at >= native->data[island].from) { at = native->data[island].to - 4; continue; }
         uint32_t w = nativeWord(native,at);
         int wide = (w & 0xFC000000u) == 0x14000000u;                                  /* b */
         int narrow = (w & 0xFF000010u) == 0x54000000u || (w & 0x7E000000u) == 0x34000000u; /* b.cond, cbz, cbnz */
@@ -5566,7 +5635,8 @@ static void nativeTraps(Native *native)
 {
     size_t *messages = calloc(native->trapCount ? native->trapCount : 1,sizeof(*messages)), far = 0;
     if (!messages) abort();
-    for (size_t i = 0; i < native->trapCount; ++i) {
+    size_t firstTrap = native->trapsPlaced, firstText = native->textsPlaced;
+    for (size_t i = firstTrap; i < native->trapCount; ++i) {
         NativeTrap *trap = &native->traps[i];
         int32_t words = (int32_t)((native->machine.size - trap->at) / 4);
         if (native->machine.size - trap->at > far) far = native->machine.size - trap->at;
@@ -5578,16 +5648,23 @@ static void nativeTraps(Native *native)
         nativeEmit(native,armMovz(0,134,0));
         rangeCallImport(&native->machine,"_exit");
     }
-    for (size_t i = 0; i < native->trapCount; ++i) {
+    size_t data = native->machine.size;
+    for (size_t i = firstTrap; i < native->trapCount; ++i) {
         size_t text = rangeEmitBytes(&native->machine,native->traps[i].message,strlen(native->traps[i].message));
         rangePatch(&native->machine,messages[i],armAdr(1,(int32_t)(text - messages[i])));
     }
-    for (size_t i = 0; i < native->textCount; ++i) {
+    for (size_t i = firstText; i < native->textCount; ++i) {
         size_t text = rangeEmitBytes(&native->machine,native->texts[i].bytes,native->texts[i].length);
         rangePatch(&native->machine,native->texts[i].at,armAdr(1,(int32_t)(text - native->texts[i].at)));
         if (text - native->texts[i].at > far) far = text - native->texts[i].at;
     }
-    if (far >= (size_t)1 << 20) nativeMissing(native,NULL,"executables whose code reaches a trap or its data more than 1 MB away are not implemented");
+    rangeAlign(&native->machine,4); /* code may follow */
+    if (native->machine.size > data) {
+        NATIVE_PUSH(native->data,native->dataCount,native->dataCapacity,((NativeData){data,native->machine.size}));
+    }
+    native->trapsPlaced = native->trapCount;
+    native->textsPlaced = native->textCount;
+    if (far >= (size_t)1 << 20) nativeMissing(native,NULL,"a function whose code reaches a trap or its data more than 1 MB away is not implemented");
     free(messages);
 }
 
@@ -5619,7 +5696,8 @@ static void nativeMethods(Native *native, RangeNode *construct)
 /* Compile the entry block and every function and specialization instance its
  * emitted code calls; write the executable when nothing is missing. With
  * `asWritten`, or without an entry block, every function and every method of
- * every concrete specialization is compiled, reached or not; with
+ * every concrete specialization is compiled, reached or not, GPU functions
+ * aside; with
  * `asWritten`, every expression is compiled as written: nothing is filled in
  * before run. Returns 1 when an executable was written. */
 int emitNative(SourceReport *report, Typer *typer, const char *path, int asWritten, int checking, int tracing, int object)
@@ -5636,8 +5714,10 @@ int emitNative(SourceReport *report, Typer *typer, const char *path, int asWritt
     if (asWritten || !entry || object) {
         for (size_t u = 0; u < report->count; ++u) for (size_t i = 0; i < report->units[u]->itemCount; ++i) {
             RangeNode *item = report->units[u]->items[i];
+            // GPU code is compiled for the CPU only where the CPU calls it: a
+            // stage's entry may use what has a value only on the GPU.
             if (item->kind == RangeNodeFunction && !(item->flags & (RangeFlagBuiltin | RangeFlagExtern)) && !genericTemplate(item)
-                && !nativeInlined(item))
+                && !nativeInlined(item) && !appliesBuiltin(item,"gpu") && !appliesBuiltin(item,"vertex") && !appliesBuiltin(item,"fragment"))
                 nativeInstance(&native,item,NULL,NULL,0);
         }
         // Generic functions: one compiled function per specialization. A
@@ -5659,9 +5739,9 @@ int emitNative(SourceReport *report, Typer *typer, const char *path, int asWritt
     for (int progress = 1; progress;) {
         progress = 0;
         for (size_t i = 0; i < native.instanceCount; ++i)
-            if (!native.instances[i].compiled) { nativeFunction(&native,&native.instances[i]); progress = 1; }
+            if (!native.instances[i].compiled) { nativeFunction(&native,&native.instances[i]); nativeTraps(&native); progress = 1; }
         for (size_t i = 0; i < native.helperCount; ++i)
-            if (!native.helpers[i].compiled) { nativeHelperBody(&native,i); progress = 1; }
+            if (!native.helpers[i].compiled) { nativeHelperBody(&native,i); nativeTraps(&native); progress = 1; }
     }
     for (size_t i = 0; i < native.helperCallCount; ++i) {
         NativeHelper *helper = &native.helpers[native.helperCalls[i].helper];
@@ -5715,6 +5795,6 @@ int emitNative(SourceReport *report, Typer *typer, const char *path, int asWritt
     rangeMachineFree(&native.machine);
     free(native.slots); free(native.returns); free(native.calls); free(native.traps); free(native.instances); free(native.texts);
     free(native.temps); free(native.helpers); free(native.helperCalls); free(native.targets); free(native.stackResets);
-    free(native.closures); free(native.hidden); free(native.folds);
+    free(native.closures); free(native.hidden); free(native.folds); free(native.data);
     return written;
 }

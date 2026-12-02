@@ -6,4 +6,8 @@
 Let {
     let name: String
     @builtin let value
+    // `@environment spacing: Spacing`: its name, read from the nearest provider.
+    let environment: String?
+    // A member whose declared type is marked @environment: the name it provides.
+    let provided: String?
 }

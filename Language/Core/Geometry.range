@@ -1,0 +1,47 @@
+// Where, how large, and how rounded: the measures a shape is drawn by. Each
+// holds Lengths in the order written, and a Length is one 32-bit float, so a
+// construct holding them goes to the GPU as plain floats, as it lies in memory.
+//
+//     let at: Position(x: 20.0, y: 40.0)
+//     let deep: Position<points: 3>(x: 0.0, y: 0.0, z: 1.0)
+//     let size: Size(width: 160.0, height: 90.0)
+//     let corners: Corners(topLeft: 12.0, topRight: 12.0, bottomRight: 0.0, bottomLeft: 0.0)
+//     let card: rounded(radius: 14.0)
+//
+// Position and Size are lists, so each adds and subtracts member by member
+// and scales by a number: `size.scaled(by: 0.5)` is half of it.
+
+// A point: x across, y down, and z as depth, toward the viewer. A bare
+// Position has x and y.
+@list(count: "points", of: Length, names: x, y, z)
+Position<let points: 2> {
+    // x and y as a Vector, for the math only a Vector has.
+    derived vector: Vector(x: Float<bits: 32>(x), y: Float<bits: 32>(y))
+}
+
+// How large something is: width across, height down, and depth. A bare
+// Size has width and height.
+@list(count: "dimensions", of: Length, names: width, height, depth)
+Size<let dimensions: 2> {
+    // Width over height: 16:9 is about 1.78.
+    derived aspect: Float<bits: 32>(width) / Float<bits: 32>(height)
+    // Width times height.
+    derived area: Area(Float<bits: 32>(width) * Float<bits: 32>(height))
+    // Width and height as a Vector, for the math only a Vector has.
+    derived vector: Vector(x: Float<bits: 32>(width), y: Float<bits: 32>(height))
+}
+
+// The radius of each corner of a rectangle, clockwise from the top left.
+Corners {
+    let topLeft: Length
+    let topRight: Length
+    let bottomRight: Length
+    let bottomLeft: Length
+}
+
+// Every corner of a rectangle rounded by `radius`.
+rounded {
+    let radius: Length
+    return Corners(topLeft: radius, topRight: radius, bottomRight: radius, bottomLeft: radius)
+}
+
