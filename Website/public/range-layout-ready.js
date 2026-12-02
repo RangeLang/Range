@@ -29,7 +29,6 @@ async function waitForLayout() {
   await Promise.all([
     waitForFontFaces(),
     customElements.whenDefined("range-scale"),
-    customElements.whenDefined("range-optical-guide"),
   ]);
 
   await new Promise((resolve) => {

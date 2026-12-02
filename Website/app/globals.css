@@ -235,10 +235,6 @@ html[data-range-onboarding="revealing"] [data-range-site-content] {
   transform: translateX(var(--range-wordmark-optical-shift, 0px));
 }
 
-range-optical-guide {
-  display: none;
-}
-
 @keyframes range-caret {
   50% {
     opacity: 0;
@@ -279,6 +275,8 @@ range-spline-nav a:focus-visible {
   justify-items: start;
   min-height: 520px;
   padding: 80px 0;
+  /* The R's side bearing: puts its stem on the page's left line. */
+  --range-title-ink-shift: calc(-0.085em - 0.6px);
 }
 
 .landingHero h1 {
@@ -308,11 +306,6 @@ range-spline-nav a:focus-visible {
   position: relative;
   width: 48px;
   height: 64px;
-  margin-top: 18px;
-  transform: translate(
-    var(--range-lower-scale-x, 0px),
-    var(--range-lower-scale-y, 0px)
-  );
 }
 
 .landingLowerScaleStart,
@@ -340,17 +333,6 @@ range-spline-nav a:focus-visible {
   transform-origin: center;
 }
 
-.landingSupport {
-  width: fit-content;
-  max-width: 100%;
-  display: grid;
-  margin: 40px 0 0;
-  transform: translate(
-    var(--range-copy-optical-shift, 0px),
-    var(--range-copy-vertical-shift, 0px)
-  );
-}
-
 .landingHero p {
   max-width: none;
   margin: 0;
@@ -367,8 +349,6 @@ range-spline-nav a:focus-visible {
   flex-wrap: wrap;
   gap: 10px;
   justify-content: flex-end;
-  margin: 32px 0 0;
-  transform: translateX(var(--range-actions-end-shift, 0px));
 }
 
 .landingActions a {

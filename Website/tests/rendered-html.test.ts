@@ -74,7 +74,6 @@ describe("SvelteKit routes", () => {
     expect(html).toContain('data-range-home-page="true"');
     expect(html).toContain('class="landingLowerScale"');
     expect(html).toContain('<range-scale reversed=""');
-    expect(html).toContain("<range-optical-guide");
     expect(html).not.toContain('aria-label="Homepage composition"');
     expect(html).not.toContain('data-scale-zero>0</span>');
     expect(html).not.toContain('data-scale-end><span>1</span>');
@@ -1464,10 +1463,10 @@ test("renders the homepage description in the site monospace face", async () => 
 });
 
 test("attaches the lower scale to the leading title stem", async () => {
-  const [globals, guide, layoutReady, app] = await Promise.all([
+  const [globals, homepage, layoutReady, app] = await Promise.all([
     readFile(new URL("../app/globals.css", import.meta.url), "utf8"),
     readFile(
-      new URL("../public/range-optical-guide.js", import.meta.url),
+      new URL("../src/lib/components/HomePageContent.svelte", import.meta.url),
       "utf8",
     ),
     readFile(
@@ -1477,40 +1476,19 @@ test("attaches the lower scale to the leading title stem", async () => {
     readFile(new URL("../src/app.html", import.meta.url), "utf8"),
   ]);
 
-  expect(globals).toContain("var(--range-lower-scale-x, 0px)");
-  expect(globals).toContain("var(--range-lower-scale-y, 0px)");
   const lowerScaleRule = globals.match(
     /\.landingLowerScale range-scale \{([\s\S]*?)\n\}/,
   )?.[1];
   expect(lowerScaleRule).toContain("pointer-events: auto");
   expect(lowerScaleRule).toContain("touch-action: none");
   expect(lowerScaleRule).toContain("transform: scaleY(-1)");
-  expect(guide).toContain("#titleInkBounds(element)");
-  expect(guide).toContain('this.closest("[data-range-home-page]")');
-  expect(guide).toContain(
-    "const guide = upperScale.getBoundingClientRect().left",
-  );
-  expect(guide).toContain("titleInk.top - upperScaleRect.bottom");
-  expect(guide).toContain("titleInk.leadingBottom +");
-  expect(guide).not.toContain("element.append(marker)");
-  expect(guide).toContain('"--range-lower-scale-x"');
-  expect(guide).toContain('"--range-lower-scale-y"');
-  expect(guide).toContain("upperScaleRect.top - wordmarkInk.bottom");
-  expect(guide).toContain("projectedLowerScaleBottom +");
-  expect(guide).toContain('"--range-copy-vertical-shift"');
-  expect(guide).toContain("#leadingInkCenter(element, appliedShift = 0)");
-  expect(guide).toContain("lowerScaleMarksRect.width / 2");
-  expect(guide).toContain(
-    "projectedLowerScaleCenter -\n      this.#leadingInkCenter(copy",
-  );
-  expect(guide).toContain('document.fonts.addEventListener("loadingdone"');
-  expect(guide).toContain('window.addEventListener("range-layout-ready"');
-  expect(guide).toContain("#observeMeasurementTargets()");
-  expect(guide).toContain('sequence.querySelector(".rangeTitleWord")');
+  expect(homepage).toContain("top: calc(100% + 1px);");
+  expect(homepage).toContain("left: calc(var(--hero-pad-inline) - 0.5px);");
+  expect(layoutReady).not.toContain("range-optical-guide");
   expect(layoutReady).toContain(
     'window.dispatchEvent(new Event("range-layout-ready"))',
   );
-  expect(app).toContain("range-optical-guide.js?guide=stem-axis-v12");
+  expect(app).not.toContain("range-optical-guide");
 });
 
 test("gates whole-page HTML-in-Canvas edge distortion behind feature detection", async () => {
@@ -1748,7 +1726,7 @@ test("uses Svelte components and Bun without the legacy renderer", async () => {
   expect(layout).toContain("setContext(RANGE_SOUND_MANAGER_CONTEXT, soundManager)");
   expect(layout).toContain("window.__rangeSoundManager = soundManager");
   expect(soundManager).toContain("masterInput.connect(masterLimiter)");
-  expect(soundManager).toContain("register: (name: string, level?: number)");
+  expect(soundManager).toContain("register: (name: string, level?: number, options?: { open?: boolean })");
   expect(nucleus).toContain('soundManager.register("range-nucleus"');
   expect(nucleus).toContain("audioMasterOutput.connect(audioRoute.input)");
   expect(nucleus).not.toContain("audioContext.destination");
@@ -1779,13 +1757,11 @@ test("uses Svelte components and Bun without the legacy renderer", async () => {
   expect(scale).toContain("const pointerSpeed = Math.abs(delta) / elapsed;");
   expect(scale).toContain("this.#scaleClickerSound?.play(");
   expect(scale).toContain('this.addEventListener("pointerdown", this.#handlePointerDown);');
-  expect(scale).toContain("const renderedTitleShift = Number.parseFloat(");
-  expect(scale).toContain("const rawEndX = measuredEndX - renderedTitleShift;");
-  expect(scale).not.toContain("#titleInkShift");
+  expect(scale).not.toContain("--range-title-ink-shift");
   expect(scale).not.toContain("createOscillator()");
   expect(scale).not.toContain("createDynamicsCompressor()");
   expect(app).toContain(
-    "range-scale.js?profile=hover-rendered-scale-audio-v21",
+    "range-scale.js?profile=hover-rendered-scale-audio-v22",
   );
   expect(scale).toContain('this.hasAttribute("reversed") ? 1 - position : position');
   expect(audioEffects).toContain(

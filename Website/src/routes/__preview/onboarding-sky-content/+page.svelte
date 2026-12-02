@@ -72,8 +72,7 @@
   }
 
   .homepage :global([data-range-layout="range-title-canvas"]),
-  .homepage :global(range-scale),
-  .homepage :global(range-optical-guide) {
+  .homepage :global(range-scale) {
     filter: brightness(0) invert(1);
   }
 
