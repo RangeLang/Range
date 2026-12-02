@@ -11,6 +11,45 @@ The earlier exploration document was deleted on 2026-10-29; start over.
 The accepted rules for ticks, commits and bindings of `state` still stand.
 Revisit together with namespacing.
 
+### Views, presentation and propagation
+Accepted by George on 2026-11-14, not implemented:
+
+- A view is data. Its parts are `let`, `state`, `derived` and `binding`
+  members with their ordinary meanings; there is no view kind, no hidden
+  storage and no effect member. A control held in a `state` can change, one
+  in a `let` cannot.
+- What is shown is derived from that data like any other derived value. The
+  one difference from other code is that something outside the program reads
+  it. That happens at a single presenting point at the root, a builtin as
+  `@main` is.
+- Propagation is precise and pushed: a write leads to exactly what depends
+  on the state written, decided at compile time. Nothing listens, re-reads
+  or compares trees, and nothing runs when nothing was written.
+
+Open:
+- How the presenting point is written, and what C hands the system for one
+  changed part.
+- Input is the other edge: something outside the program writes a state.
+  How an event names the state it writes, with handlers as functions of the
+  owner and no stored closure.
+- A binding to a sibling member (`state stepper: Stepper(quantity: $count)`
+  beside `state count`) must survive a copy or move of its owner: a place
+  relative to the owner, not an address. Needs the borrow facts below.
+- Decided by George on 2026-11-29: a write runs exactly its dependents'
+  updates. This replaces the rule of 2026-10-20 that observers run once at
+  commit in dependency order; ticks, a commit pass and a limit on feedback
+  loops went with it. What reacts to a change has no form in the language
+  yet, so nothing of this is built. Whether a write of an equal value is
+  skipped with `=` is still open.
+- Only a derived that calls a function is kept and marked today; pushing
+  needs every derived under the presenting point to be reachable from a
+  write.
+- The memory graph (design notes of 2026-03 to 2026-07, in git history at
+  d67f5148^ and 6b071bea) is where these facts live: borrow and escape facts
+  for bindings first; destroy points in place of reference counts is its own
+  project. Not yet re-accepted as written: it assumed `environment`,
+  storage wrapper types and construct references as identity.
+
 ### Namespacing and collections of functions
 The need: quickly define a group such as `Math` and call `Math.clamp(…)`;
 the same shape would give `Console.print(…)` and `Diagnostics.warning(…)`.
@@ -1452,6 +1491,14 @@ holds: more is an error at the use that wrote the count. Left:
   block is for is its macro's to say, and no macro but `@main` says yet;
   `@test { }` is the expected next one. A block's statements are not
   reflected: `#target` on a block gives `members` and `graph` only.
+- Proposal, set aside by George on 2026-11-13: `@main` written in Range.
+  The builtin shrinks to `@builtin macro entry(): Function`, the construct C
+  calls at start, and `macro main(): Block` emits
+  `@entry function … (): Int { #target; return 0 }`. It needs a splice of a
+  block's statements, a top-level block being only material for its macro
+  and never compiled on its own, a decision on `return 0` after a block that
+  already returns, and a name for the emitted function user code cannot clash
+  with.
 - A value holding a binding follows a conservative rule: it is never
   returned from a function, never held by a state member or @many storage,
   and assigned only to a local of the assignment's own block. Returning one
