@@ -470,6 +470,9 @@ reject() {
 }
 reject import-undeclared "no declaration for 'Nowhere' to import" $'import Nowhere\n@main { return 0 }'
 reject import-values "'Point' holds values; only a declaration that holds nothing is imported" $'import Point\nPoint { let x: Int }\n@main { return 0 }'
+reject import-listed "no declaration for 'Nowhere' to import" $'import Math, Nowhere\n@main { return 0 }'
+reject import-in-construct "Plain imports 'Math' and applies no macro that reads it" $'Plain {\n    import Math\n    let x: Int\n}\n@main { return 0 }'
+reject import-in-block "'import' is written at a file's top level or in a construct, not in a block that runs" $'@main {\n    import Math\n    return 0\n}'
 reject unimported "no declaration for 'clamp' in the loaded sources" '@main { return clamp(value: 1, low: 0, high: 2) }'
 run floats 42 "" Testing/Compiler/Native/Floats.range
 printf '%s\n' "0.30000000000000004 false 3.75 1.0" "100.0 1000000.0 1.5 -1.5 -0.0" \

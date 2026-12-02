@@ -80,8 +80,11 @@ SourceNames {
     let path: String
     let names: Array<Name>
     let scopes: Array<Scope>
-    // What `import Math` brings in: the names of Math's block.
+    // What `import Math` at the top brings in: the names of Math's block.
     let imports: Array<String>
+    // Every name written after `import`, at the top or in a block (as a
+    // project's are, Project.range), by its position.
+    let imported: Array<Int>
     // Each attribute and the declaration it is applied to.
     let applied: Array<Pair>
 }
@@ -107,6 +110,9 @@ Indexer {
     state heading: -1
     state extended: -1
     state imports: Array<String>()
+    state imported: Array<Int>()
+    // After `import`, on its line: the names of `import View, Math`.
+    state importing: false
     // The attributes written since the last declaration, waiting for the
     // declaration they are applied to.
     state attributes: Array<Int>()
@@ -508,11 +514,25 @@ Indexer {
         extended: -1
     }
 
+    // A name after `import`: a use, and at the top, one the source imports.
+    importName {
+        let at: Int
+        importing: true
+        imported.append(value: names.count)
+        current() = 0 -> imports.append(value: word(at: at))
+        add(at: at, scope: current(), role: .use, overloads: false, pattern: false)
+    }
+
     // The role of the name at `at`, and its declaration if it declares.
     name {
         let at: Int
         let w: word(at: at)
         let scope: scopes.read(at: current())
+        importing & symbol(at: at - 1, byte: ",") -> {
+            importName(at: at)
+            return
+        }
+        importing: false
         symbol(at: at - 1, byte: ".") | symbol(at: at - 1, byte: "#") -> {
             symbol(at: at - 1, byte: "#") & w = "graph" -> declaringNext: true
             add(at: at, scope: current(), role: .member, overloads: false, pattern: false)
@@ -551,8 +571,7 @@ Indexer {
                 return
             }
             before = "import" -> {
-                add(at: at, scope: current(), role: .use, overloads: false, pattern: false)
-                imports.append(value: w)
+                importName(at: at)
                 return
             }
             before = "for" -> {
@@ -636,7 +655,7 @@ indexSource {
     state indexer: Indexer(text: text, tokens: tokens)
     indexer.build()
     return SourceNames(source: source, path: compilerSourcePath(source: source), names: indexer.names, scopes: indexer.scopes,
-                       imports: indexer.imports, applied: indexer.applied)
+                       imports: indexer.imports, imported: indexer.imported, applied: indexer.applied)
 }
 
 // A name, by its source and its position in that source's names.

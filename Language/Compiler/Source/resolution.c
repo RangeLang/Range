@@ -1286,6 +1286,13 @@ void diagnoseSourceNode(SourceReport *report, SourceScope *scope, RangeNode *nod
             for (size_t i = 0; i < node->c->itemCount; ++i)
                 if (same(node->c->items[i]->name,"builtin"))
                     sourceDiagnostic(report,node,0,"not-implemented","no C primitive is implemented for builtin macro '%s'",node->name);
+        /* A construct's imports name nothing C looks up: they are what the
+         * macros applied to it read, as @project's name folders. One applying
+         * no macro has nothing that reads them. */
+        if (node->kind == RangeNodeConstruct && node->annotations && node->annotations->itemCount
+            && (!node->c || !node->c->itemCount))
+            sourceDiagnostic(report,node->annotations->items[0],0,"undeclared","%s imports '%s' and applies no macro "
+                             "that reads it; a file imports at its top level",node->name,node->annotations->items[0]->name);
         diagnoseSourceNode(report,&declaration,node->generics,0);
         diagnoseSourceNode(report,scope,node->c,0);
         for (size_t i = 0; i < node->itemCount; ++i) diagnoseSourceNode(report,&declaration,node->items[i],0);
