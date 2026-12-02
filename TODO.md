@@ -1363,27 +1363,26 @@ AppKit for the window and events, the quad renderer and its @gpu shader.
   are open (see Namespacing).
 - Scenes, views and renderers: a view (View.range) is a construct that
   applies @view, with data, one `derived body`, and the `position` and
-  `scale` @view brings; Stack (x, y or z) and Rectangle (Shapes.range) are
-  the primitives layout knows, and any other view is laid out as its body.
+  `magnification` @view brings; Stack (x, y or z), Rectangle and Lens
+  (Shapes.range) are the primitives layout knows, and any other view is
+  laid out as its body.
   A scene (Scene.range) applies @scene: unbounded, with the state, the
   `click` that answers input, and a body. Renderer2D (Renderer2D.range)
-  lays a scene's body out to what its Camera sees of the window, maps it
-  through the camera, flattens it to quads by z and draws it; Present.range
-  runs a scene in a window: `@main { return present(scene: Counter()) }`.
+  lays a scene's body out through its lenses, flattens it to quads by z and
+  draws it; Present.range runs a scene in a window: `@main { return
+  present(scene: Counter()) }`.
   Open:
   - `present` is generic, `present<S: @scene>`: a method that changes its
     receiver cannot yet be called on a @scene value, so a scene cannot be
     held as one. It opens a 520 by 360 window titled "Range"; a scene does
     not yet say its title or a preferred size.
   - A scene answers clicks through `click(id:)`, which @scene's `respond`
-    calls; one without it fails where respond is emitted. Other input
-    (keys, pointer movement, scrolling) and camera pan and zoom by input
-    are not there yet.
+    calls; one without it fails where respond is emitted. Keys and pointer
+    movement are not there yet.
   - Magnification grows a view about its center in x and y; its z is
     carried but unused, as is z in drawing beyond ordering. Rotation is not
     there yet.
-  - Spaces (Space.range): `@space(dimensions: "xy") Plane { state camera:
-    Camera() }`. The dimensions are a word in that one declaration until
+  - Spaces (Space.range): `@space(dimensions: "xy") Plane {}`. The dimensions are a word in that one declaration until
     @list takes letters (`Space<dimensions: .x, .y>`); `dimensions` and
     `dimensionCount` are derived, because a `let` a macro splices in has no
     runtime layout yet. A user type cannot take a generic type's place
@@ -1395,10 +1394,21 @@ AppKit for the window and events, the quad renderer and its @gpu shader.
     Views cannot read an implicit `space`: that needs the compiler to bind a
     name for every view built under a scene, though views are built in plain
     functions the scene calls, not lexically inside it.
-  - One camera per space: the window applies it when the scene has no Lens;
-    otherwise the lens does, and nested lenses share it. A lens cuts to its
-    frame with hard edges in the shader; rounded and smooth clips are not
-    there yet. Pinch zooms about the camera's offset, not the pointer.
+  - A Lens is the camera: it looks into its space from `focus`, at its
+    magnification, through Lens.shown(at:) and seen(at:), the one place a
+    distorting mapping would go. Its look lives on while the body is built
+    again only because present keeps each lens's look by its id: a lens
+    without an id shares one, and nothing checks ids are unique. A view
+    cannot hold state of its own that survives a rebuild; present does it
+    for lenses. A scene with no lens is shown through one the size of the
+    window that scrolls along no axis. A lens cuts to its frame with hard
+    edges in the shader; rounded and smooth clips are not there yet. Pinch
+    zooms about the lens's focus, not the pointer. For a lens,
+    magnification is its zoom, not its own growth, and it reads x alone.
+  - Compiler: a Placed holding a Lens? (the lens with its children, a
+    Array<@view>) crashed the layout test compiled --as-written (exit 139),
+    in quads over the placed views; compiled normally it ran. Placed holds
+    the lens's Looking instead. The crash itself is not found.
   - The axis is a member, `Stack(axis: .x)`, not a value generic: a
     specialization such as `Stack<axis: .x>` is not counted among the types
     applying @view, so it cannot go in an Array<@view>, and a function
@@ -1433,6 +1443,9 @@ AppKit for the window and events, the quad renderer and its @gpu shader.
     float precision would.
   - GPU code may not name a local or parameter after a Metal type (`half`
     broke the shader); C does not check this yet.
+- @environment runtime: layout swaps each reader for the nearest provider's
+  version (graph nearest-resolution); readers currently keep their default
+  unless passed.
 - Glow and distance-contour styling: an exact distance field of a composed
   shape (GPU jump flooding) colored by ranges of distance; tried 2026-12-01
   for the icon, parked (patch kept outside the repository).

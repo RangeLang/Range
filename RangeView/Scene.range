@@ -1,6 +1,7 @@
 // A scene is what a window shows: its space (Space.range), the state of
 // what it shows, the functions that answer input, and one `derived body`,
-// the view at its root. The window looks at the space through its camera.
+// the view at its root. A Lens looks into the space; the window is the
+// lens of a scene that has none.
 // A click is reported to the scene's `click`, with the id of the view it
 // lands on.
 //
@@ -14,9 +15,8 @@
 
 // A scene declares its `space`, one derived body and a `click` that takes
 // the id of the view a click lands on. @scene gives it `content()`, its body
-// as a @view; `respond(id:)`, which hands a click to its `click`; and
-// `camera()` and `look(through:)`, which read and set its space's camera:
-// so a renderer reads and answers any scene the same way.
+// as a @view, and `respond(id:)`, which hands a click to its `click`: so a
+// renderer reads and answers any scene the same way.
 macro scene(): Construct {
     state named: 0
     for member in #target.members { member.name = "body" -> named: named + 1 }
@@ -32,8 +32,6 @@ macro scene(): Construct {
                 return made.read(at: 0)
             }
             respond { let id: Int;  click(id: id) }
-            camera { return space.camera }
-            look { let through: Camera;  space.camera: through }
         }
     }
 }

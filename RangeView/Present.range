@@ -1,7 +1,7 @@
 // Running a scene in a window: open the window, give it a Renderer2D, and
-// loop until it is closed, drawing the scene through its space's camera
-// and handing it each input: a click to its `click`, a scroll or a pinch
-// over a lens to its space's camera. Started with RANGE_BACKGROUND set, the
+// loop until it is closed, drawing the scene and handing it each input: a
+// click to its `click`, a scroll or a pinch to the innermost lens under the
+// pointer, whose look present keeps, by the lens's id. Started with RANGE_BACKGROUND set, the
 // window opens behind everything; with RANGE_CLICK set to "x,y", one click
 // at that point in the window, from its top left, is handed to the scene
 // as it opens, and with RANGE_SCROLL set to "dy", one scroll down by dy
@@ -18,28 +18,24 @@ present<S: @scene> {
     let renderer: renderer2D(window: window.window)
     window.reveal()
     state current: scene
+    state looks: Array<Look>()
     let opened: renderer.viewport()
-    startingClick() = .present(let point) -> {
-        let looking: windowCamera(root: current.content(), camera: current.camera())
-        current.respond(id: hit(placed: layout(root: current.content(), size: looking.covers(size: opened), camera: current.camera()), point: point, camera: looking))
-    }
+    startingClick() = .present(let point) ->
+        current.respond(id: hit(placed: layout(root: windowRoot(body: current.content()), size: opened, looks: looks), point: point))
     startingScroll() = .present(let down) -> {
-        let looking: windowCamera(root: current.content(), camera: current.camera())
-        let placed: layout(root: current.content(), size: looking.covers(size: opened), camera: current.camera())
+        let placed: layout(root: windowRoot(body: current.content()), size: opened, looks: looks)
         let middle: Position(x: opened.width * 0.5, y: opened.height * 0.5)
-        lensAt(placed: placed, point: middle, camera: looking) = .present(let lens) ->
-            current.look(through: current.camera().scrolled(by: Position(x: 0.0, y: down), along: lens.axes))
+        lensAt(placed: placed, point: middle) = .present(let lens) -> looks: keeping(look: lens.scrolled(by: Position(x: 0.0, y: Length(down))), looks: looks)
     }
     while window.isOpen() {
         let pool: objc_autoreleasePoolPush()
-        let placed: renderer.show(root: current.content(), camera: current.camera())
-        let looking: windowCamera(root: current.content(), camera: current.camera())
+        let placed: renderer.show(root: windowRoot(body: current.content()), looks: looks)
         let input: window.nextInput()
-        input = .click(let at) -> current.respond(id: hit(placed: placed, point: at, camera: looking))
-        input = .scroll(let at, let by) & lensAt(placed: placed, point: at, camera: looking) = .present(let lens) ->
-            current.look(through: current.camera().scrolled(by: by, along: lens.axes))
-        input = .pinch(let at, let by) & lensAt(placed: placed, point: at, camera: looking) = .present(let lens) ->
-            current.look(through: current.camera().zoomed(by: by, within: lens.zoom))
+        input = .click(let at) -> current.respond(id: hit(placed: placed, point: at))
+        input = .scroll(let at, let by) & lensAt(placed: placed, point: at) = .present(let lens) ->
+            looks: keeping(look: lens.scrolled(by: by), looks: looks)
+        input = .pinch(let at, let by) & lensAt(placed: placed, point: at) = .present(let lens) ->
+            looks: keeping(look: lens.pinched(by: by), looks: looks)
         objc_autoreleasePoolPop(pool: pool)
     }
     return 0

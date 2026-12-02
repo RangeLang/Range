@@ -1,6 +1,6 @@
 // Renderer2D: RangeView's renderer for a window, through Metal. It reads a
-// scene's views as layout places them, maps them through a Camera onto the
-// window, flattens them to quads ordered by z, and draws those. Every quad
+// scene's views as layout places them, through the lenses they are in,
+// flattens them to quads ordered by z, and draws those. Every quad
 // is one instance of the same four corners; the fragment shader cuts the
 // rounded rectangle out of it by its distance to the edge, so corners stay
 // smooth at any size. Quads are drawn in order, each over the ones before
@@ -114,33 +114,26 @@ quadFragment {
     return Vector<dimensions: 4>(x: corner.color.x, y: corner.color.y, z: corner.color.z, w: corner.color.w * clipped)
 }
 
-// The placed views as quads to draw in the window, through the camera,
-// lowest z first and in placing order among equal ones; clear ones are left
-// out.
+// The placed views as quads to draw in the window, lowest z first and in
+// placing order among equal ones; clear ones are left out.
 quads {
     let placed: Array<Placed>
-    let camera: Camera
     state result: Array<Quad>()
     for each in byDepth(placed: placed) {
-        each.color.alpha > 0.0 -> result.append(value: Quad(position: camera.shown(at: each.frame.position),
-            size: each.frame.size.scaled(by: Length(camera.zoom)), corners: scaledCorners(corners: each.corners, by: camera.zoom), color: each.color,
-            clip: Frame(position: camera.shown(at: each.clip.position), size: each.clip.size.scaled(by: Length(camera.zoom)))))
+        each.color.alpha > 0.0 -> result.append(value: Quad(position: each.frame.position, size: each.frame.size, corners: each.corners,
+            color: each.color, clip: each.clip))
     }
     return result
 }
 
-// The id of the view a click at `point` in the window lands on: the point
-// is taken back into the space through the camera, it must be inside each
-// view's clip, and of the views that
-// take clicks and contain it, the one drawn on top wins, highest z first
-// and then placed last, which lies deepest. A point counts as inside by the
-// same rounded-rectangle distance the shader draws with. 0 when it lands on
-// none.
+// The id of the view a click at `point` in the window lands on: it must be
+// inside each view's clip, and of the views that take clicks and contain
+// it, the one drawn on top wins, highest z first and then placed last,
+// which lies deepest. A point counts as inside by the same rounded-rectangle
+// distance the shader draws with. 0 when it lands on none.
 hit {
     let placed: Array<Placed>
     let point: Position
-    let camera: Camera
-    let inScene: camera.seen(at: point)
     let ordered: byDepth(placed: placed)
     state index: ordered.count - 1
     while index >= 0 {
@@ -149,35 +142,38 @@ hit {
         let center: each.frame.position.vector + half
         let corners: each.corners
         let radius: Float<bits: 32>(smaller(a: smaller(a: corners.topLeft, b: corners.topRight), b: smaller(a: corners.bottomRight, b: corners.bottomLeft)))
-        let outside: roundedOutside(local: inScene.vector - center, halfSize: half, radius: smaller(a: radius, b: smaller(a: half.x, b: half.y)))
-        each.id != 0 & outside <= 0.0 & each.clip.holds(point: inScene) -> return each.id
+        let outside: roundedOutside(local: point.vector - center, halfSize: half, radius: smaller(a: radius, b: smaller(a: half.x, b: half.y)))
+        each.id != 0 & outside <= 0.0 & each.clip.holds(point: point) -> return each.id
         index: index - 1
     }
     return 0
 }
 
-// The innermost lens under `point` in the window, which a scroll or a
-// pinch there moves, or none.
+// The innermost lens under `point` in the window, as it looked, which a
+// scroll or a pinch there moves, or none.
 lensAt {
     let placed: Array<Placed>
     let point: Position
-    let camera: Camera
-    let inSpace: camera.seen(at: point)
-    state found: Placed?.absent
+    state found: Looking?.absent
     for each in byDepth(placed: placed) {
-        each.lens & each.frame.holds(point: inSpace) & each.clip.holds(point: inSpace) -> found: Placed?.present(each)
+        each.lens = .present(let lens) & each.frame.holds(point: point) & each.clip.holds(point: point) -> found: Looking?.present(lens)
     }
     return found
 }
 
-// The camera the window itself looks through: the space's, unless the
-// scene shows the space through a lens of its own, which then looks
-// through it while the window shows the scene as laid out.
-windowCamera {
-    let root: @view
-    let camera: Camera
-    holdsLens(view: root) -> return Camera()
-    return camera
+// What the window shows of a scene: its body, or, when the body holds no
+// lens, the body in one the size of the window, id -1, which the body
+// fills. That lens scrolls along no axis: a scene that scrolls says so
+// with a Lens of its own.
+windowRoot {
+    let body: @view
+    holdsLens(view: body) -> return body
+    state inside: Array<@view>()
+    inside.append(value: body)
+    // As a @view, as the body is: a function cannot say it returns one.
+    state wrapped: Array<@view>()
+    wrapped.append(value: Lens(id: -1, axes: Axes(x: false, y: false), children: inside))
+    return wrapped.read(at: 0)
 }
 
 // What stays the same from frame to frame: the layer drawn into, the queue
@@ -194,15 +190,14 @@ Renderer2D {
         return Size(width: Length(Float<bits: 32>(bounds.width)), height: Length(Float<bits: 32>(bounds.height)))
     }
 
-    // Lays out `root` to what the window's camera sees of the window, its
-    // lenses looking through `camera`, the space's, draws it, and gives
-    // where each view was placed, for clicks and scrolls.
+    // Lays out `root` to the window, its lenses looking as `looks` keeps
+    // them, draws it, and gives where each view was placed, for clicks,
+    // scrolls and pinches.
     show {
         let root: @view
-        let camera: Camera
-        let window: windowCamera(root: root, camera: camera)
-        let placed: layout(root: root, size: window.covers(size: viewport()), camera: camera)
-        draw(quads: quads(placed: placed, camera: window))
+        let looks: Array<Look>
+        let placed: layout(root: root, size: viewport(), looks: looks)
+        draw(quads: quads(placed: placed))
         return placed
     }
 

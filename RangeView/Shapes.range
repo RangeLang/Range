@@ -2,6 +2,8 @@
 // children, and Rectangle, plain geometry filled with one color. Each is its
 // own body; where it sits and how large it is drawn come from @view.
 
+import Math
+
 // Which way a stack lays out its children: across (x), down (y), or one on
 // top of another (z), each the size its own sizing gives within the stack.
 enum Axis {
@@ -56,20 +58,82 @@ Rectangle {
     derived body: Rectangle(id: id, width: width, height: height, corners: corners, color: color, position: position, magnification: magnification)
 }
 
-// A window onto its space inside the window: it shows its children through
-// the space's camera, cut to its own frame. Its children are laid out as a
-// z stack would lay them, but along each axis it scrolls, each is as large
-// as it fits, not as the lens: a tall column inside a lens that scrolls
-// down is as tall as its cards. A scroll over it moves the camera along
-// `axes`, and a pinch zooms it within `zoom`. The window is the lens of a
-// scene that has none.
+// A window onto its space inside the window: it sits where its stack puts
+// it, and shows its space, from `focus`, the point of the space at its top
+// left, `magnification` times as large, cut to its own frame. Its children
+// are laid out in the space from its origin, each as large as its own
+// sizing says, a child that fills taking the lens's size: a tall column
+// that fills across is as wide as the lens and as tall as its cards. A
+// scroll over it moves its focus along `axes`, and a pinch changes its
+// magnification within `zoom`; the renderer keeps both, by `id`, while the
+// body is built again. A scene with no lens is shown through one the size
+// of the window.
 @view
 Lens {
     let id: 0
     let axes: Axes()
     let zoom: Zoom()
+    let focus: Position(x: 0.0, y: 0.0)
     let width: Sizing.fill(weight: 1.0)
     let height: Sizing.fill(weight: 1.0)
     let children: Array<@view>()
-    derived body: Lens(id: id, axes: axes, zoom: zoom, width: width, height: height, children: children, position: position, magnification: magnification)
+    derived body: Lens(id: id, axes: axes, zoom: zoom, focus: focus, width: width, height: height, children: children,
+        position: position, magnification: magnification)
+
+    // How much larger the space is drawn: its magnification across. For a
+    // lens, magnification enlarges what it shows, not the lens.
+    derived zoomed: magnification.x
+
+    // A point of its space, from the lens's top left. Every mapping into
+    // and out of a lens goes through these two.
+    shown {
+        let at: Position
+        return Position(x: (at.x - focus.x) * Length(zoomed), y: (at.y - focus.y) * Length(zoomed))
+    }
+
+    // A point from the lens's top left, in its space: `shown`, undone.
+    seen {
+        let at: Position
+        return Position(x: at.x / Length(zoomed) + focus.x, y: at.y / Length(zoomed) + focus.y)
+    }
+
+    // The lens with the look kept for it, if any.
+    looking {
+        let looks: Array<Look>
+        lookFor(id: id, looks: looks) = .present(let look) ->
+            return Lens(id: id, axes: axes, zoom: zoom, focus: look.focus, width: width, height: height, children: children,
+                position: position, magnification: uniform(by: look.magnification))
+        return Lens(id: id, axes: axes, zoom: zoom, focus: focus, width: width, height: height, children: children,
+            position: position, magnification: magnification)
+    }
+
+    // How it looks, without its children: what a scroll or a pinch over
+    // it changes.
+    derived look: Looking(id: id, axes: axes, zoom: zoom, focus: focus, magnification: zoomed)
+}
+
+// A lens as it looks, without what it shows: what layout keeps of each lens
+// it places, for scrolls and pinches.
+Looking {
+    let id: Int
+    let axes: Axes
+    let zoom: Zoom
+    let focus: Position
+    let magnification: Float<bits: 32>
+
+    // Its look after a scroll of `by` points, along the axes it allows:
+    // what was under the pointer follows it.
+    scrolled {
+        let by: Position
+        let x: { axes.x -> focus.x - by.x / Length(magnification);  focus.x }
+        let y: { axes.y -> focus.y - by.y / Length(magnification);  focus.y }
+        return Look(id: id, focus: Position(x: x, y: y), magnification: magnification)
+    }
+
+    // Its look after a pinch of `by`, 0.1 for ten percent closer, kept
+    // within `zoom`.
+    pinched {
+        let by: Float<bits: 32>
+        return Look(id: id, focus: focus, magnification: clamp(value: magnification * (1.0 + by), low: zoom.lower, high: zoom.upper))
+    }
 }

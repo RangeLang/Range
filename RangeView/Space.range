@@ -1,12 +1,10 @@
 // A space is where a scene's views exist: unbounded, with as many
-// dimensions as it names, and the camera the window, or a Lens, looks at it
-// through. A space is a construct that applies @space with its dimensions;
-// it may hold anything else the views in it share.
+// dimensions as it names. A Lens looks into it; the window is the lens of a
+// scene that has none of its own. A space is a construct that applies
+// @space with its dimensions; it may hold anything the views in it share.
 //
 //     @space(dimensions: "xy")
-//     Plane {
-//         state camera: Camera()
-//     }
+//     Plane {}
 //
 // @space gives it `dimensions`, their names, and `dimensionCount`, how
 // many, both derived: a spliced `let` has no runtime layout yet. The
@@ -16,12 +14,8 @@
 
 import Math
 
-// A space declares a `camera`; @space gives it `dimensions` and
-// `dimensionCount`.
+// @space gives a space `dimensions` and `dimensionCount`.
 macro space(dimensions: String): Construct {
-    state cameras: 0
-    for member in #target.members { member.name = "camera" -> cameras: cameras + 1 }
-    cameras != 1 -> diagnostic(message: "\(#target.name) is a @space, so it declares one `camera`: where a window or a lens looks at it")
     dimensions.count < 1 -> diagnostic(message: "a @space has at least one dimension")
     let code: "derived dimensions: \"" + dimensions + "\"\nderived dimensionCount: \(dimensions.count)"
     #graph { extension #target.name { #code } }
@@ -30,53 +24,7 @@ macro space(dimensions: String): Construct {
 // The plane: two dimensions, x across and y down, the space a window's
 // views live in unless a scene names another.
 @space(dimensions: "xy")
-Plane {
-    state camera: Camera()
-}
-
-// Where a window or a lens looks in its space: `offset`, the point of the
-// space at its top left, and `zoom`, how much larger the space is drawn, 1
-// by default. The space has no size; it shows the part the camera sees.
-Camera {
-    state offset: Position(x: 0.0, y: 0.0)
-    state zoom: Float<bits: 32>(1.0)
-
-    // A point of the space, in the window.
-    shown {
-        let at: Position
-        return Position(x: (at.x - offset.x) * Length(zoom), y: (at.y - offset.y) * Length(zoom))
-    }
-
-    // A point of the window, in the space: `shown`, undone.
-    seen {
-        let at: Position
-        return Position(x: at.x / Length(zoom) + offset.x, y: at.y / Length(zoom) + offset.y)
-    }
-
-    // How much of the space a window of `size` shows.
-    covers {
-        let size: Size
-        return Size(width: size.width / Length(zoom), height: size.height / Length(zoom))
-    }
-
-    // The camera moved by a scroll of `by` window points, along the axes
-    // `along` allows: what was under the pointer follows it.
-    scrolled {
-        let by: Position
-        let along: Axes
-        let x: { along.x -> offset.x - by.x / Length(zoom);  offset.x }
-        let y: { along.y -> offset.y - by.y / Length(zoom);  offset.y }
-        return Camera(offset: Position(x: x, y: y), zoom: zoom)
-    }
-
-    // The camera zoomed by `by`, 0.1 for ten percent closer, kept within
-    // `within`.
-    zoomed {
-        let by: Float<bits: 32>
-        let within: Zoom
-        return Camera(offset: offset, zoom: clamp(value: zoom * (1.0 + by), low: within.lower, high: within.upper))
-    }
-}
+Plane {}
 
 // Which axes of its space something may move along: a lens that scrolls
 // only down allows y. Fixed at x and y for now: a list of Bool through
@@ -90,4 +38,30 @@ Axes {
 Zoom {
     let lower: Float<bits: 32>(1.0)
     let upper: Float<bits: 32>(1.0)
+}
+
+// Where the lens with `id` looks, kept while the scene's body is built
+// again each frame: what scrolling and pinching it last left.
+Look {
+    let id: Int
+    let focus: Position
+    let magnification: Float<bits: 32>
+}
+
+// The look kept for the lens with `id` in `looks`, or none.
+lookFor {
+    let id: Int
+    let looks: Array<Look>
+    for each in looks { each.id = id -> return Look?.present(each) }
+    return Look?.absent
+}
+
+// `looks` with the lens's look replaced by `look`, or added.
+keeping {
+    let look: Look
+    let looks: Array<Look>
+    state result: Array<Look>()
+    for each in looks { each.id != look.id -> result.append(value: each) }
+    result.append(value: look)
+    return result
 }

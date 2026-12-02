@@ -2642,18 +2642,20 @@ reject gpu-only "'pixelChange' has a value only in GPU code" \
 # deepest view first; a badge moved by its position and lifted in z, drawn
 # last and hit first; a stack grown by its scale about its center, its child
 # with it; a camera at zoom 2 that doubles what is drawn and takes clicks
-# back through its inverse; a scene answering clicks through respond; and a
-# lens that scrolls down only: a sideways scroll leaves its camera, and its
-# children move by the camera, are cut to its frame, and are hit inside it.
+# back through its inverse; a scene answering clicks through respond; a
+# lens that looks at magnification 2 and one that scrolls down only: a
+# sideways scroll leaves its focus, its children move by it, are cut to its
+# frame and are hit inside it; and two nested lenses scrolling apart.
 run layout 42 "" Language/Core Language/Gpu RangeView Testing/Compiler/Native/Layout.range
 printf '%s\n' "0 0.0 0.0 200.0 100.0" "1 10.0 10.0 180.0 20.0" "0 10.0 40.0 180.0 32.0" "2 10.0 40.0 40.0 32.0" \
-    "3 60.0 40.0 80.0 32.0" "4 150.0 40.0 40.0 32.0" "0 10.0 82.0 36.0 8.0" "0 10.0 84.0 6.0 6.0" "0 18.0 86.0 6.0 4.0" \
-    "0 26.0 82.0 20.0 8.0" "0 26.0 82.0 20.0 8.0" "5 31.0 84.0 10.0 4.0" \
-    "8" "3 0 1 0 5" "0 0.0 0.0 40.0 40.0 z 0.0" "7 4.0 -2.0 10.0 10.0 z 1.0" "8 0.0 0.0 40.0 40.0 z 0.0" "10.0 7 8" \
-    "0 0.0 0.0 40.0 40.0 r 0.0" "0 0.0 0.0 40.0 40.0 r 0.0" "6 10.0 10.0 20.0 20.0 r 4.0" "10.0 40.0 6 0 1.5" "2" \
-    "0.0 20.0" "0 0.0 0.0 40.0 100.0 clip -1000000.0 2000000.0" "10 0.0 0.0 40.0 50.0 clip -1000000.0 2000000.0" \
-    "0 0.0 -20.0 40.0 60.0 clip 0.0 50.0" "11 0.0 -20.0 40.0 30.0 clip 0.0 50.0" "12 0.0 10.0 40.0 30.0 clip 0.0 50.0" \
-    "11 12 10 0" "2 0.0 50.0" "lens 10 false true" \
+    "3 60.0 40.0 80.0 32.0" "4 150.0 40.0 40.0 32.0" "0 10.0 82.0 36.0 8.0" "0 10.0 84.0 6.0 6.0" \
+    "0 18.0 86.0 6.0 4.0" "0 26.0 82.0 20.0 8.0" "0 26.0 82.0 20.0 8.0" "5 31.0 84.0 10.0 4.0" \
+    "8" "3 0 1 0 5" "0 0.0 0.0 40.0 40.0 z 0.0" "7 4.0 -2.0 10.0 10.0 z 1.0" \
+    "8 0.0 0.0 40.0 40.0 z 0.0" "10.0 7 8" "0 0.0 0.0 40.0 40.0 r 0.0" "0 0.0 0.0 40.0 40.0 r 0.0" \
+    "6 10.0 10.0 20.0 20.0 r 4.0" "10.0 40.0 6 20 1.5" "2" "lens 10 false true" \
+    "0.0 20.0" "0 0.0 0.0 40.0 100.0 clip -1000000.0 2000000.0" "10 0.0 0.0 40.0 50.0 clip -1000000.0 2000000.0" "0 0.0 -20.0 40.0 60.0 clip 0.0 50.0" \
+    "11 0.0 -20.0 40.0 30.0 clip 0.0 50.0" "12 0.0 10.0 40.0 30.0 clip 0.0 50.0" "11 12 10 0" "2 0.0 50.0" \
+    "30 0.0 0.0 40.0 60.0 clip -1000000.0 2000000.0" "31 0.0 10.0 40.0 30.0 clip 0.0 60.0" "41 0.0 5.0 40.0 30.0 clip 10.0 30.0" \
     | cmp -s - "$work_root/stdout" || fail "layout printed: $(cat "$work_root/stdout")"
 reject view-without-body "Panel is a @view, so it declares one derived body: the view it is made of" \
     '@view

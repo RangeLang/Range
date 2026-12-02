@@ -1,6 +1,6 @@
 // Notes: a header over a tall column of cards, shown through a lens that
-// scrolls down only. A scroll over the column moves the plane's camera
-// down; a sideways scroll does nothing. A click on a card marks it.
+// scrolls down only. A scroll over the column moves the lens's focus down
+// the plane; a sideways scroll does nothing. A click on a card marks it.
 //
 //     range run Examples/Notes
 
@@ -34,7 +34,7 @@ Notes {
         column.append(value: Stack(gap: 10.0, width: .fill(weight: 1.0), children: notes))
         state all: Array<@view>()
         all.append(value: Rectangle(height: .fixed(points: 44.0), corners: rounded(radius: 10.0), color: blue()))
-        all.append(value: Lens(axes: Axes(x: false, y: true), children: column))
+        all.append(value: Lens(id: 100, axes: Axes(x: false, y: true), children: column))
         return all
     }
 }
