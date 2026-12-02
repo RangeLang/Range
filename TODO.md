@@ -1123,9 +1123,9 @@ Accepted by George on 2026-12-02, not built:
 
   The name check then finds `Power` and looks for `on` in its block with no
   types. A case and a function of one name do not clash: `Power.on` and
-  `power.on()`. Today C accepts both spellings of a made value; the
-  language's own sources write 24 with the name and 21 with the dot, and
-  RangeView writes `.fixed(points:)` in arguments.
+  `power.on()`. Implemented in C's parser: a leading dot is read only right
+  after `=` or `!=`, and in the payload of such a test,
+  `p = .pair(.on, let n)`; anywhere else it is refused.
 
 Measured on 2026-12-02, the name check as it stands against C over every
 test compile (1,528): it reports a name in 91 compiles C accepts, and says
