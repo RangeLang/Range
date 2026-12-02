@@ -6,28 +6,28 @@ import Math
 
 // Which way a stack lays out its children: across (x), down (y), or one on
 // top of another (z), each the size its own sizing gives within the stack.
-enum Axis {
-    case x
-    case y
-    case z
+Axis {
+    x
+    y
+    z
 }
 
 // How large a view is along one axis: a fixed number of points; a share of
 // the space its parent has left, by weight against its siblings' shares;
 // or just large enough for its children and padding.
-enum Sizing {
-    case fixed: { let points: Length }
-    case fill: { let weight: Float<bits: 32> }
-    case fit
+Sizing {
+    fixed: { let points: Length }
+    fill: { let weight: Float<bits: 32> }
+    fit
 }
 
 // Where children sit across a stack's axis when they are smaller than it,
 // and in a z stack along both: at the start (top, left), in the middle, or
 // at the end (bottom, right).
-enum Alignment {
-    case start
-    case center
-    case end
+Alignment {
+    start
+    center
+    end
 }
 
 // Lays out its children along its axis, `gap` apart, inside `padding`.

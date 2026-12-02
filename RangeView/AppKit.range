@@ -138,11 +138,11 @@ Window {
 // What an event means to a scene, where it happened in the window: a
 // click; a scroll by so many points across and down; a pinch, zooming in by
 // the share it gives, 0.1 for ten percent; or nothing a scene answers.
-enum Input {
-    case none
-    case click: { let at: Position }
-    case scroll: { let at: Position;  let by: Position }
-    case pinch: { let at: Position;  let by: Float<bits: 32> }
+Input {
+    none
+    click: { let at: Position }
+    scroll: { let at: Position;  let by: Position }
+    pinch: { let at: Position;  let by: Float<bits: 32> }
 }
 
 // Opens a window `width` by `height` points, titled, closable,

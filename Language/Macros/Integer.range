@@ -59,7 +59,7 @@ integerValueFits {
   }
   // Only an unsigned value is still negative here.
   remaining < 0 -> return false
-  while remaining > 0 & available > 0 {
+  remaining > 0 & available > 0 {
     remaining: remaining / 2
     available: available - 1
   }

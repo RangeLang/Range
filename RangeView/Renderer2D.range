@@ -136,7 +136,7 @@ hit {
     let point: Position
     let ordered: byDepth(placed: placed)
     state index: ordered.count - 1
-    while index >= 0 {
+    index >= 0 {
         let each: ordered.read(at: index)
         let half: each.frame.size.scaled(by: 0.5).vector
         let center: each.frame.position.vector + half

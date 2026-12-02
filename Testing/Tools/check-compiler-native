@@ -2617,7 +2617,7 @@ down { let value: Float<bits: 32>;  value > 1.0 -> return down(value: value * 0.
 @main { return 0 }' Language/Gpu Language/Core
 reject gpu-loop "GPU code has no loops yet" \
     '@gpu
-sum { let value: Float<bits: 32>;  state total: value;  while total < 10.0 { total: total + value };  return total }
+sum { let value: Float<bits: 32>;  state total: value;  total < 10.0 { total: total + value };  return total }
 @main { return 0 }' Language/Gpu Language/Core
 reject gpu-unmarked "'twice' is not GPU code: GPU code calls functions that apply @gpu, and Metal's, which apply @metal" \
     'twice { let value: Float<bits: 32>;  return value * 2.0 }

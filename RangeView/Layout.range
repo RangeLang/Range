@@ -312,7 +312,7 @@ byDepth {
     state sorted: Array<Placed>()
     for each in placed {
         state at: sorted.count
-        while at > 0 & sorted.read(at: at - 1).z > each.z { at: at - 1 }
+        at > 0 & sorted.read(at: at - 1).z > each.z { at: at - 1 }
         state next: Array<Placed>()
         for index in 0..<sorted.count {
             index = at -> next.append(value: each)

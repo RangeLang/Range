@@ -46,7 +46,7 @@ listNameCount {
     state count: 0
     state inWord: false
     state at: 0
-    while at < names.count {
+    at < names.count {
         let space: names.byte(at: at) = 32
         space -> inWord: false
         space = false & inWord = false -> {
@@ -66,7 +66,7 @@ listName {
     state word: ""
     state count: 0
     state at: 0
-    while at < names.count {
+    at < names.count {
         let byte: names.byte(at: at)
         byte = 32 -> {
             word != "" & count = index -> return word

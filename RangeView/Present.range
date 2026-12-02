@@ -27,7 +27,7 @@ present<S: @scene> {
         let middle: Position(x: opened.width * 0.5, y: opened.height * 0.5)
         lensAt(placed: placed, point: middle) = .present(let lens) -> looks: keeping(look: lens.scrolled(by: Position(x: 0.0, y: Length(down))), looks: looks)
     }
-    while window.isOpen() {
+    window.isOpen() {
         let pool: objc_autoreleasePoolPush()
         let placed: renderer.show(root: windowRoot(body: current.content()), looks: looks)
         let input: window.nextInput()
@@ -51,7 +51,7 @@ show {
     let window: openWindow(title: title, width: width, height: height)
     let renderer: renderer2D(window: window.window)
     window.reveal()
-    while window.isOpen() {
+    window.isOpen() {
         let pool: objc_autoreleasePoolPush()
         renderer.draw(quads: quads)
         window.nextInput()
