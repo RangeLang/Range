@@ -183,14 +183,6 @@
         </Point>
       {/snippet}
 
-      {#snippet identityIntro()}
-        <Point>
-          <p class="statement">
-            Start with one line. A name, and what it holds.
-          </p>
-        </Point>
-      {/snippet}
-
       {#snippet identityDetail()}
         <Point kind="text">
           <p>

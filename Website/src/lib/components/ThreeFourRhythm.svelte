@@ -57,7 +57,6 @@
     bindingIntro,
     bindingCode,
     bindingDetail,
-    identityIntro,
     identityDetail,
   }: {
     // The members figure: a pentagon with five kinds of member (let, state,
@@ -68,7 +67,6 @@
     bindingIntro: Snippet;
     bindingCode?: Snippet;
     bindingDetail: Snippet;
-    identityIntro: Snippet;
     identityDetail: Snippet;
   } = $props();
 
@@ -2920,8 +2918,6 @@
     data-perf="figures"
     bind:this={shaderCanvas}
   ></canvas>
-
-  {@render identityIntro()}
 
   <Point>
     <figure class="lineFigure" bind:this={identityFigure}>
