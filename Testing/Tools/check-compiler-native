@@ -307,6 +307,8 @@ run imports 42 "" Language/Core Language/Gpu Testing/Compiler/Native/Imports.ran
 run colors 42 "" Language/Core Language/Gpu Testing/Compiler/Native/Colors.range
 # Members that depend on a value generic: @list, and Vector of 2, 3 and 4.
 run lists 42 "" Language/Core Language/Gpu Testing/Compiler/Native/Lists.range
+# The environment: @environment things, the members that provide them, and readers.
+run environment 42 "" Testing/Compiler/Native/Environment.range
 # A macro ordinary types apply is a type: a @fruit value holds any of them,
 # shows the macro's face, and `=` with a type tests and narrows it.
 run macro-values 42 "" Testing/Compiler/Native/MacroValues.range
@@ -471,6 +473,11 @@ reject unimported "no declaration for 'clamp' in the loaded sources" '@main { re
 reject list-names "has more members than names: this list holds at most 2" '@list(count: "n", of: Int, names: a, b)
 Trio<let n: 3> {}
 @main { let t: Trio(a: 1, b: 2);  return 0 }'
+reject environment-not-marked "'Lens' is not an @environment thing; mark it @environment" $'Lens { let zoom: Int(1) }\nCard { @environment lens: Lens }\n@main { return 0 }'
+reject environment-untyped "the @environment member 'lens' needs a type" $'Card { @environment lens }\n@main { return 0 }'
+reject environment-old-spelling "a member reading the environment is written @environment lens: Type" $'@environment\nLens { let zoom: Int(1) }\nCard { let lens: @environment.lens }\n@main { return 0 }'
+reject environment-default "every member of the @environment thing 'Spacing' needs a default" $'@environment\nSpacing { let gap: Int }\n@main { return 0 }'
+reject environment-block "@environment marks a construct" $'@environment { let gap: Int(8) }\n@main { return 0 }'
 reject vector-size "a Vector has 2, 3 or 4 dimensions" '@main { let v: Vector<dimensions: 5>(x: 1.0, y: 2.0, z: 3.0, w: 4.0, v: 5.0);  return 0 }' Language/Core Language/Gpu
 run floats 42 "" Testing/Compiler/Native/Floats.range
 printf '%s\n' "0.30000000000000004 false 3.75 1.0" "100.0 1000000.0 1.5 -1.5 -0.0" \

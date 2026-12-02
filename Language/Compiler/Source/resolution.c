@@ -175,7 +175,7 @@ void validateGraphShape(Resolver *vm, RangeNode *node, const char *source)
         type = node->graphType->name;
         /* These are physical storage adapters, not a list of permitted fields. */
         static const char *const storage[] = {"name","target","members","graph","macros","generics","value",
-            "receiver","parameters","output","body","cases","functions","type"};
+            "receiver","parameters","output","body","cases","functions","type","environment","provided"};
         for (size_t i = 0; i < sizeof(storage)/sizeof(*storage); ++i) {
             RangeGraphValue value = rangeGraphStoredField(vm->arena,node,storage[i]);
             if (graphValueCount(value) && !rangeGraphField(node->graphType,storage[i]))
@@ -1222,6 +1222,15 @@ void diagnoseSourceNode(SourceReport *report, SourceScope *scope, RangeNode *nod
         if (node->kind == RangeNodeFunction)
             (void)sourceReference(report,scope,node,node->typeName,2);
         if (node->kind == RangeNodeFunction || node->kind == RangeNodeMacro) diagnoseType(report,&declaration,node->b);
+        // An @environment thing always exists, made with its defaults.
+        for (size_t i = 0; node->kind == RangeNodeConstruct && (node->flags & RangeFlagEnvironment) && i < node->itemCount; ++i) {
+            RangeNode *member = node->items[i];
+            if ((member->kind == RangeNodeLet || member->kind == RangeNodeState || member->kind == RangeNodeBinding)
+                && !member->a && !member->itemCount && !(member->flags & (RangeFlagApplication | RangeFlagOptional))) {
+                sourceDiagnostic(report,member,0,"type","every member of the @environment thing '%s' needs a default",node->name);
+                break;
+            }
+        }
         if (node->kind == RangeNodeConstruct && scalarDeclaration(node))
             sourceDiagnostic(report,node,1,"C-implementation","%s made from a value of another number type converts it in C, "
                              "trapping when the value does not fit or has no exact %s",node->name,node->name);
@@ -1274,10 +1283,14 @@ void diagnoseSourceNode(SourceReport *report, SourceScope *scope, RangeNode *nod
     case RangeNodeLet: case RangeNodeState: case RangeNodeDerived: case RangeNodeBinding: {
         // `let xs: filled<size: 3>(value: 1)` calls a generic function; `let
         // xs: Array<Int>` names a type.
-        (void)sourceReference(report,scope,node,node->typeName,
+        RangeNode *typed = sourceReference(report,scope,node,node->typeName,
             node->flags & RangeFlagMacroType ? 1
+            : node->environment ? 2
             : (node->flags & RangeFlagApplication) && !(node->flags & RangeFlagOptional) ? 0
             : node->generics || (node->flags & RangeFlagOptional) ? 2 : 0);
+        // `@environment spacing: Spacing` reads a construct marked @environment.
+        if (node->environment && typed && !(typed->kind == RangeNodeConstruct && (typed->flags & RangeFlagEnvironment)))
+            sourceDiagnostic(report,node,0,"type","'%s' is not an @environment thing; mark it @environment",node->typeName);
         // A type path is a requirement, recorded beside the declaration; it is not read as a value.
         if (requiredPath(report,scope,node)) {
             node->found |= RangeFlagRequired;

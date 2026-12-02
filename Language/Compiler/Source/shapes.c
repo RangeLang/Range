@@ -202,8 +202,35 @@ static void nameArguments(RangeArena *arena, RangeNode **units, size_t count, Ra
     for (size_t i = 0; i < node->itemCount; ++i) nameArguments(arena,units,count,node->items[i]);
 }
 
+/* The construct named name marked @environment, among node's declarations
+ * and those they nest. */
+static RangeNode *environmentThing(RangeNode *node, const char *name)
+{
+    for (size_t i = 0; node && i < node->itemCount; ++i) {
+        RangeNode *item = node->items[i];
+        if (item->kind != RangeNodeConstruct) continue;
+        if ((item->flags & RangeFlagEnvironment) && same_(item->name,name)) return item;
+        RangeNode *nested = environmentThing(item,name);
+        if (nested) return nested;
+    }
+    return NULL;
+}
+
+/* A member whose declared type is marked @environment provides it, by its
+ * own name: `let spacing: Spacing(gap: 12)` provides `spacing`. A reader,
+ * `@environment spacing: Spacing`, only reads. */
+static void environmentProviders(RangeNode **units, size_t count, RangeNode *node)
+{
+    if (!node) return;
+    if (rangeNodeDeclaresValue(node->kind) && node->typeName && !node->environment && !(node->flags & RangeFlagMacroType))
+        for (size_t u = 0; u < count && !node->provided; ++u)
+            if (environmentThing(units[u],node->typeName)) node->provided = node->name;
+    for (size_t i = 0; i < node->itemCount; ++i) environmentProviders(units,count,node->items[i]);
+}
+
 void shapeDeclarations(RangeArena *arena, RangeNode **units, size_t count)
 {
+    for (size_t u = 0; u < count; ++u) environmentProviders(units,count,units[u]);
     for (size_t u = 0; u < count; ++u) nameArguments(arena,units,count,units[u]);
     // A `Names` parameter holds the names' text.
     for (size_t u = 0; u < count; ++u) for (size_t i = 0; i < units[u]->itemCount; ++i) {

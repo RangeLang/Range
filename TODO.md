@@ -1067,9 +1067,9 @@ icon's counters were balanced by computing this by hand.
 
 ### Range core
 Language/Core is the library written in Range that every program gets:
-Math (its scalar math included), Vector<dimensions: n>, Color, Angle, and
-Geometry's Position, Size and Corners, which RangeView's Quad and layout
-are made of. Types,
+Math (its scalar math included), Vector<dimensions: n>, Color, Angle,
+Length and Area, and Geometry's Position, Size and Corners, which
+RangeView's Quad and layout are made of. Types,
 Macros, Grammar and Functions stay what the compiler needs to read the
 language. Started 2026-12-01.
 - Color is sRGB with straight alpha, four 32-bit floats; OKLab and OKLCH
@@ -1091,11 +1091,21 @@ language. Started 2026-12-01.
   hue is still a float in degrees, not an Angle; sine and cosine take
   radians, not an Angle; `Angle(degrees:)` waits on a construct having more
   than one way to be made.
-- Position<points: 2 or 3> and Size<dimensions: 2 or 3> are @list types with
-  `+`, `-` and `vector` (@positionMath, @sizeMath, one #graph per count);
-  Corners is four radii and `rounded(radius:)` gives one radius to all.
-  Metal passes only numbers and vectors between shader stages, so the
-  renderer's Corner stays Vectors.
+- Length (points) and Area (square points) apply @float, so each is one
+  32-bit float on the CPU and the GPU. Literals are shared: where a type
+  applying the same literal macro is expected, a bare literal is that type
+  (typing.c, `sharesLiteral`), so `Size(width: 120.0, height: 40.0)` holds
+  Lengths. `Length(f)` makes one and `Float<bits: 32>(length)` reads it.
+  Left: @float's operators take and give the target, so Length * Length is
+  a Length, not an Area (Size's `area` converts); a scalar has no receiver
+  in its own functions, so Length has no methods; units beyond points (and
+  George's Quantity<length:, time:, ...> generics with a Unit space) are
+  proposed, not built.
+- Position<points: 2 or 3> and Size<dimensions: 2 or 3> are @list types of
+  Length; Size has `aspect` and `area`, and each has `vector`, its first two
+  members as a Vector. Corners is four Length radii and `rounded(radius:)`
+  gives one radius to all. Metal passes only numbers and vectors between
+  shader stages, so the renderer's Corner stays Vectors.
 
 ### Members by value: @specializes and @list
 Built 2026-12-01: a macro applying @specializes runs once for each set of
@@ -1107,8 +1117,15 @@ bare `Vector` names), names each copy as its specialization is written,
 and runs every macro on each copy; once macros have run, a copy without
 type parameters drops its value generics and is typed as a plain
 construct. @list (Language/Macros/List.range) gives one member per count,
-named by the letters of `names` and typed by the text `of` writes; Vector
-(Core) is @list plus @vector, its math for 2, 3 and 4. Left:
+named by `names`, written bare (`names: width, height, depth`), and typed
+`of`; and each list's `+`, `-` and `scaled(by:)`, member by member. A
+macro parameter declared `Names` takes the bare names written from its
+label on, as their text apart by spaces (shapes.c rewrites them before
+anything resolves). `#members` among an emitted construct's members reads a
+macro local's text as declarations, which is how @list writes its math
+over names it only knows as text. Vector (Core) is @list plus @vector, the
+rest of its math for 2, 3 and 4. The names are the most members a list
+holds: more is an error at the use that wrote the count. Left:
 - Only integers written in source count: a size reached through a value
   generic of another declaration, or written only in emitted code, has no
   copy, and its specialization falls back to the template's members.
@@ -1117,14 +1134,15 @@ named by the letters of `names` and typed by the text `of` writes; Vector
   parameters keeps its value generics, which GPU code refuses.
 - `let #name: T` in #graph names a member by a macro local's text, and
   `let x: #text` reads the text as a type; @list spells each name a byte at
-  a time (letters only, words apart by spaces) because text has no slices.
-- A diagnostic from @list points into List.range, not at the use.
+  a time (letters only) because text has no slices.
 - Written members of a shaped construct are copied into every size, so one
-  written for three breaks a size of two: Position's `+` is emitted per
-  count by @positionMath instead.
-- Per-count math is written once per count (Vector, Position, Size): a
-  macro cannot yet splice a member name into an argument label or a member
-  read (`other.#name`), which one loop over the names would need.
+  written for three breaks a size of two (Position's and Size's `vector`
+  read only their first two members for that reason).
+- A value generic holding names (`Space<axes: x, y>`), so a list's count
+  and names come from one place, is not built; RangeView's Space still
+  writes its axes as text.
+- Macros can splice names into members and text into declarations, not
+  into argument labels or member reads (`other.#name`).
 
 ### Language gaps
 - An interpolated string built at run joins its pieces one at a time, each
