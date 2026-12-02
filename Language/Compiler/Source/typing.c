@@ -524,6 +524,10 @@ RangeNode *specialize(Typer *typer, SourceScope *scope, RangeNode *declaration,
                       RangeNode *arguments, RangeNode *context, RangeNode *at)
 {
     RangeArena *arena = typer->report->arena;
+    // Values a @specializes macro shapes the declaration by select the copy
+    // holding them; a copy with no generics left has one specialization.
+    declaration = shapeFor(declaration,arguments);
+    if (declaration->shapedFrom && !declaration->generics) return ownSpecialization(typer,declaration);
     RangeNode *declared = declaration->generics, **values = genericValues(arena,declaration);
     int isDefault = 1;
     size_t positional = 0;
@@ -536,7 +540,16 @@ RangeNode *specialize(Typer *typer, SourceScope *scope, RangeNode *declaration,
                 if (candidate->name ? same(candidate->name,generic->name)
                     : generic->kind == RangeNodeTypeParameter && unnamed++ == positional) { argument = candidate; break; }
             }
-            if (generic->kind == RangeNodeTypeParameter) {
+            if (generic->kind == RangeNodeTypeParameter && !argument && generic->b) {
+                // A type parameter's default, resolved where the declaration stands.
+                ++positional;
+                SourceScope declarationScope = {.owner=declaration};
+                RangeNode *written = generic->b;
+                RangeNode *type = resolveTypeReference(typer,&declarationScope,written->name,written->generics,written->flags,NULL,written);
+                if (!type) return NULL;
+                checkConstraint(typer,declaration,generic,type,written);
+                values[i] = type;
+            } else if (generic->kind == RangeNodeTypeParameter) {
                 ++positional;
                 if (!argument) { typeError(typer,at,"'%s' requires generic %s",declaration->name,generic->name); return NULL; }
                 RangeNode *reference = argument->a;
@@ -871,7 +884,8 @@ RangeNode *resolveTypeReference(Typer *typer, SourceScope *scope, const char *na
     // the specialization being typed: `Optional` in Optional<Wrapped>'s methods.
     // Value generics too: `#target.name` in Int's operators is Int<bits: 8> there.
     if (!generics && context && context->kind == RangeNodeSpecialization
-        && context->resolvedDeclaration == declaration && declaration->generics) return context;
+        && (context->resolvedDeclaration == declaration || context->resolvedDeclaration->shapedFrom == declaration)
+        && declaration->generics) return context;
     return specialize(typer,scope,declaration,generics,context,at);
 }
 
@@ -1386,6 +1400,15 @@ static RangeNode *byteLiteral(Typer *typer, RangeNode *literal, RangeNode *type)
     return byte;
 }
 
+/* Whether a construct applies the literal macro `rule`. */
+static int sharesLiteral(const RangeNode *declaration, const RangeNode *rule)
+{
+    if (!declaration || declaration->kind != RangeNodeConstruct || !declaration->c) return 0;
+    for (size_t i = 0; i < declaration->c->itemCount; ++i)
+        if (declaration->c->items[i]->resolvedDeclaration == rule) return 1;
+    return 0;
+}
+
 static RangeNode *typeLiteral(Typer *typer, RangeNode *literal, RangeNode *value, RangeNode *expected)
 {
     RangeNode *rule = literal->resolvedDeclaration;
@@ -1421,6 +1444,10 @@ static RangeNode *typeLiteral(Typer *typer, RangeNode *literal, RangeNode *value
     RangeNode *declaration = rule->literalDefault, *type;
     RangeNode *wrapped = optionalWrapped(typer,expected,NULL);
     if (wrapped && expected->resolvedDeclaration != declaration) expected = wrapped; /* promoted where it is used */
+    // Literals are shared: where a type that applies the same literal macro,
+    // such as Length applying @float, is expected, the literal is that type.
+    if (expected && expected->kind == RangeNodeSpecialization && sharesLiteral(expected->resolvedDeclaration,rule))
+        declaration = expected->resolvedDeclaration;
     if (expected && expected->kind == RangeNodeSpecialization && expected->resolvedDeclaration == declaration) type = expected;
     else type = specialize(typer,NULL,declaration,NULL,NULL,literal);
     // A case is named by a word; no case is spelled as a number or a string.

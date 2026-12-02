@@ -150,6 +150,27 @@ static void parserExpect(RangeParser *parser, const char *text)
     parserAdvance(parser);
 }
 
+static const char *parserExpectName(RangeParser *parser);
+static RangeNode *parserNode(RangeParser *parser, RangeNodeKind kind);
+
+/* A member's name, or in #graph a macro local holding it: `let #name: T`
+ * stands for a member named by the text #name holds when the block is
+ * emitted. The splice waits in the member's annotations, where the macro's
+ * typing finds it, and its name is written with the # until then. */
+static const char *parserExpectMemberName(RangeParser *parser, RangeNode *member)
+{
+    if (!parser->failed && parserAt(parser, "#") && parserPeek(parser)->kind == RangeTokenName) {
+        RangeNode *splice = parserNode(parser, RangeNodeEnvironment);
+        parserAdvance(parser);
+        splice->name = parserExpectName(parser);
+        member->annotations = splice;
+        char text[256];
+        snprintf(text, sizeof(text), "#%s", splice->name);
+        return rangeArenaIntern(parser->arena, text, strlen(text));
+    }
+    return parserExpectName(parser);
+}
+
 static const char *parserExpectName(RangeParser *parser)
 {
     if (parser->failed) return "";
@@ -418,6 +439,13 @@ static int attributesContain(const RangeNode *attributes, const char *name)
         if (strcmp(attributes->items[index]->name, name) == 0) return 1;
     }
     return 0;
+}
+
+/* A bare `@environment` last in the list: no generics or arguments. */
+static int environmentAttribute(const RangeNode *attributes)
+{
+    const RangeNode *last = attributes && attributes->itemCount ? attributes->items[attributes->itemCount - 1] : NULL;
+    return last && !strcmp(last->name, "environment") && !last->itemCount && !last->generics;
 }
 
 /* ---- expressions ----------------------------------------------------- */
@@ -736,7 +764,8 @@ static RangeNode *parsePrimary(RangeParser *parser)
         buffer[width] = '\0';
         node->name = rangeArenaIntern(parser->arena, token.text, token.length);
         errno = 0;
-        node->integer = strtoll(buffer, NULL, 10);
+        int hexadecimal = width > 2 && buffer[0] == '0' && buffer[1] == 'x';
+        node->integer = strtoll(hexadecimal ? buffer + 2 : buffer, NULL, hexadecimal ? 16 : 10);
         if (errno == ERANGE || token.length >= sizeof(buffer)) {
             parserFail(parser, &token, "numeric literal exceeds the C parser's signed 64-bit storage; Range literal materialization is not implemented");
         }
@@ -1958,6 +1987,16 @@ static RangeNode *parseGenericMembers(RangeParser *parser)
                     parserFail(parser, &parser->current, "a type parameter takes one constraint; combine macros "
                                "with & (both faces) or | (what both share)");
             }
+            /* `<Element: @float = Float<bits: 32>>`: the type a use that
+             * names none gets. */
+            if (parserAt(parser, "=")) {
+                parserAdvance(parser);
+                parser->genericDepth += 1;
+                member->b = parseExpression(parser, 0);
+                parser->genericDepth -= 1;
+                if (member->b && member->b->kind != RangeNodeName)
+                    parserFail(parser, &parser->current, "a type parameter's default is a type");
+            }
             rangeNodeAppend(parser->arena, list, member);
             parseSeparator(parser, ">", "generic members");
             continue;
@@ -2055,8 +2094,10 @@ static int constructRuns(const RangeParser *parser, const RangeNode *attributes)
         if (depth == 1 && start && !parserAt(&probe, "}")) {
             start = 0;
             angles = 0;
+            int environment = 0;
             while (parserAt(&probe, "@")) {
                 parserAdvance(&probe);
+                environment = parserAt(&probe, "environment");
                 parserAdvance(&probe);
                 if (parserAt(&probe, "(")) {
                     int nested = 0;
@@ -2088,6 +2129,13 @@ static int constructRuns(const RangeParser *parser, const RangeNode *attributes)
                 continue;
             }
             RangeNodeKind kind;
+            // `@environment spacing: Spacing` is a member; `@environment { }`
+            // is a construct's line, which parsing rejects.
+            if (environment && probe.current.kind == RangeTokenName && !declares(&probe, 1)) {
+                parserAdvance(&probe);
+                continue;
+            }
+            if (parserAt(&probe, "{")) { start = 1; parserAdvance(&probe); continue; }
             if (!valueDeclarationKind(&probe, &kind) && !declares(&probe, 1) && !parserAt(&probe, "case")
                 && !parserAt(&probe, "#") && !parserAt(&probe, "}")) return 1;
             if (!parserAt(&probe, "}")) parserAdvance(&probe);
@@ -2191,6 +2239,36 @@ static int enumWord(RangeParser *parser)
 static int parseMember(RangeParser *parser, RangeNode *node, const char *receiver, RangeNode *memberAttributes)
 {
     const char *owner = receiver ? receiver : "extension";
+    /* `@environment spacing: Spacing` reads what the nearest member of type
+     * Spacing above provides: a let of Spacing, Spacing() until given. */
+    RangeNodeKind declared;
+    if (environmentAttribute(memberAttributes) && valueDeclarationKind(parser, &declared)) {
+        parserFail(parser, &parser->current, "a member reading the environment is written @environment name: Type");
+        return 0;
+    }
+    if (environmentAttribute(memberAttributes) && parser->current.kind == RangeTokenName && !declares(parser, 1)) {
+        RangeNode *member = parserNode(parser, RangeNodeLet);
+        memberAttributes->itemCount -= 1;
+        member->c = memberAttributes;
+        member->name = parserExpectName(parser);
+        member->environment = member->name;
+        if (!parserAt(parser, ":")) {
+            parserFailAt(parser, member, "the @environment member '%s' needs a type, as in @environment %s: Spacing",
+                         member->name, member->name);
+            return 0;
+        }
+        parserAdvance(parser);
+        int typeFlags = 0;
+        member->typeName = parseTypeName(parser, &typeFlags, &member->generics);
+        member->flags |= typeFlags | RangeFlagApplication;
+        rangeNodeAppend(parser->arena, node, member);
+        return !parser->failed;
+    }
+    if (environmentAttribute(memberAttributes) && parserAt(parser, "{")) {
+        parserFail(parser, &parser->current, "@environment marks a construct, as in @environment Spacing { }, "
+                   "or reads a member, as in @environment spacing: Spacing");
+        return 0;
+    }
     if (declares(parser, 1)) {
         rangeNodeAppend(parser->arena, node, constructRuns(parser, memberAttributes)
                         ? parseFunction(parser, memberAttributes, receiver)
@@ -2198,6 +2276,15 @@ static int parseMember(RangeParser *parser, RangeNode *node, const char *receive
         return 1;
     }
     if (enumWord(parser) || caseWord(parser)) return 0;
+    // `#members` in an emitted construct or extension: the declarations the
+    // macro local holds as text, read where the macro emits them.
+    if (parserAt(parser, "#") && parserPeek(parser)->kind == RangeTokenName && (!memberAttributes || !memberAttributes->itemCount)) {
+        RangeNode *splice = parserNode(parser, RangeNodeEnvironment);
+        parserAdvance(parser);
+        splice->name = parserExpectName(parser);
+        rangeNodeAppend(parser->arena, node, splice);
+        return 1;
+    }
     RangeNodeKind kind;
     if (!valueDeclarationKind(parser, &kind)) {
         parserFail(parser, &parser->current,
@@ -2209,12 +2296,18 @@ static int parseMember(RangeParser *parser, RangeNode *node, const char *receive
     member->c = memberAttributes;
     if (attributesContain(memberAttributes, "many")) member->flags |= RangeFlagMany;
     parserAdvance(parser);
-    member->name = parserExpectName(parser);
+    member->name = parserExpectMemberName(parser, member);
     if (!parserAt(parser, ":") && kind == RangeNodeLet) {
         rangeNodeAppend(parser->arena, node, member);
         return 1;
     }
     parserExpect(parser, ":");
+    if (parserAt(parser, "@") && parserPeek(parser)->kind == RangeTokenName
+        && rangeTokenIs(parserPeek(parser), "environment")) {
+        parserFail(parser, &parser->current, "a member reading the environment is written @environment %s: Type, "
+                   "where Type is marked @environment", member->name);
+        return 0;
+    }
     member->rhsStart = parser->current.offset;
     RangeToken rhsToken = parser->current;
     int typeFlags = 0;
@@ -2256,7 +2349,8 @@ static void parseConstructBody(RangeParser *parser, RangeNode *node, const char 
     for (size_t members = node->itemCount; !parser->failed && !parserAt(parser, "}"); ) {
         if (node->itemCount > members) parseLineSeparator(parser, "declarations");
         if (parser->failed) break;
-        if (!parseMember(parser, node, receiver, parseAttributes(parser))) break;
+        RangeNode *attributes = parseAttributes(parser);
+        if (!parseMember(parser, node, receiver, attributes)) break;
     }
     parserExpect(parser, "}");
 }
@@ -2272,6 +2366,12 @@ static RangeNode *parseConstruct(RangeParser *parser, RangeNode *attributes)
     RangeNode *node = parserNode(parser, RangeNodeConstruct);
     node->name = parserExpectName(parser);
     if (parserAt(parser, "<")) node->generics = parseGenericMembers(parser);
+    // `@environment Spacing { }` marks Spacing a thing the environment
+    // carries; the marker is the compiler's, not a macro's.
+    if (environmentAttribute(attributes)) {
+        attributes->itemCount -= 1;
+        node->flags |= RangeFlagEnvironment;
+    }
     node->c = attributes;
     if (parserAt(parser, "{")) parseConstructBody(parser, node, node->name);
     return node;
@@ -2624,6 +2724,10 @@ static int parseDeclaration(RangeParser *parser, RangeNode *owner)
         }
     }
     RangeNode *attributes = parseAttributes(parser);
+    if (environmentAttribute(attributes) && (!declares(parser, 2) || constructRuns(parser, attributes))) {
+        parserFail(parser, &parser->current, "@environment marks a construct, as in @environment Spacing { let gap: Length(8) }");
+        return 0;
+    }
     if (!parserAt(parser, "{") && declares(parser, 2)) {
         rangeNodeAppend(parser->arena, owner, constructRuns(parser, attributes)
                         ? parseFunction(parser, attributes, NULL) : parseConstruct(parser, attributes));

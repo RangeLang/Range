@@ -1,0 +1,82 @@
+// Code that runs on the GPU is ordinary Range: functions, constructs and the
+// types below, marked for the stage that runs them. C checks it against what
+// a GPU runs and writes it in the Metal Shading Language, which the program
+// reads as text with metalSource() and hands to Metal when it starts.
+//
+//     @gpu
+//     brightness { let color: Vector<dimensions: 4>;  return color.x * 0.3 + color.y * 0.6 + color.z * 0.1 }
+//
+// What GPU code may use: Float<bits: 32>, Int<bits: 32> signed or not, Bool,
+// Vector of any size, and constructs of those; `let` and `state` locals,
+// assignments, arithmetic and comparisons, branches and blocks given as
+// values; calls of other @gpu functions and of functions that apply @metal.
+// No growing collections, no text, no effects such as print, no recursion.
+// Each is reported where it is written. A construct GPU code uses is written
+// for Metal with its members in the same order, so it is declared once.
+
+// A function the GPU runs, called from other GPU code. A method may apply
+// it too; Metal gets it as a function taking the receiver first.
+@builtin
+macro gpu(): Function
+
+// The vertex stage's entry: run once per corner of each instance. Its
+// parameters each take a role below. It returns a Vector<dimensions: 4>, the corner's
+// place in clip space, or a construct with one @position member holding it,
+// whose other members the GPU blends across the shape for the fragment stage.
+@builtin
+macro vertex(): Function
+
+// The fragment stage's entry: run once per pixel a shape covers. Its one
+// parameter is what the vertex stage returned, blended at that pixel. It
+// returns the pixel's color as a Vector<dimensions: 4>: red, green, blue and alpha.
+@builtin
+macro fragment(): Function
+
+// Which corner of the instance a vertex stage runs for, counted from 0.
+// An Int<bits: 32, signed: false>.
+@builtin
+macro vertexIndex(): Parameter
+
+// Which instance a vertex stage runs for, counted from 0, as the draw call
+// counts them. An Int<bits: 32, signed: false>.
+@builtin
+macro instanceIndex(): Parameter
+
+// A collection the program hands Metal at `index`, read with read(at:):
+// the elements as they lie in memory, scalars or constructs of 32-bit
+// scalars, which Metal lays out the same way.
+@builtin
+macro buffer(index: Int): Parameter
+
+// The member of a vertex stage's result that holds the corner's place in
+// clip space; a Vector<dimensions: 4>.
+@builtin
+macro position(): Let
+
+// A member of a vertex stage's result that every pixel of the shape takes
+// as it is, from the shape's first corner, instead of blending it.
+@builtin
+macro flat(): Let
+
+// A function or type Metal has under `name`. GPU code calls Metal's
+// function in its place, or uses Metal's type, whose members and operators
+// are the construct's own by name; the CPU runs the Range body. A @builtin
+// function applying it has a value only on the GPU.
+@builtin
+macro metal(name: String): Function
+
+@builtin
+macro metal(name: String): Construct
+
+// The Metal Shading Language source of every @gpu, @vertex and @fragment
+// function in the program and of the constructs they use, written by C
+// when the program is compiled.
+@builtin
+metalSource { return String }
+
+// How much `of` changes from one pixel to the next on screen: the sum of
+// its changes across and down. Only the fragment stage knows its
+// neighbors, so this has a value only there; the CPU has none.
+@metal(name: "fwidth")
+@builtin
+pixelChange { let of: Float<bits: 32>;  return Float<bits: 32> }

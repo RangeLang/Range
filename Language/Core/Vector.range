@@ -1,0 +1,83 @@
+// Vectors: 2, 3 or 4 32-bit floats named x, y, z and w, written
+// Vector<dimensions: 3>; a bare Vector has two. A point, a size, a direction,
+// a color, or four of a kind such as a rectangle's corner radii. On the GPU
+// a vector is Metal's float2, float3 or float4, so its members and
+// operators are Metal's. Operators act member by member, on the CPU as on
+// the GPU.
+//
+//     let corner: Vector(x: 3.0, y: 4.0)
+//     let clip: Vector<dimensions: 4>(x: corner.x, y: corner.y, z: 0.0, w: 1.0)
+//
+// @list gives each size its members and `+`, `-` and `scaled(by:)`;
+// @vector gives it the rest of its math. Both run once per size the program
+// writes, so each is written once here.
+
+import Math
+
+@list(count: "dimensions", of: Float<bits: 32>, names: x, y, z, w)
+@vector
+Vector<let dimensions: 2> {}
+
+// The rest of the math of each size of Vector, and the Metal type it is:
+// `*`, `/` and negation, `length`, and member by member
+// `absolute`, `larger(than:)` and `smaller(than:)`; the first two members
+// as `xy`, and of four the last two as `zw` and the first three as `xyz`.
+@specializes
+macro vector(): Construct {
+  let dimensions: #target.generics.first(where: { generic in generic.name = "dimensions" })
+  dimensions = .absent -> diagnostic(message: "Vector must declare dimensions")
+  dimensions.value < 2 -> diagnostic(message: "a Vector has 2, 3 or 4 dimensions")
+  dimensions.value > 4 -> diagnostic(message: "a Vector has 2, 3 or 4 dimensions")
+  dimensions.value = 2 -> #graph {
+    @metal(name: "float2")
+    extension #target.name {
+      * { let other: #target.name;  return #target.name(x: x * other.x, y: y * other.y) }
+      / { let other: #target.name;  return #target.name(x: x / other.x, y: y / other.y) }
+      - { return #target.name(x: -x, y: -y) }
+      @metal(name: "length")
+      length { return Math.squareRoot(of: x * x + y * y) }
+      @metal(name: "abs")
+      absolute { return #target.name(x: { x < 0.0 -> -x;  x }, y: { y < 0.0 -> -y;  y }) }
+      @metal(name: "max")
+      larger { let than: #target.name;  return #target.name(x: { than.x > x -> than.x;  x }, y: { than.y > y -> than.y;  y }) }
+      @metal(name: "min")
+      smaller { let than: #target.name;  return #target.name(x: { than.x < x -> than.x;  x }, y: { than.y < y -> than.y;  y }) }
+    }
+  }
+  dimensions.value = 3 -> #graph {
+    @metal(name: "float3")
+    extension #target.name {
+      * { let other: #target.name;  return #target.name(x: x * other.x, y: y * other.y, z: z * other.z) }
+      / { let other: #target.name;  return #target.name(x: x / other.x, y: y / other.y, z: z / other.z) }
+      - { return #target.name(x: -x, y: -y, z: -z) }
+      @metal(name: "length")
+      length { return Math.squareRoot(of: x * x + y * y + z * z) }
+      @metal(name: "abs")
+      absolute { return #target.name(x: { x < 0.0 -> -x;  x }, y: { y < 0.0 -> -y;  y }, z: { z < 0.0 -> -z;  z }) }
+      @metal(name: "max")
+      larger { let than: #target.name;  return #target.name(x: { than.x > x -> than.x;  x }, y: { than.y > y -> than.y;  y }, z: { than.z > z -> than.z;  z }) }
+      @metal(name: "min")
+      smaller { let than: #target.name;  return #target.name(x: { than.x < x -> than.x;  x }, y: { than.y < y -> than.y;  y }, z: { than.z < z -> than.z;  z }) }
+      derived xy: Vector<dimensions: 2>(x: x, y: y)
+    }
+  }
+  dimensions.value = 4 -> #graph {
+    @metal(name: "float4")
+    extension #target.name {
+      * { let other: #target.name;  return #target.name(x: x * other.x, y: y * other.y, z: z * other.z, w: w * other.w) }
+      / { let other: #target.name;  return #target.name(x: x / other.x, y: y / other.y, z: z / other.z, w: w / other.w) }
+      - { return #target.name(x: -x, y: -y, z: -z, w: -w) }
+      @metal(name: "length")
+      length { return Math.squareRoot(of: x * x + y * y + z * z + w * w) }
+      @metal(name: "abs")
+      absolute { return #target.name(x: { x < 0.0 -> -x;  x }, y: { y < 0.0 -> -y;  y }, z: { z < 0.0 -> -z;  z }, w: { w < 0.0 -> -w;  w }) }
+      @metal(name: "max")
+      larger { let than: #target.name;  return #target.name(x: { than.x > x -> than.x;  x }, y: { than.y > y -> than.y;  y }, z: { than.z > z -> than.z;  z }, w: { than.w > w -> than.w;  w }) }
+      @metal(name: "min")
+      smaller { let than: #target.name;  return #target.name(x: { than.x < x -> than.x;  x }, y: { than.y < y -> than.y;  y }, z: { than.z < z -> than.z;  z }, w: { than.w < w -> than.w;  w }) }
+      derived xy: Vector<dimensions: 2>(x: x, y: y)
+      derived zw: Vector<dimensions: 2>(x: z, y: w)
+      derived xyz: Vector<dimensions: 3>(x: x, y: y, z: z)
+    }
+  }
+}

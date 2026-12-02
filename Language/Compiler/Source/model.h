@@ -66,6 +66,7 @@ typedef enum {
 
 enum {
     RangeFlagMany     = 1 << 0,
+    RangeFlagEnvironment = 1 << 1, /* construct: marked @environment; a member of its type provides it */
     RangeFlagBinding  = 1 << 3,  /* binding input parameter */
     RangeFlagExtern   = 1 << 4,
     RangeFlagBuiltin  = 1 << 5,
@@ -232,6 +233,11 @@ struct RangeNode {
     RangeNode *literalDefault; /* unique Core construct for a literal macro */
     RangeNode *receiver; /* method: its implicit receiver declaration, made on first use */
     RangeNode *owner;    /* method: the construct or enum that declares it; derived member: its construct */
+    RangeNode *shapes;   /* construct a @specializes macro shapes: its copies, one per set of values written for its value generics */
+    RangeNode *shapedFrom; /* such a copy: the declaration it was copied from */
+    RangeNode *shapedAt;   /* such a copy: the first use that wrote its values, where its macros' diagnostics point */
+    const char *environment; /* member `@environment name: Type`: its own name; it holds Type?, absent until given */
+    const char *provided;    /* member whose declared type is marked @environment: its own name, which it provides */
 };
 
 /* Arena owning every node and interned string for the process lifetime. */

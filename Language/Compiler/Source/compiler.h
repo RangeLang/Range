@@ -120,6 +120,9 @@ struct Typer {
     struct { RangeNode *type, *value, *at; } *queued; size_t queuedCount, queuedCapacity;
     /* Written code as it was read: each leaf declaration and its hash. */
     struct { RangeNode *node; uint64_t hash; } *written; size_t writtenCount, writtenCapacity;
+    /* The Metal Shading Language text of the program's GPU code, once
+     * written after typing (gpu.c); NULL when it had errors. */
+    char *metal; size_t metalLength; int metalWritten;
 };
 
 typedef enum {
@@ -215,6 +218,7 @@ int literalDefaultMarked(const RangeNode *declaration);
 int macroBuiltin(RangeNode *node, const char *name);
 int builtinFunction(const RangeNode *node, const char *name);
 int roleMacro(RangeNode *node);
+int gpuMacro(RangeNode *node);
 int appliesMacro(const RangeNode *declaration, const RangeNode *macro);
 int scalarDeclaration(const RangeNode *declaration);
 int floatDeclaration(const RangeNode *declaration);
@@ -225,6 +229,9 @@ int matchLiteralRule(RangeArena *arena, RangeNode **units, size_t count, const c
 int enclosing(RangeNode *within, RangeNode *node, RangeNode **chain, size_t *count, size_t capacity);
 void resolveSignatureTypes(Resolver *vm, RangeNode *node, RangeNode *owner);
 int resolveGraphApplications(RangeArena *arena, RangeNode **units, size_t count, char *error, size_t errorSize);
+void shapeDeclarations(RangeArena *arena, RangeNode **units, size_t count);
+RangeNode *shapeFor(RangeNode *declaration, RangeNode *arguments);
+void settleShapes(RangeNode **units, size_t count);
 int spliceChain(const RangeNode *node);
 void spliceDeclarationType(RangeNode *copy, const RangeNode *original);
 int argumentFits(const RangeNode *argument, const RangeNode *function, size_t index);
@@ -316,6 +323,9 @@ int typeMacroOnDemand(Typer *typer, RangeMacroApplication *app);
 int typeApplicationOnDemand(Typer *typer, RangeMacroApplication *app);
 void checkNarrows(Typer *typer, RangeMacroApplication *app);
 void typeCheck(Typer *typer);
+
+/* gpu.c */
+void gpuSource(Typer *typer);
 
 /* evaluator.c */
 RangeValue *evalNamed(EvalFrame *frame, const RangeNode *declaration);

@@ -1,0 +1,32 @@
+// Angles. An Angle holds radians, the unit sine and cosine take, as one
+// 32-bit float, so on the GPU it is that float. Made from radians, degrees
+// or turns, it reads back in any of them; the conversions are a multiply.
+// A positive angle turns clockwise on screen, where y runs down.
+//
+//     let tilt: Angles.degrees(value: 30.0)
+//     let half: Angles.turns(value: 0.5)
+//     let back: tilt.degrees
+//     let x: cosine(of: tilt.radians)
+
+Angle {
+    let radians: Float<bits: 32>
+
+    // The same angle in degrees, 360 to a turn, and in turns.
+    derived degrees: radians * 57.29577951
+    derived turns: radians * 0.15915494
+
+    // This angle and `other` together, or this one less `other`.
+    + { let other: Angle;  return Angle(radians: radians + other.radians) }
+    - { let other: Angle;  return Angle(radians: radians - other.radians) }
+    - { return Angle(radians: -radians) }
+
+    // The angle `by` times as large.
+    scaled { let by: Float<bits: 32>;  return Angle(radians: radians * by) }
+}
+
+// Ways to write an angle. A space holds no values yet, so each is a call.
+Angles {
+    radians { let value: Float<bits: 32>;  return Angle(radians: value) }
+    degrees { let value: Float<bits: 32>;  return Angle(radians: value * 0.01745329252) }
+    turns { let value: Float<bits: 32>;  return Angle(radians: value * 6.28318530718) }
+}

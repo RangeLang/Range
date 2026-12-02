@@ -2473,6 +2473,46 @@ static int nativeCShape(RangeNode *type, NativeCShape *shape)
     return 1;
 }
 
+/* A construct C reads in place: its stored members are `let`s holding
+ * scalars, or constructs like it in turn, such as a Quad holding a Color,
+ * laid out inside it with no storage of their own. */
+static int nativePlainConstruct(RangeNode *element)
+{
+    if (!element || element->kind != RangeNodeSpecialization || bytesType(element) || element->variantTag
+        || !element->memberOffsets || nativeSharesSlots(element)) return 0;
+    RangeNode *inner = element->resolvedDeclaration;
+    for (size_t i = 0; i < inner->itemCount; ++i) {
+        if (element->memberOffsets[i] == SIZE_MAX) continue;
+        RangeNode *member = element->memberTypes[i];
+        if (inner->items[i]->kind != RangeNodeLet || !member) return 0;
+        if (!member->scalarBits && !nativePlainConstruct(member)) return 0;
+    }
+    return 1;
+}
+
+/* A collection C reads in place: a construct whose one @many member holds
+ * plain elements, scalars or constructs of scalars with no storage of their
+ * own, so its slots are laid out as a C array of them. C gets the address
+ * of the first slot, or NULL while there are none; `*offset` is where the
+ * construct keeps its block. C reads the elements during the call only. */
+static int nativePlainSlots(Native *native, RangeNode *type, size_t *offset)
+{
+    if (!type || type->kind != RangeNodeSpecialization || type->scalarBits || bytesType(type)
+        || type->variantTag || !type->memberOffsets) return 0;
+    RangeNode *declaration = type->resolvedDeclaration, *member = NULL;
+    size_t index = SIZE_MAX, found = 0;
+    for (size_t i = 0; i < declaration->itemCount; ++i)
+        if (rangeNodeDeclaresValue(declaration->items[i]->kind) && (declaration->items[i]->flags & RangeFlagMany)) {
+            member = declaration->items[i]; index = i; ++found;
+        }
+    if (found != 1 || type->memberOffsets[index] == SIZE_MAX) return 0;
+    RangeNode *element = manyElement(native->typer,type,member);
+    if (!element || element->kind != RangeNodeSpecialization || !layoutOf(native->typer,element,member)) return 0;
+    if (!element->scalarBits && !nativePlainConstruct(element)) return 0;
+    *offset = type->memberOffsets[index];
+    return 1;
+}
+
 /* A call of a function another language provides, by its name or the
  * symbol its @extern names, as C calls it: integers in x0-x7, floats in
  * v0-v7, and a construct of scalars as nativeCShape lays it out; the result
@@ -2498,7 +2538,15 @@ static RangeNode *nativeExternCall(Native *native, RangeNode *call, RangeNode *t
         if (!type) return NULL;
         types[i] = type;
         NativeCShape shape;
-        if (bytesType(type)) {
+        size_t slots;
+        if (nativePlainSlots(native,type,&slots)) {
+            // x0 holds the collection's address: C gets its first slot's, past the block's header.
+            nativeAddOffset(native,0,0,slots);
+            nativeEmit(native,armLdr(0,0,0));
+            nativeEmit(native,armCbz(0,2));
+            nativeEmit(native,armAddImm(0,0,16));
+            integers += 1;
+        } else if (bytesType(type)) {
             // x0 holds the text's address: its bytes and a zero byte, in a block of their own.
             nativeEmit(native,armPush(0));            /* the text: [sp] */
             nativeEmit(native,armLdr(0,0,8));
@@ -2519,8 +2567,8 @@ static RangeNode *nativeExternCall(Native *native, RangeNode *call, RangeNode *t
             integers += 1;
         } else if (!nativeCShape(type,&shape)) {
             char name[160]; describeType(name,sizeof(name),type);
-            nativeMissing(native,call->items[i],"'%s', which another language provides, takes integers, floats, text and "
-                          "constructs of scalars that C passes in registers so far; this is %s",target->name,name);
+            nativeMissing(native,call->items[i],"'%s', which another language provides, takes integers, floats, text, "
+                          "constructs of scalars that C passes in registers, and collections of plain elements so far; this is %s",target->name,name);
             return NULL;
         } else if (shape.floats) floats += shape.count;
         else integers += shape.count;
@@ -2536,7 +2584,8 @@ static RangeNode *nativeExternCall(Native *native, RangeNode *call, RangeNode *t
     for (size_t i = 0; i < call->itemCount; ++i) {
         uint32_t at = 16 * (uint32_t)(call->itemCount - 1 - i);
         NativeCShape shape;
-        if (bytesType(types[i]) || (nativeCShape(types[i],&shape) && types[i]->scalarBits && !shape.floats)) {
+        size_t slots;
+        if (bytesType(types[i]) || nativePlainSlots(native,types[i],&slots) || (nativeCShape(types[i],&shape) && types[i]->scalarBits && !shape.floats)) {
             nativeEmit(native,armLdr(x++,31,at));
         } else if (types[i]->scalarBits) {
             nativeEmit(native,armLdr(9,31,at));
@@ -3415,6 +3464,18 @@ static RangeNode *nativeCallOf(Native *native, RangeNode *call)
     }
     if ((call->itemCount == 0 && builtinFunction(target,"argumentCount")) || (call->itemCount == 1 && builtinFunction(target,"argument")))
         return nativeStartWord(native,call,target);
+    // The text of the program's GPU code, in the executable as a literal's bytes are.
+    if (call->itemCount == 0 && builtinFunction(target,"metalSource")) {
+        RangeNode *output = found(native->key,call)->type;
+        if (!native->typer->metal || !output || !bytesType(output)) { nativeMissing(native,call,"the program's GPU code was not written"); return NULL; }
+        RangeValue text = {.kind=ValueText,.type=output,.text=native->typer->metal,.length=native->typer->metalLength};
+        nativeKnownValue(native,&text,output,call);
+        return output;
+    }
+    if ((target->flags & RangeFlagBuiltin) && appliesBuiltin(target,"metal")) {
+        nativeMissing(native,call,"'%s' has a value only in GPU code",target->name);
+        return NULL;
+    }
     RangeNode *self = NULL;
     int hasSelf = 0;
     size_t unpackedSelf = callee->kind == RangeNodeMemberAccess ? nativeUnpackedName(native,callee->a) : 0;
@@ -5619,7 +5680,8 @@ static void nativeMethods(Native *native, RangeNode *construct)
 /* Compile the entry block and every function and specialization instance its
  * emitted code calls; write the executable when nothing is missing. With
  * `asWritten`, or without an entry block, every function and every method of
- * every concrete specialization is compiled, reached or not; with
+ * every concrete specialization is compiled, reached or not, GPU functions
+ * aside; with
  * `asWritten`, every expression is compiled as written: nothing is filled in
  * before run. Returns 1 when an executable was written. */
 int emitNative(SourceReport *report, Typer *typer, const char *path, int asWritten, int checking, int tracing, int object)
@@ -5636,8 +5698,10 @@ int emitNative(SourceReport *report, Typer *typer, const char *path, int asWritt
     if (asWritten || !entry || object) {
         for (size_t u = 0; u < report->count; ++u) for (size_t i = 0; i < report->units[u]->itemCount; ++i) {
             RangeNode *item = report->units[u]->items[i];
+            // GPU code is compiled for the CPU only where the CPU calls it: a
+            // stage's entry may use what has a value only on the GPU.
             if (item->kind == RangeNodeFunction && !(item->flags & (RangeFlagBuiltin | RangeFlagExtern)) && !genericTemplate(item)
-                && !nativeInlined(item))
+                && !nativeInlined(item) && !appliesBuiltin(item,"gpu") && !appliesBuiltin(item,"vertex") && !appliesBuiltin(item,"fragment"))
                 nativeInstance(&native,item,NULL,NULL,0);
         }
         // Generic functions: one compiled function per specialization. A

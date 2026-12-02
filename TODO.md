@@ -22,7 +22,7 @@ is a type, so `Logger()` is always a value.
   one value, so its functions are called through its name: `Math.clamp(…)`
   is typed as `Math().clamp(…)`. `import Math` at the top of a file lets it
   call `clamp(…)`; what is declared in scope or at the top level keeps its
-  name. Math (Language/Functions/Math.range) holds `add`, `clamp`,
+  name. Math (Language/Core/Math.range) holds `add`, `clamp`,
   `absolute`, `smaller` and `larger` for integers and floats. See
   Spaces.range and Imports.range. Open:
   - Constants (`Math.pi`): a `let` in a space makes it hold a value.
@@ -701,6 +701,12 @@ Testing/Compiler/Native/Floats.range and FloatValues.range. Still to decide:
 - `%` on floats: proposed left out at first; when added, truncating to match
   `Int`'s `%`, with the IEEE remainder as a named function.
 
+### Richer than color
+George, 2026-12-01: a color is one value per pixel, and something richer
+may serve better later: a fill that varies across a shape (gradients,
+noise), materials that answer light, or a spectrum rather than three
+numbers. Color comes first; this waits for shapes and the scene.
+
 ### Union types
 They were removed in 798beab7: `A | B` in a type is an error that points to
 an enum with one case per alternative, because `|` is logical or. Reusing
@@ -1225,6 +1231,17 @@ name is a type by its capital letter rather than by what it resolves to; and
 the parser stops at the first error, so a file being edited loses its tokens
 until it parses again.
 
+### Shapes with constraints
+George, 2026-12-01: paths whose empty spaces are controlled directly, such
+as the two counters of the R icon having exactly equal area, or a given
+perimeter. Proposal, not decided: a path's area, perimeter and bounds are
+derived values of its anchors; a shape names some of its numbers as free
+(a `let` the solver may move) and states targets as constraints
+(`upper.area = lower.area`); at compile time, when everything is known,
+Range solves for the free numbers (Newton or bisection over the derived
+values) and reports a constraint it cannot meet as a diagnostic. The R
+icon's counters were balanced by computing this by hand.
+
 ## Implementation
 
 ### Next
@@ -1245,6 +1262,85 @@ until it parses again.
   - A result that reads through a stored binding or @many storage is not
     kept; it waits on lifetimes for values holding bindings.
   - Which results are kept is a policy C holds (see Code generation).
+
+### Range core
+Language/Core is the library written in Range that every program gets:
+Math (its scalar math included), Vector<dimensions: n>, Color, Angle,
+Length and Area, and Geometry's Position, Size and Corners, which
+RangeView's Quad and layout are made of. Types,
+Macros, Grammar and Functions stay what the compiler needs to read the
+language. Started 2026-12-01.
+- Color is sRGB with straight alpha, four 32-bit floats; OKLab and OKLCH
+  convert to it and back, and `mixed` blends in OKLab. Left:
+  - conversions are methods (`card.oklch()`), not derived members: libSystem's
+    powf, cbrtf and atan2f are @extern, and an @extern counts as an effect
+    (see Next), so a derived value cannot call them;
+  - named colors are calls (`Colors.white()`) until a space holds values;
+  - a color outside sRGB is clamped per component, not mapped into the
+    gamut along its hue as CSS does;
+  - `Colors.hex` takes three bytes; four (with alpha) and hex text
+    (`"#F2733A"`) are not built;
+  - Display P3 and other wide gamuts, and colors for AppKit (NSColor,
+    CGColor) from a Color: AppKit.range's `sendColor` still takes four
+    floats;
+  - conversions run on the CPU only: Metal has no cbrt.
+- Angle holds radians as one float; `Angles.degrees(value:)`, `.radians` and
+  `.turns` make one, and `degrees` and `turns` read it back. Left: OKLCH's
+  hue is still a float in degrees, not an Angle; sine and cosine take
+  radians, not an Angle; `Angle(degrees:)` waits on a construct having more
+  than one way to be made.
+- Length (points) and Area (square points) apply @float, so each is one
+  32-bit float on the CPU and the GPU. Literals are shared: where a type
+  applying the same literal macro is expected, a bare literal is that type
+  (typing.c, `sharesLiteral`), so `Size(width: 120.0, height: 40.0)` holds
+  Lengths. `Length(f)` makes one and `Float<bits: 32>(length)` reads it.
+  Left: @float's operators take and give the target, so Length * Length is
+  a Length, not an Area (Size's `area` converts); a scalar has no receiver
+  in its own functions, so Length has no methods; units beyond points (and
+  George's Quantity<length:, time:, ...> generics with a Unit space) are
+  proposed, not built.
+- Position<points: 2 or 3> and Size<dimensions: 2 or 3> are @list types of
+  Length; Size has `aspect` and `area`, and each has `vector`, its first two
+  members as a Vector. Corners is four Length radii and `rounded(radius:)`
+  gives one radius to all. Metal passes only numbers and vectors between
+  shader stages, so the renderer's Corner stays Vectors.
+
+### Members by value: @specializes and @list
+Built 2026-12-01: a macro applying @specializes runs once for each set of
+values the program writes for its target's value generics, so
+Vector<dimensions: 3> holds x, y and z and Vector<dimensions: 2> x and y.
+C (shapes.c) copies the target before anything resolves, once per set of
+integers written as generic arguments (and once for the defaults, which a
+bare `Vector` names), names each copy as its specialization is written,
+and runs every macro on each copy; once macros have run, a copy without
+type parameters drops its value generics and is typed as a plain
+construct. @list (Language/Macros/List.range) gives one member per count,
+named by `names`, written bare (`names: width, height, depth`), and typed
+`of`; and each list's `+`, `-` and `scaled(by:)`, member by member. A
+macro parameter declared `Names` takes the bare names written from its
+label on, as their text apart by spaces (shapes.c rewrites them before
+anything resolves). `#members` among an emitted construct's members reads a
+macro local's text as declarations, which is how @list writes its math
+over names it only knows as text. Vector (Core) is @list plus @vector, the
+rest of its math for 2, 3 and 4. The names are the most members a list
+holds: more is an error at the use that wrote the count. Left:
+- Only integers written in source count: a size reached through a value
+  generic of another declaration, or written only in emitted code, has no
+  copy, and its specialization falls back to the template's members.
+- A type parameter takes a default (`<Element: @float = Float<bits: 32>>`),
+  but copies are chosen by value generics alone, and a copy with type
+  parameters keeps its value generics, which GPU code refuses.
+- `let #name: T` in #graph names a member by a macro local's text, and
+  `let x: #text` reads the text as a type; @list spells each name a byte at
+  a time (letters only) because text has no slices.
+- Written members of a shaped construct are copied into every size, so one
+  written for three breaks a size of two (Position's and Size's `vector`
+  read only their first two members for that reason).
+- A value generic holding names (`Space<axes: x, y>`), so a list's count
+  and names come from one place, is not built; RangeView's Space still
+  writes its axes as text.
+- Macros can splice names into members and text into declarations, not
+  into argument labels or member reads (`other.#name`).
 
 ### Language gaps
 - An interpolated string built at run joins its pieces one at a time, each
@@ -1443,6 +1539,155 @@ until it parses again.
   count - 1)` then `resize(to: capacity)`: two reallocations per `remove`,
   and correct only while `capacity` is the slot count, which `append` keeps
   and a direct `xs.capacity: 3` can break. No primitive empties one slot.
+
+### GPU code
+C writes @gpu, @vertex and @fragment functions in the Metal Shading
+Language (gpu.c); the program reads the text with `metalSource()`.
+- Writing it is a C pass, not a Range macro: `Expression` has no fields,
+  so a macro cannot read a function body. Moving it to Range waits on
+  expression kinds in the grammar.
+- Metal compiles the text only when the program runs, so a mistake C did
+  not catch surfaces there. Not checked by C: names, which are Range's as
+  written, so a local that is a Metal keyword or that hides a Metal
+  function such as `length` breaks the text; that the members and derived
+  members of a type applying @metal (`xy`) exist in Metal.
+- Float literals are written as spelled, without `f`; Metal has no double,
+  but whether it rounds such a literal to float exactly as Range does is
+  unverified.
+- Not in GPU code yet: loops, derived locals, enums other than Bool, case
+  tests, generics, optionals, struct members with defaults left out.
+- `Int` (64-bit) is allowed, written `long`, only because `read(at:)` takes
+  an Int; a buffer position type, or Int<bits: 32> positions, would remove it.
+- A buffer's construct elements hold 32-bit scalars, or constructs of them
+  (a Quad holding a Color), only: Metal aligns float2 to 8 bytes and float4
+  to 16, Range to 4. Range would need an alignment it can declare.
+- GPU code reads derived members only of types applying @metal, so a
+  shader writes `Vector<dimensions: 4>(x: color.red, …)` where
+  `color.vector` would do.
+- No overloading by parameter type, so vector math is methods
+  (`v.larger(than:)`, `v.scaled(by:)` for a vector times a number), apart
+  from Math's scalar functions.
+- Scalar math lives in Math (Language/Core/Math.range), each function with
+  @metal. absolute, smaller, larger, clamp and saturate are generic; GPU
+  code calls them by Metal's name without specializing them, so a call
+  Metal has no overload for surfaces only when Metal compiles the text.
+  sine, cosine, squareRoot, power, cubeRoot and arcTangent take
+  Float<bits: 32> only: on the CPU they wrap libSystem's sinf, cosf, sqrtf,
+  powf, cbrtf and atan2f, which are top-level @extern declarations because
+  a function another language provides takes no receiver, and a space's
+  function has one. cubeRoot has no Metal function and runs on the CPU only.
+- GPU code calls a space's function without a receiver, through the space's
+  name or, after an import, by its own; GPU code still calls no generic
+  function that lacks @metal.
+- Inside generic `saturate<T: @float>`, a call of `clamp<T: @integer |
+  @float>` is refused ("T does not satisfy it"): a constraint does not yet
+  count as satisfying a wider one, so saturate repeats clamp's body.
+- Language/Core and Language/Gpu are among the folders `range` compiles
+  every program with, so their top-level names (sinf, cosf, sqrtf, powf,
+  cbrtf, atan2f, pixelChange, metalSource, Math, Vector, Color,
+  OKLab, OKLCH, Colors) are taken in every program. Core uses @metal and
+  @gpu, so it is loaded with Gpu.
+- `metalSource` is a @builtin function: nothing yet gives a declaration a
+  member filled at compile time.
+- The pipeline names its stages by text (`"quadVertex"`); a reference to the
+  function would let C check it.
+
+### RangeView
+RangeView (the folder at the repository's root) is Range's GPU UI framework:
+AppKit for the window and events, the quad renderer and its @gpu shader.
+- `range` compiles every program with RangeView, as it does with Core and
+  Gpu, so its names (Quad, Renderer, renderer, Rect, send…) are taken in
+  every program. `import` cannot scope it yet: it brings a space's functions
+  into a file, and RangeView is mostly types, and types nested in a space
+  are open (see Namespacing).
+- Scenes, views and renderers: a view (View.range) is a construct that
+  applies @view, with data, one `derived body`, and the `position` and
+  `magnification` @view brings; Stack (x, y or z), Rectangle and Lens
+  (Shapes.range) are the primitives layout knows, and any other view is
+  laid out as its body.
+  A scene (Scene.range) applies @scene: unbounded, with the state, the
+  `click` that answers input, and a body. Renderer2D (Renderer2D.range)
+  lays a scene's body out through its lenses, flattens it to quads by z and
+  draws it; Present.range runs a scene in a window: `@main { return
+  present(scene: Counter()) }`.
+  Open:
+  - `present` is generic, `present<S: @scene>`: a method that changes its
+    receiver cannot yet be called on a @scene value, so a scene cannot be
+    held as one. It opens a 520 by 360 window titled "Range"; a scene does
+    not yet say its title or a preferred size.
+  - A scene answers clicks through `click(id:)`, which @scene's `respond`
+    calls; one without it fails where respond is emitted. Keys and pointer
+    movement are not there yet.
+  - Magnification grows a view about its center in x and y; its z is
+    carried but unused, as is z in drawing beyond ordering. Rotation is not
+    there yet.
+  - Spaces (Space.range): `@space(dimensions: "xy") Plane {}`. The dimensions are a word in that one declaration until
+    @list takes letters (`Space<dimensions: .x, .y>`); `dimensions` and
+    `dimensionCount` are derived, because a `let` a macro splices in has no
+    runtime layout yet. A user type cannot take a generic type's place
+    (`Plane: Space<dimensions: "xy">`), so @space is applied instead. Axes is fixed x and y: @list of Bool fails on the math
+    @list gives every list.
+  - A scene declares `state space: Plane()`; `@scene(space: Plane())` does not
+    work yet: a #graph block that splices code (here the space's type) makes
+    the macro unusable as a constraint, and `present<S: @scene>` needs that.
+    Views cannot read an implicit `space`: that needs the compiler to bind a
+    name for every view built under a scene, though views are built in plain
+    functions the scene calls, not lexically inside it.
+  - A Lens is the camera: it looks into its space from `focus`, at its
+    magnification, through Lens.shown(at:) and seen(at:), the one place a
+    distorting mapping would go. Its look lives on while the body is built
+    again only because present keeps each lens's look by its id: a lens
+    without an id shares one, and nothing checks ids are unique. A view
+    cannot hold state of its own that survives a rebuild; present does it
+    for lenses. A scene with no lens is shown through one the size of the
+    window that scrolls along no axis. A lens cuts to its frame with hard
+    edges in the shader; rounded and smooth clips are not there yet. Pinch
+    zooms about the lens's focus, not the pointer. For a lens,
+    magnification is its zoom, not its own growth, and it reads x alone.
+  - Compiler: a Placed holding a Lens? (the lens with its children, a
+    Array<@view>) crashed the layout test compiled --as-written (exit 139),
+    in quads over the placed views; compiled normally it ran. Placed holds
+    the lens's Looking instead. The crash itself is not found.
+  - The axis is a member, `Stack(axis: .x)`, not a value generic: a
+    specialization such as `Stack<axis: .x>` is not counted among the types
+    applying @view, so it cannot go in an Array<@view>, and a function
+    narrowing a @view to it crashed the compiler (exit 139).
+  - Every view has a `position`, a Position<points: 3> that @view emits at
+    zero: x and y move it from where its stack places it, and z is depth,
+    added down the tree, which orders drawing and clicks for now. @list
+    gives it a member per point; its `+` is written for three.
+  - @view reads a body through `content()`, which it emits into every view:
+    a one-element Array<@view> holding the body, read back, since a
+    function cannot declare that it returns a @view and `return body`
+    gives each view's own type. The primitives are their own bodies.
+  - @view checks there is one member named `body`, not that it is derived:
+    a macro cannot test which kind of member it reads (`member = Derived`
+    is refused), and `filter` over members at macro time failed where this
+    macro runs, so it counts with a loop.
+  - No text, images or scrolling; no min/max sizes; `fill` children get no
+    less than nothing, not their fitted size, when space runs out.
+  - Ids are plain integers the program picks; nothing checks they are
+    unique, and a handler is a branch on the id in the program's `click`.
+  - Every frame builds and lays out the whole tree again; nothing is kept
+    or diffed, and only the changed parts should be laid out again.
+  - Without array literals, children are built with `append` in a function
+    the body calls.
+  - The event loop lives in each example's @main; live resizing redraws
+    only once the resize ends, since AppKit runs its own loop meanwhile.
+  - RANGE_BACKGROUND=1 opens a window behind everything without activating
+    the app, and Examples/Layout takes RANGE_CLICK="x,y" as one click at
+    start, so examples run and are captured without taking focus.
+  - Mouse positions are converted from AppKit's doubles to 32-bit floats,
+    which traps if one has no exact float, as a fraction finer than
+    float precision would.
+  - GPU code may not name a local or parameter after a Metal type (`half`
+    broke the shader); C does not check this yet.
+- @environment runtime: layout swaps each reader for the nearest provider's
+  version (graph nearest-resolution); readers currently keep their default
+  unless passed.
+- Glow and distance-contour styling: an exact distance field of a composed
+  shape (GPU jump flooding) colored by ranges of distance; tried 2026-12-01
+  for the icon, parked (patch kept outside the repository).
 
 ### Tooling and site
 - The Website's Range samples are still written in the earlier
