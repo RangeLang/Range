@@ -26,6 +26,7 @@ typedef struct {
     size_t previousEnd;   /* end of last consumed token, excluding trivia */
     RangeNode *bindings;  /* where a case test's `let` puts its name: a switch arm's or a for filter's */
     int negated;          /* inside the operand of `!`, where nothing binds */
+    int tested;           /* right after `=` or `!=`, where a leading dot tests a case */
     int slotLines;        /* the next block is a function's body: its top lines may be open slots */
     RangeNode *slotBody;  /* that body while its lines are read, for the names declared so far */
 } RangeParser;

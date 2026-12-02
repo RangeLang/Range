@@ -780,6 +780,11 @@ static RangeNode *parsePrimary(RangeParser *parser)
     }
     if (token.kind == RangeTokenString) return parseString(parser);
     if (parserAt(parser, ".")) {
+        if (!parser->tested) {
+            parserFail(parser, &parser->current, "a leading '.' tests a case, after '=' or '!='; a value is made with its type's name");
+            return parserNode(parser, RangeNodeCase);
+        }
+        parser->tested = 0;
         RangeNode *node = parserNode(parser, RangeNodeCase);
         parserAdvance(parser);
         node->name = parserExpectName(parser);
@@ -983,6 +988,8 @@ static RangeNode *parseExpression(RangeParser *parser, int level)
         node->name = matched;
         node->a = left;
         parserAdvance(parser);
+        // A leading dot tests a case: it is read only right after `=` or `!=`.
+        parser->tested = (!strcmp(matched, "=") || !strcmp(matched, "!=")) && parserAt(parser, ".");
         // `!=` negates what its right side tests, so that binds nothing.
         int negation = !strcmp(matched, "!=");
         parser->negated += negation;
