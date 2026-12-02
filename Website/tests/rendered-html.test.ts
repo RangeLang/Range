@@ -1312,13 +1312,17 @@ test("centers every reverb input while preserving dry stereo panning", async () 
 });
 
 test("keeps the bounded Intro controls sticky from the hero through the article", async () => {
-  const [essay, rhythm] = await Promise.all([
+  const [essay, rhythm, chip] = await Promise.all([
     readFile(
       new URL("../src/lib/components/EssayPage.svelte", import.meta.url),
       "utf8",
     ),
     readFile(
       new URL("../src/lib/components/ThreeFourRhythm.svelte", import.meta.url),
+      "utf8",
+    ),
+    readFile(
+      new URL("../src/lib/components/GraphChip.svelte", import.meta.url),
       "utf8",
     ),
   ]);
@@ -1333,13 +1337,10 @@ test("keeps the bounded Intro controls sticky from the hero through the article"
   expect(essay).toContain("background: oklch(1 0 0 / 0.055)");
   expect(essay).toContain("backdrop-filter: blur(18px) saturate(1.12)");
   expect(essay).toContain("mask-image: linear-gradient(black, black)");
-  expect(rhythm).toContain('closest("range-essay-page")');
-  expect(rhythm).toContain('querySelector<HTMLElement>("[data-range-hero-overlay]")');
-  expect(rhythm).toContain("?.append(rhythmAudioControl)");
+  // The song's only switch is #graph, which floats once it is scrolled past.
+  expect(rhythm).not.toContain("autoScroll");
   expect(rhythm).not.toContain("position: fixed");
-  expect(rhythm).toContain('class="transportGlyph" aria-hidden="true"');
-  expect(rhythm).not.toContain('<span>{transportState === "stopped" ? "Start" : "Stop"}</span>');
-  expect(rhythm).toContain("width: 36px");
+  expect(chip).toContain("toggleSound(soundManager)");
 });
 
 test("keeps every post social image generated at 1200 by 630", async () => {

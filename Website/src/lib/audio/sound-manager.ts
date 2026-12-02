@@ -16,8 +16,8 @@ export type RangeRhythmBeat = {
 
 export type RangeSoundManager = {
   resume: () => Promise<AudioContext | undefined>;
-  // `open`: outside #graph's space, which darkens and distances the rest.
-  register: (name: string, level?: number, options?: { open?: boolean }) => RangeSoundRoute | undefined;
+  // `constant`: simply there while the sound is on, outside the mix and its fades.
+  register: (name: string, level?: number, options?: { constant?: boolean }) => RangeSoundRoute | undefined;
   isEnabled: () => boolean;
   setEnabled: (enabled: boolean) => void;
   subscribe: (listener: (enabled: boolean) => void) => () => void;
@@ -53,15 +53,24 @@ function audioContextConstructor(): AudioContextConstructor | undefined {
 // safety limiter: the song's loudest sections peak around -6 dBFS.
 const MASTER_LEVEL = 10;
 
+// What every sound button on a page does.
+export async function toggleSound(manager: RangeSoundManager) {
+  if (manager.isEnabled()) return manager.setEnabled(false);
+  await manager.resume();
+  manager.setEnabled(true);
+}
+
 export function createRangeSoundManager(): RangeSoundManager {
   let audioContext: AudioContext | undefined;
   let masterInput: GainNode | undefined;
-  let openInput: GainNode | undefined;
+  // Sound that is simply there while the sound is on (#graph's quiet): past
+  // the mix, the glue and the slow master fade, so nothing ever moves it.
+  let constantOutput: GainNode | undefined;
   let masterDry: GainNode | undefined;
   let environmentFilter: BiquadFilterNode | undefined;
   let environmentCompressor: DynamicsCompressorNode | undefined;
   let environmentWet: GainNode | undefined;
-  // Glue: every route (the song, #graph's hush, the collapse note …) passes
+  // Glue: every route (the song, the collapse note …) passes
   // one gentle, slow compressor before the safety limiter, so they breathe
   // together as one piece instead of sitting side by side.
   let glue: DynamicsCompressorNode | undefined;
@@ -97,8 +106,7 @@ export function createRangeSoundManager(): RangeSoundManager {
       environmentFilter!.frequency,
       18_000 * Math.pow(280 / 18_000, amount),
     );
-    // (The air around it is #graph's own hush, in MacroWordCloud, on an open
-    // route: it is the space, so it is not put behind itself.)
+    // (#graph's own quiet, quiet.ts, is constant and not part of this.)
   }
 
   function createGraph() {
@@ -108,7 +116,7 @@ export function createRangeSoundManager(): RangeSoundManager {
 
     audioContext = new Constructor();
     masterInput = audioContext.createGain();
-    openInput = audioContext.createGain();
+    constantOutput = audioContext.createGain();
     masterDry = audioContext.createGain();
     environmentFilter = audioContext.createBiquadFilter();
     environmentCompressor = audioContext.createDynamicsCompressor();
@@ -117,7 +125,8 @@ export function createRangeSoundManager(): RangeSoundManager {
     masterLimiter = audioContext.createDynamicsCompressor();
     masterOutput = audioContext.createGain();
     masterInput.gain.value = MASTER_LEVEL;
-    openInput.gain.value = MASTER_LEVEL;
+    constantOutput.gain.value = 0;
+    constantOutput.connect(audioContext.destination);
     masterDry.gain.value = 1;
     environmentFilter.type = "lowpass";
     environmentFilter.frequency.value = 18_000;
@@ -147,7 +156,6 @@ export function createRangeSoundManager(): RangeSoundManager {
     masterOutput.gain.value = 0;
     if (enabled) fadeMaster(1);
     masterInput.connect(masterDry).connect(glue);
-    openInput.connect(glue);
     masterInput
       .connect(environmentFilter)
       .connect(environmentCompressor)
@@ -175,16 +183,19 @@ export function createRangeSoundManager(): RangeSoundManager {
     return context.state === "closed" ? undefined : context;
   }
 
-  function register(name: string, level = 1, { open = false } = {}) {
+  function register(name: string, level = 1, { constant = false } = {}) {
     const context = createGraph();
-    if (!context || !masterInput || !openInput) return undefined;
+    if (!context || !masterInput || !constantOutput) return undefined;
 
-    // A new route starts silent and ramps up to its level.
+    // A new route starts silent and ramps up to its level; a constant one is
+    // at its level from the start.
     const input = context.createGain();
-    input.gain.value = 0;
-    input.gain.setValueAtTime(0, context.currentTime);
-    input.gain.linearRampToValueAtTime(level, context.currentTime + 0.3);
-    input.connect(open ? openInput : masterInput);
+    input.gain.value = constant ? level : 0;
+    if (!constant) {
+      input.gain.setValueAtTime(0, context.currentTime);
+      input.gain.linearRampToValueAtTime(level, context.currentTime + 0.3);
+    }
+    input.connect(constant ? constantOutput : masterInput);
 
     let route: RangeSoundRoute;
     route = {
@@ -215,6 +226,9 @@ export function createRangeSoundManager(): RangeSoundManager {
     gain.cancelScheduledValues(now);
     gain.setValueAtTime(current, now);
     gain.linearRampToValueAtTime(target, now + (target > current ? 1.5 : 0.6));
+    // The constant sound is switched, only not so hard that it clicks.
+    constantOutput?.gain.cancelScheduledValues(now);
+    constantOutput?.gain.setTargetAtTime(target, now, 0.012);
   }
 
   let pageHidden = typeof document !== "undefined" && document.hidden;
@@ -284,7 +298,7 @@ export function createRangeSoundManager(): RangeSoundManager {
     layerPresenceListeners.clear();
     for (const route of [...routes]) route.dispose();
     masterInput?.disconnect();
-    openInput?.disconnect();
+    constantOutput?.disconnect();
     masterDry?.disconnect();
     environmentFilter?.disconnect();
     environmentCompressor?.disconnect();
@@ -295,7 +309,7 @@ export function createRangeSoundManager(): RangeSoundManager {
     const context = audioContext;
     audioContext = undefined;
     masterInput = undefined;
-    openInput = undefined;
+    constantOutput = undefined;
     masterDry = undefined;
     environmentFilter = undefined;
     environmentCompressor = undefined;

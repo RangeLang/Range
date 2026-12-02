@@ -1,27 +1,25 @@
 <script lang="ts">
   // Local only (dev, or the preview started with RANGE_LOCAL_PREVIEW=1): a
-  // small panel to choose the scale the song is in. Nothing else changes it.
-  // Visitors never see this.
+  // small panel showing the scale the song is in. The page changes it
+  // (song-places.ts); choosing one here holds it, marked with a dot, until
+  // it is chosen again or the page is reloaded. Visitors never see this.
   import { dev } from "$app/environment";
   import { onMount } from "svelte";
-  import { homeKey, keyOf, onSongKeyChange, setSongKey, songKey, songKeys, type SongKey, type SongMode } from "$lib/audio/song-key";
+  import { holdSongKey, onSongKeyChange, songKey, songKeys, type SongKey } from "$lib/audio/song-key";
 
-  const STORAGE = "range-song-mode";
   let shown = $state(false);
   let current = $state.raw<SongKey>(songKey());
+  let held = $state.raw<SongKey | undefined>();
 
   function choose(key: SongKey) {
-    if (key === homeKey) localStorage.removeItem(STORAGE);
-    else localStorage.setItem(STORAGE, key.mode);
-    setSongKey(key);
+    held = key === held ? undefined : key;
+    holdSongKey(held);
   }
 
   onMount(() => {
     shown = dev || document.documentElement.hasAttribute("data-range-local-preview");
     if (!shown) return;
     const unsubscribe = onSongKeyChange((key) => (current = key));
-    const saved = localStorage.getItem(STORAGE);
-    if (saved !== null && songKeys.some((key) => key.mode === saved)) setSongKey(keyOf(saved as SongMode));
     current = songKey();
     // Keys 1 to 5 pick a scale, unless typing in a field.
     const onKey = (event: KeyboardEvent) => {
@@ -34,6 +32,7 @@
     window.addEventListener("keydown", onKey);
     return () => {
       unsubscribe();
+      holdSongKey(undefined);
       window.removeEventListener("keydown", onKey);
     };
   });
@@ -45,7 +44,8 @@
       <button
         type="button"
         class:current={key === current}
-        aria-pressed={key === current}
+        class:held={key === held}
+        aria-pressed={key === held}
         title={`Key ${index + 1}`}
         onclick={() => choose(key)}
       >{key.mode}</button>
@@ -79,6 +79,10 @@
 
   button:focus-visible {
     outline: 1px solid var(--range, #7c5cff);
+  }
+
+  button.held::after {
+    content: " •";
   }
 
   button.current {

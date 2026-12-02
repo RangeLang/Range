@@ -1,9 +1,7 @@
 // The walk: while the black hole is on screen the song moves along a long
-// loop of steps, the strip's position. It never changes mode: George tried
-// the changes between modes by ear and liked none of them (2 December 2026),
-// so the song stays in its home key, G mixolydian, and its shape comes from
-// one long sparse pause in every lap.
-// The scale is chosen in the local panel (song-key.ts).
+// loop of steps, the strip's position. The walk never changes mode: the
+// whirlpool is in G mixolydian throughout (song-places.ts), and its shape
+// comes from one long sparse pause in every lap.
 // One step is 3 triangle beats (12 ticks).
 
 export const WALK_STEP_TICKS = 12; // 3 triangle beats

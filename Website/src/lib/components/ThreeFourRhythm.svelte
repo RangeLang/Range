@@ -1,10 +1,10 @@
 <script lang="ts">
   import { frame as perfFrame, perfOff } from "$lib/local-perf";
-  import { keyed, onSongKeyChange, rootRatio } from "$lib/audio/song-key";
+  import { keyed, onSongKeyChange, placeSongKey, rootRatio } from "$lib/audio/song-key";
+  import { songKeyHere } from "$lib/audio/song-places";
   import { RING_TICKS, walkOnsetAllowed, walkPosition, walkTick } from "$lib/audio/song-walk";
   import { strips, STEP_GLYPHS, type StripName } from "$lib/black-hole-strip";
   import Point from "$lib/components/Point.svelte";
-  import { dev } from "$app/environment";
   import { getContext, onDestroy, onMount } from "svelte";
   import type { Snippet } from "svelte";
   import CodePiece, { codeLines, type CodeToken } from "$lib/components/CodePiece.svelte";
@@ -226,11 +226,6 @@
   let playing = $state(false);
   let audioEnabled = $state(false);
   let transportState = $state<TransportState>("stopped");
-  let autoScrolling = $state(false);
-  let autoScrollFrame: number | undefined;
-  let nextAutoScrollTick = 0;
-  let autoScrollAnchor: Element | undefined;
-  let autoScrollAnchorPasses = 0;
   let step = $state(-1);
   let rhythmTick = 0;
   let triangleBeat = $state(-1);
@@ -389,7 +384,6 @@
   let shaderCanvas: HTMLCanvasElement;
   let identityTrack: HTMLDivElement;
   let identityFigure: HTMLElement;
-  let rhythmAudioControl: HTMLDivElement;
   let triangleStage: HTMLDivElement;
   let triangleFigure: HTMLElement;
   let enumFigure: HTMLElement;
@@ -2397,8 +2391,10 @@
 
     step = (step + 1) % 12;
     rhythmTick += 1;
-    // The scale walk (black hole section) moves on step boundaries; a key
-    // change is handed over voice by voice on its rings (song-walk.ts).
+    // The song's scale follows the page, changing on a downbeat, before
+    // anything on it is struck.
+    if (step === 0) placeSongKey(songKeyHere());
+    // The walk (black hole section) moves on step boundaries.
     const stripBefore = walkPosition();
     walkTick(
       audioContext?.currentTime,
@@ -2432,10 +2428,6 @@
     // Identity and value alternate across the same shared cycle.
     if (step % 6 === 0) {
       pulseLine(step === 0 ? "identity" : "value");
-      if (autoScrolling && rhythmTick >= nextAutoScrollTick) {
-        advanceAutoScroll();
-        nextAutoScrollTick = rhythmTick + 24;
-      }
     }
 
     // The clamp walkthrough moves on the same ticks; tick 1 is the first
@@ -2568,140 +2560,6 @@
     if (!audioRoute) return false;
     masterOutput();
     return true;
-  }
-
-  function toggleTransport() {
-    if (transportState === "stopped") void startTransport();
-    else stopTransport();
-  }
-
-  function stopAutoScroll() {
-    autoScrolling = false;
-    nextAutoScrollTick = 0;
-    autoScrollAnchor = undefined;
-    autoScrollAnchorPasses = 0;
-    if (autoScrollFrame !== undefined) {
-      window.cancelAnimationFrame(autoScrollFrame);
-      autoScrollFrame = undefined;
-    }
-  }
-
-  function autoScrollTargets() {
-    if (!rhythmElement) return [];
-    const rhythmSelectors = [
-      ".lineFigure",
-      ".triangleFigure",
-      ".enumFigure",
-      ".constructFigure",
-      ".functionFigure",
-      ".squareFigure",
-    ].join(",");
-    const targets: Element[] = [
-      ...rhythmElement.querySelectorAll<HTMLElement>(rhythmSelectors),
-    ];
-    const macroCloud = document.querySelector<HTMLElement>(
-      '[data-range-layout="macro-cloud"]',
-    );
-    if (macroCloud) targets.push(macroCloud);
-    const environment = macroCloud?.querySelector<SVGGraphicsElement>(
-      '[data-environment]',
-    );
-    if (environment) targets.push(environment);
-    const maximumScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-    return targets
-      .map((element) => {
-        const bounds = element.getBoundingClientRect();
-        const macroGraphic = element === macroCloud
-          ? macroCloud.querySelector<SVGGraphicsElement>(".macroCloudGraphic")
-          : undefined;
-        const macroBounds = macroGraphic?.getBoundingClientRect();
-        const target = macroBounds
-          ? window.scrollY + macroBounds.top + macroBounds.height * (237 / 1_180) - window.innerHeight * 0.5
-          : window.scrollY + bounds.top + bounds.height * 0.5 - window.innerHeight * 0.5;
-        return {
-          element,
-          position: Math.min(maximumScroll, Math.max(0, target)),
-        };
-      })
-      .filter(({ position }, index, targets) => (
-        index === 0 || Math.abs(position - targets[index - 1].position) > 24
-      ));
-  }
-
-  function autoScrollPassesFor(element: Element) {
-    const macroCloud = document.querySelector('[data-range-layout="macro-cloud"]');
-    if (
-      element === triangleFigure
-      || element === enumFigure
-      || element === functionFigure
-      || element === constructFigure
-      || element === squareFigure
-      || element === macroCloud
-    ) return 2;
-    return 1;
-  }
-
-  function animateAutoScroll(target: number) {
-    if (autoScrollFrame !== undefined) window.cancelAnimationFrame(autoScrollFrame);
-    const start = window.scrollY;
-    const distance = target - start;
-    const startedAt = performance.now();
-    // Travel continuously for two complete Identity -> Value phrases.
-    const duration = subdivisionMilliseconds * 24;
-
-    const render = (timestamp: number) => {
-      if (!autoScrolling) return;
-      const progress = Math.min(1, (timestamp - startedAt) / duration);
-      // Keep a small non-zero velocity at each centered figure, then accelerate
-      // through the open distance before easing into the next sound anchor.
-      const eased = progress - 0.82 * Math.sin(progress * Math.PI * 2) / (Math.PI * 2);
-      window.scrollTo(0, start + distance * eased);
-      if (progress < 1) {
-        autoScrollFrame = perfFrame("autoscroll/frame", render);
-      } else {
-        autoScrollFrame = undefined;
-        window.scrollTo(0, target);
-      }
-    };
-    autoScrollFrame = perfFrame("autoscroll/frame", render);
-  }
-
-  function advanceAutoScroll() {
-    const maximumScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-    if (window.scrollY >= maximumScroll - 1) {
-      stopAutoScroll();
-      return;
-    }
-    const targets = autoScrollTargets();
-    const centeredTarget = targets.find(({ element }) => element === autoScrollAnchor);
-    const centeredPasses = autoScrollAnchor
-      ? autoScrollPassesFor(autoScrollAnchor)
-      : 1;
-    if (centeredTarget && autoScrollAnchorPasses < centeredPasses) {
-      autoScrollAnchorPasses += 1;
-      const centeredDrift = autoScrollAnchorPasses % 2 === 0 ? 10 : -10;
-      animateAutoScroll(centeredTarget.position + centeredDrift);
-      return;
-    }
-
-    const nextTarget = targets.find(({ position }) => position > window.scrollY + 40);
-    if (nextTarget === undefined) {
-      stopAutoScroll();
-      return;
-    }
-    autoScrollAnchor = nextTarget.element;
-    autoScrollAnchorPasses = 1;
-    animateAutoScroll(nextTarget.position);
-  }
-
-  function toggleAutoScroll() {
-    if (autoScrolling) {
-      stopAutoScroll();
-      return;
-    }
-    autoScrolling = true;
-    nextAutoScrollTick = rhythmTick + 24;
-    advanceAutoScroll();
   }
 
   onMount(() => {
@@ -2964,13 +2822,7 @@
   });
 
   onMount(() => {
-    // The floating sound button is gone: #graph is the song's switch.
-    if (dev) {
-      rhythmElement
-        .closest("range-essay-page")
-        ?.querySelector<HTMLElement>("[data-range-hero-overlay]")
-        ?.append(rhythmAudioControl);
-    }
+    // The song has no button here: #graph is its switch.
     stopTransport();
     startRhythm();
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -3018,7 +2870,6 @@
   });
 
   onDestroy(() => {
-    stopAutoScroll();
     soundManager?.setEnabled(false);
     clearEnumVisuals();
     for (const oscillator of activeOscillators) {
@@ -3063,33 +2914,6 @@
     data-perf="figures"
     bind:this={shaderCanvas}
   ></canvas>
-
-  <div class="rhythmAudioControl" bind:this={rhythmAudioControl}>
-    {#if dev}
-      <button
-        type="button"
-        class="autoScrollButton"
-        class:autoScrollRunning={autoScrolling}
-        aria-label={autoScrolling ? "Stop automatic scrolling" : "Start automatic scrolling"}
-        aria-pressed={autoScrolling}
-        onclick={toggleAutoScroll}
-      >
-        {autoScrolling ? "Stop auto" : "Auto-scroll"}
-      </button>
-      <!-- Dev only: the old floating transport. On the page, #graph is the switch. -->
-      <button
-      type="button"
-      class="transportButton"
-      class:transportRunning={transportState !== "stopped"}
-      aria-label={transportState === "stopped" ? "Start article sound and motion" : "Stop article sound and motion"}
-      aria-pressed={transportState !== "stopped"}
-      onclick={toggleTransport}
-      title={transportState === "stopped" ? "Start" : "Stop"}
-    >
-      <span class="transportGlyph" aria-hidden="true"></span>
-    </button>
-    {/if}
-  </div>
 
   {@render identityIntro()}
 
@@ -3352,123 +3176,6 @@
     font-size: 10px;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-  }
-
-  .rhythm > .rhythmAudioControl {
-    display: none;
-  }
-
-  .rhythmAudioControl {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    pointer-events: none;
-  }
-
-  .autoScrollButton {
-    min-height: 36px;
-    padding: 0 14px;
-    border: 1px solid color-mix(in oklch, var(--ink), transparent 78%);
-    border-radius: 999px;
-    background: color-mix(in oklch, var(--paper), transparent 6%);
-    color: color-mix(in oklch, var(--ink), transparent 18%);
-    font-family: var(--font-geist-mono), monospace;
-    font-size: 11px;
-    letter-spacing: 0.035em;
-    cursor: pointer;
-    pointer-events: auto;
-  }
-
-  .autoScrollButton:hover,
-  .autoScrollButton:focus-visible,
-  .autoScrollButton.autoScrollRunning {
-    border-color: color-mix(in oklch, var(--range), transparent 48%);
-    color: var(--range);
-    outline: none;
-  }
-
-  .transportButton {
-    position: relative;
-    overflow: hidden;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 36px;
-    min-width: 36px;
-    max-width: 36px;
-    flex: 0 0 36px;
-    min-height: 36px;
-    padding: 0;
-    border: 1px solid color-mix(in oklch, var(--range), transparent 70%);
-    border-radius: 999px;
-    background: var(--range);
-    color: white;
-    font-family: var(--font-geist-mono), monospace;
-    font-size: 11px;
-    letter-spacing: 0.045em;
-    cursor: pointer;
-    pointer-events: auto;
-    box-shadow: none;
-    transition:
-      color 420ms cubic-bezier(0.22, 0.61, 0.36, 1),
-      border-color 420ms cubic-bezier(0.22, 0.61, 0.36, 1),
-      box-shadow 420ms cubic-bezier(0.22, 0.61, 0.36, 1);
-  }
-
-  .transportButton::before {
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    background: color-mix(in oklch, white, transparent 4%);
-    content: "";
-    transform: scaleX(0);
-    transform-origin: left center;
-    transition: transform 520ms cubic-bezier(0.16, 1, 0.3, 1);
-  }
-
-  .transportButton > span {
-    position: relative;
-    z-index: 1;
-  }
-
-  .transportButton:hover {
-    box-shadow: none;
-  }
-
-  .transportButton:focus-visible,
-  .transportButton.transportRunning {
-    border-color: color-mix(in oklch, var(--range), transparent 62%);
-    outline: none;
-  }
-
-  .transportButton.transportRunning {
-    color: color-mix(in oklch, var(--ink), transparent 12%);
-  }
-
-  .transportButton.transportRunning::before {
-    transform: scaleX(1);
-  }
-
-  .transportButton:focus-visible {
-    box-shadow: none;
-  }
-
-  .transportGlyph {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: white;
-    box-shadow: none;
-    transition:
-      background 420ms cubic-bezier(0.22, 0.61, 0.36, 1),
-      border-radius 420ms cubic-bezier(0.22, 0.61, 0.36, 1),
-      box-shadow 420ms cubic-bezier(0.22, 0.61, 0.36, 1);
-  }
-
-  .transportButton.transportRunning .transportGlyph {
-    border-radius: 1px;
-    background: var(--range);
-    box-shadow: none;
   }
 
   .shapeStage {

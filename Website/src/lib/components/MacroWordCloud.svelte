@@ -1,5 +1,6 @@
 <script lang="ts">
   import { frame as perfFrame, timed } from "$lib/local-perf";
+  import { prepareQuiet, startQuiet } from "$lib/audio/quiet";
   import { keyed, onSongKeyChange } from "$lib/audio/song-key";
   import { getContext, onDestroy, onMount } from "svelte";
   import {
@@ -10,6 +11,7 @@
   import {
     RANGE_SOUND_MANAGER_CONTEXT,
     RANGE_RHYTHM_SUBDIVISION_MS,
+    toggleSound,
     type RangeSoundManager,
     type RangeSoundRoute,
   } from "$lib/audio/sound-manager";
@@ -63,16 +65,6 @@
     environmentWrittenRoot?: number;
     environmentVoiceFrequencies?: number[];
     environmentVoiceCents?: number[];
-    // #graph's presence on screen: the bed's level follows it.
-    environmentWave?: {
-      presence: GainNode;
-    };
-    environmentBed?: {
-      sources: AudioBufferSourceNode[];
-      filters: BiquadFilterNode[];
-      gains: GainNode[];
-      panners: StereoPannerNode[];
-    };
   };
   type MacroTail = {
     input: GainNode;
@@ -159,16 +151,27 @@
   });
 
   async function toggleSong() {
-    if (!soundManager) return;
-    if (soundManager.isEnabled()) {
-      soundManager.setEnabled(false);
-      return;
-    }
-    await soundManager.resume();
-    soundManager.setEnabled(true);
+    if (soundManager) await toggleSound(soundManager);
   }
 
   onMount(() => onSongKeyChange(() => retuneEnvironmentVoice()));
+
+  // #graph's quiet: behind everything on the page while the sound is on.
+  onMount(() => {
+    if (!soundManager) return;
+    let route: RangeSoundRoute | undefined;
+    const ahead = window.setTimeout(prepareQuiet, 1_500);
+    const unsubscribe = soundManager.subscribe((enabled) => {
+      if (!enabled || route) return;
+      route = soundManager.register("graph-quiet", 1, { constant: true });
+      if (route) startQuiet(route.audioContext, route.input);
+    });
+    return () => {
+      window.clearTimeout(ahead);
+      unsubscribe();
+      route?.dispose();
+    };
+  });
 
   onMount(() => {
     if (!graphOnly || !soundManager) return;
@@ -247,17 +250,6 @@
     [0],
   ] as const;
   const macroRouteLevel = 0.3;
-  // How loud #graph's bed is when #graph is in the middle of the screen.
-  const GRAPH_VOICE_PRESENCE = 1;
-  // The bed's three noises: loop length (s), the band it fills (Hz), level,
-  // how far apart left and right sit, and how far its level slowly drifts
-  // (dB each way). Open air, not a duct: little between 60 and 300 Hz, highs
-  // that reach up softly, and no two layers or sides moving together.
-  const GRAPH_BED = [
-    { colour: "pink", seconds: 23, from: 240, cutoff: 1_500, level: 0.0055, width: 1, movement: 4 },
-    { colour: "pink", seconds: 17, from: 1_100, cutoff: 4_800, level: 0.0024, width: 1, movement: 6 },
-    { colour: "brown", seconds: 29, from: 30, cutoff: 90, level: 0.004, width: 0.7, movement: 4 },
-  ] as const;
   const environmentResonanceHarmonics = [1, 2, 4, 8] as const;
   const environmentResonanceGains = [3.4, 2.8, 2.2, 1.6] as const;
   const environmentResonanceCents = [-5, 7, -8, 4] as const;
@@ -959,7 +951,6 @@
   let macroFieldElement: SVGGraphicsElement;
   let environmentKeyElement: SVGGraphicsElement;
   let macroAudioRoute: RangeSoundRoute | undefined;
-  let ambienceRoute: RangeSoundRoute | undefined; // #graph's hush, outside the space it makes
   let macroTail: MacroTail | undefined;
   let backgroundTail: MacroTail | undefined;
   let macroSpaceInput: GainNode | undefined;
@@ -1089,56 +1080,6 @@
     return { input, tone, convolver, dry, wet } satisfies MacroTail;
   }
 
-  // The bed's noises, made once per audio context. Each loop is seamless:
-  // its last half second is crossfaded into its first, so it never clicks.
-  let bedBuffers: { audio: AudioContext; buffers: AudioBuffer[] } | undefined;
-  function environmentBedBuffers(audio: AudioContext) {
-    if (bedBuffers?.audio === audio) return bedBuffers.buffers;
-    const buffers = GRAPH_BED.map((layer, layerIndex) => {
-      const rate = audio.sampleRate;
-      const fade = Math.floor(rate * 0.5);
-      const length = Math.floor(rate * layer.seconds);
-      const raw = new Float32Array(length + fade);
-      let seed = (0x42454400 + layerIndex * 0x9e37) >>> 0;
-      let b0 = 0, b1 = 0, b2 = 0, brown = 0;
-      for (let index = 0; index < raw.length; index += 1) {
-        seed = (seed * 1664525 + 1013904223) >>> 0;
-        const white = (seed / 4294967296) * 2 - 1;
-        if (layer.colour === "pink") {
-          // Paul Kellet's economy pink filter.
-          b0 = 0.99765 * b0 + white * 0.099046;
-          b1 = 0.963 * b1 + white * 0.2965164;
-          b2 = 0.57 * b2 + white * 1.0526913;
-          raw[index] = (b0 + b1 + b2 + white * 0.1848) * 0.2;
-        } else if (layer.colour === "brown") {
-          brown = (brown + white * 0.02) / 1.02;
-          raw[index] = brown * 3.5;
-        } else {
-          raw[index] = white * 0.5;
-        }
-      }
-      const buffer = audio.createBuffer(1, length, rate);
-      const samples = buffer.getChannelData(0);
-      for (let index = 0; index < length; index += 1) {
-        // The slow movement: a few swells of different lengths, whole
-        // numbers of them per loop, so it wanders and still joins up.
-        const turn = (2 * Math.PI * index) / length;
-        const drift = (Math.sin(turn + layerIndex) + 0.8 * Math.sin(2 * turn + 2.1 * layerIndex + 1)
-          + 0.6 * Math.sin(3 * turn + 4) + 0.4 * Math.sin(5 * turn + layerIndex + 2)) / 1.7;
-        const swell = 10 ** ((layer.movement * drift) / 20);
-        let value = raw[index]!;
-        if (index < fade) {
-          const mix = index / fade;
-          value = value * Math.sin(mix * Math.PI / 2) + raw[length + index]! * Math.cos(mix * Math.PI / 2);
-        }
-        samples[index] = value * swell;
-      }
-      return buffer;
-    });
-    bedBuffers = { audio, buffers };
-    return buffers;
-  }
-
   function createAirNoiseBuffer(audio: AudioContext, seed: number) {
     const duration = 5.4;
     const buffer = audio.createBuffer(
@@ -1247,33 +1188,15 @@
     }
     macroChords.forEach((chord) => {
       if (!chord) return;
-      const environmentRelease = chord.environmentWave !== undefined;
-      const releaseTime = environmentRelease ? 1.15 : 0.08;
-      const stopTime = environmentRelease ? now + 3.4 : now + 0.3;
+      const releaseTime = 0.08;
+      const stopTime = now + 0.3;
       chord.gains.forEach((gain) => {
         gain.gain.cancelScheduledValues(now);
         gain.gain.setTargetAtTime(0.0001, now, releaseTime);
       });
-      chord.environmentBed?.gains.forEach((gain) => {
-        gain.gain.cancelScheduledValues(now);
-        gain.gain.setTargetAtTime(0.0001, now, 1.2);
-      });
       chord.oscillators.forEach((oscillator) => oscillator.stop(stopTime));
-      chord.environmentBed?.sources.forEach((source) => source.stop(stopTime));
-      if (chord.environmentWave) {
-        const { presence } = chord.environmentWave;
-        presence.gain.cancelScheduledValues(now);
-        presence.gain.setTargetAtTime(0.0001, now, 1.15);
-        chord.environmentBed?.sources[0]?.addEventListener("ended", () => {
-          presence.disconnect();
-          chord.environmentBed?.filters.forEach((filter) => filter.disconnect());
-          chord.environmentBed?.gains.forEach((gain) => gain.disconnect());
-          chord.environmentBed?.panners.forEach((panner) => panner.disconnect());
-        }, { once: true });
-      } else {
-        chord.filters.forEach((filter) => filter.disconnect());
-        chord.panners.forEach((panner) => panner.disconnect());
-      }
+      chord.filters.forEach((filter) => filter.disconnect());
+      chord.panners.forEach((panner) => panner.disconnect());
     });
     releaseMacroVisualEnvelopes(now, 0.08);
     macroChords = [undefined, undefined];
@@ -1294,10 +1217,6 @@
     macroChords[trackIndex]?.gains.forEach((gain) => {
       gain.gain.cancelScheduledValues(now);
       gain.gain.setTargetAtTime(0.0001, now, releaseTimeConstant);
-    });
-    macroChords[trackIndex]?.environmentBed?.gains.forEach((gain) => {
-      gain.gain.cancelScheduledValues(now);
-      gain.gain.setTargetAtTime(0.0001, now, 2.8);
     });
     releaseMacroVisualEnvelope(trackIndex, now, releaseTimeConstant);
     const nextActiveWords = [...activeMacroWords] as [string | undefined, string | undefined];
@@ -1415,17 +1334,7 @@
       const gains: GainNode[] = [];
       const panners: StereoPannerNode[] = [];
       const environmentResonators: BiquadFilterNode[] = [];
-      let environmentWave: MacroChord["environmentWave"];
-      if (environmentHit) {
-        // #graph has no voice of its own: only the bed below, whose level
-        // follows #graph's presence on screen.
-        const presence = audio.createGain();
-        presence.gain.value = 0.0001;
-        ambienceRoute ??= soundManager.register("graph-ambience", 1, { open: true });
-        presence.connect(ambienceRoute?.input ?? macroAudioRoute.input);
-        environmentWave = { presence };
-      }
-      // #graph has no oscillators at all; the other macros have two voices.
+      // #graph is only its quiet (quiet.ts), which is always there; the other macros have two voices.
       for (let voiceIndex = 0; voiceIndex < (environmentHit ? 0 : 2); voiceIndex += 1) {
         const oscillator = audio.createOscillator();
         const filter = audio.createBiquadFilter();
@@ -1447,58 +1356,12 @@
         gains.push(gain);
         panners.push(panner);
       }
-      let environmentBed: MacroChord["environmentBed"];
-      if (environmentHit) {
-        // The bed: the hush of open air. Three looping noises, the distance,
-        // the air above it and a trace of ground, each heard from two places
-        // in its loop so left and right never match. No pitch, no tremolo.
-        const sources: AudioBufferSourceNode[] = [];
-        const bedFilters: BiquadFilterNode[] = [];
-        const bedGains: GainNode[] = [];
-        const bedPanners: StereoPannerNode[] = [];
-        const buffers = environmentBedBuffers(audio);
-        GRAPH_BED.forEach((layer, layerIndex) => {
-          for (let sideIndex = 0; sideIndex < 2; sideIndex += 1) {
-            const source = audio.createBufferSource();
-            const floor = audio.createBiquadFilter();
-            const filter = audio.createBiquadFilter();
-            const gain = audio.createGain();
-            const panner = audio.createStereoPanner();
-            const buffer = buffers[layerIndex]!;
-            source.buffer = buffer;
-            source.loop = true;
-            // Q is in dB here: -6 rounds both corners off, so nothing rings.
-            floor.type = "highpass";
-            floor.frequency.value = layer.from;
-            floor.Q.value = -6;
-            filter.type = "lowpass";
-            filter.frequency.value = layer.cutoff;
-            filter.Q.value = -6;
-            gain.gain.setValueAtTime(0.0001, now);
-            panner.pan.value = sideIndex === 0 ? -layer.width : layer.width;
-            source.connect(floor).connect(filter).connect(gain).connect(panner).connect(environmentWave!.presence);
-            source.start(now, sideIndex * buffer.duration * 0.5);
-            sources.push(source);
-            bedFilters.push(floor, filter);
-            bedGains.push(gain);
-            bedPanners.push(panner);
-          }
-        });
-        environmentBed = {
-          sources,
-          filters: bedFilters,
-          gains: bedGains,
-          panners: bedPanners,
-        };
-      }
       macroChords[trackIndex] = {
         oscillators,
         filters,
         gains,
         panners,
         environmentResonators,
-        environmentWave,
-        environmentBed,
       };
     }
 
@@ -1630,13 +1493,6 @@
         );
       }
     });
-    if (environmentHit && chord.environmentBed) {
-      chord.environmentBed.gains.forEach((gain, index) => {
-        gain.gain.cancelAndHoldAtTime(now);
-        gain.gain.setTargetAtTime(GRAPH_BED[Math.floor(index / 2)]!.level, now, 1.6);
-      });
-    }
-
     macroChordActive = true;
     return true;
   }
@@ -1996,14 +1852,6 @@
         now,
         1.1,
       );
-      // #graph's held voice comes forward with #graph's presence on screen
-      // (its own gain started closed and nothing opened it: the top of the
-      // intro was silent).
-      macroChords[0]?.environmentWave?.presence.gain.setTargetAtTime(
-        Math.max(0.0001, GRAPH_VOICE_PRESENCE * environmentAmount),
-        now,
-        0.8,
-      );
     };
     const updateViewportMix = () => {
       viewportFrame = 0;
@@ -2038,12 +1886,6 @@
       const now = macroAudioRoute.audioContext.currentTime;
       gain.cancelScheduledValues(now);
       gain.setTargetAtTime(target, now, target > gain.value ? 0.52 : 0.88);
-      // #graph's held voice lasts while #graph is near the middle of the
-      // screen (at the top of the intro, the only voice there).
-      if (activeMacroWords[0] === "#graph" && !(graphOnly && environmentProximity > 0.05)) {
-        releaseMacroNote(0);
-        environmentNextDyadTick = -1;
-      }
     };
     const scheduleViewportMix = () => {
       if (viewportFrame) return;
@@ -2141,13 +1983,6 @@
       ) {
         activateBackgroundSupport(audioTime);
       }
-      // At the top of the intro (graphOnly) there is no cloud of macros:
-      // #graph holds its own airy voice, its pair on the key's degrees,
-      // from the first beat while it is in view.
-      if (graphOnly && environmentProximity > 0.05 && activeMacroWords[0] !== "#graph") {
-        activateMacroNote(0, "#graph", 0, 0.5, 4.8, audioTime);
-        applyEnvironmentPresence();
-      }
     });
     const handleVisibilityChange = () => {
       if (document.hidden) {
@@ -2203,7 +2038,6 @@
     macroSpaceCompressor?.disconnect();
     macroSpaceOutput?.disconnect();
     macroAudioRoute?.dispose();
-    ambienceRoute?.dispose();
   });
 </script>
 

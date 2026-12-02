@@ -9,8 +9,9 @@
 //
 // The song can be in five modes on the same white notes; only the root and
 // the mode change. Each root sits in the octave nearest A = 220 Hz, so the
-// registers stay put. Home is G mixolydian, and the song stays there; the
-// others are for listening, from the local panel. Dorian and lydian are not used.
+// registers stay put. Home is A aeolian; the page moves the song to C ionian
+// at Color and to G mixolydian at the whirlpool (song-places.ts). The others
+// are for listening, from the local panel. Dorian and lydian are not used.
 
 export type SongMode = "mixolydian" | "aeolian" | "ionian" | "phrygian" | "locrian";
 
@@ -36,24 +37,26 @@ const ratios = {
 
 // The table: edit a row to change a mode's key. Roots are just ratios over A.
 export const songKeys: readonly SongKey[] = [
-  // The held A minor 7 becomes G7 here; its F (a tritone over B) holds D.
-  { note: "G", mode: "mixolydian", root: A * 9 / 10, ratios: ratios.mixolydian, drones: { 6: 4 } },
   { note: "A", mode: "aeolian", root: A, ratios: ratios.aeolian },
   { note: "C", mode: "ionian", root: A * 6 / 5, ratios: ratios.ionian },
+  // The held A minor 7 becomes G7 here; its F (a tritone over B) holds D.
+  { note: "G", mode: "mixolydian", root: A * 9 / 10, ratios: ratios.mixolydian, drones: { 6: 4 } },
   { note: "E", mode: "phrygian", root: A * 3 / 4, ratios: ratios.phrygian },
   // Locrian has no perfect fifth: a held fifth holds the root.
   { note: "B", mode: "locrian", root: A * 9 / 8, ratios: ratios.locrian, drones: { 4: 0 } },
 ];
 
-// The key the song is written in (A minor), and the key it plays in at home.
-const written = songKeys[1];
-export const homeKey = songKeys[0];
+// The key the song is written in (A minor), which is also its home.
+const written = songKeys[0];
+export const homeKey = written;
 
 export function keyOf(mode: SongMode): SongKey {
   return songKeys.find((key) => key.mode === mode) ?? homeKey;
 }
 
 let current: SongKey = homeKey;
+let placed: SongKey = homeKey; // the key of the place on the page
+let held: SongKey | undefined; // chosen by hand in the local panel
 const listeners = new Set<(key: SongKey) => void>();
 
 export function songKey(): SongKey {
@@ -61,10 +64,23 @@ export function songKey(): SongKey {
 }
 
 // Every voice changes key together.
-export function setSongKey(key: SongKey) {
+function settle() {
+  const key = held ?? placed;
   if (key === current) return;
   current = key;
   for (const listener of listeners) listener(key);
+}
+
+// The page's key, as the reader moves along it.
+export function placeSongKey(key: SongKey) {
+  placed = key;
+  settle();
+}
+
+// Holds one key wherever the reader is; undefined follows the page again.
+export function holdSongKey(key: SongKey | undefined) {
+  held = key;
+  settle();
 }
 
 // Called with the new key whenever it changes; returns an unsubscribe.

@@ -6,6 +6,7 @@
   import HeldPoint from "$lib/components/HeldPoint.svelte";
   import MacroWordCloud from "$lib/components/MacroWordCloud.svelte";
   import SkyShader from "$lib/components/SkyShader.svelte";
+  import GraphChip from "$lib/components/GraphChip.svelte";
   import SongKeyOverlay from "$lib/components/SongKeyOverlay.svelte";
   import Point from "$lib/components/Point.svelte";
   import BlackHole from "$lib/components/BlackHole.svelte";
@@ -258,6 +259,7 @@
   </div>
 </EssayPage>
 
+<GraphChip />
 <SongKeyOverlay />
 
 <style>
