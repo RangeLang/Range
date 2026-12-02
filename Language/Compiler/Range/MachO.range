@@ -576,7 +576,8 @@ writeExecutable {
     image.put8(value: 0)
     for slot in 0..<slots {
         let start: slot * layout.signaturePage()
-        let size: Math.smaller(a: signatureOffset - start, b: layout.signaturePage())
+        let rest: signatureOffset - start
+        let size: { rest < layout.signaturePage() -> rest;  layout.signaturePage() }
         image.putBytes(more: sha256(bytes: image.bytes, start: start, size: size))
     }
     image.fill(to: signatureStart + signatureSize)
