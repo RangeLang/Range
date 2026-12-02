@@ -43,10 +43,12 @@ RangeNode *runMacroApplication(Resolver *vm, RangeNode *attribute)
     // @many marks layout, @optional the `?` sugar's enum, @interval the `..<`
     // sugar's construct, @iteration the function `for … in` calls, and
     // @insertion the function C builds reflection lists with; applying any of
-    // them has no compile-time effect.
+    // them has no compile-time effect, nor has @environment, whose construct
+    // C marked as it parsed it.
     if (macroBuiltin(app->declaration,"many") || macroBuiltin(app->declaration,"optional")
         || macroBuiltin(app->declaration,"interval") || macroBuiltin(app->declaration,"main")
         || macroBuiltin(app->declaration,"default")
+        || macroBuiltin(app->declaration,"environment")
         || macroBuiltin(app->declaration,"specializes")
         || roleMacro(app->declaration)) return emitted;
     // The GPU's macros are read by the pass that writes GPU code; applying
