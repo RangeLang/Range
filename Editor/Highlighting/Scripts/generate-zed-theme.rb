@@ -82,33 +82,36 @@ def style_for_scope(scope, palette_by_zed_style, mode)
   highlight_style(entry, mode)
 end
 
-# The Zed styles each role of Colors.range colours (see colors.json).
+# The Zed styles each role of Colors.range colours (see colors.json): where
+# a name is used, and where it is declared.
 ROLE_SCOPES = {
-  "plain" => %w[text],
-  "comment" => %w[comment],
-  "keyword" => %w[keyword keyword.control],
-  "boolean" => %w[boolean],
-  "number" => %w[number number.float],
-  "string" => %w[string string.escape],
-  "operator" => %w[operator],
-  "punctuation" => %w[punctuation punctuation.bracket punctuation.delimiter],
-  "type" => %w[type type.range type.range.declaration type.range.application type.application constructor],
-  "typeParameter" => %w[type.parameter],
-  "function" => %w[function function.range function.range.declaration],
-  "method" => %w[function.method function.range.method],
-  "property" => %w[property property.range property.range.declaration],
-  "variable" => %w[variable variable.range variable.range.declaration],
-  "parameter" => %w[variable.parameter parameter.range parameter.range.declaration],
-  "enumMember" => %w[enumMember.range enumMember.range.declaration],
-  "macro" => %w[macro.range macro.range.declaration],
-  "decorator" => %w[attribute],
-  "label" => %w[label.range label.range.declaration]
+  "plain" => [%w[text], []],
+  "comment" => [%w[comment], []],
+  "keyword" => [%w[keyword keyword.control], []],
+  "boolean" => [%w[boolean], []],
+  "number" => [%w[number number.float], []],
+  "string" => [%w[string string.escape], []],
+  "operator" => [%w[operator], []],
+  "punctuation" => [%w[punctuation punctuation.bracket punctuation.delimiter], []],
+  "type" => [%w[type type.range type.range.application type.application], %w[type.range.declaration constructor]],
+  "typeParameter" => [%w[type.parameter], []],
+  "function" => [%w[function function.range], %w[function.range.declaration declaration]],
+  "method" => [%w[function.method function.range.method], []],
+  "property" => [%w[property property.range], %w[property.range.declaration]],
+  "variable" => [%w[variable variable.range], %w[variable.range.declaration]],
+  "parameter" => [%w[variable.parameter parameter.range], %w[parameter.range.declaration]],
+  "enumMember" => [%w[enumMember.range], %w[enumMember.range.declaration]],
+  "macro" => [%w[macro.range], %w[macro.range.declaration]],
+  "decorator" => [%w[attribute], []],
+  "label" => [%w[label.range], %w[label.range.declaration]]
 }.freeze
 
-def role_style(colour, mode)
-  style = { "color" => colour.fetch(mode) }
-  style["font_weight"] = colour["weight"] if colour["weight"]
-  style["font_style"] = "italic" if colour["italic"]
+# Zed's dark theme takes the palette computed for its dark background, and
+# its light theme the one for its light background.
+def role_style(role, mode, situation)
+  style = { "color" => role.fetch(situation).fetch("hex") }
+  style["font_weight"] = situation == "declaration" ? role["declarationWeight"] : role["weight"]
+  style["font_style"] = "italic" if role["italic"]
   style
 end
 
@@ -149,8 +152,15 @@ themes = %w[dark light].map do |mode|
     styles.each { |scope| add_style(syntax, scope, semantic_style) }
   end
 
-  colors.each do |role, colour|
-    Array(ROLE_SCOPES[role]).each { |scope| syntax[scope] = role_style(colour, mode) }
+  computed = colors.dig(mode == "dark" ? "zedDark" : "zedLight", "roles") || {}
+  # A declared name by its depth: range.declared.depth0, 1 and 2.
+  Array(colors.dig(mode == "dark" ? "zedDark" : "zedLight", "declared")).each_with_index do |level, depth|
+    syntax["range.declared.depth#{depth}"] = { "color" => level.fetch("colour").fetch("hex"), "font_weight" => level["weight"] }
+  end
+  computed.each do |name, role|
+    uses, declarations = ROLE_SCOPES.fetch(name, [[], []])
+    uses.each { |scope| syntax[scope] = role_style(role, mode, "use") }
+    declarations.each { |scope| syntax[scope] = role_style(role, mode, "declaration") }
   end
 
   inherited_style["syntax"] = syntax

@@ -1,64 +1,293 @@
-// Range's colours: one colour for each role a token can have, in a dark and
-// a light theme. Every place that colours Range reads them from here: Zed's
-// theme, through Scripts/build-colors and colors.json, and the website.
+// Range's colours, computed. Each role a token can have is a hue and a
+// chroma (how colourful it is, 0 being gray), and how far it must stand out:
+// a contrast to the background. Given a background, Range finds for each
+// role the lightness that reaches that contrast and no more, so the colour
+// is as vivid as it can be while still reading well. The same roles give
+// every theme its palette; only the background differs.
 //
-// The roles are what `compiler --roles` writes for each token (Roles.range):
-// what the name index and the tokens around a name make it, and for other
-// tokens what kind of token it is. `comment` is for the text between tokens
-// that starts with `//`, and `plain` for anything without a role.
+//     colors "#282C33"     Zed's background: the dark palette
+//     colors "#FFFFFF"     white pages: the light palette
 //
-// `range run Colors.range` prints them as JSON:
+// Each role comes in two situations: where a name is used, and where it is
+// declared, which stands out further and is set heavier. A declared name
+// also has a colour by its depth, `declared`: the deeper, the fainter. The roles are what
+// `compiler --roles` writes for each token (Roles.range); `comment` is for
+// the text between tokens that starts with `//`, and `plain` for anything
+// without a role. The program prints the palette as JSON, each colour in
+// OKLCH and in hex:
 //
-//     { "keyword": { "dark": "#55A8FF", "light": "#0073E4", "weight": 700, "italic": false }, … }
+//     { "background": "#282C33", "roles": {
+//         "keyword": { "use": { "oklch": "oklch(0.733 0.151 262)", "hex": "#6A9BFF" },
+//                      "declaration": { … }, "weight": 700, "italic": false }, … } }
+//
+// Contrast is WCAG's, from relative luminance: 4.5 to 1 is the least for
+// text, 7 to 1 the stricter level. Colours are OKLCH, Björn Ottosson's
+// perceptual space, turned to sRGB with his matrices and clipped to sRGB.
 
-Colour {
-    let role: String
-    let dark: String
-    let light: String
+@extern(symbol: "pow")
+power { let base: Float;  let exponent: Float;  return Float }
+
+@extern(symbol: "cos")
+cosine { let of: Float;  return Float }
+
+@extern(symbol: "sin")
+sine { let of: Float;  return Float }
+
+@extern(symbol: "round")
+rounded { let value: Float;  return Float }
+
+// A role: its hue in degrees, its chroma, the contrast it needs where it is
+// used and where it is declared, its weight, and whether it is italic.
+Role {
+    let name: String
+    let hue: Float
+    let chroma: Float
+    let contrast: Float
+    let declared: Float
     let weight: Int
     let italic: Bool
 }
 
-colours {
-    state all: Array<Colour>()
-    all.append(value: Colour(role: "plain", dark: "#FFFFFFD9", light: "#000000D9", weight: 400, italic: false))
-    all.append(value: Colour(role: "comment", dark: "#8D9AA6", light: "#5D6C79", weight: 400, italic: true))
-    all.append(value: Colour(role: "keyword", dark: "#55A8FF", light: "#0073E4", weight: 700, italic: false))
-    all.append(value: Colour(role: "boolean", dark: "#BF956A", light: "#AD6E25", weight: 400, italic: false))
-    all.append(value: Colour(role: "number", dark: "#9D8CFF", light: "#1C00CF", weight: 400, italic: false))
-    all.append(value: Colour(role: "string", dark: "#F5A524", light: "#B45309", weight: 400, italic: false))
-    all.append(value: Colour(role: "operator", dark: "#6EB4BF", light: "#3882B7", weight: 400, italic: false))
-    all.append(value: Colour(role: "punctuation", dark: "#8B949E", light: "#8A8F98", weight: 400, italic: false))
-    all.append(value: Colour(role: "type", dark: "#70D9D1", light: "#008C86", weight: 400, italic: false))
-    all.append(value: Colour(role: "typeParameter", dark: "#B2A4FF", light: "#5947D6", weight: 400, italic: false))
-    all.append(value: Colour(role: "function", dark: "#FFFFFFD9", light: "#000000D9", weight: 400, italic: false))
-    all.append(value: Colour(role: "method", dark: "#FFFFFFD9", light: "#000000D9", weight: 400, italic: false))
-    all.append(value: Colour(role: "property", dark: "#62C5BE", light: "#007974", weight: 400, italic: false))
-    all.append(value: Colour(role: "variable", dark: "#92A1B1", light: "#4A5560", weight: 400, italic: false))
-    all.append(value: Colour(role: "parameter", dark: "#FFFFFFD9", light: "#000000D9", weight: 400, italic: false))
-    all.append(value: Colour(role: "enumMember", dark: "#FFFFFFD9", light: "#000000D9", weight: 400, italic: false))
-    all.append(value: Colour(role: "macro", dark: "#B6A0FF", light: "#886DE9", weight: 600, italic: false))
-    all.append(value: Colour(role: "decorator", dark: "#E392FF", light: "#B35ED6", weight: 400, italic: false))
-    all.append(value: Colour(role: "label", dark: "#8B949E", light: "#8A8F98", weight: 400, italic: false))
+// What every theme derives from.
+//
+// Names are most of what is read, so none is dim: where a name is used it
+// reads at 8:1, and where it is declared at 11:1, close to text, and set
+// heavier. Each kind of name keeps a hue of its own, colourful enough to
+// tell apart at that lightness: functions gold, members (properties and methods)
+// green, values (variables and parameters) blue-gray, cases neutral.
+//
+// Names that carry the structure (keywords, types, strings, literals) read
+// at 5:1, which keeps them vivid; the quieter marks (comments, punctuation,
+// labels) at 4.5:1, the least for text.
+roles {
+    state all: Array<Role>()
+    all.append(value: Role(name: "plain", hue: 265.0, chroma: 0.02, contrast: 12.0, declared: 12.0, weight: 400, italic: false))
+    all.append(value: Role(name: "function", hue: 85.0, chroma: 0.14, contrast: 8.0, declared: 11.0, weight: 400, italic: false))
+    all.append(value: Role(name: "method", hue: 140.0, chroma: 0.14, contrast: 8.0, declared: 11.0, weight: 400, italic: false))
+    all.append(value: Role(name: "property", hue: 165.0, chroma: 0.13, contrast: 8.0, declared: 11.0, weight: 400, italic: false))
+    all.append(value: Role(name: "variable", hue: 255.0, chroma: 0.06, contrast: 8.0, declared: 11.0, weight: 400, italic: false))
+    all.append(value: Role(name: "parameter", hue: 255.0, chroma: 0.06, contrast: 8.0, declared: 11.0, weight: 400, italic: false))
+    all.append(value: Role(name: "enumMember", hue: 265.0, chroma: 0.02, contrast: 8.0, declared: 11.0, weight: 400, italic: false))
+    all.append(value: Role(name: "keyword", hue: 262.0, chroma: 0.22, contrast: 5.0, declared: 7.0, weight: 700, italic: false))
+    all.append(value: Role(name: "type", hue: 188.0, chroma: 0.13, contrast: 5.0, declared: 7.0, weight: 400, italic: false))
+    all.append(value: Role(name: "typeParameter", hue: 292.0, chroma: 0.2, contrast: 5.0, declared: 7.0, weight: 400, italic: false))
+    all.append(value: Role(name: "string", hue: 60.0, chroma: 0.18, contrast: 5.0, declared: 7.0, weight: 400, italic: false))
+    all.append(value: Role(name: "number", hue: 288.0, chroma: 0.24, contrast: 5.0, declared: 7.0, weight: 400, italic: false))
+    all.append(value: Role(name: "boolean", hue: 40.0, chroma: 0.18, contrast: 5.0, declared: 7.0, weight: 400, italic: false))
+    all.append(value: Role(name: "macro", hue: 296.0, chroma: 0.22, contrast: 5.0, declared: 7.0, weight: 600, italic: false))
+    all.append(value: Role(name: "decorator", hue: 325.0, chroma: 0.24, contrast: 5.0, declared: 7.0, weight: 400, italic: false))
+    all.append(value: Role(name: "operator", hue: 225.0, chroma: 0.13, contrast: 4.5, declared: 7.0, weight: 400, italic: false))
+    all.append(value: Role(name: "comment", hue: 248.0, chroma: 0.03, contrast: 4.5, declared: 7.0, weight: 400, italic: true))
+    all.append(value: Role(name: "punctuation", hue: 258.0, chroma: 0.02, contrast: 4.5, declared: 7.0, weight: 400, italic: false))
+    all.append(value: Role(name: "label", hue: 258.0, chroma: 0.02, contrast: 4.5, declared: 7.0, weight: 400, italic: false))
     return all
 }
 
+// A colour on the screen: red, green and blue from 0 to 1, gamma-encoded.
+Screen {
+    let red: Float
+    let green: Float
+    let blue: Float
+}
+
+clip {
+    let value: Float
+    value < 0.0 -> return 0.0
+    value > 1.0 -> return 1.0
+    return value
+}
+
+// From linear light to sRGB's encoding, and back.
+encode {
+    let linear: Float
+    let value: clip(value: linear)
+    value <= 0.0031308 -> return 12.92 * value
+    return 1.055 * power(base: value, exponent: 1.0 / 2.4) - 0.055
+}
+
+decode {
+    let encoded: Float
+    encoded <= 0.04045 -> return encoded / 12.92
+    return power(base: (encoded + 0.055) / 1.055, exponent: 2.4)
+}
+
+// An OKLCH colour on the screen, clipped to what sRGB shows.
+screen {
+    let lightness: Float
+    let chroma: Float
+    let hue: Float
+    let radians: hue * 3.141592653589793 / 180.0
+    let a: chroma * cosine(of: radians)
+    let b: chroma * sine(of: radians)
+    let l: power(base: lightness + 0.3963377774 * a + 0.2158037573 * b, exponent: 3.0)
+    let m: power(base: lightness - 0.1055613458 * a - 0.0638541728 * b, exponent: 3.0)
+    let s: power(base: lightness - 0.0894841775 * a - 1.291485548 * b, exponent: 3.0)
+    return Screen(red: encode(linear: 4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s),
+                  green: encode(linear: -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s),
+                  blue: encode(linear: -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s))
+}
+
+// WCAG's relative luminance of a colour on the screen, and the contrast of
+// two luminances.
+luminance {
+    let colour: Screen
+    return 0.2126 * decode(encoded: colour.red) + 0.7152 * decode(encoded: colour.green) + 0.0722 * decode(encoded: colour.blue)
+}
+
+contrast {
+    let a: Float
+    let b: Float
+    a > b -> return (a + 0.05) / (b + 0.05)
+    return (b + 0.05) / (a + 0.05)
+}
+
+// The lightness of a hue and chroma that reaches `needed` against a
+// background of luminance `ground`, as close to the background as that
+// allows: darker than a light background, lighter than a dark one. When no
+// lightness reaches it, the farthest from the background.
+solve {
+    let hue: Float
+    let chroma: Float
+    let needed: Float
+    let ground: Float
+    let light: ground > 0.18
+    // Bisect between the background's side (fails) and the far end (passes).
+    state near: 0.0
+    state far: 1.0
+    light -> {
+        near: 1.0
+        far: 0.0
+    }
+    // A little over what is needed: the colour is shown in whole steps of
+    // 1/255, which may round it under.
+    let aim: needed + 0.05
+    contrast(a: luminance(colour: screen(lightness: far, chroma: chroma, hue: hue)), b: ground) < aim -> return far
+    state step: 0
+    step < 40 {
+        let middle: (near + far) / 2.0
+        state passes: contrast(a: luminance(colour: screen(lightness: middle, chroma: chroma, hue: hue)), b: ground) >= aim
+        passes -> far: middle
+        !passes -> near: middle
+        step: step + 1
+    }
+    return far
+}
+
+// Two hexadecimal digits of a value from 0 to 255.
+hexDigit {
+    let value: Int
+    value < 10 -> return "\(value)"
+    value = 10 -> return "A"
+    value = 11 -> return "B"
+    value = 12 -> return "C"
+    value = 13 -> return "D"
+    value = 14 -> return "E"
+    return "F"
+}
+
+hexByte {
+    let channel: Float
+    // A Float is not made into an Int, how it rounds being undecided, so
+    // the whole number is counted up to.
+    let target: rounded(value: clip(value: channel) * 255.0)
+    state value: 0
+    Float(value) < target { value: value + 1 }
+    return hexDigit(value: value / 16) + hexDigit(value: value % 16)
+}
+
+hex {
+    let colour: Screen
+    return "#" + hexByte(channel: colour.red) + hexByte(channel: colour.green) + hexByte(channel: colour.blue)
+}
+
+// The value of one hexadecimal digit, as a byte of the text.
+digitValue {
+    let digit: Byte
+    digit >= "0" & digit <= "9" -> return Float(Int(digit) - 48)
+    digit >= "a" & digit <= "f" -> return Float(Int(digit) - 87)
+    digit >= "A" & digit <= "F" -> return Float(Int(digit) - 55)
+    diagnostic(message: "a background is written #RRGGBB")
+}
+
+// A background written #RRGGBB.
+parsed {
+    let text: String
+    text.count != 7 -> diagnostic(message: "a background is written #RRGGBB")
+    let red: (digitValue(digit: text.byte(at: 1)) * 16.0 + digitValue(digit: text.byte(at: 2))) / 255.0
+    let green: (digitValue(digit: text.byte(at: 3)) * 16.0 + digitValue(digit: text.byte(at: 4))) / 255.0
+    let blue: (digitValue(digit: text.byte(at: 5)) * 16.0 + digitValue(digit: text.byte(at: 6))) / 255.0
+    return Screen(red: red, green: green, blue: blue)
+}
+
+// A number with three decimals, for the OKLCH text.
+short {
+    let value: Float
+    return rounded(value: value * 1000.0) / 1000.0
+}
+
+// One situation of a role: its colour in OKLCH and in hex.
+situation {
+    let role: Role
+    let needed: Float
+    let ground: Float
+    let lightness: solve(hue: role.hue, chroma: role.chroma, needed: needed, ground: ground)
+    let shown: hex(colour: screen(lightness: lightness, chroma: role.chroma, hue: role.hue))
+    return "{ \"oklch\": \"oklch(\(short(value: lightness)) \(role.chroma) \(role.hue))\", \"hex\": \"\(shown)\" }"
+}
+
 json {
-    let colour: Colour
+    let role: Role
+    let ground: Float
     state italic: "false"
-    colour.italic -> italic: "true"
-    return "  \"\(colour.role)\": { \"dark\": \"\(colour.dark)\", \"light\": \"\(colour.light)\", \"weight\": \(colour.weight), \"italic\": \(italic) }"
+    role.italic -> italic: "true"
+    // A declaration stands out as far as its role says, and is set a step
+    // heavier.
+    let declared: role.declared
+    state heavier: role.weight + 200
+    heavier > 800 -> heavier: 800
+    return "    \"\(role.name)\": { \"use\": \(situation(role: role, needed: role.contrast, ground: ground)), \"declaration\": \(situation(role: role, needed: declared, ground: ground)), \"weight\": \(role.weight), \"declarationWeight\": \(heavier), \"italic\": \(italic) }"
+}
+
+// Declared names, by depth. A name where it is declared takes the type
+// green, whatever kind of name it is, so the declarations read as the
+// structure: full at the top level, as `Math` and `Rectangle` are, and
+// fading one step for each block it is in, toward the colour of text.
+// Names where they are used keep their own kind's colour.
+declarations {
+    state levels: Array<Role>()
+    levels.append(value: Role(name: "0", hue: 188.0, chroma: 0.14, contrast: 5.0, declared: 5.0, weight: 700, italic: false))
+    levels.append(value: Role(name: "1", hue: 188.0, chroma: 0.11, contrast: 6.5, declared: 6.5, weight: 600, italic: false))
+    levels.append(value: Role(name: "2", hue: 188.0, chroma: 0.08, contrast: 8.0, declared: 8.0, weight: 600, italic: false))
+    return levels
 }
 
 @main {
-    let all: colours()
-    print(message: "{")
+    let arguments: Array<String>
+    arguments.count != 2 -> {
+        print(message: "usage: colors #RRGGBB")
+        return 64
+    }
+    let background: argument(at: 1)
+    let ground: luminance(colour: parsed(text: background))
+    let all: roles()
+    print(message: "{ \"background\": \"\(background)\", \"roles\": {")
     state index: 0
     index < all.count {
-        state line: json(colour: all.read(at: index))
+        state line: json(role: all.read(at: index), ground: ground)
         index + 1 < all.count -> line: line + ","
         print(message: line)
         index: index + 1
     }
-    print(message: "}")
+    print(message: "}, \"declared\": [")
+    let levels: declarations()
+    state level: 0
+    level < levels.count {
+        let role: levels.read(at: level)
+        state line: "    { \"colour\": \(situation(role: role, needed: role.contrast, ground: ground)), \"weight\": \(role.weight) }"
+        level + 1 < levels.count -> line: line + ","
+        print(message: line)
+        level: level + 1
+    }
+    print(message: "] }")
+    return 0
 }
