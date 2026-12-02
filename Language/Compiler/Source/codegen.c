@@ -144,6 +144,8 @@ typedef struct NativeRegion {
     struct NativeRegion *outer;
 } NativeRegion;
 
+typedef struct { size_t from, to; } NativeData; /* bytes of data among the code */
+
 typedef struct Native {
     SourceReport *report;
     Typer *typer;
@@ -186,6 +188,9 @@ typedef struct Native {
     long resultTemp; /* the temporary the last expression produced, or -1 */
     NativeHelper *helpers; size_t helperCount, helperCapacity;
     NativeHelperCall *helperCalls; size_t helperCallCount, helperCallCapacity;
+    /* Traps and texts placed so far, and where data sits among the code. */
+    size_t trapsPlaced, textsPlaced;
+    NativeData *data; size_t dataCount, dataCapacity;
 } Native;
 
 #define NATIVE_PUSH(array,count,capacity,value) do { \
@@ -5598,8 +5603,11 @@ static uint32_t nativeWord(const Native *native, size_t at)
 
 static void nativeThreadBranches(Native *native)
 {
-    size_t size = native->machine.size;
+    size_t size = native->machine.size, island = 0;
     for (size_t at = 0; at + 4 <= size; at += 4) {
+        // Trap messages and texts sit after each function: they are not code.
+        while (island < native->dataCount && native->data[island].to <= at) ++island;
+        if (island < native->dataCount && at >= native->data[island].from) { at = native->data[island].to - 4; continue; }
         uint32_t w = nativeWord(native,at);
         int wide = (w & 0xFC000000u) == 0x14000000u;                                  /* b */
         int narrow = (w & 0xFF000010u) == 0x54000000u || (w & 0x7E000000u) == 0x34000000u; /* b.cond, cbz, cbnz */
@@ -5627,7 +5635,8 @@ static void nativeTraps(Native *native)
 {
     size_t *messages = calloc(native->trapCount ? native->trapCount : 1,sizeof(*messages)), far = 0;
     if (!messages) abort();
-    for (size_t i = 0; i < native->trapCount; ++i) {
+    size_t firstTrap = native->trapsPlaced, firstText = native->textsPlaced;
+    for (size_t i = firstTrap; i < native->trapCount; ++i) {
         NativeTrap *trap = &native->traps[i];
         int32_t words = (int32_t)((native->machine.size - trap->at) / 4);
         if (native->machine.size - trap->at > far) far = native->machine.size - trap->at;
@@ -5639,16 +5648,23 @@ static void nativeTraps(Native *native)
         nativeEmit(native,armMovz(0,134,0));
         rangeCallImport(&native->machine,"_exit");
     }
-    for (size_t i = 0; i < native->trapCount; ++i) {
+    size_t data = native->machine.size;
+    for (size_t i = firstTrap; i < native->trapCount; ++i) {
         size_t text = rangeEmitBytes(&native->machine,native->traps[i].message,strlen(native->traps[i].message));
         rangePatch(&native->machine,messages[i],armAdr(1,(int32_t)(text - messages[i])));
     }
-    for (size_t i = 0; i < native->textCount; ++i) {
+    for (size_t i = firstText; i < native->textCount; ++i) {
         size_t text = rangeEmitBytes(&native->machine,native->texts[i].bytes,native->texts[i].length);
         rangePatch(&native->machine,native->texts[i].at,armAdr(1,(int32_t)(text - native->texts[i].at)));
         if (text - native->texts[i].at > far) far = text - native->texts[i].at;
     }
-    if (far >= (size_t)1 << 20) nativeMissing(native,NULL,"executables whose code reaches a trap or its data more than 1 MB away are not implemented");
+    rangeAlign(&native->machine,4); /* code may follow */
+    if (native->machine.size > data) {
+        NATIVE_PUSH(native->data,native->dataCount,native->dataCapacity,((NativeData){data,native->machine.size}));
+    }
+    native->trapsPlaced = native->trapCount;
+    native->textsPlaced = native->textCount;
+    if (far >= (size_t)1 << 20) nativeMissing(native,NULL,"a function whose code reaches a trap or its data more than 1 MB away is not implemented");
     free(messages);
 }
 
@@ -5723,9 +5739,9 @@ int emitNative(SourceReport *report, Typer *typer, const char *path, int asWritt
     for (int progress = 1; progress;) {
         progress = 0;
         for (size_t i = 0; i < native.instanceCount; ++i)
-            if (!native.instances[i].compiled) { nativeFunction(&native,&native.instances[i]); progress = 1; }
+            if (!native.instances[i].compiled) { nativeFunction(&native,&native.instances[i]); nativeTraps(&native); progress = 1; }
         for (size_t i = 0; i < native.helperCount; ++i)
-            if (!native.helpers[i].compiled) { nativeHelperBody(&native,i); progress = 1; }
+            if (!native.helpers[i].compiled) { nativeHelperBody(&native,i); nativeTraps(&native); progress = 1; }
     }
     for (size_t i = 0; i < native.helperCallCount; ++i) {
         NativeHelper *helper = &native.helpers[native.helperCalls[i].helper];
@@ -5779,6 +5795,6 @@ int emitNative(SourceReport *report, Typer *typer, const char *path, int asWritt
     rangeMachineFree(&native.machine);
     free(native.slots); free(native.returns); free(native.calls); free(native.traps); free(native.instances); free(native.texts);
     free(native.temps); free(native.helpers); free(native.helperCalls); free(native.targets); free(native.stackResets);
-    free(native.closures); free(native.hidden); free(native.folds);
+    free(native.closures); free(native.hidden); free(native.folds); free(native.data);
     return written;
 }
