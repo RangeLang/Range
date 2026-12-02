@@ -153,16 +153,30 @@ listSpan {
 
 // Compiles as the command's words say: the program's name, the options,
 // then the files and folders to compile.
+// `--names` is the driver's own: it prints what the name index of every
+// source (Names.range) found before C goes on, and `--names-all` every name
+// as well. C never sees either word.
 compileArguments {
     let words: Array<String>
-    for word in words { compilerArgument(text: word) }
+    state names: false
+    state every: false
+    for word in words {
+        word = "--names" | word = "--names-all" -> {
+            names: true
+            every: word = "--names-all"
+            continue
+        }
+        compilerArgument(text: word)
+    }
     let count: compilerBegin()
     count < 0 -> return -count
+    state indexed: Array<SourceNames>()
     for source in 0..<count {
         compilerRead(source: source) = 0 -> return compilerFinish()
-        lexSpan(source: Source(text: compilerText()), start: 0, end: compilerSize(), line: 1)
+        let text: Source(text: compilerText())
+        let tokens: lexSource(source: text, end: compilerSize())
         compilerListsTokens() = 2 -> {
-            writeRoles(source: Source(text: compilerText()))
+            writeRoles(text: text, tokens: tokens, names: indexSource(source: source, text: text, tokens: tokens))
             compilerForget(source: source)
             continue
         }
@@ -171,8 +185,10 @@ compileArguments {
             compilerForget(source: source)
             continue
         }
+        names -> indexed.append(value: indexSource(source: source, text: text, tokens: tokens))
         compilerParse(source: source)
     }
+    names -> reportNames(all: indexed, every: every)
     return compilerFinish()
 }
 

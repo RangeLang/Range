@@ -45,6 +45,7 @@ OptionParser.new do |parser|
   parser.on("--semantic-rules PATH", "Semantic token rules JSON to read") { |path| options[:semantic_rules] = path }
   parser.on("--base-theme PATH", "Base Zed theme JSON to inherit UI/editor styling from") { |path| options[:base_theme] = path }
   parser.on("--output PATH", "Zed theme JSON to write") { |path| options[:output] = path }
+  parser.on("--colors PATH", "colors.json from Colors.range: the colour of each role, over the palette") { |path| options[:colors] = path }
 end.parse!
 
 def highlight_style(entry, mode)
@@ -81,6 +82,38 @@ def style_for_scope(scope, palette_by_zed_style, mode)
   highlight_style(entry, mode)
 end
 
+# The Zed styles each role of Colors.range colours (see colors.json).
+ROLE_SCOPES = {
+  "plain" => %w[text],
+  "comment" => %w[comment],
+  "keyword" => %w[keyword keyword.control],
+  "boolean" => %w[boolean],
+  "number" => %w[number number.float],
+  "string" => %w[string string.escape],
+  "operator" => %w[operator],
+  "punctuation" => %w[punctuation punctuation.bracket punctuation.delimiter],
+  "type" => %w[type type.range type.range.declaration type.range.application type.application constructor],
+  "typeParameter" => %w[type.parameter],
+  "function" => %w[function function.range function.range.declaration],
+  "method" => %w[function.method function.range.method],
+  "property" => %w[property property.range property.range.declaration],
+  "variable" => %w[variable variable.range variable.range.declaration],
+  "parameter" => %w[variable.parameter parameter.range parameter.range.declaration],
+  "enumMember" => %w[enumMember.range enumMember.range.declaration],
+  "macro" => %w[macro.range macro.range.declaration],
+  "decorator" => %w[attribute],
+  "label" => %w[label.range label.range.declaration]
+}.freeze
+
+def role_style(colour, mode)
+  style = { "color" => colour.fetch(mode) }
+  style["font_weight"] = colour["weight"] if colour["weight"]
+  style["font_style"] = "italic" if colour["italic"]
+  style
+end
+
+colors = options[:colors] ? JSON.parse(File.read(options[:colors])) : {}
+
 palette = YAML.load_file(options[:palette])
 semantic_rules = JSON.parse(File.read(options[:semantic_rules]))
 base_theme = JSON.parse(File.read(options[:base_theme]))
@@ -114,6 +147,10 @@ themes = %w[dark light].map do |mode|
     base = styles.find { |scope| palette_by_zed_style.key?(scope) }
     semantic_style = style_for_scope(base, palette_by_zed_style, mode)
     styles.each { |scope| add_style(syntax, scope, semantic_style) }
+  end
+
+  colors.each do |role, colour|
+    Array(ROLE_SCOPES[role]).each { |scope| syntax[scope] = role_style(colour, mode) }
   end
 
   inherited_style["syntax"] = syntax

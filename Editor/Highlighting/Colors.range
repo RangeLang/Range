@@ -1,0 +1,64 @@
+// Range's colours: one colour for each role a token can have, in a dark and
+// a light theme. Every place that colours Range reads them from here: Zed's
+// theme, through Scripts/build-colors and colors.json, and the website.
+//
+// The roles are what `compiler --roles` writes for each token (Roles.range):
+// what the name index and the tokens around a name make it, and for other
+// tokens what kind of token it is. `comment` is for the text between tokens
+// that starts with `//`, and `plain` for anything without a role.
+//
+// `range run Colors.range` prints them as JSON:
+//
+//     { "keyword": { "dark": "#55A8FF", "light": "#0073E4", "weight": 700, "italic": false }, … }
+
+Colour {
+    let role: String
+    let dark: String
+    let light: String
+    let weight: Int
+    let italic: Bool
+}
+
+colours {
+    state all: Array<Colour>()
+    all.append(value: Colour(role: "plain", dark: "#FFFFFFD9", light: "#000000D9", weight: 400, italic: false))
+    all.append(value: Colour(role: "comment", dark: "#8D9AA6", light: "#5D6C79", weight: 400, italic: true))
+    all.append(value: Colour(role: "keyword", dark: "#55A8FF", light: "#0073E4", weight: 700, italic: false))
+    all.append(value: Colour(role: "boolean", dark: "#BF956A", light: "#AD6E25", weight: 400, italic: false))
+    all.append(value: Colour(role: "number", dark: "#9D8CFF", light: "#1C00CF", weight: 400, italic: false))
+    all.append(value: Colour(role: "string", dark: "#F5A524", light: "#B45309", weight: 400, italic: false))
+    all.append(value: Colour(role: "operator", dark: "#6EB4BF", light: "#3882B7", weight: 400, italic: false))
+    all.append(value: Colour(role: "punctuation", dark: "#8B949E", light: "#8A8F98", weight: 400, italic: false))
+    all.append(value: Colour(role: "type", dark: "#70D9D1", light: "#008C86", weight: 400, italic: false))
+    all.append(value: Colour(role: "typeParameter", dark: "#B2A4FF", light: "#5947D6", weight: 400, italic: false))
+    all.append(value: Colour(role: "function", dark: "#FFFFFFD9", light: "#000000D9", weight: 400, italic: false))
+    all.append(value: Colour(role: "method", dark: "#FFFFFFD9", light: "#000000D9", weight: 400, italic: false))
+    all.append(value: Colour(role: "property", dark: "#62C5BE", light: "#007974", weight: 400, italic: false))
+    all.append(value: Colour(role: "variable", dark: "#92A1B1", light: "#4A5560", weight: 400, italic: false))
+    all.append(value: Colour(role: "parameter", dark: "#FFFFFFD9", light: "#000000D9", weight: 400, italic: false))
+    all.append(value: Colour(role: "enumMember", dark: "#FFFFFFD9", light: "#000000D9", weight: 400, italic: false))
+    all.append(value: Colour(role: "macro", dark: "#B6A0FF", light: "#886DE9", weight: 600, italic: false))
+    all.append(value: Colour(role: "decorator", dark: "#E392FF", light: "#B35ED6", weight: 400, italic: false))
+    all.append(value: Colour(role: "label", dark: "#8B949E", light: "#8A8F98", weight: 400, italic: false))
+    return all
+}
+
+json {
+    let colour: Colour
+    state italic: "false"
+    colour.italic -> italic: "true"
+    return "  \"\(colour.role)\": { \"dark\": \"\(colour.dark)\", \"light\": \"\(colour.light)\", \"weight\": \(colour.weight), \"italic\": \(italic) }"
+}
+
+@main {
+    let all: colours()
+    print(message: "{")
+    state index: 0
+    index < all.count {
+        state line: json(colour: all.read(at: index))
+        index + 1 < all.count -> line: line + ","
+        print(message: line)
+        index: index + 1
+    }
+    print(message: "}")
+}

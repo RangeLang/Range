@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Writes Editor/Highlighting/colors.json from Colors.range: builds this
+# checkout's compiler, compiles Colors.range with the language's sources, and
+# keeps what it prints. Zed's theme and the website read colors.json.
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+HIGHLIGHTING="$(cd "$SCRIPT_DIR/.." && pwd -P)"
+REPO_ROOT="$(cd "$HIGHLIGHTING/../.." && pwd -P)"
+LANGUAGE="$REPO_ROOT/Language"
+work="$(mktemp -d "${TMPDIR:-/tmp}/build-colors.XXXXXX")"
+trap 'rm -rf "$work"' EXIT
+
+"$LANGUAGE/Compiler/Tools/build-range-compiler" "$work/compiler"
+"$work/compiler" --quiet -o "$work/colors" \
+    "$LANGUAGE/Functions" "$LANGUAGE/Grammar" "$LANGUAGE/Macros" "$LANGUAGE/Types" \
+    "$HIGHLIGHTING/Colors.range"
+"$work/colors" > "$work/colors.json"
+python3 -m json.tool "$work/colors.json" > /dev/null
+mv -f "$work/colors.json" "$HIGHLIGHTING/colors.json"
+echo "wrote $HIGHLIGHTING/colors.json"
