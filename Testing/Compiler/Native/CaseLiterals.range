@@ -66,12 +66,12 @@ nested {
 // The name is never read: it stays the literal.
 shadowed { let true: Int;  return true }
 
-// A value generic holds it, in either spelling, as one specialization.
+// A value generic holds it, as one specialization.
 Tagged<let on: true> {
     let weight: Int
     isOn { return on }
 }
-weighed { let t: Tagged<on: .false>;  return t.weight }
+weighed { let t: Tagged<on: false>;  return t.weight }
 
 // A type parameter whose constraint selects the literal: each use types it.
 truth<T: @boolean> { return true }
@@ -100,35 +100,35 @@ macro decided(): Construct {
 @main {
     let c: true
     state s: false
-    bare(b: true) != 1 | bare(b: .false) != 2 | dotted(b: .true) != 1 | dotted(b: false) != 2 -> return 1
+    bare(b: true) != 1 | bare(b: Bool.false) != 2 | dotted(b: Bool.true) != 1 | dotted(b: false) != 2 -> return 1
     mixed(b: c) != 1 | mixed(b: s) != 2 -> return 2
-    held(o: true) != 1 | held(o: .present(false)) != 2 | held(o: .absent) != 3 -> return 3
-    heldDotted(o: .present(.true)) != 1 | heldDotted(o: false) != 2 | heldDotted(o: Bool?.absent) != 3 -> return 4
-    slotted(s: Slot.pair(true, 9)) != 1 | slotted(s: Slot.pair(.false, 9)) != 9 -> return 5
-    slotted(s: Slot.flag(true)) != 3 | slotted(s: Slot.flag(.false)) != 4 | slotted(s: Slot.none) != 5 -> return 6
-    !compared(s: Slot.pair(.true, 1)) | compared(s: Slot.pair(true, 2)) | compared(s: Slot.pair(false, 1)) -> return 7
+    held(o: true) != 1 | held(o: Bool?.present(false)) != 2 | held(o: Bool?.absent) != 3 -> return 3
+    heldDotted(o: Bool?.present(Bool.true)) != 1 | heldDotted(o: false) != 2 | heldDotted(o: Bool?.absent) != 3 -> return 4
+    slotted(s: Slot.pair(true, 9)) != 1 | slotted(s: Slot.pair(Bool.false, 9)) != 9 -> return 5
+    slotted(s: Slot.flag(true)) != 3 | slotted(s: Slot.flag(Bool.false)) != 4 | slotted(s: Slot.none) != 5 -> return 6
+    !compared(s: Slot.pair(Bool.true, 1)) | compared(s: Slot.pair(true, 2)) | compared(s: Slot.pair(false, 1)) -> return 7
     !comparedDotted(s: Slot.pair(true, 1)) | comparedDotted(s: Slot.none) -> return 8
-    !yes() | no() | !given(b: true) | given(b: .false) -> return 9
-    not(b: true) | !not(b: false) | !flipped(b: .true) | flipped(b: false) -> return 10
-    !promoted(o: true) | promoted(o: .false) | promoted(o: .absent) -> return 11
-    nested(s: Slot.flag(.true)) != 1 | nested(s: Slot.flag(false)) != 0 -> return 12
+    !yes() | no() | !given(b: true) | given(b: Bool.false) -> return 9
+    not(b: true) | !not(b: false) | !flipped(b: Bool.true) | flipped(b: false) -> return 10
+    !promoted(o: true) | promoted(o: Bool.false) | promoted(o: Bool?.absent) -> return 11
+    nested(s: Slot.flag(Bool.true)) != 1 | nested(s: Slot.flag(false)) != 0 -> return 12
     !shadowed(true: 0) -> return 13
     // A literal stands in a let with Bool as its type, and is what state holds.
     c = false | !(c = .true) | s = true -> return 14
     s: true
     s != .true -> return 15
-    s: .false
+    s: Bool.false
     s != false -> return 16
-    // One specialization, whichever way its value is written.
+    // One specialization for one value.
     let tagged: Tagged<on: false>(weight: 3)
-    tagged.isOn() | weighed(t: tagged) != 3 | !Tagged<on: .true>(weight: 1).isOn() -> return 17
+    tagged.isOn() | weighed(t: tagged) != 3 | !Tagged<on: true>(weight: 1).isOn() -> return 17
     // Int's own generic is one of these literals.
-    let narrow: Int<bits: 8, signed: .false>(200)
+    let narrow: Int<bits: 8, signed: false>(200)
     let same: Int<bits: 8, signed: false>(200)
     narrow != same -> return 18
     let t: truth<T: Bool>()
     !t | !isTrue(value: t) | !heldTrue(value: Bool?.present(true)) | heldTrue(value: Bool?.present(false)) -> return 19
     let decision: Decision(weight: 1)
-    !decision.on() | decision.off() | decision.tested(b: true) != 7 | decision.tested(b: .false) != 8 -> return 20
+    !decision.on() | decision.off() | decision.tested(b: true) != 7 | decision.tested(b: Bool.false) != 8 -> return 20
     return 42
 }

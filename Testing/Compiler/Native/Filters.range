@@ -42,7 +42,7 @@ kept { let fruits: Array<@fruit>;  let test: (@fruit) -> Bool;  return fruits.fi
 
     state names: Array<String?>()
     names.append(value: "ab")
-    names.append(value: .absent)
+    names.append(value: String?.absent)
     names.append(value: "cde")
     let present: names.filter { name in name = .present }
 

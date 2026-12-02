@@ -24,11 +24,11 @@ classify {
     a = .end | Token.end != .end -> return 3
     Token.pair(1, 2) = .pair(2, 1) -> return 4
     !((Token.flag(true) = .flag(true))) -> return 5
-    let t: Tree.node(left: .leaf(value: 1), right: .node(left: .leaf(value: 2), right: .leaf(value: 3)))
-    let u: Tree.node(left: .leaf(value: 1), right: .node(left: .leaf(value: 2), right: .leaf(value: 3)))
+    let t: Tree.node(left: Tree.leaf(value: 1), right: Tree.node(left: Tree.leaf(value: 2), right: Tree.leaf(value: 3)))
+    let u: Tree.node(left: Tree.leaf(value: 1), right: Tree.node(left: Tree.leaf(value: 2), right: Tree.leaf(value: 3)))
     t != u -> return 6
     t = .node(left: .leaf(value: 1), right: .leaf(value: 5)) -> return 7
-    Wrapper.token(.pair(3, 4)) != .token(.pair(3, 4)) -> return 8
-    classify(t: .pair(1, 2)) != 12 | classify(t: .pair(2, 2)) != -1 -> return 9
+    Wrapper.token(Token.pair(3, 4)) != .token(.pair(3, 4)) -> return 8
+    classify(t: Token.pair(1, 2)) != 12 | classify(t: Token.pair(2, 2)) != -1 -> return 9
     return 42
 }

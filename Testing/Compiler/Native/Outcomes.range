@@ -41,7 +41,7 @@ sum {
 
 wrap {
     let n: Int
-    n > 0 -> .present(twice(n: n))
+    n > 0 -> Int?.present(twice(n: n))
     return Int?.absent
 }
 
@@ -107,8 +107,8 @@ label {
     report(n: 7)
     report(n: 1)
     grows() != 3 -> return 8
-    orElse(value: .absent, other: 3) != 3 | orElse(value: .present(5), other: 3) != 5 -> return 9
-    pick(o: .absent) != 7 | pick(o: .present(1)) != 2 -> return 10
+    orElse(value: Int?.absent, other: 3) != 3 | orElse(value: Int?.present(5), other: 3) != 5 -> return 9
+    pick(o: Int?.absent) != 7 | pick(o: Int?.present(1)) != 2 -> return 10
     label(n: 1) != "positive" | label(n: 0) != "other" -> return 11
     return 42
 }

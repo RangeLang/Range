@@ -45,7 +45,7 @@ macro collection(): Construct {
 
             // `for element in collection { }` calls this at positions 0, 1, 2, …
             // Its absence names Element?: an Element that is itself an optional
-            // has an absence of its own, which a bare `.absent` would take.
+            // has an absence of its own.
             @iteration
             element {
                 let at: Int

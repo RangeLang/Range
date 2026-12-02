@@ -40,10 +40,10 @@ both {
 }
 
 @main {
-    !horizontal(d: .east) -> return 1
-    horizontal(d: .south) -> return 2
-    score(d: .east) != 2 -> return 3
-    score(d: .west) != 10 -> return 4
+    !horizontal(d: Direction.east) -> return 1
+    horizontal(d: Direction.south) -> return 2
+    score(d: Direction.east) != 2 -> return 3
+    score(d: Direction.west) != 10 -> return 4
     classify(n: 0) != 100 -> return 5
     classify(n: 2) != 200 -> return 6
     classify(n: -5) != 300 -> return 7

@@ -22,7 +22,7 @@ Level {
     }
     ! {
         Level = .low -> return Level.high
-        return .low
+        return Level.low
     }
 }
 
@@ -58,7 +58,7 @@ width { let n: Int<bits: 8, signed: false>;  return n * 2 + 1 }
     // Precedence stays Swift's: `*` binds tighter than `+`, `+` than `<`.
     a + b * 2 != Vector(x: 7, y: 10) | !(a < a + b) -> return 6
     ranked(v: Vector(x: 0, y: 0)) != 0 | ranked(v: b) != 1 -> return 7
-    !(Level.low < .high) | Level.high < .low | !Level.low != .high -> return 8
+    !(Level.low < Level.high) | Level.high < Level.low | !Level.low != .high -> return 8
     let t: Tally() + 1 + 2 + 3
     t.items.count != 3 | t.items.read(at: 2) != 3 -> return 9
     width(n: 20) != 41 -> return 10

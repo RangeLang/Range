@@ -20,7 +20,7 @@ describe {
 Card {
     let id: Int
     let weight: Float<bits: 32>
-    derived body: Rectangle(id: id, width: .fill(weight: weight), corners: rounded(radius: 10.0), color: Colors.white())
+    derived body: Rectangle(id: id, width: Sizing.fill(weight: weight), corners: rounded(radius: 10.0), color: Colors.white())
 }
 
 @scene
@@ -47,17 +47,17 @@ answer<S: @scene> {
     cards.append(value: Card(id: 3, weight: 2.0))
     cards.append(value: Card(id: 4, weight: 1.0))
     state squares: Array<@view>()
-    squares.append(value: Rectangle(width: .fixed(points: 6.0), height: .fixed(points: 6.0), color: Colors.red()))
-    squares.append(value: Rectangle(width: .fixed(points: 6.0), height: .fixed(points: 4.0), color: Colors.red()))
+    squares.append(value: Rectangle(width: Sizing.fixed(points: 6.0), height: Sizing.fixed(points: 6.0), color: Colors.red()))
+    squares.append(value: Rectangle(width: Sizing.fixed(points: 6.0), height: Sizing.fixed(points: 4.0), color: Colors.red()))
     // A z stack: a filling rectangle, and a small one in its middle.
     state layered: Array<@view>()
     layered.append(value: Rectangle(color: Colors.gray()))
-    layered.append(value: Rectangle(id: 5, width: .fixed(points: 10.0), height: .fixed(points: 4.0), color: Colors.green()))
-    squares.append(value: Stack(axis: .z, alignment: .center, width: .fixed(points: 20.0), height: .fixed(points: 8.0), children: layered))
+    layered.append(value: Rectangle(id: 5, width: Sizing.fixed(points: 10.0), height: Sizing.fixed(points: 4.0), color: Colors.green()))
+    squares.append(value: Stack(axis: Axis.z, alignment: Alignment.center, width: Sizing.fixed(points: 20.0), height: Sizing.fixed(points: 8.0), children: layered))
     state parts: Array<@view>()
-    parts.append(value: Rectangle(id: 1, height: .fixed(points: 20.0), color: Colors.blue()))
-    parts.append(value: Stack(axis: .x, gap: 10.0, width: .fill(weight: 1.0), height: .fill(weight: 1.0), children: cards))
-    parts.append(value: Stack(axis: .x, gap: 2.0, alignment: .end, children: squares))
+    parts.append(value: Rectangle(id: 1, height: Sizing.fixed(points: 20.0), color: Colors.blue()))
+    parts.append(value: Stack(axis: Axis.x, gap: 10.0, width: Sizing.fill(weight: 1.0), height: Sizing.fill(weight: 1.0), children: cards))
+    parts.append(value: Stack(axis: Axis.x, gap: 2.0, alignment: Alignment.end, children: squares))
     let root: Stack(padding: 10.0, gap: 10.0, children: parts)
     let placed: layout(root: root, size: Size(width: 200.0, height: 100.0), looks: none, within: nothingProvided())
     for each in placed { print(message: describe(each: each)) }
@@ -67,10 +67,10 @@ answer<S: @scene> {
     // A z stack: the badge first, moved 4 right and 2 up and lifted to z 1,
     // and the card over the same place after it.
     state lifted: Array<@view>()
-    lifted.append(value: Rectangle(id: 7, width: .fixed(points: 10.0), height: .fixed(points: 10.0), color: Colors.red(),
+    lifted.append(value: Rectangle(id: 7, width: Sizing.fixed(points: 10.0), height: Sizing.fixed(points: 10.0), color: Colors.red(),
         position: Position<points: 3>(x: 4.0, y: -2.0, z: 1.0)))
     lifted.append(value: Card(id: 8, weight: 1.0))
-    let raised: layout(root: Stack(axis: .z, children: lifted), size: Size(width: 40.0, height: 40.0), looks: none, within: nothingProvided())
+    let raised: layout(root: Stack(axis: Axis.z, children: lifted), size: Size(width: 40.0, height: 40.0), looks: none, within: nothingProvided())
     for each in raised { print(message: "\(describe(each: each)) z \(each.z)") }
     let drawn: quads(placed: raised)
     print(message: "\(drawn.read(at: drawn.count - 1).size.width) \(hit(placed: raised, point: Position(x: 8.0, y: 2.0))) \(hit(placed: raised, point: Position(x: 20.0, y: 20.0)))")
@@ -78,10 +78,10 @@ answer<S: @scene> {
     // A stack scaled by 2 about the center of its 20 by 20 frame, at 10, 10
     // in a 40 by 40 space: it and its 10 by 10 child double about 20, 20.
     state inside: Array<@view>()
-    inside.append(value: Rectangle(id: 6, width: .fixed(points: 10.0), height: .fixed(points: 10.0), corners: rounded(radius: 2.0), color: Colors.red()))
+    inside.append(value: Rectangle(id: 6, width: Sizing.fixed(points: 10.0), height: Sizing.fixed(points: 10.0), corners: rounded(radius: 2.0), color: Colors.red()))
     state framed: Array<@view>()
-    framed.append(value: Stack(axis: .z, alignment: .center, width: .fixed(points: 20.0), height: .fixed(points: 20.0), children: inside, magnification: uniform(by: 2.0)))
-    let grownPlaced: layout(root: Stack(axis: .z, alignment: .center, children: framed), size: Size(width: 40.0, height: 40.0), looks: none, within: nothingProvided())
+    framed.append(value: Stack(axis: Axis.z, alignment: Alignment.center, width: Sizing.fixed(points: 20.0), height: Sizing.fixed(points: 20.0), children: inside, magnification: uniform(by: 2.0)))
+    let grownPlaced: layout(root: Stack(axis: Axis.z, alignment: Alignment.center, children: framed), size: Size(width: 40.0, height: 40.0), looks: none, within: nothingProvided())
     for each in grownPlaced { print(message: "\(describe(each: each)) r \(each.corners.topLeft)") }
 
     // A lens looking from 5, 5 at magnification 2 onto that stack: the
@@ -89,7 +89,7 @@ answer<S: @scene> {
     // 40 at 10, 10, cut to the lens; a click at 21, 21 lands on it, one at
     // 2, 2 on the lens itself.
     state zoomedIn: Array<@view>()
-    zoomedIn.append(value: Stack(axis: .z, alignment: .center, width: .fixed(points: 40.0), height: .fixed(points: 40.0), children: framed))
+    zoomedIn.append(value: Stack(axis: Axis.z, alignment: Alignment.center, width: Sizing.fixed(points: 40.0), height: Sizing.fixed(points: 40.0), children: framed))
     let zoomed: layout(root: Lens(id: 20, focus: Position(x: 5.0, y: 5.0), children: zoomedIn, magnification: uniform(by: 2.0)), size: Size(width: 40.0, height: 40.0), looks: none, within: nothingProvided())
     let big: quads(placed: zoomed)
     let shownChild: big.read(at: big.count - 1)
@@ -104,12 +104,12 @@ answer<S: @scene> {
     // not across, kept by its id: the first note is at -20, cut to the lens
     // from 0, the second at 10.
     state notes: Array<@view>()
-    notes.append(value: Rectangle(id: 11, height: .fixed(points: 30.0), color: Colors.red()))
-    notes.append(value: Rectangle(id: 12, height: .fixed(points: 30.0), color: Colors.green()))
+    notes.append(value: Rectangle(id: 11, height: Sizing.fixed(points: 30.0), color: Colors.red()))
+    notes.append(value: Rectangle(id: 12, height: Sizing.fixed(points: 30.0), color: Colors.green()))
     state column: Array<@view>()
-    column.append(value: Stack(width: .fill(weight: 1.0), children: notes))
+    column.append(value: Stack(width: Sizing.fill(weight: 1.0), children: notes))
     state lensed: Array<@view>()
-    lensed.append(value: Lens(id: 10, axes: Axes(x: false, y: true), width: .fixed(points: 40.0), height: .fixed(points: 50.0), children: column))
+    lensed.append(value: Lens(id: 10, axes: Axes(x: false, y: true), width: Sizing.fixed(points: 40.0), height: Sizing.fixed(points: 50.0), children: column))
     let before: layout(root: Stack(children: lensed), size: Size(width: 40.0, height: 100.0), looks: none, within: nothingProvided())
     state looks: Array<Look>()
     lensAt(placed: before, point: Position(x: 5.0, y: 20.0)) = .present(let lens) -> {
@@ -128,14 +128,14 @@ answer<S: @scene> {
     // scrolls 5; the outer one scrolls 10. A note in the inner lens is moved
     // by both.
     state innerNotes: Array<@view>()
-    innerNotes.append(value: Rectangle(id: 41, height: .fixed(points: 30.0), color: Colors.red()))
+    innerNotes.append(value: Rectangle(id: 41, height: Sizing.fixed(points: 30.0), color: Colors.red()))
     state innerColumn: Array<@view>()
-    innerColumn.append(value: Stack(width: .fill(weight: 1.0), children: innerNotes))
+    innerColumn.append(value: Stack(width: Sizing.fill(weight: 1.0), children: innerNotes))
     state outerColumn: Array<@view>()
-    outerColumn.append(value: Rectangle(height: .fixed(points: 20.0), color: Colors.gray()))
-    outerColumn.append(value: Lens(id: 31, axes: Axes(x: false, y: true), height: .fixed(points: 30.0), children: innerColumn))
+    outerColumn.append(value: Rectangle(height: Sizing.fixed(points: 20.0), color: Colors.gray()))
+    outerColumn.append(value: Lens(id: 31, axes: Axes(x: false, y: true), height: Sizing.fixed(points: 30.0), children: innerColumn))
     state outer: Array<@view>()
-    outer.append(value: Stack(width: .fill(weight: 1.0), children: outerColumn))
+    outer.append(value: Stack(width: Sizing.fill(weight: 1.0), children: outerColumn))
     let nested: Lens(id: 30, axes: Axes(x: false, y: true), children: outer)
     state nestedLooks: Array<Look>()
     let start: layout(root: nested, size: Size(width: 40.0, height: 60.0), looks: nestedLooks, within: nothingProvided())

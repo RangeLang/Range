@@ -82,7 +82,7 @@ half {
     let s: Segment(from: a, to: Point(x: 3, y: 4))
     s != Segment(from: Point(x: 1, y: 2), to: Point(x: 3, y: 4)) -> return 2
     Shape.line(s) != .line(s) | Shape.dot(a) = .dot(Point(x: 0, y: 0)) | Shape.none != .none -> return 3
-    let t: Tree.node(left: .leaf(1), right: .node(left: .leaf(2), right: .leaf(3)))
+    let t: Tree.node(left: Tree.leaf(1), right: Tree.node(left: Tree.leaf(2), right: Tree.leaf(3)))
     t != .node(left: .leaf(1), right: .node(left: .leaf(2), right: .leaf(3))) -> return 4
     t = .node(left: .leaf(1), right: .leaf(5)) -> return 5
     Box<Point>(value: a) != Box<Point>(value: Point(x: 1, y: 2)) -> return 6

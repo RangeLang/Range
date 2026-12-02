@@ -117,23 +117,23 @@ both {
 }
 
 @main {
-    same(a: .on, b: .on) != 1 | same(a: .off, b: .off) != 1 | same(a: .on, b: .off) != 2 | same(a: .off, b: .on) != 3 -> return 1
-    axis(d: .south, p: .on) != 1 | axis(d: .west, p: .on) != 2 | axis(d: .north, p: .off) != 0 -> return 2
-    mix(a: .present(2), b: .present(3), c: .on) != 5 | mix(a: .present(2), b: .absent, c: .off) != 2 -> return 3
-    mix(a: .absent, b: .present(7), c: .on) != 107 | mix(a: .present(2), b: .absent, c: .on) != -1 -> return 4
+    same(a: Power.on, b: Power.on) != 1 | same(a: Power.off, b: Power.off) != 1 | same(a: Power.on, b: Power.off) != 2 | same(a: Power.off, b: Power.on) != 3 -> return 1
+    axis(d: Direction.south, p: Power.on) != 1 | axis(d: Direction.west, p: Power.on) != 2 | axis(d: Direction.north, p: Power.off) != 0 -> return 2
+    mix(a: Int?.present(2), b: Int?.present(3), c: Power.on) != 5 | mix(a: Int?.present(2), b: Int?.absent, c: Power.off) != 2 -> return 3
+    mix(a: Int?.absent, b: Int?.present(7), c: Power.on) != 107 | mix(a: Int?.present(2), b: Int?.absent, c: Power.on) != -1 -> return 4
     // perRow: the first alternative is unguarded.
-    perRow(d: .north, p: .on, ready: false) != 1 | perRow(d: .south, p: .off, ready: false) != 0 -> return 5
-    perRow(d: .south, p: .off, ready: true) != 1 -> return 6
+    perRow(d: Direction.north, p: Power.on, ready: false) != 1 | perRow(d: Direction.south, p: Power.off, ready: false) != 0 -> return 5
+    perRow(d: Direction.south, p: Power.off, ready: true) != 1 -> return 6
     // wholeArm: both alternatives are guarded.
-    wholeArm(d: .north, p: .on, ready: false) != 0 | wholeArm(d: .north, p: .on, ready: true) != 1 -> return 7
-    wholeArm(d: .south, p: .off, ready: false) != 0 | wholeArm(d: .south, p: .off, ready: true) != 1 -> return 8
-    single(o: .present(5)) != 1 | single(o: .present(1)) != 2 | single(o: .present(12)) != 3 | single(o: .absent) != 4 -> return 9
-    measure(s: .circle(4), limit: 3) != 4 | measure(s: .square(0), limit: 3) != 0 | measure(s: .square(2), limit: 3) != 2 -> return 10
+    wholeArm(d: Direction.north, p: Power.on, ready: false) != 0 | wholeArm(d: Direction.north, p: Power.on, ready: true) != 1 -> return 7
+    wholeArm(d: Direction.south, p: Power.off, ready: false) != 0 | wholeArm(d: Direction.south, p: Power.off, ready: true) != 1 -> return 8
+    single(o: Int?.present(5)) != 1 | single(o: Int?.present(1)) != 2 | single(o: Int?.present(12)) != 3 | single(o: Int?.absent) != 4 -> return 9
+    measure(s: Shape.circle(4), limit: 3) != 4 | measure(s: Shape.square(0), limit: 3) != 0 | measure(s: Shape.square(2), limit: 3) != 2 -> return 10
     state xs: Array<Int>()
     xs.append(value: 1)
     xs.append(value: 2)
     xs.append(value: 3)
-    measure(s: .group(xs), limit: 50) != 1000 | measure(s: .circle(4), limit: 50) != 0 -> return 11
+    measure(s: Shape.group(xs), limit: 50) != 1000 | measure(s: Shape.circle(4), limit: 50) != 0 -> return 11
     both(a: true, b: true) != 3 | both(a: true, b: false) != 2 | both(a: false, b: true) != 0 -> return 12
     bounded(n: 3, limit: 3, open: true) != 1 | bounded(n: 3, limit: 3, open: false) != 0 -> return 16
     bounded(n: 6, limit: 3, open: false) != 2 | bounded(n: 9, limit: 3, open: true) != 2 -> return 17
@@ -141,10 +141,10 @@ both {
     agrees(flag: false, a: true, b: false) != 1 -> return 19
     // A for-in condition filters; it never ends the loop.
     state shapes: Array<Shape>()
-    shapes.append(value: .group(xs))
-    shapes.append(value: .circle(1))
-    shapes.append(value: .group(Array<Int>()))
-    shapes.append(value: .group(xs))
+    shapes.append(value: Shape.group(xs))
+    shapes.append(value: Shape.circle(1))
+    shapes.append(value: Shape.group(Array<Int>()))
+    shapes.append(value: Shape.group(xs))
     state counted: 0
     for s in shapes { s = .group(let items) & items.count > 2 & counted < 100 -> { counted: counted + items.count } }
     counted != 6 -> return 13

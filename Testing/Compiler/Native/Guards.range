@@ -9,7 +9,7 @@ Token {
 first {
     let xs: Array<Int>
     xs.count <= 0 -> return Int?.absent
-    return .present(xs.read(at: 0))
+    return Int?.present(xs.read(at: 0))
 }
 
 double {
@@ -73,9 +73,9 @@ longest {
     xs.append(value: 5)
     let f: { first(xs: xs) = .present(let f) -> f;  -> return 2 }
     f != 1 -> return 3
-    double(maybe: .present(4)) != 8 | double(maybe: .absent) != -1 -> return 4
-    unwrap(maybe: .present(7)) != 7 | unwrap(maybe: .absent) != 0 -> return 5
-    number(t: .value(number: 6)) != 12 | number(t: .end) != -1 -> return 6
+    double(maybe: Int?.present(4)) != 8 | double(maybe: Int?.absent) != -1 -> return 4
+    unwrap(maybe: Int?.present(7)) != 7 | unwrap(maybe: Int?.absent) != 0 -> return 5
+    number(t: Token.value(number: 6)) != 12 | number(t: Token.end) != -1 -> return 6
     filtered(xs: xs) != 4 -> return 7
     strict(n: 1) != 10 | strict(n: 3) != 3 -> return 8
     state groups: Array<Array<Int>>()

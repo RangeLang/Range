@@ -1113,6 +1113,49 @@ Accepted by George on 2026-12-02, not built:
   conditions and returns. Forms the language dropped (`enum`/`case`,
   `while`, `if`, `guard`) are never written into the processor; C keeps them
   until the Range side replaces it.
+- A value is made with its type's name, and the leading dot only tests one.
+  A return and an argument are where the value is made, the boundary it
+  crosses, so the name is written there:
+
+      flip { return Power.on }
+      Card(width: Sizing.fixed(points: 2.0))
+      power = .voltage(let volts) -> ...
+
+  The name check then finds `Power` and looks for `on` in its block with no
+  types. A case and a function of one name do not clash: `Power.on` and
+  `power.on()`. Implemented in C's parser: a leading dot is read only right
+  after `=` or `!=`, and in the payload of such a test,
+  `p = .pair(.on, let n)`; anywhere else it is refused.
+
+Measured on 2026-12-02, the name check as it stands against C over every
+test compile (1,528): it reports a name in 91 compiles C accepts, and says
+nothing in 174 where C reports `undeclared`.
+- Reported wrongly: names a macro gives (`@list(names: x, y, z)` and their
+  uses, `@environment spacing: Spacing`, `Element` in the collection macros,
+  a macro's argument read in its `#graph`); `Construct` as a macro's result
+  when the grammar is not loaded; a case and a function of one name.
+- Missed: `Names` as the type of a macro's argument (128), `true` (26), a
+  macro applied that nothing declares, a name bound to the right of its use.
+
+Direction George gave on 2026-12-03, drawn on the whiteboard, not built:
+- The processor is not a step in a line. It is the node that holds the
+  parts and understands them, and it has a direction: glyphs, then names and
+  symbols, then members, then shape understanding (rules, Construct, laws).
+- Glyphs come first, not a list of symbols: where a glyph is, and where
+  there is none. A space is no kind of glyph, only the absence of one; bytes
+  are a detail under glyphs that nothing above sees.
+- Names are runs of glyphs, and symbols are their byproduct: what is left
+  between names. Symbols are their own spelling, never named (`open: "("`
+  was refused as lossy).
+- Members is a part of the processor: it describes the words that say what
+  kind a name is (`let`, `state`, `derived`, `binding`). Open: whether every
+  reserved word lives there.
+- The shape is understood through the rules, described in Range so the
+  system on top can be written from the description.
+- Needed first: a way to write a list of values. Proposed spelling,
+  elements in the construction: `Array<String>("..<", "!=")`.
+- Open: two symbols written with no gap (`).` in `f().x`) are one stretch of
+  marks; which splits mean something is for the rules to say.
 
 Proposed, not yet accepted:
 - The fields, with `Parameter` as a `let` member, `Enum` as a construct of
@@ -1538,6 +1581,18 @@ holds: more is an error at the use that wrote the count. Left:
   into argument labels or member reads (`other.#name`).
 
 ### Language gaps
+- A named case as a value generic is not the literal: `Tagged<on: Bool.false>`
+  is another specialization than `Tagged<on: false>`, and
+  `Int<bits: 8, signed: Bool.false>` is refused. `lawInputs` in typing.c
+  knows literals and dotted cases only. CaseLiterals.range writes the
+  literals, so its "either spelling, one specialization" test compares one
+  spelling with itself.
+- A named case with a payload as a branch's outcome, `cond -> Light.on(x)`,
+  is read as an action and its value dropped without a warning: the parser
+  cannot tell a case from a method call there. `cond -> Int?.present(x)` is
+  read as the value.
+- typing.c still holds what a leading dot outside a test needed and nothing
+  reaches now: the `ReturnCase` path, and the `Direction(.north)` check.
 - An interpolated string built at run joins its pieces one at a time, each
   join a new block: n pieces copy the early ones n times. One block sized
   for all of them would copy each once.

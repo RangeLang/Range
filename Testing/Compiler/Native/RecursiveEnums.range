@@ -15,7 +15,7 @@ build {
     let depth: Int
     let start: Int
     depth = 0 -> return Tree.leaf(value: start)
-    return .node(left: build(depth: depth - 1, start: start), right: build(depth: depth - 1, start: start + 1))
+    return Tree.node(left: build(depth: depth - 1, start: start), right: build(depth: depth - 1, start: start + 1))
 }
 
 sum {
@@ -44,7 +44,7 @@ range {
     state list: List.end
     state i: n
     i > 0 {
-        list: .link(value: i, next: list)
+        list: List.link(value: i, next: list)
         i: i - 1
     }
     return list
@@ -56,11 +56,11 @@ range {
     round < 50 {
         let t: build(depth: 6, start: 1)
         state copy: t
-        copy: .node(left: copy, right: .leaf(value: 100))
+        copy: Tree.node(left: copy, right: Tree.leaf(value: 100))
         checksum: checksum + sum(tree: t) + sum(tree: copy)
         let xs: range(n: 100)
         state ys: xs
-        ys: .link(value: 1000, next: ys)
+        ys: List.link(value: 1000, next: ys)
         checksum: checksum + count(list: xs) + count(list: ys)
         round: round + 1
     }

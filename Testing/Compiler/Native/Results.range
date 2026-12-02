@@ -23,7 +23,7 @@ found {
     let xs: Array<Int>
     let wanted: Int
     for x in xs { x = wanted -> return x }
-    return .absent
+    return Int?.absent
 }
 either {
     let first: Bool
@@ -35,8 +35,8 @@ either {
 // A case written bare takes its enum from the other returns.
 next {
     let l: Light
-    l = .red -> return Light.green;  l = .green -> return .amber
-    return .red
+    l = .red -> return Light.green;  l = .green -> return Light.amber
+    return Light.red
 }
 
 // A construct that calls itself takes its type from the returns that do not.
@@ -84,8 +84,8 @@ Money {
     state xs: Array<Int>()
     xs.append(value: 4)
     found(xs: xs, wanted: 4) != 4 | found(xs: xs, wanted: 5) != .absent -> return 4
-    either(first: true, maybe: .absent) != 1 | either(first: false, maybe: .absent) != .absent -> return 5
-    next(l: .red) != .green | next(l: .green) != .amber | next(l: .amber) != .red -> return 6
+    either(first: true, maybe: Int?.absent) != 1 | either(first: false, maybe: Int?.absent) != .absent -> return 5
+    next(l: Light.red) != .green | next(l: Light.green) != .amber | next(l: Light.amber) != .red -> return 6
     factorial(n: 5) != 120 -> return 7
     let counted: steps(n: 16, count: Int<bits: 16>(0))
     counted != Int<bits: 16>(4) -> return 8

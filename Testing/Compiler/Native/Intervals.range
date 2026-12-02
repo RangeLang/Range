@@ -15,7 +15,7 @@ Countdown {
     next {
         let step: Int
         step < from -> return from - step
-        return .absent
+        return Int?.absent
     }
 }
 

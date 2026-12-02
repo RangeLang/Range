@@ -17,7 +17,7 @@ reset { binding cart: Cart;  cart: Cart() }
 move { binding point: Point;  point.x: point.x + 10;  point.shift() }
 // A narrow state is read and written at its own size.
 narrow { binding cell: Int<bits: 8>;  cell: cell - 50 }
-clear { binding value: Int?;  value: .absent }
+clear { binding value: Int?;  value: Int?.absent }
 swap<T> { binding a: T;  binding b: T;  let held: a;  a: b;  b: held }
 
 // A function that takes a closure is compiled inline; its binding is the same cell.

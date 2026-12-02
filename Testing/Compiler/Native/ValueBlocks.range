@@ -39,9 +39,9 @@ twice { let n: Int;  return n * 2 }
 
 @main {
     print(message: "\(label(n: 0)) \(label(n: -4)) \(label(n: 9))")
-    print(message: "\(size(phase: .loaded(7))) \(size(phase: .failed(reason: "x", code: 3))) \(size(phase: .loading))")
+    print(message: "\(size(phase: Phase.loaded(7))) \(size(phase: Phase.failed(reason: "x", code: 3))) \(size(phase: Phase.loading))")
     print(message: "\(sign(n: 500)) \(sign(n: 5)) \(sign(n: -5)) \(sign(n: 0))")
-    print(message: "\(next(found: 4)) \(next(found: .absent))")
+    print(message: "\(next(found: 4)) \(next(found: Int?.absent))")
 
     state counter: Counter()
     let before: counter.label

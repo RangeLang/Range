@@ -190,10 +190,10 @@ Direction {
     combine(a: Phase.loaded(1), b: Phase.loaded(2)) != 3 -> return 8
     combine(a: Phase.loading, b: Phase.loaded(4)) != 4 -> return 9
     combine(a: Phase.loading, b: Phase.loading) != 0 -> return 10
-    lights(p: Pair.pair(.off, .on)) != 1 | lights(p: Pair.pair(.off, .off)) != 2 -> return 11
-    lights(p: Pair.pair(.on, .off)) != 3 | lights(p: Pair.none) != 4 -> return 12
-    deep(n: Nested.outer(.loaded(9))) != 9 | deep(n: Nested.outer(.loading)) != 1 -> return 13
-    deep(n: Nested.outer(.failed(reason: "", code: 0))) != 2 | deep(n: Nested.other) != 3 -> return 14
+    lights(p: Pair.pair(Light.off, Light.on)) != 1 | lights(p: Pair.pair(Light.off, Light.off)) != 2 -> return 11
+    lights(p: Pair.pair(Light.on, Light.off)) != 3 | lights(p: Pair.none) != 4 -> return 12
+    deep(n: Nested.outer(Phase.loaded(9))) != 9 | deep(n: Nested.outer(Phase.loading)) != 1 -> return 13
+    deep(n: Nested.outer(Phase.failed(reason: "", code: 0))) != 2 | deep(n: Nested.other) != 3 -> return 14
     compared(phase: Phase.loaded(0)) != 1 | compared(phase: Phase.loaded(1)) != 2 -> return 15
     compared(phase: Phase.failed(reason: "slow", code: 3)) != 3 | compared(phase: Phase.loading) != 0 -> return 16
 
@@ -203,10 +203,10 @@ Direction {
     valued = .value(1) | !(valued = .value) -> return 18
     odd = Odd.b | !(odd != .b) -> return 19
 
-    unwrapped(value: 7) != 7 | unwrapped(value: .absent) != 0 -> return 20
-    guarded(o: 5, limit: 3) != 2 | guarded(o: 2, limit: 3) != 1 | guarded(o: .absent, limit: 3) != 0 -> return 21
-    other(phase: Phase.loaded(1), o: .absent) != 1 | other(phase: Phase.loading, o: 1) != 2 -> return 22
-    other(phase: Phase.loading, o: .absent) != 3 | other(phase: Phase.loaded(1), o: .absent) != 1 -> return 23
+    unwrapped(value: 7) != 7 | unwrapped(value: Int?.absent) != 0 -> return 20
+    guarded(o: 5, limit: 3) != 2 | guarded(o: 2, limit: 3) != 1 | guarded(o: Int?.absent, limit: 3) != 0 -> return 21
+    other(phase: Phase.loaded(1), o: Int?.absent) != 1 | other(phase: Phase.loading, o: 1) != 2 -> return 22
+    other(phase: Phase.loading, o: Int?.absent) != 3 | other(phase: Phase.loaded(1), o: Int?.absent) != 1 -> return 23
 
     // A for filter reads cases too, binds for the body, and narrows.
     state messages: Array<Message>()
@@ -226,7 +226,7 @@ Direction {
 
     state names: Array<String?>()
     names.append(value: "abc")
-    names.append(value: .absent)
+    names.append(value: String?.absent)
     names.append(value: "de")
     state letters: 0
     for name in names { name = .present -> { letters: letters + name.count } }
@@ -242,13 +242,13 @@ Direction {
     !Direction.east.northIsNorth() -> return 33
 
     // A case of what an optional holds compares with the value it is promoted to.
-    let lit: Light?.present(.on)
+    let lit: Light?.present(Light.on)
     !(lit = .on) | lit = Light.off -> return 34
 
     let failing: Phase.failed(reason: "abc", code: 1)
     coded(phase: failing) != 3 | coded(phase: Phase.failed(reason: "abc", code: 3)) != 13 -> return 36
     coded(phase: Phase.failed(reason: "abc", code: 4)) != 0 | coded(phase: Phase.loading) != 0 -> return 37
-    !slotted(slot: Slot.held(.on, 1)) | slotted(slot: Slot.held(.off, 1)) | slotted(slot: Slot.free) -> return 38
+    !slotted(slot: Slot.held(Light.on, 1)) | slotted(slot: Slot.held(Light.off, 1)) | slotted(slot: Slot.free) -> return 38
 
     // A block's value reads what its branch's test bound.
     let doubled: {

@@ -14,9 +14,9 @@ Light {
     let shade: Color.Shade
 
     next {
-        color = .red -> return .green
+        color = .red -> return Color.green
         color = .green -> return Color.amber
-        return .red
+        return Color.red
     }
 
     advance {
@@ -41,12 +41,12 @@ bright {
 }
 
 lights {
-    state light: Light(shade: .bright)
+    state light: Light(shade: Light.Color.Shade.bright)
     light.advance()
     name(c: light.color) != 3 -> return 1
     light.advance()
     light.color != Light.Color.amber -> return 2
-    let h: Holder(inner: .green)
+    let h: Holder(inner: Light.Color.green)
     name(c: h.inner) != 3 -> return 3
     !bright(s: light.shade) -> return 4
     let c: Light.Color.amber
@@ -100,19 +100,19 @@ run {
 
 expressions {
     let one: Expr.number(1)
-    let sum: Expr.add(Pair(left: one, right: .negate(.number(5))))
+    let sum: Expr.add(Pair(left: one, right: Expr.negate(Expr.number(5))))
     evaluate(e: sum) != -4 -> return 1
     let f: Expr.Factor.triple
     let scaled: Expr.scaled(by: f, of: sum)
     evaluate(e: scaled) != -12 -> return 2
-    evaluate(e: .scaled(by: Expr.Factor.double, of: .number(21))) != 42 -> return 3
+    evaluate(e: Expr.scaled(by: Expr.Factor.double, of: Expr.number(21))) != 42 -> return 3
     state body: Array<Statement>()
-    body.append(value: .print(scaled))
-    body.append(value: .print(.number(50)))
+    body.append(value: Statement.print(scaled))
+    body.append(value: Statement.print(Expr.number(50)))
     state inner: Array<Statement>()
-    inner.append(value: .print(one))
-    body.append(value: .block(inner))
-    run(s: .block(body)) != 39 -> return 4
+    inner.append(value: Statement.print(one))
+    body.append(value: Statement.block(inner))
+    run(s: Statement.block(body)) != 39 -> return 4
     return 42
 }
 

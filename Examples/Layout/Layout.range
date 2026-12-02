@@ -15,7 +15,7 @@ paper { return Colors.hex(value: 0xFFF8F0) }
 @view
 Card {
     let weight: Float<bits: 32>
-    derived body: Rectangle(width: .fill(weight: weight), color: paper(), corners: rounded(radius: 14.0))
+    derived body: Rectangle(width: Sizing.fill(weight: weight), color: paper(), corners: rounded(radius: 14.0))
 }
 
 // A card with a small blue badge lifted over its top left corner: moved
@@ -23,11 +23,11 @@ Card {
 @view
 BadgedCard {
     let weight: Float<bits: 32>
-    derived body: Stack(axis: .z, width: .fill(weight: weight), height: .fill(weight: 1.0), children: layers())
+    derived body: Stack(axis: Axis.z, width: Sizing.fill(weight: weight), height: Sizing.fill(weight: 1.0), children: layers())
     layers {
         state all: Array<@view>()
         all.append(value: Rectangle(color: paper(), corners: rounded(radius: 14.0)))
-        all.append(value: Rectangle(width: .fixed(points: 22.0), height: .fixed(points: 22.0), color: blue(), corners: rounded(radius: 11.0),
+        all.append(value: Rectangle(width: Sizing.fixed(points: 22.0), height: Sizing.fixed(points: 22.0), color: blue(), corners: rounded(radius: 11.0),
             position: Position<points: 3>(x: -7.0, y: -7.0, z: 1.0)))
         return all
     }
@@ -37,10 +37,10 @@ BadgedCard {
 @view
 Dots {
     let count: Int
-    derived body: Stack(axis: .x, gap: 6.0, children: dots())
+    derived body: Stack(axis: Axis.x, gap: 6.0, children: dots())
     dots {
         state all: Array<@view>()
-        for each in 0..<count { all.append(value: Rectangle(width: .fixed(points: 10.0), height: .fixed(points: 10.0), color: paper(), corners: rounded(radius: 5.0))) }
+        for each in 0..<count { all.append(value: Rectangle(width: Sizing.fixed(points: 10.0), height: Sizing.fixed(points: 10.0), color: paper(), corners: rounded(radius: 5.0))) }
         return all
     }
 }
@@ -50,7 +50,7 @@ Dots {
 Button {
     let id: Int
     let count: Int
-    derived body: Stack(axis: .z, id: id, alignment: .center, width: .fixed(points: 120.0), height: .fixed(points: 40.0), children: layers())
+    derived body: Stack(axis: Axis.z, id: id, alignment: Alignment.center, width: Sizing.fixed(points: 120.0), height: Sizing.fixed(points: 40.0), children: layers())
     layers {
         state all: Array<@view>()
         all.append(value: Rectangle(color: orange(), corners: rounded(radius: 12.0)))
@@ -84,8 +84,8 @@ Counter {
         cards.append(value: BadgedCard(weight: 2.0))
         cards.append(value: Card(weight: 1.0))
         state all: Array<@view>()
-        all.append(value: Rectangle(height: .fixed(points: 44.0), color: blue(), corners: rounded(radius: 10.0)))
-        all.append(value: Stack(axis: .x, gap: 12.0, width: .fill(weight: 1.0), height: .fill(weight: 1.0), children: cards))
+        all.append(value: Rectangle(height: Sizing.fixed(points: 44.0), color: blue(), corners: rounded(radius: 10.0)))
+        all.append(value: Stack(axis: Axis.x, gap: 12.0, width: Sizing.fill(weight: 1.0), height: Sizing.fill(weight: 1.0), children: cards))
         all.append(value: Button(id: button, count: count))
         return all
     }
