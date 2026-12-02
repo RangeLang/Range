@@ -1423,6 +1423,9 @@ static RangeNode *typeLiteral(Typer *typer, RangeNode *literal, RangeNode *value
         && (!rule || wanted->resolvedDeclaration != rule->literalDefault)) {
         RangeNode *shared = sharedLiteralRule(typer,wanted->resolvedDeclaration,literal);
         if (shared) {
+            // A literal resolution left unresolved, as in an attribute a macro
+            // emits, is a literal of the rule that matched it.
+            if (!literal->resolvedDeclaration) literal->resolvedDeclaration = shared;
             RangeNode *type = wanted;
             RangeNode *held = value;
             if (literal->kind == RangeNodeString && scalarDeclaration(type->resolvedDeclaration)) {

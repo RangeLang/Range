@@ -2514,9 +2514,15 @@ static int holdsCases(RangeParser *parser)
     int depth = 0, start = 0, alone = 0, colons = 0, listing = 0;
     do {
         if (depth == 1 && start && !parserAt(&probe, "}")) {
-            int colon;
-            while (parserAt(&probe, "@")) { parserAdvance(&probe); parserAdvance(&probe); }
-            listing = nameLine(&probe, &colon);
+            int colon, environment = 0;
+            while (parserAt(&probe, "@")) {
+                parserAdvance(&probe);
+                environment = parserAt(&probe, "environment");
+                parserAdvance(&probe);
+            }
+            // `@environment spacing: Spacing` is a member reading the
+            // environment, not a name carrying a slot.
+            listing = !environment && nameLine(&probe, &colon);
             if (listing) { if (colon) ++colons; else ++alone; }
         }
         start = 0;

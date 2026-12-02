@@ -685,7 +685,7 @@ static int evalEmitNode(Eval *eval, EvalFrame *frame, RangeNode *node, int splic
             size_t length = strlen(text) + 16;
             char *source = rangeArenaAllocate(eval->vm->arena,length + 1), error[256];
             snprintf(source,length + 1,"Spliced {\n%s\n}\n",text);
-            RangeNode *unit = rangeParseUnit(eval->vm->arena,node->path,source,strlen(source),error,sizeof(error));
+            RangeNode *unit = compilerParseText(eval->vm->arena,node->path,source,strlen(source),error,sizeof(error));
             if (!unit || unit->itemCount != 1) return evalFail(eval,node->items[i],"#%s does not read as members: %s",node->items[i]->name,error);
             RangeNode *held = unit->items[0];
             for (size_t j = 0; j < held->itemCount; ++j) {
@@ -706,7 +706,7 @@ static int evalEmitNode(Eval *eval, EvalFrame *frame, RangeNode *node, int splic
             char source[600], error[256];
             int length = snprintf(source,sizeof(source),"Spliced { let held: %s }\n",text->items[0]->name);
             RangeNode *unit = length > 0 && (size_t)length < sizeof(source)
-                ? rangeParseUnit(eval->vm->arena,node->path,source,(size_t)length,error,sizeof(error)) : NULL;
+                ? compilerParseText(eval->vm->arena,node->path,source,(size_t)length,error,sizeof(error)) : NULL;
             RangeNode *held = unit && unit->itemCount == 1 && unit->items[0]->itemCount == 1 ? unit->items[0]->items[0] : NULL;
             if (!held || !held->typeName) return evalFail(eval,node,"'%s' is not a type",text->items[0]->name);
             copy->typeName = held->typeName;

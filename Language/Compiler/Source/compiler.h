@@ -348,4 +348,8 @@ void nativeRemember(struct Native *native, RangeNode *node, int status, const Ra
 int nativeKnownName(struct Native *native, RangeNode *declaration, RangeValue *out);
 int emitNative(SourceReport *report, Typer *typer, const char *path, int asWritten, int checking, int tracing, int object);
 
+/* Text a macro built, lexed by the Range lexer and parsed (compiler.c). */
+RangeNode *compilerParseText(RangeArena *arena, const char *path, const char *text, size_t length,
+                             char *error, size_t errorSize);
+
 #endif

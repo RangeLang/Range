@@ -72,6 +72,13 @@ lexSource {
     return scanner.row
 }
 
+// Lexes text a macro built, which C then parses: C calls this, with the text
+// in place of a source's (compilerParseText in compiler.c). Gives how many
+// tokens the text has.
+lexText {
+    return lexSource(source: Source(text: compilerText()), end: compilerSize()).count
+}
+
 // Walks a string's body as the parser does, and lexes each \( ) in it from
 // after `\(` up to the `)` that closes it, on the string's line. Any other
 // escape is two bytes.
