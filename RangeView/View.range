@@ -36,8 +36,12 @@ uniform {
 // A view declares one derived body. @view gives every view `position`, a
 // Position<points: 3> moved from where its stack places it, x and y in
 // points across and down and z as depth toward the viewer, at zero unless
-// given; `magnification`, 1 unless given; and `content()`, its body as a @view,
-// which is how layout reads a view whatever its type. For now z orders
+// given; `magnification`, 1 unless given; `content(within:)`, its body as a
+// @view, each member it reads filled from the environment, which is how
+// layout reads a view whatever its type; and `providing(into:)`, what is
+// provided to its body and children (Environment.range). A view that reads
+// the environment has no derived member but its body: @view builds it again
+// to fill it, and cannot tell a derived member from one it is given. For now z orders
 // drawing and clicks: a higher z draws on top and is hit first. Each passes
 // down the tree: a view's position, z and magnification carry its
 // children.
@@ -47,15 +51,38 @@ macro view(): Construct {
     state named: 0
     for member in #target.members { member.name = "body" -> named: named + 1 }
     named != 1 -> diagnostic(message: "\(#target.name) is a @view, so it declares one derived body: the view it is made of")
+    // Code of its own, from its members: the values it provides, and its
+    // body, which a view that reads takes from itself built again with each
+    // member it reads filled.
+    state appends: ""
+    state inputs: ""
+    state reading: false
+    for member in #target.members {
+        // A construct's functions are listed among its members.
+        #target.functions.contains { function in function.name = member.name } -> continue
+        let reads: member.environment = .present
+        reads -> reading: true
+        member.provided = .present & !reads -> appends: appends + "values.append(value: " + member.name + ")\n"
+        member.name != "body" -> {
+            let comma: { inputs = "" -> "";  ", " }
+            let value: { reads -> "nearest(within: within, like: " + member.name + ")";  member.name }
+            inputs: inputs + comma + member.name + ": " + value
+        }
+    }
+    let again: { reading -> "\(#target.name)(" + inputs + ").body";  "body" }
+    let code: providedCode(appends: appends) + "\nfilledBody { let within: Array<@environment>;  return " + again + " }"
+    named = 1 -> #graph { extension #target.name { #code } }
     #graph {
         extension #target.name {
             let position: Position<points: 3>(x: 0.0, y: 0.0, z: 0.0)
             let magnification: Magnification()
             content {
+                let within: Array<@environment>
                 state made: Array<@view>()
-                made.append(value: body)
+                made.append(value: filledBody(within: within))
                 return made.read(at: 0)
             }
+            providing { let into: Array<@environment>;  return layered(values: provided(), over: into) }
         }
     }
 }

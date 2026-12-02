@@ -108,18 +108,20 @@ Lens {
     }
 
     // How it looks, without its children: what a scroll or a pinch over
-    // it changes.
+    // it changes, and what it provides to them.
     derived look: Looking(id: id, axes: axes, zoom: zoom, focus: focus, magnification: zoomed)
 }
 
 // A lens as it looks, without what it shows: what layout keeps of each lens
-// it places, for scrolls and pinches.
+// it places, for scrolls and pinches, and what a lens provides to the views
+// in it: `@environment lens: Looking` reads the nearest lens's.
+@environment
 Looking {
-    let id: Int
-    let axes: Axes
-    let zoom: Zoom
-    let focus: Position
-    let magnification: Float<bits: 32>
+    let id: 0
+    let axes: Axes()
+    let zoom: Zoom()
+    let focus: Position(x: 0.0, y: 0.0)
+    let magnification: Float<bits: 32>(1.0)
 
     // Its look after a scroll of `by` points, along the axes it allows:
     // what was under the pointer follows it.

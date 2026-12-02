@@ -1,24 +1,42 @@
 // Notes: a header over a tall column of cards, shown through a lens that
 // scrolls down only. A scroll over the column moves the lens's focus down
 // the plane; a sideways scroll does nothing. A click on a card marks it.
+// The cards read their colors from the environment: the scene provides a
+// palette, and the second and third, pinned, sit in a view that provides
+// another.
 //
 //     range run Examples/Notes
 
-orange { return Colors.hex(value: 0xE07A44) }
 blue { return Colors.hex(value: 0x698DD6) }
-paper { return Colors.hex(value: 0xFFF8F0) }
 
-// One note: a card, orange once it is marked.
+// What the cards are colored with: as they are, and once marked.
+@environment
+Palette {
+    let card: Colors.hex(value: 0xFFF8F0)
+    let marked: Colors.hex(value: 0xE07A44)
+}
+
+// One note: a card, in the nearest palette.
 @view
 Note {
+    @environment palette: Palette
     let id: Int
     let marked: Bool
-    derived body: Rectangle(id: id, height: .fixed(points: 72.0), corners: rounded(radius: 12.0), color: { marked -> orange();  paper() })
+    derived body: Rectangle(id: id, height: .fixed(points: 72.0), corners: rounded(radius: 12.0), color: { marked -> palette.marked;  palette.card })
+}
+
+// Notes kept together on a palette of their own, a pale blue.
+@view
+Pinned {
+    let notes: Array<@view>
+    let palette: Palette(card: Colors.hex(value: 0xC9D6F2))
+    derived body: Stack(gap: 10.0, width: .fill(weight: 1.0), children: notes)
 }
 
 @scene
 Notes {
     state space: Plane()
+    let palette: Palette()
     // The note marked last, by its id; 0 for none.
     state marked: 0
 
@@ -26,10 +44,16 @@ Notes {
 
     derived body: Stack(padding: 16.0, gap: 12.0, children: parts())
 
+    note { let id: Int;  return Note(id: id, marked: id = marked) }
+
     // The header, and the notes in a lens that scrolls down.
     parts {
         state notes: Array<@view>()
-        for each in 1..<21 { notes.append(value: Note(id: each, marked: each = marked)) }
+        notes.append(value: note(id: 1))
+        state pinned: Array<@view>()
+        for each in 2..<4 { pinned.append(value: note(id: each)) }
+        notes.append(value: Pinned(notes: pinned))
+        for each in 4..<21 { notes.append(value: note(id: each)) }
         state column: Array<@view>()
         column.append(value: Stack(gap: 10.0, width: .fill(weight: 1.0), children: notes))
         state all: Array<@view>()

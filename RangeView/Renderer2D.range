@@ -167,7 +167,8 @@ lensAt {
 // with a Lens of its own.
 windowRoot {
     let body: @view
-    holdsLens(view: body) -> return body
+    let within: Array<@environment>
+    holdsLens(view: body, within: within) -> return body
     state inside: Array<@view>()
     inside.append(value: body)
     // As a @view, as the body is: a function cannot say it returns one.
@@ -190,13 +191,14 @@ Renderer2D {
         return Size(width: Length(Float<bits: 32>(bounds.width)), height: Length(Float<bits: 32>(bounds.height)))
     }
 
-    // Lays out `root` to the window, its lenses looking as `looks` keeps
-    // them, draws it, and gives where each view was placed, for clicks,
+    // Lays out `root` to the window, where `within` is provided to it and
+    // its lenses look as `looks` keeps them, draws it, and gives where each view was placed, for clicks,
     // scrolls and pinches.
     show {
         let root: @view
         let looks: Array<Look>
-        let placed: layout(root: root, size: viewport(), looks: looks)
+        let within: Array<@environment>
+        let placed: layout(root: root, size: viewport(), looks: looks, within: within)
         draw(quads: quads(placed: placed))
         return placed
     }
