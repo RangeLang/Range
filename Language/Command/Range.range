@@ -5,8 +5,11 @@
 //
 // It compiles a file, or a folder and everything in it, together with the
 // language's own sources, whose folder was fixed when `range` was built.
-// `build` writes the program in the current folder, named after the file or
-// folder (Window.range or Window/ makes Window), or where -o says. `run`
+// A folder holding Project.range is a project (Compiler/Range/Project.range):
+// the folders it imports are compiled with it, and the program
+// is named after the project. `build` writes the program in the current
+// folder, named after the project, or else after the file or folder
+// (Window.range or Window/ makes Window), or where -o says. `run`
 // builds it into the temporary folder and becomes it: the program gets the
 // words after the source, and its exit status is the command's.
 //
@@ -30,11 +33,20 @@ strtok { let text: String;  let separators: String;  return String }
 @extern
 getenv { let name: String;  return String }
 
-// The name a program built from `path` gets: its file or folder name,
-// without ".range".
+// The name a program built from `path` gets: its project's name, or else
+// its file or folder name, without ".range".
 programName {
     let path: String
+    let project: Project
+    project = .named(name: let name, uses: _) -> return name
     return strtok(text: basename(path: path), separators: ".")
+}
+
+// The folders a project uses, none without one.
+usedFolders {
+    let project: Project
+    project = .named(name: _, uses: let uses) -> return uses
+    return Array<String>()
 }
 
 usage {
@@ -47,16 +59,25 @@ usage {
     arguments.count < 3 -> { usage();  return 64 }
     let command: argument(at: 1)
     let source: argument(at: 2)
-    command = "build" -> {
-        arguments.count = 3 -> return compile(source: source, output: programName(path: source))
-        arguments.count = 5 & argument(at: 3) = "-o" -> return compile(source: source, output: argument(at: 4))
+    command != "build" & command != "run" -> {
         usage()
         return 64
     }
+    command = "build" & arguments.count != 3 & !(arguments.count = 5 & argument(at: 3) = "-o") -> {
+        usage()
+        return 64
+    }
+    let project: readProject(folder: source)
+    project = .failed(let status) -> return status
+    let uses: usedFolders(project: project)
+    command = "build" -> {
+        arguments.count = 3 -> return compile(source: source, uses: uses, output: programName(path: source, project: project))
+        return compile(source: source, uses: uses, output: argument(at: 4))
+    }
     command = "run" -> {
         // TMPDIR is the user's own temporary folder, and ends with a slash.
-        let program: "\(getenv(name: "TMPDIR"))range-\(programName(path: source))"
-        let status: compile(source: source, output: program)
+        let program: "\(getenv(name: "TMPDIR"))range-\(programName(path: source, project: project))"
+        let status: compile(source: source, uses: uses, output: program)
         status != 0 -> return status
         return Int(execute(program: program, from: 3))
     }

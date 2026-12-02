@@ -1649,6 +1649,10 @@ static RangeNode *parseStatement(RangeParser *parser)
     parser->closureStatement = 0;
     int slot = parser->slotLines;
     parser->slotLines = 0;
+    if (parserAt(parser, "import")) {
+        parserFail(parser, &parser->current, "'import' is written at a file's top level or in a construct, not in a block that runs");
+        return NULL;
+    }
     if (parserAt(parser, "@") && parser->macroDepth) {
         /* `@builtin #graph { … }`: macros written on a #graph block stand on
          * each of its lines. */
@@ -2136,8 +2140,9 @@ static int constructRuns(const RangeParser *parser, const RangeNode *attributes)
                 continue;
             }
             if (parserAt(&probe, "{")) { start = 1; parserAdvance(&probe); continue; }
+            /* `import View, Math` is a line a construct declares. */
             if (!valueDeclarationKind(&probe, &kind) && !declares(&probe, 1) && !parserAt(&probe, "case")
-                && !parserAt(&probe, "#") && !parserAt(&probe, "}")) return 1;
+                && !parserAt(&probe, "import") && !parserAt(&probe, "#") && !parserAt(&probe, "}")) return 1;
             if (!parserAt(&probe, "}")) parserAdvance(&probe);
             continue;
         }
@@ -2343,12 +2348,38 @@ static int parseMember(RangeParser *parser, RangeNode *node, const char *receive
     return 1;
 }
 
+/* `import Math` or `import View, Math` at the parser, a name after `import`
+ * on its line: each name is kept in the owner's annotations. Returns 0 when
+ * `import` is not followed by a name on its line. */
+static int parseImport(RangeParser *parser, RangeNode *owner)
+{
+    RangeParser probe = *parser;
+    parserAdvance(&probe);
+    if (probe.current.kind != RangeTokenName || probe.current.line != parser->current.line) return 0;
+    parserAdvance(parser);
+    if (!owner->annotations) owner->annotations = parserNode(parser, RangeNodeBlock);
+    for (;;) {
+        RangeNode *imported = parserNode(parser, RangeNodeName);
+        imported->name = parserExpectName(parser);
+        rangeNodeAppend(parser->arena, owner->annotations, imported);
+        if (parser->failed || !parserAt(parser, ",")) return 1;
+        parserAdvance(parser);
+    }
+}
+
+/* A construct's body. `import View, Math` in it names what the construct
+ * imports, for the macros applied to it to read (`@project`, Language/Macros). */
 static void parseConstructBody(RangeParser *parser, RangeNode *node, const char *receiver)
 {
     parserExpect(parser, "{");
+    size_t imports = 0;
     for (size_t members = node->itemCount; !parser->failed && !parserAt(parser, "}"); ) {
-        if (node->itemCount > members) parseLineSeparator(parser, "declarations");
+        if (node->itemCount + imports > members) parseLineSeparator(parser, "declarations");
         if (parser->failed) break;
+        if (node->kind == RangeNodeConstruct && parserAt(parser, "import") && parseImport(parser, node)) {
+            ++imports;
+            continue;
+        }
         RangeNode *attributes = parseAttributes(parser);
         if (!parseMember(parser, node, receiver, attributes)) break;
     }
@@ -2716,19 +2747,10 @@ static RangeNode *parseMacro(RangeParser *parser, RangeNode *attributes)
  * applied to. Returns 0 when parsing stops. */
 static int parseDeclaration(RangeParser *parser, RangeNode *owner)
 {
-    if (owner->kind == RangeNodeUnit && parserAt(parser, "import")) {
-        /* `import Math`: the file calls Math's functions by their own names. */
-        RangeParser probe = *parser;
-        parserAdvance(&probe);
-        if (probe.current.kind == RangeTokenName && probe.current.line == parser->current.line) {
-            RangeNode *imported = parserNode(parser, RangeNodeName);
-            parserAdvance(parser);
-            imported->name = parserExpectName(parser);
-            if (!owner->annotations) owner->annotations = parserNode(parser, RangeNodeBlock);
-            rangeNodeAppend(parser->arena, owner->annotations, imported);
-            return !parser->failed;
-        }
-    }
+    /* `import Math`, `import Math, Text`: the file calls each one's
+     * functions by their own names. */
+    if (owner->kind == RangeNodeUnit && parserAt(parser, "import") && parseImport(parser, owner))
+        return !parser->failed;
     RangeNode *attributes = parseAttributes(parser);
     if (environmentAttribute(attributes) && (!declares(parser, 2) || constructRuns(parser, attributes))) {
         parserFail(parser, &parser->current, "@environment marks a construct, as in @environment Spacing { let gap: Length(8) }");
