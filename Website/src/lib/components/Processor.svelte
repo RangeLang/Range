@@ -9,6 +9,10 @@
   // from there comes what they were all along: one big file of Range, fully
   // coloured, that keeps scrolling down the page.
   //
+  // Toward both points the strips recede: they lie on a surface that runs
+  // away from the reader, so each letter narrows, shrinks and slants with it,
+  // and the letters draw together the further off they are.
+  //
   // The strips and the file flow evenly on their own clock, not the song's.
   import { getContext, onMount } from "svelte";
   import { createPageLayer } from "$lib/layout/page-layer";
@@ -27,7 +31,7 @@
   const EDGE = 64; // px from the window's edges to the points the strips open from and close into
   const LABEL_SIZE = 12; // px, the strips' labels
   const LABEL_GAP = 16; // px between them: they stand where the opening strips are this far apart
-  const EMERGE = 0.12; // the strips open from a point, and close into one, over this much of the width
+  const EMERGE = 0.2; // the strips recede to their points over this much of the width
   const CHARS_PER_SECOND = 2.5; // how fast the raw strips flow, evenly
   const FILE_TOP = 0.57; // the horizon the file comes from: window heights from the section's top
   const HORIZON_ABOVE = 0.085; // window heights over which the page greys toward it, from above
@@ -184,6 +188,31 @@
     // Smooth step from 0 to 1.
     const smooth = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 
+    // The surface near a point. `t` is how far from the point on the page (0
+    // there, 1 where the strips lie flat), and everything at t is smooth(t)
+    // of its size. A step along the text is that much shorter on the page
+    // too, so the text between t and the flat part is the integral of
+    // 1 / smooth(t); this is its inverse, text length to t, in a table.
+    const textTo = (t: number) => -1 / (3 * t) + (2 / 9) * Math.log(t / (3 - 2 * t)) + 1 / 3;
+    const FARTHEST = 0.1; // t where letters are too small to see
+    const RECEDING = -textTo(FARTHEST); // the text's length up to there
+    const recede = Float32Array.from({ length: 513 }, (_, index) => {
+      const length = (index / 512) * RECEDING;
+      let near = 1;
+      let far = FARTHEST;
+      for (let step = 0; step < 24; step += 1) {
+        const t = (near + far) / 2;
+        if (-textTo(t) < length) near = t;
+        else far = t;
+      }
+      return (near + far) / 2;
+    });
+    const recededTo = (length: number) => {
+      const at = (length / RECEDING) * 512;
+      const below = Math.floor(at);
+      return recede[below]! + (recede[Math.min(512, below + 1)]! - recede[below]!) * (at - below);
+    };
+
     let near = false;
     const draw = (now: number) => {
       const started = performance.now();
@@ -209,6 +238,25 @@
       const stripsSeen = linesY[0] - size * 3 < layer.height && linesY[2] + size * 3 > 0;
       const processorOff = perfOff("processor");
       const fileOff = perfOff("file");
+
+      // One letter on the surface, `length` of text into a point's receding
+      // part. `side` is 1 for the point on the right, -1 for the left.
+      const putReceding = (made: Sprite, length: number, side: 1 | -1, y: number, alpha = 1) => {
+        const t = recededTo(length / closing);
+        const grown = smooth(t);
+        const x = side > 0 ? closesAt - t * closing : lettersFrom + t * closing;
+        // The strip's slope here: how its height changes along the page.
+        const slope = (-side * (y - pointY) * 6 * t * (1 - t)) / closing;
+        context.globalAlpha = alpha * smooth(grown * 1.6);
+        context.setTransform(
+          ratio * grown, ratio * grown * slope,
+          0, ratio * grown,
+          ratio * x, ratio * (pointY + (y - pointY) * grown),
+        );
+        context.drawImage(made.image, -PAD - advance / 2, -made.base, made.width, made.height);
+        context.setTransform(ratio, 0, 0, ratio, 0, 0);
+        return x;
+      };
 
       // The strips, up to a place on the page.
       const drawStrips = (until: number) => {
@@ -249,7 +297,8 @@
             context.beginPath();
             context.rect(0, 0, processorX, layer.height);
             context.clip();
-            const firstU = Math.ceil(-flow);
+            const flatFrom = lettersFrom + closing;
+            const firstU = Math.ceil((flatFrom - RECEDING * closing - lettersFrom) / advance - flow);
             for (let u = firstU; u < processorU + 1; u += 1) {
               const x = lettersFrom + (flow + u) * advance;
               if (x > until) break;
@@ -257,18 +306,15 @@
               const token = strip.tokens[strip.tokenOf[at]];
               const ch = token.text[at - token.start];
               if (ch === " ") continue;
-              const grown = smooth((x - lettersFrom) / (width * EMERGE));
-              if (grown <= 0.01) continue;
-              const fading = smooth((processorX - x) / (width * RAW_FADE));
-              // Nothing shows behind the labels.
-              context.globalAlpha = grown * 0.85 * fading * smooth((x - labelsEnd) / size);
               const made = sprite(ch, raw, size);
-              if (grown < 1) {
-                const yy = pointY + (y - pointY) * grown;
-                const w = made.width * grown;
-                const h = made.height * grown;
-                context.drawImage(made.image, x - PAD * grown, yy - made.base * grown, w, h);
+              const back = flatFrom - (x + advance / 2);
+              if (back > 0) {
+                if (back >= RECEDING * closing) continue;
+                // Nothing shows behind the labels.
+                const onPage = lettersFrom + recededTo(back / closing) * closing;
+                putReceding(made, back, -1, y, 0.85 * smooth((onPage - labelsEnd) / size));
               } else {
+                context.globalAlpha = 0.85 * smooth((processorX - x) / (width * RAW_FADE));
                 put(made, x, y);
               }
             }
@@ -277,37 +323,42 @@
 
           if (until <= processorX) continue;
           // After the processor: words, apart, moving at one even speed (faster
-          // than the raw characters by the room the spaces take), closing
-          // into the point on the right a whole word at a time.
+          // than the raw characters by the room the spaces take), receding
+          // into the point on the right.
           const period = strip.length + strip.count;
           const spread = period / strip.length;
           const firstCycle = Math.floor(processorU / strip.length) - 1;
-          const lastCycle = Math.floor((processorU * spread + (closesAt - processorX) / advance) / period) + 1;
+          const lastCycle = Math.floor((processorU * spread + (closesAt - closing + RECEDING * closing - processorX) / advance) / period) + 1;
           context.save();
           context.beginPath();
           context.rect(processorX + 1, 0, width, layer.height); // never before the line
           context.clip();
           for (let cycle = firstCycle; cycle <= lastCycle; cycle += 1) {
             for (const token of strip.tokens) {
-              const order = token.index + cycle * strip.count;
               const x = processorX + (cycle * period + token.start + token.index - processorU * spread) * advance;
               const wide = token.text.length * advance;
               if (x + wide <= processorX) continue;
-              const middle = x + wide / 2;
-              if (middle >= closesAt) continue;
-              // The whole word shrinks about its middle, as one piece.
-              const grown = smooth((closesAt - middle) / closing);
-              if (grown <= 0.01) continue;
+              const flatTo = closesAt - closing;
+              if (x >= flatTo + RECEDING * closing) continue;
               const look = lookOf(token);
-              const made = sprite(token.text, look.colour, size, look.weight, look.slant);
-              context.globalAlpha = grown;
-              context.drawImage(
-                made.image,
-                middle - (wide / 2 + PAD) * grown,
-                pointY + (y - pointY) * grown - made.base * grown,
-                made.width * grown,
-                made.height * grown,
-              );
+              if (x + wide <= flatTo) {
+                context.globalAlpha = 1;
+                put(sprite(token.text, look.colour, size, look.weight, look.slant), x, y);
+                continue;
+              }
+              // Letter by letter, so the word bends with the surface.
+              for (let letter = 0; letter < token.text.length; letter += 1) {
+                const ch = token.text[letter];
+                if (ch === " ") continue;
+                const made = sprite(ch, look.colour, size, look.weight, look.slant);
+                const on = x + (letter + 0.5) * advance - flatTo;
+                if (on >= RECEDING * closing) break;
+                if (on > 0) putReceding(made, on, 1, y);
+                else {
+                  context.globalAlpha = 1;
+                  put(made, x + letter * advance, y);
+                }
+              }
             }
           }
           context.restore();
