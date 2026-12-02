@@ -1732,6 +1732,9 @@
     playStone(undefined, level * 0.35, delaySeconds, 2);
   }
 
+  // Color strums on beat 3 of each 12-beat cycle, which is a downbeat.
+  const colorPlaysOn = (tick: number) => (tick - 1) % 48 === 12;
+
   function stepTodayTracks(tick: number) {
     // Enum: one case per off-beat after every second beat.
     if ((tick - 1) % 8 === 6) {
@@ -1743,8 +1746,8 @@
       playTrianglePercussion(enumLevel * 0.3, "forms", 0.2);
       playDampedTwin("sine", todayEnumNotes[todayEnumStep], 0.012 * enumLevel, 0.01, 0.05);
     }
-    // Construct: a rolled strum on beat 3 of each 12-beat cycle.
-    if ((tick - 1) % 48 === 12) {
+    // Construct (Color): its rolled strum.
+    if (colorPlaysOn(tick)) {
       todayConstructAt = sweepClock() + 0.005;
       const level = 0.007 * elementProximity('[data-now="construct"]');
       // A quick dry rattle across the members, almost cut.
@@ -2393,7 +2396,10 @@
     rhythmTick += 1;
     // The song's scale follows the page, changing on a downbeat, before
     // anything on it is struck.
-    if (step === 0) placeSongKey(songKeyHere());
+    if (step === 0) {
+      const key = songKeyHere(colorPlaysOn(rhythmTick) ? "color" : undefined);
+      if (key) placeSongKey(key);
+    }
     // The walk (black hole section) moves on step boundaries.
     const stripBefore = walkPosition();
     walkTick(
@@ -3168,7 +3174,7 @@
   .figureHeader {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: center;
     gap: 16px;
     min-height: 32px;
     color: color-mix(in oklch, var(--ink), transparent 38%);
