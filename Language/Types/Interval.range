@@ -9,6 +9,6 @@ Interval {
     element {
         let at: Int
         lower + at < upper -> return lower + at
-        return .absent
+        return Int?.absent
     }
 }

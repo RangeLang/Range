@@ -377,7 +377,7 @@ Indexer {
         let pattern: Bool
         let t: token(at: at)
         names.append(value: Name(token: at, text: word(at: at), line: t.line, column: t.column, scope: scope,
-                                 role: role, overloads: overloads, pattern: pattern, value: .none))
+                                 role: role, overloads: overloads, pattern: pattern, value: Value.none))
     }
 
     // The name at `index` in another block, carrying another value.
@@ -480,9 +480,9 @@ Indexer {
         let index: names.count
         header -> {
             pending.append(value: index)
-            add(at: at, scope: -1, role: .declaration, overloads: overloads, pattern: pattern)
+            add(at: at, scope: -1, role: Role.declaration, overloads: overloads, pattern: pattern)
         }
-        !header -> add(at: at, scope: current(), role: .declaration, overloads: overloads, pattern: pattern)
+        !header -> add(at: at, scope: current(), role: Role.declaration, overloads: overloads, pattern: pattern)
         let value: carried(at: at)
         value != .none -> rewrite(index: index, scope: names.read(at: index).scope, value: value)
         applyTo(index: index)
@@ -503,7 +503,7 @@ Indexer {
         scopes.append(value: Scope(open: at, parent: current(), declares: declares, owner: heading, borrows: extended))
         open.append(value: scopes.count - 1)
         settle(scope: scopes.count - 1)
-        heading >= 0 -> rewrite(index: heading, scope: names.read(at: heading).scope, value: .block(scopes.count - 1))
+        heading >= 0 -> rewrite(index: heading, scope: names.read(at: heading).scope, value: Value.block(scopes.count - 1))
         // Attributes still waiting are applied to a block without a name,
         // as @main { } is: not recorded yet.
         state cleared: Array<Int>()
@@ -520,7 +520,7 @@ Indexer {
         importing: true
         imported.append(value: names.count)
         current() = 0 -> imports.append(value: word(at: at))
-        add(at: at, scope: current(), role: .use, overloads: false, pattern: false)
+        add(at: at, scope: current(), role: Role.use, overloads: false, pattern: false)
     }
 
     // The role of the name at `at`, and its declaration if it declares.
@@ -535,7 +535,7 @@ Indexer {
         importing: false
         symbol(at: at - 1, byte: ".") | symbol(at: at - 1, byte: "#") -> {
             symbol(at: at - 1, byte: "#") & w = "graph" -> declaringNext: true
-            add(at: at, scope: current(), role: .member, overloads: false, pattern: false)
+            add(at: at, scope: current(), role: Role.member, overloads: false, pattern: false)
             return
         }
         symbol(at: at - 1, byte: "@") -> {
@@ -545,11 +545,11 @@ Indexer {
             !(symbol(at: before, byte: ":") | symbol(at: before, byte: "|") | symbol(at: before, byte: "&")
               | symbol(at: before, byte: "(") | symbol(at: before, byte: ",") | symbol(at: before, byte: "<")) ->
                 attributes.append(value: names.count)
-            add(at: at, scope: current(), role: .attribute, overloads: false, pattern: false)
+            add(at: at, scope: current(), role: Role.attribute, overloads: false, pattern: false)
             return
         }
         keyword(text: w) -> {
-            add(at: at, scope: current(), role: .keyword, overloads: false, pattern: false)
+            add(at: at, scope: current(), role: Role.keyword, overloads: false, pattern: false)
             w = "extension" -> declaringNext: true
             return
         }
@@ -566,7 +566,7 @@ Indexer {
             }
             before = "extension" -> {
                 extended: names.count
-                add(at: at, scope: current(), role: .use, overloads: false, pattern: false)
+                add(at: at, scope: current(), role: Role.use, overloads: false, pattern: false)
                 applyTo(index: extended)
                 return
             }
@@ -576,7 +576,7 @@ Indexer {
             }
             before = "for" -> {
                 pending.append(value: names.count)
-                add(at: at, scope: -1, role: .declaration, overloads: false, pattern: false)
+                add(at: at, scope: -1, role: Role.declaration, overloads: false, pattern: false)
                 return
             }
         }
@@ -597,7 +597,7 @@ Indexer {
         }
         // `{ member in … }`, `{ total, x in … }`: a closure's parameter.
         closureParameter(at: at) -> {
-            add(at: at, scope: current(), role: .declaration, overloads: false, pattern: true)
+            add(at: at, scope: current(), role: Role.declaration, overloads: false, pattern: true)
             return
         }
         // A slot in a block's header: `Array<Element>`, `clamp<T: @integer>`.
@@ -608,7 +608,7 @@ Indexer {
         // `name:` inside ( ) or < >: a label.
         symbol(at: at + 1, byte: ":") & (symbol(at: at - 1, byte: "(") | symbol(at: at - 1, byte: "<")
             | symbol(at: at - 1, byte: ",") & (parens > 0 | angles > 0)) -> {
-            add(at: at, scope: current(), role: .label, overloads: false, pattern: false)
+            add(at: at, scope: current(), role: Role.label, overloads: false, pattern: false)
             return
         }
         // A block's name, where blocks are declared.
@@ -618,10 +618,10 @@ Indexer {
             return
         }
         symbol(at: pastAngles(at: at + 1), byte: "(") -> {
-            add(at: at, scope: current(), role: .application, overloads: false, pattern: false)
+            add(at: at, scope: current(), role: Role.application, overloads: false, pattern: false)
             return
         }
-        add(at: at, scope: current(), role: .use, overloads: false, pattern: false)
+        add(at: at, scope: current(), role: Role.use, overloads: false, pattern: false)
     }
 
     build {
@@ -792,11 +792,11 @@ buildGraph {
             let here: Identity(source: source.source, name: index)
             name.role = .use | name.role = .application -> {
                 let found: resolve(all: all, source: source, declarations: declarations, top: top, use: name)
-                found = .present(let declaration) -> edges.append(value: Edge(from: here, relation: .refers, to: declaration))
+                found = .present(let declaration) -> edges.append(value: Edge(from: here, relation: Relation.refers, to: declaration))
             }
             name.role = .declaration & name.scope >= 0 -> {
                 let owner: ownerOf(source: source, scope: name.scope)
-                owner >= 0 -> edges.append(value: Edge(from: here, relation: .belongs, to: Identity(source: source.source, name: owner)))
+                owner >= 0 -> edges.append(value: Edge(from: here, relation: Relation.belongs, to: Identity(source: source.source, name: owner)))
             }
             // `let copy: width`: a bare name after the `:` that names a value,
             // not a type, makes the declaration refer to that value.
@@ -808,13 +808,13 @@ buildGraph {
                     named = .present(let target) -> {
                         let value: all.read(at: target.source).names.read(at: target.name).value
                         value != .block & value != .none ->
-                            edges.append(value: Edge(from: here, relation: .refers, to: target))
+                            edges.append(value: Edge(from: here, relation: Relation.refers, to: target))
                     }
                 }
             }
         }
         for pair in source.applied {
-            edges.append(value: Edge(from: Identity(source: source.source, name: pair.from), relation: .applies,
+            edges.append(value: Edge(from: Identity(source: source.source, name: pair.from), relation: Relation.applies,
                                      to: Identity(source: source.source, name: pair.to)))
         }
     }
@@ -877,8 +877,8 @@ reportNames {
             every -> {
                 print(message: "names: \(source.path):\(name.line):\(name.column): \(roleText(role: name.role)) '\(name.text)' in block \(name.scope)")
                 name.value = .shape(first: _, last: _, let text) -> {
-                    graph.targets(from: here, relation: .refers).count > 0 -> print(message: "    carries \(text)")
-                    graph.targets(from: here, relation: .refers).count = 0 -> print(message: "    carries the shape \(text)")
+                    graph.targets(from: here, relation: Relation.refers).count > 0 -> print(message: "    carries \(text)")
+                    graph.targets(from: here, relation: Relation.refers).count = 0 -> print(message: "    carries the shape \(text)")
                 }
                 name.value = .application(first: _, last: _, let text) -> print(message: "    carries the application \(text)")
                 name.value = .written(first: _, last: _, let text) -> print(message: "    carries \(text)")
@@ -892,7 +892,7 @@ reportNames {
             }
             name.role = .use | name.role = .application -> {
                 uses: uses + 1
-                graph.targets(from: here, relation: .refers).count > 0 -> {
+                graph.targets(from: here, relation: Relation.refers).count > 0 -> {
                     named: named + 1
                     continue
                 }
