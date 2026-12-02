@@ -1280,23 +1280,27 @@ specializations would mean typing references under a context, and the shape
 of a generic declaration would differ between its own run and its law runs.
 
 ### Range's colours described in Range
-Proposal: the editor palette, now `Editor/Highlighting/codability-palette.yaml`
-with a Ruby generator, becomes a Range file that `range run` turns into the
-Zed theme, so one description serves the editor, the website and RangeView:
-
-    Palette {
-        let keyword: Colors.hex(value: 0x55A8FF)
-        let label: Colors.hex(value: 0x8B949E)
-    }
-
-Needs text building and file output from Range. The roles themselves already
-come from the compiler (`compiler --tokens`, served by the language server as
-semantic tokens); the tree-sitter grammar in the Zed extension remains the
-fallback for text that does not parse, and for keywords, literals and comments.
-Gaps in `--tokens`: it reads the parsed tree, not the resolved graph, so a
-name is a type by its capital letter rather than by what it resolves to; and
-the parser stops at the first error, so a file being edited loses its tokens
-until it parses again.
+Implemented: `Editor/Highlighting/Colors.range` computes each role's colour
+in OKLCH from a theme's background and a contrast target, and
+`Scripts/build-colors` writes them to `colors.json` for Zed's dark and light
+backgrounds, white pages and the website's panels. `compiler --roles`
+(Language/Compiler/Range/Roles.range) says every token's role from the Range
+lexer and the name index, with a declaration's depth; the language server
+sends these as semantic tokens, so a file being edited keeps its colours.
+Remaining gaps:
+- Zed's theme is still made by the Ruby `generate-zed-theme.rb`, over
+  `codability-palette.yaml`; the computed colours replace the palette's only
+  when it is run with `--colors colors.json`. The proposal was for one Range
+  file that `range run` turns into the theme directly.
+- Colors.range declares its own `pow`, `cos`, `sin` and `round` externs and
+  its own OKLCH-to-sRGB conversion, since it is built without Language/Core;
+  Core now has OKLCH (`Language/Core/Color.range`), with 32-bit components.
+- `--roles` reads a name's use by its spelling, not by what it resolves to:
+  a capitalized name is a type, a name before `(` a function (`used` in
+  Roles.range).
+- `caseLine` in Roles.range colours the older spelling `case north, east`,
+  which the language no longer has, because writings about Range still show
+  it; drop it once they are updated.
 
 ### Shapes with constraints
 George, 2026-12-01: paths whose empty spaces are controlled directly, such

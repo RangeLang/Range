@@ -1,5 +1,152 @@
 [
   {
+    "token_type": "type",
+    "token_modifiers": ["declaration", "depth0"],
+    "style": ["range.declared.depth0"]
+  },
+  {
+    "token_type": "typeParameter",
+    "token_modifiers": ["declaration", "depth0"],
+    "style": ["range.declared.depth0"]
+  },
+  {
+    "token_type": "enumMember",
+    "token_modifiers": ["declaration", "depth0"],
+    "style": ["range.declared.depth0"]
+  },
+  {
+    "token_type": "function",
+    "token_modifiers": ["declaration", "depth0"],
+    "style": ["range.declared.depth0"]
+  },
+  {
+    "token_type": "method",
+    "token_modifiers": ["declaration", "depth0"],
+    "style": ["range.declared.depth0"]
+  },
+  {
+    "token_type": "macro",
+    "token_modifiers": ["declaration", "depth0"],
+    "style": ["range.declared.depth0"]
+  },
+  {
+    "token_type": "property",
+    "token_modifiers": ["declaration", "depth0"],
+    "style": ["range.declared.depth0"]
+  },
+  {
+    "token_type": "variable",
+    "token_modifiers": ["declaration", "depth0"],
+    "style": ["range.declared.depth0"]
+  },
+  {
+    "token_type": "parameter",
+    "token_modifiers": ["declaration", "depth0"],
+    "style": ["range.declared.depth0"]
+  },
+  {
+    "token_type": "type",
+    "token_modifiers": ["declaration", "depth1"],
+    "style": ["range.declared.depth1"]
+  },
+  {
+    "token_type": "typeParameter",
+    "token_modifiers": ["declaration", "depth1"],
+    "style": ["range.declared.depth1"]
+  },
+  {
+    "token_type": "enumMember",
+    "token_modifiers": ["declaration", "depth1"],
+    "style": ["range.declared.depth1"]
+  },
+  {
+    "token_type": "function",
+    "token_modifiers": ["declaration", "depth1"],
+    "style": ["range.declared.depth1"]
+  },
+  {
+    "token_type": "method",
+    "token_modifiers": ["declaration", "depth1"],
+    "style": ["range.declared.depth1"]
+  },
+  {
+    "token_type": "macro",
+    "token_modifiers": ["declaration", "depth1"],
+    "style": ["range.declared.depth1"]
+  },
+  {
+    "token_type": "property",
+    "token_modifiers": ["declaration", "depth1"],
+    "style": ["range.declared.depth1"]
+  },
+  {
+    "token_type": "variable",
+    "token_modifiers": ["declaration", "depth1"],
+    "style": ["range.declared.depth1"]
+  },
+  {
+    "token_type": "parameter",
+    "token_modifiers": ["declaration", "depth1"],
+    "style": ["range.declared.depth1"]
+  },
+  {
+    "token_type": "type",
+    "token_modifiers": ["declaration", "depth2"],
+    "style": ["range.declared.depth2"]
+  },
+  {
+    "token_type": "typeParameter",
+    "token_modifiers": ["declaration", "depth2"],
+    "style": ["range.declared.depth2"]
+  },
+  {
+    "token_type": "enumMember",
+    "token_modifiers": ["declaration", "depth2"],
+    "style": ["range.declared.depth2"]
+  },
+  {
+    "token_type": "function",
+    "token_modifiers": ["declaration", "depth2"],
+    "style": ["range.declared.depth2"]
+  },
+  {
+    "token_type": "method",
+    "token_modifiers": ["declaration", "depth2"],
+    "style": ["range.declared.depth2"]
+  },
+  {
+    "token_type": "macro",
+    "token_modifiers": ["declaration", "depth2"],
+    "style": ["range.declared.depth2"]
+  },
+  {
+    "token_type": "property",
+    "token_modifiers": ["declaration", "depth2"],
+    "style": ["range.declared.depth2"]
+  },
+  {
+    "token_type": "variable",
+    "token_modifiers": ["declaration", "depth2"],
+    "style": ["range.declared.depth2"]
+  },
+  {
+    "token_type": "parameter",
+    "token_modifiers": ["declaration", "depth2"],
+    "style": ["range.declared.depth2"]
+  },
+  {
+    "token_type": "boolean",
+    "style": ["boolean"]
+  },
+  {
+    "token_type": "operator",
+    "style": ["operator"]
+  },
+  {
+    "token_type": "punctuation",
+    "style": ["punctuation"]
+  },
+  {
     "token_type": "keyword",
     "style": ["keyword"]
   },
@@ -36,7 +183,7 @@
   {
     "token_type": "function",
     "token_modifiers": ["declaration"],
-    "style": ["declaration", "function.range.declaration"]
+    "style": ["function.range.declaration", "declaration"]
   },
   {
     "token_type": "function",
@@ -49,7 +196,7 @@
   {
     "token_type": "variable",
     "token_modifiers": ["declaration"],
-    "style": ["declaration", "variable.range.declaration"]
+    "style": ["variable.range.declaration", "declaration"]
   },
   {
     "token_type": "variable",
@@ -63,7 +210,7 @@
   {
     "token_type": "property",
     "token_modifiers": ["declaration"],
-    "style": ["declaration", "property.range.declaration"]
+    "style": ["property.range.declaration", "declaration"]
   },
   {
     "token_type": "property",
@@ -77,7 +224,7 @@
   {
     "token_type": "parameter",
     "token_modifiers": ["declaration"],
-    "style": ["declaration", "parameter.range.declaration"]
+    "style": ["parameter.range.declaration", "declaration"]
   },
   {
     "token_type": "parameter",
@@ -86,7 +233,7 @@
   {
     "token_type": "enumMember",
     "token_modifiers": ["declaration"],
-    "style": ["declaration", "enumMember.range.declaration"]
+    "style": ["enumMember.range.declaration", "declaration"]
   },
   {
     "token_type": "enumMember",
@@ -95,7 +242,7 @@
   {
     "token_type": "label",
     "token_modifiers": ["declaration"],
-    "style": ["declaration", "label.range.declaration"]
+    "style": ["label.range.declaration", "declaration"]
   },
   {
     "token_type": "label",

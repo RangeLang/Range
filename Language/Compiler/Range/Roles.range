@@ -1,8 +1,10 @@
 // What each name in a source is, for an editor to colour. `compiler --roles
 // file` writes one line per name, as `compiler --tokens` does:
 //
-//     line column length role [declaration]
+//     line column length role [declaration depth]
 //
+// where depth, after a declaration, counts the blocks around it: 0 at the
+// top level.
 // with the roles in the Language Server Protocol's words: type, function,
 // method, property, variable, parameter, enumMember, decorator for a macro
 // application such as `@flat`, macro for a macro's declaration and a splice
@@ -21,6 +23,10 @@
 Roles {
     let text: Source
     let tokens: Array<Token>
+    // How many blocks are open where the token being written stands: 0 at
+    // the top level. A declaration is written with it, so an editor can
+    // show how deep in the structure it is.
+    state depth: 0
 
     // Whether the token at index is the symbol or word `spelled`.
     is {
@@ -42,6 +48,19 @@ Roles {
         let at: Int
         at < 0 | at >= tokens.count -> return 0
         return tokens.read(at: at).line
+    }
+
+    // Whether the name at index is `case`, or a name it declares, in the
+    // older spelling `case north, east` that writings about Range still
+    // show: `case` first on its line, then names and commas, each name
+    // straight after `case` or a comma.
+    caseLine {
+        let at: Int
+        state first: at
+        first > 0 & lineOf(at: first - 1) = lineOf(at: at) { first: first - 1 }
+        !is(at: first, spelled: "case") -> return false
+        at = first -> return true
+        return is(at: at - 1, spelled: "case") | is(at: at - 1, spelled: ",")
     }
 
     // Whether the token at index is the first of its line.
@@ -69,9 +88,10 @@ Roles {
         !is(at: at, spelled: "<") -> return at
         state step: at
         state depth: 0
-        // A generic list closes on its own line, before a branch or a join.
+        // A generic list closes on its own line, before a branch. `&` and
+        // `|` join constraints inside one, as in `<T: @integer | @float>`.
         step < tokens.count & lineOf(at: step) = lineOf(at: at) {
-            is(at: step, spelled: "->") | is(at: step, spelled: "&") | is(at: step, spelled: "|") -> return at
+            is(at: step, spelled: "->") -> return at
             is(at: step, spelled: "<") -> depth: depth + 1
             is(at: step, spelled: ">") -> depth: depth - 1
             is(at: step, spelled: "{") | is(at: step, spelled: "}") -> return at
@@ -164,7 +184,7 @@ Roles {
         let token: tokens.read(at: at)
         let place: "\(token.line) \(token.column) \(token.length)"
         declaration -> {
-            print(message: "\(place) \(role) declaration")
+            print(message: "\(place) \(role) declaration \(depth)")
             return
         }
         print(message: "\(place) \(role)")
@@ -216,10 +236,15 @@ Roles {
             found < names.names.count -> { at > names.names.read(at: found).token -> found: found + 1 }
             state named: false
             found < names.names.count -> { names.names.read(at: found).token = at -> named: true }
+            depth: owners.count
             state inType: false
             owners.count > 0 -> inType: owners.read(at: owners.count - 1)
-            token.kind = 1 & named -> writeName(at: at, role: names.names.read(at: found).role, inType: inType)
-            token.kind = 1 & !named -> write(at: at, role: used(at: at), declaration: false)
+            state legacy: false
+            token.kind = 1 -> legacy: caseLine(at: at)
+            token.kind = 1 & legacy & is(at: at, spelled: "case") -> write(at: at, role: "keyword", declaration: false)
+            token.kind = 1 & legacy & !is(at: at, spelled: "case") -> write(at: at, role: "enumMember", declaration: true)
+            token.kind = 1 & !legacy & named -> writeName(at: at, role: names.names.read(at: found).role, inType: inType)
+            token.kind = 1 & !legacy & !named -> write(at: at, role: used(at: at), declaration: false)
             token.kind = 2 | token.kind = 3 -> write(at: at, role: "number", declaration: false)
             token.kind = 4 -> write(at: at, role: "string", declaration: false)
             token.kind = 5 & !((is(at: at, spelled: "@") | is(at: at, spelled: "#")) & isName(at: at + 1)) ->

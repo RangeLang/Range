@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Writes Editor/Highlighting/colors.json from Colors.range: builds this
 # checkout's compiler, compiles Colors.range with the language's sources, and
-# keeps what it prints. Zed's theme and the website read colors.json.
+# runs it for each theme's background: Zed's dark and light editors
+# ("zedDark", "zedLight"), white pages ("web") and the website's code
+# panels on #F2F5F9 ("webPanel"). Zed's theme and the website read colors.json.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
@@ -15,7 +17,29 @@ trap 'rm -rf "$work"' EXIT
 "$work/compiler" --quiet -o "$work/colors" \
     "$LANGUAGE/Functions" "$LANGUAGE/Grammar" "$LANGUAGE/Macros" "$LANGUAGE/Types" \
     "$HIGHLIGHTING/Colors.range"
-"$work/colors" > "$work/colors.json"
-python3 -m json.tool "$work/colors.json" > /dev/null
+# Each theme's palette, computed from its background: Zed supplies its
+# editor's backgrounds (zed-one-base.json, which Zed's theme is built on),
+# the website's pages are white, and its code panels #F2F5F9.
+backgrounds="$(python3 - "$HIGHLIGHTING/zed-one-base.json" <<'PY'
+import json, sys
+for theme in json.load(open(sys.argv[1]))["themes"]:
+    print(theme["appearance"], theme["style"]["editor.background"][:7].upper())
+PY
+)"
+zed_dark="$(awk '$1 == "dark" { print $2 }' <<< "$backgrounds")"
+zed_light="$(awk '$1 == "light" { print $2 }' <<< "$backgrounds")"
+"$work/colors" "$zed_dark" > "$work/zedDark.json"
+"$work/colors" "$zed_light" > "$work/zedLight.json"
+"$work/colors" "#FFFFFF" > "$work/web.json"
+# The website's code panels sit on a light gray.
+"$work/colors" "#F2F5F9" > "$work/webPanel.json"
+python3 - "$work" <<'PY'
+import json, sys
+work = sys.argv[1]
+themes = {name: json.load(open(f"{work}/{name}.json")) for name in ("zedDark", "zedLight", "web", "webPanel")}
+with open(f"{work}/colors.json", "w") as out:
+    json.dump(themes, out, indent=2)
+    out.write("\n")
+PY
 mv -f "$work/colors.json" "$HIGHLIGHTING/colors.json"
 echo "wrote $HIGHLIGHTING/colors.json"
