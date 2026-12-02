@@ -3064,7 +3064,7 @@ static RangeNode *typeCall(Typer *typer, SourceScope *scope, RangeNode *call, Ra
         RangeNode *type = caseContext(typer,contextualEnum(typer,callee,expected),callee->name);
         RangeNode *entry = type ? namedCase(typer,type,callee->name,callee) : NULL;
         if (!entry) return NULL;
-        if (!entry->itemCount) { typeError(typer,call,"case '%s' has no payload; write .%s",entry->name,entry->name); return NULL; }
+        if (!entry->itemCount) { typeError(typer,call,"case '%s' has no payload; write %s%s",entry->name,literalWord(callee) ? "" : ".",entry->name); return NULL; }
         finding(typer,callee)->resolvedDeclaration = entry;
         typePayload(typer,scope,call,type,entry,call->items,call->itemCount,context);
         return type;
