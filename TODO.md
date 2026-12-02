@@ -989,6 +989,36 @@ Gaps:
 - Text from C ends at its first zero byte, so the lexer reads the bytes from
   one on through `compilerByte`.
 
+### The compiler's Mach-O writer in Range
+Built 2026-12-01: Language/Compiler/Range/MachO.range lays out and writes
+the executable (header, load commands, `__text`, GOT, chained fixups, the
+ad-hoc code signature) and the relocatable object (segment, relocations,
+symbol and string tables); Sha256.range hashes the signature's pages. C
+still generates the machine code (codegen.c); when it is done, C calls
+Range's `writeExecutable(entry:)` or `writeObject()`, and Range reads the
+machine back one piece per call (`machineByte`, `machineSymbol`, … in
+native.c), since arrays do not cross. Range writes the file itself, one
+`fputc` per byte. Testing/Tools/check-compiler-macho compiles every native
+test, the window example and the compiler's Range half with the seed (the C
+writer) and with the compiler (the Range writer): the files are byte for
+byte the same.
+Gaps:
+- The C writer stays in the seed (`RANGE_SEED`), as the C scanner does.
+- No bitwise operations: Word in Sha256.range combines 32-bit words a bit
+  at a time with `/` and `%`, so signing takes about 0.2 s for a 33 KB
+  program, where C took nothing measurable. Waits on bitwise and wrapping
+  integer functions (low-level as library); the packing of instruction and
+  relocation fields uses `*` and `+`, which is exact because the fields do
+  not overlap.
+- No hexadecimal literals: Mach-O constants are written in decimal with
+  their hexadecimal in a comment.
+- No array literals: the 64 SHA-256 round constants are 64 `append` calls.
+- More than 8 parameters is not implemented, so a segment's file range is
+  an `Extent`.
+- Range cannot read `errno`, so it reports which step failed (1 or 2) and
+  C writes the message from `errno`; it checks that the old file exists with
+  `access` before removing it.
+
 ### A condition followed by braces
 George, 2026-12-01: a name followed by braces declares that thing; a
 condition followed by braces declares how that condition behaves: the block

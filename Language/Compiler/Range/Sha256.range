@@ -1,0 +1,247 @@
+// SHA-256 (FIPS 180-4), for the page hashes of a code signature.
+//
+// A word is a 32-bit value held in an Int, from 0 up to 2^32. Range has no
+// bitwise operations yet, so Word combines words a bit at a time, with
+// division and remainder, and adds them modulo 2^32.
+Word {
+    // 2^32: one past the largest word.
+    limit { return 4294967296 }
+
+    add { let a: Int;  let b: Int;  return (a + b) % limit() }
+
+    power {
+        let of: Int
+        state result: 1
+        for step in 0..<of { result: result * 2 }
+        return result
+    }
+
+    // The word turned right by `by` bits: the bits that leave on the right
+    // come back on the left.
+    rotate {
+        let word: Int
+        let by: Int
+        let low: power(of: by)
+        return word / low + word % low * power(of: 32 - by)
+    }
+
+    // Each bit set where an odd number of a, b and c have it set.
+    differ {
+        let a: Int
+        let b: Int
+        let c: Int
+        state x: a
+        state y: b
+        state z: c
+        state place: 1
+        state result: 0
+        place < limit() {
+            (x % 2 + y % 2 + z % 2) % 2 = 1 -> result: result + place
+            x: x / 2
+            y: y / 2
+            z: z / 2
+            place: place * 2
+        }
+        return result
+    }
+
+    // Each bit is picked by the bit of by: on's where it is set, off's
+    // where it is not.
+    choose {
+        let by: Int
+        let on: Int
+        let off: Int
+        state x: by
+        state y: on
+        state z: off
+        state place: 1
+        state result: 0
+        place < limit() {
+            x % 2 = 1 & y % 2 = 1 | x % 2 = 0 & z % 2 = 1 -> result: result + place
+            x: x / 2
+            y: y / 2
+            z: z / 2
+            place: place * 2
+        }
+        return result
+    }
+
+    // Each bit set where at least two of a, b and c have it set.
+    majority {
+        let a: Int
+        let b: Int
+        let c: Int
+        state x: a
+        state y: b
+        state z: c
+        state place: 1
+        state result: 0
+        place < limit() {
+            x % 2 + y % 2 + z % 2 >= 2 -> result: result + place
+            x: x / 2
+            y: y / 2
+            z: z / 2
+            place: place * 2
+        }
+        return result
+    }
+}
+
+// The 64 round constants: the first 32 bits of the fractional parts of the
+// cube roots of the first 64 primes, in decimal (Range has no hexadecimal
+// literals yet; 1116352408 is 0x428a2f98).
+shaRounds {
+    state k: Array<Int>()
+    k.append(value: 1116352408)
+    k.append(value: 1899447441)
+    k.append(value: 3049323471)
+    k.append(value: 3921009573)
+    k.append(value: 961987163)
+    k.append(value: 1508970993)
+    k.append(value: 2453635748)
+    k.append(value: 2870763221)
+    k.append(value: 3624381080)
+    k.append(value: 310598401)
+    k.append(value: 607225278)
+    k.append(value: 1426881987)
+    k.append(value: 1925078388)
+    k.append(value: 2162078206)
+    k.append(value: 2614888103)
+    k.append(value: 3248222580)
+    k.append(value: 3835390401)
+    k.append(value: 4022224774)
+    k.append(value: 264347078)
+    k.append(value: 604807628)
+    k.append(value: 770255983)
+    k.append(value: 1249150122)
+    k.append(value: 1555081692)
+    k.append(value: 1996064986)
+    k.append(value: 2554220882)
+    k.append(value: 2821834349)
+    k.append(value: 2952996808)
+    k.append(value: 3210313671)
+    k.append(value: 3336571891)
+    k.append(value: 3584528711)
+    k.append(value: 113926993)
+    k.append(value: 338241895)
+    k.append(value: 666307205)
+    k.append(value: 773529912)
+    k.append(value: 1294757372)
+    k.append(value: 1396182291)
+    k.append(value: 1695183700)
+    k.append(value: 1986661051)
+    k.append(value: 2177026350)
+    k.append(value: 2456956037)
+    k.append(value: 2730485921)
+    k.append(value: 2820302411)
+    k.append(value: 3259730800)
+    k.append(value: 3345764771)
+    k.append(value: 3516065817)
+    k.append(value: 3600352804)
+    k.append(value: 4094571909)
+    k.append(value: 275423344)
+    k.append(value: 430227734)
+    k.append(value: 506948616)
+    k.append(value: 659060556)
+    k.append(value: 883997877)
+    k.append(value: 958139571)
+    k.append(value: 1322822218)
+    k.append(value: 1537002063)
+    k.append(value: 1747873779)
+    k.append(value: 1955562222)
+    k.append(value: 2024104815)
+    k.append(value: 2227730452)
+    k.append(value: 2361852424)
+    k.append(value: 2428436474)
+    k.append(value: 2756734187)
+    k.append(value: 3204031479)
+    k.append(value: 3329325298)
+    return k
+}
+
+// The digest of `size` bytes of `bytes` from `start`, as 32 bytes.
+sha256 {
+    let bytes: Array<Byte>
+    let start: Int
+    let size: Int
+    let k: shaRounds()
+    // The first 32 bits of the fractional parts of the square roots of the
+    // first 8 primes.
+    state h: Array<Int>()
+    h.append(value: 1779033703)
+    h.append(value: 3144134277)
+    h.append(value: 1013904242)
+    h.append(value: 2773480762)
+    h.append(value: 1359893119)
+    h.append(value: 2600822924)
+    h.append(value: 528734635)
+    h.append(value: 1541459225)
+    // The message, a 1 bit, zeros, then its length in bits in the last 8
+    // bytes, filling whole 64-byte blocks.
+    let total: (size + 9 + 63) / 64 * 64
+    state w: Array<Int>()
+    for slot in 0..<64 { w.append(value: 0) }
+    state block: 0
+    block < total {
+        for i in 0..<16 {
+            state word: 0
+            for j in 0..<4 {
+                let at: block + 4 * i + j
+                let byte: {
+                    at < size -> Int(bytes.read(at: start + at))
+                    at = size -> 128
+                    at >= total - 8 -> size * 8 / Word.power(of: 8 * (total - 1 - at)) % 256
+                    0
+                }
+                word: word * 256 + byte
+            }
+            w.write(at: i, value: word)
+        }
+        for i in 16..<64 {
+            let before: w.read(at: i - 15)
+            let s0: Word.differ(a: Word.rotate(word: before, by: 7), b: Word.rotate(word: before, by: 18), c: before / 8)
+            let late: w.read(at: i - 2)
+            let s1: Word.differ(a: Word.rotate(word: late, by: 17), b: Word.rotate(word: late, by: 19), c: late / 1024)
+            w.write(at: i, value: (w.read(at: i - 16) + s0 + w.read(at: i - 7) + s1) % Word.limit())
+        }
+        state a: h.read(at: 0)
+        state b: h.read(at: 1)
+        state c: h.read(at: 2)
+        state d: h.read(at: 3)
+        state e: h.read(at: 4)
+        state f: h.read(at: 5)
+        state g: h.read(at: 6)
+        state hh: h.read(at: 7)
+        for i in 0..<64 {
+            let sum1: Word.differ(a: Word.rotate(word: e, by: 6), b: Word.rotate(word: e, by: 11), c: Word.rotate(word: e, by: 25))
+            let t1: (hh + sum1 + Word.choose(by: e, on: f, off: g) + k.read(at: i) + w.read(at: i)) % Word.limit()
+            let sum0: Word.differ(a: Word.rotate(word: a, by: 2), b: Word.rotate(word: a, by: 13), c: Word.rotate(word: a, by: 22))
+            let t2: (sum0 + Word.majority(a: a, b: b, c: c)) % Word.limit()
+            hh: g
+            g: f
+            f: e
+            e: Word.add(a: d, b: t1)
+            d: c
+            c: b
+            b: a
+            a: Word.add(a: t1, b: t2)
+        }
+        h.write(at: 0, value: Word.add(a: h.read(at: 0), b: a))
+        h.write(at: 1, value: Word.add(a: h.read(at: 1), b: b))
+        h.write(at: 2, value: Word.add(a: h.read(at: 2), b: c))
+        h.write(at: 3, value: Word.add(a: h.read(at: 3), b: d))
+        h.write(at: 4, value: Word.add(a: h.read(at: 4), b: e))
+        h.write(at: 5, value: Word.add(a: h.read(at: 5), b: f))
+        h.write(at: 6, value: Word.add(a: h.read(at: 6), b: g))
+        h.write(at: 7, value: Word.add(a: h.read(at: 7), b: hh))
+        block: block + 64
+    }
+    state digest: Array<Byte>()
+    for word in h {
+        digest.append(value: Byte(word / 16777216))
+        digest.append(value: Byte(word / 65536 % 256))
+        digest.append(value: Byte(word / 256 % 256))
+        digest.append(value: Byte(word % 256))
+    }
+    return digest
+}
