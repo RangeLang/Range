@@ -18,3 +18,8 @@ C implements mechanisms and explicit primitives, without hardcoded concrete type
   gaps. Add to it and remove finished items there, not in other files.
 - Deferred material and saved benchmarks are historical references, not evidence
   of current compiler support or performance.
+- Commits and pull requests never credit an AI: no AI author, no `Co-Authored-By`,
+  no session links or signatures. On 2026-12-01 Claude credited itself on three
+  commits against George's rule, and on 2026-12-02 pushed them to `development`
+  without checking first. The credits were removed on 2026-12-03 by rewriting the
+  history. Check authors and messages before every push, as a step of its own.
