@@ -168,6 +168,20 @@ RangeGraphValue rangeGraphStoredField(RangeArena *arena, RangeNode *node, const 
     if (!strcmp(name,"type") && node->kind == RangeNodeParameter)
         return node->b && node->b->resolvedDeclaration
             ? (RangeGraphValue){.kind=RangeGraphNode,.node=node->b->resolvedDeclaration} : none;
+    // A member's type is the name its written type gives, generic arguments
+    // and `?` aside: "Spacing" for `let spacing: Spacing(gap: 12)`, "@view"
+    // for `let body: @view`; absent when none is written, as in `let x: 1`.
+    if (!strcmp(name,"type") && rangeNodeDeclaresValue(node->kind)) {
+        if (!node->typeName) return none;
+        const char *text = node->typeName;
+        if (node->flags & RangeFlagMacroType) {
+            size_t length = strlen(node->typeName);
+            char *written = rangeArenaAllocate(arena,length + 2);
+            written[0] = '@'; memcpy(written + 1,node->typeName,length + 1);
+            text = written;
+        }
+        return (RangeGraphValue){.kind=RangeGraphText,.text=text};
+    }
     if (!strcmp(name,"environment") && rangeNodeDeclaresValue(node->kind)) return node->environment
         ? (RangeGraphValue){.kind=RangeGraphText,.text=node->environment} : none;
     if (!strcmp(name,"provided") && rangeNodeDeclaresValue(node->kind)) return node->provided
@@ -242,9 +256,13 @@ void rangeGraphInitTypes(RangeArena *arena)
         {"Macro","parameters",RangeFlagMany|RangeFlagOptional},
         {"Macro","body",RangeFlagOptional},
         {"Let","name",0}, {"Let","value",RangeFlagOptional}, {"Let","environment",RangeFlagOptional}, {"Let","provided",RangeFlagOptional},
+        {"Let","type",RangeFlagOptional},
         {"State","name",0}, {"State","value",RangeFlagOptional}, {"State","environment",RangeFlagOptional}, {"State","provided",RangeFlagOptional},
+        {"State","type",RangeFlagOptional},
         {"Derived","name",0}, {"Derived","value",RangeFlagOptional}, {"Derived","environment",RangeFlagOptional}, {"Derived","provided",RangeFlagOptional},
+        {"Derived","type",RangeFlagOptional},
         {"Binding","name",0}, {"Binding","value",RangeFlagOptional}, {"Binding","environment",RangeFlagOptional}, {"Binding","provided",RangeFlagOptional},
+        {"Binding","type",RangeFlagOptional},
         {"TypeParameter","name",0},
         {"Parameter","name",0},
         {"Parameter","type",RangeFlagOptional},

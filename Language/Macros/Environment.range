@@ -1,0 +1,9 @@
+// C primitive: `@environment Spacing { let gap: Int(8) }` marks a construct
+// the environment carries. It always exists, made with its defaults, so
+// every member needs one. A member whose declared type applies @environment
+// provides it to what lies below; `@environment spacing: Spacing` reads the
+// nearest provider's, holding Spacing() until given. As a type,
+// @environment holds any of them: `Array<@environment>`, narrowed back with
+// `value = Spacing`.
+@builtin
+macro environment(): Construct

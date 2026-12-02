@@ -2256,11 +2256,19 @@ static int parseMember(RangeParser *parser, RangeNode *node, const char *receive
         return 1;
     }
     parserExpect(parser, ":");
+    // `let views: @environment` holds any @environment value; a name written
+    // after it, as in `let spacing: @environment Spacing` or
+    // `let lens: @environment.lens`, is not a type.
     if (parserAt(parser, "@") && parserPeek(parser)->kind == RangeTokenName
         && rangeTokenIs(parserPeek(parser), "environment")) {
-        parserFail(parser, &parser->current, "a member reading the environment is written @environment %s: Type, "
-                   "where Type is marked @environment", member->name);
-        return 0;
+        RangeParser probe = *parser;
+        parserAdvance(&probe);
+        parserAdvance(&probe);
+        if ((probe.current.kind == RangeTokenName || parserAt(&probe, ".")) && probe.current.line == parser->current.line) {
+            parserFail(parser, &parser->current, "a member reading the environment is written @environment %s: Type, "
+                       "where Type is marked @environment", member->name);
+            return 0;
+        }
     }
     member->rhsStart = parser->current.offset;
     RangeToken rhsToken = parser->current;
@@ -2315,11 +2323,9 @@ static RangeNode *parseConstruct(RangeParser *parser, RangeNode *attributes)
     node->name = parserExpectName(parser);
     if (parserAt(parser, "<")) node->generics = parseGenericMembers(parser);
     // `@environment Spacing { }` marks Spacing a thing the environment
-    // carries; the marker is the compiler's, not a macro's.
-    if (environmentAttribute(attributes)) {
-        attributes->itemCount -= 1;
-        node->flags |= RangeFlagEnvironment;
-    }
+    // carries. The attribute stays: Spacing applies the builtin macro
+    // environment, so @environment is a macro type holding any of them.
+    if (environmentAttribute(attributes)) node->flags |= RangeFlagEnvironment;
     node->c = attributes;
     if (parserAt(parser, "{")) parseConstructBody(parser, node, node->name);
     return node;

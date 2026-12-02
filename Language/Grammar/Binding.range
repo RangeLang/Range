@@ -10,4 +10,8 @@ Binding {
     let environment: String?
     // A member whose declared type is marked @environment: the name it provides.
     let provided: String?
+    // The name of its written type, generic arguments and `?` aside:
+    // "Spacing" for `let spacing: Spacing(gap: 12)`, "@view" for
+    // `let body: @view`; absent when no type is written, as in `let x: 1`.
+    let type: String?
 }

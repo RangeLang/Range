@@ -1446,6 +1446,13 @@ AppKit for the window and events, the quad renderer and its @gpu shader.
 - @environment runtime: layout swaps each reader for the nearest provider's
   version (graph nearest-resolution); readers currently keep their default
   unless passed.
+- @environment is a @builtin macro (Language/Macros/Environment.range), so
+  `Array<@environment>` and `each = Spacing` work; C still marks the
+  construct by the attribute's name as it parses, checks defaults, and
+  finds providers. Moving the default check into the macro body is open.
+- `each = T` for a type parameter: checked once, it narrows to T's face
+  without checking that T's constraint admits the tested macro type; each
+  use reports a T that does not apply it.
 - Glow and distance-contour styling: an exact distance field of a composed
   shape (GPU jump flooding) colored by ranges of distance; tried 2026-12-01
   for the icon, parked (patch kept outside the repository).

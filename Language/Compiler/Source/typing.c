@@ -2736,6 +2736,14 @@ static int narrowingCall(Typer *typer, RangeNode *expr)
     return callee && callee->kind == RangeNodeParameter && narrowsGeneric(callee,NULL);
 }
 
+/* Whether an expression is `value = T` tested for a type parameter's face,
+ * which narrows beyond it as a case test does. */
+static int faceTest(Typer *typer, RangeNode *expr)
+{
+    return expr->kind == RangeNodeBinary && same(expr->name,"=") && expr->b
+        && faceDeclaration(found(typer->key,expr->b)->resolvedDeclaration);
+}
+
 /* `where(element)`: a call of the closure a parameter holds, with one
  * unlabeled argument per parameter of its type. */
 static RangeNode *typeClosureCall(Typer *typer, SourceScope *scope, RangeNode *call, RangeNode *value, RangeNode *context)
@@ -3297,7 +3305,8 @@ static RangeNode *typeOf(Typer *typer, SourceScope *scope, RangeNode *expr, Rang
         finding(typer,expr)->type = type;
     } else type = typeExpression(typer,scope,expr,expected,context);
     RangeNode *lowered = found(typer->key,expr)->lowered;
-    if (!logic && !(lowered && lowered->kind == RangeNodeCaseTest) && !narrowingCall(typer,expr)) typer->narrowedCount = mark;
+    if (!logic && !(lowered && lowered->kind == RangeNodeCaseTest) && !narrowingCall(typer,expr) && !faceTest(typer,expr))
+        typer->narrowedCount = mark;
     type = narrowedRead(typer,expr,type);
     return type;
 }
@@ -3438,6 +3447,13 @@ static RangeNode *typeTypeTest(Typer *typer, SourceScope *scope, RangeNode *expr
 {
     RangeNode *values = type->resolvedDeclaration, *entry = enumCase(values,named->name);
     finding(typer,expr->b)->resolvedDeclaration = named;
+    // `each = T`, checked once: T is its face, which no case holds; `=`
+    // narrows a stable value to it. Each use tests for the type it binds.
+    if (faceDeclaration(named)) {
+        RangeNode **slot = genericSlot(typer->key,named->owner);
+        if (same(expr->name,"=") && slot && *slot && narrowablePath(typer->key,expr->a)) pushNarrowed(typer,expr->a,NULL,*slot);
+        return typer->booleanType;
+    }
     if (!entry || memberTypeIn(typer,type,entry->items[0])->resolvedDeclaration != named) {
         typeError(typer,expr->b,"%s does not apply @%s, so a %s value never holds one",named->name,values->owner->name,values->name);
         return NULL;
@@ -3448,11 +3464,15 @@ static RangeNode *typeTypeTest(Typer *typer, SourceScope *scope, RangeNode *expr
 }
 
 /* A bare name that names a construct or an enum: the type `fruit = Apple`
- * tests for. */
+ * tests for. A generic function's type parameter names the one its
+ * specialization binds: `each = T` in nearest<T> tests for a Spacing where
+ * T is Spacing. */
 static RangeNode *namedType(Typer *typer, SourceScope *scope, RangeNode *expr)
 {
     if (!expr || expr->kind != RangeNodeName || expr->generics || (expr->flags & ~RangeFlagEarlier)) return NULL;
     RangeNode *declaration = nameLookup(typer->report,scope,expr);
+    RangeNode **slot = declaration && declaration->kind == RangeNodeTypeParameter ? genericSlot(typer->key,declaration) : NULL;
+    if (slot && *slot && (*slot)->kind == RangeNodeSpecialization) declaration = (*slot)->resolvedDeclaration;
     return declaration && (declaration->kind == RangeNodeConstruct || declaration->kind == RangeNodeEnum) ? declaration : NULL;
 }
 

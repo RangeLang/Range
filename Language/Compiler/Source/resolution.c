@@ -1261,6 +1261,9 @@ void diagnoseSourceNode(SourceReport *report, SourceScope *scope, RangeNode *nod
             sourceDiagnostic(report,node,1,"C-implementation","C copies a construct that a macro applying @specializes shapes, once for "
                              "each set of integers written for its value generics, before anything resolves; each copy runs its macros "
                              "as its own declaration");
+        else if (macroBuiltin(node,"environment"))
+            sourceDiagnostic(report,node,1,"C-implementation","C marks a construct applying @environment as it parses it, checks that "
+                             "every member has a default, and marks each member of its type a provider");
         else if (macroBuiltin(node,"interval"))
             sourceDiagnostic(report,node,1,"C-implementation","'a..<b' resolves to the construct applying @interval, constructed with lower: a, upper: b, in C");
         else if (node->kind == RangeNodeMacro && node->c && !macroBuiltin(node,"literal"))
