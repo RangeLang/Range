@@ -206,73 +206,35 @@
       return uSphere + (uv - uSphere) * (1.0 + lens * lens * 0.3);
     }
 
-    // The nearer of two edges, flowing into one where they come close.
-    float meltedMin(float first, float second, float reach) {
-      float share = clamp(0.5 + 0.5 * (second - first) / reach, 0.0, 1.0);
-      return mix(second, first, share) - reach * share * (1.0 - share);
-    }
-
-    // How far a point is from the edge of the number and the sphere, melted
-    // into one shape. Lengths are in heights of the number.
-    float meltedEdge(vec2 uv, vec2 unit, float ballRadius) {
-      vec2 toBall = (uv - uSphere) * unit;
-      float edge = texture(uDistance, sphereSource(uv)).r;
-      float ball = length(toBall) - ballRadius;
-      // Nothing melts at the rim of the canvas, where it would be cut off.
-      float room =
-        smoothstep(0.0, 0.05, uv.x) * smoothstep(0.0, 0.05, 1.0 - uv.x) *
-        smoothstep(0.0, 0.08, uv.y) * smoothstep(0.0, 0.08, 1.0 - uv.y);
-      return mix(edge, meltedMin(edge, ball, 0.22), room);
-    }
-
-    // The number as a solid made of the sphere's own material: rounded black
-    // sides and the sphere's ring of light following the edge. The white face
-    // is laid over it afterwards (its share is given back in face), so that
-    // everything around the face can be blurred.
+    // The number's rim of light: white-hot right at the letters, then vivid
+    // amber above and blue below, thinning out progressively. The white face
+    // is laid over it afterwards (its share is given back in face), so the
+    // rim can be softened without softening the number. Lengths are in
+    // heights of the number.
     vec4 sphereMaterial(vec2 uv, out float face) {
       vec2 pixels = vec2(textureSize(uGlyph, 0));
       vec2 unit = pixels / (uInkY.y * pixels.y);
-      // The sphere's ring, as the background draws it, lies on the melted ring.
-      float ballRadius = uContentRect.w / uInkY.y * 1.68 * 0.069 - 0.03;
-      float edge = meltedEdge(uv, unit, ballRadius);
+      float edge = texture(uDistance, uv).r;
       vec2 reach = 0.008 / unit;
       vec2 slope = vec2(
-        meltedEdge(uv + vec2(reach.x, 0.0), unit, ballRadius) -
-          meltedEdge(uv - vec2(reach.x, 0.0), unit, ballRadius),
-        meltedEdge(uv + vec2(0.0, reach.y), unit, ballRadius) -
-          meltedEdge(uv - vec2(0.0, reach.y), unit, ballRadius)
+        texture(uDistance, uv + vec2(reach.x, 0.0)).r -
+          texture(uDistance, uv - vec2(reach.x, 0.0)).r,
+        texture(uDistance, uv + vec2(0.0, reach.y)).r -
+          texture(uDistance, uv - vec2(0.0, reach.y)).r
       );
       vec2 normal = slope / max(length(slope), 0.0001);
-
-      float angle = atan(normal.y, normal.x);
-      vec3 coolLight = vec3(0.26, 0.56, 1.0);
-      vec3 amberLight = vec3(1.0, 0.44, 0.1);
-      vec3 ringColor = mix(
-        coolLight,
-        amberLight,
-        0.5 + 0.5 * sin(angle - 0.35)
+      vec3 rim = mix(
+        vec3(0.02, 0.36, 1.0),
+        vec3(1.0, 0.34, 0.0),
+        smoothstep(-0.7, 0.7, normal.y + normal.x * 0.25)
       );
-      float arc = 0.4 + 0.6 * pow(0.5 + 0.5 * sin(angle * 2.0 - 0.7), 2.0);
 
-      // The sphere lights what it passes, by the square of the distance.
-      vec2 toBall = (uv - uSphere) * unit;
-      float near = 0.12 / (0.12 + dot(toBall, toBall));
-      float light = arc * (0.55 + near * 1.5) + near * 0.4;
-
-      // The white face keeps the number's own shape; its sides melt.
-      float inside = texture(uDistance, sphereSource(uv)).r;
-      float body = 1.0 - smoothstep(-0.004, 0.004, edge);
-      float side = clamp(-inside / 0.022, 0.0, 1.0);
-      face = smoothstep(0.86, 1.0, side) * step(inside, 0.0) * body;
-      float glint = exp(-pow((side - 0.45) / 0.22, 2.0));
-      vec3 solid = ringColor * light * (0.05 + glint * 0.7);
-
-      float ring = exp(-pow((edge - 0.007) / 0.006, 2.0));
-      float halo = 0.0002 / (edge * edge + 0.0012);
-      vec3 glow = ringColor * light * (ring * 0.95 + halo * 0.42);
-      float shade = 1.0 - smoothstep(0.004, 0.02, edge);
-      float glowAlpha = max(shade * 0.92, max(glow.r, max(glow.g, glow.b)));
-      return mix(vec4(glow, glowAlpha), vec4(solid, 1.0), body);
+      face = 1.0 - smoothstep(-0.003, 0.003, edge);
+      float out_ = max(edge, 0.0);
+      float light = 3.2 * exp(-out_ / 0.0045) + 0.5 * exp(-out_ / 0.022);
+      // Exposed like film: the brightest part burns towards white.
+      vec3 glow = 1.0 - exp(-rim * light * 1.6 - light * light * 0.05);
+      return vec4(glow, max(glow.r, max(glow.g, glow.b)));
     }
 
     float radiatingGlyphMask(vec2 uv, float radius, float pulse) {
@@ -397,8 +359,7 @@
         outputColor = uPass == 0
           ? burnt
           : mix(
-              // Blurred this far the light thins out, so it is turned up.
-              min(texture(uOutwardBlur, vUv) * vec4(vec3(1.7), 1.1), 1.0),
+              texture(uOutwardBlur, vUv),
               vec4(uCharcoalColor, 1.0),
               face
             );
@@ -925,7 +886,7 @@
     // exposing the sparse sampling lattice of one oversized kernel.
     gl.useProgram(blurProgram);
     const blurScales = visualEffect === "sphere"
-      ? [1, 1.6, 2.2].map((scale) => scale * auraScale)
+      ? [0.7, 1].map((scale) => scale * auraScale)
       : hdr
       ? [1.1, 1.5, 2.0, 2.6, 3.2]
       : [0.9, 1.1, 1.3, 1.5];
