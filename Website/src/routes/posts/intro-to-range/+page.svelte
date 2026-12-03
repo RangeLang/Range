@@ -122,7 +122,7 @@
       <MacroWordCloud graphOnly />
     </Point>
 
-    <Point kind="text" funnel>
+    <Point kind="text">
       <p>
         The world is made of things and the relationships between them. It
         is a vast space, where context keeps shifting, gradually, in the

@@ -103,15 +103,15 @@ export function createTextTube() {
       return { texture, width, height, rows: Math.max(2, Math.ceil(height / ROW)) };
     },
 
-    /** Bends the picture onto `target`, whose top lies `above` px over the text's. */
-    draw({ texture, width, height, rows }: Picture, place: Place, target: HTMLCanvasElement, above: number, scale: number) {
+    /** Bends the picture onto `target`, which lies over the text. */
+    draw({ texture, width, height, rows }: Picture, place: Place, target: HTMLCanvasElement, scale: number) {
       const vertices = new Float32Array((COLUMNS + 1) * (rows + 1) * 5);
       const out = { x: 0, y: 0, light: 1 };
       let at = 0;
       for (let row = 0; row <= rows; row += 1) {
         for (let column = 0; column <= COLUMNS; column += 1) {
           place((column / COLUMNS - 0.5) * width, row, out);
-          vertices.set([out.x + width / 2, out.y + above, column / COLUMNS, row / rows, out.light], at);
+          vertices.set([out.x + width / 2, out.y, column / COLUMNS, row / rows, out.light], at);
           at += 5;
         }
       }
@@ -126,7 +126,7 @@ export function createTextTube() {
         }
       }
       const wide = Math.ceil(width * scale);
-      const tall = Math.ceil((height + above) * scale);
+      const tall = Math.ceil(height * scale);
       if (canvas.width < wide || canvas.height < tall) {
         canvas.width = Math.max(canvas.width, wide);
         canvas.height = Math.max(canvas.height, tall);
