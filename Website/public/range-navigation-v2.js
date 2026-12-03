@@ -72,7 +72,7 @@ document.addEventListener("click", (event) => {
   loadRoute(destination.href, "push");
 });
 
-addEventListener("popstate", () => loadRoute(location.href, "none"));
+// Back and forward are SvelteKit's: swapping the HTML here too left a page with nothing running.
 
 const likelyNextRoute = location.pathname === "/" ? "/benchmarks" : "/";
 const warmLikelyRoute = () => fetchRoute(likelyNextRoute).catch(() => {});

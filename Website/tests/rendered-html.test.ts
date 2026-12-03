@@ -317,94 +317,17 @@ describe("SvelteKit routes", () => {
     expect(response.headers.get("location")).toBe("/");
   });
 
-  test("opens the sound sheet from mouse hover into a concrete shader sphere", async () => {
-    const [onboarding, shader] = await Promise.all([
-      readFile(
-        new URL(
-          "../src/lib/components/SoundOnboarding.svelte",
-          import.meta.url,
-        ),
-        "utf8",
-      ),
-      readFile(
-        new URL(
-          "../src/lib/components/OnboardingSphereShader.svelte",
-          import.meta.url,
-        ),
-        "utf8",
-      ),
-    ]);
-
-    expect(onboarding).toContain("onpointerenter={unlockFromHover}");
-    expect(onboarding).toContain('if (event.pointerType !== "mouse") return;');
-    expect(onboarding).toContain("onpointerdown={unlockFromPointer}");
-    expect(onboarding).toContain("class:exploring={phase === \"exploring\"");
-    expect(onboarding).toContain("concreteness={concreteness}");
-    expect(onboarding).not.toContain('class="torus"');
-    expect(onboarding).not.toContain('class="connector"');
-    expect(onboarding).not.toContain('class="handle"');
-    expect(shader).toContain('data-shader="onboarding-sphere"');
-    expect(shader).toContain("float glitter(vec2 point");
-    expect(shader).toContain("uniform vec2 u_pointer");
-    expect(shader).toContain("uniform float u_concreteness");
-    expect(shader).toContain("float reveal = 1.0 - smoothstep");
-    expect(shader).toContain("vec2 glassDisplacement = glassField");
-    expect(shader).toContain("vec2 underPoint = spherePoint + glassDisplacement");
-    expect(shader).toContain("float glassFresnel = pow");
-    expect(shader).toContain("float glassSpecular = pow");
-    expect(shader).toContain("mix(abstractSurface, concreteSurface, concreteness)");
-  });
-
-  test("reopens completed onboarding immediately on double click", async () => {
-    const onboarding = await readFile(
-      new URL(
-        "../src/lib/components/SoundOnboarding.svelte",
-        import.meta.url,
-      ),
+  test("opens the homepage with one click on the sphere, which then stays by the title", async () => {
+    const sphere = await readFile(
+      new URL("../src/lib/components/HomeSphere.svelte", import.meta.url),
       "utf8",
     );
 
-    expect(onboarding).toContain(
-      'window.addEventListener("dblclick", handleOnboardingDoubleClick)',
-    );
-    expect(onboarding).toContain(
-      'window.removeEventListener("dblclick", handleOnboardingDoubleClick)',
-    );
-    expect(onboarding).toContain(
-      'if (onboardingMachine.getSnapshot().phase !== "complete") return;',
-    );
-    expect(onboarding).toContain('onboardingMachine.send({ type: "RESET" })');
-    expect(onboarding).toContain("reentryVeilOpacity = smootherstep(progress * 2)");
-    expect(onboarding).toContain(
-      "reentryVeilOpacity = 1 - smootherstep((progress - 0.5) * 2)",
-    );
-    expect(onboarding).toContain(
-      "setSphereSize(0.5 + 55.5 * smootherstep(progress))",
-    );
-    expect(onboarding).toContain('class="reentryVeil"');
-  });
-
-  test("double click switches small onboarding directly to the site-opening transition", async () => {
-    const onboarding = await readFile(
-      new URL(
-        "../src/lib/components/SoundOnboarding.svelte",
-        import.meta.url,
-      ),
-      "utf8",
-    );
-
-    expect(onboarding).toContain("function handleOnboardingDoubleClick()");
-    expect(onboarding).toContain(
-      'if (startingPhase === "prompting") beginActivation("mouse")',
-    );
-    expect(onboarding).toContain(
-      'if (onboardingMachine.getSnapshot().phase === "entering") finishEntry()',
-    );
-    expect(onboarding).toContain("completeExperience()");
-    expect(onboarding).toContain(
-      'disabled={reopening || phase === "leaving" || liveCollapsing}',
-    );
-    expect(onboarding).not.toContain("entryClickAdvance");
+    expect(sphere).toContain('aria-label="Open Range, with sound" onclick={open}');
+    expect(sphere).toContain('document.querySelector(".heroPad")');
+    expect(sphere).toContain("soundManager.setEnabled(true)");
+    expect(sphere).not.toContain("dblclick");
+    expect(sphere).not.toContain("position: fixed");
   });
 
   test("shares the onboarding sky with the cutout-free Intro hero", async () => {
@@ -1794,7 +1717,7 @@ test("navigates between pages without cross-page transitions", async () => {
     readFile(new URL("../src/app.html", import.meta.url), "utf8"),
   ]);
 
-  expect(app).toContain("range-navigation-v2.js?version=87");
+  expect(app).toContain("range-navigation-v2.js?version=88");
   expect(navigation).toContain("currentShell.replaceChildren");
   expect(navigation).not.toContain("startViewTransition");
   expect(navigation).not.toContain("range-route-");

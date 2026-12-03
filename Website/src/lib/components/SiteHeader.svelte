@@ -1,6 +1,4 @@
 <script lang="ts">
-  import { githubUrl } from "$lib/benchmarks";
-
   let { indexed = false }: { indexed?: boolean } = $props();
 </script>
 
@@ -13,7 +11,6 @@
   </a>
   <range-spline-nav role="navigation" aria-label="Primary navigation">
     <a href="/benchmarks">Benchmarks</a>
-    <a href={githubUrl} target="_blank" rel="noreferrer">GitHub</a>
   </range-spline-nav>
 </header>
 
@@ -56,10 +53,6 @@
     width: 1px;
     height: 1px;
     pointer-events: none;
-  }
-
-  .siteHeader range-spline-nav > a + a {
-    margin-inline-start: 0;
   }
 
   @media (max-width: 420px) {

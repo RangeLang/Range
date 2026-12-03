@@ -11,14 +11,10 @@
     createRangeLayoutTracker,
     RANGE_LAYOUT_TRACKER_CONTEXT,
   } from "$lib/layout/layout-tracker";
-  import {
-    createRangeOnboardingMachine,
-    RANGE_ONBOARDING_MACHINE_CONTEXT,
-  } from "$lib/interaction/onboarding-machine";
   import { isSearchPrivatePath, seoForPath } from "$lib/seo";
   import Footer from "$lib/components/Footer.svelte";
+  import HomeSphere from "$lib/components/HomeSphere.svelte";
   import SiteHeader from "$lib/components/SiteHeader.svelte";
-  import SoundOnboarding from "$lib/components/SoundOnboarding.svelte";
   import "sveltely/style.css";
   import "../../app/globals.css";
 
@@ -39,10 +35,8 @@
 
   const soundManager = createRangeSoundManager();
   const layoutTracker = createRangeLayoutTracker();
-  const onboardingMachine = createRangeOnboardingMachine();
   setContext(RANGE_SOUND_MANAGER_CONTEXT, soundManager);
   setContext(RANGE_LAYOUT_TRACKER_CONTEXT, layoutTracker);
-  setContext(RANGE_ONBOARDING_MACHINE_CONTEXT, onboardingMachine);
   if (typeof window !== "undefined") {
     window.__rangeSoundManager = soundManager;
     window.__rangeLayoutTracker = layoutTracker;
@@ -131,7 +125,7 @@
 
 <range-site-shell>
   {#if !isPreview && isHome}
-    <SoundOnboarding />
+    <HomeSphere />
   {/if}
   <range-site-content data-range-site-content>
     {#if !isHome && !isPreview && !isOgCard && !isError}
