@@ -1,6 +1,7 @@
 <script lang="ts">
   import { frame as perfFrame, timed } from "$lib/local-perf";
   import { prepareQuiet, startQuiet } from "$lib/audio/quiet";
+  import { createSpacePan } from "$lib/audio/space-pan";
   import { keyed, onSongKeyChange } from "$lib/audio/song-key";
   import { getContext, onDestroy, onMount } from "svelte";
   import {
@@ -953,6 +954,7 @@
   let macroAudioRoute: RangeSoundRoute | undefined;
   let macroTail: MacroTail | undefined;
   let backgroundTail: MacroTail | undefined;
+  let snarePan: ReturnType<typeof createSpacePan> | undefined;
   let macroSpaceInput: GainNode | undefined;
   let macroSpaceFilter: BiquadFilterNode | undefined;
   let macroSpaceCompressor: DynamicsCompressorNode | undefined;
@@ -1133,6 +1135,7 @@
         wetLevel: 0.12,
         impulseLevel: 0.2,
       });
+      snarePan = createSpacePan(audio, backgroundTail.input);
     }
     if (macroAudioRoute && !macroRouteOpen) {
       const now = audio.currentTime;
@@ -1687,7 +1690,7 @@
       .connect(crisp)
       .connect(gain)
       .connect(panner)
-      .connect(backgroundTail?.input ?? macroAudioRoute.input);
+      .connect(snarePan?.input ?? macroAudioRoute.input);
     body
       .connect(bodyGain)
       .connect(panner);
@@ -2028,6 +2031,7 @@
     macroTail?.convolver.disconnect();
     macroTail?.dry.disconnect();
     macroTail?.wet.disconnect();
+    snarePan?.dispose();
     backgroundTail?.input.disconnect();
     backgroundTail?.tone.disconnect();
     backgroundTail?.convolver.disconnect();

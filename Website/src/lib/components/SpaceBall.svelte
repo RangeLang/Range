@@ -17,16 +17,19 @@
   //                  grows, it takes off across the left edge
   //   Thing          round its code, which turns white inside it
   //   clamp          on its name, along its generics, then round its members
-  //   the whirlpool  its centre, fixed to it
-  //   after it       it grows past the window's edges: the statement is in space
+  //   the whirlpool  onto the nearest of its threads, and down it, round and
+  //                  round, faster and smaller, until it is a dot in the centre
+  //   after it       out of that dot it grows past the window's edges: the statement is in space
   //   the processor  it stays that large, and space ends at the horizon the file
   //                  comes from. The processor is a white ball in it: a round
   //                  hole in space, with the page behind it (Processor.svelte)
+  // The rhythm is heard from where it is, left to right (audio/space-pan.ts).
   // It gets there in its own time, on a spring that never overshoots. It is
   // always a circle: its middle and its one radius are all there is to it.
   import { onMount } from "svelte";
   import { frame as perfFrame } from "$lib/local-perf";
-  import { spaceBall } from "$lib/space-ball";
+  import { armPoint, PITCH } from "$lib/black-hole/path";
+  import { setSpacePan, spaceBall } from "$lib/space-ball";
   import SkyShader from "$lib/components/SkyShader.svelte";
 
   // Tunables. Radii are in the window's smaller side, unless said otherwise.
@@ -48,9 +51,14 @@
   const STRIPS_BELOW = 3.4; // and this many font sizes more
   const STRIPS_BALL = 5.4; // the white ball's radius: covers the processor's line, end to end
   const HORIZON_AT = 0.57; // the horizon: window heights below the section's top
-  const HOLE_RADIUS = 0.15;
-  const STIFFNESS = 11; // the spring: how eager it is to get there
-  const DAMPING = 2 * Math.sqrt(STIFFNESS); // just enough never to overshoot
+  const FALL_FROM = 0.2; // the fall starts with clamp's first line this far down the window,
+  const FALL_TO = 0.5; // and ends with the whirlpool's centre this far down it
+  const FALL_TURNS = 1.6; // how often it goes round in the last of it, from one plane radius in
+  const FALL_PULL = 2.2; // over 1: slow at first, then faster and faster
+  const FALL_DOT = 9; // px: its radius in the centre
+  const FALL_STIFFNESS = 160; // it keeps to the thread,
+  const FALL_EASE = 3.5; // and follows the reader along it (per second)
+  const STIFFNESS = 11; // the spring: how eager it is to get there (damped just enough never to overshoot)
 
   let invert: HTMLElement;
   let sky: HTMLElement;
@@ -83,6 +91,9 @@
     let stops: Stop[] = [];
     const strips = { at: Infinity, font: 18, horizon: Infinity };
     let line = LINE_LENGTH;
+    // The fall: between which scrolls, down which arm, from which angle to
+    // which, and the size it starts with.
+    const fall = { from: Infinity, to: Infinity, arm: 0, start: 0, end: 0, size: 0 };
 
     const middle = (element: Element | null) => {
       if (!element) return Infinity;
@@ -141,6 +152,19 @@
         thing.radius = thingBox.half * THING_ROOM;
       }
       stops = clamp ? clampStops(clamp) : [];
+      const last = stops.at(-1) ?? { x: width * 0.25, at: holeAt - 0.9 * height, radius: 60 };
+      fall.from = stops.length ? stops[0]!.at - FALL_FROM * height : holeAt - 1.3 * height;
+      fall.to = Math.max(fall.from + 0.4 * height, holeAt - FALL_TO * height);
+      fall.size = Math.log(last.radius);
+      fall.end = FALL_TURNS * 2 * Math.PI;
+      let nearest = Infinity;
+      for (let arm = 0; arm < 3; arm += 1) {
+        for (let angle = -5; angle < 2; angle += 0.02) {
+          const point = armPoint(arm, angle, width, height);
+          const away = Math.hypot(width / 2 + point.x - last.x, holeAt + point.y - last.at);
+          if (away < nearest) [nearest, fall.arm, fall.start] = [away, arm, angle];
+        }
+      }
       line = Math.min(LINE_LENGTH, width * 0.4);
       if (Number.isFinite(focalAt)) {
         const x = width / 2 + line * RATIO * Math.cos(LINE_TILT);
@@ -162,7 +186,9 @@
 
     // Where it wants to be: x, y (window px), the logarithm of its radius (so
     // growth looks even at any size), and how firmly it is fixed to the page.
-    const wish = { x: 0, y: 0, size: 0, hold: 0 };
+    const wish = { x: 0, y: 0, size: 0, hold: 0, stiffness: STIFFNESS };
+    let fallen = 0; // how far down the thread it is, 0 to 1
+    const fallenAt = (scroll: number) => Math.max(0, Math.min(1, (scroll - fall.from) / (fall.to - fall.from))) || 0;
     function choose(seconds: number, scroll: number) {
       const unit = Math.min(width, height);
       const turn = ORBIT_START + (seconds * 2 * Math.PI) / ORBIT_SECONDS;
@@ -180,6 +206,7 @@
       wish.y = height * (0.5 + 0.17 * Math.sin(turn * 2.3));
       wish.size = mix(Math.log(small), Math.log(BALL_DOT), ease(1.5 * height, 0.9 * height, focus) * leaving);
       wish.hold = 0;
+      wish.stiffness = STIFFNESS;
 
       // The collapse: the first of the three dots.
       const lined = ease(0.95 * height, 0.3 * height, focus) * leaving;
@@ -230,19 +257,24 @@
         wish.size = mix(wish.size, Math.log(OPENING_RADIUS * Math.min(height, width * 1.25)), opening);
       }
 
-      // The whirlpool's centre, then out past the window, to stay.
-      const centre = holeAt - scroll;
-      const held = ease(1.15 * height, 0.7 * height, centre);
-      if (held > 0) {
+      // Down the whirlpool's thread into its centre, then out past the window,
+      // to stay.
+      const falling = ease(fall.from, fall.from + 0.18 * height, scroll);
+      if (falling > 0) {
+        const angle = mix(fall.start, fall.end, fallen ** FALL_PULL);
+        const point = armPoint(fall.arm, angle, width, height);
+        const swallowed = 1 - ease(0.8, 1, fallen); // the thread itself never gets there
+        const left = Math.exp(-PITCH * (angle - fall.start)); // of the way in
         const grown = ease(holeAt - height * 0.42, statementAt - height * 0.8, scroll);
         const beyond = Math.hypot(width, height) * 0.56;
-        const x = width / 2;
-        const y = mix(centre, height / 2, grown);
-        const size = mix(Math.log(HOLE_RADIUS * unit), Math.log(beyond), grown);
-        wish.x = mix(wish.x, x, held);
-        wish.y = mix(wish.y, y, held);
-        wish.size = mix(wish.size, size, held);
-        wish.hold = mix(wish.hold, 1 - grown, held);
+        const x = width / 2 + point.x * swallowed;
+        const y = mix(holeAt - scroll + point.y * swallowed, height / 2, grown);
+        const size = mix(mix(Math.log(FALL_DOT), fall.size, left ** 0.4), Math.log(beyond), grown);
+        wish.x = mix(wish.x, x, falling);
+        wish.y = mix(wish.y, y, falling);
+        wish.size = mix(wish.size, size, falling);
+        wish.hold = mix(wish.hold, 1 - grown, falling);
+        wish.stiffness = mix(STIFFNESS, FALL_STIFFNESS, falling * (1 - ease(0, 0.1, grown)));
       }
     }
 
@@ -250,9 +282,10 @@
     const ball = { x: 0, y: 0, size: 0, vx: 0, vy: 0, vsize: 0 };
     let lastScroll = 0;
     function step(seconds: number) {
-      ball.vx += (STIFFNESS * (wish.x - ball.x) - DAMPING * ball.vx) * seconds;
-      ball.vy += (STIFFNESS * (wish.y - ball.y) - DAMPING * ball.vy) * seconds;
-      ball.vsize += (STIFFNESS * (wish.size - ball.size) - DAMPING * ball.vsize) * seconds;
+      const damping = 2 * Math.sqrt(wish.stiffness);
+      ball.vx += (wish.stiffness * (wish.x - ball.x) - damping * ball.vx) * seconds;
+      ball.vy += (wish.stiffness * (wish.y - ball.y) - damping * ball.vy) * seconds;
+      ball.vsize += (wish.stiffness * (wish.size - ball.size) - damping * ball.vsize) * seconds;
       ball.x += ball.vx * seconds;
       ball.y += ball.vy * seconds;
       ball.size += ball.vsize * seconds;
@@ -294,6 +327,7 @@
     let frame = 0;
     const settle = () => {
       lastScroll = window.scrollY;
+      fallen = fallenAt(lastScroll);
       choose((performance.now() - started) / 1000, lastScroll);
       Object.assign(ball, { x: wish.x, y: wish.y, size: wish.size, vx: 0, vy: 0, vsize: 0 });
     };
@@ -309,6 +343,7 @@
       const elapsed = Math.max(0, Math.min(0.1, (now - last) / 1000));
       last = now;
       const scroll = window.scrollY;
+      fallen += (fallenAt(scroll) - fallen) * (1 - Math.exp(-FALL_EASE * elapsed));
       choose((now - started) / 1000, scroll);
       // Fixed to the whirlpool, it is carried along with the page.
       ball.y -= (scroll - lastScroll) * wish.hold;
@@ -316,14 +351,17 @@
       const steps = Math.max(1, Math.ceil(elapsed / 0.008));
       for (let i = 0; i < steps; i += 1) step(elapsed / steps);
       place(scroll);
+      setSpacePan((ball.x / width) * 2 - 1);
       placeThird(focalAt - scroll - height / 2);
     };
     const start = () => {
       cancelAnimationFrame(frame);
       frame = 0;
       measure();
-      if (reduced.matches) still();
-      else {
+      if (reduced.matches) {
+        still();
+        setSpacePan(0);
+      } else {
         settle();
         place(window.scrollY);
         last = performance.now();
@@ -347,6 +385,7 @@
     reduced.addEventListener("change", start);
     return () => {
       spaceBall.radius = 0;
+      setSpacePan(0);
       cancelAnimationFrame(frame);
       observer.disconnect();
       window.removeEventListener("resize", remeasure);

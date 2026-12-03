@@ -29,24 +29,25 @@
   import { strips, type StripName } from "$lib/black-hole-strip";
   import { setWalkActive } from "$lib/audio/song-walk";
   import { RANGE_SOUND_MANAGER_CONTEXT, type RangeSoundManager } from "$lib/audio/sound-manager";
+  import {
+    PITCH,
+    DEPTH,
+    SWAY,
+    SPIN,
+    START_DEG,
+    TILT_X_DEG,
+    TILT_Z_DEG,
+    PERSPECTIVE,
+    PLANE_RADIUS,
+    PLANE_RADIUS_HEIGHT,
+  } from "$lib/black-hole/path";
   import wgsl from "$lib/black-hole/black-hole.wgsl?raw";
 
   // Tunables.
   const ORDER: StripName[] = ["math", "ml", "view"];
-  // The path (BlackHole.range): each arm is r = e^(-PITCH * angle), in plane
-  // units (PLANE_RADIUS window widths), turning inward SPIN-wise.
-  const PITCH = 0.38; // how fast it winds in: higher is looser, with fewer turns
-  const DEPTH = 0.25; // how far the strips sway toward the viewer and away (keep DEPTH * SWAY under PITCH)
-  const SWAY = 1; // how many times a turn they do
+  // The path's own are in black-hole/path.ts, which the ball of space follows too.
   const HAZE = 0.65; // how much lighter a strip is at its furthest
-  const SPIN = -1; // inward anticlockwise, so the upper half reads upright
-  const START_DEG = 200; // where the first arm's spiral starts (plane angle)
   const KNEE = 0.12; // the radius (plane units) where glyphs are half size
-  const TILT_X_DEG = 12; // the plane's tilt away from the viewer: almost head-on
-  const TILT_Z_DEG = 0; // and its turn in the page
-  const PERSPECTIVE = 3; // camera distance, in plane radii
-  const PLANE_RADIUS = 0.5; // the plane's unit, in window widths (capped by height)
-  const PLANE_RADIUS_HEIGHT = 0.8;
   const GLYPH_MAX = 22; // the largest glyph (on the sweeps), px (desktop)
   const GLYPH_SCALE_WIDTH = 1100; // below this width glyphs shrink (to half at most)
   const GLYPH_CUTOFF = 2; // glyphs smaller than this (px) are not drawn
