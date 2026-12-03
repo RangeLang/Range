@@ -1036,9 +1036,8 @@ describe("SvelteKit routes", () => {
     expect(errorSource).toContain('soundManager.register("range-error"');
     expect(errorSource).toContain("soundManager?.setEnabled(true)");
     expect(errorSource).toContain("synth = createErrorPageSynth(route)");
-    expect(errorSource).toContain("<ErrorBackgroundShader trigger={damPulse}");
-    expect(errorSource).toContain('effect="dam-sweep"');
-    expect(errorSource).toContain("trigger={damPulse}");
+    expect(errorSource).toContain("<ErrorBackgroundShader />");
+    expect(errorSource).toContain('effect="sphere"');
     expect(errorSource).toContain("oncopy={(event) => event.preventDefault()}");
   });
 

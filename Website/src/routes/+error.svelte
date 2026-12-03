@@ -35,24 +35,12 @@
 
   let route: RangeSoundRoute | undefined;
   let synth: ErrorPageSynth | undefined;
-  let damTimer: number | undefined;
-  let damPulse = $state(0);
-  const damIntervalMilliseconds = 2_800;
 
   function startSynth() {
     if (!soundManager || route) return;
     route = soundManager.register("range-error", 0.75);
     if (!route) return;
     synth = createErrorPageSynth(route);
-    scheduleDam(true);
-  }
-
-  function scheduleDam(initial = false) {
-    if (damTimer !== undefined) window.clearTimeout(damTimer);
-    damTimer = window.setTimeout(() => {
-      damPulse += 1;
-      scheduleDam();
-    }, initial ? 900 : damIntervalMilliseconds);
   }
 
   function removeSoundUnlockListeners() {
@@ -78,7 +66,6 @@
 
     return () => {
       removeSoundUnlockListeners();
-      if (damTimer !== undefined) window.clearTimeout(damTimer);
       synth?.dispose();
       synth = undefined;
       route = undefined;
@@ -105,7 +92,7 @@
 
   <div class="statusWrap">
     <div class="statusStage">
-      <ErrorBackgroundShader trigger={damPulse} />
+      <ErrorBackgroundShader />
       <h1
         id="error-status"
         aria-label={String(status)}
@@ -114,10 +101,9 @@
         <RangeTitle
           text={String(status)}
           base="white"
-          effect="dam-sweep"
+          effect="sphere"
           layout="error-status"
           sound={false}
-          trigger={damPulse}
         />
       </h1>
     </div>

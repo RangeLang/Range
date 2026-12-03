@@ -8,23 +8,23 @@ export type ErrorPageSynth = {
 };
 
 /** How long the tone takes to sink one octave, in seconds. */
-const OCTAVE_SECONDS = 36;
+const OCTAVE_SECONDS = 60;
 const OCTAVES = 7;
-const LOWEST = 32;
+const LOWEST = 12;
 const CONTROL_POINTS = 4096;
-const LEVEL = 0.055;
+const LEVEL = 0.018;
 const FADE_OUT = 0.25;
 
 /** The notes that sink together: a root and the fifth above it, in every octave. */
 const NOTES = [
   { offset: 0, level: 1 },
-  { offset: 7 / 12, level: 0.6 },
+  { offset: 7 / 12, level: 0.3 },
 ];
 
 /** Each note is heard twice, a hair apart, one to each side. */
 const SIDES = [
-  { pan: -0.6, cents: -2.5 },
-  { pan: 0.6, cents: 2.5 },
+  { pan: -0.6, cents: -1 },
+  { pan: 0.6, cents: 1 },
 ];
 
 function controlBuffer(audio: BaseAudioContext, value: (x: number) => number) {
@@ -52,7 +52,8 @@ function roomBuffer(audio: BaseAudioContext, seconds: number) {
 }
 
 /**
- * A Shepard tone for the error page: it always sinks and never gets lower.
+ * The hum of empty space for the error page: a quiet, low Shepard tone that
+ * always sinks and never gets lower.
  *
  * Every voice slides from the top octave to the bottom one and starts again.
  * It is silent at both ends and loudest in the middle, so the restart is never
@@ -73,21 +74,21 @@ export function createErrorPageSynth(
 
   const warmth = audio.createBiquadFilter();
   warmth.type = "lowpass";
-  warmth.frequency.value = 900;
+  warmth.frequency.value = 260;
   warmth.Q.value = 0.3;
   warmth.connect(amplifier);
 
   const room = audio.createConvolver();
   const roomLevel = audio.createGain();
-  room.buffer = roomBuffer(audio, 3.5);
-  roomLevel.gain.value = 0.45;
+  room.buffer = roomBuffer(audio, 6);
+  roomLevel.gain.value = 0.15;
   warmth.connect(room).connect(roomLevel).connect(amplifier);
 
   // The tone opens and closes a little, like slow breathing.
   const breath = audio.createOscillator();
   const breathDepth = audio.createGain();
-  breath.frequency.value = 1 / 17;
-  breathDepth.gain.value = 700;
+  breath.frequency.value = 1 / 29;
+  breathDepth.gain.value = 250;
   breath.connect(breathDepth).connect(warmth.detune);
   breath.start(now);
   sources.push(breath);
@@ -140,7 +141,7 @@ export function createErrorPageSynth(
 
   return {
     activate() {
-      if (!disposed) fade(LEVEL, 1.6);
+      if (!disposed) fade(LEVEL, 3);
     },
     deactivate() {
       if (!disposed) fade(0, 0.8);

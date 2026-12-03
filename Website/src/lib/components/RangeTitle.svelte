@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorSphere, SPHERE_AWAY } from "$lib/error-sphere";
   import { getContext, onMount } from "svelte";
   import {
     createDeepAcidWow,
@@ -28,17 +29,15 @@
     effect: visualEffect = "interactive",
     layout = "natural",
     sound = true,
-    trigger = 0,
   }: {
     text?: string;
     base?: "dark" | "white";
     colors?: "spectrum" | "warm-light";
     transpose?: number;
     hdr?: boolean;
-    effect?: "interactive" | "radiate" | "dam-sweep";
+    effect?: "interactive" | "radiate" | "sphere";
     layout?: "natural" | "error-status";
     sound?: boolean;
-    trigger?: number;
   } = $props();
   const anchorX = 0.59;
   const anchorY = 0.5;
@@ -105,12 +104,11 @@
   let radiateStartedAt = 0;
   let lastRadiateFrame = -Infinity;
   let radiateTime = 0;
-  let sweepProgress = 1;
-  let sweepDirection = 1;
-  let sweepRenderFrame: number | null = null;
-  let sweepStartedAt = 0;
-  let sweepRequested = false;
-  let lastSweepTrigger = 0;
+  let sphere = SPHERE_AWAY;
+  let sphereRenderFrame: number | null = null;
+  // How much of the canvas the title itself takes up.
+  let titleShareX = 1;
+  let titleShareY = 1;
   let pointerAnimationTime = 0;
   let pointerInside = false;
   let soundProximity = 0;
@@ -167,9 +165,8 @@
     uniform int uDisplayP3;
     uniform int uWarmOnly;
     uniform int uRadiate;
-    uniform int uSweep;
-    uniform float uSweepProgress;
-    uniform float uSweepDirection;
+    uniform int uSphereOn;
+    uniform vec2 uSphere;
     uniform float uTime;
 
     in vec2 vUv;
@@ -192,27 +189,19 @@
       return texture(uGlyph, uv).a;
     }
 
-    float sweptGlyphMask(vec2 uv, float progress) {
-      float directionalProgress = uSweepDirection > 0.0
-        ? progress
-        : 1.0 - progress;
-      float sweepCenter = mix(-0.2, 1.2, directionalProgress);
-      vec2 lensCenter = vec2(
-        uContentRect.x + sweepCenter * uContentRect.z,
-        uInkY.x + 0.5 * uInkY.y
-      );
+    float sphereGlyphMask(vec2 uv) {
       vec2 textureDimensions = vec2(textureSize(uGlyph, 0));
-      vec2 pixelOffset = (uv - lensCenter) * textureDimensions;
+      vec2 pixelOffset = (uv - uSphere) * textureDimensions;
       float inkPixels = uInkY.y * textureDimensions.y;
       float lensRadius = max(1.0, inkPixels * 0.62);
       float radius = length(pixelOffset) / lensRadius;
       float lens = 1.0 - smoothstep(0.0, 1.0, radius);
-      float magnification = 1.0 + lens * 0.075;
-      vec2 source = lensCenter + (uv - lensCenter) * magnification;
+      float magnification = 1.0 + lens * 0.14;
+      vec2 source = uSphere + (uv - uSphere) * magnification;
       return glyphMask(source);
     }
 
-    float sweptOuterStroke(vec2 uv, float progress, float center) {
+    float sphereOuterStroke(vec2 uv, float center) {
       vec2 texel = 1.0 / vec2(textureSize(uGlyph, 0));
       float expanded = center;
       for (int sampleIndex = 0; sampleIndex < 8; sampleIndex += 1) {
@@ -220,7 +209,7 @@
         vec2 direction = vec2(cos(angle), sin(angle));
         expanded = max(
           expanded,
-          sweptGlyphMask(uv + direction * texel * 4.0, progress)
+          sphereGlyphMask(uv + direction * texel * 4.0)
         );
       }
       return max(0.0, expanded - center);
@@ -342,35 +331,26 @@
     }
 
     void main() {
-      if (uSweep == 1) {
-        float sweptBase = sweptGlyphMask(vUv, uSweepProgress);
+      if (uSphereOn == 1) {
+        float sphereBase = sphereGlyphMask(vUv);
         if (uPass == 0) {
           outputColor = vec4(0.0);
         } else {
-          float directionalProgress = uSweepDirection > 0.0
-            ? uSweepProgress
-            : 1.0 - uSweepProgress;
-          float sweepCenter = mix(-0.2, 1.2, directionalProgress);
-          float contentX = (vUv.x - uContentRect.x) / uContentRect.z;
-          float fieldDistance = (contentX - sweepCenter) / 0.18;
+          float fieldDistance = (vUv.x - uSphere.x) / (0.18 * uContentRect.z);
           float field = exp(-fieldDistance * fieldDistance);
-          float outerStroke = sweptOuterStroke(
-            vUv,
-            uSweepProgress,
-            sweptBase
-          );
+          float outerStroke = sphereOuterStroke(vUv, sphereBase);
           float strokeAlpha = outerStroke * mix(0.12, 0.46, field);
           vec3 coolEdge = vec3(0.52, 0.72, 1.0);
           vec3 warmEdge = vec3(1.0, 0.62, 0.28);
           vec3 edgeColor = mix(
             coolEdge,
             warmEdge,
-            smoothstep(-0.3, 0.3, contentX - sweepCenter)
+            smoothstep(-0.3, 0.3, (vUv.x - uSphere.x) / uContentRect.z)
           );
-          float alpha = max(sweptBase, strokeAlpha);
+          float alpha = max(sphereBase, strokeAlpha);
           vec3 premultiplied =
-            uCharcoalColor * sweptBase +
-            edgeColor * strokeAlpha * (1.0 - sweptBase);
+            uCharcoalColor * sphereBase +
+            edgeColor * strokeAlpha * (1.0 - sphereBase);
           outputColor = vec4(premultiplied, alpha);
         }
         return;
@@ -583,9 +563,8 @@
       displayP3: gl.getUniformLocation(program, "uDisplayP3"),
       warmOnly: gl.getUniformLocation(program, "uWarmOnly"),
       radiate: gl.getUniformLocation(program, "uRadiate"),
-      sweep: gl.getUniformLocation(program, "uSweep"),
-      sweepProgress: gl.getUniformLocation(program, "uSweepProgress"),
-      sweepDirection: gl.getUniformLocation(program, "uSweepDirection"),
+      sphereOn: gl.getUniformLocation(program, "uSphereOn"),
+      sphere: gl.getUniformLocation(program, "uSphere"),
       time: gl.getUniformLocation(program, "uTime"),
     };
     blurUniformLocations = {
@@ -655,6 +634,8 @@
       Math.ceil(height * 0.32) + Math.ceil(fontSize * 0.06);
     const renderWidth = width + horizontalOverscan * 2;
     const renderHeight = height + verticalOverscan * 2;
+    titleShareX = width / renderWidth;
+    titleShareY = height / renderHeight;
     const density = Math.min(window.devicePixelRatio || 1, 2);
 
     canvas.width = Math.max(1, Math.round(renderWidth * density));
@@ -805,11 +786,14 @@
       visualEffect === "radiate" ? 1 : 0,
     );
     gl.uniform1i(
-      uniformLocations.sweep,
-      visualEffect === "dam-sweep" ? 1 : 0,
+      uniformLocations.sphereOn,
+      visualEffect === "sphere" ? 1 : 0,
     );
-    gl.uniform1f(uniformLocations.sweepProgress, sweepProgress);
-    gl.uniform1f(uniformLocations.sweepDirection, sweepDirection);
+    gl.uniform2f(
+      uniformLocations.sphere,
+      0.5 + sphere.x * titleShareX,
+      0.5 + sphere.y * titleShareY,
+    );
     gl.uniform1f(uniformLocations.time, radiateTime);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, glyphTexture);
@@ -827,7 +811,9 @@
     // Several narrow separable passes converge to a smooth Gaussian without
     // exposing the sparse sampling lattice of one oversized kernel.
     gl.useProgram(blurProgram);
-    const blurScales = hdr
+    const blurScales = visualEffect === "sphere"
+      ? [] // This effect has no outward group to blur.
+      : hdr
       ? [1.1, 1.5, 2.0, 2.6, 3.2]
       : [0.9, 1.1, 1.3, 1.5];
     for (const blurScale of blurScales) {
@@ -895,31 +881,24 @@
     radiateRenderFrame = requestAnimationFrame(animateRadiation);
   };
 
-  const animateSweep = (timestamp: number) => {
-    if (!rendererActive || contextLost || visualEffect !== "dam-sweep") {
-      sweepRenderFrame = null;
+  const animateSphere = (timestamp: number) => {
+    if (!rendererActive || contextLost) {
+      sphereRenderFrame = null;
       return;
     }
-    sweepProgress = Math.min(1, (timestamp - sweepStartedAt) / 820);
+    sphere = errorSphere(timestamp);
     renderCanvas();
-    if (sweepProgress < 1) {
-      sweepRenderFrame = requestAnimationFrame(animateSweep);
-    } else {
-      sweepRenderFrame = null;
-    }
+    sphereRenderFrame = requestAnimationFrame(animateSphere);
   };
 
-  const requestSweep = () => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    if (!rendererActive || contextLost || !canvasReady) {
-      sweepRequested = true;
-      return;
-    }
-    sweepRequested = false;
-    if (sweepRenderFrame !== null) cancelAnimationFrame(sweepRenderFrame);
-    sweepProgress = 0;
-    sweepStartedAt = performance.now();
-    sweepRenderFrame = requestAnimationFrame(animateSweep);
+  const startSphere = () => {
+    if (
+      !rendererActive
+      || contextLost
+      || sphereRenderFrame !== null
+      || visualEffect !== "sphere"
+    ) return;
+    sphereRenderFrame = requestAnimationFrame(animateSphere);
   };
 
   const updateTitleSound = (titleLayout?: RangeLayoutSnapshot) => {
@@ -1234,10 +1213,10 @@
       canvasReady = false;
       if (pointerRenderFrame !== null) cancelAnimationFrame(pointerRenderFrame);
       if (radiateRenderFrame !== null) cancelAnimationFrame(radiateRenderFrame);
-      if (sweepRenderFrame !== null) cancelAnimationFrame(sweepRenderFrame);
+      if (sphereRenderFrame !== null) cancelAnimationFrame(sphereRenderFrame);
       pointerRenderFrame = null;
       radiateRenderFrame = null;
-      sweepRenderFrame = null;
+      sphereRenderFrame = null;
     };
     canvas.addEventListener("webglcontextlost", handleContextLost);
 
@@ -1257,7 +1236,7 @@
       resizeObserver.observe(titleElement);
       if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
         startRadiating();
-        if (sweepRequested) requestSweep();
+        startSphere();
       }
     };
     void renderWhenReady();
@@ -1272,8 +1251,8 @@
       if (radiateRenderFrame !== null) {
         cancelAnimationFrame(radiateRenderFrame);
       }
-      if (sweepRenderFrame !== null) {
-        cancelAnimationFrame(sweepRenderFrame);
+      if (sphereRenderFrame !== null) {
+        cancelAnimationFrame(sphereRenderFrame);
       }
       if (idleTimeout !== null) clearTimeout(idleTimeout);
       if (reanchorTimeout !== null) clearTimeout(reanchorTimeout);
@@ -1300,18 +1279,6 @@
       if (gl && program) gl.deleteProgram(program);
       if (gl && blurProgram) gl.deleteProgram(blurProgram);
     };
-  });
-
-  $effect(() => {
-    const nextTrigger = trigger;
-    if (
-      visualEffect !== "dam-sweep"
-      || nextTrigger <= 0
-      || nextTrigger === lastSweepTrigger
-    ) return;
-    lastSweepTrigger = nextTrigger;
-    sweepDirection = nextTrigger % 2 === 1 ? 1 : -1;
-    requestSweep();
   });
 </script>
 
