@@ -4,6 +4,7 @@
   // chosen here. Choosing one holds it, marked with a dot, until
   // it is chosen again or the page is reloaded. Visitors never see this.
   import { dev } from "$app/environment";
+  import { fixedInWindow } from "$lib/layout/page-scroll";
   import { onMount } from "svelte";
   import { holdSongKey, onSongKeyChange, songKey, songKeys, type SongKey } from "$lib/audio/song-key";
 
@@ -39,7 +40,7 @@
 </script>
 
 {#if shown}
-  <div class="songKeys" data-perf="overlay" role="group" aria-label="Song scale (local preview only)">
+  <div class="songKeys" data-perf="overlay" role="group" aria-label="Song scale (local preview only)" {@attach fixedInWindow}>
     {#each songKeys as key, index}
       <button
         type="button"

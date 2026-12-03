@@ -1,5 +1,6 @@
 <script lang="ts">
   import { frame as perfFrame, perfOff } from "$lib/local-perf";
+  import { pageScroll } from "$lib/layout/page-scroll";
   import { createSpacePan } from "$lib/audio/space-pan";
   import { keyed, onSongKeyChange, rootRatio } from "$lib/audio/song-key";
   import { RING_TICKS, walkOnsetAllowed, walkPosition, walkTick } from "$lib/audio/song-walk";
@@ -2749,7 +2750,7 @@
     const onSwimScroll = () => {
       if (swimRunning) scheduleFunctionSwim();
     };
-    window.addEventListener("scroll", onSwimScroll, { passive: true });
+    const unfollowScroll = pageScroll.subscribe(onSwimScroll);
     if (swimRunning) scheduleFunctionSwim();
     // A new key: new notes take it as they are struck. The hum
     // takes it at once where it is silent, and eases into it mid-breath.
@@ -2765,7 +2766,7 @@
       if (functionSwimFrame !== undefined) cancelAnimationFrame(functionSwimFrame);
       clearTimeout(observePieces);
       swimObserver.disconnect();
-      window.removeEventListener("scroll", onSwimScroll);
+      unfollowScroll();
       stopFunctionSwimVoices();
       stopRhythm();
     };

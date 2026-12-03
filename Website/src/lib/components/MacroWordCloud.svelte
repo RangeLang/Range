@@ -1,5 +1,6 @@
 <script lang="ts">
   import { frame as perfFrame, timed } from "$lib/local-perf";
+  import { pageScroll } from "$lib/layout/page-scroll";
   import { prepareQuiet, startQuiet } from "$lib/audio/quiet";
   import { createSpacePan } from "$lib/audio/space-pan";
   import { keyed, onSongKeyChange } from "$lib/audio/song-key";
@@ -1935,7 +1936,7 @@
         sectionIntersects = entry?.isIntersecting ?? false;
         updateViewportMix();
       },
-      { rootMargin: "14% 0px 14%" },
+      { root: pageScroll.root, rootMargin: "14% 0px 14%" },
     );
     const unsubscribeSound = soundManager?.subscribe((enabled) => {
       const generation = ++macroTransportGeneration;
@@ -2002,14 +2003,14 @@
     // Follow scrolling too: the layout tracker only reports layout changes,
     // so a scroll that ended with #graph half in view left its presence (and
     // its voice's level) stuck at that value.
-    window.addEventListener("scroll", timed("cloud/scroll", scheduleViewportMix), { passive: true });
+    const unfollowScroll = pageScroll.subscribe(timed("cloud/scroll", scheduleViewportMix));
     const stopTrackingLayout = layoutTracker?.observe(
       '[data-range-layout="macro-cloud"]',
       scheduleViewportMix,
     );
     document.addEventListener("visibilitychange", handleVisibilityChange);
     return () => {
-      window.removeEventListener("scroll", scheduleViewportMix);
+      unfollowScroll();
       stop();
       cancelAnimationFrame(envelopeFrame);
       if (viewportFrame) cancelAnimationFrame(viewportFrame);

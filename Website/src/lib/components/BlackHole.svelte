@@ -1,5 +1,6 @@
 <script lang="ts">
   import { frame as perfFrame, timed } from "$lib/local-perf";
+  import { pageScroll } from "$lib/layout/page-scroll";
   // The end of the intro: today's Range, three long closed strips of code
   // (Math, ML, View), spiralling forever into a centre they never reach.
   // The page itself is the plane: the spiral is drawn on one layer lying in
@@ -85,7 +86,7 @@
     const steps = new Float32Array(SLOTS * 2);
     let slots = 0;
     let centrePageY = 0;
-    let scroll = window.scrollY;
+    let scroll = pageScroll.y;
     const centre = { x: 0, y: 0 };
     let arms: Arm[] = [];
 
@@ -478,7 +479,7 @@
 
     const measure = () => {
       const bounds = section.getBoundingClientRect();
-      centrePageY = bounds.top + window.scrollY + bounds.height * 0.5;
+      centrePageY = bounds.top + pageScroll.y + bounds.height * 0.5;
     };
     const resize = () => {
       // The layer covers the window, at up to 2x so the glyphs stay sharp.
@@ -571,7 +572,7 @@
       if (!frame && near && !document.hidden) frame = perfFrame("whirlpool+layer/frame", loop);
     };
     const onScroll = () => {
-      scroll = window.scrollY;
+      scroll = pageScroll.y;
       if (onScreen) soundManager?.setLayerPresence?.("hole", presence());
       soundManager?.setLayerPresence?.("pastMembers", reached());
       if (near && layer.follow()) draw(performance.now());
@@ -585,7 +586,7 @@
         lastFrame = performance.now();
         run();
       }
-    }, { rootMargin: "150% 0px" });
+    }, { root: pageScroll.root, rootMargin: "150% 0px" });
     // The song walks its scales while the section itself is on screen.
     const observer = new IntersectionObserver(([entry]) => {
       onScreen = entry?.isIntersecting ?? false;
@@ -614,14 +615,14 @@
     observer.observe(section);
     const sizes = new ResizeObserver(() => {
       measure();
-      scroll = window.scrollY;
+      scroll = pageScroll.y;
       soundManager?.setLayerPresence?.("pastMembers", reached());
       onResize(); // the layer's own width, which is settled only after the page is
     });
     sizes.observe(document.body);
     sizes.observe(section);
     sizes.observe(plane);
-    window.addEventListener("scroll", timed("whirlpool/scroll", onScroll), { passive: true });
+    const unfollowScroll = pageScroll.subscribe(timed("whirlpool/scroll", onScroll));
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("resize", onResize);
     void document.fonts?.ready.then(() => draw(performance.now()));
@@ -629,7 +630,7 @@
       nearObserver.disconnect();
       observer.disconnect();
       sizes.disconnect();
-      window.removeEventListener("scroll", onScroll);
+      unfollowScroll();
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("resize", onResize);
       if (frame) cancelAnimationFrame(frame);

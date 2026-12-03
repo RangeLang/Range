@@ -28,6 +28,7 @@
   // always a circle: its middle and its one radius are all there is to it.
   import { onMount } from "svelte";
   import { frame as perfFrame } from "$lib/local-perf";
+  import { pageScroll } from "$lib/layout/page-scroll";
   import { armPoint } from "$lib/black-hole/path";
   import { setSpacePan, spaceBall } from "$lib/space-ball";
   import SkyShader from "$lib/components/SkyShader.svelte";
@@ -101,7 +102,7 @@
     const middle = (element: Element | null) => {
       if (!element) return Infinity;
       const bounds = element.getBoundingClientRect();
-      return bounds.top + window.scrollY + bounds.height / 2;
+      return bounds.top + pageScroll.y + bounds.height / 2;
     };
     // The box round some elements' own letters: its middle and half diagonal.
     const lettersOf = (elements: Element[]) => {
@@ -121,7 +122,7 @@
         }
       }
       if (right <= left) return undefined;
-      return { x: (left + right) / 2, at: (top + bottom) / 2 + window.scrollY, tall: bottom - top, half: Math.hypot(right - left, bottom - top) / 2 };
+      return { x: (left + right) / 2, at: (top + bottom) / 2 + pageScroll.y, tall: bottom - top, half: Math.hypot(right - left, bottom - top) / 2 };
     };
     const measure = () => {
       width = document.documentElement.clientWidth;
@@ -167,8 +168,8 @@
       if (processor) {
         const bounds = processor.getBoundingClientRect();
         strips.font = width < 640 ? 12 : 18;
-        strips.horizon = bounds.top + window.scrollY + (bounds.height / 2.67) * HORIZON_AT;
-        strips.at = bounds.top + window.scrollY + (bounds.height / 2.67) * STRIPS_AT + strips.font * (STRIPS_BELOW - 0.33); // its letters' middle
+        strips.horizon = bounds.top + pageScroll.y + (bounds.height / 2.67) * HORIZON_AT;
+        strips.at = bounds.top + pageScroll.y + (bounds.height / 2.67) * STRIPS_AT + strips.font * (STRIPS_BELOW - 0.33); // its letters' middle
       }
     };
 
@@ -312,7 +313,7 @@
     let last = performance.now();
     let frame = 0;
     const settle = () => {
-      lastScroll = window.scrollY;
+      lastScroll = pageScroll.y;
       fallen = fallenAt(lastScroll);
       choose(lived, lastScroll);
       Object.assign(ball, { x: wish.x, y: wish.y, size: wish.size, vx: 0, vy: 0, vsize: 0 });
@@ -320,15 +321,15 @@
     // Reduced motion: it stays in the opening, part of the page.
     const still = () => {
       choose(0, 0);
-      Object.assign(ball, { x: wish.x, y: wish.y - window.scrollY, size: wish.size, vx: 0, vy: 0, vsize: 0 });
-      place(window.scrollY);
+      Object.assign(ball, { x: wish.x, y: wish.y - pageScroll.y, size: wish.size, vx: 0, vy: 0, vsize: 0 });
+      place(pageScroll.y);
       third.style.translate = "0 0";
     };
     const loop = (now: number) => {
       frame = perfFrame("ball+layer/frame", loop);
       const elapsed = Math.max(0, Math.min(0.1, (now - last) / 1000));
       last = now;
-      const scroll = window.scrollY;
+      const scroll = pageScroll.y;
       fallen += (fallenAt(scroll) - fallen) * (1 - Math.exp(-FALL_EASE * elapsed));
       lived += elapsed;
       choose(lived, scroll);
@@ -351,25 +352,35 @@
         setSpacePan(0);
       } else {
         settle();
-        place(window.scrollY);
-        placeThird(window.scrollY);
+        place(pageScroll.y);
+        placeThird(pageScroll.y);
         last = performance.now();
         frame = perfFrame("ball+layer/frame", loop);
       }
       invert.style.visibility = sky.style.visibility = "visible";
     };
+    // The page moved. In a scroll view that can be after this frame's turn of
+    // the loop: what is fixed in the window is put back there at once, so it
+    // never rides along with the page for a frame.
     const onScroll = () => {
-      if (reduced.matches) still();
+      if (reduced.matches) return still();
+      if (!frame) return;
+      const scroll = pageScroll.y;
+      if (scroll === lastScroll) return;
+      ball.y -= (scroll - lastScroll) * wish.hold;
+      lastScroll = scroll;
+      place(scroll);
+      placeThird(scroll);
     };
     // The layers cover the page from its very top, wherever they stand in it.
     const cover = () => {
       for (const layer of [invert, sky]) layer.style.height = "0"; // they are not part of the page's height
       for (const layer of [invert, sky]) {
         const parent = layer.offsetParent?.getBoundingClientRect();
-        layer.style.top = `${n(-((parent?.top ?? 0) + window.scrollY))}px`;
+        layer.style.top = `${n(-((parent?.top ?? 0) + pageScroll.y))}px`;
         layer.style.left = `${n(-((parent?.left ?? 0) + window.scrollX))}px`;
         layer.style.width = `${document.documentElement.clientWidth}px`;
-        layer.style.height = `${document.documentElement.scrollHeight}px`;
+        layer.style.height = `${pageScroll.height}px`;
       }
     };
     const remeasure = () => {
@@ -382,7 +393,7 @@
     const observer = new ResizeObserver(remeasure);
     observer.observe(page);
     window.addEventListener("resize", remeasure);
-    window.addEventListener("scroll", onScroll, { passive: true });
+    const unfollow = pageScroll.subscribe(onScroll);
     reduced.addEventListener("change", start);
     return () => {
       spaceBall.radius = 0;
@@ -390,7 +401,7 @@
       cancelAnimationFrame(frame);
       observer.disconnect();
       window.removeEventListener("resize", remeasure);
-      window.removeEventListener("scroll", onScroll);
+      unfollow();
       reduced.removeEventListener("change", start);
     };
   });

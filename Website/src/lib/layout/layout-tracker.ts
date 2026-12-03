@@ -1,4 +1,5 @@
 import { frame as perfFrame } from "$lib/local-perf";
+import { pageScroll } from "$lib/layout/page-scroll";
 export const RANGE_LAYOUT_TRACKER_CONTEXT = Symbol("range-layout-tracker");
 
 export type RangeLayoutRect = {
@@ -64,6 +65,7 @@ export function createRangeLayoutTracker(): RangeLayoutTracker {
   const observations = new Set<Observation>();
   let frame: number | undefined;
   let listening = false;
+  let unfollowPage: (() => void) | undefined;
   let resizeObserver: ResizeObserver | undefined;
   let mutationObserver: MutationObserver | undefined;
 
@@ -72,7 +74,7 @@ export function createRangeLayoutTracker(): RangeLayoutTracker {
     const viewportWidth = window.visualViewport?.width ?? window.innerWidth;
     const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
     const scrollX = window.scrollX;
-    const scrollY = window.scrollY;
+    const scrollY = pageScroll.y;
     const centerX = bounds.left + bounds.width / 2;
     const centerY = bounds.top + bounds.height / 2;
     const distanceFromViewportCenterX = centerX - viewportWidth / 2;
@@ -154,6 +156,7 @@ export function createRangeLayoutTracker(): RangeLayoutTracker {
     if (listening || typeof window === "undefined") return;
     listening = true;
     window.addEventListener("scroll", refresh, { passive: true, capture: true });
+    unfollowPage = pageScroll.subscribe(refresh);
     window.addEventListener("resize", refresh, { passive: true });
     window.visualViewport?.addEventListener("scroll", refresh, { passive: true });
     window.visualViewport?.addEventListener("resize", refresh, { passive: true });
@@ -169,6 +172,8 @@ export function createRangeLayoutTracker(): RangeLayoutTracker {
     if (!listening || typeof window === "undefined") return;
     listening = false;
     window.removeEventListener("scroll", refresh, true);
+    unfollowPage?.();
+    unfollowPage = undefined;
     window.removeEventListener("resize", refresh);
     window.visualViewport?.removeEventListener("scroll", refresh);
     window.visualViewport?.removeEventListener("resize", refresh);
