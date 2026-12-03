@@ -1297,12 +1297,19 @@ the names, and Range should be able to say `Array<Something.names>`.
 - Today the index holds every name as a spelling, but a spelling does not
   say it is a name (not a number, a string or a symbol), and the declared
   names live apart in Names.range's `NameGraph`.
-- Open: what `Something.names` is. Read as a value it is the list of a
-  declaration's names (`Direction.names` is north, south), as
-  `#target.members` is inside a macro. Read as a type it is "one of
-  Something's names", and `Array<Something.names>` holds those. Open too
-  whether this is the list of values the processor has been missing, so
-  Reserved is declared as names and not held by calls.
+- Accepted by George on 2026-12-03, not built: both readings, and they are
+  one. The type's values are the list: `Something.names` is every value the
+  type of Something's names has.
+- What exists: at macro time `#target.cases` and `#target.members` list a
+  declaration's names. In ordinary code nothing does.
+- For a declaration of names, the type "one of Direction's names" is
+  `Direction` already, so the new thing there is only the list,
+  `Direction.names` as an `Array<Direction>` of every name in written order.
+- Open: for a declaration with members (`Box { let width }`), whether
+  `Box.names` exists and what one of them is; whether Something can be the
+  graph index (every name written); whether Reserved is then declared as
+  names (`let` and `return` cannot be a declaration's names today, and a
+  symbol is not a name).
 
 Proposed, not yet accepted:
 - The fields, with `Parameter` as a `let` member, `Enum` as a construct of
