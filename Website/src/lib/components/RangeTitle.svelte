@@ -262,15 +262,15 @@
       // The white face keeps the number's own shape; its sides melt.
       float inside = texture(uDistance, sphereSource(uv)).r;
       float body = 1.0 - smoothstep(-0.004, 0.004, edge);
-      float side = clamp(-inside / 0.075, 0.0, 1.0);
+      float side = clamp(-inside / 0.022, 0.0, 1.0);
       face = smoothstep(0.86, 1.0, side) * step(inside, 0.0) * body;
       float glint = exp(-pow((side - 0.45) / 0.22, 2.0));
       vec3 solid = ringColor * light * (0.05 + glint * 0.7);
 
-      float ring = exp(-pow((edge - 0.03) / 0.012, 2.0));
-      float halo = 0.0016 / (edge * edge + 0.0045);
+      float ring = exp(-pow((edge - 0.007) / 0.006, 2.0));
+      float halo = 0.0002 / (edge * edge + 0.0012);
       vec3 glow = ringColor * light * (ring * 0.95 + halo * 0.42);
-      float shade = 1.0 - smoothstep(0.014, 0.06, edge);
+      float shade = 1.0 - smoothstep(0.004, 0.02, edge);
       float glowAlpha = max(shade * 0.92, max(glow.r, max(glow.g, glow.b)));
       return mix(vec4(glow, glowAlpha), vec4(solid, 1.0), body);
     }
@@ -398,7 +398,7 @@
           ? burnt
           : mix(
               // Blurred this far the light thins out, so it is turned up.
-              min(texture(uOutwardBlur, vUv) * vec4(vec3(1.5), 1.15), 1.0),
+              min(texture(uOutwardBlur, vUv) * vec4(vec3(1.7), 1.1), 1.0),
               vec4(uCharcoalColor, 1.0),
               face
             );
@@ -925,7 +925,7 @@
     // exposing the sparse sampling lattice of one oversized kernel.
     gl.useProgram(blurProgram);
     const blurScales = visualEffect === "sphere"
-      ? [2, 4, 6, 8].map((scale) => scale * auraScale)
+      ? [1, 1.6, 2.2].map((scale) => scale * auraScale)
       : hdr
       ? [1.1, 1.5, 2.0, 2.6, 3.2]
       : [0.9, 1.1, 1.3, 1.5];
