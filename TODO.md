@@ -1196,6 +1196,28 @@ parse (`f(a: 1 b: 2)`, `if c { }`, `guard … else`, `enum Light`, `case red`,
   symbols is never asked which shape it is in. That is Resolution's question.
 - Left out: what follows a closer, as above.
 
+Built on 2026-12-03, Resolution's first record (Seen.range): `--seen` lists,
+for every name, what stands before it and what stands after it, from tokens
+alone. A symbol or a reserved name is spelled as itself, anything else as
+`name`, `number` or `string`, and a line's edge as `line`. It decides
+nothing. Tallied over the 190 Range sources of Language, Examples and
+Testing, 31,503 names:
+- After a plain name: `:` 8,400, `(` 4,227, `.` 2,807, `{` 1,463, a line's
+  edge 1,448, `)` 1,260, `=` 868, `,` 853, `<` 812, then operators. 31
+  different things in all.
+- Before and after together: 323 different pairs. The first few carry most
+  names: `( _ :` and `, _ :` (a label), `let _ :` and `state _ :` (a member),
+  `. _ (` (a use reached into), `line _ {` (a declaration), `line _ :` (a
+  write).
+- `name :` alone is four things (member, label, write, a case's value); what
+  stands before tells them apart. So one side is not enough, two mostly is.
+- Not exhaustive yet: only names are asked, so `1 + 2` is in no record, and
+  the source cannot be rewritten from it. Not recorded either: what a name is
+  inside (the opener around it, which the pair check already walks) and what
+  stands as its value after `:`.
+- Open, George's: whether inside and value join before and after as the few
+  places, and whether every token is asked, not only names.
+
 Proposed, not yet accepted:
 - The fields, with `Parameter` as a `let` member, `Enum` as a construct of
   names, `EnumCase` as one of them, and `Block` gone (braces without a name

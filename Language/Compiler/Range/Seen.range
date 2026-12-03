@@ -1,0 +1,50 @@
+// Resolution's record: what each name was seen with. For every name of a
+// source it says what stands before it and what stands after it, from the
+// lexer's tokens alone. It decides nothing: a shape (`name { }`,
+// `name: value`, `name( )`) is a question asked of this record.
+//
+// What a name is seen with is spelled as itself when it is a symbol or a
+// reserved name, and as `name`, `number` or `string` otherwise. `line` is a
+// line's edge: nothing else stands on the name's line on that side.
+
+// Whether a name is reserved: seen as itself, not as a name.
+reservedName {
+    let text: String
+    return text = "let" | text = "state" | text = "derived" | text = "binding" | text = "macro"
+         | text = "extension" | text = "for" | text = "in" | text = "return" | text = "break" | text = "continue"
+         | text = "import" | text = "true" | text = "false"
+}
+
+// How the token at `at` is spelled as something the name on `line` was
+// seen with.
+seenAs {
+    let tokens: Array<Token>
+    let at: Int
+    let line: Int
+    at < 0 | at >= tokens.count -> return "line"
+    let token: tokens.read(at: at)
+    token.kind = 0 | token.line != line -> return "line"
+    token.kind = 2 | token.kind = 3 -> return "number"
+    token.kind = 4 -> return "string"
+    let spelled: compilerSlice(start: token.offset, length: token.length)
+    token.kind = 1 & !reservedName(text: spelled) -> return "name"
+    return spelled
+}
+
+// Lists what every name of a source was seen with, one line each:
+//
+//     path:line:column name before after
+//
+// A reserved name is listed too: it is a name, seen with something.
+listSeen {
+    let path: String
+    let tokens: Array<Token>
+    for at in 0..<tokens.count {
+        let token: tokens.read(at: at)
+        token.kind != 1 -> continue
+        let name: compilerSlice(start: token.offset, length: token.length)
+        let before: seenAs(tokens: tokens, at: at - 1, line: token.line)
+        let after: seenAs(tokens: tokens, at: at + 1, line: token.line)
+        print(message: "\(path):\(token.line):\(token.column) \(name) \(before) \(after)")
+    }
+}
