@@ -9,12 +9,11 @@
   // Where it wants to be depends on where the reader is:
   //   the opening    large, on a slow orbit through the title
   //   the page       small, in a margin, changing sides now and then
-  //   the collapse   small, in from the left: the first of three dots on a line
-  //                  that is not drawn. The focal dot is the second; once that
-  //                  is in the middle of the window, the third, the smallest,
-  //                  comes down the line from beyond the right edge and lands,
-  //                  as much smaller and nearer again. As the ball goes on and
-  //                  grows, it takes off across the left edge
+  //   the collapse   small, the first of three dots on a line that is not drawn.
+  //                  The focal dot, the second, stays still. The third, the
+  //                  smallest, is the ball's mirror image in it: they come in
+  //                  from opposite sides, land together as the focal dot gets
+  //                  to the middle of the window, and leave together
   //   Thing          round its code, which turns white inside it
   //   clamp          on its name, along its generics, then round its members
   //   the whirlpool  onto the nearest of its threads, and down it, round and
@@ -91,6 +90,9 @@
     let stops: Stop[] = [];
     const strips = { at: Infinity, font: 18, horizon: Infinity };
     let line = LINE_LENGTH;
+    let mirror = 1; // the third dot's way across, in the ball's
+    const smallOf = () => Math.max(30, SMALL_RADIUS * Math.min(width, height));
+    const marginOf = (small: number) => Math.max(small * 0.15, Math.min((width - 820) / 4, small * 1.9));
     // The fall: between which scrolls, down which arm, from which angle to
     // which, and the size it starts with.
     const fall = { from: Infinity, to: Infinity, arm: 0, start: 0, end: 0, size: 0 };
@@ -168,13 +170,12 @@
       line = Math.min(LINE_LENGTH, width * 0.4);
       if (Number.isFinite(focalAt)) {
         const x = width / 2 + line * RATIO * Math.cos(LINE_TILT);
-        const away = width + 2 * FOCAL_DOT - x; // to just beyond the right edge
         sheet.style.top = `${focalAt - height / 2}px`;
         third.style.left = `${x}px`;
         third.style.top = `calc(50% + ${line * RATIO * Math.sin(LINE_TILT)}px)`;
-        const across = -x - 2 * FOCAL_DOT; // and to just beyond the left one
-        third.style.setProperty("--off", `${across}px 0px`);
-        third.style.setProperty("--away", `${away}px ${away * Math.tan(LINE_TILT)}px`);
+        // Across, it goes as much further than the ball as it needs to: beyond the
+        // right edge when the ball is in the left margin.
+        mirror = (width + 2 * FOCAL_DOT - x) / Math.max(20, width / 2 - line * Math.cos(LINE_TILT) - marginOf(smallOf()));
       }
       if (processor) {
         const bounds = processor.getBoundingClientRect();
@@ -200,8 +201,8 @@
       // already small, by the time the focal dot comes.
       const swing = Math.cos((scroll / (SIDE_EVERY * height)) * Math.PI);
       const side = mix(Math.tanh(swing * 5) / Math.tanh(5), -1, ease(1.9 * height, 1.2 * height, focus) * leaving);
-      const small = Math.max(30, SMALL_RADIUS * unit);
-      const margin = Math.max(small * 0.15, Math.min((width - 820) / 4, small * 1.9));
+      const small = smallOf();
+      const margin = marginOf(small);
       wish.x = width / 2 + side * (width / 2 - margin);
       wish.y = height * (0.5 + 0.17 * Math.sin(turn * 2.3));
       wish.size = mix(Math.log(small), Math.log(BALL_DOT), ease(1.5 * height, 0.9 * height, focus) * leaving);
@@ -209,7 +210,7 @@
       wish.stiffness = STIFFNESS;
 
       // The collapse: the first of the three dots.
-      const lined = ease(0.95 * height, 0.3 * height, focus) * leaving;
+      const lined = ease(0.95 * height, 0.05 * height, focus) * leaving;
       if (lined > 0) {
         wish.x = mix(wish.x, width / 2 - line * Math.cos(LINE_TILT), lined);
         wish.y = mix(wish.y, focalAt - scroll - line * Math.sin(LINE_TILT), lined);
@@ -290,10 +291,11 @@
       ball.y += ball.vy * seconds;
       ball.size += ball.vsize * seconds;
     }
-    // `focus`: how far the focal dot is below the middle of the window.
-    const placeThird = (focus: number) => {
-      third.classList.toggle("there", focus < 0.04 * height);
-      third.classList.toggle("gone", focus < -0.18 * height);
+    // Away from its place on the line as the ball is from its own, the other way.
+    const placeThird = (scroll: number) => {
+      const x = ball.x - (width / 2 - line * Math.cos(LINE_TILT));
+      const y = ball.y + scroll - (focalAt - line * Math.sin(LINE_TILT));
+      third.style.translate = `${n(-x * mirror)}px ${n(-y * RATIO)}px`;
     };
     const n = (value: number) => value.toFixed(2);
     function place(scroll: number) {
@@ -336,7 +338,7 @@
       choose(0, 0);
       Object.assign(ball, { x: wish.x, y: wish.y - window.scrollY, size: wish.size, vx: 0, vy: 0, vsize: 0 });
       place(window.scrollY);
-      placeThird(focalAt - window.scrollY - height / 2);
+      third.style.translate = "0 0";
     };
     const loop = (now: number) => {
       frame = perfFrame("ball+layer/frame", loop);
@@ -352,7 +354,7 @@
       for (let i = 0; i < steps; i += 1) step(elapsed / steps);
       place(scroll);
       setSpacePan((ball.x / width) * 2 - 1);
-      placeThird(focalAt - scroll - height / 2);
+      placeThird(scroll);
     };
     const start = () => {
       cancelAnimationFrame(frame);
@@ -364,6 +366,7 @@
       } else {
         settle();
         place(window.scrollY);
+        placeThird(window.scrollY);
         last = performance.now();
         frame = perfFrame("ball+layer/frame", loop);
       }
@@ -404,8 +407,8 @@
 </div>
 
 <style>
-  /* The third dot's place in the page, as wide as the window: it waits
-     beyond the right edge without widening the page. */
+  /* The third dot's place in the page, as wide as the window: it goes
+     beyond its edges without widening the page. */
   .sheet {
     position: absolute;
     left: 0;
@@ -422,26 +425,6 @@
     margin: calc(var(--size) / -2);
     border-radius: 50%;
     background: var(--ink);
-    translate: var(--away, 100vw);
-    transition: translate 700ms cubic-bezier(0.6, 0, 0.9, 0.4); /* taking off again */
-  }
-
-  .third:global(.there) {
-    translate: 0 0;
-    transition: translate 1500ms cubic-bezier(0.12, 0.8, 0.2, 1); /* landing */
-  }
-
-  .third:global(.there.gone) {
-    translate: var(--off);
-    transition: translate 1100ms cubic-bezier(0.6, 0, 0.9, 0.5);
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .third,
-    .third:global(.there),
-    .third:global(.there.gone) {
-      transition: none;
-    }
   }
 
   .spaceBall {
