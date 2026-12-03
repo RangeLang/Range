@@ -9,7 +9,8 @@
   // Where it wants to be depends on where the reader is:
   //   the opening    large, on a slow orbit through the title
   //   the page       small, in a margin, changing sides now and then
-  //   the collapse   small, the first of three dots on a line that is not drawn.
+  //   the collapse   small, the first of three dots on a line that is not drawn:
+  //                  an isometric axis, each dot smaller as if further off.
   //                  The focal dot, the second, stays still. The third, the
   //                  smallest, is the ball's mirror image in it: they come in
   //                  from opposite sides, land together as the focal dot gets
@@ -41,7 +42,7 @@
   const FOCAL_DOT = 7; // px: the focal dot's radius (HeldPoint)
   const BALL_DOT = 12; // the ball's, in line with it
   const LINE_LENGTH = 300; // px from the ball to the focal dot (less on narrow windows)
-  const LINE_TILT = -0.2; // radians: the line rises to the right
+  const LINE_TILT = -Math.PI / 6; // radians: the line rises to the right as an isometric axis does, at 30 degrees
   const RATIO = FOCAL_DOT / BALL_DOT; // from each dot to the next: sizes and distances
   const THING_ROOM = 1.3; // its radius round Thing, in half diagonals of the code
   // The processor's strips (Processor.svelte): where the middle one is, and
