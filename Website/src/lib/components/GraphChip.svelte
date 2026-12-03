@@ -3,17 +3,19 @@
   // on the page and a small chip at the top of the window, and everything in
   // between. It scrolls with the page and then sticks (position: sticky, so
   // it never trails a fast scroll); its shape is a function of one number,
-  // how near it is to the top:
+  // how far the page has scrolled from where the word starts to change to
+  // where the statement below it stands in the middle of the window:
   //
-  //   near  = 1 - distance / reach, kept between 0 and 1
-  //   p     = near² (3 - 2 near)            0 the word, 1 the chip
+  //   along = (scroll - start) / (end - start), kept between 0 and 1
+  //   p     = along² (2 - along)            0 the word, 1 the chip; it starts
+  //                                         softly and shrinks to the very end
   //   scale = word size ^ (1 - p)           the same ratio for every step
   //
   // There is no timing in it: the scroll is the clock, both ways.
   import { getContext, onMount } from "svelte";
   import { RANGE_SOUND_MANAGER_CONTEXT, toggleSound, type RangeSoundManager } from "$lib/audio/sound-manager";
 
-  // How far below the top it starts to change, in window heights.
+  // How far below its place at the top it starts to change, in window heights.
   const REACH = 0.85;
 
   const soundManager = getContext<RangeSoundManager | undefined>(RANGE_SOUND_MANAGER_CONTEXT);
@@ -30,14 +32,16 @@
     const page = place?.closest<HTMLElement>("range-essay-page");
     if (!place || !label || !page) return;
 
-    let distanceAtTop = 0; // from its place to where it sticks, unscrolled
+    const statement = document.querySelector(".macroBridge p");
+    let start = 0; // the scroll where it starts to change
+    let end = 1; // and where it is the chip
     let size = 1; // the word's size on the page over the chip's
     let aside = 0; // the word's centre on the page, from the window's
     let within = 0; // the word's centre in the chip, from the chip's
 
     const draw = () => {
-      const near = Math.max(0, Math.min(1, 1 - (distanceAtTop - window.scrollY) / (REACH * window.innerHeight)));
-      const p = near * near * (3 - 2 * near);
+      const along = Math.max(0, Math.min(1, (window.scrollY - start) / (end - start)));
+      const p = along * along * (2 - along);
       const scale = size ** (1 - p);
       button.style.setProperty("--p", p.toFixed(4));
       button.style.scale = scale.toFixed(4);
@@ -52,7 +56,13 @@
       track.style.left = `${-parent.left}px`;
       track.style.width = `${document.documentElement.clientWidth}px`;
       track.style.height = `${page.getBoundingClientRect().bottom - top}px`;
-      distanceAtTop = top + window.scrollY - parseFloat(getComputedStyle(button).top);
+      const sticks = top + window.scrollY - parseFloat(getComputedStyle(button).top);
+      start = Math.max(0, sticks - REACH * window.innerHeight);
+      const below = statement?.getBoundingClientRect();
+      end = below ? below.top + below.height / 2 + window.scrollY - window.innerHeight / 2 : sticks;
+      // Never shorter than the way to the top, on a window so tall that the
+      // statement is in its middle first.
+      end = Math.max(end, sticks);
       const chip = button.getBoundingClientRect();
       const inner = word.getBoundingClientRect();
       const drawn = chip.width / button.offsetWidth; // the scale it has now
