@@ -1,5 +1,6 @@
 <script lang="ts">
   import { frame as perfFrame } from "$lib/local-perf";
+  import { fixedInWindow, pageScroll } from "$lib/layout/page-scroll";
   import { onMount } from "svelte";
 
   let {
@@ -545,7 +546,7 @@
         visible = entry?.isIntersecting ?? false;
         schedule(true);
       },
-      { rootMargin: "120px" },
+      { root: pageScroll.root, rootMargin: "120px" },
     );
     const handleReducedMotion = () => schedule();
     const handleVisibility = () => schedule(true);
@@ -584,6 +585,7 @@
   data-perf={viewportLayer ? "sky layer" : "sky"}
   data-concreteness={concreteness.toFixed(2)}
   bind:this={canvas}
+  {@attach viewportLayer ? fixedInWindow : undefined}
 ></canvas>
 
 <style>

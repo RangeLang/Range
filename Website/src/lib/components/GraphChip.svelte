@@ -1,8 +1,9 @@
 <script lang="ts">
   // #graph, the song's switch: one button that is the large word in its place
   // on the page and a small chip at the top of the window, and everything in
-  // between. It scrolls with the page and then sticks (position: sticky, so
-  // it never trails a fast scroll); its shape is a function of one number,
+  // between. It scrolls with the page and then sticks (position: sticky, or
+  // a pin where the page is in a scroll view, so it never trails a fast
+  // scroll); its shape is a function of one number,
   // how far the page has scrolled from where the word starts to change to
   // where the statement below it stands in the middle of the window:
   //
@@ -13,6 +14,8 @@
   //
   // There is no timing in it: the scroll is the clock, both ways.
   import { getContext, onMount } from "svelte";
+  import { scrollPin } from "sveltely";
+  import { pageScroll } from "$lib/layout/page-scroll";
   import { RANGE_SOUND_MANAGER_CONTEXT, toggleSound, type RangeSoundManager } from "$lib/audio/sound-manager";
 
   // How far below its place at the top it starts to change, in window heights.
@@ -21,6 +24,15 @@
   const soundManager = getContext<RangeSoundManager | undefined>(RANGE_SOUND_MANAGER_CONTEXT);
   let songOn = $state(false);
   let track: HTMLDivElement;
+  let stick: HTMLDivElement;
+  // How far below the window's top it sticks, and a count of the times its
+  // place was measured: a scroll view's pin is read again after each.
+  let stickAt = $state(14);
+  let measured = $state(0);
+  const pin = $derived.by(() => {
+    void measured;
+    return scrollPin({ top: stickAt });
+  });
   let button: HTMLButtonElement;
   let word: HTMLSpanElement;
 
@@ -40,7 +52,7 @@
     let within = 0; // the word's centre in the chip, from the chip's
 
     const draw = () => {
-      const along = Math.max(0, Math.min(1, (window.scrollY - start) / (end - start)));
+      const along = Math.max(0, Math.min(1, (pageScroll.y - start) / (end - start)));
       const p = along * along * (2 - along);
       const scale = size ** (1 - p);
       button.style.setProperty("--p", p.toFixed(4));
@@ -56,10 +68,12 @@
       track.style.left = `${-parent.left}px`;
       track.style.width = `${document.documentElement.clientWidth}px`;
       track.style.height = `${page.getBoundingClientRect().bottom - top}px`;
-      const sticks = top + window.scrollY - parseFloat(getComputedStyle(button).top);
+      stickAt = parseFloat(getComputedStyle(stick).scrollMarginTop) || 0;
+      measured += 1;
+      const sticks = top + pageScroll.y - stickAt;
       start = Math.max(0, sticks - REACH * window.innerHeight);
       const below = statement?.getBoundingClientRect();
-      end = below ? below.top + below.height / 2 + window.scrollY - window.innerHeight / 2 : sticks;
+      end = below ? below.top + below.height / 2 + pageScroll.y - window.innerHeight / 2 : sticks;
       // Never shorter than the way to the top, on a window so tall that the
       // statement is in its middle first.
       end = Math.max(end, sticks);
@@ -78,13 +92,13 @@
     sizes.observe(page);
     sizes.observe(word);
     void document.fonts?.ready.then(measure);
-    window.addEventListener("scroll", draw, { passive: true });
+    const unfollowScroll = pageScroll.subscribe(draw);
     window.addEventListener("resize", measure);
     const unsubscribe = soundManager?.subscribe((enabled) => (songOn = enabled));
     return () => {
       unsubscribe?.();
       sizes.disconnect();
-      window.removeEventListener("scroll", draw);
+      unfollowScroll();
       window.removeEventListener("resize", measure);
       place.style.visibility = "";
     };
@@ -92,6 +106,7 @@
 </script>
 
 <div class="graphTrack" bind:this={track}>
+  <div class="graphStick" bind:this={stick} {@attach pin}>
   <button
     type="button"
     class="graphChip"
@@ -106,6 +121,7 @@
     </svg>
     <span bind:this={word}>#graph</span>
   </button>
+  </div>
 </div>
 
 <style>
@@ -120,13 +136,26 @@
     visibility: hidden;
   }
 
+  /* What sticks. Its distance from the top is also its scroll margin, which
+     the script reads as a number. */
+  .graphStick {
+    position: sticky;
+    top: max(14px, env(safe-area-inset-top));
+    scroll-margin-top: max(14px, env(safe-area-inset-top));
+    display: flex;
+  }
+
+  /* In a scroll view nothing sticks by itself: the view pins it. */
+  :global([data-sveltely-scroll-content]) .graphStick {
+    position: relative;
+    top: 0;
+  }
+
   .graphChip {
     --word: oklch(0.72 0.01 255);
     --chip: oklch(0.6 0.01 255);
     /* The edge and its white come with the second half of the way. */
     --edge: clamp(0, (var(--p, 0) - 0.5) * 2, 1);
-    position: sticky;
-    top: max(14px, env(safe-area-inset-top));
     display: flex;
     align-items: center;
     gap: 8px;

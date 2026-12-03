@@ -1,5 +1,6 @@
 <script lang="ts">
   import { frame as perfFrame } from "$lib/local-perf";
+  import { pageScroll } from "$lib/layout/page-scroll";
   import { keyed } from "$lib/audio/song-key";
   import Point, { type PointSpace } from "$lib/components/Point.svelte";
   import { getContext, onMount, type Snippet } from "svelte";
@@ -218,18 +219,18 @@
         near = [...nearOf.values()].some(Boolean);
         schedule();
       },
-      { rootMargin: "100% 0px 100% 0px" },
+      { root: pageScroll.root, rootMargin: "100% 0px 100% 0px" },
     );
     nearObserver.observe(element);
     if (thingElement) nearObserver.observe(thingElement);
-    window.addEventListener("scroll", onScroll, { passive: true });
+    const unfollowScroll = pageScroll.subscribe(onScroll);
     window.addEventListener("resize", schedule);
     schedule();
 
     return () => {
       cancelAnimationFrame(collapseFrame);
       nearObserver.disconnect();
-      window.removeEventListener("scroll", onScroll);
+      unfollowScroll();
       window.removeEventListener("resize", schedule);
       soundManager?.setLayerPresence?.("collapse", 0);
       soundManager?.setLayerPresence?.("thing", 0);

@@ -5,6 +5,7 @@
   // Every paragraph on the page is set as a full box, all to one width
   // (text-box.ts).
   import { onMount } from "svelte";
+  import { pageScroll } from "$lib/layout/page-scroll";
   import { boxText } from "./text-box";
 
   const EDGE = 0.07; // window heights over which the lines soften
@@ -57,11 +58,11 @@
       boxedFor = "";
       again();
     });
-    window.addEventListener("scroll", flow, { passive: true });
+    const unfollowScroll = pageScroll.subscribe(flow);
     window.addEventListener("resize", flow);
     return () => {
       sizes.disconnect();
-      window.removeEventListener("scroll", flow);
+      unfollowScroll();
       window.removeEventListener("resize", flow);
     };
   });

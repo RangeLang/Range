@@ -1,5 +1,6 @@
 <script lang="ts">
   import { frame as perfFrame, timed, perfOff } from "$lib/local-perf";
+  import { pageScroll } from "$lib/layout/page-scroll";
   // After the whirlpool: the three strips come back out of the emptiness as
   // raw characters (evenly spaced, grey: not understood yet), cross the
   // processor (the one line across them, in the middle) and become words in
@@ -105,7 +106,7 @@
     const layer = createPageLayer(section, canvas);
     let sectionTop = 0;
     let sectionHeight = 0;
-    let scroll = window.scrollY;
+    let scroll = pageScroll.y;
     let flow = 0; // the strips' position, in characters
     let fileFlow = 0; // the file's position, in lines
     let fileSize = FILE_SIZE;
@@ -169,7 +170,7 @@
 
     const measure = () => {
       const bounds = section.getBoundingClientRect();
-      sectionTop = bounds.top + window.scrollY;
+      sectionTop = bounds.top + pageScroll.y;
       sectionHeight = section.offsetHeight;
     };
     const resize = () => {
@@ -447,7 +448,7 @@
       if (!frame && near && !document.hidden) frame = perfFrame("processor+file+layer/frame", loop);
     };
     const onScroll = () => {
-      scroll = window.scrollY;
+      scroll = pageScroll.y;
       if (near) soundManager?.setLayerPresence?.("cosmos", presence());
       if (near && layer.follow()) draw();
     };
@@ -458,7 +459,7 @@
         measure();
         run();
       }
-    }, { rootMargin: "100% 0px" });
+    }, { root: pageScroll.root, rootMargin: "100% 0px" });
     if (document.documentElement.hasAttribute("data-range-local-preview")) {
       (window as unknown as { __processor?: unknown }).__processor = { scriptTimes: () => scriptTimes.slice() };
     }
@@ -482,14 +483,14 @@
     sizes.observe(document.body);
     sizes.observe(section);
     sizes.observe(canvas);
-    window.addEventListener("scroll", timed("processor+file/scroll", onScroll), { passive: true });
+    const unfollowScroll = pageScroll.subscribe(timed("processor+file/scroll", onScroll));
     document.addEventListener("visibilitychange", run);
     window.addEventListener("resize", onResize);
     void document.fonts?.ready.then(settle);
     return () => {
       observer.disconnect();
       sizes.disconnect();
-      window.removeEventListener("scroll", onScroll);
+      unfollowScroll();
       document.removeEventListener("visibilitychange", run);
       window.removeEventListener("resize", onResize);
       if (frame) cancelAnimationFrame(frame);

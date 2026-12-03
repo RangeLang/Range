@@ -13,6 +13,15 @@
   import BlackHole from "$lib/components/BlackHole.svelte";
   import Processor from "$lib/components/Processor.svelte";
   import TryRange from "$lib/components/TryRange.svelte";
+  import { pageScroll } from "$lib/layout/page-scroll";
+  import type { Snapshot } from "./$types";
+
+  // Where the reader was, kept across a reload and going back: the page is in
+  // a scroll view, which the browser does not restore by itself.
+  export const snapshot: Snapshot<number> = {
+    capture: () => pageScroll.y,
+    restore: (top) => pageScroll.scrollTo(top),
+  };
 
   // The statement in the empty space after the whirlpool.
   const UNDERSTAND = "This is how you understand.";
