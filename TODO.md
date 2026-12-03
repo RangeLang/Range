@@ -1227,8 +1227,30 @@ inside `{`, 22,490 inside `(`, 4,287 at the top; 1,511 different
   `<` `>` are no pair here either.
 - Not recorded: what stands as a name's value after `:`. Nothing asks the
   chain a question yet; the three checks still read tokens directly.
-- Open, George's: which questions come first (the seven shapes as questions
-  over the chain), and whether `inside` should be the whole path outward.
+
+The first question over the chain, built the same day: which shape a plain
+name is in (`shapeOf`, Seen.range), from what stands before and after it,
+what follows asked first. Over the 25,811 plain names of the 190 sources
+none is unanswered: binds 8,451, reaches 4,199, uses 4,179, value 3,630,
+operand 1,434, declares 1,366, led 856, angled 634, applies 499, chooses
+265, lists 192, grouped 113, marked 73, alone 40.
+- It gives one shape, the first that holds; a name is often in two
+  (`box.width(` reaches and uses).
+- `declares` is every `name {`, so a loop's or a choice's last name before
+  its body counts as declaring. `angled` does not tell a generic from a
+  comparison. `grouped` and `alone` are what is left, not shapes.
+- Answering every name refuses nothing: no source is warned by it.
+
+Direction George gave on 2026-12-03, not built: the chain should be a graph,
+a "lexigraph" or identity graph. Bytes are identities, and everything above
+is identities composed: a glyph of bytes, a name or symbol of glyphs. What
+a thing was seen with is then an edge to another identity, not a spelling
+copied into a row as it is in `--seen` today.
+- Names.range already has `Identity { source, name }`, `Edge` and
+  `NameGraph` for declared names; the chain has none.
+- Open: the name (lexigraph or identity graph), whether one graph holds both
+  the composition (byte, glyph, name) and what was seen with what, and
+  whether `inside` is an edge to the opener's identity.
 
 Proposed, not yet accepted:
 - The fields, with `Parameter` as a `let` member, `Enum` as a construct of

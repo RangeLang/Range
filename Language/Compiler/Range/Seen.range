@@ -31,11 +31,63 @@ seenAs {
     return spelled
 }
 
+// Whether something a name was seen with is an operator: it stands between
+// two values, or before one.
+isOperator {
+    let seen: String
+    return seen = "+" | seen = "-" | seen = "*" | seen = "/" | seen = "%" | seen = "=" | seen = "!=" | seen = "<=" | seen = ">="
+         | seen = "&" | seen = "|" | seen = "!" | seen = "..<" | seen = "..."
+}
+
+// The first question asked of the chain: which shape a plain name is in,
+// from what stands before it and after it. What follows a name says more
+// than what precedes it, so it is asked first. A name is often in two
+// shapes (`box.width(` reaches and uses); this gives the first that holds.
+//
+//     applies    @name
+//     declares   name {
+//     binds      name: value
+//     uses       name(
+//     reaches    name.name
+//     chooses    name -> outcome, cond -> name
+//     value      label: name
+//     lists      name, name
+//     led        let name, return name: a reserved name before or after it
+//     operand    name + name
+//     marked     name?, $name, #name
+//     angled     name<, <name, name>: a generic's or a comparison's, not told apart
+//     grouped    (name), [name], { name }: only an opener or closer beside it
+//     alone      a line of its own
+//
+// `unanswered` is a name in none of them.
+shapeOf {
+    let before: String
+    let after: String
+    before = "@" -> return "applies"
+    after = "{" -> return "declares"
+    after = ":" -> return "binds"
+    after = "(" -> return "uses"
+    after = "." | before = "." -> return "reaches"
+    after = "->" | before = "->" -> return "chooses"
+    before = ":" -> return "value"
+    after = "," | before = "," -> return "lists"
+    after = "?" | before = "$" | before = "#" -> return "marked"
+    reservedName(text: before) | reservedName(text: after) -> return "led"
+    isOperator(seen: before) | isOperator(seen: after) -> return "operand"
+    after = "<" | before = "<" | after = ">" | before = ">" -> return "angled"
+    before = "line" & after = "line" -> return "alone"
+    let opens: before = "(" | before = "[" | before = "{" | before = ";" | before = "line"
+    let closes: after = ")" | after = "]" | after = "}" | after = ";" | after = "line"
+    opens & closes -> return "grouped"
+    return "unanswered"
+}
+
 // Lists the chain of a source: every token, with what stands before it,
 // what stands after it and what it is inside, one line each:
 //
-//     path:line:column token before after inside
+//     path:line:column token before after inside shape
 //
+// `shape` is a plain name's (shapeOf), and `-` for any other token.
 // A token is spelled as it is seen (above), a plain name as its own text.
 // Each line's `after` is the next line's token and its `before` the one
 // above, so nothing of the source's tokens is outside the chain. `inside`
@@ -56,7 +108,9 @@ listSeen {
         let before: seenAs(tokens: tokens, at: at - 1, line: token.line)
         let after: seenAs(tokens: tokens, at: at + 1, line: token.line)
         let inside: { open.count = 0 -> "source";  pairText(symbol: open.read(at: open.count - 1)) }
-        print(message: "\(path):\(token.line):\(token.column) \(spelled) \(before) \(after) \(inside)")
+        let plain: token.kind = 1 & !reservedName(text: spelled)
+        let shape: { plain -> shapeOf(before: before, after: after);  "-" }
+        print(message: "\(path):\(token.line):\(token.column) \(spelled) \(before) \(after) \(inside) \(shape)")
         symbolAt(text: text, tokens: tokens, at: at, byte: "{") | symbolAt(text: text, tokens: tokens, at: at, byte: "(")
             | symbolAt(text: text, tokens: tokens, at: at, byte: "[") -> open.append(value: text.byte(at: token.offset))
     }
