@@ -870,7 +870,8 @@
 
   // Below Thing the song comes back a layer at a time as the reader scrolls
   // on (reentryLayerPresence: 0 with Thing centred, 1 well below it): the
-  // identity's voice first, then the hum, the triangle, the forms, the enum.
+  // identity's voice first, then the hum, the forms, the enum (the triangle
+  // and the members stay silent).
   // Each has its stretch of that scroll, [from, to].
   const REENTRY: Record<Exclude<VoiceBus, "properties" | "keyboard">, [number, number]> = {
     identity: [0, 0.25],
@@ -890,13 +891,13 @@
 
   // The triangle folds only halfway by the dot; from the dot down to Thing
   // it fades on to silence (thingLayerPresence: 0 at the dot, 1 with Thing
-  // centred), and below Thing it comes back with everything else.
+  // centred), and below Thing it stays silent, like the members.
   const TRIANGLE_AT_DOT = 0.5;
   let thingLayerPresence = 0;
   function triangleCollapseLevel() {
     if (thingLayerPresence <= 0) return 1 - (1 - TRIANGLE_AT_DOT) * collapseLayerPresence;
     if (thingLayerPresence < 1) return TRIANGLE_AT_DOT * (1 - thingLayerPresence);
-    return returnLevel("triangle");
+    return 0; // below Thing it does not come back
   }
 
   // At the black hole the song thins to one texture: the hum, the sparse
