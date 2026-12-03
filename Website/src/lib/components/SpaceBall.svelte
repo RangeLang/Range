@@ -17,8 +17,8 @@
   //   Thing          round its code, which turns white inside it
   //   clamp          on its name, along its generics, then round its members
   //   the whirlpool  onto the nearest of its threads, and down it, round and
-  //                  round, faster and smaller, until it is a dot in the centre
-  //   after it       out of that dot it grows past the window's edges: the statement is in space
+  //                  round, faster and faster, until it is the hole in the centre
+  //   after it       from there it grows past the window's edges: the statement is in space
   //   the processor  it stays that large, and space ends at the horizon the file
   //                  comes from. The processor is a white ball in it: a round
   //                  hole in space, with the page behind it (Processor.svelte)
@@ -54,7 +54,7 @@
   const FALL_TO = 0.5; // and ends with the whirlpool's centre this far down it
   const FALL_TURNS = 1.6; // how often it goes round in the last of it, from one plane radius in
   const FALL_PULL = 2.2; // over 1: slow at first, then faster and faster
-  const FALL_DOT = 9; // px: its radius in the centre
+  const HOLE_RADIUS = 0.15; // its radius in the centre
   const FALL_STIFFNESS = 160; // it keeps to the thread,
   const FALL_EASE = 3.5; // and follows the reader along it (per second)
   const STIFFNESS = 11; // the spring: how eager it is to get there (damped just enough never to overshoot)
@@ -270,7 +270,7 @@
         const beyond = Math.hypot(width, height) * 0.56;
         const x = width / 2 + point.x * swallowed;
         const y = mix(holeAt - scroll + point.y * swallowed, height / 2, grown);
-        const size = mix(mix(Math.log(FALL_DOT), fall.size, left ** 0.4), Math.log(beyond), grown);
+        const size = mix(mix(Math.log(HOLE_RADIUS * unit), fall.size, left ** 0.4), Math.log(beyond), grown);
         wish.x = mix(wish.x, x, falling);
         wish.y = mix(wish.y, y, falling);
         wish.size = mix(wish.size, size, falling);
