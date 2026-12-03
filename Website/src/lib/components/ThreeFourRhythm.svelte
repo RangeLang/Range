@@ -1,7 +1,7 @@
 <script lang="ts">
   import { frame as perfFrame, perfOff } from "$lib/local-perf";
-  import { degree, homeKey, keyed, onSongKeyChange, placeSongKey, rootRatio, songKey } from "$lib/audio/song-key";
-  import { slideHere, songKeyHere } from "$lib/audio/song-places";
+  import { degree, homeKey, keyed, onSongKeyChange, rootRatio, songKey } from "$lib/audio/song-key";
+  import { moveSongKeys } from "$lib/audio/song-places";
   import { RING_TICKS, walkOnsetAllowed, walkPosition, walkTick } from "$lib/audio/song-walk";
   import { strips, STEP_GLYPHS, type StripName } from "$lib/black-hole-strip";
   import Point from "$lib/components/Point.svelte";
@@ -1398,7 +1398,7 @@
     const at = context.currentTime + 0.005;
     const oscillator = context.createOscillator();
     oscillator.type = "sine";
-    oscillator.frequency.value = keyed(note);
+    oscillator.frequency.value = keyed(note, { part: "pins" });
     const lowpass = context.createBiquadFilter();
     lowpass.type = "lowpass";
     lowpass.frequency.value = cutoff;
@@ -1511,7 +1511,7 @@
       const oscillator = audioContext.createOscillator();
       const gain = audioContext.createGain();
       oscillator.type = voice.type;
-      oscillator.frequency.setValueAtTime(keyed(frequency) * pitchRatio, at);
+      oscillator.frequency.setValueAtTime(keyed(frequency, { part: "calls" }) * pitchRatio, at);
       // A rounded onset (12 ms) and a gentle decay, no click at either end.
       const peak = voice.level * volume * 0.8;
       const length = Math.max(0.06, voice.seconds * 1.6);
@@ -1624,7 +1624,7 @@
     const resonances = [1_800, 3_200, 5_000].map((center) => {
       const band = context.createBiquadFilter();
       band.type = "bandpass";
-      band.frequency.value = keyed(center);
+      band.frequency.value = keyed(center, { part: "pieces" });
       band.Q.value = 9;
       return band;
     });
@@ -1675,7 +1675,7 @@
           const oscillator = context.createOscillator();
           const gain = context.createGain();
           oscillator.type = type;
-          oscillator.frequency.value = keyed(frequency) * ratio * pitchRatio;
+          oscillator.frequency.value = keyed(frequency, { part: "pieces" }) * ratio * pitchRatio;
           gain.gain.value = amount;
           oscillator.connect(gain).connect(highpass);
           toneNodes.push(gain);
@@ -1719,7 +1719,7 @@
     const oscillator = context.createOscillator();
     if (source === "glottal") oscillator.setPeriodicWave(functionGlottalPulse(context));
     else oscillator.type = "sine";
-    oscillator.frequency.value = keyed(frequency) * pitchRatioFor("forms");
+    oscillator.frequency.value = keyed(frequency, { part: "pieces" }) * pitchRatioFor("forms");
     const highpass = context.createBiquadFilter();
     highpass.type = "highpass";
     highpass.frequency.value = source === "glottal" ? 450 : 600;
@@ -1769,7 +1769,7 @@
     }
     // Construct (Color): its long sway in ionian, its strum in any other.
     const colorLevel = 0.0112 * elementProximity('[data-now="construct"]', 0.55);
-    const sway = songKey().mode === "ionian"
+    const sway = songKey("pieces").mode === "ionian"
       ? colorIonian.find((stroke) => stroke.tick === (tick - 1) % 48)
       : undefined;
     if (sway) {
@@ -1783,7 +1783,7 @@
         playDampedTwin("sine", frequency, level, delay, 0.03, 0, { seconds: 3.2, from: -side, to: side });
         playDampedTwin("sine", frequency * 2, level * 0.16, delay, 0.01, 0, { seconds: 0.5, from: -side, to: -side });
       });
-    } else if (songKey().mode !== "ionian" && colorPlaysOn(tick)) {
+    } else if (songKey("pieces").mode !== "ionian" && colorPlaysOn(tick)) {
       // A quick dry rattle across the members, almost cut.
       const step = constructStrumSeconds / (todayConstructNotes.length - 1);
       todayConstructNotes.forEach((frequency, index) => {
@@ -2151,6 +2151,9 @@
     return Math.min(1, glow);
   }
 
+  // The hum breathes once a cycle, and is silent just before it starts.
+  const humStartsOn = (tick: number) => (tick - 1) % 48 === 0;
+
   function startConstructSweep() {
     constructSweepAt = sweepClock() + 0.01;
     singConstructSweep();
@@ -2217,8 +2220,7 @@
     }
   }
 
-  // The held hum and its tube follow the key, gliding with this time
-  // constant.
+  // The held hum and its tube follow the key, with this time constant.
   function retuneHeld(timeConstant: number) {
     const voices = functionSwimVoices;
     if (!voices || !audioContext) return;
@@ -2232,25 +2234,6 @@
     voices.root = keyed(functionBodyFrequency, { drone: true }) * pitchRatio;
     voices.tubeDelay.delayTime.cancelScheduledValues(now);
     voices.tubeDelay.delayTime.setTargetAtTime(1 / voices.root, now, timeConstant);
-  }
-
-  // Between two scales the song slides with the scroll, and takes the notes
-  // still ringing along: each bends by as much as the root has moved since
-  // it was struck.
-  const struckRoot = new WeakMap<OscillatorNode, number>();
-  function slideKeyWithScroll() {
-    if (!playing || !audioContext) return;
-    const before = songKey();
-    const key = slideHere(before);
-    if (!key) return;
-    placeSongKey(key);
-    const { root } = songKey();
-    if (root === before.root) return;
-    for (const oscillator of activeOscillators) {
-      const struck = struckRoot.get(oscillator) ?? before.root;
-      struckRoot.set(oscillator, struck);
-      oscillator.detune.setTargetAtTime(1_200 * Math.log2(root / struck), audioContext.currentTime, 0.04);
-    }
   }
 
   // Whether the figures or any code piece is on (or near) the screen. Only
@@ -2284,7 +2267,7 @@
     // before it is struck again.
     if (playing && swimShown && !perfOff("code")) {
       const constructFades = todayConstructLit.map((at) =>
-        triggerFade(highlightNow - at, songKey().mode === "ionian" ? constructCycleSeconds / 2 : constructCycleSeconds));
+        triggerFade(highlightNow - at, songKey("pieces").mode === "ionian" ? constructCycleSeconds / 2 : constructCycleSeconds));
       if (!sameFades(codeRhythm.constructGlow, constructFades)) codeRhythm.constructGlow = constructFades;
       // The today's enum: each case full on its off-beat, grey well before
       // the next case lights (8 ticks later).
@@ -2389,14 +2372,14 @@
     const knockGain = audioContext.createGain();
     const stereo = audioContext.createStereoPanner();
     // Its two woods resonate on scale notes (E and F in A minor).
-    const baseFrequency = keyed(beat % 2 ? 352 : 330) * pitchRatioFor("properties");
+    const baseFrequency = keyed(beat % 2 ? 352 : 330, { part: "woods" }) * pitchRatioFor("properties");
 
     strike.buffer = blockBuffer;
     bodyFilter.type = "bandpass";
     bodyFilter.frequency.setValueAtTime(baseFrequency, now);
     bodyFilter.Q.setValueAtTime(4.2, now);
     knockFilter.type = "bandpass";
-    knockFilter.frequency.setValueAtTime(keyed((beat % 2 ? 352 : 330) * 2.35) * pitchRatioFor("properties"), now);
+    knockFilter.frequency.setValueAtTime(keyed((beat % 2 ? 352 : 330) * 2.35, { part: "woods" }) * pitchRatioFor("properties"), now);
     knockFilter.Q.setValueAtTime(5.8, now);
 
     bodyGain.gain.setValueAtTime(0.0001, now);
@@ -2435,7 +2418,7 @@
     const panStart = identityValuePan[side];
     playTone(
       "identity",
-      keyed(side === "identity" ? 82.4069 : 55, { drone: true }) * pitchRatioFor("identity"),
+      keyed(side === "identity" ? 82.4069 : 55, { drone: true, part: "line" }) * pitchRatioFor("identity"),
       "sine",
       0.03 * centeredRhythmVolume(identityFigure),
       2.1,
@@ -2458,8 +2441,11 @@
     // The song's scale follows the page, changing on a downbeat, before
     // anything on it is struck.
     if (step === 0) {
-      const key = songKeyHere(colorPlaysOn(rhythmTick) ? "color" : undefined);
-      if (key) placeSongKey(key);
+      moveSongKeys({
+        playing: colorPlaysOn(rhythmTick) ? "color" : undefined,
+        first: rhythmTick === 1,
+        humRests: humStartsOn(rhythmTick),
+      });
     }
     // The walk (black hole section) moves on step boundaries.
     const stripBefore = walkPosition();
@@ -2510,7 +2496,7 @@
 
     // The construct: one member per triangle beat, then rest. It hums once
     // per cycle, on the downbeat where its first member lights.
-    if ((rhythmTick - 1) % 48 === 0) startConstructSweep();
+    if (humStartsOn(rhythmTick)) startConstructSweep();
     stepTodayTracks(rhythmTick);
 
     // Enum makes one split at the midpoint of each two-loop phrase.
@@ -2912,14 +2898,13 @@
       }
     }, 0);
     const onSwimScroll = () => {
-      slideKeyWithScroll();
       if (swimRunning) scheduleFunctionSwim();
     };
     window.addEventListener("scroll", onSwimScroll, { passive: true });
     if (swimRunning) scheduleFunctionSwim();
-    // A new key: new notes take it as they are struck; the held hum and its
-    // tube glide to it within about half a second.
-    const unsubscribeKey = onSongKeyChange(() => retuneHeld(0.04));
+    // A new key: new notes take it as they are struck. The hum and its tube
+    // take it at once where they are silent, and ease into it mid-breath.
+    const unsubscribeKey = onSongKeyChange(() => retuneHeld(humStartsOn(rhythmTick) ? 0.004 : 0.04));
     const unsubscribeSound = soundManager?.subscribe((enabled) => {
       // The song is switched by #graph at the top of the page: follow it.
       if (enabled && transportState === "stopped") void startTransport();

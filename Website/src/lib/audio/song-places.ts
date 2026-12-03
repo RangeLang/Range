@@ -6,10 +6,12 @@
 // A place with a `cue` needs both: the reader is there, and the piece itself
 // starts to play. So the first ionian notes are Color's own strum.
 //
-// From Color to the whirlpool the scale does not change, it slides: every
-// note glides from ionian into mixolydian with the scroll, and back again
-// (slideHere, asked on every scroll).
-import { homeKey, keyBetween, keyOf, type SongKey, type SongMode } from "$lib/audio/song-key";
+// From Color to the whirlpool no note bends. The song changes one running
+// part at a time: each moves from ionian to mixolydian once the scroll has
+// passed its mark, on a bar of its own, with the first note it strikes there.
+// What is still ringing rings out as it was. The two scales share their
+// notes (C major and G mixolydian), so the parts agree while they are mixed.
+import { homeKey, keyOf, placeSongKey, placedSongKey, songParts, type SongKey, type SongMode, type SongPart } from "$lib/audio/song-key";
 
 export type SongCue = "color";
 
@@ -19,35 +21,46 @@ const places: readonly { selector: string; mode: SongMode; at: number; cue?: Son
   { selector: '[data-now="construct"]', mode: "ionian", at: 0.7, cue: "color" },
 ];
 
-// The whirlpool, and on from there: the slide runs while its top comes up
-// from `from` to `to` of the window.
+// The whirlpool, and on from there: the parts' marks are spread evenly while
+// its top comes up from `from` to `to` of the window.
 const whirlpool = { selector: ".blackHole", from: 1.1, to: 0.35 };
 
-// How far along the slide the reader is, 0 to 1.
-function slideAlong() {
+// How far along that the reader is, 0 to 1.
+function changeAlong() {
   const top = document.querySelector(whirlpool.selector)?.getBoundingClientRect().top;
   if (top === undefined) return 0;
   const along = (whirlpool.from - top / window.innerHeight) / (whirlpool.from - whirlpool.to);
-  const bounded = Math.max(0, Math.min(1, along));
-  return bounded * bounded * (3 - 2 * bounded);
+  return Math.max(0, Math.min(1, along));
 }
 
-// The key on the slide, for a song that is already on it (`now`); undefined
-// for any other, which joins on a downbeat first.
-export function slideHere(now: SongKey): SongKey | undefined {
-  if (now.mode !== "ionian" && now.mode !== "mixolydian") return undefined;
-  return keyBetween(keyOf("ionian"), keyOf("mixolydian"), slideAlong());
-}
-
-// The key for where the reader is, or undefined while its cue is still to
-// come (the song then stays as it is). `playing`: what starts on this beat.
-export function songKeyHere(playing?: SongCue): SongKey | undefined {
-  const along = slideAlong();
-  if (along > 0) return keyBetween(keyOf("ionian"), keyOf("mixolydian"), along);
+// Asked on every downbeat, before anything on it is struck, to put the song
+// in the key for where the reader is. `playing`: what starts on this beat.
+// `first`: the song's first beat, which starts in the right keys at once.
+// `humRests`: the hum is silent, between two of its breaths.
+export function moveSongKeys({ playing, first, humRests }: { playing?: SongCue; first: boolean; humRests: boolean }) {
+  const along = changeAlong();
   const here = places.findLast(({ selector, at }) => {
     const top = document.querySelector(selector)?.getBoundingClientRect().top;
     return top !== undefined && top <= window.innerHeight * at;
   });
-  if (!here) return homeKey;
-  return here.cue && here.cue !== playing ? undefined : keyOf(here.mode);
+  const changing = along > 0 || (here?.mode === "ionian" && songParts.some((part) => placedSongKey(part).mode === "mixolydian"));
+  if (!changing) {
+    // While its cue is still to come the song stays as it is.
+    if (!here) placeSongKey(homeKey);
+    else if (!here.cue || here.cue === playing) placeSongKey(keyOf(here.mode));
+    return;
+  }
+
+  const wanted = (part: SongPart): SongKey =>
+    keyOf(along > 0 && along >= (songParts.indexOf(part) + 1) / songParts.length ? "mixolydian" : "ionian");
+  const due = songParts.filter((part) => placedSongKey(part) !== wanted(part));
+  if (first) {
+    for (const part of due) placeSongKey(wanted(part), part);
+    return;
+  }
+  // One part a bar, in order; on the way back the last to change is the
+  // first to return. The hum only moves where it is silent.
+  const ready = due.filter((part) => part !== "hum" || humRests);
+  const next = ready.find((part) => wanted(part).mode === "mixolydian") ?? ready.at(-1);
+  if (next) placeSongKey(wanted(next), next);
 }

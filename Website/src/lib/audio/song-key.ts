@@ -56,41 +56,41 @@ export function keyOf(mode: SongMode): SongKey {
   return songKeys.find((key) => key.mode === mode) ?? homeKey;
 }
 
-// A key on the way from one to another, `along` 0 to 1: every degree glides,
-// in even musical steps, from its place in the first to its place in the
-// second, so a chord stays the chord it is all the way.
-export function keyBetween(from: SongKey, to: SongKey, along: number): SongKey {
-  if (along <= 0) return from;
-  if (along >= 1) return to;
-  const glide = (a: number, b: number) => a * (b / a) ** along;
-  return {
-    ...(along < 0.5 ? from : to),
-    root: glide(from.root, to.root),
-    ratios: from.ratios.map((ratio, n) => glide(ratio, to.ratios[n]!)),
-  };
-}
+// The parts that run side by side, each in a key of its own, so the song can
+// change scale one part at a time (song-places.ts), in this order: the
+// whirlpool's music box, the function's calls, the pieces in today's syntax,
+// the two woods, the low line, and last the hum, with the enum's held notes.
+export const songParts = ["pins", "calls", "pieces", "woods", "line", "hum"] as const;
+export type SongPart = (typeof songParts)[number];
 
-let current: SongKey = homeKey;
-let placed: SongKey = homeKey; // the key of the place on the page
-let held: SongKey | undefined; // chosen by hand in the local panel
+// The key of each part's place on the page.
+const placed = Object.fromEntries(songParts.map((part) => [part, homeKey])) as Record<SongPart, SongKey>;
+let held: SongKey | undefined; // chosen by hand in the local panel, for every part
+let heard: SongKey = homeKey; // the hum's key, as the listeners last had it
 const listeners = new Set<(key: SongKey) => void>();
 
-export function songKey(): SongKey {
-  return current;
+// The key a part is in. The hum holds the song's chord, so its key is the
+// song's.
+export function songKey(part: SongPart = "hum"): SongKey {
+  return held ?? placed[part];
 }
 
-// Every voice changes key together.
 function settle() {
-  const key = held ?? placed;
-  if (key === current || (key.mode === current.mode && key.root === current.root)) return;
-  current = key;
+  const key = songKey();
+  if (key === heard) return;
+  heard = key;
   for (const listener of listeners) listener(key);
 }
 
-// The page's key, as the reader moves along it.
-export function placeSongKey(key: SongKey) {
-  placed = key;
+// The key the page puts a part in, or every part together.
+export function placeSongKey(key: SongKey, part?: SongPart) {
+  for (const each of part ? [part] : songParts) placed[each] = key;
   settle();
+}
+
+// Where the page has put a part, whatever the local panel holds.
+export function placedSongKey(part: SongPart): SongKey {
+  return placed[part];
 }
 
 // Holds one key wherever the reader is; undefined follows the page again.
@@ -99,7 +99,7 @@ export function holdSongKey(key: SongKey | undefined) {
   settle();
 }
 
-// Called with the new key whenever it changes; returns an unsubscribe.
+// Called with the hum's new key whenever it changes; returns an unsubscribe.
 export function onSongKeyChange(listener: (key: SongKey) => void) {
   listeners.add(listener);
   return () => {
@@ -107,16 +107,16 @@ export function onSongKeyChange(listener: (key: SongKey) => void) {
   };
 }
 
-// The frequency of a degree (0 to 6, wrapping into further octaves) of the
-// current key, `octave` octaves from the root.
-export function degree(n: number, octave = 0, key = current) {
+// The frequency of a degree (0 to 6, wrapping into further octaves) of a
+// key, `octave` octaves from the root.
+export function degree(n: number, octave = 0, key = songKey()) {
   const wrapped = ((n % 7) + 7) % 7;
   const octaves = octave + Math.floor(n / 7);
   return key.root * key.ratios[wrapped] * 2 ** octaves;
 }
 
 // How far the current root sits from A: for tuned filters and resonators.
-export function rootRatio(key = current) {
+export function rootRatio(key = songKey()) {
   return key.root / A;
 }
 
@@ -138,7 +138,8 @@ function writtenDegree(hz: number) {
   return { degree: best % 7, octave: octaves + Math.floor(best / 7) };
 }
 
-// A note written in A minor, in the current key: it lands exactly on the
+// A note written in A minor, in the key its part is in (the hum's if none is
+// named): it lands exactly on the
 // key's just degree nearest to it, so every voice shares one scale and one
 // tuning (a tempered or slightly off note is pulled onto the scale).
 // `steps` moves it further along the scale (-1 is the degree below).
@@ -146,9 +147,9 @@ function writtenDegree(hz: number) {
 // notes held together stay pure (no tritone or wolf) in every mode.
 export function keyed(
   hz: number,
-  options: { drone?: boolean; steps?: number } = {},
-  key = current,
+  options: { drone?: boolean; steps?: number; part?: SongPart } = {},
 ) {
+  const key = songKey(options.part);
   const place = writtenDegree(hz);
   const n = place.degree + (options.steps ?? 0);
   const wrapped = ((n % 7) + 7) % 7;
