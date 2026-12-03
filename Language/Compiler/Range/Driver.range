@@ -188,9 +188,9 @@ compileArguments {
     for source in 0..<count {
         compilerRead(source: source) = 0 -> return compilerFinish()
         let text: Source(text: compilerText())
-        let tokens: lexSource(source: text, end: compilerSize())
+        let tokens: lexSource(index: index, source: text, end: compilerSize())
         compilerListsTokens() = 2 -> {
-            writeRoles(text: text, tokens: tokens, names: indexSource(source: source, text: text, tokens: tokens))
+            writeRoles(text: text, tokens: tokens, names: indexSource(index: index, source: source, text: text, tokens: tokens))
             compilerForget(source: source)
             continue
         }
@@ -209,7 +209,7 @@ compileArguments {
             compilerForget(source: source)
             continue
         }
-        names -> indexed.append(value: indexSource(source: source, text: text, tokens: tokens))
+        names -> indexed.append(value: indexSource(index: index, source: source, text: text, tokens: tokens))
         checkPairs(source: source, text: text, tokens: tokens)
         checkSeparators(source: source, text: text, tokens: tokens)
         checkAdjacent(index: index, source: source, text: text, tokens: tokens)

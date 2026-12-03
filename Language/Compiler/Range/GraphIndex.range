@@ -45,8 +45,8 @@ GraphIndex {
     }
 
     // The language's reserved names and symbols, the one place they are
-    // written: the names first, then every symbol the lexer reads
-    // (Lexer.range's symbolWidth, which still has its own list).
+    // written: the names first, then the symbols. The lexer reads a symbol
+    // by asking symbolWidth, so a symbol is one because it is held here.
     holdReserved {
         reserve(text: "let", leading: true)
         reserve(text: "state", leading: true)
@@ -113,6 +113,24 @@ GraphIndex {
         let text: String
         for at in 0..<held { spellings.read(at: at) = text -> return leads.read(at: at) }
         return false
+    }
+
+    // How many bytes the reserved symbol written with these bytes has: the
+    // longest one held that they begin, or 0 when they begin none. `second`
+    // and `third` are the bytes after `first`, 0 past the end.
+    symbolWidth {
+        let first: Byte
+        let second: Byte
+        let third: Byte
+        state width: 0
+        for at in heldNames..<held {
+            let symbol: spellings.read(at: at)
+            symbol.count <= width | symbol.byte(at: 0) != first -> continue
+            symbol.count > 1 & symbol.byte(at: 1) != second -> continue
+            symbol.count > 2 & symbol.byte(at: 2) != third -> continue
+            width: symbol.count
+        }
+        return width
     }
 
     // The position of a spelling, adding it when it is new.

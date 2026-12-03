@@ -50,39 +50,45 @@ Quoted {
 // Lexes the source from byte start up to end, beginning on line, then the
 // interpolations of every string in it.
 lexSpan {
+    let index: GraphIndex
     let source: Source
     let start: Int
     let end: Int
     let line: Int
     compilerSpan(start: start, end: end, line: line)
     state scanner: Scanner(source: source, end: end, cursor: start, line: line)
-    scanner.tokens()
-    for quoted in scanner.strings { lexInterpolations(source: source, quoted: quoted) }
+    scanner.tokens(index: index)
+    for quoted in scanner.strings { lexInterpolations(index: index, source: source, quoted: quoted) }
 }
 
 // Lexes a whole source, as lexSpan does, and gives its tokens. The tokens
 // inside a string's \( ) are handed to C but not kept.
 lexSource {
+    let index: GraphIndex
     let source: Source
     let end: Int
     compilerSpan(start: 0, end: end, line: 1)
     state scanner: Scanner(source: source, end: end, cursor: 0, line: 1)
-    scanner.tokens()
-    for quoted in scanner.strings { lexInterpolations(source: source, quoted: quoted) }
+    scanner.tokens(index: index)
+    for quoted in scanner.strings { lexInterpolations(index: index, source: source, quoted: quoted) }
     return scanner.row
 }
 
 // Lexes text a macro built, which C then parses: C calls this, with the text
 // in place of a source's (compilerParseText in compiler.c). Gives how many
-// tokens the text has.
+// tokens the text has. C calls it with no index, so it holds the reserved
+// spellings anew for each text.
 lexText {
-    return lexSource(source: Source(text: compilerText()), end: compilerSize()).count
+    state index: GraphIndex()
+    index.holdReserved()
+    return lexSource(index: index, source: Source(text: compilerText()), end: compilerSize()).count
 }
 
 // Walks a string's body as the parser does, and lexes each \( ) in it from
 // after `\(` up to the `)` that closes it, on the string's line. Any other
 // escape is two bytes.
 lexInterpolations {
+    let index: GraphIndex
     let source: Source
     let quoted: Quoted
     let end: quoted.bodyEnd
@@ -107,7 +113,7 @@ lexInterpolations {
                     }
                     scan: scan + 1
                 }
-                lexSpan(source: source, start: start, end: scan, line: quoted.line)
+                lexSpan(index: index, source: source, start: start, end: scan, line: quoted.line)
                 cursor: scan + 1
                 continue
             }
@@ -172,23 +178,6 @@ Scanner {
             }
             break
         }
-    }
-
-    // How many bytes the symbol here has, longest first, or 0 for none.
-    // Past the span's end, a byte is 0, which starts no symbol.
-    symbolWidth {
-        let first: here()
-        state second: Byte(0)
-        cursor + 1 < end -> second: source.byte(at: cursor + 1)
-        state third: Byte(0)
-        cursor + 2 < end -> third: source.byte(at: cursor + 2)
-        first = "." & second = "." & third = "<" -> return 3
-        first = "&" & second = "&" | first = "|" & second = "|" | first = "=" & second = "=" -> return 2
-        first = "!" & second = "=" | first = "<" & second = "=" | first = ">" & second = "=" | first = "-" & second = ">" -> return 2
-        first = "(" | first = ")" | first = "{" | first = "}" | first = "[" | first = "]" | first = "," | first = ":" -> return 1
-        first = "." | first = "@" | first = "?" | first = "|" | first = "&" | first = "+" | first = "-" | first = "*" -> return 1
-        first = "/" | first = "%" | first = "<" | first = ">" | first = "!" | first = "=" | first = "#" | first = "$" | first = ";" -> return 1
-        return 0
     }
 
     // A string from its opening quote to its closing one, past escapes and
@@ -259,6 +248,7 @@ Scanner {
 
     // Every token of the span, then its end. A failure ends the span.
     tokens {
+        let index: GraphIndex
         more() {
             let offset: cursor
             let startLine: line
@@ -295,16 +285,22 @@ Scanner {
                 hand(kind: 1, offset: offset, length: cursor - offset, line: startLine, column: startColumn, bodyStart: 0, bodyEnd: 0)
                 continue
             }
-            let width: symbolWidth()
-            width = 0 -> {
-                compilerLexFailure(reason: 5, offset: offset, length: 0, line: startLine, column: startColumn)
-                return
-            }
+            // Past the span's end a byte is 0, which no symbol has.
+            state second: Byte(0)
+            cursor + 1 < end -> second: source.byte(at: cursor + 1)
+            state third: Byte(0)
+            cursor + 2 < end -> third: source.byte(at: cursor + 2)
             // `==`, `&&` and `||` are no Range symbols; they are lexed whole
             // so the diagnostic points at them, and never accepted.
-            let second: source.byte(at: cursor + 1)
-            width = 2 & (c = "=" & second = "=" | c = "&" & second = "&" | c = "|" & second = "|") -> {
+            c = "=" & second = "=" | c = "&" & second = "&" | c = "|" & second = "|" -> {
                 compilerLexFailure(reason: 4, offset: offset, length: 2, line: startLine, column: startColumn)
+                return
+            }
+            // The symbols are the graph index's reserved ones: the longest
+            // that is written here.
+            let width: index.symbolWidth(first: c, second: second, third: third)
+            width = 0 -> {
+                compilerLexFailure(reason: 5, offset: offset, length: 0, line: startLine, column: startColumn)
                 return
             }
             state step: 0

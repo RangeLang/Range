@@ -53,7 +53,10 @@ readProject {
     count < 0 -> return Project.failed(-count)
     compilerRead(source: 0) = 0 -> return Project.failed(compilerFinish())
     let text: Source(text: compilerText())
-    let index: indexSource(source: 0, text: text, tokens: lexSource(source: text, end: compilerSize()))
+    state reserved: GraphIndex()
+    reserved.holdReserved()
+    let index: indexSource(index: reserved, source: 0, text: text,
+                           tokens: lexSource(index: reserved, source: text, end: compilerSize()))
     compilerForget(source: 0)
     // A source that fails to lex is reported when the program is compiled.
     let _: compilerFinish()
