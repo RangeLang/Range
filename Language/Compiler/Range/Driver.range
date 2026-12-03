@@ -210,7 +210,12 @@ compileArguments {
             continue
         }
         names -> indexed.append(value: indexSource(index: index, source: source, text: text, tokens: tokens))
-        checkPairs(source: source, text: text, tokens: tokens)
+        // A source whose pairs do not close is refused here: C does not
+        // parse it, and the checks after this one are not asked.
+        checkPairs(source: source, text: text, tokens: tokens) > 0 -> {
+            compilerRefuse(source: source)
+            continue
+        }
         checkSeparators(source: source, text: text, tokens: tokens)
         checkAdjacent(index: index, source: source, text: text, tokens: tokens)
         compilerParse(source: source)

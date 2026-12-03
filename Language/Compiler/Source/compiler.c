@@ -260,6 +260,22 @@ void compilerTokenWarning(long index, long line, long column, const char *catego
 {
     fprintf(stderr, "%s:%ld:%ld: warning[%s]: %s\n", compilation.sources.paths[index], line, column, category, message);
 }
+/* An error of a check that reads tokens and refuses the source itself
+ * (Pairs.range): written at once, and counted with the parser's. */
+void compilerTokenError(long index, long line, long column, const char *category, const char *message)
+{
+    fprintf(stderr, "%s:%ld:%ld: error[%s]: %s\n", compilation.sources.paths[index], line, column, category, message);
+    compilation.failures += 1;
+}
+/* The source just read is refused by a check and never parsed: its text and
+ * tokens are let go. Its errors were counted as they were written. */
+void compilerRefuse(long index)
+{
+    (void)index;
+    free(compilation.source);
+    compilation.source = NULL;
+    rangeLexerRelease();
+}
 const char *compilerTokenMessage(long index)
 {
     static char message[384];

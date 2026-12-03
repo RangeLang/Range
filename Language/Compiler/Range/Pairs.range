@@ -1,16 +1,26 @@
 // The pair check: every `{`, `(` and `[` of a source closes, and every `}`,
 // `)` and `]` closes the opener before it. It reads the lexer's tokens and
-// nothing else, so no macro can change its answer. It warns beside C, whose
-// parser still decides whether the source is read.
+// nothing else, so no macro can change its answer. It decides: a source
+// whose pairs do not close is refused here, and C's parser never reads it.
 //
 // `<` and `>` are left out: they also compare, and the tokens alone do not
 // say which. A source whose lexing failed is left to that failure. The
-// tokens inside a string's \( ) are not kept, so they are not checked.
+// tokens inside a string's \( ) are not kept, so they are not checked, and
+// neither is text a macro builds: C's parser still refuses those.
 
 // Writes `path:line:column: warning[category]: message` to standard error:
 // a warning of a check that reads tokens (this one, Separators.range).
 @extern
 compilerTokenWarning { let source: Int;  let line: Int;  let column: Int;  let category: String;  let message: String }
+
+// Writes `path:line:column: error[category]: message` to standard error and
+// counts it: an error of a check that refuses the source itself.
+@extern
+compilerTokenError { let source: Int;  let line: Int;  let column: Int;  let category: String;  let message: String }
+
+// Lets go of the source just read, which a check refused: it is not parsed.
+@extern
+compilerRefuse { let source: Int }
 
 // The symbol that closes an opener, 0 for any other byte.
 closerOf {
@@ -33,7 +43,7 @@ pairText {
 }
 
 // Checks the pairs of one source from its tokens, and gives how many
-// warnings it wrote. A closer that closes another opener ends the check:
+// errors it wrote: any refuses the source. A closer that closes another opener ends the check:
 // what follows it cannot be told apart from its consequences.
 checkPairs {
     let source: Int
@@ -42,7 +52,7 @@ checkPairs {
     tokens.count = 0 -> return 0
     tokens.read(at: tokens.count - 1).kind != 0 -> return 0
     state open: Array<Int>()
-    state warnings: 0
+    state errors: 0
     for at in 0..<tokens.count {
         let token: tokens.read(at: at)
         token.kind != 5 | token.length != 1 -> continue
@@ -53,9 +63,9 @@ checkPairs {
         }
         symbol != "}" & symbol != ")" & symbol != "]" -> continue
         open.count = 0 -> {
-            compilerTokenWarning(source: source, line: token.line, column: token.column, category: "pairs",
+            compilerTokenError(source: source, line: token.line, column: token.column, category: "pairs",
                                  message: "this '\(pairText(symbol: symbol))' closes nothing")
-            warnings: warnings + 1
+            errors: errors + 1
             continue
         }
         let opener: tokens.read(at: open.read(at: open.count - 1))
@@ -64,15 +74,15 @@ checkPairs {
             open.remove(at: open.count - 1)
             continue
         }
-        compilerTokenWarning(source: source, line: token.line, column: token.column, category: "pairs",
+        compilerTokenError(source: source, line: token.line, column: token.column, category: "pairs",
                              message: "this '\(pairText(symbol: symbol))' does not close the '\(pairText(symbol: opened))' at \(opener.line):\(opener.column)")
-        return warnings + 1
+        return errors + 1
     }
     for at in open {
         let opener: tokens.read(at: at)
-        compilerTokenWarning(source: source, line: opener.line, column: opener.column, category: "pairs",
+        compilerTokenError(source: source, line: opener.line, column: opener.column, category: "pairs",
                              message: "this '\(pairText(symbol: text.byte(at: opener.offset)))' is never closed")
-        warnings: warnings + 1
+        errors: errors + 1
     }
-    return warnings
+    return errors
 }
