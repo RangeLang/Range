@@ -14,7 +14,7 @@
   import { RANGE_SOUND_MANAGER_CONTEXT, toggleSound, type RangeSoundManager } from "$lib/audio/sound-manager";
 
   // How far below the top it starts to change, in window heights.
-  const REACH = 0.42;
+  const REACH = 0.85;
 
   const soundManager = getContext<RangeSoundManager | undefined>(RANGE_SOUND_MANAGER_CONTEXT);
   let songOn = $state(false);
