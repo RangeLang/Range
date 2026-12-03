@@ -1253,8 +1253,25 @@ copied into a row as it is in `--seen` today.
   spelling is an identity. Every `(` written is its own occurrence, and each
   points at the one identity that is the spelling `(`. Reserved is then the
   spellings the language holds.
-- Open: the name (lexigraph or identity graph), and whether `inside` is an
-  edge to the opener's occurrence or a path outward.
+- Named by George on 2026-12-03: this part is the graph index.
+
+Built on 2026-12-03, the graph index's first form (GraphIndex.range,
+`--index`): each spelling held once, and each token an occurrence that
+points at the spelling it spells and at the opener's occurrence it is
+inside; it is composed of its source's bytes from its offset, and stands
+after the occurrence one back in its source. Over 191 sources: 2,345
+spellings for 74,871 occurrences, under a second; 761 spellings are written
+once; the most written are `:` 8,612, `(` and `)` 4,706, `.` 3,507, `let`
+2,099. Every occurrence's spelling was found at its place in its source.
+- The shape was mine, shown to George, who answered only its name: edges are
+  fields of the occurrence, not rows, and there is no glyph between a byte
+  and an occurrence. Not confirmed.
+- A spelling is found by reading every spelling held; fast enough here.
+- Not yet: a byte or a space as a thing in the index (a gap between two
+  occurrences' bytes is all that says a space); the tokens inside a string's
+  `\( )`; Reserved as a set of spellings (`let`, `return` are still listed
+  in Names.range, Adjacent.range and Seen.range); the checks and `shapeOf`
+  asking the index instead of the tokens; joining Names.range's `NameGraph`.
 
 Proposed, not yet accepted:
 - The fields, with `Parameter` as a `let` member, `Enum` as a construct of

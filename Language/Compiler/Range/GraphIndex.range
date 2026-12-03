@@ -1,0 +1,77 @@
+// The graph index: one graph of what the sources are written with. A
+// spelling is an identity, held once: every `(` written is its own
+// occurrence, and each points at the one spelling `(`. An occurrence is
+// composed of its source's bytes from `offset` for `length`, stands after
+// the occurrence before it in its source, and is inside the opener around
+// it. It is built from the lexer's tokens and decides nothing.
+//
+// The edges are kept on the occurrence, not as rows: what it spells and
+// what it is inside are positions in this index, and what stands before it
+// is the occurrence one position back in the same source.
+
+// One thing written at one place. `spells` is its spelling's position and
+// `inside` the opener's occurrence, -1 at a source's top.
+Occurrence {
+    let source: Int
+    let offset: Int
+    let length: Int
+    let line: Int
+    let column: Int
+    let spells: Int
+    let inside: Int
+}
+
+GraphIndex {
+    // Each spelling once, and how many occurrences spell it.
+    state spellings: Array<String>()
+    state uses: Array<Int>()
+    state occurrences: Array<Occurrence>()
+
+    // The position of a spelling, adding it when it is new.
+    spelling {
+        let text: String
+        for at in 0..<spellings.count { spellings.read(at: at) = text -> return at }
+        spellings.append(value: text)
+        uses.append(value: 0)
+        return spellings.count - 1
+    }
+
+    // Adds one source's tokens as occurrences.
+    add {
+        let source: Int
+        let text: Source
+        let tokens: Array<Token>
+        state open: Array<Int>()
+        for at in 0..<tokens.count {
+            let token: tokens.read(at: at)
+            token.kind = 0 -> continue
+            let closes: symbolAt(text: text, tokens: tokens, at: at, byte: "}") | symbolAt(text: text, tokens: tokens, at: at, byte: ")")
+                      | symbolAt(text: text, tokens: tokens, at: at, byte: "]")
+            closes & open.count > 0 -> open.remove(at: open.count - 1)
+            let spells: spelling(text: compilerSlice(start: token.offset, length: token.length))
+            uses.write(at: spells, value: uses.read(at: spells) + 1)
+            let inside: { open.count = 0 -> -1;  open.read(at: open.count - 1) }
+            occurrences.append(value: Occurrence(source: source, offset: token.offset, length: token.length, line: token.line,
+                                                 column: token.column, spells: spells, inside: inside))
+            symbolAt(text: text, tokens: tokens, at: at, byte: "{") | symbolAt(text: text, tokens: tokens, at: at, byte: "(")
+                | symbolAt(text: text, tokens: tokens, at: at, byte: "[") -> open.append(value: occurrences.count - 1)
+        }
+    }
+
+    // Lists the index: each spelling, then each occurrence, then the counts.
+    //
+    //     spelling 4 uses 2 width
+    //     occurrence 7 path:2:11 spells 4 inside 3
+    //     index: spellings=12 occurrences=31
+    //
+    // `inside -` is a source's top.
+    report {
+        for at in 0..<spellings.count { print(message: "spelling \(at) uses \(uses.read(at: at)) \(spellings.read(at: at))") }
+        for at in 0..<occurrences.count {
+            let occurrence: occurrences.read(at: at)
+            let inside: { occurrence.inside < 0 -> "-";  "\(occurrence.inside)" }
+            print(message: "occurrence \(at) \(compilerSourcePath(source: occurrence.source)):\(occurrence.line):\(occurrence.column) spells \(occurrence.spells) inside \(inside)")
+        }
+        print(message: "index: spellings=\(spellings.count) occurrences=\(occurrences.count)")
+    }
+}

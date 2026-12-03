@@ -156,15 +156,22 @@ listSpan {
 // `--names` is the driver's own: it prints what the name index of every
 // source (Names.range) found before C goes on, and `--names-all` every name
 // as well. `--seen` lists what every token was seen with (Seen.range), in
-// place of parsing. C never sees these words.
+// place of parsing, and `--index` the graph index of all the sources
+// (GraphIndex.range). C never sees these words.
 compileArguments {
     let words: Array<String>
     state names: false
     state every: false
     state seen: false
+    state indexes: false
+    state index: GraphIndex()
     for word in words {
         word = "--seen" -> {
             seen: true
+            continue
+        }
+        word = "--index" -> {
+            indexes: true
             continue
         }
         word = "--names" | word = "--names-all" -> {
@@ -191,6 +198,11 @@ compileArguments {
             compilerForget(source: source)
             continue
         }
+        indexes -> {
+            index.add(source: source, text: text, tokens: tokens)
+            compilerForget(source: source)
+            continue
+        }
         seen -> {
             listSeen(path: compilerSourcePath(source: source), text: text, tokens: tokens)
             compilerForget(source: source)
@@ -203,6 +215,7 @@ compileArguments {
         compilerParse(source: source)
     }
     names -> reportNames(all: indexed, every: every)
+    indexes -> index.report()
     return compilerFinish()
 }
 
