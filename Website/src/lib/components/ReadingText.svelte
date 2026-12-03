@@ -25,8 +25,8 @@
   import { boxText } from "./text-box";
   import { createTextTube, type Picture, type Place } from "./text-tube";
 
-  const FULL_TO = 0.46;
-  const NECK_FROM = 0.98;
+  const FULL_TO = 0.58;
+  const NECK_FROM = 0.88;
   const NECK = 0.58; // the size on the low part, of the full size
   const CLIMB = 0.25; // how high the sheet climbs, of the length it climbs over
 
