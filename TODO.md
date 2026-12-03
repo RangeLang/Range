@@ -1180,12 +1180,21 @@ is on its own line. From tokens alone, as `warning[separators]`. Measured
 over 1,707 test compiles: no warning in any of the 737 C accepts; the 8
 warnings are the 4 programs C refuses for the same separator (`f(a: 1, b: 2,)`,
 `return 0; }`, `let a: 1;` at a line's end, `{ ; return 0 }`).
-- Left out: a missing separator (`f(a: 1 b: 2)`, two statements on one line).
-  Where one item ends and the next begins is not in the tokens; it needs the
-  shapes.
-- Next rule of the same cycle, measured against C first: a name seen with
-  none of the shapes (`name { }`, `name: value`, `name( )`, `name.name`,
-  `@name`, `cond -> outcome`, `name, name`).
+- Left out: a missing separator after a closer (`f() g`, `{ } n`). The name
+  check below finds the rest.
+
+Built on 2026-12-03, the third check: the name check (Adjacent.range). Two
+things on one line, each a name, a number or a string, have a symbol between
+them. A reserved name is seen with the name after it (`let n`, `return n`,
+`for n in`, `macro`, `extension`, `import`), and a macro's name after `@`
+with what it applies to (`@flat Box`). From tokens alone, as
+`warning[names]`. Measured over 1,713 test compiles: no warning in any of
+the 738 C accepts; all 52 compiles it warns in are among the 213 C fails to
+parse (`f(a: 1 b: 2)`, `if c { }`, `guard … else`, `enum Light`, `case red`,
+`while i < n`, `.5 return`).
+- This is "seen with nothing", not yet "seen with a shape": a name between
+  symbols is never asked which shape it is in. That is Resolution's question.
+- Left out: what follows a closer, as above.
 
 Proposed, not yet accepted:
 - The fields, with `Parameter` as a `let` member, `Enum` as a construct of
