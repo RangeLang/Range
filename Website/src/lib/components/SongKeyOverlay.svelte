@@ -43,7 +43,7 @@
     {#each songKeys as key, index}
       <button
         type="button"
-        class:current={key === current}
+        class:current={key.mode === current.mode}
         class:held={key === held}
         aria-pressed={key === held}
         title={`Key ${index + 1}`}

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { frame as perfFrame, perfOff } from "$lib/local-perf";
   import { degree, homeKey, keyed, onSongKeyChange, placeSongKey, rootRatio, songKey } from "$lib/audio/song-key";
-  import { songKeyHere } from "$lib/audio/song-places";
+  import { slideHere, songKeyHere } from "$lib/audio/song-places";
   import { RING_TICKS, walkOnsetAllowed, walkPosition, walkTick } from "$lib/audio/song-walk";
   import { strips, STEP_GLYPHS, type StripName } from "$lib/black-hole-strip";
   import Point from "$lib/components/Point.svelte";
@@ -1562,7 +1562,8 @@
   //     construct's downbeat), B4 D5 E5 A5, the add9 and 11 over its A minor 7,
   //     so the two strums together make one fuller chord, as a quick dry
   //     rattle with almost no sustain (the long ring is the first half's).
-  //     In ionian, its own scale, it rocks instead (colorIonian);
+  //     In ionian, its own scale, it sways instead: a slow roll up a
+  //     C major 9 and, half a cycle later, back down a C6 (colorIonian);
   //   function: runs its own clamp call half a call behind the first one, its
   //     micro-beats an octave above (E6 waiting, A5 and E6 landing).
   // Each is as loud as it is close to the middle of the screen.
@@ -1572,21 +1573,15 @@
   const todayConstructNotes = [495, 586.67, 660, 880]; // B4 D5 E5 A5
   let todayEnumStep = -1;
   const todayEnumLitAt = Array(4).fill(-Infinity);
-  // When each member was last struck, how hard, and the time to its next.
-  const todayConstructLit = Array.from({ length: constructMemberCount }, () => (
-    { at: -Infinity, strength: 1, until: 1 }
-  ));
-  // Color in C ionian: a slow rocking line, long-short, long-short (four
-  // ticks and two), up the members and back, with a rest to breathe. Asked
-  // low, answered higher. Only C D E G A: the moved A minor notes had an F
-  // in them, which grinds on the E and B of the C major 7 held below.
-  // [tick of the 48, member, degree of the scale, octave, strength]
+  const todayConstructLit = Array<number>(constructMemberCount).fill(-Infinity); // when each was struck
+  // Color in C ionian, one long sway a cycle: rolled up the members, left to
+  // right, then softer back down and back across. Rootless jazz voicings
+  // over the C major held below, with no half steps in them and never D with
+  // A (that fifth is a sour one in this tuning).
   const colorIonian = [
-    [0, 0, 0, 1, 1], [4, 1, 2, 1, 0.6], [6, 2, 4, 1, 0.9], [10, 3, 5, 1, 0.6], // C5 E5 G5 A5
-    [12, 2, 4, 1, 0.8], [16, 1, 2, 1, 0.5], [18, 0, 1, 1, 0.7], // G5 E5 D5
-    [24, 0, 2, 1, 0.95], [28, 1, 4, 1, 0.6], [30, 2, 5, 1, 0.9], [34, 3, 0, 2, 0.6], // E5 G5 A5 C6
-    [36, 2, 5, 1, 0.8], [40, 1, 4, 1, 0.5], [42, 0, 2, 1, 0.7], // A5 G5 E5
-  ] as const;
+    { tick: 12, up: true, strength: 1, notes: [[2, 1], [4, 1], [6, 1], [1, 2]] }, // E5 G5 B5 D6: C major 9
+    { tick: 36, up: false, strength: 0.65, notes: [[2, 1], [4, 1], [5, 1], [0, 2]] }, // E5 G5 A5 C6: C6
+  ] as const; // [degree, octave]
   let todayView = functionFrame(functionLoopLength(functionExamples[0]) - 0.7);
 
   // How near the middle of the window an element is: 0 off screen, 1 from
@@ -1713,14 +1708,14 @@
     delaySeconds = 0,
     gateSeconds = 0.045,
     sway?: number,
-    fixedPan?: number,
-    ringSeconds = 0,
+    ring?: { seconds: number; from: number; to: number }, // left to ring, moving across the room
   ) {
     if (!audioEnabled || !audioContext || level <= 0.0005) return;
     const destination = voiceOutput("forms");
     if (!destination) return;
     const context = audioContext;
     const at = context.currentTime + 0.005 + delaySeconds;
+    const ringSeconds = ring?.seconds ?? 0;
     const oscillator = context.createOscillator();
     if (source === "glottal") oscillator.setPeriodicWave(functionGlottalPulse(context));
     else oscillator.type = "sine";
@@ -1738,7 +1733,12 @@
     if (ringSeconds) gain.gain.exponentialRampToValueAtTime(level * 0.02, at + gateSeconds + ringSeconds);
     gain.gain.linearRampToValueAtTime(0, at + gateSeconds + ringSeconds + (sway === undefined ? 0.005 : 0.012));
     const pan = context.createStereoPanner();
-    pan.pan.value = fixedPan ?? (sway === undefined ? 0 : functionSwayPan(at, sway));
+    if (ring) {
+      pan.pan.setValueAtTime(ring.from, at);
+      pan.pan.linearRampToValueAtTime(ring.to, at + ring.seconds);
+    } else {
+      pan.pan.value = sway === undefined ? 0 : functionSwayPan(at, sway);
+    }
     oscillator.connect(highpass).connect(gain).connect(pan).connect(destination);
     activeOscillators.add(oscillator);
     oscillator.onended = () => {
@@ -1749,8 +1749,8 @@
     };
     oscillator.start(at);
     oscillator.stop(at + gateSeconds + ringSeconds + 0.02);
-    // A light stone flurry on the attack only.
-    playStone(undefined, level * 0.35, delaySeconds, 2);
+    // A light stone flurry on the attack only, and none on a note that rings.
+    if (!ring) playStone(undefined, level * 0.35, delaySeconds, 2);
   }
 
   // Color starts on beat 3 of each 12-beat cycle, which is a downbeat.
@@ -1767,33 +1767,27 @@
       playTrianglePercussion(enumLevel * 0.3, "forms", 0.2);
       playDampedTwin("sine", todayEnumNotes[todayEnumStep], 0.012 * enumLevel, 0.01, 0.05);
     }
-    // Construct (Color): its rocking line in ionian, its rolled strum in
-    // any other scale.
+    // Construct (Color): its long sway in ionian, its strum in any other.
     const colorLevel = 0.0112 * elementProximity('[data-now="construct"]', 0.55);
-    if (songKey().mode === "ionian") {
-      const colorTick = (tick - 1 - 12 + 48) % 48;
-      const struck = colorIonian.find(([at]) => at === colorTick);
-      if (struck) {
-        const [, member, step, octave, strength] = struck;
-        const next = colorIonian.find(([at, other]) => other === member && at > colorTick)?.[0] ?? 48;
-        todayConstructLit[member] = {
-          at: sweepClock() + 0.005,
-          strength: 0.45 + 0.55 * strength,
-          until: ((next - colorTick) * RANGE_RHYTHM_SUBDIVISION_MS) / 1_000,
-        };
-        // It sways across the room as it climbs and comes back.
-        playDampedTwin("glottal", degree(step, octave, homeKey), colorLevel * strength,
-          0, 0.05, undefined, -0.4 + (0.8 * member) / (constructMemberCount - 1), 0.32);
-      }
-    } else if (colorPlaysOn(tick)) {
+    const sway = songKey().mode === "ionian"
+      ? colorIonian.find((stroke) => stroke.tick === (tick - 1) % 48)
+      : undefined;
+    if (sway) {
+      sway.notes.forEach(([note, octave], member) => {
+        const delay = 0.005 + (sway.up ? member : sway.notes.length - 1 - member) * 0.14;
+        todayConstructLit[member] = sweepClock() + delay;
+        const frequency = degree(note, octave, homeKey);
+        const level = colorLevel * 0.7 * sway.strength;
+        const side = sway.up ? 0.45 : -0.45;
+        // Like an electric piano: a round note, and a glint that fades first.
+        playDampedTwin("sine", frequency, level, delay, 0.03, 0, { seconds: 3.2, from: -side, to: side });
+        playDampedTwin("sine", frequency * 2, level * 0.16, delay, 0.01, 0, { seconds: 0.5, from: -side, to: -side });
+      });
+    } else if (songKey().mode !== "ionian" && colorPlaysOn(tick)) {
       // A quick dry rattle across the members, almost cut.
       const step = constructStrumSeconds / (todayConstructNotes.length - 1);
       todayConstructNotes.forEach((frequency, index) => {
-        todayConstructLit[index] = {
-          at: sweepClock() + 0.005 + index * step,
-          strength: 1,
-          until: constructCycleSeconds,
-        };
+        todayConstructLit[index] = sweepClock() + 0.005 + index * step;
         playDampedTwin("glottal", frequency, colorLevel, index * step, 0.045);
       });
     }
@@ -2240,6 +2234,25 @@
     voices.tubeDelay.delayTime.setTargetAtTime(1 / voices.root, now, timeConstant);
   }
 
+  // Between two scales the song slides with the scroll, and takes the notes
+  // still ringing along: each bends by as much as the root has moved since
+  // it was struck.
+  const struckRoot = new WeakMap<OscillatorNode, number>();
+  function slideKeyWithScroll() {
+    if (!playing || !audioContext) return;
+    const before = songKey();
+    const key = slideHere(before);
+    if (!key) return;
+    placeSongKey(key);
+    const { root } = songKey();
+    if (root === before.root) return;
+    for (const oscillator of activeOscillators) {
+      const struck = struckRoot.get(oscillator) ?? before.root;
+      struckRoot.set(oscillator, struck);
+      oscillator.detune.setTargetAtTime(1_200 * Math.log2(root / struck), audioContext.currentTime, 0.04);
+    }
+  }
+
   // Whether the figures or any code piece is on (or near) the screen. Only
   // then does the swim run every frame and write the highlights into the
   // page's state; otherwise it runs once per scroll frame, for the hum's
@@ -2270,8 +2283,8 @@
     // The today's construct: each member full as it is struck, grey well
     // before it is struck again.
     if (playing && swimShown && !perfOff("code")) {
-      const constructFades = todayConstructLit.map(({ at, strength, until }) =>
-        strength * triggerFade(highlightNow - at, until));
+      const constructFades = todayConstructLit.map((at) =>
+        triggerFade(highlightNow - at, songKey().mode === "ionian" ? constructCycleSeconds / 2 : constructCycleSeconds));
       if (!sameFades(codeRhythm.constructGlow, constructFades)) codeRhythm.constructGlow = constructFades;
       // The today's enum: each case full on its off-beat, grey well before
       // the next case lights (8 ticks later).
@@ -2899,6 +2912,7 @@
       }
     }, 0);
     const onSwimScroll = () => {
+      slideKeyWithScroll();
       if (swimRunning) scheduleFunctionSwim();
     };
     window.addEventListener("scroll", onSwimScroll, { passive: true });

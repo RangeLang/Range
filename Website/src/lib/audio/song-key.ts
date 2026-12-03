@@ -38,7 +38,9 @@ const ratios = {
 // The table: edit a row to change a mode's key. Roots are just ratios over A.
 export const songKeys: readonly SongKey[] = [
   { note: "A", mode: "aeolian", root: A, ratios: ratios.aeolian },
-  { note: "C", mode: "ionian", root: A * 6 / 5, ratios: ratios.ionian },
+  // The held A minor 7 becomes a plain C major: its B holds G, and Color's
+  // own chords (ThreeFourRhythm) add the sevenths and ninths.
+  { note: "C", mode: "ionian", root: A * 6 / 5, ratios: ratios.ionian, drones: { 6: 4 } },
   // The held A minor 7 becomes G7 here; its F (a tritone over B) holds D.
   { note: "G", mode: "mixolydian", root: A * 9 / 10, ratios: ratios.mixolydian, drones: { 6: 4 } },
   { note: "E", mode: "phrygian", root: A * 3 / 4, ratios: ratios.phrygian },
@@ -54,6 +56,20 @@ export function keyOf(mode: SongMode): SongKey {
   return songKeys.find((key) => key.mode === mode) ?? homeKey;
 }
 
+// A key on the way from one to another, `along` 0 to 1: every degree glides,
+// in even musical steps, from its place in the first to its place in the
+// second, so a chord stays the chord it is all the way.
+export function keyBetween(from: SongKey, to: SongKey, along: number): SongKey {
+  if (along <= 0) return from;
+  if (along >= 1) return to;
+  const glide = (a: number, b: number) => a * (b / a) ** along;
+  return {
+    ...(along < 0.5 ? from : to),
+    root: glide(from.root, to.root),
+    ratios: from.ratios.map((ratio, n) => glide(ratio, to.ratios[n]!)),
+  };
+}
+
 let current: SongKey = homeKey;
 let placed: SongKey = homeKey; // the key of the place on the page
 let held: SongKey | undefined; // chosen by hand in the local panel
@@ -66,7 +82,7 @@ export function songKey(): SongKey {
 // Every voice changes key together.
 function settle() {
   const key = held ?? placed;
-  if (key === current) return;
+  if (key === current || (key.mode === current.mode && key.root === current.root)) return;
   current = key;
   for (const listener of listeners) listener(key);
 }
