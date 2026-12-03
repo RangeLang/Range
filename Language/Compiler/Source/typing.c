@@ -1196,6 +1196,41 @@ static RangeNode *namedCase(Typer *typer, RangeNode *type, const char *name, Ran
     return found;
 }
 
+/* `Direction.names`: every value of a declaration of names, in written
+ * order, as an Array of it: north, south, east. A case named `names` is
+ * that case instead. The list is known before run; the evaluator builds it
+ * with Array's @insertion function, which is typed here for this
+ * specialization. C names Array as the collection a list of values is. */
+static RangeNode *typeNames(Typer *typer, RangeNode *access, RangeNode *type)
+{
+    RangeNode *declaration = type->resolvedDeclaration;
+    const char *written = typePathText(typer->report,access->a);
+    for (size_t i = 0; i < declaration->itemCount; ++i) {
+        RangeNode *entry = declaration->items[i];
+        if (entry->kind != RangeNodeEnumCase || !entry->itemCount) continue;
+        typeError(typer,access,"%s%s.names lists a declaration's names, and '%s' carries a value",
+                  written,access->a->flags & RangeFlagOptional ? "?" : "",entry->name);
+        return NULL;
+    }
+    RangeNode *array = sourceLookup(typer->report,NULL,"Array",2);
+    size_t count = 0;
+    RangeNode *append = array && array->kind == RangeNodeConstruct && array->generics && array->generics->itemCount == 1
+        && array->generics->items[0]->kind == RangeNodeTypeParameter ? insertionFunction(array,&count) : NULL;
+    if (!append || count != 1) {
+        typeError(typer,access,"%s.names is an Array<%s>, and no Array<Element> with one @insertion function is declared in the loaded sources",
+                  written,written);
+        return NULL;
+    }
+    RangeNode **values = genericValues(typer->report->arena,array);
+    values[0] = type;
+    int created = 0;
+    RangeNode *list = internSpecialization(typer,array,values,NULL,access,&created);
+    if (created) queueLaws(typer,list,NULL,access);
+    (void)typeOnDemand(typer,append,list);
+    finding(typer,access)->resolvedDeclaration = declaration;
+    return list;
+}
+
 /* `.value(number: 7)`: one argument per payload field, in order, labeled as
  * the field is. */
 static void typePayload(Typer *typer, SourceScope *scope, RangeNode *at, RangeNode *type, RangeNode *entry,
@@ -3769,6 +3804,10 @@ static RangeNode *typeExpression(Typer *typer, SourceScope *scope, RangeNode *ex
             }
             if (owner->kind != RangeNodeEnum) { typeError(typer,expr,"'%s' names a type, not a value",owner->name); break; }
             RangeNode *enumeration = optional ? optional : pathEnum(typer,scope,owner,expr->a,expected,context,expr);
+            if (enumeration && same(expr->name,"names") && !macroUnion(enumeration) && !enumCase(owner,"names")) {
+                type = typeNames(typer,expr,enumeration);
+                break;
+            }
             RangeNode *entry = enumeration ? namedCase(typer,enumeration,expr->name,expr) : NULL;
             if (!entry) break;
             if (entry->itemCount) { typeError(typer,expr,"case '%s' carries a payload; write %s.%s(…)",entry->name,owner->name,entry->name); break; }

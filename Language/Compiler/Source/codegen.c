@@ -3886,7 +3886,7 @@ static RangeNode *nativePlainAddress(Native *native, RangeNode *expr, int *frame
         return NULL;
     }
     RangeNode *member = facts->resolvedDeclaration;
-    if (kind == RangeNodeMemberAccess && !(member && member->kind == RangeNodeEnumCase)) {
+    if (kind == RangeNodeMemberAccess && !(member && (member->kind == RangeNodeEnumCase || member->kind == RangeNodeEnum))) {
         int innerSlot = 0;
         native->marking = marking;
         RangeNode *receiver = nativeAddress(native,expr->a,&innerSlot);
@@ -4324,6 +4324,14 @@ static int nativeOperand(Native *native, RangeNode *expr, int rd, uint64_t *cons
     return kind;
 }
 
+/* `Direction.names`, typed as the list of an enum's cases: a member read
+ * that names a declaration of names, not a member. */
+static int nativeNames(Native *native, RangeNode *expr)
+{
+    RangeNode *declaration = expr && expr->kind == RangeNodeMemberAccess ? found(native->key,expr)->resolvedDeclaration : NULL;
+    return declaration && declaration->kind == RangeNodeEnum;
+}
+
 static int nativeLeaf(Native *native, RangeNode *expr, RangeValue *value)
 {
     RangeFacts *facts = found(native->key,expr);
@@ -4332,9 +4340,11 @@ static int nativeLeaf(Native *native, RangeNode *expr, RangeValue *value)
         || (expr->kind == RangeNodeName && declaration && declaration->kind == RangeNodeLet && genericSlot(native->key,declaration))
         || (declaration && declaration->kind == RangeNodeEnumCase && expr->kind != RangeNodeCall && type
             && !macroTimeType(native->typer,type) && layoutOf(native->typer,type,expr) && type->scalarBits);
+    // `Direction.names` is known before run too: its list is built from its image.
+    int names = nativeNames(native,expr);
     EvalFrame root;
     Eval eval = nativeEval(native,&root);
-    return leaf && evalPlain(&eval,&root,expr,value) == EvalNormal && nativeBuilds(native,value,type,expr) == 1;
+    return (leaf || names) && evalPlain(&eval,&root,expr,value) == EvalNormal && nativeBuilds(native,value,type,expr) == 1 + names;
 }
 
 static RangeNode *nativeSwitch(Native *, RangeNode *);
@@ -4371,6 +4381,10 @@ static RangeNode *nativeExpressionValue(Native *native, RangeNode *expr)
             return nativeInterpolation(native,expr,type);
         return NULL;
     case RangeNodeName: case RangeNodeMemberAccess: {
+        if (nativeNames(native,expr)) {
+            nativeMissing(native,expr,"'%s.names' is built before run, from its image, and native code could not build this one",facts->resolvedDeclaration->name);
+            return NULL;
+        }
         if (expr->kind == RangeNodeName && facts->resolvedDeclaration && genericSlot(native->key,facts->resolvedDeclaration)) {
             nativeMissing(native,expr,"value generic '%s' needs an integer or boolean literal natively",expr->name);
             return NULL;

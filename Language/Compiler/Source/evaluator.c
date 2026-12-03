@@ -412,6 +412,20 @@ static int evalInitializer(Eval *eval, RangeNode *declaration, RangeNode *at, Ra
     return evalExpression(eval,&none,rhs,out);
 }
 
+/* A collection of `type` holding `elements` in order: constructed, then each
+ * added with its @insertion function, as Range builds one. */
+static int evalCollection(Eval *eval, RangeNode *type, RangeNode *append, RangeValue *elements, size_t count,
+                          RangeNode *at, RangeValue *out)
+{
+    EvalFrame none = {0};
+    int status = evalConstruct(eval,&none,type,NULL,0,at,out);
+    for (size_t i = 0; !status && i < count; ++i) {
+        RangeValue ignored;
+        status = evalInvoke(eval,append,NULL,out,&elements[i],NULL,at,&ignored);
+    }
+    return status;
+}
+
 /* A reflection list, such as Enum.cases: Array<EnumCase>, is the collection
  * its grammar field's type names, built as Range builds one: constructed,
  * then each declaration added in order with the collection's @insertion
@@ -440,15 +454,25 @@ static int evalList(Eval *eval, RangeNode *grammar, const char *name, RangeNode 
                         iterations ? "declares more than one @iteration function" : "declares no @iteration function",
                         eval->vm->emitted ? "; a macro that defines it cannot reflect through it" : "");
     // The list as it stands now: adding may merge emitted members into it.
-    RangeNode **nodes = rangeArenaAllocate(eval->vm->arena,(raw.count ? raw.count : 1) * sizeof(*nodes));
-    if (raw.count) memcpy(nodes,raw.nodes,raw.count * sizeof(*nodes));
-    EvalFrame none = {0};
-    int status = evalConstruct(eval,&none,type,NULL,0,at,out);
-    for (size_t i = 0; !status && i < raw.count; ++i) {
-        RangeValue element = {.kind=ValueDeclaration,.node=nodes[i]}, ignored;
-        status = evalInvoke(eval,append,NULL,out,&element,NULL,at,&ignored);
-    }
-    return status;
+    RangeValue *elements = rangeArenaAllocate(eval->vm->arena,(raw.count ? raw.count : 1) * sizeof(*elements));
+    for (size_t i = 0; i < raw.count; ++i) elements[i] = (RangeValue){.kind=ValueDeclaration,.node=raw.nodes[i]};
+    return evalCollection(eval,type,append,elements,raw.count,at,out);
+}
+
+/* `Direction.names`: the Array typing chose, built as a reflection list is,
+ * with one case of the declaration added per name, in written order. */
+static int evalNames(Eval *eval, EvalFrame *frame, RangeNode *expr, RangeValue *out)
+{
+    RangeNode *type = found(frame->key,expr)->type, *declaration = found(frame->key,expr)->resolvedDeclaration;
+    size_t insertions = 0;
+    RangeNode *append = type && type->values ? insertionFunction(type->resolvedDeclaration,&insertions) : NULL;
+    if (!append || insertions != 1) return evalStop(eval);
+    RangeValue *elements = rangeArenaAllocate(eval->vm->arena,(declaration->itemCount ? declaration->itemCount : 1) * sizeof(*elements));
+    size_t count = 0;
+    for (size_t i = 0; i < declaration->itemCount; ++i)
+        if (declaration->items[i]->kind == RangeNodeEnumCase)
+            elements[count++] = (RangeValue){.kind=ValueCase,.type=type->values[0],.node=declaration->items[i]};
+    return evalCollection(eval,type,append,elements,count,expr,out);
 }
 
 /* `.field` of a declaration, such as `#target.members`: what C's adapter
@@ -1345,6 +1369,7 @@ static int evalMemberAccess(Eval *eval, EvalFrame *frame, RangeNode *expr, Range
         *out = (RangeValue){.kind=ValueCase,.type=found(frame->key,expr)->type,.node=member};
         return EvalNormal;
     }
+    if (member && member->kind == RangeNodeEnum) return evalNames(eval,frame,expr,out);
     RangeValue receiver;
     int status = evalExpression(eval,frame,expr->a,&receiver);
     if (status) return status;

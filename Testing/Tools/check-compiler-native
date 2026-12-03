@@ -407,9 +407,29 @@ words { state ws: Array<String>();  ws.append(value: "one");  ws.append(value: "
     return 0
 }')"
 [[ "$(cat "$work_root/stdout")" == "one three 2 9" ]] || fail "known blocks printed: $(cat "$work_root/stdout")"
+# `Direction.names` is every value of a declaration of names, in written
+# order, as an Array<Direction>: read, counted, iterated, passed and copied.
+# Direction is declared after its use and Compass in another file; a case
+# named `names` is that case.
+run type-names 0 "" "$(case_file type-names '@main {
+    let all: Direction.names
+    let second: all.read(at: 1)
+    second = .south -> print(message: "second is south")
+    for d in Direction.names { print(message: "\(d)") }
+    state more: Compass.names
+    more.append(value: Compass.west)
+    let picked: Pick.names
+    print(message: "\(all.count) \(counted(xs: Direction.names)) \(more.count) \(Compass.names.count) \(Bool.names.read(at: 0)) \(picked = .names)")
+    return 0
+}
+counted { let xs: Array<Direction>;  return xs.count }
+Pick { names, other }
+Direction { north, south, east }')" "$(case_file type-names-compass 'Compass { north, west }')"
+printf '%s\n' "second is south" north south east "3 3 3 2 false true" | cmp -s - "$work_root/stdout" \
+    || fail "type names printed: $(cat "$work_root/stdout")"
 # Every block is freed when its last reference ends, and none twice.
 if command -v leaks > /dev/null; then
-    for program in arrays copy-on-write lifetimes known-blocks payloads patterns recursive-enums nested-enums optionals \
+    for program in arrays copy-on-write lifetimes known-blocks type-names payloads patterns recursive-enums nested-enums optionals \
                    loops intervals guards branch-forms enum-methods equality equatable equality-syntax operators array-equality extension-equality member-defaults derived interpolation kept-derived kept-derived-paths kept-locals argument-order bindings binding-parameters expressions generics promotion strings-native \
                    bytes control evaluation identity-references subjects case-tests closures collections generic-methods generic-bodies \
                    array-editing partitioned partitioned-model; do
@@ -484,6 +504,9 @@ reject unimported "no declaration for 'clamp' in the loaded sources" '@main { re
 reject list-names "has more members than names: this list holds at most 2" '@list(count: "n", of: Int, names: a, b)
 Trio<let n: 3> {}
 @main { let t: Trio(a: 1, b: 2);  return 0 }'
+reject type-names-value "Light.names lists a declaration's names, and 'on' carries a value" $'Light { on: Int, off }\n@main { let all: Light.names;  return all.count }'
+reject type-names-optional "Int?.names lists a declaration's names, and 'present' carries a value" '@main { return Int?.names.count }'
+reject type-names-members "'Box' names a type, not a value" $'Box { let width: Int }\n@main { let all: Box.names;  return 0 }'
 reject environment-not-marked "'Lens' is not an @environment thing; mark it @environment" $'Lens { let zoom: Int(1) }\nCard { @environment lens: Lens }\n@main { return 0 }'
 reject environment-untyped "the @environment member 'lens' needs a type" $'Card { @environment lens }\n@main { return 0 }'
 reject environment-old-spelling "a member reading the environment is written @environment lens: Type" $'@environment\nLens { let zoom: Int(1) }\nCard { let lens: @environment.lens }\n@main { return 0 }'

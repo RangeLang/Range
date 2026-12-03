@@ -1302,14 +1302,27 @@ the names, and Range should be able to say `Array<Something.names>`.
   type of Something's names has.
 - What exists: at macro time `#target.cases` and `#target.members` list a
   declaration's names. In ordinary code nothing does.
-- For a declaration of names, the type "one of Direction's names" is
-  `Direction` already, so the new thing there is only the list,
-  `Direction.names` as an `Array<Direction>` of every name in written order.
+- Implemented on 2026-12-03 for a declaration of names whose names carry
+  no value: `Direction.names` is an `Array<Direction>` of every name in
+  written order, also for `Bool.names`, across files, and inside macros. A
+  case called `names` is that case. Refused: `Light.names lists a
+  declaration's names, and 'on' carries a value` (so `Int?.names` too).
+- How: the list is known before run. Typing gives it `Array<T>`, the
+  evaluator builds it as it builds `#target.cases` (construct, then Array's
+  `@insertion` function per name), and codegen writes it from its image, as
+  a literal is.
+- C shortcuts: C names `Array` as the collection a list of values is; a
+  member access that resolves to an enum declaration is the mark of a names
+  list. With `--as-written` it is still written from its image, not built
+  by running `append`: that waits on `state` in a block given as a value,
+  which the parser refuses today.
+- Not handled: `T.names` through a type parameter; a macro union (`@fruit`);
+  a generic declaration of names was not tested.
 - Open: for a declaration with members (`Box { let width }`), whether
-  `Box.names` exists and what one of them is; whether Something can be the
-  graph index (every name written); whether Reserved is then declared as
-  names (`let` and `return` cannot be a declaration's names today, and a
-  symbol is not a name).
+  `Box.names` exists and what one of them is (today: "'Box' names a type,
+  not a value"); whether Something can be the graph index (every name
+  written); whether Reserved is then declared as names (`let` and `return`
+  cannot be a declaration's names today, and a symbol is not a name).
 
 Proposed, not yet accepted:
 - The fields, with `Parameter` as a `let` member, `Enum` as a construct of
