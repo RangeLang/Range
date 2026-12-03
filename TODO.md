@@ -1292,6 +1292,18 @@ the index; their own lists are gone. Over the 191 sources: `let` 2,105,
 - `leads` is a second fact on a reserved spelling; whether that belongs in
   Reserved or is a question for Resolution is open.
 
+Raised by George on 2026-12-03, to discuss: the graph index also holds all
+the names, and Range should be able to say `Array<Something.names>`.
+- Today the index holds every name as a spelling, but a spelling does not
+  say it is a name (not a number, a string or a symbol), and the declared
+  names live apart in Names.range's `NameGraph`.
+- Open: what `Something.names` is. Read as a value it is the list of a
+  declaration's names (`Direction.names` is north, south), as
+  `#target.members` is inside a macro. Read as a type it is "one of
+  Something's names", and `Array<Something.names>` holds those. Open too
+  whether this is the list of values the processor has been missing, so
+  Reserved is declared as names and not held by calls.
+
 Proposed, not yet accepted:
 - The fields, with `Parameter` as a `let` member, `Enum` as a construct of
   names, `EnumCase` as one of them, and `Block` gone (braces without a name
