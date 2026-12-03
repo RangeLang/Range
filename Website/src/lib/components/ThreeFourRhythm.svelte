@@ -872,7 +872,7 @@
   // Below Thing the song comes back a layer at a time as the reader scrolls
   // on (reentryLayerPresence: 0 with Thing centred, 1 well below it): the
   // identity's voice first, then the hum, the forms, the enum (the triangle
-  // and the members stay far off).
+  // and the members stay silent).
   // Each has its stretch of that scroll, [from, to].
   const REENTRY: Record<Exclude<VoiceBus, "properties" | "keyboard">, [number, number]> = {
     identity: [0, 0.25],
@@ -882,6 +882,7 @@
     enums: [0.7, 1],
   };
   let reentryLayerPresence = 0;
+  const COLOR_FAR = 0.15; // Color's level where it is far off, of its level at Color: never 0 below Thing
   function returnLevel(bus: VoiceBus) {
     if (thingLayerPresence < 1) return collapseLevel();
     if (bus === "properties" || bus === "keyboard") return 1;
@@ -905,8 +906,8 @@
 
   // At the black hole the song thins to one texture: the hum, the sparse
   // triangle and the one pin voice (all on "forms") stay; the enum and the
-  // line's drones fall away with the hole's presence. The members go far off
-  // on the way to its centre and stay far off below it (pastMembers).
+  // line's drones fall away with the hole's presence. The members fall silent
+  // on the way to its centre and stay silent below it (pastMembers).
   // (forms rises a little, so the whole stays about as loud as before).
   const HOLE_THINNING: Partial<Record<IntroMixChannel, number>> = {
     enums: 0.9,
@@ -915,7 +916,6 @@
   };
   let holeLayerPresence = 0;
   let pastMembersPresence = 0;
-  const MEMBERS_FAR = 0.1; // the members' level where they are far off: never 0
   // In the cosmos below the lexer the song nearly stills: the hits thin
   // away, the held hum stays (on "forms", which only thins a little).
   const COSMOS_THINNING: Partial<Record<IntroMixChannel, number>> = {
@@ -931,12 +931,8 @@
       * (1 - (COSMOS_THINNING[channel] ?? 0) * cosmosLayerPresence);
     if (bus === "triangle") return triangleCollapseLevel() * thinned;
     if (channel === "identity") return identityLayerLevel() * returnLevel(bus) * thinned;
-    // The members do not come back below Thing, but they never go silent:
-    // from there on down they are very far off, their harmonies still heard
-    // behind the rest.
-    if (channel === "properties") {
-      return propertiesLayerLevel() * Math.max(MEMBERS_FAR, collapseLevel() * (1 - thingLayerPresence) * (1 - pastMembersPresence));
-    }
+    // The members do not come back below Thing: silent from there on down.
+    if (channel === "properties") return propertiesLayerLevel() * collapseLevel() * (1 - thingLayerPresence) * (1 - pastMembersPresence);
     return returnLevel(bus) * thinned;
   }
 
@@ -1782,8 +1778,10 @@
       playDampedTwin("sine", todayEnumNotes[todayEnumStep], 0.012 * enumLevel, 0.01, 0.05);
     }
     // Construct (Color): a quick dry rattle across the members, almost cut.
+    // Below Thing it never goes silent: away from Color it is very far off,
+    // its harmonies still heard behind the rest.
     if ((tick - 1) % 48 === 12) {
-      const colorLevel = 0.0112 * elementProximity('[data-now="construct"]', 0.55);
+      const colorLevel = 0.0112 * Math.max(COLOR_FAR * reentryLayerPresence, elementProximity('[data-now="construct"]', 0.55));
       const step = 0.24 / (todayConstructNotes.length - 1);
       todayConstructNotes.forEach((frequency, index) => {
         todayConstructLit[index] = sweepClock() + 0.005 + index * step;
