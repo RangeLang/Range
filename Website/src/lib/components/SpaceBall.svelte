@@ -232,9 +232,11 @@
       // Clamp, part by part, as its first line goes up the window.
       if (stops.length) {
         const level = (stops[0]!.at - scroll) / height;
-        const on = ease(0.95, 0.72, level) * ease(0.02, 0.14, level);
+        const on = ease(0.98, 0.74, level) * ease(0, 0.12, level);
         if (on > 0) {
-          const steps = [ease(0.62, 0.55, level), ease(0.55, 0.36, level), ease(0.36, 0.28, level)];
+          // One unhurried way through: each part has its fair share of the
+          // scroll, so it never darts from one to the next.
+          const steps = [ease(0.7, 0.54, level), ease(0.54, 0.36, level), ease(0.36, 0.2, level)];
           let { x, at, radius } = stops[0]!;
           let size = Math.log(radius);
           steps.forEach((step, index) => {
