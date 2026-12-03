@@ -134,7 +134,7 @@
     padding: 0 16px 0 14px;
     border: 1px solid oklch(0.9 0.003 255 / var(--edge));
     border-radius: 999px;
-    background: rgb(255 255 255 / calc(0.94 * var(--edge)));
+    background: rgb(255 255 255 / var(--edge));
     color: color-mix(in oklch, var(--chip) calc(var(--p, 0) * 100%), var(--word));
     font-family: var(--font-geist-mono), monospace;
     font-size: 14px;
