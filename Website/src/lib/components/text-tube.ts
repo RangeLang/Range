@@ -5,7 +5,7 @@
 const COLUMNS = 48;
 const ROW = 6; // px of text per row of the mesh
 
-export type Picture = { texture: WebGLTexture; width: number; height: number; rows: number };
+export type Picture = { texture: WebGLTexture; width: number; height: number; rows: number }; // an even number of rows
 
 /** Where a point of the text goes: `x` px from its middle, `row` of its rows. */
 export type Place = (x: number, row: number, out: { x: number; y: number }) => void;
@@ -100,7 +100,7 @@ export function createTextTube() {
       if (sharper) gl.texParameterf(gl.TEXTURE_2D, sharper.TEXTURE_MAX_ANISOTROPY_EXT, 8);
       const width = painted.width / scale;
       const height = painted.height / scale;
-      return { texture, width, height, rows: Math.max(2, Math.ceil(height / ROW)) };
+      return { texture, width, height, rows: 2 * Math.max(1, Math.ceil(height / ROW / 2)) };
     },
 
     /** Bends the picture onto `target`, which lies over the text. */

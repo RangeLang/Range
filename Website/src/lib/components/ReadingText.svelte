@@ -1,14 +1,20 @@
 <script lang="ts">
-  // The page's text comes up like a genie, through one trapezoid that stands
-  // in the window: narrow at the bottom, widening along two straight sides,
-  // and at full size from the middle up. All the text on the page passes
-  // through that one shape, so it narrows as a whole, letters and all, with
-  // level lines, and never line by line. No timing and no memory: the width
+  // The page's text lies on one sheet that stands in the window, and is seen
+  // from straight above. From the side the sheet is an S: low and flat at the
+  // bottom of the window, then a steep climb, then high and flat, where the
+  // text is at its full size.
+  //
+  //                            ________  FULL_TO, and up to the top
+  //                          /
+  //                         |
+  //   NECK_FROM ________ /
+  //
+  // What is nearer looks larger, so the same S is the edge of the text on
+  // both sides; and on the climb the lines lie closer, as on any slope. All
+  // the text passes over that one sheet: it widens as a whole, letters and
+  // all, with level lines, never line by line. No timing and no memory: it
   // depends only on the height in the window (0 the top, 1 the bottom), and
   // scrolling back takes the text down again.
-  //
-  //   0 ====== FULL_TO \________/ NECK_FROM ====== 1
-  //        full size    straight sides     NECK
   //
   // A bent text is a drawing (text-tube.ts) over the page's own, which stays
   // in place, see-through, for selecting, searching and reading aloud.
@@ -19,45 +25,41 @@
   import { boxText } from "./text-box";
   import { createTextTube, type Picture, type Place } from "./text-tube";
 
-  const FULL_TO = 0.48;
-  const NECK_FROM = 0.96;
-  const NECK = 0.58; // the width at the bottom, of the full width
-  const STRETCH = 0.7; // 1: letters keep their proportions, 0: their height
-  const CORNER = 0.08; // how much of the sides is rounded off at each end
+  const FULL_TO = 0.46;
+  const NECK_FROM = 0.98;
+  const NECK = 0.58; // the size on the low part, of the full size
+  const CLIMB = 0.25; // how high the sheet climbs, of the length it climbs over
 
-  // Straight from 0 to 1, eased only in its corners.
-  const along = (t: number) => {
-    if (t <= 0) return 0;
-    if (t >= 1) return 1;
-    if (t < CORNER) return t ** 2 / (2 * CORNER * (1 - CORNER));
-    if (t > 1 - CORNER) return 1 - (1 - t) ** 2 / (2 * CORNER * (1 - CORNER));
-    return (t - CORNER / 2) / (1 - CORNER);
-  };
-  // Lines get lower as they get narrower (size ** STRETCH), so a width that
-  // fell evenly down the text would draw a curve. This one falls evenly down
-  // the drawing: straight sides.
-  const sizeAt = (at: number) => {
-    const bend = 1 - STRETCH;
-    return (1 + (NECK ** bend - 1) * along((at - FULL_TO) / (NECK_FROM - FULL_TO))) ** (1 / bend);
-  };
+  // The S, 0 to 1, flat and without any bend left at both ends
+  // (6t⁵ - 15t⁴ + 10t³), and how steep it is.
+  const rise = (t: number) => t ** 3 * (t * (6 * t - 15) + 10);
+  const slope = (t: number) => 30 * t ** 2 * (1 - t) ** 2;
+  const climbed = (at: number) => Math.max(0, Math.min(1, (NECK_FROM - at) / (NECK_FROM - FULL_TO)));
+  const sizeAt = (at: number) => NECK + (1 - NECK) * rise(climbed(at));
+  // How tall a piece of text looks there: its size, and the sheet's slant.
+  const tallAt = (at: number) => sizeAt(at) / Math.hypot(1, CLIMB * slope(climbed(at)));
 
   type Text = { element: HTMLElement; canvas: HTMLCanvasElement; picture?: Picture; bent: boolean };
 
   // Where each point of a text goes whose top is `top` down a window `view`
-  // tall.
-  function inTrapezoid({ height, rows }: Picture, top: number, view: number): Place {
-    const sizes: number[] = [];
-    const downs = [0];
+  // tall. Its middle stays where it is; from there the rows are laid up and
+  // down the sheet, each as tall as it looks at the height it comes to lie.
+  function onSheet({ height, rows }: Picture, top: number, view: number): Place {
     const tall = height / rows;
-    for (let row = 0; row <= rows; row += 1) {
-      sizes.push(sizeAt((top + row * tall) / view));
-      if (row) downs.push(downs[row - 1]! + tall * ((sizes[row - 1]! + sizes[row]!) / 2) ** STRETCH);
+    const middle = rows / 2;
+    const downs: number[] = [];
+    downs[middle] = top + height / 2;
+    for (const way of [-1, 1]) {
+      for (let row = middle; row !== (way < 0 ? 0 : rows); row += way) {
+        const from = downs[row]!;
+        const half = from + (way * tall * tallAt(from / view)) / 2;
+        downs[row + way] = from + way * tall * tallAt(half / view);
+      }
     }
-    // It stays around its own middle.
-    const start = (height - downs[rows]!) / 2;
+    const sizes = downs.map((down) => sizeAt(down / view));
     return (x, row, out) => {
       out.x = x * sizes[row]!;
-      out.y = start + downs[row]!;
+      out.y = downs[row]! - top;
     };
   }
 
@@ -89,7 +91,7 @@
         }
         // Drawn a little before it comes up, so it is never late.
         if (!bent || top > view * 1.4) return;
-        tube.draw(picture, inTrapezoid(picture, top, view), canvas, scale);
+        tube.draw(picture, onSheet(picture, top, view), canvas, scale);
       });
     };
 
