@@ -111,8 +111,7 @@
   // around the circle into one shared tone (the body), and the result
   // leaves as a wide, slightly detuned chord.
   const functionParameters = [
-    // The hum is women's voices on A minor 7 (A3 E4 G4 C5 E5), in the
-    // song's key: the line and the pulsator point sit on A and E, the enum
+    // The hum is one synth on A minor 7 (A3 E4 G4 C5), in the song's key: the line and the pulsator point sit on A and E, the enum
     // bends onto C. No two parts sit a semitone apart.
     // Tuned in just ratios over A (1, 3/2, 9/5, 12/5, 3), so no two parts
     // beat against each other and the held hum stays perfectly even.
@@ -1748,7 +1747,7 @@
     // Construct (Color): a quick dry rattle across the members, almost cut.
     if ((tick - 1) % 48 === 12) {
       const colorLevel = 0.0112 * elementProximity('[data-now="construct"]', 0.55);
-      const step = constructStrumSeconds / (todayConstructNotes.length - 1);
+      const step = 0.24 / (todayConstructNotes.length - 1);
       todayConstructNotes.forEach((frequency, index) => {
         todayConstructLit[index] = sweepClock() + 0.005 + index * step;
         playDampedTwin("glottal", frequency, colorLevel, index * step, 0.045);
@@ -1788,22 +1787,20 @@
     enumCaseBeat = -1;
   }
 
-  // The construct hums like women's voices: one set of voices runs while
-  // its figure is near the middle of the screen (and underneath once
-  // passed), and it hums once per 12-beat cycle, on the downbeat.
-  const functionSwimLevel = 0.012;
+  // The construct's synth: one body of sound, like ferrofluid. The chord is
+  // one dark mass behind a single filter; a strum is a field passing over it,
+  // which pulls one spike after the other out of it, exactly in time, and
+  // they sink back slowly. It runs while its figure is near the middle of the
+  // screen (and underneath once passed).
+  const functionSwimLevel = 0.0095;
 
   type FunctionSwimVoices = {
-    oscillators: { oscillator: OscillatorNode; frequency: number; written: number }[];
-    tubeDelay: DelayNode;
-    noteLevels: GainNode[][];
-    sources: AudioScheduledSourceNode[];
-    mouths: BiquadFilterNode[];
-    tubeLoop: BiquadFilterNode;
-    breath: GainNode;
+    oscillators: { oscillator: OscillatorNode; written: number; octave: number }[];
+    noteLevels: GainNode[];
+    mass: GainNode; // the octave below, the weight of it
+    skin: BiquadFilterNode[]; // the one filter, in two steps
     output: GainNode;
     nodes: AudioNode[];
-    root: number;
   };
   let functionSwimVoices: FunctionSwimVoices | undefined;
   let functionSwimFrame: number | undefined;
@@ -1827,50 +1824,6 @@
     }
     return buffer;
   }
-  let functionBreathBuffer: AudioBuffer | undefined;
-
-  // A closed-mouth "mmm": a strong low formant, faint upper ones, then a
-  // gentle low-pass. Low voices sit on 250 Hz, upper voices on 320 Hz.
-  // A woman's closed-mouth hum (nasal murmur): a strong resonance near
-  // 300 Hz, a nasal dip near 900 Hz, faint resonances near 2.4 and 3 kHz,
-  // then a gentle low-pass. `scale` gives each singer a different head size.
-  function functionHumFormants(
-    context: AudioContext,
-    scale: number,
-    destination: AudioNode,
-    nodes: AudioNode[],
-    mouths: BiquadFilterNode[],
-  ) {
-    const now = context.currentTime;
-    const input = context.createGain();
-    const nasal = context.createBiquadFilter();
-    const mouth = context.createBiquadFilter();
-    nasal.type = "notch";
-    nasal.frequency.setValueAtTime(900 * scale, now);
-    nasal.Q.setValueAtTime(1.6, now);
-    mouth.type = "lowpass";
-    mouth.frequency.setValueAtTime(1_600, now);
-    mouth.Q.setValueAtTime(0.5, now);
-    nasal.connect(mouth).connect(destination);
-    nodes.push(input, nasal, mouth);
-    mouths.push(mouth);
-    for (const [frequency, q, level] of [
-      [300, 4, 1],
-      [2_400, 8, 0.06],
-      [3_000, 10, 0.035],
-    ] as const) {
-      const band = context.createBiquadFilter();
-      const gain = context.createGain();
-      band.type = "bandpass";
-      band.frequency.setValueAtTime(frequency * scale, now);
-      band.Q.setValueAtTime(q, now);
-      gain.gain.setValueAtTime(level, now);
-      input.connect(band).connect(gain).connect(nasal);
-      nodes.push(band, gain);
-    }
-    return input;
-  }
-
   // A glottal pulse rather than a synth wave: harmonics falling about 12 dB
   // per octave, shaped like a Rosenberg pulse with an open quotient of 0.6.
   let functionGlottalWave: PeriodicWave | undefined;
@@ -1892,6 +1845,8 @@
     return functionGlottalWave;
   }
 
+  // Its wave: smooth, with enough above the note for the filter to uncover.
+  let fluidWave: PeriodicWave | undefined;
   function startFunctionSwimVoices() {
     if (functionSwimVoices || !audioContext) return;
     const destination = voiceOutput("forms");
@@ -1899,148 +1854,54 @@
     const context = audioContext;
     const now = context.currentTime;
     const pitchRatio = pitchRatioFor("forms");
-    const breath = context.createGain();
+    fluidWave ??= context.createPeriodicWave(
+      new Float32Array(17),
+      Float32Array.from({ length: 17 }, (_, n) => (n ? n ** -1.5 : 0)),
+    );
     const output = context.createGain();
     // Intrinsic zero, not a scheduled event: the first distance update
     // cancels scheduled values, and cancelling a setValueAtTime(0) would
     // drop the gain back to its default of 1 for a loud instant.
     output.gain.value = 0;
-    breath.gain.value = 0;
-    // A warm brass tube around the voices: a short feedback delay tuned to
-    // A (1/220 s) with a lowpass and a DC-blocking highpass in its loop, so it
-    // rings softly on A's harmonics, then a broad body near 700 Hz and a soft
-    // roll-off above 3 kHz. About half tube, half dry.
-    const humMix = context.createGain();
-    const dry = context.createGain();
-    const tubeIn = context.createGain();
-    const tubeDelay = context.createDelay(0.05);
-    const tubeLoopFilter = context.createBiquadFilter();
-    const tubeDcBlock = context.createBiquadFilter();
-    const tubeFeedback = context.createGain();
-    const tubeBody = context.createBiquadFilter();
-    const tubeShelf = context.createBiquadFilter();
-    const tubeWet = context.createGain();
-    dry.gain.value = 0.55;
-    tubeIn.gain.value = 0.5;
-    tubeDelay.delayTime.value = 1 / (keyed(functionBodyFrequency, { drone: true }) * pitchRatio);
-    tubeLoopFilter.type = "lowpass";
-    tubeLoopFilter.frequency.value = 2_500;
-    tubeLoopFilter.Q.value = 0.5;
-    tubeDcBlock.type = "highpass";
-    tubeDcBlock.frequency.value = 60;
-    tubeDcBlock.Q.value = 0.5;
-    tubeFeedback.gain.value = 0.6;
-    tubeBody.type = "peaking";
-    tubeBody.frequency.value = 700;
-    tubeBody.Q.value = 0.7;
-    tubeBody.gain.value = 3;
-    tubeShelf.type = "highshelf";
-    tubeShelf.frequency.value = 3_000;
-    tubeShelf.gain.value = -6;
-    tubeWet.gain.value = 0.45;
-    breath.connect(dry).connect(humMix);
-    breath.connect(tubeIn).connect(tubeDelay);
-    tubeDelay.connect(tubeLoopFilter).connect(tubeDcBlock).connect(tubeFeedback).connect(tubeDelay);
-    tubeDelay.connect(tubeBody).connect(tubeShelf).connect(tubeWet).connect(humMix);
-    humMix.connect(output).connect(destination);
-    const nodes: AudioNode[] = [
-      breath, output, humMix, dry, tubeIn, tubeDelay, tubeLoopFilter,
-      tubeDcBlock, tubeFeedback, tubeBody, tubeShelf, tubeWet,
-    ];
-    const sources: AudioScheduledSourceNode[] = [];
-    // A choir needs a room: send some of the hum to the page's reverb.
-    if (masterReverbCenter) {
-      const roomSend = context.createGain();
-      roomSend.gain.setValueAtTime(0.9, now);
-      output.connect(roomSend).connect(masterReverbCenter);
-      nodes.push(roomSend);
-    }
-    const mouths: BiquadFilterNode[] = [];
-    // Three singers per part, each with a slightly different head size.
-    const heads = [0.97, 1, 1.03].map((scale) =>
-      functionHumFormants(context, scale, breath, nodes, mouths)
-    );
-    const glottal = functionGlottalPulse(context);
-
-    // One regular vibrato shared by every singer: 5 Hz, 6 cents.
-    const vibrato = context.createOscillator();
-    const vibratoDepth = context.createGain();
-    vibrato.frequency.setValueAtTime(5, now);
-    vibratoDepth.gain.setValueAtTime(6, now);
-    vibrato.connect(vibratoDepth);
-    vibrato.start(now);
-    sources.push(vibrato);
-    nodes.push(vibrato, vibratoDepth);
-
-    // A slow pan sway; the notes themselves never move.
-    const sway = context.createOscillator();
-    const swayDepth = context.createGain();
-    sway.frequency.setValueAtTime(0.07, now);
-    swayDepth.gain.setValueAtTime(0.22, now);
-    sway.connect(swayDepth);
-    sway.start(now);
-    sources.push(sway);
-    nodes.push(sway, swayDepth);
-
-    const chord = functionParameters.flatMap((parameter) => parameter.frequencies);
-    const noteLevels: GainNode[][] = chord.map(() => []);
-    const oscillators = chord.flatMap((frequency, noteIndex) => {
-      const notePan = (noteIndex / (chord.length - 1) - 0.5) * 0.7;
-      // Three singers per part on exactly the same pitch (they differ only in
-      // head size), sharing one regular, shallow vibrato: a machine made of
-      // voices, with no beating between them.
-      return [0, 0, 0].map((offset, singerIndex) => {
-        const singer = context.createOscillator();
-        const level = context.createGain();
-        const stereo = context.createStereoPanner();
-        singer.setPeriodicWave(glottal);
-        singer.frequency.setValueAtTime(keyed(frequency, { drone: true }) * pitchRatio, now);
-        singer.detune.setValueAtTime(offset, now);
-        vibratoDepth.connect(singer.detune);
-        swayDepth.connect(stereo.pan);
-        level.gain.value = 0;
-        noteLevels[noteIndex].push(level);
-        stereo.pan.setValueAtTime(
-          Math.max(-1, Math.min(1, notePan + (singerIndex - 1) * 0.18)),
-          now,
-        );
-        singer.connect(level).connect(stereo).connect(heads[singerIndex]);
-        singer.start(now);
-        sources.push(singer);
-        nodes.push(singer, level, stereo);
-        return { oscillator: singer, frequency: keyed(frequency, { drone: true }) * pitchRatio, written: frequency };
-      });
+    output.connect(destination);
+    const skin = [0.6, 2.2].map((q) => {
+      const filter = context.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.value = FLUID_REST;
+      filter.Q.value = q;
+      return filter;
     });
-
-    // A very quiet breath through the same mouth shape.
-    functionBreathBuffer ??= functionNoiseBuffer(context);
-    const air = context.createBufferSource();
-    const airGain = context.createGain();
-    air.buffer = functionBreathBuffer;
-    air.loop = true;
-    airGain.gain.setValueAtTime(0.018, now);
-    air.connect(airGain);
-    const airBand = context.createBiquadFilter();
-    airBand.type = "bandpass";
-    airBand.frequency.value = 3_800;
-    airBand.Q.value = 0.6;
-    airGain.connect(airBand).connect(breath);
-    nodes.push(airBand);
-    air.start(now);
-    sources.push(air);
-    nodes.push(air, airGain);
-
+    skin[0]!.connect(skin[1]!).connect(output);
+    const nodes: AudioNode[] = [output, ...skin];
+    if (masterReverbCenter) {
+      const room = context.createGain();
+      room.gain.value = 1.1;
+      output.connect(room).connect(masterReverbCenter);
+      nodes.push(room);
+    }
+    const chord = functionParameters.flatMap((parameter) => parameter.frequencies).slice(0, constructMemberCount);
+    const start = (written: number, octave: number, pan: number) => {
+      const oscillator = context.createOscillator();
+      const level = context.createGain();
+      const place = context.createStereoPanner();
+      if (octave === 1) oscillator.setPeriodicWave(fluidWave!);
+      oscillator.frequency.value = keyed(written, { drone: true }) * octave * pitchRatio;
+      level.gain.value = 0;
+      place.pan.value = pan;
+      oscillator.connect(level).connect(place).connect(skin[0]!);
+      oscillator.start(now);
+      nodes.push(oscillator, level, place);
+      return { oscillator, level, written, octave };
+    };
+    const notes = chord.map((written, index) => start(written, 1, (index / Math.max(1, chord.length - 1) - 0.5) * 0.5));
+    const mass = start(functionBodyFrequency, 0.5, 0);
     functionSwimVoices = {
-      oscillators,
-      noteLevels,
-      sources,
-      mouths,
-      tubeLoop: tubeLoopFilter,
-      tubeDelay,
-      breath,
+      oscillators: [...notes, mass],
+      noteLevels: notes.map(({ level }) => level),
+      mass: mass.level,
+      skin,
       output,
       nodes,
-      root: keyed(functionBodyFrequency, { drone: true }) * pitchRatio,
     };
   }
 
@@ -2052,9 +1913,9 @@
     const now = audioContext.currentTime;
     voices.output.gain.cancelScheduledValues(now);
     voices.output.gain.setTargetAtTime(0, now, 0.06);
-    for (const source of voices.sources) {
+    for (const { oscillator } of voices.oscillators) {
       try {
-        source.stop(now + 0.45);
+        oscillator.stop(now + 0.45);
       } catch {
         // Already stopped.
       }
@@ -2064,15 +1925,12 @@
     }, 600);
   }
 
-  // The construct strums. On its cycle's downbeat the band flicks down
-  // through every member in about a quarter of a second, each member's
-  // voice entering as the band crosses it (a rolled chord, low to high),
-  // and the chord then sustains through the tube, fading over several beats.
-  // Half way through the cycle a softer strum rolls back up, high to low.
-  // The flick takes the same total time for any number of members; the
-  // drawing and the voices read the same envelopes on the audio clock.
-  const constructStrumSeconds = 0.24;
-  const constructSustainSeconds = beatSeconds * 5;
+  // The construct strums. From its cycle's downbeat one member after the
+  // other is struck, two to a tick of the song (low to high), and the chord
+  // sinks back over several beats. Half way through the cycle a softer strum
+  // comes back up, high to low. The drawing and the synth read the same
+  // onsets on the audio clock.
+  const constructStepSeconds = subdivisionMilliseconds / 2_000;
   const constructCycleSeconds = beatSeconds * 12;
   const constructStrums = [
     { at: 0, strength: 1, upward: false },
@@ -2086,20 +1944,19 @@
 
   // When member `index` is reached by strum `strum`, in seconds from the cycle.
   function constructOnset(strum: (typeof constructStrums)[number], index: number) {
-    const step = constructMemberCount > 1
-      ? constructStrumSeconds / (constructMemberCount - 1)
-      : 0;
     const order = strum.upward ? constructMemberCount - 1 - index : index;
-    return strum.at + order * step;
+    return strum.at + order * constructStepSeconds;
   }
 
-  // One member's envelope: a soft but definite onset, then a long decay.
-  function constructEnvelope(since: number) {
-    if (since < 0) return 0;
-    const attack = 0.025;
-    if (since < attack) return since / attack;
-    return Math.exp(-(since - attack) / (constructSustainSeconds / 3));
-  }
+  // What the field does to one member: it rises smoothly but at once, like a
+  // spike, and then the spike (fast) and the mass under it (slow) sink back.
+  const fluidRise = (since: number) => (since <= 0 ? 0 : (1 - Math.exp(-since / 0.016)) ** 2);
+  const fluidSpike = (since: number) => fluidRise(since) * Math.exp(-Math.max(0, since) / 0.17);
+  const fluidMass = (since: number) => fluidRise(since) * Math.exp(-Math.max(0, since) / 1.5);
+  // The filter: how dark the mass is at rest, and how far the field opens it.
+  const FLUID_REST = 260; // Hz
+  const FLUID_SPIKE = 1.5; // octaves, for a spike
+  const FLUID_MASS = 1.1; // and for the mass
 
   // How bright member `index` is drawn: full (at the strum's strength) the
   // instant the band crosses it, then easing out, grey again well before
@@ -2132,39 +1989,35 @@
     // One set of curves, ending just before the next cycle.
     const duration = constructCycleSeconds - 0.05 - begun;
     if (!(duration > 0.1 && duration < constructCycleSeconds)) return;
-    const points = Math.ceil(duration / 0.005);
-    const notes = voices.noteLevels.length;
-    const breath = new Float32Array(points);
-    const brightness = new Float32Array(points);
+    const points = Math.ceil(duration / 0.004);
+    const members = voices.noteLevels.length;
+    const opening = new Float32Array(points);
+    const weight = new Float32Array(points);
     const noteCurves = voices.noteLevels.map(() => new Float32Array(points));
     for (let index = 0; index < points; index += 1) {
       const since = begun + (index / (points - 1)) * duration;
-      let energy = 0;
-      for (let member = 0; member < constructMemberCount; member += 1) {
-        // Member m sings chord tone m (low to high), wrapping if needed.
-        const note = member % notes;
+      // A short fade at the end of the cycle so the next strum starts clean.
+      const end = Math.max(0, Math.min(1, (begun + duration - since) / 0.12));
+      let spike = 0;
+      let mass = 0;
+      for (let member = 0; member < members; member += 1) {
         let level = 0;
         for (const strum of constructStrums) {
-          level = Math.max(level,
-            strum.strength * constructEnvelope(since - constructOnset(strum, member)));
+          const t = since - constructOnset(strum, member);
+          const held = strum.strength * fluidMass(t);
+          const pulled = strum.strength * fluidSpike(t);
+          level = Math.max(level, 0.7 * held + 0.3 * pulled);
+          spike = Math.max(spike, pulled);
+          mass = Math.max(mass, held);
         }
-        noteCurves[note][index] = Math.max(noteCurves[note][index], level / 3);
-        energy = Math.max(energy, level);
+        noteCurves[member]![index] = (level * end) / members;
       }
-      // A short fade at the end of the cycle so the next strum starts clean.
-      const end = Math.min(1, (begun + duration - since) / 0.08);
-      breath[index] = Math.max(0, end);
-      // Bright as the strings are struck, darkening as the chord rings.
-      brightness[index] = 1_300 + 1_400 * energy;
+      opening[index] = FLUID_REST * 2 ** (FLUID_SPIKE * spike + FLUID_MASS * mass);
+      weight[index] = 0.16 * mass * end;
     }
-    setCurveSafely(voices.breath.gain, breath, at, duration);
-    for (const mouth of voices.mouths) {
-      setCurveSafely(mouth.frequency, brightness, at, duration);
-    }
-    setCurveSafely(voices.tubeLoop.frequency, brightness, at, duration);
-    voices.noteLevels.forEach((levels, note) => {
-      for (const level of levels) setCurveSafely(level.gain, noteCurves[note], at, duration);
-    });
+    for (const filter of voices.skin) setCurveSafely(filter.frequency, opening, at, duration);
+    setCurveSafely(voices.mass.gain, weight, at, duration);
+    voices.noteLevels.forEach((level, note) => setCurveSafely(level.gain, noteCurves[note]!, at, duration));
   }
 
   function setCurveSafely(
@@ -2183,20 +2036,15 @@
     }
   }
 
-  // The held hum and its tube follow the key, with this time constant.
+  // The synth follows the key, with this time constant.
   function retuneHeld(timeConstant: number) {
     const voices = functionSwimVoices;
     if (!voices || !audioContext) return;
     const now = audioContext.currentTime;
-    const pitchRatio = pitchRatioFor("forms");
-    for (const voice of voices.oscillators) {
-      voice.frequency = keyed(voice.written, { drone: true }) * pitchRatio;
-      voice.oscillator.frequency.cancelScheduledValues(now);
-      voice.oscillator.frequency.setTargetAtTime(voice.frequency, now, timeConstant);
+    for (const { oscillator, written, octave } of voices.oscillators) {
+      oscillator.frequency.cancelScheduledValues(now);
+      oscillator.frequency.setTargetAtTime(keyed(written, { drone: true }) * octave * pitchRatioFor("forms"), now, timeConstant);
     }
-    voices.root = keyed(functionBodyFrequency, { drone: true }) * pitchRatio;
-    voices.tubeDelay.delayTime.cancelScheduledValues(now);
-    voices.tubeDelay.delayTime.setTargetAtTime(1 / voices.root, now, timeConstant);
   }
 
   // Whether the figures or any code piece is on (or near) the screen. Only
@@ -2872,8 +2720,8 @@
     };
     window.addEventListener("scroll", onSwimScroll, { passive: true });
     if (swimRunning) scheduleFunctionSwim();
-    // A new key: new notes take it as they are struck. The hum and its tube
-    // take it at once where they are silent, and ease into it mid-breath.
+    // A new key: new notes take it as they are struck. The hum
+    // takes it at once where it is silent, and eases into it mid-breath.
     const unsubscribeKey = onSongKeyChange(() => retuneHeld(humStartsOn(rhythmTick) ? 0.004 : 0.04));
     const unsubscribeSound = soundManager?.subscribe((enabled) => {
       // The song is switched by #graph at the top of the page: follow it.
