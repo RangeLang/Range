@@ -114,6 +114,12 @@ export function createRangeSoundManager(): RangeSoundManager {
     const Constructor = audioContextConstructor();
     if (!Constructor) return undefined;
 
+    // The song is what the page plays, like a player's music: on an iPhone
+    // it then sounds with the ring switch on silent too, where page sound is
+    // otherwise muted without a word.
+    const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+    if (session) session.type = "playback";
+
     audioContext = new Constructor();
     masterInput = audioContext.createGain();
     constantOutput = audioContext.createGain();
