@@ -10,14 +10,14 @@
   //   the opening    large, on a slow orbit through the title
   //   the page       small, in a margin, changing sides now and then
   //   the collapse   small, the first of three dots on a line that is not drawn:
-  //                  a steep slant, each dot a very little smaller than the one before.
+  //                  a gentle slant, each dot a very little smaller than the one before.
   //                  The focal dot, the second, stays still. The third, the
   //                  smallest, is the ball's mirror image in it: they come in
   //                  from opposite sides, land together as the focal dot gets
   //                  to the middle of the window, and leave together
   //   Thing          round its code, which turns white inside it
-  //   the whirlpool  onto the thread of it that passes clamp, larger while clamp
-  //                  crosses it; then small, down the thread, round and round,
+  //   the whirlpool  small, round clamp's name while clamp goes by, then onto the
+  //                  thread of it that passes there, down it, round and round,
   //                  faster and faster, and larger again as the hole in the centre
   //   after it       from there it grows past the window's edges: the statement is in space
   //   the processor  it stays that large, and space ends at the horizon the file
@@ -39,13 +39,13 @@
   const ORBIT_START = 0.9; // radians: right of the title, cutting through it
   const SMALL_RADIUS = 0.1;
   const SIDE_EVERY = 2.4; // window heights of scroll between changes of side
-  const CLAMP_RADIUS = 0.5; // its radius while clamp crosses it, in the height of clamp's letters,
-  const CLAMP_FROM = 0.7; // from when clamp's middle is this far down the window
+  const CLAMP_ROOM = 1.25; // its radius on clamp's name, in the name's half diagonals: small, just round it
+  const CLAMP_FROM = 0.7; // it is there from when the name is this far down the window
   const THREAD_RADIUS = 0.045; // its radius on the thread, between clamp and the centre
   const FOCAL_DOT = 7; // px: the focal dot's radius (HeldPoint)
   const BALL_DOT = 7.5; // the ball's, in line with it: hardly larger
   const LINE_LENGTH = 300; // px from the ball to the focal dot (less in small windows)
-  const LINE_TILT = -Math.PI / 3; // radians: the line rises to the right, steeply: 60 degrees
+  const LINE_TILT = -Math.PI / 6; // radians: the line rises to the right, laid out: 30 degrees
   const RATIO = FOCAL_DOT / BALL_DOT; // from each dot to the next: sizes and distances
   const THING_ROOM = 1.3; // its radius round Thing, in half diagonals of the code
   // The processor's strips (Processor.svelte): where the middle one is, and
@@ -60,7 +60,7 @@
   const HOLE_RADIUS = 0.15; // its radius in the centre
   const FALL_STIFFNESS = 160; // it keeps to the thread,
   const FALL_EASE = 12; // and follows the reader along it (per second): it stops when they do
-  const FALL_STAYS = 0.4; // this much of the fall it stays where clamp crosses it
+  const FALL_STAYS = 0.4; // this much of the fall it stays on clamp's name
   const BLEED = 140; // px: how far past the window's top and bottom a phone shows the page, under its bars
   const STIFFNESS = 11; // the spring: how eager it is to get there (damped just enough never to overshoot)
 
@@ -137,9 +137,12 @@
         thing.radius = thingBox.half * THING_ROOM;
       }
       const unit = Math.min(width, height);
-      const letters = clamp && lettersOf([clamp]);
+      // Clamp's name: what its first line says before the generics.
+      const tokens = clamp ? [...(clamp.querySelector(".codeLine")?.querySelectorAll("span") ?? [])].filter((token) => !token.querySelector("span") && token.textContent?.trim()) : [];
+      const generics = tokens.findIndex((token) => token.textContent!.includes("<"));
+      const letters = lettersOf(generics > 0 ? tokens.slice(0, generics) : clamp ? [clamp] : []);
       const last = letters
-        ? { x: letters.x, at: letters.at, radius: Math.max(0.16 * unit, Math.min(0.26 * unit, letters.tall * CLAMP_RADIUS)) }
+        ? { x: letters.x, at: letters.at, radius: Math.max(24, Math.min(0.1 * unit, letters.half * CLAMP_ROOM)) }
         : { x: width * 0.25, at: holeAt - 0.9 * height, radius: 0.16 * unit };
       fall.from = last.at - CLAMP_FROM * height;
       fall.to = Math.max(fall.from + 0.4 * height, holeAt - FALL_TO * height);
@@ -238,7 +241,7 @@
         const onThread = ease(FALL_STAYS - 0.12, FALL_STAYS + 0.12, fallen);
         const x = mix(fall.x, width / 2 + point.x * swallowed, onThread);
         const y = mix(mix(fall.at, holeAt + point.y * swallowed, onThread) - scroll, height / 2, grown);
-        // Large while clamp crosses it, small down the thread, larger as the hole.
+        // Small on clamp's name and down the thread, larger as the hole.
         const thread = mix(fall.size, Math.log(Math.max(20, THREAD_RADIUS * unit)), ease(FALL_STAYS - 0.04, 0.62, fallen));
         const size = mix(mix(thread, Math.log(HOLE_RADIUS * unit), ease(0.74, 0.96, fallen)), Math.log(beyond), grown);
         wish.x = mix(wish.x, x, falling);
