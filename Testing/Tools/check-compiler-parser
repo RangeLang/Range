@@ -127,21 +127,34 @@ for expected in '1 1 1 decorator' '1 2 4 decorator' '2 1 3 type declaration 0' '
     grep -qx "$expected" "$work_root/roles" || fail "--roles lacks '$expected'"
 done
 
-# The pair check (Pairs.range) warns beside the parser, from tokens alone:
-# an opener never closed, a closer that closes nothing, and a closer that
-# does not close the opener before it. Brackets inside a string and inside
-# its \( ) are no pairs of the source.
+# The checks that read tokens alone. The separator and name checks warn
+# beside the parser; the pair check (below) refuses the source itself.
 # warns NAME EXPECTED-WARNING SOURCE: an empty warning expects none.
 warns() {
     printf '%b' "$3" > "$work_root/warns.range"
     "$compiler" --quiet "${language_sources[@]}" "$work_root/warns.range" > /dev/null 2> "$work_root/warns-log" || true
     if [[ -n "$2" ]]; then grep -Fq "warns.range:$2" "$work_root/warns-log" || fail "$1 lacks '$2': $(grep 'warns.range' "$work_root/warns-log")"
-    else ! grep -Eq 'warning\[(pairs|separators|names)\]' "$work_root/warns-log" || fail "$1 warned: $(grep 'warning\[' "$work_root/warns-log")"; fi
+    else ! grep -Eq '(warning|error)\[(pairs|separators|names)\]' "$work_root/warns-log" || fail "$1 warned: $(grep -E '(warning|error)\[' "$work_root/warns-log")"; fi
 }
-warns unclosed-paren "2:20: warning[pairs]: this '}' does not close the '(' at 1:14" '@main { print(message: "on"\n                   }\n'
-warns unclosed-brace "1:7: warning[pairs]: this '{' is never closed" '@main { let n: 1\n'
-warns extra-closer "2:1: warning[pairs]: this '}' closes nothing" '@main { let n: 1 }\n}\n'
-warns wrong-closer "1:22: warning[pairs]: this ']' does not close the '(' at 1:16" '@main { let n: (1 + 2] }\n'
+# The pair check (Pairs.range) decides, from tokens alone: an opener never
+# closed, a closer that closes nothing, and a closer that does not close the
+# opener before it refuse the source, and C's parser never reads it, so the
+# pair error is the only one. Brackets inside a string and inside its \( )
+# are no pairs of the source.
+# refuses NAME EXPECTED-ERROR SOURCE
+refuses() {
+    printf '%b' "$3" > "$work_root/warns.range"
+    local result=0
+    "$compiler" --quiet "${language_sources[@]}" "$work_root/warns.range" > /dev/null 2> "$work_root/warns-log" || result=$?
+    [[ "$result" == 65 ]] || fail "$1 exited $result, expected 65"
+    grep -Fq "warns.range:$2" "$work_root/warns-log" || fail "$1 lacks '$2': $(grep 'warns.range' "$work_root/warns-log")"
+    [[ "$(grep -c 'warns.range' "$work_root/warns-log")" == "${4:-1}" ]] || fail "$1 said more than its pair errors: $(grep 'warns.range' "$work_root/warns-log")"
+}
+refuses unclosed-paren "2:20: error[pairs]: this '}' does not close the '(' at 1:14" '@main { print(message: "on"\n                   }\n'
+refuses unclosed-brace "1:7: error[pairs]: this '{' is never closed" '@main { let n: 1\n'
+refuses extra-closer "2:1: error[pairs]: this '}' closes nothing" '@main { let n: 1 }\n}\n'
+refuses wrong-closer "1:22: error[pairs]: this ']' does not close the '(' at 1:16" '@main { let n: (1 + 2] }\n'
+refuses unclosed-twice "1:14: error[pairs]: this '(' is never closed" '@main { print(message: "on"\n' 2
 warns balanced "" '@main { let n: (1 + 2);  print(message: "} ) ] \\(n + (1)) {") }\n'
 # The separator check (Separators.range), from tokens alone too: a `,` or a
 # `;` with nothing before it or nothing after it. A `;` joins what is on its
@@ -160,7 +173,7 @@ warns statement-unjoined "1:18: warning[names]: this 'let' follows '1' with no s
 warns word-unjoined "1:12: warning[names]: this 'c' follows 'if' with no symbol between them" '@main { if c { return 1 } }\n'
 warns string-unjoined "1:29: warning[names]: this 'a' follows '\"on\"' with no symbol between them" '@main { print(message: "on" a) }\n'
 warns joined "" '@flat Box { let n: Int }\n@main { state n: 1;  for i in 0..<3 { n: n + i }\n  return n }\n'
-! grep -Eq 'warning\[(pairs|separators|names)\]' <(cd "$REPO_ROOT" && "$compiler" --quiet "${language_sources[@]}" Language/Core Language/Gpu Language/Compiler/Range 2>&1) \
+! grep -Eq '(warning|error)\[(pairs|separators|names)\]' <(cd "$REPO_ROOT" && "$compiler" --quiet "${language_sources[@]}" Language/Core Language/Gpu Language/Compiler/Range 2>&1) \
     || fail "a token check warned in the language's own sources"
 
 # --seen lists the chain (Seen.range): every token, what stands before it,

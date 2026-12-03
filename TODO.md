@@ -1172,6 +1172,20 @@ in any of the 572 C accepts, and the only warnings, in 2 of the 204 C fails
 to parse, were a real `{` left open in a test's source (since closed).
 - Left out: `<` and `>`, which also compare; the tokens inside a string's
   `\( )`, which the lexer hands to C and does not keep.
+- It decides since 2026-12-03, on George's word, the first Range check to
+  refuse a source itself: its findings are `error[pairs]`, counted with the
+  parser's, and a source it refuses is never handed to C's parser, nor to
+  the separator and name checks. So `@main { let n: (1 + 2] }` says only
+  `this ']' does not close the '(' at 1:16`, where C also said
+  `expected ')', found ']'`. All eight checks pass with it; none of native's
+  463 rejections waited for C's words on an unclosed pair.
+- C's parser still refuses an unclosed pair where the check does not look:
+  inside a string's `\( )` and in text a macro builds. So its own pair
+  errors cannot be taken out of C yet.
+- Not measured again after the change: how many of the tests' refused
+  compiles are now refused by the pair check alone.
+- Several openers left open are several errors (one each); a closer that
+  closes another opener is one error and ends the check.
 
 Built on 2026-12-03, the second check: the separator check (Separators.range).
 A `,` stands between two items and a `;` between two things on one line, so
