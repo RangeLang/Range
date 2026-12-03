@@ -1,6 +1,5 @@
 <script lang="ts">
   import { distanceField } from "$lib/distance-field";
-  import { errorSphere, SPHERE_AWAY } from "$lib/error-sphere";
   import { getContext, onMount } from "svelte";
   import {
     createDeepAcidWow,
@@ -105,11 +104,13 @@
   let radiateStartedAt = 0;
   let lastRadiateFrame = -Infinity;
   let radiateTime = 0;
-  let sphere = SPHERE_AWAY;
+  // No sphere is near the number now: it is kept far out of sight.
+  const sphere = { x: -2, y: 0 };
   let distanceTexture: WebGLTexture | null = null;
   let distanceSize = "";
+  // The aura is as wide as the number is tall, whatever its size.
+  let auraScale = 1;
   let distanceTimeout: ReturnType<typeof setTimeout> | null = null;
-  let sphereRenderFrame: number | null = null;
   // How much of the canvas the title itself takes up.
   let titleShareX = 1;
   let titleShareY = 1;
@@ -214,15 +215,8 @@
     // How far a point is from the edge of the number and the sphere, melted
     // into one shape. Lengths are in heights of the number.
     float meltedEdge(vec2 uv, vec2 unit, float ballRadius) {
-      vec2 point = uv * unit;
       vec2 toBall = (uv - uSphere) * unit;
-      float near = exp(-dot(toBall, toBall) / 0.3);
-      // The edges are never quite still: they run, more so near the sphere.
-      vec2 run = vec2(
-        sin(point.y * 5.1 + uTime * 0.7) + sin(point.x * 3.1 - uTime * 0.45),
-        cos(point.x * 4.3 + uTime * 0.6) + sin(point.y * 2.7 + uTime * 0.5)
-      ) * (0.004 + 0.016 * near);
-      float edge = texture(uDistance, sphereSource(uv) + run / unit).r;
+      float edge = texture(uDistance, sphereSource(uv)).r;
       float ball = length(toBall) - ballRadius;
       // Nothing melts at the rim of the canvas, where it would be cut off.
       float room =
@@ -231,9 +225,11 @@
       return mix(edge, meltedMin(edge, ball, 0.22), room);
     }
 
-    // The number as a solid made of the sphere's own material: a white face,
-    // rounded black sides, and the sphere's ring of light following the edge.
-    vec4 sphereMaterial(vec2 uv) {
+    // The number as a solid made of the sphere's own material: rounded black
+    // sides and the sphere's ring of light following the edge. The white face
+    // is laid over it afterwards (its share is given back in face), so that
+    // everything around the face can be blurred.
+    vec4 sphereMaterial(vec2 uv, out float face) {
       vec2 pixels = vec2(textureSize(uGlyph, 0));
       vec2 unit = pixels / (uInkY.y * pixels.y);
       // The sphere's ring, as the background draws it, lies on the melted ring.
@@ -267,13 +263,9 @@
       float inside = texture(uDistance, sphereSource(uv)).r;
       float body = 1.0 - smoothstep(-0.004, 0.004, edge);
       float side = clamp(-inside / 0.075, 0.0, 1.0);
-      float face = smoothstep(0.78, 1.0, side) * step(inside, 0.0);
+      face = smoothstep(0.86, 1.0, side) * step(inside, 0.0) * body;
       float glint = exp(-pow((side - 0.45) / 0.22, 2.0));
-      vec3 solid = mix(
-        ringColor * light * (0.05 + glint * 0.7),
-        uCharcoalColor,
-        face
-      );
+      vec3 solid = ringColor * light * (0.05 + glint * 0.7);
 
       float ring = exp(-pow((edge - 0.03) / 0.012, 2.0));
       float halo = 0.0016 / (edge * edge + 0.0045);
@@ -400,7 +392,16 @@
 
     void main() {
       if (uSphereOn == 1) {
-        outputColor = uPass == 0 ? vec4(0.0) : sphereMaterial(vUv);
+        float face;
+        vec4 burnt = sphereMaterial(vUv, face);
+        outputColor = uPass == 0
+          ? burnt
+          : mix(
+              // Blurred this far the light thins out, so it is turned up.
+              min(texture(uOutwardBlur, vUv) * vec4(vec3(1.5), 1.15), 1.0),
+              vec4(uCharcoalColor, 1.0),
+              face
+            );
         return;
       }
 
@@ -773,6 +774,7 @@
     gl.uniform1i(uniformLocations.glyph, 0);
     gl.uniform1i(uniformLocations.outwardBlur, 1);
     gl.uniform1i(uniformLocations.distance, 2);
+    auraScale = (inkHeight * density) / 450;
     if (visualEffect === "sphere") {
       requestDistance(glyphSource, inkHeight * density);
     }
@@ -923,7 +925,7 @@
     // exposing the sparse sampling lattice of one oversized kernel.
     gl.useProgram(blurProgram);
     const blurScales = visualEffect === "sphere"
-      ? [] // This effect has no outward group to blur.
+      ? [2, 4, 6, 8].map((scale) => scale * auraScale)
       : hdr
       ? [1.1, 1.5, 2.0, 2.6, 3.2]
       : [0.9, 1.1, 1.3, 1.5];
@@ -990,27 +992,6 @@
     radiateStartedAt = 0;
     lastRadiateFrame = -Infinity;
     radiateRenderFrame = requestAnimationFrame(animateRadiation);
-  };
-
-  const animateSphere = (timestamp: number) => {
-    if (!rendererActive || contextLost) {
-      sphereRenderFrame = null;
-      return;
-    }
-    sphere = errorSphere(timestamp);
-    radiateTime = timestamp / 1_000;
-    renderCanvas();
-    sphereRenderFrame = requestAnimationFrame(animateSphere);
-  };
-
-  const startSphere = () => {
-    if (
-      !rendererActive
-      || contextLost
-      || sphereRenderFrame !== null
-      || visualEffect !== "sphere"
-    ) return;
-    sphereRenderFrame = requestAnimationFrame(animateSphere);
   };
 
   const updateTitleSound = (titleLayout?: RangeLayoutSnapshot) => {
@@ -1325,10 +1306,8 @@
       canvasReady = false;
       if (pointerRenderFrame !== null) cancelAnimationFrame(pointerRenderFrame);
       if (radiateRenderFrame !== null) cancelAnimationFrame(radiateRenderFrame);
-      if (sphereRenderFrame !== null) cancelAnimationFrame(sphereRenderFrame);
       pointerRenderFrame = null;
       radiateRenderFrame = null;
-      sphereRenderFrame = null;
     };
     canvas.addEventListener("webglcontextlost", handleContextLost);
 
@@ -1348,7 +1327,6 @@
       resizeObserver.observe(titleElement);
       if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
         startRadiating();
-        startSphere();
       }
     };
     void renderWhenReady();
@@ -1362,9 +1340,6 @@
       }
       if (radiateRenderFrame !== null) {
         cancelAnimationFrame(radiateRenderFrame);
-      }
-      if (sphereRenderFrame !== null) {
-        cancelAnimationFrame(sphereRenderFrame);
       }
       if (idleTimeout !== null) clearTimeout(idleTimeout);
       if (distanceTimeout !== null) clearTimeout(distanceTimeout);

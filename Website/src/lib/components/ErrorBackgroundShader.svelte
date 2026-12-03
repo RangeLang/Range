@@ -1,6 +1,5 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { errorSphere, SPHERE_AWAY } from "$lib/error-sphere";
 
   // The canvas reaches past the number by these shares of its size, each side.
   const OVER_X = 0.12;
@@ -12,8 +11,8 @@
   let program: WebGLProgram | null = null;
   let resolutionLocation: WebGLUniformLocation | null = null;
   let sphereLocation: WebGLUniformLocation | null = null;
-  let sphere = SPHERE_AWAY;
-  let frame: number | null = null;
+  // No sphere is in the picture now: it is kept far out of sight.
+  const sphere = { x: -2, y: 0 };
   let active = false;
 
   const vertexShaderSource = `#version 300 es
@@ -192,13 +191,6 @@
     render();
   }
 
-  function animate(timestamp: number) {
-    if (!active) return;
-    sphere = errorSphere(timestamp);
-    render();
-    frame = requestAnimationFrame(animate);
-  }
-
   onMount(() => {
     active = true;
     try {
@@ -214,9 +206,6 @@
       sphereLocation = gl.getUniformLocation(program, "uSphere");
       canvasReady = true;
       resize();
-      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        frame = requestAnimationFrame(animate);
-      }
     } catch (error) {
       active = false;
       console.error("Error background shader could not initialize.", error);
@@ -228,7 +217,6 @@
     return () => {
       active = false;
       resizeObserver.disconnect();
-      if (frame !== null) cancelAnimationFrame(frame);
       if (gl && program) gl.deleteProgram(program);
     };
   });
