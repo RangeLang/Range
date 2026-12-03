@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { distanceField } from "$lib/distance-field";
   import { errorSphere, SPHERE_AWAY } from "$lib/error-sphere";
   import { getContext, onMount } from "svelte";
   import {
@@ -105,6 +106,9 @@
   let lastRadiateFrame = -Infinity;
   let radiateTime = 0;
   let sphere = SPHERE_AWAY;
+  let distanceTexture: WebGLTexture | null = null;
+  let distanceSize = "";
+  let distanceTimeout: ReturnType<typeof setTimeout> | null = null;
   let sphereRenderFrame: number | null = null;
   // How much of the canvas the title itself takes up.
   let titleShareX = 1;
@@ -155,6 +159,7 @@
 
     uniform sampler2D uGlyph;
     uniform sampler2D uOutwardBlur;
+    uniform sampler2D uDistance;
     uniform int uPass;
     uniform vec4 uContentRect;
     uniform vec2 uInkY;
@@ -189,30 +194,93 @@
       return texture(uGlyph, uv).a;
     }
 
-    float sphereGlyphMask(vec2 uv) {
+    // Where the moving sphere bends this point of the number to.
+    vec2 sphereSource(vec2 uv) {
       vec2 textureDimensions = vec2(textureSize(uGlyph, 0));
       vec2 pixelOffset = (uv - uSphere) * textureDimensions;
       float inkPixels = uInkY.y * textureDimensions.y;
-      float lensRadius = max(1.0, inkPixels * 0.62);
+      float lensRadius = max(1.0, inkPixels * 0.8);
       float radius = length(pixelOffset) / lensRadius;
       float lens = 1.0 - smoothstep(0.0, 1.0, radius);
-      float magnification = 1.0 + lens * 0.14;
-      vec2 source = uSphere + (uv - uSphere) * magnification;
-      return glyphMask(source);
+      return uSphere + (uv - uSphere) * (1.0 + lens * lens * 0.3);
     }
 
-    float sphereOuterStroke(vec2 uv, float center) {
-      vec2 texel = 1.0 / vec2(textureSize(uGlyph, 0));
-      float expanded = center;
-      for (int sampleIndex = 0; sampleIndex < 8; sampleIndex += 1) {
-        float angle = float(sampleIndex) * 0.7853981634;
-        vec2 direction = vec2(cos(angle), sin(angle));
-        expanded = max(
-          expanded,
-          sphereGlyphMask(uv + direction * texel * 4.0)
-        );
-      }
-      return max(0.0, expanded - center);
+    // The nearer of two edges, flowing into one where they come close.
+    float meltedMin(float first, float second, float reach) {
+      float share = clamp(0.5 + 0.5 * (second - first) / reach, 0.0, 1.0);
+      return mix(second, first, share) - reach * share * (1.0 - share);
+    }
+
+    // How far a point is from the edge of the number and the sphere, melted
+    // into one shape. Lengths are in heights of the number.
+    float meltedEdge(vec2 uv, vec2 unit, float ballRadius) {
+      vec2 point = uv * unit;
+      vec2 toBall = (uv - uSphere) * unit;
+      float near = exp(-dot(toBall, toBall) / 0.3);
+      // The edges are never quite still: they run, more so near the sphere.
+      vec2 run = vec2(
+        sin(point.y * 5.1 + uTime * 0.7) + sin(point.x * 3.1 - uTime * 0.45),
+        cos(point.x * 4.3 + uTime * 0.6) + sin(point.y * 2.7 + uTime * 0.5)
+      ) * (0.004 + 0.016 * near);
+      float edge = texture(uDistance, sphereSource(uv) + run / unit).r;
+      float ball = length(toBall) - ballRadius;
+      // Nothing melts at the rim of the canvas, where it would be cut off.
+      float room =
+        smoothstep(0.0, 0.05, uv.x) * smoothstep(0.0, 0.05, 1.0 - uv.x) *
+        smoothstep(0.0, 0.08, uv.y) * smoothstep(0.0, 0.08, 1.0 - uv.y);
+      return mix(edge, meltedMin(edge, ball, 0.22), room);
+    }
+
+    // The number as a solid made of the sphere's own material: a white face,
+    // rounded black sides, and the sphere's ring of light following the edge.
+    vec4 sphereMaterial(vec2 uv) {
+      vec2 pixels = vec2(textureSize(uGlyph, 0));
+      vec2 unit = pixels / (uInkY.y * pixels.y);
+      // The sphere's ring, as the background draws it, lies on the melted ring.
+      float ballRadius = uContentRect.w / uInkY.y * 1.68 * 0.069 - 0.03;
+      float edge = meltedEdge(uv, unit, ballRadius);
+      vec2 reach = 0.008 / unit;
+      vec2 slope = vec2(
+        meltedEdge(uv + vec2(reach.x, 0.0), unit, ballRadius) -
+          meltedEdge(uv - vec2(reach.x, 0.0), unit, ballRadius),
+        meltedEdge(uv + vec2(0.0, reach.y), unit, ballRadius) -
+          meltedEdge(uv - vec2(0.0, reach.y), unit, ballRadius)
+      );
+      vec2 normal = slope / max(length(slope), 0.0001);
+
+      float angle = atan(normal.y, normal.x);
+      vec3 coolLight = vec3(0.26, 0.56, 1.0);
+      vec3 amberLight = vec3(1.0, 0.44, 0.1);
+      vec3 ringColor = mix(
+        coolLight,
+        amberLight,
+        0.5 + 0.5 * sin(angle - 0.35)
+      );
+      float arc = 0.4 + 0.6 * pow(0.5 + 0.5 * sin(angle * 2.0 - 0.7), 2.0);
+
+      // The sphere lights what it passes, by the square of the distance.
+      vec2 toBall = (uv - uSphere) * unit;
+      float near = 0.12 / (0.12 + dot(toBall, toBall));
+      float light = arc * (0.55 + near * 1.5) + near * 0.4;
+
+      // The white face keeps the number's own shape; its sides melt.
+      float inside = texture(uDistance, sphereSource(uv)).r;
+      float body = 1.0 - smoothstep(-0.004, 0.004, edge);
+      float side = clamp(-inside / 0.075, 0.0, 1.0);
+      float face = smoothstep(0.78, 1.0, side) * step(inside, 0.0);
+      float glint = exp(-pow((side - 0.45) / 0.22, 2.0));
+      vec3 solid = mix(
+        ringColor * light * (0.05 + glint * 0.7),
+        uCharcoalColor,
+        face
+      );
+
+      float ring = exp(-pow((edge - 0.03) / 0.012, 2.0));
+      float halo = 0.0016 / (edge * edge + 0.0045);
+      vec3 glow = ringColor * light * (ring * 0.95 + halo * 0.42);
+      float shade = 1.0 - smoothstep(0.014, 0.06, edge);
+      float glowAlpha = max(shade * 0.92, max(glow.r, max(glow.g, glow.b)));
+      return mix(vec4(glow, glowAlpha), vec4(solid, 1.0), body);
     }
 
     float radiatingGlyphMask(vec2 uv, float radius, float pulse) {
@@ -332,27 +400,7 @@
 
     void main() {
       if (uSphereOn == 1) {
-        float sphereBase = sphereGlyphMask(vUv);
-        if (uPass == 0) {
-          outputColor = vec4(0.0);
-        } else {
-          float fieldDistance = (vUv.x - uSphere.x) / (0.18 * uContentRect.z);
-          float field = exp(-fieldDistance * fieldDistance);
-          float outerStroke = sphereOuterStroke(vUv, sphereBase);
-          float strokeAlpha = outerStroke * mix(0.12, 0.46, field);
-          vec3 coolEdge = vec3(0.52, 0.72, 1.0);
-          vec3 warmEdge = vec3(1.0, 0.62, 0.28);
-          vec3 edgeColor = mix(
-            coolEdge,
-            warmEdge,
-            smoothstep(-0.3, 0.3, (vUv.x - uSphere.x) / uContentRect.z)
-          );
-          float alpha = max(sphereBase, strokeAlpha);
-          vec3 premultiplied =
-            uCharcoalColor * sphereBase +
-            edgeColor * strokeAlpha * (1.0 - sphereBase);
-          outputColor = vec4(premultiplied, alpha);
-        }
+        outputColor = uPass == 0 ? vec4(0.0) : sphereMaterial(vUv);
         return;
       }
 
@@ -553,6 +601,7 @@
     uniformLocations = {
       glyph: gl.getUniformLocation(program, "uGlyph"),
       outwardBlur: gl.getUniformLocation(program, "uOutwardBlur"),
+      distance: gl.getUniformLocation(program, "uDistance"),
       pass: gl.getUniformLocation(program, "uPass"),
       contentRect: gl.getUniformLocation(program, "uContentRect"),
       inkY: gl.getUniformLocation(program, "uInkY"),
@@ -629,7 +678,10 @@
 
     const style = getComputedStyle(titleElement);
     const fontSize = parseFloat(style.fontSize);
-    const horizontalOverscan = Math.ceil(fontSize * 0.18);
+    // The sphere melts into the number from the sides and needs room there.
+    const horizontalOverscan = Math.ceil(
+      fontSize * (visualEffect === "sphere" ? 0.5 : 0.18),
+    );
     const verticalOverscan =
       Math.ceil(height * 0.32) + Math.ceil(fontSize * 0.06);
     const renderWidth = width + horizontalOverscan * 2;
@@ -720,6 +772,10 @@
     gl.useProgram(program);
     gl.uniform1i(uniformLocations.glyph, 0);
     gl.uniform1i(uniformLocations.outwardBlur, 1);
+    gl.uniform1i(uniformLocations.distance, 2);
+    if (visualEffect === "sphere") {
+      requestDistance(glyphSource, inkHeight * density);
+    }
     gl.uniform4f(
       uniformLocations.contentRect,
       horizontalOverscan / renderWidth,
@@ -759,6 +815,61 @@
 
     renderCanvas();
     canvasReady = true;
+  };
+
+  // The edges' material needs to know how far each point is from an edge.
+  const uploadDistance = (glyphs: HTMLCanvasElement, inkPixels: number) => {
+    if (!gl) return;
+    const scale = Math.min(1, 1100 / glyphs.width);
+    const small = document.createElement("canvas");
+    small.width = Math.max(1, Math.round(glyphs.width * scale));
+    small.height = Math.max(1, Math.round(glyphs.height * scale));
+    const context = small.getContext("2d", { willReadFrequently: true });
+    if (!context) return;
+    context.imageSmoothingQuality = "high";
+    context.drawImage(glyphs, 0, 0, small.width, small.height);
+    const distances = distanceField(
+      context.getImageData(0, 0, small.width, small.height),
+    ).map((distance) => distance / (inkPixels * scale));
+    distanceTexture ??= gl.createTexture();
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, distanceTexture);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(
+      gl.TEXTURE_2D,
+      0,
+      gl.R16F,
+      small.width,
+      small.height,
+      0,
+      gl.RED,
+      gl.FLOAT,
+      distances,
+    );
+    gl.activeTexture(gl.TEXTURE0);
+  };
+
+  // Measuring takes a moment, so while the window is being resized the last
+  // measurement is stretched along, and a new one waits until the size settles.
+  const requestDistance = (glyphs: HTMLCanvasElement, inkPixels: number) => {
+    const size = `${glyphs.width}x${glyphs.height}`;
+    if (size === distanceSize) return;
+    const first = distanceSize === "";
+    distanceSize = size;
+    if (distanceTimeout !== null) clearTimeout(distanceTimeout);
+    if (first) {
+      uploadDistance(glyphs, inkPixels);
+      return;
+    }
+    distanceTimeout = setTimeout(() => {
+      distanceTimeout = null;
+      if (!rendererActive || contextLost) return;
+      uploadDistance(glyphs, inkPixels);
+      renderCanvas();
+    }, 180);
   };
 
   const renderCanvas = () => {
@@ -887,6 +998,7 @@
       return;
     }
     sphere = errorSphere(timestamp);
+    radiateTime = timestamp / 1_000;
     renderCanvas();
     sphereRenderFrame = requestAnimationFrame(animateSphere);
   };
@@ -1255,6 +1367,7 @@
         cancelAnimationFrame(sphereRenderFrame);
       }
       if (idleTimeout !== null) clearTimeout(idleTimeout);
+      if (distanceTimeout !== null) clearTimeout(distanceTimeout);
       if (reanchorTimeout !== null) clearTimeout(reanchorTimeout);
       window.removeEventListener("pointermove", trackPointer);
       window.removeEventListener("pointerout", handlePointerWindowExit);
@@ -1268,6 +1381,7 @@
       titleSoundRoute = null;
       titleAudioContext = null;
       if (gl && glyphTexture) gl.deleteTexture(glyphTexture);
+      if (gl && distanceTexture) gl.deleteTexture(distanceTexture);
       if (gl && outwardTextureA) gl.deleteTexture(outwardTextureA);
       if (gl && outwardTextureB) gl.deleteTexture(outwardTextureB);
       if (gl && outwardFramebufferA) {
