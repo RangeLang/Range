@@ -1164,6 +1164,29 @@ Direction George gave on 2026-12-03, drawn on the whiteboard, not built:
 - Open: two symbols written with no gap (`).` in `f().x`) are one stretch of
   marks; which splits mean something is for the rules to say.
 
+Built on 2026-12-03, the first check of the processor: the pair check
+(Pairs.range). Every `{`, `(` and `[` closes and every closer closes the
+opener before it, from the lexer's tokens alone, as `warning[pairs]` beside
+C's parser on every compile. Measured over 1,537 test compiles: no warning
+in any of the 572 C accepts, and the only warnings, in 2 of the 204 C fails
+to parse, were a real `{` left open in a test's source (since closed).
+- Left out: `<` and `>`, which also compare; the tokens inside a string's
+  `\( )`, which the lexer hands to C and does not keep.
+
+Built on 2026-12-03, the second check: the separator check (Separators.range).
+A `,` stands between two items and a `;` between two things on one line, so
+each has something before it and something after it; a `;` joins only what
+is on its own line. From tokens alone, as `warning[separators]`. Measured
+over 1,707 test compiles: no warning in any of the 737 C accepts; the 8
+warnings are the 4 programs C refuses for the same separator (`f(a: 1, b: 2,)`,
+`return 0; }`, `let a: 1;` at a line's end, `{ ; return 0 }`).
+- Left out: a missing separator (`f(a: 1 b: 2)`, two statements on one line).
+  Where one item ends and the next begins is not in the tokens; it needs the
+  shapes.
+- Next rule of the same cycle, measured against C first: a name seen with
+  none of the shapes (`name { }`, `name: value`, `name( )`, `name.name`,
+  `@name`, `cond -> outcome`, `name, name`).
+
 Proposed, not yet accepted:
 - The fields, with `Parameter` as a `let` member, `Enum` as a construct of
   names, `EnumCase` as one of them, and `Block` gone (braces without a name

@@ -127,4 +127,32 @@ for expected in '1 1 1 decorator' '1 2 4 decorator' '2 1 3 type declaration 0' '
     grep -qx "$expected" "$work_root/roles" || fail "--roles lacks '$expected'"
 done
 
-echo "compiler parser: sources=$(grep -c '^unit ' <<<"$structure") int-structure=pass malformed=pass directory=pass lexed=pass"
+# The pair check (Pairs.range) warns beside the parser, from tokens alone:
+# an opener never closed, a closer that closes nothing, and a closer that
+# does not close the opener before it. Brackets inside a string and inside
+# its \( ) are no pairs of the source.
+# warns NAME EXPECTED-WARNING SOURCE: an empty warning expects none.
+warns() {
+    printf '%b' "$3" > "$work_root/warns.range"
+    "$compiler" --quiet "${language_sources[@]}" "$work_root/warns.range" > /dev/null 2> "$work_root/warns-log" || true
+    if [[ -n "$2" ]]; then grep -Fq "warns.range:$2" "$work_root/warns-log" || fail "$1 lacks '$2': $(grep 'warns.range' "$work_root/warns-log")"
+    else ! grep -Eq 'warning\[(pairs|separators)\]' "$work_root/warns-log" || fail "$1 warned: $(grep 'warning\[' "$work_root/warns-log")"; fi
+}
+warns unclosed-paren "2:20: warning[pairs]: this '}' does not close the '(' at 1:14" '@main { print(message: "on"\n                   }\n'
+warns unclosed-brace "1:7: warning[pairs]: this '{' is never closed" '@main { let n: 1\n'
+warns extra-closer "2:1: warning[pairs]: this '}' closes nothing" '@main { let n: 1 }\n}\n'
+warns wrong-closer "1:22: warning[pairs]: this ']' does not close the '(' at 1:16" '@main { let n: (1 + 2] }\n'
+warns balanced "" '@main { let n: (1 + 2);  print(message: "} ) ] \\(n + (1)) {") }\n'
+# The separator check (Separators.range), from tokens alone too: a `,` or a
+# `;` with nothing before it or nothing after it. A `;` joins what is on its
+# own line. A missing separator is the parser's to say.
+warns comma-last "1:27: warning[separators]: this ',' separates two items; none follows it" '@main { print(message: "a",) }\n'
+warns comma-first "1:15: warning[separators]: this ',' separates two items; none comes before it" '@main { print(, message: "a") }\n'
+warns comma-twice "1:20: warning[separators]: this ',' separates two items; none comes before it" 'Side { left, right,, up }\n'
+warns semicolon-last "1:17: warning[separators]: this ';' separates two things on one line; none follows it" '@main { let n: 1;\n  print(message: "a") }\n'
+warns semicolon-first "1:8: warning[separators]: this ';' separates two things on one line; none comes before it" '@main {; let n: 1 }\n'
+warns separated "" 'Side { left, right }\n@main { let n: 1;  print(message: ", ; \\(n)") }\n'
+! grep -Eq 'warning\[(pairs|separators)\]' <(cd "$REPO_ROOT" && "$compiler" --quiet "${language_sources[@]}" Language/Core Language/Gpu Language/Compiler/Range 2>&1) \
+    || fail "a token check warned in the language's own sources"
+
+echo "compiler parser: sources=$(grep -c '^unit ' <<<"$structure") int-structure=pass malformed=pass directory=pass lexed=pass pairs=pass separators=pass"

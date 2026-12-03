@@ -1905,7 +1905,7 @@ stored="a function type is only a parameter's type: a closure runs only while th
 reject function-member "$stored" 'Box { let f: (Int) -> Bool }
 @main { return 0 }'
 reject function-local "$stored" '@main { state f: (Int) -> Bool return 0 }'
-reject function-result "$stored" '@builtin make { return (Int) -> Bool
+reject function-result "$stored" '@builtin make { return (Int) -> Bool }
 @main { return 0 }'
 reject function-payload "$stored" 'Held { idle, f: (Int) -> Bool }
 @main { return 0 }'
