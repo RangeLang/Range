@@ -1,5 +1,6 @@
 <script lang="ts">
   import { frame as perfFrame, perfOff } from "$lib/local-perf";
+  import { createSpacePan } from "$lib/audio/space-pan";
   import { keyed, onSongKeyChange, rootRatio } from "$lib/audio/song-key";
   import { moveSongKeys } from "$lib/audio/song-places";
   import { RING_TICKS, walkOnsetAllowed, walkPosition, walkTick } from "$lib/audio/song-walk";
@@ -369,8 +370,12 @@
   let scoreGain: GainNode | undefined;
   let scoreEnvironmentFilter: BiquadFilterNode | undefined;
   // One bus per mix channel, plus the triangle's own bus (on "forms" in the
-  // mix) so it can outlast the collapse a little.
-  type VoiceBus = IntroMixChannel | "triangle";
+  // mix) so it can outlast the collapse a little, and the hum's (also on
+  // "forms"), which does not move with the ball of space as the rhythm does.
+  type VoiceBus = IntroMixChannel | "triangle" | "hum";
+  const channelOf = (bus: VoiceBus): IntroMixChannel => (bus === "triangle" || bus === "hum" ? "forms" : bus);
+  const RHYTHM_BUSES: readonly VoiceBus[] = ["forms", "triangle", "enums", "properties"];
+  let rhythmPan: ReturnType<typeof createSpacePan> | undefined;
   const voiceBuses = new Map<VoiceBus, GainNode>();
   const transportLayerLevels = new Map<IntroMixChannel, number>();
   let transportRestoreGeneration = 0;
@@ -833,7 +838,7 @@
   }
 
   function mixLevel(channel: VoiceBus) {
-    return introMix[channel === "triangle" ? "forms" : channel];
+    return introMix[channelOf(channel)];
   }
 
   // The collapse only fades the song (no pitch bend: George, 2 December).
@@ -897,7 +902,7 @@
   let cosmosLayerPresence = 0;
 
   function channelLayerLevel(bus: VoiceBus) {
-    const channel = bus === "triangle" ? "forms" : bus;
+    const channel = channelOf(bus);
     const thinned = (1 - (HOLE_THINNING[channel] ?? 0) * holeLayerPresence)
       * (1 - (COSMOS_THINNING[channel] ?? 0) * cosmosLayerPresence);
     if (bus === "triangle") return triangleCollapseLevel() * thinned;
@@ -910,7 +915,7 @@
   function busLevel(bus: VoiceBus) {
     return mixLevel(bus)
       * channelLayerLevel(bus)
-      * (transportLayerLevels.get(bus === "triangle" ? "forms" : bus) ?? 1);
+      * (transportLayerLevels.get(channelOf(bus)) ?? 1);
   }
 
   function updateBusLevels(timeConstant: number) {
@@ -950,7 +955,10 @@
     if (!bus) {
       bus = audioContext.createGain();
       bus.gain.setValueAtTime(busLevel(channel), audioContext.currentTime);
-      bus.connect(destination);
+      if (RHYTHM_BUSES.includes(channel)) {
+        rhythmPan ??= createSpacePan(audioContext, destination);
+        bus.connect(rhythmPan.input);
+      } else bus.connect(destination);
       // On the local preview, each channel can be metered (headless checks).
       if (document.documentElement.hasAttribute("data-range-local-preview")) {
         const meter = audioContext.createAnalyser();
@@ -1849,7 +1857,7 @@
   let fluidWave: PeriodicWave | undefined;
   function startFunctionSwimVoices() {
     if (functionSwimVoices || !audioContext) return;
-    const destination = voiceOutput("forms");
+    const destination = voiceOutput("hum");
     if (!destination) return;
     const context = audioContext;
     const now = context.currentTime;
@@ -2363,7 +2371,7 @@
     transportLayerLevels.set(channel, level);
     if (!audioContext) return;
     const now = audioContext.currentTime;
-    for (const bus of channel === "forms" ? ["forms", "triangle"] as const : [channel]) {
+    for (const bus of channel === "forms" ? ["forms", "triangle", "hum"] as const : [channel]) {
       const gain = voiceBuses.get(bus);
       if (!gain) continue;
       gain.gain.cancelScheduledValues(now);
@@ -2753,6 +2761,8 @@
     activeOscillators.clear();
     for (const bus of voiceBuses.values()) bus.disconnect();
     voiceBuses.clear();
+    rhythmPan?.dispose();
+    rhythmPan = undefined;
     scoreGain?.disconnect();
     scoreEnvironmentFilter?.disconnect();
     masterGain?.disconnect();

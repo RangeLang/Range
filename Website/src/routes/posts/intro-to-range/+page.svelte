@@ -5,13 +5,14 @@
   import { clampLineParts, highlightPiece, steppedLine, tagParts } from "$lib/range-highlight";
   import HeldPoint from "$lib/components/HeldPoint.svelte";
   import MacroWordCloud from "$lib/components/MacroWordCloud.svelte";
-  import SkyShader from "$lib/components/SkyShader.svelte";
+  import SpaceBall from "$lib/components/SpaceBall.svelte";
   import GraphChip from "$lib/components/GraphChip.svelte";
   import ReadingText from "$lib/components/ReadingText.svelte";
   import SongKeyOverlay from "$lib/components/SongKeyOverlay.svelte";
   import Point from "$lib/components/Point.svelte";
   import BlackHole from "$lib/components/BlackHole.svelte";
   import Processor from "$lib/components/Processor.svelte";
+  import Sun from "$lib/components/Sun.svelte";
 
   // The statement in the empty space after the whirlpool.
   const UNDERSTAND = "This is how you understand.";
@@ -98,21 +99,12 @@
   ]);
 </script>
 
-{#snippet heroShader()}
-  <SkyShader />
-{/snippet}
-
 <EssayPage
   title="Intro to Range"
   description="From the graph down to one point"
   category="Introduction"
   date="July 30, 2026"
-  {heroShader}
-  heroShaderOpacity={1}
-  heroShaderFade={false}
   heroAlignment="center"
-  heroTone="inverse"
-  heroVariant="saturated-p3"
 >
   <!-- The page is a list of points, each one default gap (--gap-thing)
        below the last. kind="text" marks real paragraphs; everything else is
@@ -129,12 +121,6 @@
         understanding of whoever is looking. Every program you have ever
         written was a piece of that space, drawn in a language that kept the
         lines out of sight.
-      </p>
-      <p>
-        Range draws the lines. Every declaration is the same kind of node, a
-        name and what lives inside it, and the
-        <span class="accentTerm">macro</span> written on top says what it is.
-        A macro reads the node it sits on and gives back more graph.
       </p>
     </Point>
 
@@ -192,6 +178,7 @@
             splits.
           </p>
         </Point>
+        <!-- Hidden for now.
         <Point>
           <blockquote class="identityQuote">
             Without identity there is only
@@ -201,11 +188,11 @@
             <em>this</em> value.
           </blockquote>
         </Point>
+        -->
       {/snippet}
     </ThreeFourRhythm>
 
     <HeldPoint
-      name="the collapse of meaning"
       dot={{ extraAbove: "70vh" }}
       thing={{ extraAbove: "18vh" }}
     >
@@ -222,7 +209,6 @@
       <Point>
         <div class="nowPiece spread" data-now="enum">
           <CodePiece lines={enumNow} label="An enum, as Range means to write it" />
-          <p class="nowCaption">A name that names groups.</p>
         </div>
       </Point>
       <Point extraAbove="10vh">
@@ -238,21 +224,28 @@
     </section>
 
     <Point>
-      <BlackHole />
+      <div data-space-ball="hole"><BlackHole /></div>
     </Point>
 
     <!-- After the whirlpool, emptiness, and one statement in the middle of it. -->
     <Point extraAbove="45vh" extraBelow="45vh">
-      <p class="statement understand">{UNDERSTAND}</p>
+      <p class="statement understand" data-space-ball="statement">{UNDERSTAND}</p>
     </Point>
 
     <Point spaceBelow={1}>
       <Processor />
     </Point>
+
+    <!-- The page began with the source being the truth. It ends with the
+         reader changing one. -->
+    <Point>
+      <Sun line="Source is always the truth. Change it." />
+    </Point>
   </div>
 </EssayPage>
 
 <GraphChip />
+<SpaceBall />
 <ReadingText />
 <SongKeyOverlay />
 
@@ -268,7 +261,7 @@
     flex-direction: column;
     --gap-thing: clamp(40px, 6vw, 64px);
     --text-measure: 32em;
-    --text-size: 17px; /* full size, while read (ReadingText) */
+    --text-size: 17px;
     --text-leading: 28px; /* whole pixels: the drawn text lands exactly on the real one */
     --text-paragraph-gap: 14px;
   }
@@ -325,20 +318,11 @@
     gap: 22px;
   }
 
-  /* One screen, the piece and its caption spread evenly in it. */
+  /* One screen, the piece in the middle of it. */
   .nowPiece.spread {
     align-content: space-evenly;
     gap: 0;
     min-height: 100vh;
-  }
-
-  .nowCaption {
-    margin: 0;
-    color: color-mix(in oklch, var(--ink), transparent 38%);
-    font-family: var(--font-geist-mono), monospace;
-    font-size: 10px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
   }
 
   .nowShapes {
@@ -389,7 +373,6 @@
 
     /* The all-caps lines: the hero eyebrow's size. */
     .introBody.introBody :global(p.description),
-    .introBody.introBody :global(p.nowCaption),
     .introBody.introBody :global(.expression) {
       font-size: 10px;
       line-height: 1.6;

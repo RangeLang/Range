@@ -1331,6 +1331,7 @@ range-spline-nav a:focus-visible {
 footer {
   width: min(1180px, calc(100% - 48px));
   display: grid;
+  justify-items: center;
   gap: 24px;
   margin: 72px auto 0;
   padding: 32px 0 56px;
@@ -1340,29 +1341,26 @@ footer {
   font-size: 12px;
 }
 
-.githubButton {
+.footerLink {
   display: inline-flex;
-  width: fit-content;
   align-items: center;
   gap: 9px;
-  padding: 11px 15px;
-  border-radius: 9px;
-  background: oklch(0.19 0.015 255);
-  color: white;
+  padding: 8px 4px;
+  border-radius: 6px;
+  color: var(--ink);
   font-family: var(--font-range-sans);
   font-size: 14px;
   font-weight: 550;
   line-height: 1;
   text-decoration: none;
-  transition: background-color 140ms ease, transform 140ms ease;
+  transition: opacity 140ms ease;
 }
 
-.githubButton:hover {
-  background: oklch(0.27 0.02 255);
-  transform: translateY(-1px);
+.footerLink:hover {
+  opacity: 0.62;
 }
 
-.githubButton:focus-visible {
+.footerLink:focus-visible {
   outline: 3px solid var(--range);
   outline-offset: 3px;
 }

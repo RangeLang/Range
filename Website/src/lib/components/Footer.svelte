@@ -5,7 +5,7 @@
 
 <range-site-footer>
   <footer>
-    <a class="githubButton" href={githubUrl} target="_blank" rel="noreferrer" aria-label="Open the Range repository on GitHub"><GithubIcon /><span>GitHub</span></a>
+    <a class="footerLink" href={githubUrl} target="_blank" rel="noreferrer" aria-label="Open the Range repository on GitHub"><GithubIcon /><span>GitHub</span></a>
     <a class="footerMeta" href="/" aria-label="Range homepage">
       <span>Range</span>
       <range-scale
@@ -29,6 +29,7 @@
 <style>
   .footerMeta {
     display: inline-flex;
+    justify-self: end;
     align-items: center;
     gap: 8px;
     line-height: 1;
