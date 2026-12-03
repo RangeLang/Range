@@ -9,7 +9,7 @@
 // neither is text a macro builds: C's parser still refuses those.
 
 // Writes `path:line:column: warning[category]: message` to standard error:
-// a warning of a check that reads tokens (this one, Separators.range).
+// a warning of a check that reads tokens and decides nothing (Adjacent.range).
 @extern
 compilerTokenWarning { let source: Int;  let line: Int;  let column: Int;  let category: String;  let message: String }
 

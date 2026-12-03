@@ -216,7 +216,11 @@ compileArguments {
             compilerRefuse(source: source)
             continue
         }
-        checkSeparators(source: source, text: text, tokens: tokens)
+        // The same for a separator that separates nothing.
+        checkSeparators(source: source, text: text, tokens: tokens) > 0 -> {
+            compilerRefuse(source: source)
+            continue
+        }
         checkAdjacent(index: index, source: source, text: text, tokens: tokens)
         compilerParse(source: source)
     }

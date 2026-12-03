@@ -1,7 +1,8 @@
 // The separator check: a `,` stands between two items and a `;` between two
 // things written on one line, so each has something before it and something
-// after it. It reads the lexer's tokens and nothing else, and warns beside
-// C, whose parser still decides whether the source is read.
+// after it. It reads the lexer's tokens and nothing else, and it decides: a
+// source with a separator that separates nothing is refused here, and C's
+// parser never reads it.
 //
 // A separator that is missing is left to the parser: where one item ends
 // and the next begins is not in the tokens. A source whose lexing failed is
@@ -43,14 +44,14 @@ opensAt {
 }
 
 // Checks the separators of one source from its tokens, and gives how many
-// warnings it wrote.
+// errors it wrote: any refuses the source.
 checkSeparators {
     let source: Int
     let text: Source
     let tokens: Array<Token>
     tokens.count = 0 -> return 0
     tokens.read(at: tokens.count - 1).kind != 0 -> return 0
-    state warnings: 0
+    state errors: 0
     for at in 0..<tokens.count {
         let token: tokens.read(at: at)
         let comma: symbolAt(text: text, tokens: tokens, at: at, byte: ",")
@@ -59,19 +60,19 @@ checkSeparators {
         let mark: { comma -> ",";  ";" }
         let joins: { comma -> "two items";  "two things on one line" }
         opensAt(text: text, tokens: tokens, at: at - 1) -> {
-            compilerTokenWarning(source: source, line: token.line, column: token.column, category: "separators",
+            compilerTokenError(source: source, line: token.line, column: token.column, category: "separators",
                                  message: "this '\(mark)' separates \(joins); none comes before it")
-            warnings: warnings + 1
+            errors: errors + 1
             continue
         }
         // A `;` joins what is on its own line: the next line's first token
         // does not follow it.
         let alone: semicolon & at + 1 < tokens.count & tokens.read(at: at + 1).line != token.line
         closesAt(text: text, tokens: tokens, at: at + 1) | alone -> {
-            compilerTokenWarning(source: source, line: token.line, column: token.column, category: "separators",
+            compilerTokenError(source: source, line: token.line, column: token.column, category: "separators",
                                  message: "this '\(mark)' separates \(joins); none follows it")
-            warnings: warnings + 1
+            errors: errors + 1
         }
     }
-    return warnings
+    return errors
 }

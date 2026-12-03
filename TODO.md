@@ -1196,6 +1196,16 @@ warnings are the 4 programs C refuses for the same separator (`f(a: 1, b: 2,)`,
 `return 0; }`, `let a: 1;` at a line's end, `{ ; return 0 }`).
 - Left out: a missing separator after a closer (`f() g`, `{ } n`). The name
   check below finds the rest.
+- It decides since 2026-12-03, on George's word, as the pair check does:
+  its findings are `error[separators]`, and a source it refuses is never
+  handed to C's parser or to the name check. So `print(message: "a",)` says
+  only `this ',' separates two items; none follows it`.
+- C's parser still refuses the same separators where the check does not
+  look: inside a string's `\( )` and in text a macro builds.
+- Its words are more general than C's were, since tokens do not say what
+  is separated: `this ',' separates two items` where C said `no ',' after
+  the last of the arguments`, `two things on one line` where C said `two
+  statements`. Four of native's rejections now wait for the check's words.
 
 Built on 2026-12-03, the third check: the name check (Adjacent.range). Two
 things on one line, each a name, a number or a string, have a symbol between
