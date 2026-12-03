@@ -1211,12 +1211,24 @@ Testing, 31,503 names:
   write).
 - `name :` alone is four things (member, label, write, a case's value); what
   stands before tells them apart. So one side is not enough, two mostly is.
-- Not exhaustive yet: only names are asked, so `1 + 2` is in no record, and
-  the source cannot be rewritten from it. Not recorded either: what a name is
-  inside (the opener around it, which the pair check already walks) and what
-  stands as its value after `:`.
-- Open, George's: whether inside and value join before and after as the few
-  places, and whether every token is asked, not only names.
+
+The chain, built the same day on George's "we need the whole chain": `--seen`
+now asks every token, not only names, and adds what it is inside (the
+opener around it, `source` at the top). Each record's `after` is the next
+record and its `before` the one above. Over the same 190 sources: 74,026
+records for the lexer's 74,026 tokens, no link broken; 36,200 symbols,
+25,811 names, 5,749 reserved names, 5,084 numbers, 1,182 strings; 47,249
+inside `{`, 22,490 inside `(`, 4,287 at the top; 1,511 different
+(token, before, after, inside) records with names as `name`.
+- Still lossy: a string and a number are listed as `string` and `number`,
+  and spacing and comments are no tokens. The tokens inside a string's
+  `\( )` are not in the chain.
+- `inside` is one opener, not the name it belongs to (`Box {`, `print(`), and
+  `<` `>` are no pair here either.
+- Not recorded: what stands as a name's value after `:`. Nothing asks the
+  chain a question yet; the three checks still read tokens directly.
+- Open, George's: which questions come first (the seven shapes as questions
+  over the chain), and whether `inside` should be the whole path outward.
 
 Proposed, not yet accepted:
 - The fields, with `Parameter` as a `let` member, `Enum` as a construct of

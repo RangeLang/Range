@@ -155,7 +155,7 @@ listSpan {
 // then the files and folders to compile.
 // `--names` is the driver's own: it prints what the name index of every
 // source (Names.range) found before C goes on, and `--names-all` every name
-// as well. `--seen` lists what every name was seen with (Seen.range), in
+// as well. `--seen` lists what every token was seen with (Seen.range), in
 // place of parsing. C never sees these words.
 compileArguments {
     let words: Array<String>
@@ -192,7 +192,7 @@ compileArguments {
             continue
         }
         seen -> {
-            listSeen(path: compilerSourcePath(source: source), tokens: tokens)
+            listSeen(path: compilerSourcePath(source: source), text: text, tokens: tokens)
             compilerForget(source: source)
             continue
         }

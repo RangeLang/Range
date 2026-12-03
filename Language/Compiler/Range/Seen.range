@@ -1,4 +1,4 @@
-// Resolution's record: what each name was seen with. For every name of a
+// Resolution's record: what each token was seen with. For every token of a
 // source it says what stands before it and what stands after it, from the
 // lexer's tokens alone. It decides nothing: a shape (`name { }`,
 // `name: value`, `name( )`) is a question asked of this record.
@@ -31,20 +31,33 @@ seenAs {
     return spelled
 }
 
-// Lists what every name of a source was seen with, one line each:
+// Lists the chain of a source: every token, with what stands before it,
+// what stands after it and what it is inside, one line each:
 //
-//     path:line:column name before after
+//     path:line:column token before after inside
 //
-// A reserved name is listed too: it is a name, seen with something.
+// A token is spelled as it is seen (above), a plain name as its own text.
+// Each line's `after` is the next line's token and its `before` the one
+// above, so nothing of the source's tokens is outside the chain. `inside`
+// is the opener around the token, `{`, `(` or `[`, and `source` at the top;
+// an opener is inside what is around it, and its closer the same.
 listSeen {
     let path: String
+    let text: Source
     let tokens: Array<Token>
+    state open: Array<Byte>()
     for at in 0..<tokens.count {
         let token: tokens.read(at: at)
-        token.kind != 1 -> continue
-        let name: compilerSlice(start: token.offset, length: token.length)
+        token.kind = 0 -> continue
+        let closes: symbolAt(text: text, tokens: tokens, at: at, byte: "}") | symbolAt(text: text, tokens: tokens, at: at, byte: ")")
+                  | symbolAt(text: text, tokens: tokens, at: at, byte: "]")
+        closes & open.count > 0 -> open.remove(at: open.count - 1)
+        let spelled: { token.kind = 1 -> compilerSlice(start: token.offset, length: token.length);  seenAs(tokens: tokens, at: at, line: token.line) }
         let before: seenAs(tokens: tokens, at: at - 1, line: token.line)
         let after: seenAs(tokens: tokens, at: at + 1, line: token.line)
-        print(message: "\(path):\(token.line):\(token.column) \(name) \(before) \(after)")
+        let inside: { open.count = 0 -> "source";  pairText(symbol: open.read(at: open.count - 1)) }
+        print(message: "\(path):\(token.line):\(token.column) \(spelled) \(before) \(after) \(inside)")
+        symbolAt(text: text, tokens: tokens, at: at, byte: "{") | symbolAt(text: text, tokens: tokens, at: at, byte: "(")
+            | symbolAt(text: text, tokens: tokens, at: at, byte: "[") -> open.append(value: text.byte(at: token.offset))
     }
 }

@@ -163,13 +163,15 @@ warns joined "" '@flat Box { let n: Int }\n@main { state n: 1;  for i in 0..<3 {
 ! grep -Eq 'warning\[(pairs|separators|names)\]' <(cd "$REPO_ROOT" && "$compiler" --quiet "${language_sources[@]}" Language/Core Language/Gpu Language/Compiler/Range 2>&1) \
     || fail "a token check warned in the language's own sources"
 
-# --seen lists what every name was seen with (Seen.range): the name, what
-# stands before it and what stands after it, a line's edge as `line`.
+# --seen lists the chain (Seen.range): every token, what stands before it,
+# what stands after it, a line's edge as `line`, and the opener it is inside.
 printf '@flat\nBox { let width: Int<bits: 8>\n  grow { let by: Int;  return Box(width: width + by) } }\n' > "$probe"
 "$compiler" --seen "$probe" 2> /dev/null | sed -E 's|^.*/malformed\.range:||' > "$work_root/seen"
-for expected in '1:2 flat @ line' '2:1 Box line {' '2:7 let { name' '2:11 width let :' '2:18 Int : <' '2:22 bits < :' \
-                '3:3 grow line {' '3:18 Int : ;' '3:24 return ; name' '3:31 Box return (' '3:35 width ( :' '3:42 width : +' '3:50 by + )'; do
+for expected in '1:1 @ line name source' '1:2 flat @ line source' '2:1 Box line { source' '2:5 { name let source' '2:11 width let : {' \
+                '2:28 number : > {' '3:3 grow line { {' '3:21 ; name return {' '3:31 Box return ( {' '3:35 width ( : (' \
+                '3:50 by + ) (' '3:52 ) name } {' '3:56 } } line source'; do
     grep -qx "$expected" "$work_root/seen" || fail "--seen lacks '$expected'"
 done
+[[ "$(wc -l < "$work_root/seen")" -eq "$("$compiler" --lexed "$probe" | grep -vc ' end ')" ]] || fail "--seen left a token out of the chain"
 
 echo "compiler parser: sources=$(grep -c '^unit ' <<<"$structure") int-structure=pass malformed=pass directory=pass lexed=pass pairs=pass separators=pass names=pass seen=pass"
