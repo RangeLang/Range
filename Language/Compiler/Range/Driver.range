@@ -186,6 +186,8 @@ compileArguments {
             continue
         }
         names -> indexed.append(value: indexSource(source: source, text: text, tokens: tokens))
+        checkPairs(source: source, text: text, tokens: tokens)
+        checkSeparators(source: source, text: text, tokens: tokens)
         compilerParse(source: source)
     }
     names -> reportNames(all: indexed, every: every)
