@@ -58,6 +58,7 @@
   const HOLE_RADIUS = 0.15; // its radius in the centre
   const FALL_STIFFNESS = 160; // it keeps to the thread,
   const FALL_EASE = 3.5; // and follows the reader along it (per second)
+  const BLEED = 140; // px: how far past the window's top and bottom a phone shows the page, under its bars
   const STIFFNESS = 11; // the spring: how eager it is to get there (damped just enough never to overshoot)
 
   let invert: HTMLElement;
@@ -268,7 +269,7 @@
         const swallowed = 1 - ease(0.8, 1, fallen); // the thread itself never gets there
         const left = Math.exp(-PITCH * (angle - fall.start)); // of the way in
         const grown = ease(holeAt - height * 0.42, statementAt - height * 0.8, scroll);
-        const beyond = Math.hypot(width, height) * 0.56;
+        const beyond = Math.hypot(width, height + 2 * BLEED) * 0.56; // past the window and what a phone shows beyond it
         const x = width / 2 + point.x * swallowed;
         const y = mix(holeAt - scroll + point.y * swallowed, height / 2, grown);
         const size = mix(mix(Math.log(HOLE_RADIUS * unit), fall.size, left ** 0.4), Math.log(beyond), grown);
@@ -299,17 +300,30 @@
       third.style.translate = `${n(-x * mirror)}px ${n(-y * RATIO)}px`;
     };
     const n = (value: number) => value.toFixed(2);
+    // The layers lie in the page, as tall as it, and the outline is written in
+    // the page's own heights: what is fixed to the page (the horizon, the
+    // white ball, the ball held by the whirlpool) then scrolls with it
+    // exactly, drawn by the browser, and never trails the text by a frame.
+    let pageShift = 0;
+    const h = (value: number) => n(value + pageShift);
     function place(scroll: number) {
+      pageShift = scroll;
       const radius = Math.exp(ball.size);
       const horizon = strips.horizon - scroll;
       // The ball, down to the horizon.
       const down = horizon - ball.y;
       let outline = "M0 0";
-      if (down >= radius) {
-        outline = `M${n(ball.x - radius)} ${n(ball.y)}a${n(radius)} ${n(radius)} 0 1 1 ${n(2 * radius)} 0a${n(radius)} ${n(radius)} 0 1 1 ${n(-2 * radius)} 0Z`;
-      } else if (down > -radius && horizon > 0) {
+      // Over the whole window and what a phone shows past it: a plain
+      // rectangle with room to spare, so no scroll ever shows its edge.
+      const reach = Math.hypot(Math.max(ball.x, width - ball.x), Math.max(ball.y + BLEED, Math.min(horizon, height + BLEED) - ball.y));
+      if (radius >= reach && horizon > -BLEED) {
+        const bottom = Math.min(horizon, 3 * height);
+        outline = `M-9 ${h(-2 * height)}H${n(width + 9)}V${h(bottom)}H-9Z`;
+      } else if (down >= radius) {
+        outline = `M${n(ball.x - radius)} ${h(ball.y)}a${n(radius)} ${n(radius)} 0 1 1 ${n(2 * radius)} 0a${n(radius)} ${n(radius)} 0 1 1 ${n(-2 * radius)} 0Z`;
+      } else if (down > -radius && horizon > -BLEED) {
         const half = Math.sqrt(radius * radius - down * down);
-        outline = `M${n(ball.x - half)} ${n(horizon)}A${n(radius)} ${n(radius)} 0 ${down > 0 ? 1 : 0} 1 ${n(ball.x + half)} ${n(horizon)}Z`;
+        outline = `M${n(ball.x - half)} ${h(horizon)}A${n(radius)} ${n(radius)} 0 ${down > 0 ? 1 : 0} 1 ${n(ball.x + half)} ${h(horizon)}Z`;
       }
       // Less the white ball on the processor, which lies in the page: as much
       // of it as has space all round it.
@@ -317,7 +331,7 @@
       const inside = Math.min(radius - Math.hypot(width / 2 - ball.x, level - ball.y), horizon - level);
       const white = Math.max(0, Math.min(strips.font * STRIPS_BALL, inside)) || 0;
       if (white > 0) {
-        outline += `M${n(width / 2 - white)} ${n(level)}a${n(white)} ${n(white)} 0 1 1 ${n(2 * white)} 0a${n(white)} ${n(white)} 0 1 1 ${n(-2 * white)} 0Z`;
+        outline += `M${n(width / 2 - white)} ${h(level)}a${n(white)} ${n(white)} 0 1 1 ${n(2 * white)} 0a${n(white)} ${n(white)} 0 1 1 ${n(-2 * white)} 0Z`;
       }
       invert.style.clipPath = sky.style.clipPath = `path(evenodd, "${outline}")`;
       spaceBall.x = width / 2;
@@ -363,6 +377,7 @@
     const start = () => {
       cancelAnimationFrame(frame);
       frame = 0;
+      cover();
       measure();
       if (reduced.matches) {
         still();
@@ -379,7 +394,19 @@
     const onScroll = () => {
       if (reduced.matches) still();
     };
+    // The layers cover the page from its very top, wherever they stand in it.
+    const cover = () => {
+      for (const layer of [invert, sky]) layer.style.height = "0"; // they are not part of the page's height
+      for (const layer of [invert, sky]) {
+        const parent = layer.offsetParent?.getBoundingClientRect();
+        layer.style.top = `${n(-((parent?.top ?? 0) + window.scrollY))}px`;
+        layer.style.left = `${n(-((parent?.left ?? 0) + window.scrollX))}px`;
+        layer.style.width = `${document.documentElement.clientWidth}px`;
+        layer.style.height = `${document.documentElement.scrollHeight}px`;
+      }
+    };
     const remeasure = () => {
+      cover();
       measure();
       if (reduced.matches) still();
     };
@@ -405,8 +432,8 @@
 <div class="sheet" aria-hidden="true" bind:this={sheet}>
   <span class="third" style:--size={`${2 * FOCAL_DOT * RATIO}px`} bind:this={third}></span>
 </div>
-<div class="spaceBall invert" aria-hidden="true" bind:this={invert}></div>
-<div class="spaceBall sky" aria-hidden="true" data-perf="ball" bind:this={sky}>
+<div class="spaceBall invert" aria-hidden="true" style:--bleed={`${BLEED}px`} bind:this={invert}></div>
+<div class="spaceBall sky" aria-hidden="true" data-perf="ball" style:--bleed={`${BLEED}px`} bind:this={sky}>
   <SkyShader viewportLayer />
 </div>
 
@@ -432,9 +459,13 @@
   }
 
   .spaceBall {
-    position: fixed;
+    position: absolute;
     z-index: 45; /* over the page and its chip, under the local key panel */
-    inset: 0;
+    /* In the page, all of it (placed in script): a phone shows the page
+       under its bars, and the space is there too. */
+    top: 0;
+    left: 0;
+    width: 100%;
     visibility: hidden; /* until it is placed */
     pointer-events: none;
   }
@@ -446,6 +477,12 @@
 
   .sky {
     mix-blend-mode: screen;
+  }
+
+  .sky :global(.skyShader.viewportLayer) {
+    top: calc(-1 * var(--bleed));
+    bottom: auto;
+    height: calc(100vh + 2 * var(--bleed));
   }
 
   /* The opening is a window of white for it to cross, the title in the middle. */
