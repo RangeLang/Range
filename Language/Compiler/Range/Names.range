@@ -92,6 +92,7 @@ SourceNames {
 // Builds a source's index in one pass over its tokens, keeping a stack of
 // the blocks open at each token.
 Indexer {
+    let index: GraphIndex
     let text: Source
     let tokens: Array<Token>
     state names: Array<Name>()
@@ -153,11 +154,11 @@ Indexer {
         return word(at: at) = text
     }
 
+    // A word of the language: a reserved name of the graph index. `switch`
+    // and `_` are kept here beside them: the index does not hold them.
     keyword {
         let text: String
-        return text = "let" | text = "state" | text = "derived" | text = "binding" | text = "macro"
-            | text = "extension" | text = "for" | text = "in" | text = "return" | text = "break" | text = "continue"
-            | text = "import" | text = "switch" | text = "true" | text = "false" | text = "_"
+        return index.isReservedName(text: text) | text = "switch" | text = "_"
     }
 
     // Whether the token at `at` starts a line: the first, or the first on its
@@ -649,10 +650,11 @@ Indexer {
 
 // Indexes the source just read, from the tokens the lexer kept.
 indexSource {
+    let index: GraphIndex
     let source: Int
     let text: Source
     let tokens: Array<Token>
-    state indexer: Indexer(text: text, tokens: tokens)
+    state indexer: Indexer(index: index, text: text, tokens: tokens)
     indexer.build()
     return SourceNames(source: source, path: compilerSourcePath(source: source), names: indexer.names, scopes: indexer.scopes,
                        imports: indexer.imports, imported: indexer.imported, applied: indexer.applied)

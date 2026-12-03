@@ -1280,15 +1280,29 @@ the index; their own lists are gone. Over the 191 sources: `let` 2,105,
 `return` 1,936, `state` 645, `in` 265, `false` 212, `true` 189, `for` 179,
 `macro` 82, `derived` 78, `continue` 55, `binding` 38, `extension` 34,
 `break` 19, `import` 6.
-- Still their own lists: Names.range's `keyword` (which also has `switch`
-  and `_`) and Roles.range's spelled tests. C's parser has its own too.
+- Names.range's `keyword` asks the index since 2026-12-03, and keeps two
+  words beside it that the index does not hold: `switch` and `_`. Whether
+  they are reserved is open: C's parser no longer reads `switch` as a word,
+  and `_` stands where a name does.
+- Still their own lists: Roles.range's spelled tests (`let`, `state`,
+  `derived`, `true`, `false`, `case`), which ask what one word is, and C's
+  parser.
 - Reserved symbols are held too, since the same day: the 30 the lexer reads
   (`{ } ( ) [ ] , ; : . @ # $ ? -> ..< = != < > <= >= + - * / % & | !`),
   after the names. Over the sources no symbol is written that is not held;
   `[` and `]` are held and never written.
-- The lexer still has its own list (Lexer.range's `symbolWidth`), so the
-  symbols are written in two places. Reading them from the index, longest
-  first, would make the index the one place.
+- The lexer reads its symbols from the index since 2026-12-03: its own
+  list is gone, and a symbol is one because the index holds it
+  (`symbolWidth` gives the longest held symbol written at a place). Over
+  188 sources the tokens, names, seen records and index are the same as
+  before, at the same speed.
+- Left in the lexer: `==`, `&&` and `||`, which it reads whole to refuse
+  them. They are no spellings of the language, so the index does not hold
+  them.
+- C parses a macro's text by calling the lexer with nothing (`lexText`), so
+  the reserved spellings are held anew for each text; reading a project
+  holds them once more. One index for a whole compilation needs C to hand
+  it back, or Range to hold a thing outside a function.
 - `leads` is a second fact on a reserved spelling; whether that belongs in
   Reserved or is a question for Resolution is open.
 
