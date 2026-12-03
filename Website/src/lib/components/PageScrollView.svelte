@@ -73,4 +73,11 @@
     position: fixed;
     inset: 0;
   }
+
+  /* The paper lies in the scrolled content itself. The ball inverts what is
+     behind it, and sees nothing further back than the view's content: with
+     the paper only on the body, nearly opaque backings turned grey in space. */
+  .page {
+    background: var(--paper);
+  }
 </style>
