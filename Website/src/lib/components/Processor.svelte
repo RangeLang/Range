@@ -13,11 +13,17 @@
   // away from the reader, so each letter narrows, shrinks and slants with it,
   // and the letters draw together the further off they are.
   //
-  // The strips and the file flow evenly on their own clock, not the song's.
+  // All this is in space, down to the horizon, and a white ball covers the
+  // processor's line (SpaceBall.svelte): the raw characters go in behind its
+  // edge, and words appear inside it.
+  //
+  // The strips and the file move only with the page: scrolling is what
+  // processes them, and scrolling back takes it back.
   import { getContext, onMount } from "svelte";
   import { createPageLayer } from "$lib/layout/page-layer";
   import { processorFile, processorStrips, type Word } from "$lib/processor-strips";
   import type { StripName } from "$lib/black-hole-strip";
+  import { spaceBall } from "$lib/space-ball";
   import { RANGE_SOUND_MANAGER_CONTEXT, type RangeSoundManager } from "$lib/audio/sound-manager";
 
   // Tunables.
@@ -32,7 +38,7 @@
   const LABEL_SIZE = 12; // px, the strips' labels
   const LABEL_GAP = 16; // px between them: they stand where the opening strips are this far apart
   const EMERGE = 0.2; // the strips recede to their points over this much of the width
-  const CHARS_PER_SECOND = 2.5; // how fast the raw strips flow, evenly
+  const CHARS_PER_WINDOW = 26; // how far the raw strips move over a window height of scroll
   const FILE_TOP = 0.57; // the horizon the file comes from: window heights from the section's top
   const HORIZON_ABOVE = 0.085; // window heights over which the page greys toward it, from above
   const HORIZON_EDGE = 5; // px over which the grey gives way to white there
@@ -40,10 +46,11 @@
   const FILE_SIZE = 15; // px, the file's code (phone: 9)
   const FILE_LEADING = 1.75; // its lines' height, in font sizes
   const FILE_COLUMNS = 80; // the width the file is centred by; longer lines run on
-  const FILE_LINES_PER_SECOND = 1; // how fast it flows
+  const FILE_LINES_PER_WINDOW = 8; // how far it moves over a window height of scroll
   const FILE_OPEN = 0.09; // window heights below it over which its lines fade in
   const FILE_FADE = 0.5; // and over which they fade at the section's end
   const RAW_FADE = 0.12; // fraction of the window over which raw characters fade into the processor
+  const WORD_FADE = 4.5; // font sizes after the processor over which words appear
 
   let section: HTMLElement;
   let canvas: HTMLCanvasElement;
@@ -100,7 +107,6 @@
     let sectionHeight = 0;
     let scroll = window.scrollY;
     let flow = 0; // the strips' position, in characters
-    let lastFrame = performance.now();
     let fileFlow = 0; // the file's position, in lines
     let fileSize = FILE_SIZE;
     let fileAdvance = 9;
@@ -214,12 +220,11 @@
     };
 
     let near = false;
-    const draw = (now: number) => {
+    const draw = () => {
       const started = performance.now();
-      const passed = Math.max(0, Math.min(0.1, (now - lastFrame) / 1000));
-      flow += CHARS_PER_SECOND * passed;
-      fileFlow = (fileFlow + FILE_LINES_PER_SECOND * passed) % processorFile.length;
-      lastFrame = now;
+      const scrolled = reduced ? 0 : (scroll - sectionTop) / height; // in window heights
+      flow = CHARS_PER_WINDOW * scrolled;
+      fileFlow = FILE_LINES_PER_WINDOW * scrolled;
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
       layer.follow();
       context.clearRect(0, 0, width, layer.height);
@@ -238,6 +243,9 @@
       const stripsSeen = linesY[0] - size * 3 < layer.height && linesY[2] + size * 3 > 0;
       const processorOff = perfOff("processor");
       const fileOff = perfOff("file");
+      const ballY = spaceBall.y - (sectionTop - scroll) + top; // on the layer
+      const covered = Math.sqrt(Math.max(0, spaceBall.radius ** 2 - (processorX - spaceBall.x) ** 2));
+      const onLine = Math.abs(ballY - pointY) < spaceBall.radius ? smooth(covered / (size * 3)) : 0; // the ball, 0 to 1
 
       // One letter on the surface, `length` of text into a point's receding
       // part. `side` is 1 for the point on the right, -1 for the left.
@@ -261,14 +269,24 @@
       // The strips, up to a place on the page.
       const drawStrips = (until: number) => {
         if (until > processorX) {
-          // The processor: one line across the three strips, labelled.
+          // The processor: one line across the three strips, labelled, and
+          // not there where the ball covers it.
           context.strokeStyle = raw;
           context.lineWidth = 1;
           context.beginPath();
-          context.moveTo(processorX + 0.5, linesY[0] - size * 2.2);
-          context.lineTo(processorX + 0.5, linesY[2] + size * 1.6);
+          const lineTop = linesY[0] - size * 2.2;
+          const lineEnd = linesY[2] + size * 1.6;
+          if (ballY - covered > lineTop) {
+            context.moveTo(processorX + 0.5, lineTop);
+            context.lineTo(processorX + 0.5, Math.min(lineEnd, ballY - covered));
+          }
+          if (ballY + covered < lineEnd) {
+            context.moveTo(processorX + 0.5, Math.max(lineTop, ballY + covered));
+            context.lineTo(processorX + 0.5, lineEnd);
+          }
           context.stroke();
-          put(sprite("processor", raw, 10), processorX + 6, linesY[0] - size * 1.6);
+          const name = sprite("processor", raw, 10);
+          put(name, processorX + PAD - name.width / 2, lineTop - size * 0.7);
         }
         for (let row = 0; row < ORDER.length; row += 1) {
           const name = ORDER[row];
@@ -291,12 +309,16 @@
               label.width / 2,
               label.height / 2,
             );
-            // Before the processor: raw characters, evenly spaced, grey, fading
-            // as they close on the line.
+            // Before the processor: raw characters, evenly spaced, grey. They go
+            // in behind the ball; without it they fade as they close on the line.
             context.save();
             context.beginPath();
             context.rect(0, 0, processorX, layer.height);
             context.clip();
+            context.beginPath();
+            context.rect(0, 0, width, layer.height);
+            context.arc(spaceBall.x, ballY, spaceBall.radius, 0, 2 * Math.PI);
+            context.clip("evenodd");
             const flatFrom = lettersFrom + closing;
             const firstU = Math.ceil((flatFrom - RECEDING * closing - lettersFrom) / advance - flow);
             for (let u = firstU; u < processorU + 1; u += 1) {
@@ -314,7 +336,7 @@
                 const onPage = lettersFrom + recededTo(back / closing) * closing;
                 putReceding(made, back, -1, y, 0.85 * smooth((onPage - labelsEnd) / size));
               } else {
-                context.globalAlpha = 0.85 * smooth((processorX - x) / (width * RAW_FADE));
+                context.globalAlpha = 0.85 * Math.max(onLine, smooth((processorX - x) / (width * RAW_FADE)));
                 put(made, x, y);
               }
             }
@@ -341,21 +363,22 @@
               const flatTo = closesAt - closing;
               if (x >= flatTo + RECEDING * closing) continue;
               const look = lookOf(token);
-              if (x + wide <= flatTo) {
+              if (x >= processorX + size * WORD_FADE && x + wide <= flatTo) {
                 context.globalAlpha = 1;
                 put(sprite(token.text, look.colour, size, look.weight, look.slant), x, y);
                 continue;
               }
-              // Letter by letter, so the word bends with the surface.
+              // Letter by letter, so the word appears and bends with the surface.
               for (let letter = 0; letter < token.text.length; letter += 1) {
                 const ch = token.text[letter];
                 if (ch === " ") continue;
                 const made = sprite(ch, look.colour, size, look.weight, look.slant);
                 const on = x + (letter + 0.5) * advance - flatTo;
                 if (on >= RECEDING * closing) break;
-                if (on > 0) putReceding(made, on, 1, y);
+                const appeared = smooth((x + (letter + 0.5) * advance - processorX) / (size * WORD_FADE));
+                if (on > 0) putReceding(made, on, 1, y, appeared);
                 else {
-                  context.globalAlpha = 1;
+                  context.globalAlpha = appeared;
                   put(made, x + letter * advance, y);
                 }
               }
@@ -415,9 +438,9 @@
     };
 
     let frame = 0;
-    const loop = (now: number) => {
+    const loop = () => {
       frame = 0;
-      draw(now);
+      draw();
       if (near && !document.hidden && !reduced) frame = perfFrame("processor+file+layer/frame", loop);
     };
     const run = () => {
@@ -426,36 +449,31 @@
     const onScroll = () => {
       scroll = window.scrollY;
       if (near) soundManager?.setLayerPresence?.("cosmos", presence());
-      if (near && layer.follow()) draw(performance.now());
+      if (near && layer.follow()) draw();
     };
     const observer = new IntersectionObserver(([entry]) => {
       near = entry?.isIntersecting ?? false;
       soundManager?.setLayerPresence?.("cosmos", near ? presence() : 0);
       if (near) {
         measure();
-        lastFrame = performance.now();
         run();
       }
     }, { rootMargin: "100% 0px" });
     if (document.documentElement.hasAttribute("data-range-local-preview")) {
       (window as unknown as { __processor?: unknown }).__processor = { scriptTimes: () => scriptTimes.slice() };
     }
-    const onVisibility = () => {
-      lastFrame = performance.now();
-      run();
-    };
     const settle = () => {
       resize();
-      draw(performance.now());
+      draw();
     };
     const onResize = () => {
       // A phone's address bar coming or going changes nothing here.
       if (width === canvas.offsetWidth && sectionHeight === section.offsetHeight && ratio === Math.min(2, window.devicePixelRatio || 1)) {
-        if (layer.follow()) draw(performance.now());
+        if (layer.follow()) draw();
       } else settle();
     };
     resize();
-    draw(performance.now());
+    draw();
     observer.observe(section);
     const sizes = new ResizeObserver(() => {
       onResize(); // the layer's own width, which is settled only after the page is
@@ -465,14 +483,14 @@
     sizes.observe(section);
     sizes.observe(canvas);
     window.addEventListener("scroll", timed("processor+file/scroll", onScroll), { passive: true });
-    document.addEventListener("visibilitychange", onVisibility);
+    document.addEventListener("visibilitychange", run);
     window.addEventListener("resize", onResize);
     void document.fonts?.ready.then(settle);
     return () => {
       observer.disconnect();
       sizes.disconnect();
       window.removeEventListener("scroll", onScroll);
-      document.removeEventListener("visibilitychange", onVisibility);
+      document.removeEventListener("visibilitychange", run);
       window.removeEventListener("resize", onResize);
       if (frame) cancelAnimationFrame(frame);
       soundManager?.setLayerPresence?.("cosmos", 0);
@@ -481,7 +499,7 @@
 </script>
 
 <!-- The strips and the file below them, drawn on a layer lying in the page. -->
-<section class="processor" data-perf-section="processor" bind:this={section} aria-label="The three strips as raw characters, through the processor, into one file of Range that keeps flowing">
+<section class="processor" data-perf-section="processor" bind:this={section} aria-label="The three strips as raw characters, through the processor, into one file of Range">
   <canvas class="processorLayer" bind:this={canvas} aria-hidden="true" data-perf="layer"></canvas>
 </section>
 

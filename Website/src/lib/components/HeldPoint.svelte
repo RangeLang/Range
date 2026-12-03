@@ -24,12 +24,10 @@
   // The page places the dot and Thing as two points: `dot` and `thing` are
   // their spacing parameters.
   let {
-    name = "the collapse of meaning",
-    description = "A name, and the value it defines.",
     dot = {},
     thing = {},
     children,
-  }: { name?: string; description?: string; dot?: PointSpace; thing?: PointSpace; children?: Snippet } = $props();
+  }: { dot?: PointSpace; thing?: PointSpace; children?: Snippet } = $props();
 
   const soundManager = getContext<RangeSoundManager | undefined>(
     RANGE_SOUND_MANAGER_CONTEXT,
@@ -230,7 +228,6 @@
   <figure class="heldPoint" class:visible bind:this={element}>
     <span class="glow" aria-hidden="true"></span>
     <span class="point" aria-hidden="true" bind:this={pointElement}></span>
-    <span class="expression">{name}</span>
   </figure>
 </Point>
 <Point {...thing}>
@@ -238,7 +235,6 @@
     <div bind:this={thingElement}>
       <CodePiece lines={thingLines} plain label="Thing, the newest shape" />
     </div>
-    <p class="description">{description}</p>
     {@render children?.()}
   </div>
 </Point>
@@ -249,7 +245,6 @@
   .heldPoint {
     display: grid;
     justify-items: center;
-    gap: 28px;
     margin: 0;
   }
 
@@ -321,35 +316,12 @@
   }
 
   /* One screen, its parts spread evenly: the same space above, between and
-     below them (what follows the description comes in as children). */
+     below them (what follows Thing comes in as children). */
   .thing {
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: space-evenly;
     min-height: 100vh;
-  }
-
-  .description {
-    margin: 0;
-    color: color-mix(in oklch, var(--ink), transparent 38%);
-    font-family: var(--font-geist-mono), monospace;
-    font-size: 10px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-
-  .expression {
-    color: var(--ink);
-    font-family: var(--mono, ui-monospace, monospace);
-    font-size: 13px;
-    letter-spacing: 0.2em;
-    text-transform: uppercase;
-    opacity: 0;
-    transition: opacity 1.2s ease 0.3s;
-  }
-
-  .visible .expression {
-    opacity: 1;
   }
 </style>

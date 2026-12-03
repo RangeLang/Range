@@ -60,40 +60,53 @@ function breakInto(words: Word[], width: number, space: number, tracking: number
   return { cost: costs[words.length]!, lines: firsts.length + 1, firsts }; // the last line's first
 }
 
-/** Boxes a text's paragraphs, all to one width; or a paragraph by itself,
-    which is left as it is if it is a single line. Can be called again. */
-export function boxText(text: HTMLElement, narrowest = 0.7) {
-  const alone = text.matches("p, blockquote");
-  const paragraphs = alone ? [text] : [...text.querySelectorAll("p")];
+/** Boxes texts, all their paragraphs to one width. A text is a block of
+    paragraphs or a paragraph by itself, which is left as it is if it is a
+    single line. Can be called again. */
+export function boxText(texts: HTMLElement[], narrowest = 0.7) {
   const pen = document.createElement("canvas").getContext("2d");
-  if (!paragraphs.length || !pen) return;
-  text.classList.add("boxedText");
-  for (const paragraph of paragraphs) {
-    for (const old of paragraph.querySelectorAll("br.boxed")) old.remove();
-    paragraph.normalize();
-    paragraph.style.letterSpacing = "";
-  }
-  if (alone) text.style.setProperty("--box-width", "100%"); // all the room it has
-  const style = getComputedStyle(paragraphs[0]!);
-  const size = parseFloat(style.fontSize);
-  const set = parseFloat(style.letterSpacing) || 0; // px, the tracking it already has
-  pen.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-  const space = pen.measureText(" ").width + set;
-  const inside = getComputedStyle(text);
-  const edges = parseFloat(inside.paddingLeft) + parseFloat(inside.paddingRight);
-  const widest = Math.floor(text.clientWidth - edges);
-  const all = paragraphs.map((paragraph) => wordsOf(paragraph, pen));
-  for (const word of all.flat()) word.width += word.letters * set;
-  const leave = () => {
+  if (!pen) return;
+  const leave = (text: HTMLElement) => {
     text.classList.remove("boxedText");
     text.style.removeProperty("--box-width");
   };
-  if (alone && all[0]!.reduce((line, word) => line + word.width + space, -space) <= widest) return leave();
+  const blocks = texts.flatMap((text) => {
+    const alone = text.matches("p, blockquote");
+    const paragraphs = alone ? [text] : [...text.querySelectorAll("p")];
+    if (!paragraphs.length) return [];
+    text.classList.add("boxedText");
+    for (const paragraph of paragraphs) {
+      for (const old of paragraph.querySelectorAll("br.boxed")) old.remove();
+      paragraph.normalize();
+      paragraph.style.letterSpacing = "";
+    }
+    if (alone) text.style.setProperty("--box-width", "100%"); // all the room it has
+    const style = getComputedStyle(paragraphs[0]!);
+    const size = parseFloat(style.fontSize);
+    const set = parseFloat(style.letterSpacing) || 0; // px, the tracking it already has
+    pen.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    const space = pen.measureText(" ").width + set;
+    const inside = getComputedStyle(text);
+    const edges = parseFloat(inside.paddingLeft) + parseFloat(inside.paddingRight);
+    const widest = Math.floor(text.clientWidth - edges);
+    // What the box's width holds besides the words.
+    const around = alone ? edges + text.offsetWidth - text.clientWidth : 0;
+    const all = paragraphs.map((paragraph) => wordsOf(paragraph, pen));
+    for (const word of all.flat()) word.width += word.letters * set;
+    if (alone && all[0]!.reduce((line, word) => line + word.width + space, -space) <= widest) {
+      leave(text);
+      return [];
+    }
+    return [{ text, widest, around, lines: paragraphs.map((paragraph, index) => ({ paragraph, words: all[index]!, size, set, space })) }];
+  });
+  if (!blocks.length) return;
+  const all = blocks.flatMap(({ lines }) => lines);
+  const widest = Math.min(...blocks.map((block) => block.widest));
 
-  let best: { cost: number; width: number; set: { firsts: number[]; tracking: number }[] } | undefined;
+  let best: { cost: number; width: number; fits: { firsts: number[]; tracking: number }[] } | undefined;
   for (let width = widest; width >= widest * narrowest; width -= 2) {
     let cost = 0;
-    const set = all.map((words) => {
+    const fits = all.map(({ words, size, space }) => {
       let fit = { cost: Infinity, firsts: [] as number[], tracking: 0 };
       for (const tracking of TRACKING) {
         const broken = breakInto(words, width - 1, space + tracking * size, tracking * size);
@@ -103,15 +116,19 @@ export function boxText(text: HTMLElement, narrowest = 0.7) {
       cost = Math.max(cost, fit.cost);
       return fit;
     });
-    if (!best || cost < best.cost) best = { cost, width, set };
+    if (!best || cost < best.cost) best = { cost, width, fits };
   }
-  if (!best || !Number.isFinite(best.cost)) return leave();
-  text.style.setProperty("--box-width", `${best.width + (alone ? edges + text.offsetWidth - text.clientWidth : 0)}px`);
-  best.set.forEach(({ firsts, tracking }, index) => {
-    paragraphs[index]!.style.letterSpacing = tracking ? `${set + tracking * size}px` : "";
+  if (!best || !Number.isFinite(best.cost)) {
+    for (const { text } of blocks) leave(text);
+    return;
+  }
+  for (const { text, around } of blocks) text.style.setProperty("--box-width", `${best.width + around}px`);
+  best.fits.forEach(({ firsts, tracking }, index) => {
+    const { paragraph, words, size, set } = all[index]!;
+    paragraph.style.letterSpacing = tracking ? `${set + tracking * size}px` : "";
     // From the end, so the words before keep their places.
     for (const first of firsts) {
-      const { node, at } = all[index]![first]!;
+      const { node, at } = words[first]!;
       const br = document.createElement("br");
       br.className = "boxed";
       (at ? node.splitText(at) : node).before(br);
