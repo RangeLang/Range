@@ -13,7 +13,10 @@
   // A bent text is a drawing (text-tube.ts) over the page's own, which stays
   // in place, see-through, for selecting, searching and reading aloud.
   // Without WebGL the text is simply there.
+  //
+  // Paragraphs are set as full boxes first (text-box.ts).
   import { onMount } from "svelte";
+  import { boxText } from "./text-box";
   import { createTextTube, type Picture, type Place } from "./text-tube";
 
   const FULL_TO = 0.48;
@@ -88,6 +91,7 @@
     };
 
     const again = () => {
+      for (const element of elements) if (element.classList.contains("textPoint")) boxText(element);
       if (!tube) return;
       scale = Math.min(2, window.devicePixelRatio || 1);
       reach = Math.max(...elements.map((element) => element.clientWidth)) / 2;
@@ -121,6 +125,19 @@
   :global(.introBody .textPoint),
   :global(.introBody p.statement) {
     position: relative;
+  }
+
+  /* Some room to choose the box's width in. */
+  :global(.introBody .textPoint.boxedText) {
+    max-width: 37em;
+  }
+
+  :global(.introBody.introBody .boxedText p) {
+    width: var(--box-width);
+    margin-inline: auto;
+    text-align: justify;
+    text-align-last: justify;
+    text-wrap: wrap;
   }
 
   :global(.tubeText) {

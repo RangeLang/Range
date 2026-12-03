@@ -1,0 +1,108 @@
+// Sets a text as a full box: every line, the last one too, runs from the left
+// edge to the right. The box's width, each paragraph's tracking (a little
+// looser or tighter) and the line breaks are chosen
+// together, so that the spaces between words have to open as little and as
+// evenly as possible (the browser then opens them: text-align justify).
+
+const TRACKING = [0, -0.004, 0.004, -0.008, 0.008, -0.012, 0.012, -0.016, 0.016, -0.02, 0.02, 0.025]; // em
+
+type Word = { node: Text; at: number; width: number; letters: number };
+
+/** The paragraph's words. Pieces with no space between them are one word. */
+function wordsOf(paragraph: HTMLElement, pen: CanvasRenderingContext2D): Word[] {
+  const words: Word[] = [];
+  let open = false; // the last word may go on in the next piece
+  const walker = document.createTreeWalker(paragraph, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const node = walker.currentNode as Text;
+    for (const { 0: piece, index } of node.data.matchAll(/\s+|\S+/g)) {
+      if (/^\s/.test(piece)) {
+        open = false;
+        continue;
+      }
+      const width = pen.measureText(piece).width;
+      if (open) {
+        words.at(-1)!.width += width;
+        words.at(-1)!.letters += piece.length;
+      }
+      else words.push({ node, at: index, width, letters: piece.length });
+      open = true;
+    }
+  }
+  return words;
+}
+
+/** The breaks that open the spaces least in a box `width` wide. */
+function breakInto(words: Word[], width: number, space: number, tracking: number) {
+  const costs = [0];
+  const starts = [0];
+  for (let end = 1; end <= words.length; end += 1) {
+    costs[end] = Infinity;
+    let line = -space;
+    for (let start = end - 1; start >= 0; start -= 1) {
+      line += words[start]!.width + words[start]!.letters * tracking + space;
+      if (line > width) break;
+      const gaps = end - start - 1;
+      // How much wider each space gets, in spaces. A lone word cannot fill a line.
+      const opened = gaps ? (width - line) / gaps / space : 10;
+      const cost = costs[start]! + opened ** 3 + opened ** 2 / 4;
+      if (cost < costs[end]!) {
+        costs[end] = cost;
+        starts[end] = start;
+      }
+    }
+  }
+  const firsts: number[] = [];
+  for (let at = starts[words.length]!; at > 0; at = starts[at]!) firsts.push(at);
+  return { cost: costs[words.length]!, lines: firsts.length + 1, firsts }; // the last line's first
+}
+
+/** Boxes a text's paragraphs, all to one width. Can be called again. */
+export function boxText(text: HTMLElement, narrowest = 0.7) {
+  const paragraphs = [...text.querySelectorAll("p")];
+  const pen = document.createElement("canvas").getContext("2d");
+  if (!paragraphs.length || !pen) return;
+  text.classList.add("boxedText");
+  for (const paragraph of paragraphs) {
+    for (const old of paragraph.querySelectorAll("br.boxed")) old.remove();
+    paragraph.normalize();
+  }
+  const style = getComputedStyle(paragraphs[0]!);
+  const size = parseFloat(style.fontSize);
+  pen.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+  const space = pen.measureText(" ").width;
+  const inside = getComputedStyle(text);
+  const widest = Math.floor(text.clientWidth - parseFloat(inside.paddingLeft) - parseFloat(inside.paddingRight));
+  const all = paragraphs.map((paragraph) => wordsOf(paragraph, pen));
+
+  let best: { cost: number; width: number; set: { firsts: number[]; tracking: number }[] } | undefined;
+  for (let width = widest; width >= widest * narrowest; width -= 2) {
+    let cost = 0;
+    const set = all.map((words) => {
+      let fit = { cost: Infinity, firsts: [] as number[], tracking: 0 };
+      for (const tracking of TRACKING) {
+        const broken = breakInto(words, width - 1, space + tracking * size, tracking * size);
+        const each = broken.cost / broken.lines + Math.abs(tracking);
+        if (each < fit.cost) fit = { cost: each, firsts: broken.firsts, tracking };
+      }
+      cost = Math.max(cost, fit.cost);
+      return fit;
+    });
+    if (!best || cost < best.cost) best = { cost, width, set };
+  }
+  if (!best || !Number.isFinite(best.cost)) {
+    text.classList.remove("boxedText");
+    return;
+  }
+  text.style.setProperty("--box-width", `${best.width}px`);
+  best.set.forEach(({ firsts, tracking }, index) => {
+    paragraphs[index]!.style.letterSpacing = tracking ? `${tracking}em` : "";
+    // From the end, so the words before keep their places.
+    for (const first of firsts) {
+      const { node, at } = all[index]![first]!;
+      const br = document.createElement("br");
+      br.className = "boxed";
+      (at ? node.splitText(at) : node).before(br);
+    }
+  });
+}
