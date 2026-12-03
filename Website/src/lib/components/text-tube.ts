@@ -5,7 +5,10 @@
 const COLUMNS = 48;
 const ROW = 6; // px of text per row of the mesh
 
-export type Picture = { texture: WebGLTexture; width: number; height: number; rows: number }; // an even number of rows
+/** `left`: where the picture starts, from the text's left edge: a little before
+    it, on a whole pixel of the window, where the browser puts a canvas anyway.
+    There is an even number of rows. */
+export type Picture = { texture: WebGLTexture; left: number; width: number; height: number; rows: number };
 
 /** Where a point of the text goes: `x` px from its middle, `row` of its rows. */
 export type Place = (x: number, row: number, out: { x: number; y: number }) => void;
@@ -28,10 +31,11 @@ out vec4 color;
 void main() { color = texture(picture, at, -0.6); }`;
 
 /** A picture of the text as the page lays it out, word by word. */
-function paint(element: HTMLElement, scale: number): HTMLCanvasElement | undefined {
+function paint(element: HTMLElement, scale: number): { canvas: HTMLCanvasElement; left: number } | undefined {
   const box = element.getBoundingClientRect();
+  const left = Math.floor(box.left);
   const canvas = document.createElement("canvas");
-  canvas.width = Math.ceil(box.width * scale);
+  canvas.width = Math.ceil(box.right - left) * scale;
   canvas.height = Math.ceil(box.height * scale);
   const pen = canvas.getContext("2d");
   if (!pen || !canvas.width || !canvas.height) return undefined;
@@ -50,10 +54,10 @@ function paint(element: HTMLElement, scale: number): HTMLCanvasElement | undefin
       range.setStart(node, word.index);
       range.setEnd(node, word.index + word[0].length);
       const bounds = range.getBoundingClientRect();
-      pen.fillText(word[0], bounds.left - box.left, bounds.top - box.top + (bounds.height + above - below) / 2);
+      pen.fillText(word[0], bounds.left - left, bounds.top - box.top + (bounds.height + above - below) / 2);
     }
   }
-  return canvas;
+  return { canvas, left: left - box.left };
 }
 
 export function createTextTube() {
@@ -87,8 +91,9 @@ export function createTextTube() {
     /** Pictures the text as it lies in the page now. */
     picture(element: HTMLElement, scale: number, old?: Picture): Picture | undefined {
       if (old) gl.deleteTexture(old.texture);
-      const painted = paint(element, scale);
-      if (!painted) return undefined;
+      const made = paint(element, scale);
+      if (!made) return undefined;
+      const { canvas: painted, left } = made;
       const texture = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, texture);
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
@@ -100,7 +105,7 @@ export function createTextTube() {
       if (sharper) gl.texParameterf(gl.TEXTURE_2D, sharper.TEXTURE_MAX_ANISOTROPY_EXT, 8);
       const width = painted.width / scale;
       const height = painted.height / scale;
-      return { texture, width, height, rows: 2 * Math.max(1, Math.ceil(height / ROW / 2)) };
+      return { texture, left, width, height, rows: 2 * Math.max(1, Math.ceil(height / ROW / 2)) };
     },
 
     /** Bends the picture onto `target`, which lies over the text. */

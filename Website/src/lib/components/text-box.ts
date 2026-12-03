@@ -8,14 +8,17 @@ const TRACKING = [0, -0.004, 0.004, -0.008, 0.008, -0.012, 0.012, -0.016, 0.016,
 
 type Word = { node: Text; at: number; width: number; letters: number };
 
-/** The paragraph's words. Pieces with no space between them are one word. */
+/** The paragraph's words, each measured in the type it is set in. Pieces with
+    no space between them are one word, and so is a phrase that may not break. */
 function wordsOf(paragraph: HTMLElement, pen: CanvasRenderingContext2D): Word[] {
   const words: Word[] = [];
   let open = false; // the last word may go on in the next piece
   const walker = document.createTreeWalker(paragraph, NodeFilter.SHOW_TEXT);
   while (walker.nextNode()) {
     const node = walker.currentNode as Text;
-    for (const { 0: piece, index } of node.data.matchAll(/\s+|\S+/g)) {
+    const { fontStyle, fontWeight, fontSize, fontFamily, whiteSpace } = getComputedStyle(node.parentElement!);
+    pen.font = `${fontStyle} ${fontWeight} ${fontSize} ${fontFamily}`;
+    for (const { 0: piece, index } of node.data.matchAll(whiteSpace === "nowrap" ? /.+/gs : /\s+|\S+/g)) {
       if (/^\s/.test(piece)) {
         open = false;
         continue;
@@ -57,23 +60,35 @@ function breakInto(words: Word[], width: number, space: number, tracking: number
   return { cost: costs[words.length]!, lines: firsts.length + 1, firsts }; // the last line's first
 }
 
-/** Boxes a text's paragraphs, all to one width. Can be called again. */
+/** Boxes a text's paragraphs, all to one width; or a paragraph by itself,
+    which is left as it is if it is a single line. Can be called again. */
 export function boxText(text: HTMLElement, narrowest = 0.7) {
-  const paragraphs = [...text.querySelectorAll("p")];
+  const alone = text.matches("p, blockquote");
+  const paragraphs = alone ? [text] : [...text.querySelectorAll("p")];
   const pen = document.createElement("canvas").getContext("2d");
   if (!paragraphs.length || !pen) return;
   text.classList.add("boxedText");
   for (const paragraph of paragraphs) {
     for (const old of paragraph.querySelectorAll("br.boxed")) old.remove();
     paragraph.normalize();
+    paragraph.style.letterSpacing = "";
   }
+  if (alone) text.style.setProperty("--box-width", "100%"); // all the room it has
   const style = getComputedStyle(paragraphs[0]!);
   const size = parseFloat(style.fontSize);
+  const set = parseFloat(style.letterSpacing) || 0; // px, the tracking it already has
   pen.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-  const space = pen.measureText(" ").width;
+  const space = pen.measureText(" ").width + set;
   const inside = getComputedStyle(text);
-  const widest = Math.floor(text.clientWidth - parseFloat(inside.paddingLeft) - parseFloat(inside.paddingRight));
+  const edges = parseFloat(inside.paddingLeft) + parseFloat(inside.paddingRight);
+  const widest = Math.floor(text.clientWidth - edges);
   const all = paragraphs.map((paragraph) => wordsOf(paragraph, pen));
+  for (const word of all.flat()) word.width += word.letters * set;
+  const leave = () => {
+    text.classList.remove("boxedText");
+    text.style.removeProperty("--box-width");
+  };
+  if (alone && all[0]!.reduce((line, word) => line + word.width + space, -space) <= widest) return leave();
 
   let best: { cost: number; width: number; set: { firsts: number[]; tracking: number }[] } | undefined;
   for (let width = widest; width >= widest * narrowest; width -= 2) {
@@ -90,13 +105,10 @@ export function boxText(text: HTMLElement, narrowest = 0.7) {
     });
     if (!best || cost < best.cost) best = { cost, width, set };
   }
-  if (!best || !Number.isFinite(best.cost)) {
-    text.classList.remove("boxedText");
-    return;
-  }
-  text.style.setProperty("--box-width", `${best.width}px`);
+  if (!best || !Number.isFinite(best.cost)) return leave();
+  text.style.setProperty("--box-width", `${best.width + (alone ? edges + text.offsetWidth - text.clientWidth : 0)}px`);
   best.set.forEach(({ firsts, tracking }, index) => {
-    paragraphs[index]!.style.letterSpacing = tracking ? `${tracking}em` : "";
+    paragraphs[index]!.style.letterSpacing = tracking ? `${set + tracking * size}px` : "";
     // From the end, so the words before keep their places.
     for (const first of firsts) {
       const { node, at } = all[index]![first]!;

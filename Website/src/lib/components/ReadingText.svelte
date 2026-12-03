@@ -20,14 +20,15 @@
   // in place, see-through, for selecting, searching and reading aloud.
   // Without WebGL the text is simply there.
   //
-  // Paragraphs are set as full boxes first (text-box.ts).
+  // Every paragraph on the page is set as a full box first (text-box.ts), the
+  // ones that do not come up over the sheet too.
   import { onMount } from "svelte";
   import { boxText } from "./text-box";
   import { createTextTube, type Picture, type Place } from "./text-tube";
 
-  const FULL_TO = 0.58;
-  const NECK_FROM = 0.88;
-  const NECK = 0.58; // the size on the low part, of the full size
+  const FULL_TO = 0.6;
+  const NECK_FROM = 0.78;
+  const NECK = 0.66; // the size on the low part, of the full size
   const CLIMB = 0.25; // how high the sheet climbs, of the length it climbs over
 
   // The S, 0 to 1, flat and without any bend left at both ends
@@ -65,6 +66,7 @@
 
   onMount(() => {
     const elements = [...document.querySelectorAll<HTMLElement>(".introBody .textPoint, .introBody p.statement")];
+    const boxes = [...elements, ...document.querySelectorAll<HTMLElement>(".introBody .macroBridge p, .introBody .identityQuote")];
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const tube = still ? undefined : createTextTube();
     const texts: Text[] = elements.map((element) => {
@@ -96,19 +98,24 @@
     };
 
     const again = () => {
-      for (const element of elements) if (element.classList.contains("textPoint")) boxText(element);
+      for (const element of boxes) boxText(element);
       if (!tube) return;
       scale = Math.min(2, window.devicePixelRatio || 1);
       for (const text of texts) {
         text.picture = tube.picture(text.element, scale, text.picture);
         if (!text.picture) continue;
+        text.canvas.style.left = `${text.picture.left}px`;
         text.canvas.style.width = `${Math.ceil(text.picture.width * scale) / scale}px`;
         text.canvas.style.height = `${Math.ceil(text.picture.height * scale) / scale}px`;
       }
       draw();
     };
     const sizes = new ResizeObserver(again);
-    for (const element of elements) sizes.observe(element);
+    // And what they stand in: a box keeps its own width.
+    for (const element of boxes) {
+      sizes.observe(element);
+      sizes.observe(element.parentElement!);
+    }
     void document.fonts?.ready.then(again);
     window.addEventListener("scroll", draw, { passive: true });
     window.addEventListener("resize", draw);
@@ -136,7 +143,9 @@
     max-width: 37em;
   }
 
-  :global(.introBody.introBody .boxedText p) {
+  :global(.introBody.introBody .boxedText p),
+  :global(.introBody.introBody .boxedText:is(p, blockquote)) {
+    box-sizing: border-box;
     width: var(--box-width);
     margin-inline: auto;
     text-align: justify;

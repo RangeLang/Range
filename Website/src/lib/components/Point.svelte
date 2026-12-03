@@ -75,6 +75,7 @@
 
   .textPoint :global(p) {
     margin: 0;
+    font-family: var(--font-range-serif);
     font-size: inherit;
     line-height: var(--text-leading, 1.62);
   }

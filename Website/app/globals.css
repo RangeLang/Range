@@ -17,6 +17,8 @@
 :root {
   color-scheme: light;
   --font-range-sans: "Geist", system-ui, sans-serif;
+  /* For reading: Charter comes with Macs and iPhones, Georgia with Windows. */
+  --font-range-serif: Charter, "Bitstream Charter", Georgia, "Noto Serif", serif;
   --font-geist-mono: "Geist Mono", ui-monospace, monospace;
   --range-site-header-wordmark-size: 20px;
   --paper: oklch(1 0 0);

@@ -268,15 +268,21 @@
     flex-direction: column;
     --gap-thing: clamp(40px, 6vw, 64px);
     --text-measure: 32em;
-    --text-size: 20px; /* full size, while read (ReadingText) */
-    --text-leading: 1.62;
-    --text-paragraph-gap: 0.85em;
+    --text-size: 17px; /* full size, while read (ReadingText) */
+    --text-leading: 28px; /* whole pixels: the drawn text lands exactly on the real one */
+    --text-paragraph-gap: 14px;
   }
 
   .introBody :global(p) {
     color: oklch(0.4 0.004 255);
     text-align: center;
     text-wrap: balance;
+  }
+
+  .introBody :global(p.statement),
+  .introBody :global(.macroBridge p),
+  .identityQuote {
+    font-family: var(--font-range-serif);
   }
 
   /* Statements are figures: they keep the size they had. */
@@ -362,14 +368,16 @@
      page's own paragraph sizes. */
   @media (max-width: 640px) {
     .introBody {
-      --text-size: 16px;
+      --text-size: 15px;
+      --text-leading: 24px;
+      --text-paragraph-gap: 13px;
       text-align: center;
     }
 
     .introBody.introBody :global(p),
     .introBody.introBody :global(.statement) {
       font-size: var(--text-size);
-      line-height: 1.62;
+      line-height: var(--text-leading);
       text-align: center;
       text-wrap: balance;
     }
