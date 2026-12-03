@@ -9,9 +9,9 @@
 //
 // The song can be in five modes on the same white notes; only the root and
 // the mode change. Each root sits in the octave nearest A = 220 Hz, so the
-// registers stay put. Home is A aeolian; the page moves the song to C ionian
-// at Color and to G mixolydian at the whirlpool (song-places.ts). The others
-// are for listening, from the local panel. Dorian and lydian are not used.
+// registers stay put. Home is A aeolian; the page moves the song to G
+// mixolydian at the whirlpool (song-places.ts). The others are for listening,
+// from the local panel. Dorian and lydian are not used.
 
 export type SongMode = "mixolydian" | "aeolian" | "ionian" | "phrygian" | "locrian";
 
@@ -38,8 +38,7 @@ const ratios = {
 // The table: edit a row to change a mode's key. Roots are just ratios over A.
 export const songKeys: readonly SongKey[] = [
   { note: "A", mode: "aeolian", root: A, ratios: ratios.aeolian },
-  // The held A minor 7 becomes a plain C major: its B holds G, and Color's
-  // own chords (ThreeFourRhythm) add the sevenths and ninths.
+  // The held A minor 7 becomes a plain C major: its B holds G.
   { note: "C", mode: "ionian", root: A * 6 / 5, ratios: ratios.ionian, drones: { 6: 4 } },
   // The held A minor 7 becomes G7 here; its F (a tritone over B) holds D.
   { note: "G", mode: "mixolydian", root: A * 9 / 10, ratios: ratios.mixolydian, drones: { 6: 4 } },
@@ -82,9 +81,9 @@ function settle() {
   for (const listener of listeners) listener(key);
 }
 
-// The key the page puts a part in, or every part together.
-export function placeSongKey(key: SongKey, part?: SongPart) {
-  for (const each of part ? [part] : songParts) placed[each] = key;
+// The key the page puts a part in.
+export function placeSongKey(key: SongKey, part: SongPart) {
+  placed[part] = key;
   settle();
 }
 

@@ -12,8 +12,8 @@
   // tight coil. The three sway in depth like strands of DNA, one near while
   // the next is further off, and fade into the white well before the
   // centre: an asymptote, not a hole. The song's music box plays from
-  // the same strips (black-hole-strip.ts, song-walk.ts), but faster than they
-  // can be read: what is drawn flows slowly and evenly on its own clock.
+  // a score of its own, made of the same code (black-hole-strip.ts,
+  // song-walk.ts): what is drawn flows slowly and evenly on its own clock.
   //
   // The glyphs and their path are written in Range
   // (src/lib/black-hole/BlackHole.range). WebGPU runs them from
@@ -554,6 +554,10 @@
       return Math.max(0, Math.min(1, 1 - Math.abs(middle) / (height * 0.9)));
     };
 
+    // How far the reader has come to its centre: 1 there and all the way
+    // below. It silences the members for good.
+    const reached = () => Math.max(0, Math.min(1, 1 - (centrePageY - scroll - height / 2) / (height * 0.9)));
+
     let frame = 0;
     let near = false;
     let onScreen = false;
@@ -568,6 +572,7 @@
     const onScroll = () => {
       scroll = window.scrollY;
       if (onScreen) soundManager?.setLayerPresence?.("hole", presence());
+      soundManager?.setLayerPresence?.("pastMembers", reached());
       if (near && layer.follow()) draw(performance.now());
     };
     // The arms reach far beyond the section: draw while it is within a
@@ -608,6 +613,8 @@
     observer.observe(section);
     const sizes = new ResizeObserver(() => {
       measure();
+      scroll = window.scrollY;
+      soundManager?.setLayerPresence?.("pastMembers", reached());
       onResize(); // the layer's own width, which is settled only after the page is
     });
     sizes.observe(document.body);
@@ -627,6 +634,7 @@
       if (frame) cancelAnimationFrame(frame);
       setWalkActive(false);
       soundManager?.setLayerPresence?.("hole", 0);
+      soundManager?.setLayerPresence?.("pastMembers", 0);
     };
   });
 </script>

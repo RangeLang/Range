@@ -1,9 +1,9 @@
 <script lang="ts">
   import { frame as perfFrame, perfOff } from "$lib/local-perf";
-  import { degree, homeKey, keyed, onSongKeyChange, rootRatio, songKey } from "$lib/audio/song-key";
+  import { keyed, onSongKeyChange, rootRatio } from "$lib/audio/song-key";
   import { moveSongKeys } from "$lib/audio/song-places";
   import { RING_TICKS, walkOnsetAllowed, walkPosition, walkTick } from "$lib/audio/song-walk";
-  import { strips, STEP_GLYPHS, type StripName } from "$lib/black-hole-strip";
+  import { score, strips, STEP_GLYPHS, type StripName } from "$lib/black-hole-strip";
   import Point from "$lib/components/Point.svelte";
   import { getContext, onDestroy, onMount } from "svelte";
   import type { Snippet } from "svelte";
@@ -71,7 +71,7 @@
   } = $props();
 
   const subdivisionMilliseconds = RANGE_RHYTHM_SUBDIVISION_MS;
-  // The black hole's score strip (Math) is a music box drum: the first
+  // The black hole's score (from Math's code) is a music box drum: the first
   // glyph of a declared name passing its read head plucks one soft note, a
   // chord tone of the current mode (root for a top-level name, fifth one
   // level in, third deeper), in the register of the function's dings. At
@@ -877,20 +877,20 @@
   }
 
   // At the black hole the song thins to one texture: the hum, the sparse
-  // triangle and the one pin voice (all on "forms") stay; the members, the
-  // enum and the line's drones fall away with the hole's presence.
+  // triangle and the one pin voice (all on "forms") stay; the enum and the
+  // line's drones fall away with the hole's presence. The members fall silent
+  // on the way to its centre and stay silent below it (pastMembers).
   // (forms rises a little, so the whole stays about as loud as before).
   const HOLE_THINNING: Partial<Record<IntroMixChannel, number>> = {
-    properties: 0.85,
     enums: 0.9,
     identity: 0.6,
     forms: -0.5,
   };
   let holeLayerPresence = 0;
+  let pastMembersPresence = 0;
   // In the cosmos below the lexer the song nearly stills: the hits thin
   // away, the held hum stays (on "forms", which only thins a little).
   const COSMOS_THINNING: Partial<Record<IntroMixChannel, number>> = {
-    properties: 0.95,
     enums: 0.95,
     identity: 0.8,
     forms: 0.45,
@@ -903,7 +903,7 @@
       * (1 - (COSMOS_THINNING[channel] ?? 0) * cosmosLayerPresence);
     if (bus === "triangle") return triangleCollapseLevel() * thinned;
     if (channel === "identity") return identityLayerLevel() * collapseLevel() * thinned;
-    if (channel === "properties") return propertiesLayerLevel() * collapseLevel() * thinned;
+    if (channel === "properties") return propertiesLayerLevel() * collapseLevel() * (1 - pastMembersPresence);
     return collapseLevel() * thinned;
   }
 
@@ -1365,7 +1365,7 @@
     const from = Math.floor(before * STEP_GLYPHS) + 1;
     const to = Math.floor(after * STEP_GLYPHS);
     for (const track of MUSIC_BOX_ALL_STRIPS ? musicBoxTracks : musicBoxTracks.slice(0, 1)) {
-      const glyphs = strips[track.name];
+      const glyphs = track.name === "math" ? score : strips[track.name];
       for (let index = from; index <= to; index += 1) {
         const glyph = glyphs[((index % glyphs.length) + glyphs.length) % glyphs.length];
         if (!glyph.pin) continue;
@@ -1561,9 +1561,7 @@
   //   construct: strums on beat 3 of the 12-beat cycle (answering the first
   //     construct's downbeat), B4 D5 E5 A5, the add9 and 11 over its A minor 7,
   //     so the two strums together make one fuller chord, as a quick dry
-  //     rattle with almost no sustain (the long ring is the first half's).
-  //     In ionian, its own scale, it sways instead: a slow roll up a
-  //     C major 9 and, half a cycle later, back down a C6 (colorIonian);
+  //     rattle with almost no sustain (the long ring is the first half's);
   //   function: runs its own clamp call half a call behind the first one, its
   //     micro-beats an octave above (E6 waiting, A5 and E6 landing).
   // Each is as loud as it is close to the middle of the screen.
@@ -1574,14 +1572,6 @@
   let todayEnumStep = -1;
   const todayEnumLitAt = Array(4).fill(-Infinity);
   const todayConstructLit = Array<number>(constructMemberCount).fill(-Infinity); // when each was struck
-  // Color in C ionian, one long sway a cycle: rolled up the members, left to
-  // right, then softer back down and back across. Rootless jazz voicings
-  // over the C major held below, with no half steps in them and never D with
-  // A (that fifth is a sour one in this tuning).
-  const colorIonian = [
-    { tick: 12, up: true, strength: 1, notes: [[2, 1], [4, 1], [6, 1], [1, 2]] }, // E5 G5 B5 D6: C major 9
-    { tick: 36, up: false, strength: 0.65, notes: [[2, 1], [4, 1], [5, 1], [0, 2]] }, // E5 G5 A5 C6: C6
-  ] as const; // [degree, octave]
   let todayView = functionFrame(functionLoopLength(functionExamples[0]) - 0.7);
 
   // How near the middle of the window an element is: 0 off screen, 1 from
@@ -1708,14 +1698,12 @@
     delaySeconds = 0,
     gateSeconds = 0.045,
     sway?: number,
-    ring?: { seconds: number; from: number; to: number }, // left to ring, moving across the room
   ) {
     if (!audioEnabled || !audioContext || level <= 0.0005) return;
     const destination = voiceOutput("forms");
     if (!destination) return;
     const context = audioContext;
     const at = context.currentTime + 0.005 + delaySeconds;
-    const ringSeconds = ring?.seconds ?? 0;
     const oscillator = context.createOscillator();
     if (source === "glottal") oscillator.setPeriodicWave(functionGlottalPulse(context));
     else oscillator.type = "sine";
@@ -1729,16 +1717,9 @@
     gain.gain.setValueAtTime(0, at);
     gain.gain.linearRampToValueAtTime(level, at + (sway === undefined ? 0.003 : 0.01));
     gain.gain.setValueAtTime(level, at + gateSeconds);
-    // Cut, or left to ring out for a moment first.
-    if (ringSeconds) gain.gain.exponentialRampToValueAtTime(level * 0.02, at + gateSeconds + ringSeconds);
-    gain.gain.linearRampToValueAtTime(0, at + gateSeconds + ringSeconds + (sway === undefined ? 0.005 : 0.012));
+    gain.gain.linearRampToValueAtTime(0, at + gateSeconds + (sway === undefined ? 0.005 : 0.012));
     const pan = context.createStereoPanner();
-    if (ring) {
-      pan.pan.setValueAtTime(ring.from, at);
-      pan.pan.linearRampToValueAtTime(ring.to, at + ring.seconds);
-    } else {
-      pan.pan.value = sway === undefined ? 0 : functionSwayPan(at, sway);
-    }
+    pan.pan.value = sway === undefined ? 0 : functionSwayPan(at, sway);
     oscillator.connect(highpass).connect(gain).connect(pan).connect(destination);
     activeOscillators.add(oscillator);
     oscillator.onended = () => {
@@ -1748,13 +1729,10 @@
       pan.disconnect();
     };
     oscillator.start(at);
-    oscillator.stop(at + gateSeconds + ringSeconds + 0.02);
-    // A light stone flurry on the attack only, and none on a note that rings.
-    if (!ring) playStone(undefined, level * 0.35, delaySeconds, 2);
+    oscillator.stop(at + gateSeconds + 0.02);
+    // A light stone flurry on the attack only.
+    playStone(undefined, level * 0.35, delaySeconds, 2);
   }
-
-  // Color starts on beat 3 of each 12-beat cycle, which is a downbeat.
-  const colorPlaysOn = (tick: number) => (tick - 1) % 48 === 12;
 
   function stepTodayTracks(tick: number) {
     // Enum: one case per off-beat after every second beat.
@@ -1767,24 +1745,9 @@
       playTrianglePercussion(enumLevel * 0.3, "forms", 0.2);
       playDampedTwin("sine", todayEnumNotes[todayEnumStep], 0.012 * enumLevel, 0.01, 0.05);
     }
-    // Construct (Color): its long sway in ionian, its strum in any other.
-    const colorLevel = 0.0112 * elementProximity('[data-now="construct"]', 0.55);
-    const sway = songKey("pieces").mode === "ionian"
-      ? colorIonian.find((stroke) => stroke.tick === (tick - 1) % 48)
-      : undefined;
-    if (sway) {
-      sway.notes.forEach(([note, octave], member) => {
-        const delay = 0.005 + (sway.up ? member : sway.notes.length - 1 - member) * 0.14;
-        todayConstructLit[member] = sweepClock() + delay;
-        const frequency = degree(note, octave, homeKey);
-        const level = colorLevel * 0.7 * sway.strength;
-        const side = sway.up ? 0.45 : -0.45;
-        // Like an electric piano: a round note, and a glint that fades first.
-        playDampedTwin("sine", frequency, level, delay, 0.03, 0, { seconds: 3.2, from: -side, to: side });
-        playDampedTwin("sine", frequency * 2, level * 0.16, delay, 0.01, 0, { seconds: 0.5, from: -side, to: -side });
-      });
-    } else if (songKey("pieces").mode !== "ionian" && colorPlaysOn(tick)) {
-      // A quick dry rattle across the members, almost cut.
+    // Construct (Color): a quick dry rattle across the members, almost cut.
+    if ((tick - 1) % 48 === 12) {
+      const colorLevel = 0.0112 * elementProximity('[data-now="construct"]', 0.55);
       const step = constructStrumSeconds / (todayConstructNotes.length - 1);
       todayConstructNotes.forEach((frequency, index) => {
         todayConstructLit[index] = sweepClock() + 0.005 + index * step;
@@ -2267,7 +2230,7 @@
     // before it is struck again.
     if (playing && swimShown && !perfOff("code")) {
       const constructFades = todayConstructLit.map((at) =>
-        triggerFade(highlightNow - at, songKey("pieces").mode === "ionian" ? constructCycleSeconds / 2 : constructCycleSeconds));
+        triggerFade(highlightNow - at, constructCycleSeconds));
       if (!sameFades(codeRhythm.constructGlow, constructFades)) codeRhythm.constructGlow = constructFades;
       // The today's enum: each case full on its off-beat, grey well before
       // the next case lights (8 ticks later).
@@ -2442,7 +2405,6 @@
     // anything on it is struck.
     if (step === 0) {
       moveSongKeys({
-        playing: colorPlaysOn(rhythmTick) ? "color" : undefined,
         first: rhythmTick === 1,
         humRests: humStartsOn(rhythmTick),
       });
@@ -2662,6 +2624,14 @@
     (presence) => {
       cosmosLayerPresence = presence;
       updateBusLevels(0.6);
+    },
+  ));
+
+  onMount(() => soundManager?.subscribeLayerPresence?.(
+    "pastMembers",
+    (presence) => {
+      pastMembersPresence = presence;
+      updateBusLevels(0.4);
     },
   ));
 

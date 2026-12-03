@@ -1,13 +1,19 @@
-// The black hole's strip: one closed loop of today's Range code that is also
-// the song's score. Each side of the walk (song-walk.ts) owns a stretch
-// of the strip, STEP_GLYPHS glyphs per walk step, so one turn of the loop is
-// one period of the walk; every stretch starts with a declaration.
+// The black hole's strips, and the music box's score, from the same code.
+//
+// A strip (`strips`) is what is seen: a loop of today's Range, its code whole
+// and in order, its end joined to its start with the same space as anywhere
+// else in it, so nothing shows where it closes.
+//
+// The score (`score`) is only heard. Each side of the walk (song-walk.ts)
+// owns a stretch of it, STEP_GLYPHS glyphs per walk step, so one turn of it
+// is one period of the walk; every stretch starts with a declaration, and is
+// filled out with whatever fits.
 
 import { highlightPiece } from "$lib/range-highlight";
 import { walkLoop } from "$lib/audio/song-walk";
 import type { CodePieceName } from "$lib/code-pieces";
 
-// Glyphs the strip moves per walk step (3 triangle beats).
+// Glyphs the score moves per walk step (3 triangle beats).
 export const STEP_GLYPHS = 36;
 
 export type StripGlyph = {
@@ -19,8 +25,8 @@ export type StripGlyph = {
   pin: boolean; // the first glyph of a declared name: a pin of the music box
 };
 
-// The real code each strip is made of, in today's spelling. Math is the
-// score; View and ML are two more music box tracks on the same clock.
+// The real code each strip is made of, in today's spelling. The score is
+// made of Math's.
 const mathSources: CodePieceName[] = ["holeMath", "holeInterval", "directionToday", "colorToday"];
 const viewSources: CodePieceName[] = ["holeView"];
 const mlSources: CodePieceName[] = ["holeMl"];
@@ -95,24 +101,22 @@ function build(): StripGlyph[] {
   return strip;
 }
 
-export const strip = build();
+export const score = build();
 
-// A plain loop (View, ML): every chunk once, two spaces apart, padded to a
-// whole number of walk steps so it stays locked to the song.
+// Every chunk once, two spaces after each, the last one too: there the loop
+// starts again.
 function loop(sources: CodePieceName[]): StripGlyph[] {
   const glyphs: StripGlyph[] = [];
   for (const chunk of chunks(sources)) {
-    if (glyphs.length > 0) glyphs.push({ ch: " ", side: -1, pin: false }, { ch: " ", side: -1, pin: false });
     for (const glyph of chunk.glyphs) glyphs.push({ ...glyph, side: -1 });
+    glyphs.push({ ch: " ", side: -1, pin: false }, { ch: " ", side: -1, pin: false });
   }
-  glyphs.push({ ch: " ", side: -1, pin: false }, { ch: " ", side: -1, pin: false });
-  while (glyphs.length % STEP_GLYPHS !== 0) glyphs.push({ ch: " ", side: -1, pin: false });
   return glyphs;
 }
 
 export type StripName = "math" | "view" | "ml";
 export const strips: Record<StripName, StripGlyph[]> = {
-  math: strip,
+  math: loop(mathSources),
   view: loop(viewSources),
   ml: loop(mlSources),
 };
