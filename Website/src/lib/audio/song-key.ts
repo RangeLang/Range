@@ -9,9 +9,8 @@
 //
 // The song can be in five modes on the same white notes; only the root and
 // the mode change. Each root sits in the octave nearest A = 220 Hz, so the
-// registers stay put. Home is A aeolian; the page moves the song to G
-// mixolydian at the statement after the whirlpool (song-places.ts). The others are for listening,
-// from the local panel. Dorian and lydian are not used.
+// registers stay put. The song is in A aeolian, its home, from the top of the
+// page to its end. The others are for listening, from the local panel. Dorian and lydian are not used.
 
 export type SongMode = "mixolydian" | "aeolian" | "ionian" | "phrygian" | "locrian";
 
@@ -55,23 +54,13 @@ export function keyOf(mode: SongMode): SongKey {
   return songKeys.find((key) => key.mode === mode) ?? homeKey;
 }
 
-// The parts that run side by side, each in a key of its own, so the song can
-// change scale one part at a time (song-places.ts), in this order: the
-// whirlpool's music box, the function's calls, the pieces in today's syntax,
-// the two woods, the low line, and last the hum, with the enum's held notes.
-export const songParts = ["pins", "calls", "pieces", "woods", "line", "hum"] as const;
-export type SongPart = (typeof songParts)[number];
-
-// The key of each part's place on the page.
-const placed = Object.fromEntries(songParts.map((part) => [part, homeKey])) as Record<SongPart, SongKey>;
-let held: SongKey | undefined; // chosen by hand in the local panel, for every part
-let heard: SongKey = homeKey; // the hum's key, as the listeners last had it
+let held: SongKey | undefined; // chosen by hand in the local panel
+let heard: SongKey = homeKey; // the key as the listeners last had it
 const listeners = new Set<(key: SongKey) => void>();
 
-// The key a part is in. The hum holds the song's chord, so its key is the
-// song's.
-export function songKey(part: SongPart = "hum"): SongKey {
-  return held ?? placed[part];
+// The key the song is in: its home key, unless the local panel holds another.
+export function songKey(): SongKey {
+  return held ?? homeKey;
 }
 
 function settle() {
@@ -81,18 +70,7 @@ function settle() {
   for (const listener of listeners) listener(key);
 }
 
-// The key the page puts a part in.
-export function placeSongKey(key: SongKey, part: SongPart) {
-  placed[part] = key;
-  settle();
-}
-
-// Where the page has put a part, whatever the local panel holds.
-export function placedSongKey(part: SongPart): SongKey {
-  return placed[part];
-}
-
-// Holds one key wherever the reader is; undefined follows the page again.
+// Holds one key; undefined is the home key again.
 export function holdSongKey(key: SongKey | undefined) {
   held = key;
   settle();
@@ -137,8 +115,7 @@ function writtenDegree(hz: number) {
   return { degree: best % 7, octave: octaves + Math.floor(best / 7) };
 }
 
-// A note written in A minor, in the key its part is in (the hum's if none is
-// named): it lands exactly on the
+// A note written in A minor, in the song's key: it lands exactly on the
 // key's just degree nearest to it, so every voice shares one scale and one
 // tuning (a tempered or slightly off note is pulled onto the scale).
 // `steps` moves it further along the scale (-1 is the degree below).
@@ -146,9 +123,9 @@ function writtenDegree(hz: number) {
 // notes held together stay pure (no tritone or wolf) in every mode.
 export function keyed(
   hz: number,
-  options: { drone?: boolean; steps?: number; part?: SongPart } = {},
+  options: { drone?: boolean; steps?: number } = {},
 ) {
-  const key = songKey(options.part);
+  const key = songKey();
   const place = writtenDegree(hz);
   const n = place.degree + (options.steps ?? 0);
   const wrapped = ((n % 7) + 7) % 7;

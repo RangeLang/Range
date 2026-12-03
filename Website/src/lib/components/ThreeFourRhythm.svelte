@@ -2,7 +2,6 @@
   import { frame as perfFrame, perfOff } from "$lib/local-perf";
   import { createSpacePan } from "$lib/audio/space-pan";
   import { keyed, onSongKeyChange, rootRatio } from "$lib/audio/song-key";
-  import { moveSongKeys } from "$lib/audio/song-places";
   import { RING_TICKS, walkOnsetAllowed, walkPosition, walkTick } from "$lib/audio/song-walk";
   import { score, strips, STEP_GLYPHS, type StripName } from "$lib/black-hole-strip";
   import Point from "$lib/components/Point.svelte";
@@ -1405,7 +1404,7 @@
     const at = context.currentTime + 0.005;
     const oscillator = context.createOscillator();
     oscillator.type = "sine";
-    oscillator.frequency.value = keyed(note, { part: "pins" });
+    oscillator.frequency.value = keyed(note);
     const lowpass = context.createBiquadFilter();
     lowpass.type = "lowpass";
     lowpass.frequency.value = cutoff;
@@ -1518,7 +1517,7 @@
       const oscillator = audioContext.createOscillator();
       const gain = audioContext.createGain();
       oscillator.type = voice.type;
-      oscillator.frequency.setValueAtTime(keyed(frequency, { part: "calls" }) * pitchRatio, at);
+      oscillator.frequency.setValueAtTime(keyed(frequency) * pitchRatio, at);
       // A rounded onset (12 ms) and a gentle decay, no click at either end.
       const peak = voice.level * volume * 0.8;
       const length = Math.max(0.06, voice.seconds * 1.6);
@@ -1621,7 +1620,7 @@
     const resonances = [1_800, 3_200, 5_000].map((center) => {
       const band = context.createBiquadFilter();
       band.type = "bandpass";
-      band.frequency.value = keyed(center, { part: "pieces" });
+      band.frequency.value = keyed(center);
       band.Q.value = 9;
       return band;
     });
@@ -1672,7 +1671,7 @@
           const oscillator = context.createOscillator();
           const gain = context.createGain();
           oscillator.type = type;
-          oscillator.frequency.value = keyed(frequency, { part: "pieces" }) * ratio * pitchRatio;
+          oscillator.frequency.value = keyed(frequency) * ratio * pitchRatio;
           gain.gain.value = amount;
           oscillator.connect(gain).connect(highpass);
           toneNodes.push(gain);
@@ -1714,7 +1713,7 @@
     const oscillator = context.createOscillator();
     if (source === "glottal") oscillator.setPeriodicWave(functionGlottalPulse(context));
     else oscillator.type = "sine";
-    oscillator.frequency.value = keyed(frequency, { part: "pieces" }) * pitchRatioFor("forms");
+    oscillator.frequency.value = keyed(frequency) * pitchRatioFor("forms");
     const highpass = context.createBiquadFilter();
     highpass.type = "highpass";
     highpass.frequency.value = source === "glottal" ? 450 : 600;
@@ -2191,14 +2190,14 @@
     const knockGain = audioContext.createGain();
     const stereo = audioContext.createStereoPanner();
     // Its two woods resonate on scale notes (E and F in A minor).
-    const baseFrequency = keyed(beat % 2 ? 352 : 330, { part: "woods" }) * pitchRatioFor("properties");
+    const baseFrequency = keyed(beat % 2 ? 352 : 330) * pitchRatioFor("properties");
 
     strike.buffer = blockBuffer;
     bodyFilter.type = "bandpass";
     bodyFilter.frequency.setValueAtTime(baseFrequency, now);
     bodyFilter.Q.setValueAtTime(4.2, now);
     knockFilter.type = "bandpass";
-    knockFilter.frequency.setValueAtTime(keyed((beat % 2 ? 352 : 330) * 2.35, { part: "woods" }) * pitchRatioFor("properties"), now);
+    knockFilter.frequency.setValueAtTime(keyed((beat % 2 ? 352 : 330) * 2.35) * pitchRatioFor("properties"), now);
     knockFilter.Q.setValueAtTime(5.8, now);
 
     bodyGain.gain.setValueAtTime(0.0001, now);
@@ -2237,7 +2236,7 @@
     const panStart = identityValuePan[side];
     playTone(
       "identity",
-      keyed(side === "identity" ? 82.4069 : 55, { drone: true, part: "line" }) * pitchRatioFor("identity"),
+      keyed(side === "identity" ? 82.4069 : 55, { drone: true }) * pitchRatioFor("identity"),
       "sine",
       0.03 * centeredRhythmVolume(identityFigure),
       2.1,
@@ -2257,14 +2256,6 @@
 
     step = (step + 1) % 12;
     rhythmTick += 1;
-    // The song's scale follows the page, changing on a downbeat, before
-    // anything on it is struck.
-    if (step === 0) {
-      moveSongKeys({
-        first: rhythmTick === 1,
-        humRests: humStartsOn(rhythmTick),
-      });
-    }
     // The walk (black hole section) moves on step boundaries.
     const stripBefore = walkPosition();
     walkTick(

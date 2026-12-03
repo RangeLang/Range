@@ -1,7 +1,7 @@
 <script lang="ts">
   // Local only (dev, or the preview started with RANGE_LOCAL_PREVIEW=1): a
-  // small panel showing the scale the song is in. The page changes it
-  // (song-places.ts); choosing one here holds it, marked with a dot, until
+  // small panel showing the scale the song is in: A aeolian, unless one is
+  // chosen here. Choosing one holds it, marked with a dot, until
   // it is chosen again or the page is reloaded. Visitors never see this.
   import { dev } from "$app/environment";
   import { onMount } from "svelte";
