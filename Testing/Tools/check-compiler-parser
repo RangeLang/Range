@@ -127,8 +127,8 @@ for expected in '1 1 1 decorator' '1 2 4 decorator' '2 1 3 type declaration 0' '
     grep -qx "$expected" "$work_root/roles" || fail "--roles lacks '$expected'"
 done
 
-# The checks that read tokens alone. The separator and name checks warn
-# beside the parser; the pair check (below) refuses the source itself.
+# The checks that read tokens alone. The name check warns beside the
+# parser; the pair and separator checks (below) refuse the source itself.
 # warns NAME EXPECTED-WARNING SOURCE: an empty warning expects none.
 warns() {
     printf '%b' "$3" > "$work_root/warns.range"
@@ -156,14 +156,14 @@ refuses extra-closer "2:1: error[pairs]: this '}' closes nothing" '@main { let n
 refuses wrong-closer "1:22: error[pairs]: this ']' does not close the '(' at 1:16" '@main { let n: (1 + 2] }\n'
 refuses unclosed-twice "1:14: error[pairs]: this '(' is never closed" '@main { print(message: "on"\n' 2
 warns balanced "" '@main { let n: (1 + 2);  print(message: "} ) ] \\(n + (1)) {") }\n'
-# The separator check (Separators.range), from tokens alone too: a `,` or a
-# `;` with nothing before it or nothing after it. A `;` joins what is on its
-# own line. A missing separator is the parser's to say.
-warns comma-last "1:27: warning[separators]: this ',' separates two items; none follows it" '@main { print(message: "a",) }\n'
-warns comma-first "1:15: warning[separators]: this ',' separates two items; none comes before it" '@main { print(, message: "a") }\n'
-warns comma-twice "1:20: warning[separators]: this ',' separates two items; none comes before it" 'Side { left, right,, up }\n'
-warns semicolon-last "1:17: warning[separators]: this ';' separates two things on one line; none follows it" '@main { let n: 1;\n  print(message: "a") }\n'
-warns semicolon-first "1:8: warning[separators]: this ';' separates two things on one line; none comes before it" '@main {; let n: 1 }\n'
+# The separator check (Separators.range) decides too: a `,` or a `;` with
+# nothing before it or nothing after it refuses the source. A `;` joins what
+# is on its own line. A missing separator is the parser's to say.
+refuses comma-last "1:27: error[separators]: this ',' separates two items; none follows it" '@main { print(message: "a",) }\n'
+refuses comma-first "1:15: error[separators]: this ',' separates two items; none comes before it" '@main { print(, message: "a") }\n'
+refuses comma-twice "1:20: error[separators]: this ',' separates two items; none comes before it" 'Side { left, right,, up }\n'
+refuses semicolon-last "1:17: error[separators]: this ';' separates two things on one line; none follows it" '@main { let n: 1;\n  print(message: "a") }\n'
+refuses semicolon-first "1:8: error[separators]: this ';' separates two things on one line; none comes before it" '@main {; let n: 1 }\n'
 warns separated "" 'Side { left, right }\n@main { let n: 1;  print(message: ", ; \\(n)") }\n'
 # The name check (Adjacent.range): two things on one line, each a name, a
 # number or a string, have a symbol between them. A reserved name is seen

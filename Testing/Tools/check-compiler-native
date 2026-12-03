@@ -844,7 +844,9 @@ reject removed-switch-value "removed-switch-value.range:1:33: statements on one 
 reject removed-for-case "expected 'in', found '.'" \
     '@main { state xs: Array<Int?>(); for case .present(let x) in xs { } return 0 }'
 # Arms are separated by commas, with none after the last; so are arguments.
-reject trailing-argument-comma "no ',' after the last of the arguments" \
+# A `,` or `;` that separates nothing is refused by the separator check
+# (Separators.range), before C's parser reads the source.
+reject trailing-argument-comma "trailing-argument-comma.range:2:28: error[separators]: this ',' separates two items; none follows it" \
     'f { let a: Int;  let b: Int;  return a }
 @main { return f(a: 1, b: 2,) }'
 reject missing-argument-comma "expected ',' between arguments or ')', found 'b'" \
@@ -2224,8 +2226,8 @@ reject separator-declarations "separator-declarations.range:1:6: declarations on
 @main { return 0 }'
 reject separator-closure "statements on one line are separated by ';'" \
     '@main { state xs: Array<Int>(); let ys: xs.filter(where: { x in let y: x  y > 0 }); return 0 }'
-reject separator-last "separator-last.range:1:17: ';' separates two statements on one line; none follows it" '@main { return 0; }'
-reject separator-line-end "separator-line-end.range:1:17: ';' separates two statements on one line; none follows it" \
+reject separator-last "separator-last.range:1:17: error[separators]: this ';' separates two things on one line; none follows it" '@main { return 0; }'
+reject separator-line-end "separator-line-end.range:1:17: error[separators]: this ';' separates two things on one line; none follows it" \
     '@main { let a: 1;
 return a }'
 # A branch's action is one statement or a block, never another branch.
@@ -2379,7 +2381,7 @@ reject leaving-state "'+' is not declared on Optional<Wrapped: Int<bits: 64, sig
 reject leaving-inner-block "'+' is not declared on Optional<Wrapped: Int<bits: 64, signed: true>>" \
     'f { let o: Int?;  let flag: Bool;  flag -> { o = .absent -> return 1 }; return o + 1 }
 @main { return 0 }'
-reject separator-first "unexpected ';' in expression" '@main { ; return 0 }'
+reject separator-first "separator-first.range:1:9: error[separators]: this ';' separates two things on one line; none comes before it" '@main { ; return 0 }'
 # The program's entry is the top-level block applying @main; it exits with
 # the Int it returns, or 0 when it returns nothing. A program has one, and a
 # top-level block applying no macro is refused.
