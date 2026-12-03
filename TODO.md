@@ -1248,9 +1248,13 @@ a thing was seen with is then an edge to another identity, not a spelling
 copied into a row as it is in `--seen` today.
 - Names.range already has `Identity { source, name }`, `Edge` and
   `NameGraph` for declared names; the chain has none.
-- Open: the name (lexigraph or identity graph), whether one graph holds both
-  the composition (byte, glyph, name) and what was seen with what, and
-  whether `inside` is an edge to the opener's identity.
+- Accepted by George on 2026-12-03, not built: it is one graph, holding both
+  the composition (byte, glyph, name) and what was seen with what; and a
+  spelling is an identity. Every `(` written is its own occurrence, and each
+  points at the one identity that is the spelling `(`. Reserved is then the
+  spellings the language holds.
+- Open: the name (lexigraph or identity graph), and whether `inside` is an
+  edge to the opener's occurrence or a path outward.
 
 Proposed, not yet accepted:
 - The fields, with `Parameter` as a `let` member, `Enum` as a construct of
