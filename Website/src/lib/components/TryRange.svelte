@@ -6,13 +6,71 @@
   import { githubUrl } from "$lib/benchmarks";
   import program from "$lib/try/Mandelbrot.range?raw";
   import printed from "$lib/try/Mandelbrot.txt?raw";
+  import { float, mandelbrot } from "$lib/try/mandelbrot";
 
-  const steps = [
+  // The numbers the buttons under the picture change. They are kept as short
+  // as they are written in the program, so the program above, run, prints
+  // exactly the picture shown.
+  const START = { centerX: -0.6, centerY: 0, zoom: 1.3 };
+  const ZOOM_STEP = 1.5;
+  const ZOOM_MIN = 0.5;
+  const ZOOM_MAX = 3000;
+  let centerX = $state(START.centerX);
+  let centerY = $state(START.centerY);
+  let zoom = $state(START.zoom);
+  const moved = $derived(centerX !== START.centerX || centerY !== START.centerY || zoom !== START.zoom);
+
+  const round = (value: number, digits: number) => Number(value.toFixed(digits)) + 0;
+  // Enough digits that one letter of the picture is still told apart.
+  const digits = (atZoom: number) => Math.max(2, Math.ceil(Math.log10(atZoom)) + 3);
+
+  function zoomBy(factor: number) {
+    const next = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom * factor));
+    zoom = Number(next.toPrecision(3));
+  }
+  function pan(right: number, down: number) {
+    centerX = round(centerX + (right * 3.2) / zoom, digits(zoom));
+    centerY = round(centerY + (down * 2.4) / zoom, digits(zoom));
+  }
+  function reset() {
+    ({ centerX, centerY, zoom } = START);
+  }
+
+  // Dragging the picture with a mouse moves it by whole letters.
+  let picture: HTMLElement | undefined = $state();
+  let drag: { x: number; y: number; centerX: number; centerY: number } | undefined;
+  function dragStart(event: PointerEvent) {
+    if (event.pointerType !== "mouse" || event.button !== 0) return;
+    drag = { x: event.clientX, y: event.clientY, centerX, centerY };
+    picture?.setPointerCapture(event.pointerId);
+  }
+  function dragMove(event: PointerEvent) {
+    if (!drag || !picture) return;
+    const box = picture.querySelector("code")!.getBoundingClientRect();
+    centerX = round(drag.centerX - (((event.clientX - drag.x) / box.width) * 3.2) / zoom, digits(zoom));
+    centerY = round(drag.centerY - (((event.clientY - drag.y) / box.height) * 2.4) / zoom, digits(zoom));
+  }
+  function dragEnd() {
+    drag = undefined;
+  }
+
+  const shownProgram = $derived(
+    program
+      .trim()
+      .replace(/(let centerX: )\S+/, `$1${float(centerX)}`)
+      .replace(/(let centerY: )\S+/, `$1${float(centerY)}`)
+      .replace(/(let zoom: )\S+/, `$1${float(zoom)}`),
+  );
+  const shownPicture = $derived(
+    moved ? mandelbrot({ width: 72, height: 28, centerX, centerY, zoom, detail: 60 }) : printed.trimEnd(),
+  );
+
+  const steps = $derived([
     { does: "Get Range", command: `git clone --depth 1 -b development ${githubUrl}\ncd Range` },
     { does: "Build it, about ten seconds", command: "./Language/Compiler/Tools/build-range ./range" },
-    { does: "Write a program", command: `cat > Mandelbrot.range <<'END'\n${program.trim()}\nEND` },
+    { does: "Write a program", command: `cat > Mandelbrot.range <<'END'\n${shownProgram}\nEND` },
     { does: "Run it", command: "./range run Mandelbrot.range" },
-  ];
+  ]);
 
   let copied = $state(-1);
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -43,11 +101,32 @@
     {/each}
     <li>
       <div class="does"><span>It prints</span></div>
-      <pre class="printed"><code>{printed.trimEnd()}</code></pre>
+      <pre
+        class="printed"
+        bind:this={picture}
+        onpointerdown={dragStart}
+        onpointermove={dragMove}
+        onpointerup={dragEnd}
+        onpointercancel={dragEnd}><code>{shownPicture}</code></pre>
+      <div class="controls" role="group" aria-label="Move around the picture">
+        <button onclick={() => zoomBy(1 / ZOOM_STEP)} disabled={zoom <= ZOOM_MIN} aria-label="Zoom out">−</button>
+        <button onclick={() => zoomBy(ZOOM_STEP)} disabled={zoom >= ZOOM_MAX} aria-label="Zoom in">+</button>
+        <span class="gap"></span>
+        <button onclick={() => pan(-0.15, 0)} aria-label="Move left">←</button>
+        <button onclick={() => pan(0, -0.15)} aria-label="Move up">↑</button>
+        <button onclick={() => pan(0, 0.15)} aria-label="Move down">↓</button>
+        <button onclick={() => pan(0.15, 0)} aria-label="Move right">→</button>
+        <span class="gap"></span>
+        <button class="word" onclick={reset} disabled={!moved}>Reset</button>
+      </div>
     </li>
     <li>
       <div class="does"><span>Change it</span></div>
-      <p class="change">Open <code>Mandelbrot.range</code>, set <code>zoom: 9.0</code>, <code>centerX: -0.16</code> and <code>centerY: 1.03</code>, and run it again.</p>
+      <p class="change">
+        The buttons only change three numbers in the program above: <code>zoom: {float(zoom)}</code>,
+        <code>centerX: {float(centerX)}</code> and <code>centerY: {float(centerY)}</code>. Copy it again and it prints this
+        picture.
+      </p>
     </li>
   </ol>
 </section>
@@ -132,6 +211,55 @@
     font-size: min(13px, calc((100vw - 80px) / 44));
     line-height: 1.25;
     text-align: center;
+  }
+
+  pre.printed {
+    cursor: grab;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  pre.printed:active {
+    cursor: grabbing;
+  }
+
+  .controls {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin-top: 10px;
+  }
+
+  .controls .gap {
+    width: 10px;
+  }
+
+  .controls button {
+    min-width: 36px;
+    height: 36px;
+    padding: 0 10px;
+    border-radius: 9px;
+    background: oklch(0.972 0.003 255);
+    color: var(--ink);
+    font-size: 15px;
+    line-height: 1;
+    touch-action: manipulation;
+  }
+
+  .controls button.word {
+    font-size: 12px;
+  }
+
+  .controls button:hover:not(:disabled),
+  .controls button:focus-visible {
+    background: oklch(0.94 0.004 255);
+  }
+
+  .controls button:disabled {
+    color: var(--muted);
+    opacity: 0.5;
+    cursor: default;
   }
 
   .tryRange .change.change {
