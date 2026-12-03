@@ -1,14 +1,14 @@
 <script lang="ts">
-  // The page's text comes up like a genie, out of one tube that runs up the
-  // window: narrow and round at the bottom, opening along an S, and flat and
-  // at full size from the middle up. All the text on the page lies on that
-  // one straight tube, seen head-on: the lines stay level, and the text
-  // narrows as a whole, letters and all, never line by line. No timing and no
-  // memory: the tube's shape depends only on the height in the window (0 the
-  // top, 1 the bottom), and scrolling back rolls the text up again.
+  // The page's text comes up like a genie, through one trapezoid that stands
+  // in the window: narrow at the bottom, widening along two straight sides,
+  // and at full size from the middle up. All the text on the page passes
+  // through that one shape, so it narrows as a whole, letters and all, with
+  // level lines, and never line by line. No timing and no memory: the width
+  // depends only on the height in the window (0 the top, 1 the bottom), and
+  // scrolling back takes the text down again.
   //
-  //   0 ====== FULL_TO ......... NECK_FROM ====== 1
-  //       flat, full     S-curve      the tube
+  //   0 ====== FULL_TO \________/ NECK_FROM ====== 1
+  //        full size    straight sides     NECK
   //
   // A bent text is a drawing (text-tube.ts) over the page's own, which stays
   // in place, see-through, for selecting, searching and reading aloud.
@@ -20,22 +20,32 @@
   import { createTextTube, type Picture, type Place } from "./text-tube";
 
   const FULL_TO = 0.48;
-  const NECK_FROM = 0.92;
-  const NECK = 0.68; // the tube's width, of the text's
-  const ROUND = 0.6; // how far round the tube the text reaches each side, radians
+  const NECK_FROM = 0.96;
+  const NECK = 0.58; // the width at the bottom, of the full width
   const STRETCH = 0.7; // 1: letters keep their proportions, 0: their height
+  const CORNER = 0.08; // how much of the sides is rounded off at each end
 
-  const smooth = (t: number) => {
-    const bounded = Math.max(0, Math.min(1, t));
-    return bounded * bounded * (3 - 2 * bounded);
+  // Straight from 0 to 1, eased only in its corners.
+  const along = (t: number) => {
+    if (t <= 0) return 0;
+    if (t >= 1) return 1;
+    if (t < CORNER) return t ** 2 / (2 * CORNER * (1 - CORNER));
+    if (t > 1 - CORNER) return 1 - (1 - t) ** 2 / (2 * CORNER * (1 - CORNER));
+    return (t - CORNER / 2) / (1 - CORNER);
   };
-  const sizeAt = (at: number) => NECK + (1 - NECK) * smooth((NECK_FROM - at) / (NECK_FROM - FULL_TO));
+  // Lines get lower as they get narrower (size ** STRETCH), so a width that
+  // fell evenly down the text would draw a curve. This one falls evenly down
+  // the drawing: straight sides.
+  const sizeAt = (at: number) => {
+    const bend = 1 - STRETCH;
+    return (1 + (NECK ** bend - 1) * along((at - FULL_TO) / (NECK_FROM - FULL_TO))) ** (1 / bend);
+  };
 
   type Text = { element: HTMLElement; canvas: HTMLCanvasElement; picture?: Picture; bent: boolean };
 
   // Where each point of a text goes whose top is `top` down a window `view`
-  // tall. `reach`: half the width of the column of text, the same for all.
-  function onTube({ height, rows }: Picture, top: number, view: number, reach: number): Place {
+  // tall.
+  function inTrapezoid({ height, rows }: Picture, top: number, view: number): Place {
     const sizes: number[] = [];
     const downs = [0];
     const tall = height / rows;
@@ -46,14 +56,8 @@
     // It stays around its own middle.
     const start = (height - downs[rows]!) / 2;
     return (x, row, out) => {
-      const size = sizes[row]!;
-      const round = ROUND * (1 - size) / (1 - NECK);
-      const angle = (x / reach) * round;
-      const radius = round > 0.001 ? (reach * size) / round : 0;
-      const back = 1 - Math.cos(angle);
-      out.x = radius ? radius * Math.sin(angle) : x * size;
+      out.x = x * sizes[row]!;
       out.y = start + downs[row]!;
-      out.light = 1 - 0.6 * back;
     };
   }
 
@@ -68,7 +72,6 @@
       if (tube) element.append(canvas);
       return { element, canvas, bent: false };
     });
-    let reach = 0;
     let scale = 1;
 
     const draw = () => {
@@ -86,7 +89,7 @@
         }
         // Drawn a little before it comes up, so it is never late.
         if (!bent || top > view * 1.4) return;
-        tube.draw(picture, onTube(picture, top, view, reach), canvas, scale);
+        tube.draw(picture, inTrapezoid(picture, top, view), canvas, scale);
       });
     };
 
@@ -94,7 +97,6 @@
       for (const element of elements) if (element.classList.contains("textPoint")) boxText(element);
       if (!tube) return;
       scale = Math.min(2, window.devicePixelRatio || 1);
-      reach = Math.max(...elements.map((element) => element.clientWidth)) / 2;
       for (const text of texts) {
         text.picture = tube.picture(text.element, scale, text.picture);
         if (!text.picture) continue;

@@ -8,24 +8,24 @@ const ROW = 6; // px of text per row of the mesh
 export type Picture = { texture: WebGLTexture; width: number; height: number; rows: number };
 
 /** Where a point of the text goes: `x` px from its middle, `row` of its rows. */
-export type Place = (x: number, row: number, out: { x: number; y: number; light: number }) => void;
+export type Place = (x: number, row: number, out: { x: number; y: number }) => void;
 
 const vertexSource = `#version 300 es
-in vec2 place; in vec2 from; in float light;
+in vec2 place; in vec2 from;
 uniform vec2 size;
-out vec2 at; out float lit;
+out vec2 at;
 void main() {
-  at = from; lit = light;
+  at = from;
   gl_Position = vec4(place / size * 2.0 - 1.0, 0.0, 1.0);
   gl_Position.y = -gl_Position.y;
 }`;
 
 const fragmentSource = `#version 300 es
 precision highp float;
-in vec2 at; in float lit;
+in vec2 at;
 uniform sampler2D picture;
 out vec4 color;
-void main() { color = texture(picture, at, -0.6) * lit; }`;
+void main() { color = texture(picture, at, -0.6); }`;
 
 /** A picture of the text as the page lays it out, word by word. */
 function paint(element: HTMLElement, scale: number): HTMLCanvasElement | undefined {
@@ -74,10 +74,10 @@ export function createTextTube() {
   const size = gl.getUniformLocation(program, "size");
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
-  [["place", 2, 0], ["from", 2, 8], ["light", 1, 16]].forEach(([name, count, offset]) => {
+  [["place", 0], ["from", 8]].forEach(([name, offset]) => {
     const at = gl.getAttribLocation(program, name as string);
     gl.enableVertexAttribArray(at);
-    gl.vertexAttribPointer(at, count as number, gl.FLOAT, false, 20, offset as number);
+    gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 16, offset as number);
   });
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -105,14 +105,14 @@ export function createTextTube() {
 
     /** Bends the picture onto `target`, which lies over the text. */
     draw({ texture, width, height, rows }: Picture, place: Place, target: HTMLCanvasElement, scale: number) {
-      const vertices = new Float32Array((COLUMNS + 1) * (rows + 1) * 5);
-      const out = { x: 0, y: 0, light: 1 };
+      const vertices = new Float32Array((COLUMNS + 1) * (rows + 1) * 4);
+      const out = { x: 0, y: 0 };
       let at = 0;
       for (let row = 0; row <= rows; row += 1) {
         for (let column = 0; column <= COLUMNS; column += 1) {
           place((column / COLUMNS - 0.5) * width, row, out);
-          vertices.set([out.x + width / 2, out.y, column / COLUMNS, row / rows, out.light], at);
-          at += 5;
+          vertices.set([out.x + width / 2, out.y, column / COLUMNS, row / rows], at);
+          at += 4;
         }
       }
       const corners = new Uint16Array(COLUMNS * rows * 6);
