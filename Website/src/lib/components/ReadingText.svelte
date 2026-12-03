@@ -30,9 +30,20 @@
         element.style.setProperty("--edge", `${view * EDGE}px`);
       });
     };
+    // Boxing depends only on the room the texts stand in and on their type, so
+    // it is done once for each of those, however often it is asked for.
+    let boxedFor = "";
     const again = () => {
-      boxText(running);
-      for (const element of larger) boxText([element]);
+      const room = boxes
+        .map((element) => `${element.parentElement!.clientWidth}:${getComputedStyle(element).fontSize}`)
+        .join(" ");
+      if (room !== boxedFor) {
+        boxedFor = room;
+        boxText(running);
+        for (const element of larger) boxText([element]);
+        // Only now is the text shown: it never arrives unboxed and then jumps.
+        document.querySelector(".introBody")?.classList.add("textSet");
+      }
       flow();
     };
     const sizes = new ResizeObserver(again);
@@ -41,7 +52,11 @@
       sizes.observe(element);
       sizes.observe(element.parentElement!);
     }
-    void document.fonts?.ready.then(again);
+    again();
+    void document.fonts?.ready.then(() => {
+      boxedFor = "";
+      again();
+    });
     window.addEventListener("scroll", flow, { passive: true });
     window.addEventListener("resize", flow);
     return () => {
@@ -66,6 +81,19 @@
     text-align: justify;
     text-align-last: justify;
     text-wrap: wrap;
+  }
+
+  /* Until the text is boxed it is not shown. If that never happens (no
+     scripting), it is shown as it is after a moment. */
+  :global(.introBody:not(.textSet) :is(.textPoint, p.statement, .macroBridge p, .identityQuote)) {
+    visibility: hidden;
+    animation: readingTextUnboxed 0s 3s forwards;
+  }
+
+  @keyframes -global-readingTextUnboxed {
+    to {
+      visibility: visible;
+    }
   }
 
   :global(.introBody .atEdge) {
