@@ -1,6 +1,6 @@
 // The walk: while the black hole is on screen the song moves along a long
 // loop of steps, the strip's position. The walk never changes mode: the
-// whirlpool is in G mixolydian throughout (song-places.ts), and its shape
+// whirlpool is in the home key, A aeolian, throughout (song-places.ts), and its shape
 // comes from one long sparse pause in every lap.
 // One step is 3 triangle beats (12 ticks).
 

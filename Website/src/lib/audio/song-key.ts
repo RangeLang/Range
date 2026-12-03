@@ -10,7 +10,7 @@
 // The song can be in five modes on the same white notes; only the root and
 // the mode change. Each root sits in the octave nearest A = 220 Hz, so the
 // registers stay put. Home is A aeolian; the page moves the song to G
-// mixolydian at the whirlpool (song-places.ts). The others are for listening,
+// mixolydian at the statement after the whirlpool (song-places.ts). The others are for listening,
 // from the local panel. Dorian and lydian are not used.
 
 export type SongMode = "mixolydian" | "aeolian" | "ionian" | "phrygian" | "locrian";
