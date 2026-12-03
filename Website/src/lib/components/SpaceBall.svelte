@@ -10,7 +10,7 @@
   //   the opening    large, on a slow orbit through the title
   //   the page       small, in a margin, changing sides now and then
   //   the collapse   small, the first of three dots on a line that is not drawn:
-  //                  an isometric axis, each dot smaller as if further off.
+  //                  a steep slant, each dot a very little smaller than the one before.
   //                  The focal dot, the second, stays still. The third, the
   //                  smallest, is the ball's mirror image in it: they come in
   //                  from opposite sides, land together as the focal dot gets
@@ -40,9 +40,9 @@
   const SIDE_EVERY = 2.4; // window heights of scroll between changes of side
   const CLAMP_ROOM = 1.2; // its radius on clamp's parts, in their half diagonals
   const FOCAL_DOT = 7; // px: the focal dot's radius (HeldPoint)
-  const BALL_DOT = 12; // the ball's, in line with it
-  const LINE_LENGTH = 300; // px from the ball to the focal dot (less on narrow windows)
-  const LINE_TILT = -Math.PI / 6; // radians: the line rises to the right as an isometric axis does, at 30 degrees
+  const BALL_DOT = 7.5; // the ball's, in line with it: hardly larger
+  const LINE_LENGTH = 300; // px from the ball to the focal dot (less in small windows)
+  const LINE_TILT = -Math.PI / 3; // radians: the line rises to the right, steeply: 60 degrees
   const RATIO = FOCAL_DOT / BALL_DOT; // from each dot to the next: sizes and distances
   const THING_ROOM = 1.3; // its radius round Thing, in half diagonals of the code
   // The processor's strips (Processor.svelte): where the middle one is, and
@@ -168,7 +168,7 @@
           if (away < nearest) [nearest, fall.arm, fall.start] = [away, arm, angle];
         }
       }
-      line = Math.min(LINE_LENGTH, width * 0.4);
+      line = Math.min(LINE_LENGTH, width * 0.4, height * 0.4);
       if (Number.isFinite(focalAt)) {
         const x = width / 2 + line * RATIO * Math.cos(LINE_TILT);
         sheet.style.top = `${focalAt - height / 2}px`;
@@ -325,13 +325,15 @@
       spaceBall.radius = white;
     }
 
-    const started = performance.now();
-    let last = started;
+    // Its own clock: it only goes on by what a frame is worth, so after a
+    // frame that took long it carries on from where it was, without a lurch.
+    let lived = 0;
+    let last = performance.now();
     let frame = 0;
     const settle = () => {
       lastScroll = window.scrollY;
       fallen = fallenAt(lastScroll);
-      choose((performance.now() - started) / 1000, lastScroll);
+      choose(lived, lastScroll);
       Object.assign(ball, { x: wish.x, y: wish.y, size: wish.size, vx: 0, vy: 0, vsize: 0 });
     };
     // Reduced motion: it stays in the opening, part of the page.
@@ -347,7 +349,8 @@
       last = now;
       const scroll = window.scrollY;
       fallen += (fallenAt(scroll) - fallen) * (1 - Math.exp(-FALL_EASE * elapsed));
-      choose((now - started) / 1000, scroll);
+      lived += elapsed;
+      choose(lived, scroll);
       // Fixed to the whirlpool, it is carried along with the page.
       ball.y -= (scroll - lastScroll) * wish.hold;
       lastScroll = scroll;
