@@ -891,13 +891,15 @@
 
   // The triangle folds only halfway by the dot; from the dot down to Thing
   // it fades on to silence (thingLayerPresence: 0 at the dot, 1 with Thing
-  // centred), and below Thing it stays silent, like the members.
+  // centred), and below Thing it stays silent until the whirlpool is passed.
   const TRIANGLE_AT_DOT = 0.5;
   let thingLayerPresence = 0;
   function triangleCollapseLevel() {
     if (thingLayerPresence <= 0) return 1 - (1 - TRIANGLE_AT_DOT) * collapseLayerPresence;
     if (thingLayerPresence < 1) return TRIANGLE_AT_DOT * (1 - thingLayerPresence);
-    return 0; // below Thing it does not come back
+    // Below Thing it is silent as far as the whirlpool's centre, and comes
+    // back as the whirlpool is left behind.
+    return pastMembersPresence >= 1 ? 1 - holeLayerPresence : 0;
   }
 
   // At the black hole the song thins to one texture: the hum, the sparse
