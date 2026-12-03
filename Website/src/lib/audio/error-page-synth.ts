@@ -12,7 +12,7 @@ const OCTAVE_SECONDS = 60;
 const OCTAVES = 7;
 const LOWEST = 12;
 const CONTROL_POINTS = 4096;
-const LEVEL = 0.018;
+const LEVEL = 0.017;
 const FADE_OUT = 0.25;
 
 /** The notes that sink together: a root and the fifth above it, in every octave. */
@@ -72,17 +72,28 @@ export function createErrorPageSynth(
   amplifier.gain.value = 0;
   amplifier.connect(route.input);
 
+  // Heard from far off, as if under the sea: almost nothing arrives straight,
+  // most of it comes as the long wash of a very large space, and the water
+  // takes all but the lowest of it.
   const warmth = audio.createBiquadFilter();
   warmth.type = "lowpass";
-  warmth.frequency.value = 260;
+  warmth.frequency.value = 190;
   warmth.Q.value = 0.3;
-  warmth.connect(amplifier);
+  const water = audio.createBiquadFilter();
+  water.type = "lowpass";
+  water.frequency.value = 240;
+  water.Q.value = 0.5;
+  water.connect(amplifier);
+
+  const straight = audio.createGain();
+  straight.gain.value = 0.12;
+  warmth.connect(straight).connect(water);
 
   const room = audio.createConvolver();
   const roomLevel = audio.createGain();
-  room.buffer = roomBuffer(audio, 6);
-  roomLevel.gain.value = 0.15;
-  warmth.connect(room).connect(roomLevel).connect(amplifier);
+  room.buffer = roomBuffer(audio, 11);
+  roomLevel.gain.value = 0.5;
+  warmth.connect(room).connect(roomLevel).connect(water);
 
   // The tone opens and closes a little, like slow breathing.
   const breath = audio.createOscillator();

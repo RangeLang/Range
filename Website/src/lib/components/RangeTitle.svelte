@@ -228,12 +228,13 @@
       );
       vec2 normal = slope / 0.07;
       // Blue below, amber above, mixed in OKLCH (lightness, chroma, hue in
-      // radians) by the short way round, through violet and red, so the
-      // colours between stay as vivid as the two ends.
+      // radians) by the short way round. The mix follows the edge's turn
+      // evenly, so the shades between (violet, magenta, rose, red) each get
+      // their stretch of the rim: only level edges are pure blue or amber.
       vec3 rim = oklchToOutput(mix(
         vec3(0.52, 0.27, 4.57),
         vec3(0.7, 0.2, 7.12),
-        smoothstep(-0.7, 0.7, normal.y + normal.x * 0.25)
+        clamp(0.5 + 0.5 * (normal.y + normal.x * 0.25), 0.0, 1.0)
       ));
 
       face = 1.0 - smoothstep(-0.003, 0.003, edge);
