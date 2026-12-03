@@ -217,14 +217,16 @@
       vec2 pixels = vec2(textureSize(uGlyph, 0));
       vec2 unit = pixels / (uInkY.y * pixels.y);
       float edge = texture(uDistance, uv).r;
-      vec2 reach = 0.008 / unit;
+      // Which way the edge faces, read across a wide stretch: at a corner two
+      // edges meet, and this turns from one to the other without a seam.
+      vec2 reach = 0.035 / unit;
       vec2 slope = vec2(
         texture(uDistance, uv + vec2(reach.x, 0.0)).r -
           texture(uDistance, uv - vec2(reach.x, 0.0)).r,
         texture(uDistance, uv + vec2(0.0, reach.y)).r -
           texture(uDistance, uv - vec2(0.0, reach.y)).r
       );
-      vec2 normal = slope / max(length(slope), 0.0001);
+      vec2 normal = slope / 0.07;
       // Blue below, amber above, mixed in OKLCH (lightness, chroma, hue in
       // radians) by the short way round, through violet and red, so the
       // colours between stay as vivid as the two ends.
