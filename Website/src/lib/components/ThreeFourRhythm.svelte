@@ -868,6 +868,26 @@
     return Math.max(0, 1 - collapseLayerPresence);
   }
 
+  // Below Thing the song comes back a layer at a time as the reader scrolls
+  // on (reentryLayerPresence: 0 with Thing centred, 1 well below it): the
+  // identity's voice first, then the hum, the triangle, the forms, the enum.
+  // Each has its stretch of that scroll, [from, to].
+  const REENTRY: Record<Exclude<VoiceBus, "properties" | "keyboard">, [number, number]> = {
+    identity: [0, 0.25],
+    hum: [0.2, 0.5],
+    triangle: [0.4, 0.7],
+    forms: [0.55, 0.85],
+    enums: [0.7, 1],
+  };
+  let reentryLayerPresence = 0;
+  function returnLevel(bus: VoiceBus) {
+    if (thingLayerPresence < 1) return collapseLevel();
+    if (bus === "properties" || bus === "keyboard") return 1;
+    const [from, to] = REENTRY[bus];
+    const t = Math.max(0, Math.min(1, (reentryLayerPresence - from) / (to - from)));
+    return t * t * (3 - 2 * t);
+  }
+
   // The triangle folds only halfway by the dot; from the dot down to Thing
   // it fades on to silence (thingLayerPresence: 0 at the dot, 1 with Thing
   // centred), and below Thing it comes back with everything else.
@@ -876,7 +896,7 @@
   function triangleCollapseLevel() {
     if (thingLayerPresence <= 0) return 1 - (1 - TRIANGLE_AT_DOT) * collapseLayerPresence;
     if (thingLayerPresence < 1) return TRIANGLE_AT_DOT * (1 - thingLayerPresence);
-    return collapseLevel();
+    return returnLevel("triangle");
   }
 
   // At the black hole the song thins to one texture: the hum, the sparse
@@ -905,9 +925,10 @@
     const thinned = (1 - (HOLE_THINNING[channel] ?? 0) * holeLayerPresence)
       * (1 - (COSMOS_THINNING[channel] ?? 0) * cosmosLayerPresence);
     if (bus === "triangle") return triangleCollapseLevel() * thinned;
-    if (channel === "identity") return identityLayerLevel() * collapseLevel() * thinned;
-    if (channel === "properties") return propertiesLayerLevel() * collapseLevel() * (1 - pastMembersPresence);
-    return collapseLevel() * thinned;
+    if (channel === "identity") return identityLayerLevel() * returnLevel(bus) * thinned;
+    // The members do not come back below Thing: silent from there on down.
+    if (channel === "properties") return propertiesLayerLevel() * collapseLevel() * (1 - thingLayerPresence) * (1 - pastMembersPresence);
+    return returnLevel(bus) * thinned;
   }
 
   // A bus's level: the mix, the page's layers, and the transport.
@@ -2463,6 +2484,14 @@
     (presence) => {
       thingLayerPresence = presence;
       updateBusLevels(0.5);
+    },
+  ));
+
+  onMount(() => soundManager?.subscribeLayerPresence?.(
+    "reentry",
+    (presence) => {
+      reentryLayerPresence = presence;
+      updateBusLevels(0.4);
     },
   ));
 

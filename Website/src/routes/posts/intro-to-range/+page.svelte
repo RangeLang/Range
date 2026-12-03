@@ -12,7 +12,7 @@
   import Point from "$lib/components/Point.svelte";
   import BlackHole from "$lib/components/BlackHole.svelte";
   import Processor from "$lib/components/Processor.svelte";
-  import Sun from "$lib/components/Sun.svelte";
+  import TryRange from "$lib/components/TryRange.svelte";
 
   // The statement in the empty space after the whirlpool.
   const UNDERSTAND = "This is how you understand.";
@@ -237,9 +237,12 @@
     </Point>
 
     <!-- The page began with the source being the truth. It ends with the
-         reader changing one. -->
+         reader changing one: a program of their own to run. -->
+    <Point extraAbove="20vh">
+      <p class="statement">Source is always the truth. Change it.</p>
+    </Point>
     <Point>
-      <Sun line="Source is always the truth. Change it." />
+      <TryRange />
     </Point>
   </div>
 </EssayPage>

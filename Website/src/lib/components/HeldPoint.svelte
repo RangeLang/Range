@@ -158,6 +158,17 @@
       return Math.max(0, Math.min(1, (middle - dotCenter) / span));
     }
 
+    // Below Thing the song comes back a layer at a time (ThreeFourRhythm):
+    // 0 with Thing centred, 1 this many window heights of scroll further.
+    const REENTRY_OVER = 1.2;
+    let lastReentry = -1;
+    function reentryPresence() {
+      if (!thingElement) return 0;
+      const thing = thingElement.getBoundingClientRect();
+      const below = window.innerHeight / 2 - (thing.top + thing.height / 2);
+      return Math.max(0, Math.min(1, below / (window.innerHeight * REENTRY_OVER)));
+    }
+
     function followCollapse() {
       const near = proximity();
       if (noteArmed && near > 0.92) {
@@ -175,6 +186,11 @@
       if (thing !== lastThing && (Math.abs(thing - lastThing) > 0.004 || thing === 0 || thing === 1)) {
         lastThing = thing;
         soundManager?.setLayerPresence?.("thing", thing);
+      }
+      const reentry = reentryPresence();
+      if (reentry !== lastReentry && (Math.abs(reentry - lastReentry) > 0.004 || reentry === 0 || reentry === 1)) {
+        lastReentry = reentry;
+        soundManager?.setLayerPresence?.("reentry", reentry);
       }
     }
 
@@ -217,6 +233,7 @@
       window.removeEventListener("resize", schedule);
       soundManager?.setLayerPresence?.("collapse", 0);
       soundManager?.setLayerPresence?.("thing", 0);
+      soundManager?.setLayerPresence?.("reentry", 0);
       observer.disconnect();
       reverb?.disconnect();
       route?.dispose();
