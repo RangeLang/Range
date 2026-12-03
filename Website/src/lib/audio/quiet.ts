@@ -9,7 +9,7 @@
 // No pitch and no resonance anywhere, so it never sounds like a pipe.
 
 // Levels in dBFS as they leave the page (the song's are near -22).
-export const QUIET = { hiss: -53, room: -60, pressure: -38 };
+export const QUIET = { hiss: -58, room: -65, pressure: -43 };
 
 const RATE = 32_000;
 const SECONDS = 19;
