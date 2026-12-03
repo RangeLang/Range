@@ -175,13 +175,15 @@ for expected in '1:1 @ line name source -' '1:2 flat @ line source applies' '2:1
 done
 [[ "$(wc -l < "$work_root/seen")" -eq "$("$compiler" --lexed "$probe" | grep -vc ' end ')" ]] || fail "--seen left a token out of the chain"
 
-# --index lists the graph index (GraphIndex.range): each spelling once, and
+# --index lists the graph index (GraphIndex.range): the reserved names and
+# symbols first, each spelling once, and
 # each occurrence with the spelling it spells and the opener it is inside.
 "$compiler" --index "$probe" 2> /dev/null | sed -E 's|/.*/malformed\.range|probe|' > "$work_root/index"
-for expected in 'spelling 3 uses 2 {' 'spelling 5 uses 3 width' 'spelling 6 uses 4 :' 'occurrence 3 probe:2:5 spells 3 inside -' \
-                'occurrence 5 probe:2:11 spells 5 inside 3' 'occurrence 14 probe:3:8 spells 3 inside 3' \
-                'occurrence 23 probe:3:35 spells 5 inside 22' 'occurrence 30 probe:3:56 spells 19 inside -' \
-                'index: spellings=20 occurrences=31'; do
+for expected in 'reserved 0 uses 2 let' 'reserved 9 uses 1 return' 'reserved 12 uses 0 true' 'reserved 14 uses 2 {' \
+                'reserved 22 uses 4 :' 'reserved 27 uses 0 ?' 'spelling 46 uses 3 width' 'occurrence 3 probe:2:5 spells 14 inside -' \
+                'occurrence 4 probe:2:7 spells 0 inside 3' 'occurrence 5 probe:2:11 spells 46 inside 3' \
+                'occurrence 23 probe:3:35 spells 46 inside 22' 'occurrence 30 probe:3:56 spells 15 inside -' \
+                'index: spellings=52 occurrences=31'; do
     grep -qx "$expected" "$work_root/index" || fail "--index lacks '$expected'"
 done
 

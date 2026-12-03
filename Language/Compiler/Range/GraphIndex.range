@@ -26,6 +26,94 @@ GraphIndex {
     state spellings: Array<String>()
     state uses: Array<Int>()
     state occurrences: Array<Occurrence>()
+    // Reserved: the spellings the language holds for itself, held first, so
+    // they are the first `held` spellings: the names, up to `heldNames`,
+    // then the symbols. `leads` says a reserved spelling is seen with the
+    // name after it (`let n`), not on its own (`true`, a symbol).
+    state heldNames: 0
+    state held: 0
+    state leads: Array<Bool>()
+
+    // Holds a spelling as reserved. Every one is held before a source is
+    // added.
+    reserve {
+        let text: String
+        let leading: Bool
+        spelling(text: text)
+        leads.append(value: leading)
+        held: spellings.count
+    }
+
+    // The language's reserved names and symbols, the one place they are
+    // written: the names first, then every symbol the lexer reads
+    // (Lexer.range's symbolWidth, which still has its own list).
+    holdReserved {
+        reserve(text: "let", leading: true)
+        reserve(text: "state", leading: true)
+        reserve(text: "derived", leading: true)
+        reserve(text: "binding", leading: true)
+        reserve(text: "macro", leading: true)
+        reserve(text: "extension", leading: true)
+        reserve(text: "import", leading: true)
+        reserve(text: "for", leading: true)
+        reserve(text: "in", leading: true)
+        reserve(text: "return", leading: true)
+        reserve(text: "break", leading: false)
+        reserve(text: "continue", leading: false)
+        reserve(text: "true", leading: false)
+        reserve(text: "false", leading: false)
+        heldNames: held
+        reserve(text: "{", leading: false)
+        reserve(text: "}", leading: false)
+        reserve(text: "(", leading: false)
+        reserve(text: ")", leading: false)
+        reserve(text: "[", leading: false)
+        reserve(text: "]", leading: false)
+        reserve(text: ",", leading: false)
+        reserve(text: ";", leading: false)
+        reserve(text: ":", leading: false)
+        reserve(text: ".", leading: false)
+        reserve(text: "@", leading: false)
+        reserve(text: "#", leading: false)
+        reserve(text: "$", leading: false)
+        reserve(text: "?", leading: false)
+        reserve(text: "->", leading: false)
+        reserve(text: "..<", leading: false)
+        reserve(text: "=", leading: false)
+        reserve(text: "!=", leading: false)
+        reserve(text: "<", leading: false)
+        reserve(text: ">", leading: false)
+        reserve(text: "<=", leading: false)
+        reserve(text: ">=", leading: false)
+        reserve(text: "+", leading: false)
+        reserve(text: "-", leading: false)
+        reserve(text: "*", leading: false)
+        reserve(text: "/", leading: false)
+        reserve(text: "%", leading: false)
+        reserve(text: "&", leading: false)
+        reserve(text: "|", leading: false)
+        reserve(text: "!", leading: false)
+    }
+
+    // Whether a spelling is a reserved name, whether it is a reserved
+    // symbol, and whether a reserved name leads a name.
+    isReservedName {
+        let text: String
+        for at in 0..<heldNames { spellings.read(at: at) = text -> return true }
+        return false
+    }
+
+    isReservedSymbol {
+        let text: String
+        for at in heldNames..<held { spellings.read(at: at) = text -> return true }
+        return false
+    }
+
+    leadsName {
+        let text: String
+        for at in 0..<held { spellings.read(at: at) = text -> return leads.read(at: at) }
+        return false
+    }
 
     // The position of a spelling, adding it when it is new.
     spelling {
@@ -60,13 +148,15 @@ GraphIndex {
 
     // Lists the index: each spelling, then each occurrence, then the counts.
     //
-    //     spelling 4 uses 2 width
+    //     reserved 0 uses 2 let
+    //     spelling 18 uses 2 width
     //     occurrence 7 path:2:11 spells 4 inside 3
     //     index: spellings=12 occurrences=31
     //
     // `inside -` is a source's top.
     report {
-        for at in 0..<spellings.count { print(message: "spelling \(at) uses \(uses.read(at: at)) \(spellings.read(at: at))") }
+        for at in 0..<held { print(message: "reserved \(at) uses \(uses.read(at: at)) \(spellings.read(at: at))") }
+        for at in held..<spellings.count { print(message: "spelling \(at) uses \(uses.read(at: at)) \(spellings.read(at: at))") }
         for at in 0..<occurrences.count {
             let occurrence: occurrences.read(at: at)
             let inside: { occurrence.inside < 0 -> "-";  "\(occurrence.inside)" }
