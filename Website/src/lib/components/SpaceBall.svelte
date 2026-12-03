@@ -16,9 +16,9 @@
   //                  from opposite sides, land together as the focal dot gets
   //                  to the middle of the window, and leave together
   //   Thing          round its code, which turns white inside it
-  //   clamp          on its name, along its generics, then round its members
-  //   the whirlpool  onto the nearest of its threads, and down it, round and
-  //                  round, faster and faster, until it is the hole in the centre
+  //   the whirlpool  onto the thread of it that passes clamp, larger while clamp
+  //                  crosses it; then small, down the thread, round and round,
+  //                  faster and faster, and larger again as the hole in the centre
   //   after it       from there it grows past the window's edges: the statement is in space
   //   the processor  it stays that large, and space ends at the horizon the file
   //                  comes from. The processor is a white ball in it: a round
@@ -28,7 +28,7 @@
   // always a circle: its middle and its one radius are all there is to it.
   import { onMount } from "svelte";
   import { frame as perfFrame } from "$lib/local-perf";
-  import { armPoint, PITCH } from "$lib/black-hole/path";
+  import { armPoint } from "$lib/black-hole/path";
   import { setSpacePan, spaceBall } from "$lib/space-ball";
   import SkyShader from "$lib/components/SkyShader.svelte";
 
@@ -38,7 +38,9 @@
   const ORBIT_START = 0.9; // radians: right of the title, cutting through it
   const SMALL_RADIUS = 0.1;
   const SIDE_EVERY = 2.4; // window heights of scroll between changes of side
-  const CLAMP_ROOM = 1.2; // its radius on clamp's parts, in their half diagonals
+  const CLAMP_RADIUS = 0.5; // its radius while clamp crosses it, in the height of clamp's letters,
+  const CLAMP_FROM = 0.7; // from when clamp's middle is this far down the window
+  const THREAD_RADIUS = 0.045; // its radius on the thread, between clamp and the centre
   const FOCAL_DOT = 7; // px: the focal dot's radius (HeldPoint)
   const BALL_DOT = 7.5; // the ball's, in line with it: hardly larger
   const LINE_LENGTH = 300; // px from the ball to the focal dot (less in small windows)
@@ -51,13 +53,13 @@
   const STRIPS_BELOW = 3.4; // and this many font sizes more
   const STRIPS_BALL = 5.4; // the white ball's radius: covers the processor's line, end to end
   const HORIZON_AT = 0.57; // the horizon: window heights below the section's top
-  const FALL_FROM = 0.2; // the fall starts with clamp's first line this far down the window,
-  const FALL_TO = 0.5; // and ends with the whirlpool's centre this far down it
+  const FALL_TO = 0.5; // the fall ends with the whirlpool's centre this far down it
   const FALL_TURNS = 1.6; // how often it goes round in the last of it, from one plane radius in
   const FALL_PULL = 2.2; // over 1: slow at first, then faster and faster
   const HOLE_RADIUS = 0.15; // its radius in the centre
   const FALL_STIFFNESS = 160; // it keeps to the thread,
-  const FALL_EASE = 3.5; // and follows the reader along it (per second)
+  const FALL_EASE = 12; // and follows the reader along it (per second): it stops when they do
+  const FALL_STAYS = 0.4; // this much of the fall it stays where clamp crosses it
   const BLEED = 140; // px: how far past the window's top and bottom a phone shows the page, under its bars
   const STIFFNESS = 11; // the spring: how eager it is to get there (damped just enough never to overshoot)
 
@@ -87,9 +89,6 @@
     let statementAt = Infinity;
     let focalAt = Infinity;
     const thing = { x: 0, at: Infinity, radius: 1 }; // the code's own letters, not their box
-    // Clamp's stops, down the page: x, page y, radius.
-    type Stop = { x: number; at: number; radius: number };
-    let stops: Stop[] = [];
     const strips = { at: Infinity, font: 18, horizon: Infinity };
     let line = LINE_LENGTH;
     let mirror = 1; // the third dot's way across, in the ball's
@@ -97,7 +96,7 @@
     const marginOf = (small: number) => Math.max(small * 0.15, Math.min((width - 820) / 4, small * 1.9));
     // The fall: between which scrolls, down which arm, from which angle to
     // which, and the size it starts with.
-    const fall = { from: Infinity, to: Infinity, arm: 0, start: 0, end: 0, size: 0 };
+    const fall = { from: Infinity, to: Infinity, arm: 0, start: 0, end: 0, size: 0, x: 0, at: 0 };
 
     const middle = (element: Element | null) => {
       if (!element) return Infinity;
@@ -122,26 +121,7 @@
         }
       }
       if (right <= left) return undefined;
-      return { x: (left + right) / 2, at: (top + bottom) / 2 + window.scrollY, left, right, half: Math.hypot(right - left, bottom - top) / 2 };
-    };
-    // On the name; at the generics' start and their end; round the members.
-    const clampStops = (piece: Element): Stop[] => {
-      const [head, ...rest] = [...piece.querySelectorAll(".codeLine")];
-      if (!head) return [];
-      const tokens = [...head.querySelectorAll("span")].filter((token) => !token.querySelector("span") && token.textContent?.trim());
-      const from = tokens.findIndex((token) => token.textContent!.includes("<"));
-      const to = tokens.findIndex((token) => token.textContent!.includes(">"));
-      const name = lettersOf(tokens.slice(0, from));
-      const generics = lettersOf(tokens.slice(from, to + 1));
-      const members = lettersOf(rest.filter((line) => line.textContent?.trim().startsWith("let ")));
-      if (from < 1 || to < from || !name || !generics || !members) return [];
-      const radius = name.half * CLAMP_ROOM;
-      return [
-        { x: name.x, at: name.at, radius },
-        { x: Math.min(generics.left + radius * 0.8, generics.x), at: generics.at, radius },
-        { x: Math.max(generics.right - radius * 0.8, generics.x), at: generics.at, radius },
-        { x: members.x, at: members.at, radius: members.half * CLAMP_ROOM },
-      ];
+      return { x: (left + right) / 2, at: (top + bottom) / 2 + window.scrollY, tall: bottom - top, half: Math.hypot(right - left, bottom - top) / 2 };
     };
     const measure = () => {
       width = document.documentElement.clientWidth;
@@ -155,11 +135,16 @@
         thing.at = thingBox.at;
         thing.radius = thingBox.half * THING_ROOM;
       }
-      stops = clamp ? clampStops(clamp) : [];
-      const last = stops.at(-1) ?? { x: width * 0.25, at: holeAt - 0.9 * height, radius: 60 };
-      fall.from = stops.length ? stops[0]!.at - FALL_FROM * height : holeAt - 1.3 * height;
+      const unit = Math.min(width, height);
+      const letters = clamp && lettersOf([clamp]);
+      const last = letters
+        ? { x: letters.x, at: letters.at, radius: Math.max(0.16 * unit, Math.min(0.26 * unit, letters.tall * CLAMP_RADIUS)) }
+        : { x: width * 0.25, at: holeAt - 0.9 * height, radius: 0.16 * unit };
+      fall.from = last.at - CLAMP_FROM * height;
       fall.to = Math.max(fall.from + 0.4 * height, holeAt - FALL_TO * height);
       fall.size = Math.log(last.radius);
+      fall.x = last.x;
+      fall.at = last.at;
       fall.end = FALL_TURNS * 2 * Math.PI;
       let nearest = Infinity;
       for (let arm = 0; arm < 3; arm += 1) {
@@ -229,29 +214,6 @@
         wish.hold = mix(wish.hold, 1, round);
       }
 
-      // Clamp, part by part, as its first line goes up the window.
-      if (stops.length) {
-        const level = (stops[0]!.at - scroll) / height;
-        const on = ease(0.98, 0.74, level) * ease(0, 0.12, level);
-        if (on > 0) {
-          // One unhurried way through: each part has its fair share of the
-          // scroll, so it never darts from one to the next.
-          const steps = [ease(0.7, 0.54, level), ease(0.54, 0.36, level), ease(0.36, 0.2, level)];
-          let { x, at, radius } = stops[0]!;
-          let size = Math.log(radius);
-          steps.forEach((step, index) => {
-            const next = stops[index + 1]!;
-            x = mix(x, next.x, step);
-            at = mix(at, next.at, step);
-            size = mix(size, Math.log(next.radius), step);
-          });
-          wish.x = mix(wish.x, x, on);
-          wish.y = mix(wish.y, at - scroll, on);
-          wish.size = mix(wish.size, size, on);
-          wish.hold = mix(wish.hold, 1, on);
-        }
-      }
-
       // The opening.
       const opening = 1 - ease(0, 0.95 * height, scroll);
       if (opening > 0) {
@@ -266,15 +228,18 @@
       // to stay.
       const falling = ease(fall.from, fall.from + 0.18 * height, scroll);
       if (falling > 0) {
-        const angle = mix(fall.start, fall.end, fallen ** FALL_PULL);
+        const angle = mix(fall.start, fall.end, Math.max(0, (fallen - FALL_STAYS) / (1 - FALL_STAYS)) ** FALL_PULL);
         const point = armPoint(fall.arm, angle, width, height);
         const swallowed = 1 - ease(0.8, 1, fallen); // the thread itself never gets there
-        const left = Math.exp(-PITCH * (angle - fall.start)); // of the way in
         const grown = ease(holeAt - height * 0.42, statementAt - height * 0.8, scroll);
         const beyond = Math.hypot(width, height + 2 * BLEED) * 0.56; // past the window and what a phone shows beyond it
-        const x = width / 2 + point.x * swallowed;
-        const y = mix(holeAt - scroll + point.y * swallowed, height / 2, grown);
-        const size = mix(mix(Math.log(HOLE_RADIUS * unit), fall.size, left ** 0.4), Math.log(beyond), grown);
+        // On clamp's middle while it stays, then over to the thread.
+        const onThread = ease(FALL_STAYS - 0.12, FALL_STAYS + 0.12, fallen);
+        const x = mix(fall.x, width / 2 + point.x * swallowed, onThread);
+        const y = mix(mix(fall.at, holeAt + point.y * swallowed, onThread) - scroll, height / 2, grown);
+        // Large while clamp crosses it, small down the thread, larger as the hole.
+        const thread = mix(fall.size, Math.log(Math.max(20, THREAD_RADIUS * unit)), ease(FALL_STAYS - 0.04, 0.62, fallen));
+        const size = mix(mix(thread, Math.log(HOLE_RADIUS * unit), ease(0.74, 0.96, fallen)), Math.log(beyond), grown);
         wish.x = mix(wish.x, x, falling);
         wish.y = mix(wish.y, y, falling);
         wish.size = mix(wish.size, size, falling);
