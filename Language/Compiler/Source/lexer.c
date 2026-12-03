@@ -137,6 +137,27 @@ int rangeLexerNext(RangeLexer *lexer, RangeToken *token)
             advance(lexer);
             continue;
         }
+        /* `///` opens a comment that runs to the next `///`, over lines. */
+        if (c == '/' && lexer->cursor + 2 < lexer->length
+            && lexer->source[lexer->cursor + 1] == '/' && lexer->source[lexer->cursor + 2] == '/') {
+            token->line = lexer->line;
+            token->column = lexer->column;
+            token->offset = lexer->cursor;
+            token->text = lexer->source + lexer->cursor;
+            token->length = 3;
+            for (int i = 0; i < 3; ++i) advance(lexer);
+            while (lexer->cursor + 2 < lexer->length
+                   && !(lexer->source[lexer->cursor] == '/' && lexer->source[lexer->cursor + 1] == '/'
+                        && lexer->source[lexer->cursor + 2] == '/')) {
+                advance(lexer);
+            }
+            if (lexer->cursor + 2 >= lexer->length) {
+                rangeLexerFail(lexer, token, "this '///' opens a comment, and no '///' closes it");
+                return 0;
+            }
+            for (int i = 0; i < 3; ++i) advance(lexer);
+            continue;
+        }
         if (c == '/' && lexer->cursor + 1 < lexer->length
             && lexer->source[lexer->cursor + 1] == '/') {
             while (lexer->cursor < lexer->length
@@ -266,6 +287,7 @@ static void storedFailureText(int reason, const char *text, size_t length, char 
     case 3: snprintf(out, size, "unterminated string interpolation"); break;
     case 4: snprintf(out, size, "unexpected '%.*s'", (int)length, text); break;
     case 5: snprintf(out, size, "unexpected character '%c'", text[0]); break;
+    case 6: snprintf(out, size, "this '///' opens a comment, and no '///' closes it"); break;
     default: storedAbort("a failure of no known kind");
     }
 }

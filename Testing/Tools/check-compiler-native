@@ -427,6 +427,17 @@ Pick { names, other }
 Direction { north, south, east }')" "$(case_file type-names-compass 'Compass { north, west }')"
 printf '%s\n' "second is south" north south east "3 3 3 2 false true" | cmp -s - "$work_root/stdout" \
     || fail "type names printed: $(cat "$work_root/stdout")"
+# A comment: `//` runs to its line's end, and `///` to the next `///`, over
+# lines or on one. Neither opens inside a string, and `/` still divides.
+run comments 0 "" "$(case_file comments '///
+a comment over lines: } ( " let
+///
+@main { /// between /// let n: 6 / 2 // to the line end
+    print(message: "\(n) // not /// a comment")
+    return 0
+}
+/// the last one ///')"
+printf '%s\n' "3 // not /// a comment" | cmp -s - "$work_root/stdout" || fail "comments printed: $(cat "$work_root/stdout")"
 # Every block is freed when its last reference ends, and none twice.
 if command -v leaks > /dev/null; then
     for program in arrays copy-on-write lifetimes known-blocks type-names payloads patterns recursive-enums nested-enums optionals \
@@ -495,6 +506,8 @@ reject() {
     done
     rejections=$((rejections + 1))
 }
+# A `///` comment left open refuses the source, at the `///` that opens it.
+reject comment-open "comment-open.range:2:1: this '///' opens a comment, and no '///' closes it" $'@main { return 0 }\n/// never closed\nlet x: 1\n'
 reject import-undeclared "no declaration for 'Nowhere' to import" $'import Nowhere\n@main { return 0 }'
 reject import-values "'Point' holds values; only a declaration that holds nothing is imported" $'import Point\nPoint { let x: Int }\n@main { return 0 }'
 reject import-listed "no declaration for 'Nowhere' to import" $'import Math, Nowhere\n@main { return 0 }'

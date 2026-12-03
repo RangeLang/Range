@@ -176,6 +176,19 @@ warns joined "" '@flat Box { let n: Int }\n@main { state n: 1;  for i in 0..<3 {
 ! grep -Eq '(warning|error)\[(pairs|separators|names)\]' <(cd "$REPO_ROOT" && "$compiler" --quiet "${language_sources[@]}" Language/Core Language/Gpu Language/Compiler/Range 2>&1) \
     || fail "a token check warned in the language's own sources"
 
+# Comments are no tokens: a source with `//` and `/// … ///` comments lexes
+# to the tokens of the same source without them, at the same places.
+printf '@main { let n: 6 / 2\n\n\n    return n }\n' > "$probe"
+"$compiler" --lexed "$probe" > "$work_root/plain"
+printf '@main { let n: 6 / 2 // six halves\n///\n } ( "\n/// return n } ///x///\n' > "$probe"
+"$compiler" --lexed "$probe" > "$work_root/commented"
+cut -d' ' -f1-2 "$work_root/plain" | cmp -s - <(cut -d' ' -f1-2 "$work_root/commented") || fail "comments changed the tokens: $(cat "$work_root/commented")"
+printf '@main { return 0 }\n  /// open\n' > "$probe"
+result=0
+"$compiler" --quiet "$probe" > /dev/null 2> "$work_root/error" || result=$?
+[[ "$result" == 65 ]] && grep -Fq "malformed.range:2:3: this '///' opens a comment, and no '///' closes it" "$work_root/error" \
+    || fail "a comment left open exited $result: $(cat "$work_root/error")"
+
 # --seen lists the chain (Seen.range): every token, what stands before it,
 # what stands after it, a line's edge as `line`, the opener it is inside, and
 # for a plain name the shape it is in.
@@ -189,14 +202,14 @@ done
 [[ "$(wc -l < "$work_root/seen")" -eq "$("$compiler" --lexed "$probe" | grep -vc ' end ')" ]] || fail "--seen left a token out of the chain"
 
 # --index lists the graph index (GraphIndex.range): the reserved names and
-# symbols first, each spelling once, and
+# symbols first, then what opens a comment, each spelling once, and
 # each occurrence with the spelling it spells and the opener it is inside.
 "$compiler" --index "$probe" 2> /dev/null | sed -E 's|/.*/malformed\.range|probe|' > "$work_root/index"
 for expected in 'reserved 0 uses 2 let' 'reserved 9 uses 1 return' 'reserved 12 uses 0 true' 'reserved 14 uses 2 {' \
-                'reserved 22 uses 4 :' 'reserved 27 uses 0 ?' 'spelling 46 uses 3 width' 'occurrence 3 probe:2:5 spells 14 inside -' \
-                'occurrence 4 probe:2:7 spells 0 inside 3' 'occurrence 5 probe:2:11 spells 46 inside 3' \
-                'occurrence 23 probe:3:35 spells 46 inside 22' 'occurrence 30 probe:3:56 spells 15 inside -' \
-                'index: spellings=52 occurrences=31'; do
+                'reserved 22 uses 4 :' 'reserved 27 uses 0 ?' 'spelling 48 uses 3 width' 'occurrence 3 probe:2:5 spells 14 inside -' \
+                'occurrence 4 probe:2:7 spells 0 inside 3' 'occurrence 5 probe:2:11 spells 48 inside 3' \
+                'occurrence 23 probe:3:35 spells 48 inside 22' 'occurrence 30 probe:3:56 spells 15 inside -' \
+                'reserved 44 uses 0 //' 'reserved 45 uses 0 ///' 'index: spellings=54 occurrences=31'; do
     grep -qx "$expected" "$work_root/index" || fail "--index lacks '$expected'"
 done
 
