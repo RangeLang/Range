@@ -4,20 +4,13 @@
 // `name: value`, `name( )`) is a question asked of this record.
 //
 // What a name is seen with is spelled as itself when it is a symbol or a
-// reserved name, and as `name`, `number` or `string` otherwise. `line` is a
+// reserved name (the graph index's reserved spellings), and as `name`, `number` or `string` otherwise. `line` is a
 // line's edge: nothing else stands on the name's line on that side.
-
-// Whether a name is reserved: seen as itself, not as a name.
-reservedName {
-    let text: String
-    return text = "let" | text = "state" | text = "derived" | text = "binding" | text = "macro"
-         | text = "extension" | text = "for" | text = "in" | text = "return" | text = "break" | text = "continue"
-         | text = "import" | text = "true" | text = "false"
-}
 
 // How the token at `at` is spelled as something the name on `line` was
 // seen with.
 seenAs {
+    let index: GraphIndex
     let tokens: Array<Token>
     let at: Int
     let line: Int
@@ -27,7 +20,7 @@ seenAs {
     token.kind = 2 | token.kind = 3 -> return "number"
     token.kind = 4 -> return "string"
     let spelled: compilerSlice(start: token.offset, length: token.length)
-    token.kind = 1 & !reservedName(text: spelled) -> return "name"
+    token.kind = 1 & !index.isReservedName(text: spelled) -> return "name"
     return spelled
 }
 
@@ -61,6 +54,7 @@ isOperator {
 //
 // `unanswered` is a name in none of them.
 shapeOf {
+    let index: GraphIndex
     let before: String
     let after: String
     before = "@" -> return "applies"
@@ -72,7 +66,7 @@ shapeOf {
     before = ":" -> return "value"
     after = "," | before = "," -> return "lists"
     after = "?" | before = "$" | before = "#" -> return "marked"
-    reservedName(text: before) | reservedName(text: after) -> return "led"
+    index.isReservedName(text: before) | index.isReservedName(text: after) -> return "led"
     isOperator(seen: before) | isOperator(seen: after) -> return "operand"
     after = "<" | before = "<" | after = ">" | before = ">" -> return "angled"
     before = "line" & after = "line" -> return "alone"
@@ -94,6 +88,7 @@ shapeOf {
 // is the opener around the token, `{`, `(` or `[`, and `source` at the top;
 // an opener is inside what is around it, and its closer the same.
 listSeen {
+    let index: GraphIndex
     let path: String
     let text: Source
     let tokens: Array<Token>
@@ -104,12 +99,12 @@ listSeen {
         let closes: symbolAt(text: text, tokens: tokens, at: at, byte: "}") | symbolAt(text: text, tokens: tokens, at: at, byte: ")")
                   | symbolAt(text: text, tokens: tokens, at: at, byte: "]")
         closes & open.count > 0 -> open.remove(at: open.count - 1)
-        let spelled: { token.kind = 1 -> compilerSlice(start: token.offset, length: token.length);  seenAs(tokens: tokens, at: at, line: token.line) }
-        let before: seenAs(tokens: tokens, at: at - 1, line: token.line)
-        let after: seenAs(tokens: tokens, at: at + 1, line: token.line)
+        let spelled: { token.kind = 1 -> compilerSlice(start: token.offset, length: token.length);  seenAs(index: index, tokens: tokens, at: at, line: token.line) }
+        let before: seenAs(index: index, tokens: tokens, at: at - 1, line: token.line)
+        let after: seenAs(index: index, tokens: tokens, at: at + 1, line: token.line)
         let inside: { open.count = 0 -> "source";  pairText(symbol: open.read(at: open.count - 1)) }
-        let plain: token.kind = 1 & !reservedName(text: spelled)
-        let shape: { plain -> shapeOf(before: before, after: after);  "-" }
+        let plain: token.kind = 1 & !index.isReservedName(text: spelled)
+        let shape: { plain -> shapeOf(index: index, before: before, after: after);  "-" }
         print(message: "\(path):\(token.line):\(token.column) \(spelled) \(before) \(after) \(inside) \(shape)")
         symbolAt(text: text, tokens: tokens, at: at, byte: "{") | symbolAt(text: text, tokens: tokens, at: at, byte: "(")
             | symbolAt(text: text, tokens: tokens, at: at, byte: "[") -> open.append(value: text.byte(at: token.offset))

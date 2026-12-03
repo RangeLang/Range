@@ -1,6 +1,6 @@
 // The name check: a name is seen with a symbol. Two things on one line, each
 // a name, a number or a string, have a symbol between them, unless the first
-// is a reserved name, which is seen with the name after it (`let n`,
+// is a reserved name that leads one (the graph index's), seen with it (`let n`,
 // `return n`), or a macro's name after its `@`, which is seen with what it
 // applies to (`@flat Box`), or the second is `in` (`for n in`). It reads the lexer's
 // tokens and nothing else, and warns beside C, whose parser still decides
@@ -16,16 +16,10 @@ isThing {
     return token.kind >= 1 & token.kind <= 4
 }
 
-// Whether a name is reserved to be seen with the name after it.
-leadsName {
-    let text: String
-    return text = "let" | text = "state" | text = "derived" | text = "binding" | text = "macro"
-         | text = "extension" | text = "for" | text = "in" | text = "return" | text = "import"
-}
-
 // Checks the names of one source from its tokens, and gives how many
 // warnings it wrote.
 checkAdjacent {
+    let index: GraphIndex
     let source: Int
     let text: Source
     let tokens: Array<Token>
@@ -38,7 +32,7 @@ checkAdjacent {
         !isThing(token: before) | !isThing(token: token) | before.line != token.line -> continue
         let first: compilerSlice(start: before.offset, length: before.length)
         let second: compilerSlice(start: token.offset, length: token.length)
-        before.kind = 1 & leadsName(text: first) -> continue
+        before.kind = 1 & index.leadsName(text: first) -> continue
         token.kind = 1 & second = "in" -> continue
         symbolAt(text: text, tokens: tokens, at: at - 2, byte: "@") -> continue
         compilerTokenWarning(source: source, line: token.line, column: token.column, category: "names",

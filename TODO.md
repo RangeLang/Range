@@ -1253,8 +1253,44 @@ copied into a row as it is in `--seen` today.
   spelling is an identity. Every `(` written is its own occurrence, and each
   points at the one identity that is the spelling `(`. Reserved is then the
   spellings the language holds.
-- Open: the name (lexigraph or identity graph), and whether `inside` is an
-  edge to the opener's occurrence or a path outward.
+- Named by George on 2026-12-03: this part is the graph index.
+
+Built on 2026-12-03, the graph index's first form (GraphIndex.range,
+`--index`): each spelling held once, and each token an occurrence that
+points at the spelling it spells and at the opener's occurrence it is
+inside; it is composed of its source's bytes from its offset, and stands
+after the occurrence one back in its source. Over 191 sources: 2,345
+spellings for 74,871 occurrences, under a second; 761 spellings are written
+once; the most written are `:` 8,612, `(` and `)` 4,706, `.` 3,507, `let`
+2,099. Every occurrence's spelling was found at its place in its source.
+- The shape was mine, shown to George, who answered only its name: edges are
+  fields of the occurrence, not rows, and there is no glyph between a byte
+  and an occurrence. Not confirmed.
+- A spelling is found by reading every spelling held; fast enough here.
+- Not yet: a byte or a space as a thing in the index (a gap between two
+  occurrences' bytes is all that says a space); the tokens inside a string's
+  `\( )`; the checks and `shapeOf` asking the index instead of the tokens;
+  joining Names.range's `NameGraph`.
+
+Built on 2026-12-03 on George's word: Reserved is a set of spellings in the
+graph index. `holdReserved` is the one place the reserved names are written;
+they are the index's first spellings, each with whether it leads a name
+(`let n`) or stands on its own (`true`). Seen.range and the name check ask
+the index; their own lists are gone. Over the 191 sources: `let` 2,105,
+`return` 1,936, `state` 645, `in` 265, `false` 212, `true` 189, `for` 179,
+`macro` 82, `derived` 78, `continue` 55, `binding` 38, `extension` 34,
+`break` 19, `import` 6.
+- Still their own lists: Names.range's `keyword` (which also has `switch`
+  and `_`) and Roles.range's spelled tests. C's parser has its own too.
+- Reserved symbols are held too, since the same day: the 30 the lexer reads
+  (`{ } ( ) [ ] , ; : . @ # $ ? -> ..< = != < > <= >= + - * / % & | !`),
+  after the names. Over the sources no symbol is written that is not held;
+  `[` and `]` are held and never written.
+- The lexer still has its own list (Lexer.range's `symbolWidth`), so the
+  symbols are written in two places. Reading them from the index, longest
+  first, would make the index the one place.
+- `leads` is a second fact on a reserved spelling; whether that belongs in
+  Reserved or is a question for Resolution is open.
 
 Proposed, not yet accepted:
 - The fields, with `Parameter` as a `let` member, `Enum` as a construct of
