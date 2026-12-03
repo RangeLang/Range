@@ -3,124 +3,157 @@ import type { RangeSoundRoute } from "$lib/audio/sound-manager";
 export type ErrorPageSynth = {
   activate: () => void;
   deactivate: () => void;
-  dam: () => void;
-  twinkle: () => void;
+  /** Fades out, then gives the route back. */
   dispose: () => void;
 };
 
-function buildSpaceImpulse(
-  audio: AudioContext,
-  seconds: number,
-  decayPower: number,
-) {
+/** How long the tone takes to sink one octave, in seconds. */
+const OCTAVE_SECONDS = 36;
+const OCTAVES = 7;
+const LOWEST = 32;
+const CONTROL_POINTS = 4096;
+const LEVEL = 0.055;
+const FADE_OUT = 0.25;
+
+/** The notes that sink together: a root and the fifth above it, in every octave. */
+const NOTES = [
+  { offset: 0, level: 1 },
+  { offset: 7 / 12, level: 0.6 },
+];
+
+/** Each note is heard twice, a hair apart, one to each side. */
+const SIDES = [
+  { pan: -0.6, cents: -2.5 },
+  { pan: 0.6, cents: 2.5 },
+];
+
+function controlBuffer(audio: BaseAudioContext, value: (x: number) => number) {
+  const buffer = audio.createBuffer(1, CONTROL_POINTS, audio.sampleRate);
+  const points = buffer.getChannelData(0);
+  for (let index = 0; index < CONTROL_POINTS; index += 1) {
+    points[index] = value(index / CONTROL_POINTS);
+  }
+  return buffer;
+}
+
+function roomBuffer(audio: BaseAudioContext, seconds: number) {
   const length = Math.round(audio.sampleRate * seconds);
-  const impulse = audio.createBuffer(2, length, audio.sampleRate);
-  for (let channel = 0; channel < impulse.numberOfChannels; channel += 1) {
-    const samples = impulse.getChannelData(channel);
-    let randomState = 0x46415200 + channel * 0x13579;
-    for (let index = 0; index < samples.length; index += 1) {
-      randomState = (randomState * 1664525 + 1013904223) >>> 0;
-      const noise = randomState / 4294967296 * 2 - 1;
-      samples[index] = noise * Math.pow(1 - index / samples.length, decayPower);
+  const buffer = audio.createBuffer(2, length, audio.sampleRate);
+  for (let channel = 0; channel < 2; channel += 1) {
+    const samples = buffer.getChannelData(channel);
+    let random = 0x46415200 + channel * 0x13579;
+    for (let index = 0; index < length; index += 1) {
+      random = (random * 1664525 + 1013904223) >>> 0;
+      samples[index] =
+        ((random / 4294967296) * 2 - 1) * Math.pow(1 - index / length, 3);
     }
   }
-  return impulse;
+  return buffer;
 }
 
 /**
- * A sparse two-voice synthesizer for the error page.
+ * A Shepard tone for the error page: it always sinks and never gets lower.
  *
- *   dam trigger -----------------------------------------------> VCA
- *   twinkle trigger -> space send -> compressor --------------> VCA
- *
- * The page owns timing. This module owns the instrument and its envelopes.
+ * Every voice slides from the top octave to the bottom one and starts again.
+ * It is silent at both ends and loudest in the middle, so the restart is never
+ * heard, and because the voices are spaced evenly their total level is constant.
+ * Looping buffers drive the slides, so no page timer is involved.
  */
-export function createErrorPageSynth(route: RangeSoundRoute): ErrorPageSynth {
+export function createErrorPageSynth(
+  route: RangeSoundRoute,
+): ErrorPageSynth {
   const audio = route.audioContext;
   const now = audio.currentTime;
+  const trip = OCTAVE_SECONDS * OCTAVES;
+  const sources: AudioScheduledSourceNode[] = [];
 
-  // Master amplifier and pad dynamics.
   const amplifier = audio.createGain();
-  const compressor = audio.createDynamicsCompressor();
-  amplifier.gain.setValueAtTime(0.0001, now);
-  compressor.threshold.setValueAtTime(-44, now);
-  compressor.knee.setValueAtTime(24, now);
-  compressor.ratio.setValueAtTime(2.4, now);
-  compressor.attack.setValueAtTime(0.18, now);
-  compressor.release.setValueAtTime(0.95, now);
-  compressor.connect(amplifier).connect(route.input);
+  amplifier.gain.value = 0;
+  amplifier.connect(route.input);
 
-  // Shared distant space.
-  const space = audio.createConvolver();
-  const spaceReturn = audio.createGain();
-  space.buffer = buildSpaceImpulse(audio, 1.6, 6.2);
-  spaceReturn.gain.setValueAtTime(0.075, now);
-  space.connect(spaceReturn).connect(compressor);
+  const warmth = audio.createBiquadFilter();
+  warmth.type = "lowpass";
+  warmth.frequency.value = 900;
+  warmth.Q.value = 0.3;
+  warmth.connect(amplifier);
+
+  const room = audio.createConvolver();
+  const roomLevel = audio.createGain();
+  room.buffer = roomBuffer(audio, 3.5);
+  roomLevel.gain.value = 0.45;
+  warmth.connect(room).connect(roomLevel).connect(amplifier);
+
+  // The tone opens and closes a little, like slow breathing.
+  const breath = audio.createOscillator();
+  const breathDepth = audio.createGain();
+  breath.frequency.value = 1 / 17;
+  breathDepth.gain.value = 700;
+  breath.connect(breathDepth).connect(warmth.detune);
+  breath.start(now);
+  sources.push(breath);
+
+  const slide = controlBuffer(audio, (x) => (1 - x) * OCTAVES * 1200);
+  const loudness = controlBuffer(audio, (x) => Math.sin(Math.PI * x) ** 3);
+
+  function control(buffer: AudioBuffer, position: number) {
+    const source = audio.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    source.playbackRate.value = CONTROL_POINTS / (audio.sampleRate * trip);
+    source.start(now, position * buffer.duration);
+    sources.push(source);
+    return source;
+  }
+
+  for (const side of SIDES) {
+    const panner = audio.createStereoPanner();
+    panner.pan.value = side.pan;
+    panner.connect(warmth);
+    for (const note of NOTES) {
+      const noteLevel = audio.createGain();
+      noteLevel.gain.value = note.level;
+      noteLevel.connect(panner);
+      for (let octave = 0; octave < OCTAVES; octave += 1) {
+        const position = (octave + 1 - note.offset) / OCTAVES % 1;
+        const voice = audio.createOscillator();
+        const voiceLevel = audio.createGain();
+        voice.frequency.value = LOWEST * 2 ** (side.cents / 1200);
+        voiceLevel.gain.value = 0;
+        control(slide, position).connect(voice.detune);
+        control(loudness, position).connect(voiceLevel.gain);
+        voice.connect(voiceLevel).connect(noteLevel);
+        voice.start(now);
+        sources.push(voice);
+      }
+    }
+  }
 
   let disposed = false;
 
+  function fade(level: number, seconds: number) {
+    const at = audio.currentTime;
+    const current = amplifier.gain.value;
+    amplifier.gain.cancelScheduledValues(at);
+    amplifier.gain.setValueAtTime(current, at);
+    amplifier.gain.setTargetAtTime(level, at, seconds);
+  }
+
   return {
     activate() {
-      if (disposed) return;
-      const at = audio.currentTime;
-      amplifier.gain.cancelAndHoldAtTime(at);
-      amplifier.gain.setTargetAtTime(0.55, at, 3.2);
+      if (!disposed) fade(LEVEL, 1.6);
     },
     deactivate() {
-      if (disposed) return;
-      const at = audio.currentTime;
-      amplifier.gain.cancelAndHoldAtTime(at);
-      amplifier.gain.setTargetAtTime(0.0001, at, 0.8);
-    },
-    dam() {
-      if (disposed) return;
-      const at = audio.currentTime + 0.02;
-      const voice = audio.createOscillator();
-      const filter = audio.createBiquadFilter();
-      const envelope = audio.createGain();
-      voice.type = "sine";
-      voice.frequency.setValueAtTime(112, at);
-      voice.frequency.exponentialRampToValueAtTime(74, at + 0.48);
-      filter.type = "lowpass";
-      filter.frequency.setValueAtTime(280, at);
-      filter.Q.setValueAtTime(0.42, at);
-      envelope.gain.setValueAtTime(0.0001, at);
-      envelope.gain.exponentialRampToValueAtTime(0.065, at + 0.028);
-      envelope.gain.exponentialRampToValueAtTime(0.0001, at + 2.1);
-      voice.connect(filter).connect(envelope).connect(amplifier);
-      voice.start(at);
-      voice.stop(at + 2.2);
-    },
-    twinkle() {
-      if (disposed) return;
-      const at = audio.currentTime + 0.02;
-      const notes = [659.25, 783.99, 987.77, 1174.66];
-      const voice = audio.createOscillator();
-      const filter = audio.createBiquadFilter();
-      const envelope = audio.createGain();
-      const panner = audio.createStereoPanner();
-      voice.type = "sine";
-      voice.frequency.setValueAtTime(
-        notes[Math.floor(Math.random() * notes.length)] ?? notes[0],
-        at,
-      );
-      filter.type = "highpass";
-      filter.frequency.setValueAtTime(520, at);
-      envelope.gain.setValueAtTime(0.0001, at);
-      envelope.gain.exponentialRampToValueAtTime(0.018, at + 0.06);
-      envelope.gain.exponentialRampToValueAtTime(0.0001, at + 2.8);
-      panner.pan.setValueAtTime(Math.random() * 1.4 - 0.7, at);
-      voice.connect(filter).connect(envelope).connect(panner).connect(space);
-      voice.start(at);
-      voice.stop(at + 3);
+      if (!disposed) fade(0, 0.8);
     },
     dispose() {
       if (disposed) return;
       disposed = true;
-      space.disconnect();
-      spaceReturn.disconnect();
-      compressor.disconnect();
-      amplifier.disconnect();
+      fade(0, FADE_OUT / 5);
+      for (const source of sources) source.stop(audio.currentTime + FADE_OUT);
+      setTimeout(() => {
+        amplifier.disconnect();
+        route.dispose();
+      }, FADE_OUT * 1000 + 100);
     },
   };
 }

@@ -35,7 +35,6 @@
 
   let route: RangeSoundRoute | undefined;
   let synth: ErrorPageSynth | undefined;
-  let twinkleTimer: number | undefined;
   let damTimer: number | undefined;
   let damPulse = $state(0);
   const damIntervalMilliseconds = 2_800;
@@ -45,33 +44,15 @@
     route = soundManager.register("range-error", 0.75);
     if (!route) return;
     synth = createErrorPageSynth(route);
-    scheduleTwinkle();
     scheduleDam(true);
-  }
-
-  function playDam() {
-    damPulse += 1;
-    synth?.dam();
   }
 
   function scheduleDam(initial = false) {
     if (damTimer !== undefined) window.clearTimeout(damTimer);
     damTimer = window.setTimeout(() => {
-      playDam();
+      damPulse += 1;
       scheduleDam();
     }, initial ? 900 : damIntervalMilliseconds);
-  }
-
-  function playTwinkle() {
-    synth?.twinkle();
-  }
-
-  function scheduleTwinkle() {
-    if (twinkleTimer !== undefined) window.clearTimeout(twinkleTimer);
-    twinkleTimer = window.setTimeout(() => {
-      playTwinkle();
-      scheduleTwinkle();
-    }, 3_800 + Math.random() * 6_200);
   }
 
   function removeSoundUnlockListeners() {
@@ -97,11 +78,9 @@
 
     return () => {
       removeSoundUnlockListeners();
-      if (twinkleTimer !== undefined) window.clearTimeout(twinkleTimer);
       if (damTimer !== undefined) window.clearTimeout(damTimer);
       synth?.dispose();
       synth = undefined;
-      route?.dispose();
       route = undefined;
     };
   });
