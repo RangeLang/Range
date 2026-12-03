@@ -206,6 +206,8 @@
       return uSphere + (uv - uSphere) * (1.0 + lens * lens * 0.3);
     }
 
+    vec3 oklchToOutput(vec3 oklch);
+
     // The number's rim of light: white-hot right at the letters, then vivid
     // amber above and blue below, thinning out progressively. The white face
     // is laid over it afterwards (its share is given back in face), so the
@@ -223,17 +225,21 @@
           texture(uDistance, uv - vec2(0.0, reach.y)).r
       );
       vec2 normal = slope / max(length(slope), 0.0001);
-      vec3 rim = mix(
-        vec3(0.02, 0.36, 1.0),
-        vec3(1.0, 0.34, 0.0),
+      // Blue below, amber above, mixed in OKLCH (lightness, chroma, hue in
+      // radians) by the short way round, through violet and red, so the
+      // colours between stay as vivid as the two ends.
+      vec3 rim = oklchToOutput(mix(
+        vec3(0.52, 0.27, 4.57),
+        vec3(0.7, 0.2, 7.12),
         smoothstep(-0.7, 0.7, normal.y + normal.x * 0.25)
-      );
+      ));
 
       face = 1.0 - smoothstep(-0.003, 0.003, edge);
-      float out_ = max(edge, 0.0);
-      float light = 3.2 * exp(-out_ / 0.0045) + 0.5 * exp(-out_ / 0.022);
-      // Exposed like film: the brightest part burns towards white.
-      vec3 glow = 1.0 - exp(-rim * light * 1.6 - light * light * 0.05);
+      float beyond = max(edge, 0.0);
+      float light = 3.6 * exp(-beyond / 0.0026) + 0.3 * exp(-beyond / 0.011);
+      // Overexposed: the brightest part burns towards white, keeping its hue.
+      vec3 glow = mix(rim, vec3(1.0), 0.85 * smoothstep(1.2, 3.6, light)) *
+        (1.0 - exp(-light * 1.3));
       return vec4(glow, max(glow.r, max(glow.g, glow.b)));
     }
 
@@ -886,7 +892,7 @@
     // exposing the sparse sampling lattice of one oversized kernel.
     gl.useProgram(blurProgram);
     const blurScales = visualEffect === "sphere"
-      ? [0.7, 1].map((scale) => scale * auraScale)
+      ? [] // The rim is left as sharp as it is drawn.
       : hdr
       ? [1.1, 1.5, 2.0, 2.6, 3.2]
       : [0.9, 1.1, 1.3, 1.5];
