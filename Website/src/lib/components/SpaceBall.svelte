@@ -284,6 +284,7 @@
       // The ball, down to the horizon.
       const down = horizon - ball.y;
       let outline = "M0 0";
+      let round = false; // a plain circle, all of it
       // Over the whole window and what a phone shows past it: a plain
       // rectangle with room to spare, so no scroll ever shows its edge.
       const reach = Math.hypot(Math.max(ball.x, width - ball.x), Math.max(ball.y + BLEED, Math.min(horizon, height + BLEED) - ball.y));
@@ -291,6 +292,7 @@
         const bottom = Math.min(horizon, 3 * height);
         outline = `M-9 ${h(-2 * height)}H${n(width + 9)}V${h(bottom)}H-9Z`;
       } else if (down >= radius) {
+        round = true;
         outline = `M${n(ball.x - radius)} ${h(ball.y)}a${n(radius)} ${n(radius)} 0 1 1 ${n(2 * radius)} 0a${n(radius)} ${n(radius)} 0 1 1 ${n(-2 * radius)} 0Z`;
       } else if (down > -radius && horizon > -BLEED) {
         const half = Math.sqrt(radius * radius - down * down);
@@ -304,7 +306,13 @@
       if (white > 0) {
         outline += `M${n(width / 2 - white)} ${h(level)}a${n(white)} ${n(white)} 0 1 1 ${n(2 * white)} 0a${n(white)} ${n(white)} 0 1 1 ${n(-2 * white)} 0Z`;
       }
-      invert.style.clipPath = sky.style.clipPath = `path(evenodd, "${outline}")`;
+      // A plain circle is cut as a circle: the browser cuts that exactly. A
+      // free outline it draws from a picture of it, which came out a pixel
+      // or two taller whenever the code under the ball changed colour on the
+      // beat: the ball twitched in time while it held Thing or clamp.
+      invert.style.clipPath = sky.style.clipPath = round && !white
+        ? `circle(${n(radius)}px at ${n(ball.x)}px ${h(ball.y)}px)`
+        : `path(evenodd, "${outline}")`;
       spaceBall.x = width / 2;
       spaceBall.y = level;
       spaceBall.radius = white;
