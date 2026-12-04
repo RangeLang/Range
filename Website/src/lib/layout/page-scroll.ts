@@ -15,6 +15,7 @@ type Listener = () => void;
 export type PageScrollSource = {
   height: () => number; // the whole page's
   root: () => Element | null; // the box the page is seen through
+  bleed?: () => number; // how far that box reaches past the window's top and bottom
   scrollTo: (top: number, behavior?: ScrollBehavior) => void;
 };
 
@@ -81,6 +82,12 @@ export const pageScroll = {
   get root() {
     return source?.root() ?? null;
   },
+  // How far the scroll view reaches past the window's top and bottom, in px:
+  // on a phone the page is drawn there too, under the browser's bars. What is
+  // placed from the view's top (a pin, what is fixed) is this much lower.
+  get bleed() {
+    return source?.bleed?.() ?? 0;
+  },
   // True while a scroll view moves the page, false while the browser does.
   get inView() {
     return source !== undefined;
@@ -99,7 +106,8 @@ export const pageScroll = {
 // the same step, so it stays where it is in the window.
 export const fixedInWindow: Attachment<HTMLElement> = (element) => {
   const hold = () => {
-    const translate = source && drawn ? `0 ${drawn}px` : "";
+    const down = source ? drawn + pageScroll.bleed : 0;
+    const translate = down ? `0 ${down}px` : "";
     if (element.style.translate !== translate) element.style.translate = translate;
   };
   hold();

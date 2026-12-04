@@ -158,7 +158,9 @@
       line = Math.min(LINE_LENGTH, width * 0.4, height * 0.4);
       if (Number.isFinite(focalAt)) {
         const x = width / 2 + line;
-        sheet.style.top = `${focalAt - height / 2}px`;
+        // From the page's top, wherever the box it is placed in starts.
+        sheet.style.top = "0";
+        sheet.style.top = `${focalAt - height / 2 - (sheet.getBoundingClientRect().top + pageScroll.y)}px`;
         third.style.left = `${x}px`;
         // Across, it goes as much further than the ball as it needs to: beyond the
         // right edge when the ball is in the left margin.

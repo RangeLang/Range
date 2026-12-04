@@ -2403,10 +2403,17 @@ AppKit for the window and events, the quad renderer and its @gpu shader.
 - `--roles` writes a function's parameter as a variable: in
   `grow { let by: Int; … }`, `by` is `variable declaration 2`, where the
   parser makes it a parameter (Roles.range reads tokens, not the tree).
-- The intro post no longer draws under a phone's bars. It scrolls in
-  Sveltely's scroll view, a fixed box that ends at the window's edges, so
-  Safari's bars show the page behind it. Stopgap in SpaceBall.svelte: the
-  page's background turns the sky's dark (`data-range-space` on `html`)
-  while space fills the window, which gives dark bars without stars; not
-  seen on an iPhone. Wanted: the scroll view's page reaching past the
-  window's ends, switched on in Sveltely itself, and the stopgap removed.
+- The intro post under a phone's bars. It scrolls in Sveltely's scroll
+  view, a fixed box, so Safari's bars showed the white page behind it. On a
+  touch phone PageScrollView.svelte now reaches 140px past the window's top
+  and bottom (`pageScroll.bleed`; the chip's pin and what is fixed are that
+  much lower). Places in the page are unchanged in a phone-size Chromium;
+  whether Safari draws there is not seen on an iPhone. If it does, remove
+  the stopgap in SpaceBall.svelte (`data-range-space`: the page's background
+  turns the sky's dark while space fills the window). Either way the reach
+  belongs in Sveltely's scroll view as an option of its own.
+- On a phone the frame rate drops where the ball grows out of the
+  whirlpool. Not measured: the whirlpool's canvas, the sky and the ball's
+  inverting backdrop all draw there, the backdrop over the largest area.
+  The local preview's switches (`?no=whirlpool`, …, local-perf.ts) can tell
+  which it is, on the phone.

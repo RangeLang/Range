@@ -14,6 +14,12 @@
   // to measure it, however much the figures in it change.
   let size = $state({ width: 0, height: 0 });
 
+  // On a phone the browser draws the page under its bars, past the window's
+  // top and bottom. The view reaches that far too, and the page starts as
+  // much lower in it: every place in the page stays where it was.
+  const BLEED = 140; // px, as SpaceBall's
+  const bleed = typeof window !== "undefined" && window.matchMedia("(hover: none) and (pointer: coarse)").matches ? BLEED : 0;
+
   // A place asked for before the page is tall enough to be there (a reload
   // restoring where the reader was): gone to again as the page grows.
   let wanted: number | undefined;
@@ -27,6 +33,7 @@
     : pageScroll.attach({
         height: () => page?.offsetHeight ?? 0,
         root: () => view?.element ?? document.querySelector(".pageScrollView [data-sveltely-scroll-viewport]"),
+        bleed: () => bleed,
         scrollTo: go,
       });
   onDestroy(() => release?.());
@@ -52,18 +59,20 @@
   });
 </script>
 
-<div class="pageScrollView">
+<div class="pageScrollView" style:--bleed={`${bleed}px`}>
   <ScrollView
     page
     bind:viewport={view}
-    contentSize={size}
+    contentSize={{ width: size.width, height: size.height + 2 * bleed }}
     padding={0}
     scrollGradient={false}
     showIndicators={false}
     onPlace={(place) => pageScroll.place(place.y)}
   >
-    <div class="page" bind:this={page}>
-      {@render children()}
+    <div class="bled">
+      <div class="page" bind:this={page}>
+        {@render children()}
+      </div>
     </div>
   </ScrollView>
 </div>
@@ -71,7 +80,11 @@
 <style>
   .pageScrollView {
     position: fixed;
-    inset: 0;
+    inset: calc(-1 * var(--bleed)) 0;
+  }
+
+  .bled {
+    padding-block: var(--bleed);
   }
 
   /* The paper lies in the scrolled content itself. The ball inverts what is
