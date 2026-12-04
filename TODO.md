@@ -1525,6 +1525,50 @@ What is not in the repository's sources and is needed to go on:
   `switch` and `_` are reserved; whether the block with no name is a
   construct; whether the graph moves into Range.
 
+Settled by George on 2026-12-04, not built: the graph is things and their
+facts, and nothing else. First the things written are collected (the graph
+index, as it stands); then they are dissected by their facts alone. A fact
+is a relationship from one thing to another, and its end can hold a thing
+with facts of its own. So it is a graph by nature and a tree along one
+fact: *holds*.
+
+    Box { let width: Int; grow { width: width + 1 } }
+
+    Box  holds  let width : Int
+                grow
+    grow holds  width : width + 1      (both `width` mean the one above)
+
+- Down is *holds*: a tree, since a thing written is inside one line, in one
+  block. Along is *after*: the order on a line and of lines. Across are
+  *spells*, *means*, *typed by*: any thing to any thing, loops allowed
+  (`Node { let next: Node? }`).
+- No word is stored for what a thing is. `member`, `name`, `logic`,
+  `construct`, `splice`, `reads`, `runs` and `names`, which the outline
+  writes today, are six words and two facts put where function and enum
+  were: George, "one of the main things with unifying the construct,
+  function and enum was that we would get no extra things to track". Each
+  becomes a question asked of the facts: a member is a line `let` leads; a
+  construct runs when it holds a line that runs.
+- George's taxi analogy for it: the halo of lights through a wet window can
+  be drawn as it looks, shape on shape, layered for realism; or the
+  droplets can be modelled, and what is seen is an after-effect. The graph
+  is the second: kinds are after-effects of things and their facts.
+- Proposed, mine: the outline loses its words and keeps *holds*, as one more
+  edge on an occurrence beside `inside` (the occurrence that starts its
+  line). The measure asks the questions where it read the words. Then
+  *means* joins the index (Names.range's `NameGraph` is apart today).
+- Not dissolved: `let`, `state`, `derived` and `binding` differ, and they
+  are written, so they are things. Whether a block runs is a fact of the
+  block, asked of its lines.
+- Open: things that are never written (`Array<Int>` as a specialization, a
+  declaration a macro writes) have no occurrence; proposed as things
+  related to what they were made from. Which facts are stored and which are
+  asked each time (*means* and *typed by* are what resolution and typing
+  compute).
+- C's graph is the other way: a kind on every node and fixed slots. The
+  evaluator, typing and codegen read it, so they stay on it until the
+  facts they need are in the index.
+
 Decided by George on 2026-12-04 and built: no declaration's head takes
 `( )`. A macro has no parameter list, as a function has none; its open
 slots are lines of its block, and `< >` is all a head takes:
