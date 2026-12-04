@@ -1454,7 +1454,8 @@
   }
 
   function playMicrobeat(kind: MicrobeatKind, strength = 1) {
-    const volume = centeredRhythmVolume(functionFigure) * strength;
+    const approach = approachLevel(constructFigure, functionFigure);
+    const volume = (approach === undefined ? centeredRhythmVolume(functionFigure) : approach * figurePeakLevel) * strength;
     if (!audioEnabled || !audioContext || volume <= 0.01) return;
     const destination = voiceOutput("forms");
     if (!destination) return;
@@ -1537,6 +1538,26 @@
   const todayEnumNotes = [660, 792, 880, 1_056]; // E5 G5 A5 C6
   const todayConstructNotes = [495, 586.67, 660, 880]; // B4 D5 E5 A5
   let todayEnumStep = -1;
+  // A function is heard before its own figure: from the figure before it
+  // (point A), far off, up to its full level with its own figure in the
+  // middle of the window (point B). Above A it fades out over half a window.
+  // 0 to 1 while its figure is still below the middle; undefined from there
+  // on, where its level is its figure's own.
+  const FUNCTION_AT_A = -14; // dB under its full level, at the figure before it
+  function approachLevel(before: Element | null | undefined, own: Element | null | undefined) {
+    if (!before || !own) return undefined;
+    const below = (element: Element) => {
+      const rect = element.getBoundingClientRect();
+      return rect.top + rect.height / 2 - window.innerHeight / 2;
+    };
+    const b = below(own);
+    if (b <= 0) return undefined;
+    const a = below(before);
+    const far = 10 ** (FUNCTION_AT_A / 20);
+    if (a >= 0) return far * (1 - smoothRange(0, window.innerHeight / 2, a));
+    return far ** (1 - smoothRange(0, 1, a / (a - b)));
+  }
+
   const todayEnumLitAt = Array(4).fill(-Infinity);
   const todayConstructLit = Array<number>(constructMemberCount).fill(-Infinity); // when each was struck
   let todayView = functionFrame(functionLoopLength(functionExamples[0]) - 0.7);
@@ -1735,7 +1756,8 @@
     if (todayView.landed && !previous.landed && todayView.result !== undefined) {
       codeRhythm.shownResult = todayView.result;
     }
-    const level = elementProximity('[data-now="function"]');
+    const level = approachLevel(document.querySelector('[data-now="construct"]'), document.querySelector('[data-now="function"]'))
+      ?? elementProximity('[data-now="function"]');
     // A new call: the damped ding, twice its micro-beats' length.
     if (level > 0.01 && todayView.example !== previous.example) {
       playDampedTwin("sine", 880, 0.008 * level, 0, 0.08, 0.6);
