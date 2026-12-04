@@ -202,9 +202,12 @@ for expected in '1:1 @ line name source -' '1:2 flat @ line source applies' '2:1
 done
 [[ "$(wc -l < "$work_root/seen")" -eq "$("$compiler" --lexed "$probe" | grep -vc ' end ')" ]] || fail "--seen left a token out of the chain"
 
-# --outline lists what a source declares at its top (Outline.range), from
-# tokens alone: one form is a construct, an enum or a function by the top
-# lines of its block, and the kinds are the ones C's tree gives the source.
+# --outline lists what a source declares (Outline.range), from tokens alone:
+# each construct, then the lines it holds (members, names, logic, nested
+# constructs). No line says function or enum: a construct `runs` when it
+# holds logic, an operator names it or C implements it, and lists `names`
+# when it holds a name line. C's words are read off those two facts and are
+# the ones its tree gives the source's top.
 cat > "$work_root/outlined.range" <<'OUTLINED'
 import Math
 @flat Box<T> { let width: Int;  grow { return width } }
@@ -219,14 +222,54 @@ tick { count: count + 1 }
 macro gpu(): Function
 macro twice(times: Int): Construct -> Construct { }
 extension Box { let height: Int }
+Shape { circle, square;  area { return 1 } }
 @main { return 0 }
 OUTLINED
 "$compiler" --outline "$work_root/outlined.range" 2> /dev/null | sed -E 's|^.*/outlined\.range:||' > "$work_root/outline"
-printf '%s\n' '2:7 construct Box' '3:1 enum Direction' '4:1 enum Light' '5:1 enum Fixed' '6:1 function ask' '7:1 function tick' \
-              '8:1 function +' '9:10 function size' '11:1 macro gpu' '12:1 macro twice' '13:1 extension Box' '14:7 main' \
-    | cmp -s - "$work_root/outline" || fail "--outline listed: $(cat "$work_root/outline")"
-cmp -s <(cut -d' ' -f2- "$work_root/outline") <("$compiler" --tree "$work_root/outlined.range" | sed -nE 's/^  ([a-z]+)( name=([^ ]+))?.*/\1 \3/p' | grep -v '^block' | sed 's/ $//') \
-    || fail "--outline and --tree name different declarations"
+cmp -s - "$work_root/outline" <<'LISTED' || fail "--outline listed: $(cat "$work_root/outline")"
+1:1 reads
+2:7 construct Box
+2:16   member width
+2:33   construct grow runs
+2:40     logic
+3:1 construct Direction names
+3:13   name north
+3:20   name south
+4:1 construct Light names
+4:9   name on
+4:18   name off
+5:1 construct Fixed names
+5:9   name north
+5:21   name south
+6:1 construct ask runs
+6:7   member text
+6:26   logic
+7:1 construct tick runs
+7:8   logic
+8:1 construct + runs
+8:5   member other
+8:22   logic
+9:10 construct size runs
+9:17   member of
+9:31   logic
+11:1 macro gpu
+12:1 macro twice
+13:1 extension Box
+13:17   member height
+14:1 construct Shape names
+14:9   name circle
+14:17   name square
+14:26   construct area runs
+14:33     logic
+15:7 construct runs
+15:9   logic
+LISTED
+# The top's heads as C names them: a construct with no name is main, one
+# that runs a function, one that only lists names an enum.
+sed -nE '/^[0-9]+:[0-9]+ [a-z]/p' "$work_root/outline" | grep -v ' reads$' | cut -d' ' -f2- \
+    | sed -E 's/^construct( runs)?( names)?$/main/; s/^construct ([^ ]+) runs.*/function \1/; s/^construct ([^ ]+) names$/enum \1/' > "$work_root/outline-top"
+cmp -s "$work_root/outline-top" <("$compiler" --tree "$work_root/outlined.range" | sed -nE 's/^  ([a-z]+)( name=([^ ]+))?.*/\1 \3/p' | grep -v '^block' | sed 's/ $//') \
+    || fail "--outline and --tree name different declarations: $(cat "$work_root/outline-top")"
 
 # --index lists the graph index (GraphIndex.range): the reserved names and
 # symbols first, then what opens a comment, each spelling once, and

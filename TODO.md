@@ -1384,30 +1384,46 @@ half is about 3,900.
   of what is ported (as lexer.c does) until a built compiler seeds the next.
 
 Built on 2026-12-04, the first of those questions: the outline
-(Outline.range), `--outline`. For each declaration at a source's top it
-says what it is and its name, from tokens and the index's reserved
-spellings: a construct (kept), an enum (lists names), a function (runs), a
-macro, an extension, or the program's block. It decides nothing: C's parser
-still reads the source. Measured against the top of C's `--tree`: the same
-kinds and names in all 188 Range sources (953 declarations) and in all 604
-sources of the tests that C parses (1,851 declarations).
-- The rule is C's, read from tokens: a block runs when an operator names
-  it, C or a library implements it, or a top line of it is a statement; one
-  that does not run and has a top line that is a name alone or a name
-  carrying a type lists names. C finds this by reading ahead with its
-  parser; the outline walks the block's top lines.
-- Where C parses a value to see whether it ends at a `,` (`north: "N",`
-  against `x: 1`), the outline walks to the value's end by its pairs and
-  lines. It agreed everywhere measured; it is not the same reading.
+(Outline.range), `--outline`, from tokens and the index's reserved
+spellings. It decides nothing: C's parser still reads the source.
+- Its first form said C's six words (construct, enum, function, macro,
+  extension, main). George, the same day: underneath that is still
+  classifying; a construct is one thing, said line by line by what it
+  holds. Members, how they branch into pieces of logic, and cases as
+  discrete states of being, "just names for now".
+- Rebuilt so: one form declares, a head and a block. The head is a name,
+  `macro` and a name, `extension` and a name, or nothing (the program's
+  block). Each line the block holds is a `member` (let, state, derived,
+  binding), a `name` (`north`, `present: Wrapped`, `north: "N"`), `logic`
+  (a line that runs), a nested `construct` (with its own lines), `reads`
+  (import) or a `splice` (`#…`). No line says function or enum: a head has
+  two facts read off its lines, `runs` (it holds logic, an operator names
+  it, or C or a library implements it) and `names` (it holds a name line).
+- Measured: C's words, read off the two facts (no name: main; runs:
+  function; only names: enum), are the top of C's `--tree` in all 188 Range
+  sources (953 declarations) and all 604 test sources C parses (1,851).
+  Lines held in the Range sources: 3,171 logic, 2,346 members, 295 nested
+  constructs, 206 names, 29 splices, 3 reads.
+- Three constructs both run and list names. C calls them functions; the
+  outline says both.
+- Open, George's: is `macro` a construct led by a word (its head alone has
+  parameters in `( )`), and is the block with no name a construct with no
+  name or its own thing. The outline prints the first as `macro`, the
+  second as `construct` with no name.
 - `true` and `false` are reserved in the index, and they are the names Bool
   lists (`Bool { false, true }`). The outline leaves them out of the words
   no name line starts with. Whether they are reserved at all is open.
-- Not asked yet: what the outline says of the 116 test sources C refuses,
-  and whether it refuses the same ones. It builds no nodes, reads only the
-  top (no members, no nested declarations, no generics or attributes
-  kept), and does not check a header (`macro` with no `( )`).
-- It walks C's rule as C wrote it (`start`, `angles`, `closed`): the shape
-  of a line is not yet asked of Seen.range's record.
+- Where C parses a value to see whether it ends at a `,` (`north: "N",`
+  against `x: 1`), the outline walks to the value's end by its pairs and
+  lines. It agreed everywhere measured; it is not the same reading.
+- Not measured: the nested lines against C's tree (only the top is), and
+  what the outline says of the 116 test sources C refuses.
+- Not yet: nodes; what a member, a name or a line of logic holds; generics
+  and attributes kept; a head checked (`macro` with no `( )`); logic
+  followed into its branches. A bare name on a line of a block that runs
+  (`n` as its value) is listed as a `name`.
+- The walk of a block's lines is C's rule as C wrote it (`start`, `angles`,
+  `closed`); a line's shape is not yet asked of Seen.range's record.
 
 Raised by George on 2026-12-03, to discuss: the graph index also holds all
 the names, and Range should be able to say `Array<Something.names>`.
