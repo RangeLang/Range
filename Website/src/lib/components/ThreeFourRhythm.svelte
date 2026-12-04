@@ -1255,13 +1255,14 @@
 
       for (let index = 0; index < length; index += 1) {
         const time = index / audioContext.sampleRate;
-        const attack = Math.min(1, time / 0.0015);
+        // A soft start (no click) and plain noise, a little smoothed: a
+        // "tss", not a tick. (It used to start in 1.5 ms, brightened.)
+        const attack = Math.min(1, time / 0.006);
         seed = (seed * 1664525 + 1013904223) >>> 0;
         const noise = seed / 2147483648 - 1;
-        const brightNoise = noise - previousNoise * 0.82;
+        previousNoise += (noise - previousNoise) * 0.6;
         const envelope = Math.exp(-time * 24);
-        samples[index] = brightNoise * envelope * attack * 0.22;
-        previousNoise = noise;
+        samples[index] = previousNoise * envelope * attack * 0.22;
       }
       return buffer;
     })();
@@ -1276,10 +1277,10 @@
     highpass.frequency.setValueAtTime(1800 * pitchRatio, now);
     highpass.Q.setValueAtTime(0.18, now);
     lowpass.type = "lowpass";
-    lowpass.frequency.setValueAtTime(6200 * pitchRatio, now);
-    lowpass.frequency.setTargetAtTime(3400 * pitchRatio, now + 0.008, 0.045);
+    lowpass.frequency.setValueAtTime(4000 * pitchRatio, now);
+    lowpass.frequency.setTargetAtTime(2400 * pitchRatio, now + 0.008, 0.045);
     lowpass.Q.setValueAtTime(0.18, now);
-    gain.gain.setValueAtTime(0.2 * volumeScale, now);
+    gain.gain.setValueAtTime(0.16 * volumeScale, now);
     stereo.pan.setValueAtTime(Math.max(-1, Math.min(1, pan)), now);
     strike
       .connect(highpass)
@@ -1290,15 +1291,19 @@
     strike.start(now);
   }
 
+  // One strong beat and two lighter ones: it breathes, and not every hit is a peak.
+  const TRIANGLE_ACCENTS = [1, 0.6, 0.45];
   function pulseTriangle(beat: number) {
     triangleBeat = beat;
     const pan = Math.sin(trianglePanPhase) * trianglePanDepth;
     trianglePanPhase = (trianglePanPhase + trianglePanStep) % (Math.PI * 2);
-    playTrianglePercussion(
-      centeredRhythmVolume(triangleFigure),
-      "forms",
+    // The sharper the corners, the blockier the sound: the triangle knocks
+    // on wood, and the square has the soft "tss" (George, 4 December).
+    playSquarePercussion(
+      beat,
+      centeredRhythmVolume(triangleFigure) * TRIANGLE_ACCENTS[beat % 3],
       pan,
-      "triangle",
+      voiceOutput("triangle"),
     );
   }
 
@@ -2185,10 +2190,10 @@
     knockFilter.Q.setValueAtTime(5.8, now);
 
     bodyGain.gain.setValueAtTime(0.0001, now);
-    bodyGain.gain.linearRampToValueAtTime(0.46 * volumeScale, now + 0.0015);
+    bodyGain.gain.linearRampToValueAtTime(0.36 * volumeScale, now + 0.005);
     bodyGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.062);
     knockGain.gain.setValueAtTime(0.0001, now);
-    knockGain.gain.linearRampToValueAtTime(0.24 * volumeScale, now + 0.001);
+    knockGain.gain.linearRampToValueAtTime(0.13 * volumeScale, now + 0.004);
     knockGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.038);
     stereo.pan.setValueAtTime(Math.max(-1, Math.min(1, pan)), now);
 
@@ -2201,33 +2206,42 @@
     strike.stop(now + 0.065);
   }
 
+  // Its four hits are not one strength either: strong, light, medium, light.
+  const SQUARE_ACCENTS = [1, 0.6, 0.78, 0.55];
   function pulsePentacle(hit: number) {
     const point = pentacleStroke[hit];
     squareBeat = point;
     if (propertiesLayerLevel() <= 0.001) return;
     const pan = ((pentaclePoints[point].x - 160) / 100) * 0.14;
-    playSquarePercussion(hit, centeredRhythmVolume(squareFigure), pan);
+    playTrianglePercussion(centeredRhythmVolume(squareFigure) * SQUARE_ACCENTS[hit % 4], "properties", pan);
   }
 
   function pulseSquare(beat: number) {
     squareBeat = beat;
     if (propertiesLayerLevel() <= 0.001) return;
     const pan = squareBeatPan[beat % squareBeatPan.length] ?? 0;
-    playSquarePercussion(beat, centeredRhythmVolume(squareFigure), pan);
+    playTrianglePercussion(centeredRhythmVolume(squareFigure) * SQUARE_ACCENTS[beat % 4], "properties", pan);
   }
 
+  const LINE_OCTAVE = 0.22; // the octave's level, of the note's
   function pulseLine(side: "identity" | "value") {
     const panStart = identityValuePan[side];
-    playTone(
-      "identity",
-      keyed(side === "identity" ? 82.4069 : 55, { drone: true }) * pitchRatioFor("identity"),
-      "sine",
-      0.03 * centeredRhythmVolume(identityFigure),
-      2.1,
-      panStart,
-      side === "identity" ? identityValuePan.value : panStart,
-      subdivisionMilliseconds * 6 / 1_000,
-    );
+    const frequency = keyed(side === "identity" ? 82.4069 : 55, { drone: true }) * pitchRatioFor("identity");
+    const volume = 0.03 * centeredRhythmVolume(identityFigure);
+    // The note, and its octave quietly over it: at 55 and 82 Hz a phone's
+    // speaker plays nothing of the note itself, and the hits were left alone.
+    for (const [ratio, level] of [[1, 0.85], [2, LINE_OCTAVE]] as const) {
+      playTone(
+        "identity",
+        frequency * ratio,
+        "sine",
+        volume * level,
+        2.1,
+        panStart,
+        side === "identity" ? identityValuePan.value : panStart,
+        subdivisionMilliseconds * 6 / 1_000,
+      );
+    }
   }
 
   function playStep() {
