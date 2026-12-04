@@ -31,7 +31,7 @@
   let measured = $state(0);
   const pin = $derived.by(() => {
     void measured;
-    return scrollPin({ top: stickAt });
+    return scrollPin({ top: stickAt + pageScroll.bleed });
   });
   let button: HTMLButtonElement;
   let word: HTMLSpanElement;
