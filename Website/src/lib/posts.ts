@@ -28,7 +28,7 @@ export const posts: Post[] = [
   {
     slug: "intro-to-range",
     featured: true,
-    href: "/posts/intro-to-range",
+    href: "/introduction",
     category: "Introduction",
     cardTitle: "Introduction to Range",
     cardDescription: "From the graph down to one point",

@@ -34,7 +34,7 @@
   let isError = $derived(page.status >= 400);
   let hasCompactHeader = $derived(page.url.pathname.startsWith("/posts/"));
   // Pages scrolled by Sveltely's scroll view in place of the browser.
-  let scrollsInView = $derived(page.url.pathname === "/posts/intro-to-range");
+  let scrollsInView = $derived(page.url.pathname === "/introduction");
 
   const soundManager = createRangeSoundManager();
   const layoutTracker = createRangeLayoutTracker();
