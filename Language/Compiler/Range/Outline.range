@@ -302,10 +302,21 @@ Outliner {
         state angles: 0
         state closed: false
         state listing: false
+        // Lines whose reading waits on whether this block runs: a bare
+        // `name { }` (from `loops` up to `ends` in `found`) and a
+        // `name: { }` (`blockValues`). In a block that runs the first is a
+        // condition whose block runs again while it holds, and the second
+        // gives a value: both logic, and neither declares.
+        state loops: Array<Int>()
+        state ends: Array<Int>()
+        state blockValues: Array<Int>()
         level > 0 & kind(at: p) != 0 {
             level = 1 & !start & !is(at: p, spelled: "}") -> {
                 let goesOn: leavesOpen(at: p - 1) & !(is(at: p - 1, spelled: ">") & closed)
-                !goesOn & fresh(at: p) -> start: true
+                // A line that begins with an operator goes on with the line
+                // above it (`| seen = "!"`), unless the operator declares.
+                let carriesOn: joins(at: p) & !operatorLine(at: p)
+                !goesOn & !carriesOn & fresh(at: p) -> start: true
             }
             level = 1 & start & !is(at: p, spelled: "}") -> {
                 let listed: listing
@@ -340,6 +351,7 @@ Outliner {
                         logic: true
                     }
                     !assigns -> {
+                        carries & !listed & is(at: after, spelled: "{") -> blockValues.append(value: found.count)
                         found.append(value: Outlined(kind: "name", name: spelling(at: p), token: p, depth: depth, runs: false, names: false))
                         named: true
                         listing: true
@@ -365,12 +377,19 @@ Outliner {
                 }
                 what = "logic" & is(at: p, spelled: "case") -> what: "case"
                 what = "logic" & is(at: p, spelled: "import") -> what: "reads"
-                what = "logic" & is(at: p, spelled: "#") -> what: "splice"
+                // `#graph { … }` writes into the graph. Any other line that
+                // begins with `#` reads the target and runs: logic.
+                what = "logic" & is(at: p, spelled: "#") & is(at: p + 2, spelled: "{") -> what: "splice"
                 what = "logic" -> logic: true
                 what = "construct" -> {
                     state block: p + 1
                     is(at: block, spelled: "<") -> block: pastAngles(at: block)
+                    let bare: block = p + 1 & isName(at: p) & !implemented
+                    bare -> loops.append(value: found.count)
+                    // `true { … }` runs until it leaves: no name is `true`.
+                    bare & is(at: p, spelled: "true") -> logic: true
                     construct(at: p, block: block, depth: depth, implemented: implemented)
+                    bare -> ends.append(value: found.count)
                     p: p + 1
                     continue
                 }
@@ -388,6 +407,23 @@ Outliner {
                 closed: true
             }
             p: p + 1
+        }
+        logic -> {
+            for at in 0..<blockValues.count {
+                let which: blockValues.read(at: at)
+                found.write(at: which, value: Outlined(kind: "logic", name: "", token: found.read(at: which).token, depth: depth, runs: false, names: false))
+            }
+            state which: loops.count
+            which > 0 {
+                which: which - 1
+                let from: loops.read(at: which)
+                state last: ends.read(at: which) - 1
+                last > from {
+                    found.remove(at: last)
+                    last: last - 1
+                }
+                found.write(at: from, value: Outlined(kind: "logic", name: "", token: found.read(at: from).token, depth: depth, runs: false, names: false))
+            }
         }
         heldLogic: logic
         heldNames: named

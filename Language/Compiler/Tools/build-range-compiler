@@ -45,4 +45,25 @@ clang -std=c17 -Wall -Wextra -Werror -O1 ${sanitize[@]+"${sanitize[@]}"} \
     "$SOURCE_DIR"/*.c "$work/compiler.o" \
     -o "$work/compiler"
 chmod 755 "$work/compiler"
+# RANGE_COLLECT_SOURCES=<folder>: for measuring. The compiler is built as
+# <output>.real, and <output> copies every .range file it is given outside
+# the language's own into the folder, named by its contents, then runs it.
+# The checks build their compiler here, so one run of them collects every
+# source they write (Testing/Tools/measure-outline reads the folder).
+if [[ -n "${RANGE_COLLECT_SOURCES:-}" ]]; then
+    mkdir -p "$RANGE_COLLECT_SOURCES"
+    mv -f "$work/compiler" "$output.real"
+    {
+        echo '#!/usr/bin/env bash'
+        echo "language=\"$LANGUAGE\"; folder=\"$RANGE_COLLECT_SOURCES\""
+        echo 'for argument in "$@"; do'
+        echo '    if [[ -f "$argument" && "$argument" == *.range && "$argument" != "$language"/* ]]; then'
+        echo '        cp "$argument" "$folder/$(cksum < "$argument" | tr " " "-").range" 2>/dev/null || true'
+        echo '    fi'
+        echo 'done'
+        echo 'exec "$0.real" "$@"'
+    } > "$output"
+    chmod 755 "$output"
+    exit 0
+fi
 mv -f "$work/compiler" "$output"
