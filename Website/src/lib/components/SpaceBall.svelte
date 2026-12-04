@@ -368,7 +368,9 @@
         last = performance.now();
         frame = perfFrame("ball+layer/frame", loop);
       }
-      invert.style.visibility = sky.style.visibility = "visible";
+      // Placed, it shows when the page does: while the page waits for its fonts
+      // it is hidden with the rest, never alone in an empty window.
+      invert.style.visibility = sky.style.visibility = "inherit";
     };
     // The page moved. In a scroll view that can be after this frame's turn of
     // the loop: what is fixed in the window is put back there at once, so it
