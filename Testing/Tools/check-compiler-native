@@ -1590,8 +1590,8 @@ reject graph-lands-enum "@stored gives enum 'Side' the stored member 'n'; an enu
 # A macro may target Parameter: written before a parameter's let, it reads the
 # parameter through #target and runs once per parameter, arguments and all.
 run parameter-macros 42 "" Testing/Compiler/Native/ParameterMacros.range
-for expected in "21:8: warning[macro]: 'value' is counted" "23:9: warning[macro]: 'body' takes a closure" \
-    "23:44: warning[macro]: 'at' is limited below 10" "23:64: warning[macro]: 'at' is counted" "28:11: warning[macro]: 'count' is counted"; do
+for expected in "22:8: warning[macro]: 'value' is counted" "24:9: warning[macro]: 'body' takes a closure" \
+    "24:44: warning[macro]: 'at' is limited below 10" "24:64: warning[macro]: 'at' is counted" "29:11: warning[macro]: 'count' is counted"; do
     grep -Fq "ParameterMacros.range:$expected" "$work_root/log" || fail "a parameter macro did not report: $expected"
 done
 counted='macro counted: Parameter {

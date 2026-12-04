@@ -1446,11 +1446,14 @@ seen with `{` declares and a name seen with `(` uses, with no exception.
 - Rewritten: 72 empty `()` and 12 lists in Language and Testing, the tests'
   own sources, the C test programs. Ten of native's expected places moved
   by a line or two columns.
-- NOT rewritten: the repo's RangeView folder (`macro space(dimensions:
-  String)`, `macro scene()`, `macro view()`), which George's rule keeps
-  hands off. Until its three heads are, native fails in the layout, view,
-  scene and project tests, which compile it. The website's samples and the
-  deferred material still write `macro name()` too.
+- The repo's RangeView folder has three macros; George allowed their heads
+  rewritten on 2026-12-04 (`macro space: Construct { let dimensions: String
+  … }`, `macro scene`, `macro view`), and nothing else there was touched.
+  All eight checks pass: native 176 programs, 460 rejections (four fewer:
+  the refusals about a parameter's form are gone, one for `macro name(…)`
+  is new).
+- Still writing `macro name()`: the website's samples (about 20 files, the
+  other session's), the separate RangeView repo, and the deferred material.
 
 Raised by George on 2026-12-03, to discuss: the graph index also holds all
 the names, and Range should be able to say `Array<Something.names>`.
