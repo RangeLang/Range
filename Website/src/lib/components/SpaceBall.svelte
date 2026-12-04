@@ -162,6 +162,10 @@
         sheet.style.top = "0";
         sheet.style.top = `${focalAt - height / 2 - (sheet.getBoundingClientRect().top + pageScroll.y)}px`;
         third.style.left = `${x}px`;
+        // In the window's own height: on a phone 100vh is taller than the
+        // window while the browser's bars are out, and half of it is lower.
+        sheet.style.height = `${height}px`;
+        third.style.top = `${height / 2}px`;
         // Across, it goes as much further than the ball as it needs to: beyond the
         // right edge when the ball is in the left margin.
         mirror = (width + 2 * DOT - x) / Math.max(20, width / 2 - line - marginOf(smallOf()));
