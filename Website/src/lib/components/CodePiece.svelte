@@ -246,7 +246,9 @@
 
   .codeLine.dimCodeLine .roleToken.litToken {
     color: color-mix(in oklch, var(--token-color) calc(var(--fade, 1) * 100%), var(--unreached));
-    font-weight: unset !important;
+    /* The weight eases back with the colour (500 lit, 400 unreached): it used
+       to stay heavy through the fade and drop in one frame at the next call. */
+    font-weight: calc(400 + 100 * var(--fade, 1)) !important;
     font-style: unset !important;
   }
 
