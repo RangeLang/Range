@@ -893,15 +893,13 @@
 
   // The triangle folds only halfway by the dot; from the dot down to Thing
   // it fades on to silence (thingLayerPresence: 0 at the dot, 1 with Thing
-  // centred), and below Thing it stays silent until the whirlpool is passed.
+  // centred), and below Thing it stays silent: the hi-hat does not come back.
   const TRIANGLE_AT_DOT = 0.5;
   let thingLayerPresence = 0;
   function triangleCollapseLevel() {
     if (thingLayerPresence <= 0) return 1 - (1 - TRIANGLE_AT_DOT) * collapseLayerPresence;
     if (thingLayerPresence < 1) return TRIANGLE_AT_DOT * (1 - thingLayerPresence);
-    // Below Thing it is silent as far as the whirlpool's centre, and comes
-    // back as the whirlpool is left behind.
-    return pastMembersPresence >= 1 ? 1 - holeLayerPresence : 0;
+    return 0;
   }
 
   // At the black hole the song thins to one texture: the hum, the sparse
@@ -1382,7 +1380,8 @@
     enumLitAt[enumCaseBeat] = sweepClock();
     const volume = centeredRhythmVolume(enumFigure);
     const pan = Math.random() * 1.7 - 0.85;
-    playTrianglePercussion(volume * 0.56, "enums", pan);
+    // Its strike is a hi-hat too: none below Thing, only the bend.
+    if (thingLayerPresence < 1) playTrianglePercussion(volume * 0.56, "enums", pan);
     playEnumTailBend(volume, pan);
   }
 
@@ -1772,9 +1771,8 @@
       todayEnumStep = (todayEnumStep + 1) % todayEnumNotes.length;
       codeRhythm.enumLine = todayEnumStep;
       todayEnumLitAt[todayEnumStep] = sweepClock() + 0.015;
-      // The enum's own strike, dry, and its tone, damped, a third above.
+      // The enum's tone, damped, a third above (no strike: no hi-hat below Thing).
       const enumLevel = elementProximity('[data-now="enum"]');
-      playTrianglePercussion(enumLevel * 0.3, "forms", 0.2);
       playDampedTwin("sine", todayEnumNotes[todayEnumStep], 0.012 * enumLevel, 0.01, 0.05);
     }
     // Construct (Color): a quick dry rattle across the members, almost cut.
