@@ -2413,7 +2413,11 @@ AppKit for the window and events, the quad renderer and its @gpu shader.
   turns the sky's dark while space fills the window). Either way the reach
   belongs in Sveltely's scroll view as an option of its own.
 - On a phone the frame rate drops where the ball grows out of the
-  whirlpool. Not measured: the whirlpool's canvas, the sky and the ball's
-  inverting backdrop all draw there, the backdrop over the largest area.
-  The local preview's switches (`?no=whirlpool`, …, local-perf.ts) can tell
-  which it is, on the phone.
+  whirlpool, and the scroll's glide lags near the page's end, where space
+  fills the window over the processor. Not measured on a phone. In headless
+  Chromium (software drawing, so only a hint) script time there is small and
+  the drawing is the cost: 9 frames a second with everything, 20 without
+  the window's sky (a window-sized shader blended with `screen`), 10 without
+  the inverting backdrop, 10 without the processor's canvas, 37 with none
+  of them. The local preview's switches (`?no=sky`, …, local-perf.ts) can
+  tell which it is, on the phone.
