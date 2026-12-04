@@ -1416,14 +1416,114 @@ spellings. It decides nothing: C's parser still reads the source.
 - Where C parses a value to see whether it ends at a `,` (`north: "N",`
   against `x: 1`), the outline walks to the value's end by its pairs and
   lines. It agreed everywhere measured; it is not the same reading.
-- Not measured: the nested lines against C's tree (only the top is), and
-  what the outline says of the 116 test sources C refuses.
+- Not measured: what the outline says of the test sources C refuses.
 - Not yet: nodes; what a member, a name or a line of logic holds; generics
   and attributes kept; a head checked (`macro` with no `( )`); logic
   followed into its branches. A bare name on a line of a block that runs
   (`n` as its value) is listed as a `name`.
 - The walk of a block's lines is C's rule as C wrote it (`start`, `angles`,
   `closed`); a line's shape is not yet asked of Seen.range's record.
+
+Measured on 2026-12-04: every line of every block against C's tree, not
+only a source's top (`Testing/Tools/measure-outline <compiler> <sources>`).
+- First run: 166 of the 188 Range sources agreed on every line. Three
+  readings of the outline's were wrong and are fixed:
+  - a line that begins with an operator goes on with the line above
+    (`return a = "+"` then `| a = "-"` is one line, not two);
+  - only `#graph { … }` is a splice. `#target.type != Int -> diagnostic(…)`
+    reads the target and runs: logic;
+  - in a block that runs, a bare `name { }` is a condition whose block runs
+    again while it holds (`going { … }`, `true { … }`), and `name: { … }`
+    gives a value (`total: { d = .north -> 1;  10 }`). Both are logic and
+    neither declares. This is C's rule: "a block that runs declares nothing
+    so"; only `add<T> { … }` declares inside one.
+- Now: all 188 Range sources (953 declarations) and all 605 collected test
+  sources C parses (1,864) agree on every line. Lines the same in the Range
+  sources: 3,096 logic, 2,360 members, 289 nested constructs, 203 names, 24
+  splices.
+- The third fix is not from tokens alone in order: whether a block runs is
+  known once its lines are read, so those two lines are said last. A block
+  whose only line is `name { }` is read as holding a construct, where C
+  asks its own question (`constructRuns`); no source measured has one.
+- Three places C and the outline say different things, counted apart by the
+  measure and not settled:
+  - `return Int` in a construct C or a library implements (`@extern
+    compilerBegin { return Int }`) states what it gives. C keeps it as the
+    result's type; the outline says `logic`, a line that never runs. 59 in
+    the Range sources. What word such a line has is open, George's.
+  - `import` inside a construct (`@project Notes { import View }`): the
+    outline says `reads` as a line; C keeps it apart from the lines. 3.
+  - C writes a `value` construct for a declaration whose names carry values
+    (`north: "N"`); no line says it, so the outline has none. 2.
+- C's `--tree` writes a name as it is, so a string holding a line break
+  breaks its line; the measure skips what follows. `--tree` has no places
+  either, so the measure compares order and words, not positions.
+- The measure reads `construct names` as a construct with no name that
+  lists names, or one named `names`: the outline's line does not tell them
+  apart, and C's name is asked.
+- To collect the sources the checks write: `RANGE_COLLECT_SOURCES=<absolute
+  folder> Testing/Tools/check-compiler-native` (and the other checks). The
+  build then leaves a compiler that copies every source it is given into
+  the folder; give the folder to the measure.
+
+Next, proposed on 2026-12-04 and not started: what each line holds, with
+the value left as an unread span.
+
+    let width: Int            member  let    width   type Int
+    state count: 0            member  state  count   value …
+    north: "N"                name    north          value …
+    total: total + n          logic   binds  total   value …
+    n > 3 -> return n         logic   chooses        cond … outcome …
+    for at in 0..<n { }       logic   loops  at      over … block
+    going { }                 logic   repeats        cond … block
+    return width              logic   returns        value …
+    list.append(value: n)     logic   uses           value …
+
+- Then logic followed into its branches (`for`, `->`, a repeated block),
+  as nested constructs are. That covers C's `parseStatement` and
+  `parseBlock`, about 900 of the parser's 2,836 lines. Values come after.
+- It forces two things: a bare name on a line of a block that runs (`n`
+  as its value) is still listed as a `name`; and whether a line's shape is
+  asked of Seen.range (`shapeOf` already says binds, chooses, uses, led)
+  or walked by C's rule as the outline does. I would ask Seen, so there is
+  one reading.
+- It decides nothing: measured against C's tree until they agree.
+
+Handing the port on (George, 2026-12-04, to continue from a cloud session).
+What is not in the repository's sources and is needed to go on:
+- Build: `Language/Compiler/Tools/build-range-compiler <output>`. A seed
+  (the C alone, `-DRANGE_SEED`) compiles Language/Compiler/Range into an
+  object, and the C is linked with it.
+- The compiler writes ARM64 Mach-O and nothing else, and the Range half is
+  linked as a Mach-O object: it builds and runs on an Apple Silicon Mac
+  only. A Linux session can read and write the sources and cannot build
+  the compiler or run a check. Not verified on Linux; this is from how the
+  build links.
+- Checks, from the repository's root: `Testing/Tools/check-compiler-parser`,
+  `-diagnostics`, `-graph`, `-literal`, `-validation`, `-macho`, `-native`
+  and `check-range-editor-navigation`. Native takes minutes and ends
+  `programs=176 rejections=460`. The parser's ends `pairs=pass
+  separators=pass names=pass seen=pass index=pass outline=pass`. Each
+  leaves `a.out` at the root: delete it.
+- What the compiler lists, each from tokens and deciding nothing: `--lexed`,
+  `--names`, `--names-all`, `--seen`, `--index`, `--outline`; C's parse is
+  `--tree`.
+- Where the Range half is: Language/Compiler/Range. Driver.range
+  (`compileArguments`) runs, per source: lex, then the checks that refuse
+  (Pairs, Separators, Adjacent), then C's parser. GraphIndex.range holds
+  the reserved names and symbols, the one place they are written.
+  Outline.range is the newest piece.
+- How a piece is ported: write it in Range beside C, list what it says with
+  a flag, measure it against C over every source (the 188 Range sources
+  and the checks' own), fix until they agree, and only then let it decide.
+  C keeps its copy while the seed needs it.
+- Branches: the work is on `development`; `production` is what the website
+  is released from. The Website folder and the RangeView folder are other
+  work: not touched from the port.
+- Open and George's, each written where it came up above: the word for a
+  result line; how a slot states a default; whether `true`, `false`,
+  `switch` and `_` are reserved; whether the block with no name is a
+  construct; whether the graph moves into Range.
 
 Decided by George on 2026-12-04 and built: no declaration's head takes
 `( )`. A macro has no parameter list, as a function has none; its open

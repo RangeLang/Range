@@ -1,0 +1,262 @@
+#!/usr/bin/env python3
+"""Measures the outline (Language/Compiler/Range/Outline.range, --outline)
+against C's parser (--tree), every line of every block, not only a source's
+top.
+
+    measure-outline <compiler> <file-or-folder-or-list.txt>... [--show N]
+
+A folder gives every .range file under it; a .txt gives one path a line.
+A source C refuses is counted and left out. It is a measurement, not a
+check: it always ends with 0.
+
+What is compared, per declaration: the lines it holds, in written order.
+C's tree is read as the outline's words:
+
+    enumCase                          name
+    let state derived binding         member
+    parameter                         member (C lists them after the block)
+    function construct enum           construct, with its own lines
+    a statement holding an emission   splice
+    any other statement               logic
+
+The outline does not follow logic into its branches or a splice into what
+it writes, so neither is compared.
+"""
+import collections
+import os
+import re
+import subprocess
+import sys
+
+MEMBERS = ("let", "state", "derived", "binding")
+DECLARES = ("function", "construct", "enum", "extension", "macro", "main")
+
+
+def tree(text):
+    """C's tree as nodes: [kind, name, children, attributes]."""
+    root = ["unit", "", [], ""]
+    stack = [(0, root)]
+    for line in text.split("\n")[1:]:
+        # A name is written as it is, so a string holding a line break
+        # breaks its line: what follows it is not a node.
+        indent = len(line) - len(line.lstrip(" "))
+        if not re.match(r"^(  )+[A-Za-z]+( |$)", line) or indent // 2 > stack[-1][0] + 1:
+            continue
+        depth = indent // 2
+        words = line.strip()
+        kind = words.split(" ", 1)[0]
+        named = re.search(r"(?:^| )name=(.*?)(?= (?:type|flags|rhs|span|items|application)=|$)", words)
+        node = [kind, named.group(1) if named else "", [], words]
+        while stack[-1][0] >= depth:
+            stack.pop()
+        stack[-1][1][2].append(node)
+        stack.append((depth, node))
+    return root
+
+
+def emits(node):
+    return node[0] == "emission" or any(emits(child) for child in node[2][:1])
+
+
+def statement(node):
+    kind, name = node[0], node[1]
+    if kind in MEMBERS:
+        return ("member", name, None)
+    if kind == "expressionStatement" and node[2] and node[2][0][0] in ("function", "construct", "enum"):
+        return held(node[2][0])
+    if kind in ("function", "construct", "enum", "extension"):
+        return held(node)
+    if kind == "expressionStatement" and emits(node):
+        return ("splice", "", None)
+    return ("logic", "", None)
+
+
+def held(node):
+    """A declaration of C's as (word, name, lines)."""
+    kind, name, children = node[0], node[1], node[2]
+    word = {"macro": "macro", "extension": "extension"}.get(kind, "construct")
+    lines = []
+    if kind in ("construct", "enum", "extension"):
+        for child in children:
+            if child[0] == "enumCase":
+                lines.append(("name", child[1], None))
+            elif child[0] in MEMBERS:
+                lines.append(("member", child[1], None))
+            elif child[0] in DECLARES:
+                lines.append(held(child))
+            elif child[0] in ("attribute", "name", "block", "memberAccess", "specialization", "optional"):
+                continue
+            else:
+                lines.append(("?" + child[0], child[1], None))
+    else:
+        for child in children:
+            if child[0] == "parameter":
+                lines.append(("member", child[1], None))
+        slots = len(lines)
+        blocks = [child for child in children if child[0] == "block" and not child[1]]
+        for block in blocks:
+            lines.extend(statement(item) for item in block[2])
+        # A construct C or a library implements has no block: `return Int`
+        # there states what it gives, and C keeps it as the result's type.
+        if kind == "function" and not blocks and any(child[0] not in ("attribute", "parameter", "block") for child in children):
+            lines.append(("result", "", None))
+        return (word, "" if kind == "main" else name, lines, slots)
+    return (word, "" if kind == "main" else name, lines, 0)
+
+
+def outline(text):
+    """The outline as the same (word, name, lines), nested by its indent."""
+    top = []
+    stack = [(-1, top)]
+    for line in text.rstrip("\n").split("\n"):
+        if not line or " " not in line:
+            continue
+        rest = line.split(" ", 1)[1]
+        depth = (len(rest) - len(rest.lstrip(" "))) // 2
+        words = rest.split()
+        kind = words[0]
+        if kind == "unread":
+            top.append(("unread", "", None))
+            continue
+        # A name is the first word after the kind; `runs` and `names` after
+        # it are facts. A head with no name has facts alone, so the words
+        # are kept and C's name is asked of them (named).
+        name = tuple(words[1:])
+        lines = [] if kind in ("construct", "macro", "extension") else None
+        while stack[-1][0] >= depth:
+            stack.pop()
+        stack[-1][1].append((kind, name, lines))
+        if lines is not None:
+            stack.append((depth, lines))
+    return top
+
+
+def named(node, name):
+    """Whether the outline's line has this name."""
+    words = node[1]
+    if not isinstance(words, tuple):
+        return words == name
+    if name == "":
+        return all(word in ("runs", "names") for word in words)
+    return len(words) > 0 and words[0] == name
+
+
+def spelled(node):
+    words = node[1]
+    return "%s %s" % (node[0], " ".join(words) if isinstance(words, tuple) else words)
+
+
+def parameters_first(node, expected):
+    """C lists a declaration's slots before its lines; the outline lists
+    them where they are written. Moves the outline's to the front."""
+    word, name, lines = node[:3]
+    if lines is None or expected[2] is None or len(expected) < 4:
+        return node
+    slots = [line[1] for line in expected[2][:expected[3]]]
+    front, back = [], []
+    for line in lines:
+        if line[0] == "member" and len(front) < len(slots) and line[1][:1] == (slots[len(front)],):
+            front.append(line)
+        else:
+            back.append(line)
+    return (word, name, front + back)
+
+
+def compare(c, r, path, where, counts, differences):
+    r = parameters_first(r, c)
+    if c[0] != r[0] or not named(r, c[1]):
+        differences.append((path, where, "C %s %s" % c[:2], "outline " + spelled(r)))
+        return False
+    if c[2] is None or r[2] is None:
+        return True
+    same = True
+    here = where + "/" + (c[1] or c[0])
+    nothing = ("nothing", "", None)
+    at = to = 0
+    while at < len(c[2]) or to < len(r[2]):
+        a = c[2][at] if at < len(c[2]) else nothing
+        b = r[2][to] if to < len(r[2]) else nothing
+        # C writes `value` for a declaration whose names carry values, and
+        # keeps a construct's `import` lines apart from its lines.
+        if a[0] == "construct" and a[1] == "value" and not (b[0] == "construct" and named(b, "value")):
+            counts["value (C writes it, no line says it)"] += 1
+            at += 1
+            continue
+        if b[0] == "reads":
+            counts["reads (C keeps it apart)"] += 1
+            to += 1
+            continue
+        at += 1
+        to += 1
+        if a[0] == "result" and b[0] == "logic":
+            counts["result (the outline says logic)"] += 1
+            continue
+        if a[0] != b[0] or not named(b, a[1]):
+            differences.append((path, "%s line %d" % (here, to), "C %s %s" % a[:2], "outline " + spelled(b)))
+            return False
+        counts[a[0]] += 1
+        if not compare(a, b, path, here, counts, differences):
+            same = False
+    return same
+
+
+def sources(arguments):
+    found = []
+    for argument in arguments:
+        if os.path.isdir(argument):
+            for folder, _, files in sorted(os.walk(argument)):
+                found.extend(os.path.join(folder, name) for name in sorted(files) if name.endswith(".range"))
+        elif argument.endswith(".txt"):
+            found.extend(line.strip() for line in open(argument) if line.strip())
+        else:
+            found.append(argument)
+    return found
+
+
+def main():
+    arguments = sys.argv[1:]
+    show = 20
+    if "--show" in arguments:
+        at = arguments.index("--show")
+        show = int(arguments[at + 1])
+        del arguments[at:at + 2]
+    if len(arguments) < 2:
+        print(__doc__)
+        return 64
+    compiler, paths = arguments[0], sources(arguments[1:])
+    same = differ = refused = declarations = 0
+    counts = collections.Counter()
+    differences = []
+    kinds = collections.Counter()
+    for path in paths:
+        c = subprocess.run([compiler, "--tree", path], capture_output=True, text=True)
+        if c.returncode != 0 or not c.stdout.startswith("unit"):
+            refused += 1
+            continue
+        expected = [held(node) for node in tree(c.stdout)[2] if node[0] in DECLARES]
+        r = subprocess.run([compiler, "--outline", path], capture_output=True, text=True)
+        written = [node for node in outline(r.stdout) if node[0] != "reads"]
+        before = len(differences)
+        if len(expected) != len(written):
+            differences.append((path, "top", "C %d declarations" % len(expected), "outline %d" % len(written)))
+        else:
+            for a, b in zip(expected, written):
+                declarations += 1
+                compare(a, b, path, "", counts, differences)
+        if len(differences) == before:
+            same += 1
+        else:
+            differ += 1
+            for difference in differences[before:]:
+                kinds[(difference[2].split(" ")[1], difference[3].split(" ")[1])] += 1
+    print("sources %d: C parses %d, C refuses %d" % (len(paths), same + differ, refused))
+    print("every line the same in %d, not in %d; declarations at the top %d" % (same, differ, declarations))
+    print("lines the same: " + ", ".join("%s %d" % pair for pair in sorted(counts.items())))
+    for (c, r), count in kinds.most_common():
+        print("  %d: C %s, outline %s" % (count, c, r))
+    for difference in differences[:show]:
+        print("  %s: %s: %s, %s" % difference)
+    return 0
+
+
+sys.exit(main())
