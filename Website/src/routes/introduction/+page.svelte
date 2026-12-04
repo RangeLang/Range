@@ -31,6 +31,7 @@
   // with case) or "square" (the earlier four). One line switches both
   // figure and text.
   const memberShape: "pentacle" | "square" = "square";
+  const memberCount = { pentacle: "five", square: "four" }[memberShape as string];
 
   // After the collapse: the same things as Range writes them today, each
   // animated and sounding on the page rhythm (see code-rhythm.svelte.ts).
@@ -137,9 +138,14 @@
       {#snippet bindingIntro()}
         <Point kind="text">
           <p>
-            Come closer to one node. Inside it, every member says how it holds
-            what it holds. Fixed, or free to change. Its own, or seen through
-            someone else. Kept, or worked out each time it is asked.
+            Inside a node, every member is one of {memberCount} things.
+            <span class="accentTerm">let</span> is fixed.
+            <span class="accentTerm">state</span> can change.
+            <span class="accentTerm">binding</span> is someone else's.
+            <span class="accentTerm">derived</span> is worked out when asked.
+            {#if memberShape === "pentacle"}
+              <span class="accentTerm">case</span> is one of a choice.
+            {/if}
           </p>
         </Point>
       {/snippet}
@@ -147,21 +153,8 @@
       {#snippet bindingDetail()}
         <Point>
           <p class="statement">
-            {#if memberShape === "pentacle"}
-              Five points: <span class="accentTerm">let</span>,
-              <span class="accentTerm">state</span>,
-              <span class="accentTerm">binding</span>,
-              <span class="accentTerm">derived</span>,
-              <span class="accentTerm">case</span>.
-            {:else}
-              Four corners: <span class="accentTerm">let</span>,
-              <span class="accentTerm">state</span>,
-              <span class="accentTerm">binding</span>,
-              <span class="accentTerm">derived</span>.
-            {/if}
-            Other languages choose
-            once for the whole type. Range lets each member choose, so the
-            pieces fit together any way they need to.
+            Other languages choose once for the whole type. Range lets each
+            member choose.
           </p>
         </Point>
       {/snippet}
@@ -169,12 +162,10 @@
       {#snippet functionIntro()}
         <Point kind="text">
           <p>
-            Pull back one step. The nodes themselves come in three forms.
-            <span class="accentTerm">Construct</span> gathers values together,
-            <span class="accentTerm">enum</span> chooses between them, and
-            <span class="accentTerm">function</span> is what moves between
-            them. Shape, choice, and behavior. Three corners, and nothing else is
-            needed.
+            Nodes come in three forms.
+            <span class="accentTerm">Construct</span> gathers values,
+            <span class="accentTerm">enum</span> chooses between them,
+            <span class="accentTerm">function</span> moves between them.
           </p>
         </Point>
       {/snippet}
