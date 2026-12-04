@@ -2168,3 +2168,10 @@ AppKit for the window and events, the quad renderer and its @gpu shader.
 - `--roles` writes a function's parameter as a variable: in
   `grow { let by: Int; … }`, `by` is `variable declaration 2`, where the
   parser makes it a parameter (Roles.range reads tokens, not the tree).
+- The intro post no longer draws under a phone's bars. It scrolls in
+  Sveltely's scroll view, a fixed box that ends at the window's edges, so
+  Safari's bars show the page behind it. Stopgap in SpaceBall.svelte: the
+  page's background turns the sky's dark (`data-range-space` on `html`)
+  while space fills the window, which gives dark bars without stars; not
+  seen on an iPhone. Wanted: the scroll view's page reaching past the
+  window's ends, switched on in Sveltely itself, and the stopgap removed.
