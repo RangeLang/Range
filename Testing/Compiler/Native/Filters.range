@@ -1,7 +1,7 @@
 // filter returns an Array of what a true result of its predicate narrows the
 // element to: Array<Apple> from a @fruit array and a type test, Array<String>
 // from a String? array and `= .present`, and Array<Element> otherwise.
-macro fruit(): Construct {
+macro fruit: Construct {
     #graph { extension #target.name { weight { return grams } } }
 }
 @fruit Apple { let grams: Int;  let color: String }

@@ -1,5 +1,5 @@
-macro unknown(): Macro {
+macro unknown: Macro {
     let value: #target.body.unknown
 }
 @unknown
-macro example(): Construct {}
+macro example: Construct {}

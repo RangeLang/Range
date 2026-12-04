@@ -1,13 +1,13 @@
 @literal(pattern: "[0-9]+")
-macro decimal(): Construct {}
+macro decimal: Construct {}
 
 @literal(pattern: "0[xX][0-9a-fA-F]+")
-macro hexadecimal(): Construct {}
+macro hexadecimal: Construct {}
 
 @literal(pattern: "yes|no")
-macro choice(): Construct {}
+macro choice: Construct {}
 
 @literal(pattern: "a*")
-macro emptyAllowed(): Construct {}
+macro emptyAllowed: Construct {}
 
-macro unregistered(): Construct {}
+macro unregistered: Construct {}

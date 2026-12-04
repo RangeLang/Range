@@ -59,7 +59,7 @@ int main(void)
     assert(!report.errors); /* dependency checking owns ordering; this name exists */
     rangeArenaDestroy(&arena);
 
-    report = collect(&arena,"macro inspect(): Macro {}",NULL);
+    report = collect(&arena,"macro inspect: Macro {}",NULL);
     assert(report.errors == 1 && diagnostic(&report,"undeclared","C graph shape but no Range declaration"));
     rangeArenaDestroy(&arena);
     report = collect(&arena,"Box { let a: Missing; let b: Missing }",NULL);
@@ -68,7 +68,7 @@ int main(void)
 
     // first and filter are Range functions on the reflection list's
     // collection; C builds that collection, and reports so.
-    source = "Construct {}; macro inspect(): Construct { "
+    source = "Construct {}; macro inspect: Construct { "
         "let payload: #target.members.first(where: { member in member.name = \"payload\" }); payload = .absent -> {} }";
     report = collect(&arena,source,"Bag { filter { let named: Bag;  return named }; "
         "first { return Bag }; isTarget { return Bag } }");
@@ -84,15 +84,15 @@ int main(void)
     assert(!diagnostic(&report,"C-implementation","hard-coded"));
     rangeArenaDestroy(&arena);
     report = collect(&arena,"@builtin diagnostic { let message: Text }; "
-        "@builtin macro literal(regex: Text): Macro; "
-        "@literal(regex: \"[0-9]+\") macro inspect(): Construct { diagnostic(message: \"a diagnostic\") }",
+        "@builtin macro literal: Macro { let regex: Text }; "
+        "@literal(regex: \"[0-9]+\") macro inspect: Construct { diagnostic(message: \"a diagnostic\") }",
         "Text {}; Macro {}; Construct {}");
     // The literal rule's pattern is explicit primitive metadata; the message
     // diagnostic is called with is an ordinary argument, a C string literal.
     assert(!report.errors && report.warnings == 1);
     assert(diagnostic(&report,"C-implementation","string literal values are supplied by C"));
     rangeArenaDestroy(&arena);
-    report = collect(&arena,"@builtin macro example()",NULL);
+    report = collect(&arena,"@builtin macro example",NULL);
     assert(diagnostic(&report,"not-implemented","no C primitive is implemented for builtin macro 'example'"));
     rangeArenaDestroy(&arena);
 

@@ -1,7 +1,7 @@
 // Random appends, writes of either type, removals, and copies on an
 // Array<@fruit>, checked after each against an Array<Int> that holds each
 // element as type * 1000 + grams.
-macro fruit(): Construct {
+macro fruit: Construct {
     #graph { extension #target.name { weight { return grams } } }
 }
 @fruit Apple { let grams: Int }

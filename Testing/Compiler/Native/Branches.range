@@ -1,7 +1,7 @@
 // A branch, condition -> action, is a statement in any block: its action
 // runs when its condition holds, and every branch whose condition holds
 // runs, top to bottom. Inside the action a case test narrows.
-macro fruit(): Construct {
+macro fruit: Construct {
     #graph { extension #target.name { weight { return grams } } }
 }
 @fruit Apple { let grams: Int;  let color: String }

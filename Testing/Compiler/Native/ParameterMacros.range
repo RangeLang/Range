@@ -2,18 +2,19 @@
 // before its `let`, and reads it through #target, as macros on other
 // declarations read theirs. It runs once per parameter, with its arguments
 // checked and known at macro time where it is written.
-macro counted(): Parameter {
+macro counted: Parameter {
     #target.type != Int -> diagnostic(message: "'\(#target.name)' must be an Int")
     warning(message: "'\(#target.name)' is counted")
 }
 
 // A parameter that takes a closure has no nominal type.
-macro closured(): Parameter {
+macro closured: Parameter {
     #target.type = .present -> diagnostic(message: "'\(#target.name)' must take a closure")
     warning(message: "'\(#target.name)' takes a closure")
 }
 
-macro limited(below: Int): Parameter {
+macro limited: Parameter {
+    let below: Int
     below < 1 -> diagnostic(message: "'\(#target.name)' needs a positive limit")
     warning(message: "'\(#target.name)' is limited below \(below)")
 }

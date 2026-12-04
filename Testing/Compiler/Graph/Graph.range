@@ -1,4 +1,4 @@
-macro example(): Construct {
+macro example: Construct {
     let ignored: "#graph is only text here"
     let first: #target.members.first()
     first = .present -> {
@@ -15,6 +15,6 @@ macro example(): Construct {
     #graph {}
 }
 
-macro plain(): Construct {
+macro plain: Construct {
     let ignored: 5
 }

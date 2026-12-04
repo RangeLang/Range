@@ -1,7 +1,7 @@
 // Values of a macro type: a @fruit value holds a value of any type that
 // applies @fruit. It shows what @fruit gives every such type, and `=` with a
 // type tests which one it holds, narrowing a stable value to it.
-macro fruit(): Construct {
+macro fruit: Construct {
     #graph {
         extension #target.name {
             weight { return mass() }
@@ -11,7 +11,7 @@ macro fruit(): Construct {
     }
 }
 // Enums apply it too; the face is what both give.
-macro fruit(): Enum {
+macro fruit: Enum {
     #graph {
         extension #target.name {
             weight { return mass() }

@@ -30,6 +30,8 @@ typedef struct {
     int pattern;          /* the next argument list is a tested case's: its arguments test too */
     int slotLines;        /* the next block is a function's body: its top lines may be open slots */
     RangeNode *slotBody;  /* that body while its lines are read, for the names declared so far */
+    int macroSlots;       /* the next block is a macro's own: its slots are lets typed by a type's name */
+    RangeNode *macroTop;  /* that block while the macro is read */
 } RangeParser;
 
 RangeNode *rangeParseUnit(RangeArena *arena, const char *path,

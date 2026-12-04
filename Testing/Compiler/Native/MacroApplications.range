@@ -1,6 +1,6 @@
 // A macro whose body checks nothing applies to a construct and leaves it as
 // written.
-macro change(): Construct {}
+macro change: Construct {}
 
 @change
 Thing { let value: Int }

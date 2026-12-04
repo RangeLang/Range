@@ -8,4 +8,4 @@
 // always a case. Absence is the absent case, `Int?.absent`; there is no nil
 // literal. C resolves all of these; it never names the type or its cases.
 @builtin
-macro optional(): Enum
+macro optional: Enum

@@ -1,7 +1,7 @@
 // An Array<@fruit> keeps one block per type and an order list: reading,
 // writing either type, removing, copying, and comparing behave as for any
 // array, whatever position each type's values take in their own block.
-macro fruit(): Construct {
+macro fruit: Construct {
     #graph { extension #target.name { weight { return grams } } }
 }
 @fruit Apple { let grams: Int }

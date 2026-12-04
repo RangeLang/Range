@@ -1,7 +1,8 @@
 // A macro is a function attached to a declaration: an application's
 // arguments are checked as a call's are, run once at macro time where the
 // application is written, and bound to the macro's parameters.
-macro sized(width: Int): Construct {
+macro sized: Construct {
+    let width: Int
     #target.members.count != width ->
         diagnostic(message: "\(#target.name) must have \(width) members")
 }
@@ -10,7 +11,8 @@ macro sized(width: Int): Construct {
 Point { let x: Int;  let y: Int }
 
 // Overloads are selected by name, target type, and labels.
-macro sized(atLeast: Int): Construct {
+macro sized: Construct {
+    let atLeast: Int
     #target.members.count < atLeast ->
         diagnostic(message: "\(#target.name) must have at least \(atLeast) members")
 }
@@ -26,7 +28,8 @@ Wrap<Element> { let value: Element }
 
 // A type's name is a value at macro time: its declaration. Spliced into
 // #graph it names that type.
-macro holding(type: @nominal): Construct {
+macro holding: Construct {
+    let type: @nominal
     #graph { extension #target.name { let inner: #type } }
 }
 
@@ -39,11 +42,14 @@ Holder { let tag: Int }
 // they select, spliced as a reference to it. Specializations are interned, so
 // the same arguments make one value; one holding only its declaration's
 // defaults is the declaration its bare name names.
-macro measuring(type: @nominal): Construct {
+macro measuring: Construct {
+    let type: @nominal
     #graph { extension #target.name { measure { let of: #type;  return of.count } } }
 }
 
-macro matching(left: @nominal, right: @nominal): Construct {
+macro matching: Construct {
+    let left: @nominal
+    let right: @nominal
     left != right -> diagnostic(message: "\(left) is not \(right)")
     print(message: "\(#target.name) holds \(left)")
 }

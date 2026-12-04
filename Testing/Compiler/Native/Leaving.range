@@ -1,7 +1,7 @@
 // A branch whose action never falls through (return, break, continue, or a
 // call that never returns) narrows the statements after it in its block:
 // they run only when its condition failed.
-macro fruit(): Construct {
+macro fruit: Construct {
     #graph { extension #target.name { weight { return grams } } }
 }
 @fruit Apple { let grams: Int;  let color: String }

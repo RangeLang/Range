@@ -15,4 +15,4 @@
 // switch nodes and finds the function by this role; it never names the function,
 // its parameter, or the type.
 @builtin
-macro iteration(): Function
+macro iteration: Function

@@ -1,5 +1,5 @@
 @literal(pattern: "[0-9]+[.][0-9]+")
-macro float(): Construct {
+macro float: Construct {
   // The law runs per specialization, so bits is the specialized one here.
   let stored: #target.members.first(where: { member in member.name = "value" })
   let bits: #target.generics.first(where: { generic in generic.name = "bits" })

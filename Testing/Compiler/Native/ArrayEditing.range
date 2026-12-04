@@ -1,6 +1,6 @@
 // remove(at:) takes an element out, and the ones after it move down one
 // position; slice(at:) copies the elements at a range of positions, in order.
-macro fruit(): Construct {
+macro fruit: Construct {
     #graph { extension #target.name { weight { return grams } } }
 }
 @fruit Apple { let grams: Int }

@@ -114,7 +114,7 @@ Roles {
                 depth = 0 -> break
             }
         }
-        // `macro integer(): Construct {` opens a macro's body, not a type's.
+        // `macro integer: Construct {` opens a macro's body, not a type's.
         is(at: owner - 1, spelled: ":") | is(at: owner - 1, spelled: "->") -> return false
         return isName(at: owner) & capitalized(at: owner)
     }
@@ -137,8 +137,6 @@ Roles {
         let at: Int
         let inType: Bool
         is(at: at - 1, spelled: "macro") -> return "macro"
-        // `macro literal(pattern: String)`: a name and `:` in a parameter list.
-        is(at: at + 1, spelled: ":") & (is(at: at - 1, spelled: "(") | is(at: at - 1, spelled: ",") & !startsLineAt(at: at)) -> return "parameter"
         is(at: at - 1, spelled: "case") | is(at: at - 1, spelled: ",") -> return "enumMember"
         is(at: at - 1, spelled: "let") | is(at: at - 1, spelled: "state") | is(at: at - 1, spelled: "derived")
             | is(at: at - 1, spelled: "binding") -> {

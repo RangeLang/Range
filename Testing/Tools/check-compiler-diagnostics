@@ -103,8 +103,8 @@ assert "no declaration for 'NotDefined'" not in result.stderr, result.stderr
 assert 'no block applies @main, so no executable was written' in result.stderr, result.stderr
 
 # Normal compilation invokes the evaluator and reports independent macro failures.
-first.write_text('''macro first(): Construct { diagnostic(message: "first application failed") }
-macro second(): Construct { diagnostic(message: "second application failed") }
+first.write_text('''macro first: Construct { diagnostic(message: "first application failed") }
+macro second: Construct { diagnostic(message: "second application failed") }
 @first First {}
 @second Second {}
 ''')

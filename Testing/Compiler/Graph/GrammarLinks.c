@@ -53,7 +53,7 @@ int main(void)
         "Function { let name: String; let parameters: Array<Parameter>; let output: Construct?; let body: Array<Return> }; "
         "Let { let name: String; let value: Any? }; "
         "Return { let value: Any? }; "
-        "macro probe(): Construct { let chosen: #target.members }";
+        "macro probe: Construct { let chosen: #target.members }";
     RangeNode *units[] = {
         parse(&arena,RANGE_LANGUAGE_DIR "/Grammar/Grammar.range",core),
         parse(&arena,"Project.range",

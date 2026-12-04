@@ -453,16 +453,16 @@ Outliner {
                 at: past(at: at)
                 continue
             }
-            // A macro's block is optional: `macro gpu(): Function` is one C
-            // implements. Its head is its name, a `< >` list, its
-            // parameters, and after `:` what it applies to and gives.
+            // A macro's block is optional: `macro gpu: Function` is one C
+            // implements. Its head is its name, a `< >` list, and after `:`
+            // what it applies to and gives. Its open slots are members of
+            // its block, as any construct's are.
             is(at: at, spelled: "macro") -> {
                 let head: found.count
                 let name: spelling(at: at + 1)
                 found.append(value: Outlined(kind: "macro", name: name, token: at, depth: 0, runs: false, names: false))
                 at: at + 2
                 is(at: at, spelled: "<") -> at: pastAngles(at: at)
-                is(at: at, spelled: "(") -> at: past(at: at)
                 is(at: at, spelled: ":") -> {
                     at: pastType(at: at + 1)
                     is(at: at, spelled: "->") -> at: pastType(at: at + 1)

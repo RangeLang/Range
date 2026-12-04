@@ -1,4 +1,4 @@
-macro unknown(): Construct {
+macro unknown: Construct {
     let value: #target.unknown
 }
 @unknown

@@ -3,7 +3,7 @@
 // test does, so the body is checked once against Kept. At run, the element
 // is read as Kept holds it: an Apple held in a @fruit is read out of it, and
 // a present String? is its String.
-macro fruit(): Construct {
+macro fruit: Construct {
     #graph { extension #target.name { weight { return grams } } }
 }
 @fruit Apple { let grams: Int;  let color: String }

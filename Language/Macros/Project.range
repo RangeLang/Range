@@ -12,7 +12,7 @@
 // the project declares nothing but its imports, which C keeps for the macros
 // applied to a construct and does not look up. A project has a name:
 // @project targets Construct, so `@project { }`, a block, is refused.
-macro project(): Construct {
+macro project: Construct {
     for member in #target.members {
         diagnostic(message: "project \(#target.name) declares '\(member.name)'; a project declares only what it imports, as in 'import View, Math'")
     }

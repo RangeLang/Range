@@ -313,24 +313,6 @@ static const char *parseTypeName(RangeParser *parser, int *flags, RangeNode **ge
     return name;
 }
 
-/* A parameter is a slot: `name: Type` takes a value, `$name: Type` a
- * binding, the same mark that gives one at the call, `bump(count: $total)`.
- * The member words do not apply: a slot stores nothing of its own. */
-static int parseParameterKind(RangeParser *parser, RangeNode *parameter)
-{
-    if (parserAt(parser, "let") || parserAt(parser, "binding") ||
-        parserAt(parser, "state") || parserAt(parser, "derived")) {
-        parserFail(parser, &parser->current,
-                   "a parameter is a name and its type, as in value: Int; '$' before the name takes a binding");
-        return 0;
-    }
-    if (parserAt(parser, "$")) {
-        parameter->flags |= RangeFlagBinding;
-        parserAdvance(parser);
-    }
-    return 1;
-}
-
 /* `let f: (Int) -> Bool` and `state f: (Int) -> Bool`: a stored closure. */
 static int rejectStoredFunctionType(RangeParser *parser)
 {
@@ -1741,7 +1723,16 @@ static RangeNode *parseStatement(RangeParser *parser)
         parserExpect(parser, ":");
         node->rhsStart = parser->current.offset;
         RangeToken rhsToken = parser->current;
-        if (slot && node->kind == RangeNodeLet && !parser->failed && slotTypeAhead(parser)) return parseSlot(parser, &nameToken, 0);
+        /* A macro's own lines hold its locals, which read the target and
+         * other values (`let chosen: #target.members`, `let size: count`):
+         * its slot is a let typed by a type's name, capitalised, or by a
+         * macro type (`let pattern: String`, `let of: @nominal`). */
+        int macroLine = slot && parser->slotBody && parser->slotBody == parser->macroTop;
+        if (macroLine) {
+            const char *type = parser->current.text;
+            if (!parserAt(parser, "@") && !(parser->current.kind == RangeTokenName && type[0] >= 'A' && type[0] <= 'Z')) slot = 0;
+        }
+        if (slot && !macroLine && node->kind == RangeNodeLet && !parser->failed && slotTypeAhead(parser)) return parseSlot(parser, &nameToken, 0);
         if (rejectStoredFunctionType(parser)) return node;
         if (atTypePosition(parser)) {
             int typeFlags = 0;
@@ -1902,6 +1893,7 @@ static RangeNode *parseBlock(RangeParser *parser)
     int slots = parser->slotLines;
     RangeNode *outerBody = parser->slotBody;
     parser->slotLines = 0;
+    if (slots && parser->macroSlots) { parser->macroTop = node; parser->macroSlots = 0; }
     parserExpect(parser, "{");
     while (!parser->failed && !parserAt(parser, "}")
            && !parserAtKind(parser, RangeTokenEnd)) {
@@ -2704,33 +2696,14 @@ static RangeNode *parseMacro(RangeParser *parser, RangeNode *attributes)
     if (parserAt(parser, "<")) node->generics = parseGenericMembers(parser);
     node->c = attributes;
 
-    parserExpect(parser, "(");
-    while (!parser->failed && !parserAt(parser, ")")) {
-        RangeNode *parameter = parserNode(parser, RangeNodeParameter);
-        if (!parseParameterKind(parser, parameter)) break;
-        parameter->name = parserExpectName(parser);
-        if (strcmp(parameter->name, "_") == 0 || parser->current.kind == RangeTokenName)
-            parserFail(parser, &parser->current, "parameters require a single name used as the argument label");
-        parserExpect(parser, ":");
-        int typeFlags = 0;
-        RangeNode *typeGenerics = NULL;
-        const char *typeName = parseTypeName(parser, &typeFlags, &typeGenerics);
-        parameter->flags |= typeFlags;
-        parameter->b = rangeNodeCreate(parser->arena, RangeNodeName, parser->path,
-                                       parameter->line, parameter->column);
-        ((RangeNode *)parameter->b)->name = typeName;
-        parameter->b->generics = typeGenerics;
-        /* Defaults use ordinary construction, e.g. symbol: String(""). */
-        if (parserAt(parser, ":")) {
-            parserFail(parser, &parser->current,
-                       "parameter defaults require construction syntax, not a second colon");
-        } else if (parserAt(parser, "(")) {
-            parseArgumentList(parser, parameter);
-        }
-        rangeNodeAppend(parser->arena, node, parameter);
-        parseSeparator(parser, ")", "parameters");
+    /* A macro has no parameter list, as a function has none: a top line of
+     * its block with a type and no value is an open slot, which an
+     * application fills, `@list(count: "n")`. */
+    if (parserAt(parser, "(")) {
+        parserFail(parser, &parser->current, "a macro has no parameter list: its open slots are lines of its block, "
+                   "as in macro %s: Construct { let value: Int }", node->name);
+        return node;
     }
-    parserExpect(parser, ")");
 
     if (parserAt(parser, ":")) {
         parserAdvance(parser);
@@ -2760,8 +2733,26 @@ static RangeNode *parseMacro(RangeParser *parser, RangeNode *attributes)
 
     if (parserAt(parser, "{")) {
         parser->macroDepth += 1;
-        node->a = parseBlock(parser);
+        parser->slotLines = 1;
+        parser->macroSlots = 1;
+        RangeNode *body = parseBlock(parser);
+        parser->slotLines = 0;
+        parser->macroSlots = 0;
+        parser->macroTop = NULL;
         parser->macroDepth -= 1;
+        /* The open slots are the macro's parameters, in their order; the
+         * other lines are its body. A slot's type is a type: no value of the
+         * block stands for it, so nothing is left open for resolution. */
+        size_t kept = 0;
+        for (size_t i = 0; i < body->itemCount; ++i) {
+            RangeNode *line = body->items[i];
+            if (line->kind != RangeNodeParameter) { body->items[kept++] = line; continue; }
+            line->flags &= ~RangeFlagOpen;
+            rangeNodeAppend(parser->arena, node, line);
+        }
+        body->itemCount = kept;
+        /* A macro C implements states its slots alone. */
+        node->a = kept || !attributesContain(attributes, "builtin") ? body : NULL;
     }
     return node;
 }

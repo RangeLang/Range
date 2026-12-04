@@ -1425,6 +1425,33 @@ spellings. It decides nothing: C's parser still reads the source.
 - The walk of a block's lines is C's rule as C wrote it (`start`, `angles`,
   `closed`); a line's shape is not yet asked of Seen.range's record.
 
+Decided by George on 2026-12-04 and built: no declaration's head takes
+`( )`. A macro has no parameter list, as a function has none; its open
+slots are lines of its block, and `< >` is all a head takes:
+`macro list: Construct { let count: String;  let of: @nominal; … }`,
+`macro gpu: Function`. Uses keep `( )`: `@list(count: "n")`. So a name
+seen with `{` declares and a name seen with `(` uses, with no exception.
+- In a macro's own block a slot is a `let` typed by a type's name
+  (capitalised) or a macro type (`@nominal`), with no value. Every other
+  `let` there is a local, as before: `let chosen: #target.members`,
+  `let size: count`. A function's slot rule is wider (a lowercase name or a
+  member path may be a type, and resolution tells); a macro's is not.
+- A macro C implements states its slots alone:
+  `macro metal: Function { let name: String }`.
+- `macro name(…)` is refused: "a macro has no parameter list: its open slots
+  are lines of its block".
+- Gone with the list: a slot's default (`symbol: String("")`), which no
+  macro of the language used, and the three refusals about a parameter's
+  form. How a slot states a default, for a macro or a function, is open.
+- Rewritten: 72 empty `()` and 12 lists in Language and Testing, the tests'
+  own sources, the C test programs. Ten of native's expected places moved
+  by a line or two columns.
+- NOT rewritten: the repo's RangeView folder (`macro space(dimensions:
+  String)`, `macro scene()`, `macro view()`), which George's rule keeps
+  hands off. Until its three heads are, native fails in the layout, view,
+  scene and project tests, which compile it. The website's samples and the
+  deferred material still write `macro name()` too.
+
 Raised by George on 2026-12-03, to discuss: the graph index also holds all
 the names, and Range should be able to say `Array<Something.names>`.
 - Today the index holds every name as a spelling, but a spelling does not

@@ -18,7 +18,7 @@ int main(void)
          "start { return 42 }; throughCall { return start() }; finish { return }; "
          "take { let w: Whole;  let m: Missing;  return w }"),
         "@integer Whole<let bits: 64, let signed: true> { let value: 0;  same { let other: Whole;  return other } }",
-        "macro integer(): Construct { let bits: #target.generics; let first: #target.generics.first { generic in generic.name = \"bits\" } }"
+        "macro integer: Construct { let bits: #target.generics; let first: #target.generics.first { generic in generic.name = \"bits\" } }"
     };
     RangeNode *units[3];
     for (size_t i = 0; i < 3; ++i) {

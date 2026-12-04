@@ -12,7 +12,7 @@ maybe { let on: Bool;  on -> return 1.5;  return Float?.absent }
 Apple { let weight: 1.5 }
 @fruit
 Pear { let weight: 2.5 }
-macro fruit(): Construct { #graph { extension #target.name { mass { return weight } } } }
+macro fruit: Construct { #graph { extension #target.name { mass { return weight } } } }
 @main {
     let p: Pair(a: 0.1, b: -0.1, c: 7)
     let r: Pair(a: 0.1, b: -0.1, c: 7)

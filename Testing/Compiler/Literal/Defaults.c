@@ -9,12 +9,12 @@ int main(void)
     char error[512];
     rangeGraphInitTypes(&arena);
     const char *core =
-        "@builtin macro literal(pattern: String): Macro; "
-        "@literal(pattern: \"[0-9]+\") macro number(): Construct {}; "
+        "@builtin macro literal: Macro { let pattern: String }; "
+        "@literal(pattern: \"[0-9]+\") macro number: Construct {}; "
         "@number Whole<let bits: 64> { let value: 0 }; "
-        "@literal(pattern: \"true|false\") macro truth(): Enum {}; "
+        "@literal(pattern: \"true|false\") macro truth: Enum {}; "
         "@truth Logical { false; true }; "
-        "@literal(pattern: \"\\\".*\\\"\") macro quoted(): Construct {}; "
+        "@literal(pattern: \"\\\".*\\\"\") macro quoted: Construct {}; "
         "@quoted Text { let value: \"\" }";
     const char *project =
         "@number ProjectNumber { let value: 9 }; "
@@ -51,7 +51,7 @@ int main(void)
     assert(!resolveGraphApplications(&arena,units,2,error,sizeof(error)));
     assert(strstr(error,"requires one Core construct"));
     whole->path=RANGE_LANGUAGE_DIR "/Macros/Defaults.range";
-    const char *overlap="@literal(pattern: \"[0-9]+\") macro other(): Construct {}; @other Other {}";
+    const char *overlap="@literal(pattern: \"[0-9]+\") macro other: Construct {}; @other Other {}";
     units[2]=rangeParseUnit(&arena,RANGE_LANGUAGE_DIR "/Macros/Overlap.range",overlap,strlen(overlap),error,sizeof(error));
     assert(units[2]);
     assert(!resolveGraphApplications(&arena,units,3,error,sizeof(error)));
@@ -61,20 +61,20 @@ int main(void)
     // a literal is where nothing gives it a type, and one spelling has one.
     const char *shared[] = {
         /* two constructs, one default: resolves, and the default takes it */
-        "@builtin macro literal(pattern: String): Macro; @builtin macro default(): Construct; "
-        "@literal(pattern: \"[0-9]+\") macro number(): Construct {}; "
+        "@builtin macro literal: Macro { let pattern: String }; @builtin macro default: Construct; "
+        "@literal(pattern: \"[0-9]+\") macro number: Construct {}; "
         "@number Small { let value: 0 }; @number @default Whole { let value: 0 }; take { return 7 }",
         /* two defaults for one macro */
-        "@builtin macro literal(pattern: String): Macro; @builtin macro default(): Construct; "
-        "@literal(pattern: \"[0-9]+\") macro number(): Construct {}; "
+        "@builtin macro literal: Macro { let pattern: String }; @builtin macro default: Construct; "
+        "@literal(pattern: \"[0-9]+\") macro number: Construct {}; "
         "@number @default Small { let value: 0 }; @number @default Whole { let value: 0 }",
         /* overlapping rules, each selecting a default */
-        "@builtin macro literal(pattern: String): Macro; @builtin macro default(): Construct; "
-        "@literal(pattern: \"[0-9]+\") macro number(): Construct {}; @literal(pattern: \"[0-9]\") macro digit(): Construct {}; "
+        "@builtin macro literal: Macro { let pattern: String }; @builtin macro default: Construct; "
+        "@literal(pattern: \"[0-9]+\") macro number: Construct {}; @literal(pattern: \"[0-9]\") macro digit: Construct {}; "
         "@number @default Whole { let value: 0 }; @digit @default Digit { let value: 0 }; take { return 7 }",
         /* overlapping rules, one default */
-        "@builtin macro literal(pattern: String): Macro; @builtin macro default(): Construct; "
-        "@literal(pattern: \"[0-9]+\") macro number(): Construct {}; @literal(pattern: \"[0-9]\") macro digit(): Construct {}; "
+        "@builtin macro literal: Macro { let pattern: String }; @builtin macro default: Construct; "
+        "@literal(pattern: \"[0-9]+\") macro number: Construct {}; @literal(pattern: \"[0-9]\") macro digit: Construct {}; "
         "@number @default Whole { let value: 0 }; @digit Digit { let value: 0 }; take { return 7 }",
     };
     const char *expected[] = {NULL, "has two defaults: 'Small' and 'Whole' both apply @default",
@@ -96,8 +96,8 @@ int main(void)
     // A word names a case: a rule that selects one for a construct has no meaning.
     rangeArenaInit(&arena);
     rangeGraphInitTypes(&arena);
-    const char *word="@builtin macro literal(pattern: String): Macro; "
-        "@literal(pattern: \"yes\") macro answer(): Construct {}; "
+    const char *word="@builtin macro literal: Macro { let pattern: String }; "
+        "@literal(pattern: \"yes\") macro answer: Construct {}; "
         "@answer Answer {}; ask { return yes }";
     units[0]=rangeParseUnit(&arena,RANGE_LANGUAGE_DIR "/Macros/Word.range",word,strlen(word),error,sizeof(error));
     assert(units[0]);

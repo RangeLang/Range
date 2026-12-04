@@ -2,4 +2,4 @@
 // constructed with lower: a, upper: b; C never names the type. As in Swift,
 // `..<` binds below arithmetic and above comparison, and does not chain.
 @builtin
-macro interval(): Construct
+macro interval: Construct

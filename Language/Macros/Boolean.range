@@ -1,5 +1,5 @@
 @literal(pattern: "true|false")
-macro boolean(): Enum {
+macro boolean: Enum {
   let no: #target.cases.first(where: { entry in entry.name = "false" })
   let yes: #target.cases.first(where: { entry in entry.name = "true" })
   no = .absent -> diagnostic(message: "Enum must declare case false")

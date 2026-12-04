@@ -16,7 +16,7 @@
 // `@equatable extension Type { … }` applies to Type, as written there, and
 // sees the `=` declared in that extension. That is how @collection checks the
 // `=` it emits for every collection.
-macro equatable(): Construct {
+macro equatable: Construct {
     let written: #target.functions.first { candidate in candidate.name = "=" }
 
     written = .absent ->
@@ -29,7 +29,7 @@ macro equatable(): Construct {
 }
 
 // The same for an enum.
-macro equatable(): Enum {
+macro equatable: Enum {
     let written: #target.functions.first { candidate in candidate.name = "=" }
 
     written = .absent ->

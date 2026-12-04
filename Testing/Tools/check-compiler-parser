@@ -48,12 +48,12 @@ if "$compiler" "$probe" > /dev/null 2> "$work_root/error"; then
 fi
 grep -q 'a type parameter takes one constraint; combine macros with & (both faces) or | (what both share)' "$work_root/error" \
     || fail "constraint list diagnostic changed"
-printf '@builtin("literal") macro spelling(pattern: String): Macro\n' > "$probe"
+printf '@builtin("literal") macro spelling: Macro { let pattern: String }\n' > "$probe"
 if "$compiler" "$probe" > /dev/null 2> "$work_root/error"; then
     fail "builtin selector argument was accepted"
 fi
 grep -q '@builtin takes no arguments' "$work_root/error" || fail "builtin argument diagnostic changed"
-printf 'macro m(): Construct { #environment {} }\n' > "$probe"
+printf 'macro m: Construct { #environment {} }\n' > "$probe"
 "$compiler" "$probe" > /dev/null 2> "$work_root/error" && fail "non-graph emission block was accepted"
 grep -q 'only #graph opens emitted code' "$work_root/error" || fail "emission block diagnostic changed"
 printf 'f { extension Box {} }\n' > "$probe"
@@ -219,8 +219,8 @@ tick { count: count + 1 }
 + { let other: Box;  return other }
 @builtin size { let of: Box;  return Int }
 @builtin
-macro gpu(): Function
-macro twice(times: Int): Construct -> Construct { }
+macro gpu: Function
+macro twice: Construct -> Construct { let times: Int }
 extension Box { let height: Int }
 Shape { circle, square;  area { return 1 } }
 @main { return 0 }
@@ -254,6 +254,7 @@ cmp -s - "$work_root/outline" <<'LISTED' || fail "--outline listed: $(cat "$work
 9:31   logic
 11:1 macro gpu
 12:1 macro twice
+12:39   member times
 13:1 extension Box
 13:17   member height
 14:1 construct Shape names
