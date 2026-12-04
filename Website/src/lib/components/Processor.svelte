@@ -41,6 +41,7 @@
   const EMERGE = 0.2; // the strips recede to their points over this much of the width
   const BALL = 5.4; // the white ball's radius on the processor, in font sizes (SpaceBall's STRIPS_BALL)
   const FLAT_ARC = 1.6; // the strips lie flat inside a circle this many times the white ball, round the same middle
+  const FLAT_ARC_PHONE = 1.15; // on a phone it is hardly larger than the ball: the strips grow nearly all the way to it
   const CHARS_PER_WINDOW = 26; // how far the raw strips move over a window height of scroll
   const FILE_TOP = 0.57; // the horizon the file comes from: window heights from the section's top
   const HORIZON_ABOVE = 0.085; // window heights over which the page greys toward it, from above
@@ -246,7 +247,7 @@
       // up. So the middle strip's flat part starts before the outer two's and
       // ends after, by the circle's curve. (Never more than EMERGE of the
       // width from the point where the window is too narrow for that.)
-      const arc = FLAT_ARC * BALL * size;
+      const arc = (width < 640 ? FLAT_ARC_PHONE : FLAT_ARC) * BALL * size;
       const closingOf = (y: number) => Math.max(
         size * 2,
         Math.min(width * EMERGE * 2, processorX - Math.sqrt(Math.max(0, arc * arc - (y - pointY) ** 2)) - lettersFrom),
@@ -264,10 +265,10 @@
 
       // One letter on the surface, `length` of text into a point's receding
       // part. `side` is 1 for the point on the right, -1 for the left.
-      const putReceding = (made: Sprite, length: number, side: 1 | -1, y: number, alpha = 1, closing = closingOf(y)) => {
+      const putReceding = (made: Sprite, length: number, side: 1 | -1, y: number, alpha = 1, closing = closingOf(y), from = lettersFrom) => {
         const t = recededTo(length / closing);
         const grown = smooth(t);
-        const x = side > 0 ? closesAt - t * closing : lettersFrom + t * closing;
+        const x = side > 0 ? closesAt - t * closing : from + t * closing;
         // The strip's slope here: how its height changes along the page.
         const slope = (-side * (y - pointY) * 6 * t * (1 - t)) / closing;
         context.globalAlpha = alpha * smooth(grown * 1.6);
@@ -336,7 +337,14 @@
             context.arc(spaceBall.x, ballY, spaceBall.radius, 0, 2 * Math.PI);
             context.clip("evenodd");
             const flatFrom = lettersFrom + closing;
-            const firstU = Math.ceil((flatFrom - RECEDING * closing - lettersFrom) / advance - flow);
+            // Where the labels end, all three strips are one size. The middle
+            // one is ahead only from there on: it grows from that size to
+            // lying flat over a shorter way (`run`, from where it would start).
+            const outer = closingOf(linesY[0]);
+            const atLabels = (labelsEnd - lettersFrom) / outer;
+            const run = y === pointY ? (closing - atLabels * outer) / (1 - atLabels) : closing;
+            const from = flatFrom - run;
+            const firstU = Math.ceil((flatFrom - RECEDING * run - lettersFrom) / advance - flow);
             for (let u = firstU; u < processorU + 1; u += 1) {
               const x = lettersFrom + (flow + u) * advance;
               if (x > until) break;
@@ -347,10 +355,10 @@
               const made = sprite(ch, raw, size);
               const back = flatFrom - (x + advance / 2);
               if (back > 0) {
-                if (back >= RECEDING * closing) continue;
+                if (back >= RECEDING * run) continue;
                 // Nothing shows behind the labels.
-                const onPage = lettersFrom + recededTo(back / closing) * closing;
-                putReceding(made, back, -1, y, 0.85 * smooth((onPage - labelsEnd) / size));
+                const onPage = from + recededTo(back / run) * run;
+                putReceding(made, back, -1, y, 0.85 * smooth((onPage - labelsEnd) / size), run, from);
               } else {
                 context.globalAlpha = 0.85 * Math.max(onLine, smooth((processorX - x) / (width * RAW_FADE)));
                 put(made, x, y);
