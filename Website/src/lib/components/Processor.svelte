@@ -35,7 +35,7 @@
   const FONT_SIZE = 18; // px, desktop (phone: 12)
   const LINE_GAP = 3.4; // between the three lines, in font sizes
   const LINES_TOP = 0.22; // where the first line is, in window heights from the section's top
-  const EDGE = 64; // px from the window's edges to the points the strips open from and close into
+  const EDGE = 64; // px from the window's edges to the points the strips open from and close into (phone: 28)
   const LABEL_SIZE = 12; // px, the strips' labels
   const LABEL_GAP = 16; // px between them: they stand where the opening strips are this far apart
   const EMERGE = 0.2; // the strips recede to their points over this much of the width
@@ -99,6 +99,7 @@
     const family = style.getPropertyValue("--font-geist-mono").trim() || "ui-monospace, monospace";
 
     let width = 0;
+    let edge = EDGE;
     let height = 0;
     let ratio = 1;
     let size = FONT_SIZE;
@@ -183,6 +184,7 @@
       canvas.width = Math.round(width * ratio);
       canvas.height = Math.round(layer.height * ratio);
       size = width < 640 ? 12 : FONT_SIZE;
+      edge = width < 640 ? 28 : EDGE;
       context.font = `400 ${size}px ${family}`;
       advance = context.measureText("M").width;
       fileSize = width < 640 ? 9 : FILE_SIZE;
@@ -234,8 +236,8 @@
       const linesY = ORDER.map((_, index) => top + height * LINES_TOP + index * size * LINE_GAP);
       const processorX = width * PROCESSOR_AT;
       const pointY = linesY[1];
-      const lettersFrom = EDGE;
-      const closesAt = width - EDGE;
+      const lettersFrom = edge;
+      const closesAt = width - edge;
       const fileTop = top + height * FILE_TOP;
       const closing = width * EMERGE;
       // Where the opening strips are LABEL_GAP apart (smooth, inverted).

@@ -379,9 +379,6 @@
   const voiceBuses = new Map<VoiceBus, GainNode>();
   const transportLayerLevels = new Map<IntroMixChannel, number>();
   let transportRestoreGeneration = 0;
-  let dwellTarget: Element | undefined;
-  let dwellTimer: number | undefined;
-  let dwellPatternIndex = 0;
   let rhythmElement: HTMLDivElement;
   let shaderCanvas: HTMLCanvasElement;
   let identityTrack: HTMLDivElement;
@@ -397,67 +394,6 @@
   let stopShaderAnimation = () => {};
   const activeOscillators = new Set<OscillatorNode>();
   const figureAudioStates = new WeakMap<HTMLElement, FigureAudioState>();
-
-  const dwellSelectors = [
-    ".identityExpression",
-    ".triangleLabel",
-    ".enumFigure .codeLine",
-    ".squareLabel",
-  ];
-
-  function playDwellPattern() {
-    if (!audioEnabled || !playing) return;
-    const roots = [261.63, 293.66, 329.63, 392, 440, 493.88];
-    const root = roots[dwellPatternIndex % roots.length];
-    const complement = roots[(dwellPatternIndex + 2) % roots.length];
-    dwellPatternIndex += 1;
-    playTone(
-      "identity",
-      keyed(root),
-      "sine",
-      0.032,
-      0.34,
-      identityValuePan.identity,
-    );
-    window.setTimeout(() => {
-      if (audioEnabled && playing) {
-        playTone(
-          "identity",
-          keyed(complement),
-          "triangle",
-          0.026,
-          0.3,
-          identityValuePan.value,
-        );
-      }
-    }, 145);
-  }
-
-  function trackNodeDwell(event: PointerEvent) {
-    if (!audioEnabled || !playing) return;
-    const pointX = event.clientX;
-    const pointY = event.clientY;
-    let closest: Element | undefined;
-    let closestDistance = 86;
-    for (const selector of dwellSelectors) {
-      for (const candidate of document.querySelectorAll(selector)) {
-        const rect = candidate.getBoundingClientRect();
-        const distance = Math.hypot(
-          pointX - (rect.left + rect.width / 2),
-          pointY - (rect.top + rect.height / 2),
-        );
-        if (distance < closestDistance) {
-          closest = candidate;
-          closestDistance = distance;
-        }
-      }
-    }
-    if (closest === dwellTarget) return;
-    window.clearTimeout(dwellTimer);
-    dwellTarget = closest;
-    if (!closest) return;
-    dwellTimer = window.setTimeout(playDwellPattern, 720);
-  }
 
   const vertexSource = `
     attribute vec2 a_position;
@@ -2400,9 +2336,6 @@
     transportRestoreGeneration += 1;
     transportState = "stopped";
     audioEnabled = false;
-    window.clearTimeout(dwellTimer);
-    dwellTimer = undefined;
-    dwellTarget = undefined;
     soundManager?.setEnabled(false);
     setScoreGain(0.0001, 0.08);
     stopRhythm();
@@ -2452,14 +2385,11 @@
 
   onMount(() => {
     trackFigureAudioStates();
-    window.addEventListener("pointermove", trackNodeDwell, { passive: true });
     const stopTrackingLayout = layoutTracker?.observe(
       '[data-range-layout="range-rhythm"]',
       trackFigureAudioStates,
     );
     return () => {
-      window.removeEventListener("pointermove", trackNodeDwell);
-      window.clearTimeout(dwellTimer);
       stopTrackingLayout?.();
     };
   });
