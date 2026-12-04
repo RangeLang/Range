@@ -1946,12 +1946,14 @@
 
   // What the field does to one member: it rises smoothly but at once, like a
   // spike, and then the spike (fast) and the mass under it (slow) sink back.
-  const fluidRise = (since: number) => (since <= 0 ? 0 : (1 - Math.exp(-since / 0.016)) ** 2);
-  const fluidSpike = (since: number) => fluidRise(since) * Math.exp(-Math.max(0, since) / 0.17);
+  // (A swell, not a pluck: each note takes about 150 ms to come up, so the
+  // four, 75 ms apart, rise into one another; it used to take about 40.)
+  const fluidRise = (since: number) => (since <= 0 ? 0 : (1 - Math.exp(-since / 0.06)) ** 2);
+  const fluidSpike = (since: number) => fluidRise(since) * Math.exp(-Math.max(0, since) / 0.35);
   const fluidMass = (since: number) => fluidRise(since) * Math.exp(-Math.max(0, since) / 1.5);
   // The filter: how dark the mass is at rest, and how far the field opens it.
   const FLUID_REST = 260; // Hz
-  const FLUID_SPIKE = 1.5; // octaves, for a spike
+  const FLUID_SPIKE = 0.5; // octaves, for a spike (1.5 was a sharp edge on every note)
   const FLUID_MASS = 1.1; // and for the mass
 
   // How bright member `index` is drawn: full (at the strum's strength) the
@@ -1962,7 +1964,8 @@
     let glow = 0;
     for (const strum of constructStrums) {
       const t = since - constructOnset(strum, index);
-      glow = Math.max(glow, strum.strength * triggerFade(t, constructStrumGapSeconds));
+      // It comes up as its note does.
+      glow = Math.max(glow, strum.strength * triggerFade(t, constructStrumGapSeconds) * fluidRise(t));
     }
     return Math.min(1, glow);
   }
@@ -2002,7 +2005,7 @@
           const t = since - constructOnset(strum, member);
           const held = strum.strength * fluidMass(t);
           const pulled = strum.strength * fluidSpike(t);
-          level = Math.max(level, 0.7 * held + 0.3 * pulled);
+          level = Math.max(level, 0.9 * held + 0.1 * pulled);
           spike = Math.max(spike, pulled);
           mass = Math.max(mass, held);
         }
