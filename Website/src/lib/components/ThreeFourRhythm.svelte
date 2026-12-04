@@ -1405,11 +1405,11 @@
     const gain = audioContext.createGain();
     const stereo = audioContext.createStereoPanner();
     oscillator.type = "sine";
-    // Each case its own note (in A minor: north C, east E, south G, west A),
-    // held steady, no bend. It is keyed as a held note, so it takes the
+    // The note is held steady, no bend. It is keyed as a held note, so it takes the
     // hum's key and its drone table: never a tritone against the hum, even
     // while a key change is being handed over.
-    const caseNote = enumCaseNotes[Math.max(0, enumCaseBeat) % enumCaseNotes.length];
+    // Every case the same note, C: one ding of choosing, whichever is chosen.
+    const caseNote = enumCaseNotes[0];
     oscillator.frequency.setValueAtTime(keyed(caseNote, { drone: true }) * pitchRatio, startAt);
     filter.type = "lowpass";
     filter.frequency.setValueAtTime(1_050 * rootRatio() * pitchRatio, startAt);
@@ -1780,6 +1780,7 @@
   }
 
   const TODAY_ENUM_STEP = 0.012;
+  const TODAY_ENUM_TICKS = 6; // from one case to the next
   // One low step of the second Direction's climb: a soft sine with its
   // octave quietly over it (what a small speaker plays of it), dry.
   function playClimbStep(frequency: number, level: number, delaySeconds: number, seconds: number) {
@@ -1814,13 +1815,13 @@
   function stepTodayTracks(tick: number) {
     // A tick before each case, the foot lifts: a short low pickup from the
     // note below the one to come (below the first, the last an octave down).
-    if ((tick - 1) % 8 === 5) {
+    if ((tick - 1) % TODAY_ENUM_TICKS === 1) {
       const next = (todayEnumStep + 1) % todayEnumNotes.length;
       const under = todayEnumNotes[(next + todayEnumNotes.length - 1) % todayEnumNotes.length] / (next === 0 ? 8 : 4);
       playClimbStep(under, 0.5 * TODAY_ENUM_STEP * elementProximity('[data-now="enum"]'), 0, 0.12);
     }
-    // Enum: one case per off-beat after every second beat.
-    if ((tick - 1) % 8 === 6) {
+    // Enum: one case every beat and a half (it was every second beat: slower).
+    if ((tick - 1) % TODAY_ENUM_TICKS === 2) {
       todayEnumStep = (todayEnumStep + 1) % todayEnumNotes.length;
       codeRhythm.enumLine = todayEnumStep;
       todayEnumLitAt[todayEnumStep] = sweepClock() + 0.015;
@@ -2180,9 +2181,9 @@
         triggerFade(highlightNow - at, constructCycleSeconds));
       if (!sameFades(codeRhythm.constructGlow, constructFades)) codeRhythm.constructGlow = constructFades;
       // The today's enum: each case full on its off-beat, grey well before
-      // the next case lights (8 ticks later).
+      // the next case lights.
       const enumFades = todayEnumLitAt.map((at) =>
-        triggerFade(highlightNow - at, (8 * RANGE_RHYTHM_SUBDIVISION_MS) / 1_000));
+        triggerFade(highlightNow - at, (TODAY_ENUM_TICKS * RANGE_RHYTHM_SUBDIVISION_MS) / 1_000));
       if (!sameFades(codeRhythm.enumFades, enumFades)) codeRhythm.enumFades = enumFades;
       // The calls' lit paths ease out smoothly between ticks, on this clock.
       const elapsed = Math.max(0, highlightNow - functionClockAt);
