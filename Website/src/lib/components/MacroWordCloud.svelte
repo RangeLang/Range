@@ -162,15 +162,37 @@
   onMount(() => {
     if (!soundManager) return;
     let route: RangeSoundRoute | undefined;
+    let unfollow: (() => void) | undefined;
     const ahead = window.setTimeout(prepareQuiet, 1_500);
     const unsubscribe = soundManager.subscribe((enabled) => {
       if (!enabled || route) return;
       route = soundManager.register("graph-quiet", 1, { constant: true });
-      if (route) startQuiet(route.audioContext, route.input);
+      if (!route) return;
+      const quiet = startQuiet(route.audioContext, route.input);
+      // It moves back as #graph is left behind: all there from the top down
+      // to #graph in the middle of the window, far by a window and a half on.
+      let keyAt = 0; // the scroll that has #graph in the middle of the window
+      const measure = () => {
+        const key = environmentKeyElement?.getBoundingClientRect();
+        keyAt = key ? key.top + key.height / 2 + pageScroll.y - window.innerHeight / 2 : 0;
+        follow();
+      };
+      const follow = () => {
+        const far = Math.max(0, Math.min(1, (pageScroll.y - keyAt) / (1.5 * window.innerHeight)));
+        quiet.recede(far * far * (3 - 2 * far));
+      };
+      measure();
+      window.addEventListener("resize", measure);
+      const unsubscribeScroll = pageScroll.subscribe(follow);
+      unfollow = () => {
+        window.removeEventListener("resize", measure);
+        unsubscribeScroll();
+      };
     });
     return () => {
       window.clearTimeout(ahead);
       unsubscribe();
+      unfollow?.();
       route?.dispose();
     };
   });
