@@ -245,10 +245,10 @@
       <Processor />
     </Point>
 
-    <!-- The page began with the source being the truth. It ends with the
-         reader changing one: a program of their own to run. -->
+    <!-- The page began with code being one look into the graph. It ends
+         on the same sentence, now an invitation: a program of their own. -->
     <Point extraAbove="20vh">
-      <p class="statement">Source is always the truth. Change it.</p>
+      <p class="statement">Code is one look into it. Write yours.</p>
     </Point>
     <Point>
       <TryRange />

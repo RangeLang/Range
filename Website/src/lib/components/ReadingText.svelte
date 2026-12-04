@@ -31,6 +31,24 @@
         element.style.setProperty("--edge", `${view * EDGE}px`);
       });
     };
+    // The sentence under #graph is a box as wide as the running text's, as
+    // seen: it lies in a drawing that is scaled, so its width there is the
+    // running text's divided by that scale. One line, its spaces opened.
+    let bridgeShift = 0; // px in the drawing, to the right
+    const fitBridge = () => {
+      const bridge = document.querySelector<HTMLElement>(".introBody .macroBridge p");
+      const column = document.querySelector<HTMLElement>(".introBody .textPoint.boxedText p");
+      if (!bridge || !column || !bridge.offsetWidth) return;
+      const scale = bridge.getBoundingClientRect().width / bridge.offsetWidth;
+      if (!scale) return;
+      const width = `${(column.getBoundingClientRect().width / scale).toFixed(2)}px`;
+      bridge.classList.add("boxedText");
+      if (bridge.style.getPropertyValue("--box-width") !== width) bridge.style.setProperty("--box-width", width);
+      // And it stands where the running text does, edge to edge.
+      bridgeShift += (column.getBoundingClientRect().left - bridge.getBoundingClientRect().left) / scale;
+      const translate = `${bridgeShift.toFixed(2)}px 0`;
+      if (bridge.style.translate !== translate) bridge.style.translate = translate;
+    };
     // Boxing depends only on the room the texts stand in and on their type, so
     // it is done once for each of those, however often it is asked for.
     let boxedFor = "";
@@ -45,6 +63,7 @@
         // Only now is the text shown: it never arrives unboxed and then jumps.
         document.querySelector(".introBody")?.classList.add("textSet");
       }
+      fitBridge();
       flow();
     };
     const sizes = new ResizeObserver(again);
@@ -82,6 +101,16 @@
     text-align: justify;
     text-align-last: justify;
     text-wrap: wrap;
+  }
+
+  /* The sentence under #graph may be wider than the room the drawing gives it. */
+  :global(.introBody foreignObject:has(.macroBridge)) {
+    overflow: visible;
+  }
+
+  :global(.introBody .macroBridge p.boxedText) {
+    max-width: none;
+    white-space: nowrap;
   }
 
   /* Until the text is boxed it is not shown. If that never happens (no

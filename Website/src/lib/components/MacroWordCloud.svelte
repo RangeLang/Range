@@ -2082,7 +2082,7 @@
     viewBox={`${(fieldWidth - shownWidth) / 2} 0 ${shownWidth} ${graphOnly ? graphOnlyHeight : fieldHeight}`}
     role="img"
     aria-label={graphOnly
-      ? "#graph: source is always the truth, the graph is just one representation"
+      ? "#graph: everything is a graph, code is one look into it"
       : "Flowing strip of Range macro forms activating in sequence"}
   >
     <defs>
@@ -2170,7 +2170,7 @@
         xmlns="http://www.w3.org/1999/xhtml"
       >
         <p>
-          Source is always the truth. The graph is just one representation.
+          Everything is a graph. Code is one look into it.
         </p>
       </div>
     </foreignObject>

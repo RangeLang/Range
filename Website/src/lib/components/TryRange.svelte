@@ -86,8 +86,7 @@
   }
 </script>
 
-<section class="tryRange" aria-labelledby="try-range">
-  <p class="statement" id="try-range">Now run one yourself.</p>
+<section class="tryRange" aria-label="Run a Range program yourself">
   <p class="needs">On a Mac with Apple silicon, for now, with Apple's command line tools (<code>xcode-select --install</code>).</p>
   <ol>
     {#each steps as step, index}
