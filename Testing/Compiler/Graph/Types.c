@@ -170,7 +170,7 @@ int main(void)
     // A law reads the declaration itself as the specialization sees it: the
     // generics' values are the specialization's, and what its own
     // application emitted is not among the members it sees.
-    compile(&c,"macro sized(): Construct { "
+    compile(&c,"macro sized: Construct { "
         "let extra: #target.members.first(where: { member in member.name = \"extra\" }); "
         "let n: #target.generics.first(where: { generic in generic.name = \"n\" }); "
         "extra = .present -> diagnostic(message: \"sees what it emits\");  n = .present & n.value > 2 -> diagnostic(message: \"n is too big\"); "
@@ -298,7 +298,7 @@ int main(void)
     compile(&c,"Box { let size: Int?; let label: Int }; "
         "boxes { let box: Box?;  state empty: Int?; let made: Box(label: 1); "
         "return { box = .present & box.size = .present -> 1;  box = .present & box.size = .absent -> 2;  box = .absent -> 3;  0 } }; "
-        "macro probe(): Construct { let first: #target.members.first(); "
+        "macro probe: Construct { let first: #target.members.first(); "
         "first = .present(let m) & m.value = .absent -> warning(message: \"starts absent\") }; "
         "@probe Starts { let size: Int? }");
     assert(errorsIn(&c,"type") == 1);
@@ -327,7 +327,7 @@ int main(void)
     // code typed in order and in code a macro runs first.
     compile(&c,"Outer { a; Inner { x } }; Keeps { let inner: Outer.Inner }; "
         "later { state i: Outer.Inner; return 0 }; early { state j: Outer.Inner; return 0 }; "
-        "macro calls(): Construct { let n: early() }; @calls Applied {}");
+        "macro calls: Construct { let n: early() }; @calls Applied {}");
     RangeNode *inner = named(named(c.project,"Keeps"),"inner");
     assert((inner->found & RangeFlagRequired) && !inner->typeName && inner->itemCount == 1);
     expectDescription(inner->type,"Inner");

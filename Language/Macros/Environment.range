@@ -6,4 +6,4 @@
 // @environment holds any of them: `Array<@environment>`, narrowed back with
 // `value = Spacing`.
 @builtin
-macro environment(): Construct
+macro environment: Construct

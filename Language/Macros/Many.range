@@ -4,7 +4,7 @@
 // only that type's layout, never its name. Macros such as @collection apply
 // @many; user declarations do not.
 @builtin
-macro many(): State
+macro many: State
 
 // @many has no operations of its own. The construct that owns the member
 // declares the slot primitives as builtin functions, and C implements them on

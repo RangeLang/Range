@@ -1,7 +1,7 @@
 // @narrows(to: Kept) on a closure parameter fills Kept at each call with
 // what a true result of the closure written there narrows the closure's
 // parameter to, or with that parameter's own type when it narrows nothing.
-macro fruit(): Construct {
+macro fruit: Construct {
     #graph { extension #target.name { weight { return grams } } }
 }
 @fruit Apple { let grams: Int;  let color: String }

@@ -9,4 +9,4 @@
 // this role and passes the element under the function's own parameter label;
 // it never names the function, its parameter, or the type.
 @builtin
-macro insertion(): Function
+macro insertion: Function

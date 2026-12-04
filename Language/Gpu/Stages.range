@@ -17,56 +17,56 @@
 // A function the GPU runs, called from other GPU code. A method may apply
 // it too; Metal gets it as a function taking the receiver first.
 @builtin
-macro gpu(): Function
+macro gpu: Function
 
 // The vertex stage's entry: run once per corner of each instance. Its
 // parameters each take a role below. It returns a Vector<dimensions: 4>, the corner's
 // place in clip space, or a construct with one @position member holding it,
 // whose other members the GPU blends across the shape for the fragment stage.
 @builtin
-macro vertex(): Function
+macro vertex: Function
 
 // The fragment stage's entry: run once per pixel a shape covers. Its one
 // parameter is what the vertex stage returned, blended at that pixel. It
 // returns the pixel's color as a Vector<dimensions: 4>: red, green, blue and alpha.
 @builtin
-macro fragment(): Function
+macro fragment: Function
 
 // Which corner of the instance a vertex stage runs for, counted from 0.
 // An Int<bits: 32, signed: false>.
 @builtin
-macro vertexIndex(): Parameter
+macro vertexIndex: Parameter
 
 // Which instance a vertex stage runs for, counted from 0, as the draw call
 // counts them. An Int<bits: 32, signed: false>.
 @builtin
-macro instanceIndex(): Parameter
+macro instanceIndex: Parameter
 
 // A collection the program hands Metal at `index`, read with read(at:):
 // the elements as they lie in memory, scalars or constructs of 32-bit
 // scalars, which Metal lays out the same way.
 @builtin
-macro buffer(index: Int): Parameter
+macro buffer: Parameter { let index: Int }
 
 // The member of a vertex stage's result that holds the corner's place in
 // clip space; a Vector<dimensions: 4>.
 @builtin
-macro position(): Let
+macro position: Let
 
 // A member of a vertex stage's result that every pixel of the shape takes
 // as it is, from the shape's first corner, instead of blending it.
 @builtin
-macro flat(): Let
+macro flat: Let
 
 // A function or type Metal has under `name`. GPU code calls Metal's
 // function in its place, or uses Metal's type, whose members and operators
 // are the construct's own by name; the CPU runs the Range body. A @builtin
 // function applying it has a value only on the GPU.
 @builtin
-macro metal(name: String): Function
+macro metal: Function { let name: String }
 
 @builtin
-macro metal(name: String): Construct
+macro metal: Construct { let name: String }
 
 // The Metal Shading Language source of every @gpu, @vertex and @fragment
 // function in the program and of the constructs they use, written by C

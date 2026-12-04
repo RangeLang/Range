@@ -45,7 +45,7 @@ uniform {
 // drawing and clicks: a higher z draws on top and is hit first. Each passes
 // down the tree: a view's position, z and magnification carry its
 // children.
-macro view(): Construct {
+macro view: Construct {
     // That it is derived is not checked: a macro cannot yet test which kind
     // of member it reads.
     state named: 0

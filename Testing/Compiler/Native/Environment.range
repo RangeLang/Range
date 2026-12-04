@@ -40,7 +40,7 @@ Card {
     derived gap: spacing.gap
 }
 
-macro asking(): Construct {
+macro asking: Construct {
     state asked: ""
     for member in #target.members {
         member.environment = .present(let name) -> asked: asked + name + " "
@@ -48,7 +48,7 @@ macro asking(): Construct {
     asked != "spacing camera " -> diagnostic(message: "asking: read '\(asked)'")
 }
 
-macro providing(): Construct {
+macro providing: Construct {
     state given: ""
     for member in #target.members {
         member.provided = .present(let name) -> given: given + name + " "
@@ -61,7 +61,7 @@ Probe { @environment spacing: Spacing;  @environment camera: Camera;  let other:
 
 // `type` is the name a member's written type gives; a member with none
 // written has none.
-macro typing(): Construct {
+macro typing: Construct {
     state typed: ""
     for member in #target.members {
         member.type = .present(let name) -> typed: typed + member.name + ":" + name + " "

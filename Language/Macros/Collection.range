@@ -1,7 +1,7 @@
 // Emits Array's header members and operations into its target. The slot
 // primitives resize, read, and write are C builtins without a runtime yet;
 // the compiler reports that where the emitted code lands.
-macro collection(): Construct {
+macro collection: Construct {
     // A collection names its element type Element: the code emitted below
     // refers to it, and typing reports a target without one, per specialization
     // of a generic target. This macro cannot inspect #target.generics first: reflection

@@ -23,7 +23,7 @@ Vector<let dimensions: 2> {}
 // `absolute`, `larger(than:)` and `smaller(than:)`; the first two members
 // as `xy`, and of four the last two as `zw` and the first three as `xyz`.
 @specializes
-macro vector(): Construct {
+macro vector: Construct {
   let dimensions: #target.generics.first(where: { generic in generic.name = "dimensions" })
   dimensions = .absent -> diagnostic(message: "Vector must declare dimensions")
   dimensions.value < 2 -> diagnostic(message: "a Vector has 2, 3 or 4 dimensions")

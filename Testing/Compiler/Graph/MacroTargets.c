@@ -46,15 +46,15 @@ int main(void)
 {
     RangeArena arena; rangeArenaInit(&arena); rangeGraphInitTypes(&arena);
     RangeNode *macros = parse(&arena,"Macros.range",
-        "macro inspect(): Construct { let name: \"local\"; let members: 0; "
+        "macro inspect: Construct { let name: \"local\"; let members: 0; "
         "let targetName: #target.name; let chosen: #target.members; "
         "let config: #target.generics; let attached: #target.macros; "
         "let width: #target.generics.first { generic in generic.name = \"width\" }; "
         "let missing: #target.members.first { member in member.name = \"absent\" } }; "
-        "macro inspect(): Function { let targetName: #target.name; let parameters: #target.parameters; "
+        "macro inspect: Function { let targetName: #target.name; let parameters: #target.parameters; "
         "let output: #target.output; let body: #target.body }; "
-        "macro inspect(): Enum { let targetName: #target.name; let chosen: #target.cases }; "
-        "macro inspect(): Macro { let targetName: #target.name; let targetType: #target.target; "
+        "macro inspect: Enum { let targetName: #target.name; let chosen: #target.cases }; "
+        "macro inspect: Macro { let targetName: #target.name; let targetType: #target.target; "
         "let body: #target.body; let original: #target.body.members; let expansions: #target.body.graph }");
     RangeNode *targets = parse(&arena,"Targets.range",
         "@inspect First<let width: 8> { let payload: 11; "
@@ -62,7 +62,7 @@ int main(void)
         "@inspect Second<let width: 16> { let payload: 22 }; "
         "@inspect start { let input: Any;  return 0 }; "
         "@inspect Choice { alpha; beta }; "
-        "@inspect macro recipe(): Construct { let original: #target.members; "
+        "@inspect macro recipe: Construct { let original: #target.members; "
         "#graph { Deferred {} } }");
     RangeNode *grammar = parse(&arena,RANGE_LANGUAGE_DIR "/Grammar/Nodes.range",
         "Construct { let name: String; let members: Array<Member>; "
@@ -112,29 +112,29 @@ int main(void)
     application(first,macros->items[2]); application(enumeration,macros->items[0]);
     rangeArenaDestroy(&arena);
 
-    reject("macro mark(): Construct {}; macro mark(): Construct {}; @mark Box {}",
+    reject("macro mark: Construct {}; macro mark: Construct {}; @mark Box {}",
            "ambiguous graph macro 'mark' for target Construct");
-    reject("macro mark(): Function {}; @mark Box {}","no macro 'mark' targets Construct");
-    reject("macro mark() {}; @mark Box {}","no macro 'mark' targets Construct");
-    reject("macro mark(): Missing {}","unknown macro target type 'Missing'");
-    reject("macro mark(): Construct? {}","macro target requires one declaration type");
-    reject("macro mark(): Array<Construct> {}","macro target requires one declaration type");
-    reject("macro mark(): Construct { let old: #target.target.members }","field 'target' is not declared by @type Construct");
-    reject("macro mark(): Construct { let old: #target.body }","field 'body' is not declared by @type Construct");
-    reject("macro mark(): Function { false -> { let bad: #target.members } }","field 'members' is not declared by @type Function");
-    reject("macro mark() { let bad: #target.name }","#target requires a declared macro target");
+    reject("macro mark: Function {}; @mark Box {}","no macro 'mark' targets Construct");
+    reject("macro mark {}; @mark Box {}","no macro 'mark' targets Construct");
+    reject("macro mark: Missing {}","unknown macro target type 'Missing'");
+    reject("macro mark: Construct? {}","macro target requires one declaration type");
+    reject("macro mark: Array<Construct> {}","macro target requires one declaration type");
+    reject("macro mark: Construct { let old: #target.target.members }","field 'target' is not declared by @type Construct");
+    reject("macro mark: Construct { let old: #target.body }","field 'body' is not declared by @type Construct");
+    reject("macro mark: Function { false -> { let bad: #target.members } }","field 'members' is not declared by @type Function");
+    reject("macro mark { let bad: #target.name }","#target requires a declared macro target");
     // `#` names #target, the declaration the macro is attached to, and #graph;
     // the target's fields are members of #target.
-    reject("macro mark(): Construct { let old: #members }",
+    reject("macro mark: Construct { let old: #members }",
            "'#members' names nothing here; in macro code, #target is the declaration the macro is attached to");
 
     // Primitive annotation spelling is overloadable by target too.
     rangeArenaInit(&arena); rangeGraphInitTypes(&arena);
     RangeNode *literal = parse(&arena,"LiteralTargets.range",
-        "@builtin macro literal(pattern: Text): Macro; "
-        "macro literal(): Construct { let targetName: #target.name }; "
-        "@literal(pattern: \"[0-9]+\") macro digits(): Construct {}; "
-        "macro digits(): Function {}; "
+        "@builtin macro literal: Macro { let pattern: Text }; "
+        "macro literal: Construct { let targetName: #target.name }; "
+        "@literal(pattern: \"[0-9]+\") macro digits: Construct {}; "
+        "macro digits: Function {}; "
         "@digits Quantity {}; @digits start { return }; "
         "@literal Tagged {}");
     resolve(&arena,&literal,1);

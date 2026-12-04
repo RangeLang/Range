@@ -15,7 +15,10 @@
 // @specializes, so it runs once for each set of values the program writes
 // for the target's value generics.
 @specializes
-macro list(count: String, of: @nominal, names: Names): Construct {
+macro list: Construct {
+    let count: String
+    let of: @nominal
+    let names: Names
   let size: #target.generics.first(where: { generic in generic.name = count })
   size = .absent -> diagnostic(message: "list: the target has no value generic of that name")
   size.value < 1 -> diagnostic(message: "list: a list holds at least one member")

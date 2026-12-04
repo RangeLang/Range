@@ -14,8 +14,8 @@ typedef struct {
  * Only the language's own sources declare literal rules, so it is read from
  * a path inside Language. */
 static const char *const text =
-    "@builtin macro literal(pattern: Text): Macro; "
-    "@literal(pattern: \"\\\".*\\\"\") macro text(): Construct {}; "
+    "@builtin macro literal: Macro { let pattern: Text }; "
+    "@literal(pattern: \"\\\".*\\\"\") macro text: Construct {}; "
     "@text Text { let value: \"\" }";
 
 /* The compiler's normal order: build the graph, apply macros, resolve names. */
@@ -60,7 +60,7 @@ int main(void)
 
     // What #graph holds lands in the macro's target; bare names resolve there.
     compile(&c,CORE
-        "macro collection(): Construct { "
+        "macro collection: Construct { "
         "#graph { "
         "state count: 0; state capacity: 0; state elements: Element; "
         "isEmpty { return count = 0 } } }; "
@@ -80,7 +80,7 @@ int main(void)
 
     // Splices take literal values and field text; an emitted type lands in the target too.
     compile(&c,CORE
-        "macro label(): Construct { let width: 8; "
+        "macro label: Construct { let width: 8; "
         "#graph { Label { let size: #width; let owner: #target.name } } }; "
         "Owner {}; @label Box {}");
     RangeNode *label = declaration(declaration(c.unit,"Box"),"Label");
@@ -96,8 +96,8 @@ int main(void)
     // Duplicates follow the ordinary per-scope rule, however they arrive: each
     // target has its own Hello, and Tally has two counts.
     compile(&c,CORE
-        "macro greeter(): Construct { #graph { Hello {} } }; "
-        "macro counted(): Construct { #graph { let count: 0 } }; "
+        "macro greeter: Construct { #graph { Hello {} } }; "
+        "macro counted: Construct { #graph { let count: 0 } }; "
         "@greeter A {}; @greeter B {}; "
         "@counted Tally { let count: 1 }");
     assert(declaration(declaration(c.unit,"A"),"Hello") && declaration(declaration(c.unit,"B"),"Hello"));
@@ -107,8 +107,8 @@ int main(void)
 
     // Emitted code may apply macros; they run in a later round.
     compile(&c,CORE
-        "macro mark(): Construct { #graph { extension #target.name { let marked: 1 } } }; "
-        "macro build(): Construct { #graph { @mark Built {} } }; "
+        "macro mark: Construct { #graph { extension #target.name { let marked: 1 } } }; "
+        "macro build: Construct { #graph { @mark Built {} } }; "
         "@build Seed {}");
     RangeNode *built = declaration(declaration(c.unit,"Seed"),"Built");
     assert(built && declaration(built,"marked"));
@@ -120,7 +120,7 @@ int main(void)
     assert(reported(&c,"resolution","extension of undeclared 'Missing'"));
     rangeArenaDestroy(&c.arena);
     compile(&c,CORE
-        "macro clash(): Construct { let name: 1; #graph { Clash { let value: #names } } }; "
+        "macro clash: Construct { let name: 1; #graph { Clash { let value: #names } } }; "
         "@clash Box {}");
     assert(reported(&c,"type","#names names no macro local declared before this #graph block"));
     assert(!declaration(declaration(c.unit,"Box"),"Clash"));
@@ -128,7 +128,7 @@ int main(void)
     // A failed application emits nothing from its body. A shape-only block,
     // which splices only the target's shape, landed before the body ran.
     compile(&c,CORE
-        "macro partial(): Construct { let size: 1; #graph { Partial { let value: #size } }; "
+        "macro partial: Construct { let size: 1; #graph { Partial { let value: #size } }; "
         "#graph { Shaped { let owner: #target.name } }; diagnostic(message: \"stop\") }; "
         "@partial Box {}");
     assert(reported(&c,"macro-validation","stop") && !declaration(declaration(c.unit,"Box"),"Partial"));
@@ -138,13 +138,13 @@ int main(void)
 
     // Emission that keeps producing new applications is reported, not looped.
     compile(&c,CORE
-        "macro grow(): Construct { #graph { @grow Again {} } }; "
+        "macro grow: Construct { #graph { @grow Again {} } }; "
         "@grow Seed {}");
     assert(reported(&c,"macro-validation","macro emission did not settle after 16 rounds"));
     rangeArenaDestroy(&c.arena);
 
     // Slot primitives act on the construct's single @many member.
-#define MANY "@builtin macro many(): State; State {}; Int {}; "
+#define MANY "@builtin macro many: State; State {}; Int {}; "
     compile(&c,CORE MANY
         "Store { @many state slots: Int; @builtin read { let at: Int;  return Int } }; "
         "Twice { @many state a: Int; @many state b: Int; @builtin write { let at: Int;  let value: Int } }; "

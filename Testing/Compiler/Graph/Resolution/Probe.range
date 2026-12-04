@@ -1,4 +1,4 @@
-macro probe(): Construct {
+macro probe: Construct {
     let targetName: #target.name
     let selected: #target.members.first { member in member.name = "payload" }
     let width: #target.generics.first { generic in generic.name = "width" }

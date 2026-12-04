@@ -1366,6 +1366,95 @@ the index; their own lists are gone. Over the 191 sources: `let` 2,105,
 - `leads` is a second fact on a reserved spelling; whether that belongs in
   Reserved or is a question for Resolution is open.
 
+Said by George on 2026-12-04: the lexer and the parser merge inside the
+processor: one set of understandings of what was written, each under its
+own rules. So the parser is not ported as a parser; what it knows becomes
+questions the processor asks. What is still C, by lines: parser 2,836,
+resolution 1,634, macros and shapes 702, evaluator 1,719, typing 6,517,
+codegen 5,814, gpu 745, nodes 337, steps and the token store 853. The Range
+half is about 3,900.
+- My proposed order, not confirmed past its first step: the outline; then
+  the lines of a block (members, statements), then values; then name
+  resolution (Names.range's `NameGraph` is joined to nothing); the
+  evaluator, typing and codegen last, once the graph is Range's.
+- Open, George's: whether the graph moves into Range (C's stages reading
+  it through calls for a while) or Range builds C's nodes to the end. Range
+  hands C one number or text a call today.
+- The seed: C must compile the Range half from nothing, so C keeps its copy
+  of what is ported (as lexer.c does) until a built compiler seeds the next.
+
+Built on 2026-12-04, the first of those questions: the outline
+(Outline.range), `--outline`, from tokens and the index's reserved
+spellings. It decides nothing: C's parser still reads the source.
+- Its first form said C's six words (construct, enum, function, macro,
+  extension, main). George, the same day: underneath that is still
+  classifying; a construct is one thing, said line by line by what it
+  holds. Members, how they branch into pieces of logic, and cases as
+  discrete states of being, "just names for now".
+- Rebuilt so: one form declares, a head and a block. The head is a name,
+  `macro` and a name, `extension` and a name, or nothing (the program's
+  block). Each line the block holds is a `member` (let, state, derived,
+  binding), a `name` (`north`, `present: Wrapped`, `north: "N"`), `logic`
+  (a line that runs), a nested `construct` (with its own lines), `reads`
+  (import) or a `splice` (`#…`). No line says function or enum: a head has
+  two facts read off its lines, `runs` (it holds logic, an operator names
+  it, or C or a library implements it) and `names` (it holds a name line).
+- Measured: C's words, read off the two facts (no name: main; runs:
+  function; only names: enum), are the top of C's `--tree` in all 188 Range
+  sources (953 declarations) and all 604 test sources C parses (1,851).
+  Lines held in the Range sources: 3,171 logic, 2,346 members, 295 nested
+  constructs, 206 names, 29 splices, 3 reads.
+- Three constructs both run and list names. C calls them functions; the
+  outline says both.
+- Open, George's: is `macro` a construct led by a word (its head alone has
+  parameters in `( )`), and is the block with no name a construct with no
+  name or its own thing. The outline prints the first as `macro`, the
+  second as `construct` with no name.
+- `true` and `false` are reserved in the index, and they are the names Bool
+  lists (`Bool { false, true }`). The outline leaves them out of the words
+  no name line starts with. Whether they are reserved at all is open.
+- Where C parses a value to see whether it ends at a `,` (`north: "N",`
+  against `x: 1`), the outline walks to the value's end by its pairs and
+  lines. It agreed everywhere measured; it is not the same reading.
+- Not measured: the nested lines against C's tree (only the top is), and
+  what the outline says of the 116 test sources C refuses.
+- Not yet: nodes; what a member, a name or a line of logic holds; generics
+  and attributes kept; a head checked (`macro` with no `( )`); logic
+  followed into its branches. A bare name on a line of a block that runs
+  (`n` as its value) is listed as a `name`.
+- The walk of a block's lines is C's rule as C wrote it (`start`, `angles`,
+  `closed`); a line's shape is not yet asked of Seen.range's record.
+
+Decided by George on 2026-12-04 and built: no declaration's head takes
+`( )`. A macro has no parameter list, as a function has none; its open
+slots are lines of its block, and `< >` is all a head takes:
+`macro list: Construct { let count: String;  let of: @nominal; … }`,
+`macro gpu: Function`. Uses keep `( )`: `@list(count: "n")`. So a name
+seen with `{` declares and a name seen with `(` uses, with no exception.
+- In a macro's own block a slot is a `let` typed by a type's name
+  (capitalised) or a macro type (`@nominal`), with no value. Every other
+  `let` there is a local, as before: `let chosen: #target.members`,
+  `let size: count`. A function's slot rule is wider (a lowercase name or a
+  member path may be a type, and resolution tells); a macro's is not.
+- A macro C implements states its slots alone:
+  `macro metal: Function { let name: String }`.
+- `macro name(…)` is refused: "a macro has no parameter list: its open slots
+  are lines of its block".
+- Gone with the list: a slot's default (`symbol: String("")`), which no
+  macro of the language used, and the three refusals about a parameter's
+  form. How a slot states a default, for a macro or a function, is open.
+- Rewritten: 72 empty `()` and 12 lists in Language and Testing, the tests'
+  own sources, the C test programs. Ten of native's expected places moved
+  by a line or two columns.
+- The repo's RangeView folder has three macros; George allowed their heads
+  rewritten on 2026-12-04 (`macro space: Construct { let dimensions: String
+  … }`, `macro scene`, `macro view`), and nothing else there was touched.
+  All eight checks pass: native 176 programs, 460 rejections (four fewer:
+  the refusals about a parameter's form are gone, one for `macro name(…)`
+  is new).
+- Still writing `macro name()`: the website's samples (about 20 files, the
+  other session's), the separate RangeView repo, and the deferred material.
+
 Raised by George on 2026-12-03, to discuss: the graph index also holds all
 the names, and Range should be able to say `Array<Something.names>`.
 - Today the index holds every name as a spelling, but a spelling does not

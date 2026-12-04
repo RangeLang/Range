@@ -10,4 +10,4 @@
 // with no name, and the macro applied to it says what it is for. A top-level
 // block applying no macro is refused.
 @builtin
-macro main(): Block
+macro main: Block

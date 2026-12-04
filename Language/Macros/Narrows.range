@@ -18,4 +18,4 @@
 // argument is read as Kept holds it, the Apple out of its @fruit, the
 // String out of its present String?.
 @builtin
-macro narrows(to: TypeParameter): Parameter
+macro narrows: Parameter { let to: TypeParameter }

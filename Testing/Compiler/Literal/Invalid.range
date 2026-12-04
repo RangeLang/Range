@@ -1,2 +1,2 @@
 @literal(pattern: "[")
-macro invalid(): Construct {}
+macro invalid: Construct {}

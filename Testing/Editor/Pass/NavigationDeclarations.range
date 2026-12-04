@@ -1,4 +1,4 @@
-macro component(): Construct -> Void {}
+macro component: Construct -> Void {}
 
 @component
 Header {}

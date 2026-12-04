@@ -19,7 +19,7 @@
 // `providing(into:)`, what its members provide to the views in it
 // (Environment.range): so a renderer reads and answers any scene the same
 // way. Nothing is above a scene, so it reads no environment.
-macro scene(): Construct {
+macro scene: Construct {
     state named: 0
     for member in #target.members { member.name = "body" -> named: named + 1 }
     named != 1 -> diagnostic(message: "\(#target.name) is a @scene, so it declares one derived body: the view at its root")

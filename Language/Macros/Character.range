@@ -3,4 +3,4 @@
 // so it is a Byte only where a Byte is expected. Escapes are the ones a
 // string has: \n, \t, \0, \\ and \".
 @literal(pattern: "\"([^\"\\\\]|\\\\[nt0\\\\\"])\"")
-macro character(): Construct {}
+macro character: Construct {}

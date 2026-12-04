@@ -31,13 +31,13 @@ Labeled<T: @integer | @string> {
 }
 
 // A face holds an emitted function's signature; each use calls its type's own.
-macro greets(): Construct {
+macro greets: Construct {
     #graph { extension #target.name { greeting { return "hi" } } }
 }
 @greets Dog { let name: String }
 greet<T: @greets> { let a: T;  return a.greeting().count }
 
-macro tagged(): Construct {}
+macro tagged: Construct {}
 Point { let x: Int;  let y: Int }
 @tagged extension Point {}
 

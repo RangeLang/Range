@@ -292,7 +292,7 @@ g {
     let p: Int?
     o = .present(let x) & x > 0 | p = .present(let x) -> return 1;  return 0
 }
-macro checked(): Enum {
+macro checked: Enum {
     let on: #target.cases.first(where: { c in c.name = "on" })
     on = .present(let c) -> {};  on = .absent -> diagnostic(message: "\(#target.name) has no case on")
 }
@@ -354,7 +354,7 @@ run compile-time-closures 0 "" "$(case_file compile-time-closures 'count {
     }
     return found
 }
-macro counted(): Enum {
+macro counted: Enum {
     state seen: 0
     let others: count(cases: #target.cases) { c in
         seen: seen + 1
@@ -369,7 +369,7 @@ Light { on, off, dim }
 grep -Fq "compile-time-closures.range:21:1: warning[macro]: Light has 2 other cases of 3" "$work_root/log" \
     || fail "a compile-time closure did not run: $(grep 'error\[' "$work_root/log")"
 # Array's functions take closures at compile time too, on reflection lists.
-run compile-time-collections 0 "" "$(case_file compile-time-collections 'macro checked(): Enum {
+run compile-time-collections 0 "" "$(case_file compile-time-collections 'macro checked: Enum {
     let wanted: "on"
     let found: { #target.cases.first(where: { c in c.name = wanted }) = .present(let c) -> c;  -> diagnostic(message: "\(#target.name) has no case on") }
     warning(message: "\(#target.name) has \(found.name)")
@@ -584,7 +584,8 @@ reject float-generic-function "generic s holds a float: a float as a value gener
     'f<let s: 1.5> { return 1 }; @main { return f() }'
 # Macro time runs the same primitives: a trap there stops compilation, a float
 # argument is a value, and a float spliced into emitted code reads back the same.
-float_macro='macro scaled(by: Float): Construct {
+float_macro='macro scaled: Construct {
+    let by: Float
     let doubled: by * 2.0
     let quarter: by / 4.0
     print(message: "doubled \(doubled) \(by = 0.25) \(doubled > 0.0)")
@@ -606,13 +607,14 @@ Negative { }
 run float-macro-values 0 "" "$(case_file float-macro-values "$float_macro")"
 [[ "$(cat "$work_root/stdout")" == "0.2 0.025 -0.5" ]] || fail "float macro values printed: $(cat "$work_root/stdout")"
 printf '%s\n' "doubled 0.2 false true" "doubled -0.5 false false" | cmp -s - "$work_root/out" || fail "float macro print: $(cat "$work_root/out")"
-reject float-macro-divide "division by zero in '/'" 'macro broken(by: Float): Construct {
+reject float-macro-divide "division by zero in '/'" 'macro broken: Construct {
+    let by: Float
     let a: 15.0 / by
 }
 @broken(by: 0.0)
 Thing { }
 @main { return 0 }'
-reject float-macro-nan "result of '-' is not a number in Float<bits: 64>" 'macro broken(): Construct {
+reject float-macro-nan "result of '-' is not a number in Float<bits: 64>" 'macro broken: Construct {
     state h: 1.5
     state i: 0
     i < 3000 {
@@ -624,7 +626,7 @@ reject float-macro-nan "result of '-' is not a number in Float<bits: 64>" 'macro
 @broken
 Thing { }
 @main { return 0 }'
-reject float-splice-infinity "cannot splice infinity: no literal writes it" 'macro broken(): Construct {
+reject float-splice-infinity "cannot splice infinity: no literal writes it" 'macro broken: Construct {
     state h: 1.5
     state i: 0
     i < 3000 {
@@ -933,7 +935,7 @@ reject condition-last-unreached "the last line is never reached: the branches ab
     'f { let o: Int?;  return { o = .present -> 1;  o = .absent -> 0;  2 } }
 @main { return 0 }'
 # Case tests run at compile time too, in conditions and as plain Bools.
-paired='macro paired(): Enum {
+paired='macro paired: Enum {
     let on: #target.cases.first(where: { c in c.name = "on" })
     let off: #target.cases.first(where: { c in c.name = "off" })
     let both: on = .present & off = .present
@@ -951,7 +953,7 @@ reject macro-case-missing "Half needs on and off" "$paired
 Half { on }
 @main { return 0 }"
 reject macro-case-unreachable "this condition is already handled by earlier branches" \
-    'macro both(): Enum {
+    'macro both: Enum {
     let off: #target.cases.first(where: { c in c.name = "off" })
     let seen: { off = .present -> 1;  off = .absent -> 2;  off = .present(let c) -> 3;  4 }
 }
@@ -1007,7 +1009,7 @@ reject equality-negation-narrows-nothing "'+' is not declared on Optional" \
     'f { let x: Int?;  x != .absent -> return x + 1;  return 0 }
 @main { return f(x: 1) }'
 reject equality-macro-values "@fruit has no cases; related: 'value = Apple' tests whether a @fruit value holds Apple" \
-    'macro fruit(): Construct
+    'macro fruit: Construct
 @fruit Apple { let weight: Int }
 f { let v: @fruit;  return v = .Apple }
 @main { return 0 }'
@@ -1111,7 +1113,7 @@ reject receiver-unreachable "this condition is already handled by earlier branch
     'Phase { loading, loaded: Int;  f { return { Phase = .loaded -> 1;  Phase = .loaded(let n) -> n;  0 } } }
 @main { return 0 }'
 # Emitted functions are the enum's own, with its name written or spliced.
-run receiver-emitted 3 "" "$(case_file receiver-emitted 'macro emits(): Enum {
+run receiver-emitted 3 "" "$(case_file receiver-emitted 'macro emits: Enum {
     #graph { extension #target.name {
         isOn { return Light = .on }
         count { #target.name = .on -> return 3;  return 2 }
@@ -1121,7 +1123,7 @@ run receiver-emitted 3 "" "$(case_file receiver-emitted 'macro emits(): Enum {
 Light { on, off }
 @main { let l: Light.on; l.isOn() -> return l.count();  return 0 }')"
 # At macro time a case test reads the value's case when it runs.
-run macro-case-comparisons 0 "" "$(case_file macro-case-comparisons 'macro paired(): Enum {
+run macro-case-comparisons 0 "" "$(case_file macro-case-comparisons 'macro paired: Enum {
     let on: #target.cases.first(where: { c in c.name = "on" })
     let off: #target.cases.first(where: { c in c.name = "off" })
     let both: on = .present & off != .absent
@@ -1158,7 +1160,7 @@ reject narrowing-left "'>' is not declared on $optional" \
     'f { let x: Int?;  x > 0 & x = .present -> return 1;  return 0 }
 @main { return f(x: 1) }'
 # A @fruit value shows what @fruit gives every type, and names none of its cases.
-fruit='macro fruit(): Construct { #graph { extension #target.name { weight { return 1 } } } }
+fruit='macro fruit: Construct { #graph { extension #target.name { weight { return 1 } } } }
 @fruit Apple { let color: Int }
 @fruit Banana { let length: Int }'
 reject macro-value-member "@fruit has no member 'color': a @fruit value has what @fruit gives every type applying it; related: 'value = Apple' narrows a value to the type it holds" \
@@ -1186,12 +1188,12 @@ reject macro-value-generic "values of @fruit are not implemented for generic typ
 f { let x: @fruit;  return x.weight() }
 @main { return f(x: Apple(color: 1)) }'
 reject macro-value-own-type "a @fruit value has no 'same': its signature names the type applying @fruit, which differs from value to value" \
-    'macro fruit(): Construct { #graph { extension #target.name { same { let other: #target.name;  return true } } } }
+    'macro fruit: Construct { #graph { extension #target.name { same { let other: #target.name;  return true } } } }
 @fruit Apple { let color: Int }
 f { let x: @fruit;  return x.same(other: x) }
 @main { return 0 }'
 reject macro-value-mutating "Apple's 'ripen' changes its receiver; calling it on a @fruit value is not implemented" \
-    'macro fruit(): Construct { #graph { extension #target.name { ripen { grams: grams + 1 } } } }
+    'macro fruit: Construct { #graph { extension #target.name { ripen { grams: grams + 1 } } } }
 @fruit Apple { state grams: Int }
 pick { let f: @fruit;  return f }
 @main { state f: pick(f: Apple(grams: 1)); f.ripen(); return 0 }'
@@ -1208,7 +1210,7 @@ f { let b: Box;  b = .full -> return b + 1;  return 0 }
 @main { return f(b: Box.full(1)) }'
 # At compile time too: a macro's lets narrow through `&`, through `|` when
 # both sides narrow, and in the branch's action.
-run macro-narrowing 0 "" "$(case_file macro-narrowing 'macro named(): Enum {
+run macro-narrowing 0 "" "$(case_file macro-narrowing 'macro named: Enum {
     let on: #target.cases.first(where: { c in c.name = "on" })
     let off: #target.cases.first(where: { c in c.name = "off" })
     on = .present & on.name != "on" -> diagnostic(message: "\(#target.name) misnames on")
@@ -1220,7 +1222,7 @@ Light { on, off }
 @main { return 0 }')"
 grep -Fq "warning[macro]: Light has on" "$work_root/log" || fail "a compile-time narrowing did not hold"
 reject macro-narrowing-shadow "'on' is already narrowed to the payload here" \
-    'macro named(): Enum {
+    'macro named: Enum {
     let on: #target.cases.first(where: { c in c.name = "on" })
     on = .present(let on) -> warning(message: "\(on.name)")
 }
@@ -1228,7 +1230,7 @@ reject macro-narrowing-shadow "'on' is already narrowed to the payload here" \
 Light { on, off }
 @main { return 0 }'
 reject macro-narrowing-state "Optional<Wrapped: EnumCase> has no member 'name'" \
-    'macro named(): Enum {
+    'macro named: Enum {
     state on: #target.cases.first(where: { c in c.name = "on" })
     on = .present -> warning(message: "\(on.name)")
 }
@@ -1239,7 +1241,7 @@ Light { on, off }
 # a member's name is a String, and the same mistake is the same type error.
 # A body with a type error does not run, so the mistake is reported once.
 reject macro-mismatch "macro-mismatch.range:2:70: error[type]: operator '=' requires matching types; found String and Int<bits: 64, signed: true>" \
-    'macro valued(): Construct {
+    'macro valued: Construct {
     let stored: #target.members.first(where: { member in member.name = 5 })
 }
 @valued
@@ -1249,17 +1251,17 @@ Box { let value: 1 }
 # @member names a declaration of any kind applying @member: a field none of
 # them declares is an error; one only some declare is known at macro time.
 reject macro-type-member "@member has no member 'nmae'" \
-    'macro named(): Construct {
+    'macro named: Construct {
     let first: #target.members.first(where: { member in member.nmae = "value" })
 }
 @main { return 0 }'
 reject macro-field "field 'nmae' is not declared by @type Construct" \
-    'macro named(): Construct { let name: #target.nmae }
+    'macro named: Construct { let name: #target.nmae }
 @main { return 0 }'
 reject macro-grammar-field "Macro has no member 'target'" \
-    'macro targeted(): Macro { let target: #target.target }
+    'macro targeted: Macro { let target: #target.target }
 @main { return 0 }'
-run macro-time-value 0 "" "$(case_file macro-time-value 'macro sized(): Construct {
+run macro-time-value 0 "" "$(case_file macro-time-value 'macro sized: Construct {
     let width: #target.generics.first(where: { generic in generic.name = "width" })
     width = .present & width.value > 4 -> warning(message: "\(#target.name) is \(width.value) wide")
 }
@@ -1269,13 +1271,13 @@ Grid<let width: 8> { let cells: 0 }
 grep -Fq "macro-time-value.range:5:1: warning[macro]: Grid is 8 wide" "$work_root/log" \
     || fail "a value known at macro time did not run: $(grep 'error\[' "$work_root/log")"
 reject macro-local-type "assignment to 'count' requires Int<bits: 64, signed: true>; found String" \
-    'macro counted(): Enum {
+    'macro counted: Enum {
     state count: 0
     count: "two"
 }
 @main { return 0 }'
 reject macro-effect-type "argument 'message' of 'diagnostic' requires String; found Int<bits: 64, signed: true>" \
-    'macro failing(): Enum { diagnostic(message: 5) }
+    'macro failing: Enum { diagnostic(message: 5) }
 @main { return 0 }'
 
 reject case-test-not-enum "Int<bits: 64, signed: true> has no member 'present'" \
@@ -1294,12 +1296,12 @@ reject case-off-optional "Optional<Wrapped: Int<bits: 64, signed: true>> has no 
     'f { let o: Int?;  return o.present }
 @main { return 0 }'
 reject case-off-macro-value "Optional<Wrapped: EnumCase> has no member 'present'; 'present' is a case, tested with =" \
-    'macro named(): Enum { #target.cases.first().present -> {} }
+    'macro named: Enum { #target.cases.first().present -> {} }
 @named
 Light { on, off }
 @main { return 0 }'
 reject case-off-macro-time "has no member 'present'; 'present' is a case, tested with =" \
-    'macro named(): Construct {
+    'macro named: Construct {
     #target.members.first() = .present(let m) -> { m.value.present -> {} }
 }
 @named
@@ -1307,7 +1309,7 @@ Holder { let x: Int? }
 @main { return 0 }'
 # A value known only at macro time gives a form of values no context; the known gap in TODO.md.
 reject case-values-macro-time "'.present' needs a context that names its enum" \
-    'macro named(): Construct {
+    'macro named: Construct {
     #target.members.first() = .present(let m) -> { m.value = .present(1) -> {} }
 }
 @named
@@ -1424,14 +1426,15 @@ extension Own { = { let other: Own;  return true } }
 @main { let two: Own.two; Own.one != two -> return 1; return 0 }')"
 # An application's arguments are a call's: labeled, typed, and known at
 # macro time, where the application is written; it cannot see its target.
-sized='macro sized(width: Int): Construct {
+sized='macro sized: Construct {
+    let width: Int
     #target.members.count != width -> diagnostic(message: "\(#target.name) must have \(width) members")
 }'
-reject macro-argument-diagnostic "macro-argument-diagnostic.range:2:39: Point must have 3 members" "$sized
+reject macro-argument-diagnostic "macro-argument-diagnostic.range:3:39: Point must have 3 members" "$sized
 @sized(width: 3)
 Point { let x: Int;  let y: Int }
 @main { return 0 }"
-reject macro-argument-label "macro-argument-label.range:4:8: error[type]: argument 1 of '@sized' requires label 'width'" "$sized
+reject macro-argument-label "macro-argument-label.range:5:8: error[type]: argument 1 of '@sized' requires label 'width'" "$sized
 @sized(size: 2)
 Point { let x: Int;  let y: Int }
 @main { return 0 }"
@@ -1446,7 +1449,7 @@ Point { let x: Int;  let y: Int }
 # An argument whose value is not known at macro time is reported where it is
 # written, naming its parameter; the evaluator's reason follows as a note
 # unless the argument is the name it is about.
-reject macro-argument-unknown "macro-argument-unknown.range:6:12: error[macro-validation]: the argument 'width' of @sized is not known at macro time" "$sized
+reject macro-argument-unknown "macro-argument-unknown.range:7:12: error[macro-validation]: the argument 'width' of @sized is not known at macro time" "$sized
 Outer {
     let count: 2
     @sized(width: count)
@@ -1454,7 +1457,7 @@ Outer {
 }
 @main { return 0 }"
 ! grep -Fq "note[" "$work_root/log" || fail "macro-argument-unknown repeated its reason as a note"
-reject macro-argument-unknown-call "macro-argument-unknown-call.range:7:12: error[macro-validation]: the argument 'width' of @sized is not known at macro time" "$sized
+reject macro-argument-unknown-call "macro-argument-unknown-call.range:8:12: error[macro-validation]: the argument 'width' of @sized is not known at macro time" "$sized
 @extern clock { return Int }
 Outer {
     let count: 2
@@ -1462,21 +1465,21 @@ Outer {
     Point { let x: Int;  let y: Int }
 }
 @main { return 0 }"
-grep -Fq "macro-argument-unknown-call.range:7:19: note[macro-validation]: the value of 'count' is not known at macro time" "$work_root/log" \
+grep -Fq "macro-argument-unknown-call.range:8:19: note[macro-validation]: the value of 'count' is not known at macro time" "$work_root/log" \
     || fail "macro-argument-unknown-call gave no reason: $(cat "$work_root/log")"
 # A trap is known: the error states it where the argument is written, with
 # the trap's place as a note when the trap is elsewhere.
-reject macro-argument-trap "macro-argument-trap.range:4:8: error[macro-validation]: the argument 'width' of @sized traps at macro time: division by zero in '/'" "$sized
+reject macro-argument-trap "macro-argument-trap.range:5:8: error[macro-validation]: the argument 'width' of @sized traps at macro time: division by zero in '/'" "$sized
 @sized(width: 1 / 0)
 Point { let x: Int;  let y: Int }
 @main { return 0 }"
 ! grep -Fq "note[" "$work_root/log" || fail "macro-argument-trap repeated its trap as a note"
-reject macro-argument-trap-call "macro-argument-trap-call.range:5:8: error[macro-validation]: the argument 'width' of @sized traps at macro time: result of '*' does not fit Int<bits: 64, signed: true>" "$sized
+reject macro-argument-trap-call "macro-argument-trap-call.range:6:8: error[macro-validation]: the argument 'width' of @sized traps at macro time: result of '*' does not fit Int<bits: 64, signed: true>" "$sized
 square { let n: Int;  return n * n }
 @sized(width: square(n: 4294967296))
 Point { let x: Int;  let y: Int }
 @main { return 0 }"
-grep -Fq "macro-argument-trap-call.range:4:32: note[macro-validation]: result of '*' does not fit Int<bits: 64, signed: true>" "$work_root/log" \
+grep -Fq "macro-argument-trap-call.range:5:32: note[macro-validation]: result of '*' does not fit Int<bits: 64, signed: true>" "$work_root/log" \
     || fail "macro-argument-trap-call gave no place: $(cat "$work_root/log")"
 reject macro-argument-target "#target is written only in a macro's body" "$sized
 @sized(width: #target.members.count)
@@ -1485,17 +1488,17 @@ Point { let x: Int;  let y: Int }
 # A type written with generic arguments is checked as it is in a type, where
 # the argument is written; a generic declaration's bare name is the
 # declaration, which names no type where it is spliced.
-holding='macro holding(type: @nominal): Construct { #graph { extension #target.name { let inner: #type } } }'
+holding='macro holding: Construct { let type: @nominal; #graph { extension #target.name { let inner: #type } } }'
 reject macro-argument-generic "macro-argument-generic.range:2:26: error[type]: generic bits requires Int<bits: 64, signed: true>; found Bool" "$holding
 @holding(type: Int<bits: true>)
 Holder { let tag: Int }
 @main { return 0 }"
-reject macro-argument-unspecialized "macro-argument-unspecialized.range:1:78: error[type]: 'Array' requires generic Element" "$holding
+reject macro-argument-unspecialized "macro-argument-unspecialized.range:1:82: error[type]: 'Array' requires generic Element" "$holding
 @holding(type: Array)
 Holder { let tag: Int }
 @main { return 0 }"
 reject macro-argument-ambiguous "ambiguous graph macro 'sized' for target Construct" "$sized
-macro sized(width: Int): Construct {}
+macro sized: Construct { let width: Int }
 @sized(width: 2)
 Point { let x: Int;  let y: Int }
 @main { return 0 }"
@@ -1516,8 +1519,8 @@ extension Twice {}
 @main { return 0 }'
 grep -Fq "twice-extension.range:1:1; a macro applies once per declaration" "$work_root/log" || fail "twice-extension named no first application"
 reject twice-arguments "@sized is already applied to 'Point'" \
-    'macro sized(width: Int): Construct {}
-macro sized(atLeast: Int): Construct {}
+    'macro sized: Construct { let width: Int }
+macro sized: Construct { let atLeast: Int }
 @sized(width: 2)
 @sized(atLeast: 1)
 Point { let x: Int;  let y: Int }
@@ -1530,17 +1533,17 @@ grep -Fq "a macro applies once per declaration; @collection emits it again" "$wo
 # What #graph holds lands in the declaration the macro is applied to: values,
 # functions and nested types alike, with bare names resolving there. Each
 # target has its own; `extension Other { … }` in #graph still gives elsewhere.
-run graph-lands 9 "" "$(case_file graph-lands 'macro counted(): Construct {
+run graph-lands 9 "" "$(case_file graph-lands 'macro counted: Construct {
     #graph {
         state total: 0
         add { let by: Int;  total: total + by }
         Tag { let size: 1 }
     }
 }
-macro named(): Enum {
+macro named: Enum {
     #graph { code { return 4 } }
 }
-macro gives(): Construct {
+macro gives: Construct {
     #graph { extension Other { two { return 2 } } }
 }
 Other { }
@@ -1562,10 +1565,11 @@ Other { }
 }')"
 # Macros written on a #graph block stand on each of its lines, with an
 # application of their own per line.
-run graph-macros 7 "" "$(case_file graph-macros 'macro noted(label: String): Function {
+run graph-macros 7 "" "$(case_file graph-macros 'macro noted: Function {
+    let label: String
     warning(message: "\(label) \(#target.name)")
 }
-macro counted(): Construct {
+macro counted: Construct {
     @noted(label: "gives") #graph {
         three { return 3 }
         four { return 4 }
@@ -1580,17 +1584,17 @@ for expected in "gives three" "gives four"; do
     grep -Fq "$expected" "$work_root/log" || fail "a macro on #graph did not reach a line: $expected"
 done
 reject graph-lands-enum "@stored gives enum 'Side' the stored member 'n'; an enum's values are its cases" \
-    'macro stored(): Enum { #graph { state n: 0 } }
+    'macro stored: Enum { #graph { state n: 0 } }
 @stored Side { left, right }
 @main { return 0 }'
 # A macro may target Parameter: written before a parameter's let, it reads the
 # parameter through #target and runs once per parameter, arguments and all.
 run parameter-macros 42 "" Testing/Compiler/Native/ParameterMacros.range
-for expected in "21:8: warning[macro]: 'value' is counted" "23:9: warning[macro]: 'body' takes a closure" \
-    "23:44: warning[macro]: 'at' is limited below 10" "23:64: warning[macro]: 'at' is counted" "28:11: warning[macro]: 'count' is counted"; do
+for expected in "22:8: warning[macro]: 'value' is counted" "24:9: warning[macro]: 'body' takes a closure" \
+    "24:44: warning[macro]: 'at' is limited below 10" "24:64: warning[macro]: 'at' is counted" "29:11: warning[macro]: 'count' is counted"; do
     grep -Fq "ParameterMacros.range:$expected" "$work_root/log" || fail "a parameter macro did not report: $expected"
 done
-counted='macro counted(): Parameter {
+counted='macro counted: Parameter {
     #target.type != Int -> diagnostic(message: "'"'"'\(#target.name)'"'"' must be an Int")
 }'
 reject parameter-macro-diagnostic "parameter-macro-diagnostic.range:2:28: 'value' must be an Int" "$counted
@@ -1611,18 +1615,18 @@ keep { @counted @counted let value: Int;  return value }
 @main { return 0 }"
 grep -Fq "parameter-macro-twice.range:4:8; a macro applies once per declaration" "$work_root/log" || fail "parameter-macro-twice named no first application"
 reject parameter-macro-argument "argument 'below' of '@limited' requires Int<bits: 64, signed: true>; found String" \
-    'macro limited(below: Int): Parameter {}
+    'macro limited: Parameter { let below: Int }
 keep { @limited(below: "ten") let value: Int;  return value }
 @main { return 0 }'
-reject parameter-macro-graph "parameter-macro-graph.range:1:38: #graph in a macro applied to a parameter is not implemented: where code emitted for parameter 'value' of 'keep' would land is not decided" \
-    'macro emitting(): Parameter { #graph { extra { return 1 } } }
+reject parameter-macro-graph "parameter-macro-graph.range:1:36: #graph in a macro applied to a parameter is not implemented: where code emitted for parameter 'value' of 'keep' would land is not decided" \
+    'macro emitting: Parameter { #graph { extra { return 1 } } }
 keep { @emitting let value: Int;  return value }
 @main { return 0 }'
 # @narrows(to: Kept) fills Kept at each call with what a true result of the
 # closure written there narrows the closure's parameter to.
 run narrows 42 "" Testing/Compiler/Native/Narrows.range
 grep -Fq "warning[C-implementation]: @narrows is checked and applied in C" "$work_root/log" || fail "@narrows is not reported as C's"
-fruit='macro fruit(): Construct { #graph { extension #target.name { weight { return grams } } } }
+fruit='macro fruit: Construct { #graph { extension #target.name { weight { return grams } } } }
 @fruit Apple { let grams: Int;  let color: String }
 @fruit Banana { let grams: Int;  let length: Int }
 kept<Kept> { @narrows(to: Kept) let where: (@fruit) -> Bool;  return Array<Kept>() }'
@@ -1653,7 +1657,7 @@ run narrowed-calls 42 "" Testing/Compiler/Native/NarrowedCalls.range
 if command -v leaks > /dev/null; then
     leaks --atExit -- "$work_root/narrowed-calls" 2>&1 | grep -q ": 0 leaks for 0 total leaked bytes" || fail "narrowed-calls leaks heap storage"
 fi
-filtered='macro fruit(): Construct { #graph { extension #target.name { weight { return grams } } } }
+filtered='macro fruit: Construct { #graph { extension #target.name { weight { return grams } } } }
 @fruit Apple { let grams: Int;  let color: String }
 @fruit Banana { let grams: Int;  let length: Int }
 all { let fruits: Array<@fruit>;  return fruits.count }'
@@ -1674,7 +1678,7 @@ for condition in 'where(n) | n > 3' '!where(n)'; do
 done
 # #target is the declaration a macro is attached to: an ordinary value, and
 # spliced alone into #graph it names that declaration.
-run target-value 2 "" "$(case_file target-value 'macro sized(): Construct {
+run target-value 2 "" "$(case_file target-value 'macro sized: Construct {
     let target: #target
     target.members.count != 2 -> diagnostic(message: "\(target.name) must have 2 members")
     #graph { extension #target { size { return #target.members.count } } }
@@ -1902,7 +1906,7 @@ reject constraint-foreign "@collection cannot be a constraint: its 'elements' na
     'size<C: @collection> { let c: C;  return c.count }
 @main { return 0 }'
 reject constraint-splice "@wide cannot be a constraint: a #graph block it always emits splices #w, which depends on the target" \
-    'macro wide(): Construct { let w: 8; #graph { extension #target.name { let width: #w } } }
+    'macro wide: Construct { let w: 8; #graph { extension #target.name { let width: #w } } }
 f<T: @wide> { let a: T;  return a }
 @main { return 0 }'
 # A literal is a value of T when every type T admits is written with it.
@@ -2038,15 +2042,13 @@ reject reference-two-types "a block C or a library implements names one type it 
 reject function-parameter-list "a function has no parameter list: its open slots are lines of its body, as in identity { let value: Int }" \
     'identity(value: Int) { return value }
 @main { return 0 }'
-reject colon-macro-default "parameter defaults require construction syntax, not a second colon" \
-    'macro sample(value: Int: 3): Construct {}
+# A macro has no parameter list, as a function has none: its open slots are
+# lines of its block.
+reject macro-parameter-list "macro-parameter-list.range:1:13: a macro has no parameter list: its open slots are lines of its block, as in macro sample: Construct { let value: Int }" \
+    'macro sample(value: Int): Construct {}
 @main { return 0 }'
-for keyword in let binding derived state; do
-    reject "$keyword-macro-input" "a parameter is a name and its type, as in value: Int; '\$' before the name takes a binding" "macro sample($keyword value: Int): Construct {}
-@main { return 0 }"
-done
 for alias in external _; do
-    reject "macro-parameter-alias-$alias" "error[names]: this 'value' follows '$alias' with no symbol between them" "macro sample($alias value: Int): Construct {}
+    reject "macro-parameter-alias-$alias" "error[names]: this 'value' follows '$alias' with no symbol between them" "macro sample: Construct { let $alias value: Int }
 @main { return 0 }"
 done
 # A local states its value; only construct members leave it to construction.
@@ -2367,8 +2369,8 @@ printf '%s\n' "positive" "big" "medium" "small" "full now" "three" "carried on" 
 reject outcome-two-types "outcome-two-types.range:1:35: error[type]: 'f' returns String at " \
     'f { let n: Int;  n > 0 -> "big";  return 0 }
 @main { return 0 }'
-reject outcome-in-macro "outcome-in-macro.range:1:46: error[type]: this function returns no value" \
-    'macro m(): Construct { #target.name = "X" -> 5 }
+reject outcome-in-macro "outcome-in-macro.range:1:44: error[type]: this function returns no value" \
+    'macro m: Construct { #target.name = "X" -> 5 }
 @m X {}
 @main { return 0 }'
 reject outcome-in-main "outcome-in-main.range:1:29: error[type]: return requires Int<bits: 64, signed: true>; found String" \
@@ -2408,8 +2410,8 @@ reject main-applied-twice "@main is already applied to" '@main @main { return 1 
 reject main-on-function "no macro 'main' targets Function" \
     '@main start { return 0 }'
 # A macro may target Block: #target is the block it is applied to.
-reject block-macro "block-macro.range:1:53: two members" \
-    'macro count(): Block { #target.members.count = 2 -> diagnostic(message: "two members") }
+reject block-macro "block-macro.range:1:51: two members" \
+    'macro count: Block { #target.members.count = 2 -> diagnostic(message: "two members") }
 @count @main { let a: 1; let b: 2; return a + b }'
 reject binding-type "input 'quantity' of Stepper requires Int<bits: 64, signed: true>; found Bool" \
     "$stepper
@@ -2477,7 +2479,7 @@ reject union-type "a type is a single name, not several joined by '|'; related: 
     '@builtin f { return Int | Bool }
 @main { return f() }'
 reject macro-target "unknown macro target type 'Int'" \
-    'macro transform(): Int { return 3 }
+    'macro transform: Int { return 3 }
 @main { return 0 }'
 # Without a construct applying @interval, `..<` has no meaning.
 full=("${core[@]}")

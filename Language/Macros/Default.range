@@ -5,7 +5,7 @@
 // as "(" is a String and a Byte: the rule whose type applies @default
 // selects it, and one spelling has one default.
 @builtin
-macro default(): Construct
+macro default: Construct
 
 @builtin
-macro default(): Enum
+macro default: Enum

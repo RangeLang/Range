@@ -10,7 +10,7 @@ Parity { even, odd }
 Plain { let n: Int }
 
 // Reports whether @equatable is written, through an extension too.
-macro reportsEquatable(): Construct {
+macro reportsEquatable: Construct {
     let written: #target.macros.first(where: { applied in applied.name = "equatable" })
     written = .present -> return warning(message: "\(#target.name) writes @equatable")
     warning(message: "\(#target.name) does not write @equatable")
@@ -23,7 +23,7 @@ Written { let n: Int }
 Defaulted { let n: Int }
 
 // Emitted through #graph: the application's extension carries @equatable.
-macro alwaysEqual(): Enum {
+macro alwaysEqual: Enum {
     #graph {
         @equatable
         extension #target.name {

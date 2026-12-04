@@ -82,7 +82,7 @@ heldTrue<T: @boolean> {
 }
 
 // Macro time reads the same case, and a splice writes it back.
-macro decided(): Construct {
+macro decided: Construct {
     let on: true
     let off: !on
     on = false -> diagnostic(message: "true is case true")
