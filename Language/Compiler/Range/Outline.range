@@ -1,0 +1,497 @@
+// The outline: what a source declares at its top, from the lexer's tokens
+// and the graph index's reserved spellings. It is a question asked of what
+// was written, as the checks are, and it decides nothing yet: C's parser
+// still reads the source, and answers the same question by reading ahead.
+//
+// One form declares three things, told apart by the top lines of its block:
+//
+//     Box { let width: Int }                  kept: a construct
+//     Direction { north, south }              names: an enum
+//     ask { let text: String;  return text }  runs: a function
+//
+// A block runs when it is named by an operator, is implemented by C or a
+// library (`@builtin`, `@extern`), or has a top line that is a statement.
+// One that does not run and has a top line that is a name alone, or a name
+// carrying a type, lists names. Beside these: `macro name(…) { }`,
+// `extension Name { }`, and a block with no name, which is the program.
+
+// One declaration at a source's top: what it is, its name ("" for the
+// program's block), and the token it starts at, past its attributes.
+Outlined { let kind: String;  let name: String;  let token: Int }
+
+Outliner {
+    let index: GraphIndex
+    let text: Source
+    let tokens: Array<Token>
+    state found: Array<Outlined>()
+    // Whether the name line last asked about carries something after `:`.
+    state colon: false
+    // Where the outline stopped reading, -1 when it read the whole source:
+    // the token no declaration starts at.
+    state stopped: -1
+
+    kind {
+        let at: Int
+        at < 0 | at >= tokens.count -> return 0
+        return tokens.read(at: at).kind
+    }
+
+    isName { let at: Int;  return kind(at: at) = 1 }
+    isSymbol { let at: Int;  return kind(at: at) = 5 }
+
+    // Whether the token at `at` is the name or symbol spelled `spelled`.
+    is {
+        let at: Int
+        let spelled: String
+        let k: kind(at: at)
+        k != 1 & k != 5 -> return false
+        let token: tokens.read(at: at)
+        token.length != spelled.count -> return false
+        return compilerSlice(start: token.offset, length: token.length) = spelled
+    }
+
+    spelling {
+        let at: Int
+        let token: tokens.read(at: at)
+        return compilerSlice(start: token.offset, length: token.length)
+    }
+
+    // Whether a word no declaration or name line starts with stands at
+    // `at`: a reserved name, or `case`, an ordinary word that names none.
+    // `true` and `false` are left out: the index holds them, and they are
+    // the names Bool lists (`Bool { false, true }`, Types/Bool.range).
+    reservedAt {
+        let at: Int
+        !isName(at: at) -> return false
+        is(at: at, spelled: "true") | is(at: at, spelled: "false") -> return false
+        return index.isReservedName(text: spelling(at: at)) | is(at: at, spelled: "case")
+    }
+
+    // Whether the token at `at` is the first on its line.
+    fresh {
+        let at: Int
+        at <= 0 -> return true
+        at >= tokens.count -> return true
+        return tokens.read(at: at).line != tokens.read(at: at - 1).line
+    }
+
+    opens { let at: Int;  return is(at: at, spelled: "{") | is(at: at, spelled: "(") | is(at: at, spelled: "[") }
+    closes { let at: Int;  return is(at: at, spelled: "}") | is(at: at, spelled: ")") | is(at: at, spelled: "]") }
+
+    // The token past the closer of the opener at `at`.
+    past {
+        let at: Int
+        state depth: 0
+        state p: at
+        kind(at: p) != 0 {
+            opens(at: p) -> depth: depth + 1
+            closes(at: p) -> depth: depth - 1
+            p: p + 1
+            depth = 0 -> return p
+        }
+        return p
+    }
+
+    // The token past the `< >` list that opens at `at`.
+    pastAngles {
+        let at: Int
+        state depth: 0
+        state p: at
+        kind(at: p) != 0 {
+            is(at: p, spelled: "<") -> depth: depth + 1
+            is(at: p, spelled: ">") -> depth: depth - 1
+            p: p + 1
+            depth = 0 -> return p
+        }
+        return p
+    }
+
+    // Whether the operator at `at` can name a function: `+ { … }`.
+    declarable {
+        let at: Int
+        return is(at: at, spelled: "=") | is(at: at, spelled: "+") | is(at: at, spelled: "-") | is(at: at, spelled: "*")
+             | is(at: at, spelled: "/") | is(at: at, spelled: "%") | is(at: at, spelled: "<") | is(at: at, spelled: ">")
+             | is(at: at, spelled: "<=") | is(at: at, spelled: ">=") | is(at: at, spelled: "!") | is(at: at, spelled: "&")
+             | is(at: at, spelled: "|") | is(at: at, spelled: "!=")
+    }
+
+    // Whether the `{` at `at` opens a closure: `{ x in … }`, `{ a, b in … }`.
+    startsClosure {
+        let at: Int
+        !is(at: at, spelled: "{") -> return false
+        state p: at + 1
+        isName(at: p) & !is(at: p, spelled: "in") {
+            p: p + 1
+            is(at: p, spelled: "in") -> return true
+            !is(at: p, spelled: ",") -> return false
+            p: p + 1
+        }
+        return false
+    }
+
+    // Whether a declaration starts at `at`: a name or an operator seen with
+    // the `{` after it, past a `< >` list. Where only a declaration can
+    // stand (`top`), a name seen with `(` is one too.
+    declares {
+        let at: Int
+        let top: Bool
+        isSymbol(at: at) & !declarable(at: at) -> return false
+        !isSymbol(at: at) & !isName(at: at) -> return false
+        reservedAt(at: at) -> return false
+        state p: at + 1
+        top & is(at: p, spelled: "(") -> return true
+        is(at: p, spelled: "<") -> {
+            state depth: 0
+            state walking: true
+            walking {
+                is(at: p, spelled: "{") | is(at: p, spelled: "}") | is(at: p, spelled: ";") -> return false
+                is(at: p, spelled: "<") -> depth: depth + 1
+                is(at: p, spelled: ">") -> depth: depth - 1
+                p: p + 1
+                walking: depth > 0 & kind(at: p) != 0
+            }
+        }
+        return is(at: p, spelled: "{") & !startsClosure(at: p)
+    }
+
+    // Whether a line of a block starts at `at` with a name that stands
+    // alone or carries something after `:` (which sets `colon`): `north`,
+    // `north, east`, `present: Wrapped`, `north: "N"`.
+    nameLine {
+        let at: Int
+        colon: false
+        !isName(at: at) | reservedAt(at: at) -> return false
+        is(at: at + 1, spelled: ",") | is(at: at + 1, spelled: ";") | is(at: at + 1, spelled: "}") -> return true
+        is(at: at + 1, spelled: ":") -> {
+            colon: true
+            return true
+        }
+        return fresh(at: at + 1)
+    }
+
+    // Whether the token at `at` is an operator a value goes on with.
+    joins {
+        let at: Int
+        return is(at: at, spelled: ".") | is(at: at, spelled: "+") | is(at: at, spelled: "-") | is(at: at, spelled: "*")
+             | is(at: at, spelled: "/") | is(at: at, spelled: "%") | is(at: at, spelled: "=") | is(at: at, spelled: "!=")
+             | is(at: at, spelled: "<=") | is(at: at, spelled: ">=") | is(at: at, spelled: "&") | is(at: at, spelled: "|")
+             | is(at: at, spelled: ">")
+    }
+
+    // An operator first on its line that declares: `+ { … }` under a line.
+    operatorLine { let at: Int;  return isSymbol(at: at) & fresh(at: at) & declares(at: at, top: false) }
+
+    // Whether the name at `at` stands where a type does, not a value that
+    // goes on: `Wrapped`, `Array<Int>`, not `a + 1`, `f(n: 1) = 1`.
+    typePosition {
+        let at: Int
+        operatorLine(at: at + 1) -> return true
+        joins(at: at + 1) -> return false
+        state p: at + 1
+        is(at: p, spelled: "<") -> {
+            state depth: 0
+            state walking: true
+            walking {
+                !is(at: p, spelled: "<") & !is(at: p, spelled: ">") & (is(at: p, spelled: "{") | is(at: p, spelled: "}")) -> return true
+                is(at: p, spelled: "<") -> depth: depth + 1
+                is(at: p, spelled: ">") -> depth: depth - 1
+                p: p + 1
+                walking: depth > 0 & kind(at: p) != 0
+            }
+            depth > 0 -> return true
+        }
+        is(at: p, spelled: "(") -> p: past(at: p)
+        operatorLine(at: p) -> return true
+        joins(at: p) | is(at: p, spelled: "<") | is(at: p, spelled: "..<") -> return false
+        startsClosure(at: p) -> return false
+        is(at: p, spelled: "?") & is(at: p + 1, spelled: ".") -> return false
+        return true
+    }
+
+    // Whether a type stands at `at` alone on its line or item: what a name
+    // carries in `present: Wrapped`. A type is named with a capital.
+    typeAlone {
+        let at: Int
+        !isName(at: at) -> return false
+        !typePosition(at: at) -> return false
+        let first: text.byte(at: tokens.read(at: at).offset)
+        first < "A" | first > "Z" -> return false
+        state p: at + 1
+        is(at: p, spelled: ".") & isName(at: p + 1) { p: p + 2 }
+        is(at: p, spelled: "<") -> p: pastAngles(at: p)
+        is(at: p, spelled: "?") -> p: p + 1
+        return is(at: p, spelled: ",") | is(at: p, spelled: ";") | is(at: p, spelled: "}") | fresh(at: p)
+    }
+
+    // The token past the type that stands at `at`: `Construct`, `@member`,
+    // `Outer.Inner`, `Array<Int>`, `Int?`.
+    pastType {
+        let at: Int
+        state p: at
+        is(at: p, spelled: "@") -> p: p + 1
+        p: p + 1
+        is(at: p, spelled: ".") & isName(at: p + 1) { p: p + 2 }
+        is(at: p, spelled: "<") -> p: pastAngles(at: p)
+        is(at: p, spelled: "?") -> p: p + 1
+        return p
+    }
+
+    // Whether the last byte of the token at `at` leaves its line open: a
+    // line ending in an operator goes on.
+    leavesOpen {
+        let at: Int
+        at < 0 -> return false
+        let token: tokens.read(at: at)
+        let last: text.byte(at: token.offset + token.length - 1)
+        return last = "+" | last = "-" | last = "*" | last = "/" | last = "%" | last = "<" | last = ">" | last = "="
+             | last = "&" | last = "|" | last = "!" | last = ":" | last = "," | last = "(" | last = "[" | last = "."
+    }
+
+    // Whether the value that starts at `at`, after a name's `:`, is one of
+    // a list's: it ends at a `,`. `north: "N",` is a fixed value in a list
+    // of names; `x: 1` alone is an assignment.
+    listed {
+        let at: Int
+        state depth: 0
+        state p: at
+        kind(at: p) != 0 {
+            depth = 0 & is(at: p, spelled: ",") -> return true
+            depth = 0 & is(at: p, spelled: ";") -> return false
+            depth = 0 & p > at & fresh(at: p) & !leavesOpen(at: p - 1) -> return false
+            closes(at: p) & depth = 0 -> return false
+            opens(at: p) -> depth: depth + 1
+            closes(at: p) -> depth: depth - 1
+            p: p + 1
+        }
+        return false
+    }
+
+    valueWord {
+        let at: Int
+        return is(at: at, spelled: "let") | is(at: at, spelled: "state") | is(at: at, spelled: "derived") | is(at: at, spelled: "binding")
+    }
+
+    // Whether the block of the declaration at `at` runs. `implemented` is
+    // an `@builtin` or `@extern` before it.
+    runs {
+        let at: Int
+        let implemented: Bool
+        implemented -> return true
+        isSymbol(at: at) & !is(at: at, spelled: "#") -> return true
+        state p: at + 1
+        is(at: p, spelled: "(") -> return true
+        state angle: 0
+        state heading: true
+        heading & kind(at: p) != 0 {
+            is(at: p, spelled: "<") -> {
+                angle: angle + 1
+                p: p + 1
+                continue
+            }
+            is(at: p, spelled: ">") -> {
+                angle: angle - 1
+                p: p + 1
+                continue
+            }
+            angle > 0 -> {
+                p: p + 1
+                continue
+            }
+            is(at: p, spelled: "{") -> {
+                heading: false
+                continue
+            }
+            is(at: p, spelled: "}") | is(at: p, spelled: ";") -> return false
+            p: p + 1
+        }
+        !is(at: p, spelled: "{") -> return false
+        p: p + 1
+        state depth: 1
+        state start: true
+        state angles: 0
+        state closed: false
+        depth > 0 & kind(at: p) != 0 {
+            depth = 1 & !start & !is(at: p, spelled: "}") -> {
+                let open: leavesOpen(at: p - 1) & !(is(at: p - 1, spelled: ">") & closed)
+                !open & fresh(at: p) -> start: true
+            }
+            depth = 1 & start & !is(at: p, spelled: "}") -> {
+                start: false
+                angles: 0
+                state environment: false
+                is(at: p, spelled: "@") {
+                    environment: is(at: p + 1, spelled: "environment")
+                    p: p + 2
+                    is(at: p, spelled: "(") -> p: past(at: p)
+                }
+                nameLine(at: p) -> {
+                    let carries: colon
+                    state after: p + 1
+                    carries -> after: after + 1
+                    carries & !is(at: after, spelled: "{") & !typeAlone(at: after) -> { !listed(at: after) -> return true }
+                    p: p + 1
+                    continue
+                }
+                environment & isName(at: p) & !declares(at: p, top: false) -> {
+                    p: p + 1
+                    continue
+                }
+                is(at: p, spelled: "{") -> {
+                    start: true
+                    p: p + 1
+                    continue
+                }
+                !valueWord(at: p) & !declares(at: p, top: false) & !is(at: p, spelled: "case") & !is(at: p, spelled: "import")
+                    & !is(at: p, spelled: "#") & !is(at: p, spelled: "}") -> return true
+                !is(at: p, spelled: "}") -> p: p + 1
+                continue
+            }
+            closed: false
+            opens(at: p) -> depth: depth + 1
+            closes(at: p) -> depth: depth - 1
+            depth = 1 & is(at: p, spelled: ";") -> start: true
+            depth = 1 & is(at: p, spelled: "<") -> angles: angles + 1
+            depth = 1 & is(at: p, spelled: ">") & angles > 0 -> {
+                angles: angles - 1
+                closed: true
+            }
+            p: p + 1
+        }
+        return false
+    }
+
+    // Whether the block at `at`, one that does not run, lists names.
+    listsNames {
+        let at: Int
+        !is(at: at, spelled: "{") -> return false
+        state p: at
+        state depth: 0
+        state start: false
+        state names: 0
+        state listing: false
+        state walking: true
+        walking {
+            depth = 1 & start & !is(at: p, spelled: "}") -> {
+                state environment: false
+                is(at: p, spelled: "@") {
+                    environment: is(at: p + 1, spelled: "environment")
+                    p: p + 2
+                }
+                listing: !environment & nameLine(at: p)
+                listing -> names: names + 1
+            }
+            start: false
+            opens(at: p) -> depth: depth + 1
+            closes(at: p) -> depth: depth - 1
+            depth = 1 & (is(at: p, spelled: "{") | is(at: p, spelled: ";") | listing & is(at: p, spelled: ",")) -> start: true
+            p: p + 1
+            depth = 1 & fresh(at: p) -> start: true
+            walking: depth > 0 & kind(at: p) != 0
+        }
+        return names > 0
+    }
+
+    // Reads the source's top: each declaration, then past its block.
+    build {
+        state at: 0
+        kind(at: at) != 0 {
+            is(at: at, spelled: ";") -> {
+                at: at + 1
+                continue
+            }
+            // `import Math, Text` names what the file reads; it declares nothing.
+            is(at: at, spelled: "import") & isName(at: at + 1) & !fresh(at: at + 1) -> {
+                at: at + 2
+                is(at: at, spelled: ",") { at: at + 2 }
+                continue
+            }
+            state implemented: false
+            is(at: at, spelled: "@") {
+                is(at: at + 1, spelled: "builtin") | is(at: at + 1, spelled: "extern") -> implemented: true
+                at: at + 2
+                is(at: at, spelled: "<") -> at: pastAngles(at: at)
+                is(at: at, spelled: "(") -> at: past(at: at)
+            }
+            state what: ""
+            state name: ""
+            !is(at: at, spelled: "{") & declares(at: at, top: true) -> {
+                name: spelling(at: at)
+                what: "construct"
+                runs(at: at, implemented: implemented) -> what: "function"
+                what = "construct" -> {
+                    state block: at + 1
+                    is(at: block, spelled: "<") -> block: pastAngles(at: block)
+                    listsNames(at: block) -> what: "enum"
+                }
+            }
+            what = "" & is(at: at, spelled: "macro") -> {
+                what: "macro"
+                name: spelling(at: at + 1)
+            }
+            what = "" & is(at: at, spelled: "extension") -> {
+                what: "extension"
+                isName(at: at + 1) & is(at: at + 2, spelled: "{") -> name: spelling(at: at + 1)
+            }
+            what = "" & is(at: at, spelled: "{") -> what: "main"
+            what = "" -> {
+                stopped: at
+                return
+            }
+            found.append(value: Outlined(kind: what, name: name, token: at))
+            // A macro's block is optional: `macro gpu(): Function` is one C
+            // implements. Its header is its name, a `< >` list, its
+            // parameters, and after `:` what it applies to and gives.
+            what = "macro" -> {
+                at: at + 2
+                is(at: at, spelled: "<") -> at: pastAngles(at: at)
+                is(at: at, spelled: "(") -> at: past(at: at)
+                is(at: at, spelled: ":") -> {
+                    at: pastType(at: at + 1)
+                    is(at: at, spelled: "->") -> at: pastType(at: at + 1)
+                }
+                is(at: at, spelled: "{") -> at: past(at: at)
+                continue
+            }
+            // Past the declaration: its block is the first `{` not inside
+            // a `( )` or `[ ]` of its header.
+            !is(at: at, spelled: "{") & kind(at: at) != 0 {
+                is(at: at, spelled: "(") | is(at: at, spelled: "[") -> {
+                    at: past(at: at)
+                    continue
+                }
+                at: at + 1
+            }
+            at: past(at: at)
+        }
+    }
+}
+
+// Lists the outline of a source, one line for each declaration at its top:
+//
+//     path:line:column kind name
+//
+// `kind` is construct, enum, function, macro, extension or main, as C's
+// tree names them. Where no declaration starts, the line says `unread` with
+// what stands there, and the outline ends.
+listOutline {
+    let index: GraphIndex
+    let path: String
+    let text: Source
+    let tokens: Array<Token>
+    tokens.count = 0 -> return
+    tokens.read(at: tokens.count - 1).kind != 0 -> return
+    state outliner: Outliner(index: index, text: text, tokens: tokens)
+    outliner.build()
+    for declared in outliner.found {
+        let token: tokens.read(at: declared.token)
+        declared.name = "" -> {
+            print(message: "\(path):\(token.line):\(token.column) \(declared.kind)")
+            continue
+        }
+        print(message: "\(path):\(token.line):\(token.column) \(declared.kind) \(declared.name)")
+    }
+    outliner.stopped >= 0 -> {
+        let token: tokens.read(at: outliner.stopped)
+        print(message: "\(path):\(token.line):\(token.column) unread \(compilerSlice(start: token.offset, length: token.length))")
+    }
+}

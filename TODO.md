@@ -1366,6 +1366,49 @@ the index; their own lists are gone. Over the 191 sources: `let` 2,105,
 - `leads` is a second fact on a reserved spelling; whether that belongs in
   Reserved or is a question for Resolution is open.
 
+Said by George on 2026-12-04: the lexer and the parser merge inside the
+processor: one set of understandings of what was written, each under its
+own rules. So the parser is not ported as a parser; what it knows becomes
+questions the processor asks. What is still C, by lines: parser 2,836,
+resolution 1,634, macros and shapes 702, evaluator 1,719, typing 6,517,
+codegen 5,814, gpu 745, nodes 337, steps and the token store 853. The Range
+half is about 3,900.
+- My proposed order, not confirmed past its first step: the outline; then
+  the lines of a block (members, statements), then values; then name
+  resolution (Names.range's `NameGraph` is joined to nothing); the
+  evaluator, typing and codegen last, once the graph is Range's.
+- Open, George's: whether the graph moves into Range (C's stages reading
+  it through calls for a while) or Range builds C's nodes to the end. Range
+  hands C one number or text a call today.
+- The seed: C must compile the Range half from nothing, so C keeps its copy
+  of what is ported (as lexer.c does) until a built compiler seeds the next.
+
+Built on 2026-12-04, the first of those questions: the outline
+(Outline.range), `--outline`. For each declaration at a source's top it
+says what it is and its name, from tokens and the index's reserved
+spellings: a construct (kept), an enum (lists names), a function (runs), a
+macro, an extension, or the program's block. It decides nothing: C's parser
+still reads the source. Measured against the top of C's `--tree`: the same
+kinds and names in all 188 Range sources (953 declarations) and in all 604
+sources of the tests that C parses (1,851 declarations).
+- The rule is C's, read from tokens: a block runs when an operator names
+  it, C or a library implements it, or a top line of it is a statement; one
+  that does not run and has a top line that is a name alone or a name
+  carrying a type lists names. C finds this by reading ahead with its
+  parser; the outline walks the block's top lines.
+- Where C parses a value to see whether it ends at a `,` (`north: "N",`
+  against `x: 1`), the outline walks to the value's end by its pairs and
+  lines. It agreed everywhere measured; it is not the same reading.
+- `true` and `false` are reserved in the index, and they are the names Bool
+  lists (`Bool { false, true }`). The outline leaves them out of the words
+  no name line starts with. Whether they are reserved at all is open.
+- Not asked yet: what the outline says of the 116 test sources C refuses,
+  and whether it refuses the same ones. It builds no nodes, reads only the
+  top (no members, no nested declarations, no generics or attributes
+  kept), and does not check a header (`macro` with no `( )`).
+- It walks C's rule as C wrote it (`start`, `angles`, `closed`): the shape
+  of a line is not yet asked of Seen.range's record.
+
 Raised by George on 2026-12-03, to discuss: the graph index also holds all
 the names, and Range should be able to say `Array<Something.names>`.
 - Today the index holds every name as a spelling, but a spelling does not

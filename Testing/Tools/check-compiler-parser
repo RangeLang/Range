@@ -202,6 +202,32 @@ for expected in '1:1 @ line name source -' '1:2 flat @ line source applies' '2:1
 done
 [[ "$(wc -l < "$work_root/seen")" -eq "$("$compiler" --lexed "$probe" | grep -vc ' end ')" ]] || fail "--seen left a token out of the chain"
 
+# --outline lists what a source declares at its top (Outline.range), from
+# tokens alone: one form is a construct, an enum or a function by the top
+# lines of its block, and the kinds are the ones C's tree gives the source.
+cat > "$work_root/outlined.range" <<'OUTLINED'
+import Math
+@flat Box<T> { let width: Int;  grow { return width } }
+Direction { north, south }
+Light { on: Int, off }
+Fixed { north: "N", south: "S" }
+ask { let text: String;  return text }
+tick { count: count + 1 }
++ { let other: Box;  return other }
+@builtin size { let of: Box;  return Int }
+@builtin
+macro gpu(): Function
+macro twice(times: Int): Construct -> Construct { }
+extension Box { let height: Int }
+@main { return 0 }
+OUTLINED
+"$compiler" --outline "$work_root/outlined.range" 2> /dev/null | sed -E 's|^.*/outlined\.range:||' > "$work_root/outline"
+printf '%s\n' '2:7 construct Box' '3:1 enum Direction' '4:1 enum Light' '5:1 enum Fixed' '6:1 function ask' '7:1 function tick' \
+              '8:1 function +' '9:10 function size' '11:1 macro gpu' '12:1 macro twice' '13:1 extension Box' '14:7 main' \
+    | cmp -s - "$work_root/outline" || fail "--outline listed: $(cat "$work_root/outline")"
+cmp -s <(cut -d' ' -f2- "$work_root/outline") <("$compiler" --tree "$work_root/outlined.range" | sed -nE 's/^  ([a-z]+)( name=([^ ]+))?.*/\1 \3/p' | grep -v '^block' | sed 's/ $//') \
+    || fail "--outline and --tree name different declarations"
+
 # --index lists the graph index (GraphIndex.range): the reserved names and
 # symbols first, then what opens a comment, each spelling once, and
 # each occurrence with the spelling it spells and the opener it is inside.
@@ -214,4 +240,4 @@ for expected in 'reserved 0 uses 2 let' 'reserved 9 uses 1 return' 'reserved 12 
     grep -qx "$expected" "$work_root/index" || fail "--index lacks '$expected'"
 done
 
-echo "compiler parser: sources=$(grep -c '^unit ' <<<"$structure") int-structure=pass malformed=pass directory=pass lexed=pass pairs=pass separators=pass names=pass seen=pass index=pass"
+echo "compiler parser: sources=$(grep -c '^unit ' <<<"$structure") int-structure=pass malformed=pass directory=pass lexed=pass pairs=pass separators=pass names=pass seen=pass index=pass outline=pass"
