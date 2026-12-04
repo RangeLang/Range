@@ -66,6 +66,11 @@
   let sheet: HTMLElement;
   let third: HTMLElement;
 
+  // The part of the window space shows in, with room to spare for where the
+  // ball is a frame later: the sky draws no more of itself than this.
+  const SEEN_ROOM = 96; // px
+  const seen = { left: 0, top: 0, right: 0, bottom: 0 };
+
   const mix = (a: number, b: number, t: number) => a + (b - a) * t;
   const ease = (from: number, to: number, value: number) => {
     const t = Math.max(0, Math.min(1, (value - from) / (to - from)));
@@ -290,6 +295,7 @@
       // The ball, down to the horizon.
       const down = horizon - ball.y;
       let outline = "M0 0";
+      seen.right = seen.left; // nothing, unless one of these
       let round = false; // a plain circle, all of it
       // Over the whole window and what a phone shows past it: a plain
       // rectangle with room to spare, so no scroll ever shows its edge.
@@ -304,12 +310,15 @@
       if (everywhere) {
         const bottom = Math.min(horizon, 3 * height);
         outline = `M-9 ${h(-2 * height)}H${n(width + 9)}V${h(bottom)}H-9Z`;
+        Object.assign(seen, { left: 0, top: -BLEED, right: width, bottom: Math.min(horizon, height + BLEED) });
       } else if (down >= radius) {
         round = true;
         outline = `M${n(ball.x - radius)} ${h(ball.y)}a${n(radius)} ${n(radius)} 0 1 1 ${n(2 * radius)} 0a${n(radius)} ${n(radius)} 0 1 1 ${n(-2 * radius)} 0Z`;
+        Object.assign(seen, { left: ball.x - radius - SEEN_ROOM, top: ball.y - radius - SEEN_ROOM, right: ball.x + radius + SEEN_ROOM, bottom: ball.y + radius + SEEN_ROOM });
       } else if (down > -radius && horizon > -BLEED) {
         const half = Math.sqrt(radius * radius - down * down);
         outline = `M${n(ball.x - half)} ${h(horizon)}A${n(radius)} ${n(radius)} 0 ${down > 0 ? 1 : 0} 1 ${n(ball.x + half)} ${h(horizon)}Z`;
+        Object.assign(seen, { left: ball.x - radius - SEEN_ROOM, top: ball.y - radius - SEEN_ROOM, right: ball.x + radius + SEEN_ROOM, bottom: horizon });
       }
       // Less the white ball on the processor, which lies in the page: as much
       // of it as has space all round it.
@@ -439,7 +448,7 @@
 </div>
 <div class="spaceBall invert" aria-hidden="true" style:--bleed={`${BLEED}px`} bind:this={invert}></div>
 <div class="spaceBall sky" aria-hidden="true" data-perf="ball" style:--bleed={`${BLEED}px`} bind:this={sky}>
-  <SkyShader viewportLayer />
+  <SkyShader viewportLayer seen={() => seen} />
 </div>
 
 <style>

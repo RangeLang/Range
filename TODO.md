@@ -2419,5 +2419,10 @@ AppKit for the window and events, the quad renderer and its @gpu shader.
   the drawing is the cost: 9 frames a second with everything, 20 without
   the window's sky (a window-sized shader blended with `screen`), 10 without
   the inverting backdrop, 10 without the processor's canvas, 37 with none
-  of them. The local preview's switches (`?no=sky`, …, local-perf.ts) can
-  tell which it is, on the phone.
+  of them. The sky's cost was all in drawing its shader over the whole
+  window every frame, none in the blend. It now draws only the part the
+  ball shows (SkyShader's `seen`): 10 to 18 frames a second mid-page and 9
+  to 15 near the end, in the same measure. Where space fills the window the
+  whole sky is still drawn; whether a phone still lags there is not seen.
+  The local preview's switches (`?no=sky`, …, local-perf.ts) can tell, on
+  the phone.
