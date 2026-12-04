@@ -573,8 +573,8 @@ reject float-remainder "'%' is not declared on Float<bits: 64>" '@main { let a: 
 reject float-interval "input 'lower' of Interval requires Int<bits: 64, signed: true>; found Float<bits: 64>" '@main { let a: 0.0..<1.0; return 0 }'
 reject float-too-large "1000000000000000000000000000000000000000.0 does not fit Float<bits: 32>" \
     '@main { let a: Float<bits: 32>(value: 1000000000000000000000000000000000000000.0); return 0 }'
-reject float-no-whole-digits "expected a name, found '5'" '@main { let a: .5 return 0 }'
-reject float-two-points "expected a name, found '3'" '@main { let a: 1.2.3 return 0 }'
+reject float-no-whole-digits "expected a name, found '5'" '@main { let a: .5; return 0 }'
+reject float-two-points "expected a name, found '3'" '@main { let a: 1.2.3; return 0 }'
 reject float-no-fraction "Int<bits: 64, signed: true> has no member 'return'" '@main { let a: 5. return; 0 }'
 reject float-generic-default "generic s holds a float: a float as a value generic is not implemented" \
     'C<let s: 1.5> { let v: 1 }; @main { let c: C(); return c.v }'
@@ -761,7 +761,7 @@ run conditions 42 "" Testing/Compiler/Native/Conditions.range
 reject condition-loop-type "condition-loop-type.range:1:31: error[type]: a value followed by a block runs the block while the value holds, so it is Bool; found Int<bits: 64, signed: true>" \
     'f { let n: Int;  state i: 0;  n { i: i + 1 };  return i }
 @main { return f(n: 1) }'
-reject while-is-a-name "while-is-a-name.range:1:37: statements on one line are separated by ';'" \
+reject while-is-a-name "while-is-a-name.range:1:37: error[names]: this 'i' follows 'while' with no symbol between them" \
     'f { let n: Int;  state i: 0;  while i < n { i: i + 1 };  return i }
 @main { return f(n: 1) }'
 # A loop whose block changes nothing its condition reads, and that nothing
@@ -776,11 +776,11 @@ if grep -Fq 'warning[loop]' "$work_root/log"; then fail "a loop that ends was re
 rejections=$((rejections + 1))
 # A declaration of names is its name and a block of them; enum and case
 # are words.
-reject enum-is-a-word "enum-is-a-word.range:1:1: a declaration of names is written as its name and a block of them, as in Direction { north, south }" \
+reject enum-is-a-word "enum-is-a-word.range:1:6: error[names]: this 'Light' follows 'enum' with no symbol between them" \
     $'enum Light { red, green }\n@main { return 0 }'
 run names 42 "" Testing/Compiler/Native/Names.range
 [[ "$(cat "$work_root/stdout")" == "S N W" ]] || fail "names printed: $(cat "$work_root/stdout")"
-reject case-is-a-word "case-is-a-word.range:1:9: a declaration's names are written bare, as in Direction { north, south }; a value it carries follows ':', as in present: Wrapped" \
+reject case-is-a-word "case-is-a-word.range:1:14: error[names]: this 'red' follows 'case' with no symbol between them" \
     $'Light { case red, green }\n@main { return 0 }'
 reject fixed-values-one-type "error[type]: 'value' returns Int<bits: 64, signed: true> at " \
     $'Light { red: 1, green: "G" }\n@main { return 0 }'
@@ -829,22 +829,22 @@ reject binding-in-other-branch "no declaration for 'v' in the loaded sources" \
 @main { return f(o: Int?.absent) }'
 # Branches are the only selector: if, else, and guard are ordinary names, so
 # what follows one on its line is read as a second statement.
-reject removed-if "removed-if.range:1:25: statements on one line are separated by ';'" \
+reject removed-if "removed-if.range:1:25: error[names]: this 'c' follows 'if' with no symbol between them" \
     '@main { let c: true; if c { return 1 }; return 0 }'
 reject removed-else "removed-else.range:1:9: error[undeclared]: no declaration for 'else' in the loaded sources" '@main { else { return 1 }; return 0 }'
-reject removed-if-let "removed-if-let.range:1:22: statements on one line are separated by ';'" \
+reject removed-if-let "removed-if-let.range:1:22: error[names]: this 'let' follows 'if' with no symbol between them" \
     'f { let o: Int?;  if let n: o { return n }; return 0 }
 @main { return f(o: Int?.absent) }'
-reject removed-if-case "removed-if-case.range:1:22: statements on one line are separated by ';'" \
+reject removed-if-case "removed-if-case.range:1:22: error[names]: this 'case' follows 'if' with no symbol between them" \
     'f { let o: Int?;  if case .absent: o { return 1 }; return 0 }
 @main { return f(o: Int?.absent) }'
-reject removed-guard "removed-guard.range:1:24: statements on one line are separated by ';'" \
+reject removed-guard "removed-guard.range:1:24: error[names]: this 'n' follows 'guard' with no symbol between them" \
     'f { let n: Int;  guard n > 0 else { return 0 }; return n }
 @main { return f(n: 1) }'
-reject removed-guard-let "removed-guard-let.range:1:25: statements on one line are separated by ';'" \
+reject removed-guard-let "removed-guard-let.range:1:25: error[names]: this 'let' follows 'guard' with no symbol between them" \
     'f { let o: Int?;  guard let n: o else { return 0 }; return n }
 @main { return f(o: Int?.absent) }'
-reject removed-guard-case "removed-guard-case.range:1:25: statements on one line are separated by ';'" \
+reject removed-guard-case "removed-guard-case.range:1:25: error[names]: this 'case' follows 'guard' with no symbol between them" \
     'f { let o: Int?;  guard case .present(let n): o else { return 0 }; return n }
 @main { return f(o: Int?.absent) }'
 # So is switch: what follows it on its line is read as a second statement.
@@ -862,11 +862,11 @@ reject removed-for-case "expected 'in', found '.'" \
 reject trailing-argument-comma "trailing-argument-comma.range:2:28: error[separators]: this ',' separates two items; none follows it" \
     'f { let a: Int;  let b: Int;  return a }
 @main { return f(a: 1, b: 2,) }'
-reject missing-argument-comma "expected ',' between arguments or ')', found 'b'" \
+reject missing-argument-comma "missing-argument-comma.range:2:23: error[names]: this 'b' follows '1' with no symbol between them" \
     'f { let a: Int;  let b: Int;  return a }
 @main { return f(a: 1 b: 2) }'
 reject declaration-action "'let' is not a branch's action by itself; write the action as a block, { let … }" \
-    'f { let b: Bool;  b -> let x: 1 return 0 }
+    'f { let b: Bool;  b -> let x: 1; return 0 }
 @main { return f(b: true) }'
 # An enum value has one spelling: Type.case; `.case` only tests.
 reject case-construction "case-construction.range:2:26: a leading '.' tests a case, after '=' or '!='; a value is made with its type's name" \
@@ -1361,7 +1361,7 @@ reject insertion-not-method "@insertion function 'add' must be a method of the t
 reject interval-loop-variable "cannot assign to let 'i'" \
     '@main { for i in 0..<3 { i: 2 }; return 0 }'
 reject interval-chain "'..<' does not chain; parenthesize one interval" \
-    '@main { let r: 0..<3..<4 return 0 }'
+    '@main { let r: 0..<3..<4; return 0 }'
 reject loop-variable "cannot assign to let 'x'" \
     '@main { state xs: Array<Int>(); for x in xs { x: 3 }; return 0 }'
 reject enum-extension-member "an extension of enum 'Direction' cannot add stored member 'speed'" \
@@ -1754,10 +1754,10 @@ reject condition-type "condition requires Bool; found Int<bits: 64, signed: true
     'f { let n: Int;  n + 1 -> return n;  return 0 }
 @main { return f(n: 1) }'
 # `where` is not Range: a condition joins its parts with `&`.
-reject where-branch "'let x' binds a name only in the condition of a branch" \
+reject where-branch "where-branch.range:1:45: error[names]: this 'x' follows 'where' with no symbol between them" \
     'f { let o: Int?;  o = .present(let x) where x > 3 -> return x;  return 0 }
 @main { return f(o: Int?.absent) }'
-reject where-for "expected '{', found 'where'" \
+reject where-for "where-for.range:1:37: error[names]: this 'where' follows '5' with no symbol between them" \
     '@main { state n: 0;  for x in 0..<5 where x > 2 { n: n + x } return n }'
 reject for-filter "'for … in' names a sequence; a condition on the element is a branch in the body, as in for x in xs { x > 0 -> … }" \
     '@main { state n: 0;  for x in 0..<5 & x > 3 { n: n + x }; return n }'
@@ -1783,7 +1783,7 @@ extension Mode { @builtin | { let other: Mode;  return Mode } }
 @main { return 0 }'
 # A comparison changes nothing, so it is not a statement.
 reject comparison-statement "comparison-statement.range:1:32: the result of this comparison is unused; related: assigning a value is written name: value" \
-    '@main { state count: 0;  count = count + 1 return count }'
+    '@main { state count: 0;  count = count + 1; return count }'
 # Text known before run is written as it reads; an interpolated string of
 # known values is filled in.
 run known-text 0 "" "$(case_file known-text 'Tag { let name: String;  let size: Int }
@@ -1942,7 +1942,7 @@ keep { let where: (Int) -> Bool;  state xs: Array<Int>(); return count(xs: xs) {
 stored="a function type is only a parameter's type: a closure runs only while the call it is passed to runs, so it is not stored, returned, or held in a value"
 reject function-member "$stored" 'Box { let f: (Int) -> Bool }
 @main { return 0 }'
-reject function-local "$stored" '@main { state f: (Int) -> Bool return 0 }'
+reject function-local "$stored" '@main { state f: (Int) -> Bool; return 0 }'
 reject function-result "$stored" '@builtin make { return (Int) -> Bool }
 @main { return 0 }'
 reject function-payload "$stored" 'Held { idle, f: (Int) -> Bool }
@@ -2029,7 +2029,7 @@ reject slot-state "'value' needs an initial value" \
 @main { return ask() }'
 # A declaration is a name and its block; no keyword stands before it. What C
 # implements names the one type it gives with a return line.
-reject keyword-construct "keyword-construct.range:1:1: unexpected 'construct' at top level" \
+reject keyword-construct "keyword-construct.range:1:11: error[names]: this 'Box' follows 'construct' with no symbol between them" \
     'construct Box { let width: Int }
 @main { return 0 }'
 reject reference-two-types "a block C or a library implements names one type it gives" \
@@ -2046,7 +2046,7 @@ for keyword in let binding derived state; do
 @main { return 0 }"
 done
 for alias in external _; do
-    reject "macro-parameter-alias-$alias" "parameters require a single name used as the argument label" "macro sample($alias value: Int): Construct {}
+    reject "macro-parameter-alias-$alias" "error[names]: this 'value' follows '$alias' with no symbol between them" "macro sample($alias value: Int): Construct {}
 @main { return 0 }"
 done
 # A local states its value; only construct members leave it to construction.
@@ -2149,7 +2149,7 @@ Cart { state counter: Counter();  derived copy: counter }
 reject derived-default-order "the default of 'first' refers to 'last', which is declared after it" \
     'Pair { derived d: last * 2;  let first: d;  let last: 3 }
 @main { return Pair().first }'
-reject binding-local "a binding is a construct member or an open slot at the top of a function, given a state with \$; a block inside declares none" '@main { binding x: 1 return 0 }'
+reject binding-local "a binding is a construct member or an open slot at the top of a function, given a state with \$; a block inside declares none" '@main { binding x: 1; return 0 }'
 # A binding is given a state with $, and $ gives only a state, only to a binding.
 stepper='Stepper { binding quantity: Int;  bump { quantity: quantity + 1 } }'
 reject binding-without-dollar "'quantity' is a binding; pass a state with \$, as in \$amount" \
@@ -2225,19 +2225,19 @@ reject derived-gives-binding "'next' is derived; it cannot give 'count' with \$ 
 @main { state count: 0; derived next: Stepper(quantity: $count).bump(); return next }'
 # Statements on one line are separated by `;`, and so are declarations; a
 # line end separates them without one, and `;` is written nowhere else.
-reject separator-statements "separator-statements.range:1:19: statements on one line are separated by ';'" '@main { let a: 1  return a }'
+reject separator-statements "separator-statements.range:1:19: error[names]: this 'return' follows '1' with no symbol between them" '@main { let a: 1  return a }'
 reject separator-after-block "separator-after-block.range:1:39: statements on one line are separated by ';'" \
     '@main { state a: 1; a > 0 -> { a: 2 } return a }'
-reject separator-members "separator-members.range:1:21: declarations on one line are separated by ';'" \
+reject separator-members "separator-members.range:1:21: error[names]: this 'let' follows 'Int' with no symbol between them" \
     'Point { let x: Int  let y: Int }
 @main { return 0 }'
-reject separator-cases "separator-cases.range:1:13: statements on one line are separated by ';'" \
+reject separator-cases "separator-cases.range:1:13: error[names]: this 'green' follows 'red' with no symbol between them" \
     'Light { red green }
 @main { return 0 }'
 reject separator-declarations "separator-declarations.range:1:6: declarations on one line are separated by ';'" \
     'A {} B {}
 @main { return 0 }'
-reject separator-closure "statements on one line are separated by ';'" \
+reject separator-closure "separator-closure.range:1:75: error[names]: this 'y' follows 'x' with no symbol between them" \
     '@main { state xs: Array<Int>(); let ys: xs.filter(where: { x in let y: x  y > 0 }); return 0 }'
 reject separator-last "separator-last.range:1:17: error[separators]: this ';' separates two things on one line; none follows it" '@main { return 0; }'
 reject separator-line-end "separator-line-end.range:1:17: error[separators]: this ';' separates two things on one line; none follows it" \

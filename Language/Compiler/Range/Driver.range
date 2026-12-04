@@ -221,7 +221,11 @@ compileArguments {
             compilerRefuse(source: source)
             continue
         }
-        checkAdjacent(index: index, source: source, text: text, tokens: tokens)
+        // And for two things side by side with no symbol between them.
+        checkAdjacent(index: index, source: source, text: text, tokens: tokens) > 0 -> {
+            compilerRefuse(source: source)
+            continue
+        }
         compilerParse(source: source)
     }
     names -> reportNames(all: indexed, every: every)

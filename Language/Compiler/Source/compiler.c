@@ -253,15 +253,9 @@ void compilerParse(long index)
 #ifndef RANGE_SEED
 long compilerListsTokens(void) { return compilation.lexedMode; }
 const char *compilerSourcePath(long index) { return compilation.sources.paths[index]; }
-/* A warning of a check that reads tokens (Pairs.range, Separators.range)
- * and has no node to hang it on: written at once, in the form of every
- * diagnostic. */
-void compilerTokenWarning(long index, long line, long column, const char *category, const char *message)
-{
-    fprintf(stderr, "%s:%ld:%ld: warning[%s]: %s\n", compilation.sources.paths[index], line, column, category, message);
-}
 /* An error of a check that reads tokens and refuses the source itself
- * (Pairs.range): written at once, and counted with the parser's. */
+ * (Pairs.range, Separators.range, Adjacent.range): it has no node to hang
+ * on, so it is written at once, and counted with the parser's. */
 void compilerTokenError(long index, long line, long column, const char *category, const char *message)
 {
     fprintf(stderr, "%s:%ld:%ld: error[%s]: %s\n", compilation.sources.paths[index], line, column, category, message);

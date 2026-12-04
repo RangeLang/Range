@@ -3,8 +3,8 @@
 // is a reserved name that leads one (the graph index's), seen with it (`let n`,
 // `return n`), or a macro's name after its `@`, which is seen with what it
 // applies to (`@flat Box`), or the second is `in` (`for n in`). It reads the lexer's
-// tokens and nothing else, and warns beside C, whose parser still decides
-// whether the source is read.
+// tokens and nothing else, and it decides: a source with two things side by
+// side is refused here, and C's parser never reads it.
 //
 // Left out: what follows a closer (`f() g`, `{ } n`), which the tokens alone
 // do not tell from a body after its condition. A source whose lexing failed
@@ -17,7 +17,7 @@ isThing {
 }
 
 // Checks the names of one source from its tokens, and gives how many
-// warnings it wrote.
+// errors it wrote: any refuses the source.
 checkAdjacent {
     let index: GraphIndex
     let source: Int
@@ -25,7 +25,7 @@ checkAdjacent {
     let tokens: Array<Token>
     tokens.count = 0 -> return 0
     tokens.read(at: tokens.count - 1).kind != 0 -> return 0
-    state warnings: 0
+    state errors: 0
     for at in 1..<tokens.count {
         let before: tokens.read(at: at - 1)
         let token: tokens.read(at: at)
@@ -35,9 +35,9 @@ checkAdjacent {
         before.kind = 1 & index.leadsName(text: first) -> continue
         token.kind = 1 & second = "in" -> continue
         symbolAt(text: text, tokens: tokens, at: at - 2, byte: "@") -> continue
-        compilerTokenWarning(source: source, line: token.line, column: token.column, category: "names",
+        compilerTokenError(source: source, line: token.line, column: token.column, category: "names",
                              message: "this '\(second)' follows '\(first)' with no symbol between them")
-        warnings: warnings + 1
+        errors: errors + 1
     }
-    return warnings
+    return errors
 }

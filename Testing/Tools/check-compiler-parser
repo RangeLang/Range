@@ -127,8 +127,9 @@ for expected in '1 1 1 decorator' '1 2 4 decorator' '2 1 3 type declaration 0' '
     grep -qx "$expected" "$work_root/roles" || fail "--roles lacks '$expected'"
 done
 
-# The checks that read tokens alone. The name check warns beside the
-# parser; the pair and separator checks (below) refuse the source itself.
+# The checks that read tokens alone: the pair, separator and name checks
+# (below) each refuse the source itself. `warns` with no warning expects a
+# source none of them refuses.
 # warns NAME EXPECTED-WARNING SOURCE: an empty warning expects none.
 warns() {
     printf '%b' "$3" > "$work_root/warns.range"
@@ -168,10 +169,10 @@ warns separated "" 'Side { left, right }\n@main { let n: 1;  print(message: ", ;
 # The name check (Adjacent.range): two things on one line, each a name, a
 # number or a string, have a symbol between them. A reserved name is seen
 # with the name after it, and a macro's name with what it applies to.
-warns argument-unjoined "1:23: warning[names]: this 'b' follows '1' with no symbol between them" '@main { return f(a: 1 b: 2) }\n'
-warns statement-unjoined "1:18: warning[names]: this 'let' follows '1' with no symbol between them" '@main { let a: 1 let b: 2 }\n'
-warns word-unjoined "1:12: warning[names]: this 'c' follows 'if' with no symbol between them" '@main { if c { return 1 } }\n'
-warns string-unjoined "1:29: warning[names]: this 'a' follows '\"on\"' with no symbol between them" '@main { print(message: "on" a) }\n'
+refuses argument-unjoined "1:23: error[names]: this 'b' follows '1' with no symbol between them" '@main { return f(a: 1 b: 2) }\n'
+refuses statement-unjoined "1:18: error[names]: this 'let' follows '1' with no symbol between them" '@main { let a: 1 let b: 2 }\n'
+refuses word-unjoined "1:12: error[names]: this 'c' follows 'if' with no symbol between them" '@main { if c { return 1 } }\n'
+refuses string-unjoined "1:29: error[names]: this 'a' follows '\"on\"' with no symbol between them" '@main { print(message: "on" a) }\n'
 warns joined "" '@flat Box { let n: Int }\n@main { state n: 1;  for i in 0..<3 { n: n + i }\n  return n }\n'
 ! grep -Eq '(warning|error)\[(pairs|separators|names)\]' <(cd "$REPO_ROOT" && "$compiler" --quiet "${language_sources[@]}" Language/Core Language/Gpu Language/Compiler/Range 2>&1) \
     || fail "a token check warned in the language's own sources"
