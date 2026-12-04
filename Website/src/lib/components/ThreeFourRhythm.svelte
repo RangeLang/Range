@@ -1321,77 +1321,9 @@
     enumLitAt[enumCaseBeat] = sweepClock();
     const volume = centeredRhythmVolume(enumFigure);
     const pan = Math.random() * 1.7 - 0.85;
-    // Its strike is a low thud under a quiet hi-hat: none below Thing, only
-    // the note.
-    if (thingLayerPresence < 1) {
-      playTrianglePercussion(volume * 0.3, "enums", pan);
-      playEnumThud(volume);
-    }
+    // Its strike is a hi-hat too: none below Thing, only the bend.
+    if (thingLayerPresence < 1) playTrianglePercussion(volume * 0.56, "enums", pan);
     playEnumTailBend(volume, pan);
-  }
-
-  // The climb to a split: a low A comes up out of nothing over the two beats
-  // before it and stops where the split lands. Its octave rides along
-  // quietly, for speakers that play nothing this low.
-  const ENUM_CLIMB_TICKS = 8;
-  function playEnumClimb() {
-    const volume = centeredRhythmVolume(enumFigure);
-    if (!audioEnabled || !audioContext || volume <= 0.01 || thingLayerPresence >= 1) return;
-    const destination = voiceOutput("enums");
-    if (!destination) return;
-    const startAt = audioContext.currentTime + 0.024;
-    const lands = startAt + (ENUM_CLIMB_TICKS * subdivisionMilliseconds) / 1_000;
-    const pitchRatio = pitchRatioFor("enums");
-    const filter = audioContext.createBiquadFilter();
-    filter.type = "lowpass";
-    filter.Q.setValueAtTime(0.5, startAt);
-    filter.frequency.setValueAtTime(140, startAt);
-    filter.frequency.exponentialRampToValueAtTime(520, lands);
-    const gain = audioContext.createGain();
-    gain.gain.setValueAtTime(0.0001, startAt);
-    gain.gain.exponentialRampToValueAtTime(0.04 * volume, lands);
-    gain.gain.setTargetAtTime(0, lands, 0.03);
-    filter.connect(gain).connect(destination);
-    for (const [note, level, type] of [[110, 1, "triangle"], [220, 0.3, "sine"]] as const) {
-      const oscillator = audioContext.createOscillator();
-      const part = audioContext.createGain();
-      oscillator.type = type;
-      oscillator.frequency.setValueAtTime(keyed(note, { drone: true }) * pitchRatio, startAt);
-      part.gain.setValueAtTime(level, startAt);
-      oscillator.connect(part).connect(filter);
-      activeOscillators.add(oscillator);
-      oscillator.onended = () => activeOscillators.delete(oscillator);
-      oscillator.start(startAt);
-      oscillator.stop(lands + 0.25);
-    }
-  }
-
-  // The split's weight: a soft, deep thud that falls an octave to a low A.
-  function playEnumThud(volumeScale: number) {
-    if (!audioEnabled || !audioContext || volumeScale <= 0.01) return;
-    const destination = voiceOutput("enums");
-    if (!destination) return;
-    const startAt = audioContext.currentTime + 0.024;
-    const low = keyed(55, { drone: true }) * pitchRatioFor("enums");
-    const gain = audioContext.createGain();
-    gain.gain.setValueAtTime(0.0001, startAt);
-    gain.gain.linearRampToValueAtTime(0.06 * volumeScale, startAt + 0.008);
-    gain.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.5);
-    gain.connect(destination);
-    // The octave above it is what a small speaker plays of it.
-    for (const [ratio, level] of [[1, 1], [2, 0.35]] as const) {
-      const oscillator = audioContext.createOscillator();
-      const part = audioContext.createGain();
-      oscillator.type = "sine";
-      oscillator.frequency.setValueAtTime(low * ratio * 2, startAt);
-      oscillator.frequency.exponentialRampToValueAtTime(low * ratio, startAt + 0.09);
-      part.gain.setValueAtTime(level, startAt);
-      oscillator.connect(part).connect(gain);
-      activeOscillators.add(oscillator);
-      oscillator.onended = () => activeOscillators.delete(oscillator);
-      oscillator.start(startAt);
-      oscillator.stop(startAt + 0.55);
-    }
   }
 
   const enumCaseNotes = [264, 330, 396, 440] as const;
@@ -1468,38 +1400,29 @@
 
     const startAt = audioContext.currentTime + 0.024;
     const pitchRatio = pitchRatioFor("enums");
+    const oscillator = audioContext.createOscillator();
     const filter = audioContext.createBiquadFilter();
     const gain = audioContext.createGain();
     const stereo = audioContext.createStereoPanner();
+    oscillator.type = "sine";
     // Each case its own note (in A minor: north C, east E, south G, west A),
     // held steady, no bend. It is keyed as a held note, so it takes the
     // hum's key and its drone table: never a tritone against the hum, even
     // while a key change is being handed over.
     const caseNote = enumCaseNotes[Math.max(0, enumCaseBeat) % enumCaseNotes.length];
-    // It sounds an octave down, heavy and long; the old note stays over it,
-    // quiet (above Thing only: below it, the note is as it was).
-    const deep = thingLayerPresence < 1;
-    const seconds = deep ? 1.3 : 0.38;
+    oscillator.frequency.setValueAtTime(keyed(caseNote, { drone: true }) * pitchRatio, startAt);
     filter.type = "lowpass";
     filter.frequency.setValueAtTime(1_050 * rootRatio() * pitchRatio, startAt);
     filter.Q.setValueAtTime(0.55, startAt);
     gain.gain.setValueAtTime(0.0001, startAt);
     gain.gain.linearRampToValueAtTime(0.026 * volumeScale, startAt + 0.045);
-    gain.gain.exponentialRampToValueAtTime(0.0001, startAt + seconds);
-    stereo.pan.setValueAtTime(Math.max(-1, Math.min(1, deep ? pan * 0.4 : pan)), startAt);
-    filter.connect(gain).connect(stereo).connect(destination);
-    for (const [ratio, level] of deep ? ([[0.5, 1.8], [1, 0.4]] as const) : ([[1, 1]] as const)) {
-      const oscillator = audioContext.createOscillator();
-      const part = audioContext.createGain();
-      oscillator.type = "sine";
-      oscillator.frequency.setValueAtTime(keyed(caseNote, { drone: true }) * pitchRatio * ratio, startAt);
-      part.gain.setValueAtTime(level, startAt);
-      oscillator.connect(part).connect(filter);
-      activeOscillators.add(oscillator);
-      oscillator.onended = () => activeOscillators.delete(oscillator);
-      oscillator.start(startAt);
-      oscillator.stop(startAt + seconds + 0.02);
-    }
+    gain.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.38);
+    stereo.pan.setValueAtTime(Math.max(-1, Math.min(1, pan)), startAt);
+    oscillator.connect(filter).connect(gain).connect(stereo).connect(destination);
+    activeOscillators.add(oscillator);
+    oscillator.onended = () => activeOscillators.delete(oscillator);
+    oscillator.start(startAt);
+    oscillator.stop(startAt + 0.4);
   }
 
   // The function runs like a small machine under the rhythm: tiny blips on
@@ -1856,7 +1779,46 @@
     source.stop(at + seconds + 0.01);
   }
 
+  const TODAY_ENUM_STEP = 0.012;
+  // One low step of the second Direction's climb: a soft sine with its
+  // octave quietly over it (what a small speaker plays of it), dry.
+  function playClimbStep(frequency: number, level: number, delaySeconds: number, seconds: number) {
+    if (!audioEnabled || !audioContext || level <= 0.0005) return;
+    const destination = voiceOutput("forms");
+    if (!destination) return;
+    const context = audioContext;
+    const at = context.currentTime + 0.005 + delaySeconds;
+    const gain = context.createGain();
+    gain.gain.setValueAtTime(0, at);
+    gain.gain.linearRampToValueAtTime(level, at + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + seconds);
+    gain.connect(destination);
+    for (const [ratio, part] of [[1, 1], [2, 0.3]] as const) {
+      const oscillator = context.createOscillator();
+      const partGain = context.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.value = keyed(frequency) * ratio * pitchRatioFor("forms");
+      partGain.gain.value = part;
+      oscillator.connect(partGain).connect(gain);
+      activeOscillators.add(oscillator);
+      oscillator.onended = () => {
+        activeOscillators.delete(oscillator);
+        partGain.disconnect();
+        if (ratio === 2) gain.disconnect();
+      };
+      oscillator.start(at);
+      oscillator.stop(at + seconds + 0.02);
+    }
+  }
+
   function stepTodayTracks(tick: number) {
+    // A tick before each case, the foot lifts: a short low pickup from the
+    // note below the one to come (below the first, the last an octave down).
+    if ((tick - 1) % 8 === 5) {
+      const next = (todayEnumStep + 1) % todayEnumNotes.length;
+      const under = todayEnumNotes[(next + todayEnumNotes.length - 1) % todayEnumNotes.length] / (next === 0 ? 8 : 4);
+      playClimbStep(under, 0.5 * TODAY_ENUM_STEP * elementProximity('[data-now="enum"]'), 0, 0.12);
+    }
     // Enum: one case per off-beat after every second beat.
     if ((tick - 1) % 8 === 6) {
       todayEnumStep = (todayEnumStep + 1) % todayEnumNotes.length;
@@ -1865,6 +1827,9 @@
       // The enum's tone, damped, a third above (no strike: no hi-hat below Thing).
       const enumLevel = elementProximity('[data-now="enum"]');
       playDampedTwin("sine", todayEnumNotes[todayEnumStep], 0.012 * enumLevel, 0.01, 0.05);
+      // And under it the step lands: the case's own note two octaves
+      // down, heavier.
+      playClimbStep(todayEnumNotes[todayEnumStep] / 4, TODAY_ENUM_STEP * enumLevel, 0.01, 0.55);
     }
     // Construct (Color): a quick dry rattle across the members, almost cut.
     // Below Thing it never goes silent: away from Color it is very far off,
@@ -2362,12 +2327,16 @@
   }
 
   const LINE_OCTAVE = 0.22; // the octave's level, of the note's
-  // Identity and value stay low on the way up to Direction, and come up to
-  // their level as it passes: from the window's middle to half a window on.
+  // Below Thing, identity and value stay low on the way to the second
+  // Direction, and come up to their level as it passes: from the window's
+  // middle to half a window on. Above Thing they are as they were.
   const LINE_BEFORE_ENUM = 0.3;
   function lineClimb() {
-    if (!enumFigure) return 1;
-    const past = figureScrollPosition(enumFigure).distancePastCenter;
+    if (thingLayerPresence < 1) return 1;
+    const second = document.querySelector('[data-now="enum"]');
+    if (!second) return 1;
+    const rect = second.getBoundingClientRect();
+    const past = window.innerHeight / 2 - (rect.top + rect.height / 2);
     return LINE_BEFORE_ENUM + (1 - LINE_BEFORE_ENUM) * smoothRange(0, window.innerHeight / 2, past);
   }
   function pulseLine(side: "identity" | "value") {
@@ -2453,7 +2422,6 @@
     stepTodayTracks(rhythmTick);
 
     // Enum makes one split at the midpoint of each two-loop phrase.
-    if (rhythmTick % 24 === 13 - ENUM_CLIMB_TICKS && onsetAllowed) playEnumClimb();
     if (rhythmTick % 24 === 13 && onsetAllowed) {
       pulseEnumSplit();
     }
