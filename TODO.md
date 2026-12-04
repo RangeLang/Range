@@ -1327,6 +1327,23 @@ the index; their own lists are gone. Over the 191 sources: `let` 2,105,
   the reserved spellings are held anew for each text; reading a project
   holds them once more. One index for a whole compilation needs C to hand
   it back, or Range to hold a thing outside a function.
+- Decided by George on 2026-12-03 and built: a comment over lines is
+  `///` … `///`, beside `//` to its line's end. (`*// //*`, `**`, a lone
+  `*` and a lone `/` were weighed first; a lone `*` or `/` cannot be told
+  from the operator, and Range's own sources start five lines with `/ {`.)
+  The first `///` after one closes it, so comments do not nest; one left
+  open refuses the source at the `///` that opens it. Neither opens inside
+  a string. No source wrote `///` before.
+- `//` and `///` are reserved spellings of the index, after the symbols, and
+  the lexer asks the index what opens a comment (`commentWidth`) and
+  whether it closes with itself (`commentCloses`: the longest one does). C's
+  seed lexer reads both too, with its own spelling of them.
+- Not in the index: what a comment holds. A comment is no token, so it is
+  no occurrence, and `//` and `///` are listed with no uses.
+- Open: inside a string's `\( )` the closing `)` is found before comments
+  are read, so a `)` in a comment there closes the interpolation.
+- Not checked: whether the website's and the editor's colouring show a
+  `///` comment as one.
 - `leads` is a second fact on a reserved spelling; whether that belongs in
   Reserved or is a question for Resolution is open.
 

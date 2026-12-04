@@ -29,8 +29,10 @@ GraphIndex {
     // Reserved: the spellings the language holds for itself, held first, so
     // they are the first `held` spellings: the names, up to `heldNames`,
     // then the symbols. `leads` says a reserved spelling is seen with the
-    // name after it (`let n`), not on its own (`true`, a symbol).
+    // name after it (`let n`), not on its own (`true`, a symbol). After the
+    // symbols, from `heldSymbols`, are the spellings that open a comment.
     state heldNames: 0
+    state heldSymbols: 0
     state held: 0
     state leads: Array<Bool>()
 
@@ -93,6 +95,12 @@ GraphIndex {
         reserve(text: "&", leading: false)
         reserve(text: "|", leading: false)
         reserve(text: "!", leading: false)
+        heldSymbols: held
+        // A comment: `//` runs to its line's end, and `///`, the longer one,
+        // to the next `///`, over lines. Neither is a token: what a comment
+        // holds is not in the index.
+        reserve(text: "//", leading: false)
+        reserve(text: "///", leading: false)
     }
 
     // Whether a spelling is a reserved name, whether it is a reserved
@@ -105,7 +113,7 @@ GraphIndex {
 
     isReservedSymbol {
         let text: String
-        for at in heldNames..<held { spellings.read(at: at) = text -> return true }
+        for at in heldNames..<heldSymbols { spellings.read(at: at) = text -> return true }
         return false
     }
 
@@ -122,8 +130,37 @@ GraphIndex {
         let first: Byte
         let second: Byte
         let third: Byte
+        return widthAmong(from: heldNames, to: heldSymbols, first: first, second: second, third: third)
+    }
+
+    // The same for the spellings that open a comment: 0 when no comment
+    // opens with these bytes.
+    commentWidth {
+        let first: Byte
+        let second: Byte
+        let third: Byte
+        return widthAmong(from: heldSymbols, to: held, first: first, second: second, third: third)
+    }
+
+    // Whether the comment a spelling of `width` bytes opens runs over lines,
+    // to the next of itself: the longest comment spelling does. Any shorter
+    // one runs to its line's end.
+    commentCloses {
+        let width: Int
+        for at in heldSymbols..<held { spellings.read(at: at).count > width -> return false }
+        return true
+    }
+
+    // The longest spelling held from `from` up to `to` that these bytes
+    // begin, as its bytes' count, or 0.
+    widthAmong {
+        let from: Int
+        let to: Int
+        let first: Byte
+        let second: Byte
+        let third: Byte
         state width: 0
-        for at in heldNames..<held {
+        for at in from..<to {
             let symbol: spellings.read(at: at)
             symbol.count <= width | symbol.byte(at: 0) != first -> continue
             symbol.count > 1 & symbol.byte(at: 1) != second -> continue
