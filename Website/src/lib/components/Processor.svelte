@@ -39,6 +39,8 @@
   const LABEL_SIZE = 12; // px, the strips' labels
   const LABEL_GAP = 16; // px between them: they stand where the opening strips are this far apart
   const EMERGE = 0.2; // the strips recede to their points over this much of the width
+  const BALL = 5.4; // the white ball's radius on the processor, in font sizes (SpaceBall's STRIPS_BALL)
+  const FLAT_ARC = 1.6; // the strips lie flat inside a circle this many times the white ball, round the same middle
   const CHARS_PER_WINDOW = 26; // how far the raw strips move over a window height of scroll
   const FILE_TOP = 0.57; // the horizon the file comes from: window heights from the section's top
   const HORIZON_ABOVE = 0.085; // window heights over which the page greys toward it, from above
@@ -239,7 +241,17 @@
       const lettersFrom = edge;
       const closesAt = width - edge;
       const fileTop = top + height * FILE_TOP;
-      const closing = width * EMERGE;
+      // All three strips open from one point and close into one. Where each
+      // starts and stops lying flat is on one circle: the white ball's, scaled
+      // up. So the middle strip's flat part starts before the outer two's and
+      // ends after, by the circle's curve. (Never more than EMERGE of the
+      // width from the point where the window is too narrow for that.)
+      const arc = FLAT_ARC * BALL * size;
+      const closingOf = (y: number) => Math.max(
+        size * 2,
+        Math.min(width * EMERGE * 2, processorX - Math.sqrt(Math.max(0, arc * arc - (y - pointY) ** 2)) - lettersFrom),
+      );
+      const closing = closingOf(linesY[0]); // the outer strips'
       // Where the opening strips are LABEL_GAP apart (smooth, inverted).
       const labelGrown = LABEL_GAP / (size * LINE_GAP);
       const labelsEnd = lettersFrom + closing * (0.5 - Math.sin(Math.asin(1 - 2 * labelGrown) / 3));
@@ -252,7 +264,7 @@
 
       // One letter on the surface, `length` of text into a point's receding
       // part. `side` is 1 for the point on the right, -1 for the left.
-      const putReceding = (made: Sprite, length: number, side: 1 | -1, y: number, alpha = 1) => {
+      const putReceding = (made: Sprite, length: number, side: 1 | -1, y: number, alpha = 1, closing = closingOf(y)) => {
         const t = recededTo(length / closing);
         const grown = smooth(t);
         const x = side > 0 ? closesAt - t * closing : lettersFrom + t * closing;
@@ -295,6 +307,7 @@
           const name = ORDER[row];
           const strip = prepared[name];
           const y = linesY[row];
+          const closing = closingOf(y);
           // Text position u: u grows to the right; the character at u is at
           // x = lettersFrom + (flow + u) * advance before the processor.
           const processorU = (processorX - lettersFrom) / advance - flow;
