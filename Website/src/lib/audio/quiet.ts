@@ -1,6 +1,7 @@
 // #graph's sound: the quiet of noise-cancelling headphones, behind the whole
-// page. It is there the moment the sound is on, and never swells, fades or
-// follows the scroll. Three things make it:
+// page. It is there the moment the sound is on. At #graph it is all there
+// is; once the song has come in it moves back behind it, and it drifts very
+// slowly all the while. Three things make it:
 //   hiss      a faint, smooth air, the headphones' own noise; nothing below
 //             it, because that is what gets cancelled
 //   room      a trace of the world outside, dull and far
@@ -71,6 +72,17 @@ export function prepareQuiet() {
   return (made = [side(0x4c45, 1), side(0x5249, -1)]);
 }
 
+// Past #graph, once the song has come in, the quiet moves back: lower and
+// duller, behind the music.
+const FAR = -14; // dB, where it is far behind
+const FAR_TONE = 1_500; // Hz: what is left of the hiss there (open: 9 kHz)
+// It is never quite still: each ear's level drifts a little, very slowly and
+// on its own, like air. Periods in seconds, and how far (of the level).
+const DRIFT = [
+  [[29, 0.16], [47, 0.1]],
+  [[37, 0.16], [61, 0.1]],
+] as const;
+
 export function startQuiet(context: AudioContext, destination: AudioNode) {
   const sides = prepareQuiet();
   const buffer = context.createBuffer(2, sides[0].length, RATE);
@@ -78,7 +90,34 @@ export function startQuiet(context: AudioContext, destination: AudioNode) {
   const source = context.createBufferSource();
   source.buffer = buffer;
   source.loop = true;
-  source.connect(destination);
+  const split = context.createChannelSplitter(2);
+  const join = context.createChannelMerger(2);
+  source.connect(split);
+  DRIFT.forEach((waves, channel) => {
+    const ear = context.createGain();
+    for (const [seconds, depth] of waves) {
+      const wave = context.createOscillator();
+      const amount = context.createGain();
+      wave.frequency.value = 1 / seconds;
+      amount.gain.value = depth;
+      wave.connect(amount).connect(ear.gain);
+      wave.start();
+    }
+    split.connect(ear, channel).connect(join, 0, channel);
+  });
+  const tone = context.createBiquadFilter();
+  tone.type = "lowpass";
+  tone.Q.value = 0.5;
+  tone.frequency.value = 9_000;
+  const level = context.createGain();
+  join.connect(tone).connect(level).connect(destination);
   source.start();
-  return source;
+  return {
+    // How far behind it is: 0 at #graph, 1 once the song has come in.
+    recede(far: number) {
+      const now = context.currentTime;
+      level.gain.setTargetAtTime(10 ** ((FAR * far) / 20), now, 0.8);
+      tone.frequency.setTargetAtTime(9_000 * (FAR_TONE / 9_000) ** far, now, 0.8);
+    },
+  };
 }
