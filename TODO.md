@@ -1219,6 +1219,25 @@ parse (`f(a: 1 b: 2)`, `if c { }`, `guard … else`, `enum Light`, `case red`,
 - This is "seen with nothing", not yet "seen with a shape": a name between
   symbols is never asked which shape it is in. That is Resolution's question.
 - Left out: what follows a closer, as above.
+- It decides since 2026-12-04, on George's word, as the pair and separator
+  checks do: its findings are `error[names]`, and a source it refuses is
+  never handed to C's parser. All three token checks refuse now, and none
+  warns (the warning primitive is gone).
+- What that cost, over native's rejections: 18 sources are refused by the
+  name check before C says its own words, and the check's words are
+  general. Gone for a source's own text (C still says them for text a macro
+  builds): `statements on one line are separated by ';'` (now `this
+  'return' follows '1' with no symbol between them`), `expected ','
+  between arguments`, `a declaration of names is written as its name and a
+  block of them` for `enum Light`, `a declaration's names are written bare`
+  for `case red`, `'let x' binds a name only in the condition of a branch`
+  for `where`, `parameters require a single name used as the argument
+  label`, `unexpected 'construct' at top level`. To say what C said, the
+  check has to know which shape the two things stand in; that is
+  Resolution's question.
+- Seven other rejections left a `;` out beside their point (`let a: .5
+  return 0`); C reached its own error first, the name check does not. Their
+  sources have the `;` now, and say what they said.
 
 Built on 2026-12-03, Resolution's first record (Seen.range): `--seen` lists,
 for every name, what stands before it and what stands after it, from tokens
