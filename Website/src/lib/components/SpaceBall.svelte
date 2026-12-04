@@ -10,9 +10,9 @@
   //   the opening    large, on a slow orbit through the title
   //   the page       small, in a margin, changing sides now and then
   //   the collapse   small, the first of three dots on a line that is not drawn:
-  //                  a steep slant, each dot a very little smaller than the one before.
-  //                  The focal dot, the second, stays still. The third, the
-  //                  smallest, is the ball's mirror image in it: they come in
+  //                  level, all three the same size, evenly apart.
+  //                  The focal dot, the second, stays still. The third
+  //                  is the ball's mirror image in it: they come in
   //                  from opposite sides, land together as the focal dot gets
   //                  to the middle of the window, and leave together
   //   Thing          round its code, which turns white inside it
@@ -42,11 +42,8 @@
   const CLAMP_RADIUS = 0.5; // its radius while clamp crosses it, in the height of clamp's letters,
   const CLAMP_FROM = 0.7; // from when clamp's middle is this far down the window
   const THREAD_RADIUS = 0.045; // its radius on the thread, between clamp and the centre
-  const FOCAL_DOT = 7; // px: the focal dot's radius (HeldPoint)
-  const BALL_DOT = 7.5; // the ball's, in line with it: hardly larger
-  const LINE_LENGTH = 300; // px from the ball to the focal dot (less in small windows)
-  const LINE_TILT = -Math.PI / 3; // radians: the line rises to the right, steeply: 60 degrees
-  const RATIO = FOCAL_DOT / BALL_DOT; // from each dot to the next: sizes and distances
+  const DOT = 7; // px: the radius of all three dots on the line (the focal one is HeldPoint's)
+  const LINE_LENGTH = 300; // px from each outer dot to the focal dot (less in small windows)
   const THING_ROOM = 1.3; // its radius round Thing, in half diagonals of the code
   // The processor's strips (Processor.svelte): where the middle one is, and
   // the ball's radius among them, in their font sizes.
@@ -157,13 +154,12 @@
       }
       line = Math.min(LINE_LENGTH, width * 0.4, height * 0.4);
       if (Number.isFinite(focalAt)) {
-        const x = width / 2 + line * RATIO * Math.cos(LINE_TILT);
+        const x = width / 2 + line;
         sheet.style.top = `${focalAt - height / 2}px`;
         third.style.left = `${x}px`;
-        third.style.top = `calc(50% + ${line * RATIO * Math.sin(LINE_TILT)}px)`;
         // Across, it goes as much further than the ball as it needs to: beyond the
         // right edge when the ball is in the left margin.
-        mirror = (width + 2 * FOCAL_DOT - x) / Math.max(20, width / 2 - line * Math.cos(LINE_TILT) - marginOf(smallOf()));
+        mirror = (width + 2 * DOT - x) / Math.max(20, width / 2 - line - marginOf(smallOf()));
       }
       if (processor) {
         const bounds = processor.getBoundingClientRect();
@@ -193,17 +189,9 @@
       const margin = marginOf(small);
       wish.x = width / 2 + side * (width / 2 - margin);
       wish.y = height * (0.5 + 0.17 * Math.sin(turn * 2.3));
-      wish.size = mix(Math.log(small), Math.log(BALL_DOT), ease(1.5 * height, 0.9 * height, focus) * leaving);
+      wish.size = mix(Math.log(small), Math.log(DOT), ease(1.5 * height, 0.9 * height, focus) * leaving);
       wish.hold = 0;
       wish.stiffness = STIFFNESS;
-
-      // The collapse: the first of the three dots.
-      const lined = ease(0.95 * height, 0.05 * height, focus) * leaving;
-      if (lined > 0) {
-        wish.x = mix(wish.x, width / 2 - line * Math.cos(LINE_TILT), lined);
-        wish.y = mix(wish.y, focalAt - scroll - line * Math.sin(LINE_TILT), lined);
-        wish.hold = lined;
-      }
 
       // Thing, while it is in the middle of the window.
       const off = thing.at - scroll - height / 2;
@@ -213,6 +201,17 @@
         wish.y = mix(wish.y, thing.at - scroll, round);
         wish.size = mix(wish.size, Math.log(thing.radius), round);
         wish.hold = mix(wish.hold, 1, round);
+      }
+
+      // The collapse: the first of the three dots. They are a line only as
+      // the focal dot is in the middle of the window: coming to it before,
+      // leaving it after. There, nothing else moves the ball or changes its size.
+      const lined = ease(0.95 * height, 0, focus) * ease(-0.5 * height, 0, focus);
+      if (lined > 0) {
+        wish.x = mix(wish.x, width / 2 - line, lined);
+        wish.y = mix(wish.y, focalAt - scroll, lined);
+        wish.size = mix(wish.size, Math.log(DOT), lined);
+        wish.hold = mix(wish.hold, 1, lined);
       }
 
       // The opening.
@@ -263,9 +262,9 @@
     }
     // Away from its place on the line as the ball is from its own, the other way.
     const placeThird = (scroll: number) => {
-      const x = ball.x - (width / 2 - line * Math.cos(LINE_TILT));
-      const y = ball.y + scroll - (focalAt - line * Math.sin(LINE_TILT));
-      third.style.translate = `${n(-x * mirror)}px ${n(-y * RATIO)}px`;
+      const x = ball.x - (width / 2 - line);
+      const y = ball.y + scroll - focalAt;
+      third.style.translate = `${n(-x * mirror)}px ${n(-y)}px`;
     };
     const n = (value: number) => value.toFixed(2);
     // The layers lie in the page, as tall as it, and the outline is written in
@@ -273,6 +272,7 @@
     // white ball, the ball held by the whirlpool) then scrolls with it
     // exactly, drawn by the browser, and never trails the text by a frame.
     let pageShift = 0;
+    let spaceBehind = false;
     const h = (value: number) => n(value + pageShift);
     function place(scroll: number) {
       pageShift = scroll;
@@ -284,7 +284,14 @@
       // Over the whole window and what a phone shows past it: a plain
       // rectangle with room to spare, so no scroll ever shows its edge.
       const reach = Math.hypot(Math.max(ball.x, width - ball.x), Math.max(ball.y + BLEED, Math.min(horizon, height + BLEED) - ball.y));
-      if (radius >= reach && horizon > -BLEED) {
+      const everywhere = radius >= reach && horizon > -BLEED;
+      // While space fills the window, the page behind it is space too: a
+      // phone paints its bars, past the window's ends, in the page's colour.
+      if (everywhere && horizon >= height !== spaceBehind) {
+        spaceBehind = !spaceBehind;
+        document.documentElement.toggleAttribute("data-range-space", spaceBehind);
+      }
+      if (everywhere) {
         const bottom = Math.min(horizon, 3 * height);
         outline = `M-9 ${h(-2 * height)}H${n(width + 9)}V${h(bottom)}H-9Z`;
       } else if (down >= radius) {
@@ -397,6 +404,7 @@
     reduced.addEventListener("change", start);
     return () => {
       spaceBall.radius = 0;
+      document.documentElement.removeAttribute("data-range-space");
       setSpacePan(0);
       cancelAnimationFrame(frame);
       observer.disconnect();
@@ -408,7 +416,7 @@
 </script>
 
 <div class="sheet" aria-hidden="true" bind:this={sheet}>
-  <span class="third" style:--size={`${2 * FOCAL_DOT * RATIO}px`} bind:this={third}></span>
+  <span class="third" style:--size={`${2 * DOT}px`} bind:this={third}></span>
 </div>
 <div class="spaceBall invert" aria-hidden="true" style:--bleed={`${BLEED}px`} bind:this={invert}></div>
 <div class="spaceBall sky" aria-hidden="true" data-perf="ball" style:--bleed={`${BLEED}px`} bind:this={sky}>
@@ -431,6 +439,7 @@
     position: absolute;
     width: var(--size);
     height: var(--size);
+    top: 50%;
     margin: calc(var(--size) / -2);
     border-radius: 50%;
     background: var(--ink);
@@ -446,6 +455,12 @@
     width: 100%;
     visibility: hidden; /* until it is placed */
     pointer-events: none;
+  }
+
+  /* The sky's own dark (SkyShader's field), behind the page. */
+  :global(html[data-range-space]),
+  :global(html[data-range-space] body) {
+    background: #080b16;
   }
 
   .invert {
