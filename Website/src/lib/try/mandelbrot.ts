@@ -1,7 +1,19 @@
 // try/Mandelbrot.range again, line for line, so the page can print what the
 // program would print for other numbers. Change one only together with the
 // other, and check both against the compiler's program.
-export type Picture = { width: number; height: number; centerX: number; centerY: number; zoom: number; detail: number };
+export type Picture = { width: number; height: number; centerX: number; centerY: number; zoom: number; detail: number; limit: number };
+
+function flight(x: number, y: number, most: number) {
+  let a = 0;
+  let b = 0;
+  for (let step = 0; step < most; step++) {
+    if (a * a + b * b >= 4) return step;
+    const next = a * a - b * b + x;
+    b = 2 * a * b + y;
+    a = next;
+  }
+  return most;
+}
 
 function shade(steps: number, of: number) {
   if (steps === of) return " ";
@@ -13,24 +25,25 @@ function shade(steps: number, of: number) {
 }
 
 export function mandelbrot(picture: Picture) {
+  const wide = 3.2 / picture.zoom;
+  const tall = 2.4 / picture.zoom;
+  let fewest = picture.limit;
+  for (let row = 0; row < picture.height; row++) {
+    for (let column = 0; column < picture.width; column++) {
+      const x = picture.centerX + (column / picture.width - 0.5) * wide;
+      const y = picture.centerY + (row / picture.height - 0.5) * tall;
+      const steps = flight(x, y, fewest);
+      if (steps < fewest) fewest = steps;
+    }
+  }
   const lines: string[] = [];
   for (let row = 0; row < picture.height; row++) {
     let line = "";
     for (let column = 0; column < picture.width; column++) {
-      const x = picture.centerX + ((column / picture.width - 0.5) * 3.2) / picture.zoom;
-      const y = picture.centerY + ((row / picture.height - 0.5) * 2.4) / picture.zoom;
-      let a = 0;
-      let b = 0;
-      let steps = 0;
-      for (let step = 0; step < picture.detail; step++) {
-        if (a * a + b * b < 4) {
-          const next = a * a - b * b + x;
-          b = 2 * a * b + y;
-          a = next;
-          steps = steps + 1;
-        }
-      }
-      line += shade(steps, picture.detail);
+      const x = picture.centerX + (column / picture.width - 0.5) * wide;
+      const y = picture.centerY + (row / picture.height - 0.5) * tall;
+      const steps = flight(x, y, fewest + picture.detail);
+      line += shade(steps - fewest, picture.detail);
     }
     lines.push(line);
   }

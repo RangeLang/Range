@@ -14,7 +14,9 @@
   const START = { centerX: -0.6, centerY: 0, zoom: 1.3 };
   const ZOOM_STEP = 1.5;
   const ZOOM_MIN = 0.5;
-  const ZOOM_MAX = 3000;
+  // As far in as a Float still tells one letter of the picture from the
+  // next: past about this, neighbouring letters are the same number.
+  const ZOOM_MAX = 1e12;
   let centerX = $state(START.centerX);
   let centerY = $state(START.centerY);
   let zoom = $state(START.zoom);
@@ -54,6 +56,69 @@
     drag = undefined;
   }
 
+  // On a trackpad, pinching zooms about the letter under the pointer. Chrome and
+  // Firefox report a pinch as a wheel turn with ctrl held; Safari as a gesture.
+  let pinched = zoom;
+  function zoomAbout(next: number, clientX: number, clientY: number) {
+    if (!picture) return;
+    const box = picture.querySelector("code")!.getBoundingClientRect();
+    const across = (clientX - box.left) / box.width - 0.5;
+    const down = (clientY - box.top) / box.height - 0.5;
+    const before = zoom;
+    pinched = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, next));
+    zoom = Number(pinched.toPrecision(3));
+    centerX = round(centerX + across * 3.2 * (1 / before - 1 / zoom), digits(zoom));
+    centerY = round(centerY + down * 2.4 * (1 / before - 1 / zoom), digits(zoom));
+  }
+  // The pinch so far, unrounded, so that slow pinches still add up.
+  const pinchedFrom = () => (Number(pinched.toPrecision(3)) === zoom ? pinched : zoom);
+  $effect(() => {
+    const element = picture;
+    if (!element) return;
+    // Two fingers sliding move the picture, but only a slide begun over it: one
+    // that was already scrolling the page goes on scrolling the page.
+    let last = -Infinity;
+    let ours = false;
+    const heard = (event: WheelEvent) => {
+      const over = event.target instanceof Node && element.contains(event.target);
+      if (event.timeStamp - last > 200) ours = over;
+      last = event.timeStamp;
+    };
+    window.addEventListener("wheel", heard, { passive: true, capture: true });
+    const wheel = (event: WheelEvent) => {
+      if (!event.ctrlKey && !ours) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.ctrlKey) {
+        zoomAbout(pinchedFrom() * Math.exp(-event.deltaY * 0.01), event.clientX, event.clientY);
+        return;
+      }
+      const box = element.querySelector("code")!.getBoundingClientRect();
+      const lines = event.deltaMode === 1 ? 16 : 1;
+      centerX = round(centerX + ((event.deltaX * lines) / box.width) * (3.2 / zoom), digits(zoom));
+      centerY = round(centerY + ((event.deltaY * lines) / box.height) * (2.4 / zoom), digits(zoom));
+    };
+    let from = 1;
+    const gestureStart = (event: Event) => {
+      event.preventDefault();
+      from = zoom;
+    };
+    const gestureChange = (event: Event) => {
+      event.preventDefault();
+      const gesture = event as Event & { scale: number; clientX: number; clientY: number };
+      zoomAbout(from * gesture.scale, gesture.clientX, gesture.clientY);
+    };
+    element.addEventListener("wheel", wheel, { passive: false });
+    element.addEventListener("gesturestart", gestureStart);
+    element.addEventListener("gesturechange", gestureChange);
+    return () => {
+      element.removeEventListener("wheel", wheel);
+      window.removeEventListener("wheel", heard, { capture: true });
+      element.removeEventListener("gesturestart", gestureStart);
+      element.removeEventListener("gesturechange", gestureChange);
+    };
+  });
+
   const shownProgram = $derived(
     program
       .trim()
@@ -62,7 +127,7 @@
       .replace(/(let zoom: )\S+/, `$1${float(zoom)}`),
   );
   const shownPicture = $derived(
-    moved ? mandelbrot({ width: 72, height: 28, centerX, centerY, zoom, detail: 60 }) : printed.trimEnd(),
+    moved ? mandelbrot({ width: 72, height: 28, centerX, centerY, zoom, detail: 60, limit: 20000 }) : printed.trimEnd(),
   );
 
   const steps = $derived([
