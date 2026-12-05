@@ -1,8 +1,8 @@
 // Where the introduction's parts are. A figure or text that another part
 // needs to find puts its element here under a name, and the others ask for
 // it by that name: the song for its figures, the ball of space for what it
-// passes, the chip for the word it grows from, the reading text for the
-// texts it softens. Nothing searches the page for them.
+// passes, the chip for the word it grows from. The texts are here too, for the
+// reading text to soften. Nothing searches the page for them.
 import type { Attachment } from "svelte/attachments";
 
 export type PlaceName =
@@ -40,20 +40,26 @@ export type PlaceName =
   | "opening"
   | "understand";
 
-// The parts there are several of: every text of the page.
-export type PlacesName = "texts";
+// A text of the page, as the reading text sees it: where it is (its element),
+// what it is to the page, and how to soften it at the window's ends (a CSS
+// mask, or none).
+export type PlacedText = {
+  element: Element;
+  name?: PlaceName;
+  soften: (mask: string | undefined) => void;
+};
 
 export class Places {
   #elements = new Map<PlaceName, Element>();
-  #lists = new Map<PlacesName, Set<Element>>();
+  #texts = new Set<PlacedText>();
 
   get<T extends Element = HTMLElement>(name: PlaceName): T | undefined {
     return this.#elements.get(name) as T | undefined;
   }
 
-  // Everything put among `name`, in the order it was put there (the page's).
-  all<T extends Element = HTMLElement>(name: PlacesName): T[] {
-    return [...(this.#lists.get(name) ?? [])] as T[];
+  // Every text of the page, in the order they were placed (the page's).
+  get texts(): PlacedText[] {
+    return [...this.#texts];
   }
 
   // Puts the element it is attached to under `name`, for as long as it is
@@ -67,14 +73,13 @@ export class Places {
     };
   }
 
-  // Puts the element it is attached to among `name`, for as long as it is
-  // there.
-  among(name: PlacesName): Attachment<Element> {
+  // Puts the element it is attached to among the texts, for as long as it is
+  // there: what it is to the page (`name`, if anything), softened by `soften`.
+  text(soften: PlacedText["soften"], name?: PlaceName): Attachment<Element> {
     return (element) => {
-      let list = this.#lists.get(name);
-      if (!list) this.#lists.set(name, (list = new Set()));
-      list.add(element);
-      return () => list.delete(element);
+      const text = { element, name, soften };
+      this.#texts.add(text);
+      return () => this.#texts.delete(text);
     };
   }
 }

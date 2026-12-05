@@ -196,6 +196,11 @@
 </section>
 
 <style>
+  /* Its two paragraphs break into even lines. */
+  p {
+    text-wrap: balance;
+  }
+
   .tryRange {
     width: 100%;
     max-width: 660px;

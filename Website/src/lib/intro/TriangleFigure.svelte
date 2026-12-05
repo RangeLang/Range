@@ -107,6 +107,14 @@
     }
   }
 
+  /* Phones: centred, as everything read on the page is. */
+  @media (max-width: 640px) {
+    .figureHeader {
+      justify-content: center;
+      text-align: center;
+    }
+  }
+
   @media (max-width: 520px) {
     .shapeFigure {
       margin-right: -4px;

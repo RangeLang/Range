@@ -14,26 +14,27 @@
   const places = getIntroduction()?.places;
 
   onMount(() => {
-    const understand = places?.get("understand");
-    const texts = (places?.all("texts") ?? []).filter((text) => text !== understand);
+    const texts = (places?.texts ?? []).filter((text) => text.name !== "understand");
 
-    // The same window-tall mask for all of them, kept still in the window.
+    // The same window-tall mask for all of them, kept still in the window:
+    // each text is told its own, or none away from the ends.
     const flow = () => {
       const view = window.innerHeight;
-      const places = texts.map((element) => element.getBoundingClientRect());
-      texts.forEach((element, index) => {
+      const edge = view * EDGE;
+      const places = texts.map(({ element }) => element.getBoundingClientRect());
+      texts.forEach(({ soften }, index) => {
         const { top, bottom } = places[index]!;
         const atEdge = bottom > 0 && top < view && (top < view * EDGE || bottom > view * (1 - EDGE));
-        element.classList.toggle("atEdge", atEdge);
-        if (!atEdge) return;
-        element.style.setProperty("--window-top", `${-top}px`);
-        element.style.setProperty("--window", `${view}px`);
-        element.style.setProperty("--edge", `${view * EDGE}px`);
+        soften(
+          atEdge
+            ? `linear-gradient(transparent, black ${edge}px, black calc(100% - ${edge}px), transparent) 0 ${-top}px / 100% ${view}px no-repeat`
+            : undefined,
+        );
       });
     };
     // A text that is boxed again changes its height, and so its place.
     const sizes = new ResizeObserver(flow);
-    for (const element of texts) sizes.observe(element);
+    for (const { element } of texts) sizes.observe(element);
     flow();
     const unfollowScroll = pageScroll.subscribe(flow);
     window.addEventListener("resize", flow);
@@ -44,11 +45,3 @@
     };
   });
 </script>
-
-<style>
-  :global(.introBody .atEdge) {
-    --soft: linear-gradient(transparent, black var(--edge), black calc(100% - var(--edge)), transparent);
-    -webkit-mask: var(--soft) 0 var(--window-top) / 100% var(--window) no-repeat;
-    mask: var(--soft) 0 var(--window-top) / 100% var(--window) no-repeat;
-  }
-</style>

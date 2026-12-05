@@ -292,7 +292,7 @@
     </Point>
 
     <!-- After the whirlpool, emptiness, and one statement in the middle of it. -->
-    <Text statement name="understand" data-space-ball="statement" extraAbove="45vh" extraBelow="45vh">{UNDERSTAND}</Text>
+    <Text statement backed name="understand" data-space-ball="statement" extraAbove="45vh" extraBelow="45vh">{UNDERSTAND}</Text>
 
     <Point spaceBelow={1}>
       <Processor />
@@ -318,8 +318,8 @@
     color: var(--range);
   }
 
-  /* One default gap between any two points, and the paragraphs' measure,
-     size and leading (read by Point.svelte). */
+  /* One default gap between any two points, and the texts' measure, size
+     and leading (read by Point.svelte and Text.svelte). */
   .introBody {
     position: relative;
     display: flex;
@@ -328,7 +328,6 @@
     --text-measure: 32em;
     --text-size: 17px;
     --text-leading: 28px; /* whole pixels: the drawn text lands exactly on the real one */
-    --text-paragraph-gap: 14px;
     --thing-gap: max(0px, (100vh - var(--thing-code, 0px) - var(--thing-text, 0px)) / 3);
   }
 
@@ -340,49 +339,29 @@
     pointer-events: none;
   }
 
-  .introBody :global(p) {
-    color: oklch(0.4 0.004 255);
-    text-align: center;
-    text-wrap: balance;
-  }
-
-  .introBody :global(p[data-statement]),
   .identityQuote {
     font-family: var(--font-range-serif);
   }
 
-  /* Statements are figures: they keep the size they had. */
-  .introBody :global(p[data-statement]) {
-    margin: 0;
-    font-size: var(--text-size);
-    line-height: var(--text-leading);
-    max-width: 32em;
-    margin-inline: auto;
-  }
-
-  /* Phones: the page's own 14px edge plus 2px makes a 16px gutter for text. */
+  /* Phones: the page's own 14px edge plus 2px makes a 16px gutter for text
+     (read by Point.svelte). */
   @media (max-width: 520px) {
-    .introBody :global(.textPoint) {
-      padding-inline: 2px;
+    .introBody {
+      --text-padding-inline: 2px;
     }
   }
 
   /* Full width like the code figures above; each piece is centred as a
      block, its lines left-aligned inside. */
   /* The whirlpool's arms run on over the page (a fixed layer, z-index 1).
-     What they would cross sits above them on a soft, nearly opaque backing. */
-  .nowPiece,
-  .introBody :global([data-text="understand"]) {
+     What they would cross sits above them on a soft, nearly opaque backing
+     (the statement after the whirlpool is a backed Text). */
+  .nowPiece {
     position: relative;
     z-index: 2;
     --backing: rgb(255 255 255 / 0.93);
     background: var(--backing);
     box-shadow: 0 0 36px 28px var(--backing);
-  }
-
-  .introBody :global([data-text="understand"]) {
-    width: fit-content;
-    margin-inline: auto !important;
   }
 
   .nowPiece {
@@ -420,44 +399,12 @@
   }
 
   /* Phones: everything that is read is smaller and centred, like the hero's
-     all-caps eyebrow. Code keeps its left edge (its indentation means
-     something); its block is centred. The doubled class outranks the essay
-     page's own paragraph sizes. */
+     all-caps eyebrow (the texts read the size and leading). Code keeps its
+     left edge (its indentation means something); its block is centred. */
   @media (max-width: 640px) {
     .introBody {
       --text-size: 15px;
       --text-leading: 24px;
-      --text-paragraph-gap: 13px;
-      text-align: center;
-    }
-
-    .introBody.introBody :global(p),
-    .introBody.introBody :global(p[data-statement]) {
-      font-size: var(--text-size);
-      line-height: var(--text-leading);
-      text-align: center;
-      text-wrap: balance;
-    }
-
-    /* A boxed paragraph keeps the phone's alignment and wrapping, which
-       outranked the box's own here before it came from Sveltely (inline).
-       Each of its lines ends in a break, so text-align-last sets them all. */
-    .introBody.introBody :global(p[data-sveltely-box="set"]) {
-      text-align: center !important;
-      text-wrap: balance !important;
-    }
-
-    /* The all-caps lines: the hero eyebrow's size. */
-    .introBody.introBody :global(p.description),
-    .introBody.introBody :global(.expression) {
-      font-size: 10px;
-      line-height: 1.6;
-      letter-spacing: 0.1em;
-      text-align: center;
-    }
-
-    .introBody.introBody :global(.figureHeader) {
-      justify-content: center;
       text-align: center;
     }
 

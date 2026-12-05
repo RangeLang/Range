@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { repositoryUrl } from "$lib/seo";
+
   let { indexed = false }: { indexed?: boolean } = $props();
 </script>
 
@@ -10,7 +12,7 @@
     <span class="rangeWord">Range</span>
   </a>
   <range-spline-nav role="navigation" aria-label="Primary navigation">
-    <a href="/benchmarks">Benchmarks</a>
+    <a href={repositoryUrl} rel="noopener">GitHub</a>
   </range-spline-nav>
 </header>
 

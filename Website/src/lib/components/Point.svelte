@@ -22,6 +22,11 @@
   //   extraBelow  extra space below on top of that, any CSS length
   //   layer       the layer it is drawn in, over the page's own (z-index);
   //               none by default
+  //   measure     a text's width at most, any CSS length (the page's
+  //               --text-measure by default)
+  //   mask        any CSS mask over the whole point (none by default)
+  // A text point's sides are padded by the page's --text-padding-inline
+  // (none by default).
   import type { Snippet } from "svelte";
 
   let {
@@ -31,6 +36,8 @@
     extraAbove = "0px",
     extraBelow = "0px",
     layer,
+    measure,
+    mask,
     children,
   }: {
     kind?: "text" | "figure";
@@ -39,6 +46,8 @@
     extraAbove?: string;
     extraBelow?: string;
     layer?: number;
+    measure?: string;
+    mask?: string;
     children: Snippet;
   } = $props();
 </script>
@@ -47,7 +56,7 @@
   class="pagePoint"
   class:textPoint={kind === "text"}
   class:layered={layer !== undefined}
-  style={`--space-above: ${spaceAbove}; --space-below: ${spaceBelow}; --extra-above: ${extraAbove}; --extra-below: ${extraBelow}${layer === undefined ? "" : `; --layer: ${layer}`}`}
+  style={`--space-above: ${spaceAbove}; --space-below: ${spaceBelow}; --extra-above: ${extraAbove}; --extra-below: ${extraBelow}${layer === undefined ? "" : `; --layer: ${layer}`}${measure === undefined ? "" : `; max-width: ${measure}`}${mask === undefined ? "" : `; -webkit-mask: ${mask}; mask: ${mask}`}`}
 >
   {@render children()}
 </div>
@@ -74,23 +83,14 @@
     margin-bottom: 0;
   }
 
-  /* Text: the page's paragraphs, a narrow, compact measure, centred. */
+  /* Text: the page's paragraphs, a narrow, compact measure, centred. Its
+     paragraph's own look is the Text's (Text.svelte). */
   .textPoint {
     box-sizing: border-box;
     width: 100%;
     max-width: var(--text-measure, 32em);
     margin-inline: auto;
+    padding-inline: var(--text-padding-inline, 0px);
     font-size: var(--text-size, 14px);
-  }
-
-  .textPoint :global(p) {
-    margin: 0;
-    font-family: var(--font-range-serif);
-    font-size: inherit;
-    line-height: var(--text-leading, 1.62);
-  }
-
-  .textPoint :global(p + p) {
-    margin-top: var(--text-paragraph-gap, 0.85em);
   }
 </style>
