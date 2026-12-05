@@ -124,6 +124,11 @@
       <MacroWordCloud graphOnly />
     </Point>
 
+    <!-- The opening sentence: a paragraph like the rest, set by the same boxing. -->
+    <Point kind="text">
+      <p class="opening">Everything is a graph. Code is one look into it.</p>
+    </Point>
+
     <Point kind="text">
       <p>
         The world is made of things and the relationships between them. It
@@ -276,7 +281,6 @@
   }
 
   .introBody :global(p.statement),
-  .introBody :global(.macroBridge p),
   .identityQuote {
     font-family: var(--font-range-serif);
   }
@@ -367,11 +371,6 @@
       line-height: var(--text-leading);
       text-align: center;
       text-wrap: balance;
-    }
-
-    /* Inside the #graph drawing, which is itself scaled down: 13px as seen. */
-    .introBody.introBody :global(.macroBridge p) {
-      font-size: 16px;
     }
 
     /* The all-caps lines: the hero eyebrow's size. */

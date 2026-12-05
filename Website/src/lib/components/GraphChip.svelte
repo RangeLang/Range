@@ -44,7 +44,7 @@
     const page = place?.closest<HTMLElement>("range-essay-page");
     if (!place || !label || !page) return;
 
-    const statement = document.querySelector(".macroBridge p");
+    const statement = document.querySelector(".introBody p.opening");
     let start = 0; // the scroll where it starts to change
     let end = 1; // and where it is the chip
     let size = 1; // the word's size on the page over the chip's

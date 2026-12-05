@@ -955,7 +955,7 @@
   const macroFlowRows = makeMacroFlowRows();
   const graphOnlyGraphY = 60;
   const graphOnlyBridgeY = graphOnlyGraphY + 1_075 - 740 - 75;
-  const graphOnlyHeight = graphOnlyBridgeY + 150;
+  const graphOnlyHeight = graphOnlyBridgeY; // the sentence follows it, in the page
   const environmentCell = graphOnly
     ? { ...makeEnvironmentCell(), y: graphOnlyGraphY }
     : makeEnvironmentCell();
@@ -2164,7 +2164,10 @@
       {/each}
     </g>
     {/if}
-    <foreignObject x={(fieldWidth - bridgeWidth) / 2} y={graphOnly ? graphOnlyBridgeY : 665} width={bridgeWidth} height="150">
+    <!-- In the intro (graphOnly) the sentence is the page's own text, set
+         like the rest of it: not drawn here. -->
+    {#if !graphOnly}
+    <foreignObject x={(fieldWidth - bridgeWidth) / 2} y={665} width={bridgeWidth} height="150">
       <div
         class="macroBridge"
         xmlns="http://www.w3.org/1999/xhtml"
@@ -2174,6 +2177,7 @@
         </p>
       </div>
     </foreignObject>
+    {/if}
     {#each [environmentCell] as cell}
       {#if graphOnly}
         <!-- At the top of the intro, #graph is the song's switch. -->
