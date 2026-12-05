@@ -29,6 +29,7 @@
     effect: visualEffect = "interactive",
     layout = "natural",
     sound = true,
+    onready,
   }: {
     text?: string;
     base?: "dark" | "white";
@@ -38,6 +39,8 @@
     effect?: "interactive" | "radiate" | "sphere";
     layout?: "natural" | "error-status";
     sound?: boolean;
+    /** Called once the drawn letters have taken the place of the plain ones. */
+    onready?: () => void;
   } = $props();
   const anchorX = 0.59;
   const anchorY = 0.5;
@@ -786,6 +789,7 @@
     }
 
     renderCanvas();
+    if (!canvasReady) onready?.();
     canvasReady = true;
   };
 

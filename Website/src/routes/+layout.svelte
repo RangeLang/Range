@@ -13,7 +13,6 @@
   } from "$lib/layout/layout-tracker";
   import { isSearchPrivatePath, seoForPath } from "$lib/seo";
   import Footer from "$lib/components/Footer.svelte";
-  import HomeSphere from "$lib/components/HomeSphere.svelte";
   import PageScrollView from "$lib/components/PageScrollView.svelte";
   import SiteHeader from "$lib/components/SiteHeader.svelte";
   import "sveltely/style.css";
@@ -127,9 +126,6 @@
 </svelte:head>
 
 <range-site-shell>
-  {#if !isPreview && isHome}
-    <HomeSphere />
-  {/if}
   {#if scrollsInView}
     <PageScrollView>{@render site()}</PageScrollView>
   {:else}

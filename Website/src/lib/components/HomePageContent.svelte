@@ -1,9 +1,5 @@
 <script lang="ts">
   import { VStack } from "sveltely";
-  import { githubUrl } from "$lib/benchmarks";
-  import FeaturedIntroPost from "$lib/components/FeaturedIntroPost.svelte";
-  import GithubIcon from "$lib/components/GithubIcon.svelte";
-  import LatestPosts from "$lib/components/LatestPosts.svelte";
   import SiteHeader from "$lib/components/SiteHeader.svelte";
   import RangeTitle from "$lib/components/RangeTitle.svelte";
 </script>
@@ -42,14 +38,36 @@
           <span class="landingLowerScaleEnd" data-scale-end></span>
         </div>
       </div>
-      <div class="landingActions"><a href={githubUrl} target="_blank" rel="noreferrer"><GithubIcon />GitHub</a></div>
     </VStack>
   </section>
-  <FeaturedIntroPost />
-  <LatestPosts />
+  <!-- The way in: the introduction, in its own type. -->
+  <a class="introLink" href="/introduction">Introduction&nbsp;→</a>
 </VStack>
 
 <style>
+  /* Set as the introduction's text is: its serif, size, leading and grey. */
+  .introLink {
+    align-self: center;
+    margin-block: 8px 24px;
+    color: oklch(0.4 0.004 255);
+    font-family: var(--font-range-serif);
+    font-size: 17px;
+    line-height: 28px;
+    text-decoration: none;
+    transition: opacity 160ms ease;
+  }
+
+  .introLink:hover {
+    opacity: 0.6;
+  }
+
+  @media (max-width: 640px) {
+    .introLink {
+      font-size: 15px;
+      line-height: 24px;
+    }
+  }
+
   /* The letters stay on the page's left line, so the window hangs out into the
      gutter instead of pushing them in. */
   .landingHero {

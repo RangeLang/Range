@@ -57,6 +57,33 @@ range-route-view {
   min-height: 100vh;
 }
 
+/* The home page fits the window with its footer: the title takes whatever
+   room the window has left, down to its least. */
+range-site-content:has([data-range-home-page]) {
+  display: flex;
+  flex-direction: column;
+}
+
+range-site-content:has([data-range-home-page]) > range-route-view {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+[data-range-home-page] {
+  flex: 1;
+}
+
+[data-range-home-page] .landingHero {
+  flex: 1;
+  min-height: 360px;
+}
+
+range-site-content:has([data-range-home-page]) footer {
+  margin-top: 0;
+}
+
 html {
   height: auto;
   min-height: 100%;
