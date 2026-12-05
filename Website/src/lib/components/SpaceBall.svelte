@@ -62,6 +62,10 @@
   const STIFFNESS = 11; // the spring: how eager it is to get there (damped just enough never to overshoot)
 
   let invert: HTMLElement;
+
+  let topTint: HTMLDivElement;
+
+  let bottomTint: HTMLDivElement;
   let sky: HTMLElement;
   let sheet: HTMLElement;
   let third: HTMLElement;
@@ -78,6 +82,9 @@
   };
 
   onMount(() => {
+    // The bars' strips are fixed to the window itself: in the body, not in
+    // the scrolled page, whose box they would be fixed to.
+    document.body.append(topTint, bottomTint);
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
     const page = document.querySelector("range-essay-page")!;
     const hole = page.querySelector("[data-space-ball='hole']");
@@ -286,6 +293,20 @@
     // white ball, the ball held by the whirlpool) then scrolls with it
     // exactly, drawn by the browser, and never trails the text by a frame.
     let pageShift = 0;
+    // The bars' colours as last set (see the strips in the markup).
+    let topInSpace = false;
+    let bottomInSpace = false;
+    const tintBars = (top: boolean, bottom: boolean) => {
+      for (const [strip, now, was] of [[topTint, top, topInSpace], [bottomTint, bottom, bottomInSpace]] as const) {
+        if (!strip || now === was) continue;
+        strip.classList.toggle("inSpace", now);
+        // Safari keeps the colour it read until the strip's box changes.
+        strip.classList.add("readAgain");
+        requestAnimationFrame(() => requestAnimationFrame(() => strip.classList.remove("readAgain")));
+      }
+      topInSpace = top;
+      bottomInSpace = bottom;
+    };
     let spaceBehind = false;
     const h = (value: number) => n(value + pageShift);
     function place(scroll: number) {
@@ -307,6 +328,10 @@
         spaceBehind = !spaceBehind;
         document.documentElement.toggleAttribute("data-range-space", spaceBehind);
       }
+      // A phone's bars, each by what lies under it: space at the top once
+      // it reaches the window's top, at the bottom only once it fills the
+      // window. At once, with no fade.
+      tintBars(everywhere && horizon > 0, everywhere && horizon >= height);
       if (everywhere) {
         const bottom = Math.min(horizon, 3 * height);
         outline = `M-9 ${h(-2 * height)}H${n(width + 9)}V${h(bottom)}H-9Z`;
@@ -433,6 +458,8 @@
     return () => {
       spaceBall.radius = 0;
       document.documentElement.removeAttribute("data-range-space");
+      topTint.remove();
+      bottomTint.remove();
       setSpacePan(0);
       cancelAnimationFrame(frame);
       observer.disconnect();
@@ -446,6 +473,12 @@
 <div class="sheet" aria-hidden="true" bind:this={sheet}>
   <span class="third" style:--size={`${2 * DOT}px`} bind:this={third}></span>
 </div>
+<!-- What Safari on a phone colours its bars by: one strip fixed at each end
+     of the window. They paint nothing (a background clipped to text they do
+     not have), but the colour they carry is what the bar above or below
+     takes. -->
+<div class="barTint atTop" aria-hidden="true" bind:this={topTint}></div>
+<div class="barTint atBottom" aria-hidden="true" bind:this={bottomTint}></div>
 <div class="spaceBall invert" aria-hidden="true" style:--bleed={`${BLEED}px`} bind:this={invert}></div>
 <div class="spaceBall sky" aria-hidden="true" data-perf="ball" style:--bleed={`${BLEED}px`} bind:this={sky}>
   <SkyShader viewportLayer seen={() => seen} />
@@ -489,6 +522,35 @@
   :global(html[data-range-space]),
   :global(html[data-range-space] body) {
     background: #080b16;
+  }
+
+  .barTint {
+    position: fixed;
+    right: 0;
+    left: 0;
+    z-index: 2147483647;
+    height: 0;
+    border: 0;
+    outline: 0;
+    pointer-events: none;
+    background-color: var(--paper);
+    -webkit-background-clip: text;
+    background-clip: text;
+    box-shadow: none;
+    transition: none;
+  }
+
+  .barTint.atTop { top: 0; }
+  .barTint.atBottom { bottom: 0; }
+  .barTint:global(.inSpace) { background-color: #080b16; }
+
+  /* Only where there are such bars: Safari on a touch device. It reads a
+     strip taller than 10px; a change of height makes it read again. */
+  @supports (-webkit-touch-callout: none) {
+    @media (hover: none) and (pointer: coarse) {
+      .barTint { height: 11px; }
+      .barTint:global(.readAgain) { height: 12px; }
+    }
   }
 
   .invert {
