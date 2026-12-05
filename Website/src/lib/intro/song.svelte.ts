@@ -2544,8 +2544,9 @@ export function createSong({ places, members }: { places: Places; members: Membe
   }
 
   // The canvas spans the figures: from the top of the first figure's point
-  // (with the gap above it) to the bottom of the last one's, as wide as the
-  // first. It lies over them in the page's column, which it is placed in.
+  // (with the gap above it: its list's and its own margin) to the bottom of
+  // the last one's, as wide as the first. It lies over them in the page's
+  // column, which it is placed in.
   function spanPaths() {
     const canvas = places.get("paths");
     const first = places.get("line")?.closest<HTMLElement>(".pagePoint");
@@ -2555,7 +2556,8 @@ export function createSong({ places, members }: { places: Places; members: Membe
     const from = first.getBoundingClientRect();
     const to = last.getBoundingClientRect();
     const box = column.getBoundingClientRect();
-    const top = from.top - parseFloat(getComputedStyle(first).marginTop) - box.top - column.clientTop;
+    const gap = first.parentElement ? parseFloat(getComputedStyle(first.parentElement).rowGap) || 0 : 0;
+    const top = from.top - parseFloat(getComputedStyle(first).marginTop) - gap - box.top - column.clientTop;
     canvas.style.left = `${from.left - box.left - column.clientLeft}px`;
     canvas.style.top = `${top}px`;
     canvas.style.width = `${from.width}px`;

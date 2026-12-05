@@ -2,7 +2,8 @@
   // The page's text stays where it is. Only in the last sliver of the window,
   // at the top and at the bottom, its lines soften as they flow off.
   //
-  // (Every paragraph is set as a full box by Sveltely's Text, see Text.svelte.)
+  // (Every paragraph is set as a full box by Sveltely's Text; see the
+  // introduction's paragraph.)
   import { onMount } from "svelte";
   import { pageScroll } from "$lib/layout/page-scroll";
   import { getIntroduction } from "$lib/intro/introduction";

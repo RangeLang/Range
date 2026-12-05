@@ -1609,7 +1609,7 @@ test("gives post copy a broad softly fading radial backing", async () => {
 
 test("keeps the generated benchmark artifact complete and versioned", async () => {
   const artifactText = await readFile(
-    new URL("../public/benchmarks.json", import.meta.url),
+    new URL("../src/lib/benchmarks.data.json", import.meta.url),
     "utf8",
   );
   const artifact = JSON.parse(artifactText);

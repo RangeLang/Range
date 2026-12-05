@@ -144,7 +144,7 @@ function generateRoles(): string | undefined {
 }
 
 // Every other Range snippet the site renders: .range files, Range sources in
-// public/benchmarks.json, and multi-line template strings in the components
+// src/lib/benchmarks.data.json, and multi-line template strings in the components
 // and pages. Each is keyed by a hash of its text without whitespace (the
 // same hash src/lib/range-render.ts uses) and stored as its tokens in order.
 function snippetKey(text: string) {
@@ -176,14 +176,14 @@ function harvestSnippets() {
   for (const file of walk(src, (path) => path.endsWith(".range"))) {
     add(readFileSync(file, "utf8"), file.replace(website, ""));
   }
-  const benchmarks = join(website, "public/benchmarks.json");
+  const benchmarks = join(website, "src/lib/benchmarks.data.json");
   if (existsSync(benchmarks)) {
     const visit = (value: unknown) => {
       if (Array.isArray(value)) value.forEach(visit);
       else if (value && typeof value === "object") {
         const record = value as Record<string, unknown>;
         if (record.syntax === "range" && typeof record.source === "string") {
-          add(record.source, `public/benchmarks.json ${record.filename ?? ""}`);
+          add(record.source, `src/lib/benchmarks.data.json ${record.filename ?? ""}`);
         }
         Object.values(record).forEach(visit);
       }

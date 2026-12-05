@@ -3,7 +3,8 @@
 // it by that name: the song for its figures, the ball of space for what it
 // passes, the chip for the word it grows from. The texts are here too, for the
 // reading text to soften. Nothing searches the page for them.
-import type { Attachment } from "svelte/attachments";
+import { createAttachmentKey, type Attachment } from "svelte/attachments";
+import { SvelteMap } from "svelte/reactivity";
 
 export type PlaceName =
   // The one canvas that draws the paths over the figures.
@@ -52,6 +53,8 @@ export type PlacedText = {
 export class Places {
   #elements = new Map<PlaceName, Element>();
   #texts = new Set<PlacedText>();
+  // The mask each text is softened by now, if any.
+  #masks = new SvelteMap<PlacedText, string>();
 
   get<T extends Element = HTMLElement>(name: PlaceName): T | undefined {
     return this.#elements.get(name) as T | undefined;
@@ -73,13 +76,36 @@ export class Places {
     };
   }
 
-  // Puts the element it is attached to among the texts, for as long as it is
-  // there: what it is to the page (`name`, if anything), softened by `soften`.
-  text(soften: PlacedText["soften"], name?: PlaceName): Attachment<Element> {
-    return (element) => {
-      const text = { element, name, soften };
+  // What makes a Text one of the page's texts, spread on it:
+  // <Text {...places.text("opening")}>. It joins the texts for as long as it
+  // is there, under its name if it has one (and in the places too), and is
+  // softened by the mask the reading text gives it.
+  text(name?: PlaceName) {
+    const masks = this.#masks;
+    const text: PlacedText = {
+      element: undefined!,
+      name,
+      soften: (mask) => {
+        if (mask === undefined) masks.delete(text);
+        else masks.set(text, mask);
+      },
+    };
+    const join: Attachment<Element> = (element) => {
+      text.element = element;
       this.#texts.add(text);
-      return () => this.#texts.delete(text);
+      const leave = name ? this.at(name)(element) : undefined;
+      return () => {
+        this.#texts.delete(text);
+        masks.delete(text);
+        leave?.();
+      };
+    };
+    return {
+      get mask() {
+        return masks.get(text);
+      },
+      "data-text": name,
+      [createAttachmentKey()]: join,
     };
   }
 }

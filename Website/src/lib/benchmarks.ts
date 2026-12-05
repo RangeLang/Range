@@ -1,4 +1,4 @@
-import benchmarkData from "../../public/benchmarks.json";
+import benchmarkData from "./benchmarks.data.json";
 
 export type BenchmarkResult = {
   language: string;

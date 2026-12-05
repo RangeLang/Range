@@ -10,8 +10,8 @@
   import ReadingText from "$lib/components/ReadingText.svelte";
   import SongKeyOverlay from "$lib/components/SongKeyOverlay.svelte";
   import Point from "$lib/components/Point.svelte";
-  import Text from "$lib/components/Text.svelte";
-  import { TextBoxGroup } from "sveltely";
+  import { Text, TextBoxGroup } from "sveltely";
+  import { MediaQuery } from "svelte/reactivity";
   import BlackHole from "$lib/components/BlackHole.svelte";
   import Processor from "$lib/components/Processor.svelte";
   import TryRange from "$lib/components/TryRange.svelte";
@@ -46,6 +46,52 @@
   // page's; each figure joins them, and every part finds the others in the
   // page's places (see $lib/intro).
   const { places, song } = createIntroduction({ members: memberShape });
+
+  // How the page's texts are set, said once and spread on each Text. Every
+  // word the page says outside a figure is one Text, one paragraph, and each
+  // is also one of its places' texts: <Text {...paragraph} {...places.text()}>.
+  //   paragraph  in the page's serif, at its text size and leading
+  //              (--text-size, --text-leading), centred and balanced, at its
+  //              narrow measure (--text-measure); a full box, all of them to
+  //              the width of the TextBoxGroup, chosen from a little more
+  //              room (--text-room), and hidden until it is boxed. On a
+  //              phone a box leaves a line it did not break itself centred
+  //              and balanced.
+  //   statement  a line that stands as a figure: it keeps its own size and
+  //              width, and one that fits on one line is left as it is
+  //   backed     a statement drawn on a soft, nearly opaque white backing,
+  //              as wide as its words, over what passes under it (the
+  //              whirlpool's arms, layer 1)
+  // A text between the figures is drawn in their layer (zIndex 1).
+  const phone = new MediaQuery("max-width: 640px");
+  const paragraph = $derived({
+    as: "p",
+    display: "block",
+    width: "fill",
+    alignSelf: "center",
+    maxWidth: "var(--text-measure)",
+    boxMaxWidth: "var(--text-room)",
+    fontFamily: "var(--font-range-serif)",
+    fontSize: "var(--text-size)",
+    lineHeight: "var(--text-leading)",
+    color: "oklch(0.4 0.004 255)",
+    textAlign: "center",
+    balance: true,
+    box: true,
+    boxAlign: phone.current ? "own" : "justify",
+    hiddenUntilBoxed: true,
+  } as const);
+  const statement = $derived({ ...paragraph, maxWidth: "32em", boxMaxWidth: undefined, box: "wrapped" } as const);
+  const backing = "rgb(255 255 255 / 0.93)";
+  const backed = $derived({
+    ...statement,
+    width: undefined,
+    position: "relative",
+    zIndex: 2,
+    background: backing,
+    borderRadius: 0,
+    shadow: `0 0 36px 28px ${backing}`,
+  } as const);
 
   // Thing and the text after it share one screen, spread evenly (as they
   // did when the text was inside Thing's point): the page measures the two,
@@ -152,7 +198,7 @@
 >
   <!-- The page is a list of points, each one default gap (--gap-thing)
        below the last: a Text (a paragraph) or a figure. A point's
-       parameters modify the default. -->
+       parameters, or a Text's margins, add to the gap. -->
   <div class="introBody" bind:this={body}>
     <!-- Every text of the page is boxed to one width. -->
     <TextBoxGroup>
@@ -161,9 +207,9 @@
     </Point>
 
     <!-- The opening sentence: a paragraph like the rest, set by the same boxing. -->
-    <Text name="opening">Everything is a graph. Code is one look into it.</Text>
+    <Text {...paragraph} {...places.text("opening")}>Everything is a graph. Code is one look into it.</Text>
 
-    <Text>
+    <Text {...paragraph} {...places.text()}>
         The world is made of things and the relationships between them. It
         is a vast space, where context keeps shifting, gradually, in the
         understanding of whoever is looking. Every program you have ever
@@ -191,7 +237,7 @@
       <LineFigure />
     </Point>
 
-    <Text layer={1}>
+    <Text {...paragraph} {...places.text()} zIndex={1}>
         The two ends can be laid out apart, here and there, copied or
         shared. That is where control comes from. But the meaning never
         splits.
@@ -208,7 +254,7 @@
     </Point>
     -->
 
-    <Text layer={1}>
+    <Text {...paragraph} {...places.text()} zIndex={1}>
         Nodes come in three forms.
         <span class="accentTerm">Construct</span> gathers values,
         <span class="accentTerm">enum</span> chooses between them,
@@ -219,7 +265,7 @@
       <TriangleFigure />
     </Point>
 
-    <Text layer={1}>
+    <Text {...paragraph} {...places.text()} zIndex={1}>
         Inside a node, every member is one of {memberCount} things.
         <span class="accentTerm">let</span> is fixed.
         <span class="accentTerm">state</span> can change.
@@ -230,7 +276,7 @@
         {/if}
       </Text>
 
-    <Text statement layer={1}>
+    <Text {...statement} {...places.text()} zIndex={1}>
         Other languages choose once for the whole type. Range lets each
         member choose.
       </Text>
@@ -257,12 +303,12 @@
     />
 
     <!-- On Thing's screen, below it, in the room it keeps for this text
-         (see --thing-gap). -->
+         (see --thing-gap): drawn up over the list's gap and into that room. -->
     <Text
-      name="shapes"
-      spaceAbove={0}
-      extraAbove="calc(-1 * (var(--thing-text, 0px) + var(--thing-gap)))"
-      extraBelow="var(--thing-gap)"
+      {...paragraph}
+      {...places.text("shapes")}
+      marginTop="calc(-1 * (var(--gap-thing) + var(--thing-text, 0px) + var(--thing-gap)))"
+      marginBottom="var(--thing-gap)"
     >
         A shape is only a name. Construct, enum, switch, all of them names for
         what we need to do. Under the names, one structure, hollow the way bone
@@ -292,7 +338,7 @@
     </Point>
 
     <!-- After the whirlpool, emptiness, and one statement in the middle of it. -->
-    <Text statement backed name="understand" data-space-ball="statement" extraAbove="45vh" extraBelow="45vh">{UNDERSTAND}</Text>
+    <Text {...backed} {...places.text("understand")} data-space-ball="statement" marginTop="45vh" marginBottom="45vh">{UNDERSTAND}</Text>
 
     <Point spaceBelow={1}>
       <Processor />
@@ -300,7 +346,7 @@
 
     <!-- The page began with code being one look into the graph. It ends
          on the same sentence, now an invitation: a program of their own. -->
-    <Text statement extraAbove="20vh">Code is one look into it. Write yours.</Text>
+    <Text {...statement} {...places.text()} marginTop="20vh">Code is one look into it. Write yours.</Text>
     <Point>
       <TryRange />
     </Point>
@@ -318,14 +364,16 @@
     color: var(--range);
   }
 
-  /* One default gap between any two points, and the texts' measure, size
-     and leading (read by Point.svelte and Text.svelte). */
+  /* One default gap between any two points, and the texts' measure, room,
+     size and leading (read by the page's Texts). */
   .introBody {
     position: relative;
     display: flex;
     flex-direction: column;
+    gap: var(--gap-thing);
     --gap-thing: clamp(40px, 6vw, 64px);
     --text-measure: 32em;
+    --text-room: 37em;
     --text-size: 17px;
     --text-leading: 28px; /* whole pixels: the drawn text lands exactly on the real one */
     --thing-gap: max(0px, (100vh - var(--thing-code, 0px) - var(--thing-text, 0px)) / 3);
@@ -343,11 +391,11 @@
     font-family: var(--font-range-serif);
   }
 
-  /* Phones: the page's own 14px edge plus 2px makes a 16px gutter for text
-     (read by Point.svelte). */
+  /* Phones: the page's own 14px edge plus 2px makes a 16px gutter for text. */
   @media (max-width: 520px) {
     .introBody {
-      --text-padding-inline: 2px;
+      --text-measure: calc(min(100%, 32em) - 4px);
+      --text-room: calc(min(100%, 37em) - 4px);
     }
   }
 
@@ -380,6 +428,7 @@
   .nowShapes {
     display: flex;
     flex-direction: column;
+    gap: var(--gap-thing);
     align-items: center;
     box-sizing: border-box;
     width: 100vw;
