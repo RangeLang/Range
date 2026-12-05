@@ -1,6 +1,4 @@
 <script lang="ts">
-  import { repositoryUrl } from "$lib/seo";
-
   let { indexed = false }: { indexed?: boolean } = $props();
 </script>
 
@@ -11,9 +9,6 @@
     {/if}
     <span class="rangeWord">Range</span>
   </a>
-  <range-spline-nav role="navigation" aria-label="Primary navigation">
-    <a href={repositoryUrl} rel="noopener">GitHub</a>
-  </range-spline-nav>
 </header>
 
 <style>
@@ -34,13 +29,6 @@
   .siteHeader .landingWordmark {
     justify-self: start;
     text-align: left;
-  }
-
-  .siteHeader range-spline-nav {
-    display: flex;
-    flex-wrap: nowrap;
-    justify-self: end;
-    gap: var(--page-gutter, 24px);
   }
 
   .siteHeader .landingWordmark {
@@ -66,10 +54,6 @@
 
     .siteHeader.landingNav.indexed {
       margin-block-end: 0;
-    }
-
-    .siteHeader range-spline-nav {
-      min-width: 0;
     }
   }
 
