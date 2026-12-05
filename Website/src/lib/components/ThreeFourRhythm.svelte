@@ -1780,7 +1780,21 @@
   }
 
   const TODAY_ENUM_STEP = 0.012;
-  const TODAY_ENUM_TICKS = 6; // from one case to the next
+  const TODAY_ENUM_TICKS = 8; // from one case to the next: two beats, as it always was
+  // It comes in as it nears the middle of the window, and once it has passed
+  // it stays underneath: it has joined the song and is no longer its focus
+  // (about the level the first half's figures keep once passed).
+  const TODAY_ENUM_JOINED = 0.45;
+  function todayEnumLevel() {
+    const element = document.querySelector<HTMLElement>('[data-now="enum"]');
+    if (!element) return 0;
+    const rect = element.getBoundingClientRect();
+    const passed = rect.top + rect.height / 2 < window.innerHeight / 2;
+    // And at the whirlpool it is gone: it fades with the hole's presence, and
+    // like the members it stays silent below it.
+    return (passed ? Math.max(TODAY_ENUM_JOINED, proximityOf(element, 1)) : proximityOf(element, 1))
+      * (1 - Math.max(holeLayerPresence, pastMembersPresence));
+  }
   // One low step of the second Direction's climb: a soft sine with its
   // octave quietly over it (what a small speaker plays of it), dry.
   function playClimbStep(frequency: number, level: number, delaySeconds: number, seconds: number) {
@@ -1815,18 +1829,18 @@
   function stepTodayTracks(tick: number) {
     // A tick before each case, the foot lifts: a short low pickup from the
     // note below the one to come (below the first, the last an octave down).
-    if ((tick - 1) % TODAY_ENUM_TICKS === 1) {
+    if ((tick - 1) % TODAY_ENUM_TICKS === 5) {
       const next = (todayEnumStep + 1) % todayEnumNotes.length;
       const under = todayEnumNotes[(next + todayEnumNotes.length - 1) % todayEnumNotes.length] / (next === 0 ? 8 : 4);
-      playClimbStep(under, 0.5 * TODAY_ENUM_STEP * elementProximity('[data-now="enum"]'), 0, 0.12);
+      playClimbStep(under, 0.5 * TODAY_ENUM_STEP * todayEnumLevel(), 0, 0.12);
     }
-    // Enum: one case every beat and a half (it was every second beat: slower).
-    if ((tick - 1) % TODAY_ENUM_TICKS === 2) {
+    // Enum: one case per off-beat after every second beat.
+    if ((tick - 1) % TODAY_ENUM_TICKS === 6) {
       todayEnumStep = (todayEnumStep + 1) % todayEnumNotes.length;
       codeRhythm.enumLine = todayEnumStep;
       todayEnumLitAt[todayEnumStep] = sweepClock() + 0.015;
       // The enum's tone, damped, a third above (no strike: no hi-hat below Thing).
-      const enumLevel = elementProximity('[data-now="enum"]');
+      const enumLevel = todayEnumLevel();
       playDampedTwin("sine", todayEnumNotes[todayEnumStep], 0.012 * enumLevel, 0.01, 0.05);
       // And under it the step lands: the case's own note two octaves
       // down, heavier.
