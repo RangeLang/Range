@@ -30,7 +30,7 @@
   import { frame as perfFrame } from "$lib/local-perf";
   import { pageScroll } from "$lib/layout/page-scroll";
   import { armPoint } from "$lib/black-hole/path";
-  import { setSpacePan, spaceBall } from "$lib/space-ball";
+  import { setSpacePan, spaceBall, spaceCircle } from "$lib/space-ball";
   import SkyShader from "$lib/components/SkyShader.svelte";
 
   // Tunables. Radii are in the window's smaller side, unless said otherwise.
@@ -363,6 +363,9 @@
       spaceBall.x = width / 2;
       spaceBall.y = level;
       spaceBall.radius = white;
+      spaceCircle.x = ball.x;
+      spaceCircle.y = ball.y;
+      spaceCircle.radius = round ? radius : 0;
     }
 
     // Its own clock: it only goes on by what a frame is worth, so after a
@@ -457,6 +460,7 @@
     reduced.addEventListener("change", start);
     return () => {
       spaceBall.radius = 0;
+      spaceCircle.radius = 0;
       document.documentElement.removeAttribute("data-range-space");
       topTint.remove();
       bottomTint.remove();

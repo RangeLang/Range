@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { spaceCircle } from "$lib/space-ball";
   import { frame as perfFrame, perfOff } from "$lib/local-perf";
   import { pageScroll } from "$lib/layout/page-scroll";
   import { createSpacePan } from "$lib/audio/space-pan";
@@ -415,6 +416,7 @@
     uniform float u_time;
     uniform float u_shape;
     uniform vec3 u_accent;
+    uniform vec3 u_space; // the ball of space: its centre and radius, in canvas px
 
     vec2 segmentInfo(vec2 point, vec2 start, vec2 end, float offset) {
       vec2 edge = end - start;
@@ -476,12 +478,12 @@
       );
     }
 
-    vec3 whiteToAccentOklch(vec3 accent, float amount) {
+    vec3 whiteToAccentOklch(vec3 accent, float amount, float white) {
       vec3 accentLab = linearRgbToOklab(srgbToLinear(accent));
       float hue = atan(accentLab.z, accentLab.y);
       float chroma = length(accentLab.yz);
       vec3 mixedLch = vec3(
-        mix(1.0, accentLab.x, amount),
+        mix(white, accentLab.x, amount),
         chroma * amount,
         hue
       );
@@ -644,7 +646,12 @@
           ? abs(point.x - lineValueX)
           : pathDistance
       );
-      color = whiteToAccentOklch(u_accent, valueDistance);
+      // Under the ball of space everything is seen inverted, and the white
+      // part came out dark: there it is drawn black, which is seen white.
+      float inSpace = u_space.z > 0.0
+        ? 1.0 - smoothstep(u_space.z - 1.0, u_space.z + 1.0, distance(gl_FragCoord.xy, u_space.xy))
+        : 0.0;
+      color = whiteToAccentOklch(u_accent, valueDistance, 1.0 - inSpace);
       alpha = 1.0 - smoothstep(1.7, 2.7, closest.x);
 
       if (u_shape < 0.5) {
@@ -2676,6 +2683,7 @@
     const timeLocation = context.getUniformLocation(program, "u_time");
     const shapeLocation = context.getUniformLocation(program, "u_shape");
     const accentLocation = context.getUniformLocation(program, "u_accent");
+    const spaceLocation = context.getUniformLocation(program, "u_space");
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let frame = 0;
     let startedAt = rhythmClockStartedAt;
@@ -2757,6 +2765,16 @@
       context.enableVertexAttribArray(positionLocation);
       context.vertexAttribPointer(positionLocation, 2, context.FLOAT, false, 0, 0);
       context.uniform3f(accentLocation, accent[0], accent[1], accent[2]);
+      {
+        const rootRect = layoutTracker?.query('[data-range-layout="range-rhythm"]')?.rect
+          ?? rhythmElement.getBoundingClientRect();
+        context.uniform3f(
+          spaceLocation,
+          (spaceCircle.x - rootRect.left) * density,
+          (rootRect.bottom - spaceCircle.y) * density,
+          spaceCircle.radius * density,
+        );
+      }
       context.enable(context.SCISSOR_TEST);
       context.scissor(0, 0, shaderCanvas.width, shaderCanvas.height);
       context.clearColor(0, 0, 0, 0);
