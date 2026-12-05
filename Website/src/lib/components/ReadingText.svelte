@@ -2,20 +2,20 @@
   // The page's text stays where it is. Only in the last sliver of the window,
   // at the top and at the bottom, its lines soften as they flow off.
   //
-  // Every paragraph on the page is set as a full box, all to one width
-  // (text-box.ts).
+  // (Every paragraph is set as a full box by Sveltely's Text, see Text.svelte.)
   import { onMount } from "svelte";
   import { pageScroll } from "$lib/layout/page-scroll";
-  import { boxText } from "./text-box";
+  import { getIntroduction } from "$lib/intro/introduction";
 
   const EDGE = 0.07; // window heights over which the lines soften
 
+  // The page's texts, where the introduction placed them; all but the
+  // statement after the whirlpool, which stands in the empty space.
+  const places = getIntroduction()?.places;
+
   onMount(() => {
-    const texts = [...document.querySelectorAll<HTMLElement>(".introBody .textPoint, .introBody p.statement:not(.understand)")];
-    // The running text shares one width; the larger lines have their own.
-    const running = [...document.querySelectorAll<HTMLElement>(".introBody .textPoint, .introBody p.statement")];
-    const larger = [...document.querySelectorAll<HTMLElement>(".introBody .identityQuote")];
-    const boxes = [...running, ...larger];
+    const understand = places?.get("understand");
+    const texts = (places?.all("texts") ?? []).filter((text) => text !== understand);
 
     // The same window-tall mask for all of them, kept still in the window.
     const flow = () => {
@@ -31,33 +31,10 @@
         element.style.setProperty("--edge", `${view * EDGE}px`);
       });
     };
-    // Boxing depends only on the room the texts stand in and on their type, so
-    // it is done once for each of those, however often it is asked for.
-    let boxedFor = "";
-    const again = () => {
-      const room = boxes
-        .map((element) => `${element.parentElement!.clientWidth}:${getComputedStyle(element).fontSize}`)
-        .join(" ");
-      if (room !== boxedFor) {
-        boxedFor = room;
-        boxText(running);
-        for (const element of larger) boxText([element]);
-        // Only now is the text shown: it never arrives unboxed and then jumps.
-        document.querySelector(".introBody")?.classList.add("textSet");
-      }
-      flow();
-    };
-    const sizes = new ResizeObserver(again);
-    // And what they stand in: a box keeps its own width.
-    for (const element of boxes) {
-      sizes.observe(element);
-      sizes.observe(element.parentElement!);
-    }
-    again();
-    void document.fonts?.ready.then(() => {
-      boxedFor = "";
-      again();
-    });
+    // A text that is boxed again changes its height, and so its place.
+    const sizes = new ResizeObserver(flow);
+    for (const element of texts) sizes.observe(element);
+    flow();
     const unfollowScroll = pageScroll.subscribe(flow);
     window.addEventListener("resize", flow);
     return () => {
@@ -69,34 +46,6 @@
 </script>
 
 <style>
-  /* Some room to choose the box's width in. */
-  :global(.introBody .textPoint.boxedText) {
-    max-width: 37em;
-  }
-
-  :global(.introBody.introBody .boxedText p),
-  :global(.introBody.introBody .boxedText:is(p, blockquote)) {
-    box-sizing: border-box;
-    width: var(--box-width);
-    margin-inline: auto;
-    text-align: justify;
-    text-align-last: justify;
-    text-wrap: wrap;
-  }
-
-  /* Until the text is boxed it is not shown. If that never happens (no
-     scripting), it is shown as it is after a moment. */
-  :global(.introBody:not(.textSet) :is(.textPoint, p.statement, .identityQuote)) {
-    visibility: hidden;
-    animation: readingTextUnboxed 0s 3s forwards;
-  }
-
-  @keyframes -global-readingTextUnboxed {
-    to {
-      visibility: visible;
-    }
-  }
-
   :global(.introBody .atEdge) {
     --soft: linear-gradient(transparent, black var(--edge), black calc(100% - var(--edge)), transparent);
     -webkit-mask: var(--soft) 0 var(--window-top) / 100% var(--window) no-repeat;

@@ -32,6 +32,7 @@
   import { armPoint } from "$lib/black-hole/path";
   import { setSpacePan, spaceBall, spaceCircle } from "$lib/space-ball";
   import SkyShader from "$lib/components/SkyShader.svelte";
+  import { getIntroduction } from "$lib/intro/introduction";
 
   // Tunables. Radii are in the window's smaller side, unless said otherwise.
   const OPENING_RADIUS = 0.33;
@@ -81,18 +82,22 @@
     return t * t * t * (t * (t * 6 - 15) + 10);
   };
 
+  const places = getIntroduction()?.places;
+
   onMount(() => {
     // The bars' strips are fixed to the window itself: in the body, not in
     // the scrolled page, whose box they would be fixed to.
     document.body.append(topTint, bottomTint);
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const page = document.querySelector("range-essay-page")!;
-    const hole = page.querySelector("[data-space-ball='hole']");
-    const focal = page.querySelector(".heldPoint .point");
-    const code = page.querySelector(".thing > div");
-    const clamp = page.querySelector("[data-now='function'] .codePiece");
-    const processor = page.querySelector<HTMLElement>(".processor");
-    const statement = page.querySelector("[data-space-ball='statement']");
+    // What it passes, where the introduction placed them.
+    const hole = places?.get("hole");
+    // The page they are in, which it remeasures when it changes size.
+    const page = hole?.closest("range-essay-page");
+    const focal = places?.get("dot");
+    const code = places?.get("thing");
+    const clamp = places?.get("functionToday")?.querySelector(".codePiece");
+    const processor = places?.get("processor");
+    const statement = places?.get("understand");
     let width = 1;
     let height = 1;
     let holeAt = Infinity; // page y of their middles
@@ -108,7 +113,7 @@
     // which, and the size it starts with.
     const fall = { from: Infinity, to: Infinity, arm: 0, start: 0, end: 0, size: 0, x: 0, at: 0 };
 
-    const middle = (element: Element | null) => {
+    const middle = (element: Element | null | undefined) => {
       if (!element) return Infinity;
       const bounds = element.getBoundingClientRect();
       return bounds.top + pageScroll.y + bounds.height / 2;
@@ -454,7 +459,7 @@
 
     start();
     const observer = new ResizeObserver(remeasure);
-    observer.observe(page);
+    if (page) observer.observe(page);
     window.addEventListener("resize", remeasure);
     const unfollow = pageScroll.subscribe(onScroll);
     reduced.addEventListener("change", start);

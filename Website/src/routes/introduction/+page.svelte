@@ -10,10 +10,14 @@
   import ReadingText from "$lib/components/ReadingText.svelte";
   import SongKeyOverlay from "$lib/components/SongKeyOverlay.svelte";
   import Point from "$lib/components/Point.svelte";
+  import Text from "$lib/components/Text.svelte";
+  import { TextBoxGroup } from "sveltely";
   import BlackHole from "$lib/components/BlackHole.svelte";
   import Processor from "$lib/components/Processor.svelte";
   import TryRange from "$lib/components/TryRange.svelte";
   import { pageScroll } from "$lib/layout/page-scroll";
+  import { onMount } from "svelte";
+  import { createIntroduction } from "$lib/intro/introduction";
   import type { Snapshot } from "./$types";
 
   // Where the reader was, kept across a reload and going back: the page is in
@@ -25,13 +29,43 @@
 
   // The statement in the empty space after the whirlpool.
   const UNDERSTAND = "This is how you understand.";
-  import ThreeFourRhythm from "$lib/components/ThreeFourRhythm.svelte";
+  import LineFigure from "$lib/intro/LineFigure.svelte";
+  import TriangleFigure from "$lib/intro/TriangleFigure.svelte";
+  import SquareFigure from "$lib/intro/SquareFigure.svelte";
+  import EnumFigure from "$lib/intro/EnumFigure.svelte";
+  import ConstructFigure from "$lib/intro/ConstructFigure.svelte";
+  import FunctionFigure from "$lib/intro/FunctionFigure.svelte";
 
   // The members figure: "pentacle" (a pentagon of five kinds of member,
   // with case) or "square" (the earlier four). One line switches both
   // figure and text.
   const memberShape: "pentacle" | "square" = "square";
   const memberCount = { pentacle: "five", square: "four" }[memberShape as string];
+
+  // The song, its clock and the canvas its paths are drawn on are the
+  // page's; each figure joins them, and every part finds the others in the
+  // page's places (see $lib/intro).
+  const { places, song } = createIntroduction({ members: memberShape });
+
+  // Thing and the text after it share one screen, spread evenly (as they
+  // did when the text was inside Thing's point): the page measures the two,
+  // and --thing-gap is the space above Thing, between them and below the
+  // text. Thing's point keeps the screen, the text's place included.
+  let body: HTMLElement;
+  onMount(() => {
+    const code = places.get("thing");
+    const text = places.get("shapes");
+    if (!code || !text) return;
+    const measure = () => {
+      body.style.setProperty("--thing-code", `${code.getBoundingClientRect().height}px`);
+      body.style.setProperty("--thing-text", `${text.getBoundingClientRect().height}px`);
+    };
+    const sizes = new ResizeObserver(measure);
+    sizes.observe(code);
+    sizes.observe(text);
+    measure();
+    return () => sizes.disconnect();
+  });
 
   // After the collapse: the same things as Range writes them today, each
   // animated and sounding on the page rhythm (see code-rhythm.svelte.ts).
@@ -117,125 +151,148 @@
   heroAlignment="center"
 >
   <!-- The page is a list of points, each one default gap (--gap-thing)
-       below the last. kind="text" marks real paragraphs; everything else is
-       a figure. A point's parameters modify the default. -->
-  <div class="introBody">
+       below the last: a Text (a paragraph) or a figure. A point's
+       parameters modify the default. -->
+  <div class="introBody" bind:this={body}>
+    <!-- Every text of the page is boxed to one width. -->
+    <TextBoxGroup>
     <Point spaceAbove={2.5}>
       <MacroWordCloud graphOnly />
     </Point>
 
     <!-- The opening sentence: a paragraph like the rest, set by the same boxing. -->
-    <Point kind="text">
-      <p class="opening">Everything is a graph. Code is one look into it.</p>
-    </Point>
+    <Text name="opening">Everything is a graph. Code is one look into it.</Text>
 
-    <Point kind="text">
-      <p>
+    <Text>
         The world is made of things and the relationships between them. It
         is a vast space, where context keeps shifting, gradually, in the
         understanding of whoever is looking. Every program you have ever
         written was a piece of that space, drawn in a language that kept the
         lines out of sight.
-      </p>
+      </Text>
+
+    <!-- One canvas over the figures, drawing the line, the triangle and the
+         square on them; the song places it from the first figure to the last.
+         The figures and the texts between them lie under it (layer 1). -->
+    <canvas
+      class="pathRhythmShader"
+      aria-hidden="true"
+      data-shader="path-rhythm"
+      data-perf="figures"
+      data-perf-section="figures"
+      data-playing={song.playing}
+      data-step={song.step}
+      data-triangle-beat={song.triangleBeat}
+      data-square-beat={song.squareBeat}
+      {@attach places.at("paths")}
+    ></canvas>
+
+    <Point layer={1}>
+      <LineFigure />
     </Point>
 
-    <ThreeFourRhythm members={memberShape}>
-      {#snippet bindingIntro()}
-        <Point kind="text">
-          <p>
-            Inside a node, every member is one of {memberCount} things.
-            <span class="accentTerm">let</span> is fixed.
-            <span class="accentTerm">state</span> can change.
-            <span class="accentTerm">binding</span> is someone else's.
-            <span class="accentTerm">derived</span> is worked out when asked.
-            {#if memberShape === "pentacle"}
-              <span class="accentTerm">case</span> is one of a choice.
-            {/if}
-          </p>
-        </Point>
-      {/snippet}
+    <Text layer={1}>
+        The two ends can be laid out apart, here and there, copied or
+        shared. That is where control comes from. But the meaning never
+        splits.
+      </Text>
+    <!-- Hidden for now.
+    <Point>
+      <blockquote class="identityQuote">
+        Without identity there is only
+        <span class="accentTerm">value</span> |
+        <span class="accentTerm">no value</span> |
+        <span class="accentTerm">many values</span><span class="accentTerm">—</span>never
+        <em>this</em> value.
+      </blockquote>
+    </Point>
+    -->
 
-      {#snippet bindingDetail()}
-        <Point>
-          <p class="statement">
-            Other languages choose once for the whole type. Range lets each
-            member choose.
-          </p>
-        </Point>
-      {/snippet}
+    <Text layer={1}>
+        Nodes come in three forms.
+        <span class="accentTerm">Construct</span> gathers values,
+        <span class="accentTerm">enum</span> chooses between them,
+        <span class="accentTerm">function</span> moves between them.
+      </Text>
 
-      {#snippet functionIntro()}
-        <Point kind="text">
-          <p>
-            Nodes come in three forms.
-            <span class="accentTerm">Construct</span> gathers values,
-            <span class="accentTerm">enum</span> chooses between them,
-            <span class="accentTerm">function</span> moves between them.
-          </p>
-        </Point>
-      {/snippet}
+    <Point layer={1}>
+      <TriangleFigure />
+    </Point>
 
-      {#snippet identityDetail()}
-        <Point kind="text">
-          <p>
-            The two ends can be laid out apart, here and there, copied or
-            shared. That is where control comes from. But the meaning never
-            splits.
-          </p>
-        </Point>
-        <!-- Hidden for now.
-        <Point>
-          <blockquote class="identityQuote">
-            Without identity there is only
-            <span class="accentTerm">value</span> |
-            <span class="accentTerm">no value</span> |
-            <span class="accentTerm">many values</span><span class="accentTerm">—</span>never
-            <em>this</em> value.
-          </blockquote>
-        </Point>
-        -->
-      {/snippet}
-    </ThreeFourRhythm>
+    <Text layer={1}>
+        Inside a node, every member is one of {memberCount} things.
+        <span class="accentTerm">let</span> is fixed.
+        <span class="accentTerm">state</span> can change.
+        <span class="accentTerm">binding</span> is someone else's.
+        <span class="accentTerm">derived</span> is worked out when asked.
+        {#if memberShape === "pentacle"}
+          <span class="accentTerm">case</span> is one of a choice.
+        {/if}
+      </Text>
+
+    <Text statement layer={1}>
+        Other languages choose once for the whole type. Range lets each
+        member choose.
+      </Text>
+
+    <Point layer={1}>
+      <SquareFigure />
+    </Point>
+
+    <Point layer={1}>
+      <EnumFigure />
+    </Point>
+
+    <Point layer={1}>
+      <ConstructFigure />
+    </Point>
+
+    <Point layer={1}>
+      <FunctionFigure />
+    </Point>
 
     <HeldPoint
       dot={{ extraAbove: "70vh" }}
       thing={{ extraAbove: "18vh" }}
+    />
+
+    <!-- On Thing's screen, below it, in the room it keeps for this text
+         (see --thing-gap). -->
+    <Text
+      name="shapes"
+      spaceAbove={0}
+      extraAbove="calc(-1 * (var(--thing-text, 0px) + var(--thing-gap)))"
+      extraBelow="var(--thing-gap)"
     >
-      <Point kind="text" spaceAbove={0}>
-        <p>
-          A shape is only a name. Construct, enum, switch, all of them names for
-          what we need to do. Under the names, one structure, hollow the way bone
-          is hollow. Nothing fills it, and it holds.
-        </p>
-      </Point>
-    </HeldPoint>
+        A shape is only a name. Construct, enum, switch, all of them names for
+        what we need to do. Under the names, one structure, hollow the way bone
+        is hollow. Nothing fills it, and it holds.
+      </Text>
 
     <section class="nowShapes" aria-label="The same shapes, written as Range writes them now">
       <Point>
-        <div class="nowPiece spread" data-now="enum">
+        <div class="nowPiece spread" data-now="enum" {@attach places.at("enumToday")}>
           <CodePiece lines={enumNow} label="An enum, as Range means to write it" />
         </div>
       </Point>
       <Point extraAbove="10vh">
-        <div class="nowPiece" data-now="construct">
+        <div class="nowPiece" data-now="construct" {@attach places.at("constructToday")}>
           <CodePiece lines={colorNow} label="A construct today: Color" />
         </div>
       </Point>
       <Point extraAbove="30vh">
-        <div class="nowPiece" data-now="function">
+        <div class="nowPiece" data-now="function" {@attach places.at("functionToday")}>
           <CodePiece lines={functionNow} eyebrow={callNow} label="A function today: Math.clamp" />
         </div>
       </Point>
     </section>
 
     <Point>
-      <div data-space-ball="hole"><BlackHole /></div>
+      <div data-space-ball="hole" {@attach places.at("hole")}><BlackHole /></div>
     </Point>
 
     <!-- After the whirlpool, emptiness, and one statement in the middle of it. -->
-    <Point extraAbove="45vh" extraBelow="45vh">
-      <p class="statement understand" data-space-ball="statement">{UNDERSTAND}</p>
-    </Point>
+    <Text statement name="understand" data-space-ball="statement" extraAbove="45vh" extraBelow="45vh">{UNDERSTAND}</Text>
 
     <Point spaceBelow={1}>
       <Processor />
@@ -243,12 +300,11 @@
 
     <!-- The page began with code being one look into the graph. It ends
          on the same sentence, now an invitation: a program of their own. -->
-    <Point extraAbove="20vh">
-      <p class="statement">Code is one look into it. Write yours.</p>
-    </Point>
+    <Text statement extraAbove="20vh">Code is one look into it. Write yours.</Text>
     <Point>
       <TryRange />
     </Point>
+    </TextBoxGroup>
   </div>
 </EssayPage>
 
@@ -265,6 +321,7 @@
   /* One default gap between any two points, and the paragraphs' measure,
      size and leading (read by Point.svelte). */
   .introBody {
+    position: relative;
     display: flex;
     flex-direction: column;
     --gap-thing: clamp(40px, 6vw, 64px);
@@ -272,6 +329,15 @@
     --text-size: 17px;
     --text-leading: 28px; /* whole pixels: the drawn text lands exactly on the real one */
     --text-paragraph-gap: 14px;
+    --thing-gap: max(0px, (100vh - var(--thing-code, 0px) - var(--thing-text, 0px)) / 3);
+  }
+
+  /* Over the figures, under nothing that they hold (they sit at 1). */
+  .pathRhythmShader {
+    position: absolute;
+    z-index: 2;
+    display: block;
+    pointer-events: none;
   }
 
   .introBody :global(p) {
@@ -280,13 +346,13 @@
     text-wrap: balance;
   }
 
-  .introBody :global(p.statement),
+  .introBody :global(p[data-statement]),
   .identityQuote {
     font-family: var(--font-range-serif);
   }
 
   /* Statements are figures: they keep the size they had. */
-  .introBody :global(p.statement) {
+  .introBody :global(p[data-statement]) {
     margin: 0;
     font-size: var(--text-size);
     line-height: var(--text-leading);
@@ -306,7 +372,7 @@
   /* The whirlpool's arms run on over the page (a fixed layer, z-index 1).
      What they would cross sits above them on a soft, nearly opaque backing. */
   .nowPiece,
-  .understand {
+  .introBody :global([data-text="understand"]) {
     position: relative;
     z-index: 2;
     --backing: rgb(255 255 255 / 0.93);
@@ -314,7 +380,7 @@
     box-shadow: 0 0 36px 28px var(--backing);
   }
 
-  .understand {
+  .introBody :global([data-text="understand"]) {
     width: fit-content;
     margin-inline: auto !important;
   }
@@ -366,11 +432,19 @@
     }
 
     .introBody.introBody :global(p),
-    .introBody.introBody :global(.statement) {
+    .introBody.introBody :global(p[data-statement]) {
       font-size: var(--text-size);
       line-height: var(--text-leading);
       text-align: center;
       text-wrap: balance;
+    }
+
+    /* A boxed paragraph keeps the phone's alignment and wrapping, which
+       outranked the box's own here before it came from Sveltely (inline).
+       Each of its lines ends in a break, so text-align-last sets them all. */
+    .introBody.introBody :global(p[data-sveltely-box="set"]) {
+      text-align: center !important;
+      text-wrap: balance !important;
     }
 
     /* The all-caps lines: the hero eyebrow's size. */

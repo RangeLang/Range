@@ -3,9 +3,10 @@
   import { pageScroll } from "$lib/layout/page-scroll";
   import { keyed } from "$lib/audio/song-key";
   import Point, { type PointSpace } from "$lib/components/Point.svelte";
-  import { getContext, onMount, type Snippet } from "svelte";
+  import { getContext, onMount } from "svelte";
   import CodePiece from "$lib/components/CodePiece.svelte";
   import { highlightPiece } from "$lib/range-highlight";
+  import { getIntroduction } from "$lib/intro/introduction";
   import {
     RANGE_SOUND_MANAGER_CONTEXT,
     type RangeSoundManager,
@@ -27,8 +28,10 @@
   let {
     dot = {},
     thing = {},
-    children,
-  }: { dot?: PointSpace; thing?: PointSpace; children?: Snippet } = $props();
+  }: { dot?: PointSpace; thing?: PointSpace } = $props();
+
+  // In the introduction the dot and Thing's code are in its places.
+  const places = getIntroduction()?.places;
 
   const soundManager = getContext<RangeSoundManager | undefined>(
     RANGE_SOUND_MANAGER_CONTEXT,
@@ -146,7 +149,7 @@
 
     // From the dot down to Thing: 0 while the dot is at or below the middle
     // of the screen, 1 once Thing's centre has reached it. The triangle's
-    // sound fades out along it (ThreeFourRhythm).
+    // sound fades out along it (the song, $lib/intro/song.svelte.ts).
     let lastThing = -1;
     function thingPresence() {
       if (!pointElement || !thingElement) return 0;
@@ -159,7 +162,7 @@
       return Math.max(0, Math.min(1, (middle - dotCenter) / span));
     }
 
-    // Below Thing the song comes back a layer at a time (ThreeFourRhythm):
+    // Below Thing the song comes back a layer at a time (the song):
     // 0 with Thing centred, 1 this many window heights of scroll further.
     const REENTRY_OVER = 1.2;
     let lastReentry = -1;
@@ -245,15 +248,14 @@
 <Point {...dot}>
   <figure class="heldPoint" class:visible bind:this={element}>
     <span class="glow" aria-hidden="true"></span>
-    <span class="point" aria-hidden="true" bind:this={pointElement}></span>
+    <span class="point" aria-hidden="true" bind:this={pointElement} {@attach places?.at("dot")}></span>
   </figure>
 </Point>
 <Point {...thing}>
   <div class="thing">
-    <div bind:this={thingElement}>
+    <div bind:this={thingElement} {@attach places?.at("thing")}>
       <CodePiece lines={thingLines} plain label="Thing, the newest shape" />
     </div>
-    {@render children?.()}
   </div>
 </Point>
 
@@ -333,13 +335,16 @@
     transform: scale(1);
   }
 
-  /* One screen, its parts spread evenly: the same space above, between and
-     below them (what follows Thing comes in as children). */
+  /* One screen, shared with the text after it, spread evenly: the same
+     space (--thing-gap, the page's) above Thing, between the two, and below
+     the text, which lies in the room kept for it at the end of this one
+     (--thing-code and --thing-text are the two heights, the page's). */
   .thing {
+    box-sizing: border-box;
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: space-evenly;
-    min-height: 100vh;
+    min-height: max(100vh, var(--thing-code, 0px) + var(--thing-text, 0px));
+    padding-top: var(--thing-gap, 0px);
   }
 </style>

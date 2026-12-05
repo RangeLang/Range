@@ -26,6 +26,7 @@
   import type { StripName } from "$lib/black-hole-strip";
   import { spaceBall } from "$lib/space-ball";
   import { RANGE_SOUND_MANAGER_CONTEXT, type RangeSoundManager } from "$lib/audio/sound-manager";
+  import { getIntroduction } from "$lib/intro/introduction";
 
   // Tunables.
   const ORDER: StripName[] = ["math", "ml", "view"];
@@ -60,6 +61,9 @@
   let canvas: HTMLCanvasElement;
 
   const soundManager = getContext<RangeSoundManager | undefined>(RANGE_SOUND_MANAGER_CONTEXT);
+  // In the introduction the processor is in its places (the ball of space
+  // finds it there).
+  const places = getIntroduction()?.places;
 
   // Per strip: tokens with where their characters start (whitespace gone),
   // and the cumulative token count before each character.
@@ -523,7 +527,7 @@
 </script>
 
 <!-- The strips and the file below them, drawn on a layer lying in the page. -->
-<section class="processor" data-perf-section="processor" bind:this={section} aria-label="The three strips as raw characters, through the processor, into one file of Range">
+<section class="processor" data-perf-section="processor" bind:this={section} {@attach places?.at("processor")} aria-label="The three strips as raw characters, through the processor, into one file of Range">
   <canvas class="processorLayer" bind:this={canvas} aria-hidden="true" data-perf="layer"></canvas>
 </section>
 

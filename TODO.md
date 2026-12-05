@@ -2426,3 +2426,11 @@ AppKit for the window and events, the quad renderer and its @gpu shader.
   whole sky is still drawn; whether a phone still lags there is not seen.
   The local preview's switches (`?no=sky`, …, local-perf.ts) can tell, on
   the phone.
+- The introduction as one flat list (accepted design, 2026-12-06; done). `Introduction` holds the scroll view;
+  each child is a `Text` or a figure component, never both. Left over:
+  TryRange.svelte still holds two captions of its own; the three "today"
+  code pieces sit in a `<section>` rather than directly in the list; the
+  text under Thing is a sibling placed by a measured gap (`--thing-code`,
+  `--thing-text`), which a layout construct should replace. The rest of the
+  site is not on Sveltely yet. Whether a phone scrolls natively is a
+  separate question.

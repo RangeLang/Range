@@ -17,11 +17,14 @@
   import { scrollPin } from "sveltely";
   import { pageScroll } from "$lib/layout/page-scroll";
   import { RANGE_SOUND_MANAGER_CONTEXT, toggleSound, type RangeSoundManager } from "$lib/audio/sound-manager";
+  import { getIntroduction } from "$lib/intro/introduction";
 
   // How far below its place at the top it starts to change, in window heights.
   const REACH = 0.85;
 
   const soundManager = getContext<RangeSoundManager | undefined>(RANGE_SOUND_MANAGER_CONTEXT);
+  // The word and the statement, where the introduction placed them.
+  const places = getIntroduction()?.places;
   let songOn = $state(false);
   let track: HTMLDivElement;
   let stick: HTMLDivElement;
@@ -39,12 +42,12 @@
   onMount(() => {
     // The word drawn in the page keeps the place and the size; this button
     // is what is seen and pressed there.
-    const place = document.querySelector<SVGGElement>(".graphSwitch");
+    const place = places?.get<SVGGElement>("graph");
     const label = place?.querySelector("text");
     const page = place?.closest<HTMLElement>("range-essay-page");
     if (!place || !label || !page) return;
 
-    const statement = document.querySelector(".introBody p.opening");
+    const statement = places?.get("opening");
     let start = 0; // the scroll where it starts to change
     let end = 1; // and where it is the chip
     let size = 1; // the word's size on the page over the chip's

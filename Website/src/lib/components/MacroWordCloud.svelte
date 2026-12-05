@@ -5,6 +5,7 @@
   import { createSpacePan } from "$lib/audio/space-pan";
   import { keyed, onSongKeyChange } from "$lib/audio/song-key";
   import { getContext, onDestroy, onMount } from "svelte";
+  import { getIntroduction } from "$lib/intro/introduction";
   import {
     voronoiMapSimulation,
     type VoronoiMapPolygon,
@@ -118,6 +119,9 @@
   const soundManager = getContext<RangeSoundManager | undefined>(
     RANGE_SOUND_MANAGER_CONTEXT,
   );
+
+  // In the introduction #graph is in its places (the chip finds it there).
+  const places = getIntroduction()?.places;
 
   // The song's switch (graphOnly): on or off, following the sound manager.
   let songOn = $state(false);
@@ -2183,6 +2187,7 @@
         <!-- At the top of the intro, #graph is the song's switch. -->
         <g
           bind:this={environmentKeyElement}
+          {@attach places?.at("graph")}
           class="macroKey environmentKey graphSwitch"
           class:songOn={songOn}
           data-environment

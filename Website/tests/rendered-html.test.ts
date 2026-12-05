@@ -625,7 +625,7 @@ describe("SvelteKit routes", () => {
       ),
       readFile(
         new URL(
-          "../src/lib/components/ThreeFourRhythm.svelte",
+          "../src/lib/intro/song.svelte.ts",
           import.meta.url,
         ),
         "utf8",
@@ -1099,7 +1099,7 @@ test("joins the shader wordmark without moving its fixed focus", async () => {
 
 test("carries the properties rhythm through Macros and dissolves it in Environment", async () => {
   const rhythm = await readFile(
-    new URL("../src/lib/components/ThreeFourRhythm.svelte", import.meta.url),
+    new URL("../src/lib/intro/song.svelte.ts", import.meta.url),
     "utf8",
   );
 
@@ -1113,7 +1113,7 @@ test("carries the properties rhythm through Macros and dissolves it in Environme
 
 test("swaps the two fixed Intro clock notes while animating right", async () => {
   const rhythm = await readFile(
-    new URL("../src/lib/components/ThreeFourRhythm.svelte", import.meta.url),
+    new URL("../src/lib/intro/song.svelte.ts", import.meta.url),
     "utf8",
   );
 
@@ -1132,7 +1132,7 @@ test("swaps the two fixed Intro clock notes while animating right", async () => 
 
 test("pans each complete enum hit to one random stereo position", async () => {
   const rhythm = await readFile(
-    new URL("../src/lib/components/ThreeFourRhythm.svelte", import.meta.url),
+    new URL("../src/lib/intro/song.svelte.ts", import.meta.url),
     "utf8",
   );
 
@@ -1145,7 +1145,7 @@ test("pans each complete enum hit to one random stereo position", async () => {
 
 test("moves the triangle rhythm slowly across the stereo field", async () => {
   const rhythm = await readFile(
-    new URL("../src/lib/components/ThreeFourRhythm.svelte", import.meta.url),
+    new URL("../src/lib/intro/song.svelte.ts", import.meta.url),
     "utf8",
   );
 
@@ -1158,7 +1158,7 @@ test("moves the triangle rhythm slowly across the stereo field", async () => {
 
 test("keeps square rhythm panning close to center by visual corner", async () => {
   const rhythm = await readFile(
-    new URL("../src/lib/components/ThreeFourRhythm.svelte", import.meta.url),
+    new URL("../src/lib/intro/song.svelte.ts", import.meta.url),
     "utf8",
   );
 
@@ -1206,7 +1206,7 @@ test("gives the Macros field a quiet rolled snare with a reverb tail", async () 
 test("centers every reverb input while preserving dry stereo panning", async () => {
   const [rhythm, cloud, nucleus, onboardingPreview] = await Promise.all([
     readFile(
-      new URL("../src/lib/components/ThreeFourRhythm.svelte", import.meta.url),
+      new URL("../src/lib/intro/song.svelte.ts", import.meta.url),
       "utf8",
     ),
     readFile(
@@ -1240,7 +1240,7 @@ test("keeps the bounded Intro controls sticky from the hero through the article"
       "utf8",
     ),
     readFile(
-      new URL("../src/lib/components/ThreeFourRhythm.svelte", import.meta.url),
+      new URL("../src/lib/intro/song.svelte.ts", import.meta.url),
       "utf8",
     ),
     readFile(
@@ -1637,7 +1637,7 @@ test("uses Svelte components and Bun without the legacy renderer", async () => {
     readFile(new URL("../src/lib/components/Chart.svelte", import.meta.url), "utf8"),
     readFile(new URL("../src/lib/audio/sound-manager.ts", import.meta.url), "utf8"),
     readFile(new URL("../src/lib/components/RangeNucleus.svelte", import.meta.url), "utf8"),
-    readFile(new URL("../src/lib/components/ThreeFourRhythm.svelte", import.meta.url), "utf8"),
+    readFile(new URL("../src/lib/intro/song.svelte.ts", import.meta.url), "utf8"),
   ]);
 
   expect(packageText).toContain('"svelte": "5.56.7"');

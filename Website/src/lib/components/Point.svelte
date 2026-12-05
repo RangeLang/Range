@@ -20,6 +20,8 @@
   //   spaceBelow  extra space below, in default gaps (0 by default)
   //   extraAbove  extra space above on top of that, any CSS length ("70vh")
   //   extraBelow  extra space below on top of that, any CSS length
+  //   layer       the layer it is drawn in, over the page's own (z-index);
+  //               none by default
   import type { Snippet } from "svelte";
 
   let {
@@ -28,6 +30,7 @@
     spaceBelow = 0,
     extraAbove = "0px",
     extraBelow = "0px",
+    layer,
     children,
   }: {
     kind?: "text" | "figure";
@@ -35,6 +38,7 @@
     spaceBelow?: number;
     extraAbove?: string;
     extraBelow?: string;
+    layer?: number;
     children: Snippet;
   } = $props();
 </script>
@@ -42,7 +46,8 @@
 <div
   class="pagePoint"
   class:textPoint={kind === "text"}
-  style={`--space-above: ${spaceAbove}; --space-below: ${spaceBelow}; --extra-above: ${extraAbove}; --extra-below: ${extraBelow}`}
+  class:layered={layer !== undefined}
+  style={`--space-above: ${spaceAbove}; --space-below: ${spaceBelow}; --extra-above: ${extraAbove}; --extra-below: ${extraBelow}${layer === undefined ? "" : `; --layer: ${layer}`}`}
 >
   {@render children()}
 </div>
@@ -54,6 +59,11 @@
     min-width: 0;
     margin-top: calc(var(--gap-thing, 48px) * var(--space-above) + var(--extra-above));
     margin-bottom: calc(var(--gap-thing, 48px) * var(--space-below) + var(--extra-below));
+  }
+
+  .layered {
+    position: relative;
+    z-index: var(--layer);
   }
 
   .pagePoint > :global(:first-child) {
