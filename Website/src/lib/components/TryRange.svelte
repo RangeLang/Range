@@ -203,6 +203,17 @@
     white-space: pre;
   }
 
+  /* On a touch device a code block does not scroll sideways: its long lines
+     wrap. A sideways scroller inside the page's own scroll could take the
+     finger's gesture from it, and the page stopped dead under the finger. */
+  @media (hover: none) and (pointer: coarse) {
+    pre:not(.printed) {
+      overflow-x: hidden;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+  }
+
   /* What it printed: all of it in view, however narrow the window. */
   pre.printed {
     padding: 14px 12px;
