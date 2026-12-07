@@ -1904,11 +1904,36 @@ Open:
 - Members: `binding quantity: Int` or `$quantity: Int`, so that a binding
   has one spelling.
 - Value generics still write the word, `<let bits: 64>`: there it tells a
-  value from a type parameter, `<T: @integer>`.
+  value from a type parameter, `<T: @integer>`. George decided on
+  2026-12-08 that the word goes: see "Value generics without `let`".
 - Members without `let`: in a block `width: 4` is already an assignment, so
   a bare `name: value` cannot also declare once blocks and constructs are
   one thing.
 - A sigil for `state`: `#` belongs to `#target` and `#graph`.
+
+### Value generics without `let`
+**Decided by George on 2026-12-08, not built:** a value generic drops the
+word: `Float<bits: 64>`, not `Float<let bits: 64>`. What stands in angle
+brackets is a specialization, fixed before the program runs, not a member
+that a value holds. The declaration then reads as a use does,
+`Float<bits: 32>`.
+
+```
+Float<bits: 64> {
+Int<bits: 64, signed: true> {
+Vector<dimensions: 2> {}
+```
+
+To settle when it is built:
+- What tells a value generic from a type parameter once the word is gone.
+  A proposal, not decided: a bare name is a type parameter, `<Element>`; a
+  name with a value is a value generic with that default, `<bits: 64>`; an
+  `@` after the colon is a constraint, `<T: @integer>`. A value generic
+  with a type and no default, `<bits: Int>`, is written nowhere today.
+- `Language/Macros/Generic.range` says a value generic "is a Let". What it
+  is then.
+- 16 declarations write the word today, 8 of them in `Language/`: Float,
+  Int, Byte, Length, Area, Position, Size and Vector.
 
 ### Enum cases as a macro target
 For example `@cyclic` on a case for custom equality (360° = 0°).
