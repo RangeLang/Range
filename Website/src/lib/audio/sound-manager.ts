@@ -114,6 +114,12 @@ export function createRangeSoundManager(): RangeSoundManager {
     const Constructor = audioContextConstructor();
     if (!Constructor) return undefined;
 
+    // The song is what the page plays, like a player's music: on an iPhone
+    // it then sounds with the ring switch on silent too, where page sound is
+    // otherwise muted without a word.
+    const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+    if (session) session.type = "playback";
+
     audioContext = new Constructor();
     masterInput = audioContext.createGain();
     constantOutput = audioContext.createGain();
@@ -239,10 +245,34 @@ export function createRangeSoundManager(): RangeSoundManager {
     });
   }
 
+  // What a phone's lock screen and a keyboard's media keys show and do for
+  // the site's sound: its name and picture, and pause and play as the
+  // page's own sound button.
+  function tellSystem() {
+    if (typeof navigator === "undefined" || !("mediaSession" in navigator) || typeof MediaMetadata === "undefined") return;
+    const session = navigator.mediaSession;
+    if (enabled) {
+      const intro = location.pathname.startsWith("/introduction");
+      session.metadata = new MediaMetadata({
+        title: intro ? "Introduction to Range" : "Range",
+        artist: intro ? "Range" : "rangelang.org",
+        artwork: [{ src: "/now-playing.png", sizes: "512x512", type: "image/png" }],
+      });
+      try {
+        session.setActionHandler("pause", () => setEnabled(false));
+        session.setActionHandler("play", () => void resume().then(() => setEnabled(true)));
+      } catch {
+        // A browser without these actions: the name and picture are enough.
+      }
+    }
+    session.playbackState = enabled ? "playing" : "paused";
+  }
+
   function setEnabled(nextEnabled: boolean) {
     if (enabled === nextEnabled) return;
     enabled = nextEnabled;
     fadeMaster(enabled && !pageHidden ? 1 : 0);
+    tellSystem();
     for (const listener of enabledListeners) listener(enabled);
   }
 

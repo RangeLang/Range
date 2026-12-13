@@ -5,6 +5,7 @@
   import RangeTitle from "$lib/components/RangeTitle.svelte";
   import {
     RANGE_SOUND_MANAGER_CONTEXT,
+    toggleSound,
     type RangeSoundManager,
     type RangeSoundRoute,
   } from "$lib/audio/sound-manager";
@@ -35,53 +36,26 @@
 
   let route: RangeSoundRoute | undefined;
   let synth: ErrorPageSynth | undefined;
-  let twinkleTimer: number | undefined;
-  let damTimer: number | undefined;
-  let damPulse = $state(0);
-  const damIntervalMilliseconds = 2_800;
+  let soundOn = $state(false);
+  // The page waits for its drawn number and comes in with it, all at once.
+  let ready = $state(false);
 
   function startSynth() {
     if (!soundManager || route) return;
     route = soundManager.register("range-error", 0.75);
     if (!route) return;
     synth = createErrorPageSynth(route);
-    scheduleTwinkle();
-    scheduleDam(true);
-  }
-
-  function playDam() {
-    damPulse += 1;
-    synth?.dam();
-  }
-
-  function scheduleDam(initial = false) {
-    if (damTimer !== undefined) window.clearTimeout(damTimer);
-    damTimer = window.setTimeout(() => {
-      playDam();
-      scheduleDam();
-    }, initial ? 900 : damIntervalMilliseconds);
-  }
-
-  function playTwinkle() {
-    synth?.twinkle();
-  }
-
-  function scheduleTwinkle() {
-    if (twinkleTimer !== undefined) window.clearTimeout(twinkleTimer);
-    twinkleTimer = window.setTimeout(() => {
-      playTwinkle();
-      scheduleTwinkle();
-    }, 3_800 + Math.random() * 6_200);
   }
 
   function removeSoundUnlockListeners() {
-    window.removeEventListener("pointerdown", activateSound);
-    window.removeEventListener("keydown", activateSound);
+    window.removeEventListener("pointerdown", playIfOn);
+    window.removeEventListener("keydown", playIfOn);
   }
 
-  async function activateSound() {
-    if (!soundManager) return;
-    soundManager.setEnabled(true);
+  // Sound on, the page's drone plays once the browser lets it: at once if
+  // it already may, else at the first press.
+  async function playIfOn() {
+    if (!soundManager?.isEnabled()) return;
     const audio = await soundManager.resume();
     if (!audio) return;
     startSynth();
@@ -90,18 +64,22 @@
   }
 
   onMount(() => {
-    soundManager?.setEnabled(true);
-    window.addEventListener("pointerdown", activateSound);
-    window.addEventListener("keydown", activateSound);
-    void activateSound();
+    window.addEventListener("pointerdown", playIfOn);
+    window.addEventListener("keydown", playIfOn);
+    const unsubscribe = soundManager?.subscribe((enabled) => {
+      soundOn = enabled;
+      if (enabled) void playIfOn();
+      else synth?.deactivate();
+    });
+    // If the drawing never comes (no WebGL), the plain number shows.
+    const fallback = window.setTimeout(() => (ready = true), 2500);
 
     return () => {
+      unsubscribe?.();
+      window.clearTimeout(fallback);
       removeSoundUnlockListeners();
-      if (twinkleTimer !== undefined) window.clearTimeout(twinkleTimer);
-      if (damTimer !== undefined) window.clearTimeout(damTimer);
       synth?.dispose();
       synth = undefined;
-      route?.dispose();
       route = undefined;
     };
   });
@@ -112,7 +90,9 @@
   <meta name="robots" content="noindex" />
 </svelte:head>
 
-<section class="errorPage" aria-labelledby="error-status">
+<noscript><style>.errorPage > * { opacity: 1 !important; }</style></noscript>
+
+<section class="errorPage" class:ready aria-labelledby="error-status">
   <div class="starField" aria-hidden="true">
     <div class="nebula"></div>
     {#each stars as star}
@@ -126,7 +106,7 @@
 
   <div class="statusWrap">
     <div class="statusStage">
-      <ErrorBackgroundShader trigger={damPulse} />
+      <ErrorBackgroundShader />
       <h1
         id="error-status"
         aria-label={String(status)}
@@ -135,10 +115,10 @@
         <RangeTitle
           text={String(status)}
           base="white"
-          effect="dam-sweep"
+          effect="sphere"
           layout="error-status"
           sound={false}
-          trigger={damPulse}
+          onready={() => (ready = true)}
         />
       </h1>
     </div>
@@ -146,10 +126,16 @@
 
   <div class="controls">
     <a href="/">Return</a>
-    <span class="soundState" aria-label="Sound is always on">
+    <button
+      type="button"
+      class="soundState"
+      class:on={soundOn}
+      aria-pressed={soundOn}
+      onclick={() => soundManager && toggleSound(soundManager)}
+    >
       <span aria-hidden="true"></span>
       Sound
-    </span>
+    </button>
   </div>
 </section>
 
@@ -267,10 +253,18 @@
     text-decoration: none;
   }
 
+  /* The sound switch: its dot lit while sound is on, hollow while off. */
   .soundState {
     display: inline-flex;
     align-items: center;
     gap: 8px;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    cursor: pointer;
   }
 
   .soundState > span {
@@ -278,12 +272,28 @@
     height: 6px;
     border: 1px solid currentColor;
     border-radius: 50%;
+    transition: background-color 200ms ease, box-shadow 200ms ease;
+  }
+
+  .soundState.on > span {
     background: currentColor;
     box-shadow: 0 0 10px currentColor;
   }
 
+  /* Everything on the page waits for the drawn number, then comes in with it. */
+  .errorPage > * {
+    opacity: 0;
+    transition: opacity 500ms ease;
+  }
+
+  .errorPage.ready > * {
+    opacity: 1;
+  }
+
   .controls a:hover,
-  .controls a:focus-visible {
+  .controls a:focus-visible,
+  .soundState:hover,
+  .soundState:focus-visible {
     color: white;
     outline: none;
   }

@@ -2472,3 +2472,34 @@ AppKit for the window and events, the quad renderer and its @gpu shader.
 - `--roles` writes a function's parameter as a variable: in
   `grow { let by: Int; … }`, `by` is `variable declaration 2`, where the
   parser makes it a parameter (Roles.range reads tokens, not the tree).
+- The intro post under a phone's bars. It scrolls in Sveltely's scroll
+  view, a fixed box, so Safari's bars showed the white page behind it. On a
+  touch phone PageScrollView.svelte now reaches 140px past the window's top
+  and bottom (`pageScroll.bleed`; the chip's pin and what is fixed are that
+  much lower). Places in the page are unchanged in a phone-size Chromium;
+  whether Safari draws there is not seen on an iPhone. If it does, remove
+  the stopgap in SpaceBall.svelte (`data-range-space`: the page's background
+  turns the sky's dark while space fills the window). Either way the reach
+  belongs in Sveltely's scroll view as an option of its own.
+- On a phone the frame rate drops where the ball grows out of the
+  whirlpool, and the scroll's glide lags near the page's end, where space
+  fills the window over the processor. Not measured on a phone. In headless
+  Chromium (software drawing, so only a hint) script time there is small and
+  the drawing is the cost: 9 frames a second with everything, 20 without
+  the window's sky (a window-sized shader blended with `screen`), 10 without
+  the inverting backdrop, 10 without the processor's canvas, 37 with none
+  of them. The sky's cost was all in drawing its shader over the whole
+  window every frame, none in the blend. It now draws only the part the
+  ball shows (SkyShader's `seen`): 10 to 18 frames a second mid-page and 9
+  to 15 near the end, in the same measure. Where space fills the window the
+  whole sky is still drawn; whether a phone still lags there is not seen.
+  The local preview's switches (`?no=sky`, …, local-perf.ts) can tell, on
+  the phone.
+- The introduction as one flat list (accepted design, 2026-12-06; done). `Introduction` holds the scroll view;
+  each child is a `Text` or a figure component, never both. Left over:
+  TryRange.svelte still holds two captions of its own; the three "today"
+  code pieces sit in a `<section>` rather than directly in the list; the
+  text under Thing is a sibling placed by a measured gap (`--thing-code`,
+  `--thing-text`), which a layout construct should replace. The rest of the
+  site is not on Sveltely yet. Whether a phone scrolls natively is a
+  separate question.

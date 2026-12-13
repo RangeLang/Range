@@ -1,5 +1,6 @@
 <script lang="ts">
   import { frame as perfFrame } from "$lib/local-perf";
+  import { fixedInWindow, pageScroll } from "$lib/layout/page-scroll";
   import { onMount } from "svelte";
 
   let {
@@ -21,6 +22,7 @@
     whiteoutAmount = 0,
     invertMask = false,
     coverOutside = false,
+    seen,
   }: {
     concreteness?: number;
     compact?: boolean;
@@ -40,6 +42,9 @@
     whiteoutAmount?: number;
     invertMask?: boolean;
     coverOutside?: boolean;
+    // The part of the window this sky shows in, in window px, read at every
+    // draw: only that much of it is drawn. Nothing is drawn while it is empty.
+    seen?: () => { left: number; top: number; right: number; bottom: number };
   } = $props();
 
   let canvas: HTMLCanvasElement;
@@ -458,6 +463,8 @@
     let fieldOriginX = 0;
     let fieldOriginY = 0;
     let layoutDirty = true;
+    let canvasLeft = 0; // the canvas's place in the window, css px
+    let canvasTop = 0;
 
     const measure = () => {
       // Preserve native edge resolution on Retina displays while keeping the
@@ -471,11 +478,13 @@
       }
       viewportWidth = (window.visualViewport?.width ?? window.innerWidth) * density;
       viewportHeight = (window.visualViewport?.height ?? window.innerHeight) * density;
+      const canvasBounds = canvas.getBoundingClientRect();
+      canvasLeft = canvasBounds.left;
+      canvasTop = canvasBounds.top;
       if (viewportLayer) {
         fieldOriginX = 0;
         fieldOriginY = 0;
       } else {
-        const canvasBounds = canvas.getBoundingClientRect();
         fieldOriginX = canvasBounds.left * density;
         fieldOriginY = viewportHeight - canvasBounds.bottom * density;
       }
@@ -485,6 +494,19 @@
     const draw = (now: number) => {
       if (layoutDirty) measure();
       const time = reducedMotion.matches ? 0 : (now - startedAt) / 1000;
+      const box = seen?.();
+      if (box) {
+        // What is outside it keeps what was last drawn there, unseen.
+        const left = Math.max(0, Math.floor((box.left - canvasLeft) * density));
+        const right = Math.min(canvas.width, Math.ceil((box.right - canvasLeft) * density));
+        const top = Math.max(0, Math.floor((box.top - canvasTop) * density));
+        const bottom = Math.min(canvas.height, Math.ceil((box.bottom - canvasTop) * density));
+        if (right <= left || bottom <= top) return;
+        context.enable(context.SCISSOR_TEST);
+        context.scissor(left, canvas.height - bottom, right - left, bottom - top);
+      } else {
+        context.disable(context.SCISSOR_TEST);
+      }
       context.viewport(0, 0, canvas.width, canvas.height);
       context.useProgram(program);
       context.bindBuffer(context.ARRAY_BUFFER, positionBuffer);
@@ -545,7 +567,7 @@
         visible = entry?.isIntersecting ?? false;
         schedule(true);
       },
-      { rootMargin: "120px" },
+      { root: pageScroll.root, rootMargin: "120px" },
     );
     const handleReducedMotion = () => schedule();
     const handleVisibility = () => schedule(true);
@@ -584,6 +606,7 @@
   data-perf={viewportLayer ? "sky layer" : "sky"}
   data-concreteness={concreteness.toFixed(2)}
   bind:this={canvas}
+  {@attach viewportLayer ? fixedInWindow : undefined}
 ></canvas>
 
 <style>

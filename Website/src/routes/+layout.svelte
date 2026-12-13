@@ -13,7 +13,7 @@
   } from "$lib/layout/layout-tracker";
   import { isSearchPrivatePath, seoForPath } from "$lib/seo";
   import Footer from "$lib/components/Footer.svelte";
-  import HomeSphere from "$lib/components/HomeSphere.svelte";
+  import PageScrollView from "$lib/components/PageScrollView.svelte";
   import SiteHeader from "$lib/components/SiteHeader.svelte";
   import "sveltely/style.css";
   import "../../app/globals.css";
@@ -32,6 +32,8 @@
   let isOgCard = $derived(page.url.pathname.startsWith("/__og-card/"));
   let isError = $derived(page.status >= 400);
   let hasCompactHeader = $derived(page.url.pathname.startsWith("/posts/"));
+  // Pages scrolled by Sveltely's scroll view in place of the browser.
+  let scrollsInView = $derived(page.url.pathname === "/introduction");
 
   const soundManager = createRangeSoundManager();
   const layoutTracker = createRangeLayoutTracker();
@@ -124,9 +126,14 @@
 </svelte:head>
 
 <range-site-shell>
-  {#if !isPreview && isHome}
-    <HomeSphere />
+  {#if scrollsInView}
+    <PageScrollView>{@render site()}</PageScrollView>
+  {:else}
+    {@render site()}
   {/if}
+</range-site-shell>
+
+{#snippet site()}
   <range-site-content data-range-site-content>
     {#if !isHome && !isPreview && !isOgCard && !isError}
       <div class="persistentSiteHeader" class:compact={hasCompactHeader}>
@@ -140,7 +147,7 @@
       <Footer />
     {/if}
   </range-site-content>
-</range-site-shell>
+{/snippet}
 
 <style>
   .persistentSiteHeader {

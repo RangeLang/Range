@@ -7,7 +7,8 @@
   // The homepage's ball of space. On a first visit it is alone in the window:
   // one click, and the page appears while the ball, now a dot, floats to the
   // empty space beside the title. It haunts that space: it drifts after the
-  // mouse, never out of it. It lies in the page, so it scrolls away with the
+  // mouse, never out of it, and the nearer it comes to the title's scale the
+  // smaller it is. It lies in the page, so it scrolls away with the
   // header. The click is also what lets the browser play sound.
   import { getContext, onMount } from "svelte";
   import { RANGE_SOUND_MANAGER_CONTEXT, type RangeSoundManager } from "$lib/audio/sound-manager";
@@ -16,6 +17,8 @@
   const STORAGE_KEY = "range:sound-onboarding:v1";
   const OPENING_SIZE = 260; // px, its diameter alone in the window (less in small ones)
   const DOT_SIZE = 56; // px, beside the title
+  const NEAR_SIZE = 18; // px, its smallest: right by the title's scale
+  const NEAR = 130; // px from there over which it grows to a dot again
   const ROOM = 160; // px beside the title it needs to roam, or it stays on the corner
   const MARGIN = 14; // px it keeps from the edges of its space
   const REVEAL_MS = 1_100;
@@ -33,6 +36,7 @@
   const ball = { x: 0, y: 0, size: 0, vx: 0, vy: 0, vsize: 0 };
   const space = { left: 0, right: 0, top: 0, bottom: 0 }; // for its middle
   const origin = { x: 0, y: 0 }; // of that box, in the page
+  let nearest = Infinity; // the least x of its middle, at its smallest; Infinity: it stays a dot
   let mouse: { x: number; y: number } | undefined; // in the window
 
   function measure() {
@@ -46,11 +50,13 @@
     base = Math.min(OPENING_SIZE, window.innerWidth * 0.5, window.innerHeight * 0.4);
     const reach = DOT_SIZE / 2 + MARGIN;
     if (page.right - title.right >= ROOM) {
-      space.left = title.right - box.left + reach;
+      nearest = title.right - box.left + NEAR_SIZE / 2 + MARGIN;
+      space.left = nearest;
       space.right = Math.max(space.left, page.right - box.left - reach);
       space.top = title.top - box.top + reach - MARGIN;
       space.bottom = hero.bottom - box.top - reach;
     } else {
+      nearest = Infinity;
       space.left = space.right = Math.min(title.right - DOT_SIZE * 0.4, window.innerWidth - reach) - box.left;
       space.top = space.bottom = title.top - box.top;
     }
@@ -69,7 +75,10 @@
     }
     const x = mouse ? mouse.x + window.scrollX - origin.x : (space.left + space.right) / 2;
     const y = mouse ? mouse.y + window.scrollY - origin.y : (space.top * 2 + space.bottom) / 3;
-    return { x: clamp(x, space.left, space.right), y: clamp(y, space.top, space.bottom), size: DOT_SIZE };
+    const at = clamp(x, space.left, space.right);
+    const far = clamp((at - nearest) / NEAR, 0, 1);
+    const size = nearest === Infinity ? DOT_SIZE : NEAR_SIZE + (DOT_SIZE - NEAR_SIZE) * far * far * (3 - 2 * far);
+    return { x: at, y: clamp(y, space.top, space.bottom), size };
   }
 
   function draw(seconds: number) {

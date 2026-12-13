@@ -7,7 +7,7 @@ export const GET: RequestHandler = () => new Response(
     "",
     `> ${homepageDescription}`,
     "",
-    "Range is under active development. The repository contains the source; benchmark results describe the recorded runs.",
+    "Range is under active development. The repository contains the source.",
     "",
     "## Website",
     "",

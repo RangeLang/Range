@@ -74,7 +74,7 @@ document.addEventListener("click", (event) => {
 
 // Back and forward are SvelteKit's: swapping the HTML here too left a page with nothing running.
 
-const likelyNextRoute = location.pathname === "/" ? "/benchmarks" : "/";
+const likelyNextRoute = location.pathname === "/" ? "/introduction" : "/";
 const warmLikelyRoute = () => fetchRoute(likelyNextRoute).catch(() => {});
 if ("requestIdleCallback" in window) requestIdleCallback(warmLikelyRoute, { timeout: 1200 });
 else setTimeout(warmLikelyRoute, 250);

@@ -1,32 +1,54 @@
-<script lang="ts">
-  import { frame as perfFrame, perfOff } from "$lib/local-perf";
-  import { createSpacePan } from "$lib/audio/space-pan";
-  import { keyed, onSongKeyChange, rootRatio } from "$lib/audio/song-key";
-  import { moveSongKeys } from "$lib/audio/song-places";
-  import { RING_TICKS, walkOnsetAllowed, walkPosition, walkTick } from "$lib/audio/song-walk";
-  import { score, strips, STEP_GLYPHS, type StripName } from "$lib/black-hole-strip";
-  import Point from "$lib/components/Point.svelte";
-  import { getContext, onDestroy, onMount } from "svelte";
-  import type { Snippet } from "svelte";
-  import CodePiece, { codeLines, type CodeToken } from "$lib/components/CodePiece.svelte";
-  import { codeRhythm } from "$lib/audio/code-rhythm.svelte";
-  import { clampLineParts, highlightPiece, steppedLine, tagParts, triggerFade } from "$lib/range-highlight";
-  import {
-    DEFAULT_INTRO_MIX,
-    type IntroMixChannel,
-    type IntroMixSettings,
-  } from "$lib/audio/intro-mix";
-  import {
-    RANGE_SOUND_MANAGER_CONTEXT,
-    RANGE_RHYTHM_SUBDIVISION_MS,
-    type RangeSoundManager,
-    type RangeSoundRoute,
-  } from "$lib/audio/sound-manager";
-  import {
-    RANGE_LAYOUT_TRACKER_CONTEXT,
-    type RangeLayoutTracker,
-  } from "$lib/layout/layout-tracker";
+// The introduction's song: its Web Audio buses, the 150 ms tick clock that
+// plays every figure's part, and the one canvas that draws the line, the
+// triangle and the square over their figures. Introduction makes one (it
+// must be made while Introduction is being made: it reads the page's sound
+// manager and layout tracker from there) and gives it to its figures, which
+// draw from what it says is playing. The figures and the canvas are found
+// in Introduction's places (see places.ts), where each put itself.
+import { spaceCircle } from "$lib/space-ball";
+import { frame as perfFrame, perfOff } from "$lib/local-perf";
+import { pageScroll } from "$lib/layout/page-scroll";
+import { createSpacePan } from "$lib/audio/space-pan";
+import { keyed, onSongKeyChange, rootRatio } from "$lib/audio/song-key";
+import { RING_TICKS, walkOnsetAllowed, walkPosition, walkTick } from "$lib/audio/song-walk";
+import { score, strips, STEP_GLYPHS, type StripName } from "$lib/black-hole-strip";
+import { getContext, onDestroy, onMount } from "svelte";
+import type { CodeToken } from "$lib/components/CodePiece.svelte";
+import { codeRhythm } from "$lib/audio/code-rhythm.svelte";
+import { clampLineParts, highlightPiece, steppedLine, tagParts, triggerFade } from "$lib/range-highlight";
+import {
+  DEFAULT_INTRO_MIX,
+  type IntroMixChannel,
+  type IntroMixSettings,
+} from "$lib/audio/intro-mix";
+import {
+  RANGE_SOUND_MANAGER_CONTEXT,
+  RANGE_RHYTHM_SUBDIVISION_MS,
+  type RangeSoundManager,
+  type RangeSoundRoute,
+} from "$lib/audio/sound-manager";
+import {
+  RANGE_LAYOUT_TRACKER_CONTEXT,
+  type RangeLayoutTracker,
+} from "$lib/layout/layout-tracker";
+import type { PlaceName, Places } from "./places";
 
+// The members figure: a pentagon with five kinds of member (let, state,
+// binding, derived, case), or the earlier square of four.
+export type MemberShape = "pentacle" | "square";
+
+export type Song = ReturnType<typeof createSong>;
+
+// The pentagon's five points (viewBox 320 by 260), clockwise from the top.
+export const pentaclePoints = [
+  { label: "Let", x: 160, y: 30 },
+  { label: "State", x: 259.86, y: 102.55 },
+  { label: "Binding", x: 221.72, y: 219.95 },
+  { label: "Derived", x: 98.28, y: 219.95 },
+  { label: "Case", x: 60.14, y: 102.55 },
+] as const;
+
+export function createSong({ places, members }: { places: Places; members: MemberShape }) {
   type FigureAudioPhase = "before" | "entering" | "centered" | "passed";
   type TransportState = "stopped" | "starting" | "running";
 
@@ -51,25 +73,6 @@
     RANGE_LAYOUT_TRACKER_CONTEXT,
   );
 
-  let {
-    members = "pentacle",
-    functionIntro,
-    functionCode,
-    bindingIntro,
-    bindingCode,
-    bindingDetail,
-    identityDetail,
-  }: {
-    // The members figure: a pentagon with five kinds of member (let, state,
-    // binding, derived, case), or the earlier square of four.
-    members?: "pentacle" | "square";
-    functionIntro: Snippet;
-    functionCode?: Snippet;
-    bindingIntro: Snippet;
-    bindingCode?: Snippet;
-    bindingDetail: Snippet;
-    identityDetail: Snippet;
-  } = $props();
 
   const subdivisionMilliseconds = RANGE_RHYTHM_SUBDIVISION_MS;
   // The black hole's score (from Math's code) is a music box drum: the first
@@ -97,15 +100,7 @@
   const trianglePanDepth = 0.68;
   const trianglePanStep = Math.PI / 12;
   const squareBeatPan = [-0.12, 0.12, 0.12, -0.12] as const;
-  // The pentagon's five points (viewBox 320 by 260), clockwise from the top,
-  // and the order its edges are travelled in: around the outside.
-  const pentaclePoints = [
-    { label: "Let", x: 160, y: 30 },
-    { label: "State", x: 259.86, y: 102.55 },
-    { label: "Binding", x: 221.72, y: 219.95 },
-    { label: "Derived", x: 98.28, y: 219.95 },
-    { label: "Case", x: 60.14, y: 102.55 },
-  ] as const;
+  // The order the pentagon's edges are travelled in: around the outside.
   const pentacleStroke = [0, 1, 2, 3, 4] as const;
   const enumCases = ["north", "east", "south", "west"] as const;
   // A function as sound: each parameter enters as its own note and slides
@@ -379,85 +374,14 @@
   const voiceBuses = new Map<VoiceBus, GainNode>();
   const transportLayerLevels = new Map<IntroMixChannel, number>();
   let transportRestoreGeneration = 0;
-  let dwellTarget: Element | undefined;
-  let dwellTimer: number | undefined;
-  let dwellPatternIndex = 0;
-  let rhythmElement: HTMLDivElement;
-  let shaderCanvas: HTMLCanvasElement;
-  let identityTrack: HTMLDivElement;
-  let identityFigure: HTMLElement;
-  let triangleStage: HTMLDivElement;
-  let triangleFigure: HTMLElement;
-  let enumFigure: HTMLElement;
-  let functionFigure: HTMLElement;
-  let constructFigure: HTMLElement;
-  let squareStage: HTMLDivElement;
-  let squareFigure: HTMLElement;
+  // A figure's element, where the figure placed it.
+  const figure = (name: PlaceName) => places.get(name) as HTMLElement;
+  // Whether the figures are on the screen (undefined until it is first known).
+  let figuresShown = $state<boolean | undefined>(undefined);
   let startShaderAnimation = () => {};
   let stopShaderAnimation = () => {};
   const activeOscillators = new Set<OscillatorNode>();
   const figureAudioStates = new WeakMap<HTMLElement, FigureAudioState>();
-
-  const dwellSelectors = [
-    ".identityExpression",
-    ".triangleLabel",
-    ".enumFigure .codeLine",
-    ".squareLabel",
-  ];
-
-  function playDwellPattern() {
-    if (!audioEnabled || !playing) return;
-    const roots = [261.63, 293.66, 329.63, 392, 440, 493.88];
-    const root = roots[dwellPatternIndex % roots.length];
-    const complement = roots[(dwellPatternIndex + 2) % roots.length];
-    dwellPatternIndex += 1;
-    playTone(
-      "identity",
-      keyed(root),
-      "sine",
-      0.032,
-      0.34,
-      identityValuePan.identity,
-    );
-    window.setTimeout(() => {
-      if (audioEnabled && playing) {
-        playTone(
-          "identity",
-          keyed(complement),
-          "triangle",
-          0.026,
-          0.3,
-          identityValuePan.value,
-        );
-      }
-    }, 145);
-  }
-
-  function trackNodeDwell(event: PointerEvent) {
-    if (!audioEnabled || !playing) return;
-    const pointX = event.clientX;
-    const pointY = event.clientY;
-    let closest: Element | undefined;
-    let closestDistance = 86;
-    for (const selector of dwellSelectors) {
-      for (const candidate of document.querySelectorAll(selector)) {
-        const rect = candidate.getBoundingClientRect();
-        const distance = Math.hypot(
-          pointX - (rect.left + rect.width / 2),
-          pointY - (rect.top + rect.height / 2),
-        );
-        if (distance < closestDistance) {
-          closest = candidate;
-          closestDistance = distance;
-        }
-      }
-    }
-    if (closest === dwellTarget) return;
-    window.clearTimeout(dwellTimer);
-    dwellTarget = closest;
-    if (!closest) return;
-    dwellTimer = window.setTimeout(playDwellPattern, 720);
-  }
 
   const vertexSource = `
     attribute vec2 a_position;
@@ -479,6 +403,7 @@
     uniform float u_time;
     uniform float u_shape;
     uniform vec3 u_accent;
+    uniform vec3 u_space; // the ball of space: its centre and radius, in canvas px
 
     vec2 segmentInfo(vec2 point, vec2 start, vec2 end, float offset) {
       vec2 edge = end - start;
@@ -540,12 +465,12 @@
       );
     }
 
-    vec3 whiteToAccentOklch(vec3 accent, float amount) {
+    vec3 whiteToAccentOklch(vec3 accent, float amount, float white) {
       vec3 accentLab = linearRgbToOklab(srgbToLinear(accent));
       float hue = atan(accentLab.z, accentLab.y);
       float chroma = length(accentLab.yz);
       vec3 mixedLch = vec3(
-        mix(1.0, accentLab.x, amount),
+        mix(white, accentLab.x, amount),
         chroma * amount,
         hue
       );
@@ -708,7 +633,12 @@
           ? abs(point.x - lineValueX)
           : pathDistance
       );
-      color = whiteToAccentOklch(u_accent, valueDistance);
+      // Under the ball of space everything is seen inverted, and the white
+      // part came out dark: there it is drawn black, which is seen white.
+      float inSpace = u_space.z > 0.0
+        ? 1.0 - smoothstep(u_space.z - 1.0, u_space.z + 1.0, distance(gl_FragCoord.xy, u_space.xy))
+        : 0.0;
+      color = whiteToAccentOklch(u_accent, valueDistance, 1.0 - inSpace);
       alpha = 1.0 - smoothstep(1.7, 2.7, closest.x);
 
       if (u_shape < 0.5) {
@@ -869,15 +799,37 @@
     return Math.max(0, 1 - collapseLayerPresence);
   }
 
+  // Below Thing the song comes back a layer at a time as the reader scrolls
+  // on (reentryLayerPresence: 0 with Thing centred, 1 well below it): the
+  // identity's voice first, then the hum, the forms, the enum (the triangle
+  // and the members stay silent).
+  // Each has its stretch of that scroll, [from, to].
+  const REENTRY: Record<Exclude<VoiceBus, "properties" | "keyboard">, [number, number]> = {
+    identity: [0, 0.25],
+    hum: [0.2, 0.5],
+    triangle: [0.4, 0.7],
+    forms: [0.55, 0.85],
+    enums: [0.7, 1],
+  };
+  let reentryLayerPresence = 0;
+  const COLOR_FAR = 0.15; // Color's level where it is far off, of its level at Color: never 0 below Thing
+  function returnLevel(bus: VoiceBus) {
+    if (thingLayerPresence < 1) return collapseLevel();
+    if (bus === "properties" || bus === "keyboard") return 1;
+    const [from, to] = REENTRY[bus];
+    const t = Math.max(0, Math.min(1, (reentryLayerPresence - from) / (to - from)));
+    return t * t * (3 - 2 * t);
+  }
+
   // The triangle folds only halfway by the dot; from the dot down to Thing
   // it fades on to silence (thingLayerPresence: 0 at the dot, 1 with Thing
-  // centred), and below Thing it comes back with everything else.
+  // centred), and below Thing it stays silent: the hi-hat does not come back.
   const TRIANGLE_AT_DOT = 0.5;
   let thingLayerPresence = 0;
   function triangleCollapseLevel() {
     if (thingLayerPresence <= 0) return 1 - (1 - TRIANGLE_AT_DOT) * collapseLayerPresence;
     if (thingLayerPresence < 1) return TRIANGLE_AT_DOT * (1 - thingLayerPresence);
-    return collapseLevel();
+    return 0;
   }
 
   // At the black hole the song thins to one texture: the hum, the sparse
@@ -906,9 +858,10 @@
     const thinned = (1 - (HOLE_THINNING[channel] ?? 0) * holeLayerPresence)
       * (1 - (COSMOS_THINNING[channel] ?? 0) * cosmosLayerPresence);
     if (bus === "triangle") return triangleCollapseLevel() * thinned;
-    if (channel === "identity") return identityLayerLevel() * collapseLevel() * thinned;
-    if (channel === "properties") return propertiesLayerLevel() * collapseLevel() * (1 - pastMembersPresence);
-    return collapseLevel() * thinned;
+    if (channel === "identity") return identityLayerLevel() * returnLevel(bus) * thinned;
+    // The members do not come back below Thing: silent from there on down.
+    if (channel === "properties") return propertiesLayerLevel() * collapseLevel() * (1 - thingLayerPresence) * (1 - pastMembersPresence);
+    return returnLevel(bus) * thinned;
   }
 
   // A bus's level: the mix, the page's layers, and the transport.
@@ -1217,12 +1170,12 @@
 
   function trackFigureAudioStates() {
     for (const target of [
-      identityFigure,
-      triangleFigure,
-      enumFigure,
-      functionFigure,
-      constructFigure,
-      squareFigure,
+      figure("line"),
+      figure("triangle"),
+      figure("enum"),
+      figure("function"),
+      figure("construct"),
+      figure("square"),
     ]) {
       if (!target) continue;
       const position = figureScrollPosition(target);
@@ -1296,13 +1249,14 @@
 
       for (let index = 0; index < length; index += 1) {
         const time = index / audioContext.sampleRate;
-        const attack = Math.min(1, time / 0.0015);
+        // A soft start (no click) and plain noise, a little smoothed: a
+        // "tss", not a tick. (It used to start in 1.5 ms, brightened.)
+        const attack = Math.min(1, time / 0.006);
         seed = (seed * 1664525 + 1013904223) >>> 0;
         const noise = seed / 2147483648 - 1;
-        const brightNoise = noise - previousNoise * 0.82;
+        previousNoise += (noise - previousNoise) * 0.6;
         const envelope = Math.exp(-time * 24);
-        samples[index] = brightNoise * envelope * attack * 0.22;
-        previousNoise = noise;
+        samples[index] = previousNoise * envelope * attack * 0.22;
       }
       return buffer;
     })();
@@ -1317,10 +1271,10 @@
     highpass.frequency.setValueAtTime(1800 * pitchRatio, now);
     highpass.Q.setValueAtTime(0.18, now);
     lowpass.type = "lowpass";
-    lowpass.frequency.setValueAtTime(6200 * pitchRatio, now);
-    lowpass.frequency.setTargetAtTime(3400 * pitchRatio, now + 0.008, 0.045);
+    lowpass.frequency.setValueAtTime(4000 * pitchRatio, now);
+    lowpass.frequency.setTargetAtTime(2400 * pitchRatio, now + 0.008, 0.045);
     lowpass.Q.setValueAtTime(0.18, now);
-    gain.gain.setValueAtTime(0.2 * volumeScale, now);
+    gain.gain.setValueAtTime(0.16 * volumeScale, now);
     stereo.pan.setValueAtTime(Math.max(-1, Math.min(1, pan)), now);
     strike
       .connect(highpass)
@@ -1331,15 +1285,19 @@
     strike.start(now);
   }
 
+  // One strong beat and two lighter ones: it breathes, and not every hit is a peak.
+  const TRIANGLE_ACCENTS = [1, 0.6, 0.45];
   function pulseTriangle(beat: number) {
     triangleBeat = beat;
     const pan = Math.sin(trianglePanPhase) * trianglePanDepth;
     trianglePanPhase = (trianglePanPhase + trianglePanStep) % (Math.PI * 2);
-    playTrianglePercussion(
-      centeredRhythmVolume(triangleFigure),
-      "forms",
+    // The sharper the corners, the blockier the sound: the triangle knocks
+    // on wood, and the square has the soft "tss" (George, 4 December).
+    playSquarePercussion(
+      beat,
+      centeredRhythmVolume(figure("triangle")) * TRIANGLE_ACCENTS[beat % 3],
       pan,
-      "triangle",
+      voiceOutput("triangle"),
     );
   }
 
@@ -1355,9 +1313,10 @@
     enumPulse = enumPulse === 0 ? 1 : 0;
     enumCaseBeat = nextEnumCase();
     enumLitAt[enumCaseBeat] = sweepClock();
-    const volume = centeredRhythmVolume(enumFigure);
+    const volume = centeredRhythmVolume(figure("enum"));
     const pan = Math.random() * 1.7 - 0.85;
-    playTrianglePercussion(volume * 0.56, "enums", pan);
+    // Its strike is a hi-hat too: none below Thing, only the bend.
+    if (thingLayerPresence < 1) playTrianglePercussion(volume * 0.56, "enums", pan);
     playEnumTailBend(volume, pan);
   }
 
@@ -1405,7 +1364,7 @@
     const at = context.currentTime + 0.005;
     const oscillator = context.createOscillator();
     oscillator.type = "sine";
-    oscillator.frequency.value = keyed(note, { part: "pins" });
+    oscillator.frequency.value = keyed(note);
     const lowpass = context.createBiquadFilter();
     lowpass.type = "lowpass";
     lowpass.frequency.value = cutoff;
@@ -1440,11 +1399,11 @@
     const gain = audioContext.createGain();
     const stereo = audioContext.createStereoPanner();
     oscillator.type = "sine";
-    // Each case its own note (in A minor: north C, east E, south G, west A),
-    // held steady, no bend. It is keyed as a held note, so it takes the
+    // The note is held steady, no bend. It is keyed as a held note, so it takes the
     // hum's key and its drone table: never a tritone against the hum, even
     // while a key change is being handed over.
-    const caseNote = enumCaseNotes[Math.max(0, enumCaseBeat) % enumCaseNotes.length];
+    // Every case the same note, C: one ding of choosing, whichever is chosen.
+    const caseNote = enumCaseNotes[0];
     oscillator.frequency.setValueAtTime(keyed(caseNote, { drone: true }) * pitchRatio, startAt);
     filter.type = "lowpass";
     filter.frequency.setValueAtTime(1_050 * rootRatio() * pitchRatio, startAt);
@@ -1494,7 +1453,8 @@
   }
 
   function playMicrobeat(kind: MicrobeatKind, strength = 1) {
-    const volume = centeredRhythmVolume(functionFigure) * strength;
+    const approach = approachLevel(figure("construct"), figure("function"));
+    const volume = (approach === undefined ? centeredRhythmVolume(figure("function")) : approach * figurePeakLevel) * strength;
     if (!audioEnabled || !audioContext || volume <= 0.01) return;
     const destination = voiceOutput("forms");
     if (!destination) return;
@@ -1518,7 +1478,7 @@
       const oscillator = audioContext.createOscillator();
       const gain = audioContext.createGain();
       oscillator.type = voice.type;
-      oscillator.frequency.setValueAtTime(keyed(frequency, { part: "calls" }) * pitchRatio, at);
+      oscillator.frequency.setValueAtTime(keyed(frequency) * pitchRatio, at);
       // A rounded onset (12 ms) and a gentle decay, no click at either end.
       const peak = voice.level * volume * 0.8;
       const length = Math.max(0.06, voice.seconds * 1.6);
@@ -1577,14 +1537,34 @@
   const todayEnumNotes = [660, 792, 880, 1_056]; // E5 G5 A5 C6
   const todayConstructNotes = [495, 586.67, 660, 880]; // B4 D5 E5 A5
   let todayEnumStep = -1;
+  // A function is heard before its own figure: from the figure before it
+  // (point A), far off, up to its full level with its own figure in the
+  // middle of the window (point B). Above A it fades out over half a window.
+  // 0 to 1 while its figure is still below the middle; undefined from there
+  // on, where its level is its figure's own.
+  const FUNCTION_AT_A = -14; // dB under its full level, at the figure before it
+  function approachLevel(before: Element | null | undefined, own: Element | null | undefined) {
+    if (!before || !own) return undefined;
+    const below = (element: Element) => {
+      const rect = element.getBoundingClientRect();
+      return rect.top + rect.height / 2 - window.innerHeight / 2;
+    };
+    const b = below(own);
+    if (b <= 0) return undefined;
+    const a = below(before);
+    const far = 10 ** (FUNCTION_AT_A / 20);
+    if (a >= 0) return far * (1 - smoothRange(0, window.innerHeight / 2, a));
+    return far ** (1 - smoothRange(0, 1, a / (a - b)));
+  }
+
   const todayEnumLitAt = Array(4).fill(-Infinity);
   const todayConstructLit = Array<number>(constructMemberCount).fill(-Infinity); // when each was struck
   let todayView = functionFrame(functionLoopLength(functionExamples[0]) - 0.7);
 
   // How near the middle of the window an element is: 0 off screen, 1 from
   // `full` of the way in (1: only in the exact middle).
-  function elementProximity(selector: string, full = 1) {
-    const element = document.querySelector<HTMLElement>(selector);
+  function elementProximity(name: PlaceName, full = 1) {
+    const element = places.get(name);
     return element ? proximityOf(element, full) : 0;
   }
 
@@ -1621,7 +1601,7 @@
     const resonances = [1_800, 3_200, 5_000].map((center) => {
       const band = context.createBiquadFilter();
       band.type = "bandpass";
-      band.frequency.value = keyed(center, { part: "pieces" });
+      band.frequency.value = keyed(center);
       band.Q.value = 9;
       return band;
     });
@@ -1672,7 +1652,7 @@
           const oscillator = context.createOscillator();
           const gain = context.createGain();
           oscillator.type = type;
-          oscillator.frequency.value = keyed(frequency, { part: "pieces" }) * ratio * pitchRatio;
+          oscillator.frequency.value = keyed(frequency) * ratio * pitchRatio;
           gain.gain.value = amount;
           oscillator.connect(gain).connect(highpass);
           toneNodes.push(gain);
@@ -1714,7 +1694,7 @@
     const oscillator = context.createOscillator();
     if (source === "glottal") oscillator.setPeriodicWave(functionGlottalPulse(context));
     else oscillator.type = "sine";
-    oscillator.frequency.value = keyed(frequency, { part: "pieces" }) * pitchRatioFor("forms");
+    oscillator.frequency.value = keyed(frequency) * pitchRatioFor("forms");
     const highpass = context.createBiquadFilter();
     highpass.type = "highpass";
     highpass.frequency.value = source === "glottal" ? 450 : 600;
@@ -1741,25 +1721,141 @@
     playStone(undefined, level * 0.35, delaySeconds, 2);
   }
 
+  // The second Color's micro-beats: where in its 48 ticks each falls, which
+  // of the two it is, how strong, and where between left and right. Sparse
+  // and uneven, clear of the rattle (ticks 12 and 13).
+  const COLOR_CLACK_LEVEL = 0.08;
+  const colorClacks: Readonly<Record<number, readonly ["click" | "clack", number, number]>> = {
+    3: ["click", 0.7, -0.5],
+    8: ["clack", 1, 0.3],
+    9: ["click", 0.5, 0.6],
+    21: ["click", 0.8, -0.2],
+    26: ["clack", 0.7, -0.6],
+    33: ["click", 0.6, 0.5],
+    34: ["click", 0.9, 0.1],
+    39: ["clack", 0.8, 0.4],
+    45: ["click", 0.5, -0.4],
+  };
+  let clackNoise: AudioBuffer | undefined;
+  // A click is a few milliseconds of noise ringing high and thin; a clack
+  // rings lower, a little longer, like wood.
+  function playClack(kind: "click" | "clack", level: number, panAt: number) {
+    if (!audioEnabled || !audioContext || level <= 0.0005) return;
+    const destination = voiceOutput("forms");
+    if (!destination) return;
+    const context = audioContext;
+    if (!clackNoise) {
+      clackNoise = context.createBuffer(1, Math.ceil(context.sampleRate * 0.05), context.sampleRate);
+      const data = clackNoise.getChannelData(0);
+      for (let index = 0; index < data.length; index++) data[index] = Math.random() * 2 - 1;
+    }
+    const at = context.currentTime + 0.005;
+    const seconds = kind === "click" ? 0.012 : 0.03;
+    const source = context.createBufferSource();
+    source.buffer = clackNoise;
+    const ring = context.createBiquadFilter();
+    ring.type = "bandpass";
+    ring.frequency.value = kind === "click" ? 3_400 : 1_250;
+    ring.Q.value = kind === "click" ? 5 : 7;
+    const gain = context.createGain();
+    gain.gain.setValueAtTime(0, at);
+    gain.gain.linearRampToValueAtTime(level, at + 0.001);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + seconds);
+    const pan = context.createStereoPanner();
+    pan.pan.value = panAt;
+    source.connect(ring).connect(gain).connect(pan).connect(destination);
+    source.onended = () => {
+      ring.disconnect();
+      gain.disconnect();
+      pan.disconnect();
+    };
+    source.start(at);
+    source.stop(at + seconds + 0.01);
+  }
+
+  const TODAY_ENUM_STEP = 0.012;
+  const TODAY_ENUM_TICKS = 8; // from one case to the next: two beats, as it always was
+  // It comes in as it nears the middle of the window, and once it has passed
+  // it stays underneath: it has joined the song and is no longer its focus
+  // (about the level the first half's figures keep once passed).
+  const TODAY_ENUM_JOINED = 0.45;
+  function todayEnumLevel() {
+    const element = places.get("enumToday");
+    if (!element) return 0;
+    const rect = element.getBoundingClientRect();
+    const passed = rect.top + rect.height / 2 < window.innerHeight / 2;
+    // And at the whirlpool it is gone: it fades with the hole's presence, and
+    // like the members it stays silent below it.
+    return (passed ? Math.max(TODAY_ENUM_JOINED, proximityOf(element, 1)) : proximityOf(element, 1))
+      * (1 - Math.max(holeLayerPresence, pastMembersPresence));
+  }
+  // One low step of the second Direction's climb: a soft sine with its
+  // octave quietly over it (what a small speaker plays of it), dry.
+  function playClimbStep(frequency: number, level: number, delaySeconds: number, seconds: number) {
+    if (!audioEnabled || !audioContext || level <= 0.0005) return;
+    const destination = voiceOutput("forms");
+    if (!destination) return;
+    const context = audioContext;
+    const at = context.currentTime + 0.005 + delaySeconds;
+    const gain = context.createGain();
+    gain.gain.setValueAtTime(0, at);
+    gain.gain.linearRampToValueAtTime(level, at + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + seconds);
+    gain.connect(destination);
+    for (const [ratio, part] of [[1, 1], [2, 0.3]] as const) {
+      const oscillator = context.createOscillator();
+      const partGain = context.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.value = keyed(frequency) * ratio * pitchRatioFor("forms");
+      partGain.gain.value = part;
+      oscillator.connect(partGain).connect(gain);
+      activeOscillators.add(oscillator);
+      oscillator.onended = () => {
+        activeOscillators.delete(oscillator);
+        partGain.disconnect();
+        if (ratio === 2) gain.disconnect();
+      };
+      oscillator.start(at);
+      oscillator.stop(at + seconds + 0.02);
+    }
+  }
+
   function stepTodayTracks(tick: number) {
+    // A tick before each case, the foot lifts: a short low pickup from the
+    // note below the one to come (below the first, the last an octave down).
+    if ((tick - 1) % TODAY_ENUM_TICKS === 5) {
+      const next = (todayEnumStep + 1) % todayEnumNotes.length;
+      const under = todayEnumNotes[(next + todayEnumNotes.length - 1) % todayEnumNotes.length] / (next === 0 ? 8 : 4);
+      playClimbStep(under, 0.5 * TODAY_ENUM_STEP * todayEnumLevel(), 0, 0.12);
+    }
     // Enum: one case per off-beat after every second beat.
-    if ((tick - 1) % 8 === 6) {
+    if ((tick - 1) % TODAY_ENUM_TICKS === 6) {
       todayEnumStep = (todayEnumStep + 1) % todayEnumNotes.length;
       codeRhythm.enumLine = todayEnumStep;
       todayEnumLitAt[todayEnumStep] = sweepClock() + 0.015;
-      // The enum's own strike, dry, and its tone, damped, a third above.
-      const enumLevel = elementProximity('[data-now="enum"]');
-      playTrianglePercussion(enumLevel * 0.3, "forms", 0.2);
+      // The enum's tone, damped, a third above (no strike: no hi-hat below Thing).
+      const enumLevel = todayEnumLevel();
       playDampedTwin("sine", todayEnumNotes[todayEnumStep], 0.012 * enumLevel, 0.01, 0.05);
+      // And under it the step lands: the case's own note two octaves
+      // down, heavier.
+      playClimbStep(todayEnumNotes[todayEnumStep] / 4, TODAY_ENUM_STEP * enumLevel, 0.01, 0.55);
     }
     // Construct (Color): a quick dry rattle across the members, almost cut.
+    // Below Thing it never goes silent: away from Color it is very far off,
+    // its harmonies still heard behind the rest.
     if ((tick - 1) % 48 === 12) {
-      const colorLevel = 0.0112 * elementProximity('[data-now="construct"]', 0.55);
+      const colorLevel = 0.0112 * Math.max(COLOR_FAR * reentryLayerPresence, elementProximity("constructToday", 0.55));
       const step = 0.24 / (todayConstructNotes.length - 1);
       todayConstructNotes.forEach((frequency, index) => {
         todayConstructLit[index] = sweepClock() + 0.005 + index * step;
         playDampedTwin("glottal", frequency, colorLevel, index * step, 0.045);
       });
+    }
+    // And around Color, little clicks and clacks, far apart: only there.
+    const clack = colorClacks[(tick - 1) % 48];
+    if (clack) {
+      const near = elementProximity("constructToday", 0.55);
+      playClack(clack[0], COLOR_CLACK_LEVEL * clack[1] * near, clack[2]);
     }
     // Function: the same call, half a call behind, micro-beats an octave up.
     const previous = todayView;
@@ -1774,7 +1870,8 @@
     if (todayView.landed && !previous.landed && todayView.result !== undefined) {
       codeRhythm.shownResult = todayView.result;
     }
-    const level = elementProximity('[data-now="function"]');
+    const level = approachLevel(places.get("constructToday"), places.get("functionToday"))
+      ?? elementProximity("functionToday");
     // A new call: the damped ding, twice its micro-beats' length.
     if (level > 0.01 && todayView.example !== previous.example) {
       playDampedTwin("sine", 880, 0.008 * level, 0, 0.08, 0.6);
@@ -1817,7 +1914,7 @@
   // Color is at its full level while it is well in view, not only in the
   // exact middle, and falls smoothly to zero at the window's edges.
   function functionProximity() {
-    const glyph = constructFigure?.querySelector(".constructStage") ?? constructFigure;
+    const glyph = figure("construct")?.querySelector(".constructStage") ?? figure("construct");
     return glyph ? proximityOf(glyph, 0.55) : 0;
   }
 
@@ -1958,12 +2055,14 @@
 
   // What the field does to one member: it rises smoothly but at once, like a
   // spike, and then the spike (fast) and the mass under it (slow) sink back.
-  const fluidRise = (since: number) => (since <= 0 ? 0 : (1 - Math.exp(-since / 0.016)) ** 2);
-  const fluidSpike = (since: number) => fluidRise(since) * Math.exp(-Math.max(0, since) / 0.17);
+  // (A swell, not a pluck: each note takes about 150 ms to come up, so the
+  // four, 75 ms apart, rise into one another; it used to take about 40.)
+  const fluidRise = (since: number) => (since <= 0 ? 0 : (1 - Math.exp(-since / 0.06)) ** 2);
+  const fluidSpike = (since: number) => fluidRise(since) * Math.exp(-Math.max(0, since) / 0.35);
   const fluidMass = (since: number) => fluidRise(since) * Math.exp(-Math.max(0, since) / 1.5);
   // The filter: how dark the mass is at rest, and how far the field opens it.
   const FLUID_REST = 260; // Hz
-  const FLUID_SPIKE = 1.5; // octaves, for a spike
+  const FLUID_SPIKE = 0.5; // octaves, for a spike (1.5 was a sharp edge on every note)
   const FLUID_MASS = 1.1; // and for the mass
 
   // How bright member `index` is drawn: full (at the strum's strength) the
@@ -1974,7 +2073,8 @@
     let glow = 0;
     for (const strum of constructStrums) {
       const t = since - constructOnset(strum, index);
-      glow = Math.max(glow, strum.strength * triggerFade(t, constructStrumGapSeconds));
+      // It comes up as its note does.
+      glow = Math.max(glow, strum.strength * triggerFade(t, constructStrumGapSeconds) * fluidRise(t));
     }
     return Math.min(1, glow);
   }
@@ -2014,7 +2114,7 @@
           const t = since - constructOnset(strum, member);
           const held = strum.strength * fluidMass(t);
           const pulled = strum.strength * fluidSpike(t);
-          level = Math.max(level, 0.7 * held + 0.3 * pulled);
+          level = Math.max(level, 0.9 * held + 0.1 * pulled);
           spike = Math.max(spike, pulled);
           mass = Math.max(mass, held);
         }
@@ -2089,9 +2189,9 @@
         triggerFade(highlightNow - at, constructCycleSeconds));
       if (!sameFades(codeRhythm.constructGlow, constructFades)) codeRhythm.constructGlow = constructFades;
       // The today's enum: each case full on its off-beat, grey well before
-      // the next case lights (8 ticks later).
+      // the next case lights.
       const enumFades = todayEnumLitAt.map((at) =>
-        triggerFade(highlightNow - at, (8 * RANGE_RHYTHM_SUBDIVISION_MS) / 1_000));
+        triggerFade(highlightNow - at, (TODAY_ENUM_TICKS * RANGE_RHYTHM_SUBDIVISION_MS) / 1_000));
       if (!sameFades(codeRhythm.enumFades, enumFades)) codeRhythm.enumFades = enumFades;
       // The calls' lit paths ease out smoothly between ticks, on this clock.
       const elapsed = Math.max(0, highlightNow - functionClockAt);
@@ -2120,8 +2220,8 @@
     }
 
     // Like the other figures, once passed the hum keeps going underneath.
-    const passed = constructFigure
-      && figureAudioStates.get(constructFigure)?.phase === "passed";
+    const passed = figure("construct")
+      && figureAudioStates.get(figure("construct"))?.phase === "passed";
     const presence = Math.max(
       proximity,
       passed ? figureBackgroundLevel / figurePeakLevel : 0,
@@ -2191,21 +2291,21 @@
     const knockGain = audioContext.createGain();
     const stereo = audioContext.createStereoPanner();
     // Its two woods resonate on scale notes (E and F in A minor).
-    const baseFrequency = keyed(beat % 2 ? 352 : 330, { part: "woods" }) * pitchRatioFor("properties");
+    const baseFrequency = keyed(beat % 2 ? 352 : 330) * pitchRatioFor("properties");
 
     strike.buffer = blockBuffer;
     bodyFilter.type = "bandpass";
     bodyFilter.frequency.setValueAtTime(baseFrequency, now);
     bodyFilter.Q.setValueAtTime(4.2, now);
     knockFilter.type = "bandpass";
-    knockFilter.frequency.setValueAtTime(keyed((beat % 2 ? 352 : 330) * 2.35, { part: "woods" }) * pitchRatioFor("properties"), now);
+    knockFilter.frequency.setValueAtTime(keyed((beat % 2 ? 352 : 330) * 2.35) * pitchRatioFor("properties"), now);
     knockFilter.Q.setValueAtTime(5.8, now);
 
     bodyGain.gain.setValueAtTime(0.0001, now);
-    bodyGain.gain.linearRampToValueAtTime(0.46 * volumeScale, now + 0.0015);
+    bodyGain.gain.linearRampToValueAtTime(0.36 * volumeScale, now + 0.005);
     bodyGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.062);
     knockGain.gain.setValueAtTime(0.0001, now);
-    knockGain.gain.linearRampToValueAtTime(0.24 * volumeScale, now + 0.001);
+    knockGain.gain.linearRampToValueAtTime(0.13 * volumeScale, now + 0.004);
     knockGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.038);
     stereo.pan.setValueAtTime(Math.max(-1, Math.min(1, pan)), now);
 
@@ -2218,33 +2318,54 @@
     strike.stop(now + 0.065);
   }
 
+  // Its four hits are not one strength either: strong, light, medium, light.
+  const SQUARE_ACCENTS = [1, 0.6, 0.78, 0.55];
   function pulsePentacle(hit: number) {
     const point = pentacleStroke[hit];
     squareBeat = point;
     if (propertiesLayerLevel() <= 0.001) return;
     const pan = ((pentaclePoints[point].x - 160) / 100) * 0.14;
-    playSquarePercussion(hit, centeredRhythmVolume(squareFigure), pan);
+    playTrianglePercussion(centeredRhythmVolume(figure("square")) * SQUARE_ACCENTS[hit % 4], "properties", pan);
   }
 
   function pulseSquare(beat: number) {
     squareBeat = beat;
     if (propertiesLayerLevel() <= 0.001) return;
     const pan = squareBeatPan[beat % squareBeatPan.length] ?? 0;
-    playSquarePercussion(beat, centeredRhythmVolume(squareFigure), pan);
+    playTrianglePercussion(centeredRhythmVolume(figure("square")) * SQUARE_ACCENTS[beat % 4], "properties", pan);
   }
 
+  const LINE_OCTAVE = 0.22; // the octave's level, of the note's
+  // Below Thing, identity and value stay low on the way to the second
+  // Direction, and come up to their level as it passes: from the window's
+  // middle to half a window on. Above Thing they are as they were.
+  const LINE_BEFORE_ENUM = 0.3;
+  function lineClimb() {
+    if (thingLayerPresence < 1) return 1;
+    const second = places.get("enumToday");
+    if (!second) return 1;
+    const rect = second.getBoundingClientRect();
+    const past = window.innerHeight / 2 - (rect.top + rect.height / 2);
+    return LINE_BEFORE_ENUM + (1 - LINE_BEFORE_ENUM) * smoothRange(0, window.innerHeight / 2, past);
+  }
   function pulseLine(side: "identity" | "value") {
     const panStart = identityValuePan[side];
-    playTone(
-      "identity",
-      keyed(side === "identity" ? 82.4069 : 55, { drone: true, part: "line" }) * pitchRatioFor("identity"),
-      "sine",
-      0.03 * centeredRhythmVolume(identityFigure),
-      2.1,
-      panStart,
-      side === "identity" ? identityValuePan.value : panStart,
-      subdivisionMilliseconds * 6 / 1_000,
-    );
+    const frequency = keyed(side === "identity" ? 82.4069 : 55, { drone: true }) * pitchRatioFor("identity");
+    const volume = 0.03 * centeredRhythmVolume(figure("line")) * lineClimb();
+    // The note, and its octave quietly over it: at 55 and 82 Hz a phone's
+    // speaker plays nothing of the note itself, and the hits were left alone.
+    for (const [ratio, level] of [[1, 0.85], [2, LINE_OCTAVE]] as const) {
+      playTone(
+        "identity",
+        frequency * ratio,
+        "sine",
+        volume * level,
+        2.1,
+        panStart,
+        side === "identity" ? identityValuePan.value : panStart,
+        subdivisionMilliseconds * 6 / 1_000,
+      );
+    }
   }
 
   function playStep() {
@@ -2257,14 +2378,6 @@
 
     step = (step + 1) % 12;
     rhythmTick += 1;
-    // The song's scale follows the page, changing on a downbeat, before
-    // anything on it is struck.
-    if (step === 0) {
-      moveSongKeys({
-        first: rhythmTick === 1,
-        humRests: humStartsOn(rhythmTick),
-      });
-    }
     // The walk (black hole section) moves on step boundaries.
     const stripBefore = walkPosition();
     walkTick(
@@ -2357,10 +2470,10 @@
   }
 
   const figureChannels = () => [
-    [identityFigure, "identity"],
-    [triangleFigure, "forms"],
-    [enumFigure, "enums"],
-    [squareFigure, "properties"],
+    [figure("line"), "identity"],
+    [figure("triangle"), "forms"],
+    [figure("enum"), "enums"],
+    [figure("square"), "properties"],
   ] as const;
 
   function setTransportLayerLevel(
@@ -2383,9 +2496,6 @@
     transportRestoreGeneration += 1;
     transportState = "stopped";
     audioEnabled = false;
-    window.clearTimeout(dwellTimer);
-    dwellTimer = undefined;
-    dwellTarget = undefined;
     soundManager?.setEnabled(false);
     setScoreGain(0.0001, 0.08);
     stopRhythm();
@@ -2433,16 +2543,41 @@
     return true;
   }
 
+  // The canvas spans the figures: from the top of the first figure's point
+  // (with the gap above it: its list's and its own margin) to the bottom of
+  // the last one's, as wide as the first. It lies over them in the page's
+  // column, which it is placed in.
+  function spanPaths() {
+    const canvas = places.get("paths");
+    const first = places.get("line")?.closest<HTMLElement>(".pagePoint");
+    const last = places.get("function")?.closest<HTMLElement>(".pagePoint");
+    const column = canvas?.offsetParent;
+    if (!canvas || !first || !last || !column) return;
+    const from = first.getBoundingClientRect();
+    const to = last.getBoundingClientRect();
+    const box = column.getBoundingClientRect();
+    const gap = first.parentElement ? parseFloat(getComputedStyle(first.parentElement).rowGap) || 0 : 0;
+    const top = from.top - parseFloat(getComputedStyle(first).marginTop) - gap - box.top - column.clientTop;
+    canvas.style.left = `${from.left - box.left - column.clientLeft}px`;
+    canvas.style.top = `${top}px`;
+    canvas.style.width = `${from.width}px`;
+    canvas.style.height = `${to.bottom - box.top - column.clientTop - top}px`;
+  }
+
   onMount(() => {
+    spanPaths();
+    const column = places.get("paths")?.offsetParent;
+    const spans = new ResizeObserver(spanPaths);
+    for (const element of [column, places.get("line"), places.get("function")]) {
+      if (element) spans.observe(element);
+    }
     trackFigureAudioStates();
-    window.addEventListener("pointermove", trackNodeDwell, { passive: true });
     const stopTrackingLayout = layoutTracker?.observe(
-      '[data-range-layout="range-rhythm"]',
+      () => places.get("paths") ?? null,
       trackFigureAudioStates,
     );
     return () => {
-      window.removeEventListener("pointermove", trackNodeDwell);
-      window.clearTimeout(dwellTimer);
+      spans.disconnect();
       stopTrackingLayout?.();
     };
   });
@@ -2472,6 +2607,14 @@
     (presence) => {
       thingLayerPresence = presence;
       updateBusLevels(0.5);
+    },
+  ));
+
+  onMount(() => soundManager?.subscribeLayerPresence?.(
+    "reentry",
+    (presence) => {
+      reentryLayerPresence = presence;
+      updateBusLevels(0.4);
     },
   ));
 
@@ -2509,14 +2652,15 @@
   ));
 
   onMount(() => {
+    const canvas = places.get<HTMLCanvasElement>("paths");
     if (
-      !shaderCanvas ||
-      !rhythmElement ||
-      !identityTrack ||
-      !triangleStage
+      !canvas ||
+      !places.get("lineTrack") ||
+      !places.get("triangleStage")
     ) {
       return;
     }
+    const shaderCanvas: HTMLCanvasElement = canvas;
 
     const context = shaderCanvas.getContext("webgl", {
       alpha: true,
@@ -2555,6 +2699,7 @@
     const timeLocation = context.getUniformLocation(program, "u_time");
     const shapeLocation = context.getUniformLocation(program, "u_shape");
     const accentLocation = context.getUniformLocation(program, "u_accent");
+    const spaceLocation = context.getUniformLocation(program, "u_space");
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let frame = 0;
     let startedAt = rhythmClockStartedAt;
@@ -2563,7 +2708,7 @@
       const colorElement = document.createElement("span");
       colorElement.style.color = "var(--range)";
       colorElement.style.display = "none";
-      rhythmElement.append(colorElement);
+      shaderCanvas.parentElement?.append(colorElement);
       const resolvedColor = getComputedStyle(colorElement).color;
       colorElement.remove();
 
@@ -2581,8 +2726,8 @@
 
     const resize = () => {
       const density = Math.min(window.devicePixelRatio || 1, 1.25);
-      const width = Math.max(1, Math.round(rhythmElement.clientWidth * density));
-      const height = Math.max(1, Math.round(rhythmElement.clientHeight * density));
+      const width = Math.max(1, Math.round(shaderCanvas.clientWidth * density));
+      const height = Math.max(1, Math.round(shaderCanvas.clientHeight * density));
       if (shaderCanvas.width !== width || shaderCanvas.height !== height) {
         shaderCanvas.width = width;
         shaderCanvas.height = height;
@@ -2596,8 +2741,8 @@
       time: number,
       density: number,
     ) => {
-      const rootRect = layoutTracker?.query('[data-range-layout="range-rhythm"]')?.rect
-        ?? rhythmElement.getBoundingClientRect();
+      const rootRect = layoutTracker?.locate(shaderCanvas).rect
+        ?? shaderCanvas.getBoundingClientRect();
       const targetRect = layoutTracker?.locate(target).rect
         ?? target.getBoundingClientRect();
       const x = Math.round((targetRect.left - rootRect.left) * density);
@@ -2617,9 +2762,11 @@
     };
 
     const render = (now: number) => {
+      const identityTrack = places.get("lineTrack");
+      const triangleStage = places.get("triangleStage");
+      const squareStage = places.get("squareStage");
       if (
-        !shaderCanvas ||
-        !rhythmElement ||
+        !shaderCanvas.isConnected ||
         !identityTrack ||
         !triangleStage ||
         !squareStage
@@ -2636,6 +2783,16 @@
       context.enableVertexAttribArray(positionLocation);
       context.vertexAttribPointer(positionLocation, 2, context.FLOAT, false, 0, 0);
       context.uniform3f(accentLocation, accent[0], accent[1], accent[2]);
+      {
+        const rootRect = layoutTracker?.locate(shaderCanvas).rect
+          ?? shaderCanvas.getBoundingClientRect();
+        context.uniform3f(
+          spaceLocation,
+          (spaceCircle.x - rootRect.left) * density,
+          (rootRect.bottom - spaceCircle.y) * density,
+          spaceCircle.radius * density,
+        );
+      }
       context.enable(context.SCISSOR_TEST);
       context.scissor(0, 0, shaderCanvas.width, shaderCanvas.height);
       context.clearColor(0, 0, 0, 0);
@@ -2669,12 +2826,12 @@
     stopShaderAnimation = redraw;
 
     const observer = new ResizeObserver(redraw);
-    observer.observe(rhythmElement);
+    observer.observe(shaderCanvas);
     const shownObserver = new IntersectionObserver(
       ([entry]) => {
         const shown = entry?.isIntersecting ?? false;
         // The labels' CSS animation pauses off screen too.
-        rhythmElement.dataset.figuresShown = String(shown);
+        figuresShown = shown;
         if (shown !== shaderShown) {
           shaderShown = shown;
           if (shown) redraw();
@@ -2682,7 +2839,7 @@
       },
       { rootMargin: "0px" },
     );
-    shownObserver.observe(rhythmElement);
+    shownObserver.observe(shaderCanvas);
     reducedMotion.addEventListener("change", redraw);
     redraw();
 
@@ -2715,18 +2872,21 @@
       },
       { rootMargin: "0px" },
     );
-    swimObserver.observe(rhythmElement);
-    // The today's pieces live further down the page; they are in the page by
-    // the next task.
+    // The canvas covers the figures.
+    const paths = places.get("paths");
+    if (paths) swimObserver.observe(paths);
+    // And the code pieces further down the page: Thing, and the same code
+    // figures as Range writes them today.
     const observePieces = setTimeout(() => {
-      for (const piece of document.querySelectorAll(".codePiece")) {
-        if (!rhythmElement.contains(piece)) swimObserver.observe(piece);
+      for (const name of ["thing", "enumToday", "constructToday", "functionToday"] as const) {
+        const piece = places.get(name)?.querySelector(".codePiece");
+        if (piece) swimObserver.observe(piece);
       }
     }, 0);
     const onSwimScroll = () => {
       if (swimRunning) scheduleFunctionSwim();
     };
-    window.addEventListener("scroll", onSwimScroll, { passive: true });
+    const unfollowScroll = pageScroll.subscribe(onSwimScroll);
     if (swimRunning) scheduleFunctionSwim();
     // A new key: new notes take it as they are struck. The hum
     // takes it at once where it is silent, and eases into it mid-breath.
@@ -2742,7 +2902,7 @@
       if (functionSwimFrame !== undefined) cancelAnimationFrame(functionSwimFrame);
       clearTimeout(observePieces);
       swimObserver.disconnect();
-      window.removeEventListener("scroll", onSwimScroll);
+      unfollowScroll();
       stopFunctionSwimVoices();
       stopRhythm();
     };
@@ -2775,389 +2935,42 @@
     audioRoute?.dispose();
     audioRoute = undefined;
   });
-</script>
 
-<div
-  bind:this={rhythmElement}
-  data-perf-section="figures"
-  class="rhythm"
-  data-range-layout="range-rhythm"
-  class:playing
-  data-playing={playing}
-  data-step={step}
-  data-triangle-beat={triangleBeat}
-  data-square-beat={squareBeat}
->
-  <canvas
-    class="pathRhythmShader"
-    aria-hidden="true"
-    data-shader="path-rhythm"
-    data-perf="figures"
-    bind:this={shaderCanvas}
-  ></canvas>
-
-  <Point>
-    <figure class="lineFigure" bind:this={identityFigure}>
-      <div
-        class="identityRelation"
-        aria-label="Identity to Value"
-      >
-        <div class="identityExpression">
-          <span>Identity</span><span aria-hidden="true">:</span><span>Value</span>
-        </div>
-      </div>
-      <div
-        class="identityValueTrack"
-        aria-hidden="true"
-        bind:this={identityTrack}
-      ></div>
-    </figure>
-  </Point>
-
-  {@render identityDetail()}
-
-  {@render functionIntro()}
-
-  <Point>
-    <figure
-      class="shapeFigure triangleFigure"
-      aria-label="Construct, enum, and function"
-      bind:this={triangleFigure}
-    >
-      <div class="figureHeader">
-        <span>3 concrete substrate forms</span>
-      </div>
-
-      <div class="shapeStage" bind:this={triangleStage}>
-        <svg viewBox="0 0 320 255" aria-hidden="true">
-          <text
-            class="shapeLabel triangleLabel triangleLabel0"
-            x="160"
-            y="17"
-            text-anchor="middle"
-          >Construct</text>
-          <text
-            class="shapeLabel triangleLabel triangleLabel1"
-            x="292"
-            y="247"
-            text-anchor="end"
-          >Enum</text>
-          <text
-            class="shapeLabel triangleLabel triangleLabel2"
-            x="28"
-            y="247"
-          >Function</text>
-        </svg>
-      </div>
-    </figure>
-  </Point>
-
-
-
-
-
-  {@render bindingIntro()}
-
-  {@render bindingCode?.()}
-
-  {@render bindingDetail()}
-
-  <Point>
-    <figure
-      class="shapeFigure squareFigure"
-      aria-label={members === "pentacle"
-        ? "Let, state, binding, derived, and case rhythm"
-        : "Let, state, binding, and derived rhythm"}
-      bind:this={squareFigure}
-    >
-      <div class="shapeStage squareStage" bind:this={squareStage}>
-        {#if members === "pentacle"}
-          <svg viewBox="0 0 320 260" aria-hidden="true">
-            {#each pentaclePoints as point, index}
-              <text
-                class="shapeLabel squareLabel"
-                class:activeSquareLabel={squareBeat === index}
-                x={point.x + (point.x > 170 ? 14 : point.x < 150 ? -14 : 0)}
-                y={point.y + (point.y < 60 ? -12 : point.y > 200 ? 30 : 5)}
-                text-anchor={point.x > 170 ? "start" : point.x < 150 ? "end" : "middle"}
-              >{point.label}</text>
-            {/each}
-          </svg>
-        {:else}
-        <svg viewBox="0 0 320 260" aria-hidden="true">
-            <text
-              class="shapeLabel squareLabel"
-              class:activeSquareLabel={squareBeat === 0}
-              x="42"
-              y="18"
-            >Let</text>
-            <text
-              class="shapeLabel squareLabel"
-              class:activeSquareLabel={squareBeat === 1}
-              x="278"
-              y="18"
-              text-anchor="end"
-            >State</text>
-            <text
-              class="shapeLabel squareLabel"
-              class:activeSquareLabel={squareBeat === 2}
-              x="278"
-              y="254"
-              text-anchor="end"
-            >Binding</text>
-            <text
-              class="shapeLabel squareLabel"
-              class:activeSquareLabel={squareBeat === 3}
-              x="42"
-              y="254"
-            >Derived</text>
-        </svg>
-        {/if}
-      </div>
-    </figure>
-  </Point>
-
-  <Point>
-    <figure
-      class="enumFigure"
-      aria-label="A Direction enum with four alternative cases"
-      bind:this={enumFigure}
-    >
-      <div class="enumStage">
-        <CodePiece lines={enumCodeLines} label="enum Direction" />
-      </div>
-    </figure>
-  </Point>
-
-  <Point>
-    <figure
-      class="constructFigure"
-      aria-label="The Color construct, its members strummed in turn"
-      bind:this={constructFigure}
-    >
-      <div class="constructStage">
-        <CodePiece lines={constructCodeLines} label="construct Color, from Language/Core/Color.range" />
-      </div>
-    </figure>
-  </Point>
-
-  {@render functionCode?.()}
-
-  <Point>
-    <figure
-      class="functionFigure"
-      aria-label="clamp running on an example call, one line at a time"
-      bind:this={functionFigure}
-    >
-      <div class="functionStage">
-        <CodePiece
-          lines={functionCodeLines}
-          eyebrow={functionCallTokens}
-          breath={functionSwim}
-          label="clamp, in the parenthesised function spelling Range used before 29 November 2026"
-        />
-      </div>
-    </figure>
-  </Point>
-
-
-</div>
-
-<style>
-  /* A column of points (see Point.svelte): each sits one default gap below
-     the one before; the figures themselves add no vertical space. */
-  .rhythm {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-  }
-
-  .rhythm > :global(:not(.pathRhythmShader)) {
-    position: relative;
-    z-index: 1;
-  }
-
-  .pathRhythmShader {
-    position: absolute;
-    z-index: 2;
-    inset: 0;
-    display: block;
-    width: 100%;
-    height: 100%;
-    pointer-events: none;
-  }
-
-  .shapeFigure {
-    margin: 0;
-  }
-
-  .enumFigure {
-    position: relative;
-    z-index: 3;
-    display: grid;
-    width: 100vw;
-    min-height: min(80svh, 720px);
-    margin: 0 calc(50% - 50vw);
-    padding: 0 clamp(28px, 10vw, 176px);
-    /* Each code piece is centred as a block; its lines stay left-aligned. */
-    place-items: center;
-  }
-
-  .enumStage {
-    width: fit-content;
-    max-width: 100%;
-  }
-
-  .functionFigure {
-    position: relative;
-    z-index: 3;
-    display: grid;
-    width: 100vw;
-    min-height: min(80svh, 720px);
-    margin: 0 calc(50% - 50vw);
-    padding: 0 clamp(28px, 10vw, 176px);
-    /* Each code piece is centred as a block; its lines stay left-aligned. */
-    place-items: center;
-  }
-
-  .constructFigure {
-    position: relative;
-    z-index: 3;
-    display: grid;
-    width: 100vw;
-    min-height: min(80svh, 720px);
-    margin: 0 calc(50% - 50vw);
-    padding: 0 clamp(28px, 10vw, 176px);
-    /* Each code piece is centred as a block; its lines stay left-aligned. */
-    place-items: center;
-  }
-
-  .constructStage {
-    position: relative;
-    width: fit-content;
-    max-width: 100%;
-  }
-
-
-  .functionStage {
-    width: fit-content;
-    max-width: 100%;
-  }
-
-  .figureHeader {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 16px;
-    min-height: 32px;
-    color: color-mix(in oklch, var(--ink), transparent 38%);
-    font-family: var(--font-geist-mono), monospace;
-    font-size: 10px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-
-  .shapeStage {
-    width: min(100%, 420px);
-    margin: 22px auto 0;
-  }
-
-  svg {
-    display: block;
-    width: 100%;
-    overflow: visible;
-  }
-
-  svg .shapeLabel {
-    fill: color-mix(in oklch, var(--ink), transparent 48%);
-    font-family: var(--font-geist-mono), monospace;
-    font-size: 10px;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-  }
-
-  .rhythm.playing .shapeLabel {
-    animation: corner-label-bloom 1.8s linear infinite;
-  }
-
-  :global([data-figures-shown="false"]) .shapeLabel {
-    animation-play-state: paused !important;
-  }
-
-  .rhythm.playing .triangleLabel1 {
-    animation-delay: 0.6s;
-  }
-
-  .rhythm.playing .triangleLabel2 {
-    animation-delay: 1.2s;
-  }
-
-  .squareLabel {
-    transition: fill 180ms linear;
-  }
-
-  .squareLabel.activeSquareLabel {
-    fill: var(--range);
-  }
-
-  .lineFigure {
-    position: relative;
-    display: grid;
-    gap: 56px;
-    margin: 0;
-    padding: 0 20px;
-  }
-
-  .identityRelation {
-    position: relative;
-  }
-
-  .identityExpression {
-    position: relative;
-    z-index: 1;
-    display: flex;
-    justify-content: center;
-    gap: 0.34em;
-    color: var(--range);
-    font-family: var(--font-geist-mono), monospace;
-    font-size: clamp(18px, 2.4vw, 24px);
-    font-weight: 520;
-    letter-spacing: -0.035em;
-    line-height: 1;
-  }
-
-  .identityValueTrack {
-    position: relative;
-    width: calc(100% - 10px);
-    height: 4px;
-    margin: 0 5px;
-  }
-
-  @keyframes corner-label-bloom {
-    0%,
-    9% {
-      fill: var(--range);
-    }
-
-    14%,
-    100% {
-      fill: color-mix(in oklch, var(--ink), transparent 48%);
-    }
-  }
-
-  @media (max-width: 520px) {
-    .shapeFigure {
-      margin-right: -4px;
-      margin-left: -4px;
-    }
-
-    .figureHeader {
-      align-items: flex-start;
-    }
-
-    .enumFigure {
-      padding: 0 22px;
-    }
-  }
-
-</style>
+  return {
+    // The members figure's shape.
+    members,
+    // Whether the clock is running (the labels' bloom runs with it).
+    get playing() {
+      return playing;
+    },
+    get step() {
+      return step;
+    },
+    get triangleBeat() {
+      return triangleBeat;
+    },
+    // The member last struck: the square's (or the pentagon's) lit label.
+    get squareBeat() {
+      return squareBeat;
+    },
+    // Whether the figures are on the screen; undefined until first known.
+    get figuresShown() {
+      return figuresShown;
+    },
+    get enumCodeLines() {
+      return enumCodeLines;
+    },
+    get constructCodeLines() {
+      return constructCodeLines;
+    },
+    get functionCodeLines() {
+      return functionCodeLines;
+    },
+    get functionCallTokens() {
+      return functionCallTokens;
+    },
+    get functionSwim() {
+      return functionSwim;
+    },
+  };
+}

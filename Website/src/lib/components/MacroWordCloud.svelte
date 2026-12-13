@@ -1,9 +1,11 @@
 <script lang="ts">
   import { frame as perfFrame, timed } from "$lib/local-perf";
+  import { pageScroll } from "$lib/layout/page-scroll";
   import { prepareQuiet, startQuiet } from "$lib/audio/quiet";
   import { createSpacePan } from "$lib/audio/space-pan";
   import { keyed, onSongKeyChange } from "$lib/audio/song-key";
   import { getContext, onDestroy, onMount } from "svelte";
+  import { getIntroduction } from "$lib/intro/introduction";
   import {
     voronoiMapSimulation,
     type VoronoiMapPolygon,
@@ -118,6 +120,9 @@
     RANGE_SOUND_MANAGER_CONTEXT,
   );
 
+  // In the introduction #graph is in its places (the chip finds it there).
+  const places = getIntroduction()?.places;
+
   // The song's switch (graphOnly): on or off, following the sound manager.
   let songOn = $state(false);
 
@@ -161,15 +166,37 @@
   onMount(() => {
     if (!soundManager) return;
     let route: RangeSoundRoute | undefined;
+    let unfollow: (() => void) | undefined;
     const ahead = window.setTimeout(prepareQuiet, 1_500);
     const unsubscribe = soundManager.subscribe((enabled) => {
       if (!enabled || route) return;
       route = soundManager.register("graph-quiet", 1, { constant: true });
-      if (route) startQuiet(route.audioContext, route.input);
+      if (!route) return;
+      const quiet = startQuiet(route.audioContext, route.input);
+      // It moves back as #graph is left behind: all there from the top down
+      // to #graph in the middle of the window, far by a window and a half on.
+      let keyAt = 0; // the scroll that has #graph in the middle of the window
+      const measure = () => {
+        const key = environmentKeyElement?.getBoundingClientRect();
+        keyAt = key ? key.top + key.height / 2 + pageScroll.y - window.innerHeight / 2 : 0;
+        follow();
+      };
+      const follow = () => {
+        const far = Math.max(0, Math.min(1, (pageScroll.y - keyAt) / (1.5 * window.innerHeight)));
+        quiet.recede(far * far * (3 - 2 * far));
+      };
+      measure();
+      window.addEventListener("resize", measure);
+      const unsubscribeScroll = pageScroll.subscribe(follow);
+      unfollow = () => {
+        window.removeEventListener("resize", measure);
+        unsubscribeScroll();
+      };
     });
     return () => {
       window.clearTimeout(ahead);
       unsubscribe();
+      unfollow?.();
       route?.dispose();
     };
   });
@@ -932,7 +959,7 @@
   const macroFlowRows = makeMacroFlowRows();
   const graphOnlyGraphY = 60;
   const graphOnlyBridgeY = graphOnlyGraphY + 1_075 - 740 - 75;
-  const graphOnlyHeight = graphOnlyBridgeY + 150;
+  const graphOnlyHeight = graphOnlyBridgeY; // the sentence follows it, in the page
   const environmentCell = graphOnly
     ? { ...makeEnvironmentCell(), y: graphOnlyGraphY }
     : makeEnvironmentCell();
@@ -1935,7 +1962,7 @@
         sectionIntersects = entry?.isIntersecting ?? false;
         updateViewportMix();
       },
-      { rootMargin: "14% 0px 14%" },
+      { root: pageScroll.root, rootMargin: "14% 0px 14%" },
     );
     const unsubscribeSound = soundManager?.subscribe((enabled) => {
       const generation = ++macroTransportGeneration;
@@ -2002,14 +2029,14 @@
     // Follow scrolling too: the layout tracker only reports layout changes,
     // so a scroll that ended with #graph half in view left its presence (and
     // its voice's level) stuck at that value.
-    window.addEventListener("scroll", timed("cloud/scroll", scheduleViewportMix), { passive: true });
+    const unfollowScroll = pageScroll.subscribe(timed("cloud/scroll", scheduleViewportMix));
     const stopTrackingLayout = layoutTracker?.observe(
       '[data-range-layout="macro-cloud"]',
       scheduleViewportMix,
     );
     document.addEventListener("visibilitychange", handleVisibilityChange);
     return () => {
-      window.removeEventListener("scroll", scheduleViewportMix);
+      unfollowScroll();
       stop();
       cancelAnimationFrame(envelopeFrame);
       if (viewportFrame) cancelAnimationFrame(viewportFrame);
@@ -2059,7 +2086,7 @@
     viewBox={`${(fieldWidth - shownWidth) / 2} 0 ${shownWidth} ${graphOnly ? graphOnlyHeight : fieldHeight}`}
     role="img"
     aria-label={graphOnly
-      ? "#graph: source is always the truth, the graph is just one representation"
+      ? "#graph: everything is a graph, code is one look into it"
       : "Flowing strip of Range macro forms activating in sequence"}
   >
     <defs>
@@ -2141,21 +2168,26 @@
       {/each}
     </g>
     {/if}
-    <foreignObject x={(fieldWidth - bridgeWidth) / 2} y={graphOnly ? graphOnlyBridgeY : 665} width={bridgeWidth} height="150">
+    <!-- In the intro (graphOnly) the sentence is the page's own text, set
+         like the rest of it: not drawn here. -->
+    {#if !graphOnly}
+    <foreignObject x={(fieldWidth - bridgeWidth) / 2} y={665} width={bridgeWidth} height="150">
       <div
         class="macroBridge"
         xmlns="http://www.w3.org/1999/xhtml"
       >
         <p>
-          Source is always the truth. The graph is just one representation.
+          Everything is a graph. Code is one look into it.
         </p>
       </div>
     </foreignObject>
+    {/if}
     {#each [environmentCell] as cell}
       {#if graphOnly}
         <!-- At the top of the intro, #graph is the song's switch. -->
         <g
           bind:this={environmentKeyElement}
+          {@attach places?.at("graph")}
           class="macroKey environmentKey graphSwitch"
           class:songOn={songOn}
           data-environment

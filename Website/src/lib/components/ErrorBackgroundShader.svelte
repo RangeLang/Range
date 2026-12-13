@@ -1,21 +1,18 @@
 <script lang="ts">
   import { onMount } from "svelte";
 
-  let { trigger = 0 }: { trigger?: number } = $props();
+  // The canvas reaches past the number by these shares of its size, each side.
+  const OVER_X = 0.12;
+  const OVER_Y = 0.34;
 
   let canvas: HTMLCanvasElement;
   let canvasReady = $state(false);
   let gl: WebGL2RenderingContext | null = null;
   let program: WebGLProgram | null = null;
   let resolutionLocation: WebGLUniformLocation | null = null;
-  let progressLocation: WebGLUniformLocation | null = null;
-  let directionLocation: WebGLUniformLocation | null = null;
-  let sweepProgress = 1;
-  let sweepDirection = 1;
-  let sweepStartedAt = 0;
-  let sweepFrame: number | null = null;
-  let pendingSweep = false;
-  let lastTrigger = 0;
+  let sphereLocation: WebGLUniformLocation | null = null;
+  // No sphere is in the picture now: it is kept far out of sight.
+  const sphere = { x: -2, y: 0 };
   let active = false;
 
   const vertexShaderSource = `#version 300 es
@@ -40,8 +37,7 @@
     precision highp float;
 
     uniform vec2 uResolution;
-    uniform float uProgress;
-    uniform float uDirection;
+    uniform vec2 uSphere;
 
     in vec2 vUv;
     out vec4 outputColor;
@@ -93,21 +89,14 @@
 
     void main() {
       float aspect = uResolution.x / max(uResolution.y, 1.0);
-      float directionalProgress = uDirection > 0.0
-        ? uProgress
-        : 1.0 - uProgress;
-      vec2 lensCenter = vec2(
-        mix(-0.2, 1.2, directionalProgress),
-        0.5
-      );
       vec2 metricOffset = vec2(
-        (vUv.x - lensCenter.x) * aspect,
-        vUv.y - lensCenter.y
+        (vUv.x - uSphere.x) * aspect,
+        vUv.y - uSphere.y
       );
       float radius = length(metricOffset);
       float lens = 1.0 - smoothstep(0.045, 0.21, radius);
       vec2 warpedMetric = metricOffset * (1.0 + lens * lens * 0.2);
-      vec2 warpedUv = lensCenter + vec2(
+      vec2 warpedUv = uSphere + vec2(
         warpedMetric.x / aspect,
         warpedMetric.y
       );
@@ -183,8 +172,11 @@
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.useProgram(program);
     gl.uniform2f(resolutionLocation, canvas.width, canvas.height);
-    gl.uniform1f(progressLocation, sweepProgress);
-    gl.uniform1f(directionLocation, sweepDirection);
+    gl.uniform2f(
+      sphereLocation,
+      0.5 + sphere.x / (1 + 2 * OVER_X),
+      0.5 + sphere.y / (1 + 2 * OVER_Y),
+    );
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
@@ -199,33 +191,6 @@
     render();
   }
 
-  function animateSweep(timestamp: number) {
-    if (!active) {
-      sweepFrame = null;
-      return;
-    }
-    sweepProgress = Math.min(1, (timestamp - sweepStartedAt) / 820);
-    render();
-    if (sweepProgress < 1) {
-      sweepFrame = requestAnimationFrame(animateSweep);
-    } else {
-      sweepFrame = null;
-    }
-  }
-
-  function requestSweep() {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    if (!active || !canvasReady) {
-      pendingSweep = true;
-      return;
-    }
-    pendingSweep = false;
-    if (sweepFrame !== null) cancelAnimationFrame(sweepFrame);
-    sweepProgress = 0;
-    sweepStartedAt = performance.now();
-    sweepFrame = requestAnimationFrame(animateSweep);
-  }
-
   onMount(() => {
     active = true;
     try {
@@ -238,11 +203,9 @@
       if (!gl) throw new Error("WebGL 2 is unavailable.");
       program = createProgram();
       resolutionLocation = gl.getUniformLocation(program, "uResolution");
-      progressLocation = gl.getUniformLocation(program, "uProgress");
-      directionLocation = gl.getUniformLocation(program, "uDirection");
+      sphereLocation = gl.getUniformLocation(program, "uSphere");
       canvasReady = true;
       resize();
-      if (pendingSweep) requestSweep();
     } catch (error) {
       active = false;
       console.error("Error background shader could not initialize.", error);
@@ -254,17 +217,8 @@
     return () => {
       active = false;
       resizeObserver.disconnect();
-      if (sweepFrame !== null) cancelAnimationFrame(sweepFrame);
       if (gl && program) gl.deleteProgram(program);
     };
-  });
-
-  $effect(() => {
-    const nextTrigger = trigger;
-    if (nextTrigger <= 0 || nextTrigger === lastTrigger) return;
-    lastTrigger = nextTrigger;
-    sweepDirection = nextTrigger % 2 === 1 ? 1 : -1;
-    requestSweep();
   });
 </script>
 
@@ -274,15 +228,17 @@
   bind:this={canvas}
   data-error-background-shader
   aria-hidden="true"
+  style:left="{-OVER_X * 100}%"
+  style:top="{-OVER_Y * 100}%"
+  style:width="{(1 + 2 * OVER_X) * 100}%"
+  style:height="{(1 + 2 * OVER_Y) * 100}%"
 ></canvas>
 
 <style>
   .backgroundShader {
     position: absolute;
     z-index: -1;
-    inset: -34% -12%;
-    width: auto;
-    height: auto;
+    max-width: none;
     display: block;
     opacity: 0;
     transition: opacity 240ms ease;

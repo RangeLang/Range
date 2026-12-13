@@ -9,9 +9,6 @@
     {/if}
     <span class="rangeWord">Range</span>
   </a>
-  <range-spline-nav role="navigation" aria-label="Primary navigation">
-    <a href="/benchmarks">Benchmarks</a>
-  </range-spline-nav>
 </header>
 
 <style>
@@ -32,13 +29,6 @@
   .siteHeader .landingWordmark {
     justify-self: start;
     text-align: left;
-  }
-
-  .siteHeader range-spline-nav {
-    display: flex;
-    flex-wrap: nowrap;
-    justify-self: end;
-    gap: var(--page-gutter, 24px);
   }
 
   .siteHeader .landingWordmark {
@@ -64,10 +54,6 @@
 
     .siteHeader.landingNav.indexed {
       margin-block-end: 0;
-    }
-
-    .siteHeader range-spline-nav {
-      min-width: 0;
     }
   }
 

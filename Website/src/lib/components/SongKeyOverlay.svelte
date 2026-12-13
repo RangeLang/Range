@@ -1,9 +1,10 @@
 <script lang="ts">
   // Local only (dev, or the preview started with RANGE_LOCAL_PREVIEW=1): a
-  // small panel showing the scale the song is in. The page changes it
-  // (song-places.ts); choosing one here holds it, marked with a dot, until
+  // small panel showing the scale the song is in: A aeolian, unless one is
+  // chosen here. Choosing one holds it, marked with a dot, until
   // it is chosen again or the page is reloaded. Visitors never see this.
   import { dev } from "$app/environment";
+  import { fixedInWindow } from "$lib/layout/page-scroll";
   import { onMount } from "svelte";
   import { holdSongKey, onSongKeyChange, songKey, songKeys, type SongKey } from "$lib/audio/song-key";
 
@@ -39,7 +40,7 @@
 </script>
 
 {#if shown}
-  <div class="songKeys" data-perf="overlay" role="group" aria-label="Song scale (local preview only)">
+  <div class="songKeys" data-perf="overlay" role="group" aria-label="Song scale (local preview only)" {@attach fixedInWindow}>
     {#each songKeys as key, index}
       <button
         type="button"

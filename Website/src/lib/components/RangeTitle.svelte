@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { distanceField } from "$lib/distance-field";
   import { getContext, onMount } from "svelte";
   import {
     createDeepAcidWow,
@@ -28,17 +29,18 @@
     effect: visualEffect = "interactive",
     layout = "natural",
     sound = true,
-    trigger = 0,
+    onready,
   }: {
     text?: string;
     base?: "dark" | "white";
     colors?: "spectrum" | "warm-light";
     transpose?: number;
     hdr?: boolean;
-    effect?: "interactive" | "radiate" | "dam-sweep";
+    effect?: "interactive" | "radiate" | "sphere";
     layout?: "natural" | "error-status";
     sound?: boolean;
-    trigger?: number;
+    /** Called once the drawn letters have taken the place of the plain ones. */
+    onready?: () => void;
   } = $props();
   const anchorX = 0.59;
   const anchorY = 0.5;
@@ -105,12 +107,16 @@
   let radiateStartedAt = 0;
   let lastRadiateFrame = -Infinity;
   let radiateTime = 0;
-  let sweepProgress = 1;
-  let sweepDirection = 1;
-  let sweepRenderFrame: number | null = null;
-  let sweepStartedAt = 0;
-  let sweepRequested = false;
-  let lastSweepTrigger = 0;
+  // No sphere is near the number now: it is kept far out of sight.
+  const sphere = { x: -2, y: 0 };
+  let distanceTexture: WebGLTexture | null = null;
+  let distanceSize = "";
+  // The aura is as wide as the number is tall, whatever its size.
+  let auraScale = 1;
+  let distanceTimeout: ReturnType<typeof setTimeout> | null = null;
+  // How much of the canvas the title itself takes up.
+  let titleShareX = 1;
+  let titleShareY = 1;
   let pointerAnimationTime = 0;
   let pointerInside = false;
   let soundProximity = 0;
@@ -157,6 +163,7 @@
 
     uniform sampler2D uGlyph;
     uniform sampler2D uOutwardBlur;
+    uniform sampler2D uDistance;
     uniform int uPass;
     uniform vec4 uContentRect;
     uniform vec2 uInkY;
@@ -167,9 +174,8 @@
     uniform int uDisplayP3;
     uniform int uWarmOnly;
     uniform int uRadiate;
-    uniform int uSweep;
-    uniform float uSweepProgress;
-    uniform float uSweepDirection;
+    uniform int uSphereOn;
+    uniform vec2 uSphere;
     uniform float uTime;
 
     in vec2 vUv;
@@ -192,38 +198,55 @@
       return texture(uGlyph, uv).a;
     }
 
-    float sweptGlyphMask(vec2 uv, float progress) {
-      float directionalProgress = uSweepDirection > 0.0
-        ? progress
-        : 1.0 - progress;
-      float sweepCenter = mix(-0.2, 1.2, directionalProgress);
-      vec2 lensCenter = vec2(
-        uContentRect.x + sweepCenter * uContentRect.z,
-        uInkY.x + 0.5 * uInkY.y
-      );
+    // Where the moving sphere bends this point of the number to.
+    vec2 sphereSource(vec2 uv) {
       vec2 textureDimensions = vec2(textureSize(uGlyph, 0));
-      vec2 pixelOffset = (uv - lensCenter) * textureDimensions;
+      vec2 pixelOffset = (uv - uSphere) * textureDimensions;
       float inkPixels = uInkY.y * textureDimensions.y;
-      float lensRadius = max(1.0, inkPixels * 0.62);
+      float lensRadius = max(1.0, inkPixels * 0.8);
       float radius = length(pixelOffset) / lensRadius;
       float lens = 1.0 - smoothstep(0.0, 1.0, radius);
-      float magnification = 1.0 + lens * 0.075;
-      vec2 source = lensCenter + (uv - lensCenter) * magnification;
-      return glyphMask(source);
+      return uSphere + (uv - uSphere) * (1.0 + lens * lens * 0.3);
     }
 
-    float sweptOuterStroke(vec2 uv, float progress, float center) {
-      vec2 texel = 1.0 / vec2(textureSize(uGlyph, 0));
-      float expanded = center;
-      for (int sampleIndex = 0; sampleIndex < 8; sampleIndex += 1) {
-        float angle = float(sampleIndex) * 0.7853981634;
-        vec2 direction = vec2(cos(angle), sin(angle));
-        expanded = max(
-          expanded,
-          sweptGlyphMask(uv + direction * texel * 4.0, progress)
-        );
-      }
-      return max(0.0, expanded - center);
+    vec3 oklchToOutput(vec3 oklch);
+
+    // The number's rim of light: white-hot right at the letters, then vivid
+    // amber above and blue below, thinning out progressively. The white face
+    // is laid over it afterwards (its share is given back in face), so the
+    // rim can be softened without softening the number. Lengths are in
+    // heights of the number.
+    vec4 sphereMaterial(vec2 uv, out float face) {
+      vec2 pixels = vec2(textureSize(uGlyph, 0));
+      vec2 unit = pixels / (uInkY.y * pixels.y);
+      float edge = texture(uDistance, uv).r;
+      // Which way the edge faces, read across a wide stretch: at a corner two
+      // edges meet, and this turns from one to the other without a seam.
+      vec2 reach = 0.035 / unit;
+      vec2 slope = vec2(
+        texture(uDistance, uv + vec2(reach.x, 0.0)).r -
+          texture(uDistance, uv - vec2(reach.x, 0.0)).r,
+        texture(uDistance, uv + vec2(0.0, reach.y)).r -
+          texture(uDistance, uv - vec2(0.0, reach.y)).r
+      );
+      vec2 normal = slope / 0.07;
+      // Blue below, amber above, mixed in OKLCH (lightness, chroma, hue in
+      // radians) by the short way round. The mix follows the edge's turn
+      // evenly, so the shades between (violet, magenta, rose, red) each get
+      // their stretch of the rim: only level edges are pure blue or amber.
+      vec3 rim = oklchToOutput(mix(
+        vec3(0.52, 0.27, 4.57),
+        vec3(0.7, 0.2, 7.12),
+        clamp(0.5 + 0.5 * (normal.y + normal.x * 0.25), 0.0, 1.0)
+      ));
+
+      face = 1.0 - smoothstep(-0.003, 0.003, edge);
+      float beyond = max(edge, 0.0);
+      float light = 3.6 * exp(-beyond / 0.0026) + 0.3 * exp(-beyond / 0.011);
+      // Overexposed: the brightest part burns towards white, keeping its hue.
+      vec3 glow = mix(rim, vec3(1.0), 0.85 * smoothstep(1.2, 3.6, light)) *
+        (1.0 - exp(-light * 1.3));
+      return vec4(glow, max(glow.r, max(glow.g, glow.b)));
     }
 
     float radiatingGlyphMask(vec2 uv, float radius, float pulse) {
@@ -342,37 +365,16 @@
     }
 
     void main() {
-      if (uSweep == 1) {
-        float sweptBase = sweptGlyphMask(vUv, uSweepProgress);
-        if (uPass == 0) {
-          outputColor = vec4(0.0);
-        } else {
-          float directionalProgress = uSweepDirection > 0.0
-            ? uSweepProgress
-            : 1.0 - uSweepProgress;
-          float sweepCenter = mix(-0.2, 1.2, directionalProgress);
-          float contentX = (vUv.x - uContentRect.x) / uContentRect.z;
-          float fieldDistance = (contentX - sweepCenter) / 0.18;
-          float field = exp(-fieldDistance * fieldDistance);
-          float outerStroke = sweptOuterStroke(
-            vUv,
-            uSweepProgress,
-            sweptBase
-          );
-          float strokeAlpha = outerStroke * mix(0.12, 0.46, field);
-          vec3 coolEdge = vec3(0.52, 0.72, 1.0);
-          vec3 warmEdge = vec3(1.0, 0.62, 0.28);
-          vec3 edgeColor = mix(
-            coolEdge,
-            warmEdge,
-            smoothstep(-0.3, 0.3, contentX - sweepCenter)
-          );
-          float alpha = max(sweptBase, strokeAlpha);
-          vec3 premultiplied =
-            uCharcoalColor * sweptBase +
-            edgeColor * strokeAlpha * (1.0 - sweptBase);
-          outputColor = vec4(premultiplied, alpha);
-        }
+      if (uSphereOn == 1) {
+        float face;
+        vec4 burnt = sphereMaterial(vUv, face);
+        outputColor = uPass == 0
+          ? burnt
+          : mix(
+              texture(uOutwardBlur, vUv),
+              vec4(uCharcoalColor, 1.0),
+              face
+            );
         return;
       }
 
@@ -573,6 +575,7 @@
     uniformLocations = {
       glyph: gl.getUniformLocation(program, "uGlyph"),
       outwardBlur: gl.getUniformLocation(program, "uOutwardBlur"),
+      distance: gl.getUniformLocation(program, "uDistance"),
       pass: gl.getUniformLocation(program, "uPass"),
       contentRect: gl.getUniformLocation(program, "uContentRect"),
       inkY: gl.getUniformLocation(program, "uInkY"),
@@ -583,9 +586,8 @@
       displayP3: gl.getUniformLocation(program, "uDisplayP3"),
       warmOnly: gl.getUniformLocation(program, "uWarmOnly"),
       radiate: gl.getUniformLocation(program, "uRadiate"),
-      sweep: gl.getUniformLocation(program, "uSweep"),
-      sweepProgress: gl.getUniformLocation(program, "uSweepProgress"),
-      sweepDirection: gl.getUniformLocation(program, "uSweepDirection"),
+      sphereOn: gl.getUniformLocation(program, "uSphereOn"),
+      sphere: gl.getUniformLocation(program, "uSphere"),
       time: gl.getUniformLocation(program, "uTime"),
     };
     blurUniformLocations = {
@@ -650,11 +652,16 @@
 
     const style = getComputedStyle(titleElement);
     const fontSize = parseFloat(style.fontSize);
-    const horizontalOverscan = Math.ceil(fontSize * 0.18);
+    // The sphere melts into the number from the sides and needs room there.
+    const horizontalOverscan = Math.ceil(
+      fontSize * (visualEffect === "sphere" ? 0.5 : 0.18),
+    );
     const verticalOverscan =
       Math.ceil(height * 0.32) + Math.ceil(fontSize * 0.06);
     const renderWidth = width + horizontalOverscan * 2;
     const renderHeight = height + verticalOverscan * 2;
+    titleShareX = width / renderWidth;
+    titleShareY = height / renderHeight;
     const density = Math.min(window.devicePixelRatio || 1, 2);
 
     canvas.width = Math.max(1, Math.round(renderWidth * density));
@@ -739,6 +746,11 @@
     gl.useProgram(program);
     gl.uniform1i(uniformLocations.glyph, 0);
     gl.uniform1i(uniformLocations.outwardBlur, 1);
+    gl.uniform1i(uniformLocations.distance, 2);
+    auraScale = (inkHeight * density) / 450;
+    if (visualEffect === "sphere") {
+      requestDistance(glyphSource, inkHeight * density);
+    }
     gl.uniform4f(
       uniformLocations.contentRect,
       horizontalOverscan / renderWidth,
@@ -777,7 +789,63 @@
     }
 
     renderCanvas();
+    if (!canvasReady) onready?.();
     canvasReady = true;
+  };
+
+  // The edges' material needs to know how far each point is from an edge.
+  const uploadDistance = (glyphs: HTMLCanvasElement, inkPixels: number) => {
+    if (!gl) return;
+    const scale = Math.min(1, 1100 / glyphs.width);
+    const small = document.createElement("canvas");
+    small.width = Math.max(1, Math.round(glyphs.width * scale));
+    small.height = Math.max(1, Math.round(glyphs.height * scale));
+    const context = small.getContext("2d", { willReadFrequently: true });
+    if (!context) return;
+    context.imageSmoothingQuality = "high";
+    context.drawImage(glyphs, 0, 0, small.width, small.height);
+    const distances = distanceField(
+      context.getImageData(0, 0, small.width, small.height),
+    ).map((distance) => distance / (inkPixels * scale));
+    distanceTexture ??= gl.createTexture();
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, distanceTexture);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(
+      gl.TEXTURE_2D,
+      0,
+      gl.R16F,
+      small.width,
+      small.height,
+      0,
+      gl.RED,
+      gl.FLOAT,
+      distances,
+    );
+    gl.activeTexture(gl.TEXTURE0);
+  };
+
+  // Measuring takes a moment, so while the window is being resized the last
+  // measurement is stretched along, and a new one waits until the size settles.
+  const requestDistance = (glyphs: HTMLCanvasElement, inkPixels: number) => {
+    const size = `${glyphs.width}x${glyphs.height}`;
+    if (size === distanceSize) return;
+    const first = distanceSize === "";
+    distanceSize = size;
+    if (distanceTimeout !== null) clearTimeout(distanceTimeout);
+    if (first) {
+      uploadDistance(glyphs, inkPixels);
+      return;
+    }
+    distanceTimeout = setTimeout(() => {
+      distanceTimeout = null;
+      if (!rendererActive || contextLost) return;
+      uploadDistance(glyphs, inkPixels);
+      renderCanvas();
+    }, 180);
   };
 
   const renderCanvas = () => {
@@ -805,11 +873,14 @@
       visualEffect === "radiate" ? 1 : 0,
     );
     gl.uniform1i(
-      uniformLocations.sweep,
-      visualEffect === "dam-sweep" ? 1 : 0,
+      uniformLocations.sphereOn,
+      visualEffect === "sphere" ? 1 : 0,
     );
-    gl.uniform1f(uniformLocations.sweepProgress, sweepProgress);
-    gl.uniform1f(uniformLocations.sweepDirection, sweepDirection);
+    gl.uniform2f(
+      uniformLocations.sphere,
+      0.5 + sphere.x * titleShareX,
+      0.5 + sphere.y * titleShareY,
+    );
     gl.uniform1f(uniformLocations.time, radiateTime);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, glyphTexture);
@@ -827,7 +898,9 @@
     // Several narrow separable passes converge to a smooth Gaussian without
     // exposing the sparse sampling lattice of one oversized kernel.
     gl.useProgram(blurProgram);
-    const blurScales = hdr
+    const blurScales = visualEffect === "sphere"
+      ? [] // The rim is left as sharp as it is drawn.
+      : hdr
       ? [1.1, 1.5, 2.0, 2.6, 3.2]
       : [0.9, 1.1, 1.3, 1.5];
     for (const blurScale of blurScales) {
@@ -893,33 +966,6 @@
     radiateStartedAt = 0;
     lastRadiateFrame = -Infinity;
     radiateRenderFrame = requestAnimationFrame(animateRadiation);
-  };
-
-  const animateSweep = (timestamp: number) => {
-    if (!rendererActive || contextLost || visualEffect !== "dam-sweep") {
-      sweepRenderFrame = null;
-      return;
-    }
-    sweepProgress = Math.min(1, (timestamp - sweepStartedAt) / 820);
-    renderCanvas();
-    if (sweepProgress < 1) {
-      sweepRenderFrame = requestAnimationFrame(animateSweep);
-    } else {
-      sweepRenderFrame = null;
-    }
-  };
-
-  const requestSweep = () => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    if (!rendererActive || contextLost || !canvasReady) {
-      sweepRequested = true;
-      return;
-    }
-    sweepRequested = false;
-    if (sweepRenderFrame !== null) cancelAnimationFrame(sweepRenderFrame);
-    sweepProgress = 0;
-    sweepStartedAt = performance.now();
-    sweepRenderFrame = requestAnimationFrame(animateSweep);
   };
 
   const updateTitleSound = (titleLayout?: RangeLayoutSnapshot) => {
@@ -1234,10 +1280,8 @@
       canvasReady = false;
       if (pointerRenderFrame !== null) cancelAnimationFrame(pointerRenderFrame);
       if (radiateRenderFrame !== null) cancelAnimationFrame(radiateRenderFrame);
-      if (sweepRenderFrame !== null) cancelAnimationFrame(sweepRenderFrame);
       pointerRenderFrame = null;
       radiateRenderFrame = null;
-      sweepRenderFrame = null;
     };
     canvas.addEventListener("webglcontextlost", handleContextLost);
 
@@ -1257,7 +1301,6 @@
       resizeObserver.observe(titleElement);
       if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
         startRadiating();
-        if (sweepRequested) requestSweep();
       }
     };
     void renderWhenReady();
@@ -1272,10 +1315,8 @@
       if (radiateRenderFrame !== null) {
         cancelAnimationFrame(radiateRenderFrame);
       }
-      if (sweepRenderFrame !== null) {
-        cancelAnimationFrame(sweepRenderFrame);
-      }
       if (idleTimeout !== null) clearTimeout(idleTimeout);
+      if (distanceTimeout !== null) clearTimeout(distanceTimeout);
       if (reanchorTimeout !== null) clearTimeout(reanchorTimeout);
       window.removeEventListener("pointermove", trackPointer);
       window.removeEventListener("pointerout", handlePointerWindowExit);
@@ -1289,6 +1330,7 @@
       titleSoundRoute = null;
       titleAudioContext = null;
       if (gl && glyphTexture) gl.deleteTexture(glyphTexture);
+      if (gl && distanceTexture) gl.deleteTexture(distanceTexture);
       if (gl && outwardTextureA) gl.deleteTexture(outwardTextureA);
       if (gl && outwardTextureB) gl.deleteTexture(outwardTextureB);
       if (gl && outwardFramebufferA) {
@@ -1300,18 +1342,6 @@
       if (gl && program) gl.deleteProgram(program);
       if (gl && blurProgram) gl.deleteProgram(blurProgram);
     };
-  });
-
-  $effect(() => {
-    const nextTrigger = trigger;
-    if (
-      visualEffect !== "dam-sweep"
-      || nextTrigger <= 0
-      || nextTrigger === lastSweepTrigger
-    ) return;
-    lastSweepTrigger = nextTrigger;
-    sweepDirection = nextTrigger % 2 === 1 ? 1 : -1;
-    requestSweep();
   });
 </script>
 

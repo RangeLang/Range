@@ -1,0 +1,67 @@
+// The Mandelbrot set, drawn in the terminal. Change a number and run it again.
+Picture {
+    let width: 72
+    let height: 28
+    let centerX: -0.6
+    let centerY: 0.0
+    let zoom: 1.3
+    let detail: 60
+    let limit: 20000
+}
+
+// How many steps a point takes to fly away, or `most` if it has not by then.
+flight {
+    let x: Float
+    let y: Float
+    let most: Int
+    state a: 0.0
+    state b: 0.0
+    for step in 0..<most {
+        a * a + b * b >= 4.0 -> return step
+        let next: a * a - b * b + x
+        b: 2.0 * a * b + y
+        a: next
+    }
+    return most
+}
+
+// The letter for a point: how many steps it took to fly away, of all it had.
+shade {
+    let steps: Int
+    let of: Int
+    steps = of -> return " "
+    steps > 20 -> return "@"
+    steps > 10 -> return "#"
+    steps > 6 -> return "*"
+    steps > 3 -> return ":"
+    return "."
+}
+
+@main {
+    let picture: Picture()
+    let wide: 3.2 / picture.zoom
+    let tall: 2.4 / picture.zoom
+    // The first point to fly away sets the count the others start from, so
+    // the picture has the same detail however far in it is.
+    state fewest: picture.limit
+    for row in 0..<picture.height {
+        for column in 0..<picture.width {
+            let x: picture.centerX + (Float(column) / Float(picture.width) - 0.5) * wide
+            let y: picture.centerY + (Float(row) / Float(picture.height) - 0.5) * tall
+            let steps: flight(x: x, y: y, most: fewest)
+            steps < fewest -> {
+                fewest: steps
+            }
+        }
+    }
+    for row in 0..<picture.height {
+        state line: ""
+        for column in 0..<picture.width {
+            let x: picture.centerX + (Float(column) / Float(picture.width) - 0.5) * wide
+            let y: picture.centerY + (Float(row) / Float(picture.height) - 0.5) * tall
+            let steps: flight(x: x, y: y, most: fewest + picture.detail)
+            line: line + shade(steps: steps - fewest, of: picture.detail)
+        }
+        print(message: line)
+    }
+}

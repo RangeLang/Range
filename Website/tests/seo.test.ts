@@ -10,15 +10,19 @@ import {
   repositoryUrl,
 } from "../src/lib/seo";
 
-const expectedPaths = [
-  "/",
+const expectedPaths = ["/", "/introduction"];
+
+// Shelved or not out yet: in the source, but no visitor can open them.
+const closedPaths = [
   "/benchmarks",
   "/benchmarks/constructs",
-  "/benchmarks/constructs_deep_identity",
-  "/benchmarks/constructs_shared_binding_mutation",
-  "/benchmarks/constructs_state_replacement",
-  "/posts/intro-to-range",
+  "/benchmarks.json",
+  "/posts",
+  "/posts/class-v-struct",
   "/features/macros/codability-under-100",
+  "/design-knots",
+  "/performance",
+  "/__preview/text-shader",
 ];
 
 const port = 45_000 + (process.pid % 1_000);
@@ -55,10 +59,10 @@ function request(path: string) {
 }
 
 describe("search discovery contract", () => {
-  test("publishes exactly eight canonical indexable pages", () => {
+  test("publishes exactly two canonical indexable pages", () => {
     expect(indexableSeoPages.map((page) => page.path)).toEqual(expectedPaths);
-    expect(new Set(indexableSeoPages.map((page) => page.title)).size).toBe(8);
-    expect(new Set(indexableSeoPages.map((page) => page.description)).size).toBe(8);
+    expect(new Set(indexableSeoPages.map((page) => page.title)).size).toBe(2);
+    expect(new Set(indexableSeoPages.map((page) => page.description)).size).toBe(2);
     for (const page of indexableSeoPages) {
       expect(page.indexable).toBe(true);
       expect(page.canonicalUrl).toBe(`https://rangelang.org${page.path}`);
@@ -108,7 +112,8 @@ describe("search discovery contract", () => {
     ]);
   });
 
-  test("canonicalizes benchmark filters and renders unique route metadata", async () => {
+  // The benchmarks are shelved: their pages answer 404 until they are out again.
+  test.skip("canonicalizes benchmark filters and renders unique route metadata", async () => {
     const [indexResponse, detailResponse, articleResponse] = await Promise.all([
       request("/benchmarks?category=constructs"),
       request("/benchmarks/constructs"),
@@ -208,20 +213,21 @@ describe("search discovery contract", () => {
     }
   });
 
-  test("every article link on the homepage opens its own page", async () => {
+  test("the homepage links to the introduction and to nothing that is closed", async () => {
     const html = await (await request("/")).text();
-    expect(html).toContain('href="/posts/intro-to-range"');
-    for (const post of allPosts.filter((post) => post.draft)) {
-      expect(html).not.toContain(post.href);
+    expect(html).toContain('href="/introduction"');
+    const links = [...html.matchAll(/href="((?:\/posts\/|\/features\/|\/benchmarks)[^"]*)"/g)].map((match) => match[1]);
+    expect(links).toEqual([]);
+  });
+
+  test("everything but the home page and the introduction answers 404", async () => {
+    for (const path of closedPaths) {
+      const response = await request(path);
+      expect(response.status).toBe(404);
     }
-    const links = [...html.matchAll(/href="((?:\/posts\/|\/features\/)[^"]+)"/g)].map((match) => match[1]);
-    expect(links).toEqual(["/posts/intro-to-range", "/features/macros/codability-under-100"]);
-    for (const link of links) {
-      const response = await request(link);
-      expect(response.status).toBe(200);
-      expect(response.headers.get("location")).toBeNull();
-      expect(await response.text()).toContain("<article");
-    }
+    const old = await request("/posts/intro-to-range");
+    expect(old.status).toBe(308);
+    expect(old.headers.get("location")).toBe("/introduction");
   });
 
   test("all internal navigation from public pages reaches accessible content", async () => {

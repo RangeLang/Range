@@ -161,13 +161,19 @@ function postSeo(post: (typeof allPosts)[number], indexable: boolean): SeoPage {
   return page;
 }
 
+// What a visitor can open, and so what search engines are told about: the
+// home page and the introduction. The benchmarks are shelved and the posts
+// are not out; their pages stay in the source and answer 404 (see
+// isProductionHiddenPath).
+const openPaths = new Set(["/", "/introduction"]);
+
+// The addresses that answer besides the open pages: the service files, and
+// the introduction's old address, which leads to it.
+const servicePaths = new Set(["/health", "/robots.txt", "/sitemap.xml", "/llms.txt", "/posts/intro-to-range"]);
+
 export const indexableSeoPages: SeoPage[] = [
   homepageSeo(),
-  benchmarkIndexSeo(),
-  ...benchmarkRecords()
-    .filter(({ leaf }) => leaf.results.length > 0)
-    .map(benchmarkDetailSeo),
-  ...publishedPosts.map((post) => postSeo(post, true)),
+  ...publishedPosts.filter((post) => openPaths.has(post.href)).map((post) => postSeo(post, true)),
 ];
 
 const indexableSeoByPath = new Map(
@@ -186,18 +192,8 @@ export function isDraftPath(pathname: string) {
 }
 
 export function isProductionHiddenPath(pathname: string) {
-  pathname = pathname.replace(/\/__data\.json$/, "").replace(/\/+$/, "");
-  return (
-    isDraftPath(pathname) ||
-    pathname === "/__preview" ||
-    pathname.startsWith("/__preview/") ||
-    pathname === "/__og-card" ||
-    pathname.startsWith("/__og-card/") ||
-    pathname === "/api" ||
-    pathname.startsWith("/api/") ||
-    pathname === "/performance" ||
-    pathname === "/design-knots"
-  );
+  pathname = pathname.replace(/\/__data\.json$/, "").replace(/\/+$/, "") || "/";
+  return !openPaths.has(pathname) && !servicePaths.has(pathname);
 }
 
 export function isSearchPrivatePath(pathname: string) {
