@@ -1045,8 +1045,8 @@ project, which names the program and the folders it imports.
 `range build Notes/` writes `Notes` (unless `-o`), compiled with the
 folders `<language>/../View` and `<language>/../Math`, beside the language's
 folder, where they are to be git submodules. The language (Core,
-Functions, Gpu, Grammar, Macros, Types) and RangeView are always compiled
-and never imported; a project importing RangeView gets it once. The driver
+Functions, Gpu, Grammar, Macros, Types) and View are always compiled
+and never imported; a project importing View gets it once. The driver
 reads Project.range before the compilation (Compiler/Range/Project.range)
 through the compiler's own steps: C reads the file, the Range lexer and name
 index read it, nothing is parsed. A name with no folder is an error at the
@@ -1068,7 +1068,7 @@ Testing/Compiler/Projects, run by check-compiler-native.
   own root Project.range, whose program is "core"; a version; the imports of
   an imported folder (its own Project.range is compiled, but its imports are
   not followed); folders from anywhere but beside the language's; and
-  RangeView coming only from a project's import, rather than being compiled
+  View coming only from a project's import, rather than being compiled
   into every program.
 
 Accepted by George on 2026-12-02, not built; it replaces parts of the first
@@ -1087,7 +1087,7 @@ version above:
       @project Notes { }
 
 - Every `import` under the path is seen, and the folder it names joins the
-  whole compilation. Nothing is compiled that nothing imports (RangeView
+  whole compilation. Nothing is compiled that nothing imports (View
   included), an imported folder's own imports follow by the same rule, and
   what is used is known for linking. Calling a space's functions bare stays
   per file: the file that writes `import Math`.
@@ -1524,7 +1524,7 @@ What is not in the repository's sources and is needed to go on:
   and the checks' own), fix until they agree, and only then let it decide.
   C keeps its copy while the seed needs it.
 - Branches: the work is on `development`; `production` is what the website
-  is released from. The Website folder and the RangeView folder are other
+  is released from. The Website folder and the View folder are other
   work: not touched from the port.
 - Open and George's, each written where it came up above: the word for a
   result line; how a slot states a default; whether `true`, `false`,
@@ -1660,6 +1660,10 @@ macro twice: Construct { let count: Int }
   parameter was named `function`, now `declared`. The separate repo at
   `~/Documents/RangeView` is stale and holds the old forms; whether it is
   deleted is George's to say.
+- The folder is named `View`, no longer `RangeView` (George, 2026-12-13):
+  `View/View.range`, and the driver compiles `Language/../View` into every
+  program. Notes dated before that day call it RangeView. The website and
+  the deferred material still say RangeView.
 - All eight checks pass: native 176 programs, 458 rejections (two fewer:
   the tests that `enum` and `construct` are refused as words are gone).
 - A message that named a function a construct was corrected ("the returns
@@ -2069,7 +2073,7 @@ icon's counters were balanced by computing this by hand.
 Language/Core is the library written in Range that every program gets:
 Math (its scalar math included), Vector<dimensions: n>, Color, Angle,
 Length and Area, and Geometry's Position, Size and Corners, which
-RangeView's Quad and layout are made of. Types,
+View's Quad and layout are made of. Types,
 Macros, Grammar and Functions stay what the compiler needs to read the
 language. Started 2026-12-01.
 - Color is sRGB with straight alpha, four 32-bit floats; OKLab and OKLCH
@@ -2139,7 +2143,7 @@ holds: more is an error at the use that wrote the count. Left:
   written for three breaks a size of two (Position's and Size's `vector`
   read only their first two members for that reason).
 - A value generic holding names (`Space<axes: x, y>`), so a list's count
-  and names come from one place, is not built; RangeView's Space still
+  and names come from one place, is not built; View's Space still
   writes its axes as text.
 - Macros can splice names into members and text into declarations, not
   into argument labels or member reads (`other.#name`).
@@ -2414,13 +2418,13 @@ Language (gpu.c); the program reads the text with `metalSource()`.
 - The pipeline names its stages by text (`"quadVertex"`); a reference to the
   function would let C check it.
 
-### RangeView
-RangeView (the folder at the repository's root) is Range's GPU UI framework:
+### View
+View (the folder at the repository's root) is Range's GPU UI framework:
 AppKit for the window and events, the quad renderer and its @gpu shader.
-- `range` compiles every program with RangeView, as it does with Core and
+- `range` compiles every program with View, as it does with Core and
   Gpu, so its names (Quad, Renderer, renderer, Rect, send…) are taken in
   every program. `import` cannot scope it yet: it brings a space's functions
-  into a file, and RangeView is mostly types, and types nested in a space
+  into a file, and View is mostly types, and types nested in a space
   are open (see Namespacing).
 - Scenes, views and renderers: a view (View.range) is a construct that
   applies @view, with data, one `derived body`, and the `position` and
@@ -2504,7 +2508,7 @@ AppKit for the window and events, the quad renderer and its @gpu shader.
     float precision would.
   - GPU code may not name a local or parameter after a Metal type (`half`
     broke the shader); C does not check this yet.
-- The environment in layout (RangeView/Environment.range): what a scene or a
+- The environment in layout (View/Environment.range): what a scene or a
   view holds of an @environment type is provided to its body and children,
   and layout fills each `@environment` member with the nearest one of its
   type. Open:

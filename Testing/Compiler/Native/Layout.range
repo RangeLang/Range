@@ -1,4 +1,4 @@
-// RangeView's layout, scenes and clicks on the CPU: a y stack with a fixed
+// View's layout, scenes and clicks on the CPU: a y stack with a fixed
 // header and an x stack of cards that share the space left by weight, a
 // stack that fits two squares aligned to its end, and a z stack whose
 // children sit on top of each other; then clicks that land on a card, miss

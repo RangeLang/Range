@@ -1,4 +1,4 @@
-// RangeView is a world engine. A view is the ability of a thing to exist
+// View is a world engine. A view is the ability of a thing to exist
 // inside a space; a scene is that space, unbounded, and holds the state and
 // answers input; renderers read the same scene and show it: Renderer2D
 // through Metal in a window now, a 3D renderer later. A Lens looks into the

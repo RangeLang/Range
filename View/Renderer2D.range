@@ -1,4 +1,4 @@
-// Renderer2D: RangeView's renderer for a window, through Metal. It reads a
+// Renderer2D: View's renderer for a window, through Metal. It reads a
 // scene's views as layout places them, through the lenses they are in,
 // flattens them to quads ordered by z, and draws those. Every quad
 // is one instance of the same four corners; the fragment shader cuts the

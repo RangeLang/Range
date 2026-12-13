@@ -1,6 +1,6 @@
-// Range's icon in a window, drawn on the GPU by RangeView's Renderer2D: a
+// Range's icon in a window, drawn on the GPU by View's Renderer2D: a
 // list of quads in window points, shown as they are until the window is
-// closed. `range` compiles every program with RangeView, so this folder
+// closed. `range` compiles every program with View, so this folder
 // holds only the icon.
 //
 //     range run Examples/Window

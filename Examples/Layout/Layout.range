@@ -1,4 +1,4 @@
-// A scene of RangeView views: a header, a row of three cards that share its
+// A scene of View views: a header, a row of three cards that share its
 // width one, two and one, and a button. Each click on the button counts once
 // more, and the count shows as that many dots on the button. The scene's
 // body is read again each frame, so a write to `count` is what changes the
