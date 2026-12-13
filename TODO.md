@@ -1653,16 +1653,15 @@ macro twice: Construct { let count: Int }
   line (`return Int` in a reference) wants a word of its own; how a slot
   states a default.
 - Still in the old form: the website's samples and posts (the other
-  session's), the separate RangeView repo, and the deferred material.
-- Checks: parser, diagnostics, graph, literal, validation, Mach-O and
-  editor navigation pass. Native does not pass in the repo as it stands:
-  the RangeView folder is still written without the words (122 of them,
-  two strings that build code, and two closures whose parameter is named
-  `function`), and George has not yet said it may be rewritten. The 47
-  failures left are all the tests that compile it (layout, scenes, views,
-  projects). On a copy of the tree with RangeView rewritten, native passes:
-  176 programs, 458 rejections (two fewer: the tests that `enum` and
-  `construct` are refused as words are gone).
+  session's) and the deferred material.
+- RangeView's home is the folder in this repository (George, 2026-12-13),
+  so it was rewritten with the rest: 122 words, the two strings that build
+  code (`function provided`, `function filledBody`), and two closures whose
+  parameter was named `function`, now `declared`. The separate repo at
+  `~/Documents/RangeView` is stale and holds the old forms; whether it is
+  deleted is George's to say.
+- All eight checks pass: native 176 programs, 458 rejections (two fewer:
+  the tests that `enum` and `construct` are refused as words are gone).
 - A message that named a function a construct was corrected ("the returns
   of a function give one type"); others were not searched for one by one.
 

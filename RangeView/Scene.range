@@ -28,7 +28,7 @@ macro scene: Construct {
     spaces != 1 -> diagnostic(message: "\(#target.name) is a @scene, so it declares the `space` it shows, as in `state space: Plane()`")
     state appends: ""
     for member in #target.members {
-        #target.functions.contains { function in function.name = member.name } -> continue
+        #target.functions.contains { declared in declared.name = member.name } -> continue
         member.environment = .present -> diagnostic(message: "\(#target.name) is a @scene: nothing is above it to provide '\(member.name)'; a scene provides one by holding it, as in `let \(member.name): …`")
         member.provided = .present -> appends: appends + "values.append(value: " + member.name + ")\n"
     }
@@ -36,13 +36,13 @@ macro scene: Construct {
     named = 1 -> #graph { extension #target.name { #code } }
     #graph {
         extension #target.name {
-            providing { let into: Array<@environment>;  return layered(values: provided(), over: into) }
-            content {
+            function providing { let into: Array<@environment>;  return layered(values: provided(), over: into) }
+            function content {
                 state made: Array<@view>()
                 made.append(value: body)
                 return made.read(at: 0)
             }
-            respond { let id: Int;  click(id: id) }
+            function respond { let id: Int;  click(id: id) }
         }
     }
 }

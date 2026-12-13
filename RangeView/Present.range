@@ -12,7 +12,7 @@
 // Shows `scene` in a window of 520 by 360 points until the window is closed.
 // The scene is laid out to the window's size each frame, so it follows
 // resizing.
-present<S: @scene> {
+function present<S: @scene> {
     let scene: S
     let window: openWindow(title: "Range", width: 520.0, height: 360.0)
     let renderer: renderer2D(window: window.window)
@@ -46,7 +46,7 @@ present<S: @scene> {
 
 // Shows `quads` as they are, in window points, in a window `width` by
 // `height` points titled `title`, until it is closed.
-show {
+function show {
     let quads: Array<Quad>
     let title: String
     let width: Float
@@ -65,7 +65,7 @@ show {
 
 // The scroll RANGE_SCROLL names, "dy" in whole points, which may be
 // negative, or none.
-startingScroll {
+function startingScroll {
     environmentAddress(name: "RANGE_SCROLL").value = 0 -> return Length?.absent
     let given: environmentText(name: "RANGE_SCROLL")
     state amount: 0
@@ -80,7 +80,7 @@ startingScroll {
 }
 
 // The point RANGE_CLICK names, "x,y" in whole points, or none.
-startingClick {
+function startingClick {
     environmentAddress(name: "RANGE_CLICK").value = 0 -> return Position?.absent
     let given: environmentText(name: "RANGE_CLICK")
     state x: 0

@@ -13,13 +13,13 @@
 import Math
 
 // A rectangle in points: its top left at `position`, and its size.
-Frame {
+construct Frame {
     let position: Position
     let size: Size
 
     // Where this frame and `with` overlap; nothing, at the larger's corner,
     // when they do not.
-    overlap {
+    function overlap {
         let with: Frame
         let left: larger(a: position.x, b: with.position.x)
         let top: larger(a: position.y, b: with.position.y)
@@ -29,24 +29,24 @@ Frame {
     }
 
     // Whether `point` lies inside.
-    holds {
+    function holds {
         let point: Position
         return point.x >= position.x & point.y >= position.y & point.x <= position.x + size.width & point.y <= position.y + size.height
     }
 }
 
 // A frame larger than anything drawn: what is cut to it is not cut.
-unclipped { return Frame(position: Position(x: -1000000.0, y: -1000000.0), size: Size(width: 2000000.0, height: 2000000.0)) }
+function unclipped { return Frame(position: Position(x: -1000000.0, y: -1000000.0), size: Size(width: 2000000.0, height: 2000000.0)) }
 
 // How placed points map into the scene: each point p goes to p times
 // `scale`, plus `shift`. Each view's position and magnification join its
 // stack's.
-Transform {
+construct Transform {
     let scale: Vector(x: 1.0, y: 1.0)
     let shift: Vector(x: 0.0, y: 0.0)
 
     // The frame mapped by this transform.
-    applied {
+    function applied {
         let to: Frame
         return Frame(position: Position(x: to.position.x * Length(scale.x) + Length(shift.x), y: to.position.y * Length(scale.y) + Length(shift.y)),
             size: Size(width: to.size.width * Length(scale.x), height: to.size.height * Length(scale.y)))
@@ -55,7 +55,7 @@ Transform {
 
 // A primitive view where layout put it in the scene, with what drawing and
 // clicks need of it.
-Placed {
+construct Placed {
     let id: Int
     let frame: Frame
     let color: Color
@@ -73,10 +73,10 @@ Placed {
 // The looks present keeps for a scene's lenses, which layout hands down
 // the tree as it does what the scene provides.
 @environment
-Looks { let kept: Array<Look>() }
+construct Looks { let kept: Array<Look>() }
 
 // What a view comes down to, where `within` is provided above it.
-Resolved {
+construct Resolved {
     // The primitive: the view itself if it is one, otherwise its body's; a
     // lens looks as present keeps it, by its id, or as it is written.
     let leaf: @view
@@ -88,7 +88,7 @@ Resolved {
     let within: Array<@environment>
 }
 
-resolve {
+function resolve {
     let view: @view
     let within: Array<@environment>
     view = Lens -> {
@@ -105,7 +105,7 @@ resolve {
 }
 
 // How a primitive is sized across (x) and down (y).
-sizing {
+function sizing {
     let leaf: @view
     let x: Bool
     leaf = Stack -> return { x -> leaf.width;  leaf.height }
@@ -117,7 +117,7 @@ sizing {
 // How large a view is when it fits its children and padding, or as its
 // fixed sizing says. One that fills is measured as if it fit: that is the
 // least it needs. A rectangle fits in nothing.
-measure {
+function measure {
     let found: Resolved
     let leaf: found.leaf
     state along: Length(0.0)
@@ -162,7 +162,7 @@ measure {
 }
 
 // Where `size` goes along a span of `length` by `alignment`.
-aligned {
+function aligned {
     let alignment: Alignment
     let length: Length
     let size: Length
@@ -172,7 +172,7 @@ aligned {
 }
 
 // Each corner's radius times `by`.
-scaledCorners {
+function scaledCorners {
     let corners: Corners
     let by: Float<bits: 32>
     let scale: Length(by)
@@ -185,7 +185,7 @@ scaledCorners {
 // own z, cut to `clip`, after `placed`: each stack and lens, then its
 // children's in order, and each rectangle. `found` is what the view comes
 // down to.
-place {
+function place {
     let found: Resolved
     let given: Frame
     let outer: Transform
@@ -299,7 +299,7 @@ place {
 // The views of `root`, placed with its top left at the window's in `size`,
 // the window's, where `within` is provided to it; its lenses look as `looks`
 // keeps them.
-layout {
+function layout {
     let root: @view
     let size: Size
     let looks: Array<Look>
@@ -311,7 +311,7 @@ layout {
 }
 
 // Whether a view holds a lens anywhere under it.
-holdsLens {
+function holdsLens {
     let view: @view
     let within: Array<@environment>
     let found: resolve(view: view, within: within)
@@ -325,7 +325,7 @@ holdsLens {
 
 // The placed views ordered by z, lowest first, keeping placing order among
 // equal ones: each is inserted after every one not higher than it.
-byDepth {
+function byDepth {
     let placed: Array<Placed>
     state sorted: Array<Placed>()
     for each in placed {

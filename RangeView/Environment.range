@@ -17,7 +17,7 @@
 
 // The value of `like`'s type nearest the reader, or `like` itself when
 // nothing provides one. `within` holds what is provided, nearest first.
-nearest<T: @environment> {
+function nearest<T: @environment> {
     let within: Array<@environment>
     let like: T
     for each in within { each = T -> return each }
@@ -25,14 +25,14 @@ nearest<T: @environment> {
 }
 
 // What is provided above a scene.
-nothingProvided {
+function nothingProvided {
     state none: Array<@environment>()
     return none
 }
 
 // What is provided below a view or scene that provides `values`, where
 // `over` is provided above it: its own first, so they are the nearest.
-layered {
+function layered {
     let values: Array<@environment>
     let over: Array<@environment>
     values.isEmpty() -> return over
@@ -44,7 +44,7 @@ layered {
 // The code of `provided`, for @view and @scene: the values of a construct's
 // members that provide to the environment, in order, which `appends`
 // appends.
-providedCode {
+function providedCode {
     let appends: String
-    return "provided { state values: Array<@environment>()\n" + appends + "return values }"
+    return "function provided { state values: Array<@environment>()\n" + appends + "return values }"
 }

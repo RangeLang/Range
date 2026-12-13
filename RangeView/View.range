@@ -21,14 +21,14 @@
 // How much larger a view is drawn than laid out, along each axis: 1 is as
 // laid out. Its stack gives it a place, and it grows or shrinks about that
 // place's center, its children with it.
-Magnification {
+construct Magnification {
     let x: Float<bits: 32>(1.0)
     let y: Float<bits: 32>(1.0)
     let z: Float<bits: 32>(1.0)
 }
 
 // The same magnification along every axis.
-uniform {
+function uniform {
     let by: Float<bits: 32>
     return Magnification(x: by, y: by, z: by)
 }
@@ -59,7 +59,7 @@ macro view: Construct {
     state reading: false
     for member in #target.members {
         // A construct's functions are listed among its members.
-        #target.functions.contains { function in function.name = member.name } -> continue
+        #target.functions.contains { declared in declared.name = member.name } -> continue
         let reads: member.environment = .present
         reads -> reading: true
         member.provided = .present & !reads -> appends: appends + "values.append(value: " + member.name + ")\n"
@@ -70,19 +70,19 @@ macro view: Construct {
         }
     }
     let again: { reading -> "\(#target.name)(" + inputs + ").body";  "body" }
-    let code: providedCode(appends: appends) + "\nfilledBody { let within: Array<@environment>;  return " + again + " }"
+    let code: providedCode(appends: appends) + "\nfunction filledBody { let within: Array<@environment>;  return " + again + " }"
     named = 1 -> #graph { extension #target.name { #code } }
     #graph {
         extension #target.name {
             let position: Position<points: 3>(x: 0.0, y: 0.0, z: 0.0)
             let magnification: Magnification()
-            content {
+            function content {
                 let within: Array<@environment>
                 state made: Array<@view>()
                 made.append(value: filledBody(within: within))
                 return made.read(at: 0)
             }
-            providing { let into: Array<@environment>;  return layered(values: provided(), over: into) }
+            function providing { let into: Array<@environment>;  return layered(values: provided(), over: into) }
         }
     }
 }

@@ -6,33 +6,33 @@ import Math
 
 // Which way a stack lays out its children: across (x), down (y), or one on
 // top of another (z), each the size its own sizing gives within the stack.
-Axis {
-    x
-    y
-    z
+enum Axis {
+    case x
+    case y
+    case z
 }
 
 // How large a view is along one axis: a fixed number of points; a share of
 // the space its parent has left, by weight against its siblings' shares;
 // or just large enough for its children and padding.
-Sizing {
-    fixed: { let points: Length }
-    fill: { let weight: Float<bits: 32> }
-    fit
+enum Sizing {
+    case fixed: { let points: Length }
+    case fill: { let weight: Float<bits: 32> }
+    case fit
 }
 
 // Where children sit across a stack's axis when they are smaller than it,
 // and in a z stack along both: at the start (top, left), in the middle, or
 // at the end (bottom, right).
-Alignment {
-    start
-    center
-    end
+enum Alignment {
+    case start
+    case center
+    case end
 }
 
 // Lays out its children along its axis, `gap` apart, inside `padding`.
 @view
-Stack {
+construct Stack {
     let axis: Axis.y
     // What a click on the stack reports; 0 for one that takes no clicks.
     let id: 0
@@ -49,7 +49,7 @@ Stack {
 // A rectangle filled with one color, with rounded corners. It fills what it
 // is given unless sized otherwise.
 @view
-Rectangle {
+construct Rectangle {
     let id: 0
     let width: Sizing.fill(weight: 1.0)
     let height: Sizing.fill(weight: 1.0)
@@ -69,7 +69,7 @@ Rectangle {
 // body is built again. A scene with no lens is shown through one the size
 // of the window.
 @view
-Lens {
+construct Lens {
     let id: 0
     let axes: Axes()
     let zoom: Zoom()
@@ -86,19 +86,19 @@ Lens {
 
     // A point of its space, from the lens's top left. Every mapping into
     // and out of a lens goes through these two.
-    shown {
+    function shown {
         let at: Position
         return Position(x: (at.x - focus.x) * Length(zoomed), y: (at.y - focus.y) * Length(zoomed))
     }
 
     // A point from the lens's top left, in its space: `shown`, undone.
-    seen {
+    function seen {
         let at: Position
         return Position(x: at.x / Length(zoomed) + focus.x, y: at.y / Length(zoomed) + focus.y)
     }
 
     // The lens with the look kept for it, if any.
-    looking {
+    function looking {
         let looks: Array<Look>
         lookFor(id: id, looks: looks) = .present(let look) ->
             return Lens(id: id, axes: axes, zoom: zoom, focus: look.focus, width: width, height: height, children: children,
@@ -116,7 +116,7 @@ Lens {
 // it places, for scrolls and pinches, and what a lens provides to the views
 // in it: `@environment lens: Looking` reads the nearest lens's.
 @environment
-Looking {
+construct Looking {
     let id: 0
     let axes: Axes()
     let zoom: Zoom()
@@ -125,7 +125,7 @@ Looking {
 
     // Its look after a scroll of `by` points, along the axes it allows:
     // what was under the pointer follows it.
-    scrolled {
+    function scrolled {
         let by: Position
         let x: { axes.x -> focus.x - by.x / Length(magnification);  focus.x }
         let y: { axes.y -> focus.y - by.y / Length(magnification);  focus.y }
@@ -134,7 +134,7 @@ Looking {
 
     // Its look after a pinch of `by`, 0.1 for ten percent closer, kept
     // within `zoom`.
-    pinched {
+    function pinched {
         let by: Float<bits: 32>
         return Look(id: id, focus: focus, magnification: clamp(value: magnification * (1.0 + by), low: zoom.lower, high: zoom.upper))
     }

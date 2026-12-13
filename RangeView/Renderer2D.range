@@ -15,7 +15,7 @@ import Math
 // Each member is 32-bit floats, thirteen in all in the order the shader
 // reads them, the color's four last: an Array<Quad> is handed to Metal as
 // it lies in memory.
-Quad {
+construct Quad {
     let position: Position
     let size: Size
     let corners: Corners(topLeft: 0.0, topRight: 0.0, bottomRight: 0.0, bottomLeft: 0.0)
@@ -25,7 +25,7 @@ Quad {
 }
 
 // The bytes one Quad takes: seventeen 4-byte floats.
-quadSize { return 68 }
+function quadSize { return 68 }
 
 // What the vertex stage hands the fragment stage for each corner: where it
 // is in clip space, where it is in the quad, measured from its center, and,
@@ -33,7 +33,7 @@ quadSize { return 68 }
 // Metal passes only numbers and vectors between stages, so these are
 // Vectors: radii clockwise from the top left, color as red, green, blue and
 // alpha.
-Corner {
+construct Corner {
     @position let position: Vector<dimensions: 4>
     let local: Vector
     @flat let halfSize: Vector
@@ -51,7 +51,7 @@ Corner {
 // and mapped from points in the window to clip space, where x runs from -1
 // to 1 rightward and y from -1 to 1 upward.
 @vertex
-quadVertex {
+function quadVertex {
     @vertexIndex let corner: Int<bits: 32, signed: false>
     @instanceIndex let instance: Int<bits: 32, signed: false>
     @buffer(index: 0) let quads: Array<Quad>
@@ -85,7 +85,7 @@ quadVertex {
 // the rectangle of half size `halfSize` with its corners rounded by `radius`;
 // negative inside. Drawing and hit-testing both measure with it.
 @gpu
-roundedOutside {
+function roundedOutside {
     let local: Vector
     let halfSize: Vector
     let radius: Float<bits: 32>
@@ -98,7 +98,7 @@ roundedOutside {
 // pixel the quad covers, and that thins the color's alpha at the edge. A
 // pixel outside the quad's clip is not covered.
 @fragment
-quadFragment {
+function quadFragment {
     let corner: Corner
     let local: corner.local
     let radius: {
@@ -116,7 +116,7 @@ quadFragment {
 
 // The placed views as quads to draw in the window, lowest z first and in
 // placing order among equal ones; clear ones are left out.
-quads {
+function quads {
     let placed: Array<Placed>
     state result: Array<Quad>()
     for each in byDepth(placed: placed) {
@@ -131,7 +131,7 @@ quads {
 // it, the one drawn on top wins, highest z first and then placed last,
 // which lies deepest. A point counts as inside by the same rounded-rectangle
 // distance the shader draws with. 0 when it lands on none.
-hit {
+function hit {
     let placed: Array<Placed>
     let point: Position
     let ordered: byDepth(placed: placed)
@@ -151,7 +151,7 @@ hit {
 
 // The innermost lens under `point` in the window, as it looked, which a
 // scroll or a pinch there moves, or none.
-lensAt {
+function lensAt {
     let placed: Array<Placed>
     let point: Position
     state found: Looking?.absent
@@ -165,7 +165,7 @@ lensAt {
 // lens, the body in one the size of the window, id -1, which the body
 // fills. That lens scrolls along no axis: a scene that scrolls says so
 // with a Lens of its own.
-windowRoot {
+function windowRoot {
     let body: @view
     let within: Array<@environment>
     holdsLens(view: body, within: within) -> return body
@@ -179,14 +179,14 @@ windowRoot {
 
 // What stays the same from frame to frame: the layer drawn into, the queue
 // that takes the GPU's work, and the compiled pipeline.
-Renderer2D {
+construct Renderer2D {
     let view: Address
     let layer: Address
     let queue: Address
     let pipeline: Address
 
     // The window's size in points, which follows resizing.
-    viewport {
+    function viewport {
         let bounds: askRect(to: view, message: selector(name: "bounds"))
         return Size(width: Length(Float<bits: 32>(bounds.width)), height: Length(Float<bits: 32>(bounds.height)))
     }
@@ -194,7 +194,7 @@ Renderer2D {
     // Lays out `root` to the window, where `within` is provided to it and
     // its lenses look as `looks` keeps them, draws it, and gives where each view was placed, for clicks,
     // scrolls and pinches.
-    show {
+    function show {
         let root: @view
         let looks: Array<Look>
         let within: Array<@environment>
@@ -204,7 +204,7 @@ Renderer2D {
     }
 
     // Draws the quads over a background color and shows the frame.
-    draw {
+    function draw {
         let quads: Array<Quad>
         let bounds: askRect(to: view, message: selector(name: "bounds"))
         let scale: askFloat(to: layer, message: selector(name: "contentsScale"))
@@ -240,7 +240,7 @@ Renderer2D {
 // the Metal source C wrote from quadVertex and quadFragment above.
 // The layer holds 8-bit blue, green, red and alpha (pixel format 80); quads
 // blend over what is behind them by their alpha.
-renderer2D {
+function renderer2D {
     let window: Address
     let device: MTLCreateSystemDefaultDevice()
     device.value = 0 -> diagnostic(message: "this computer has no Metal device")
