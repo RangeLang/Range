@@ -1,12 +1,12 @@
 // for-in over Array, through the @iteration function @collection emits,
 // over a copy taken when the loop begins; break and continue in for and
 // while, releasing the values that end when they leave.
-Shape {
-    group: Array<Int>
-    nothing
+enum Shape {
+    case group: Array<Int>
+    case nothing
 }
 
-make {
+function make {
     let n: Int
     state xs: Array<Int>()
     state i: 0
@@ -17,7 +17,7 @@ make {
     return xs
 }
 
-sum {
+function sum {
     let xs: Array<Int>
     state total: 0
     for x in xs { total: total + x }

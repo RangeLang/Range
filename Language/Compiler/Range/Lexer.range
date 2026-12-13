@@ -11,29 +11,29 @@
 // A span starts: the tokens that follow are its own, from byte start up to
 // end, counted from line.
 @extern
-compilerSpan { let start: Int;  let end: Int;  let line: Int }
+function compilerSpan { let start: Int;  let end: Int;  let line: Int }
 
 // A token: kind is 1 for a name, 2 an integer, 3 a float, 4 a string, 5 a
 // symbol, and 0 the end of the span. A string's body is the bytes between
 // its quotes.
 @extern
-compilerToken { let kind: Int;  let offset: Int;  let length: Int;  let line: Int;  let column: Int;  let bodyStart: Int;  let bodyEnd: Int }
+function compilerToken { let kind: Int;  let offset: Int;  let length: Int;  let line: Int;  let column: Int;  let bodyStart: Int;  let bodyEnd: Int }
 
 // The span fails here, at the token that starts at offset. reason is 1 for
 // a string left open, 2 an escape left open, 3 an interpolation left open,
 // 4 a symbol Range refuses (`==`, `&&`, `||`), 5 a byte no token starts
 // with, 6 a `///` comment left open. C writes the message.
 @extern
-compilerLexFailure { let reason: Int;  let offset: Int;  let length: Int;  let line: Int;  let column: Int }
+function compilerLexFailure { let reason: Int;  let offset: Int;  let length: Int;  let line: Int;  let column: Int }
 
 // A byte of the source as C read it. The text C hands Range ends at a zero
 // byte, so the bytes from one on are read from C, which gives 0 past the end.
 @extern
-compilerByte { let at: Int;  return Int }
+function compilerByte { let at: Int;  return Int }
 
-Source {
+construct Source {
     let text: String
-    byte {
+    function byte {
         let at: Int
         at < text.count -> return text.byte(at: at)
         return Byte(compilerByte(at: at))
@@ -41,7 +41,7 @@ Source {
 }
 
 // A string the lexer passed: its body, and the line it starts on.
-Quoted {
+construct Quoted {
     let bodyStart: Int
     let bodyEnd: Int
     let line: Int
@@ -49,7 +49,7 @@ Quoted {
 
 // Lexes the source from byte start up to end, beginning on line, then the
 // interpolations of every string in it.
-lexSpan {
+function lexSpan {
     let index: GraphIndex
     let source: Source
     let start: Int
@@ -63,7 +63,7 @@ lexSpan {
 
 // Lexes a whole source, as lexSpan does, and gives its tokens. The tokens
 // inside a string's \( ) are handed to C but not kept.
-lexSource {
+function lexSource {
     let index: GraphIndex
     let source: Source
     let end: Int
@@ -78,7 +78,7 @@ lexSource {
 // in place of a source's (compilerParseText in compiler.c). Gives how many
 // tokens the text has. C calls it with no index, so it holds the reserved
 // spellings anew for each text.
-lexText {
+function lexText {
     state index: GraphIndex()
     index.holdReserved()
     return lexSource(index: index, source: Source(text: compilerText()), end: compilerSize()).count
@@ -87,7 +87,7 @@ lexText {
 // Walks a string's body as the parser does, and lexes each \( ) in it from
 // after `\(` up to the `)` that closes it, on the string's line. Any other
 // escape is two bytes.
-lexInterpolations {
+function lexInterpolations {
     let index: GraphIndex
     let source: Source
     let quoted: Quoted
@@ -125,7 +125,7 @@ lexInterpolations {
 }
 
 // Reads one span, counting lines and columns as it passes each byte.
-Scanner {
+construct Scanner {
     let source: Source
     let end: Int
     state cursor: Int
@@ -138,7 +138,7 @@ Scanner {
     state failed: false
 
     // Hands C a token, and keeps it in the row.
-    hand {
+    function hand {
         let kind: Int
         let offset: Int
         let length: Int
@@ -150,9 +150,9 @@ Scanner {
         row.append(value: Token(kind: kind, offset: offset, length: length, line: line, column: column))
     }
 
-    here { return source.byte(at: cursor) }
+    function here { return source.byte(at: cursor) }
 
-    advance {
+    function advance {
         here() = "\n" -> {
             line: line + 1
             column: 0
@@ -161,13 +161,13 @@ Scanner {
         cursor: cursor + 1
     }
 
-    digit { let byte: Byte;  return byte >= "0" & byte <= "9" }
-    hexDigit { let byte: Byte;  return digit(byte: byte) | byte >= "a" & byte <= "f" | byte >= "A" & byte <= "F" }
-    nameStart { let byte: Byte;  return byte >= "a" & byte <= "z" | byte >= "A" & byte <= "Z" | byte = "_" }
+    function digit { let byte: Byte;  return byte >= "0" & byte <= "9" }
+    function hexDigit { let byte: Byte;  return digit(byte: byte) | byte >= "a" & byte <= "f" | byte >= "A" & byte <= "F" }
+    function nameStart { let byte: Byte;  return byte >= "a" & byte <= "z" | byte >= "A" & byte <= "Z" | byte = "_" }
 
     // Whether the `width` bytes here are the same as those at `opener`: a
     // comment's closer is its opener written again.
-    repeats {
+    function repeats {
         let opener: Int
         let width: Int
         cursor + width > end -> return false
@@ -178,7 +178,7 @@ Scanner {
     // Spaces, tabs, returns, newlines and comments. What opens a comment is
     // the graph index's: `//` runs to the line's end, and `///` to the next
     // `///`, over lines. A comment left open fails the span.
-    skipSpace {
+    function skipSpace {
         let index: GraphIndex
         cursor < end {
             let c: here()
@@ -214,7 +214,7 @@ Scanner {
     // A string from its opening quote to its closing one, past escapes and
     // past \( ) with strings of its own inside. Gives false when it is left
     // open, after handing over the failure.
-    string {
+    function string {
         let offset: Int
         let startLine: Int
         let startColumn: Int
@@ -272,14 +272,14 @@ Scanner {
 
     // Skips space and comments, and tells whether a token starts before
     // the span's end.
-    more {
+    function more {
         let index: GraphIndex
         skipSpace(index: index)
         return !failed & cursor < end
     }
 
     // Every token of the span, then its end. A failure ends the span.
-    tokens {
+    function tokens {
         let index: GraphIndex
         more(index: index) {
             let offset: cursor

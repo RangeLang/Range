@@ -4,7 +4,7 @@
 // body whose top lines are all declarations and such a loop would be read
 // as a construct and its method, so each function here branches first.)
 
-firstEven {
+function firstEven {
     let xs: Array<Int>
     state i: 0
     xs.count = 0 -> return -1
@@ -16,7 +16,7 @@ firstEven {
 }
 
 // The first row, counted from 0, whose sum is above limit.
-rowOver {
+function rowOver {
     let rows: Array<Array<Int>>
     let limit: Int
     state at: 0

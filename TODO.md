@@ -538,6 +538,8 @@ construct Surface {                                               // the block c
 }
 ```
 
+- Reversed on 2026-12-13: `function` is written again (see "Decided by
+  George on 2026-12-13"). What follows is history.
 - Built 2026-11-29 on George's word ("action is also a construct so
   function is construct"): the keyword `function` is gone and `construct`
   declares both. In C they are still two node kinds, and the parser picks
@@ -876,6 +878,10 @@ Open:
 - Taking another type's lines has no short form: the lines live in a macro.
 
 ### No `construct` keyword
+Reversed on 2026-12-13: `construct`, `enum`, `case` and `function` are
+written again (see "Decided by George on 2026-12-13"). What follows is
+history.
+
 George, 2026-12-01, built the same day. A declaration is a name and its
 block, `Counter { state total: 0;  add { let by: Int;  total: total + by } }`,
 and a call has `()`. `enum`, `macro` and `extension` keep their keywords.
@@ -1599,6 +1605,67 @@ seen with `{` declares and a name seen with `(` uses, with no exception.
 - Still writing `macro name()`: the website's samples (about 20 files, the
   other session's), the separate RangeView repo, and the deferred material.
 
+Decided by George on 2026-12-13 and built: `construct`, `enum`, `case` and
+`function` are written again, and a function still has no parameter list.
+This reverses the unification of 2026-11-29 and 2026-12-01 ("function is
+construct", "No `construct` keyword"), it does not refine it: what a
+declaration is, is again said by its first word, and no longer read from
+its name's capital or from what its block holds.
+
+```range
+construct Box<T> {
+    let width: T
+    state depth: 0
+    function grow { let by: Int;  depth: depth + by }
+    function + { let other: Box<T>;  return other }
+}
+enum Direction { case north: "N", east: "E"
+    function turned { return Direction.east } }
+enum Shape { case circle, square: Int }
+@extern function compilerBegin { return Int }
+macro twice: Construct { let count: Int }
+@main { return 0 }
+```
+
+- Kept from the unification: a function's slots are lines of its block, no
+  head takes `( )`, a call has `()`, `macro` and `extension` as they were,
+  and the program block (`@main { … }`) has no word.
+- `case` leads an enum's names; a `,` after a name goes on with the next
+  name, also on the next line, so one `case` may lead several.
+- A name with a block and no word is refused: "a declaration is led by its
+  word, as in construct Point { }, enum Direction { } or function add { }".
+  In a block that runs `name { … }` is still a loop, and only `function`
+  may be declared there. A construct holding a line that runs is refused.
+- The four words are reserved, so nothing can be named `function`, `case`,
+  `construct` or `enum`.
+- The graph still stores no word for what a thing is (the decision of
+  2026-12-04 stands): the word is a written thing, held like `let`.
+- Removed from C's parser: the look-ahead that guessed (`constructRuns`,
+  `holdsCases`, `nameLine`, `typeAlone`). In the Range half, Outline.range
+  went from about 580 lines to 367, and Names.range and Roles.range ask the
+  word before a name in place of walking its block.
+- The outline and C's tree agree on every line of the 193 Range sources
+  (`Testing/Tools/measure-outline`).
+- Notes above this one that describe a bare `Name { }` declaration, enums
+  as bare names, or a block that "runs" deciding its kind are history.
+- Open: what word, if any, leads the program block; what a line with no
+  word in a function is called (`depth: depth + by`); whether a result
+  line (`return Int` in a reference) wants a word of its own; how a slot
+  states a default.
+- Still in the old form: the website's samples and posts (the other
+  session's), the separate RangeView repo, and the deferred material.
+- Checks: parser, diagnostics, graph, literal, validation, Mach-O and
+  editor navigation pass. Native does not pass in the repo as it stands:
+  the RangeView folder is still written without the words (122 of them,
+  two strings that build code, and two closures whose parameter is named
+  `function`), and George has not yet said it may be rewritten. The 47
+  failures left are all the tests that compile it (layout, scenes, views,
+  projects). On a copy of the tree with RangeView rewritten, native passes:
+  176 programs, 458 rejections (two fewer: the tests that `enum` and
+  `construct` are refused as words are gone).
+- A message that named a function a construct was corrected ("the returns
+  of a function give one type"); others were not searched for one by one.
+
 Raised by George on 2026-12-03, to discuss: the graph index also holds all
 the names, and Range should be able to say `Array<Something.names>`.
 - Today the index holds every name as a spelling, but a spelling does not
@@ -1804,8 +1871,7 @@ Not built, George to decide:
   are the other readings.
 - Compiler messages still say "enum" and "case" ("an enum is not
   constructed", "matches an enum case").
-- The editor's language server still knows `enum` and `case` as keywords;
-  the website's posts and source snapshots keep the old forms.
+- The website's posts and source snapshots keep the old forms.
 
 ### Shared literals
 George, 2026-12-01: a literal is shared by default. Built the same day:

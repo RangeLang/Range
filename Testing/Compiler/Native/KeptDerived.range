@@ -4,23 +4,23 @@
 // --trace-derived, each computation of a kept result writes a line, so the
 // output shows when a result was computed: the lines before a result are the
 // computations its reads ran.
-slow {
+function slow {
     let n: Int
     return n * 2
 }
-decorate {
+function decorate {
     let text: String
     return text + "!"
 }
-bump { binding value: Int;  value: value + 1 }
-twice {
+function bump { binding value: Int;  value: value + 1 }
+function twice {
     binding value: Int
     bump(value: $value)
     bump(value: $value)
 }
-reads { binding value: Int;  return value }
+function reads { binding value: Int;  return value }
 
-Cart {
+construct Cart {
     state count: 0
     state other: 0
     state name: "cart"
@@ -30,64 +30,64 @@ Cart {
     // Reads a kept result; it is out of date when count is written.
     derived fourfold: slow(n: doubled)
     derived label: decorate(text: name)
-    add { count: count + 1 }
-    touch { other: other + 1 }
-    own { bump(value: $count) }
-    rename { let to: String;  name: to }
+    function add { count: count + 1 }
+    function touch { other: other + 1 }
+    function own { bump(value: $count) }
+    function rename { let to: String;  name: to }
 }
 
 // Each value marks the results it keeps: Inner for count, Outer for inner.
-Inner {
+construct Inner {
     state count: 0
     derived half: slow(n: count)
-    bump { count: count + 1 }
+    function bump { count: count + 1 }
 }
-Outer {
+construct Outer {
     state inner: Inner()
     state title: 1
     derived total: slow(n: inner.half + title)
-    reset { inner: Inner() }
-    step { inner.bump() }
+    function reset { inner: Inner() }
+    function step { inner.bump() }
 }
 
-move { binding inner: Inner;  inner.count: inner.count + 10 }
+function move { binding inner: Inner;  inner.count: inner.count + 10 }
 
 // A state given to a binding member can be written where the graph does not
 // follow it, so a result read from it is not kept.
-Stepper {
+construct Stepper {
     binding quantity: Int
-    bump { quantity: quantity + 1 }
+    function bump { quantity: quantity + 1 }
 }
-Held {
+construct Held {
     state count: 0
     derived doubled: slow(n: count)
 }
 
-Box<Element> {
+construct Box<Element> {
     state items: Array<Element>()
     derived size: slow(n: items.count)
 }
 
-even {
+function even {
     let xs: Array<Int>
     return xs.filter { x in x % 2 = 0 }
 }
-Numbers {
+construct Numbers {
     state all: Array<Int>()
     derived evens: even(xs: all)
-    add { let n: Int;  all.append(value: n) }
+    function add { let n: Int;  all.append(value: n) }
 }
 
 // A default reads a derived member while the value is being built; the
 // result is computed again on the first read of the finished value.
-Early {
+construct Early {
     state a: 1
     derived double: slow(n: a)
     let seen: double
     state b: 2
 }
 
-each {
+function each {
     binding total: Int
     let times: Int
     let step: (Int) -> Int
@@ -97,7 +97,7 @@ each {
         index: index + 1
     }
 }
-both {
+function both {
     binding cart: Cart
     binding n: Int
     n: n + 1

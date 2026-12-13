@@ -1,27 +1,27 @@
 // A function's binding parameter reads and writes the state passed with $: a
 // state local, a state member path from a state, or another binding. The
 // function is given the state itself, so nothing is copied or promoted.
-bump { binding value: Int;  value: value + 1 }
+function bump { binding value: Int;  value: value + 1 }
 // A binding passed on to another binding.
-twice { binding value: Int;  bump(value: $value);  bump(value: $value) }
-read { binding value: Int;  return value * 2 }
-scale { binding value: Int;  let by: Int;  value: value * by;  return value }
+function twice { binding value: Int;  bump(value: $value);  bump(value: $value) }
+function read { binding value: Int;  return value * 2 }
+function scale { binding value: Int;  let by: Int;  value: value * by;  return value }
 
-Cart { state count: 0;  state names: Array<String>() }
-Point { state x: 0;  state y: 0;  shift { x: x + 1 } }
+construct Cart { state count: 0;  state names: Array<String>() }
+construct Point { state x: 0;  state y: 0;  function shift { x: x + 1 } }
 
 // A binding to a value holding blocks writes it in place.
-add { binding names: Array<String>;  let name: String;  names.append(value: name) }
-reset { binding cart: Cart;  cart: Cart() }
+function add { binding names: Array<String>;  let name: String;  names.append(value: name) }
+function reset { binding cart: Cart;  cart: Cart() }
 // A member path through the binding, and a method that changes its receiver.
-move { binding point: Point;  point.x: point.x + 10;  point.shift() }
+function move { binding point: Point;  point.x: point.x + 10;  point.shift() }
 // A narrow state is read and written at its own size.
-narrow { binding cell: Int<bits: 8>;  cell: cell - 50 }
-clear { binding value: Int?;  value: Int?.absent }
-swap<T> { binding a: T;  binding b: T;  let held: a;  a: b;  b: held }
+function narrow { binding cell: Int<bits: 8>;  cell: cell - 50 }
+function clear { binding value: Int?;  value: Int?.absent }
+function swap<T> { binding a: T;  binding b: T;  let held: a;  a: b;  b: held }
 
 // A function that takes a closure is compiled inline; its binding is the same cell.
-each {
+function each {
     binding total: Int
     let times: Int
     let step: (Int) -> Int
@@ -29,16 +29,16 @@ each {
     index < times { total: total + step(index);  index: index + 1 }
 }
 
-Counter {
+construct Counter {
     state own: 0
     binding shared: Int
     // Passing its own state changes the receiver; passing its binding does not.
-    tick { bump(value: $own);  bump(value: $shared) }
+    function tick { bump(value: $own);  bump(value: $shared) }
 }
 
-Account {
+construct Account {
     state total: 0
-    take { binding from: Int;  total: total + from;  from: 0 }
+    function take { binding from: Int;  total: total + from;  from: 0 }
 }
 
 @main {

@@ -19,14 +19,14 @@ macro limited: Parameter {
     warning(message: "'\(#target.name)' is limited below \(below)")
 }
 
-keep { @counted let value: Int;  return value }
+function keep { @counted let value: Int;  return value }
 
-apply { @closured let body: (Int) -> Int;  @limited(below: 10) @counted let at: Int;  return body(at) }
+function apply { @closured let body: (Int) -> Int;  @limited(below: 10) @counted let at: Int;  return body(at) }
 
 // A method's parameter, and one of a generic method, apply macros the same way.
-Box<T> {
+construct Box<T> {
     let held: T
-    put { @counted let count: Int;  let value: T;  return count }
+    function put { @counted let count: Int;  let value: T;  return count }
 }
 
 @main {

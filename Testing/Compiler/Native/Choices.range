@@ -1,23 +1,23 @@
 // Choosing one of several: branches that leave, several alternatives per
 // branch, guards, and a value chosen by a block and assigned once.
-Direction {
-    north, east, south, west
+enum Direction {
+    case north, east, south, west
 }
 
-horizontal {
+function horizontal {
     let d: Direction
     d = .east | d = .west -> return true
     return false
 }
 
-score {
+function score {
     let d: Direction
     state total: 0
     total: { d = .north -> 1;  d = .east -> 2;  10 }
     return total
 }
 
-classify {
+function classify {
     let n: Int
     n = 0 -> return 100
     n = 1 | n = 2 | n = 3 -> return 200
@@ -26,12 +26,12 @@ classify {
     return 400
 }
 
-flip {
+function flip {
     let b: Bool
     b -> return 1;  return 0
 }
 
-both {
+function both {
     let a: Bool
     let b: Bool
     state result: 0

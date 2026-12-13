@@ -3,6 +3,6 @@
 // and gives it back. C sees it as a pointer: one construct of eight bytes,
 // passed in one register. `Address(value: 0)` is the address of nothing,
 // C's NULL and Objective-C's nil.
-Address {
+construct Address {
     let value: Int<bits: 64, signed: false>
 }

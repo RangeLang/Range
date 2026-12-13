@@ -1,14 +1,14 @@
 // A member default may use the members declared before it, by bare name:
 // defaults run once, in declaration order, at construction, whether those
 // members were supplied or defaulted. This is not `derived`: nothing updates.
-Frame {
+construct Frame {
     let width: Int
     let height: width
     let area: width * height
     let label: "frame"
 }
 
-Narrow {
+construct Narrow {
     let side: Int<bits: 8>
     let double: side + side
     let flag: true
@@ -16,9 +16,9 @@ Narrow {
     let sum: wide + 1
 }
 
-Inner { let n: Int;  let twice: n * 2 }
+construct Inner { let n: Int;  let twice: n * 2 }
 
-Outer {
+construct Outer {
     let base: 3
     let inner: Inner(n: base)
     let total: inner.twice + base
@@ -26,7 +26,7 @@ Outer {
     let count: names.count + 1
 }
 
-Shape { square: Frame, none }
+enum Shape { case square: Frame, none }
 
 @main {
     let square: Frame(width: 3)

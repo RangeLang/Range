@@ -25,24 +25,24 @@ grep -q 'attribute name=integer' "$work_root/int-tree" || fail "Int integer macr
 grep -Eq '^[[:space:]]+emission($| )' "$work_root/graph-tree" || fail "#graph block was skipped"
 
 probe="$work_root/malformed.range"
-printf 'Broken<let bits: > {}\n' > "$probe"
+printf 'construct Broken<let bits: > {}\n' > "$probe"
 if "$compiler" "$probe" > /dev/null 2> "$work_root/error"; then
     fail "malformed generic was accepted"
 fi
 grep -Eq ':[0-9]+:[0-9]+:' "$work_root/error" || fail "diagnostic lacks a source location"
 
 # Type parameters are bare names; value generics keep explicit let.
-printf 'Pair<First, let size: 2, Second> { let first: First }\n' > "$probe"
+printf 'construct Pair<First, let size: 2, Second> { let first: First }\n' > "$probe"
 "$compiler" --tree "$probe" > "$work_root/generic-tree"
 grep -Eq '^ +typeParameter name=First$' "$work_root/generic-tree" || fail "type parameter is missing"
 grep -Eq '^ +let name=size rhs=' "$work_root/generic-tree" || fail "value generic beside type parameter is missing"
 grep -Eq '^ +typeParameter name=Second$' "$work_root/generic-tree" || fail "trailing type parameter is missing"
-printf 'Broken<T: Int> {}\n' > "$probe"
+printf 'construct Broken<T: Int> {}\n' > "$probe"
 if "$compiler" "$probe" > /dev/null 2> "$work_root/error"; then
     fail "a type as a constraint was accepted"
 fi
 grep -q "a type parameter's constraint is a macro type, such as @integer" "$work_root/error" || fail "constraint diagnostic changed"
-printf 'Listed<T: @integer, @string> {}\n' > "$probe"
+printf 'construct Listed<T: @integer, @string> {}\n' > "$probe"
 if "$compiler" "$probe" > /dev/null 2> "$work_root/error"; then
     fail "a plain list of constraints was accepted"
 fi
@@ -56,10 +56,10 @@ grep -q '@builtin takes no arguments' "$work_root/error" || fail "builtin argume
 printf 'macro m: Construct { #environment {} }\n' > "$probe"
 "$compiler" "$probe" > /dev/null 2> "$work_root/error" && fail "non-graph emission block was accepted"
 grep -q 'only #graph opens emitted code' "$work_root/error" || fail "emission block diagnostic changed"
-printf 'f { extension Box {} }\n' > "$probe"
+printf 'function f { extension Box {} }\n' > "$probe"
 "$compiler" "$probe" > /dev/null 2> "$work_root/error" && fail "statement extension was accepted"
 grep -q 'extension is a top-level declaration' "$work_root/error" || fail "extension placement diagnostic changed"
-printf 'Broken<let bits: > {}\n' > "$probe"
+printf 'construct Broken<let bits: > {}\n' > "$probe"
 
 directory="$work_root/source directory"
 mkdir -p "$directory/nested" "$work_root/empty"
@@ -119,11 +119,11 @@ cmp -s "$work_root/lexed.expected" "$work_root/lexed.listed" || fail "--lexed li
 
 # --roles says what each name is, where the source spells it, for editors,
 # from the Range lexer's tokens alone (Roles.range).
-printf '@flat\nBox { let width: Int<bits: 8>\n  grow { let by: Int;  return Box(width: width + by) } }\n' > "$probe"
+printf '@flat\nconstruct Box { let width: Int<bits: 8>\n  function grow { let by: Int;  return Box(width: width + by) } }\n' > "$probe"
 "$compiler" --roles "$probe" > "$work_root/roles"
-for expected in '1 1 1 decorator' '1 2 4 decorator' '2 1 3 type declaration 0' '2 11 5 property declaration 1' \
-                '2 18 3 type' '2 22 4 label' '3 3 4 method declaration 1' '3 14 2 variable declaration 2' '3 18 3 type' \
-                '3 31 3 type' '3 35 5 label' '3 42 5 variable' '3 50 2 variable'; do
+for expected in '1 1 1 decorator' '1 2 4 decorator' '2 1 9 keyword' '2 11 3 type declaration 0' '2 21 5 property declaration 1' \
+                '2 28 3 type' '2 32 4 label' '3 3 8 keyword' '3 12 4 method declaration 1' '3 23 2 variable declaration 2' '3 27 3 type' \
+                '3 40 3 type' '3 44 5 label' '3 51 5 variable' '3 59 2 variable'; do
     grep -qx "$expected" "$work_root/roles" || fail "--roles lacks '$expected'"
 done
 
@@ -162,10 +162,10 @@ warns balanced "" '@main { let n: (1 + 2);  print(message: "} ) ] \\(n + (1)) {"
 # is on its own line. A missing separator is the parser's to say.
 refuses comma-last "1:27: error[separators]: this ',' separates two items; none follows it" '@main { print(message: "a",) }\n'
 refuses comma-first "1:15: error[separators]: this ',' separates two items; none comes before it" '@main { print(, message: "a") }\n'
-refuses comma-twice "1:20: error[separators]: this ',' separates two items; none comes before it" 'Side { left, right,, up }\n'
+refuses comma-twice "1:30: error[separators]: this ',' separates two items; none comes before it" 'enum Side { case left, right,, up }\n'
 refuses semicolon-last "1:17: error[separators]: this ';' separates two things on one line; none follows it" '@main { let n: 1;\n  print(message: "a") }\n'
 refuses semicolon-first "1:8: error[separators]: this ';' separates two things on one line; none comes before it" '@main {; let n: 1 }\n'
-warns separated "" 'Side { left, right }\n@main { let n: 1;  print(message: ", ; \\(n)") }\n'
+warns separated "" 'enum Side { case left, right }\n@main { let n: 1;  print(message: ", ; \\(n)") }\n'
 # The name check (Adjacent.range): two things on one line, each a name, a
 # number or a string, have a symbol between them. A reserved name is seen
 # with the name after it, and a macro's name with what it applies to.
@@ -173,7 +173,7 @@ refuses argument-unjoined "1:23: error[names]: this 'b' follows '1' with no symb
 refuses statement-unjoined "1:18: error[names]: this 'let' follows '1' with no symbol between them" '@main { let a: 1 let b: 2 }\n'
 refuses word-unjoined "1:12: error[names]: this 'c' follows 'if' with no symbol between them" '@main { if c { return 1 } }\n'
 refuses string-unjoined "1:29: error[names]: this 'a' follows '\"on\"' with no symbol between them" '@main { print(message: "on" a) }\n'
-warns joined "" '@flat Box { let n: Int }\n@main { state n: 1;  for i in 0..<3 { n: n + i }\n  return n }\n'
+warns joined "" '@flat construct Box { let n: Int }\n@main { state n: 1;  for i in 0..<3 { n: n + i }\n  return n }\n'
 ! grep -Eq '(warning|error)\[(pairs|separators|names)\]' <(cd "$REPO_ROOT" && "$compiler" --quiet "${language_sources[@]}" Language/Core Language/Gpu Language/Compiler/Range 2>&1) \
     || fail "a token check warned in the language's own sources"
 
@@ -193,82 +193,80 @@ result=0
 # --seen lists the chain (Seen.range): every token, what stands before it,
 # what stands after it, a line's edge as `line`, the opener it is inside, and
 # for a plain name the shape it is in.
-printf '@flat\nBox { let width: Int<bits: 8>\n  grow { let by: Int;  return Box(width: width + by) } }\n' > "$probe"
+printf '@flat\nconstruct Box { let width: Int<bits: 8>\n  function grow { let by: Int;  return Box(width: width + by) } }\n' > "$probe"
 "$compiler" --seen "$probe" 2> /dev/null | sed -E 's|^.*/malformed\.range:||' > "$work_root/seen"
-for expected in '1:1 @ line name source -' '1:2 flat @ line source applies' '2:1 Box line { source declares' '2:5 { name let source -' \
-                '2:11 width let : { binds' '2:18 Int : < { value' '2:22 bits < : { binds' '2:28 number : > { -' '3:3 grow line { { declares' \
-                '3:31 Box return ( { uses' '3:35 width ( : ( binds' '3:42 width : + ( value' '3:50 by + ) ( operand' '3:56 } } line source -'; do
+for expected in '1:1 @ line name source -' '1:2 flat @ line source applies' '2:1 construct line name source -' '2:11 Box construct { source declares' \
+                '2:15 { name let source -' '2:21 width let : { binds' '2:28 Int : < { value' '2:32 bits < : { binds' '2:38 number : > { -' \
+                '3:3 function line name { -' '3:12 grow function { { declares' '3:40 Box return ( { uses' '3:44 width ( : ( binds' \
+                '3:51 width : + ( value' '3:59 by + ) ( operand' '3:65 } } line source -'; do
     grep -qx "$expected" "$work_root/seen" || fail "--seen lacks '$expected'"
 done
 [[ "$(wc -l < "$work_root/seen")" -eq "$("$compiler" --lexed "$probe" | grep -vc ' end ')" ]] || fail "--seen left a token out of the chain"
 
 # --outline lists what a source declares (Outline.range), from tokens alone:
-# each construct, then the lines it holds (members, names, logic, nested
-# constructs). No line says function or enum: a construct `runs` when it
-# holds logic, an operator names it or C implements it, and lists `names`
-# when it holds a name line. C's words are read off those two facts and are
-# the ones its tree gives the source's top.
+# each declaration by its word (construct, enum, function, macro, extension,
+# and program for the block with no name), then the lines it holds
+# (members, names, logic, declarations inside it).
 cat > "$work_root/outlined.range" <<'OUTLINED'
 import Math
-@flat Box<T> { let width: Int;  grow { return width } }
-Direction { north, south }
-Light { on: Int, off }
-Fixed { north: "N", south: "S" }
-ask { let text: String;  return text }
-tick { count: count + 1 }
-+ { let other: Box;  return other }
-@builtin size { let of: Box;  return Int }
+@flat construct Box<T> { let width: Int;  function grow { return width } }
+enum Direction { case north, south }
+enum Light { case on: Int, off }
+enum Fixed { case north: "N", south: "S" }
+function ask { let text: String;  return text }
+function tick { count: count + 1 }
+function + { let other: Box;  return other }
+@builtin function size { let of: Box;  return Int }
 @builtin
 macro gpu: Function
 macro twice: Construct -> Construct { let times: Int }
 extension Box { let height: Int }
-Shape { circle, square;  area { return 1 } }
+enum Shape { case circle, square;  function area { return 1 } }
 @main { return 0 }
 OUTLINED
 "$compiler" --outline "$work_root/outlined.range" 2> /dev/null | sed -E 's|^.*/outlined\.range:||' > "$work_root/outline"
 cmp -s - "$work_root/outline" <<'LISTED' || fail "--outline listed: $(cat "$work_root/outline")"
 1:1 reads
 2:7 construct Box
-2:16   member width
-2:33   construct grow runs
-2:40     logic
-3:1 construct Direction names
-3:13   name north
-3:20   name south
-4:1 construct Light names
-4:9   name on
-4:18   name off
-5:1 construct Fixed names
-5:9   name north
-5:21   name south
-6:1 construct ask runs
-6:7   member text
-6:26   logic
-7:1 construct tick runs
-7:8   logic
-8:1 construct + runs
-8:5   member other
-8:22   logic
-9:10 construct size runs
-9:17   member of
-9:31   logic
+2:26   member width
+2:43   function grow
+2:59     logic
+3:1 enum Direction
+3:23   name north
+3:30   name south
+4:1 enum Light
+4:19   name on
+4:28   name off
+5:1 enum Fixed
+5:19   name north
+5:31   name south
+6:1 function ask
+6:16   member text
+6:35   logic
+7:1 function tick
+7:17   logic
+8:1 function +
+8:14   member other
+8:31   logic
+9:10 function size
+9:26   member of
+9:40   logic
 11:1 macro gpu
 12:1 macro twice
 12:39   member times
 13:1 extension Box
 13:17   member height
-14:1 construct Shape names
-14:9   name circle
-14:17   name square
-14:26   construct area runs
-14:33     logic
-15:7 construct runs
+14:1 enum Shape
+14:19   name circle
+14:27   name square
+14:36   function area
+14:52     logic
+15:7 program
 15:9   logic
 LISTED
-# The top's heads as C names them: a construct with no name is main, one
-# that runs a function, one that only lists names an enum.
-sed -nE '/^[0-9]+:[0-9]+ [a-z]/p' "$work_root/outline" | grep -v ' reads$' | cut -d' ' -f2- \
-    | sed -E 's/^construct( runs)?( names)?$/main/; s/^construct ([^ ]+) runs.*/function \1/; s/^construct ([^ ]+) names$/enum \1/' > "$work_root/outline-top"
+# The top's heads are C's: the word, and `program` for the block C calls
+# main.
+sed -nE '/^[0-9]+:[0-9]+ [a-z]/p' "$work_root/outline" | grep -v ' reads$' | cut -d' ' -f2- | sed -E 's/^program$/main/' > "$work_root/outline-top"
 cmp -s "$work_root/outline-top" <("$compiler" --tree "$work_root/outlined.range" | sed -nE 's/^  ([a-z]+)( name=([^ ]+))?.*/\1 \3/p' | grep -v '^block' | sed 's/ $//') \
     || fail "--outline and --tree name different declarations: $(cat "$work_root/outline-top")"
 
@@ -276,11 +274,12 @@ cmp -s "$work_root/outline-top" <("$compiler" --tree "$work_root/outlined.range"
 # symbols first, then what opens a comment, each spelling once, and
 # each occurrence with the spelling it spells and the opener it is inside.
 "$compiler" --index "$probe" 2> /dev/null | sed -E 's|/.*/malformed\.range|probe|' > "$work_root/index"
-for expected in 'reserved 0 uses 2 let' 'reserved 9 uses 1 return' 'reserved 12 uses 0 true' 'reserved 14 uses 2 {' \
-                'reserved 22 uses 4 :' 'reserved 27 uses 0 ?' 'spelling 48 uses 3 width' 'occurrence 3 probe:2:5 spells 14 inside -' \
-                'occurrence 4 probe:2:7 spells 0 inside 3' 'occurrence 5 probe:2:11 spells 48 inside 3' \
-                'occurrence 23 probe:3:35 spells 48 inside 22' 'occurrence 30 probe:3:56 spells 15 inside -' \
-                'reserved 44 uses 0 //' 'reserved 45 uses 0 ///' 'index: spellings=54 occurrences=31'; do
+for expected in 'reserved 0 uses 2 let' 'reserved 4 uses 1 construct' 'reserved 6 uses 1 function' 'reserved 7 uses 0 case' \
+                'reserved 13 uses 1 return' 'reserved 16 uses 0 true' 'reserved 18 uses 2 {' \
+                'reserved 26 uses 4 :' 'reserved 31 uses 0 ?' 'spelling 52 uses 3 width' 'occurrence 4 probe:2:15 spells 18 inside -' \
+                'occurrence 5 probe:2:17 spells 0 inside 4' 'occurrence 6 probe:2:21 spells 52 inside 4' \
+                'occurrence 25 probe:3:44 spells 52 inside 24' 'occurrence 32 probe:3:65 spells 19 inside -' \
+                'reserved 48 uses 0 //' 'reserved 49 uses 0 ///' 'index: spellings=58 occurrences=33'; do
     grep -qx "$expected" "$work_root/index" || fail "--index lacks '$expected'"
 done
 

@@ -1,30 +1,30 @@
 // Recursive enums need no marker: a field whose type contains its own enum
 // is stored out of line in a reference-counted block, released when its last
 // value ends. Other fields stay inline.
-Tree {
-    leaf: { let value: Int }
-    node: { let left: Tree;  let right: Tree }
+enum Tree {
+    case leaf: { let value: Int }
+    case node: { let left: Tree;  let right: Tree }
 }
 
-List {
-    end
-    link: { let value: Int;  let next: List }
+enum List {
+    case end
+    case link: { let value: Int;  let next: List }
 }
 
-build {
+function build {
     let depth: Int
     let start: Int
     depth = 0 -> return Tree.leaf(value: start)
     return Tree.node(left: build(depth: depth - 1, start: start), right: build(depth: depth - 1, start: start + 1))
 }
 
-sum {
+function sum {
     let tree: Tree
     tree = .leaf(let value) -> return value
     tree = .node(let left, let right) -> return sum(tree: left) + sum(tree: right)
 }
 
-count {
+function count {
     let list: List
     state total: 0
     state rest: list
@@ -39,7 +39,7 @@ count {
     return total
 }
 
-range {
+function range {
     let n: Int
     state list: List.end
     state i: n

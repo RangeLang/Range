@@ -8,7 +8,7 @@ macro sized: Construct {
 }
 
 @sized(width: 2)
-Point { let x: Int;  let y: Int }
+construct Point { let x: Int;  let y: Int }
 
 // Overloads are selected by name, target type, and labels.
 macro sized: Construct {
@@ -18,13 +18,13 @@ macro sized: Construct {
 }
 
 @sized(atLeast: 1)
-Line { let a: Int;  let b: Int;  let c: Int }
+construct Line { let a: Int;  let b: Int;  let c: Int }
 
 // An argument is any expression known at macro time, such as a call.
-two { return 2 }
+function two { return 2 }
 
 @sized(width: two() - 1)
-Wrap<Element> { let value: Element }
+construct Wrap<Element> { let value: Element }
 
 // A type's name is a value at macro time: its declaration. Spliced into
 // #graph it names that type.
@@ -33,10 +33,10 @@ macro holding: Construct {
     #graph { extension #target.name { let inner: #type } }
 }
 
-Box { let value: Int }
+construct Box { let value: Int }
 
 @holding(type: Box)
-Holder { let tag: Int }
+construct Holder { let tag: Int }
 
 // Written with generic arguments, a type at macro time is the specialization
 // they select, spliced as a reference to it. Specializations are interned, so
@@ -44,7 +44,7 @@ Holder { let tag: Int }
 // defaults is the declaration its bare name names.
 macro measuring: Construct {
     let type: @nominal
-    #graph { extension #target.name { measure { let of: #type;  return of.count } } }
+    #graph { extension #target.name { function measure { let of: #type;  return of.count } } }
 }
 
 macro matching: Construct {
@@ -57,11 +57,11 @@ macro matching: Construct {
 @holding(type: Array<Int>)
 @measuring(type: Array<Int>)
 @matching(left: Array<Int>, right: Array<Int>)
-Bag { let tag: Int }
+construct Bag { let tag: Int }
 
 @holding(type: Int<bits: 8>)
 @matching(left: Int<bits: 64, signed: true>, right: Int)
-Small { let tag: Int }
+construct Small { let tag: Int }
 
 @main {
     let point: Point(x: 10, y: 20)

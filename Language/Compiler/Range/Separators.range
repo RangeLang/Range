@@ -9,7 +9,7 @@
 // left to that failure.
 
 // Whether the token at `at` is the one-byte symbol `byte`.
-symbolAt {
+function symbolAt {
     let text: Source
     let tokens: Array<Token>
     let at: Int
@@ -21,7 +21,7 @@ symbolAt {
 
 // Whether nothing an item could be stands at `at`: the source's end or a
 // closer.
-closesAt {
+function closesAt {
     let text: Source
     let tokens: Array<Token>
     let at: Int
@@ -33,7 +33,7 @@ closesAt {
 
 // Whether nothing an item could be stands at `at`: the source's start, an
 // opener, or another separator.
-opensAt {
+function opensAt {
     let text: Source
     let tokens: Array<Token>
     let at: Int
@@ -45,7 +45,7 @@ opensAt {
 
 // Checks the separators of one source from its tokens, and gives how many
 // errors it wrote: any refuses the source.
-checkSeparators {
+function checkSeparators {
     let source: Int
     let text: Source
     let tokens: Array<Token>

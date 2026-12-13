@@ -3,13 +3,13 @@
 // a fixed value, `north: "N"`, which value() reads. Equality and branches go
 // by the name.
 
-Direction {
-    north: "N",
+enum Direction {
+    case north: "N",
     east: "E",
     south: "S",
     west: "W"
 
-    turned {
+    function turned {
         Direction = .north -> return Direction.east
         Direction = .east -> return Direction.south
         Direction = .south -> return Direction.west
@@ -17,15 +17,15 @@ Direction {
     }
 }
 
-Weight { light: 1, heavy: 10 }
+enum Weight { case light: 1, heavy: 10 }
 
-Shape {
-    circle: { let radius: Int }
-    square: Int
-    empty
+enum Shape {
+    case circle: { let radius: Int }
+    case square: Int
+    case empty
 }
 
-area {
+function area {
     let shape: Shape
     shape = .circle(let r) -> return 3 * r * r
     shape = .square(let side) -> return side * side

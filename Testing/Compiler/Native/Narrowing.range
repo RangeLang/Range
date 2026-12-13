@@ -1,21 +1,21 @@
 // A test of a stable optional value for its present case, with no pattern,
 // narrows the value to its payload: to the right in the same `&` chain, in
 // the branch's action, and in a for loop's body after its filter.
-Shape {
-    circle: { let radius: Int }
-    group: Array<Int>
+enum Shape {
+    case circle: { let radius: Int }
+    case group: Array<Int>
 }
-Person {
+construct Person {
     let age: Int
     let manager: Person?
     let shape: Shape?
 }
-boss { let p: Person;  return p.manager }
-twice {
+function boss { let p: Person;  return p.manager }
+function twice {
     let maybe: Int?
     maybe = .present -> return maybe * 2;  return 0
 }
-largest {
+function largest {
     let a: Int?
     let b: Int?
     let best: {
@@ -27,19 +27,19 @@ largest {
     }
     return best
 }
-chain {
+function chain {
     let p: Person
     // A member path narrows, and a path through a narrowed value narrows in turn.
     p.manager = .present & p.manager.manager = .present -> return p.manager.manager.age
     p.manager = .present -> return p.manager.age
     return 0
 }
-radius {
+function radius {
     let p: Person
     // The payload is an enum: its cases are tested on the narrowed value.
     p.shape = .present & p.shape = .circle(let r) -> return r;  return -1
 }
-either {
+function either {
     let a: Int?
     let b: Int?
     // Both sides of `|` narrow a, so the body reads a's payload.

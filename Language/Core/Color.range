@@ -15,7 +15,7 @@
 
 import Math
 
-Color {
+construct Color {
     let red: Float<bits: 32>
     let green: Float<bits: 32>
     let blue: Float<bits: 32>
@@ -26,15 +26,15 @@ Color {
     derived vector: Vector<dimensions: 4>(x: red, y: green, z: blue, w: alpha)
 
     // The color in OKLab and OKLCH, with the same alpha.
-    oklab { return Colors.oklab(red: red, green: green, blue: blue, alpha: alpha) }
-    oklch { return oklab().oklch() }
+    function oklab { return Colors.oklab(red: red, green: green, blue: blue, alpha: alpha) }
+    function oklch { return oklab().oklch() }
 
     // The same color with another alpha.
-    with { let alpha: Float<bits: 32>;  return Color(red: red, green: green, blue: blue, alpha: alpha) }
+    function with { let alpha: Float<bits: 32>;  return Color(red: red, green: green, blue: blue, alpha: alpha) }
 
     // The color `amount` of the way to `with`, from 0 (this color) to 1
     // (`with`), mixed in OKLab so that the steps between look even.
-    mixed {
+    function mixed {
         let with: Color
         let amount: Float<bits: 32>
         let from: oklab()
@@ -48,7 +48,7 @@ Color {
 
     // This color laid over `under`, as the renderer blends a quad over what
     // is drawn before it.
-    over {
+    function over {
         let under: Color
         let below: under.alpha * (1.0 - alpha)
         let total: alpha + below
@@ -64,17 +64,17 @@ Color {
 // A color by lightness from 0 (black) to 1 (white), and a and b: how green
 // (negative a) or red, and how blue (negative b) or yellow, each about -0.4
 // to 0.4.
-OKLab {
+construct OKLab {
     let lightness: Float<bits: 32>
     let a: Float<bits: 32>
     let b: Float<bits: 32>
     let alpha: Float<bits: 32>(value: 1.0)
 
     // The nearest Color sRGB shows.
-    color { return Colors.color(lightness: lightness, a: a, b: b, alpha: alpha) }
+    function color { return Colors.color(lightness: lightness, a: a, b: b, alpha: alpha) }
 
     // The same color in OKLCH: the distance from gray and its direction.
-    oklch {
+    function oklch {
         return OKLCH(
             lightness: lightness,
             chroma: squareRoot(of: a * a + b * b),
@@ -86,17 +86,17 @@ OKLab {
 // A color by lightness from 0 (black) to 1 (white), chroma from 0 (gray) to
 // about 0.37, and hue in degrees: about 30 is red, 110 yellow, 140 green,
 // 260 blue and 330 purple.
-OKLCH {
+construct OKLCH {
     let lightness: Float<bits: 32>
     let chroma: Float<bits: 32>
     let hue: Float<bits: 32>
     let alpha: Float<bits: 32>(value: 1.0)
 
     // The nearest Color sRGB shows.
-    color { return oklab().color() }
+    function color { return oklab().color() }
 
     // The same color in OKLab.
-    oklab {
+    function oklab {
         return OKLab(
             lightness: lightness,
             a: chroma * cosine(of: hue * 0.017453292),
@@ -107,10 +107,10 @@ OKLCH {
 
 // Ways to write a color, a few named ones, and the arithmetic between sRGB
 // and OKLab, after Björn Ottosson's definition of OKLab.
-Colors {
+construct Colors {
     // A color from its sRGB bytes written in hexadecimal, as on the web:
     // 0xF2733A is red F2, green 73 and blue 3A. Its alpha is 1.
-    hex {
+    function hex {
         let value: Int
         value < 0 | value > 0xFFFFFF -> diagnostic(message: "hex: a color is three bytes, 0x000000 to 0xFFFFFF")
         return Color(
@@ -120,24 +120,24 @@ Colors {
     }
 
     // A few by name. A space holds no values yet, so each is a call.
-    clear { return Color(red: 0.0, green: 0.0, blue: 0.0, alpha: 0.0) }
-    black { return Color(red: 0.0, green: 0.0, blue: 0.0) }
-    white { return Color(red: 1.0, green: 1.0, blue: 1.0) }
-    gray { return Color(red: 0.5, green: 0.5, blue: 0.5) }
-    red { return Color(red: 1.0, green: 0.0, blue: 0.0) }
-    green { return Color(red: 0.0, green: 1.0, blue: 0.0) }
-    blue { return Color(red: 0.0, green: 0.0, blue: 1.0) }
+    function clear { return Color(red: 0.0, green: 0.0, blue: 0.0, alpha: 0.0) }
+    function black { return Color(red: 0.0, green: 0.0, blue: 0.0) }
+    function white { return Color(red: 1.0, green: 1.0, blue: 1.0) }
+    function gray { return Color(red: 0.5, green: 0.5, blue: 0.5) }
+    function red { return Color(red: 1.0, green: 0.0, blue: 0.0) }
+    function green { return Color(red: 0.0, green: 1.0, blue: 0.0) }
+    function blue { return Color(red: 0.0, green: 0.0, blue: 1.0) }
 
     // An sRGB component as light: sRGB spends more of its range on dark
     // tones, and this undoes that, so that light adds up.
-    linear {
+    function linear {
         let of: Float<bits: 32>
         of <= 0.04045 -> return of / 12.92
         return power(of: (of + 0.055) / 1.055, exponent: 2.4)
     }
 
     // Light as an sRGB component, held between 0 and 1.
-    encoded {
+    function encoded {
         let of: Float<bits: 32>
         let light: clamp(value: of, low: 0.0, high: 1.0)
         light <= 0.0031308 -> return light * 12.92
@@ -146,7 +146,7 @@ Colors {
 
     // sRGB in OKLab: its light through the three cone responses, each
     // cube-rooted, then mixed into lightness, a and b.
-    oklab {
+    function oklab {
         let red: Float<bits: 32>
         let green: Float<bits: 32>
         let blue: Float<bits: 32>
@@ -165,7 +165,7 @@ Colors {
     }
 
     // OKLab as the nearest Color: oklab, run backward.
-    color {
+    function color {
         let lightness: Float<bits: 32>
         let a: Float<bits: 32>
         let b: Float<bits: 32>
@@ -184,7 +184,7 @@ Colors {
     }
 
     // An angle in radians as degrees from 0 up to 360.
-    degrees {
+    function degrees {
         let of: Float<bits: 32>
         let turned: of * 57.29577951
         turned < 0.0 -> return turned + 360.0

@@ -11,14 +11,14 @@
 // is left to that failure.
 
 // Whether a token is a thing: a name, a number or a string.
-isThing {
+function isThing {
     let token: Token
     return token.kind >= 1 & token.kind <= 4
 }
 
 // Checks the names of one source from its tokens, and gives how many
 // errors it wrote: any refuses the source.
-checkAdjacent {
+function checkAdjacent {
     let index: GraphIndex
     let source: Int
     let text: Source

@@ -195,7 +195,9 @@ static RangeNode *parseExpression(RangeParser *parser, int level);
 static RangeNode *parseFunction(RangeParser *parser, RangeNode *attributes,
                                 const char *receiver);
 static RangeNode *parseBlock(RangeParser *parser);
-static int constructRuns(const RangeParser *parser, const RangeNode *attributes);
+static int declarationWord(RangeParser *parser);
+static RangeNode *parseWorded(RangeParser *parser, int word, RangeNode *attributes, const char *receiver);
+static void failBareDeclaration(RangeParser *parser);
 static RangeNode *parseStatement(RangeParser *parser);
 static void parseArgumentList(RangeParser *parser, RangeNode *owner);
 static RangeNode *parseGenericArguments(RangeParser *parser, int typePosition);
@@ -203,9 +205,6 @@ static RangeNode *parseGenericMembers(RangeParser *parser);
 static int parseDeclaration(RangeParser *parser, RangeNode *owner);
 static RangeNode *parseConstruct(RangeParser *parser, RangeNode *attributes);
 static RangeNode *parseEnum(RangeParser *parser, RangeNode *attributes);
-static int holdsCases(RangeParser *parser);
-static int nameLine(RangeParser *probe, int *colon);
-static int typeAlone(RangeParser *probe);
 static void fixedValues(RangeParser *parser, RangeNode *node);
 
 /* ---- types ---------------------------------------------------------- */
@@ -1901,18 +1900,20 @@ static RangeNode *parseBlock(RangeParser *parser)
         if (parser->failed) break;
         parser->slotLines = slots;
         parser->slotBody = slots ? node : NULL;
-        if (declares(parser, 0) && !rangeTokenIs(parserPeek(parser), "{")) {
-            /* `add<T> { … }`: a block declared inside this one. A bare name
-             * before a block is a condition, as `running { … }` and
-             * `true { … }` are: a block that runs declares nothing so. */
-            RangeNode *empty = parserNode(parser, RangeNodeAttribute);
-            if (constructRuns(parser, empty)) {
-                parser->slotLines = 0;
-                rangeNodeAppend(parser->arena, node,
-                                parseFunction(parser, empty, NULL));
-                continue;
-            }
+        /* `function add<T> { … }`: a function declared inside this block.
+         * A bare name before a block is a condition, as `running { … }`
+         * and `true { … }` are. */
+        int word = declarationWord(parser);
+        if (word == 3) {
+            parser->slotLines = 0;
+            rangeNodeAppend(parser->arena, node, parseWorded(parser, word, parserNode(parser, RangeNodeAttribute), NULL));
+            continue;
         }
+        if (word) {
+            parserFail(parser, &parser->current, "a block that runs declares functions; a construct or an enum is declared outside it");
+            break;
+        }
+        if (declares(parser, 0) && !rangeTokenIs(parserPeek(parser), "{")) { failBareDeclaration(parser); break; }
         RangeNode *statement = parseStatement(parser);
         parser->slotLines = 0;
         if (statement) rangeNodeAppend(parser->arena, node, statement);
@@ -2070,101 +2071,35 @@ static int declares(const RangeParser *parser, int operators)
     return parserAt(&probe, "{") && !startsClosure(&probe);
 }
 
-/* One form declares both: `Box { let width: Int }` is kept, and
- * `ask { let text: String;  return "hi " + text }` or
- * `tick { count: count + 1 }` runs. The two differ only in what is
- * lowered: a block runs when it names an operator, is implemented by C or a
- * library, or has a top line that is a statement. A block that runs gives
- * what its returns give; one C implements, the type its `return` names. */
-static int constructRuns(const RangeParser *parser, const RangeNode *attributes)
+/* A declaration is led by its word: `construct Point { … }` says what
+ * something consists of, `enum Direction { … }` what it can be, and
+ * `function add { … }` a piece of execution. Gives 1, 2 or 3 where one of
+ * them leads a declaration here, and 0 otherwise. */
+static int declarationWord(RangeParser *parser)
 {
-    if (attributesContain(attributes, "builtin") || attributesContain(attributes, "extern")) return 1;
-    RangeParser probe = *parser;
-    if (probe.current.kind == RangeTokenSymbol && !parserAt(&probe, "#")) return 1;
-    parserAdvance(&probe);
-    if (parserAt(&probe, "(")) return 1;
-    for (int angle = 0; !probe.failed && !parserAtKind(&probe, RangeTokenEnd); parserAdvance(&probe)) {
-        if (parserAt(&probe, "<")) ++angle;
-        else if (parserAt(&probe, ">")) --angle;
-        else if (angle > 0) continue;
-        else if (parserAt(&probe, "{")) break;
-        else if (parserAt(&probe, "}") || parserAt(&probe, ";")) return 0;
-    }
-    if (!parserAt(&probe, "{")) return 0;
-    parserAdvance(&probe);
-    int depth = 1, start = 1, angles = 0, closed = 0;
-    while (depth > 0 && !probe.failed && !parserAtKind(&probe, RangeTokenEnd)) {
-        if (depth == 1 && !start && !parserAt(&probe, "}")) {
-            /* A line ending in an operator goes on; one ending in the `>`
-             * that closes generic arguments, as `let xs: Array<Int>`, ends. */
-            int open = 0;
-            if (probe.previousEnd > 0) {
-                char last = probe.source[probe.previousEnd - 1];
-                open = strchr("+-*/%<>=&|!:,([.", last) != NULL && !(last == '>' && closed);
-            }
-            for (size_t at = probe.previousEnd; !open && !start && at < probe.current.offset; ++at)
-                if (probe.source[at] == '\n') start = 1;
-        }
-        if (depth == 1 && start && !parserAt(&probe, "}")) {
-            start = 0;
-            angles = 0;
-            int environment = 0;
-            while (parserAt(&probe, "@")) {
-                parserAdvance(&probe);
-                environment = parserAt(&probe, "environment");
-                parserAdvance(&probe);
-                if (parserAt(&probe, "(")) {
-                    int nested = 0;
-                    do {
-                        if (parserAt(&probe, "(")) ++nested;
-                        else if (parserAt(&probe, ")")) --nested;
-                        parserAdvance(&probe);
-                    } while (nested > 0 && !probe.failed && !parserAtKind(&probe, RangeTokenEnd));
-                }
-            }
-            /* A name standing alone, a list of names, or a name carrying a
-             * type or a block of slots, is one of a declaration's names; a
-             * name given a value, `x: 1`, is an assignment, a statement. */
-            int colon;
-            if (nameLine(&probe, &colon)) {
-                RangeParser after = probe;
-                parserAdvance(&after);
-                if (colon) parserAdvance(&after);
-                /* A name carrying a type, `present: Wrapped`, is one of a
-                 * declaration's names; given a value, `a: b`, it is an
-                 * assignment, which makes the block run. */
-                if (colon && !parserAt(&after, "{") && !typeAlone(&after)) {
-                    /* `north: "N",` is a fixed value in a list of names;
-                     * `x: 1` alone on its line is an assignment. */
-                    (void)parseExpression(&after, 0);
-                    if (after.failed || !parserAt(&after, ",")) return 1;
-                }
-                parserAdvance(&probe);
-                continue;
-            }
-            RangeNodeKind kind;
-            // `@environment spacing: Spacing` is a member; `@environment { }`
-            // is a construct's line, which parsing rejects.
-            if (environment && probe.current.kind == RangeTokenName && !declares(&probe, 1)) {
-                parserAdvance(&probe);
-                continue;
-            }
-            if (parserAt(&probe, "{")) { start = 1; parserAdvance(&probe); continue; }
-            /* `import View, Math` is a line a construct declares. */
-            if (!valueDeclarationKind(&probe, &kind) && !declares(&probe, 1) && !parserAt(&probe, "case")
-                && !parserAt(&probe, "import") && !parserAt(&probe, "#") && !parserAt(&probe, "}")) return 1;
-            if (!parserAt(&probe, "}")) parserAdvance(&probe);
-            continue;
-        }
-        closed = 0;
-        if (parserAt(&probe, "{") || parserAt(&probe, "(") || parserAt(&probe, "[")) ++depth;
-        else if (parserAt(&probe, "}") || parserAt(&probe, ")") || parserAt(&probe, "]")) --depth;
-        else if (depth == 1 && parserAt(&probe, ";")) start = 1;
-        else if (depth == 1 && parserAt(&probe, "<")) ++angles;
-        else if (depth == 1 && parserAt(&probe, ">") && angles > 0) { --angles; closed = 1; }
-        parserAdvance(&probe);
-    }
+    if (parser->current.kind != RangeTokenName) return 0;
+    const RangeToken *next = parserPeek(parser);
+    if (parserAt(parser, "construct")) return next->kind == RangeTokenName ? 1 : 0;
+    if (parserAt(parser, "enum")) return next->kind == RangeTokenName ? 2 : 0;
+    if (!parserAt(parser, "function")) return 0;
+    if (next->kind == RangeTokenName) return 3;
+    if (rangeTokenIs(next, "!=")) return 3;
+    for (size_t i = 0; declarableOperators[i]; ++i) if (rangeTokenIs(next, declarableOperators[i])) return 3;
     return 0;
+}
+
+static RangeNode *parseWorded(RangeParser *parser, int word, RangeNode *attributes, const char *receiver)
+{
+    parserAdvance(parser);
+    if (word == 3) return parseFunction(parser, attributes, receiver);
+    if (word == 2) return parseEnum(parser, attributes);
+    return parseConstruct(parser, attributes);
+}
+
+static void failBareDeclaration(RangeParser *parser)
+{
+    parserFail(parser, &parser->current, "a declaration is led by its word, as in construct Point { }, enum Direction { } "
+               "or function add { }");
 }
 
 static RangeNode *parseFunction(RangeParser *parser, RangeNode *attributes,
@@ -2195,7 +2130,7 @@ static RangeNode *parseFunction(RangeParser *parser, RangeNode *attributes,
     if (attributesContain(attributes, "builtin")) node->flags |= RangeFlagBuiltin;
     if (parserAt(parser, "(")) {
         parserFail(parser, &parser->current, "a function has no parameter list: its open slots are lines of its body, "
-                   "as in %s { let value: Int }", node->name);
+                   "as in function %s { let value: Int }", node->name);
         return node;
     }
     if (parserAt(parser, "{")) {
@@ -2222,28 +2157,16 @@ static RangeNode *parseFunction(RangeParser *parser, RangeNode *attributes,
         outcomeAtEnd(parser, body);
         /* A declaration C or a library implements states its slots alone. */
         node->a = kept || !(node->flags & (RangeFlagExtern | RangeFlagBuiltin)) ? body : NULL;
-    } else parserFail(parser, &parser->current, "'%s' is declared by its block, as in %s { }", node->name, node->name);
+    } else parserFail(parser, &parser->current, "'%s' is declared by its block, as in function %s { }", node->name, node->name);
     return node;
 }
 
-/* `case` is an ordinary word: a declaration's names are written bare.
- * Fails where `case` stands before a name in a declaration's block. */
+/* `case` leads a name of an enum. Fails where it stands before a name in
+ * a block that is not an enum's. */
 static int caseWord(RangeParser *parser)
 {
     if (!parserAt(parser, "case") || parserPeek(parser)->kind != RangeTokenName) return 0;
-    parserFail(parser, &parser->current, "a declaration's names are written bare, as in Direction { north, south }; "
-               "a value it carries follows ':', as in present: Wrapped");
-    return 1;
-}
-
-/* `enum` is an ordinary word: a declaration of names is written with its
- * name and its names, `Direction { north … }`. Fails there when `enum`
- * stands before such a declaration's name. */
-static int enumWord(RangeParser *parser)
-{
-    if (!parserAt(parser, "enum") || parserPeek(parser)->kind != RangeTokenName) return 0;
-    parserFail(parser, &parser->current, "a declaration of names is written as its name and a block of them, "
-               "as in Direction { north, south }");
+    parserFail(parser, &parser->current, "a case is one of an enum's names, as in enum Direction { case north }");
     return 1;
 }
 
@@ -2261,7 +2184,7 @@ static int parseMember(RangeParser *parser, RangeNode *node, const char *receive
         parserFail(parser, &parser->current, "a member reading the environment is written @environment name: Type");
         return 0;
     }
-    if (environmentAttribute(memberAttributes) && parser->current.kind == RangeTokenName && !declares(parser, 1)) {
+    if (environmentAttribute(memberAttributes) && parser->current.kind == RangeTokenName && !declarationWord(parser) && !declares(parser, 1)) {
         RangeNode *member = parserNode(parser, RangeNodeLet);
         memberAttributes->itemCount -= 1;
         member->c = memberAttributes;
@@ -2280,17 +2203,17 @@ static int parseMember(RangeParser *parser, RangeNode *node, const char *receive
         return !parser->failed;
     }
     if (environmentAttribute(memberAttributes) && parserAt(parser, "{")) {
-        parserFail(parser, &parser->current, "@environment marks a construct, as in @environment Spacing { }, "
+        parserFail(parser, &parser->current, "@environment marks a construct, as in @environment construct Spacing { }, "
                    "or reads a member, as in @environment spacing: Spacing");
         return 0;
     }
-    if (declares(parser, 1)) {
-        rangeNodeAppend(parser->arena, node, constructRuns(parser, memberAttributes)
-                        ? parseFunction(parser, memberAttributes, receiver)
-                        : parseConstruct(parser, memberAttributes));
+    int word = declarationWord(parser);
+    if (word) {
+        rangeNodeAppend(parser->arena, node, parseWorded(parser, word, memberAttributes, receiver));
         return 1;
     }
-    if (enumWord(parser) || caseWord(parser)) return 0;
+    if (declares(parser, 1)) { failBareDeclaration(parser); return 0; }
+    if (caseWord(parser)) return 0;
     // `#members` in an emitted construct or extension: the declarations the
     // macro local holds as text, read where the macro emits them.
     if (parserAt(parser, "#") && parserPeek(parser)->kind == RangeTokenName && (!memberAttributes || !memberAttributes->itemCount)) {
@@ -2406,16 +2329,10 @@ static void parseConstructBody(RangeParser *parser, RangeNode *node, const char 
 
 static RangeNode *parseConstruct(RangeParser *parser, RangeNode *attributes)
 {
-    {
-        RangeParser probe = *parser;
-        parserAdvance(&probe);
-        if (parserAt(&probe, "<")) (void)parseGenericMembers(&probe);
-        if (!probe.failed && holdsCases(&probe)) return parseEnum(parser, attributes);
-    }
     RangeNode *node = parserNode(parser, RangeNodeConstruct);
     node->name = parserExpectName(parser);
     if (parserAt(parser, "<")) node->generics = parseGenericMembers(parser);
-    // `@environment Spacing { }` marks Spacing a thing the environment
+    // `@environment construct Spacing { }` marks Spacing a thing the environment
     // carries. The attribute stays: Spacing applies the builtin macro
     // environment, so @environment is a macro type holding any of them.
     if (environmentAttribute(attributes)) node->flags |= RangeFlagEnvironment;
@@ -2446,25 +2363,7 @@ static RangeNode *parseExtension(RangeParser *parser, RangeNode *attributes)
     return node;
 }
 
-/* Whether a type reference stands here alone on its line or item: what a
- * name carries in `present: Wrapped`, never a value such as `Cart()`. */
-static int typeAlone(RangeParser *probe)
-{
-    if (probe->current.kind != RangeTokenName || !atTypePosition(probe)) return 0;
-    /* Types are named with a capital, values without: `present: Wrapped`
-     * carries a slot, `a: b` assigns a value. */
-    if (!(probe->current.text[0] >= 'A' && probe->current.text[0] <= 'Z')) return 0;
-    RangeParser after = *probe;
-    int flags = 0;
-    RangeNode *generics = NULL;
-    (void)parseTypeName(&after, &flags, &generics);
-    return !after.failed && (parserAt(&after, ",") || parserAt(&after, ";") || parserAt(&after, "}") || newlineBefore(&after));
-}
-
-static const char *const RANGE_WORDS[] = {"let", "state", "derived", "binding", "return", "for", "break", "continue",
-                                         "macro", "extension", "import", "in"};
-
-/* `Direction { north: "N", south: "S" }`: each name has its fixed value,
+/* `enum Direction { case north: "N", south: "S" }`: each name has its fixed value,
  * and `direction.value` reads it: the declaration gets the function
  *
  *     value { Direction = .north -> return "N";  return "S" }
@@ -2533,56 +2432,7 @@ static void fixedValues(RangeParser *parser, RangeNode *node)
     rangeNodeAppend(arena, node, function);
 }
 
-/* Whether a line of a block starts here with a name that stands alone, or
- * carries a value after ':': `north`, `north, east`, `present: Wrapped`,
- * `circle: { … }`, `north: "N"`. */
-static int nameLine(RangeParser *probe, int *colon)
-{
-    *colon = 0;
-    if (probe->current.kind != RangeTokenName || parserAt(probe, "case")) return 0;
-    for (size_t i = 0; i < sizeof(RANGE_WORDS) / sizeof(*RANGE_WORDS); ++i)
-        if (parserAt(probe, RANGE_WORDS[i])) return 0;
-    const RangeToken *ahead = parserPeek(probe);
-    if (rangeTokenIs(ahead, ",") || rangeTokenIs(ahead, ";") || rangeTokenIs(ahead, "}")) return 1;
-    if (rangeTokenIs(ahead, ":")) { *colon = 1; return 1; }
-    /* A name alone on its line. */
-    RangeParser next = *probe;
-    parserAdvance(&next);
-    return newlineBefore(&next);
-}
-
-/* Whether the block at the parser, one that does not run, holds names: a
- * declaration of which each value is one of them, as `Direction { north,
- * east, south, west }`. */
-static int holdsCases(RangeParser *parser)
-{
-    if (!parserAt(parser, "{")) return 0;
-    RangeParser probe = *parser;
-    int depth = 0, start = 0, alone = 0, colons = 0, listing = 0;
-    do {
-        if (depth == 1 && start && !parserAt(&probe, "}")) {
-            int colon, environment = 0;
-            while (parserAt(&probe, "@")) {
-                parserAdvance(&probe);
-                environment = parserAt(&probe, "environment");
-                parserAdvance(&probe);
-            }
-            // `@environment spacing: Spacing` is a member reading the
-            // environment, not a name carrying a slot.
-            listing = !environment && nameLine(&probe, &colon);
-            if (listing) { if (colon) ++colons; else ++alone; }
-        }
-        start = 0;
-        if (parserAt(&probe, "{") || parserAt(&probe, "(") || parserAt(&probe, "[")) ++depth;
-        else if (parserAt(&probe, "}") || parserAt(&probe, ")") || parserAt(&probe, "]")) --depth;
-        if (depth == 1 && (parserAt(&probe, "{") || parserAt(&probe, ";") || (listing && parserAt(&probe, ",")))) start = 1;
-        parserAdvance(&probe);
-        if (depth == 1 && newlineBefore(&probe)) start = 1;
-    } while (depth > 0 && !probe.failed && !parserAtKind(&probe, RangeTokenEnd));
-    return alone > 0 || colons > 0;
-}
-
-/* `Direction { north, east … }`: the names of a declaration, one of which
+/* `enum Direction { case north, east … }`: the names of a declaration, one of which
  * each value is, beside its functions and nested declarations. A name's
  * slots are Let fields: a labeled one is named by its label, one without a
  * name by its position ("0", "1", …). */
@@ -2598,17 +2448,24 @@ static RangeNode *parseEnum(RangeParser *parser, RangeNode *attributes)
         if (node->itemCount) parseLineSeparator(parser, "declarations");
         if (parser->failed) break;
         RangeNode *memberAttributes = parseAttributes(parser);
-        if (declares(parser, 1)) {
-            rangeNodeAppend(parser->arena, node, constructRuns(parser, memberAttributes)
-                            ? parseFunction(parser, memberAttributes, node->name)
-                            : parseConstruct(parser, memberAttributes));
+        int word = declarationWord(parser);
+        if (word) {
+            rangeNodeAppend(parser->arena, node, parseWorded(parser, word, memberAttributes, node->name));
             continue;
         }
-        if (caseWord(parser)) break;
+        if (declares(parser, 1)) { failBareDeclaration(parser); break; }
+        /* `case north`, `case north, south`: `case` leads a name, and a
+         * `,` goes on with the next. */
+        if (!parserAt(parser, "case")) {
+            parserFail(parser, &parser->current, "an enum holds its names, each led by case, as in case north, "
+                       "and functions; found '%.*s'", (int)parser->current.length, parser->current.text);
+            break;
+        }
+        parserAdvance(parser);
         if (memberAttributes->itemCount)
             parserFail(parser, &parser->current, "a declaration's names do not take macro applications");
         if (parser->current.kind != RangeTokenName) {
-            parserFail(parser, &parser->current, "expected a name or a function in %s, found '%.*s'",
+            parserFail(parser, &parser->current, "expected a name after case in %s, found '%.*s'",
                        node->name, (int)parser->current.length, parser->current.text);
             break;
         }
@@ -2767,14 +2624,15 @@ static int parseDeclaration(RangeParser *parser, RangeNode *owner)
     if (owner->kind == RangeNodeUnit && parserAt(parser, "import") && parseImport(parser, owner))
         return !parser->failed;
     RangeNode *attributes = parseAttributes(parser);
-    if (environmentAttribute(attributes) && (!declares(parser, 2) || constructRuns(parser, attributes))) {
-        parserFail(parser, &parser->current, "@environment marks a construct, as in @environment Spacing { let gap: Length(8) }");
+    int word = declarationWord(parser);
+    if (environmentAttribute(attributes) && word != 1) {
+        parserFail(parser, &parser->current, "@environment marks a construct, as in @environment construct Spacing { let gap: Length(8) }");
         return 0;
     }
-    if (!parserAt(parser, "{") && declares(parser, 2)) {
-        rangeNodeAppend(parser->arena, owner, constructRuns(parser, attributes)
-                        ? parseFunction(parser, attributes, NULL) : parseConstruct(parser, attributes));
-    } else if (enumWord(parser)) {
+    if (word) {
+        rangeNodeAppend(parser->arena, owner, parseWorded(parser, word, attributes, NULL));
+    } else if (!parserAt(parser, "{") && declares(parser, 2)) {
+        failBareDeclaration(parser);
         return 0;
     } else if (parserAt(parser, "macro")) {
         rangeNodeAppend(parser->arena, owner, parseMacro(parser, attributes));

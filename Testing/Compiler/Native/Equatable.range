@@ -2,67 +2,67 @@
 // enum has a built-in structural `=`: a construct member by member, an enum
 // by case, then payload, recursively. A type that writes `=` compares with
 // it; @equatable checks a written `=`.
-Point { let x: Int;  let y: Int }
-Segment { let from: Point;  let to: Point }
-Shape { dot: Point, line: Segment, none }
-Tree { leaf: Int, node: { let left: Tree;  let right: Tree } }
-Box<Value> { let value: Value }
+construct Point { let x: Int;  let y: Int }
+construct Segment { let from: Point;  let to: Point }
+enum Shape { case dot: Point, line: Segment, none }
+enum Tree { case leaf: Int, node: { let left: Tree;  let right: Tree } }
+construct Box<Value> { let value: Value }
 
 // A generic body is typed per specialization: `=` on Value compares with
 // that specialization's own equality.
-Pair<Value> {
+construct Pair<Value> {
     let first: Value
     let second: Value
-    same { return first = second }
+    function same { return first = second }
 }
 
 // 1/2 = 2/4: equality is its own, not member by member.
 @equatable
-Fraction {
+construct Fraction {
     let numerator: Int
     let denominator: Int
 
-    = {
+    function = {
         let other: Fraction
         return numerator * other.denominator = other.numerator * denominator
     }
 }
 
 // Default equality cascades into a field with its own `=`.
-Measure { let amount: Fraction;  let unit: String }
-Reading { exact: Fraction, unknown }
+construct Measure { let amount: Fraction;  let unit: String }
+enum Reading { case exact: Fraction, unknown }
 
 // Every parity is equal to every other: the custom equality is used.
 @equatable
-Parity {
-    even, odd
+enum Parity {
+    case even, odd
 
-    = { let other: Parity;  return true }
+    function = { let other: Parity;  return true }
 }
 
 // Warned: @equatable without `=` keeps the built-in equality.
 @equatable
-Plain { let n: Int }
+construct Plain { let n: Int }
 
 // A function named equals is an ordinary function: `=` stays structural, so
 // 1/2 and 2/4 differ here.
-LooseFraction {
+construct LooseFraction {
     let numerator: Int
     let denominator: Int
 
-    equals {
+    function equals {
         let other: LooseFraction
         return numerator * other.denominator = other.numerator * denominator
     }
 }
 
 // Without @equatable, a written `=` is used all the same; nothing checks it.
-Unmarked {
+construct Unmarked {
     let n: Int
-    = { let other: Unmarked;  return true }
+    function = { let other: Unmarked;  return true }
 }
 
-classify {
+function classify {
     let p: Point
     let origin: Point(x: 0, y: 0)
     p = origin -> return 0
@@ -70,7 +70,7 @@ classify {
     return 2
 }
 
-half {
+function half {
     let f: Fraction
     f = Fraction(numerator: 1, denominator: 2) -> return true
     return false

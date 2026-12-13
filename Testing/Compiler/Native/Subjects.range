@@ -3,12 +3,12 @@
 // of a condition guards the alternative it joins, or every alternative of a
 // parenthesized group it follows.
 
-Direction { north, east, south, west }
-Power { on, off }
-Shape { circle: Int, square: Int, group: Array<Int>, nothing }
+enum Direction { case north, east, south, west }
+enum Power { case on, off }
+enum Shape { case circle: Int, square: Int, group: Array<Int>, nothing }
 
 // Two subjects, alternatives joined by `|`.
-same {
+function same {
     let a: Power
     let b: Power
     a = .on & b = .on | a = .off & b = .off -> return 1
@@ -17,7 +17,7 @@ same {
 }
 
 // A group: (d.north | d.south) & p.on is two alternatives.
-axis {
+function axis {
     let d: Direction
     let p: Power
     return {
@@ -28,7 +28,7 @@ axis {
 }
 
 // Three subjects, some untested in a branch, and bindings from several.
-mix {
+function mix {
     let a: Int?
     let b: Int?
     let c: Power
@@ -43,7 +43,7 @@ mix {
 
 // A guard narrows only its own alternative: in
 // `d.north & p.on | d.south & p.off & ready` it guards the second.
-perRow {
+function perRow {
     let d: Direction
     let p: Power
     let ready: Bool
@@ -52,7 +52,7 @@ perRow {
 }
 
 // Parenthesized alternatives share the guard after them.
-wholeArm {
+function wholeArm {
     let d: Direction
     let p: Power
     let ready: Bool
@@ -62,7 +62,7 @@ wholeArm {
 
 // One subject takes guards the same way; a guard reads the bindings to its
 // left, and guards join with `&`.
-single {
+function single {
     let o: Int?
     return {
         o = .present(let x) & x > 3 & x < 10 -> 1
@@ -73,7 +73,7 @@ single {
 }
 
 // Alternatives that bind the same names, with a guard on each.
-measure {
+function measure {
     let s: Shape
     let limit: Int
     return {
@@ -84,7 +84,7 @@ measure {
 }
 
 // Comparisons with arithmetic operands, and a parenthesized operand.
-bounded {
+function bounded {
     let n: Int
     let limit: Int
     let open: Bool
@@ -95,7 +95,7 @@ bounded {
     }
 }
 
-agrees {
+function agrees {
     let flag: Bool
     let a: Bool
     let b: Bool
@@ -106,7 +106,7 @@ agrees {
 }
 
 // Combinations of two subjects; the last line is what is left.
-both {
+function both {
     let a: Bool
     let b: Bool
     return {

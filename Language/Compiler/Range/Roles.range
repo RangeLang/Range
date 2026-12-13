@@ -19,7 +19,7 @@
 // before `(` is called. The tokens inside a string's \( ) are not indexed
 // yet, so they are left out.
 
-Roles {
+construct Roles {
     let text: Source
     let tokens: Array<Token>
     // How many blocks are open where the token being written stands: 0 at
@@ -28,7 +28,7 @@ Roles {
     state depth: 0
 
     // Whether the token at index is the symbol or word `spelled`.
-    is {
+    function is {
         let at: Int
         let spelled: String
         at < 0 | at >= tokens.count -> return false
@@ -43,17 +43,16 @@ Roles {
     }
 
     // The line of the token at index, or 0 past either end.
-    lineOf {
+    function lineOf {
         let at: Int
         at < 0 | at >= tokens.count -> return 0
         return tokens.read(at: at).line
     }
 
-    // Whether the name at index is `case`, or a name it declares, in the
-    // older spelling `case north, east` that writings about Range still
-    // show: `case` first on its line, then names and commas, each name
-    // straight after `case` or a comma.
-    caseLine {
+    // Whether the name at index is `case`, or a name it declares, as in
+    // `case north, east`: `case` first on its line, then names and commas,
+    // each name straight after `case` or a comma.
+    function caseLine {
         let at: Int
         state first: at
         first > 0 & lineOf(at: first - 1) = lineOf(at: at) { first: first - 1 }
@@ -63,18 +62,18 @@ Roles {
     }
 
     // Whether the token at index is the first of its line.
-    startsLineAt {
+    function startsLineAt {
         let at: Int
         return at = 0 | lineOf(at: at - 1) != lineOf(at: at)
     }
 
-    isName {
+    function isName {
         let at: Int
         at < 0 | at >= tokens.count -> return false
         return tokens.read(at: at).kind = 1
     }
 
-    capitalized {
+    function capitalized {
         let at: Int
         at < 0 | at >= tokens.count -> return false
         let first: text.byte(at: tokens.read(at: at).offset)
@@ -82,7 +81,7 @@ Roles {
     }
 
     // The token after a generic list that opens at index, or index itself.
-    pastGenerics {
+    function pastGenerics {
         let at: Int
         !is(at: at, spelled: "<") -> return at
         state step: at
@@ -100,9 +99,9 @@ Roles {
         return at
     }
 
-    // Whether the block that a `{` at index opens belongs to a type: `Quad {`
-    // or `Box<T> {`.
-    opensType {
+    // Whether the block that a `{` at index opens belongs to a type:
+    // `construct Quad {` or `construct Box<T> {`.
+    function opensType {
         let at: Int
         state owner: at - 1
         is(at: owner, spelled: ">") -> {
@@ -114,14 +113,13 @@ Roles {
                 depth = 0 -> break
             }
         }
-        // `macro integer: Construct {` opens a macro's body, not a type's.
-        is(at: owner - 1, spelled: ":") | is(at: owner - 1, spelled: "->") -> return false
-        return isName(at: owner) & capitalized(at: owner)
+        // `construct Quad {` and `enum Direction {` open a type's block.
+        return isName(at: owner) & (is(at: owner - 1, spelled: "construct") | is(at: owner - 1, spelled: "enum"))
     }
 
     // Whether the name at index sits in a generic list on its line, as `T`
     // in `add<T: @integer> {` does, rather than in a case's list.
-    inAngles {
+    function inAngles {
         let at: Int
         state back: at - 1
         back >= 0 & lineOf(at: back) = lineOf(at: at) {
@@ -133,10 +131,15 @@ Roles {
     }
 
     // What a declared name is, from the word before it and the block after.
-    declared {
+    function declared {
         let at: Int
         let inType: Bool
         is(at: at - 1, spelled: "macro") -> return "macro"
+        is(at: at - 1, spelled: "construct") | is(at: at - 1, spelled: "enum") -> return "type"
+        is(at: at - 1, spelled: "function") -> {
+            inType -> return "method"
+            return "function"
+        }
         is(at: at - 1, spelled: "case") | is(at: at - 1, spelled: ",") -> return "enumMember"
         is(at: at - 1, spelled: "let") | is(at: at - 1, spelled: "state") | is(at: at - 1, spelled: "derived")
             | is(at: at - 1, spelled: "binding") -> {
@@ -146,16 +149,11 @@ Roles {
         is(at: at - 1, spelled: "for") -> return "variable"
         inAngles(at: at) -> return "typeParameter"
         is(at: at + 1, spelled: "in") -> return "parameter"
-        // A bare name that opens no block is one of a block's cases, as
-        // `north` in `Direction { north, east }` or `present: Wrapped` is.
-        !is(at: pastGenerics(at: at + 1), spelled: "{") & !is(at: at + 1, spelled: "(") -> return "enumMember"
-        capitalized(at: at) -> return "type"
-        inType -> return "method"
-        return "function"
+        return "enumMember"
     }
 
     // What a name read through `.` or `#` is.
-    member {
+    function member {
         let at: Int
         is(at: at - 1, spelled: "#") -> return "macro"
         // `.present` with nothing before the dot is a case.
@@ -167,14 +165,14 @@ Roles {
     }
 
     // What a name used by its bare name is.
-    used {
+    function used {
         let at: Int
         capitalized(at: at) -> return "type"
         is(at: pastGenerics(at: at + 1), spelled: "(") -> return "function"
         return "variable"
     }
 
-    write {
+    function write {
         let at: Int
         let role: String
         let declaration: Bool
@@ -190,7 +188,7 @@ Roles {
     // What a symbol is: `->` leads a branch, as a keyword does; brackets and
     // separators are punctuation; the rest are operators. `@` and `#` go
     // with the name after them.
-    symbol {
+    function symbol {
         let at: Int
         is(at: at, spelled: "->") -> return "keyword"
         is(at: at, spelled: "{") | is(at: at, spelled: "}") | is(at: at, spelled: "(") | is(at: at, spelled: ")")
@@ -203,7 +201,7 @@ Roles {
     }
 
     // Whether a `>` closes the generic list a `<` on its line opened.
-    closesGenerics {
+    function closesGenerics {
         let at: Int
         state back: at - 1
         state depth: 0
@@ -220,7 +218,7 @@ Roles {
     // the `@` or `#` before a macro's name, and every literal and symbol.
     // Comments are not tokens, so whatever lies between tokens and starts
     // with `//` is a comment.
-    writeAll {
+    function writeAll {
         let names: SourceNames
         // Whether each open block belongs to a type, walked with the tokens.
         state owners: Array<Bool>()
@@ -250,7 +248,7 @@ Roles {
         }
     }
 
-    writeName {
+    function writeName {
         let at: Int
         let role: Role
         let inType: Bool
@@ -285,7 +283,7 @@ Roles {
 }
 
 // Writes the roles of the names of one source.
-writeRoles {
+function writeRoles {
     let text: Source
     let tokens: Array<Token>
     let names: SourceNames

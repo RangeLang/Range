@@ -4129,7 +4129,7 @@ static void checkIteration(Typer *typer, RangeNode *declaration, RangeNode *view
     int position = function->itemCount == 1 && integer && signatureType(typer,function,function->items[0],view) == integer;
     int optional = isEnum(output) && appliesBuiltin(output->resolvedDeclaration,"optional");
     if (!position || !optional)
-        typeError(typer,function,"@iteration function '%s' of '%s' must take one Int position and return an optional, as in next { let at: Int;  … return Element?.absent }",
+        typeError(typer,function,"@iteration function '%s' of '%s' must take one Int position and return an optional, as in function next { let at: Int;  … return Element?.absent }",
             function->name,declaration->name);
 }
 
@@ -4942,7 +4942,7 @@ static int decideResult(Typer *typer, RangeNode *function, RangeNode *body, size
             if (optionalWrapped(typer,actual,NULL) == type) { type = actual; from = at; continue; }
             char first[160], second[160];
             describeType(first,sizeof(first),type); describeType(second,sizeof(second),actual);
-            typeError(typer,at,"'%s' returns %s at %s and %s at %s; the returns of a construct give one type",
+            typeError(typer,at,"'%s' returns %s at %s and %s at %s; the returns of a function give one type",
                       function->name,first,returnPlace(from),second,returnPlace(at));
             return 0;
         }
@@ -4989,7 +4989,7 @@ static void settleReturns(Typer *typer, RangeNode *function, size_t base, RangeN
             if (actual && actual != output && giver && !converts(output,actual) && !wrappingCase(typer,output,actual)) {
                 char first[160], second[160];
                 describeType(first,sizeof(first),output); describeType(second,sizeof(second),actual);
-                typeError(typer,at,"'%s' returns %s at %s and %s at %s; the returns of a construct give one type",
+                typeError(typer,at,"'%s' returns %s at %s and %s at %s; the returns of a function give one type",
                           function->name,first,returnPlace(giver),second,returnPlace(at));
                 continue;
             }

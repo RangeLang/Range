@@ -1,4 +1,4 @@
 // value is the returned expression, absent for a bare `return`.
-Return {
+construct Return {
     let value: Expression?
 }

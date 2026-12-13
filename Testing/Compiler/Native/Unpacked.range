@@ -1,15 +1,15 @@
 // A construct of a few scalar members held in registers: its members read,
 // written, copied out where an address is needed, and read back after a
 // method changes it.
-Point {
+construct Point {
     state x: Int
     state y: Int
-    plus { let other: Point;  return Point(x: x + other.x, y: y + other.y) }
-    shift { let by: Int;  x: x + by;  y: y - by }
-    sum { return x + y }
+    function plus { let other: Point;  return Point(x: x + other.x, y: y + other.y) }
+    function shift { let by: Int;  x: x + by;  y: y - by }
+    function sum { return x + y }
 }
-bump { let p: Point;  return p.x * 10 + p.y }
-grow {
+function bump { let p: Point;  return p.x * 10 + p.y }
+function grow {
     let cell: Point
     return cell.sum()
 }

@@ -1,6 +1,6 @@
 // Core's colors: hexadecimal literals, sRGB to OKLab and OKLCH and back,
 // mixing in OKLab, and laying one color over another.
-near {
+function near {
     let a: Float<bits: 32>
     let b: Float<bits: 32>
     let within: Float<bits: 32>
@@ -8,7 +8,7 @@ near {
     return gap < within & gap > -within
 }
 
-same {
+function same {
     let a: Color
     let b: Color
     return near(a: a.red, b: b.red, within: 0.001) & near(a: a.green, b: b.green, within: 0.001)

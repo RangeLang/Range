@@ -4,13 +4,13 @@
 // is this file's own, not Math's.
 import Math, Text
 
-Text {
-    shout { let text: String;  return text + "!" }
+construct Text {
+    function shout { let text: String;  return text + "!" }
 }
 
-larger { let a: Int;  let b: Int;  return a + b }
+function larger { let a: Int;  let b: Int;  return a + b }
 
-Box {
+construct Box {
     let size: Int
     derived fitted: clamp(value: size, low: 0, high: 10)
 }

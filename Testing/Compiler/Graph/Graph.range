@@ -4,9 +4,9 @@ macro example: Construct {
     first = .present -> {
         #graph {
             // Keep the emitted declarations, including nested code.
-            Message {
+            construct Message {
                 let text: "hello"
-                show {
+                function show {
                     true -> diagnostic(message: text)
                 }
             }

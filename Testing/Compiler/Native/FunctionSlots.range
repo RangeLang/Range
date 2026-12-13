@@ -1,16 +1,16 @@
 // A function has no parameter list. A top line of its body with a type and no
 // value is an open slot, which a call fills as a construction fills a
 // construct's; a line with a value is a local.
-Light {
-    on, off
-    Color { red, green }
+enum Light {
+    case on, off
+    enum Color { case red, green }
 }
 
-Counter {
+construct Counter {
     state count: 0
     let step: 2
 
-    bumped {
+    function bumped {
         let by: Int               // open: the call fills it
         let before: count         // a member's value: a copy, not a slot
         count: count + by * step
@@ -18,39 +18,39 @@ Counter {
     }
 }
 
-ask {
+function ask {
     let text: String
     let greeting: "hi "
     return greeting + text
 }
 
-bump {
+function bump {
     binding count: Int
     let by: Int
     count: count + by
 }
 
-first<Element> {
+function first<Element> {
     let xs: Array<Element>
     let where: (Element) -> Bool
     for x in xs { where(x) -> return x }
     return Element?.absent
 }
 
-shade {
+function shade {
     let color: Light.Color        // a nested type: open
     let ok: true                  // a literal word: a value
     color = .red & ok -> return 10;  return 1
 }
 
-late {
+function late {
     state total: 1
     total: total + 1
     let more: Int                 // a slot may stand after an action
     return total + more
 }
 
-orElse {
+function orElse {
     let value: Int?
     let other: Int
     value = .present(let v) -> return v;  return other

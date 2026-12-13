@@ -37,14 +37,14 @@ macro list: Construct {
   }
   let type: "\(#target.name)"
   let held: "\(of)"
-  state math: "+ { let other: " + type + ";  return " + type + "(" + sums + ") }\n"
-  math: math + "- { let other: " + type + ";  return " + type + "(" + differences + ") }\n"
-  math: math + "@gpu\nscaled { let by: " + held + ";  return " + type + "(" + products + ") }"
+  state math: "function + { let other: " + type + ";  return " + type + "(" + sums + ") }\n"
+  math: math + "function - { let other: " + type + ";  return " + type + "(" + differences + ") }\n"
+  math: math + "@gpu\nfunction scaled { let by: " + held + ";  return " + type + "(" + products + ") }"
   #graph { extension #target.name { #math } }
 }
 
 // How many names `names` holds, apart by spaces.
-listNameCount {
+function listNameCount {
     let names: String
     state count: 0
     state inWord: false
@@ -63,7 +63,7 @@ listNameCount {
 
 // The name at `index` in `names`. Text has no slices yet, so a name is
 // spelled a letter at a time.
-listName {
+function listName {
     let names: String
     let index: Int
     state word: ""
@@ -83,7 +83,7 @@ listName {
 }
 
 // A name's letter, from its byte.
-listLetter {
+function listLetter {
     let byte: Byte
     byte = 65 -> return "A"
     byte = 66 -> return "B"

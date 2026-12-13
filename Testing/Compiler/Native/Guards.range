@@ -1,37 +1,37 @@
 // Early exits: a branch leaves with return, break, continue, or diagnostic.
 // A block given as a value whose other line leaves binds the value its branch
 // yields, in scope for the rest of the block.
-Token {
-    value: { let number: Int }
-    end
+enum Token {
+    case value: { let number: Int }
+    case end
 }
 
-first {
+function first {
     let xs: Array<Int>
     xs.count <= 0 -> return Int?.absent
     return Int?.present(xs.read(at: 0))
 }
 
-double {
+function double {
     let maybe: Int?
     let n: { maybe = .present(let n) -> n;  -> return -1 }
     return n * 2
 }
 
-unwrap {
+function unwrap {
     let maybe: Int?
     let value: { maybe = .present(let value) -> value;  -> return 0 }
     return value
 }
 
-number {
+function number {
     let t: Token
     let n: { t = .value(let n) -> n;  -> return -1 }
     let twice: n + n
     return twice
 }
 
-filtered {
+function filtered {
     let xs: Array<Int>
     state total: 0
     for x in xs {
@@ -42,7 +42,7 @@ filtered {
     return total
 }
 
-strict {
+function strict {
     let n: Int
     n <= 0 -> diagnostic(message: "n must be positive")
     n = 1 -> {
@@ -53,7 +53,7 @@ strict {
     return 0
 }
 
-longest {
+function longest {
     let groups: Array<Array<Int>>
     state best: 0
     for group in groups {

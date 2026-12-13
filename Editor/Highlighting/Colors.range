@@ -25,20 +25,20 @@
 // perceptual space, turned to sRGB with his matrices and clipped to sRGB.
 
 @extern(symbol: "pow")
-power { let base: Float;  let exponent: Float;  return Float }
+function power { let base: Float;  let exponent: Float;  return Float }
 
 @extern(symbol: "cos")
-cosine { let of: Float;  return Float }
+function cosine { let of: Float;  return Float }
 
 @extern(symbol: "sin")
-sine { let of: Float;  return Float }
+function sine { let of: Float;  return Float }
 
 @extern(symbol: "round")
-rounded { let value: Float;  return Float }
+function rounded { let value: Float;  return Float }
 
 // A role: its hue in degrees, its chroma, the contrast it needs where it is
 // used and where it is declared, its weight, and whether it is italic.
-Role {
+construct Role {
     let name: String
     let hue: Float
     let chroma: Float
@@ -59,7 +59,7 @@ Role {
 // Names that carry the structure (keywords, types, strings, literals) read
 // at 5:1, which keeps them vivid; the quieter marks (comments, punctuation,
 // labels) at 4.5:1, the least for text.
-roles {
+function roles {
     state all: Array<Role>()
     all.append(value: Role(name: "plain", hue: 265.0, chroma: 0.02, contrast: 12.0, declared: 12.0, weight: 400, italic: false))
     all.append(value: Role(name: "function", hue: 85.0, chroma: 0.14, contrast: 8.0, declared: 11.0, weight: 400, italic: false))
@@ -84,13 +84,13 @@ roles {
 }
 
 // A colour on the screen: red, green and blue from 0 to 1, gamma-encoded.
-Screen {
+construct Screen {
     let red: Float
     let green: Float
     let blue: Float
 }
 
-clip {
+function clip {
     let value: Float
     value < 0.0 -> return 0.0
     value > 1.0 -> return 1.0
@@ -98,21 +98,21 @@ clip {
 }
 
 // From linear light to sRGB's encoding, and back.
-encode {
+function encode {
     let linear: Float
     let value: clip(value: linear)
     value <= 0.0031308 -> return 12.92 * value
     return 1.055 * power(base: value, exponent: 1.0 / 2.4) - 0.055
 }
 
-decode {
+function decode {
     let encoded: Float
     encoded <= 0.04045 -> return encoded / 12.92
     return power(base: (encoded + 0.055) / 1.055, exponent: 2.4)
 }
 
 // An OKLCH colour on the screen, clipped to what sRGB shows.
-screen {
+function screen {
     let lightness: Float
     let chroma: Float
     let hue: Float
@@ -129,12 +129,12 @@ screen {
 
 // WCAG's relative luminance of a colour on the screen, and the contrast of
 // two luminances.
-luminance {
+function luminance {
     let colour: Screen
     return 0.2126 * decode(encoded: colour.red) + 0.7152 * decode(encoded: colour.green) + 0.0722 * decode(encoded: colour.blue)
 }
 
-contrast {
+function contrast {
     let a: Float
     let b: Float
     a > b -> return (a + 0.05) / (b + 0.05)
@@ -145,7 +145,7 @@ contrast {
 // background of luminance `ground`, as close to the background as that
 // allows: darker than a light background, lighter than a dark one. When no
 // lightness reaches it, the farthest from the background.
-solve {
+function solve {
     let hue: Float
     let chroma: Float
     let needed: Float
@@ -174,7 +174,7 @@ solve {
 }
 
 // Two hexadecimal digits of a value from 0 to 255.
-hexDigit {
+function hexDigit {
     let value: Int
     value < 10 -> return "\(value)"
     value = 10 -> return "A"
@@ -185,7 +185,7 @@ hexDigit {
     return "F"
 }
 
-hexByte {
+function hexByte {
     let channel: Float
     // A Float is not made into an Int, how it rounds being undecided, so
     // the whole number is counted up to.
@@ -195,13 +195,13 @@ hexByte {
     return hexDigit(value: value / 16) + hexDigit(value: value % 16)
 }
 
-hex {
+function hex {
     let colour: Screen
     return "#" + hexByte(channel: colour.red) + hexByte(channel: colour.green) + hexByte(channel: colour.blue)
 }
 
 // The value of one hexadecimal digit, as a byte of the text.
-digitValue {
+function digitValue {
     let digit: Byte
     digit >= "0" & digit <= "9" -> return Float(Int(digit) - 48)
     digit >= "a" & digit <= "f" -> return Float(Int(digit) - 87)
@@ -210,7 +210,7 @@ digitValue {
 }
 
 // A background written #RRGGBB.
-parsed {
+function parsed {
     let text: String
     text.count != 7 -> diagnostic(message: "a background is written #RRGGBB")
     let red: (digitValue(digit: text.byte(at: 1)) * 16.0 + digitValue(digit: text.byte(at: 2))) / 255.0
@@ -220,13 +220,13 @@ parsed {
 }
 
 // A number with three decimals, for the OKLCH text.
-short {
+function short {
     let value: Float
     return rounded(value: value * 1000.0) / 1000.0
 }
 
 // One situation of a role: its colour in OKLCH and in hex.
-situation {
+function situation {
     let role: Role
     let needed: Float
     let ground: Float
@@ -235,7 +235,7 @@ situation {
     return "{ \"oklch\": \"oklch(\(short(value: lightness)) \(role.chroma) \(role.hue))\", \"hex\": \"\(shown)\" }"
 }
 
-json {
+function json {
     let role: Role
     let ground: Float
     state italic: "false"
@@ -253,7 +253,7 @@ json {
 // structure: full at the top level, as `Math` and `Rectangle` are, and
 // fading one step for each block it is in, toward the colour of text.
 // Names where they are used keep their own kind's colour.
-declarations {
+function declarations {
     state levels: Array<Role>()
     levels.append(value: Role(name: "0", hue: 188.0, chroma: 0.14, contrast: 5.0, declared: 5.0, weight: 700, italic: false))
     levels.append(value: Role(name: "1", hue: 188.0, chroma: 0.11, contrast: 6.5, declared: 6.5, weight: 600, italic: false))

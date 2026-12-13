@@ -5,36 +5,36 @@
 
 // One word of the command, the program's own name first.
 @extern
-compilerArgument { let text: String }
+function compilerArgument { let text: String }
 
 // Reads the options and finds the sources. Gives how many there are, or,
 // when the compilation ends here, its status negated.
 @extern
-compilerBegin { return Int }
+function compilerBegin { return Int }
 
 // Reads the source at a position in C's sorted list. Gives 0 when it cannot
 // be read, and the compilation ends.
 @extern
-compilerRead { let source: Int;  return Int }
+function compilerRead { let source: Int;  return Int }
 
 // The source just read: its text and its size in bytes.
 @extern
-compilerText { return String }
+function compilerText { return String }
 
 @extern
-compilerSize { return Int }
+function compilerSize { return Int }
 
 // Parses the source just read, from the tokens the lexer handed over.
 @extern
-compilerParse { let source: Int }
+function compilerParse { let source: Int }
 
 // Everything after the parse; gives the status and ends the compilation.
 @extern
-compilerFinish { return Int }
+function compilerFinish { return Int }
 
 // The folder of the language's own sources, fixed when the compiler was built.
 @extern
-compilerLanguage { return String }
+function compilerLanguage { return String }
 
 // With --lexed, each source's tokens are listed in place of parsing it, and
 // with --roles what each name is (Roles.range); compilerListsTokens says 1
@@ -42,57 +42,57 @@ compilerLanguage { return String }
 // C reads back what the lexer handed over (lexer.c): the spans in the order
 // they start, the whole source's first, and each token by its position.
 @extern
-compilerListsTokens { return Int }
+function compilerListsTokens { return Int }
 
 @extern
-compilerSourcePath { let source: Int;  return String }
+function compilerSourcePath { let source: Int;  return String }
 
 @extern
-compilerSpans { return Int }
+function compilerSpans { return Int }
 
 @extern
-compilerSpanStart { let span: Int;  return Int }
+function compilerSpanStart { let span: Int;  return Int }
 
 @extern
-compilerSpanEnd { let span: Int;  return Int }
+function compilerSpanEnd { let span: Int;  return Int }
 
 @extern
-compilerSpanFirst { let span: Int;  return Int }
+function compilerSpanFirst { let span: Int;  return Int }
 
 @extern
-compilerSpanTokens { let span: Int;  return Int }
+function compilerSpanTokens { let span: Int;  return Int }
 
 @extern
-compilerTokenKind { let index: Int;  return Int }
+function compilerTokenKind { let index: Int;  return Int }
 
 @extern
-compilerTokenOffset { let index: Int;  return Int }
+function compilerTokenOffset { let index: Int;  return Int }
 
 @extern
-compilerTokenLength { let index: Int;  return Int }
+function compilerTokenLength { let index: Int;  return Int }
 
 @extern
-compilerTokenLine { let index: Int;  return Int }
+function compilerTokenLine { let index: Int;  return Int }
 
 @extern
-compilerTokenColumn { let index: Int;  return Int }
+function compilerTokenColumn { let index: Int;  return Int }
 
 @extern
-compilerTokenBodyStart { let index: Int;  return Int }
+function compilerTokenBodyStart { let index: Int;  return Int }
 
 @extern
-compilerTokenBodyEnd { let index: Int;  return Int }
+function compilerTokenBodyEnd { let index: Int;  return Int }
 
 // The reason lexing failed at a marker, 0 for a token, and its message.
 @extern
-compilerTokenFailure { let index: Int;  return Int }
+function compilerTokenFailure { let index: Int;  return Int }
 
 @extern
-compilerTokenMessage { let index: Int;  return String }
+function compilerTokenMessage { let index: Int;  return String }
 
 // Forgets the source just listed, counting its lex failures for the status.
 @extern
-compilerForget { let source: Int }
+function compilerForget { let source: Int }
 
 // The tokens of a source, one line each:
 //
@@ -108,7 +108,7 @@ compilerForget { let source: Int }
 //     path:line:column failure offset message
 //
 // and the status is then 65.
-tokenKind {
+function tokenKind {
     let kind: Int
     kind = 1 -> return "name"
     kind = 2 -> return "integer"
@@ -118,7 +118,7 @@ tokenKind {
     return "end"
 }
 
-listSpan {
+function listSpan {
     let path: String
     let span: Int
     let indent: String
@@ -159,7 +159,7 @@ listSpan {
 // place of parsing, `--outline` what every source declares at its top
 // (Outline.range), and `--index` the graph index of all the sources
 // (GraphIndex.range). C never sees these words.
-compileArguments {
+function compileArguments {
     let words: Array<String>
     state names: false
     state every: false
@@ -250,7 +250,7 @@ compileArguments {
 // into the program `output`. Errors and warnings in the program go to
 // standard error; the compiler's notes on its own C are left out. The status
 // is the compiler's: 0 when the program was written.
-compile {
+function compile {
     let source: String
     let uses: Array<String>
     let output: String

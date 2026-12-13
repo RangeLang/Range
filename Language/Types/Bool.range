@@ -1,5 +1,5 @@
 @boolean @default
-Bool {
-    false
-    true
+enum Bool {
+    case false
+    case true
 }

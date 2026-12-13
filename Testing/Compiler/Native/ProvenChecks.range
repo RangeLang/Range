@@ -1,7 +1,7 @@
 // Loops whose shape proves a check cannot fail, and look-alikes that do not:
 // the program's results are the same either way, and an index that starts
 // below zero still stops at the first read outside the bytes.
-count {
+function count {
     let text: String
     state k: 0
     state n: 0
@@ -13,7 +13,7 @@ count {
 }
 
 // The bytes change in the loop: the read is checked.
-shrinking {
+function shrinking {
     state text: "abcdef"
     state k: 0
     state n: 0
@@ -26,7 +26,7 @@ shrinking {
 }
 
 // The index changes twice in the loop: neither step is proved.
-skipping {
+function skipping {
     let text: String
     state k: 0
     state n: 0

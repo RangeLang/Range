@@ -1,46 +1,46 @@
 // Nested enums: declared in constructs and in other enums, named Outer.Inner,
 // and by their bare name inside Outer. Payloads hold other enums and
 // constructs, recursion through a construct included.
-Light {
-    Color {
-        red, amber, green
+construct Light {
+    enum Color {
+        case red, amber, green
 
-        Shade {
-            dim, bright
+        enum Shade {
+            case dim, bright
         }
     }
 
     state color: Color.red
     let shade: Color.Shade
 
-    next {
+    function next {
         color = .red -> return Color.green
         color = .green -> return Color.amber
         return Color.red
     }
 
-    advance {
+    function advance {
         color: next()
     }
 }
 
-Holder {
+construct Holder {
     let inner: Light.Color
 }
 
-name {
+function name {
     let c: Light.Color
     c = .red -> return 1
     c = .amber -> return 2
     return 3
 }
 
-bright {
+function bright {
     let s: Light.Color.Shade
     return s = .bright
 }
 
-lights {
+function lights {
     state light: Light(shade: Light.Color.Shade.bright)
     light.advance()
     name(c: light.color) != 3 -> return 1
@@ -54,28 +54,28 @@ lights {
     return 42
 }
 
-Pair {
+construct Pair {
     let left: Expr
     let right: Expr
 }
 
-Expr {
-    number: Int
-    add: Pair
-    negate: Expr
-    scaled: { let by: Factor;  let of: Expr }
+enum Expr {
+    case number: Int
+    case add: Pair
+    case negate: Expr
+    case scaled: { let by: Factor;  let of: Expr }
 
-    Factor {
-        double, triple
+    enum Factor {
+        case double, triple
     }
 }
 
-Statement {
-    print: Expr
-    block: Array<Statement>
+enum Statement {
+    case print: Expr
+    case block: Array<Statement>
 }
 
-evaluate {
+function evaluate {
     let e: Expr
     e = .number(let n) -> return n
     e = .add(let pair) -> return evaluate(e: pair.left) + evaluate(e: pair.right)
@@ -84,7 +84,7 @@ evaluate {
     e = .scaled(by: .triple, let inner) -> return 3 * evaluate(e: inner)
 }
 
-run {
+function run {
     let s: Statement
     s = .print(let e) -> return evaluate(e: e)
     s = .block(let statements) -> {
@@ -98,7 +98,7 @@ run {
     }
 }
 
-expressions {
+function expressions {
     let one: Expr.number(1)
     let sum: Expr.add(Pair(left: one, right: Expr.negate(Expr.number(5))))
     evaluate(e: sum) != -4 -> return 1

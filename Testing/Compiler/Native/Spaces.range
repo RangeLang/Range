@@ -1,7 +1,7 @@
 // A declaration that holds nothing has one value, so its functions are
 // called through its name: Math.clamp(…) is Math().clamp(…).
-Shelf {
-    capacity { return 12 }
+construct Shelf {
+    function capacity { return 12 }
 }
 
 @main {

@@ -2,21 +2,21 @@
 // payload's patterns, `phase = .failed(let reason)`, in a branch's condition.
 // In a block given as a value, case tests on one subject make a table the
 // compiler checks: every branch, and the last line, must be reachable.
-Phase {
-    loading
-    loaded: Int
-    failed: { let reason: String;  let code: Int }
+enum Phase {
+    case loading
+    case loaded: Int
+    case failed: { let reason: String;  let code: Int }
 }
 
-Light { on, off }
+enum Light { case on, off }
 
-Pair {
-    pair: { let _: Light;  let _: Light }
-    none
+enum Pair {
+    case pair: { let _: Light;  let _: Light }
+    case none
 }
 
 // The case left over needs no test: the last line has no condition.
-describe {
+function describe {
     let phase: Phase
     phase = .loaded(let n) & n > 10 -> return n
     phase = .loaded(let n) -> return n + 100
@@ -26,7 +26,7 @@ describe {
 
 // Two subjects; bindings flow right through `&`; both sides of `|` bind the
 // same names.
-combine {
+function combine {
     let a: Phase
     let b: Phase
     return {
@@ -37,7 +37,7 @@ combine {
 }
 
 // Inside the parentheses, `_` ignores a field and a case tests it.
-lights {
+function lights {
     let p: Pair
     p = .pair(_, Light.on) -> return 1
     p = .pair(.off, .off) -> return 2
@@ -47,7 +47,7 @@ lights {
 
 // A guard: the branch counts for nothing after it, so the case it tests is
 // tested again without one.
-guarded {
+function guarded {
     let o: Int?
     let limit: Int
     o = .present(let v) & v > limit -> return 2
@@ -56,7 +56,7 @@ guarded {
 }
 
 // Every combination of two optionals.
-both {
+function both {
     let a: Int?
     let b: Int?
     a = .present(let x) & b = .present(let y) -> return x * y
@@ -67,14 +67,14 @@ both {
 
 // A test of the parameter's present case narrows it: the branch's action reads
 // the payload.
-unwrapped {
+function unwrapped {
     let value: Int?
     value = .present -> return value
     return 0
 }
 
 // A failed test after a binding that holds a reference ends that binding.
-longer {
+function longer {
     let a: Phase
     let limit: Int
     a = .failed(reason: let r, code: let c) & r.count > limit & c > 0 -> return r.count
@@ -83,18 +83,18 @@ longer {
 }
 
 // Inside an enum's own functions the enum's name reads the receiver.
-Message {
-    text: String
-    pair: { let _: String;  let _: String }
-    empty
+enum Message {
+    case text: String
+    case pair: { let _: String;  let _: String }
+    case empty
 
-    length {
+    function length {
         Message = .text(let s) -> return s.count
         Message = .pair(let a, let b) -> return a.count + b.count
         return 0
     }
 
-    blank { return Message = .empty }
+    function blank { return Message = .empty }
 }
 
 @main {

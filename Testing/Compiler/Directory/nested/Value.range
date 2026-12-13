@@ -1,7 +1,7 @@
-Int {
+construct Int {
     let value: 0
 }
 
-answer {
+function answer {
     return 42
 }

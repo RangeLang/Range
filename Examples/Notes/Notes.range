@@ -7,18 +7,18 @@
 //
 //     range run Examples/Notes
 
-blue { return Colors.hex(value: 0x698DD6) }
+function blue { return Colors.hex(value: 0x698DD6) }
 
 // What the cards are colored with: as they are, and once marked.
 @environment
-Palette {
+construct Palette {
     let card: Colors.hex(value: 0xFFF8F0)
     let marked: Colors.hex(value: 0xE07A44)
 }
 
 // One note: a card, in the nearest palette.
 @view
-Note {
+construct Note {
     @environment palette: Palette
     let id: Int
     let marked: Bool
@@ -27,27 +27,27 @@ Note {
 
 // Notes kept together on a palette of their own, a pale blue.
 @view
-Pinned {
+construct Pinned {
     let notes: Array<@view>
     let palette: Palette(card: Colors.hex(value: 0xC9D6F2))
     derived body: Stack(gap: 10.0, width: Sizing.fill(weight: 1.0), children: notes)
 }
 
 @scene
-Notes {
+construct Notes {
     state space: Plane()
     let palette: Palette()
     // The note marked last, by its id; 0 for none.
     state marked: 0
 
-    click { let id: Int;  id != 0 -> marked: id }
+    function click { let id: Int;  id != 0 -> marked: id }
 
     derived body: Stack(padding: 16.0, gap: 12.0, children: parts())
 
-    note { let id: Int;  return Note(id: id, marked: id = marked) }
+    function note { let id: Int;  return Note(id: id, marked: id = marked) }
 
     // The header, and the notes in a lens that scrolls down.
-    parts {
+    function parts {
         state notes: Array<@view>()
         notes.append(value: note(id: 1))
         state pinned: Array<@view>()

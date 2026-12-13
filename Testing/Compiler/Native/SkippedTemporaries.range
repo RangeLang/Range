@@ -1,16 +1,16 @@
 // A text made on the right of & or | that the left side skips: its
 // temporaries end on the right operand's own path, never where the two join.
-word {
+function word {
     let at: Int
     return "in\(at)"
 }
 
-check {
+function check {
     let at: Int
     at > 100 & word(at: at) = "in" -> return
 }
 
-either {
+function either {
     let at: Int
     return at < 100 | word(at: at) = "in500"
 }

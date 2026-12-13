@@ -3,27 +3,27 @@
 // what @integer emits into every type applying it, so `a + b` adds two T
 // values; a T without a constraint has only the built-in `=`. Code is still
 // generated per use: Box<Int> adds Ints, Box<Int<bits: 8>> 8-bit ones.
-Box<T: @integer> {
+construct Box<T: @integer> {
     let a: T
     let b: T
-    total { return a + b }
-    both { return total() }
-    same { return a = b }
+    function total { return a + b }
+    function both { return total() }
+    function same { return a = b }
     // A generic method called from the construct's own body runs in the
     // receiver's specialization.
-    picked { return pick(other: a, mine: true) }
-    pick<U> { let other: U;  let mine: Bool;  return mine }
+    function picked { return pick(other: a, mine: true) }
+    function pick<U> { let other: U;  let mine: Bool;  return mine }
 }
 
-Pair<T> {
+construct Pair<T> {
     let a: T
     let b: T
-    same { return a = b }
+    function same { return a = b }
 }
 
-Either<L: @integer, R> {
-    left: L, right: R
-    sum {
+enum Either<L: @integer, R> {
+    case left: L, right: R
+    function sum {
         let other: L
         return { Either = .left(let v) -> v + other;  other }
     }

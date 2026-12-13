@@ -10,70 +10,70 @@
 // load an import's GOT slot, and the imports with the libraries that
 // provide them.
 @extern
-machineSize { return Int }
+function machineSize { return Int }
 
 @extern
-machineByte { let at: Int;  return Int }
+function machineByte { let at: Int;  return Int }
 
 @extern
-machineUseCount { return Int }
+function machineUseCount { return Int }
 
 // Where a use's adrp is in the code, and which import it loads.
 @extern
-machineUseAt { let index: Int;  return Int }
+function machineUseAt { let index: Int;  return Int }
 
 @extern
-machineUseSymbol { let index: Int;  return Int }
+function machineUseSymbol { let index: Int;  return Int }
 
 // An import's symbol, as in "_write".
 @extern
-machineSymbolCount { return Int }
+function machineSymbolCount { return Int }
 
 @extern
-machineSymbol { let index: Int;  return String }
+function machineSymbol { let index: Int;  return String }
 
 // 1 when another library than libSystem provides the import, and its path.
 @extern
-machineHasLibrary { let index: Int;  return Int }
+function machineHasLibrary { let index: Int;  return Int }
 
 @extern
-machineLibrary { let index: Int;  return String }
+function machineLibrary { let index: Int;  return String }
 
 // An object's exports: each symbol, and its offset in the code.
 @extern
-machineExportCount { return Int }
+function machineExportCount { return Int }
 
 @extern
-machineExportSymbol { let index: Int;  return String }
+function machineExportSymbol { let index: Int;  return String }
 
 @extern
-machineExportOffset { let index: Int;  return Int }
+function machineExportOffset { let index: Int;  return Int }
 
 // The file to write.
 @extern
-machinePath { return String }
+function machinePath { return String }
 
 // What writes the file, from libSystem.
 @extern
-access { let path: String;  let mode: Int<bits: 32>;  return Int<bits: 32> }
+function access { let path: String;  let mode: Int<bits: 32>;  return Int<bits: 32> }
 
 @extern
-unlink { let path: String;  return Int<bits: 32> }
+function unlink { let path: String;  return Int<bits: 32> }
 
 @extern
-fopen { let path: String;  let mode: String;  return Address }
+function fopen { let path: String;  let mode: String;  return Address }
 
 @extern
-fputc { let byte: Int<bits: 32>;  let file: Address;  return Int<bits: 32> }
+function fputc { let byte: Int<bits: 32>;  let file: Address;  return Int<bits: 32> }
 
 @extern
-fclose { let file: Address;  return Int<bits: 32> }
+function fclose { let file: Address;  return Int<bits: 32> }
 
 @extern
-chmod { let path: String;  let mode: Int<bits: 32>;  return Int<bits: 32> }
+function chmod { let path: String;  let mode: Int<bits: 32>;  return Int<bits: 32> }
 
 // The machine, read from C.
-Machine {
+construct Machine {
     let code: Array<Byte>
     let useAt: Array<Int>
     let useSymbol: Array<Int>
@@ -82,7 +82,7 @@ Machine {
     let libraries: Array<String>
 
     // The libraries beyond libSystem the imports name, in first-use order.
-    others {
+    function others {
         state found: Array<String>()
         for library in libraries {
             library != "" & !found.contains(where: { known in known = library }) -> found.append(value: library)
@@ -92,7 +92,7 @@ Machine {
 
     // A symbol's library ordinal: 1 for libSystem, else 2 and its library's
     // position among the others.
-    ordinal {
+    function ordinal {
         let symbol: Int
         let library: libraries.read(at: symbol)
         library = "" -> return 1
@@ -103,7 +103,7 @@ Machine {
     }
 }
 
-readMachine {
+function readMachine {
     state code: Array<Byte>()
     for at in 0..<machineSize() { code.append(value: Byte(machineByte(at: at))) }
     state useAt: Array<Int>()
@@ -128,35 +128,35 @@ readMachine {
 // The file's bytes as they are laid out. Numbers are little-endian, except
 // in the code signature, which is big-endian. Every number put is whole and
 // not negative, below 2^64.
-Image {
+construct Image {
     state bytes: Array<Byte>()
 
-    size { return bytes.count }
+    function size { return bytes.count }
 
-    put8 {
+    function put8 {
         let value: Int
         bytes.append(value: Byte(value % 256))
     }
 
-    put16 {
+    function put16 {
         let value: Int
         put8(value: value)
         put8(value: value / 256)
     }
 
-    put32 {
+    function put32 {
         let value: Int
         put16(value: value % 65536)
         put16(value: value / 65536)
     }
 
-    put64 {
+    function put64 {
         let value: Int
         put32(value: value % 4294967296)
         put32(value: value / 4294967296)
     }
 
-    putBig32 {
+    function putBig32 {
         let value: Int
         put8(value: value / 16777216)
         put8(value: value / 65536)
@@ -164,26 +164,26 @@ Image {
         put8(value: value)
     }
 
-    putBig64 {
+    function putBig64 {
         let value: Int
         putBig32(value: value / 4294967296)
         putBig32(value: value % 4294967296)
     }
 
-    putBytes {
+    function putBytes {
         let more: Array<Byte>
         for byte in more { bytes.append(value: byte) }
     }
 
     // A string and the zero byte that ends it.
-    putText {
+    function putText {
         let text: String
         for at in 0..<text.count { bytes.append(value: text.byte(at: at)) }
         put8(value: 0)
     }
 
     // A name in a field of `width` bytes, cut or filled with zeros to fit.
-    putName {
+    function putName {
         let name: String
         let width: Int
         for at in 0..<width {
@@ -196,19 +196,19 @@ Image {
     }
 
     // Zeros up to the size `to`.
-    fill {
+    function fill {
         let to: Int
         bytes.count < to { put8(value: 0) }
     }
 
     // Zeros up to a multiple of `alignment`.
-    pad {
+    function pad {
         let alignment: Int
         bytes.count % alignment != 0 { put8(value: 0) }
     }
 
     // A 32-bit number in place of the four bytes at `at`.
-    patch32 {
+    function patch32 {
         let at: Int
         let value: Int
         bytes.write(at: at, value: Byte(value % 256))
@@ -218,7 +218,7 @@ Image {
     }
 
     // LC_SEGMENT_64 (0x19), followed by its `sections`.
-    segment {
+    function segment {
         let name: String
         let address: Int
         let memorySize: Int
@@ -239,7 +239,7 @@ Image {
         put32(value: flags)
     }
 
-    section {
+    function section {
         let name: String
         let segmentName: String
         let address: Int
@@ -263,7 +263,7 @@ Image {
 
     // A load command that ends in a path: its words, then the path, filled
     // to a multiple of 8 bytes.
-    pathCommand {
+    function pathCommand {
         let command: Int
         let words: Array<Int>
         let path: String
@@ -278,12 +278,12 @@ Image {
 }
 
 // Where a segment lies in the file.
-Extent {
+construct Extent {
     let offset: Int
     let size: Int
 }
 
-roundUp {
+function roundUp {
     let value: Int
     let to: Int
     return (value + to - 1) / to * to
@@ -295,17 +295,17 @@ roundUp {
 // dyld binds each GOT slot to its symbol; code reaches a slot with adrp/ldr.
 // The signature is ad-hoc and linker-style: one CodeDirectory with a SHA-256
 // hash per 4 KB page, so no signing tool is involved.
-Layout {
+construct Layout {
     let machine: Machine
 
-    page { return 16384 }
-    signaturePage { return 4096 }
-    base { return 4294967296 }
-    imports { return machine.symbols.count != 0 }
+    function page { return 16384 }
+    function signaturePage { return 4096 }
+    function base { return 4294967296 }
+    function imports { return machine.symbols.count != 0 }
 
     // The load commands; offsets that depend on the final layout are
     // parameters, and none of them changes the commands' size.
-    commands {
+    function commands {
         let entry: Int
         let codeOffset: Int
         let textSegment: Int
@@ -371,7 +371,7 @@ Layout {
     }
 
     // As many as commands writes.
-    commandCount {
+    function commandCount {
         let data: {
             imports() -> 1
             0
@@ -381,7 +381,7 @@ Layout {
 
     // Chained fixups: every import is a bind in the GOT, chained 8 bytes
     // apart, in __DATA_CONST at textSegment.
-    fixups {
+    function fixups {
         let textSegment: Int
         let count: machine.symbols.count
         let segments: {
@@ -444,7 +444,7 @@ Layout {
 
 // The bytes of a path after its last slash, the program's name: the
 // signature's identifier.
-identifierOf {
+function identifierOf {
     let path: String
     state start: 0
     for at in 0..<path.count { path.byte(at: at) = "/" -> start: at + 1 }
@@ -457,7 +457,7 @@ identifierOf {
 // kernel keeps an executed file's signature and kills a program whose pages
 // no longer match it. Gives 0, or 1 when the old file cannot be removed, or
 // 2 when the new one cannot be written; C says why.
-writeFile {
+function writeFile {
     let image: Image
     let path: String
     let executable: Bool
@@ -474,7 +474,7 @@ writeFile {
 
 // Lays out, binds, signs and writes the executable machinePath() names.
 // `entry` is the entry function's offset in the code.
-writeExecutable {
+function writeExecutable {
     let entry: Int
     let machine: readMachine()
     let path: machinePath()
@@ -589,7 +589,7 @@ writeExecutable {
 // itself is pc-relative and needs no fixing. Each import is two relocations
 // on its adrp/ldr pair, for the slot the linker makes; each export and import
 // is a symbol. The linker lays out, binds and signs the program.
-writeObject {
+function writeObject {
     let machine: readMachine()
     let path: machinePath()
     state exports: Array<String>()

@@ -11,7 +11,7 @@
 
 // One thing written at one place. `spells` is its spelling's position and
 // `inside` the opener's occurrence, -1 at a source's top.
-Occurrence {
+construct Occurrence {
     let source: Int
     let offset: Int
     let length: Int
@@ -21,7 +21,7 @@ Occurrence {
     let inside: Int
 }
 
-GraphIndex {
+construct GraphIndex {
     // Each spelling once, and how many occurrences spell it.
     state spellings: Array<String>()
     state uses: Array<Int>()
@@ -38,7 +38,7 @@ GraphIndex {
 
     // Holds a spelling as reserved. Every one is held before a source is
     // added.
-    reserve {
+    function reserve {
         let text: String
         let leading: Bool
         spelling(text: text)
@@ -49,11 +49,15 @@ GraphIndex {
     // The language's reserved names and symbols, the one place they are
     // written: the names first, then the symbols. The lexer reads a symbol
     // by asking symbolWidth, so a symbol is one because it is held here.
-    holdReserved {
+    function holdReserved {
         reserve(text: "let", leading: true)
         reserve(text: "state", leading: true)
         reserve(text: "derived", leading: true)
         reserve(text: "binding", leading: true)
+        reserve(text: "construct", leading: true)
+        reserve(text: "enum", leading: true)
+        reserve(text: "function", leading: true)
+        reserve(text: "case", leading: true)
         reserve(text: "macro", leading: true)
         reserve(text: "extension", leading: true)
         reserve(text: "import", leading: true)
@@ -105,19 +109,19 @@ GraphIndex {
 
     // Whether a spelling is a reserved name, whether it is a reserved
     // symbol, and whether a reserved name leads a name.
-    isReservedName {
+    function isReservedName {
         let text: String
         for at in 0..<heldNames { spellings.read(at: at) = text -> return true }
         return false
     }
 
-    isReservedSymbol {
+    function isReservedSymbol {
         let text: String
         for at in heldNames..<heldSymbols { spellings.read(at: at) = text -> return true }
         return false
     }
 
-    leadsName {
+    function leadsName {
         let text: String
         for at in 0..<held { spellings.read(at: at) = text -> return leads.read(at: at) }
         return false
@@ -126,7 +130,7 @@ GraphIndex {
     // How many bytes the reserved symbol written with these bytes has: the
     // longest one held that they begin, or 0 when they begin none. `second`
     // and `third` are the bytes after `first`, 0 past the end.
-    symbolWidth {
+    function symbolWidth {
         let first: Byte
         let second: Byte
         let third: Byte
@@ -135,7 +139,7 @@ GraphIndex {
 
     // The same for the spellings that open a comment: 0 when no comment
     // opens with these bytes.
-    commentWidth {
+    function commentWidth {
         let first: Byte
         let second: Byte
         let third: Byte
@@ -145,7 +149,7 @@ GraphIndex {
     // Whether the comment a spelling of `width` bytes opens runs over lines,
     // to the next of itself: the longest comment spelling does. Any shorter
     // one runs to its line's end.
-    commentCloses {
+    function commentCloses {
         let width: Int
         for at in heldSymbols..<held { spellings.read(at: at).count > width -> return false }
         return true
@@ -153,7 +157,7 @@ GraphIndex {
 
     // The longest spelling held from `from` up to `to` that these bytes
     // begin, as its bytes' count, or 0.
-    widthAmong {
+    function widthAmong {
         let from: Int
         let to: Int
         let first: Byte
@@ -171,7 +175,7 @@ GraphIndex {
     }
 
     // The position of a spelling, adding it when it is new.
-    spelling {
+    function spelling {
         let text: String
         for at in 0..<spellings.count { spellings.read(at: at) = text -> return at }
         spellings.append(value: text)
@@ -180,7 +184,7 @@ GraphIndex {
     }
 
     // Adds one source's tokens as occurrences.
-    add {
+    function add {
         let source: Int
         let text: Source
         let tokens: Array<Token>
@@ -209,7 +213,7 @@ GraphIndex {
     //     index: spellings=12 occurrences=31
     //
     // `inside -` is a source's top.
-    report {
+    function report {
         for at in 0..<held { print(message: "reserved \(at) uses \(uses.read(at: at)) \(spellings.read(at: at))") }
         for at in held..<spellings.count { print(message: "spelling \(at) uses \(uses.read(at: at)) \(spellings.read(at: at))") }
         for at in 0..<occurrences.count {

@@ -1,9 +1,9 @@
-square {
+function square {
     let x: Int
     return x * x
 }
 
-sumTo {
+function sumTo {
     let n: Int
     state total: 0
     state i: 1
@@ -14,23 +14,23 @@ sumTo {
     return total
 }
 
-fib {
+function fib {
     let n: Int
     n < 2 -> return n
     return fib(n: n - 1) + fib(n: n - 2)
 }
 
-check {
+function check {
     let n: Int
     return n != 0 & 10 / n = 5
 }
 
-step {
+function step {
     let x: Int<bits: 8>
     return x + 100
 }
 
-down {
+function down {
     let a: Int<bits: 8, signed: false>
     return a - 1
 }

@@ -1,14 +1,14 @@
 // Branches that leave, then the line for what is left: for the last case of
 // an enum, and for the integers no comparison above took.
-Direction { north, south }
+enum Direction { case north, south }
 
-classify {
+function classify {
     let direction: Direction
     direction = .north -> return 40
     return 9
 }
 
-small {
+function small {
     let value: Int
     value < 0 -> return 8
     value = 0 -> return 2

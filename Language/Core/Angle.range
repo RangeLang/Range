@@ -8,7 +8,7 @@
 //     let back: tilt.degrees
 //     let x: cosine(of: tilt.radians)
 
-Angle {
+construct Angle {
     let radians: Float<bits: 32>
 
     // The same angle in degrees, 360 to a turn, and in turns.
@@ -16,17 +16,17 @@ Angle {
     derived turns: radians * 0.15915494
 
     // This angle and `other` together, or this one less `other`.
-    + { let other: Angle;  return Angle(radians: radians + other.radians) }
-    - { let other: Angle;  return Angle(radians: radians - other.radians) }
-    - { return Angle(radians: -radians) }
+    function + { let other: Angle;  return Angle(radians: radians + other.radians) }
+    function - { let other: Angle;  return Angle(radians: radians - other.radians) }
+    function - { return Angle(radians: -radians) }
 
     // The angle `by` times as large.
-    scaled { let by: Float<bits: 32>;  return Angle(radians: radians * by) }
+    function scaled { let by: Float<bits: 32>;  return Angle(radians: radians * by) }
 }
 
 // Ways to write an angle. A space holds no values yet, so each is a call.
-Angles {
-    radians { let value: Float<bits: 32>;  return Angle(radians: value) }
-    degrees { let value: Float<bits: 32>;  return Angle(radians: value * 0.01745329252) }
-    turns { let value: Float<bits: 32>;  return Angle(radians: value * 6.28318530718) }
+construct Angles {
+    function radians { let value: Float<bits: 32>;  return Angle(radians: value) }
+    function degrees { let value: Float<bits: 32>;  return Angle(radians: value * 0.01745329252) }
+    function turns { let value: Float<bits: 32>;  return Angle(radians: value * 6.28318530718) }
 }

@@ -8,17 +8,17 @@
 // is read, and a lens provides how it looks, as scrolling last left it.
 
 @environment
-Measure { let points: Length(1.0) }
+construct Measure { let points: Length(1.0) }
 
 @view
-Probe {
+construct Probe {
     @environment measure: Measure
     let id: Int
     derived body: Rectangle(id: id, width: Sizing.fixed(points: measure.points), height: Sizing.fixed(points: 2.0), color: Colors.red())
 }
 
 @view
-Within {
+construct Within {
     let given: Measure
     let inside: Array<@view>
     derived body: Stack(children: inside)
@@ -26,7 +26,7 @@ Within {
 
 // Provides twice what it reads.
 @view
-Doubling {
+construct Doubling {
     @environment outer: Measure
     let inner: Array<@view>
     derived body: Within(given: Measure(points: outer.points * 2.0), inside: inner)
@@ -34,20 +34,20 @@ Doubling {
 
 // As wide as the nearest lens has scrolled down.
 @view
-Depth {
+construct Depth {
     @environment lens: Looking
     let id: Int
     derived body: Rectangle(id: id, width: Sizing.fixed(points: lens.focus.y), height: Sizing.fixed(points: 2.0), color: Colors.red())
 }
 
 @scene
-Board {
+construct Board {
     state space: Plane()
     state width: Measure(points: 5.0)
-    click { let id: Int;  width: Measure(points: 7.0) }
+    function click { let id: Int;  width: Measure(points: 7.0) }
     derived body: Stack(children: parts())
 
-    parts {
+    function parts {
         state deep: Array<@view>()
         deep.append(value: Probe(id: 3))
         state middle: Array<@view>()
@@ -67,14 +67,14 @@ Board {
 
 // The width of each placed view that has an id, and what the first stack
 // under the root measures.
-widths {
+function widths {
     let placed: Array<Placed>
     state text: ""
     for each in placed { each.id != 0 -> text: text + "\(each.id):\(each.frame.size.width) " }
     return text
 }
 
-shown<S: @scene> {
+function shown<S: @scene> {
     let scene: S
     let looks: Array<Look>
     return layout(root: scene.content(), size: Size(width: 40.0, height: 40.0), looks: looks, within: scene.providing(into: nothingProvided()))

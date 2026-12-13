@@ -1,11 +1,11 @@
 // A literal of an enum is the case with the same text, for any enum the
 // literal's rule belongs to, not one the compiler knows by name.
-reading {
+function reading {
     let p: Power
     p = on -> return 1;  return 2
 }
 
-held {
+function held {
     let o: Power?
     o = .present(on) -> return 1
     o = .present(.off) -> return 2
@@ -15,20 +15,20 @@ held {
 // Another enum applying the macro takes the literal from its context; the same
 // text is a different tag here.
 @power
-Breaker {
-    on
-    tripped
-    off
+enum Breaker {
+    case on
+    case tripped
+    case off
 }
 
-position {
+function position {
     let b: Breaker
     b = on -> return 1;  b = off -> return 2;  return 3
 }
 
-opened { return Breaker.off }
+function opened { return Breaker.off }
 // A literal takes its type from the other returns: T, in each specialization.
-closed<T: @power> { let from: T;  let keep: Bool;  keep -> return from;  return on }
+function closed<T: @power> { let from: T;  let keep: Bool;  keep -> return from;  return on }
 
 @main {
     let lit: on

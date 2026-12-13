@@ -1,21 +1,21 @@
 // Branches and blocks given as values: every form of a branch's action, a
 // block in each place a value goes, and the conditions branches are written
 // with.
-Shape {
-    circle: { let radius: Int }
-    square: { let side: Int }
-    group: Array<Int>
-    nothing
+enum Shape {
+    case circle: { let radius: Int }
+    case square: { let side: Int }
+    case group: Array<Int>
+    case nothing
 }
 
-Light {
-    red, amber, green
+enum Light {
+    case red, amber, green
 }
 
 // Every form of a branch's action: return, an assignment, a block, a call,
 // a nested branch, and a call that gives a value, which is still an action.
 // The conditions test one let, so at most one of them holds.
-forms {
+function forms {
     let n: Int
     state total: 0
     n = 0 -> return 100
@@ -30,13 +30,13 @@ forms {
     return total
 }
 
-note {
+function note {
     let total: Int
     return total
 }
 
 // break and continue in branches leave the loop; a branch is not their target.
-loop {
+function loop {
     let xs: Array<Int>
     state sum: 0
     for x in xs {
@@ -49,7 +49,7 @@ loop {
 
 // A block given as a value in a return, with `|` alternatives that bind, a
 // guard for both, and a payload binding.
-measure {
+function measure {
     let s: Shape
     return {
         (s = .circle(radius: let n) | s = .square(side: let n)) & n > 10 -> 1000
@@ -60,7 +60,7 @@ measure {
 }
 
 // Branches comparing Int and String values.
-classify {
+function classify {
     let n: Int
     return {
         n = 0 -> 1
@@ -72,7 +72,7 @@ classify {
     }
 }
 
-command {
+function command {
     let word: String
     return {
         word = "quit" -> 1
@@ -82,7 +82,7 @@ command {
 }
 
 // A branch that diverges with return: the value is bound for the rest.
-first {
+function first {
     let xs: Array<Int>
     let value: {
         xs.count = 0 -> { return -1 }
@@ -91,30 +91,30 @@ first {
     return value + 1
 }
 
-twice {
+function twice {
     let n: Int
     return n * 2
 }
 
-next {
+function next {
     let l: Light
     return { l = .red -> Light.green;  l = .amber -> Light.red;  Light.amber }
 }
 
-lookup {
+function lookup {
     let found: Bool
     return { found -> 5;  Int?.absent }
 }
 
 // An aggregate value: the chosen branch's value moves or is retained into place.
-pick {
+function pick {
     let left: Bool
     let a: Array<Int>
     let b: Array<Int>
     return { left -> a;  b }
 }
 
-made {
+function made {
     let n: Int
     state xs: Array<Int>()
     for i in 0..<n { xs.append(value: i) }
@@ -122,7 +122,7 @@ made {
 }
 
 // Nested branches, as statements and as values.
-nested {
+function nested {
     let a: Bool
     let b: Bool
     a -> { b -> return 1;  return 2 }
@@ -131,7 +131,7 @@ nested {
 
 // break and continue inside a branch of a block given as a value, with the left operand
 // of `+` already evaluated: the loop leaves it behind.
-partial {
+function partial {
     let xs: Array<Int>
     state sum: 0
     for x in xs {

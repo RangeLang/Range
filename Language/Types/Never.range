@@ -2,4 +2,4 @@
 // nothing, and as the type diagnostic returns it has no value at all, so
 // nothing constructs one. A call whose result type has no values diverges,
 // as return does: it can end a branch of a block given as a value.
-Never {}
+construct Never {}

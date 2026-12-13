@@ -1,31 +1,31 @@
-Point {
+construct Point {
     let x: Float
     let y: Float
 }
 
-Reading {
-    known: Float
-    missing
+enum Reading {
+    case known: Float
+    case missing
 }
 
-half {
+function half {
     let x: Float
     return x / 2.0
 }
 
-narrow {
+function narrow {
     let x: Float<bits: 32>
     return x * 0.5
 }
 
-largest<T: @float> {
+function largest<T: @float> {
     let a: T
     let b: T
     a > b -> return a;  return b
 }
 
 // Doubled until it is too large to hold, without a value known before run.
-overflowed {
+function overflowed {
     let start: Float
     state x: start
     state i: 0
@@ -36,7 +36,7 @@ overflowed {
     return x
 }
 
-value {
+function value {
     let reading: Reading
     reading = .known(let x) -> return x
     return 0.0

@@ -3,13 +3,13 @@
 // A word is a 32-bit value held in an Int, from 0 up to 2^32. Range has no
 // bitwise operations yet, so Word combines words a bit at a time, with
 // division and remainder, and adds them modulo 2^32.
-Word {
+construct Word {
     // 2^32: one past the largest word.
-    limit { return 4294967296 }
+    function limit { return 4294967296 }
 
-    add { let a: Int;  let b: Int;  return (a + b) % limit() }
+    function add { let a: Int;  let b: Int;  return (a + b) % limit() }
 
-    power {
+    function power {
         let of: Int
         state result: 1
         for step in 0..<of { result: result * 2 }
@@ -18,7 +18,7 @@ Word {
 
     // The word turned right by `by` bits: the bits that leave on the right
     // come back on the left.
-    rotate {
+    function rotate {
         let word: Int
         let by: Int
         let low: power(of: by)
@@ -26,7 +26,7 @@ Word {
     }
 
     // Each bit set where an odd number of a, b and c have it set.
-    differ {
+    function differ {
         let a: Int
         let b: Int
         let c: Int
@@ -47,7 +47,7 @@ Word {
 
     // Each bit is picked by the bit of by: on's where it is set, off's
     // where it is not.
-    choose {
+    function choose {
         let by: Int
         let on: Int
         let off: Int
@@ -67,7 +67,7 @@ Word {
     }
 
     // Each bit set where at least two of a, b and c have it set.
-    majority {
+    function majority {
         let a: Int
         let b: Int
         let c: Int
@@ -90,7 +90,7 @@ Word {
 // The 64 round constants: the first 32 bits of the fractional parts of the
 // cube roots of the first 64 primes, in decimal (Range has no hexadecimal
 // literals yet; 1116352408 is 0x428a2f98).
-shaRounds {
+function shaRounds {
     state k: Array<Int>()
     k.append(value: 1116352408)
     k.append(value: 1899447441)
@@ -160,7 +160,7 @@ shaRounds {
 }
 
 // The digest of `size` bytes of `bytes` from `start`, as 32 bytes.
-sha256 {
+function sha256 {
     let bytes: Array<Byte>
     let start: Int
     let size: Int

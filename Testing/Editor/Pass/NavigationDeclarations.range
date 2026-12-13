@@ -1,8 +1,8 @@
 macro component: Construct -> Void {}
 
 @component
-Header {}
+construct Header {}
 
-title {
+function title {
     return String("workspace")
 }

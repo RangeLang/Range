@@ -3,61 +3,61 @@
 // the returns that do call it are checked against it.
 
 // Direct recursion: the base case decides the result.
-factorial {
+function factorial {
     let n: Int
     n <= 1 -> return 1
     return n * factorial(n: n - 1)
 }
 
 // Mutual recursion: each side's base case decides its result.
-even {
+function even {
     let n: Int
     n = 0 -> return true
     return odd(n: n - 1)
 }
 
-odd {
+function odd {
     let n: Int
     n = 0 -> return false
     return even(n: n - 1)
 }
 
 // One side has no base case of its own: it takes the other's result.
-countDown {
+function countDown {
     let n: Int
     n = 0 -> return 0
     return step(n: n)
 }
 
-step {
+function step {
     let n: Int
     return countDown(n: n - 1) + 1
 }
 
 // Three functions in a cycle, giving nothing.
-first { let n: Int;  n > 0 -> second(n: n - 1) }
-second { let n: Int;  third(n: n) }
-third { let n: Int;  first(n: n) }
+function first { let n: Int;  n > 0 -> second(n: n - 1) }
+function second { let n: Int;  third(n: n) }
+function third { let n: Int;  first(n: n) }
 
 // Recursion through a payload enum.
-Tree {
-    leaf: Int
-    node: Pair
+enum Tree {
+    case leaf: Int
+    case node: Pair
 }
 
-Pair {
+construct Pair {
     let left: Tree
     let right: Tree
 }
 
-total {
+function total {
     let tree: Tree
     tree = .leaf(let value) -> return value
     tree = .node(let pair) -> return sides(pair: pair)
     return 0
 }
 
-sides {
+function sides {
     let pair: Pair
     return total(tree: pair.left) + total(tree: pair.right)
 }

@@ -9,13 +9,14 @@ A folder gives every .range file under it; a .txt gives one path a line.
 A source C refuses is counted and left out. It is a measurement, not a
 check: it always ends with 0.
 
-What is compared, per declaration: the lines it holds, in written order.
-C's tree is read as the outline's words:
+What is compared, per declaration: its word and name, and the lines it
+holds, in written order. C's tree is read as the outline's words:
 
+    construct enum function           the same word, with its own lines
+    main                              program
     enumCase                          name
     let state derived binding         member
     parameter                         member (C lists them after the block)
-    function construct enum           construct, with its own lines
     a statement holding an emission   splice
     any other statement               logic
 
@@ -29,6 +30,7 @@ import subprocess
 import sys
 
 MEMBERS = ("let", "state", "derived", "binding")
+HEADS = ("construct", "enum", "function", "macro", "extension", "program")
 DECLARES = ("function", "construct", "enum", "extension", "macro", "main")
 
 
@@ -74,7 +76,7 @@ def statement(node):
 def held(node):
     """A declaration of C's as (word, name, lines)."""
     kind, name, children = node[0], node[1], node[2]
-    word = {"macro": "macro", "extension": "extension"}.get(kind, "construct")
+    word = "program" if kind == "main" else kind
     lines = []
     if kind in ("construct", "enum", "extension"):
         for child in children:
@@ -118,11 +120,8 @@ def outline(text):
         if kind == "unread":
             top.append(("unread", "", None))
             continue
-        # A name is the first word after the kind; `runs` and `names` after
-        # it are facts. A head with no name has facts alone, so the words
-        # are kept and C's name is asked of them (named).
         name = tuple(words[1:])
-        lines = [] if kind in ("construct", "macro", "extension") else None
+        lines = [] if kind in HEADS else None
         while stack[-1][0] >= depth:
             stack.pop()
         stack[-1][1].append((kind, name, lines))
@@ -136,9 +135,7 @@ def named(node, name):
     words = node[1]
     if not isinstance(words, tuple):
         return words == name
-    if name == "":
-        return all(word in ("runs", "names") for word in words)
-    return len(words) > 0 and words[0] == name
+    return (words[0] if words else "") == name
 
 
 def spelled(node):
@@ -178,7 +175,7 @@ def compare(c, r, path, where, counts, differences):
         b = r[2][to] if to < len(r[2]) else nothing
         # C writes `value` for a declaration whose names carry values, and
         # keeps a construct's `import` lines apart from its lines.
-        if a[0] == "construct" and a[1] == "value" and not (b[0] == "construct" and named(b, "value")):
+        if a[0] == "function" and a[1] == "value" and not (b[0] == "function" and named(b, "value")):
             counts["value (C writes it, no line says it)"] += 1
             at += 1
             continue

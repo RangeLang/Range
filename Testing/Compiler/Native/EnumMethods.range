@@ -2,57 +2,57 @@
 // enum's own functions the enum's name, on the left of `=` or `!=`, tests the
 // current value.
 // Calls are value.method().
-Direction {
-    north, east, south, west
+enum Direction {
+    case north, east, south, west
 
-    turned {
+    function turned {
         Direction = .north -> return Direction.east
         Direction = .east -> return Direction.south
         Direction = .south -> return Direction.west
         return Direction.north
     }
 
-    opposite {
+    function opposite {
         return turned().turned()
     }
 }
 
 extension Direction {
-    vertical {
+    function vertical {
         Direction = .north | Direction = .south -> return true
         return false
     }
 
     // Direction.north makes a value, which `=` tests in turn.
-    isStart {
+    function isStart {
         Direction = .north -> return Direction.north = .north
         return false
     }
 }
 
-Tree {
-    leaf: { let value: Int }
-    node: { let left: Tree;  let right: Tree }
+enum Tree {
+    case leaf: { let value: Int }
+    case node: { let left: Tree;  let right: Tree }
 
-    sum {
+    function sum {
         Tree = .leaf(let value) -> return value
         Tree = .node(let left, let right) -> return left.sum() + right.sum()
     }
 }
 
 // A generic enum uses its bare name.
-Either<Left, Right> {
-    left: Left
-    right: Right
+enum Either<Left, Right> {
+    case left: Left
+    case right: Right
 }
 
 extension Either {
-    isLeft {
+    function isLeft {
         Either = .left(_) -> return true
         return false
     }
 
-    leftOr {
+    function leftOr {
         let fallback: Left
         let value: { Either = .left(let value) -> value;  -> return fallback }
         return value
@@ -60,36 +60,36 @@ extension Either {
 }
 
 extension Optional {
-    isPresent {
+    function isPresent {
         Optional = .present(_) -> return true
         return false
     }
 }
 
 // With nesting, the innermost name wins.
-Light {
-    on: Color, off
+enum Light {
+    case on: Color, off
 
-    Color {
-        red, green
+    enum Color {
+        case red, green
 
-        swapped {
+        function swapped {
             Color = .red -> return Color.green
             return Color.red
         }
     }
 
-    color {
+    function color {
         Light = .on(let c) -> return c
         return Color.red
     }
 }
 
 // A construct's own functions reach its members by their bare names.
-Walker {
+construct Walker {
     state facing: Direction.north
-    step { facing: facing.turned() }
-    current { return facing }
+    function step { facing: facing.turned() }
+    function current { return facing }
 }
 
 @main {

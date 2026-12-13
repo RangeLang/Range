@@ -1,2 +1,2 @@
 @literal(pattern: "[0-9]+")
-invalid {}
+construct invalid {}

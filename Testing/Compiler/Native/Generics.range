@@ -1,16 +1,16 @@
 // Generic functions are specialized per instantiation, as constructs are.
 // Type arguments are inferred from the arguments, then from the expected
 // result, or written: first<Int>(xs: …).
-Point { let x: Int;  let y: Int }
-Shade { light, dark }
+construct Point { let x: Int;  let y: Int }
+enum Shade { case light, dark }
 
-first<Element> {
+function first<Element> {
     let xs: Array<Element>
     for x in xs { return x }
     return Element?.absent
 }
 
-pick<Value> {
+function pick<Value> {
     let a: Value
     let b: Value
     let flag: Bool
@@ -19,7 +19,7 @@ pick<Value> {
 }
 
 // Generic functions calling generic functions, and recursion.
-second<Element> {
+function second<Element> {
     let xs: Array<Element>
     state rest: Array<Element>()
     state skipped: false
@@ -30,7 +30,7 @@ second<Element> {
     return first(xs: rest)
 }
 
-count<Element> {
+function count<Element> {
     let xs: Array<Element>
     let value: Element
     state n: 0
@@ -38,7 +38,7 @@ count<Element> {
     return n
 }
 
-repeated<Element> {
+function repeated<Element> {
     let value: Element
     let times: Int
     state xs: Array<Element>()
@@ -49,7 +49,7 @@ repeated<Element> {
     return xs
 }
 
-orDefault<Value> {
+function orDefault<Value> {
     let maybe: Value?
     let fallback: Value
     maybe = .present(let v) -> return v
@@ -57,36 +57,36 @@ orDefault<Value> {
 }
 
 // The type comes only from the generic argument the call writes.
-nothing<Value> { return Value?.absent }
+function nothing<Value> { return Value?.absent }
 
 // A generic construct's methods are typed per specialization, as they are
 // used: with Box<Int>, T is Int, and each calls the instance for its type.
-Box<T> {
+construct Box<T> {
     state items: Array<T>()
-    head { return first(xs: items) }
-    written { return first<T>(xs: items) }
-    tally { let value: T;  return count(xs: items, value: value) }
+    function head { return first(xs: items) }
+    function written { return first<T>(xs: items) }
+    function tally { let value: T;  return count(xs: items, value: value) }
 }
 
 // Value generics are constants per instantiation: a default, or a value
 // written at the call; `<let n: Int>` has no default and is always written.
-scaled<let factor: 2> { let n: Int;  return n * factor }
-times<let n: Int> { let value: Int;  return value * n }
-filled<Element, let size: Int> {
+function scaled<let factor: 2> { let n: Int;  return n * factor }
+function times<let n: Int> { let value: Int;  return value * n }
+function filled<Element, let size: Int> {
     let value: Element
     state xs: Array<Element>()
     for i in 0..<size { xs.append(value: value) }
     return xs
 }
-chosen<let flag: Bool, let small: Int<bits: 8>> {
+function chosen<let flag: Bool, let small: Int<bits: 8>> {
     flag -> return small
     return -small
 }
 
 // A construct's required value generic, read in its methods.
-Grid<let width: Int> {
+construct Grid<let width: Int> {
     let cells: 0
-    size { let rows: Int;  return width * rows }
+    function size { let rows: Int;  return width * rows }
 }
 
 @main {

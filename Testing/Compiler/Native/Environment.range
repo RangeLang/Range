@@ -8,32 +8,32 @@
 // narrows one back, as does `each = T` in a function generic over them.
 
 @environment
-Spacing { let gap: Int(8) }
+construct Spacing { let gap: Int(8) }
 
 @environment
-Camera { state x: Int(0) }
+construct Camera { state x: Int(0) }
 
 @environment
-Theme { let dark: Int(1) }
+construct Theme { let dark: Int(1) }
 
 // The first value in within of the type like is, else like.
-nearest<T: @environment> {
+function nearest<T: @environment> {
     let within: Array<@environment>
     let like: T
     for each in within { each = T -> return each }
     return like
 }
 
-Viewer {
+construct Viewer {
     let spacing: Spacing(gap: 12)
 }
 
-Scene {
+construct Scene {
     state camera: Camera(x: 3)
     let title: 1
 }
 
-Card {
+construct Card {
     @environment spacing: Spacing
     @environment camera: Camera
     let id: Int
@@ -57,7 +57,7 @@ macro providing: Construct {
 }
 
 @asking
-Probe { @environment spacing: Spacing;  @environment camera: Camera;  let other: Int }
+construct Probe { @environment spacing: Spacing;  @environment camera: Camera;  let other: Int }
 
 // `type` is the name a member's written type gives; a member with none
 // written has none.
@@ -71,7 +71,7 @@ macro typing: Construct {
 }
 
 @typing
-Typed {
+construct Typed {
     @environment spacing: Spacing
     state camera: Camera(x: 1)
     let title: 2
@@ -80,7 +80,7 @@ Typed {
 }
 
 @providing
-Stage {
+construct Stage {
     state camera: Camera(x: 1)
     let title: 2
     let spacing: Spacing

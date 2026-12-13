@@ -4,22 +4,22 @@
 // seen in the body that declares it. Compiled with --trace-derived, each
 // computation of a kept result writes a line; the lines before a result are
 // the computations its reads ran.
-slow {
+function slow {
     let n: Int
     return n * 2
 }
-join {
+function join {
     let a: String
     let b: String
     return a + b
 }
-even {
+function even {
     let xs: Array<Int>
     return xs.filter { x in x % 2 = 0 }
 }
-bump { binding value: Int;  value: value + 1 }
-reads { binding value: Int;  return value }
-each {
+function bump { binding value: Int;  value: value + 1 }
+function reads { binding value: Int;  return value }
+function each {
     binding total: Int
     let times: Int
     let step: (Int) -> Int
@@ -29,7 +29,7 @@ each {
         index: index + 1
     }
 }
-repeat {
+function repeat {
     let times: Int
     let body: (Int) -> Int
     state index: 0
@@ -41,17 +41,17 @@ repeat {
     return last
 }
 
-Cart {
+construct Cart {
     state count: 0
     derived doubled: slow(n: count)
-    add { count: count + 1 }
+    function add { count: count + 1 }
     // A local that reads the receiver's members is computed on each read.
-    twice {
+    function twice {
         derived both: slow(n: count)
         return both + both
     }
     // One that reads only the body's own values is kept.
-    scaled {
+    function scaled {
         let by: Int
         state factor: by
         derived product: slow(n: factor)
@@ -60,9 +60,9 @@ Cart {
         return first + product
     }
 }
-Stepper {
+construct Stepper {
     binding quantity: Int
-    bump { quantity: quantity + 1 }
+    function bump { quantity: quantity + 1 }
 }
 
 @main {

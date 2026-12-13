@@ -11,14 +11,14 @@
 // Writes `path:line:column: error[category]: message` to standard error and
 // counts it: an error of a check that refuses the source itself.
 @extern
-compilerTokenError { let source: Int;  let line: Int;  let column: Int;  let category: String;  let message: String }
+function compilerTokenError { let source: Int;  let line: Int;  let column: Int;  let category: String;  let message: String }
 
 // Lets go of the source just read, which a check refused: it is not parsed.
 @extern
-compilerRefuse { let source: Int }
+function compilerRefuse { let source: Int }
 
 // The symbol that closes an opener, 0 for any other byte.
-closerOf {
+function closerOf {
     let opener: Byte
     opener = "{" -> return Byte("}")
     opener = "(" -> return Byte(")")
@@ -27,7 +27,7 @@ closerOf {
 }
 
 // A paired symbol as text, for a message.
-pairText {
+function pairText {
     let symbol: Byte
     symbol = "{" -> return "{"
     symbol = "}" -> return "}"
@@ -40,7 +40,7 @@ pairText {
 // Checks the pairs of one source from its tokens, and gives how many
 // errors it wrote: any refuses the source. A closer that closes another opener ends the check:
 // what follows it cannot be told apart from its consequences.
-checkPairs {
+function checkPairs {
     let source: Int
     let text: Source
     let tokens: Array<Token>

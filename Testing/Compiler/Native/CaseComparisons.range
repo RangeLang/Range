@@ -2,27 +2,27 @@
 // A form with `let`, `_` or a nested case, or a bare case, is a case test: it
 // narrows, and counts for coverage and reachability. A form of values only is
 // compared by `=`, the enum's own if it writes one, and covers nothing.
-Phase {
-    loading
-    loaded: Int
-    failed: { let reason: String;  let code: Int }
+enum Phase {
+    case loading
+    case loaded: Int
+    case failed: { let reason: String;  let code: Int }
 }
 
-Light { on, off }
+enum Light { case on, off }
 
-Pair {
-    pair: { let _: Light;  let _: Light }
-    none
+enum Pair {
+    case pair: { let _: Light;  let _: Light }
+    case none
 }
 
-Nested {
-    outer: Phase
-    other
+enum Nested {
+    case outer: Phase
+    case other
 }
 
 // The cases of the subject are tested, with a guard and with a bare case
 // that ignores its payload; the case left, loading, is the last line.
-describe {
+function describe {
     let phase: Phase
     phase = .loaded(let n) & n > 10 -> return n
     phase = .loaded(let n) -> return n + 100
@@ -31,7 +31,7 @@ describe {
 }
 
 // The same subject with its type written on the right.
-described {
+function described {
     let phase: Phase
     phase = Phase.loaded(let n) & n > 10 -> return n
     phase = Phase.loaded(let n) -> return n + 100
@@ -41,7 +41,7 @@ described {
 
 // Two subjects; bindings flow right through `&`; both sides of `|` bind the
 // same names.
-combine {
+function combine {
     let a: Phase
     let b: Phase
     return {
@@ -52,7 +52,7 @@ combine {
 }
 
 // Inside the parentheses, `_` ignores a field and a case tests it.
-lights {
+function lights {
     let p: Pair
     p = .pair(_, Light.on) -> return 1
     p = .pair(.off, .off) -> return 2
@@ -61,7 +61,7 @@ lights {
 }
 
 // A nested test binds and covers.
-deep {
+function deep {
     let n: Nested
     n = .outer(.loaded(let v)) -> return v
     n = .outer(.loading) -> return 1
@@ -71,7 +71,7 @@ deep {
 
 // A form of values is a value: compared by `=`, it covers nothing, and it
 // agrees with the value held in a name.
-compared {
+function compared {
     let phase: Phase
     let zero: Phase.loaded(0)
     phase = .loaded(0) & phase = zero -> return 1
@@ -82,7 +82,7 @@ compared {
 
 // A form binds or compares, so a test binds its field and `&` compares it:
 // in a group, or on each side of `|`, which bind the same names.
-coded {
+function coded {
     let phase: Phase
     phase = .failed(reason: let r, code: let c) & (c = 0 | c = 1) -> return r.count
     phase = .failed(reason: let r, code: let c) & c = 2 | phase = .failed(reason: let r, code: let c) & c = 3 -> return 10 + r.count
@@ -90,26 +90,26 @@ coded {
 }
 
 // A case among values is a value too.
-Slot { held: { let _: Light;  let _: Int }, free }
+enum Slot { case held: { let _: Light;  let _: Int }, free }
 
-slotted { let slot: Slot;  return slot = .held(.on, 1) }
+function slotted { let slot: Slot;  return slot = .held(.on, 1) }
 
 // An enum that writes its own `=` still has its payload-less cases tested:
 // `.a` is a case test, whatever `=` says, while a form of values calls `=`.
-Odd {
-    a, b, value: Int
-    = { let other: Odd;  return false }
+enum Odd {
+    case a, b, value: Int
+    function = { let other: Odd;  return false }
 }
 
 // Optional narrowing: a stable optional is its payload to the right of the
 // test and in the branch's action.
-unwrapped {
+function unwrapped {
     let value: Int?
     value = .present -> return value
     return 0
 }
 
-guarded {
+function guarded {
     let o: Int?
     let limit: Int
     o = .present(let v) & v > limit -> return 2
@@ -118,7 +118,7 @@ guarded {
 }
 
 // `!=` is the negation of the test, and narrows nothing.
-other {
+function other {
     let phase: Phase
     let o: Int?
     phase != .loading & phase != .failed(_, _) -> return 1
@@ -129,38 +129,38 @@ other {
 
 // Inside an enum's own functions the receiver is the enum's name, a stable
 // subject for coverage.
-Message {
-    text: String
-    pair: { let _: String;  let _: String }
-    empty
+enum Message {
+    case text: String
+    case pair: { let _: String;  let _: String }
+    case empty
 
-    length {
+    function length {
         Message = .text(let s) -> return s.count
         Message = .pair(let a, let b) -> return a.count + b.count
         return 0
     }
 
-    blank { return Message = .empty }
-    filled { return Message != .empty }
-    hello { return Message = .text("hello") }
+    function blank { return Message = .empty }
+    function filled { return Message != .empty }
+    function hello { return Message = .text("hello") }
 }
 
 extension Message {
-    wordy {
+    function wordy {
         Message = .text | Message = .pair -> return true
         return false
     }
 }
 
 // A generic enum uses its bare name.
-Either<Left, Right> {
-    left: Left
-    right: Right
+enum Either<Left, Right> {
+    case left: Left
+    case right: Right
 }
 
 extension Either {
-    isLeft { return Either = .left }
-    leftOr {
+    function isLeft { return Either = .left }
+    function leftOr {
         let fallback: Left
         let value: { Either = .left(let value) -> value;  -> return fallback }
         return value
@@ -168,13 +168,13 @@ extension Either {
 }
 
 extension Optional {
-    isPresent { return Optional = .present }
+    function isPresent { return Optional = .present }
 }
 
 // A value on the left stays a value: `Direction.north` makes one.
-Direction {
-    north, east
-    northIsNorth { return Direction.north = .north }
+enum Direction {
+    case north, east
+    function northIsNorth { return Direction.north = .north }
 }
 
 @main {

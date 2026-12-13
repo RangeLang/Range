@@ -5,9 +5,9 @@
 // Metal's function of the name @metal gives. The generic ones take integers
 // and floats alike; a result that does not fit traps, as the operators they
 // use do.
-Math {
+construct Math {
     // a + b, for a sum that reads as a call.
-    add<T: @integer | @float> {
+    function add<T: @integer | @float> {
         let a: T
         let b: T
         return a + b
@@ -15,7 +15,7 @@ Math {
 
     // value, held between low and high.
     @metal(name: "clamp")
-    clamp<T: @integer | @float> {
+    function clamp<T: @integer | @float> {
         let value: T
         let low: T
         let high: T
@@ -28,7 +28,7 @@ Math {
     // The distance of of from zero. The smallest signed integer has none
     // that fits, and traps.
     @metal(name: "abs")
-    absolute<T: @integer | @float> {
+    function absolute<T: @integer | @float> {
         let of: T
         of < -of -> return -of
         return of
@@ -36,7 +36,7 @@ Math {
 
     // The smaller of a and b.
     @metal(name: "min")
-    smaller<T: @integer | @float> {
+    function smaller<T: @integer | @float> {
         let a: T
         let b: T
         b < a -> return b
@@ -45,7 +45,7 @@ Math {
 
     // The larger of a and b.
     @metal(name: "max")
-    larger<T: @integer | @float> {
+    function larger<T: @integer | @float> {
         let a: T
         let b: T
         b > a -> return b
@@ -54,7 +54,7 @@ Math {
 
     // value, held between 0 and 1.
     @metal(name: "saturate")
-    saturate<T: @float> {
+    function saturate<T: @float> {
         let value: T
         value < 0.0 -> return 0.0
         value > 1.0 -> return 1.0
@@ -63,35 +63,35 @@ Math {
 
     // Sine and cosine of an angle in radians, and the square root.
     @metal(name: "sin")
-    sine { let of: Float<bits: 32>;  return sinf(of: of) }
+    function sine { let of: Float<bits: 32>;  return sinf(of: of) }
 
     @metal(name: "cos")
-    cosine { let of: Float<bits: 32>;  return cosf(of: of) }
+    function cosine { let of: Float<bits: 32>;  return cosf(of: of) }
 
     @metal(name: "sqrt")
-    squareRoot { let of: Float<bits: 32>;  return sqrtf(of: of) }
+    function squareRoot { let of: Float<bits: 32>;  return sqrtf(of: of) }
 
     // `of` raised to `exponent`. A negative `of` with an exponent that is
     // not a whole number has no real power, and gives NaN, as libSystem's
     // powf does.
     @metal(name: "pow")
-    power { let of: Float<bits: 32>;  let exponent: Float<bits: 32>;  return powf(of: of, exponent: exponent) }
+    function power { let of: Float<bits: 32>;  let exponent: Float<bits: 32>;  return powf(of: of, exponent: exponent) }
 
     // The cube root, negative for a negative `of`. Metal has none, so it
     // runs on the CPU only.
-    cubeRoot { let of: Float<bits: 32>;  return cbrtf(of: of) }
+    function cubeRoot { let of: Float<bits: 32>;  return cbrtf(of: of) }
 
     // The angle in radians, from -pi to pi, of the point x, y, measured
     // from the positive x axis toward the positive y axis.
     @metal(name: "atan2")
-    arcTangent { let y: Float<bits: 32>;  let x: Float<bits: 32>;  return atan2f(y: y, x: x) }
+    function arcTangent { let y: Float<bits: 32>;  let x: Float<bits: 32>;  return atan2f(y: y, x: x) }
 }
 
 // libSystem's functions Math's call on the CPU. A function another language
 // provides takes no receiver, so these are not Math's own members.
-@extern sinf { let of: Float<bits: 32>;  return Float<bits: 32> }
-@extern cosf { let of: Float<bits: 32>;  return Float<bits: 32> }
-@extern sqrtf { let of: Float<bits: 32>;  return Float<bits: 32> }
-@extern powf { let of: Float<bits: 32>;  let exponent: Float<bits: 32>;  return Float<bits: 32> }
-@extern cbrtf { let of: Float<bits: 32>;  return Float<bits: 32> }
-@extern atan2f { let y: Float<bits: 32>;  let x: Float<bits: 32>;  return Float<bits: 32> }
+@extern function sinf { let of: Float<bits: 32>;  return Float<bits: 32> }
+@extern function cosf { let of: Float<bits: 32>;  return Float<bits: 32> }
+@extern function sqrtf { let of: Float<bits: 32>;  return Float<bits: 32> }
+@extern function powf { let of: Float<bits: 32>;  let exponent: Float<bits: 32>;  return Float<bits: 32> }
+@extern function cbrtf { let of: Float<bits: 32>;  return Float<bits: 32> }
+@extern function atan2f { let y: Float<bits: 32>;  let x: Float<bits: 32>;  return Float<bits: 32> }

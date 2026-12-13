@@ -706,9 +706,9 @@ static int evalEmitNode(Eval *eval, EvalFrame *frame, RangeNode *node, int splic
             const char *text = !item ? NULL : item->kind == RangeNodeName && !item->resolvedDeclaration ? item->name
                 : item->kind == RangeNodeString && item->itemCount == 1 && (item->items[0]->flags & RangeFlagLiteral) ? item->items[0]->name : NULL;
             if (!text) return evalFail(eval,node->items[i],"#%s stands for members only when it holds text",node->items[i]->name);
-            size_t length = strlen(text) + 16;
+            size_t length = strlen(text) + 26;
             char *source = rangeArenaAllocate(eval->vm->arena,length + 1), error[256];
-            snprintf(source,length + 1,"Spliced {\n%s\n}\n",text);
+            snprintf(source,length + 1,"construct Spliced {\n%s\n}\n",text);
             RangeNode *unit = compilerParseText(eval->vm->arena,node->path,source,strlen(source),error,sizeof(error));
             if (!unit || unit->itemCount != 1) return evalFail(eval,node->items[i],"#%s does not read as members: %s",node->items[i]->name,error);
             RangeNode *held = unit->items[0];
@@ -728,7 +728,7 @@ static int evalEmitNode(Eval *eval, EvalFrame *frame, RangeNode *node, int splic
         RangeNode *text = copy->items[0]->a;
         if (text && text->kind == RangeNodeString && text->itemCount == 1 && (text->items[0]->flags & RangeFlagLiteral)) {
             char source[600], error[256];
-            int length = snprintf(source,sizeof(source),"Spliced { let held: %s }\n",text->items[0]->name);
+            int length = snprintf(source,sizeof(source),"construct Spliced { let held: %s }\n",text->items[0]->name);
             RangeNode *unit = length > 0 && (size_t)length < sizeof(source)
                 ? compilerParseText(eval->vm->arena,node->path,source,(size_t)length,error,sizeof(error)) : NULL;
             RangeNode *held = unit && unit->itemCount == 1 && unit->items[0]->itemCount == 1 ? unit->items[0]->items[0] : NULL;

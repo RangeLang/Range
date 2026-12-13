@@ -5,14 +5,14 @@
 //
 //     range run Examples/Window
 
-orange { return Color(red: 0.95, green: 0.45, blue: 0.2) }
-blue { return Colors.hex(value: 0x698DD6) }
-light { return Color(red: 1.0, green: 0.97, blue: 0.92) }
+function orange { return Color(red: 0.95, green: 0.45, blue: 0.2) }
+function blue { return Colors.hex(value: 0x698DD6) }
+function light { return Color(red: 1.0, green: 0.97, blue: 0.92) }
 
 // A rectangle at x and y from the icon's top left, its corners rounded:
 // the left two by `left`, the right two by `right`, turned by `angle`
 // radians.
-part {
+function part {
     let x: Length
     let y: Length
     let width: Length
@@ -28,7 +28,7 @@ part {
 
 // A plain light rectangle of the letter, at x and y from the letter's top
 // left, which sits 7 points left of the icon's so the letter is centered.
-ink {
+function ink {
     let x: Length
     let y: Length
     let width: Length
@@ -38,7 +38,7 @@ ink {
 }
 
 // An orange rectangle that cuts back into the letter.
-cut {
+function cut {
     let x: Length
     let y: Length
     let width: Length
@@ -51,7 +51,7 @@ cut {
 // A bracket: the small curved fillet where a serif meets the stem. A light
 // square fills the corner and an orange circle takes its curve out.
 // (x, y) is the corner; across and down are -1 or 1, the way it grows.
-bracket {
+function bracket {
     let quads: Array<Quad>
     let x: Length
     let y: Length
@@ -72,7 +72,7 @@ bracket {
 // counter and an orange strip under the baseline trim it, so it grows out of
 // the bowl and stands squarely on its foot. The counter and the open space
 // under the bowl hold about the same area, 2,128 square points each.
-icon {
+function icon {
     state quads: Array<Quad>()
     quads.append(value: part(x: -20.0, y: -20.0, width: 280.0, height: 280.0, left: 64.0, right: 64.0, angle: 0.0, color: blue()))
     quads.append(value: part(x: 0.0, y: 0.0, width: 240.0, height: 240.0, left: 22.0, right: 22.0, angle: 0.0, color: orange()))

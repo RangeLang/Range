@@ -1,21 +1,21 @@
 // A string with interpolated values known only at run is built at run:
 // integers and floats as print writes them, a case without payloads as its
 // name, a string as its bytes.
-Light {
-    red, green
+enum Light {
+    case red, green
 }
 
-Cart {
+construct Cart {
     state name: "cart"
     state count: 0
     derived label: "\(name) holds \(count)"
-    rename {
+    function rename {
         name: name + "!"
         return name
     }
 }
 
-describe {
+function describe {
     let n: Int
     let ratio: Float
     let on: Bool
@@ -24,17 +24,17 @@ describe {
     return "n \(n) ratio \(ratio) on \(on) light \(light) who \(who)."
 }
 
-only {
+function only {
     let n: Int
     return "\(n)"
 }
 
-echo {
+function echo {
     let text: String
     return "\(text)"
 }
 
-narrow {
+function narrow {
     let small: Int<bits: 8>
     let byte: Int<bits: 8, signed: false>
     let half: Float<bits: 32>

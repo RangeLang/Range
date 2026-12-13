@@ -1,4 +1,4 @@
 @generic
-TypeParameter {
+construct TypeParameter {
     let name: String
 }

@@ -1,22 +1,22 @@
 // A method may be generic: each call specializes it for its receiver's type
 // and its own type arguments, inferred or written.
-Picker {
+construct Picker {
     let first: Bool
-    choose<U> {
+    function choose<U> {
         let a: U
         let b: U
         return { first -> a;  b }
     }
 }
 
-Box<T> {
+construct Box<T> {
     let item: T
-    pick<U> {
+    function pick<U> {
         let other: U
         let mine: Bool
         return mine
     }
-    same<U> {
+    function same<U> {
         let other: U
         return other
     }

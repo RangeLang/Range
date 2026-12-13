@@ -5,7 +5,7 @@
 // Byte applies @integer and @character: an integer literal or a one-byte
 // string literal is a Byte where a Byte is expected, and text.byte(at:)
 // gives a Byte.
-count {
+function count {
     let text: String
     let wanted: Byte
     state found: 0
@@ -17,11 +17,11 @@ count {
 // is a Tagged where a Tagged is expected, and it holds its bytes as String
 // does.
 @string
-Tagged {
+construct Tagged {
     let value: ""
 }
 
-tagged {
+function tagged {
     let label: Tagged
     return "[" + label + "]"
 }

@@ -1,13 +1,13 @@
 // Declarations whose equality is written through extensions in
 // ExtensionEquality.range, a separate file.
-Fraction {
+construct Fraction {
     let numerator: Int
     let denominator: Int
 }
 
-Parity { even, odd }
+enum Parity { case even, odd }
 
-Plain { let n: Int }
+construct Plain { let n: Int }
 
 // Reports whether @equatable is written, through an extension too.
 macro reportsEquatable: Construct {
@@ -17,20 +17,20 @@ macro reportsEquatable: Construct {
 }
 
 @reportsEquatable
-Written { let n: Int }
+construct Written { let n: Int }
 
 // Compared by the built-in structural '='.
-Defaulted { let n: Int }
+construct Defaulted { let n: Int }
 
 // Emitted through #graph: the application's extension carries @equatable.
 macro alwaysEqual: Enum {
     #graph {
         @equatable
         extension #target.name {
-            = { let other: #target.name;  return true }
+            function = { let other: #target.name;  return true }
         }
     }
 }
 
 @alwaysEqual
-Coin { heads, tails }
+enum Coin { case heads, tails }

@@ -1,4 +1,4 @@
 @probe
-First<let width: 8> {
+construct First<let width: 8> {
     let payload: 11
 }

@@ -4,12 +4,12 @@
 // is read as Kept holds it: an Apple held in a @fruit is read out of it, and
 // a present String? is its String.
 macro fruit: Construct {
-    #graph { extension #target.name { weight { return grams } } }
+    #graph { extension #target.name { function weight { return grams } } }
 }
-@fruit Apple { let grams: Int;  let color: String }
-@fruit Banana { let grams: Int;  let length: Int }
+@fruit construct Apple { let grams: Int;  let color: String }
+@fruit construct Banana { let grams: Int;  let length: Int }
 
-chosen<Kept> {
+function chosen<Kept> {
     let all: Array<@fruit>
     @narrows(to: Kept) let where: (@fruit) -> Bool
     state result: Array<Kept>()
@@ -21,7 +21,7 @@ chosen<Kept> {
 }
 
 // Through `&`, and in a for loop's condition.
-chosenNames<Kept> {
+function chosenNames<Kept> {
     let all: Array<String?>
     @narrows(to: Kept) let where: (String?) -> Bool
     state result: Array<Kept>()
@@ -35,7 +35,7 @@ chosenNames<Kept> {
     return result
 }
 
-firstKept<Kept> {
+function firstKept<Kept> {
     let all: Array<Int>
     @narrows(to: Kept) let where: (Int) -> Bool
     for n in all { where(n) -> return n }

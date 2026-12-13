@@ -1,29 +1,29 @@
 // A value of T where T? is expected is promoted to .present(value): returns,
 // construction, arguments, assignments, members, and either side of =.
 // A binding of T? with no value starts as .absent.
-Direction { north, south }
-Person {
+enum Direction { case north, south }
+construct Person {
     let age: Int
     state manager: Int?.absent
     state mentor: Int?
 }
-find {
+function find {
     let xs: Array<Int>
     let wanted: Int
     for x in xs { x = wanted -> return x }
     return Int?.absent
 }
-small {
+function small {
     let n: Int
     n > 100 -> return Int?.absent
     return 5
 }
-heading {
+function heading {
     let up: Bool
     up -> return Direction.north
     return Direction?.absent
 }
-describe {
+function describe {
     let maybe: Int?
     let value: { maybe = .present(let value) -> value;  -> return -1 }
     return value

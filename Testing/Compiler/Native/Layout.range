@@ -11,28 +11,28 @@
 // move by it, are cut to its frame, and are hit only inside it; and two
 // nested lenses, each with a focus of its own.
 
-describe {
+function describe {
     let each: Placed
     return "\(each.id) \(each.frame.position.x) \(each.frame.position.y) \(each.frame.size.width) \(each.frame.size.height)"
 }
 
 @view
-Card {
+construct Card {
     let id: Int
     let weight: Float<bits: 32>
     derived body: Rectangle(id: id, width: Sizing.fill(weight: weight), corners: rounded(radius: 10.0), color: Colors.white())
 }
 
 @scene
-Tally {
+construct Tally {
     state space: Plane()
     state count: 0
-    click { let id: Int;  id = 9 -> count: count + 1 }
+    function click { let id: Int;  id = 9 -> count: count + 1 }
     derived body: Rectangle(id: 9, color: Colors.white())
 }
 
 // Answers a click on any scene: `respond` is what @scene gives every scene.
-answer<S: @scene> {
+function answer<S: @scene> {
     let scene: S
     let at: Position
     state current: scene

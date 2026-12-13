@@ -1,17 +1,17 @@
 // Enums without payloads: a value is its tag. Cases are written Type.case,
 // or .case wherever the context names the enum.
-Direction {
-    north
-    east, south
-    west
+enum Direction {
+    case north
+    case east, south
+    case west
 }
 
-Heading {
+construct Heading {
     state facing: Direction.north
     let fallback: Direction
 }
 
-turn {
+function turn {
     let d: Direction
     d = .north -> return Direction.east
     // A line starting with '.' continues the line before it, so ';' ends that one.

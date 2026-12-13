@@ -3,7 +3,7 @@
 // names its parameters, `{ x in … }`, so a block without them after a value
 // is never a closure: the condition may end in a call that takes one.
 
-count {
+function count {
     let limit: Int
     state i: 0
     state sum: 0
@@ -15,7 +15,7 @@ count {
 }
 
 // A Bool name alone is a condition too.
-drain {
+function drain {
     let start: Int
     state left: start
     state going: left > 0
@@ -28,7 +28,7 @@ drain {
 
 // The condition ends in a call with a trailing closure; the block after it
 // is the loop's.
-grow {
+function grow {
     state xs: Array<Int>()
     xs.append(value: 1)
     !xs.contains { x in x > 40 } {
