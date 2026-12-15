@@ -122,9 +122,13 @@ construct Roles {
     function inAngles {
         let at: Int
         state back: at - 1
+        // The lists that closed before it: `Array<Int>` in `<T: Array<Int> | Int, n: 2>`.
+        state closed: 0
         back >= 0 & lineOf(at: back) = lineOf(at: at) {
-            is(at: back, spelled: "<") -> return true
-            is(at: back, spelled: ">") | is(at: back, spelled: "case") -> return false
+            is(at: back, spelled: "<") & closed = 0 -> return true
+            is(at: back, spelled: "case") -> return false
+            is(at: back, spelled: "<") -> closed: closed - 1
+            is(at: back, spelled: ">") -> closed: closed + 1
             back: back - 1
         }
         return false
@@ -140,6 +144,8 @@ construct Roles {
             inType -> return "method"
             return "function"
         }
+        // In `< >` a comma goes on with the head's slots, not a case's names.
+        is(at: at - 1, spelled: ",") & inAngles(at: at) -> return "typeParameter"
         is(at: at - 1, spelled: "case") | is(at: at - 1, spelled: ",") -> return "enumMember"
         is(at: at - 1, spelled: "let") | is(at: at - 1, spelled: "state") | is(at: at - 1, spelled: "derived")
             | is(at: at - 1, spelled: "binding") -> {

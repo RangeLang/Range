@@ -1917,6 +1917,31 @@ reject constraint-literal-shared "constraint-literal-shared.range:1:76 and Int<b
 reject constraint-literal-law "constraint-literal-law.range:1:83: error[law]: Int<bits: 8, signed: true> does not satisfy @integer" \
     'function big<T: @integer> { let t: T;  let keep: Bool;  keep -> return t;  return 300 }
 @main { let x: big(t: Int<bits: 8>(1), keep: false); return 0 }'
+# A constraint names declared types too: those types alone are admitted, and
+# a body uses what they share.
+reject constraint-type "'twice' requires T: Int | Float; String does not satisfy it" \
+    'function twice<T: Int | Float> { let a: T;  return a + a }
+@main { let x: twice(a: "no");  return 0 }'
+reject constraint-type-width "'twice' requires T: Int | @float; Int<bits: 8, signed: true> does not satisfy it" \
+    'function twice<T: Int | @float> { let a: T;  return a + a }
+@main { let x: twice(a: Int<bits: 8>(2));  return 0 }'
+reject constraint-type-shared "'<' is not declared on T: its constraint Int | String does not give it; in less<T>" \
+    'function less<T: Int | String> { let a: T;  let b: T;  return a < b }
+@main { return 0 }'
+reject constraint-type-member "T has no member 'wings': its constraint Cat | Bird does not give it; in f<T>" \
+    'construct Cat { let legs: 4 }
+construct Bird { let wings: 2 }
+function f<T: Cat | Bird> { let a: T;  return a.wings }
+@main { return 0 }'
+reject constraint-type-both "& asks for a type that applies both macros, as in @a & @b, and Int is one type; a type is joined with |" \
+    'function f<T: Int & Float> { let a: T;  return a }
+@main { return 0 }'
+reject constraint-type-undeclared "no declaration for 'Flot' in the loaded sources" \
+    'function f<T: Int | Flot> { let a: T;  return a }
+@main { return 0 }'
+reject constraint-type-parameter "a constraint names macro types and declared types; A is a type parameter" \
+    'function f<A, T: A | Int> { let a: A;  let b: T;  return b }
+@main { return 0 }'
 reject constraint-undeclared "no declaration for macro 'intger' in the loaded sources" \
     'function larger<T: @intger> { let a: T;  return a }
 @main { return larger(a: 1) }'

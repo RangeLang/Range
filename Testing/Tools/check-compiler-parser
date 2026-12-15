@@ -46,7 +46,14 @@ printf 'construct Broken<T: @integer & Int> {}\n' > "$probe"
 if "$compiler" "$probe" > /dev/null 2> "$work_root/error"; then
     fail "a type in a constraint was accepted"
 fi
-grep -q "a type parameter's constraint is made of macro types, as in <T: @integer & @signed>" "$work_root/error" || fail "constraint diagnostic changed"
+grep -q '& asks for a type that applies both macros, as in @a & @b, and Int is one type; a type is joined with |' "$work_root/error" || fail "constraint diagnostic changed"
+printf 'construct Mixed<T: @float | Int | (@integer & @equatable), size: 2> {}\n' > "$probe"
+"$compiler" --tree "$probe" > "$work_root/generic-tree" || fail "a constraint mixing types and macros was refused"
+grep -Eq '^ +typeParameter name=T$' "$work_root/generic-tree" || fail "mixed constraint is missing"
+grep -Eq '^ +let name=size rhs=' "$work_root/generic-tree" || fail "value generic after a mixed constraint is missing"
+printf 'construct Broken<T: Int | 3> {}\n' > "$probe"
+"$compiler" "$probe" > /dev/null 2> "$work_root/error" && fail "a number in a constraint was accepted"
+grep -q "a type parameter's constraint is made of macro types and type names, as in <T: @integer | Float>" "$work_root/error" || fail "constraint part diagnostic changed"
 printf 'construct Listed<T: @integer, @string> {}\n' > "$probe"
 if "$compiler" "$probe" > /dev/null 2> "$work_root/error"; then
     fail "a plain list of constraints was accepted"
@@ -123,7 +130,13 @@ LISTED
 cmp -s "$work_root/lexed.expected" "$work_root/lexed.listed" || fail "--lexed listed: $(diff "$work_root/lexed.expected" "$work_root/lexed.listed")"
 
 # --roles says what each name is, where the source spells it, for editors,
-# from the Range lexer's tokens alone (Roles.range).
+# from the Range lexer's tokens alone (Roles.range). A constraint's names are
+# uses, and a comma in < > goes on with the head's slots.
+printf 'construct Box<T: Array<Int> | Vector<dimensions: 3>, size: 2> { let a: T }\n' > "$probe"
+"$compiler" --roles "$probe" > "$work_root/roles"
+for expected in '1 15 1 typeParameter declaration 0' '1 18 5 type' '1 24 3 type' '1 38 10 label' '1 54 4 typeParameter declaration 0'; do
+    grep -qx "$expected" "$work_root/roles" || fail "--roles of a constraint lacks '$expected'"
+done
 printf '@flat\nconstruct Box { let width: Int<bits: 8>\n  function grow { let by: Int;  return Box(width: width + by) } }\n' > "$probe"
 "$compiler" --roles "$probe" > "$work_root/roles"
 for expected in '1 1 1 decorator' '1 2 4 decorator' '2 1 9 keyword' '2 11 3 type declaration 0' '2 21 5 property declaration 1' \

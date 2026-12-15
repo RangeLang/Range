@@ -213,6 +213,7 @@ static void fixedValues(RangeParser *parser, RangeNode *node);
  * the position is a collection. An empty name means an untyped @many. Any other
  * @name is a macro type: declarations that applied that macro. */
 static const char *parseTypeName(RangeParser *parser, int *flags, RangeNode **generics);
+static const char *parseNominal(RangeParser *parser, int *flags, RangeNode **generics);
 
 /* The message for a function type where only a value's type may stand. */
 static const char *const RANGE_STORED_FUNCTION =
@@ -283,18 +284,7 @@ static const char *parseTypeName(RangeParser *parser, int *flags, RangeNode **ge
             return name;
         }
     }
-    const char *name = parserExpectName(parser);
-    /* A nested declaration is named through its owners: Outer.Inner. */
-    while (parserAt(parser, ".") && parserPeek(parser)->kind == RangeTokenName) {
-        parserAdvance(parser);
-        const char *inner = parserExpectName(parser);
-        size_t length = strlen(name) + strlen(inner) + 2;
-        char *path = rangeArenaAllocate(parser->arena, length);
-        snprintf(path, length, "%s.%s", name, inner);
-        name = path;
-    }
-    if (parserAt(parser, "<")) *generics = parseGenericArguments(parser, 1);
-    if (parserAt(parser, "?")) { parserAdvance(parser); *flags |= RangeFlagOptional; }
+    const char *name = parseNominal(parser, flags, generics);
     if (parserAt(parser, "|")) {
         parserFail(parser, &parser->current, "a type is a single name, not several joined by '|'; "
                    "related: an enum's cases are its alternatives");
@@ -309,6 +299,24 @@ static const char *parseTypeName(RangeParser *parser, int *flags, RangeNode **ge
             ? rangeArenaIntern(parser->arena, parser->current.text, parser->current.length) : "Result";
         parserFail(parser, &at, "a function type puts its parameter types in parentheses: write (%s) -> %s", name, result);
     }
+    return name;
+}
+
+/* A declared type as written: its name, its generic arguments, and `?`. */
+static const char *parseNominal(RangeParser *parser, int *flags, RangeNode **generics)
+{
+    const char *name = parserExpectName(parser);
+    /* A nested declaration is named through its owners: Outer.Inner. */
+    while (parserAt(parser, ".") && parserPeek(parser)->kind == RangeTokenName) {
+        parserAdvance(parser);
+        const char *inner = parserExpectName(parser);
+        size_t length = strlen(name) + strlen(inner) + 2;
+        char *path = rangeArenaAllocate(parser->arena, length);
+        snprintf(path, length, "%s.%s", name, inner);
+        name = path;
+    }
+    if (parserAt(parser, "<")) *generics = parseGenericArguments(parser, 1);
+    if (parserAt(parser, "?")) { parserAdvance(parser); *flags |= RangeFlagOptional; }
     return name;
 }
 
@@ -1924,10 +1932,12 @@ static RangeNode *parseBlock(RangeParser *parser)
     return node;
 }
 
-/* A type parameter's constraint: macro types joined by `&` (both faces) and
- * `|` (what both share), `&` binding tighter, as in logic; parentheses
- * group. Each macro type is a name flagged as one; `&` and `|` are binary
- * nodes, a holding the left side and b the right. */
+/* A type parameter's constraint: macro types and declared types, as many as
+ * are written, joined by `|` (what all share) and `&` (both faces), `&`
+ * binding tighter, as in logic; parentheses group. A macro type is a name
+ * flagged as one, and a declared type a name as any written type; `&` and
+ * `|` are binary nodes, a holding the left side and b the right. A type is
+ * one declaration, so `&` joins macro types alone. */
 static RangeNode *parseConstraint(RangeParser *parser);
 
 static RangeNode *parseConstraintTerm(RangeParser *parser)
@@ -1939,14 +1949,28 @@ static RangeNode *parseConstraintTerm(RangeParser *parser)
         return inner;
     }
     RangeNode *atom = parserNode(parser, RangeNodeName);
+    if (parser->current.kind == RangeTokenName) {
+        atom->name = parseNominal(parser, &atom->flags, &atom->generics);
+        return atom;
+    }
     if (!parserAt(parser, "@") || parserPeek(parser)->kind != RangeTokenName) {
-        parserFail(parser, &parser->current, "a type parameter's constraint is made of macro types, as in <T: @integer & @signed>");
+        parserFail(parser, &parser->current, "a type parameter's constraint is made of macro types and type names, "
+                   "as in <T: @integer | Float>");
         return atom;
     }
     parserAdvance(parser);
     atom->name = parserExpectName(parser);
     atom->flags = RangeFlagMacroType;
     return atom;
+}
+
+/* The first declared type a constraint names; NULL when it names macro types alone. */
+static const RangeNode *constraintType(const RangeNode *constraint)
+{
+    if (!constraint) return NULL;
+    if (constraint->kind == RangeNodeName) return constraint->flags & RangeFlagMacroType ? NULL : constraint;
+    const RangeNode *left = constraintType(constraint->a);
+    return left ? left : constraintType(constraint->b);
 }
 
 static RangeNode *parseConstraintJoined(RangeParser *parser, const char *symbol, RangeNode *(*side)(RangeParser *))
@@ -1959,6 +1983,10 @@ static RangeNode *parseConstraintJoined(RangeParser *parser, const char *symbol,
         joined->a = left;
         joined->b = side(parser);
         left = joined;
+        const RangeNode *type = strcmp(symbol, "&") ? NULL : constraintType(joined);
+        if (type && !parser->failed)
+            parserFail(parser, &parser->current, "& asks for a type that applies both macros, as in @a & @b, and %s is one type; "
+                       "a type is joined with |", type->name);
     }
     return left;
 }
@@ -1973,12 +2001,28 @@ static RangeNode *parseConstraint(RangeParser *parser)
     return parseConstraintJoined(parser, "|", parseConstraintAll);
 }
 
+/* Whether what follows a generic's `:` is a constraint: it starts with a
+ * macro type or a group, or joins types with `|` or `&` before it ends. */
+static int startsConstraint(RangeParser *parser)
+{
+    RangeParser probe = *parser;
+    parserAdvance(&probe);
+    if (parserAt(&probe, "@") || parserAt(&probe, "(")) return 1;
+    for (int depth = 0; !probe.failed && probe.current.kind != RangeTokenEnd; parserAdvance(&probe)) {
+        if (parserAt(&probe, "<") || parserAt(&probe, "(")) ++depth;
+        else if (parserAt(&probe, "{") || parserAt(&probe, "}")) return 0;
+        else if (!depth && (parserAt(&probe, "|") || parserAt(&probe, "&"))) return 1;
+        else if (!depth && (parserAt(&probe, ",") || parserAt(&probe, ">") || parserAt(&probe, "="))) return 0;
+        else if (parserAt(&probe, ">") || parserAt(&probe, ")")) --depth;
+    }
+    return 0;
+}
+
 /* What a head's `< >` holds is fixed before the program runs. A value
  * generic is a name and, after `:`, its default or its type: `<bits: 64>`,
  * `<n: Int>`; its node is a Let. A type parameter is a bare name and its own
- * node kind; after `:` it has a constraint, which starts with a macro type,
- * and its a holds it: `<T: @integer>`. So `@` after the colon tells the two
- * apart. */
+ * node kind; after `:` it has a constraint, and its a holds it: `<T:
+ * @integer>`, `<T: Int | Float>`. One type's name alone is a value's type. */
 static RangeNode *parseGenericMembers(RangeParser *parser)
 {
     RangeNode *list = parserNode(parser, RangeNodeBlock);
@@ -1996,8 +2040,7 @@ static RangeNode *parseGenericMembers(RangeParser *parser)
         member->name = parserExpectName(parser);
         if (strcmp(member->name, "_") == 0)
             parserFail(parser, &parser->current, "generic members require a single named identity");
-        const RangeToken *after = parserPeek(parser);
-        int value = parserAt(parser, ":") && !rangeTokenIs(after, "@") && !rangeTokenIs(after, "(");
+        int value = parserAt(parser, ":") && !startsConstraint(parser);
         if (!value) {
             member->kind = RangeNodeTypeParameter;
             if (parserAt(parser, ":")) {

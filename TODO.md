@@ -1994,14 +1994,13 @@ function clamp<T: @integer, n: 2> { let x: T;  return x }
 
 - What tells a value generic from a type parameter is what follows the
   name. Nothing, or `=`, is a type parameter (`<Element>`, `<Element =
-  Int>`). `:` and then `@` or `(` is a type parameter with its constraint
-  (`<T: @integer>`, `<T: (@a | @b) & @c>`). `:` and anything else is a
-  value generic: a value is its default (`<bits: 64>`), a type's name is
-  its type and each use writes the value (`<n: Int>`). This rule was
-  Claude's proposal; George has not confirmed it.
+  Int>`). After `:`, a constraint is a type parameter's: it starts with `@`
+  or `(`, or joins types with `|` (`<T: @integer>`, `<T: Int | Float>`). One
+  value or one type's name alone is a value generic's: its default (`<bits:
+  64>`), or its type, where each use writes the value (`<n: Int>`). Claude
+  proposed this split; George has seen it and built constraints on it.
 - It follows that a value generic's default cannot start with `(`, and that
-  `<T: Int>` is a value generic named `T`, no longer refused as a
-  constraint that names a type.
+  `<T: Int>` is a value generic named `T`.
 - A word in `< >` is refused (`let`, `state`, `derived`, `binding`): "what
   stands in < > is fixed before the program runs and is no member: a value
   generic is its name and its value or type, as in <bits: 64> or <n: Int>".
@@ -2014,6 +2013,31 @@ function clamp<T: @integer, n: 2> { let x: T;  return x }
   `#target.generics` gets Lets). What it is, now that it is not written as
   one, is not decided.
 - Still writing `<let …>`: the website's samples and the deferred material.
+
+### Constraints that name types
+Asked for by George on 2026-12-15 and built the same day: a constraint
+names declared types as well as macro types, mixed as you like and as many
+as you like.
+
+```range
+function twice<T: Int | Float> { let a: T;  return a + a }
+function tripled<T: @float | Int | String> { let a: T;  return a + a + a }
+construct Holder<T: (@first & @second) | Int?> { let held: T }
+```
+
+- `|` admits a type either side admits. A type's name admits that one type:
+  `Int` is the 64-bit one, and `Int<bits: 8>` is another.
+- `&` joins macro types alone: `@a & @b` is a type that applies both. A type
+  is one declaration, so `Int & Float` would admit nothing and is refused.
+- The body is checked once, with what all the admitted types share: a
+  member with the same name and type, a function with the same name and
+  slots. A type's own name counts as T, so Int's `+` and Float's `+` agree.
+- All eight checks pass: native 176 programs, 466 rejections (seven new).
+- Left: a declared type's generic functions (`xs.map`) are not shared.
+- Left, and older than this: a generic function cannot pass its T on to
+  another constrained one. `outer<T: @integer>` calling `inner<T:
+  @integer>` is refused with "T does not apply @integer", because C does
+  not compare one constraint with another.
 
 ### Enum cases as a macro target
 For example `@cyclic` on a case for custom equality (360° = 0°).

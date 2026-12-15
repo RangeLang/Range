@@ -1176,6 +1176,21 @@ static void diagnoseType(SourceReport *report, SourceScope *scope, RangeNode *no
     diagnoseType(report,scope,node->a); /* an explicit macro result type */
 }
 
+/* The macro types and declared types a type parameter's constraint names. */
+static void diagnoseConstraint(SourceReport *report, SourceScope *scope, RangeNode *constraint)
+{
+    if (!constraint) return;
+    if (constraint->kind == RangeNodeBinary) {
+        diagnoseConstraint(report,scope,constraint->a);
+        diagnoseConstraint(report,scope,constraint->b);
+        return;
+    }
+    diagnoseType(report,scope,constraint);
+    RangeNode *named = constraint->flags & RangeFlagMacroType ? NULL : sourceLookup(report,scope,constraint->name,2);
+    if (named && named->kind == RangeNodeTypeParameter)
+        sourceDiagnostic(report,constraint,0,"type","a constraint names macro types and declared types; %s is a type parameter",constraint->name);
+}
+
 RangeNode *bindingNamed(const RangeNode *bindings, const char *name)
 {
     for (size_t i = 0; bindings && i < bindings->itemCount; ++i)
@@ -1398,6 +1413,10 @@ void diagnoseSourceNode(SourceReport *report, SourceScope *scope, RangeNode *nod
             sourceDiagnostic(report,node,1,"C-implementation",
                 "operator precedence and associativity are fixed in the C parser: prefix '!' and '-', arithmetic, comparisons, '&', then '|'; Range does not declare them yet");
         break;
+    case RangeNodeTypeParameter:
+        diagnoseConstraint(report,scope,node->a);
+        diagnoseType(report,scope,node->b);
+        return;
     case RangeNodeEmission: case RangeNodeExtension:
         return; /* quoted and extension code is checked where it lands */
     case RangeNodeSwitchCase: {

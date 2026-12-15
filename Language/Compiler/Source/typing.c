@@ -1902,8 +1902,9 @@ static int mentionsParameter(const RangeNode *function, const char *name, const 
 }
 
 /* ---- constraints ----
- * `<T: @integer>`: T admits the types that apply @integer. `&` admits the
- * types both sides admit and `|` those either side admits. The macro types
+ * `<T: @integer>`: T admits the types that apply @integer, and `<T: Int |
+ * Float>` those two types alone. `&` admits the types both sides admit and
+ * `|` those either side admits. The macro types
  * a constraint names are found by name: a macro declared for several target
  * kinds, such as @equatable on Construct and on Enum, is one macro type. */
 
@@ -1920,6 +1921,13 @@ static int constraintJoin(const RangeNode *constraint, const char *symbol)
 /* The constraint as written: `@integer & (@a | @b)`. */
 static size_t describeConstraint(char *out, size_t size, const RangeNode *constraint, int grouped)
 {
+    if (constraintAtom(constraint) && !(constraint->flags & RangeFlagMacroType)) {
+        const RangeNode *type = found(NULL,(RangeNode *)constraint)->type;
+        if (!type || (type->kind == RangeNodeSpecialization && bareSpecialization(type)))
+            return (size_t)snprintf(out,size,"%s",constraint->name);
+        describeType(out,size,type);
+        return strlen(out);
+    }
     if (constraintAtom(constraint)) return (size_t)snprintf(out,size,"@%s",constraint->name);
     size_t n = grouped ? (size_t)snprintf(out,size,"(") : 0;
     int inner = constraintJoin(constraint,"&");
@@ -1941,11 +1949,34 @@ static int appliesNamed(const RangeNode *declaration, const char *name)
     return 0;
 }
 
+/* The types a constraint of `declaration` names, each resolved once, where
+ * the declaration stands, and kept beside its name. A type whose own
+ * constraint is being resolved here is left until that is done. */
+static void resolveConstraint(Typer *typer, RangeNode *declaration, RangeNode *constraint)
+{
+    if (!constraint) return;
+    if (!constraintAtom(constraint)) {
+        resolveConstraint(typer,declaration,constraint->a);
+        resolveConstraint(typer,declaration,constraint->b);
+        return;
+    }
+    RangeFacts *facts = found(NULL,constraint);
+    if ((constraint->flags & RangeFlagMacroType) || (facts->found & RangeFlagTyped)) return;
+    facts->found |= RangeFlagTyped;
+    SourceScope ownerScope = {.owner=declaration->owner};
+    SourceScope scope = {.owner=declaration,.parent=declaration->owner ? &ownerScope : NULL};
+    RangeNode *key = typer->key;
+    typer->key = NULL;
+    facts->type = resolveTypeReference(typer,&scope,constraint->name,constraint->generics,constraint->flags,NULL,constraint);
+    typer->key = key;
+}
+
 /* Whether a type is one the constraint admits. */
 static int admits(const RangeNode *constraint, const RangeNode *type)
 {
     if (constraintJoin(constraint,"&")) return admits(constraint->a,type) && admits(constraint->b,type);
     if (constraintJoin(constraint,"|")) return admits(constraint->a,type) || admits(constraint->b,type);
+    if (!(constraint->flags & RangeFlagMacroType)) return type && type == found(NULL,(RangeNode *)constraint)->type;
     return type && type->kind == RangeNodeSpecialization && appliesNamed(type->resolvedDeclaration,constraint->name);
 }
 
@@ -1953,11 +1984,12 @@ static int admits(const RangeNode *constraint, const RangeNode *type)
 static void checkConstraint(Typer *typer, RangeNode *declaration, RangeNode *generic, RangeNode *type, RangeNode *at)
 {
     RangeNode *constraint = generic->kind == RangeNodeTypeParameter ? generic->a : NULL;
+    resolveConstraint(typer,declaration,constraint);
     if (!constraint || !type || admits(constraint,type)) return;
     char wanted[160], given[160];
     describeConstraint(wanted,sizeof(wanted),constraint,0);
     describeType(given,sizeof(given),type);
-    if (constraintAtom(constraint))
+    if (constraintAtom(constraint) && (constraint->flags & RangeFlagMacroType))
         typeError(typer,at,"'%s' requires %s: %s; %s does not apply %s",declaration->name,generic->name,wanted,given,wanted);
     else typeError(typer,at,"'%s' requires %s: %s; %s does not satisfy it",declaration->name,generic->name,wanted,given);
 }
@@ -2069,8 +2101,10 @@ static int sameTypeSyntax(const RangeNode *, const RangeNode *);
  * face is what the #graph blocks among its body's statements emit into its
  * target, read with #target.name as T: every type that applies the macro
  * has those members. A block inside a branch, loop, or closure is emitted
- * for some targets only, so it is not part of the face. `&` has both faces;
- * `|`, and a macro declared for several target kinds, what both share.
+ * for some targets only, so it is not part of the face. A declared type's
+ * face is its own members and functions, with T where they name that type.
+ * `&` has both faces; `|`, and a macro declared for several target kinds,
+ * what both share.
  *
  * A face is a construct named for what it stands for, outside the program,
  * holding the emitted members' signatures. A face of type parameter T is
@@ -2241,6 +2275,114 @@ static RangeNode *macroFace(Typer *typer, RangeNode *macro, const char *name, Ra
     return members;
 }
 
+/* A type written again as a reference, in one spelling for each type:
+ * `self` as `name`, and a type whose generics hold their defaults as its
+ * bare name. NULL for one a reference cannot name. */
+static RangeNode *writtenType(Typer *typer, RangeNode *type, RangeNode *self, const char *name, RangeNode *at)
+{
+    if (!type) return NULL;
+    RangeArena *arena = typer->report->arena;
+    RangeNode *written = rangeNodeCreate(arena,RangeNodeName,at->path,at->line,at->column);
+    if (type == self) { written->name = name; return written; }
+    if (type->kind != RangeNodeSpecialization && type->kind != RangeNodeFunctionType) return NULL;
+    RangeNode *parts = rangeNodeCreate(arena,RangeNodeBlock,at->path,at->line,at->column);
+    if (type->kind == RangeNodeFunctionType) {
+        written->name = "->";
+        written->flags = RangeFlagFunction;
+        written->generics = parts;
+        parts->name = "functionType";
+        for (size_t i = 0; i < type->itemCount; ++i) {
+            RangeNode *part = rangeNodeCreate(arena,RangeNodeArgument,at->path,at->line,at->column);
+            if (!(part->a = writtenType(typer,type->items[i],self,name,at))) return NULL;
+            rangeNodeAppend(arena,parts,part);
+        }
+        return (parts->a = writtenType(typer,type->a,self,name,at)) ? written : NULL;
+    }
+    RangeNode *declaration = type->resolvedDeclaration;
+    if ((declaration->kind != RangeNodeConstruct && declaration->kind != RangeNodeEnum) || declaration->shapedFrom || type->outer)
+        return NULL;
+    RangeNode *wrapped = optionalWrapped(typer,type,NULL);
+    if (wrapped) {
+        RangeNode *inner = writtenType(typer,wrapped,self,name,at);
+        if (!inner || (inner->flags & (RangeFlagOptional | RangeFlagFunction))) return NULL;
+        inner->flags |= RangeFlagOptional;
+        return inner;
+    }
+    written->name = declaration->name;
+    if (bareSpecialization(type)) return written;
+    written->generics = parts;
+    parts->name = "genericArguments";
+    for (size_t i = 0; i < declaration->generics->itemCount; ++i) {
+        RangeNode *generic = declaration->generics->items[i];
+        RangeNode *part = rangeNodeCreate(arena,RangeNodeArgument,at->path,at->line,at->column);
+        part->name = generic->name;
+        part->a = generic->kind == RangeNodeTypeParameter ? writtenType(typer,type->values[i],self,name,at) : type->values[i];
+        if (!part->a) return NULL;
+        rangeNodeAppend(arena,parts,part);
+    }
+    return written;
+}
+
+enum { RangeWrittenTypeFlags = RangeFlagOptional | RangeFlagMacroType | RangeFlagFunction | RangeFlagMany };
+
+/* A function of a declared type as a face named `name` holds it: its
+ * signature without a body. NULL when a reference cannot write one of its
+ * types, or it has type parameters of its own. */
+static RangeNode *typeFaceFunction(Typer *typer, RangeNode *type, RangeNode *function, const char *name, RangeNode *at)
+{
+    if (function->generics) return NULL;
+    RangeArena *arena = typer->report->arena;
+    SourceScope ownerScope = {.owner=type->resolvedDeclaration}, scope = {.owner=function,.parent=&ownerScope};
+    RangeNode *copy = rangeNodeCreate(arena,RangeNodeFunction,function->path,function->line,function->column);
+    copy->name = function->name;
+    copy->typeName = name;
+    copy->flags = function->flags;
+    RangeNode *key = typer->key;
+    typer->key = NULL;
+    int held = 1;
+    for (size_t i = 0; held && i < function->itemCount; ++i) {
+        RangeNode *from = function->items[i];
+        RangeNode *parameter = rangeNodeCreate(arena,from->kind,from->path,from->line,from->column);
+        parameter->name = from->name;
+        parameter->b = from->b ? writtenType(typer,resolveTypeReference(typer,&scope,from->b->name,from->b->generics,from->flags,type,from->b),
+                                             type,name,at) : NULL;
+        if (!parameter->b) { held = 0; break; }
+        parameter->flags = (from->flags & ~RangeWrittenTypeFlags) | parameter->b->flags;
+        rangeNodeAppend(arena,copy,parameter);
+    }
+    if (held && function->b) {
+        copy->b = writtenType(typer,resolveTypeReference(typer,&scope,function->b->name,function->b->generics,function->b->flags,type,function->b),
+                              type,name,at);
+        held = copy->b != NULL;
+    }
+    typer->key = key;
+    return held ? copy : NULL;
+}
+
+/* A declared type's face named `name`: its members, each with its type
+ * written, and its functions without their bodies. */
+static RangeNode *typeFace(Typer *typer, RangeNode *type, const char *name, RangeNode *at)
+{
+    if (!type || type->kind != RangeNodeSpecialization) return NULL;
+    RangeArena *arena = typer->report->arena;
+    RangeNode *declaration = type->resolvedDeclaration, *members = rangeNodeCreate(arena,RangeNodeBlock,at->path,at->line,at->column);
+    for (size_t i = 0; i < declaration->itemCount; ++i) {
+        RangeNode *item = declaration->items[i], *member = NULL;
+        if (item->kind == RangeNodeFunction) member = typeFaceFunction(typer,type,item,name,at);
+        else if (rangeNodeDeclaresValue(item->kind) && item->name && !(item->flags & RangeFlagMany)) {
+            RangeNode *written = writtenType(typer,memberTypeIn(typer,type,item),type,name,at);
+            if (!written) continue;
+            member = rangeNodeCreate(arena,item->kind == RangeNodeState ? RangeNodeState : RangeNodeLet,item->path,item->line,item->column);
+            member->name = item->name;
+            member->typeName = written->name;
+            member->generics = written->generics;
+            member->flags = written->flags;
+        }
+        if (member) rangeNodeAppend(arena,members,member);
+    }
+    return members;
+}
+
 /* The members a constraint gives a face named `name`. */
 static RangeNode *faceMembers(Typer *typer, RangeNode *constraint, const char *name, RangeNode *at, unsigned depth)
 {
@@ -2251,6 +2393,7 @@ static RangeNode *faceMembers(Typer *typer, RangeNode *constraint, const char *n
     if (!constraintAtom(constraint))
         return joinFaces(typer,faceMembers(typer,constraint->a,name,at,depth),faceMembers(typer,constraint->b,name,at,depth),
                          constraintJoin(constraint,"|"));
+    if (!(constraint->flags & RangeFlagMacroType)) return typeFace(typer,found(NULL,constraint)->type,name,at);
     // A macro declared for several target kinds has what each of them gives.
     RangeNode *members = NULL;
     int first = 1;
@@ -2292,7 +2435,7 @@ static RangeNode *faceOf(Typer *typer, RangeNode *generic)
         RangeNode *member = face->items[i];
         const char *foreign = faceMemberForeign(typer,face,member);
         if (!foreign) { face->items[kept++] = member; continue; }
-        if (!reported++) sourceDiagnostic(typer->report,generic->a,0,"type","@%s cannot be a constraint: its '%s' names %s, "
+        if (member->emittedBy && !reported++) sourceDiagnostic(typer->report,generic->a,0,"type","@%s cannot be a constraint: its '%s' names %s, "
                                           "which each target declares for itself",member->emittedBy->name,member->name,foreign);
     }
     face->itemCount = kept;
@@ -2317,7 +2460,9 @@ static int constraintLiteral(const RangeNode *constraint, const RangeNode *rule)
 {
     if (constraintJoin(constraint,"&")) return constraintLiteral(constraint->a,rule) || constraintLiteral(constraint->b,rule);
     if (constraintJoin(constraint,"|")) return constraintLiteral(constraint->a,rule) && constraintLiteral(constraint->b,rule);
-    return same(constraint->name,rule->name);
+    if (constraint->flags & RangeFlagMacroType) return same(constraint->name,rule->name);
+    const RangeNode *type = found(NULL,(RangeNode *)constraint)->type;
+    return type && type->kind == RangeNodeSpecialization && appliesNamed(type->resolvedDeclaration,rule->name);
 }
 
 /* Whether a literal its rule selects is a value of `type`, a face. */
@@ -2356,8 +2501,10 @@ static RangeNode **onceValues(Typer *typer, RangeNode *declaration)
 {
     RangeNode **values = genericValues(typer->report->arena,declaration);
     for (size_t i = 0; values && i < declaration->generics->itemCount; ++i)
-        if (declaration->generics->items[i]->kind == RangeNodeTypeParameter)
+        if (declaration->generics->items[i]->kind == RangeNodeTypeParameter) {
+            resolveConstraint(typer,declaration,declaration->generics->items[i]->a);
             values[i] = ownSpecialization(typer,faceOf(typer,declaration->generics->items[i]));
+        }
     return values;
 }
 

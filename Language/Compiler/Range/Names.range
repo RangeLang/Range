@@ -112,6 +112,8 @@ construct Indexer {
     // The name of the declaration the next `{` belongs to, and of the one it
     // extends, by position.
     state heading: -1
+    // The token of the name the header is for.
+    state headed: -1
     state extended: -1
     state imports: Array<String>()
     state imported: Array<Int>()
@@ -136,6 +138,19 @@ construct Indexer {
         at < 0 | at >= tokens.count -> return false
         let t: tokens.read(at: at)
         return t.kind = 5 & t.length = 1 & text.byte(at: t.offset) = byte
+    }
+
+    // How many `<` are open before the token at `at` in a block's header.
+    function headDepth {
+        let at: Int
+        state depth: 0
+        state back: at - 1
+        back > headed {
+            symbol(at: back, byte: "<") -> depth: depth + 1
+            symbol(at: back, byte: ">") -> depth: depth - 1
+            back: back - 1
+        }
+        return depth
     }
 
     // The text of a name token.
@@ -400,6 +415,7 @@ construct Indexer {
             }
             before = "macro" -> {
                 heading: declare(at: at, overloads: true, pattern: false)
+                headed: at
                 header: true
                 headingRuns: true
                 return
@@ -408,6 +424,7 @@ construct Indexer {
             // says what the name declares, and whether its block runs.
             before = "construct" | before = "enum" | before = "function" -> {
                 heading: declare(at: at, overloads: before = "function", pattern: false)
+                headed: at
                 header: true
                 headingRuns: before = "function"
                 return
@@ -446,8 +463,9 @@ construct Indexer {
             add(at: at, scope: current(), role: Role.declaration, overloads: false, pattern: true)
             return
         }
-        // A slot in a block's header: `Array<Element>`, `clamp<T: @integer>`.
-        header & (symbol(at: at - 1, byte: "<") | symbol(at: at - 1, byte: ",") | symbol(at: at - 1, byte: "(")) -> {
+        // A slot in a block's header: `Array<Element>`, `clamp<T: @integer>`,
+        // and not a name its constraint writes deeper, as in `<T: Array<Int> | Int>`.
+        header & headDepth(at: at) < 2 & (symbol(at: at - 1, byte: "<") | symbol(at: at - 1, byte: ",") | symbol(at: at - 1, byte: "(")) -> {
             let _: declare(at: at, overloads: false, pattern: false)
             return
         }

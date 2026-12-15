@@ -1,9 +1,11 @@
-// A type parameter's constraint names macro types. A type given for it must
-// apply them, where it is declared or through an extension: `&` requires
-// both sides and `|` either. The body is checked once, with what the
+// A type parameter's constraint names macro types and declared types, as many
+// as are written. A type given for it applies a macro type, where it is
+// declared or through an extension, or is a declared type itself: `&`
+// requires both macro types and `|` either side. The body is checked once, with what the
 // constraint gives T, its face: the members the macro's #graph statements
 // emit into every type applying it. `&` gives both faces, `|` what both
-// share. Code is generated per use, with each type's own members.
+// share; a declared type's face is its own members and functions. Code is
+// generated per use, with each type's own members.
 function larger<T: @integer> {
     let a: T
     let b: T
@@ -50,6 +52,25 @@ construct Money {
 }
 @tagged extension Money {}
 
+// Int and Float alone, and a macro type beside a declared one.
+function twice<T: Int | Float> { let a: T;  return a + a }
+function tripled<T: @float | Int | String | Int<bits: 8>> { let a: T;  return a + a + a }
+
+// What two constructs share is what a body may use: a name, whatever value
+// it starts with, and a function with the same slots.
+construct Cat { let name: String;  let legs: 4;  let tail: 1;  function says { let times: Int;  return "meow" } }
+construct Bird { let name: String;  let legs: 2;  derived wings: legs;  function says { let times: Int;  return "tweet" } }
+function heard<T: Cat | Bird> { let a: T;  return a.says(times: 1).count + a.legs + a.name.count }
+function listed<T: Array<Int> | Array<String>> { let a: T;  return a.count }
+
+// `&` joins macro types, and a declared type stands beside them.
+macro first: Construct {}
+macro second: Construct {}
+@first @second construct Both { let n: 6 }
+construct Holder<T: (@first & @second) | Int?> { let held: T }
+// A type may be given to the declaration its own constraint is in.
+construct Nest<T: Nest<Int> | Int> { let inner: T }
+
 @main {
     larger(a: 3, b: 7) != 7 -> return 1
     let small: Int<bits: 8>(5)
@@ -66,5 +87,13 @@ construct Money {
     state narrow: Array<Int<bits: 8>>()
     narrow.append(value: 3)
     sum(values: wide) != 42 | sum(values: narrow) != 3 | negative<Int<bits: 8>>() != -1 -> return 7
+    twice(a: 21) != 42 | twice(a: 1.5) != 3.0 -> return 8
+    let half: Float<bits: 32>(0.5)
+    tripled(a: half) != 1.5 | tripled(a: "a") != "aaa" | tripled(a: Int<bits: 8>(5)) != 15 -> return 9
+    heard(a: Cat(name: "Tom")) != 11 | heard(a: Bird(name: "Io")) != 9 -> return 10
+    listed(a: wide) != 2 -> return 11
+    let some: Holder<Int?>(held: 3)
+    Holder<Both>(held: Both()).held.n != 6 | some.held = .absent -> return 12
+    Nest<Nest<Int>>(inner: Nest<Int>(inner: 7)).inner.inner != 7 -> return 13
     return 42
 }
