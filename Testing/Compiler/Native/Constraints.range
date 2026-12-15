@@ -63,6 +63,22 @@ construct Bird { let name: String;  let legs: 2;  derived wings: legs;  function
 function heard<T: Cat | Bird> { let a: T;  return a.says(times: 1).count + a.legs + a.name.count }
 function listed<T: Array<Int> | Array<String>> { let a: T;  return a.count }
 
+// A generic function gives its own T to another when every type its
+// constraint admits is one the other's admits.
+function passed<T: @integer> { let a: T;  return largest(a: a) }
+function largest<T: @integer> { let a: T;  return larger(a: a, b: a + a) }
+function either<T: Int | Int<bits: 8>> { let a: T;  return passed(a: a) + passed<T>(a: a) }
+function narrower<T: Int | Float> { let a: T;  return tripled(a: a) }
+macro third: Construct {}
+@first @third construct Left { let n: 1 }
+@second @third construct Right { let n: 2 }
+function spread<T: (@first & @third) | (@second & @third)> { let a: T;  return 4 }
+function gathered<T: (@first | @second) & @third> { let a: T;  return spread(a: a) }
+// So does a generic type, and a function that calls itself.
+construct Counted<T: @integer> { let n: T;  function doubled { return n + n } }
+construct Wrapped<T: @integer> { let inner: Counted<T>;  function sum { return inner.doubled() } }
+function down<T: @integer> { let a: T;  let n: Int;  n = 0 -> return 5;  return down(a: a, n: n - 1) }
+
 // `&` joins macro types, and a declared type stands beside them.
 macro first: Construct {}
 macro second: Construct {}
@@ -95,5 +111,8 @@ construct Nest<T: Nest<Int> | Int> { let inner: T }
     let some: Holder<Int?>(held: 3)
     Holder<Both>(held: Both()).held.n != 6 | some.held = .absent -> return 12
     Nest<Nest<Int>>(inner: Nest<Int>(inner: 7)).inner.inner != 7 -> return 13
+    passed(a: 4) != 8 | either(a: Int<bits: 8>(2)) != 8 | narrower(a: 1.5) != 4.5 -> return 14
+    gathered(a: Left()) + gathered(a: Right()) != 8 -> return 15
+    Wrapped<Int>(inner: Counted<Int>(n: 4)).sum() != 8 | down(a: 1, n: 3) != 5 -> return 16
     return 42
 }

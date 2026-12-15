@@ -516,7 +516,7 @@ RangeNode **genericSlot(RangeNode *specialization, RangeNode *generic)
     return NULL;
 }
 
-static void checkConstraint(Typer *, RangeNode *, RangeNode *, RangeNode *, RangeNode *);
+static int checkConstraint(Typer *, RangeNode *, RangeNode *, RangeNode *, RangeNode *);
 
 /* Build the specialization named by generic arguments, in the context whose
  * type parameters the arguments may mention. */
@@ -1971,27 +1971,82 @@ static void resolveConstraint(Typer *typer, RangeNode *declaration, RangeNode *c
     typer->key = key;
 }
 
-/* Whether a type is one the constraint admits. */
-static int admits(const RangeNode *constraint, const RangeNode *type)
+static int admits(const RangeNode *, const RangeNode *);
+
+/* Constraints known of one type, innermost first. */
+typedef struct Given {
+    const RangeNode *constraint;
+    const struct Given *next;
+} Given;
+
+/* Whether a type of which these single macro types and types are known is
+ * one the constraint admits. */
+static int givenAdmits(const RangeNode *constraint, const Given *known)
 {
-    if (constraintJoin(constraint,"&")) return admits(constraint->a,type) && admits(constraint->b,type);
-    if (constraintJoin(constraint,"|")) return admits(constraint->a,type) || admits(constraint->b,type);
-    if (!(constraint->flags & RangeFlagMacroType)) return type && type == found(NULL,(RangeNode *)constraint)->type;
-    return type && type->kind == RangeNodeSpecialization && appliesNamed(type->resolvedDeclaration,constraint->name);
+    if (constraintJoin(constraint,"&")) return givenAdmits(constraint->a,known) && givenAdmits(constraint->b,known);
+    if (constraintJoin(constraint,"|")) return givenAdmits(constraint->a,known) || givenAdmits(constraint->b,known);
+    for (; known; known = known->next) {
+        if (!(known->constraint->flags & RangeFlagMacroType)) {
+            if (admits(constraint,found(NULL,(RangeNode *)known->constraint)->type)) return 1;
+        } else if ((constraint->flags & RangeFlagMacroType) && same(known->constraint->name,constraint->name)) return 1;
+    }
+    return 0;
 }
 
-/* A type given for a constrained type parameter of `declaration`, at `at`. */
-static void checkConstraint(Typer *typer, RangeNode *declaration, RangeNode *generic, RangeNode *type, RangeNode *at)
+/* Whether every type the open constraints admit together is one the
+ * constraint admits: `&` gives both its sides, and `|` is followed into
+ * each side in turn. */
+static int constraintAdmits(const RangeNode *constraint, const Given *open, const Given *known)
+{
+    if (!open) return givenAdmits(constraint,known);
+    const RangeNode *given = open->constraint;
+    Given left = {given->a,open->next}, right = {given->b,open->next};
+    if (constraintJoin(given,"|")) return constraintAdmits(constraint,&left,known) && constraintAdmits(constraint,&right,known);
+    if (constraintJoin(given,"&")) {
+        left.next = &right;
+        return constraintAdmits(constraint,&left,known);
+    }
+    Given atom = {given,known};
+    return constraintAdmits(constraint,open->next,&atom);
+}
+
+/* Whether a type is one the constraint admits. A type parameter, in a body
+ * checked once, is when every type its own constraint admits is. */
+static int admits(const RangeNode *constraint, const RangeNode *type)
+{
+    if (!type) return 0;
+    if (type->kind == RangeNodeSpecialization && faceDeclaration(type->resolvedDeclaration)) {
+        Given own = {type->resolvedDeclaration->owner->a,NULL};
+        return own.constraint && constraintAdmits(constraint,&own,NULL);
+    }
+    if (constraintJoin(constraint,"&")) return admits(constraint->a,type) && admits(constraint->b,type);
+    if (constraintJoin(constraint,"|")) return admits(constraint->a,type) || admits(constraint->b,type);
+    if (!(constraint->flags & RangeFlagMacroType)) return type == found(NULL,(RangeNode *)constraint)->type;
+    return type->kind == RangeNodeSpecialization && appliesNamed(type->resolvedDeclaration,constraint->name);
+}
+
+/* Whether a type given for a constrained type parameter of `declaration`,
+ * at `at`, is one it admits; reported when not. */
+static int checkConstraint(Typer *typer, RangeNode *declaration, RangeNode *generic, RangeNode *type, RangeNode *at)
 {
     RangeNode *constraint = generic->kind == RangeNodeTypeParameter ? generic->a : NULL;
     resolveConstraint(typer,declaration,constraint);
-    if (!constraint || !type || admits(constraint,type)) return;
+    if (!constraint || !type || admits(constraint,type)) return 1;
     char wanted[160], given[160];
     describeConstraint(wanted,sizeof(wanted),constraint,0);
     describeType(given,sizeof(given),type);
-    if (constraintAtom(constraint) && (constraint->flags & RangeFlagMacroType))
+    if (type->kind == RangeNodeSpecialization && faceDeclaration(type->resolvedDeclaration)) {
+        const RangeNode *own = type->resolvedDeclaration->owner->a;
+        char has[160];
+        if (own) describeConstraint(has,sizeof(has),own,0);
+        if (own) typeError(typer,at,"'%s' requires %s: %s; %s: %s admits types that do not satisfy it",
+                           declaration->name,generic->name,wanted,given,has);
+        else typeError(typer,at,"'%s' requires %s: %s; %s has no constraint, so it admits every type",
+                       declaration->name,generic->name,wanted,given);
+    } else if (constraintAtom(constraint) && (constraint->flags & RangeFlagMacroType))
         typeError(typer,at,"'%s' requires %s: %s; %s does not apply %s",declaration->name,generic->name,wanted,given,wanted);
     else typeError(typer,at,"'%s' requires %s: %s; %s does not satisfy it",declaration->name,generic->name,wanted,given);
+    return 0;
 }
 
 /* Bind the type parameters a written type mentions by matching it against a
@@ -2819,9 +2874,11 @@ static RangeNode *typeGenericCall(Typer *typer, SourceScope *scope, RangeNode *c
                       typeParameterName(function,k),function->name,function->name);
             return NULL;
         }
+    int admitted = 1;
     for (size_t i = 0, k = 0; i < function->generics->itemCount; ++i)
-        if (function->generics->items[i]->kind == RangeNodeTypeParameter)
-            checkConstraint(typer,function,function->generics->items[i],bound[k++],call);
+        if (function->generics->items[i]->kind == RangeNodeTypeParameter
+            && !checkConstraint(typer,function,function->generics->items[i],bound[k++],call)) admitted = 0;
+    if (!admitted) return NULL;
     // A value generic is a literal of its declared type, checked by that type's laws.
     for (size_t v = 0; v < valueCount; ++v) {
         RangeNode *generic = valueGeneric(function,v);

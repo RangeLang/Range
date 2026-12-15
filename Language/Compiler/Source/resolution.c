@@ -1176,6 +1176,18 @@ static void diagnoseType(SourceReport *report, SourceScope *scope, RangeNode *no
     diagnoseType(report,scope,node->a); /* an explicit macro result type */
 }
 
+/* A type a constraint names is the same for every use, so no type parameter
+ * is in it, alone or as an argument: `Array<A>`. */
+static void diagnoseConstraintType(SourceReport *report, SourceScope *scope, RangeNode *type)
+{
+    if (!type || type->kind != RangeNodeName) return;
+    RangeNode *named = sourceLookup(report,scope,type->name,2);
+    if (named && named->kind == RangeNodeTypeParameter)
+        sourceDiagnostic(report,type,0,"type","a constraint names macro types and declared types; %s is a type parameter",type->name);
+    for (size_t i = 0; type->generics && i < type->generics->itemCount; ++i)
+        diagnoseConstraintType(report,scope,type->generics->items[i]->a);
+}
+
 /* The macro types and declared types a type parameter's constraint names. */
 static void diagnoseConstraint(SourceReport *report, SourceScope *scope, RangeNode *constraint)
 {
@@ -1186,9 +1198,7 @@ static void diagnoseConstraint(SourceReport *report, SourceScope *scope, RangeNo
         return;
     }
     diagnoseType(report,scope,constraint);
-    RangeNode *named = constraint->flags & RangeFlagMacroType ? NULL : sourceLookup(report,scope,constraint->name,2);
-    if (named && named->kind == RangeNodeTypeParameter)
-        sourceDiagnostic(report,constraint,0,"type","a constraint names macro types and declared types; %s is a type parameter",constraint->name);
+    if (!(constraint->flags & RangeFlagMacroType)) diagnoseConstraintType(report,scope,constraint);
 }
 
 RangeNode *bindingNamed(const RangeNode *bindings, const char *name)

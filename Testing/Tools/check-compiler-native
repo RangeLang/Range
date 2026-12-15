@@ -1942,6 +1942,24 @@ reject constraint-type-undeclared "no declaration for 'Flot' in the loaded sourc
 reject constraint-type-parameter "a constraint names macro types and declared types; A is a type parameter" \
     'function f<A, T: A | Int> { let a: A;  let b: T;  return b }
 @main { return 0 }'
+reject constraint-type-parameter-inside "a constraint names macro types and declared types; A is a type parameter" \
+    'function f<A, T: Array<A> | Int> { let a: A;  let b: T;  return 1 }
+@main { return 0 }'
+# A generic's own T is given on only when its constraint admits no more.
+reject constraint-passed-wider "'inner' requires T: @integer; T: Int | Float admits types that do not satisfy it; in outer<T>" \
+    'function inner<T: @integer> { let a: T;  return a + a }
+function outer<T: Int | Float> { let a: T;  return inner(a: a) }
+@main { return 0 }'
+reject constraint-passed-both "'inner' requires T: @one & @two; T: @one admits types that do not satisfy it; in outer<T>" \
+    'macro one: Construct {}
+macro two: Construct {}
+function inner<T: @one & @two> { let a: T;  return 1 }
+function outer<T: @one> { let a: T;  return inner(a: a) }
+@main { return 0 }'
+reject constraint-passed-free "'inner' requires T: @integer; T has no constraint, so it admits every type; in outer<T>" \
+    'function inner<T: @integer> { let a: T;  return a + a }
+function outer<T> { let a: T;  return inner(a: a) }
+@main { return 0 }'
 reject constraint-undeclared "no declaration for macro 'intger' in the loaded sources" \
     'function larger<T: @intger> { let a: T;  return a }
 @main { return larger(a: 1) }'

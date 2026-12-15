@@ -2032,12 +2032,15 @@ construct Holder<T: (@first & @second) | Int?> { let held: T }
 - The body is checked once, with what all the admitted types share: a
   member with the same name and type, a function with the same name and
   slots. A type's own name counts as T, so Int's `+` and Float's `+` agree.
-- All eight checks pass: native 176 programs, 466 rejections (seven new).
+- All eight checks pass: native 176 programs, 470 rejections.
 - Left: a declared type's generic functions (`xs.map`) are not shared.
-- Left, and older than this: a generic function cannot pass its T on to
-  another constrained one. `outer<T: @integer>` calling `inner<T:
-  @integer>` is refused with "T does not apply @integer", because C does
-  not compare one constraint with another.
+- Built the same day: a generic gives its own T to another when every type
+  its constraint admits is one the other's admits. `outer<T: Int |
+  Int<bits: 8>>` may call `inner<T: @integer>`, and `outer<T: Int | Float>`
+  may not. The two are compared as written: `@integer` is never taken to be
+  the list of types that apply it today, so `outer<T: @float | Int>` may
+  not call `inner<T: Int | Float>`.
+- A type named in a constraint holds no type parameter (`Array<A>`).
 
 ### Enum cases as a macro target
 For example `@cyclic` on a case for custom equality (360° = 0°).
