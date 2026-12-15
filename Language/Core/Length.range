@@ -12,11 +12,11 @@
 // Float<bits: 32>(gap) reads it, and Length(number) makes one.
 
 @float
-construct Length<let bits: 32> {
+construct Length<bits: 32> {
     let value: 0.0
 }
 
 @float
-construct Area<let bits: 32> {
+construct Area<bits: 32> {
     let value: 0.0
 }

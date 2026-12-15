@@ -14,7 +14,7 @@
 // A point: x across, y down, and z as depth, toward the viewer. A bare
 // Position has x and y.
 @list(count: "points", of: Length, names: x, y, z)
-construct Position<let points: 2> {
+construct Position<points: 2> {
     // x and y as a Vector, for the math only a Vector has.
     derived vector: Vector(x: Float<bits: 32>(x), y: Float<bits: 32>(y))
 }
@@ -22,7 +22,7 @@ construct Position<let points: 2> {
 // How large something is: width across, height down, and depth. A bare
 // Size has width and height.
 @list(count: "dimensions", of: Length, names: width, height, depth)
-construct Size<let dimensions: 2> {
+construct Size<dimensions: 2> {
     // Width over height: 16:9 is about 1.78.
     derived aspect: Float<bits: 32>(width) / Float<bits: 32>(height)
     // Width times height.

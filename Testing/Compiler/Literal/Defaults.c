@@ -11,7 +11,7 @@ int main(void)
     const char *core =
         "@builtin macro literal: Macro { let pattern: String }; "
         "@literal(pattern: \"[0-9]+\") macro number: Construct {}; "
-        "@number construct Whole<let bits: 64> { let value: 0 }; "
+        "@number construct Whole<bits: 64> { let value: 0 }; "
         "@literal(pattern: \"true|false\") macro truth: Enum {}; "
         "@truth enum Logical { case false; case true }; "
         "@literal(pattern: \"\\\".*\\\"\") macro quoted: Construct {}; "

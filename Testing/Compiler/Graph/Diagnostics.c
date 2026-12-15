@@ -43,7 +43,7 @@ int main(void)
     assert(!diagnostic(&report,"undeclared","'input'"));
     assert(!diagnostic(&report,"undeclared","'copy'"));
     rangeArenaDestroy(&arena);
-    report = collect(&arena,source,"construct Array<let Element: Word> {}; construct Word {}; "
+    report = collect(&arena,source,"construct Array<Element: Word> {}; construct Word {}; "
         "construct Label {}; construct Input {}");
     assert(!report.errors && !report.warnings);
     rangeArenaDestroy(&arena);
@@ -51,7 +51,7 @@ int main(void)
     report = collect(&arena,"construct Number {}; @builtin function f { let Bool: Number;  return Bool }",NULL);
     assert(report.errors == 1 && diagnostic(&report,"undeclared","'Bool'"));
     rangeArenaDestroy(&arena);
-    report = collect(&arena,"construct Kind {}; function echo<let Element: Kind> "
+    report = collect(&arena,"construct Kind {}; function echo<Element: Kind> "
         "{ let value: Element;  let copy: value; return copy }",NULL);
     assert(!report.errors);
     rangeArenaDestroy(&arena);

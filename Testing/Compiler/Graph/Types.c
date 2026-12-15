@@ -175,7 +175,7 @@ int main(void)
         "let n: #target.generics.first(where: { generic in generic.name = \"n\" }); "
         "extra = .present -> diagnostic(message: \"sees what it emits\");  n = .present & n.value > 2 -> diagnostic(message: \"n is too big\"); "
         "let zero: 0; #graph { extension #target.name { let extra: #zero } } }; "
-        "@sized construct Pair<T, let n: 1> { let first: T }; "
+        "@sized construct Pair<T, n: 1> { let first: T }; "
         "function pairs { let small: Pair<Int, n: 2>(first: 1); let big: Pair<Bool, n: 3>(first: true); return small.extra + big.extra }");
     assert(!errorsIn(&c,"type"));
     SourceDiagnostic *big = reported(&c,"law","Pair<T: Bool, n: 3> does not satisfy @sized");
@@ -417,7 +417,7 @@ int main(void)
 
     // A specialization holds one value per generic, in declaration order: a
     // value generic's literal, which a negative literal writes as one value.
-    compile(&c,"construct Grid<T, let width: Int> { let cells: 0 }; "
+    compile(&c,"construct Grid<T, width: Int> { let cells: 0 }; "
         "function grids { let a: Grid<Bool, width: 3>(); let b: Grid<Int, width: -1>(); let d: Grid<Int, width: -1>(); return 0 }");
     assert(!errorsIn(&c,"type"));
     RangeNode *grid = named(c.project,"Grid"), *wide = local(&c,"grids","a")->type, *negative = local(&c,"grids","b")->type;

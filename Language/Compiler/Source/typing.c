@@ -573,7 +573,7 @@ RangeNode *specialize(Typer *typer, SourceScope *scope, RangeNode *declaration,
                 values[i] = argument->a;
                 if (!sameGenericValue(generic,values[i],rangeNodeRHS(generic))) isDefault = 0;
             } else if (generic->typeName) {
-                // `<let width: Int>` has no default: each use supplies it.
+                // `<width: Int>` has no default: each use supplies it.
                 typeError(typer,at,"'%s' requires generic %s",declaration->name,generic->name);
                 return NULL;
             } else {
@@ -1828,7 +1828,7 @@ int genericTemplate(const RangeNode *function)
     return function && function->kind == RangeNodeFunction && function->generics && function->generics->itemCount;
 }
 
-/* `scaled<let factor: 2> { … }`: value generics, constants per
+/* `scaled<factor: 2> { … }`: value generics, constants per
  * instantiation as a construct's are per specialization. */
 static size_t valueGenericCount(const RangeNode *function)
 {

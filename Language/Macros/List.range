@@ -2,10 +2,10 @@
 // by the next of `names`, written bare, and holding the type `of`:
 //
 //     @list(count: "dimensions", of: Float<bits: 32>, names: x, y, z, w)
-//     Vector<let dimensions: 2> {}
+//     Vector<dimensions: 2> {}
 //
 //     @list(count: "dimensions", of: Length, names: width, height, depth)
-//     Size<let dimensions: 2> {}
+//     Size<dimensions: 2> {}
 //
 // Vector<dimensions: 3> then holds x, y and z, and Size holds width and
 // height. Every list also gets its math, member by member: `+`, `-`, and

@@ -689,7 +689,7 @@ Where it contradicts itself or is not settled:
   own, `construct ask { text: String }: String { … }`, keeps it together
   but puts two blocks in a row, and a function with nothing open is then
   ambiguous.
-- Value generics declare slots in `<let bits: 64>`, and a macro's
+- Value generics declare slots in `<bits: 64>`, and a macro's
   parameters in `( … )`; neither is discussed.
 - Inline slots split the same way: the type `{ let x: Int;  let y: Int }`,
   the value `(x: 1, y: 2)`. A value block is `{ … }` too, so a block of
@@ -715,7 +715,7 @@ Optionality on the type is fine; the bare `?` (`Int?`, `Int?.absent`,
 it splits one concept by position.
 
 ### Floats
-**Implemented 2026-11-08:** `Float<let bits: 64>`, 32 or 64 bits, with no
+**Implemented 2026-11-08:** `Float<bits: 64>`, 32 or 64 bits, with no
 `Double`. A literal has digits on both sides of the dot, and an integer literal
 never fills a float. No float is NaN: `inf - inf`, `0.0 * inf` and `inf / inf`
 trap, and so does dividing by zero, as in mathematics, where it is undefined.
@@ -1972,37 +1972,48 @@ and doubted both.
 Open:
 - Members: `binding quantity: Int` or `$quantity: Int`, so that a binding
   has one spelling.
-- Value generics still write the word, `<let bits: 64>`: there it tells a
-  value from a type parameter, `<T: @integer>`. George decided on
-  2026-12-08 that the word goes: see "Value generics without `let`".
 - Members without `let`: in a block `width: 4` is already an assignment, so
   a bare `name: value` cannot also declare once blocks and constructs are
   one thing.
 - A sigil for `state`: `#` belongs to `#target` and `#graph`.
 
 ### Value generics without `let`
-**Decided by George on 2026-12-08, not built:** a value generic drops the
-word: `Float<bits: 64>`, not `Float<let bits: 64>`. What stands in angle
-brackets is a specialization, fixed before the program runs, not a member
-that a value holds. The declaration then reads as a use does,
+Decided by George on 2026-12-08, built on 2026-12-15: a value generic
+drops the word: `Float<bits: 64>`, not `Float<let bits: 64>`. What stands
+in angle brackets is a specialization, fixed before the program runs, not a
+member that a value holds. The declaration then reads as a use does,
 `Float<bits: 32>`.
 
-```
-Float<bits: 64> {
-Int<bits: 64, signed: true> {
-Vector<dimensions: 2> {}
+```range
+construct Float<bits: 64> {
+construct Int<bits: 64, signed: true> {
+construct Vector<dimensions: 2> {}
+function times<n: Int> { let value: Int;  return value * n }
+function clamp<T: @integer, n: 2> { let x: T;  return x }
 ```
 
-To settle when it is built:
-- What tells a value generic from a type parameter once the word is gone.
-  A proposal, not decided: a bare name is a type parameter, `<Element>`; a
-  name with a value is a value generic with that default, `<bits: 64>`; an
-  `@` after the colon is a constraint, `<T: @integer>`. A value generic
-  with a type and no default, `<bits: Int>`, is written nowhere today.
-- `Language/Macros/Generic.range` says a value generic "is a Let". What it
-  is then.
-- 16 declarations write the word today, 8 of them in `Language/`: Float,
-  Int, Byte, Length, Area, Position, Size and Vector.
+- What tells a value generic from a type parameter is what follows the
+  name. Nothing, or `=`, is a type parameter (`<Element>`, `<Element =
+  Int>`). `:` and then `@` or `(` is a type parameter with its constraint
+  (`<T: @integer>`, `<T: (@a | @b) & @c>`). `:` and anything else is a
+  value generic: a value is its default (`<bits: 64>`), a type's name is
+  its type and each use writes the value (`<n: Int>`). This rule was
+  Claude's proposal; George has not confirmed it.
+- It follows that a value generic's default cannot start with `(`, and that
+  `<T: Int>` is a value generic named `T`, no longer refused as a
+  constraint that names a type.
+- A word in `< >` is refused (`let`, `state`, `derived`, `binding`): "what
+  stands in < > is fixed before the program runs and is no member: a value
+  generic is its name and its value or type, as in <bits: 64> or <n: Int>".
+- Rewritten: 71 places in Language and Testing, the tests' own sources and
+  the C test programs.
+- All eight checks pass: native 176 programs, 459 rejections (one new: a
+  word in `< >`). The Range outline still agrees with C's tree.
+- Open: in C and in the grammar a value generic is still a `Let`
+  (`Language/Macros/Generic.range` says so, and a macro reading
+  `#target.generics` gets Lets). What it is, now that it is not written as
+  one, is not decided.
+- Still writing `<let …>`: the website's samples and the deferred material.
 
 ### Enum cases as a macro target
 For example `@cyclic` on a case for custom equality (360° = 0°).

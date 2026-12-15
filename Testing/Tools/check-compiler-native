@@ -515,7 +515,7 @@ reject import-in-construct "Plain imports 'Math' and applies no macro that reads
 reject import-in-block "'import' is written at a file's top level or in a construct, not in a block that runs" $'@main {\n    import Math\n    return 0\n}'
 reject unimported "no declaration for 'clamp' in the loaded sources" '@main { return clamp(value: 1, low: 0, high: 2) }'
 reject list-names "has more members than names: this list holds at most 2" '@list(count: "n", of: Int, names: a, b)
-construct Trio<let n: 3> {}
+construct Trio<n: 3> {}
 @main { let t: Trio(a: 1, b: 2);  return 0 }'
 reject type-names-value "Light.names lists a declaration's names, and 'on' carries a value" $'enum Light { case on: Int, off }\n@main { let all: Light.names;  return all.count }'
 reject type-names-optional "Int?.names lists a declaration's names, and 'present' carries a value" '@main { return Int?.names.count }'
@@ -577,11 +577,11 @@ reject float-no-whole-digits "expected a name, found '5'" '@main { let a: .5; re
 reject float-two-points "expected a name, found '3'" '@main { let a: 1.2.3; return 0 }'
 reject float-no-fraction "Int<bits: 64, signed: true> has no member 'return'" '@main { let a: 5. return; 0 }'
 reject float-generic-default "generic s holds a float: a float as a value generic is not implemented" \
-    'construct C<let s: 1.5> { let v: 1 }; @main { let c: C(); return c.v }'
+    'construct C<s: 1.5> { let v: 1 }; @main { let c: C(); return c.v }'
 reject float-generic-argument "generic s holds a float: a float as a value generic is not implemented" \
-    'construct C<let s: Float> { let v: 1 }; @main { let c: C<s: 2.5>(); return c.v }'
+    'construct C<s: Float> { let v: 1 }; @main { let c: C<s: 2.5>(); return c.v }'
 reject float-generic-function "generic s holds a float: a float as a value generic is not implemented" \
-    'function f<let s: 1.5> { return 1 }; @main { return f() }'
+    'function f<s: 1.5> { return 1 }; @main { return f() }'
 # Macro time runs the same primitives: a trap there stops compilation, a float
 # argument is a value, and a float spliced into emitted code reads back the same.
 float_macro='macro scaled: Construct {
@@ -1263,7 +1263,7 @@ run macro-time-value 0 "" "$(case_file macro-time-value 'macro sized: Construct 
     width = .present & width.value > 4 -> warning(message: "\(#target.name) is \(width.value) wide")
 }
 @sized
-construct Grid<let width: 8> { let cells: 0 }
+construct Grid<width: 8> { let cells: 0 }
 @main { return 0 }')"
 grep -Fq "macro-time-value.range:5:1: warning[macro]: Grid is 8 wide" "$work_root/log" \
     || fail "a value known at macro time did not run: $(grep 'error\[' "$work_root/log")"
@@ -1863,23 +1863,27 @@ reject generic-arity "'id' takes 1 type argument" \
 @main { return id<Bool, Int>(a: 1) }'
 # Value generics on functions: a literal per instantiation, required unless defaulted.
 reject value-generic-missing "'times' requires generic n; write it, as in times<n: …>(…)" \
-    'function times<let n: Int> { let value: Int;  return value * n }
+    'function times<n: Int> { let value: Int;  return value * n }
 @main { return times(value: 2) }'
 reject value-generic-literal "generic n of 'times' requires a literal value" \
-    'function times<let n: Int> { let value: Int;  return value * n }
+    'function times<n: Int> { let value: Int;  return value * n }
 @main { let k: 3; return times<n: k>(value: 2) }'
 reject value-generic-type "generic n of 'times' requires Int<bits: 64, signed: true>; found Bool" \
-    'function times<let n: Int> { let value: Int;  return value * n }
+    'function times<n: Int> { let value: Int;  return value * n }
 @main { return times<n: true>(value: 2) }'
 reject value-generic-law "Int<bits: 8, signed: true> does not satisfy @integer" \
-    'function small<let n: Int<bits: 8>> { return n }
+    'function small<n: Int<bits: 8>> { return n }
 @main { let x: small<n: 300>(); return 0 }'
 reject value-generic-unknown "'f' has no generic 'm'" \
-    'function f<let n: 2> { return n }
+    'function f<n: 2> { return n }
 @main { return f<m: 3>() }'
 reject construct-value-required "'Grid' requires generic width" \
-    'construct Grid<let width: Int> { let cells: 0 }
+    'construct Grid<width: Int> { let cells: 0 }
 @main { let g: Grid(); return 0 }'
+# What stands in < > is no member: a value generic is written without a word.
+reject value-generic-word "value-generic-word.range:1:16: what stands in < > is fixed before the program runs and is no member: a value generic is its name and its value or type, as in <bits: 64> or <n: Int>" \
+    'construct Grid<let width: 8> { let cells: 0 }
+@main { return 0 }'
 reject generic-method-inference "cannot infer type parameter T of 'get'; write it, as in get<…>(…)" \
     'construct Box { let n: Int;  function get<T> { return n } }
 @main { return Box(n: 1).get() }'

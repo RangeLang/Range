@@ -4,6 +4,6 @@
 // a String.
 @integer
 @character
-construct Byte<let bits: 8, let signed: false> {
+construct Byte<bits: 8, signed: false> {
     let value: 0
 }

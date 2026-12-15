@@ -114,22 +114,22 @@ static void validateInteger(const char *source, int accepted)
 int main(void)
 {
     // Exercise the actual Range rule independently of unfinished compilation.
-    validateInteger("@integer construct Wide<let bits: 128, let signed: true> { let value: 0 }",1);
-    validateInteger("@integer construct Narrow<let bits: 8, let signed: true> { let value: 128 }",0);
-    validateInteger("@integer construct Negative<let bits: 8, let signed: true> { let value: -128 }",1);
-    validateLanguage("@integer construct Empty<let bits: 0, let signed: true> { let value: 0 }","Integer bits must be positive",0);
-    validateLanguage("@integer construct Unsized<let signed: true> { let value: 0 }","Construct must specify value, bits and signed",0);
-    validateInteger("@integer construct Unsigned<let bits: 8, let signed: false> { let value: -1 }",0);
-    validateLanguage(POLICY "@assess construct Parcel<let ceiling: 7> { let payload: 7 }",NULL,1);
-    validateLanguage(POLICY "@assess construct Parcel<let ceiling: 7> { let payload: 8 }","source policy rejected",0);
-    validateLanguage(POLICY "@assess construct Parcel<let ceiling: 8> { let payload: 8 }",NULL,1);
-    validateLanguage(POLICY "@assess construct Parcel<let ceiling: 7> { let payload: 3 + 4 }",NULL,1);
-    validateLanguage(POLICY "@assess construct Parcel<let ceiling: 7> {}","missing payload",0);
+    validateInteger("@integer construct Wide<bits: 128, signed: true> { let value: 0 }",1);
+    validateInteger("@integer construct Narrow<bits: 8, signed: true> { let value: 128 }",0);
+    validateInteger("@integer construct Negative<bits: 8, signed: true> { let value: -128 }",1);
+    validateLanguage("@integer construct Empty<bits: 0, signed: true> { let value: 0 }","Integer bits must be positive",0);
+    validateLanguage("@integer construct Unsized<signed: true> { let value: 0 }","Construct must specify value, bits and signed",0);
+    validateInteger("@integer construct Unsigned<bits: 8, signed: false> { let value: -1 }",0);
+    validateLanguage(POLICY "@assess construct Parcel<ceiling: 7> { let payload: 7 }",NULL,1);
+    validateLanguage(POLICY "@assess construct Parcel<ceiling: 7> { let payload: 8 }","source policy rejected",0);
+    validateLanguage(POLICY "@assess construct Parcel<ceiling: 8> { let payload: 8 }",NULL,1);
+    validateLanguage(POLICY "@assess construct Parcel<ceiling: 7> { let payload: 3 + 4 }",NULL,1);
+    validateLanguage(POLICY "@assess construct Parcel<ceiling: 7> {}","missing payload",0);
     validateLanguage(POLICY "@assess construct Parcel { let payload: 1 }","missing ceiling",0);
-    validateLanguage(POLICY "@assess construct First<let ceiling: 7> { let payload: 7 }; "
-                    "@assess construct Second<let ceiling: 2> { let payload: 2 }",NULL,2);
-    validateLanguage(POLICY "@assess construct First<let ceiling: 7> { let payload: 7 }; "
-                    "@assess construct Second<let ceiling: 2> { let payload: 3 }","source policy rejected",0);
+    validateLanguage(POLICY "@assess construct First<ceiling: 7> { let payload: 7 }; "
+                    "@assess construct Second<ceiling: 2> { let payload: 2 }",NULL,2);
+    validateLanguage(POLICY "@assess construct First<ceiling: 7> { let payload: 7 }; "
+                    "@assess construct Second<ceiling: 2> { let payload: 3 }","source policy rejected",0);
     validateLanguage("macro assess: Construct { #target.members.first() = .present(let m) & m.value < 0 -> diagnostic(message: \"negative\") }; "
                      "macro assess: Function { let input: #target.parameters.first(); input = .absent -> diagnostic(message: \"missing input\") }; "
                      "@assess construct Parcel { let payload: 8 }; @assess function start { let input: Int;  return input }",NULL,2);

@@ -17,7 +17,7 @@ int main(void)
         ("@builtin function made { let at: Int;  return Whole }; @builtin function deferred { return Missing }; "
          "function start { return 42 }; function throughCall { return start() }; function finish { return }; "
          "function take { let w: Whole;  let m: Missing;  return w }"),
-        "@integer construct Whole<let bits: 64, let signed: true> { let value: 0;  function same { let other: Whole;  return other } }",
+        "@integer construct Whole<bits: 64, signed: true> { let value: 0;  function same { let other: Whole;  return other } }",
         "macro integer: Construct { let bits: #target.generics; let first: #target.generics.first { generic in generic.name = \"bits\" } }"
     };
     RangeNode *units[3];

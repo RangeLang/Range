@@ -1,4 +1,4 @@
 @float @default
-construct Float<let bits: 64> {
+construct Float<bits: 64> {
     let value: 0.0
 }

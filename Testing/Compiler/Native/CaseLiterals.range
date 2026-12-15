@@ -67,7 +67,7 @@ function nested {
 function shadowed { let true: Int;  return true }
 
 // A value generic holds it, as one specialization.
-construct Tagged<let on: true> {
+construct Tagged<on: true> {
     let weight: Int
     function isOn { return on }
 }

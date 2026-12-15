@@ -1940,8 +1940,7 @@ static RangeNode *parseConstraintTerm(RangeParser *parser)
     }
     RangeNode *atom = parserNode(parser, RangeNodeName);
     if (!parserAt(parser, "@") || parserPeek(parser)->kind != RangeTokenName) {
-        parserFail(parser, &parser->current, "a type parameter's constraint is a macro type, such as @integer; "
-                   "a value generic is written with let, as in <let n: 3>");
+        parserFail(parser, &parser->current, "a type parameter's constraint is made of macro types, as in <T: @integer & @signed>");
         return atom;
     }
     parserAdvance(parser);
@@ -1974,10 +1973,12 @@ static RangeNode *parseConstraint(RangeParser *parser)
     return parseConstraintJoined(parser, "|", parseConstraintAll);
 }
 
-/* A value generic is a Let, `let name: rhs`, whose RHS is a parsed
- * expression: a type requirement, default literal, or ordinary application.
- * A type parameter is a bare name and its own node kind; its a holds its
- * constraint, when it has one: `<T: @integer>`. */
+/* What a head's `< >` holds is fixed before the program runs. A value
+ * generic is a name and, after `:`, its default or its type: `<bits: 64>`,
+ * `<n: Int>`; its node is a Let. A type parameter is a bare name and its own
+ * node kind; after `:` it has a constraint, which starts with a macro type,
+ * and its a holds it: `<T: @integer>`. So `@` after the colon tells the two
+ * apart. */
 static RangeNode *parseGenericMembers(RangeParser *parser)
 {
     RangeNode *list = parserNode(parser, RangeNodeBlock);
@@ -1987,11 +1988,16 @@ static RangeNode *parseGenericMembers(RangeParser *parser)
     if (parserAt(parser, ">")) parserFail(parser, &parser->current, "generic members cannot be empty");
     while (!parser->failed && !parserAt(parser, ">")) {
         RangeNode *member = parserNode(parser, RangeNodeLet);
-        int value = parserAt(parser, "let");
-        if (value) parserAdvance(parser);
+        if (parserAt(parser, "let") || parserAt(parser, "state") || parserAt(parser, "derived") || parserAt(parser, "binding")) {
+            parserFail(parser, &parser->current, "what stands in < > is fixed before the program runs and is no member: "
+                       "a value generic is its name and its value or type, as in <bits: 64> or <n: Int>");
+            break;
+        }
         member->name = parserExpectName(parser);
         if (strcmp(member->name, "_") == 0)
             parserFail(parser, &parser->current, "generic members require a single named identity");
+        const RangeToken *after = parserPeek(parser);
+        int value = parserAt(parser, ":") && !rangeTokenIs(after, "@") && !rangeTokenIs(after, "(");
         if (!value) {
             member->kind = RangeNodeTypeParameter;
             if (parserAt(parser, ":")) {
@@ -2022,8 +2028,8 @@ static RangeNode *parseGenericMembers(RangeParser *parser)
         member->a = parseExpression(parser, 0);
         parser->genericDepth -= 1;
         member->rhsEnd = parser->previousEnd;
-        /* `<let n: Int>` names the value's type: a requirement, written at
-         * each use, as a member's `let n: Int` is. `<let n: 2>` is a default. */
+        /* `<n: Int>` names the value's type: a requirement, written at
+         * each use, as a member's `let n: Int` is. `<n: 2>` is a default. */
         if (member->a && member->a->kind == RangeNodeName) {
             member->typeName = member->a->name;
             member->generics = member->a->generics;

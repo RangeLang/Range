@@ -1,4 +1,4 @@
 @integer @default
-construct Int<let bits: 64, let signed: true> {
+construct Int<bits: 64, signed: true> {
     let value: 0
 }

@@ -57,9 +57,9 @@ int main(void)
         "macro inspect: Macro { let targetName: #target.name; let targetType: #target.target; "
         "let body: #target.body; let original: #target.body.members; let expansions: #target.body.graph }");
     RangeNode *targets = parse(&arena,"Targets.range",
-        "@inspect construct First<let width: 8> { let payload: 11; "
+        "@inspect construct First<width: 8> { let payload: 11; "
         "@inspect function nested { return } }; "
-        "@inspect construct Second<let width: 16> { let payload: 22 }; "
+        "@inspect construct Second<width: 16> { let payload: 22 }; "
         "@inspect function start { let input: Any;  return 0 }; "
         "@inspect enum Choice { case alpha; case beta }; "
         "@inspect macro recipe: Construct { let original: #target.members; "

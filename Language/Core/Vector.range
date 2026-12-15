@@ -16,7 +16,7 @@ import Math
 
 @list(count: "dimensions", of: Float<bits: 32>, names: x, y, z, w)
 @vector
-construct Vector<let dimensions: 2> {}
+construct Vector<dimensions: 2> {}
 
 // The rest of the math of each size of Vector, and the Metal type it is:
 // `*`, `/` and negation, `length`, and member by member

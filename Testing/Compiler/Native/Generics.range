@@ -69,22 +69,22 @@ construct Box<T> {
 }
 
 // Value generics are constants per instantiation: a default, or a value
-// written at the call; `<let n: Int>` has no default and is always written.
-function scaled<let factor: 2> { let n: Int;  return n * factor }
-function times<let n: Int> { let value: Int;  return value * n }
-function filled<Element, let size: Int> {
+// written at the call; `<n: Int>` has no default and is always written.
+function scaled<factor: 2> { let n: Int;  return n * factor }
+function times<n: Int> { let value: Int;  return value * n }
+function filled<Element, size: Int> {
     let value: Element
     state xs: Array<Element>()
     for i in 0..<size { xs.append(value: value) }
     return xs
 }
-function chosen<let flag: Bool, let small: Int<bits: 8>> {
+function chosen<flag: Bool, small: Int<bits: 8>> {
     flag -> return small
     return -small
 }
 
 // A construct's required value generic, read in its methods.
-construct Grid<let width: Int> {
+construct Grid<width: Int> {
     let cells: 0
     function size { let rows: Int;  return width * rows }
 }
