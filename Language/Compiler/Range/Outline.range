@@ -18,6 +18,23 @@
 //
 // The word is written, so nothing is read off a block's lines to say what
 // its declaration is.
+//
+// What a line holds is said as facts, each a span of the source, and no
+// word says what the line is: that is asked of what it holds.
+//
+//     let width: Int            value
+//     total: total + n          place, value
+//     n > 3 -> return n         condition, outcome: a line that returns
+//     going { … }               condition, block: it runs again
+//     for at in 0..<n { … }     element, sequence, block
+//     return width              value, and `return` leads the line
+//     list.append(value: n)     value
+//     @builtin let odd: Int     applies, value
+//
+// The lines an outcome or a block holds follow the line they are in. A
+// value is not read: whether `count` in `let size: count` names a type or a
+// value, and the lines of a closure or of a block given as a value, are in
+// its span.
 
 // One line of the outline: a declaration's head, or a line it holds. `kind`
 // is construct, enum, function, macro, extension, program, member, name,
@@ -25,11 +42,16 @@
 // counts the declarations around it.
 construct Outlined { let kind: String;  let name: String;  let token: Int;  let depth: Int }
 
+// One thing a line holds: `line` is its position in the outline, and the
+// tokens from `from` up to `to` are the thing.
+construct Held { let line: Int;  let fact: String;  let from: Int;  let to: Int }
+
 construct Outliner {
     let index: GraphIndex
     let text: Source
     let tokens: Array<Token>
     state found: Array<Outlined>()
+    state facts: Array<Held>()
     // Where the outline stopped reading, -1 when it read the whole source:
     // the token no declaration starts at.
     state stopped: -1
@@ -155,102 +177,233 @@ construct Outliner {
         return isName(at: at + 1) | declarable(at: at + 1)
     }
 
-    // Reads the block that opens at `open` line by line: adds each line it
-    // holds at `depth`, and each declaration inside it with its own lines
-    // after it. `runs` says the block is one that runs: a function's, a
-    // macro's or the program's. There every line that is not a member, a
-    // function or a splice is logic, and a bare `name { }` is a condition
-    // whose block runs again while it holds.
-    //
-    // A line starts after the `{`, after a `;`, and on a new line unless
-    // the line before ends in an operator or this one begins with one;
-    // after a case's name, a `,` starts the next name.
-    function lines {
-        let open: Int
+    // Adds a line of the outline.
+    function add {
+        let kind: String
+        let name: String
+        let token: Int
         let depth: Int
-        let runs: Bool
-        state p: open + 1
-        state level: 1
-        state start: true
+        found.append(value: Outlined(kind: kind, name: name, token: token, depth: depth))
+    }
+
+    // Says the line added last holds the tokens from `from` up to `to`.
+    function hold {
+        let fact: String
+        let from: Int
+        let to: Int
+        from < to -> facts.append(value: Held(line: found.count - 1, fact: fact, from: from, to: to))
+    }
+
+    // The token past the macros applied at `at`: `@flat @list(count: "n")`.
+    function pastApplied {
+        let at: Int
+        state p: at
+        is(at: p, spelled: "@") {
+            p: p + 2
+            is(at: p, spelled: "<") -> p: pastAngles(at: p)
+            is(at: p, spelled: "(") -> p: past(at: p)
+        }
+        return p
+    }
+
+    // The token past the line that starts at `from`: a `;`, the closer of
+    // its block, or the first token of the next line. A new line starts one
+    // unless the line before ends in an operator or this one begins with
+    // one; `>` ends an operator's line only when it closes no `< >` list.
+    // With `listed`, a `,` ends the line too: the next name of an enum.
+    function pastLine {
+        let from: Int
+        let listed: Bool
+        state p: from
         state angles: 0
         state closed: false
-        state listing: false
-        level > 0 & kind(at: p) != 0 {
-            level = 1 & !start & !is(at: p, spelled: "}") -> {
-                let goesOn: leavesOpen(at: p - 1) & !(is(at: p - 1, spelled: ">") & closed)
-                !goesOn & !joins(at: p) & fresh(at: p) -> start: true
-            }
-            level = 1 & start & !is(at: p, spelled: "}") -> {
-                let listed: listing
-                start: false
-                angles: 0
-                listing: false
-                state environment: false
-                is(at: p, spelled: "@") {
-                    environment: is(at: p + 1, spelled: "environment")
-                    p: p + 2
-                    is(at: p, spelled: "(") -> p: past(at: p)
-                }
-                wordAt(at: p) -> {
-                    state block: p + 2
-                    is(at: block, spelled: "<") -> block: pastAngles(at: block)
-                    declaration(at: p, block: block, depth: depth)
-                    p: p + 2
-                    continue
-                }
-                // `case north`, `case north, south`, `case present: Wrapped`,
-                // `case north: "N"`: one of an enum's names.
-                let cased: !runs & is(at: p, spelled: "case")
-                cased -> p: p + 1
-                !runs & (cased | listed) & isName(at: p) -> {
-                    found.append(value: Outlined(kind: "name", name: spelling(at: p), token: p, depth: depth))
-                    listing: true
-                    p: p + 1
-                    continue
-                }
-                // `@environment spacing: Spacing` is a member reading the
-                // environment.
-                environment & isName(at: p) -> {
-                    found.append(value: Outlined(kind: "member", name: spelling(at: p), token: p, depth: depth))
-                    p: p + 1
-                    continue
-                }
-                state what: "logic"
-                state name: ""
-                valueWord(at: p) -> {
-                    what: "member"
-                    isName(at: p + 1) -> name: spelling(at: p + 1)
-                }
-                what = "logic" & is(at: p, spelled: "import") -> what: "reads"
-                // `#graph { … }` writes into the graph. Any other line that
-                // begins with `#` reads the target and runs: logic.
-                what = "logic" & is(at: p, spelled: "#") & is(at: p + 2, spelled: "{") -> what: "splice"
-                found.append(value: Outlined(kind: what, name: name, token: p, depth: depth))
-                p: p + 1
+        kind(at: p) != 0 {
+            is(at: p, spelled: ";") | closes(at: p) -> return p
+            listed & angles = 0 & is(at: p, spelled: ",") -> return p
+            p > from & fresh(at: p) & !joins(at: p) & (closed | !leavesOpen(at: p - 1)) -> return p
+            closed: false
+            opens(at: p) -> {
+                p: past(at: p)
                 continue
             }
-            closed: false
-            opens(at: p) -> level: level + 1
-            closes(at: p) -> level: level - 1
-            level = 1 & (is(at: p, spelled: ";") | listing & angles = 0 & is(at: p, spelled: ",")) -> start: true
-            level = 1 & is(at: p, spelled: "<") -> angles: angles + 1
-            level = 1 & is(at: p, spelled: ">") & angles > 0 -> {
+            is(at: p, spelled: "<") -> angles: angles + 1
+            is(at: p, spelled: ">") & angles > 0 -> {
                 angles: angles - 1
                 closed: true
             }
             p: p + 1
         }
+        return p
+    }
+
+    // Whether the `{` at `at` opens a closure, `{ x in` or `{ a, b in`,
+    // which is part of a value. Any other `{` opens a block.
+    function closure {
+        let at: Int
+        state p: at + 1
+        isName(at: p) & !is(at: p, spelled: "in") {
+            is(at: p + 1, spelled: "in") -> return true
+            !is(at: p + 1, spelled: ",") -> return false
+            p: p + 2
+        }
+        return false
+    }
+
+    // Where the line from `from` up to `to` turns from its first thing to
+    // the next: at its `->`, its `:` or the block on it, or `to`. A `:` in a
+    // `< >` list, as in `Int<bits: 8>.max`, is the list's.
+    function turn {
+        let from: Int
+        let to: Int
+        state p: from
+        p < to {
+            is(at: p, spelled: "->") | is(at: p, spelled: ":") -> return p
+            is(at: p, spelled: "{") & !closure(at: p) -> return p
+            opens(at: p) -> {
+                p: past(at: p)
+                continue
+            }
+            is(at: p, spelled: "<") & isName(at: p + 1) & is(at: p + 2, spelled: ":") -> {
+                p: pastAngles(at: p)
+                continue
+            }
+            p: p + 1
+        }
+        return to
+    }
+
+    // Adds the line that runs from `from` up to `to`, what it holds, and
+    // the lines its outcome or its block holds.
+    function logic {
+        let from: Int
+        let to: Int
+        let applied: Int
+        let depth: Int
+        // `#graph { … }` writes into the graph. Any other line that begins
+        // with `#` reads the target and runs.
+        is(at: from, spelled: "#") & is(at: from + 2, spelled: "{") -> {
+            add(kind: "splice", name: "", token: from, depth: depth)
+            hold(fact: "applies", from: applied, to: from)
+            hold(fact: "block", from: from + 2, to: to)
+            return
+        }
+        add(kind: "logic", name: "", token: from, depth: depth)
+        hold(fact: "applies", from: applied, to: from)
+        is(at: from, spelled: "break") | is(at: from, spelled: "continue") -> return
+        is(at: from, spelled: "return") -> {
+            hold(fact: "value", from: from + 1, to: to)
+            return
+        }
+        is(at: from, spelled: "for") -> {
+            let block: turn(from: from + 3, to: to)
+            hold(fact: "element", from: from + 1, to: from + 2)
+            hold(fact: "sequence", from: from + 3, to: block)
+            hold(fact: "block", from: block, to: to)
+            lines(open: block, depth: depth + 1, runs: true)
+            return
+        }
+        let at: turn(from: from, to: to)
+        at = to -> {
+            hold(fact: "value", from: from, to: to)
+            return
+        }
+        is(at: at, spelled: ":") -> {
+            hold(fact: "place", from: from, to: at)
+            hold(fact: "value", from: at + 1, to: to)
+            return
+        }
+        hold(fact: "condition", from: from, to: at)
+        is(at: at, spelled: "{") -> {
+            hold(fact: "block", from: at, to: to)
+            lines(open: at, depth: depth + 1, runs: true)
+            return
+        }
+        hold(fact: "outcome", from: at + 1, to: to)
+        is(at: at + 1, spelled: "{") -> {
+            lines(open: at + 1, depth: depth + 1, runs: true)
+            return
+        }
+        logic(from: at + 1, to: to, applied: at + 1, depth: depth + 1)
+    }
+
+    // Reads the block that opens at `open` line by line: adds each line it
+    // holds at `depth`, with what it holds, and each declaration inside it
+    // with its own lines after it. `runs` says the block is one that runs: a
+    // function's, a macro's, the program's, an outcome's or a repeated one.
+    // There every line that is not a member, a function or a splice is
+    // logic.
+    function lines {
+        let open: Int
+        let depth: Int
+        let runs: Bool
+        state p: open + 1
+        !is(at: p, spelled: "}") & kind(at: p) != 0 {
+            is(at: p, spelled: ";") -> {
+                p: p + 1
+                continue
+            }
+            let applied: p
+            p: pastApplied(at: p)
+            let end: pastLine(from: p, listed: false)
+            wordAt(at: p) -> {
+                state block: p + 2
+                is(at: block, spelled: "<") -> block: pastAngles(at: block)
+                declaration(at: p, block: block, applied: applied, depth: depth)
+                p: end
+                continue
+            }
+            // `case north`, `case north, south`, `case present: Wrapped`,
+            // `case north: "N"`, `case circle: { let radius: Float }`: an
+            // enum's names, each a line; after one, a `,` starts the next.
+            !runs & is(at: p, spelled: "case") -> {
+                state listing: true
+                listing {
+                    let name: p + 1
+                    let next: pastLine(from: name, listed: true)
+                    add(kind: "name", name: spelling(at: name), token: name, depth: depth)
+                    is(at: name + 1, spelled: ":") -> {
+                        hold(fact: "value", from: name + 2, to: next)
+                        is(at: name + 2, spelled: "{") -> lines(open: name + 2, depth: depth + 1, runs: false)
+                    }
+                    p: next
+                    listing: is(at: p, spelled: ",")
+                }
+                continue
+            }
+            // `@environment spacing: Spacing` is a member reading the
+            // environment.
+            let environment: is(at: p - 2, spelled: "@") & is(at: p - 1, spelled: "environment") & applied < p
+            valueWord(at: p) | environment & isName(at: p) -> {
+                let name: { valueWord(at: p) -> p + 1;  p }
+                add(kind: "member", name: spelling(at: name), token: p, depth: depth)
+                hold(fact: "applies", from: applied, to: p)
+                is(at: name + 1, spelled: ":") -> hold(fact: "value", from: name + 2, to: end)
+                p: end
+                continue
+            }
+            is(at: p, spelled: "import") -> {
+                add(kind: "reads", name: "", token: p, depth: depth)
+                hold(fact: "value", from: p + 1, to: end)
+                p: end
+                continue
+            }
+            logic(from: p, to: end, applied: applied, depth: depth)
+            p: end
+        }
     }
 
     // Adds the declaration whose word stands at `at` and whose block opens
     // at `block`, then the lines it holds. Its word is what it is: nothing
-    // is read off its lines to say so.
+    // is read off its lines to say so. The macros applied to it start at
+    // `applied`.
     function declaration {
         let at: Int
         let block: Int
+        let applied: Int
         let depth: Int
         let word: spelling(at: at)
-        found.append(value: Outlined(kind: word, name: spelling(at: at + 1), token: at, depth: depth))
+        add(kind: word, name: spelling(at: at + 1), token: at, depth: depth)
+        hold(fact: "applies", from: applied, to: at)
         is(at: block, spelled: "{") -> lines(open: block, depth: depth + 1, runs: word = "function")
     }
 
@@ -264,21 +417,20 @@ construct Outliner {
             }
             // `import Math, Text` names what the file reads.
             is(at: at, spelled: "import") & isName(at: at + 1) & !fresh(at: at + 1) -> {
-                found.append(value: Outlined(kind: "reads", name: "", token: at, depth: 0))
+                add(kind: "reads", name: "", token: at, depth: 0)
+                let first: at + 1
                 at: at + 2
                 is(at: at, spelled: ",") { at: at + 2 }
+                hold(fact: "value", from: first, to: at)
                 continue
             }
-            is(at: at, spelled: "@") {
-                at: at + 2
-                is(at: at, spelled: "<") -> at: pastAngles(at: at)
-                is(at: at, spelled: "(") -> at: past(at: at)
-            }
+            let applied: at
+            at: pastApplied(at: at)
             // A word seen with its name: a construct, an enum or a function.
             wordAt(at: at) -> {
                 state block: at + 2
                 is(at: block, spelled: "<") -> block: pastAngles(at: block)
-                declaration(at: at, block: block, depth: 0)
+                declaration(at: at, block: block, applied: applied, depth: 0)
                 at: block
                 is(at: at, spelled: "{") -> at: past(at: at)
                 continue
@@ -288,7 +440,8 @@ construct Outliner {
             // what it applies to and gives. Its open slots are members of
             // its block, as any construct's are.
             is(at: at, spelled: "macro") -> {
-                found.append(value: Outlined(kind: "macro", name: spelling(at: at + 1), token: at, depth: 0))
+                add(kind: "macro", name: spelling(at: at + 1), token: at, depth: 0)
+                hold(fact: "applies", from: applied, to: at)
                 at: at + 2
                 is(at: at, spelled: "<") -> at: pastAngles(at: at)
                 is(at: at, spelled: ":") -> {
@@ -305,7 +458,8 @@ construct Outliner {
             is(at: at, spelled: "extension") -> {
                 state name: ""
                 isName(at: at + 1) & is(at: at + 2, spelled: "{") -> name: spelling(at: at + 1)
-                found.append(value: Outlined(kind: "extension", name: name, token: at, depth: 0))
+                add(kind: "extension", name: name, token: at, depth: 0)
+                hold(fact: "applies", from: applied, to: at)
                 !is(at: at, spelled: "{") & kind(at: at) != 0 {
                     is(at: at, spelled: "(") | is(at: at, spelled: "[") -> {
                         at: past(at: at)
@@ -319,7 +473,8 @@ construct Outliner {
             }
             // A block with no name: the program's.
             is(at: at, spelled: "{") -> {
-                found.append(value: Outlined(kind: "program", name: "", token: at, depth: 0))
+                add(kind: "program", name: "", token: at, depth: 0)
+                hold(fact: "applies", from: applied, to: at)
                 lines(open: at, depth: 1, runs: true)
                 at: past(at: at)
                 continue
@@ -334,9 +489,12 @@ construct Outliner {
 // holds, indented under it, a declaration inside it with its own:
 //
 //     path:line:column construct Box
-//     path:line:column   member width
+//     path:line:column   member width value=24:27
 //     path:line:column   function grow
-//     path:line:column     logic
+//     path:line:column     logic condition=48:53 outcome=57:65
+//     path:line:column       logic value=64:65
+//
+// What a line holds is written as the bytes of the source it spans.
 //
 // Where no declaration starts, the line says `unread` with what stands
 // there, and the outline ends.
@@ -349,12 +507,20 @@ function listOutline {
     tokens.read(at: tokens.count - 1).kind != 0 -> return
     state outliner: Outliner(index: index, text: text, tokens: tokens)
     outliner.build()
-    for line in outliner.found {
+    state fact: 0
+    for at in 0..<outliner.found.count {
+        let line: outliner.found.read(at: at)
         let token: tokens.read(at: line.token)
         state said: ""
         for step in 0..<line.depth { said: "\(said)  " }
         said: "\(said)\(line.kind)"
         line.name != "" -> said: "\(said) \(line.name)"
+        fact < outliner.facts.count & outliner.facts.read(at: fact).line = at {
+            let held: outliner.facts.read(at: fact)
+            let last: tokens.read(at: held.to - 1)
+            said: "\(said) \(held.fact)=\(tokens.read(at: held.from).offset):\(last.offset + last.length)"
+            fact: fact + 1
+        }
         print(message: "\(path):\(token.line):\(token.column) \(said)")
     }
     outliner.stopped >= 0 -> {

@@ -10,18 +10,29 @@ A source C refuses is counted and left out. It is a measurement, not a
 check: it always ends with 0.
 
 What is compared, per declaration: its word and name, and the lines it
-holds, in written order. C's tree is read as the outline's words:
+holds, in written order, each with what it holds. C's tree is read as the
+outline's words:
 
     construct enum function           the same word, with its own lines
     main                              program
-    enumCase                          name
-    let state derived binding         member
+    enumCase                          name, with the value after its `:`
+    let state derived binding         member, with the value after its `:`
     parameter                         member (C lists them after the block)
     a statement holding an emission   splice
-    any other statement               logic
+    any other statement               logic:
+        assign                        place, value
+        return, expressionStatement   value
+        switch of one branch          condition, outcome and its lines
+        while                         condition, block and its lines
+        for                           element, sequence, block and its lines
 
-The outline does not follow logic into its branches or a splice into what
-it writes, so neither is compared.
+C keeps the position of a member's value, so that span is compared byte for
+byte. It keeps no other position, so any other span is compared by what is
+written in it: its names, numbers and operators, each as often as C's tree
+has them. `let`, `in`, `_` and the words that leave are kinds of node there
+and are not compared inside a value. The text of a string is not compared, nor `<`, `>`, `-` and `!`,
+which C's tree does not keep apart from a list's or a literal's. A splice is
+not followed into what it writes, nor a value into the lines it has.
 """
 import collections
 import os
@@ -56,144 +67,324 @@ def tree(text):
     return root
 
 
+class Line:
+    """A line of either side: its kind, name, lines and what it holds. A
+    fact is (start, end) where the position is known, else a Counter of
+    the words in it. `word` is the word that leads the line."""
+
+    def __init__(self, kind, name="", lines=None, facts=None, word=None, slots=0):
+        self.kind, self.name, self.lines = kind, name, lines
+        self.facts, self.word, self.slots = facts or {}, word, slots
+
+    def __str__(self):
+        return ("%s %s" % (self.kind, self.name)).strip()
+
+
+OPERATORS = ("+", "*", "/", "%", "=", "!=", "<=", ">=", "&", "|", "..<")
+# Words C's tree keeps as a kind of node, or not at all, where a value holds
+# them: in a case test, a closure or a block given as a value.
+KINDS = ("let", "state", "in", "for", "return", "break", "continue", "_")
+# Names C gives a node that no source writes.
+WRITTEN_BY_C = ("bindings", "subjects", "genericArguments", "genericMembers", "functionType")
+
+
+def words(node):
+    """What is written in a value of C's."""
+    kind, name, children, text = node
+    found = collections.Counter()
+    if kind == "string" or (kind == "block" and name == "bindings"):
+        return found
+    if kind in ("binary", "unary"):
+        if name in OPERATORS:
+            found[name] += 1
+    elif name and not (kind == "block" and name in WRITTEN_BY_C):
+        for part in re.findall(r"[A-Za-z_][A-Za-z_0-9]*|[0-9][0-9_.a-zA-Z]*", name):
+            found[part] += 1
+    typed = re.search(r" type=(\S+)", text)
+    for child in children:
+        # A member typed by a name keeps the name twice.
+        if typed and child[0] == "name" and child[1] == typed.group(1):
+            continue
+        found += words(child)
+    if typed:
+        for part in re.findall(r"[A-Za-z_][A-Za-z_0-9]*", typed.group(1)):
+            found[part] += 1
+    return found
+
+
+def span(node):
+    at = re.search(r" rhs=(\d+):(\d+)", node[3])
+    if at:
+        return {"value": (int(at.group(1)), int(at.group(2)))}
+    # A member reading the environment keeps its type with no position.
+    return {"value": words(node) - collections.Counter([node[1]])} if " type=" in node[3] else {}
+
+
+def applied(node):
+    """The macros applied to a declaration, by their names."""
+    for child in node[2]:
+        if child[0] == "attribute" and not child[1]:
+            names = [item[1] for item in child[2] if item[0] == "attribute"]
+            return {"applies": names} if names else {}
+    return {}
+
+
 def emits(node):
     return node[0] == "emission" or any(emits(child) for child in node[2][:1])
 
 
 def statement(node):
-    kind, name = node[0], node[1]
+    kind, name, children = node[0], node[1], node[2]
     if kind in MEMBERS:
-        return ("member", name, None)
-    if kind == "expressionStatement" and node[2] and node[2][0][0] in ("function", "construct", "enum"):
-        return held(node[2][0])
+        return Line("member", name, facts={**span(node), **applied(node)}, word=kind)
+    if kind == "expressionStatement" and children and children[0][0] in ("function", "construct", "enum"):
+        return held(children[0])
     if kind in ("function", "construct", "enum", "extension"):
         return held(node)
     if kind == "expressionStatement" and emits(node):
-        return ("splice", "", None)
-    return ("logic", "", None)
+        return Line("splice")
+    if kind == "expressionStatement":
+        return Line("logic", facts={"value": words(children[0])})
+    if kind == "return":
+        return Line("logic", facts={"value": words(children[0])} if children else {}, word="return")
+    if kind in ("break", "continue"):
+        return Line("logic", word=kind)
+    if kind == "assign":
+        return Line("logic", facts={"place": words(children[0]), "value": words(children[1])})
+    if kind == "while":
+        return Line("logic", lines=block(children[1]), facts={"condition": words(children[0]), "block": None})
+    if kind == "for":
+        sequence, _, repeat = children[0][2]
+        arm = [child for child in repeat[2][0][2][0][2] if child[0] == "switchCase"][0]
+        bindings = [child for child in arm[2] if child[1] == "bindings"][0]
+        element = bindings[2][0][1]
+        return Line("logic", lines=block(arm[2][0][2][1]), word="for", facts={
+            "element": collections.Counter([element] if element != "for element" else []),
+            "sequence": words(sequence[2][0]), "block": None})
+    if kind == "switch":
+        arm = [child for child in children if child[0] == "switchCase"][0]
+        facts = {"outcome": None}
+        for pattern in arm[2]:
+            if pattern[0] == "pattern":
+                facts["condition"] = words(pattern[2][0])
+        return Line("logic", lines=block([child for child in arm[2] if child[0] == "block"][0]), facts=facts)
+    return Line("?" + kind, name)
+
+
+def block(node):
+    return [statement(item) for item in node[2]]
 
 
 def held(node):
-    """A declaration of C's as (word, name, lines)."""
+    """A declaration of C's, with its lines."""
     kind, name, children = node[0], node[1], node[2]
     word = "program" if kind == "main" else kind
     lines = []
+    slots = 0
     if kind in ("construct", "enum", "extension"):
         for child in children:
             if child[0] == "enumCase":
-                lines.append(("name", child[1], None))
+                fields = [field for field in child[2] if field[0] == "let"]
+                if len(fields) == 1 and fields[0][1] == "0":
+                    lines.append(Line("name", child[1], facts=span(fields[0])))
+                elif fields:
+                    lines.append(Line("name", child[1], [statement(field) for field in fields], {"value": None}))
+                else:
+                    lines.append(Line("name", child[1]))
             elif child[0] in MEMBERS:
-                lines.append(("member", child[1], None))
+                lines.append(statement(child))
             elif child[0] in DECLARES:
                 lines.append(held(child))
             elif child[0] in ("attribute", "name", "block", "memberAccess", "specialization", "optional"):
                 continue
             else:
-                lines.append(("?" + child[0], child[1], None))
+                lines.append(Line("?" + child[0], child[1]))
+        # A name's fixed value is an outcome of the function C writes.
+        for line in lines:
+            if line.kind == "function" and line.name == "value" and kind == "enum":
+                given = [one.lines[0] if one.lines else one for one in line.lines]
+                names = [one for one in lines if one.kind == "name"]
+                if len(given) == len(names) and not any(one.facts for one in names):
+                    for one, value in zip(names, given):
+                        one.facts = {"value": value.facts.get("value")}
     else:
         for child in children:
             if child[0] == "parameter":
-                lines.append(("member", child[1], None))
+                lines.append(Line("member", child[1], facts={**span(child), **applied(child)}))
         slots = len(lines)
         blocks = [child for child in children if child[0] == "block" and not child[1]]
-        for block in blocks:
-            lines.extend(statement(item) for item in block[2])
+        for one in blocks:
+            lines.extend(block(one))
         # A construct C or a library implements has no block: `return Int`
         # there states what it gives, and C keeps it as the result's type.
-        if kind == "function" and not blocks and any(child[0] not in ("attribute", "parameter", "block") for child in children):
-            lines.append(("result", "", None))
-        return (word, "" if kind == "main" else name, lines, slots)
-    return (word, "" if kind == "main" else name, lines, 0)
+        if kind == "function" and not blocks:
+            for child in children:
+                if child[0] not in ("attribute", "parameter", "block"):
+                    lines.append(Line("result", facts={"value": words(child)}, word="return"))
+    return Line(word, "" if kind == "main" else name, lines, applied(node), slots=slots)
 
 
-def outline(text):
-    """The outline as the same (word, name, lines), nested by its indent."""
+def outline(text, tokens):
+    """The outline as the same lines, nested by its indent."""
     top = []
     stack = [(-1, top)]
     for line in text.rstrip("\n").split("\n"):
         if not line or " " not in line:
             continue
-        rest = line.split(" ", 1)[1]
+        place, rest = line.split(" ", 1)
         depth = (len(rest) - len(rest.lstrip(" "))) // 2
-        words = rest.split()
-        kind = words[0]
-        if kind == "unread":
-            top.append(("unread", "", None))
+        parts = rest.split()
+        if parts[0] == "unread":
+            top.append(Line("unread"))
             continue
-        name = tuple(words[1:])
-        lines = [] if kind in HEADS else None
+        facts = {}
+        name = ""
+        for part in parts[1:]:
+            fact = re.match(r"^([a-z]+)=(\d+):(\d+)$", part)
+            if fact:
+                facts[fact.group(1)] = (int(fact.group(2)), int(fact.group(3)))
+            else:
+                name = part
+        at = tuple(int(number) for number in place.split(":")[-2:])
+        node = Line(parts[0], name, [], facts, tokens.leads.get(at))
         while stack[-1][0] >= depth:
             stack.pop()
-        stack[-1][1].append((kind, name, lines))
-        if lines is not None:
-            stack.append((depth, lines))
+        stack[-1][1].append(node)
+        stack.append((depth, node.lines))
     return top
 
 
-def named(node, name):
-    """Whether the outline's line has this name."""
-    words = node[1]
-    if not isinstance(words, tuple):
-        return words == name
-    return (words[0] if words else "") == name
+class Tokens:
+    """A source's tokens, as --lexed lists them, outside its strings."""
 
+    def __init__(self, compiler, path):
+        source = open(path, "rb").read()
+        listed = subprocess.run([compiler, "--lexed", path], capture_output=True, text=True).stdout
+        self.all, self.leads = [], {}
+        for line in listed.split("\n"):
+            match = re.match(r"^\S.*?:(\d+):(\d+) ([a-z]+) (\d+) (\d+)$", line)
+            if not match or match.group(3) in ("end", "failure"):
+                continue
+            start, length = int(match.group(4)), int(match.group(5))
+            spelled = source[start:start + length].decode()
+            self.all.append((start, start + length, match.group(3), spelled))
+            self.leads[(int(match.group(1)), int(match.group(2)))] = spelled
 
-def spelled(node):
-    words = node[1]
-    return "%s %s" % (node[0], " ".join(words) if isinstance(words, tuple) else words)
+    def within(self, fact):
+        return [token for token in self.all if token[0] >= fact[0] and token[1] <= fact[1]]
+
+    def words(self, fact):
+        found = collections.Counter()
+        for _, _, kind, spelled in self.within(fact):
+            if kind in ("name", "integer", "float") and spelled not in KINDS:
+                found[spelled] += 1
+            elif spelled in OPERATORS:
+                found[spelled] += 1
+        return found
+
+    def applied(self, fact):
+        """The names applied in a span: each after an `@` outside `( )` and `< >`."""
+        names, depth, tokens = [], 0, self.within(fact)
+        for at, token in enumerate(tokens):
+            depth += token[3] in ("(", "<")
+            depth -= token[3] in (")", ">")
+            if depth == 0 and at and tokens[at - 1][3] == "@":
+                names.append(token[3])
+        return names
 
 
 def parameters_first(node, expected):
     """C lists a declaration's slots before its lines; the outline lists
     them where they are written. Moves the outline's to the front."""
-    word, name, lines = node[:3]
-    if lines is None or expected[2] is None or len(expected) < 4:
-        return node
-    slots = [line[1] for line in expected[2][:expected[3]]]
+    slots = [line.name for line in (expected.lines or [])[:expected.slots]]
     front, back = [], []
-    for line in lines:
-        if line[0] == "member" and len(front) < len(slots) and line[1][:1] == (slots[len(front)],):
+    for line in node.lines:
+        if line.kind == "member" and len(front) < len(slots) and line.name == slots[len(front)]:
             front.append(line)
         else:
             back.append(line)
-    return (word, name, front + back)
+    return front + back
 
 
-def compare(c, r, path, where, counts, differences):
-    r = parameters_first(r, c)
-    if c[0] != r[0] or not named(r, c[1]):
-        differences.append((path, where, "C %s %s" % c[:2], "outline " + spelled(r)))
+def facts_differ(c, r, tokens, counts):
+    """What the two lines hold, or None when it is the same."""
+    said = dict(r.facts)
+    if c.kind in HEADS and c.kind not in ("construct", "enum", "function", "program", "extension", "macro"):
+        return None
+    # C keeps `@environment` as a mark on the member, not as a macro.
+    given = tokens.applied(said.pop("applies")) if "applies" in said else []
+    if c.kind == "member":
+        given = [name for name in given if name != "environment"]
+    if given != c.facts.get("applies", []):
+        return "C applies %s, outline %s" % (c.facts.get("applies", []), given)
+    expected = {fact: value for fact, value in c.facts.items() if fact != "applies"}
+    if set(expected) != set(said):
+        return "C holds %s, outline %s" % (sorted(expected), sorted(said))
+    for fact, value in expected.items():
+        if value is None:
+            continue
+        if isinstance(value, tuple):
+            if value != said[fact]:
+                return "C %s at %d:%d, outline %d:%d" % ((fact,) + value + said[fact])
+            counts["%s, by position" % fact] += 1
+            continue
+        written = tokens.words(said[fact])
+        if value != written:
+            return "%s: only C %s, only outline %s" % (fact, dict(value - written), dict(written - value))
+        counts["%s, by what is written" % fact] += 1
+    return None
+
+
+def compare(c, r, path, where, counts, held_counts, differences, tokens, outcome=False):
+    # `-> n` with no condition is the statement itself in C's tree.
+    if r.kind == "logic" and list(r.facts) == ["outcome"] and "outcome" not in c.facts and len(r.lines) == 1:
+        r, outcome = r.lines[0], True
+    if c.kind != r.kind and not (c.kind == "result" and r.kind == "logic") or c.name != r.name:
+        # `let _: Int` is a name's slot by its position.
+        if not (c.kind == r.kind == "member" and r.name == "_" and c.name.isdigit()):
+            differences.append((path, where, "C %s" % c, "outline %s" % r))
+            return False
+    if c.kind == "splice":
+        return True
+    different = facts_differ(c, r, tokens, held_counts)
+    if different:
+        differences.append((path, where, "C %s holds" % c, "%s (line of `%s`)" % (different, r.word)))
         return False
-    if c[2] is None or r[2] is None:
+    # An outcome that is a value leaves with it: C writes the return.
+    leads = r.word if r.word in ("return", "break", "continue", "for") + MEMBERS else None
+    if c.kind in ("logic", "member", "result") and c.word != leads and not (outcome and c.word == "return" and leads is None):
+        if not (c.kind == "member" and (c.word is None or "applies" in r.facts)):
+            differences.append((path, where, "C %s led" % c, "by %s, outline by %s" % (c.word, leads)))
+            return False
+    if c.lines is None:
+        if r.lines:
+            differences.append((path, where, "C %s" % c, "outline has %d lines in it" % len(r.lines)))
+            return False
         return True
     same = True
-    here = where + "/" + (c[1] or c[0])
-    nothing = ("nothing", "", None)
+    here = where + "/" + (c.name or c.kind)
+    nothing = Line("nothing")
+    lines = parameters_first(r, c)
+    bare = r.kind == "logic" and "outcome" in r.facts and tokens.within(r.facts["outcome"])[0][3] != "{"
     at = to = 0
-    while at < len(c[2]) or to < len(r[2]):
-        a = c[2][at] if at < len(c[2]) else nothing
-        b = r[2][to] if to < len(r[2]) else nothing
+    while at < len(c.lines) or to < len(lines):
+        a = c.lines[at] if at < len(c.lines) else nothing
+        b = lines[to] if to < len(lines) else nothing
         # C writes `value` for a declaration whose names carry values, and
         # keeps a construct's `import` lines apart from its lines.
-        if a[0] == "function" and a[1] == "value" and not (b[0] == "function" and named(b, "value")):
+        if a.kind == "function" and a.name == "value" and not (b.kind == "function" and b.name == "value"):
             counts["value (C writes it, no line says it)"] += 1
             at += 1
             continue
-        if b[0] == "reads":
+        if b.kind == "reads":
             counts["reads (C keeps it apart)"] += 1
             to += 1
             continue
         at += 1
         to += 1
-        if a[0] == "result" and b[0] == "logic":
-            counts["result (the outline says logic)"] += 1
-            continue
-        if a[0] != b[0] or not named(b, a[1]):
-            differences.append((path, "%s line %d" % (here, to), "C %s %s" % a[:2], "outline " + spelled(b)))
+        if not compare(a, b, path, "%s line %d" % (here, to), counts, held_counts, differences, tokens, bare):
             return False
-        counts[a[0]] += 1
-        if not compare(a, b, path, here, counts, differences):
-            same = False
+        counts["result (the outline says logic)" if a.kind == "result" else a.kind] += 1
     return same
 
 
@@ -223,6 +414,7 @@ def main():
     compiler, paths = arguments[0], sources(arguments[1:])
     same = differ = refused = declarations = 0
     counts = collections.Counter()
+    held_counts = collections.Counter()
     differences = []
     kinds = collections.Counter()
     for path in paths:
@@ -232,14 +424,15 @@ def main():
             continue
         expected = [held(node) for node in tree(c.stdout)[2] if node[0] in DECLARES]
         r = subprocess.run([compiler, "--outline", path], capture_output=True, text=True)
-        written = [node for node in outline(r.stdout) if node[0] != "reads"]
+        tokens = Tokens(compiler, path)
+        written = [node for node in outline(r.stdout, tokens) if node.kind != "reads"]
         before = len(differences)
         if len(expected) != len(written):
             differences.append((path, "top", "C %d declarations" % len(expected), "outline %d" % len(written)))
         else:
             for a, b in zip(expected, written):
                 declarations += 1
-                compare(a, b, path, "", counts, differences)
+                compare(a, b, path, "", counts, held_counts, differences, tokens)
         if len(differences) == before:
             same += 1
         else:
@@ -249,6 +442,7 @@ def main():
     print("sources %d: C parses %d, C refuses %d" % (len(paths), same + differ, refused))
     print("every line the same in %d, not in %d; declarations at the top %d" % (same, differ, declarations))
     print("lines the same: " + ", ".join("%s %d" % pair for pair in sorted(counts.items())))
+    print("what they hold the same: " + ", ".join("%s %d" % pair for pair in sorted(held_counts.items())))
     for (c, r), count in kinds.most_common():
         print("  %d: C %s, outline %s" % (count, c, r))
     for difference in differences[:show]:

@@ -1423,10 +1423,7 @@ spellings. It decides nothing: C's parser still reads the source.
   against `x: 1`), the outline walks to the value's end by its pairs and
   lines. It agreed everywhere measured; it is not the same reading.
 - Not measured: what the outline says of the test sources C refuses.
-- Not yet: nodes; what a member, a name or a line of logic holds; generics
-  and attributes kept; a head checked (`macro` with no `( )`); logic
-  followed into its branches. A bare name on a line of a block that runs
-  (`n` as its value) is listed as a `name`.
+- Not yet: nodes; generics kept; a head checked (`macro` with no `( )`).
 - The walk of a block's lines is C's rule as C wrote it (`start`, `angles`,
   `closed`); a line's shape is not yet asked of Seen.range's record.
 
@@ -1472,28 +1469,40 @@ only a source's top (`Testing/Tools/measure-outline <compiler> <sources>`).
   build then leaves a compiler that copies every source it is given into
   the folder; give the folder to the measure.
 
-Next, proposed on 2026-12-04 and not started: what each line holds, with
-the value left as an unread span.
+Built on 2026-12-16 (Outline.range): what each line holds. George chose the
+parser's port as the next work on the compiler.
 
-    let width: Int            member  let    width   type Int
-    state count: 0            member  state  count   value …
-    north: "N"                name    north          value …
-    total: total + n          logic   binds  total   value …
-    n > 3 -> return n         logic   chooses        cond … outcome …
-    for at in 0..<n { }       logic   loops  at      over … block
-    going { }                 logic   repeats        cond … block
-    return width              logic   returns        value …
-    list.append(value: n)     logic   uses           value …
+    let width: Int            value
+    total: total + n          place, value
+    n > 3 -> return n         condition, outcome
+    going { … }               condition, block
+    for at in 0..<n { … }     element, sequence, block
+    list.append(value: n)     value
+    @builtin let odd: Int     applies, value
 
-- Then logic followed into its branches (`for`, `->`, a repeated block),
-  as nested constructs are. That covers C's `parseStatement` and
-  `parseBlock`, about 900 of the parser's 2,836 lines. Values come after.
-- It forces two things: a bare name on a line of a block that runs (`n`
-  as its value) is still listed as a `name`; and whether a line's shape is
-  asked of Seen.range (`shapeOf` already says binds, chooses, uses, led)
-  or walked by C's rule as the outline does. I would ask Seen, so there is
-  one reading.
-- It decides nothing: measured against C's tree until they agree.
+- Each is a fact of the line and a span of the source; `--outline` lists it
+  as bytes (`member width value=53:56`). The lines an outcome or a block
+  holds follow the line they are in, and so do the slots of a name
+  (`case circle: { let radius: Float }`).
+- The proposal of 2026-12-04 gave each line a word (binds, chooses, loops,
+  repeats, returns, uses). Not built: no word is stored for what a thing is
+  (below). A line repeats because it holds a condition and a block. The
+  outline's older words (`member`, `logic`, …) are still there.
+- Type or value is not said: in `let size: count`, `count` may be either,
+  and C's parser guesses by the tokens after it (`atTypePosition`). Both are
+  what stands after the `:`.
+- The end of a line is C's rule, walked, and not asked of Seen.range:
+  `shapeOf` gives the shape a name is in, not where a line turns.
+- Measured: 203 of 203 Range sources and 619 of 619 collected test sources
+  C parses agree on every line and what it holds. A member's value is
+  compared by position (3,305 in the Range sources). C keeps no other
+  position, so the rest is compared by the names, numbers and operators
+  written in it, without `<`, `>`, `-`, `!`, a string's text, and the words
+  `let`, `in` and `_`. What a splice writes is not compared.
+- It decides nothing: C's parser still reads every source.
+- Left to read: the value itself (names, calls, operators, closures, a block
+  given as a value), and a head's `< >` list and a macro's target. Then the
+  processor can build what C's parser builds.
 
 Handing the port on (George, 2026-12-04, to continue from a cloud session).
 What is not in the repository's sources and is needed to go on:
