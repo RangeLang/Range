@@ -1,3 +1,0 @@
-construct Value {
-    let identity: Identity
-}

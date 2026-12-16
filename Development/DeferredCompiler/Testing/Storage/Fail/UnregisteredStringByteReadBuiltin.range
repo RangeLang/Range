@@ -1,4 +1,0 @@
-@main
-function main(): Int {
-    return stringByteAt(source: "unregistered", index: 0)
-}

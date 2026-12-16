@@ -1,4 +1,0 @@
-@hashable
-construct StableIdentity {
-    let id: String
-}

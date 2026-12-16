@@ -1,6 +1,0 @@
-@syntax {
-    route $missing
-}
-construct InvalidRouteDeclaration {
-    let name: String
-}

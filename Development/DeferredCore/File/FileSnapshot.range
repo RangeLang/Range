@@ -1,3 +1,0 @@
-construct FileSnapshot {
-    let revision: Int
-}

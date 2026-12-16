@@ -1,6 +1,0 @@
-construct UnsupportedExternAggregate {
-    let value: Int
-}
-
-@extern
-function rangeExternAggregate(let value: UnsupportedExternAggregate): Int

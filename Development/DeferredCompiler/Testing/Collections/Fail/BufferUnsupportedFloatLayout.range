@@ -1,7 +1,0 @@
-@main {
-    state values: Buffer<Float>(capacity: 1)
-    let value: Float(1.0)
-    values.append(element: value)
-    values.destroy()
-    return 0
-}

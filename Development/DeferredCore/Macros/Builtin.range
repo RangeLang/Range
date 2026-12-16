@@ -1,1 +1,0 @@
-macro builtin(): Construct | Function -> Void {}

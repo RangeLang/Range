@@ -1,6 +1,0 @@
-compilerPlotter
-compilerSourceFile\trole=project\tpath=Project/LowercaseSignatureMissingNominal.range
-
-function accept(let value: missingType): Int {
-    return 0
-}

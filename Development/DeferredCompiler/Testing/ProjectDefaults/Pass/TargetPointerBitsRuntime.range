@@ -1,4 +1,0 @@
-compilerSourceFile\trole=project\tpath=Main.range
-@main {
-    return targetPointerBits()
-}

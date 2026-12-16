@@ -1,8 +1,0 @@
-@builtin
-construct Array<Element> {}
-
-@main {
-    let elements: Array<Int>([1, 2, 3])
-    for element in elements {}
-    return 0
-}

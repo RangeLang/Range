@@ -31,8 +31,6 @@ IGNORED_DIRECTORIES = {
     ".build",
     ".git",
     ".range",
-    "DeferredCore",
-    "DeferredCompiler",
     "node_modules",
     "target",
 }

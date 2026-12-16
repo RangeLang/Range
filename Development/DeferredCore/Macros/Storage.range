@@ -1,8 +1,0 @@
-enum Storage {
-    case immutable
-    case mutable
-    case derived
-    case binding
-}
-
-macro storage(let mode: Storage): Construct {}

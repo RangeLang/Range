@@ -1,9 +1,0 @@
-compilerMacroSnapshot
-compilerSourceFile\trole=core\tpath=Core/Macro/Environment.range
-macro environmentProbe(): Construct {
-    #environment.graph.declarationCount("Construct", "Value")
-    #environment.information("environment observed")
-}
-compilerSourceFile\trole=project\tpath=Project/Value.range
-@environmentProbe
-construct Value {}

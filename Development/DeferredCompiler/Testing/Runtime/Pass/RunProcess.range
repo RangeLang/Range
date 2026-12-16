@@ -1,3 +1,0 @@
-@main {
-    return runProcess(executable: String("/usr/bin/true"), argumentRecords: String(""))
-}

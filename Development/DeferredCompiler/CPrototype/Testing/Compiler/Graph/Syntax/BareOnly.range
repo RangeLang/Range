@@ -1,9 +1,0 @@
-@syntax {
-    yield
-}
-@type {
-    name: Return
-    fields: {
-        value?
-    }
-}

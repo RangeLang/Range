@@ -1603,7 +1603,7 @@ seen with `{` declares and a name seen with `(` uses, with no exception.
   the refusals about a parameter's form are gone, one for `macro name(…)`
   is new).
 - Still writing `macro name()`: the website's samples (about 20 files, the
-  other session's), the separate RangeView repo, and the deferred material.
+  other session's) and the separate RangeView repo.
 
 Decided by George on 2026-12-13 and built: `construct`, `enum`, `case` and
 `function` are written again, and a function still has no parameter list.
@@ -1653,7 +1653,7 @@ macro twice: Construct { let count: Int }
   line (`return Int` in a reference) wants a word of its own; how a slot
   states a default.
 - Still in the old form: the website's samples and posts (the other
-  session's) and the deferred material.
+  session's).
 - RangeView's home is the folder in this repository (George, 2026-12-13),
   so it was rewritten with the rest: 122 words, the two strings that build
   code (`function provided`, `function filledBody`), and two closures whose
@@ -1662,8 +1662,8 @@ macro twice: Construct { let count: Int }
   deleted is George's to say.
 - The folder is named `View`, no longer `RangeView` (George, 2026-12-13):
   `View/View.range`, and the driver compiles `Language/../View` into every
-  program. Notes dated before that day call it RangeView. The website and
-  the deferred material still say RangeView.
+  program. Notes dated before that day call it RangeView. The website
+  still says RangeView.
 - All eight checks pass: native 176 programs, 458 rejections (two fewer:
   the tests that `enum` and `construct` are refused as words are gone).
 - A message that named a function a construct was corrected ("the returns
@@ -2012,7 +2012,7 @@ function clamp<T: @integer, n: 2> { let x: T;  return x }
   (`Language/Macros/Generic.range` says so, and a macro reading
   `#target.generics` gets Lets). What it is, now that it is not written as
   one, is not decided.
-- Still writing `<let …>`: the website's samples and the deferred material.
+- Still writing `<let …>`: the website's samples.
 
 ### Constraints that name types
 Asked for by George on 2026-12-15 and built the same day: a constraint

@@ -1,6 +1,0 @@
-compilerTypedSyntaxSnapshot
-
-function arrayLiteralCapture(let input: Int): Int {
-    let values: Array<Int>([input, 2, input + 1])
-    return values[0]
-}

@@ -1,8 +1,0 @@
-compilerMacroSnapshot
-
-macro missingCapture(@capture template: String): Construct -> Bool {
-    return true
-}
-
-@missingCapture
-construct MissingCaptureTarget {}

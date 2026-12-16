@@ -1,5 +1,0 @@
-compilerTypedSyntaxCFGSnapshot
-
-function interpolationFlow(let input: Int): String {
-    return "value=\(input + 1)"
-}
