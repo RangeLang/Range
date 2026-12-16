@@ -215,10 +215,6 @@ void singleApplication(Resolver *vm, RangeNode *declaration, RangeNode *attribut
 void validateGraphShape(Resolver *vm, RangeNode *node, const char *source);
 int literalMatch(Resolver *vm, RangeNode *at, const char *pattern, const char *input);
 int literalDefaultMarked(const RangeNode *declaration);
-int macroBuiltin(RangeNode *node, const char *name);
-int builtinFunction(const RangeNode *node, const char *name);
-int roleMacro(RangeNode *node);
-int gpuMacro(RangeNode *node);
 int appliesMacro(const RangeNode *declaration, const RangeNode *macro);
 int scalarDeclaration(const RangeNode *declaration);
 int floatDeclaration(const RangeNode *declaration);
@@ -253,10 +249,34 @@ int requiredPath(SourceReport *report, SourceScope *scope, RangeNode *node);
 RangeNode *bindingNamed(const RangeNode *bindings, const char *name);
 void diagnoseSourceNode(SourceReport *report, SourceScope *scope, RangeNode *node, int metadata);
 void writeSourceDiagnostics(SourceReport *report, FILE *output);
-int slotPrimitive(const RangeNode *function);
-int appliesBuiltin(const RangeNode *node, const char *name);
-void diagnoseBuiltinFunctions(SourceReport *report, RangeNode *owner);
 void diagnoseDuplicates(SourceReport *report);
+
+/* builtins.c */
+typedef enum {
+    BuiltinNone,
+    BuiltinPrint, BuiltinDiagnostic, BuiltinWarning, BuiltinArgumentCount, BuiltinArgument, BuiltinMetalSource,
+    BuiltinResize, BuiltinRead, BuiltinWrite, BuiltinByte, BuiltinCount,
+    BuiltinLiteral, BuiltinMany, BuiltinOptional, BuiltinIteration, BuiltinInsertion, BuiltinInterval, BuiltinMain,
+    BuiltinDefault, BuiltinEnvironment, BuiltinSpecializes, BuiltinNarrows,
+    BuiltinGpu, BuiltinVertex, BuiltinFragment, BuiltinVertexIndex, BuiltinInstanceIndex, BuiltinBuffer,
+    BuiltinPosition, BuiltinFlat, BuiltinMetal,
+    BuiltinCount_
+} RangeBuiltin;
+enum {
+    BuiltinEffect = 1,   /* a function that writes its message: print, warning, diagnostic */
+    BuiltinMutates = 2,  /* a function that changes its receiver */
+    BuiltinInert = 4,    /* a macro that marks its target: applying it runs nothing */
+    BuiltinGpuMark = 8   /* a macro gpu.c reads: applying it computes its arguments */
+};
+int builtinMember(const RangeNode *member);
+int builtinMacro(const RangeNode *node);
+int isBuiltin(const RangeNode *node, RangeBuiltin which);
+RangeBuiltin builtinOf(const RangeNode *node);
+int builtinTrait(const RangeNode *node, int trait);
+RangeNode *builtinApplication(const RangeNode *node, RangeBuiltin which);
+int appliesBuiltin(const RangeNode *node, RangeBuiltin which);
+void diagnoseBuiltinMacro(SourceReport *report, RangeNode *macro);
+void diagnoseBuiltinFunctions(SourceReport *report, RangeNode *owner);
 
 /* macros.c */
 int compilerAttribute(RangeNode *target, RangeNode *attribute);
@@ -305,7 +325,6 @@ int faceDeclaration(const RangeNode *declaration);
 int abstractType(const RangeNode *type);
 RangeNode *closureResult(Typer *typer, RangeNode *key, RangeNode *closure);
 RangeNode *iterationFunction(const RangeNode *declaration, size_t *count);
-int builtinMember(const RangeNode *member);
 RangeNode *scalarGeneric(const RangeNode *specialization, const char *name);
 int layoutOf(Typer *typer, RangeNode *specialization, RangeNode *at);
 int changesReceiver(Typer *typer, RangeNode *function, RangeNode *key);

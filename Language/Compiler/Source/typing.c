@@ -854,7 +854,7 @@ RangeNode *resolveTypeReference(Typer *typer, SourceScope *scope, const char *na
         for (size_t u = 0; u < typer->report->count; ++u) for (size_t i = 0; i < typer->report->units[u]->itemCount; ++i) {
             RangeNode *candidate = typer->report->units[u]->items[i];
             if ((candidate->kind == RangeNodeConstruct || candidate->kind == RangeNodeEnum)
-                && appliesBuiltin(candidate,"optional")) { optional = candidate; ++found; }
+                && appliesBuiltin(candidate,BuiltinOptional)) { optional = candidate; ++found; }
         }
         if (found != 1) {
             sourceDiagnostic(typer->report,at,0,"undeclared","'%s?' needs exactly one construct applying @optional; found %zu",name,found);
@@ -1333,7 +1333,7 @@ static void expectType(Typer *typer, RangeNode *at, RangeNode *expected, RangeNo
  * specialization, the type that case wraps. */
 RangeNode *optionalWrapped(Typer *typer, RangeNode *type, RangeNode **present)
 {
-    if (!isEnum(type) || !appliesBuiltin(type->resolvedDeclaration,"optional")) return NULL;
+    if (!isEnum(type) || !appliesBuiltin(type->resolvedDeclaration,BuiltinOptional)) return NULL;
     RangeNode *declaration = type->resolvedDeclaration, *payload = NULL;
     size_t payloads = 0;
     for (size_t i = 0; i < declaration->itemCount; ++i) {
@@ -2644,7 +2644,7 @@ static RangeNode *narrowsGeneric(const RangeNode *parameter, int *pending)
     if (pending) *pending = 0;
     for (size_t i = 0; parameter && parameter->kind == RangeNodeParameter && parameter->c && i < parameter->c->itemCount; ++i) {
         RangeMacroApplication *app = parameter->c->items[i]->macroApplication;
-        if (!app || !macroBuiltin(app->declaration,"narrows")) continue;
+        if (!app || !isBuiltin(app->declaration,BuiltinNarrows)) continue;
         RangeNode *named = app->arguments && app->arguments[0].kind == ValueDeclaration ? app->arguments[0].node : NULL;
         for (size_t k = 0; named && parameter->owner && parameter->owner->generics && k < parameter->owner->generics->itemCount; ++k)
             if (parameter->owner->generics->items[k] == named) return named;
@@ -3441,7 +3441,7 @@ static RangeNode *typeInterval(Typer *typer, SourceScope *scope, RangeNode *expr
     size_t found = 0;
     for (size_t u = 0; u < typer->report->count; ++u) for (size_t i = 0; i < typer->report->units[u]->itemCount; ++i) {
         RangeNode *candidate = typer->report->units[u]->items[i];
-        if (candidate->kind == RangeNodeConstruct && appliesBuiltin(candidate,"interval")) { interval = candidate; ++found; }
+        if (candidate->kind == RangeNodeConstruct && appliesBuiltin(candidate,BuiltinInterval)) { interval = candidate; ++found; }
     }
     if (found != 1) {
         sourceDiagnostic(typer->report,expr,0,"undeclared","'..<' needs exactly one construct applying @interval; found %zu",found);
@@ -4300,7 +4300,7 @@ RangeNode *iterationFunction(const RangeNode *declaration, size_t *count)
     *count = 0;
     if (declaration && (declaration->kind == RangeNodeConstruct || declaration->kind == RangeNodeEnum))
         for (size_t i = 0; i < declaration->itemCount; ++i)
-            if (declaration->items[i]->kind == RangeNodeFunction && appliesBuiltin(declaration->items[i],"iteration")) {
+            if (declaration->items[i]->kind == RangeNodeFunction && appliesBuiltin(declaration->items[i],BuiltinIteration)) {
                 found = declaration->items[i];
                 ++*count;
             }
@@ -4331,7 +4331,7 @@ static void checkIteration(Typer *typer, RangeNode *declaration, RangeNode *view
     RangeNode *integer = typer->integer ? specialize(typer,NULL,typer->integer,NULL,NULL,typer->integer) : NULL;
     RangeNode *output = signatureType(typer,function,NULL,view);
     int position = function->itemCount == 1 && integer && signatureType(typer,function,function->items[0],view) == integer;
-    int optional = isEnum(output) && appliesBuiltin(output->resolvedDeclaration,"optional");
+    int optional = isEnum(output) && appliesBuiltin(output->resolvedDeclaration,BuiltinOptional);
     if (!position || !optional)
         typeError(typer,function,"@iteration function '%s' of '%s' must take one Int position and return an optional, as in function next { let at: Int;  … return Element?.absent }",
             function->name,declaration->name);
@@ -5083,7 +5083,7 @@ static RangeNode *optionalOf(Typer *typer, RangeNode *type, RangeNode *at)
     size_t count = 0;
     for (size_t u = 0; u < typer->report->count; ++u) for (size_t i = 0; i < typer->report->units[u]->itemCount; ++i) {
         RangeNode *candidate = typer->report->units[u]->items[i];
-        if (candidate->kind == RangeNodeEnum && appliesBuiltin(candidate,"optional")) { optional = candidate; ++count; }
+        if (candidate->kind == RangeNodeEnum && appliesBuiltin(candidate,BuiltinOptional)) { optional = candidate; ++count; }
     }
     if (count != 1 || !optional->generics || optional->generics->itemCount != 1
         || optional->generics->items[0]->kind != RangeNodeTypeParameter) return NULL;
@@ -5622,14 +5622,6 @@ static void typeConstruct(Typer *typer, SourceScope *parent, RangeNode *declarat
     checkBodiesOnce(typer,declaration);
 }
 
-int builtinMember(const RangeNode *member)
-{
-    if (!rangeNodeDeclaresValue(member->kind) || !member->c) return 0;
-    for (size_t i = 0; i < member->c->itemCount; ++i)
-        if (same(member->c->items[i]->name,"builtin")) return 1;
-    return 0;
-}
-
 /* ---- layout --------------------------------------------------------------
  * A scalar (see scalarDeclaration) is exactly `bits` wide, signed as `signed`
  * says, both generics as its specialization holds them; a float has no
@@ -6022,7 +6014,7 @@ static int mutates(Typer *typer, RangeNode *function, RangeNode *key)
     RangeNode *outer = typer->key;
     typer->key = key;
     finding(typer,function)->found |= RangeFlagMutationKnown; /* recursion assumes no change until shown */
-    int result = (function->flags & RangeFlagBuiltin) ? same(function->name,"resize") || same(function->name,"write")
+    int result = (function->flags & RangeFlagBuiltin) ? builtinTrait(function,BuiltinMutates)
         : mutatesIn(typer,ownerOf(typer,function),function->a);
     if (result) finding(typer,function)->found |= RangeFlagMutating;
     typer->key = outer;
@@ -6618,9 +6610,9 @@ void typeCheck(Typer *typer)
             else if (item->kind == RangeNodeFunction && genericTemplate(item)) (void)checkOnce(typer,item);
             else if (item->kind == RangeNodeFunction) {
                 typeFunction(typer,&unit,item,NULL);
-                if (appliesBuiltin(item,"iteration"))
+                if (appliesBuiltin(item,BuiltinIteration))
                     typeError(typer,item,"@iteration function '%s' must be a method of the type it iterates",item->name);
-                if (appliesBuiltin(item,"insertion"))
+                if (appliesBuiltin(item,BuiltinInsertion))
                     typeError(typer,item,"@insertion function '%s' must be a method of the type it adds to",item->name);
                 if (same(item->name,"="))
                     typeError(typer,item,"'=' must be declared on the type it compares, in the type or an extension of it");
@@ -6633,7 +6625,7 @@ void typeCheck(Typer *typer)
                 if (!item->c || !item->c->itemCount)
                     typeError(typer,item,"a top-level block is run by the macro applied to it; none is applied");
                 typer->output = status;
-                typer->entryBlock = appliesBuiltin(item,"main") ? item->a : NULL;
+                typer->entryBlock = appliesBuiltin(item,BuiltinMain) ? item->a : NULL;
                 typer->entrySlot = NULL;
                 typeBlock(typer,&unit,item->a,NULL,status);
                 typer->entryBlock = NULL;

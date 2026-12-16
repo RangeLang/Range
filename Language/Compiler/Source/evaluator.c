@@ -823,7 +823,7 @@ static int evalEffect(Eval *eval, RangeNode *function, RangeValue message, Range
     const char *text; size_t length;
     int status = evalWrite(eval,message,site,&text,&length);
     if (status) return status;
-    if (builtinFunction(function,"warning")) {
+    if (isBuiltin(function,BuiltinWarning)) {
         RangeNode *application = eval->application && eval->application->attribute ? eval->application->attribute : site;
         if (eval->vm->report && !(eval->application && eval->application->specialization))
             sourceDiagnostic(eval->vm->report,application,1,"macro","%.*s",(int)length,text);
@@ -833,7 +833,7 @@ static int evalEffect(Eval *eval, RangeNode *function, RangeValue message, Range
     // the declaration it shapes.
     RangeNode *target = eval->application ? eval->application->target : NULL;
     if (target && (target->shapedAt || target->shapedFrom || target->shapes)) site = target->shapedAt ? target->shapedAt : target;
-    if (builtinFunction(function,"diagnostic")) return evalFail(eval,site,"%.*s",(int)length,text);
+    if (isBuiltin(function,BuiltinDiagnostic)) return evalFail(eval,site,"%.*s",(int)length,text);
     printf("%.*s\n",(int)length,text);
     return EvalNormal;
 }
@@ -844,24 +844,24 @@ static int evalEffect(Eval *eval, RangeNode *function, RangeValue message, Range
  * the top level, the effects print, warning, and diagnostic. */
 static int evalBuiltin(Eval *eval, RangeNode *function, RangeValue *self, RangeValue *arguments, RangeNode *at, RangeValue *out)
 {
-    if (function->itemCount == 1 && (builtinFunction(function,"print") || builtinFunction(function,"warning")
-                                     || builtinFunction(function,"diagnostic")))
+    RangeBuiltin which = builtinOf(function);
+    if (builtinTrait(function,BuiltinEffect))
         return evalEffect(eval,function,arguments[0],at);
     // What the program is started with is known only when it runs.
-    if (builtinFunction(function,"argumentCount") || builtinFunction(function,"argument")) return EvalUnknown;
+    if (which == BuiltinArgumentCount || which == BuiltinArgument) return EvalUnknown;
     // The GPU code's text is written once typing ends; Metal's own functions run only on the GPU.
-    if (builtinFunction(function,"metalSource")) {
+    if (which == BuiltinMetalSource) {
         if (!eval->typer->metal) return eval->outside ? EvalUnknown : evalFail(eval,at,"the program's GPU code is written once it is typed, after macro time");
         *out = (RangeValue){.kind=ValueText,.type=found(NULL,function)->type,.text=eval->typer->metal,.length=eval->typer->metalLength};
         return EvalNormal;
     }
-    if (appliesBuiltin(function,"metal")) return evalFail(eval,at,"'%s' has a value only in GPU code",function->name);
-    if (self && self->kind == ValueText && same(function->name,"byte") && function->itemCount == 1) {
+    if (appliesBuiltin(function,BuiltinMetal)) return evalFail(eval,at,"'%s' has a value only in GPU code",function->name);
+    if (self && self->kind == ValueText && which == BuiltinByte) {
         if (arguments[0].integer < 0 || (size_t)arguments[0].integer >= self->length) return evalTrap(eval,at,"byte index is outside the bytes");
         *out = (RangeValue){.kind=ValueScalar,.type=function->type,.integer=(unsigned char)self->text[arguments[0].integer]};
         return EvalNormal;
     }
-    if (!self || self->kind != ValueInstance || !slotPrimitive(function))
+    if (!self || self->kind != ValueInstance || (which != BuiltinResize && which != BuiltinRead && which != BuiltinWrite))
         return evalFail(eval,at,"no C primitive is implemented for builtin function '%s'",function->name);
     RangeNode *declaration = self->type->resolvedDeclaration;
     size_t many = SIZE_MAX, found = 0;
@@ -871,7 +871,7 @@ static int evalBuiltin(Eval *eval, RangeNode *function, RangeValue *self, RangeV
     evalOwn(eval,self);
     RangeValue *slots = &self->values[many];
     long long index = arguments[0].integer;
-    if (same(function->name,"resize")) {
+    if (which == BuiltinResize) {
         if (index < 0) return evalTrap(eval,at,"resize to a negative slot count");
         size_t kept = (size_t)index < slots->count ? (size_t)index : slots->count;
         eval->steps += (size_t)index - kept < 100000 ? (unsigned)((size_t)index - kept) : 100000;
@@ -884,7 +884,7 @@ static int evalBuiltin(Eval *eval, RangeNode *function, RangeValue *self, RangeV
         return EvalNormal;
     }
     if (index < 0 || (size_t)index >= slots->count) return evalTrap(eval,at,"slot index is outside the @many storage");
-    if (same(function->name,"read")) { *out = slots->values[index]; return EvalNormal; }
+    if (which == BuiltinRead) { *out = slots->values[index]; return EvalNormal; }
     evalOwn(eval,slots);
     slots->values[index] = arguments[1];
     return EvalNormal;
@@ -1392,9 +1392,9 @@ static int evalMemberAccess(Eval *eval, EvalFrame *frame, RangeNode *expr, Range
         return EvalNormal;
     }
     case ValueText:
-        if (!declaration || !same(expr->name,"count") || !findMember(declaration,"count")) break;
+        if (!declaration || !isBuiltin(findMember(declaration,expr->name),BuiltinCount)) break;
         *out = (RangeValue){.kind=ValueScalar,.integer=(long long)receiver.length,
-            .type=memberType(eval->typer,declaration,findMember(declaration,"count"),receiver.type)};
+            .type=memberType(eval->typer,declaration,findMember(declaration,expr->name),receiver.type)};
         return EvalNormal;
     default: break;
     }

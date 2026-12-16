@@ -2296,19 +2296,21 @@ holds: more is an error at the use that wrote the count. Left:
 - An `@extern` or `@builtin` function returning `Never` is trusted.
 
 ### C shortcuts to replace
-- Builtins selected by name:
-  - `resize`, `read`, `write`, `byte` and `count`;
+- Builtins are selected by name, each in one row of the table in
+  `builtins.c`: its name, where it is declared, what it takes, and what C
+  says it does. The passes ask for a row by its id. Names still written
+  elsewhere in C:
+  - `@many`, `@environment` and `@specializes`, which the parser and the
+    shape pass read before any declaration is found;
+  - operators: the table says which C provides for which layout, and the
+    evaluator, codegen and gpu.c each still compare the symbol to compute it;
   - a scalar's generics `bits` and `signed`: a construct applying the macro
     integer literals select is a scalar, and C reads its width and
     signedness from those two generics; one applying the macro float
     literals select is a float scalar, and C reads `bits`;
-  - the labels `lower`, `upper`, `at` and `value`;
-  - `print`, `diagnostic` and `warning`, in `nativeCall`, `nativeEffect`,
-    `evalBuiltin` and `evalEffect`.
-  - `argumentCount` and `argument`, in `nativeCallOf` and `evalBuiltin`.
-  - `arguments`, which typing calls to fill the entry block's open slot.
-  - the macro `@narrows`, applied in `runMacroApplication` and read by
-    typing at calls of its function and of its parameter.
+  - the labels `lower` and `upper`, which `..<` fills;
+  - `arguments`, a Range function typing calls to fill the entry block's
+    open slot.
 - `@literal` patterns are registered by C while reading, before typing.
 - The condition type: conditions branch on a tag and comparisons produce one,
   so C finds this type as the enum the literal `true` selects

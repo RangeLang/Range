@@ -83,14 +83,6 @@ static int gpuDone(Gpu *gpu, RangeNode *node)
     return 0;
 }
 
-/* The application of the GPU macro `name` on a declaration, or NULL. */
-static RangeNode *gpuApplication(const RangeNode *node, const char *name)
-{
-    if (node && node->c) for (size_t i = 0; i < node->c->itemCount; ++i)
-        if (macroBuiltin(node->c->items[i]->resolvedDeclaration,name)) return node->c->items[i];
-    return NULL;
-}
-
 /* The value an application's one argument computed to at macro time. */
 static RangeValue *gpuArgument(RangeNode *attribute)
 {
@@ -101,7 +93,7 @@ static RangeValue *gpuArgument(RangeNode *attribute)
 /* Metal's name for a type or function applying @metal, or NULL. */
 static const char *gpuMetalName(Gpu *gpu, const RangeNode *node)
 {
-    RangeValue *name = gpuArgument(gpuApplication(node,"metal"));
+    RangeValue *name = gpuArgument(builtinApplication(node,BuiltinMetal));
     // Written in emitted code, as @vector gives each Vector, the name is
     // still the string literal.
     RangeNode *literal = name && name->kind == ValueLiteral ? name->node : NULL;
@@ -113,12 +105,12 @@ static const char *gpuMetalName(Gpu *gpu, const RangeNode *node)
 
 static int gpuStage(const RangeNode *function)
 {
-    return gpuApplication(function,"vertex") || gpuApplication(function,"fragment");
+    return builtinApplication(function,BuiltinVertex) || builtinApplication(function,BuiltinFragment);
 }
 
 static int gpuFunction(const RangeNode *function)
 {
-    return gpuApplication(function,"gpu") || gpuStage(function);
+    return builtinApplication(function,BuiltinGpu) || gpuStage(function);
 }
 
 static int gpuGeneric(const RangeNode *declaration)
@@ -182,8 +174,8 @@ static int gpuStruct(Gpu *gpu, RangeNode *type, RangeNode *at)
         const char *name = gpuTypeName(gpu,type->memberTypes[i],member);
         if (!name) { ok = 0; continue; }
         gpuAppend(&text," %s %s%s%s;",name,member->name,
-                  gpuApplication(member,"position") ? " [[position]]" : "",
-                  gpuApplication(member,"flat") ? " [[flat]]" : "");
+                  builtinApplication(member,BuiltinPosition) ? " [[position]]" : "",
+                  builtinApplication(member,BuiltinFlat) ? " [[flat]]" : "");
         members += 1;
     }
     if (!members && ok) ok = gpuRefuse(gpu,at,"%s holds nothing, and a Metal struct holds something",declaration->name);
@@ -332,9 +324,9 @@ static int gpuCall(Gpu *gpu, GpuText *out, RangeNode *call)
     if (form == CallConstruct) return gpuConstruct(gpu,out,call,gpuType(call));
     if (form != CallFunction) return gpuRefuse(gpu,call,"GPU code calls functions and makes values; this call is neither");
     // A collection's element, read from a buffer the program hands Metal.
-    if ((target->flags & RangeFlagBuiltin) && same(target->name,"read") && call->itemCount == 1 && callee->kind == RangeNodeMemberAccess) {
+    if (isBuiltin(target,BuiltinRead) && call->itemCount == 1 && callee->kind == RangeNodeMemberAccess) {
         RangeNode *buffer = found(NULL,callee->a)->resolvedDeclaration;
-        if (callee->a->kind != RangeNodeName || !buffer || buffer->kind != RangeNodeParameter || !gpuApplication(buffer,"buffer"))
+        if (callee->a->kind != RangeNodeName || !buffer || buffer->kind != RangeNodeParameter || !builtinApplication(buffer,BuiltinBuffer))
             return gpuRefuse(gpu,call,"GPU code reads a collection's elements only from a @buffer parameter");
         gpuAppend(out,"%s[",callee->a->name);
         int ok = gpuExpression(gpu,out,call->items[0]->a,1);
@@ -354,8 +346,8 @@ static int gpuCall(Gpu *gpu, GpuText *out, RangeNode *call)
         return 1;
     }
     if (gpuStage(target)) return gpuRefuse(gpu,call,"'%s' is a stage's entry, which Metal runs; GPU code does not call it",target->name);
-    if (!gpuApplication(target,"gpu")) {
-        if (builtinFunction(target,"print") || builtinFunction(target,"warning") || builtinFunction(target,"diagnostic"))
+    if (!builtinApplication(target,BuiltinGpu)) {
+        if (builtinTrait(target,BuiltinEffect))
             return gpuRefuse(gpu,call,"'%s' has an effect, and GPU code has none",target->name);
         return gpuRefuse(gpu,call,"'%s' is not GPU code: GPU code calls functions that apply @gpu, and Metal's, which apply @metal",target->name);
     }
@@ -429,7 +421,7 @@ static int gpuExpression(Gpu *gpu, GpuText *out, RangeNode *expr, int top)
     case RangeNodeName:
         if (!declaration) return gpuRefuse(gpu,expr,"'%s' names nothing GPU code reads",expr->name);
         if (declaration->kind == RangeNodeDerived) return gpuRefuse(gpu,expr,"GPU code reads no derived values of its own yet");
-        if (declaration->kind == RangeNodeParameter && gpuApplication(declaration,"buffer"))
+        if (declaration->kind == RangeNodeParameter && builtinApplication(declaration,BuiltinBuffer))
             return gpuRefuse(gpu,expr,"GPU code reads a buffer's elements with read(at:)");
         if (gpu->function->owner && gpuMemberOf(gpu->function->owner,declaration)) gpuAppend(out,"receiver.%s",expr->name);
         else gpuAppend(out,"%s",expr->name);
@@ -559,7 +551,7 @@ static int gpuStageValue(Gpu *gpu, RangeNode *type)
     if (!type || type->kind != RangeNodeSpecialization || type->scalarBits) return 0;
     RangeNode *declaration = type->resolvedDeclaration;
     size_t positions = 0;
-    for (size_t i = 0; i < declaration->itemCount; ++i) if (gpuApplication(declaration->items[i],"position")) ++positions;
+    for (size_t i = 0; i < declaration->itemCount; ++i) if (builtinApplication(declaration->items[i],BuiltinPosition)) ++positions;
     (void)gpu;
     return declaration->kind == RangeNodeConstruct && positions == 1;
 }
@@ -606,8 +598,8 @@ static int gpuPlainElement(Gpu *gpu, RangeNode *type, RangeNode *at)
 /* One parameter of a function, as Metal declares it: an entry's take a role. */
 static int gpuParameter(Gpu *gpu, GpuText *out, RangeNode *function, RangeNode *parameter, int vertex, int fragment)
 {
-    RangeNode *type = gpuType(parameter), *buffer = gpuApplication(parameter,"buffer");
-    int vertexIndex = gpuApplication(parameter,"vertexIndex") != NULL, instanceIndex = gpuApplication(parameter,"instanceIndex") != NULL;
+    RangeNode *type = gpuType(parameter), *buffer = builtinApplication(parameter,BuiltinBuffer);
+    int vertexIndex = builtinApplication(parameter,BuiltinVertexIndex) != NULL, instanceIndex = builtinApplication(parameter,BuiltinInstanceIndex) != NULL;
     int roles = vertexIndex + instanceIndex + (buffer != NULL);
     if (roles > 1) return gpuRefuse(gpu,parameter,"a parameter takes one role");
     if (roles && !vertex && !fragment) return gpuRefuse(gpu,parameter,"only a stage's entry takes '%s' from Metal",parameter->name);
@@ -650,8 +642,8 @@ static int gpuParameter(Gpu *gpu, GpuText *out, RangeNode *function, RangeNode *
  * on its own and joins the rest when it is complete. */
 static int gpuWrite(Gpu *gpu, RangeNode *function)
 {
-    int vertex = gpuApplication(function,"vertex") != NULL, fragment = gpuApplication(function,"fragment") != NULL;
-    if (vertex + fragment + (gpuApplication(function,"gpu") != NULL) > 1)
+    int vertex = builtinApplication(function,BuiltinVertex) != NULL, fragment = builtinApplication(function,BuiltinFragment) != NULL;
+    if (vertex + fragment + (builtinApplication(function,BuiltinGpu) != NULL) > 1)
         return gpuRefuse(gpu,function,"'%s' is either a stage's entry or a GPU function, once",function->name);
     if (gpuGeneric(function) || (function->owner && gpuGeneric(function->owner)))
         return gpuRefuse(gpu,function,"GPU code is not generic yet; '%s' is",function->name);

@@ -2167,11 +2167,11 @@ static void nativePartsPosition(Native *native, NativeSlots *slots, uint32_t dep
 
 /* resize, read and write on partitioned storage, the receiver's
  * address pushed. */
-static RangeNode *nativePartsCall(Native *native, RangeNode *call, RangeNode *function, NativeSlots *slots)
+static RangeNode *nativePartsCall(Native *native, RangeNode *call, RangeBuiltin which, NativeSlots *slots)
 {
     RangeNode *element = slots->element;
     native->resultTemp = -1;
-    if (same(function->name,"resize")) {
+    if (which == BuiltinResize) {
         if (!nativeExpression(native,call->items[0]->a)) return NULL;
         nativeEmit(native,armCmpImm(0,0));
         nativeTrap(native,armBcond(RangeLT,0),call,"resize to a negative slot count");
@@ -2183,12 +2183,8 @@ static RangeNode *nativePartsCall(Native *native, RangeNode *call, RangeNode *fu
         native->resultTemp = -1;
         return NULL;
     }
-    if (same(function->name,"write")) {
-        RangeNode *at = NULL, *value = NULL;
-        for (size_t i = 0; i < call->itemCount; ++i) {
-            if (same(call->items[i]->name,"at")) at = call->items[i]->a;
-            if (same(call->items[i]->name,"value")) value = call->items[i]->a;
-        }
+    if (which == BuiltinWrite) {
+        RangeNode *at = call->items[0]->a, *value = call->items[1]->a;
         if (!at || !value || !nativeExpression(native,value)) return NULL;
         int moved = nativeTakeTemp(native);
         nativeEmit(native,armPush(0));            /* the value */
@@ -2222,16 +2218,16 @@ static RangeNode *nativePartsCall(Native *native, RangeNode *call, RangeNode *fu
     return element;
 }
 
-static RangeNode *nativeSlotCall(Native *native, RangeNode *call, RangeNode *function, RangeNode *self)
+static RangeNode *nativeSlotCall(Native *native, RangeNode *call, RangeBuiltin which, RangeNode *self)
 {
     NativeSlots slots;
     RangeNode *element;
     // The receiver address is pushed; arguments follow in parameter order.
     if (!nativeSlotsOf(native,self,call,&slots)) return NULL;
     element = slots.element;
-    if (nativePartitioned(element)) return nativePartsCall(native,call,function,&slots);
+    if (nativePartitioned(element)) return nativePartsCall(native,call,which,&slots);
     size_t size = element->size;
-    if (same(function->name,"read")) {
+    if (which == BuiltinRead) {
         if (!nativeExpression(native,call->items[0]->a)) return NULL;
         nativeEmit(native,armMov(3,0));
         nativeLoadBlock(native,&slots,0);
@@ -2246,12 +2242,8 @@ static RangeNode *nativeSlotCall(Native *native, RangeNode *call, RangeNode *fun
         nativeFrameAddress(native,0,copy);
         return element;
     }
-    if (same(function->name,"write")) {
-        RangeNode *at = NULL, *value = NULL;
-        for (size_t i = 0; i < call->itemCount; ++i) {
-            if (same(call->items[i]->name,"at")) at = call->items[i]->a;
-            if (same(call->items[i]->name,"value")) value = call->items[i]->a;
-        }
+    if (which == BuiltinWrite) {
+        RangeNode *at = call->items[0]->a, *value = call->items[1]->a;
         // Evaluate first: a copy made while evaluating must not see the write.
         if (!at || !value || !nativeExpression(native,value)) return NULL;
         int moved = nativeTakeTemp(native);
@@ -2384,7 +2376,7 @@ static int32_t nativeTextFromC(Native *native, RangeNode *at, RangeNode *type)
 static RangeNode *nativeStartWord(Native *native, RangeNode *call, RangeNode *target)
 {
     RangeNode *output = found(native->key,target)->type;
-    if (same(target->name,"argumentCount")) {
+    if (isBuiltin(target,BuiltinArgumentCount)) {
         rangeCallImport(&native->machine,"__NSGetArgc");
         nativeEmit(native,armLoadSized(4,1,0,0,0));
         native->resultTemp = -1;
@@ -3440,7 +3432,7 @@ static void nativeWriteMessage(Native *, int, const char *, RangeNode *);
  * streamed as it is written, part by part. */
 static void nativeEffect(Native *native, RangeNode *call, RangeNode *function)
 {
-    int print = builtinFunction(function,"print"), warning = builtinFunction(function,"warning");
+    int print = isBuiltin(function,BuiltinPrint), warning = isBuiltin(function,BuiltinWarning);
     char location[512] = "";
     RangeNode *site = call->a ? call->a : call;
     if (!print) snprintf(location,sizeof(location),"%s:%d:%d: %s",site->path,site->line,site->column,warning ? "warning: " : "");
@@ -3462,22 +3454,26 @@ static RangeNode *nativeCallOf(Native *native, RangeNode *call)
     if (form == CallCase) return nativeVariant(native,call,found(native->key,call)->type,target,call->items,call->itemCount,0);
     if (form != CallFunction) { nativeMissing(native,call,"native call target is not implemented"); return NULL; }
     if (nativeInlined(target) || nativeSmall(native,target,key)) return nativeInline(native,call,target,key);
-    if (call->itemCount == 1 && (builtinFunction(target,"print") || builtinFunction(target,"warning")
-                                 || builtinFunction(target,"diagnostic"))) {
+    RangeBuiltin which = target->flags & RangeFlagBuiltin ? builtinOf(target) : BuiltinNone;
+    if (which != BuiltinNone && call->itemCount != target->itemCount) {
+        nativeMissing(native,call,"native calls to builtin function '%s' with a filled slot are not implemented",target->name);
+        return NULL;
+    }
+    if (which == BuiltinPrint || which == BuiltinWarning || which == BuiltinDiagnostic) {
         nativeEffect(native,call,target);
         return NULL;
     }
-    if ((call->itemCount == 0 && builtinFunction(target,"argumentCount")) || (call->itemCount == 1 && builtinFunction(target,"argument")))
+    if (which == BuiltinArgumentCount || which == BuiltinArgument)
         return nativeStartWord(native,call,target);
     // The text of the program's GPU code, in the executable as a literal's bytes are.
-    if (call->itemCount == 0 && builtinFunction(target,"metalSource")) {
+    if (which == BuiltinMetalSource) {
         RangeNode *output = found(native->key,call)->type;
         if (!native->typer->metal || !output || !bytesType(output)) { nativeMissing(native,call,"the program's GPU code was not written"); return NULL; }
         RangeValue text = {.kind=ValueText,.type=output,.text=native->typer->metal,.length=native->typer->metalLength};
         nativeKnownValue(native,&text,output,call);
         return output;
     }
-    if ((target->flags & RangeFlagBuiltin) && appliesBuiltin(target,"metal")) {
+    if ((target->flags & RangeFlagBuiltin) && appliesBuiltin(target,BuiltinMetal)) {
         nativeMissing(native,call,"'%s' has a value only in GPU code",target->name);
         return NULL;
     }
@@ -3500,7 +3496,7 @@ static RangeNode *nativeCallOf(Native *native, RangeNode *call)
         self = native->self;
         hasSelf = 1;
     }
-    if ((target->flags & RangeFlagBuiltin) && hasSelf && bytesType(self) && same(target->name,"byte") && call->itemCount == 1) {
+    if (which == BuiltinByte && hasSelf && bytesType(self)) {
         // One byte, zero-extended; the index is checked against the count,
         // unless the loop around proved it inside (nativeProvenIndex).
         RangeNode *position = call->items[0]->a;
@@ -3522,13 +3518,13 @@ static RangeNode *nativeCallOf(Native *native, RangeNode *call)
     }
     if ((target->flags & RangeFlagExtern) && !(target->flags & RangeFlagBuiltin)) return nativeExternCall(native,call,target);
     if (target->flags & (RangeFlagBuiltin | RangeFlagExtern)) {
-        if (!(target->flags & RangeFlagBuiltin) || !slotPrimitive(target) || !hasSelf) {
+        if ((which != BuiltinResize && which != BuiltinRead && which != BuiltinWrite) || !hasSelf) {
             nativeMissing(native,call,"native calls to builtin function '%s' are not implemented",target->name);
             return NULL;
         }
         NativeSlots slots;
-        if (same(target->name,"read") && call->itemCount == 1 && !nativeSlotsOf(native,self,call,&slots)) return NULL; /* reported */
-        if (same(target->name,"read") && call->itemCount == 1 && !nativePartitioned(slots.element)) {
+        if (which == BuiltinRead && !nativeSlotsOf(native,self,call,&slots)) return NULL; /* reported */
+        if (which == BuiltinRead && !nativePartitioned(slots.element)) {
             // read(at:): the receiver stays held while the position is computed.
             if (!nativeExpression(native,call->items[0]->a)) return NULL;
             nativeEmit(native,armMov(3,0));
@@ -3551,7 +3547,7 @@ static RangeNode *nativeCallOf(Native *native, RangeNode *call)
         // The other slot primitives find the receiver's address on the stack.
         nativeRestore(native,9);
         nativeEmit(native,armPush(9));
-        return nativeSlotCall(native,call,target,self);
+        return nativeSlotCall(native,call,which,self);
     }
     size_t registers = call->itemCount + (size_t)hasSelf;
     if (registers > 8) { nativeMissing(native,call,"calls with more than 8 arguments are not implemented"); return NULL; }
@@ -3893,7 +3889,7 @@ static RangeNode *nativePlainAddress(Native *native, RangeNode *expr, int *frame
         native->marking = 0;
         if (!receiver) return NULL;
         if (member && member->kind == RangeNodeDerived) return nativeDerivedPlace(native,expr,nativeDerived(native,expr,member,receiver),frameSlot);
-        if (bytesType(receiver) && member && builtinMember(member) && same(member->name,"count")) {
+        if (bytesType(receiver) && isBuiltin(member,BuiltinCount)) {
             // The byte count is the second word of the bytes.
             nativeEmit(native,armAddImm(0,0,8));
             return facts->type;
@@ -4224,7 +4220,8 @@ static int nativeOnlyRead(Native *native, RangeNode *node, RangeNode *declaratio
         if (!parent) return 0;
         if (parent->kind == RangeNodeAssign && parent->a == node) return 0;
         if (parent->kind == RangeNodeBindingArgument) return 0;
-        if (parent->kind == RangeNodeMemberAccess && !(same(parent->name,"count") || same(parent->name,"byte"))) return 0;
+        RangeNode *read = parent->kind == RangeNodeMemberAccess ? found(native->key,parent)->resolvedDeclaration : NULL;
+        if (parent->kind == RangeNodeMemberAccess && !isBuiltin(read,BuiltinCount) && !isBuiltin(read,BuiltinByte)) return 0;
     }
     if (!nativeOnlyRead(native,node->a,declaration,node,depth + 1) || !nativeOnlyRead(native,node->b,declaration,node,depth + 1)
         || !nativeOnlyRead(native,node->c,declaration,node,depth + 1)) return 0;
@@ -4241,7 +4238,7 @@ static int nativeOnlyRead(Native *native, RangeNode *node, RangeNode *declaratio
 static RangeNode *nativeProvenIndex(Native *native, RangeNode *loop, RangeNode **index)
 {
     RangeNode *test = loop->a, *count = test->b;
-    if (!count || count->kind != RangeNodeMemberAccess || !same(count->name,"count") || !count->a || count->a->kind != RangeNodeName) return NULL;
+    if (!count || count->kind != RangeNodeMemberAccess || !isBuiltin(found(native->key,count)->resolvedDeclaration,BuiltinCount) || !count->a || count->a->kind != RangeNodeName) return NULL;
     RangeFacts *facts = found(native->key,count);
     RangeNode *bytes = found(native->key,count->a)->resolvedDeclaration, *owner = found(native->key,count->a)->type;
     if (facts->lowered || !bytes || !owner || !bytesType(owner)) return NULL;
@@ -5720,7 +5717,7 @@ int emitNative(SourceReport *report, Typer *typer, const char *path, int asWritt
     RangeNode *entry = NULL;
     size_t entries = 0;
     for (size_t u = 0; u < report->count; ++u) for (size_t i = 0; i < report->units[u]->itemCount; ++i)
-        if (report->units[u]->items[i]->kind == RangeNodeMain && appliesBuiltin(report->units[u]->items[i],"main")) { entry = report->units[u]->items[i]; ++entries; }
+        if (report->units[u]->items[i]->kind == RangeNodeMain && appliesBuiltin(report->units[u]->items[i],BuiltinMain)) { entry = report->units[u]->items[i]; ++entries; }
     if (entries > 1) { sourceDiagnostic(report,entry,0,"entry","@main is applied to %zu blocks; a program has one",entries); return 0; }
     if (entry) nativeInstance(&native,entry,NULL,NULL,0);
     // Compiled as written, or without an entry block, every function is
@@ -5731,7 +5728,7 @@ int emitNative(SourceReport *report, Typer *typer, const char *path, int asWritt
             // GPU code is compiled for the CPU only where the CPU calls it: a
             // stage's entry may use what has a value only on the GPU.
             if (item->kind == RangeNodeFunction && !(item->flags & (RangeFlagBuiltin | RangeFlagExtern)) && !genericTemplate(item)
-                && !nativeInlined(item) && !appliesBuiltin(item,"gpu") && !appliesBuiltin(item,"vertex") && !appliesBuiltin(item,"fragment"))
+                && !nativeInlined(item) && !appliesBuiltin(item,BuiltinGpu) && !appliesBuiltin(item,BuiltinVertex) && !appliesBuiltin(item,BuiltinFragment))
                 nativeInstance(&native,item,NULL,NULL,0);
         }
         // Generic functions: one compiled function per specialization. A

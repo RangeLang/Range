@@ -10,8 +10,8 @@ int compilerAttribute(RangeNode *target, RangeNode *attribute)
 {
     return same(attribute->name,"builtin")
         || (target->kind == RangeNodeFunction && same(attribute->name,"extern"))
-        || macroBuiltin(attribute->resolvedDeclaration,"literal")
-        || macroBuiltin(attribute->resolvedDeclaration,"default");
+        || isBuiltin(attribute->resolvedDeclaration,BuiltinLiteral)
+        || isBuiltin(attribute->resolvedDeclaration,BuiltinDefault);
 }
 
 /* An application's shape-only #graph blocks, emitted and merged once. Shape
@@ -45,27 +45,21 @@ RangeNode *runMacroApplication(Resolver *vm, RangeNode *attribute)
     // @insertion the function C builds reflection lists with; applying any of
     // them has no compile-time effect, nor has @environment, whose construct
     // C marked as it parsed it.
-    if (macroBuiltin(app->declaration,"many") || macroBuiltin(app->declaration,"optional")
-        || macroBuiltin(app->declaration,"interval") || macroBuiltin(app->declaration,"main")
-        || macroBuiltin(app->declaration,"default")
-        || macroBuiltin(app->declaration,"environment")
-        || macroBuiltin(app->declaration,"specializes")
-        || roleMacro(app->declaration)) return emitted;
+    if (builtinTrait(app->declaration,BuiltinInert)) return emitted;
     // The GPU's macros are read by the pass that writes GPU code; applying
     // one computes its arguments, such as @buffer's index.
-    if (gpuMacro(app->declaration)) {
+    if (builtinTrait(app->declaration,BuiltinGpuMark)) {
         (void)evalApplication(vm,app,0);
         return emitted;
     }
     // @narrows fills a generic at each call, which typing does; applying it
     // computes its argument and checks where it is written.
-    if (macroBuiltin(app->declaration,"narrows")) {
+    if (isBuiltin(app->declaration,BuiltinNarrows)) {
         if (evalApplication(vm,app,0)) checkNarrows(vm->typer,app);
         return emitted;
     }
-    if (app->declaration->c) for (size_t j = 0; j < app->declaration->c->itemCount; ++j)
-        if (same(app->declaration->c->items[j]->name,"builtin"))
-            fail(vm,attribute,"no C primitive is implemented for builtin macro '%s'",app->declaration->name);
+    if (builtinMacro(app->declaration))
+        fail(vm,attribute,"no C primitive is implemented for builtin macro '%s'",app->declaration->name);
     // A body that stopped on a problem typing reported emits nothing.
     vm->emitted = emitted;
     if (!evalApplication(vm,app,0)) emitted->itemCount = 0;
@@ -368,7 +362,7 @@ static void checkLaws(Typer *typer, RangeNode *specialization, RangeNode *value,
         RangeNode *attribute = declaration->c->items[i];
         RangeMacroApplication *declared = attribute->macroApplication;
         if (!declared || compilerAttribute(declaration,attribute) || !declared->declaration->a) continue;
-        if (macroBuiltin(declared->declaration,"many")) continue;
+        if (isBuiltin(declared->declaration,BuiltinMany)) continue;
         RangeMacroApplication *app = rangeArenaAllocate(arena,sizeof(*app));
         *app = (RangeMacroApplication){.declaration=declared->declaration,.target=declaration,.unit=declared->unit,
             .attribute=attribute,.specialization=specialization,.slot=holder,.literal=value,.items=items};

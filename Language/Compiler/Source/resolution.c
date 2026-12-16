@@ -246,47 +246,12 @@ int literalMatch(Resolver *vm, RangeNode *at, const char *pattern, const char *i
     return !code && match.rm_so == 0 && match.rm_eo >= 0 && (size_t)match.rm_eo == strlen(input);
 }
 
-/* A builtin macro is `@builtin macro name`; its name selects the C primitive. */
-int macroBuiltin(RangeNode *node, const char *name)
-{
-    if (!node || node->kind != RangeNodeMacro || !node->c || !same(node->name,name)) return 0;
-    for (size_t i = 0; i < node->c->itemCount; ++i)
-        if (same(node->c->items[i]->name,"builtin")) return 1;
-    return 0;
-}
-
-/* A builtin top-level function is `@builtin function name`; its name
- * selects the C primitive that runs where its body would. */
-int builtinFunction(const RangeNode *node, const char *name)
-{
-    return node && node->kind == RangeNodeFunction && (node->flags & RangeFlagBuiltin) && !node->owner
-        && !node->typeName && same(node->name,name);
-}
-
-/* A role marks the function C calls for a construct: @iteration for `for … in`
- * and @insertion for building reflection lists. Applying one has no
- * compile-time effect. */
-int roleMacro(RangeNode *node)
-{
-    return macroBuiltin(node,"iteration") || macroBuiltin(node,"insertion");
-}
-
-/* The GPU's macros mark functions, parameters and members for the C pass
- * that writes GPU code in the Metal Shading Language (gpu.c); applying one
- * has no compile-time effect beyond computing its arguments. */
-int gpuMacro(RangeNode *node)
-{
-    static const char *const names[] = {"gpu","vertex","fragment","vertexIndex","instanceIndex","buffer","position","flat","metal",NULL};
-    for (size_t i = 0; names[i]; ++i) if (macroBuiltin(node,names[i])) return 1;
-    return 0;
-}
-
 static void registerLiteralRules(Resolver *vm)
 {
     RangeNode *builtin = NULL;
     for (size_t u = 0; u < vm->count; ++u) for (size_t i = 0; i < vm->units[u]->itemCount; ++i) {
         RangeNode *node = vm->units[u]->items[i];
-        if (!macroBuiltin(node,"literal")) continue;
+        if (!isBuiltin(node,BuiltinLiteral)) continue;
         if (builtin) fail(vm,node,"ambiguous literal builtin");
         if (!node->b || !same(node->b->name,"Macro") || node->itemCount != 1
             || !node->items[0]->b || node->a)
@@ -504,7 +469,7 @@ static void registerGrammarDefinitions(Resolver *vm)
 int literalDefaultMarked(const RangeNode *declaration)
 {
     for (size_t i = 0; declaration && declaration->c && i < declaration->c->itemCount; ++i)
-        if (macroBuiltin(declaration->c->items[i]->resolvedDeclaration,"default")) return 1;
+        if (isBuiltin(declaration->c->items[i]->resolvedDeclaration,BuiltinDefault)) return 1;
     return 0;
 }
 
@@ -670,7 +635,7 @@ static RangeNode *namedDeclaration(Resolver *vm, RangeNode *from, const char *na
         for (size_t u = 0; u < vm->count; ++u) for (size_t i = 0; i < vm->units[u]->itemCount; ++i) {
             RangeNode *candidate = vm->units[u]->items[i];
             if ((candidate->kind != RangeNodeConstruct && candidate->kind != RangeNodeEnum)
-                || !appliesBuiltin(candidate,"optional")) continue;
+                || !appliesBuiltin(candidate,BuiltinOptional)) continue;
             if (found) return NULL; /* reported where the type is checked */
             found = candidate;
         }
@@ -819,7 +784,7 @@ static void settleNoValues(Resolver *vm)
 {
     for (size_t u = 0; u < vm->count; ++u) for (size_t i = 0; i < vm->units[u]->itemCount; ++i) {
         RangeNode *function = vm->units[u]->items[i];
-        if (!builtinFunction(function,"diagnostic") || !function->b) continue;
+        if (!isBuiltin(function,BuiltinDiagnostic) || !function->b) continue;
         RangeNode *result = function->b->resolvedDeclaration;
         if (result && result->kind == RangeNodeConstruct && !result->itemCount && !result->generics)
             result->kind = RangeNodeEnum;
@@ -962,7 +927,7 @@ RangeNode *insertionFunction(const RangeNode *declaration, size_t *count)
     *count = 0;
     if (declaration && (declaration->kind == RangeNodeConstruct || declaration->kind == RangeNodeEnum))
         for (size_t i = 0; i < declaration->itemCount; ++i)
-            if (declaration->items[i]->kind == RangeNodeFunction && appliesBuiltin(declaration->items[i],"insertion")) {
+            if (declaration->items[i]->kind == RangeNodeFunction && appliesBuiltin(declaration->items[i],BuiltinInsertion)) {
                 found = declaration->items[i];
                 ++*count;
             }
@@ -1301,45 +1266,7 @@ void diagnoseSourceNode(SourceReport *report, SourceScope *scope, RangeNode *nod
         if (node->kind == RangeNodeConstruct && scalarDeclaration(node))
             sourceDiagnostic(report,node,1,"C-implementation","%s made from a value of another number type converts it in C, "
                              "trapping when the value does not fit or has no exact %s",node->name,node->name);
-        if (macroBuiltin(node,"many"))
-            sourceDiagnostic(report,node,1,"C-implementation","@many storage is a C heap block of copy-on-write slots, allocated through libSystem and freed when its last reference ends");
-        else if (macroBuiltin(node,"optional")) {
-            sourceDiagnostic(report,node,1,"C-implementation","'?' sugar resolves to the enum applying @optional, and 'for … in' unwraps its payload case, in C");
-            sourceDiagnostic(report,node,1,"C-implementation","a value of T where T? is expected becomes the payload case holding it, in C");
-        }
-        else if (macroBuiltin(node,"iteration")) {
-            sourceDiagnostic(report,node,1,"C-implementation","'for … in' calls the function applying @iteration at positions 0, 1, 2, … until it returns absence; C writes the loop");
-            sourceDiagnostic(report,node,1,"C-implementation","the @iteration law (one per type, one Int parameter, an optional result) is checked in C");
-        }
-        else if (macroBuiltin(node,"insertion")) {
-            sourceDiagnostic(report,node,1,"C-implementation","C builds each reflection list by calling the function applying @insertion on its collection once per declaration");
-            sourceDiagnostic(report,node,1,"C-implementation","the @insertion law (at most one per type, one parameter of the element its @iteration function yields) is checked in C");
-        }
-        else if (macroBuiltin(node,"narrows"))
-            sourceDiagnostic(report,node,1,"C-implementation","@narrows is checked and applied in C: at each call, C fills the type "
-                             "parameter it names with what a true result of the closure written there narrows the closure's parameter to, "
-                             "and a call of the parameter in a condition narrows its argument to that type");
-        else if (macroBuiltin(node,"main"))
-            sourceDiagnostic(report,node,1,"C-implementation","the block applying @main is the program's entry: C runs it at start and exits with the Int it returns, 0 when it returns nothing");
-        else if (macroBuiltin(node,"default"))
-            sourceDiagnostic(report,node,1,"C-implementation","C reads a literal as the construct applying @default when nothing gives it a type, "
-                             "and as the expected type when that type applies a literal macro whose rule matches it");
-        else if (gpuMacro(node))
-            sourceDiagnostic(report,node,1,"C-implementation","@%s is read by C's pass that checks GPU code and writes it in the "
-                             "Metal Shading Language",node->name);
-        else if (macroBuiltin(node,"specializes"))
-            sourceDiagnostic(report,node,1,"C-implementation","C copies a construct that a macro applying @specializes shapes, once for "
-                             "each set of integers written for its value generics, before anything resolves; each copy runs its macros "
-                             "as its own declaration");
-        else if (macroBuiltin(node,"environment"))
-            sourceDiagnostic(report,node,1,"C-implementation","C marks a construct applying @environment as it parses it, checks that "
-                             "every member has a default, and marks each member of its type a provider");
-        else if (macroBuiltin(node,"interval"))
-            sourceDiagnostic(report,node,1,"C-implementation","'a..<b' resolves to the construct applying @interval, constructed with lower: a, upper: b, in C");
-        else if (node->kind == RangeNodeMacro && node->c && !macroBuiltin(node,"literal"))
-            for (size_t i = 0; i < node->c->itemCount; ++i)
-                if (same(node->c->items[i]->name,"builtin"))
-                    sourceDiagnostic(report,node,0,"not-implemented","no C primitive is implemented for builtin macro '%s'",node->name);
+        if (node->kind == RangeNodeMacro) diagnoseBuiltinMacro(report,node);
         /* A construct's imports name nothing C looks up: they are what the
          * macros applied to it read, as @project's name folders. One applying
          * no macro has nothing that reads them. */
@@ -1399,7 +1326,7 @@ void diagnoseSourceNode(SourceReport *report, SourceScope *scope, RangeNode *nod
         if (node->name) {
             RangeNode *macro = sourceReference(report,scope,node,node->name,1);
             if (node->resolvedDeclaration) macro = node->resolvedDeclaration;
-            metadata = macroBuiltin(macro,"literal");
+            metadata = isBuiltin(macro,BuiltinLiteral);
         }
         break;
     }
@@ -1518,129 +1445,6 @@ static void diagnoseDuplicateMembers(SourceReport *report, RangeNode *construct)
             }
         if (item->kind == RangeNodeConstruct || item->kind == RangeNodeEnum || item->kind == RangeNodeEnumCase)
             diagnoseDuplicateMembers(report,item);
-    }
-}
-
-/* Builtin functions are C primitives selected by name. resize, read and
- * write act on their construct's @many member, so that construct needs
- * exactly one. */
-int slotPrimitive(const RangeNode *function)
-{
-    return same(function->name,"resize") || same(function->name,"read") || same(function->name,"write");
-}
-
-int appliesBuiltin(const RangeNode *node, const char *name)
-{
-    if (node->c) for (size_t i = 0; i < node->c->itemCount; ++i)
-        if (macroBuiltin(node->c->items[i]->resolvedDeclaration,name)) return 1;
-    return 0;
-}
-
-/* Builtin operators are C primitives selected by the operator and by the
- * owner's layout: integer arithmetic and comparison on a scalar,
- * joining on bytes, and on an enum without payloads (the
- * condition type, which the type checker confirms) negation and the
- * short-circuit `&` and `|`. */
-static void diagnoseBuiltinOperator(SourceReport *report, RangeNode *owner, RangeNode *item, int bytes)
-{
-    const char *op = item->name;
-    // A float has no remainder primitive: `%` is not one of its operators.
-    int floating = floatDeclaration(owner), scalar = scalarDeclaration(owner) && !(floating && same(op,"%")), payloads = 0;
-    for (size_t i = 0; i < owner->itemCount; ++i)
-        if (owner->items[i]->kind == RangeNodeEnumCase && owner->items[i]->itemCount) payloads = 1;
-    int binary = item->itemCount == 1, prefix = item->itemCount == 0;
-    int arithmetic = same(op,"+") || same(op,"-") || same(op,"*") || same(op,"/") || same(op,"%");
-    int comparison = same(op,"<") || same(op,">") || same(op,"<=") || same(op,">=");
-    int tag = owner->kind == RangeNodeEnum && !payloads;
-    if (floating && scalar && binary && arithmetic)
-        sourceDiagnostic(report,item,1,"C-implementation","builtin function '%s' is float arithmetic on the scalar in C, trapping when the result is not a number%s",
-            op,same(op,"/") ? " and on division by zero" : "");
-    else if (floating && scalar && binary && comparison)
-        sourceDiagnostic(report,item,1,"C-implementation","builtin function '%s' compares the float in C",op);
-    else if (floating && scalar && prefix && same(op,"-"))
-        sourceDiagnostic(report,item,1,"C-implementation","builtin prefix '-' negates the float in C");
-    else if (scalar && binary && arithmetic)
-        sourceDiagnostic(report,item,1,"C-implementation","builtin function '%s' is integer arithmetic on the scalar in C, trapping when the result does not fit%s",
-            op,same(op,"/") || same(op,"%") ? " and on division by zero" : "");
-    else if (scalar && binary && comparison)
-        sourceDiagnostic(report,item,1,"C-implementation","builtin function '%s' compares the scalar in C, signed or not as the specialization declares",op);
-    else if (scalar && prefix && same(op,"-"))
-        sourceDiagnostic(report,item,1,"C-implementation","builtin prefix '-' negates the scalar in C, trapping when the result does not fit");
-    else if (bytes && binary && same(op,"+"))
-        sourceDiagnostic(report,item,1,"C-implementation","builtin function '+' joins two values' bytes into a new block in C");
-    else if (tag && prefix && same(op,"!"))
-        sourceDiagnostic(report,item,1,"C-implementation","builtin prefix '!' swaps the condition type's tags 0 and 1 in C");
-    else if (tag && binary && (same(op,"&") || same(op,"|")))
-        sourceDiagnostic(report,item,1,"C-implementation","builtin function '%s' is C control flow: the right operand is evaluated only when the left one does not decide the result",op);
-    else sourceDiagnostic(report,item,0,"not-implemented","no C primitive is implemented for builtin function '%s' of %s",op,owner->name);
-}
-
-/* A builtin member of a grammar declaration that C reads through its field
- * adapter for that kind of node, such as Let's value. */
-static int reflectionBuiltin(SourceReport *report, const RangeNode *owner, const RangeNode *member)
-{
-    RangeNode *shapes = report->arena->graphTypes;
-    for (size_t i = 0; shapes && i < shapes->itemCount; ++i)
-        if (shapes->items[i]->resolvedDeclaration == owner) return rangeGraphField(shapes->items[i],member->name) != NULL;
-    return 0;
-}
-
-void diagnoseBuiltinFunctions(SourceReport *report, RangeNode *owner)
-{
-    size_t slots = 0;
-    int bytes = owner->kind == RangeNodeConstruct && bytesDeclaration(owner);
-    if (owner->kind == RangeNodeConstruct)
-        for (size_t i = 0; i < owner->itemCount; ++i)
-            if (rangeNodeDeclaresValue(owner->items[i]->kind) && appliesBuiltin(owner->items[i],"many")) ++slots;
-    if (floatDeclaration(owner))
-        sourceDiagnostic(report,owner,1,"C-implementation","%s is a float scalar in C, as wide as its generic 'bits' says in each specialization",owner->name);
-    else if (scalarDeclaration(owner))
-        sourceDiagnostic(report,owner,1,"C-implementation","%s is a scalar in C, as wide as its generic 'bits' and signed as its "
-                         "generic 'signed' say in each specialization",owner->name);
-    if (bytes)
-        sourceDiagnostic(report,owner,1,"C-implementation","%s holds UTF-8 bytes in C: an address, a byte count, and the block "
-                         "that owns them",owner->name);
-    for (size_t i = 0; i < owner->itemCount; ++i) {
-        RangeNode *item = owner->items[i];
-        if (item->kind == RangeNodeConstruct || item->kind == RangeNodeEnum) diagnoseBuiltinFunctions(report,item);
-        if (builtinMember(item) && reflectionBuiltin(report,owner,item))
-            sourceDiagnostic(report,item,1,"C-implementation","builtin member '%s' of %s is C's reflection of the declaration: "
-                             "a macro reading it gets what C provides, whose type is known only at macro time",item->name,owner->name);
-        else if (builtinMember(item) && bytes && same(item->name,"count"))
-            sourceDiagnostic(report,item,1,"C-implementation","builtin member 'count' is the byte count C holds, read in C");
-        else if (builtinMember(item))
-            sourceDiagnostic(report,item,0,"not-implemented","no C primitive is implemented for builtin member '%s'",item->name);
-        if (item->kind != RangeNodeFunction || !(item->flags & RangeFlagBuiltin)) continue;
-        if (builtinFunction(item,"print"))
-            sourceDiagnostic(report,item,1,"C-implementation","builtin function 'print' writes through libSystem write in C, formatting "
-                             "interpolated integers in C; at macro time it writes to the compiler's output");
-        else if (builtinFunction(item,"diagnostic"))
-            sourceDiagnostic(report,item,1,"C-implementation","builtin function 'diagnostic' writes its located message to standard error "
-                             "and exits with status 134 in C; at macro time it fails the application");
-        else if (builtinFunction(item,"warning"))
-            sourceDiagnostic(report,item,1,"C-implementation","builtin function 'warning' reports a compile-time warning at the "
-                             "application through C's diagnostics; in a program it writes its located message, marked a warning, "
-                             "to standard error in C and continues");
-        else if (builtinFunction(item,"argumentCount") || builtinFunction(item,"argument"))
-            sourceDiagnostic(report,item,1,"C-implementation","builtin function '%s' reads what the program was started with "
-                             "from libSystem in C; it has no value at macro time",item->name);
-        else if (builtinFunction(item,"metalSource"))
-            sourceDiagnostic(report,item,1,"C-implementation","builtin function 'metalSource' is the Metal Shading Language text C writes "
-                             "for the program's GPU code, held in the executable");
-        else if (appliesBuiltin(item,"metal"))
-            sourceDiagnostic(report,item,1,"C-implementation","builtin function '%s' is Metal's own: it has a value only in GPU code, "
-                             "and C refuses a call of it elsewhere",item->name);
-        else if (same(item->name,"="))
-            sourceDiagnostic(report,item,1,"C-implementation","builtin function '=' is C's structural comparison: every stored member, or the tag then the payload; it is emitted only for the types a program compares");
-        else if (bytes && same(item->name,"byte"))
-            sourceDiagnostic(report,item,1,"C-implementation","builtin function 'byte' reads one byte in C, checking the index");
-        else if (operatorName(item->name)) diagnoseBuiltinOperator(report,owner,item,bytes);
-        else if (!slotPrimitive(item) || owner->kind != RangeNodeConstruct)
-            sourceDiagnostic(report,item,0,"not-implemented","no C primitive is implemented for builtin function '%s'",item->name);
-        else if (slots != 1)
-            sourceDiagnostic(report,item,0,"builtin","builtin function '%s' requires exactly one @many member in %s; found %zu",
-                item->name,owner->name,slots);
-        else sourceDiagnostic(report,item,1,"C-implementation","builtin function '%s' is implemented in C on @many storage",item->name);
     }
 }
 
