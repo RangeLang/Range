@@ -1335,6 +1335,10 @@ void diagnoseSourceNode(SourceReport *report, SourceScope *scope, RangeNode *nod
         if (!metadata) sourceDiagnostic(report,node,1,"C-implementation",
             "string literal values are supplied by C; Range literal materialization is not implemented");
         break;
+    case RangeNodeList:
+        sourceDiagnostic(report,node,1,"C-implementation",
+            "a list of values is built by C: where nothing says which collection it is, C names Array, and adds each value with the collection's @insertion function");
+        break;
     case RangeNodeUnary: case RangeNodeBinary:
         if (node->kind == RangeNodeBinary && same(node->name,"..<")) break; /* the @interval sugar */
         // An operator calls the function its operand's type declares, at run

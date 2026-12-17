@@ -848,6 +848,19 @@ static RangeNode *parsePrimary(RangeParser *parser)
         parser->genericDepth = outerGenericDepth;
         return inner;
     }
+    if (parserAt(parser, "[")) {
+        int outerGenericDepth = parser->genericDepth;
+        RangeNode *list = parserNode(parser, RangeNodeList);
+        parser->genericDepth = 0;
+        parserAdvance(parser);
+        while (!parser->failed && !parserAt(parser, "]")) {
+            rangeNodeAppend(parser->arena, list, parseExpression(parser, 0));
+            parseSeparator(parser, "]", "values");
+        }
+        parserExpect(parser, "]");
+        parser->genericDepth = outerGenericDepth;
+        return list;
+    }
     if (token.kind == RangeTokenName) {
         RangeNode *node = parserNode(parser, RangeNodeName);
         node->name = parserExpectName(parser);
@@ -1017,7 +1030,7 @@ static void rejectComparisonStatement(RangeParser *parser, const RangeNode *expr
 }
 
 /* A value that only reads: a literal, a name, a member, or operators over
- * them. Written as a statement it does nothing, since a value is a block's
+ * them or a list of them. Written as a statement it does nothing, since a value is a block's
  * outcome only after `->` or where the block is given as a value. */
 static int plainValue(const RangeNode *expression)
 {
@@ -1026,6 +1039,9 @@ static int plainValue(const RangeNode *expression)
     case RangeNodeInteger: case RangeNodeFloat: case RangeNodeString: case RangeNodeName: return 1;
     case RangeNodeMemberAccess: case RangeNodeUnary: return plainValue(expression->a);
     case RangeNodeBinary: return plainValue(expression->a) && plainValue(expression->b);
+    case RangeNodeList:
+        for (size_t i = 0; i < expression->itemCount; ++i) if (!plainValue(expression->items[i])) return 0;
+        return 1;
     default: return 0;
     }
 }

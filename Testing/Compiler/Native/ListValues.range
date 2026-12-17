@@ -1,0 +1,98 @@
+// `[a, b]` holds its values in order. Where a collection is expected, any type
+// with one @insertion function, it is that one; elsewhere it is an Array of
+// what its values are.
+macro fruit: Construct {
+    #graph { extension #target.name { function weight { return grams } } }
+}
+@fruit construct Apple { let grams: Int }
+@fruit construct Banana { let grams: Int;  let length: Int }
+
+// A list is known at macro time too.
+macro sized: Construct {
+    state sum: 0
+    for width in [1, 2, 4] { sum: sum + width }
+    #graph { extension #target.name { function widest { return #sum } } }
+}
+@sized construct Ruler { let length: Int }
+
+// A collection of its own: the values go through `push`.
+construct Stack {
+    state top: 0
+    state held: Array<Int>()
+    @insertion
+    function push { let value: Int;  held.append(value: value);  top: value }
+}
+
+construct Shelf {
+    state items: [1, 2, 3]
+    derived doubled: [items.count * 2, items.count * 3]
+    function grow { let by: Int;  items: [by, by + 1] }
+}
+
+construct Tree { let under: Array<Tree> }
+
+enum Direction { case north;  case south }
+
+function total { let of: Array<Int>
+    state sum: 0
+    for n in of { sum: sum + n }
+    return sum
+}
+function mass { let of: Array<@fruit>
+    state sum: 0
+    for each in of { sum: sum + each.weight() }
+    return sum
+}
+function peek { let of: Stack;  return of.top * 10 + of.held.count }
+function halves { let of: Array<Float>;  return of.read(at: 0) / 2.0 }
+function present { let of: Array<Int?>
+    state n: 0
+    for each in of { each = .present -> n: n + 1 }
+    return n
+}
+function maybe { let of: Array<Int>?
+    of = .present(let list) -> return list.count
+    return 0
+}
+function twice<T> { let value: T;  return [value, value] }
+function sized { let sizes: [1, 2];  return sizes.count }
+function size { let of: Tree
+    state n: 1
+    for each in of.under { n: n + size(of: each) }
+    return n
+}
+function tell { let n: Int;  print(message: "tell \(n)");  return n }
+// Leaving inside a list ends what it holds so far.
+function early { let n: Int
+    let list: ["n\(n)", { n > 3 -> return 0;  "small" }]
+    return list.count
+}
+
+@main {
+    let list: [1, 2, 3]
+    print(message: "\(total(of: list)) \(total(of: [list.count, 5])) \(total(of: [-1]))")
+    print(message: "\([1, 2].count) \([1.5, 2.5].read(at: 1)) \(halves(of: [5.0]))")
+    let words: ["a", "b\(list.count)"]
+    for word in words { print(message: word) }
+    // The values are computed in order, once each.
+    let order: [tell(n: 1), tell(n: 2)]
+    // A literal takes the type of a value that has one.
+    let small: Int<bits: 8>(3)
+    print(message: "\([1, small].read(at: 1) = small) \(order.count)")
+    let nested: [[1], [2, 3], Array<Int>()]
+    print(message: "\(nested.count) \(nested.read(at: 1).count) \([[[[[[1]]]]]].count)")
+    print(message: "\(mass(of: [Apple(grams: 3), Banana(grams: 4, length: 2)])) \(Ruler(length: 1).widest())")
+    print(message: "\(peek(of: [4, 5, 6])) \(present(of: [list.count, Int?.absent, 3])) \(maybe(of: [1, list.count]))")
+    print(message: "\(twice(value: words.read(at: 1)).read(at: 1)) \(sized()) \(sized(sizes: [4, 5, 6]))")
+    print(message: "\([Direction.north, Direction.south] = Direction.names) \(list = [1, 2, 3]) \([1, 2] = list)")
+    state shelf: Shelf()
+    shelf.grow(by: list.count)
+    print(message: "\(shelf.items.read(at: 1)) \(shelf.doubled.read(at: 1)) \(Shelf(items: [9]).items.count)")
+    let none: Array<Tree>()
+    print(message: "\(size(of: Tree(under: [Tree(under: none), Tree(under: [Tree(under: none)])])))")
+    print(message: "\(early(n: 9)) \(early(n: 1)) \([1, 2, 3].filter { n in n > 1 }.count)")
+    state letters: 0
+    for i in 0..<100 { for word in ["r\(i)", "c\(i)"] { letters: letters + word.count } }
+    print(message: "\(letters)")
+    return 42
+}

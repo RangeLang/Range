@@ -1480,6 +1480,15 @@ static int evalSwitch(Eval *eval, EvalFrame *frame, RangeNode *node, RangeValue 
     return status ? status : evalAdopt(eval,out,found(frame->key,node)->type,entry->a);
 }
 
+/* A block that gives a value, its a, once its lines have run in a frame of
+ * their own: what typing lowers a list of values to. */
+static int evalGiven(Eval *eval, EvalFrame *frame, RangeNode *block, RangeValue *out)
+{
+    EvalFrame own = {.parent=frame,.self=frame->self,.function=frame->function,.output=frame->output,.key=frame->key};
+    int status = evalStatement(eval,&own,block);
+    return status ? status : evalExpression(eval,&own,block->a,out);
+}
+
 /* A literal: the value of the type typing gave it, or a literal of no type. */
 static int evalLiteral(Eval *eval, EvalFrame *frame, RangeNode *expr, RangeValue *out)
 {
@@ -1534,6 +1543,7 @@ int evalPlain(Eval *eval, EvalFrame *frame, RangeNode *expr, RangeValue *out)
         *out = (RangeValue){.kind=ValueClosure,.node=expr,.frame=frame};
         return EvalNormal;
     case RangeNodeSwitch: return evalSwitch(eval,frame,expr,out);
+    case RangeNodeBlock: return evalGiven(eval,frame,expr,out);
     case RangeNodeUnary: case RangeNodeBinary: return evalOperator(eval,frame,expr,out);
     case RangeNodeBindingArgument:
         // A binding reads and writes a cell at run: folding, it is never known.

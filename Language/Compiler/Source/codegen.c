@@ -4018,7 +4018,7 @@ static RangeNode *nativeExpression(Native *native, RangeNode *expr)
     }
     RangeNode *type = nativeExpressionValue(native,runs);
     RangeNode *resolved = runs ? found(native->key,runs)->resolvedDeclaration : NULL;
-    int construction = runs && (runs->kind == RangeNodeCall || runs->kind == RangeNodeSwitch);
+    int construction = runs && (runs->kind == RangeNodeCall || runs->kind == RangeNodeSwitch || runs->kind == RangeNodeBlock);
     if (!runs || (!construction && !(resolved && resolved->kind == RangeNodeEnumCase))) native->resultTemp = -1;
     return type && facts->promoted ? nativePromote(native,expr,facts->promoted,type) : type;
 }
@@ -4345,6 +4345,7 @@ static int nativeLeaf(Native *native, RangeNode *expr, RangeValue *value)
 }
 
 static RangeNode *nativeSwitch(Native *, RangeNode *);
+static RangeNode *nativeGiven(Native *, RangeNode *);
 static RangeNode *nativeCaseTest(Native *, RangeNode *);
 
 static RangeNode *nativeExpressionValue(Native *native, RangeNode *expr)
@@ -4529,6 +4530,8 @@ static RangeNode *nativeExpressionValue(Native *native, RangeNode *expr)
         return nativeCall(native,expr);
     case RangeNodeSwitch:
         return nativeSwitch(native,expr);
+    case RangeNodeBlock:
+        return nativeGiven(native,expr);
     case RangeNodeCaseTest:
         return nativeCaseTest(native,expr);
     default:
@@ -5506,6 +5509,31 @@ static RangeNode *nativeSwitch(Native *native, RangeNode *node)
         nativeFrameAddress(native,0,result);
     }
     return valueType;
+}
+
+/* A block that gives a value, its a, once its lines have run: what typing
+ * lowers a list of values to. The value is a temporary, moved or retained
+ * out of the block before its locals end. */
+static RangeNode *nativeGiven(Native *native, RangeNode *block)
+{
+    RangeNode *type = found(native->key,block)->type;
+    if (nativeKind(native,type,block) != NativeAggregate) return NULL;
+    int32_t result = nativeReserve(native,type->size ? type->size : 1,type->alignment);
+    size_t scope = native->slotCount, temps = native->tempCount;
+    ++native->valueDepth;
+    for (size_t i = 0; i < block->itemCount; ++i) nativeStatement(native,block->items[i]);
+    if (nativeExpression(native,block->a)) {
+        int moved = nativeTakeTemp(native);
+        nativeFrameAddress(native,1,result);
+        nativeCopyValue(native,1,0,type,!moved);
+    }
+    nativeReleaseTemps(native,temps);
+    nativeReleaseSlots(native,scope);
+    native->slotCount = scope;
+    --native->valueDepth;
+    nativeTrackTemp(native,result,type);
+    nativeFrameAddress(native,0,result);
+    return type;
 }
 
 /* One function instance or the entry block: frame, receiver, parameters,

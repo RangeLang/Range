@@ -61,6 +61,7 @@ typedef enum {
     RangeNodeCaseTest,       /* what typing lowers phase = .failed(let reason) to, beside it: a Bool, whether
                               * the value a holds the case its pattern b names; b's `let` arguments bind
                               * the payload fields */
+    RangeNodeList,           /* [1, 2, 3]: items are its values */
     RangeNodeKindCount
 } RangeNodeKind;
 
@@ -79,6 +80,7 @@ enum {
                                     * parameter types as arguments and the result as a */
     RangeFlagImplicit = 1 << 15,   /* switch arm: a default the compiler wrote for a lowering;
                                     * binding: one a lowering wrote, not a pattern's `let`;
+                                    * state: the collection a list of values is built in;
                                     * name: the receiver a case test reads */
     RangeFlagEarlier = 1 << 16     /* name: read to the left of the case test that binds the same name
                                     * in its condition, so it names what it names outside the condition */

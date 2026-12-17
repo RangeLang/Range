@@ -27,6 +27,7 @@
 //     f(1, by: 2)               (           of, with
 //     a.b, .b                   .           of, name
 //     Array<Int>, Int?          Array       fills; optional
+//     [1, 2, 3]                 [           with
 //     { a, b in … }             {           takes, line
 //     { n = 0 -> 1;  2 }        {           line
 //     (Int) -> Bool             ->          takes, gives
@@ -465,6 +466,11 @@ construct Outliner {
             return inner
         }
         is(at: at, spelled: "{") -> return block()
+        is(at: at, spelled: "[") -> {
+            let whole: thing(token: at)
+            items(holder: whole, fact: "with", close: past(at: at) - 1)
+            return whole
+        }
         is(at: at, spelled: ".") | is(at: at, spelled: "@") -> {
             let whole: take()
             hold(holder: whole, fact: "name", held: take())

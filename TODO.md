@@ -1770,7 +1770,6 @@ Gaps:
   not overlap.
 - No hexadecimal literals: Mach-O constants are written in decimal with
   their hexadecimal in a comment.
-- No array literals: the 64 SHA-256 round constants are 64 `append` calls.
 - More than 8 parameters is not implemented, so a segment's file range is
   an `Extent`.
 - Range cannot read `errno`, so it reports which step failed (1 or 2) and
@@ -2118,9 +2117,21 @@ Done on 2026-12-17:
   other sources are no longer said beside it: the unread source may declare
   them.
 
+- `[1, 2, 3]` is an array with values (George, 2026-12-17). Where a
+  collection is expected it is that one, any type with one @insertion
+  function; elsewhere an Array of what its values are, the first value with
+  a type of its own deciding and a literal following. Each value is added
+  with the @insertion function, so typing turns the list into calls and
+  nothing new runs. `[]` is refused, since no value gives its type: an empty
+  one is `Array<Int>()`. Still open: C names Array where nothing is expected,
+  as for `Direction.names`; a list computed while running grows as `append`
+  does, without reserving room for the values it can count; nothing reads a
+  position as `list[0]`.
+- A call that gives nothing is refused wherever a value is needed, as it was
+  after `return`: `one(n: print(message: "x"))` compiled before. Beside an
+  operator, `1 + print(message: "x")`, it is still said badly.
+
 Missing from the language, in the order a newcomer meets it:
-- An array with values: `[1, 2, 3]` is refused ("unexpected '['"), and
-  nothing takes its place but one `append` a value. Its spelling is George's.
 - Reading: no file can be read and no line of input, without writing an
   `@extern` of one's own.
 - A dictionary.
@@ -2589,8 +2600,8 @@ AppKit for the window and events, the quad renderer and its @gpu shader.
     unique, and a handler is a branch on the id in the program's `click`.
   - Every frame builds and lays out the whole tree again; nothing is kept
     or diffed, and only the changed parts should be laid out again.
-  - Without array literals, children are built with `append` in a function
-    the body calls.
+  - The examples still build children with `append` in a function the body
+    calls; `[a, b]` can be written in place now.
   - The event loop lives in each example's @main; live resizing redraws
     only once the resize ends, since AppKit runs its own loop meanwhile.
   - RANGE_BACKGROUND=1 opens a window behind everything without activating

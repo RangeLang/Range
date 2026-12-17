@@ -89,7 +89,7 @@ static const char *const RANGE_NODE_NAMES[RangeNodeKindCount] = {
     "memberAccess", "name", "integer", "float", "string", "stringPart",
     "case", "unary", "binary", "manyLiteral", "environment", "bindingArgument",
     "closure", "emission", "switch", "switchCase", "extension", "specialization", "type", "pattern",
-    "for", "break", "continue", "functionType", "caseTest"
+    "for", "break", "continue", "functionType", "caseTest", "list"
 };
 
 /* let, state, derived, and binding: each names a value in its scope. */

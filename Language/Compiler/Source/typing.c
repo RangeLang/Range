@@ -348,6 +348,8 @@ static RangeFacts *finding(Typer *typer, RangeNode *node)
 
 static RangeNode *typeOf(Typer *, SourceScope *, RangeNode *, RangeNode *, RangeNode *);
 static RangeNode *declaredType(Typer *, SourceScope *, RangeNode *, RangeNode *);
+static RangeNode *signatureType(Typer *, RangeNode *, RangeNode *, RangeNode *);
+static int diverges(RangeNode *, RangeNode *);
 static RangeNode *declaredTypeIn(Typer *, SourceScope *, RangeNode *, RangeNode *);
 static void expectType(Typer *, RangeNode *, RangeNode *, RangeNode *, const char *);
 static void coerce(Typer *, RangeNode *, RangeNode *, RangeNode *, const char *);
@@ -1196,11 +1198,29 @@ static RangeNode *namedCase(Typer *typer, RangeNode *type, const char *name, Ran
     return found;
 }
 
+/* Array of `element`, and the @insertion function that adds to it, or NULL
+ * when the loaded sources declare no such Array. C names Array as the
+ * collection values are listed in. */
+static RangeNode *arrayOf(Typer *typer, RangeNode *element, RangeNode *at, RangeNode **append)
+{
+    RangeNode *array = sourceLookup(typer->report,NULL,"Array",2);
+    size_t count = 0;
+    *append = array && array->kind == RangeNodeConstruct && array->generics && array->generics->itemCount == 1
+        && array->generics->items[0]->kind == RangeNodeTypeParameter ? insertionFunction(array,&count) : NULL;
+    if (!*append || count != 1) return NULL;
+    RangeNode **values = genericValues(typer->report->arena,array);
+    values[0] = element;
+    int created = 0;
+    RangeNode *list = internSpecialization(typer,array,values,NULL,at,&created);
+    if (created) queueLaws(typer,list,NULL,at);
+    return list;
+}
+
 /* `Direction.names`: every value of a declaration of names, in written
  * order, as an Array of it: north, south, east. A case named `names` is
  * that case instead. The list is known before run; the evaluator builds it
  * with Array's @insertion function, which is typed here for this
- * specialization. C names Array as the collection a list of values is. */
+ * specialization. */
 static RangeNode *typeNames(Typer *typer, RangeNode *access, RangeNode *type)
 {
     RangeNode *declaration = type->resolvedDeclaration;
@@ -1212,20 +1232,12 @@ static RangeNode *typeNames(Typer *typer, RangeNode *access, RangeNode *type)
                   written,access->a->flags & RangeFlagOptional ? "?" : "",entry->name);
         return NULL;
     }
-    RangeNode *array = sourceLookup(typer->report,NULL,"Array",2);
-    size_t count = 0;
-    RangeNode *append = array && array->kind == RangeNodeConstruct && array->generics && array->generics->itemCount == 1
-        && array->generics->items[0]->kind == RangeNodeTypeParameter ? insertionFunction(array,&count) : NULL;
-    if (!append || count != 1) {
+    RangeNode *append = NULL, *list = arrayOf(typer,type,access,&append);
+    if (!list) {
         typeError(typer,access,"%s.names is an Array<%s>, and no Array<Element> with one @insertion function is declared in the loaded sources",
                   written,written);
         return NULL;
     }
-    RangeNode **values = genericValues(typer->report->arena,array);
-    values[0] = type;
-    int created = 0;
-    RangeNode *list = internSpecialization(typer,array,values,NULL,access,&created);
-    if (created) queueLaws(typer,list,NULL,access);
     (void)typeOnDemand(typer,append,list);
     finding(typer,access)->resolvedDeclaration = declaration;
     return list;
@@ -1351,26 +1363,41 @@ RangeNode *optionalWrapped(Typer *typer, RangeNode *type, RangeNode **present)
  * present case holding it; where a macro's values are expected, an Apple is
  * the case holding it. The type promoted to is recorded beside the
  * expression, whose type stays T. */
+/* Whether a block returns a value anywhere. */
+static int returnsValue(const RangeNode *node)
+{
+    if (!node || node->kind == RangeNodeFunction || node->kind == RangeNodeClosure) return 0;
+    if (node->kind == RangeNodeReturn && node->a) return 1;
+    if (returnsValue(node->a) || returnsValue(node->b) || returnsValue(node->c)) return 1;
+    for (size_t i = 0; i < node->itemCount; ++i) if (returnsValue(node->items[i])) return 1;
+    return 0;
+}
+
+/* `one(n: log())` where log returns nothing: reported, as `what` needs a
+ * value, of `expected` when that is known. How the function is written
+ * says so, so a result not decided yet, or one whose body has errors, is
+ * not mistaken for none. A call that never returns needs no value. */
+static int givesNothing(Typer *typer, RangeNode *value, RangeNode *expected, const char *what)
+{
+    if (!value || value->kind != RangeNodeCall || !value->a || (expected && unitType(typer,expected))) return 0;
+    RangeNode *callee = found(typer->key,value->a)->resolvedDeclaration;
+    if (!callee || callee->kind != RangeNodeFunction || callee->b || returnsValue(callee->a) || diverges(typer->key,value)) return 0;
+    char t[160]; describeType(t,sizeof(t),expected);
+    if (expected) typeError(typer,value->a,"%s requires %s; '%s' gives no value",what,t,callee->name);
+    else typeError(typer,value->a,"%s needs a value; '%s' gives none",what,callee->name);
+    return 1;
+}
+
 static void coerce(Typer *typer, RangeNode *expr, RangeNode *expected, RangeNode *actual, const char *what)
 {
     if (expr) finding(typer,expr)->promoted = NULL; /* typing records it afresh */
+    if (!actual && givesNothing(typer,expr,expected,what)) return;
     if (deferredType(typer,expected) || deferredType(typer,actual) || converts(expected,actual)) return;
     if (expr && expected && actual && expected != actual && wrappingCase(typer,expected,actual)) {
         finding(typer,expr)->promoted = expected;
         return;
     }
     expectType(typer,expr,expected,actual,what);
-}
-
-/* `return log()` where a value is expected: a call of a function that
- * gives nothing gives no value to return. */
-static void returnsNothing(Typer *typer, RangeNode *at, RangeNode *value, RangeNode *output)
-{
-    if (!value || !output || value->kind != RangeNodeCall || found(typer->key,value)->type || unitType(typer,output)) return;
-    RangeNode *callee = value->a ? found(typer->key,value->a)->resolvedDeclaration : NULL;
-    if (!callee || callee->kind != RangeNodeFunction) return;
-    char t[160]; describeType(t,sizeof(t),output);
-    typeError(typer,at,"return requires %s; '%s' gives no value",t,callee->name);
 }
 
 /* `.north` where `Direction?` is expected names Direction's case, unless the
@@ -3465,6 +3492,94 @@ static RangeNode *typeInterval(Typer *typer, SourceScope *scope, RangeNode *expr
     return call->type = typeConstructionOf(typer,scope,call,type,call->items,call->itemCount,context);
 }
 
+/* Whether a value takes its type from what stands around it, as a literal
+ * does, and a list of them. */
+static int takesType(const RangeNode *node)
+{
+    if (node->kind == RangeNodeUnary && same(node->name,"-") && node->a) node = node->a;
+    if (node->kind != RangeNodeList) return contextual(node);
+    for (size_t i = 0; i < node->itemCount; ++i) if (!takesType(node->items[i])) return 0;
+    return 1;
+}
+
+/* `[a, b]`: a collection holding the values in order. Where a collection is
+ * expected, one whose type declares an @insertion function, it is that one;
+ * elsewhere it is an Array of what its values are: the first value that has
+ * a type of its own decides, else the first literal's default. What runs is
+ * a block that makes an empty collection, adds each value with its
+ * @insertion function, called by its role as `for … in` calls the
+ * @iteration one, and gives the collection. */
+static RangeNode *typeList(Typer *typer, SourceScope *scope, RangeNode *expr, RangeNode *expected, RangeNode *context)
+{
+    RangeArena *arena = typer->report->arena;
+    RangeNode *list = expected ? optionalWrapped(typer,expected,NULL) : NULL, *append = NULL, *element = NULL;
+    size_t count = 0, decided = expr->itemCount;
+    if (!list) list = expected;
+    if (list && list->kind == RangeNodeSpecialization) append = insertionFunction(list->resolvedDeclaration,&count);
+    if (append && count == 1 && append->itemCount == 1) element = signatureType(typer,append,append->items[0],list);
+    else list = NULL;
+    if (!expr->itemCount) {
+        typeError(typer,expr,"'[ ]' holds no value to take a type from; an empty collection is made by its type, as in Array<Int>()");
+        return NULL;
+    }
+    if (!element) {
+        decided = 0;
+        for (size_t i = expr->itemCount; i-- > 0;) if (!takesType(expr->items[i])) decided = i;
+        element = typeOf(typer,scope,expr->items[decided],NULL,context);
+        if (!element) {
+            char what[64]; snprintf(what,sizeof(what),"value %zu of this list",decided + 1);
+            (void)givesNothing(typer,expr->items[decided],NULL,what);
+        }
+        if (element && !deferredType(typer,element)) {
+            list = arrayOf(typer,element,expr,&append);
+            if (!list) typeError(typer,expr,"a list of values is an Array, and no Array<Element> with one @insertion function is declared in the loaded sources");
+        }
+        if (!list) {
+            for (size_t i = 0; i < expr->itemCount; ++i) if (i != decided) (void)typeOf(typer,scope,expr->items[i],element,context);
+            return element && deferredType(typer,element) ? element : NULL;
+        }
+    }
+    RangeNode *block = rangeNodeCreate(arena,RangeNodeBlock,expr->path,expr->line,expr->column);
+    RangeNode *held = rangeNodeCreate(arena,RangeNodeState,expr->path,expr->line,expr->column);
+    RangeNode *made = rangeNodeCreate(arena,RangeNodeCall,expr->path,expr->line,expr->column);
+    made->a = rangeNodeCreate(arena,RangeNodeName,expr->path,expr->line,expr->column);
+    made->a->name = list->resolvedDeclaration->name;
+    made->a->resolvedDeclaration = list->resolvedDeclaration;
+    held->name = "["; /* no source can write it */
+    held->flags |= RangeFlagImplicit;
+    held->a = made;
+    rangeNodeAppend(arena,block,held);
+    finding(typer,made)->type = finding(typer,held)->type = typeConstructionOf(typer,scope,made,list,NULL,0,context);
+    finding(typer,held)->found |= RangeFlagTyped;
+    RangeNode *key = typeOnDemand(typer,append,list);
+    for (size_t i = 0; i <= expr->itemCount; ++i) {
+        RangeNode *value = i < expr->itemCount ? expr->items[i] : NULL, *at = value ? value : expr;
+        RangeNode *name = rangeNodeCreate(arena,RangeNodeName,at->path,at->line,at->column);
+        name->name = held->name;
+        name->integer = RangeNameRead;
+        finding(typer,name)->resolvedDeclaration = held;
+        finding(typer,name)->type = list;
+        if (!value) { block->a = name; break; }
+        RangeNode *actual = i == decided ? element : typeOf(typer,scope,value,element,context);
+        char what[64]; snprintf(what,sizeof(what),"value %zu of this list",i + 1);
+        coerce(typer,value,element,actual,what);
+        RangeNode *call = rangeNodeCreate(arena,RangeNodeCall,at->path,at->line,at->column);
+        RangeNode *argument = rangeNodeCreate(arena,RangeNodeArgument,at->path,at->line,at->column);
+        RangeNode *line = rangeNodeCreate(arena,RangeNodeExpressionStatement,at->path,at->line,at->column);
+        call->a = rangeNodeCreate(arena,RangeNodeMemberAccess,at->path,at->line,at->column);
+        call->a->a = name;
+        finding(typer,call->a)->resolvedDeclaration = append;
+        if (keyOf(append->owner,list)) finding(typer,call->a)->specialization = key;
+        argument->a = value;
+        rangeNodeAppend(arena,call,argument);
+        line->a = call;
+        rangeNodeAppend(arena,block,line);
+    }
+    finding(typer,block)->type = list;
+    finding(typer,expr)->lowered = block;
+    return list;
+}
+
 /* `a + b` and `-a`: the function the operator names on the operand's type.
  * Its parameter and result are typed in that type, as a method's are, so
  * inside Int<bits: 8> `#target.name` is Int<bits: 8>. A function with a body is
@@ -4076,6 +4191,9 @@ static RangeNode *typeExpression(Typer *typer, SourceScope *scope, RangeNode *ex
     case RangeNodeSwitch:
         type = typeSwitch(typer,scope,expr,expected,context,typer->output);
         break;
+    case RangeNodeList:
+        type = typeList(typer,scope,expr,expected,context);
+        break;
     case RangeNodeUnary: {
         if (same(expr->name,"-") && expr->a && expr->a->kind == RangeNodeInteger) {
             // -128 is one literal: the law sees the negative value.
@@ -4453,6 +4571,10 @@ static void typeStatementOnly(Typer *typer, SourceScope *scope, RangeNode *node,
                 break;
             }
             finding(typer,node)->type = typeInitializerCall(typer,scope,node,context);
+            if (!found(typer->key,node)->type) {
+                char what[160]; snprintf(what,sizeof(what),"'%s'",node->name);
+                (void)givesNothing(typer,found(typer->key,node)->lowered,NULL,what);
+            }
             break;
         }
         finding(typer,node)->type = declaredType(typer,scope,node,context);
@@ -4626,7 +4748,6 @@ static void typeStatementOnly(Typer *typer, SourceScope *scope, RangeNode *node,
             if (!node->a && unitType(typer,output)) break; /* a unit result, such as Void, needs no value */
             if (!node->a) { char t[160]; describeType(t,sizeof(t),output); typeError(typer,node,"return requires %s",t); break; }
             coerce(typer,node->a,output,typeOf(typer,scope,node->a,output,context),"return");
-            returnsNothing(typer,node,node->a,output);
             // A function's result outlives its body; a closure's goes to the call it runs in.
             if (!typer->closures && holdsBinding(typer,output)) bindingEscape(typer,node,node->a);
         } else if (node->a) {
@@ -5199,7 +5320,6 @@ static void settleReturns(Typer *typer, RangeNode *function, size_t base, RangeN
             }
         } else if (typer->returns[i].form == ReturnCase) actual = typeKept(typer,i,output,context);
         coerce(typer,value,output,actual,"return");
-        returnsNothing(typer,at,value,output);
         if (holdsBinding(typer,output)) bindingEscape(typer,at,value);
     }
 }
@@ -6021,11 +6141,18 @@ static int mutates(Typer *typer, RangeNode *function, RangeNode *key)
     return result;
 }
 
+/* The collection a list of values is built in: it lives only while the
+ * expression is computed, so adding to it changes nothing outside. */
+static int ownCollection(const RangeNode *node)
+{
+    return node && node->kind == RangeNodeState && (node->flags & RangeFlagImplicit);
+}
+
 /* Whether `node` is `within` or written inside it. */
 static int inside(const RangeNode *within, const RangeNode *node)
 {
     if (!within || !node) return 0;
-    if (within == node) return 1;
+    if (within == node || ownCollection(node)) return 1;
     if (inside(within->a,node) || inside(within->b,node) || inside(within->c,node) || inside(within->rhsReference,node)) return 1;
     for (size_t i = 0; i < within->itemCount; ++i) if (inside(within->items[i],node)) return 1;
     return 0;
@@ -6254,7 +6381,7 @@ static int acts(Typer *typer, RangeNode *node, RangeNode *within, EffectSearch *
         RangeNode *root = written;
         while (root && root->kind == RangeNodeMemberAccess) root = root->a;
         RangeNode *declaration = root && root->kind == RangeNodeName ? found(typer->key,root)->resolvedDeclaration : NULL;
-        if (!within || !declaration || !inside(within,declaration)) return 1;
+        if (!ownCollection(declaration) && (!within || !declaration || !inside(within,declaration))) return 1;
     }
     if (acts(typer,node->a,within,search) || acts(typer,node->b,within,search) || acts(typer,node->c,within,search)
         || acts(typer,found(typer->key,node)->lowered,within,search)) return 1;

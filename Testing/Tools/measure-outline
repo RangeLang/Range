@@ -139,6 +139,8 @@ def value(node):
         return Thing(".", [("of", value(node.items[0])), ("name", Thing(node.name))] + fills(node))
     if kind == "call":
         return Thing("(", [("of", value(node.items[0]))] + arguments(node))
+    if kind == "list":
+        return Thing("[", [("with", value(item)) for item in node.items])
     if kind == "binary":
         return Thing(node.name, [("left", value(node.items[0])), ("right", value(node.items[1]))])
     if kind == "unary":
