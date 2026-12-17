@@ -28,8 +28,9 @@ trap 'rm -rf "$work"' EXIT
     "$LANGUAGE/Compiler/Range" "$LANGUAGE/Command"
 
 # Then the compiler's C joins it; the command's entry is its Range @main.
+# It runs on macOS 14 and later, as the programs it writes do (MachO.range).
 mkdir -p "$(dirname "$output")"
-clang -std=c17 -Wall -Wextra -Werror -O1 \
+clang -std=c17 -Wall -Wextra -Werror -O1 -mmacosx-version-min=14.0 \
     "-DRANGE_LANGUAGE_DIR=\"$language\"" \
     "$LANGUAGE/Compiler/Source"/*.c "$LANGUAGE/Command"/*.c "$work/range.o" \
     -o "$work/range"
