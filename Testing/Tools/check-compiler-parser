@@ -221,11 +221,46 @@ for expected in '1:1 @ line name source -' '1:2 flat @ line source applies' '2:1
 done
 [[ "$(wc -l < "$work_root/seen")" -eq "$("$compiler" --lexed "$probe" | grep -vc ' end ')" ]] || fail "--seen left a token out of the chain"
 
-# --outline lists what a source declares (Outline.range), from tokens alone:
-# each declaration by its word (construct, enum, function, macro, extension,
-# and program for the block with no name), then the lines it holds
-# (members, names, logic, declarations inside it), each with what it holds
-# as the bytes it spans. An outcome's and a repeated block's lines follow it.
+# --outline lists the tree Range reads of a source (Outline.range): each
+# thing written, under the one holding it, with how it is held.
+cat > "$work_root/outlined.range" <<'OUTLINED'
+construct Box<T: @integer = Int> { let width: Int? }
+@main { return 1 + 2 * -f(3, by: "a\(n)") }
+OUTLINED
+"$compiler" --outline "$work_root/outlined.range" 2> /dev/null | sed -E 's|^.*/outlined\.range:||' > "$work_root/outline"
+cmp -s - "$work_root/outline" <<'LISTED' || fail "--outline listed: $(cat "$work_root/outline")"
+1:1 line construct
+1:11   name Box
+1:16   takes :
+1:15     place T
+1:27     value =
+1:18       left @
+1:19         name integer
+1:29       right Int
+1:36   line let
+1:40     name width
+1:47     value Int
+1:50       optional ?
+2:7 line {
+2:9   line return
+2:18     value +
+2:16       left 1
+2:22       right *
+2:20         left 2
+2:24         right -
+2:26           right (
+2:25             of f
+2:27             with 3
+2:32             with :
+2:30               place by
+2:34               value "
+2:34                 text "
+2:1                 part n
+2:1   applies @
+2:2     name main
+LISTED
+# It is the tree C's parser builds, thing by thing, for the forms below and
+# for the language's, the compiler's and View's own sources.
 cat > "$work_root/outlined.range" <<'OUTLINED'
 import Math
 @flat construct Box<T> { let width: Int;  function grow { return width } }
@@ -249,76 +284,16 @@ function walk { let list: Array<Int>
     total < 9 { total: total
         + Int<bits: 8>.max }
     true { break }
+    let lifted: combine(a: -1) { a, b in 100 + { a = 1 -> { return 7 };  b } }
+    phase = .failed(reason: let r, code: _) -> print(message: "got \(r) of \(total)")
     -> "done"
 }
 enum Round { case circle: { let radius: Float }, none }
 @main { return 0 }
 OUTLINED
-"$compiler" --outline "$work_root/outlined.range" 2> /dev/null | sed -E 's|^.*/outlined\.range:||' > "$work_root/outline"
-cmp -s - "$work_root/outline" <<'LISTED' || fail "--outline listed: $(cat "$work_root/outline")"
-1:1 reads value=7:11
-2:7 construct Box applies=12:17
-2:26   member width value=48:51
-2:43   function grow
-2:59     logic value=77:82
-3:1 enum Direction
-3:23   name north
-3:30   name south
-4:1 enum Light
-4:19   name on value=146:149
-4:28   name off
-5:1 enum Fixed
-5:19   name north value=182:185
-5:31   name south value=194:197
-6:1 function ask
-6:16   member text value=225:231
-6:35   logic value=241:245
-7:1 function tick
-7:17   logic place=264:269 value=271:280
-8:1 function +
-8:14   member other value=307:310
-8:31   logic value=320:325
-9:10 function size applies=328:336
-9:26   member of value=361:364
-9:40   logic value=374:377
-11:1 macro gpu applies=380:388
-12:1 macro twice
-12:39   member times value=458:461
-13:1 extension Box
-13:17   member height value=492:495
-14:1 enum Shape
-14:19   name circle
-14:27   name square
-14:36   function area
-14:52     logic value=556:557
-15:1 function walk
-15:17   member list value=588:598
-16:20   member total applies=603:617 value=631:632
-17:5   logic element=641:643 sequence=647:661 block=662:683
-17:32     logic place=664:669 value=671:681
-18:5   logic condition=688:723 outcome=727:739
-18:44     logic value=734:739
-19:5   logic condition=744:753 outcome=757:778
-19:20     logic place=759:764 value=766:767
-19:31     logic value=770:776
-20:5   logic condition=783:792 block=793:836
-20:17     logic place=795:800 value=802:834
-22:5   logic condition=841:845 block=846:855
-22:12     logic
-23:5   logic outcome=863:869
-23:8     logic value=863:869
-25:1 enum Round
-25:19   name circle value=898:919
-25:29     member radius value=912:917
-25:50   name none
-26:7 program applies=928:933
-26:9   logic value=943:944
-LISTED
-# The top's heads are C's: the word, and `program` for the block C calls
-# main.
-sed -nE '/^[0-9]+:[0-9]+ [a-z]/p' "$work_root/outline" | grep -v ' reads ' | cut -d' ' -f2- | sed -E 's/ [a-z]+=[0-9:]+//g; s/^program$/main/' > "$work_root/outline-top"
-cmp -s "$work_root/outline-top" <("$compiler" --tree "$work_root/outlined.range" | sed -nE 's/^  ([a-z]+)( name=([^ ]+))?.*/\1 \3/p' | grep -v '^block' | sed 's/ $//') \
-    || fail "--outline and --tree name different declarations: $(cat "$work_root/outline-top")"
+outlined="$("$REPO_ROOT/Testing/Tools/measure-outline" "$compiler" "$work_root/outlined.range" "$REPO_ROOT/Language" "$REPO_ROOT/View")"
+grep -q '^the same tree in [1-9][0-9]*, not in 0$' <<<"$outlined" && grep -q 'C refuses 0$' <<<"$outlined" \
+    || fail "Range's tree is not C's: $outlined"
 
 # --index lists the graph index (GraphIndex.range): the reserved names and
 # symbols first, then what opens a comment, each spelling once, and

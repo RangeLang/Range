@@ -1469,40 +1469,39 @@ only a source's top (`Testing/Tools/measure-outline <compiler> <sources>`).
   build then leaves a compiler that copies every source it is given into
   the folder; give the folder to the measure.
 
-Built on 2026-12-16 (Outline.range): what each line holds. George chose the
-parser's port as the next work on the compiler.
+Built on 2026-12-17 (Outline.range): the whole tree a source is written as,
+values included. It is things and what each holds, the direction settled on
+2026-12-04 (below), and it replaces the outline's words (`member`, `logic`,
+`name`, `splice`, …) and the spans of 2026-12-16.
 
-    let width: Int            value
-    total: total + n          place, value
-    n > 3 -> return n         condition, outcome
-    going { … }               condition, block
-    for at in 0..<n { … }     element, sequence, block
-    list.append(value: n)     value
-    @builtin let odd: Int     applies, value
+    total: total + at * 2         line : place total
+                                         value + left total
+                                                 right * left at
+                                                         right 2
 
-- Each is a fact of the line and a span of the source; `--outline` lists it
-  as bytes (`member width value=53:56`). The lines an outcome or a block
-  holds follow the line they are in, and so do the slots of a name
-  (`case circle: { let radius: Float }`).
-- The proposal of 2026-12-04 gave each line a word (binds, chooses, loops,
-  repeats, returns, uses). Not built: no word is stored for what a thing is
-  (below). A line repeats because it holds a condition and a block. The
-  outline's older words (`member`, `logic`, …) are still there.
-- Type or value is not said: in `let size: count`, `count` may be either,
-  and C's parser guesses by the tokens after it (`atTypePosition`). Both are
-  what stands after the `:`.
-- The end of a line is C's rule, walked, and not asked of Seen.range:
-  `shapeOf` gives the shape a name is in, not where a line turns.
-- Measured: 203 of 203 Range sources and 619 of 619 collected test sources
-  C parses agree on every line and what it holds. A member's value is
-  compared by position (3,305 in the Range sources). C keeps no other
-  position, so the rest is compared by the names, numbers and operators
-  written in it, without `<`, `>`, `-`, `!`, a string's text, and the words
-  `let`, `in` and `_`. What a splice writes is not compared.
+- A thing is at one token, the one that joins what it holds, and is held by
+  a fact (`left`, `condition`, `takes`, …; the list is at the top of
+  Outline.range). No word says what a thing is. A label binds as a line
+  does: `by: 2` in a call and `total: 2` on a line are both a `:` with a
+  place and a value. A macro applied with `( )` is a call of `@name`.
+- It covers C's parser whole: heads with their `< >`, a macro's target,
+  lines, values by precedence, closures, blocks given as values, `#graph`
+  blocks, types, and the values inside a string's `\( )`.
+- Measured (`Testing/Tools/measure-outline`, rewritten): the two trees are
+  compared thing by thing, in order. The same in 203 of 203 Range sources
+  and 619 of 619 collected test sources C parses: 139,066 things. What is put
+  aside is listed at the measure's top; positions are the main one, since
+  `--tree` has none.
+- check-compiler-parser now requires it: Range's tree must be C's for every
+  source in Language and View, so a change to one parser alone fails.
+- About 6,500 sources broken at random were read without a hang or a trap.
 - It decides nothing: C's parser still reads every source.
-- Left to read: the value itself (names, calls, operators, closures, a block
-  given as a value), and a head's `< >` list and a macro's target. Then the
-  processor can build what C's parser builds.
+- Left, before C's parser is used by the seed alone:
+  - C's nodes built from this tree, with the positions messages point at;
+  - C's refusals: the parser refuses what a source may not say in about
+    eighty places, and the tree says only `unread`;
+  - what a line inside `\( )` is at: its column counts from the start of the
+    interpolation, as C's does.
 
 Handing the port on (George, 2026-12-04, to continue from a cloud session).
 What is not in the repository's sources and is needed to go on:
@@ -1568,6 +1567,8 @@ fact: *holds*.
   be drawn as it looks, shape on shape, layered for realism; or the
   droplets can be modelled, and what is seen is an after-effect. The graph
   is the second: kinds are after-effects of things and their facts.
+- Done on 2026-12-17 in another form: the outline lost its words, and its
+  things hold each other by facts (above). Not joined to the index yet.
 - Proposed, mine: the outline loses its words and keeps *holds*, as one more
   edge on an occurrence beside `inside` (the occurrence that starts its
   line). The measure asks the questions where it read the words. Then
