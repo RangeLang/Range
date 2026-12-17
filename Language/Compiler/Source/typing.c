@@ -1258,6 +1258,7 @@ static void typePayload(Typer *typer, SourceScope *scope, RangeNode *at, RangeNo
         else if (!labeledField(field) && argument->name)
             typeError(typer,argument,"payload field %zu of '%s' takes no label",i + 1,entry->name);
         finding(typer,argument)->resolvedDeclaration = field;
+        listMeaning(typer->report,argument,argument->name,field);
         RangeNode *expected = memberTypeIn(typer,type,field);
         char what[200]; snprintf(what,sizeof(what),"payload field %zu of '%s'",i + 1,entry->name);
         coerce(typer,argument->a,expected,typeOf(typer,scope,argument->a,expected,context),what);
@@ -1770,6 +1771,7 @@ static RangeNode *typeConstructionOf(Typer *typer, SourceScope *scope, RangeNode
         for (size_t j = 0; j < i; ++j)
             if (found(typer->key,arguments[j])->resolvedDeclaration == member) typeError(typer,argument,"'%s' is supplied twice",member->name);
         finding(typer,argument)->resolvedDeclaration = member;
+        listMeaning(typer->report,argument,argument->name,member);
         RangeNode *expected = memberTypeIn(typer,type,member);
         char what[200]; snprintf(what,sizeof(what),"input '%s' of %s",member->name,typeName);
         RangeNode *value = argument->a;
@@ -2779,6 +2781,7 @@ static size_t slotArguments(Typer *typer, RangeNode *call, RangeNode *callable, 
             ordered = 0;
         }
         last = input;
+        listMeaning(typer->report,argument,argument->name,input);
     }
     return count;
 }
@@ -2935,6 +2938,7 @@ static RangeNode *typeGenericCall(Typer *typer, SourceScope *scope, RangeNode *c
     }
     RangeNode *specialization = instantiate(typer,function,slots,slotTypes,call,receiver);
     finding(typer,callee)->resolvedDeclaration = function;
+    listMeaning(typer->report,callee,callee->name,function);
     finding(typer,callee)->specialization = specialization;
     for (size_t i = 0; i < n; ++i) {
         char what[160];
@@ -3449,6 +3453,7 @@ static RangeNode *typeCall(Typer *typer, SourceScope *scope, RangeNode *call, Ra
         return NULL;
     }
     finding(typer,callee)->resolvedDeclaration = function;
+    listMeaning(typer->report,callee,callee->name,function);
     // A method of a generic declaration runs in its receiver's specialization.
     if (keyOf(function->owner,receiver)) finding(typer,callee)->specialization = typeOnDemand(typer,function,receiver);
     // A method's signature names types in its owner, such as a nested enum.
@@ -5007,6 +5012,7 @@ static void typePattern(Typer *typer, SourceScope *scope, RangeNode *pattern, Ra
                 typeError(typer,argument,"payload field %zu of '%s' is %s",i + 1,entry->name,
                           labeledField(field) ? field->name : "unlabeled");
             finding(typer,argument)->resolvedDeclaration = field;
+            listMeaning(typer->report,argument,argument->name,field);
             typePattern(typer,scope,argument->a,memberTypeIn(typer,type,field),context);
         }
         return;

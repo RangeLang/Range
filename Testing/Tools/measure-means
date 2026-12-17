@@ -8,7 +8,10 @@ The sources are read as one program. A name is compared by its source, its
 line and its text with the line of the declaration it means: C names some
 by the line's word, not by their own column. Put aside, and counted:
 
-    - open: Range names nothing: after a value, p.x, its type says;
+    - waiting: after a value, p.x, its type has to say, and so it does for
+      the labels of a call to it, p.grow(by: 2);
+    - given: labels for lines a macro gives, Vector(x: 1), which are
+      written nowhere;
     - quoted: names in a #graph block, which mean what they mean where the
       code lands, and names in code a macro builds, which stand in no source.
 
@@ -44,7 +47,10 @@ def source(path, at):
 
 def wrote(path, at, column, name, where, place):
     """Whether C wrote the name itself: an enum's fixed values, `case north:
-    "N"`, read the enum at each case."""
+    "N"`, read the enum at each case, and `let arguments: Array<String>` in
+    @main's block is filled by a call of arguments()."""
+    if re.match(r"let\s+%s\s*:" % re.escape(name), source(path, at)[column - 1:]):
+        return True
     return bool(re.match(r"(?!%s\b)\w+\s*:" % re.escape(name), source(path, at)[column - 1:])
                 and re.match(r"enum\s+%s\b" % re.escape(name), source(where, int(place))[enum_at(where, int(place), name):]))
 
@@ -55,9 +61,9 @@ def enum_at(path, at, name):
 
 
 ours, theirs = collections.defaultdict(set), collections.defaultdict(set)
-quoted, opened = set(), set()
+quoted, waiting, byMacro = set(), set(), set()
 for line in run("--means"):
-    match = re.match(r"^(.*?):(\d+):\d+ (\S+) (means|open|quoted)(?: (.*):(\d+):\d+)?$", line)
+    match = re.match(r"^(.*?):(\d+):\d+ (\S+) (means|waits|given|open|quoted)(?: (.*):(\d+):\d+)?$", line)
     if not match:
         continue
     path, at, name, says, where, place = match.groups()
@@ -65,7 +71,8 @@ for line in run("--means"):
     if says == "means":
         ours[key].add((where, int(place)))
     else:
-        (quoted if says == "quoted" else opened).add(key)
+        if says != "open":
+            {"quoted": quoted, "waits": waiting, "given": byMacro}[says].add(key)
 for line in run("--quiet", "--resolved", "-o", "/dev/null"):
     match = re.match(r"^(.*?):(\d+):(\d+) (\S+) means (.*):(\d+):\d+$", line)
     if match:
@@ -83,12 +90,14 @@ def stands(key):
     return all(re.search(r"(?<!\w)%s(?!\w)" % re.escape(part), line) for part in name.split("."))
 
 
-same, differ, missed, only, typed, aside = 0, [], [], [], [], 0
+same, differ, missed, only, typed, aside, macro = 0, [], [], [], [], 0, 0
 for key, means in sorted(theirs.items()):
     if key in quoted or key[:2] in spliced or not stands(key):
         aside += 1
+    elif key in byMacro and key not in ours:
+        macro += 1
     elif key not in ours:
-        (typed if key in opened else missed).append((key, means))
+        (typed if key in waiting else missed).append((key, means))
     elif ours[key] & means:
         same += 1
     else:
@@ -104,7 +113,7 @@ def said(means):
 
 print("names the same: %d" % same)
 print("names that differ: %d, only C: %d, only Range: %d" % (len(differ), len(missed), len(only)))
-print("put aside: %d open, %d of them named by C; %d quoted" % (len(opened - set(ours)), len(typed), len(quoted)))
+print("put aside: %d wait for a type, %d of them named by C; %d a macro gives; %d quoted" % (len(waiting - set(ours)), len(typed), macro, len(quoted)))
 for key, means, given in differ[:show]:
     print("  %s:%d %s: C %s, Range %s" % (*key, said(means), said(given)))
 for key, means in missed[:show]:

@@ -1484,27 +1484,80 @@ is an order of execution".
 - It replaces Names.range's `NameGraph`, which was built from tokens and
   joined to nothing (`--names` is gone). Roles.range and Project.range still
   read Names.range's index; they should ask this graph.
+- Labels, built the same day. George: "labels need to be referenced truly by
+  co-occurrence". `by` in `box.grow(by: 2)` means the line of grow it fills,
+  found from what it is written with: the call, what the call runs, what that
+  holds. Functions of one name are told apart by the labels beside the name,
+  and macros of one name by those and by what they are applied to.
 - Measured (`Testing/Tools/measure-means`) against C (`--resolved`) over the
-  733 programs the checks compile: about 432,700 names mean the same and
-  three differ, the gap below. A name counts once for each line it is on.
-  check-compiler-parser requires it of View and of the compiler's own
-  sources.
+  733 programs the checks compile: about 495,000 names and labels mean the
+  same, and none differs. A name counts once for each line it is on.
+  check-compiler-parser requires it of View and of the compiler's sources.
+- Put aside by it, and listed as such: `waits`, a name after a value,
+  `box.width`, and the labels of a call to one, which need the value's type
+  (*typed by*, the next fact); `given`, a name a macro makes of what its
+  application writes, `@list(names: width, height)`; `quoted`, names in a
+  #graph block.
 - It decides nothing yet: C still resolves every name.
-- Gap: a name a macro gives is written nowhere, so it is not found, or worse
-  a farther one of that name is: `width` inside Size, which `@list(names:
-  width, height)` gives, is taken for a top-level `width` when a program has
-  one. #graph blocks are read and left out, as `quoted`.
-- Open: a name after a value, `box.width`, needs the value's type. That is
-  *typed by*, the next fact: 1,041 of the 6,558 names in the compiler's own
-  sources are open, most for this reason, and so are most calls of a type's functions, `list.append(…)`.
-- Proposed after it, from George's second sentence: *after*, what a program
-  does as an order read off the same graph. A line runs after the one above
-  it, what a thing holds before the thing (`a` and `b` before `+`), an
-  outcome after its condition, and a call runs the function it means. It
-  needs *typed by* first, to know which function `list.append` is.
+
+Built on 2026-12-18 (Steps.range, Run.range): running a program from that
+graph, in Range. George: "there needs to be a process that runs the range
+that's range", and "orchestrate the execution in space - that occupies
+nothingness, steps".
+
+    let a: x + y        at 1  a = x + y
+    let b: z * w        at 1  b = z * w
+    let c: a + b        at 2  c = a + b
+
+- A function's order is worked out once, as steps: each needs places that
+  hold something and fills one that does not. A run of a function has its own
+  stretch of places, a call takes the empty ones past it, and leaving gives
+  them back. The layout is for the lines a call gives.
+- `--now` runs a program by moving through the steps: its output and status,
+  without compiling it. `--steps` lists them with the moment each can happen,
+  one past the last thing it needs. `--record` writes down the run: what each
+  name comes to hold, each call, what it gives, inside the call it is in.
+  (`--run` stays refused: it was a retired interpreter's word.)
+- Moments are only said. The runner goes one step at a time, and a call, a
+  print, a branch and a loop's turn wait for all before them, since what a
+  function changes is not worked out. A step that can stop the program, as
+  `x / 0` can, is not held back by a print: to settle before two steps of one
+  moment ever run at once.
+- It asks no types: a value says what it is made of, so `box.grow(by: 2)` is
+  looked for in what box is. It finds no mistakes either: it is for programs
+  C's checks accept.
+- What a method is called on is read before the values the call gives when the
+  method only reads it, and after them when it changes it, as compiled. When
+  only a call inside the method may change it, and the values did, the runner
+  refuses.
+- Runs: integers of 64 bits, text, cases, constructs and what their functions
+  change, lists (append, read, write, count, isEmpty), blocks given as a
+  value, case tests, loops, recursion, print.
+- What it does not run it names, and stops with status 70: floats, other
+  widths, optionals, bindings (`$count`), closures, generics' own values, a
+  type's own `=`, functions a macro gives, a function reading a name of the
+  function around it, every C function but print.
+- Measured (`Testing/Tools/measure-run`) against the compiled programs: none
+  that runs to its end both ways gives something else. Of the 90 programs in
+  Testing/Compiler/Native it runs 23 whole and refuses 60; six need other
+  sources and one stops on a trap on purpose.
+- Gap: an overflow or a position outside a list stops the runner itself, with
+  Run.range's line in the message in place of the program's.
+- About 2.5 million calls a second (`fib`), ten times the runner that looked
+  the order up at every step. Compiled code is still hundreds of times faster.
+- Proposed next, in this order: functions a macro gives (most of Array is
+  Range inside @collection), closures, optionals, bindings. Then it can run
+  macros in place of C's evaluator (evaluator.c), which is the point of it.
+- Proposed, from George's talk with Codex: going back to an earlier moment of
+  a record, and writing steps as ARM64. A step already says what it reads and
+  writes, as an instruction does; nothing of either is built.
 - Found while writing it: a function calling itself inside a block given as a
   value, `let owner: { n < 0 -> -1;  means(thing: n) }`, is refused as giving
   no value ("'means' returns no value"), though it returns one. C's.
+- Found while measuring: whether a macro may call `first(where:)` depends on
+  where the file is. Sources are read in order of their paths, and one sorted
+  before the language's own is refused ("'where' of 'filter' applies @narrows,
+  which has not run"). C's.
 
 Built on 2026-12-17 (Outline.range): the whole tree a source is written as,
 values included. It is things and what each holds, the direction settled on
@@ -1557,7 +1610,7 @@ What is not in the repository's sources and is needed to go on:
   separators=pass names=pass seen=pass index=pass outline=pass`. Each
   leaves `a.out` at the root: delete it.
 - What the compiler lists, each from tokens and deciding nothing: `--lexed`,
-  `--seen`, `--index`, `--outline`, `--means`; C's parse is `--tree`, and
+  `--seen`, `--index`, `--outline`, `--means`, `--steps`; C's parse is `--tree`, and
   what C resolves each name to is `--resolved`.
 - Where the Range half is: Language/Compiler/Range. Driver.range
   (`compileArguments`) runs, per source: lex, then the checks that refuse

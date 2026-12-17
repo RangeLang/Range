@@ -498,7 +498,7 @@ construct Outliner {
         for span in 0..<compilerSpans() {
             let start: compilerSpanStart(span: span)
             start < cursor | start > close -> continue
-            start - 2 > cursor -> hold(holder: whole, fact: "text", held: thing(token: things.read(at: whole).token))
+            start - 2 > cursor -> hold(holder: whole, fact: "text", held: piece(of: token, from: cursor, to: start - 2))
             let outerAt: at
             let outerTo: to
             at: tokens.count
@@ -515,8 +515,18 @@ construct Outliner {
             to: outerTo
             cursor: compilerSpanEnd(span: span) + 1
         }
-        cursor < close | things.read(at: whole).first < 0 -> hold(holder: whole, fact: "text", held: thing(token: things.read(at: whole).token))
+        cursor < close | things.read(at: whole).first < 0 -> hold(holder: whole, fact: "text", held: piece(of: token, from: cursor, to: close))
         return whole
+    }
+
+    // The text a string writes between two bytes of the source: a token of
+    // its own, at the string's place.
+    function piece {
+        let of: Token
+        let from: Int
+        let to: Int
+        tokens.append(value: Token(kind: of.kind, offset: from, length: to - from, line: of.line, column: of.column))
+        return thing(token: tokens.count - 1)
     }
 
     // ---- lines

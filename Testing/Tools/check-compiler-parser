@@ -325,7 +325,7 @@ function each { let true: Int;  let f: (Int) -> Box<Int>
     for at in 0..<at { f(at) }
     return { found = .present(let found) & found > 1 -> found;  true }
 }
-@main { let box: Box<Int>(width: 1);  box.width: 2 }
+@main { let box: Box<Int>(width: 1);  box.width: 2;  box.grow(by: 3) }
 MEANT
 cat > "$work_root/means/b.range" <<'MEANT'
 construct Tools { function doubled { let of: Int;  return of * 2 } }
@@ -343,6 +343,7 @@ a.range:6:35 width means a.range:4:5
 a.range:6:42 width means a.range:4:5
 a.range:6:50 by means a.range:6:21
 a.range:6:62 doubled means b.range:1:19
+a.range:6:70 of means b.range:1:38
 a.range:6:74 by means a.range:6:21
 a.range:8:11 Box means a.range:3:1
 a.range:8:40 width means a.range:4:5
@@ -354,14 +355,18 @@ a.range:10:19 at open
 a.range:10:24 f means a.range:9:33
 a.range:10:26 at means a.range:10:9
 a.range:11:14 found open
-a.range:11:23 present open
+a.range:11:23 present waits
 a.range:11:44 found means a.range:11:31
 a.range:11:57 found means a.range:11:31
 a.range:11:65 true means b.range:2:25
 a.range:13:18 Box means a.range:3:1
 a.range:13:22 Int means b.range:3:1
+a.range:13:27 width means a.range:4:5
 a.range:13:39 box means a.range:13:9
-a.range:13:43 width open
+a.range:13:43 width waits
+a.range:13:54 box means a.range:13:9
+a.range:13:58 grow waits
+a.range:13:63 by waits
 a.range:13:2 main open
 b.range:1:46 Int means b.range:3:1
 b.range:1:59 of means b.range:1:38
@@ -374,4 +379,132 @@ for program in View "Language/Compiler/Range Language/Command"; do
         || fail "a name does not mean what C says it means: $meant"
 done
 
-echo "compiler parser: sources=$(grep -c '^unit ' <<<"$structure") int-structure=pass malformed=pass directory=pass lexed=pass pairs=pass separators=pass names=pass seen=pass index=pass outline=pass means=pass"
+# --now runs a program from that graph (Run.range): the same lines and status
+# as the compiled program, and a refusal, by name, of what it does not run.
+cat > "$work_root/run.range" <<'RUNS'
+enum Phase { case idle, loaded: { let items: Int;  let from: String } }
+construct Box {
+    let name: String
+    state width: 1
+    derived area: width * width
+    function grow { let by: Int;  width: width + by;  return area }
+    function grow { let twice: Int;  return grow(by: twice * 2) }
+}
+function factorial { let n: Int;  n <= 1 -> return 1;  return n * factorial(n: n - 1) }
+function told {
+    let phase: Phase
+    phase = .loaded(items: let n, from: let place) & n > 1 -> "\(n) from \(place)"
+    -> "nothing"
+}
+@main {
+    state box: Box(name: "b\"ox")
+    let before: box
+    print(message: "\(box.grow(by: 2)) \(box.grow(twice: 3)) \(before.area) \(box.name)")
+    print(message: told(phase: Phase.loaded(items: 3, from: "disk")))
+    print(message: told(phase: Phase.idle))
+    state sizes: [3, 1, 4]
+    sizes.append(value: factorial(n: 5))
+    state total: 0
+    for size in sizes { size = 1 -> continue;  total: total + size }
+    total > 100 { total: total - 100 }
+    print(message: "\(total) \(sizes.count) \(true & !(total = 27))")
+    return total
+}
+RUNS
+status=0
+ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Language/Core" "$work_root/run.range")" || status=$?
+[[ "$status" = 27 && "$ran" = $'9 81 1 b"ox\n3 from disk\nnothing\n27 4 false' ]] || fail "--now gave $status: $ran"
+printf '@main { print(message: "on");  print(message: "\\(1.5)");  print(message: "past") }\n' > "$work_root/refused.range"
+status=0
+ran="$("$compiler" --now "${language_sources[@]}" "$work_root/refused.range")" || status=$?
+[[ "$status" = 70 && "$ran" = $'on\n'*'refused.range:1:1: not run yet: floats' ]] || fail "--now of a float gave $status: $ran"
+both="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root/run.range" "$REPO_ROOT"/Testing/Compiler/Native/*.range)" \
+    || fail "a program run from its graph differs from the compiled one: $both"
+[[ "$both" =~ ([0-9]+)\ the\ same && ${BASH_REMATCH[1]} -ge 24 ]] || fail "fewer programs run from their graph: $both"
+
+# The order things happen in is the compiled program's: a left side before its
+# right, a loop's end once, and what a method is called on read before the
+# values the call gives, or after them when the method changes it. Then one
+# program's steps (--steps), and what happened when it ran (--record).
+cat > "$work_root/order.range" <<'ORDER'
+construct Cup { let name: "cup";  state size: 1;  derived twice: size * 2
+    function fill { let by: 1;  size: size + by;  return size }
+    function over { let by: Int;  return size * 100 + by }
+    function fillTwice { let by: Int;  fill(by: by);  return fill() + size } }
+construct Shelf { state cup: Cup();  state left: Cup(size: 5);  let size: 3;  let wide: size * 10
+    function use { cup.fill(by: 2);  left.size: left.size + cup.size;  return left.twice }
+    function both { let a: size;  let total: use() + use() * 100;  return total + a } }
+enum Way { case up, down: Int, far: { let x: Int;  let y: Int } }
+function steps_ { let way: Way
+    way = .down(let n) | way = .far(_, let n) -> return n
+    -> 0 }
+function sum { let n: Int;  n = 0 -> return 0;  return n + sum(n: n - 1) }
+function pick { let n: Int
+    let text: { n < 0 -> "minus";  n = 0 -> "zero";  n / 2 > 2 -> "big \(n / 2)";  "small" }
+    return text }
+function find { let all: Array<Int>;  let want: Int
+    for at in 0..<all.count { all.read(at: at) = want -> return at }
+    return -1 }
+@main {
+    state cup: Cup()
+    let sum_: cup.size + cup.fill(by: 4) + cup.size
+    print(message: "\(sum_) \(cup.size) \(cup.fillTwice(by: 10)) \(cup.size)")
+    state shelf: Shelf()
+    let kept: shelf
+    print(message: "\(shelf.both()) \(shelf.cup.size) \(shelf.left.size) \(kept.left.size) \(shelf.wide)")
+    shelf.cup.fill(by: shelf.cup.fill())
+    shelf.left: Cup(size: shelf.left.size - 1, name: "other \(shelf.cup.name)")
+    print(message: "\(shelf.cup.size) \(shelf.left.size) \(shelf.left.name) \(shelf.left.twice)")
+    print(message: "\(steps_(way: Way.down(7))) \(steps_(way: Way.far(x: 1, y: 2))) \(steps_(way: Way.up)) \(sum(n: 100))")
+    print(message: "\(pick(n: -1)) \(pick(n: 0)) \(pick(n: 3)) \(pick(n: 9))")
+    state all: [4, 5, 6]
+    state end: 3
+    state seen: 0
+    for at in 0..<end { end: 1;  at = 1 -> continue;  seen: seen * 10 + at }
+    for one in all { all.append(value: one);  one = 6 -> break;  seen: seen + one }
+    state n: 0
+    n < 10 { n: n + 1;  for m in 0..<n { m = 2 -> break;  m = 0 -> continue;  seen: seen + m };  n = 7 -> break }
+    all.write(at: 0, value: all.count)
+    print(message: "\(seen) \(n) \(all.count) \(find(all: all, want: 6)) \(find(all: all, want: 9)) \(all.read(at: 0))")
+    state yes: n = 7 & !(seen < 0)
+    yes: yes & all.count = 6 | yes
+    print(message: "\(yes) \(yes = false)")
+    print(message: "\(cup.over(by: cup.fill())) \(cup.fill(by: cup.fill())) \(cup.over(by: cup.size))")
+    return all.count * 2
+}
+ORDER
+both="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root/order.range")" || fail "steps run in another order: $both"
+[[ "$both" == *'1 the same'* ]] || fail "the program of orders did not run: $both"
+cat > "$work_root/moment.range" <<'MOMENT'
+function mix {
+    let x: Int
+    let y: Int
+    let a: x + y
+    let b: x * y
+    let c: a + b
+    return c
+}
+@main {
+    state n: 1
+    n < 3 { n: n + 2 }
+    return mix(x: n, y: 2)
+}
+MOMENT
+steps="$("$compiler" --steps "${language_sources[@]}" "$work_root/moment.range" | sed 's/^.*moment.range://')"
+[[ "$steps" == '1:1 mix
+  1  at 1  a = x + y
+  2  at 1  b = x * y
+  3  at 2  c = a + b
+  4  at 3  gives c'* ]] || fail "--steps gave: $steps"
+status=0
+record="$("$compiler" --record "${language_sources[@]}" "$work_root/moment.range")" || status=$?
+[[ "$status" = 11 && "$record" == *'moment.range
+1  n = 1  10:5
+2  n = 3  11:13
+3  mix(x: 3, y: 2)  12:15
+4  | a = 5  4:5
+5  | b = 6  5:5
+6  | c = 11  6:5
+7  | gives 11  7:5' ]] || fail "--record gave $status: $record"
+
+echo "compiler parser: sources=$(grep -c '^unit ' <<<"$structure") int-structure=pass malformed=pass directory=pass lexed=pass pairs=pass separators=pass names=pass seen=pass index=pass outline=pass means=pass run=pass"
