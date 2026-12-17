@@ -6,6 +6,8 @@
 #include "graph.h"
 #include <dirent.h>
 #include <errno.h>
+#include <limits.h>
+#include <mach-o/dyld.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -354,9 +356,31 @@ long compilerFinish(void)
 #ifndef RANGE_LANGUAGE_DIR
 #define RANGE_LANGUAGE_DIR "Language"
 #endif
-/* The folder holding the language's sources, fixed when the compiler was
- * built: Command Range compiles a program with them. */
-const char *compilerLanguage(void) { return RANGE_LANGUAGE_DIR; }
+/* The folder holding the language's sources, which Command Range compiles a
+ * program with: `Language` beside the running program, links followed, so an
+ * unpacked release works wherever it is put (Tools/package-range), or else
+ * the folder fixed when the compiler was built. */
+const char *compilerLanguage(void)
+{
+    static char found[PATH_MAX];
+    if (*found) return found;
+    char program[PATH_MAX], real[PATH_MAX];
+    uint32_t size = sizeof(program);
+    struct stat status;
+    if (!_NSGetExecutablePath(program, &size) && realpath(program, real)) {
+        char *slash = strrchr(real, '/');
+        if (slash) {
+            *slash = 0;
+            int length = snprintf(found, sizeof(found), "%s/Language", real);
+            char types[PATH_MAX];
+            if (length > 0 && (size_t)length < sizeof(found)
+                && (size_t)snprintf(types, sizeof(types), "%s/Types", found) < sizeof(types)
+                && !stat(types, &status) && S_ISDIR(status.st_mode)) return found;
+        }
+    }
+    snprintf(found, sizeof(found), "%s", RANGE_LANGUAGE_DIR);
+    return found;
+}
 
 /* Parses text a macro built, as the declarations a person would have
  * written there. The Range lexer lexes it first, as it lexes every source:

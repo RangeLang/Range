@@ -279,21 +279,14 @@ static void registerLiteralRules(Resolver *vm)
     }
 }
 
-#ifndef RANGE_LANGUAGE_DIR
-#define RANGE_LANGUAGE_DIR "Language"
-#endif
-
 static int isLanguageNode(const RangeNode *node)
 {
-    static const char *const directories[] = {
-        RANGE_LANGUAGE_DIR "/Functions", RANGE_LANGUAGE_DIR "/Grammar", RANGE_LANGUAGE_DIR "/Macros",
-        RANGE_LANGUAGE_DIR "/Types"
-    };
-    if (!node->path) return 0;
-    for (size_t i = 0; i < sizeof(directories)/sizeof(*directories); ++i) {
-        size_t length = strlen(directories[i]);
-        if (!strncmp(node->path,directories[i],length) && node->path[length] == '/') return 1;
-    }
+    static const char *const folders[] = {"/Functions/", "/Grammar/", "/Macros/", "/Types/"};
+    const char *language = compilerLanguage();
+    size_t length = strlen(language);
+    if (!node->path || strncmp(node->path, language, length)) return 0;
+    for (size_t i = 0; i < sizeof(folders)/sizeof(*folders); ++i)
+        if (!strncmp(node->path + length, folders[i], strlen(folders[i]))) return 1;
     return 0;
 }
 

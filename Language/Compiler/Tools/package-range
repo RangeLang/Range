@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Makes what a release of Range holds: one folder with the `range` command,
+# the language's sources and View, which `range` finds beside itself, so the
+# folder works wherever it is put and through a link to `range`.
+#
+#     package-range <folder>      writes <folder>/range-macos-arm64 and
+#                                 <folder>/range-macos-arm64.tar.gz
+#
+# It is built from the last commit, in a folder of its own, so it holds no
+# uncommitted change and no path of the machine it was built on. Nothing is
+# signed or published.
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd -P)"
+[[ $# -eq 1 ]] || { echo "usage: package-range <folder>" >&2; exit 64; }
+mkdir -p "$1"
+output="$(cd "$1" && pwd -P)"
+name=range-macos-arm64
+[[ ! -e "$output/$name" ]] || { echo "$output/$name is there already" >&2; exit 73; }
+
+work="$(mktemp -d /tmp/range-release.XXXXXX)"
+trap 'rm -rf "$work"' EXIT
+git -C "$REPO_ROOT" archive HEAD Language View LICENSE NOTICE | tar -x -C "$work"
+
+"$work/Language/Compiler/Tools/build-range" "$work/range" --language Language > /dev/null
+mkdir -p "$output/$name/Language"
+cp "$work/range" "$work/LICENSE" "$work/NOTICE" "$output/$name/"
+for folder in Core Functions Gpu Grammar Macros Types; do
+    cp -R "$work/Language/$folder" "$output/$name/Language/"
+done
+cp -R "$work/View" "$output/$name/"
+if strings "$output/$name/range" | grep -qF "$REPO_ROOT"; then
+    echo "range holds a path of this machine" >&2
+    exit 70
+fi
+tar -czf "$output/$name.tar.gz" -C "$output" "$name"
+echo "built $output/$name.tar.gz"
