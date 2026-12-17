@@ -108,7 +108,7 @@ static struct {
     RangeArena arena;
     char **words;
     int count, capacity;
-    int treeMode, lexedMode, asWritten, checking, tracing, object, quiet;
+    int treeMode, lexedMode, asWritten, checking, tracing, object, quiet, listing;
     const char *literalMacro, *literalInput, *output;
     Sources sources;
     RangeNode **units;
@@ -172,11 +172,12 @@ long compilerBegin(void)
         else if (strcmp(argv[first],"--trace-derived") == 0) compilation.tracing = 1;
         else if (strcmp(argv[first],"--object") == 0) compilation.object = 1;
         else if (strcmp(argv[first],"--quiet") == 0) compilation.quiet = 1;
+        else if (strcmp(argv[first],"--resolved") == 0) compilation.listing = 1;
         else break;
     }
     compilation.output = "a.out";
     if (!compilation.treeMode && !compilation.lexedMode && !compilation.literalMacro && argc > first + 1 && strcmp(argv[first],"-o") == 0) { compilation.output = argv[first + 1]; first += 2; }
-    if (first >= argc) { fprintf(stderr, "usage: compiler [--as-written] [--check-derived] [--trace-derived] [--object] [--quiet] [-o output | --tree | --lexed | --roles | --match-literal macro text] files-or-directories...\n"); compilerEnd(); return -64; }
+    if (first >= argc) { fprintf(stderr, "usage: compiler [--as-written] [--check-derived] [--trace-derived] [--object] [--quiet] [--resolved] [-o output | --tree | --lexed | --roles | --match-literal macro text] files-or-directories...\n"); compilerEnd(); return -64; }
     Sources *sources = &compilation.sources;
     int status = 66;
     rangeGraphInitTypes(&compilation.arena);
@@ -315,7 +316,7 @@ long compilerFinish(void)
         return 65;
     }
     if (!compilation.treeMode && !compilation.lexedMode && !compilation.literalMacro) {
-        SourceReport report = {.arena=arena,.units=units,.count=unitCount,.quiet=quiet};
+        SourceReport report = {.arena=arena,.units=units,.count=unitCount,.quiet=quiet,.listing=compilation.listing};
         char error[512];
         // Constructs a @specializes macro shapes are copied per written value first.
         shapeDeclarations(arena,units,unitCount);
@@ -327,6 +328,7 @@ long compilerFinish(void)
         diagnoseDuplicates(&report);
         for (size_t u = 0; u < unitCount; ++u) diagnoseBuiltinFunctions(&report,units[u]);
         if (typer) typeCheck(typer);
+        for (size_t u = 0; report.listing && u < unitCount; ++u) listMembers(&report,units[u]);
         // GPU code is checked and written in Metal's language once every type is known.
         if (typer && !report.errors) gpuSource(typer);
         // Native code is generated from a complete, well-typed graph only.

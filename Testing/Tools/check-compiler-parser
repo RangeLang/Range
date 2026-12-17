@@ -308,4 +308,70 @@ for expected in 'reserved 0 uses 2 let' 'reserved 4 uses 1 construct' 'reserved 
     grep -qx "$expected" "$work_root/index" || fail "--index lacks '$expected'"
 done
 
-echo "compiler parser: sources=$(grep -c '^unit ' <<<"$structure") int-structure=pass malformed=pass directory=pass lexed=pass pairs=pass separators=pass names=pass seen=pass index=pass outline=pass"
+# --means says which thing each name means (Means.range), from the trees of
+# all the sources: outward from where it stands, then the sources' lines,
+# then what its source imports.
+mkdir "$work_root/means"
+cat > "$work_root/means/a.range" <<'MEANT'
+import Tools
+enum Light { case red, green }
+construct Box<T> {
+    let width: T
+    state light: Light.green
+    function grow { let by: Int;  width: width + by;  return doubled(of: by) }
+}
+extension Box { function wide { return width } }
+function each { let true: Int;  let f: (Int) -> Box<Int>
+    for at in 0..<at { f(at) }
+    return { found = .present(let found) & found > 1 -> found;  true }
+}
+@main { let box: Box<Int>(width: 1);  box.width: 2 }
+MEANT
+cat > "$work_root/means/b.range" <<'MEANT'
+construct Tools { function doubled { let of: Int;  return of * 2 } }
+enum Bool { case false, true }
+construct Int { let value: Bool }
+MEANT
+(cd "$work_root/means" && "$compiler" --means a.range b.range 2> /dev/null) | grep -v '^checked ' | sed 's|[^ ]*/||g' > "$work_root/meant"
+cmp -s - "$work_root/meant" <<'LISTED' || fail "--means listed: $(cat "$work_root/meant")"
+a.range:1:8 Tools means b.range:1:1
+a.range:4:16 T means a.range:3:15
+a.range:5:18 Light means a.range:2:1
+a.range:5:24 green means a.range:2:24
+a.range:6:29 Int means b.range:3:1
+a.range:6:35 width means a.range:4:5
+a.range:6:42 width means a.range:4:5
+a.range:6:50 by means a.range:6:21
+a.range:6:62 doubled means b.range:1:19
+a.range:6:74 by means a.range:6:21
+a.range:8:11 Box means a.range:3:1
+a.range:8:40 width means a.range:4:5
+a.range:9:27 Int means b.range:3:1
+a.range:9:41 Int means b.range:3:1
+a.range:9:49 Box means a.range:3:1
+a.range:9:53 Int means b.range:3:1
+a.range:10:19 at open
+a.range:10:24 f means a.range:9:33
+a.range:10:26 at means a.range:10:9
+a.range:11:14 found open
+a.range:11:23 present open
+a.range:11:44 found means a.range:11:31
+a.range:11:57 found means a.range:11:31
+a.range:11:65 true means b.range:2:25
+a.range:13:18 Box means a.range:3:1
+a.range:13:22 Int means b.range:3:1
+a.range:13:39 box means a.range:13:9
+a.range:13:43 width open
+a.range:13:2 main open
+b.range:1:46 Int means b.range:3:1
+b.range:1:59 of means b.range:1:38
+b.range:3:28 Bool means b.range:2:1
+LISTED
+# The two programs the language's sources make: every name C resolves means
+# the same to Range.
+for program in View "Language/Compiler/Range Language/Command"; do
+    meant="$(cd "$REPO_ROOT" && Testing/Tools/measure-means "$compiler" "${language_sources[@]}" $program)" \
+        || fail "a name does not mean what C says it means: $meant"
+done
+
+echo "compiler parser: sources=$(grep -c '^unit ' <<<"$structure") int-structure=pass malformed=pass directory=pass lexed=pass pairs=pass separators=pass names=pass seen=pass index=pass outline=pass means=pass"

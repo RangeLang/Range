@@ -153,16 +153,14 @@ function listSpan {
 
 // Compiles as the command's words say: the program's name, the options,
 // then the files and folders to compile.
-// `--names` is the driver's own: it prints what the name index of every
-// source (Names.range) found before C goes on, and `--names-all` every name
-// as well. `--seen` lists what every token was seen with (Seen.range), in
+// `--means` is the driver's own: it lists what each name of the sources
+// means (Means.range), in place of parsing. `--seen` lists what every token was seen with (Seen.range), in
 // place of parsing, `--outline` what every source declares at its top
 // (Outline.range), and `--index` the graph index of all the sources
 // (GraphIndex.range). C never sees these words.
 function compileArguments {
     let words: Array<String>
-    state names: false
-    state every: false
+    state meanings: false
     state seen: false
     state outlines: false
     state indexes: false
@@ -181,16 +179,15 @@ function compileArguments {
             indexes: true
             continue
         }
-        word = "--names" | word = "--names-all" -> {
-            names: true
-            every: word = "--names-all"
+        word = "--means" -> {
+            meanings: true
             continue
         }
         compilerArgument(text: word)
     }
     let count: compilerBegin()
     count < 0 -> return -count
-    state indexed: Array<SourceNames>()
+    state graph: Meanings()
     for source in 0..<count {
         compilerRead(source: source) = 0 -> return compilerFinish()
         let text: Source(text: compilerText())
@@ -215,12 +212,23 @@ function compileArguments {
             compilerForget(source: source)
             continue
         }
+        meanings -> {
+            // Tokens end at the end of the source, or it did not lex whole.
+            tokens.count > 0 -> {
+                tokens.read(at: tokens.count - 1).kind = 0 -> {
+                    state outliner: Outliner(index: index, text: text, tokens: tokens)
+                    let whole: outliner.build()
+                    graph.add(index: index, path: compilerSourcePath(source: source), outliner: outliner, whole: whole)
+                }
+            }
+            compilerForget(source: source)
+            continue
+        }
         seen -> {
             listSeen(index: index, path: compilerSourcePath(source: source), text: text, tokens: tokens)
             compilerForget(source: source)
             continue
         }
-        names -> indexed.append(value: indexSource(index: index, source: source, text: text, tokens: tokens))
         // A source whose pairs do not close is refused here: C does not
         // parse it, and the checks after this one are not asked.
         checkPairs(source: source, text: text, tokens: tokens) > 0 -> {
@@ -239,7 +247,7 @@ function compileArguments {
         }
         compilerParse(source: source)
     }
-    names -> reportNames(all: indexed, every: every)
+    meanings -> graph.report(index: index)
     indexes -> index.report()
     return compilerFinish()
 }

@@ -46,6 +46,7 @@ typedef struct SourceReport {
     SourceDiagnostic *first, *last;
     size_t errors, warnings;
     int quiet; /* leave out the compiler's notes on its own C implementation */
+    int listing; /* --resolved: write the declaration each name resolves to */
 } SourceReport;
 
 typedef struct SourceScope {
@@ -237,6 +238,7 @@ size_t filledIndex(const RangeNode *function, const RangeNode *let);
 int lineBefore(const RangeNode *a, const RangeNode *b);
 void callInputs(const RangeNode *function, const RangeNode *call, RangeNode **inputs);
 RangeNode *insertionFunction(const RangeNode *declaration, size_t *count);
+void listMembers(SourceReport *report, const RangeNode *node);
 void sourceDiagnostic(SourceReport *report, RangeNode *at, int warning, const char *category, const char *format, ...);
 RangeNode *methodReceiver(SourceReport *report, RangeNode *function);
 RangeNode *sourceLookup(SourceReport *report, SourceScope *scope, const char *name, int kind);

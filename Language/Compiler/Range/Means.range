@@ -1,0 +1,352 @@
+// What each name means: the thing, anywhere in the sources, that it names.
+// Every source's tree (Outline.range) is added to one graph, and *means* is
+// asked of the things alone, by where a name stands and what holds it:
+//
+//     construct Box { let width: Int;  function grow { width: width + 1 } }
+//
+//     width : width + 1      both mean the `let` that holds the name width
+//
+// A name is looked for in what holds it, and in what holds that, outward;
+// then among every source's lines; then in what its source imports. What a
+// thing gives a name for is read off its token and its facts, never kept as
+// a word:
+//
+//     let, state, derived, binding,      its name, to the lines beside it
+//     construct, enum, function, case
+//     < > of a head, a closure's names   each, to everything it holds
+//     for                                its element, to its block
+//     a test's `let`                     to what is right of it, and to what
+//                                        runs when the test holds
+//     extension                          what the thing it extends holds
+//
+// After `.` a name is looked for in the thing its left side means, when
+// that is a declaration: Light.red. After a value, p.x, its type says where
+// to look, which is not asked yet: it stays open.
+
+// One thing of one source: its token, and who holds it and what it holds as
+// positions in the graph, -1 for none. `spells` is its spelling's position.
+construct Written {
+    let source: Int
+    let kind: Int
+    let spells: Int
+    let line: Int
+    let column: Int
+    let fact: String
+    let holder: Int
+    let first: Int
+    let next: Int
+}
+
+construct Meanings {
+    state paths: Array<String>()
+    state things: Array<Written>()
+    // The spelling each thing gives a name for, -1 when it gives none.
+    state gives: Array<Int>()
+    // The things the sources themselves hold, each source's whole first.
+    state wholes: Array<Int>()
+    state extensions: Array<Int>()
+    // Each spelling once, found by its bytes: `starts` holds the last
+    // spelling of a bucket, and `before` the one held there before it.
+    state spellings: Array<String>()
+    state starts: Array<Int>()
+    state before: Array<Int>()
+    // The first line of any source that gives a spelling's name, by the
+    // spelling: one for macros, which only `@` reads, and one for the rest.
+    state tops: Array<Int>()
+    state macros: Array<Int>()
+    // The case a reserved name an enum lists means, by the spelling.
+    state words: Array<Int>()
+
+    function spelling {
+        let text: String
+        starts.count = 0 -> { for bucket in 0..<4096 { starts.append(value: -1) } }
+        state bucket: 0
+        for at in 0..<text.count { bucket: (bucket * 31 + Int(text.byte(at: at))) % 4096 }
+        state at: starts.read(at: bucket)
+        at >= 0 {
+            spellings.read(at: at) = text -> return at
+            at: before.read(at: at)
+        }
+        spellings.append(value: text)
+        before.append(value: starts.read(at: bucket))
+        tops.append(value: -1)
+        macros.append(value: -1)
+        words.append(value: -1)
+        starts.write(at: bucket, value: spellings.count - 1)
+        return spellings.count - 1
+    }
+
+    function text { let of: Int;  return spellings.read(at: things.read(at: of).spells) }
+
+    // The first thing `holder` holds by `fact`, or -1.
+    function held {
+        let holder: Int
+        let fact: String
+        holder < 0 -> return -1
+        state at: things.read(at: holder).first
+        at >= 0 & things.read(at: at).fact != fact { at: things.read(at: at).next }
+        return at
+    }
+
+    // Adds a source's tree, read into `outliner` with `whole` holding it.
+    function add {
+        let index: GraphIndex
+        let path: String
+        let outliner: Outliner
+        let whole: Int
+        let base: things.count
+        let source: paths.count
+        paths.append(value: path)
+        wholes.append(value: base + whole)
+        state holders: Array<Int>()
+        for index in 0..<outliner.things.count { holders.append(value: -1) }
+        for index in 0..<outliner.things.count {
+            state at: outliner.things.read(at: index).first
+            at >= 0 {
+                holders.write(at: at, value: base + index)
+                at: outliner.things.read(at: at).next
+            }
+        }
+        for index in 0..<outliner.things.count {
+            let thing: outliner.things.read(at: index)
+            let token: outliner.tokens.read(at: thing.token)
+            things.append(value: Written(source: source, kind: token.kind,
+                spells: spelling(text: { token.kind = 4 -> "\"";  compilerSlice(start: token.offset, length: token.length) }),
+                line: token.line, column: token.column, fact: thing.fact, holder: holders.read(at: index),
+                first: { thing.first < 0 -> -1;  base + thing.first }, next: { thing.next < 0 -> -1;  base + thing.next }))
+        }
+        for index in base..<things.count {
+            let given: givenBy(thing: index)
+            gives.append(value: { given < 0 -> -1;  things.read(at: given).spells })
+        }
+        state line: things.read(at: base + whole).first
+        line >= 0 {
+            let given: gives.read(at: line)
+            text(of: line) = "extension" -> extensions.append(value: line)
+            given >= 0 & text(of: line) = "macro" & macros.read(at: given) < 0 -> macros.write(at: given, value: line)
+            given >= 0 & text(of: line) != "macro" & tops.read(at: given) < 0 -> tops.write(at: given, value: line)
+            text(of: line) = "enum" -> addWords(index: index, declaration: line)
+            line: things.read(at: line).next
+        }
+    }
+
+    // A reserved name that an enum lists, as Bool does true and false, means
+    // that case wherever it is read, whatever else is named so.
+    function addWords {
+        let index: GraphIndex
+        let declaration: Int
+        state at: things.read(at: declaration).first
+        at >= 0 {
+            let given: gives.read(at: at)
+            ledBy(thing: at, word: "case") & given >= 0 -> {
+                index.isReservedName(text: spellings.read(at: given)) & words.read(at: given) < 0 -> words.write(at: given, value: at)
+            }
+            at: things.read(at: at).next
+        }
+    }
+
+    // The thing that is the name `thing` gives: what a declaring word holds
+    // by `name`, or the place of a `<width: Int>`, or a name alone.
+    function givenBy {
+        let thing: Int
+        let written: things.read(at: thing)
+        // `(Int) -> Bool` reads the names it takes.
+        written.fact = "takes" & text(of: written.holder) != "->" -> {
+            let place: held(holder: thing, fact: "place")
+            return { place >= 0 -> place;  thing }
+        }
+        written.fact = "element" -> return thing
+        let word: spellings.read(at: written.spells)
+        word = "let" | word = "state" | word = "derived" | word = "binding" | word = "construct" | word = "enum"
+            | word = "function" | word = "macro" | word = "case" -> return held(holder: thing, fact: "name")
+        return -1
+    }
+
+    // Whether `thing` is a declaration written with `word`.
+    function ledBy {
+        let thing: Int
+        let word: String
+        return thing >= 0 & text(of: thing) = word & gives.read(at: thing) >= 0
+    }
+
+    // The thing that gives `spelled` among what `holder` holds for all it
+    // holds: its `< >`, a closure's names, and its lines.
+    function among {
+        let holder: Int
+        let spelled: Int
+        state at: things.read(at: holder).first
+        at >= 0 {
+            let thing: things.read(at: at)
+            gives.read(at: at) = spelled & (thing.fact = "takes" | thing.fact = "line") -> {
+                text(of: at) != "macro" | thing.fact = "takes" -> return at
+            }
+            at: thing.next
+        }
+        return -1
+    }
+
+    // The same, and what any extension of it adds.
+    function within {
+        let declaration: Int
+        let spelled: Int
+        let own: among(holder: declaration, spelled: spelled)
+        own >= 0 -> return own
+        for extension_ in extensions {
+            let of: held(holder: extension_, fact: "of")
+            of >= 0 -> {
+                things.read(at: of).spells = gives.read(at: declaration) -> {
+                    let added: among(holder: extension_, spelled: spelled)
+                    added >= 0 -> return added
+                }
+            }
+        }
+        return -1
+    }
+
+    // The `let` of a case test inside `condition` that gives `spelled` and
+    // is written before `until`.
+    function tested {
+        let condition: Int
+        let spelled: Int
+        let until: Int
+        condition < 0 -> return -1
+        text(of: condition) = "let" & gives.read(at: condition) = spelled & condition < until -> return condition
+        text(of: condition) = "{" -> return -1
+        state at: things.read(at: condition).first
+        at >= 0 {
+            let inner: tested(condition: at, spelled: spelled, until: until)
+            inner >= 0 -> return inner
+            at: things.read(at: at).next
+        }
+        return -1
+    }
+
+    // What `spelled`, written at `from`, names: outward from what holds it.
+    function lookup {
+        let from: Int
+        let spelled: Int
+        state inner: from
+        state holder: things.read(at: from).holder
+        holder >= 0 {
+            let declares: ledBy(thing: holder, word: "construct") | ledBy(thing: holder, word: "enum")
+            declares & gives.read(at: holder) = spelled -> return holder
+            let found: { declares -> within(declaration: holder, spelled: spelled);  among(holder: holder, spelled: spelled) }
+            found >= 0 -> return found
+            let fact: things.read(at: inner).fact
+            let element: held(holder: holder, fact: "element")
+            element >= 0 & fact = "block" -> { gives.read(at: element) = spelled -> return element }
+            let condition: held(holder: holder, fact: "condition")
+            condition >= 0 -> {
+                let test: tested(condition: condition, spelled: spelled, until: { inner = condition -> from;  things.count })
+                test >= 0 -> return test
+            }
+            text(of: holder) = "extension" & fact = "line" -> {
+                let of: held(holder: holder, fact: "of")
+                let extended: { of >= 0 -> tops.read(at: things.read(at: of).spells);  -1 }
+                extended >= 0 -> {
+                    gives.read(at: extended) = spelled -> return extended
+                    let lent: within(declaration: extended, spelled: spelled)
+                    lent >= 0 -> return lent
+                }
+            }
+            inner: holder
+            holder: things.read(at: holder).holder
+        }
+        tops.read(at: spelled) >= 0 -> return tops.read(at: spelled)
+        // What `import Math` at the source's top brings in: Math's functions.
+        state line: things.read(at: wholes.read(at: things.read(at: from).source)).first
+        line >= 0 {
+            text(of: line) = "import" -> {
+                state name: things.read(at: line).first
+                name >= 0 {
+                    let space: tops.read(at: things.read(at: name).spells)
+                    space >= 0 -> {
+                        let lent: within(declaration: space, spelled: spelled)
+                        lent >= 0 -> return lent
+                    }
+                    name: things.read(at: name).next
+                }
+            }
+            line: things.read(at: line).next
+        }
+        return -1
+    }
+
+    // Whether `thing` is a name read where it stands: not one its holder
+    // gives, nor a label.
+    function reads {
+        let thing: Int
+        let written: things.read(at: thing)
+        written.kind != 1 | written.holder < 0 -> return false
+        gives.read(at: thing) >= 0 -> return false
+        let holder: things.read(at: written.holder)
+        written.fact = "place" & (holder.fact = "with" | holder.fact = "fills" | holder.fact = "takes") -> return false
+        written.fact = "name" & gives.read(at: written.holder) >= 0 -> return false
+        return true
+    }
+
+    // What the name at `thing` means, or -1: nothing found, or its type has
+    // to say.
+    function means {
+        let thing: Int
+        let written: things.read(at: thing)
+        let holder: written.holder
+        words.read(at: written.spells) >= 0 -> return words.read(at: written.spells)
+        written.fact != "name" -> return lookup(from: thing, spelled: written.spells)
+        text(of: holder) = "@" -> return macros.read(at: written.spells)
+        text(of: holder) = "import" -> return tops.read(at: written.spells)
+        // `#target` is what the macro is applied to, `#width` a name around it.
+        text(of: holder) = "#" -> return { text(of: thing) = "target" -> -1;  lookup(from: holder, spelled: written.spells) }
+        text(of: holder) = "." -> {
+            let of: held(holder: holder, fact: "of")
+            of < 0 -> return -1
+            let left: { text(of: of) = "." -> held(holder: of, fact: "name");  of }
+            !reads(thing: left) -> return -1
+            let owner: means(thing: left)
+            ledBy(thing: owner, word: "construct") | ledBy(thing: owner, word: "enum") ->
+                return within(declaration: owner, spelled: written.spells)
+        }
+        return -1
+    }
+
+    // Whether `thing` stands in a `#graph { }`, whose names mean what they
+    // mean where the code lands.
+    function quoted {
+        let thing: Int
+        state at: things.read(at: thing).holder
+        at >= 0 {
+            things.read(at: at).fact = "block" & text(of: things.read(at: at).holder) = "#" -> return true
+            at: things.read(at: at).holder
+        }
+        return false
+    }
+
+    function place {
+        let of: Int
+        let thing: things.read(at: of)
+        return "\(paths.read(at: thing.source)):\(thing.line):\(thing.column)"
+    }
+
+    // Lists every name that is read, and what it means:
+    //
+    //     path:line:column width means path:line:column
+    //     path:line:column width open
+    //
+    // A name in a #graph block is `quoted`. One case line may list several
+    // names, so a case is placed at its name, anything else at its word.
+    function report {
+        let index: GraphIndex
+        for at in 0..<things.count {
+            !reads(thing: at) -> continue
+            let name: text(of: at)
+            index.isReservedName(text: name) & words.read(at: things.read(at: at).spells) < 0 -> continue
+            quoted(thing: at) -> {
+                print(message: "\(place(of: at)) \(name) quoted")
+                continue
+            }
+            let meant: means(thing: at)
+            meant < 0 -> print(message: "\(place(of: at)) \(name) open")
+            meant >= 0 -> print(message: "\(place(of: at)) \(name) means \(place(of: { ledBy(thing: meant, word: "case") -> held(holder: meant, fact: "name");  meant }))")
+        }
+    }
+}

@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""Measures what Range says each name means (Language/Compiler/Range/
+Means.range, --means) against what C resolves it to (--resolved).
+
+    measure-means <compiler> <file-or-folder>... [--show N]
+
+The sources are read as one program. A name is compared by its source, its
+line and its text with the line of the declaration it means: C names some
+by the line's word, not by their own column. Put aside, and counted:
+
+    - open: Range names nothing: after a value, p.x, its type says;
+    - quoted: names in a #graph block, which mean what they mean where the
+      code lands, and names in code a macro builds, which stand in no source.
+
+Ends with 1 when the two differ on any name.
+"""
+import collections
+import re
+import subprocess
+import sys
+
+words = sys.argv[1:]
+show = 20
+if "--show" in words:
+    at = words.index("--show")
+    show = int(words[at + 1])
+    del words[at:at + 2]
+compiler, sources = words[0], words[1:]
+
+
+def run(*flags):
+    made = subprocess.run([compiler, *flags, *sources], capture_output=True, text=True, errors="replace")
+    return made.stdout.split("\n")
+
+
+texts = {}
+
+
+def source(path, at):
+    if path not in texts:
+        texts[path] = open(path, errors="replace").read().split("\n")
+    return texts[path][at - 1] if at <= len(texts[path]) else ""
+
+
+def wrote(path, at, column, name, where, place):
+    """Whether C wrote the name itself: an enum's fixed values, `case north:
+    "N"`, read the enum at each case."""
+    return bool(re.match(r"(?!%s\b)\w+\s*:" % re.escape(name), source(path, at)[column - 1:])
+                and re.match(r"enum\s+%s\b" % re.escape(name), source(where, int(place))[enum_at(where, int(place), name):]))
+
+
+def enum_at(path, at, name):
+    found = re.search(r"\benum\s+%s\b" % re.escape(name), source(path, at))
+    return found.start() if found else len(source(path, at))
+
+
+ours, theirs = collections.defaultdict(set), collections.defaultdict(set)
+quoted, opened = set(), set()
+for line in run("--means"):
+    match = re.match(r"^(.*?):(\d+):\d+ (\S+) (means|open|quoted)(?: (.*):(\d+):\d+)?$", line)
+    if not match:
+        continue
+    path, at, name, says, where, place = match.groups()
+    key = (path, int(at), name)
+    if says == "means":
+        ours[key].add((where, int(place)))
+    else:
+        (quoted if says == "quoted" else opened).add(key)
+for line in run("--quiet", "--resolved", "-o", "/dev/null"):
+    match = re.match(r"^(.*?):(\d+):(\d+) (\S+) means (.*):(\d+):\d+$", line)
+    if match:
+        path, at, column, name, where, place = match.groups()
+        if wrote(path, int(at), int(column), name, where, place):
+            continue
+        theirs[(path, int(at), name)].add((where, int(place)))
+
+# A splice there gives a name nobody wrote, and so does code a macro builds
+# from text: C's name stands on no line of the source.
+spliced = {key[:2] for key in quoted}
+def stands(key):
+    path, at, name = key
+    line = source(path, at).split("//")[0]
+    return all(re.search(r"(?<!\w)%s(?!\w)" % re.escape(part), line) for part in name.split("."))
+
+
+same, differ, missed, only, typed, aside = 0, [], [], [], [], 0
+for key, means in sorted(theirs.items()):
+    if key in quoted or key[:2] in spliced or not stands(key):
+        aside += 1
+    elif key not in ours:
+        (typed if key in opened else missed).append((key, means))
+    elif ours[key] & means:
+        same += 1
+    else:
+        differ.append((key, means, ours[key]))
+for key, means in sorted(ours.items()):
+    if key not in theirs:
+        only.append((key, means))
+
+
+def said(means):
+    return ", ".join("%s:%d" % one for one in sorted(means))
+
+
+print("names the same: %d" % same)
+print("names that differ: %d, only C: %d, only Range: %d" % (len(differ), len(missed), len(only)))
+print("put aside: %d open, %d of them named by C; %d quoted" % (len(opened - set(ours)), len(typed), len(quoted)))
+for key, means, given in differ[:show]:
+    print("  %s:%d %s: C %s, Range %s" % (*key, said(means), said(given)))
+for key, means in missed[:show]:
+    print("  %s:%d %s: C %s, Range nothing" % (*key, said(means)))
+for key, means in only[:show]:
+    print("  %s:%d %s: C nothing, Range %s" % (*key, said(means)))
+sys.exit(1 if differ or missed else 0)

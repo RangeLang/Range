@@ -1089,6 +1089,25 @@ int requiredPath(SourceReport *report, SourceScope *scope, RangeNode *node)
         && node->items[0]->a->kind == RangeNodeMemberAccess && typePath(report,scope,node->items[0]->a);
 }
 
+/* With --resolved, each name and the declaration it means, for
+ * Testing/Tools/measure-means: path:line:column name means path:line:column. */
+static void listMeaning(SourceReport *report, const RangeNode *at, const char *name, const RangeNode *declaration)
+{
+    if (report->listing && name && declaration)
+        printf("%s:%d:%d %s means %s:%d:%d\n",at->path,at->line,at->column,name,declaration->path,declaration->line,declaration->column);
+}
+
+/* The names typing settled: what follows a `.`, as typed outside any
+ * specialization. */
+void listMembers(SourceReport *report, const RangeNode *node)
+{
+    if (!node) return;
+    if (node->kind == RangeNodeMemberAccess || node->kind == RangeNodeCase)
+        listMeaning(report,node,node->name,node->resolvedDeclaration);
+    listMembers(report,node->a); listMembers(report,node->b); listMembers(report,node->c);
+    for (size_t i = 0; i < node->itemCount; ++i) listMembers(report,node->items[i]);
+}
+
 static RangeNode *sourceReference(SourceReport *report, SourceScope *scope,
                                   RangeNode *at, const char *name, int kind)
 {
@@ -1105,6 +1124,8 @@ static RangeNode *sourceReference(SourceReport *report, SourceScope *scope,
             sourceDiagnostic(report,at,0,"undeclared","'%s' has a C graph shape but no Range declaration",name);
         else sourceDiagnostic(report,at,0,"undeclared","no declaration for %s'%s' in the loaded sources",kind == 1 ? "macro " : "",name);
     }
+    // A method's owner is looked up at the method, where nobody wrote it.
+    if (at->kind != RangeNodeFunction) listMeaning(report,at,name,declaration);
     return declaration;
 }
 

@@ -1469,6 +1469,43 @@ only a source's top (`Testing/Tools/measure-outline <compiler> <sources>`).
   build then leaves a compiler that copies every source it is given into
   the folder; give the folder to the measure.
 
+Built on 2026-12-18 (Means.range): *means*, what each name names. George:
+"teach the processor to identify range objects right", and then "what they do
+is an order of execution".
+
+    construct Box { let width: Int;  function grow { width: width + 1 } }
+    both `width` in grow mean the `let` that holds the name width
+
+- Every source's tree is added to one graph of things (`Meanings`), and a
+  name is looked for in what holds it, outward; then among every source's
+  lines; then in what its source imports. After `.` it is looked for in the
+  declaration the left side means: `Light.red`. Which names a thing gives is
+  asked of its token and facts; no kind is stored.
+- It replaces Names.range's `NameGraph`, which was built from tokens and
+  joined to nothing (`--names` is gone). Roles.range and Project.range still
+  read Names.range's index; they should ask this graph.
+- Measured (`Testing/Tools/measure-means`) against C (`--resolved`) over the
+  733 programs the checks compile: about 432,700 names mean the same and
+  three differ, the gap below. A name counts once for each line it is on.
+  check-compiler-parser requires it of View and of the compiler's own
+  sources.
+- It decides nothing yet: C still resolves every name.
+- Gap: a name a macro gives is written nowhere, so it is not found, or worse
+  a farther one of that name is: `width` inside Size, which `@list(names:
+  width, height)` gives, is taken for a top-level `width` when a program has
+  one. #graph blocks are read and left out, as `quoted`.
+- Open: a name after a value, `box.width`, needs the value's type. That is
+  *typed by*, the next fact: 1,041 of the 6,558 names in the compiler's own
+  sources are open, most for this reason, and so are most calls of a type's functions, `list.append(…)`.
+- Proposed after it, from George's second sentence: *after*, what a program
+  does as an order read off the same graph. A line runs after the one above
+  it, what a thing holds before the thing (`a` and `b` before `+`), an
+  outcome after its condition, and a call runs the function it means. It
+  needs *typed by* first, to know which function `list.append` is.
+- Found while writing it: a function calling itself inside a block given as a
+  value, `let owner: { n < 0 -> -1;  means(thing: n) }`, is refused as giving
+  no value ("'means' returns no value"), though it returns one. C's.
+
 Built on 2026-12-17 (Outline.range): the whole tree a source is written as,
 values included. It is things and what each holds, the direction settled on
 2026-12-04 (below), and it replaces the outline's words (`member`, `logic`,
@@ -1520,8 +1557,8 @@ What is not in the repository's sources and is needed to go on:
   separators=pass names=pass seen=pass index=pass outline=pass`. Each
   leaves `a.out` at the root: delete it.
 - What the compiler lists, each from tokens and deciding nothing: `--lexed`,
-  `--names`, `--names-all`, `--seen`, `--index`, `--outline`; C's parse is
-  `--tree`.
+  `--seen`, `--index`, `--outline`, `--means`; C's parse is `--tree`, and
+  what C resolves each name to is `--resolved`.
 - Where the Range half is: Language/Compiler/Range. Driver.range
   (`compileArguments`) runs, per source: lex, then the checks that refuse
   (Pairs, Separators, Adjacent), then C's parser. GraphIndex.range holds
