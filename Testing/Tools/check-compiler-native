@@ -2950,9 +2950,9 @@ reject_project Nameless "Nameless/Project.range:2:1: no macro 'project' targets 
 # the folder range was built for is gone here, and range is run by a link.
 cp "$work_root/range" "$projects/range"
 mv "$projects" "$work_root/moved"
-ln -s "$work_root/moved/range" "$work_root/linked"
+ln -s "$work_root/moved/range" "$work_root/range-link"
 actual=0
-"$work_root/linked" run "$work_root/moved/App" > "$work_root/stdout" 2> "$work_root/log" || actual=$?
+"$work_root/range-link" run "$work_root/moved/App" > "$work_root/stdout" 2> "$work_root/log" || actual=$?
 [[ "$actual" == 42 && "$(cat "$work_root/stdout")" == "$greeted" ]] || fail "a moved range exited $actual: $(cat "$work_root/log")"
 programs=$((programs + 1))
 echo "compiler native: programs=$programs rejections=$rejections case-tests=pass closures=pass collections=pass logic=pass subjects=pass signatures=pass traps=pass literal-law=pass projects=pass aggregates=pass arrays=pass copy-on-write=pass lifetimes=pass output=pass floats=pass enums=pass choices=pass payloads=pass recursive-enums=pass optionals=pass loops=pass intervals=pass guards=pass branch-forms=pass enum-methods=pass equality=pass equatable=pass equality-on-demand=pass equality-syntax=pass operators=pass array-equality=pass extension-macros=pass member-defaults=pass expressions=pass generics=pass promotion=pass unused-bindings=pass strings=pass converted=pass" }

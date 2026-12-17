@@ -88,7 +88,10 @@ errors = compile_sources(first, second)
 assert "macro 'absent'" in errors and "'NotDefined'" in errors, errors
 first.write_text('construct Broken { let missing: }\n')
 errors = compile_sources(first, second)
-assert 'First.range:' in errors and "'NotDefined'" in errors, errors
+# A source that was not read whole may declare what another names, and macros
+# do not run: its own errors are all that is said.
+assert 'First.range:' in errors and 'no declaration for' not in errors, errors
+assert errors.endswith('compilation failed: 1 error\n'), errors
 first.write_text('construct TooLarge { let value: 9223372036854775808 }\n')
 assert "C parser's signed 64-bit storage" in compile_sources(first, second)
 

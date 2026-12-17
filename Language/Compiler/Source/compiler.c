@@ -306,15 +306,23 @@ long compilerFinish(void)
     size_t unitCount = compilation.unitCount;
     int failures = compilation.failures, quiet = compilation.quiet;
     int status;
+    /* A source that was not read whole declares names nobody sees, and macros
+     * do not run: what is missing then is not the program's mistake. The
+     * errors already written are the ones to fix first. */
+    if (failures && !compilation.treeMode && !compilation.lexedMode && !compilation.literalMacro) {
+        fprintf(stderr,"compilation failed: %d error%s\n",failures,failures == 1 ? "" : "s");
+        compilerEnd();
+        return 65;
+    }
     if (!compilation.treeMode && !compilation.lexedMode && !compilation.literalMacro) {
         SourceReport report = {.arena=arena,.units=units,.count=unitCount,.quiet=quiet};
         char error[512];
         // Constructs a @specializes macro shapes are copied per written value first.
-        if (!failures) shapeDeclarations(arena,units,unitCount);
+        shapeDeclarations(arena,units,unitCount);
         int resolved = unitCount && resolveGraphApplications(arena,units,unitCount,error,sizeof(error));
         if (unitCount && !resolved) sourceDiagnostic(&report,NULL,0,"resolution","%s",error);
         // Build the graph, apply macros and merge their output, then resolve names.
-        Typer *typer = resolved && !failures ? diagnoseMacroApplications(&report) : NULL;
+        Typer *typer = resolved ? diagnoseMacroApplications(&report) : NULL;
         for (size_t u = 0; u < unitCount; ++u) diagnoseSourceNode(&report,NULL,units[u],0);
         diagnoseDuplicates(&report);
         for (size_t u = 0; u < unitCount; ++u) diagnoseBuiltinFunctions(&report,units[u]);
@@ -327,9 +335,9 @@ long compilerFinish(void)
                                                             compilation.checking,compilation.tracing,compilation.object);
         if (typer) diagnoseWritten(typer);
         writeSourceDiagnostics(&report,stderr);
-        if (report.errors || failures) {
-            if (quiet) fprintf(stderr,"compilation failed: %zu errors\n",report.errors+(size_t)failures);
-            else fprintf(stderr,"compilation failed: %zu errors, %zu C implementation warnings\n",report.errors+(size_t)failures,report.warnings);
+        if (report.errors) {
+            if (quiet) fprintf(stderr,"compilation failed: %zu error%s\n",report.errors,report.errors == 1 ? "" : "s");
+            else fprintf(stderr,"compilation failed: %zu error%s, %zu C implementation warnings\n",report.errors,report.errors == 1 ? "" : "s",report.warnings);
             status = 65;
         } else if (quiet) {
             if (!written) fprintf(stderr,"checked %zu sources; no block applies @main, so no program was written\n",unitCount);

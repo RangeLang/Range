@@ -2098,6 +2098,49 @@ icon's counters were balanced by computing this by hand.
 
 ## Implementation
 
+### Before a launch
+George, 2026-12-17: "i wanna launch range soon". Found that day by using a
+packaged `range` as a newcomer would, with seventeen small programs.
+
+Works: enums with values, branches, loops, generic functions, optionals,
+closures (`filter`, `map`), recursion; the three Examples build; an unpacked
+release runs from any folder with no developer tools.
+
+Done on 2026-12-17:
+- `Language/Compiler/Tools/package-range <folder>` makes
+  `range-macos-arm64.tar.gz` (0.6 MB): `range` with Language and View, which
+  it finds beside itself. It is built from the last commit and holds no path
+  of the machine that built it.
+- `range` runs on macOS 14 and later, as its programs do. It had asked for
+  the macOS it was built on. Not tried on an older macOS.
+- A syntax error is the only error said. It used to bring 13 more about the
+  language's own files, since macros do not run after one. Names missing in
+  other sources are no longer said beside it: the unread source may declare
+  them.
+
+Missing from the language, in the order a newcomer meets it:
+- An array with values: `[1, 2, 3]` is refused ("unexpected '['"), and
+  nothing takes its place but one `append` a value. Its spelling is George's.
+- Reading: no file can be read and no line of input, without writing an
+  `@extern` of one's own.
+- A dictionary.
+- A construct's generics from its values: `Pair(first: 1, second: "two")` is
+  refused, "'Pair' requires generic A", where a function's are found.
+- Stored closures: `construct Button { let pressed: () -> Void }`.
+- `xs.read(at: 5)` past the end says "slot index is outside the @many
+  storage"; it should name the position and the count.
+
+Missing around it:
+- The introduction's first program (Website/src/lib/try/Mandelbrot.range) is
+  in the form before `construct` and `function` came back, and does not
+  compile. The introduction is not live yet.
+- The latest release on GitHub, v0.1.28 of 2026-05-20, is an older Range.
+- The repository has no README, so its page on GitHub explains nothing.
+  AGENTS.md says no duplicate READMEs; whether there is one is George's.
+- A downloaded `range` is signed ad hoc and not notarized, so macOS blocks it
+  when a browser downloaded it. That takes an Apple developer identity.
+- `range --version` does not exist.
+
 ### Next
 - `derived` and `binding` are built as values. What is left of the rules
   accepted for them:
