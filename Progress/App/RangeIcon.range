@@ -1,0 +1,17 @@
+import Math
+
+// Both the toolbar miniature and the large preview are the same view.
+// The shader measures distance in the final frame, in points.
+@view
+construct RangeIcon {
+    let side: Length
+    derived rainbow: Gradient(from: Colors.hex(value: 0xBA82FF), to: Colors.hex(value: 0xF54078),
+        axis: .radial, blend: .spectrum, radius: 0.63)
+
+    derived body: Stack(axis: .z, clips: true) {
+        RadialLight(color: Colors.hex(value: 0xFFF5E5).with(alpha: 0.88), radius: 0.30)
+    }
+    .frame(side: side)
+    .shaped(as: .continuous(radius: side * 0.224))
+    .filled(with: rainbow)
+}

@@ -1,0 +1,31 @@
+import Math
+
+// The Range Icon page: the icon large, with a picker for its size.
+
+function iconSizeButton { return 520 }
+function iconSizes { return [64, 128, 256, 512] }
+
+function iconSizeLabel {
+    let value: Int
+    let chosen: Bool
+    let style: Style
+    return words(value: "\(value)", style: style, color: { chosen -> style.shades.ink; style.shades.soft },
+        size: 13.0, face: { chosen -> Face.strong; Face.plain })
+}
+
+extension Progress {
+    function iconView {
+        let style: Style
+        let picker: SegmentedPicker(selection: $iconSize, options: iconSizes(), firstID: iconSizeButton(),
+            background: light.page, highlight: light.card)
+        let control: picker.labeled { value, chosen in iconSizeLabel(value: value, chosen: chosen, style: style) }
+        let roomForIcon: smaller(a: contentWidth() - 96.0, b: height - controls.height - 144.0)
+        let side: smaller(a: Length(iconSize), b: larger(a: 1.0, b: roomForIcon))
+        return aView(of: Stack(padding: 24.0, gap: 20.0, alignment: .center, width: .fill(weight: 1.0), height: .fill(weight: 1.0), color: light.card) {
+            Stack(axis: .z, alignment: .center, width: .fill(weight: 1.0), height: .fill(weight: 1.0)) {
+                RangeIcon(side: side)
+            }
+            control
+        })
+    }
+}
