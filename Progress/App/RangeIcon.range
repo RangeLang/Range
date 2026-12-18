@@ -9,10 +9,15 @@ construct RangeIcon {
         to: Colors.hex(value: 0xF54078),
         axis: .radial, blend: .spectrum, radius: 0.63)
 
-    derived body: Stack(axis: .z, clips: true) {
+    // Range's R, in the heavier face (Faces.range names it by this id).
+    derived letter: Text(value: "R", size: side * 0.58,
+        color: Colors.hex(value: 0x334155), id: -11)
+
+    derived body: Stack(axis: .z, alignment: .center, clips: true) {
         RadialLight(
             color: Colors.hex(value: 0xFFF5E5).with(alpha: 0.88),
             radius: 0.30)
+        letter
     }
     .frame(side: side)
     .shaped(as: .continuous(radius: side * 0.224))
