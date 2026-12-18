@@ -1,0 +1,32 @@
+// A stack is given room, and its layout uses it: a grid with a minimum
+// cell width picks its columns from it, and a wrap starts new lines in it.
+import Math
+
+function placedIn {
+    let root: @view
+    let size: Size
+    return layout(root: root, size: size, looks: Array<Look>(), within: nothingProvided())
+}
+
+@main {
+    let tile: Rectangle(width: .fixed(points: 40.0), height: .fixed(points: 20.0), color: Colors.white())
+    // 100 wide with gaps of 10 holds two 40-wide columns, and 160 three;
+    // the cells share the width, so the third starts past 100.
+    let grid: Stack(layout: Grid(columns: 1, minimum: 40.0), gap: 10.0) { tile; tile; tile }
+    let narrow: placedIn(root: grid, size: Size(width: 100.0, height: 100.0))
+    narrow.read(at: 3).frame.position.y = 0.0 -> return 1
+    let wide: placedIn(root: grid, size: Size(width: 160.0, height: 100.0))
+    wide.read(at: 3).frame.position.y != 0.0 -> return 2
+    wide.read(at: 3).frame.position.x <= 100.0 -> return 3
+
+    // Three 40-wide tiles in 100: two on the first line, one below.
+    let flow: Stack(layout: Wrap(), gap: 10.0) { tile; tile; tile }
+    let lines: placedIn(root: flow, size: Size(width: 100.0, height: 100.0))
+    lines.read(at: 2).frame.position != Position(x: 50.0, y: 0.0) -> return 4
+    lines.read(at: 3).frame.position != Position(x: 0.0, y: 30.0) -> return 5
+    // Measured in its room, the wrap is as tall as its two lines.
+    let column: Stack(gap: 0.0) { Stack(layout: Wrap(), gap: 10.0) { tile; tile; tile }; Rectangle(id: 9, height: .fixed(points: 5.0), color: Colors.white()) }
+    let below: placedIn(root: column, size: Size(width: 100.0, height: 200.0))
+    for item in below { item.id = 9 & item.frame.position.y != 50.0 -> return 6 }
+    return 42
+}
