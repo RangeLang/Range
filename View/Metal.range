@@ -31,17 +31,36 @@ function sendTwo { let to: Address;  let message: Address;  let first: Address; 
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
 function sendThree { let to: Address;  let message: Address;  let first: Address;  let second: Address;  let third: Address;  return Address }
 
-// setVertexBytes:length:atIndex: with the quads, and with the viewport. Metal
+// newBufferWithBytes:length:options: with the quads or the letters, and
+// setVertexBytes:length:atIndex: with the viewport or a sheet's measures. Metal
 // copies the bytes while the call runs.
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function sendQuads { let to: Address;  let message: Address;  let quads: Array<Quad>;  let length: Int;  let index: Int;  return Address }
+function sendQuads { let to: Address;  let message: Address;  let quads: Array<Quad>;  let length: Int;  let options: Int;  return Address }
+
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function sendLetters { let to: Address;  let message: Address;  let letters: Array<LetterCell>;  let length: Int;  let options: Int;  return Address }
+
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function sendMeasures { let to: Address;  let message: Address;  let measures: Array<SheetMeasure>;  let length: Int;  let index: Int;  return Address }
 
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
 function sendVectors { let to: Address;  let message: Address;  let vectors: Array<Vector>;  let length: Int;  let index: Int;  return Address }
 
-// drawPrimitives:vertexStart:vertexCount:instanceCount:
+// Messages with integers: newBufferWithLength:options:; setVertexBuffer:offset:atIndex:
+// and newTextureWithDescriptor:offset:bytesPerRow:, after an object; and
+// texture2DDescriptorWithPixelFormat:width:height:mipmapped:.
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function sendDraw { let to: Address;  let message: Address;  let primitive: Int;  let start: Int;  let vertices: Int;  let instances: Int;  return Address }
+function sendTwoIntegers { let to: Address;  let message: Address;  let first: Int;  let second: Int;  return Address }
+
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function sendWithIntegers { let to: Address;  let message: Address;  let object: Address;  let first: Int;  let second: Int;  return Address }
+
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function sendFourIntegers { let to: Address;  let message: Address;  let first: Int;  let second: Int;  let third: Int;  let fourth: Int;  return Address }
+
+// drawPrimitives:vertexStart:vertexCount:instanceCount:baseInstance:
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function sendDraw { let to: Address;  let message: Address;  let primitive: Int;  let start: Int;  let vertices: Int;  let instances: Int;  let first: Int;  return Address }
 
 // The message with this name, and an object's answer to it.
 function selector { let name: String;  return sel_registerName(name: name) }

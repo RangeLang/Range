@@ -14,7 +14,7 @@ construct Measure { let points: Length(1.0) }
 construct Probe {
     @environment measure: Measure
     let id: Int
-    derived body: Rectangle(id: id, width: Sizing.fixed(points: measure.points), height: Sizing.fixed(points: 2.0), color: Colors.red())
+    derived body: Stack(id: id, width: Sizing.fixed(points: measure.points), height: Sizing.fixed(points: 2.0), color: Colors.red())
 }
 
 @view
@@ -29,7 +29,7 @@ construct Within {
 construct Doubling {
     @environment outer: Measure
     let inner: Array<@view>
-    derived body: Within(given: Measure(points: outer.points * 2.0), inside: inner)
+    derived body: Stack { Within(given: Measure(points: outer.points * 2.0), inside: inner) }
 }
 
 // As wide as the nearest lens has scrolled down.
@@ -37,7 +37,7 @@ construct Doubling {
 construct Depth {
     @environment lens: Looking
     let id: Int
-    derived body: Rectangle(id: id, width: Sizing.fixed(points: lens.focus.y), height: Sizing.fixed(points: 2.0), color: Colors.red())
+    derived body: Stack(id: id, width: Sizing.fixed(points: lens.focus.y), height: Sizing.fixed(points: 2.0), color: Colors.red())
 }
 
 @scene

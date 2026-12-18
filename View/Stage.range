@@ -1,0 +1,53 @@
+// A scene being shown: the scene itself, with its state, and what showing it
+// needs beside that, the size it is shown at, where each lens looks, and
+// the font it is measured in. It knows nothing of windows or the GPU:
+// present (Present.range) hands it what happens in a window and draws what
+// it places, and a test does the same without one.
+//
+// Where everything is, `placed`, is derived from those and kept. A write to
+// the scene, a look or the size marks it out of date, where the write is
+// compiled, and the next read works it out again; reading it when nothing was
+// written does nothing. What is worked out again is in two parts. In the
+// scene, only the derived members that read the state written: the others
+// give what they kept. Then layout, all of it: what reacts to a change has no
+// form in Range yet, so one changed part cannot say which places it moves.
+
+construct Stage<S: @scene> {
+    state scene: S
+    state size: Size
+    state looks: Array<Look>()
+    let typeface: Typeface()
+
+    // What is provided to the scene's body: the font, and what it holds.
+    function within { return scene.providing(into: layered(values: [typeface], over: nothingProvided())) }
+
+    derived placed: layout(root: windowRoot(body: scene.content(), within: within()), size: size, looks: looks, within: within())
+
+    // Hands the scene what happened, and gives whether anything may have
+    // been written. A click goes to the scene's `click`, a key to its `key`,
+    // and a scroll or a pinch to the innermost lens under it. A click on
+    // nothing, a key a scene does not take and a scroll over no lens write
+    // nothing, so nothing is worked out or drawn after them.
+    function answer {
+        let input: Input
+        input = .click(let at) -> {
+            let id: hit(placed: placed, point: at)
+            // -1 is the window's own lens, under everything.
+            return id != 0 & id != -1 & scene.respond(id: id)
+        }
+        input = .key(let pressed) -> return scene.press(key: pressed)
+        input = .scroll(let at, let by) & lensAt(placed: placed, point: at) = .present(let lens) -> return look(to: lens.scrolled(by: by), from: lens)
+        input = .pinch(let at, let by) & lensAt(placed: placed, point: at) = .present(let lens) -> return look(to: lens.pinched(by: by), from: lens)
+        return false
+    }
+
+    // Keeps where a lens looks now, if that is somewhere else: a scroll
+    // across a lens that scrolls only down leaves it where it is.
+    function look {
+        let to: Look
+        let from: Looking
+        to.focus = from.focus & to.magnification = from.magnification -> return false
+        looks: keeping(look: to, looks: looks)
+        return true
+    }
+}

@@ -1,0 +1,35 @@
+// A counter: the count as text, and two buttons that change it. A click
+// writes `count`, and what reads it, the label, is made again; the header
+// and the buttons read nothing that changes, so they keep what they made.
+// The up and down keys count too.
+//
+//     range run Examples/Counter
+
+@scene
+construct Counter {
+    state space: Plane()
+    state count: 0
+
+    derived header: titled(words: "Counter")
+    derived label: counted(count: count)
+    derived buttons: controls()
+    derived body: Stack(padding: 24.0, gap: 16.0, children: [header, label, buttons])
+
+    function click {
+        let id: Int
+        id = 1 -> count: count - 1
+        id = 2 -> count: count + 1
+    }
+
+    function key {
+        let pressed: Key
+        pressed = .down -> count: count - 1
+        pressed = .up -> count: count + 1
+    }
+}
+
+function titled { let words: String;  return Text(value: words, size: 15.0, color: Colors.hex(value: 0x9AA3B5)) }
+function counted { let count: Int;  return Text(value: "\(count)", size: 64.0) }
+function controls { return Stack(axis: Axis.x, gap: 8.0, children: [Button(id: 1, title: "Take one away"), Button(id: 2, title: "Add one")]) }
+
+@main { return present(scene: Counter(), title: "Counter") }

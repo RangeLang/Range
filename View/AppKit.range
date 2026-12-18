@@ -66,6 +66,28 @@ function ask { let to: Address;  let message: Address;  return Int<bits: 8, sign
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
 function askInteger { let to: Address;  let message: Address;  return Int }
 
+// A message whose answer is text, such as an NSString's UTF8String: its
+// bytes are copied into a value of Range's own. And one whose answer is 16
+// bits, such as a key's number.
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function askText { let to: Address;  let message: Address;  return String }
+
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function askShort { let to: Address;  let message: Address;  return Int<bits: 16, signed: false> }
+
+// A message whose answer is a 32-bit float.
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function askSingle { let to: Address;  let message: Address;  return Float<bits: 32> }
+
+// The 32-bit float nearest `of`. Range's own conversion traps when a value
+// does not fit exactly, and the system measures in doubles that need not,
+// so an NSNumber rounds it.
+function nearestSingle {
+    let of: Float
+    return askSingle(to: sendFloat(to: classNamed(name: "NSNumber"), message: sel_registerName(name: "numberWithDouble:"), value: of),
+        message: sel_registerName(name: "floatValue"))
+}
+
 // A message whose answer is a point, such as an event's locationInWindow.
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
 function askPoint { let to: Address;  let message: Address;  return Point }
@@ -115,21 +137,26 @@ construct Window {
     // Waits for the next event and hands it to AppKit, and gives what it
     // means to a scene: a left mouse-down (type 1) is a click, a scroll
     // wheel or trackpad swipe (22) a scroll, a trackpad pinch (30) a zoom,
-    // each where it happened, in points from the window's top left.
+    // each where it happened, in points from the window's top left, and a
+    // key pressed (10) a key.
     function nextInput {
         let forever: send(to: classNamed(name: "NSDate"), message: sel_registerName(name: "distantFuture"))
         let event: sendNextEvent(to: app, message: sel_registerName(name: "nextEventMatchingMask:untilDate:inMode:dequeue:"),
             mask: -1, until: forever, mode: text(value: "kCFRunLoopDefaultMode"), dequeue: 1)
         event.value = 0 -> return Input.none
         let kind: askInteger(to: event, message: sel_registerName(name: "type"))
+        // A key goes to the scene alone: AppKit beeps at one no control of
+        // its own takes. With Command held (bit 20) it is the system's.
+        kind = 10 & askInteger(to: event, message: sel_registerName(name: "modifierFlags")) / 1048576 % 2 = 0 -> return Input.key(pressed: keyOf(event: event))
         let location: askPoint(to: event, message: sel_registerName(name: "locationInWindow"))
         let height: askRect(to: send(to: window, message: sel_registerName(name: "contentView")), message: sel_registerName(name: "bounds")).height
-        let at: Position(x: Length(Float<bits: 32>(location.x)), y: Length(Float<bits: 32>(height - location.y)))
+        let at: Position(x: Length(nearestSingle(of: location.x)), y: Length(nearestSingle(of: height - location.y)))
         state input: Input.none
         kind = 1 -> input: Input.click(at: at)
-        kind = 22 -> input: Input.scroll(at: at, by: Position(x: Length(Float<bits: 32>(askFloat(to: event, message: sel_registerName(name: "scrollingDeltaX")))),
-            y: Length(Float<bits: 32>(askFloat(to: event, message: sel_registerName(name: "scrollingDeltaY"))))))
-        kind = 30 -> input: Input.pinch(at: at, by: Float<bits: 32>(askFloat(to: event, message: sel_registerName(name: "magnification"))))
+        kind = 6 -> input: Input.drag(at: at)
+        kind = 22 -> input: Input.scroll(at: at, by: Position(x: Length(nearestSingle(of: askFloat(to: event, message: sel_registerName(name: "scrollingDeltaX")))),
+            y: Length(nearestSingle(of: askFloat(to: event, message: sel_registerName(name: "scrollingDeltaY"))))))
+        kind = 30 -> input: Input.pinch(at: at, by: nearestSingle(of: askFloat(to: event, message: sel_registerName(name: "magnification"))))
         sendAddress(to: app, message: sel_registerName(name: "sendEvent:"), value: event)
         return input
     }
@@ -137,25 +164,63 @@ construct Window {
 
 // What an event means to a scene, where it happened in the window: a
 // click; a scroll by so many points across and down; a pinch, zooming in by
-// the share it gives, 0.1 for ten percent; or nothing a scene answers.
+// the share it gives, 0.1 for ten percent; a key; or nothing a scene answers.
 enum Input {
     case none
     case click: { let at: Position }
+    case drag: { let at: Position }
     case scroll: { let at: Position;  let by: Position }
     case pinch: { let at: Position;  let by: Float<bits: 32> }
+    case key: { let pressed: Key }
+}
+
+// A key as a scene reads it: what it types, as text, or one of the keys that
+// type nothing.
+enum Key {
+    case text: { let typed: String }
+    case enter
+    case delete
+    case tab
+    case escape
+    case left
+    case right
+    case down
+    case up
+}
+
+// The key a key event is about. Those that type nothing are known by their
+// numbers, the same on every Mac keyboard.
+function keyOf {
+    let event: Address
+    let number: Int(askShort(to: event, message: sel_registerName(name: "keyCode")))
+    number = 36 | number = 76 -> return Key.enter
+    number = 51 -> return Key.delete
+    number = 48 -> return Key.tab
+    number = 53 -> return Key.escape
+    number = 123 -> return Key.left
+    number = 124 -> return Key.right
+    number = 125 -> return Key.down
+    number = 126 -> return Key.up
+    return Key.text(typed: askText(to: send(to: event, message: sel_registerName(name: "characters")), message: sel_registerName(name: "UTF8String")))
+}
+
+// Loads AppKit, Core Animation and Metal, whose classes exist from then on.
+// AppKit comes before any font is made: one CoreText makes without it is
+// not one AppKit's own controls can draw with later.
+function loadSystem {
+    dlopen(path: "/System/Library/Frameworks/AppKit.framework/AppKit", mode: 2)
+    dlopen(path: "/System/Library/Frameworks/QuartzCore.framework/QuartzCore", mode: 2)
+    dlopen(path: "/System/Library/Frameworks/Metal.framework/Metal", mode: 2)
 }
 
 // Opens a window `width` by `height` points, titled, closable,
-// miniaturizable and resizable, for a regular app with a Dock icon, after
-// loading AppKit, Core Animation and Metal. It is not on screen until it is
+// miniaturizable and resizable, for a regular app with a Dock icon. It is not on screen until it is
 // revealed.
 function openWindow {
     let title: String
     let width: Float
     let height: Float
-    dlopen(path: "/System/Library/Frameworks/AppKit.framework/AppKit", mode: 2)
-    dlopen(path: "/System/Library/Frameworks/QuartzCore.framework/QuartzCore", mode: 2)
-    dlopen(path: "/System/Library/Frameworks/Metal.framework/Metal", mode: 2)
+    loadSystem()
     let app: send(to: classNamed(name: "NSApplication"), message: sel_registerName(name: "sharedApplication"))
     sendInteger(to: app, message: sel_registerName(name: "setActivationPolicy:"), value: 0)
     let frame: Rect(x: 200.0, y: 200.0, width: width, height: height)
@@ -171,3 +236,27 @@ function allocate { let name: String;  return send(to: classNamed(name: name), m
 
 // Text as an NSString.
 function text { let value: String;  return sendText(to: classNamed(name: "NSString"), message: sel_registerName(name: "stringWithUTF8String:"), text: value) }
+
+// AppKit's close, minimize and zoom buttons in the content view's points.
+// A window can move them when its style, title bar or screen changes.
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function convertedRect { let to: Address; let message: Address; let bounds: Rect; let view: Address; return Rect }
+
+extension Window {
+    function trafficLights {
+        let content: tell(to: window, message: "contentView")
+        let bounds: askRect(to: content, message: selector(name: "bounds"))
+        let flipped: ask(to: content, message: selector(name: "isFlipped")) != 0
+        state frames: Array<Frame>()
+        for index in 0..<3 {
+            let button: sendInteger(to: window, message: selector(name: "standardWindowButton:"), value: index)
+            button.value = 0 | ask(to: button, message: selector(name: "isHiddenOrHasHiddenAncestor")) != 0 -> continue
+            let local: askRect(to: button, message: selector(name: "bounds"))
+            let rect: convertedRect(to: button, message: selector(name: "convertRect:toView:"), bounds: local, view: content)
+            let y: { flipped -> rect.y - bounds.y; bounds.y + bounds.height - rect.y - rect.height }
+            frames.append(value: Frame(position: Position(x: Length(nearestSingle(of: rect.x - bounds.x)), y: Length(nearestSingle(of: y))),
+                size: Size(width: Length(nearestSingle(of: rect.width)), height: Length(nearestSingle(of: rect.height)))))
+        }
+        return frames
+    }
+}

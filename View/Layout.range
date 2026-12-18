@@ -1,6 +1,7 @@
 // Layout, the 2D way views get their places: where each view goes, in two
-// passes over the views. The first measures, bottom up, how large each view
-// is when it fits its children; the second places, top down, each view in
+// passes over the views. The first, `fit`, works out, bottom up, what each
+// view comes down to and how large it is when it fits its children, once for
+// each view; the second, `place`, places, top down, each view in
 // the frame its parent gives it, sharing the space left along a stack's axis
 // among the children that fill it by their weights, and aligning them across
 // it. Then each view's position moves it, its magnification grows it about its
@@ -38,6 +39,35 @@ construct Frame {
 // A frame larger than anything drawn: what is cut to it is not cut.
 function unclipped { return Frame(position: Position(x: -1000000.0, y: -1000000.0), size: Size(width: 2000000.0, height: 2000000.0)) }
 
+// What a view is cut to: the frames of the lenses and clipping stacks it
+// is inside, overlapped, and the shape of the innermost clipping stack.
+construct Clip {
+    let frame: Frame
+    let cut: Cut()
+}
+
+// The shape a clipping stack cuts what is inside it to, in window points:
+// its frame, its corners, how they ease, and its contour, as the stack's own
+// quad is drawn (Renderer2D.range shapeOutside). The default cuts nothing.
+// Only the innermost clipping stack's shape is kept; the frames of all of
+// them still cut, through `clip`.
+construct Cut {
+    let frame: Frame(position: Position(x: -1000000.0, y: -1000000.0), size: Size(width: 2000000.0, height: 2000000.0))
+    let corners: Corners(topLeft: 0.0, topRight: 0.0, bottomRight: 0.0, bottomLeft: 0.0)
+    let eased: Float<bits: 32>(0.0)
+    let contour: Float<bits: 32>(0.0)
+
+    // Whether `point` lies inside the shape.
+    function holds {
+        let point: Position
+        let half: frame.size.scaled(by: 0.5).vector
+        let local: point.vector - (frame.position.vector + half)
+        let radius: nearestRadius(local: local, radii: Vector<dimensions: 4>(x: Float<bits: 32>(corners.topLeft), y: Float<bits: 32>(corners.topRight),
+            z: Float<bits: 32>(corners.bottomRight), w: Float<bits: 32>(corners.bottomLeft)))
+        return shapeOutside(local: local, halfSize: half, radius: radius, eased: eased, contour: contour) <= 0.0
+    }
+}
+
 // How placed points map into the scene: each point p goes to p times
 // `scale`, plus `shift`. Each view's position and magnification join its
 // stack's.
@@ -59,15 +89,30 @@ construct Placed {
     let id: Int
     let frame: Frame
     let color: Color
+    let ramp: Ramp()
+    derived visible: color.alpha > 0.0 | ramp.end.alpha > 0.0
     let corners: Corners
+    let eased: Float<bits: 32>(0.0)
+    let contour: Float<bits: 32>(0.0)
     // Its depth: its own position's z and its stacks'. Higher draws on top.
     let z: Length
-    // What it is cut to: the frames of the lenses it is inside.
+    // What it is cut to: the frames of the lenses and clipping stacks it is
+    // inside, and the shape of the innermost clipping stack.
     let clip: Frame
+    let cut: Cut()
     // How the lens looked, if this is one: what a scroll or a pinch over it
-    // changes. Only its look: a Placed holding the lens itself, children
-    // and all, crashed natively compiled code compiled as written.
+    // changes.
     let lens: Looking?
+    // The scroll that clips this item, and the full content of a lens.
+    let owner: 0
+    let extent: Size(width: 0.0, height: 0.0)
+    // The line it shows in `color`, if this is text, and how large its
+    // letters are.
+    let words: ""
+    let letters: Length(0.0)
+
+    // It as a rectangle to draw.
+    function quad { return Quad(position: frame.position, size: frame.size, corners: corners, eased: eased, contour: contour, color: color, ramp: ramp, clip: clip, cut: cut) }
 }
 
 // The looks present keeps for a scene's lenses, which layout hands down
@@ -80,6 +125,7 @@ construct Resolved {
     // The primitive: the view itself if it is one, otherwise its body's; a
     // lens looks as present keeps it, by its id, or as it is written.
     let leaf: @view
+    let paint: Paint?
     // How far the view is moved from where its stack places it, and how much
     // it is grown: its own and its body's, down to the primitive.
     let moved: Position<points: 3>
@@ -91,16 +137,18 @@ construct Resolved {
 function resolve {
     let view: @view
     let within: Array<@environment>
+    let ink: view.viewPaint()
     view = Lens -> {
         let lens: view.looking(looks: nearest(within: within, like: Looks()).kept)
         // A lens's magnification enlarges what it shows, not the lens.
-        return Resolved(leaf: lens, moved: lens.position, growth: Magnification(), within: lens.providing(into: within))
+        return Resolved(leaf: lens, paint: ink, moved: lens.position, growth: Magnification(), within: lens.providing(into: within))
     }
     let below: view.providing(into: within)
-    view = Stack | view = Rectangle -> return Resolved(leaf: view, moved: view.position, growth: view.magnification, within: below)
+    view = Stack -> return Resolved(leaf: view, paint: ink, moved: view.origin, growth: view.magnification, within: below)
+    view = Rectangle | view = Text -> return Resolved(leaf: view, paint: ink, moved: view.position, growth: view.magnification, within: below)
     let inner: resolve(view: view.content(within: within), within: below)
     let own: view.magnification
-    return Resolved(leaf: inner.leaf, moved: view.position + inner.moved,
+    return Resolved(leaf: inner.leaf, paint: { ink = .present -> ink; inner.paint }, moved: view.position + inner.moved,
         growth: Magnification(x: own.x * inner.growth.x, y: own.y * inner.growth.y, z: own.z * inner.growth.z), within: inner.within)
 }
 
@@ -114,51 +162,68 @@ function sizing {
     return Sizing.fit
 }
 
-// How large a view is when it fits its children and padding, or as its
-// fixed sizing says. One that fills is measured as if it fit: that is the
-// least it needs. A rectangle fits in nothing.
-function measure {
+// A view worked out before it has a place: what it comes down to, how large
+// it is when it fits its children and padding, or as its fixed sizing says,
+// and its children worked out the same way.
+construct Fitted {
     let found: Resolved
+    let size: Size
+    let children: Array<Fitted>
+}
+
+// Works out `view`, where `within` is provided to it. One that fills is
+// measured as if it fit: that is the least it needs. A rectangle fits in
+// nothing, and text in its line, as wide as the nearest Typeface says.
+function fit {
+    let view: @view
+    let within: Array<@environment>
+    // The room it is given: the most it may take. A stack gives its
+    // children its own, less its padding; a lens, none along what it scrolls.
+    let room: unbounded()
+    let found: resolve(view: view, within: within)
     let leaf: found.leaf
-    state along: Length(0.0)
-    state across: Length(0.0)
-    state padding: Length(0.0)
+    state children: Array<Fitted>()
+    leaf = Text -> return Fitted(found: found, size: nearest(within: found.within, like: Typeface()).line(value: leaf.value, size: leaf.size), children: children)
+    // A fixed size is the room, whatever was offered.
+    state own: room
+    sizing(leaf: leaf, x: true) = .fixed(let points) -> own: Size(width: points, height: own.height)
+    sizing(leaf: leaf, x: false) = .fixed(let points) -> own: Size(width: own.width, height: points)
+    let inner: { leaf = Stack -> roomInside(room: own, padding: leaf.padding); own }
+    leaf = Stack -> { for child in leaf.children { children.append(value: fit(view: child, within: found.within, room: inner)) } }
+    leaf = Lens -> {
+        let seen: Size(width: { leaf.axes.x -> unbounded().width; own.width }, height: { leaf.axes.y -> unbounded().height; own.height })
+        for child in leaf.children { children.append(value: fit(view: child, within: found.within, room: seen)) }
+    }
+    state width: Length(0.0)
+    state height: Length(0.0)
     leaf = Stack -> {
-        for child in leaf.children {
-            let one: resolve(view: child, within: found.within)
-            let size: measure(found: one)
-            state main: size.height
-            state cross: size.width
-            leaf.axis = .x | leaf.axis = .z -> {
-                main: size.width
-                cross: size.height
-            }
-            leaf.axis = .z -> {
-                along: larger(a: along, b: main)
-                across: larger(a: across, b: cross)
-            }
-            leaf.axis != .z -> {
-                along: along + main
-                across: larger(a: across, b: cross)
-            }
-        }
-        leaf.axis != .z & leaf.children.count > 1 -> along: along + leaf.gap * Length(leaf.children.count - 1)
-        padding: leaf.padding
+        let space: LayoutSpace(gap: leaf.gap, alignment: leaf.alignment, children: children, room: inner)
+        let size: leaf.distribution().measured(space: space)
+        width: size.width + leaf.padding * 2.0
+        height: size.height + leaf.padding * 2.0
     }
     leaf = Lens -> {
-        for child in leaf.children {
-            let one: resolve(view: child, within: found.within)
-            let size: measure(found: one)
-            along: larger(a: along, b: size.width)
-            across: larger(a: across, b: size.height)
+        for one in children {
+            width: larger(a: width, b: one.size.width)
+            height: larger(a: height, b: one.size.height)
         }
     }
-    let row: leaf = Stack & leaf.axis = .y
-    state width: { row -> across;  along } + padding * 2.0
-    state height: { row -> along;  across } + padding * 2.0
     sizing(leaf: leaf, x: true) = .fixed(let points) -> width: points
     sizing(leaf: leaf, x: false) = .fixed(let points) -> height: points
-    return Size(width: width, height: height)
+    return Fitted(found: found, size: Size(width: width, height: height), children: children)
+}
+
+// The room of one that is given no bound.
+function unbounded { return Size(width: 1000000.0, height: 1000000.0) }
+
+// Whether a length is a real bound, not the room of one that has none.
+function bounded { let length: Length;  return length < 100000.0 }
+
+// The room inside `padding` on every side.
+function roomInside {
+    let room: Size
+    let padding: Length
+    return Size(width: larger(a: room.width - padding * 2.0, b: 0.0), height: larger(a: room.height - padding * 2.0, b: 0.0))
 }
 
 // Where `size` goes along a span of `length` by `alignment`.
@@ -183,19 +248,30 @@ function scaledCorners {
 // gives it, then moved by its offset and grown by its magnification about its
 // center, all through `outer`, its stacks' transform, at `depth` plus its
 // own z, cut to `clip`, after `placed`: each stack and lens, then its
-// children's in order, and each rectangle. `found` is what the view comes
-// down to.
+// children's in order, and each rectangle and line of text. `fitted` is the
+// view as `fit` worked it out.
 function place {
-    let found: Resolved
+    let fitted: Fitted
     let given: Frame
     let outer: Transform
     let depth: Length
-    let clip: Frame
+    let clip: Clip
     let placed: Array<Placed>
+    let owner: 0
+    let flatten: false
     state result: placed
-    let moved: found.moved
+    let cut: clip.cut
+    let found: fitted.found
+    let moved: { flatten -> Position<points: 3>(x: 0.0, y: 0.0, z: 0.0); found.moved }
     let growth: found.growth
-    let frame: Frame(position: given.position + Position(x: moved.x, y: moved.y), size: given.size)
+    // A stack on a line starts where the line is, counted back through its
+    // stacks' transform, and is as wide as the line when the line has a width.
+    state stood: given
+    found.leaf = Stack & found.leaf.line != "" & lineNamed(name: found.leaf.line, within: found.within) = .present(let line) -> {
+        stood: Frame(position: Position(x: (line.x - Length(outer.shift.x)) / Length(outer.scale.x), y: given.position.y),
+            size: Size(width: { line.width > 0.0 -> line.width; given.size.width }, height: given.size.height))
+    }
+    let frame: Frame(position: stood.position + Position(x: moved.x, y: moved.y), size: stood.size)
     // Grown about the frame's center: p goes to center + (p - center) * scale.
     let center: frame.position.vector + frame.size.scaled(by: 0.5).vector
     let local: Vector(x: center.x - center.x * growth.x, y: center.y - center.y * growth.y)
@@ -203,15 +279,34 @@ function place {
         shift: Vector(x: outer.scale.x * local.x + outer.shift.x, y: outer.scale.y * local.y + outer.shift.y))
     let z: depth + moved.z
     let leaf: found.leaf
+    let shown: transform.applied(to: frame)
+    let ramp: { found.paint = .present(let fill) -> fill.ramp(size: shown.size); Ramp() }
+    let color: {
+        found.paint = .present(let fill) -> fill.from
+        leaf = Stack -> leaf.color
+        leaf = Rectangle -> leaf.color
+        leaf = Text -> leaf.color
+        Colors.clear()
+    }
     leaf = Rectangle -> {
-        result.append(value: Placed(id: leaf.id, frame: transform.applied(to: frame), color: leaf.color,
-            corners: scaledCorners(corners: leaf.corners, by: smaller(a: transform.scale.x, b: transform.scale.y)), z: z, clip: clip, lens: Looking?.absent))
+        result.append(value: Placed(id: leaf.id, frame: shown, color: color, ramp: ramp,
+            corners: scaledCorners(corners: leaf.corners, by: smaller(a: transform.scale.x, b: transform.scale.y)), eased: leaf.eased, z: z, clip: clip.frame, cut: cut, lens: Looking?.absent, owner: owner))
+        return result
+    }
+    leaf = Text -> {
+        result.append(value: Placed(id: leaf.id, frame: shown, color: color, ramp: ramp, corners: rounded(radius: 0.0), z: z, clip: clip.frame, cut: cut,
+            lens: Looking?.absent, owner: owner, words: leaf.value, letters: leaf.size * Length(smaller(a: transform.scale.x, b: transform.scale.y))))
         return result
     }
     leaf = Lens -> {
-        let shown: transform.applied(to: frame)
-        result.append(value: Placed(id: leaf.id, frame: shown, color: Colors.clear(), corners: rounded(radius: 0.0), z: z, clip: clip,
-            lens: Looking?.present(leaf.look)))
+        state across: Length(0.0)
+        state down: Length(0.0)
+        for child in fitted.children {
+            across: larger(a: across, b: child.size.width)
+            down: larger(a: down, b: child.size.height)
+        }
+        result.append(value: Placed(id: leaf.id, frame: shown, color: color, ramp: ramp, corners: rounded(radius: 0.0), z: z, clip: clip.frame, cut: cut,
+            lens: Looking?.present(leaf.look), owner: owner, extent: Size(width: across, height: down)))
         // Its space, as it looks: a point p of the space goes to the
         // frame's corner plus leaf.shown(at: p), along the axes it scrolls.
         let origin: leaf.shown(at: Position(x: 0.0, y: 0.0))
@@ -219,79 +314,56 @@ function place {
         let looking: Transform(scale: Vector(x: transform.scale.x * leaf.zoomed, y: transform.scale.y * leaf.zoomed),
             shift: Vector(x: transform.scale.x * Float<bits: 32>(corner.x + { leaf.axes.x -> origin.x;  Length(0.0) }) + transform.shift.x,
                 y: transform.scale.y * Float<bits: 32>(corner.y + { leaf.axes.y -> origin.y;  Length(0.0) }) + transform.shift.y))
-        for child in leaf.children {
-            let one: resolve(view: child, within: found.within)
-            let size: measure(found: one)
-            state width: size.width
-            state height: size.height
+        for one in fitted.children {
+            state width: one.size.width
+            state height: one.size.height
             // Along an axis it scrolls, a child is as large as it fits;
             // along any other, and wherever it fills, the lens's size. A
             // fixed size stays fixed.
-            sizing(leaf: one.leaf, x: true) = .fill(_) | (!leaf.axes.x & sizing(leaf: one.leaf, x: true) = .fit) -> width: frame.size.width
-            sizing(leaf: one.leaf, x: false) = .fill(_) | (!leaf.axes.y & sizing(leaf: one.leaf, x: false) = .fit) -> height: frame.size.height
-            result: place(found: one, given: Frame(position: Position(x: 0.0, y: 0.0), size: Size(width: width, height: height)), outer: looking,
-                depth: z, clip: clip.overlap(with: shown), placed: result)
+            sizing(leaf: one.found.leaf, x: true) = .fill(_) | (!leaf.axes.x & sizing(leaf: one.found.leaf, x: true) = .fit) -> width: frame.size.width
+            sizing(leaf: one.found.leaf, x: false) = .fill(_) | (!leaf.axes.y & sizing(leaf: one.found.leaf, x: false) = .fit) -> height: frame.size.height
+            result: place(fitted: one, given: Frame(position: Position(x: 0.0, y: 0.0), size: Size(width: width, height: height)), outer: looking,
+                depth: z, clip: Clip(frame: clip.frame.overlap(with: shown), cut: cut), placed: result, owner: leaf.id)
         }
         return result
     }
     leaf != Stack -> return result
-    result.append(value: Placed(id: leaf.id, frame: transform.applied(to: frame), color: Colors.clear(), corners: rounded(radius: 0.0), z: z, clip: clip,
-        lens: Looking?.absent))
+    let scale: Length(smaller(a: transform.scale.x, b: transform.scale.y))
+    let radius: {
+        leaf.shape = .rounded(let r) -> r * scale
+        leaf.shape = .continuous(let r) -> r * scale
+        leaf.shape = .capsule -> smaller(a: shown.size.width, b: shown.size.height) * 0.5
+        Length(0.0)
+    }
+    let contour: { leaf.shape = .circle -> Float<bits: 32>(1.0); leaf.shape = .diamond -> 2.0; 0.0 }
+    let eased: { leaf.shape = .continuous(_) -> continuous(); 0.0 }
+    leaf.shape = .path(_, _) -> {
+        let path: Placed(id: leaf.id, frame: shown, color: color, ramp: ramp, corners: rounded(radius: 0.0),
+            z: z, clip: clip.frame, cut: cut, owner: owner, lens: Looking?.absent)
+        result: strokePath(origin: frame.position, transform: transform, stack: leaf, path: path, placed: result)
+    }
+    leaf.shape != .path(_, _) -> {
+        result.append(value: Placed(id: leaf.id, frame: shown, color: color, ramp: ramp, corners: rounded(radius: larger(a: radius, b: 0.0)),
+            eased: eased, contour: contour, z: z, clip: clip.frame, cut: cut,
+            lens: Looking?.absent, owner: owner))
+    }
+    // A clipping stack cuts its children to its frame and, but for a path,
+    // its shape.
+    let inside: {
+        leaf.clips & leaf.shape != .path(_, _) -> Clip(frame: clip.frame.overlap(with: shown),
+            cut: Cut(frame: shown, corners: rounded(radius: larger(a: radius, b: 0.0)), eased: eased, contour: contour))
+        leaf.clips -> Clip(frame: clip.frame.overlap(with: shown), cut: cut)
+        clip
+    }
     let inner: Frame(position: frame.position + Position(x: leaf.padding, y: leaf.padding),
         size: Size(width: larger(a: frame.size.width - leaf.padding * 2.0, b: 0.0), height: larger(a: frame.size.height - leaf.padding * 2.0, b: 0.0)))
 
-    // A z stack: every child within the whole inside, as large as its
-    // sizing says, aligned along both axes.
-    leaf.axis = .z -> {
-        for child in leaf.children {
-            let one: resolve(view: child, within: found.within)
-            let size: measure(found: one)
-            state width: size.width
-            state height: size.height
-            sizing(leaf: one.leaf, x: true) = .fill(_) -> width: inner.size.width
-            sizing(leaf: one.leaf, x: false) = .fill(_) -> height: inner.size.height
-            let at: Frame(position: inner.position + Position(x: aligned(alignment: leaf.alignment, length: inner.size.width, size: width),
-                y: aligned(alignment: leaf.alignment, length: inner.size.height, size: height)), size: Size(width: width, height: height))
-            result: place(found: one, given: at, outer: transform, depth: z, clip: clip, placed: result)
-        }
-        return result
-    }
-
-    let row: leaf.axis = .x
-    let length: { row -> inner.size.width;  inner.size.height }
-    let breadth: { row -> inner.size.height;  inner.size.width }
-    // What the children that do not fill take along the axis, and the
-    // weights of those that do.
-    state used: Length(0.0)
-    state weights: Float<bits: 32>(0.0)
-    for child in leaf.children {
-        let one: resolve(view: child, within: found.within)
-        state weight: Float<bits: 32>(0.0)
-        sizing(leaf: one.leaf, x: row) = .fill(let share) -> weight: share
-        weights: weights + weight
-        weight = 0.0 -> {
-            let size: measure(found: one)
-            used: used + { row -> size.width;  size.height }
-        }
-    }
-    leaf.children.count > 1 -> used: used + leaf.gap * Length(leaf.children.count - 1)
-    let left: larger(a: length - used, b: 0.0)
-
-    state at: { row -> inner.position.x;  inner.position.y }
-    for child in leaf.children {
-        let one: resolve(view: child, within: found.within)
-        let size: measure(found: one)
-        state along: { row -> size.width;  size.height }
-        state across: { row -> size.height;  size.width }
-        sizing(leaf: one.leaf, x: row) = .fill(let share) & weights > 0.0 -> along: left * Length(share) / Length(weights)
-        sizing(leaf: one.leaf, x: !row) = .fill(_) -> across: breadth
-        let offset: aligned(alignment: leaf.alignment, length: breadth, size: across)
-        let placedFrame: {
-            row -> Frame(position: Position(x: at, y: inner.position.y + offset), size: Size(width: along, height: across))
-            Frame(position: Position(x: inner.position.x + offset, y: at), size: Size(width: across, height: along))
-        }
-        result: place(found: one, given: placedFrame, outer: transform, depth: z, clip: clip, placed: result)
-        at: at + along + leaf.gap
+    let space: LayoutSpace(gap: leaf.gap, alignment: leaf.alignment, children: fitted.children, room: inner.size)
+    let frames: leaf.distribution().distributed(space: space, inside: inner)
+    frames.count != fitted.children.count -> diagnostic(message: "A layout must give one frame per child")
+    for index in 0..<fitted.children.count {
+        result: place(fitted: fitted.children.read(at: index), given: frames.read(at: index), outer: transform,
+            depth: z, clip: inside, placed: result, owner: owner, flatten: leaf.flatten)
     }
     return result
 }
@@ -304,10 +376,8 @@ function layout {
     let size: Size
     let looks: Array<Look>
     let within: Array<@environment>
-    state kept: Array<@environment>()
-    kept.append(value: Looks(kept: looks))
-    return place(found: resolve(view: root, within: layered(values: kept, over: within)), given: Frame(position: Position(x: 0.0, y: 0.0), size: size),
-        outer: Transform(), depth: 0.0, clip: unclipped(), placed: Array<Placed>())
+    return place(fitted: fit(view: root, within: layered(values: [Looks(kept: looks)], over: within), room: size), given: Frame(position: Position(x: 0.0, y: 0.0), size: size),
+        outer: Transform(), depth: 0.0, clip: Clip(frame: unclipped()), placed: Array<Placed>())
 }
 
 // Whether a view holds a lens anywhere under it.
@@ -331,12 +401,15 @@ function byDepth {
     for each in placed {
         state at: sorted.count
         at > 0 & sorted.read(at: at - 1).z > each.z { at: at - 1 }
+        at = sorted.count -> {
+            sorted.append(value: each)
+            continue
+        }
         state next: Array<Placed>()
         for index in 0..<sorted.count {
             index = at -> next.append(value: each)
             next.append(value: sorted.read(at: index))
         }
-        at = sorted.count -> next.append(value: each)
         sorted: next
     }
     return sorted

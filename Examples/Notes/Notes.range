@@ -16,13 +16,16 @@ construct Palette {
     let marked: Colors.hex(value: 0xE07A44)
 }
 
-// One note: a card, in the nearest palette.
+// One note: a card with its name on it, in the nearest palette.
 @view
 construct Note {
     @environment palette: Palette
     let id: Int
     let marked: Bool
-    derived body: Rectangle(id: id, height: Sizing.fixed(points: 72.0), corners: rounded(radius: 12.0), color: { marked -> palette.marked;  palette.card })
+    derived body: Stack(axis: Axis.z, id: id, width: Sizing.fill(weight: 1.0), height: Sizing.fixed(points: 72.0), children: [
+        Rectangle(corners: rounded(radius: 12.0), color: { marked -> palette.marked;  palette.card }),
+        Stack(padding: 14.0, children: [Text(value: "Note \(id)", size: 17.0, color: Colors.hex(value: 0x2A2E38))])
+    ])
 }
 
 // Notes kept together on a palette of their own, a pale blue.
@@ -42,25 +45,26 @@ construct Notes {
 
     function click { let id: Int;  id != 0 -> marked: id }
 
-    derived body: Stack(padding: 16.0, gap: 12.0, children: parts())
+    derived header: banner()
+    // The notes, made again when `marked` is written.
+    derived notes: listed(marked: marked)
+    derived body: Stack(padding: 16.0, gap: 12.0, children: [header,
+        Lens(id: 100, axes: Axes(x: false, y: true), children: [Stack(gap: 10.0, width: Sizing.fill(weight: 1.0), children: notes)])])
+}
 
-    function note { let id: Int;  return Note(id: id, marked: id = marked) }
+function banner {
+    return Stack(axis: Axis.z, width: Sizing.fill(weight: 1.0), height: Sizing.fixed(points: 44.0), alignment: Alignment.center,
+        children: [Rectangle(corners: rounded(radius: 10.0), color: blue()), Text(value: "Notes", size: 17.0)])
+}
 
-    // The header, and the notes in a lens that scrolls down.
-    function parts {
-        state notes: Array<@view>()
-        notes.append(value: note(id: 1))
-        state pinned: Array<@view>()
-        for each in 2..<4 { pinned.append(value: note(id: each)) }
-        notes.append(value: Pinned(notes: pinned))
-        for each in 4..<21 { notes.append(value: note(id: each)) }
-        state column: Array<@view>()
-        column.append(value: Stack(gap: 10.0, width: Sizing.fill(weight: 1.0), children: notes))
-        state all: Array<@view>()
-        all.append(value: Rectangle(height: Sizing.fixed(points: 44.0), corners: rounded(radius: 10.0), color: blue()))
-        all.append(value: Lens(id: 100, axes: Axes(x: false, y: true), children: column))
-        return all
-    }
+// Twenty notes, the second and third pinned.
+function listed {
+    let marked: Int
+    state all: Array<@view>()
+    all.append(value: Note(id: 1, marked: marked = 1))
+    all.append(value: Pinned(notes: [Note(id: 2, marked: marked = 2), Note(id: 3, marked: marked = 3)]))
+    for each in 4..<21 { all.append(value: Note(id: each, marked: marked = each)) }
+    return all
 }
 
 @main { return present(scene: Notes()) }

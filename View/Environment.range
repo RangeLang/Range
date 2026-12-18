@@ -12,7 +12,7 @@
 //     @view
 //     Card {
 //         @environment palette: Palette
-//         derived body: Rectangle(color: palette.card)
+//         derived body: Stack(color: palette.card)
 //     }
 
 // The value of `like`'s type nearest the reader, or `like` itself when
@@ -35,16 +35,16 @@ function nothingProvided {
 function layered {
     let values: Array<@environment>
     let over: Array<@environment>
-    values.isEmpty() -> return over
     state result: values
     for each in over { result.append(value: each) }
     return result
 }
 
-// The code of `provided`, for @view and @scene: the values of a construct's
-// members that provide to the environment, in order, which `appends`
-// appends.
+// The code of `provided(over:)`, for @view and @scene: what is provided
+// below a construct whose members `values` names, apart by commas, provide to
+// the environment: those, in order, and then what is provided above it.
 function providedCode {
-    let appends: String
-    return "function provided { state values: Array<@environment>()\n" + appends + "return values }"
+    let values: String
+    values = "" -> return "function provided { let over: Array<@environment>;  return over }"
+    return "function provided { let over: Array<@environment>;  return layered(values: [" + values + "], over: over) }"
 }
