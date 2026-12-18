@@ -38,8 +38,11 @@ function present<S: @scene> {
     state density: pane.scale()
     window.isOpen() {
         let pool: objc_autoreleasePoolPush()
+        // Views on their way are taken as far as they are now. Only while
+        // one is moving does the window ask for another frame.
+        stage.advance(to: milliseconds()) -> behind: true
         behind -> behind: !pane.show(renderer: $renderer, placed: stage.placed)
-        stage.answer(input: window.nextInput()) -> behind: true
+        stage.answer(input: window.nextInput(wait: { stage.moving -> 0.016; -1.0 })) -> behind: true
         let size: pane.size()
         pane.scale() != density -> { density: pane.scale(); behind: true }
         size != stage.size -> {

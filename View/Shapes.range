@@ -63,6 +63,11 @@ construct Stack {
     // The AlignmentLine it stands on, by name; "" for none (Alignment.range).
     let line: ""
     let shape: Shape.box
+    // How far inside its frame the shape is drawn, on every side; outside
+    // it when negative. Layout and the children keep the frame.
+    let inset: Length(0.0)
+    // How it is while away, and how long arriving takes (Transition.range).
+    let transition: Transition()
     // Whether its children are cut to its frame and shape.
     let clips: false
     let color: Colors.clear()
@@ -88,8 +93,8 @@ extension Stack {
         let vertical: Sizing
         let outline: Shape
         return Stack(axis: axis, layout: rule, id: id, padding: padding, gap: gap, alignment: alignment,
-            width: horizontal, height: vertical, x: x, y: y, z: z, flatten: flatten, line: line, shape: outline, clips: clips,
-            color: color, fill: surface, children: children, position: position, magnification: magnification)
+            width: horizontal, height: vertical, x: x, y: y, z: z, flatten: flatten, line: line, shape: outline, inset: inset, clips: clips,
+            color: color, fill: surface, children: children, position: position, magnification: magnification, transition: transition)
     }
 
     function frame {
@@ -99,6 +104,7 @@ extension Stack {
     }
     function frame { let side: Length; return frame(width: side, height: side) }
     function shaped { let as: Shape; return configured(surface: fill, rule: layout, horizontal: width, vertical: height, outline: as) }
+    function inset { let by: Length; return drawn(across: x, down: y, inside: by, ink: color, moving: transition) }
     function filled { let with: @fill; return configured(surface: with, rule: layout, horizontal: width, vertical: height, outline: shape) }
 }
 
@@ -118,6 +124,7 @@ function Stack<axis: Axis> {
     let flatten: false
     let line: ""
     let shape: Shape.box
+    let inset: Length(0.0)
     let clips: false
     let color: Colors.clear()
     let fill: noFill()
@@ -125,7 +132,7 @@ function Stack<axis: Axis> {
     let magnification: Magnification()
     let children: Array<@view>()
     return Stack(axis: axis, id: id, padding: padding, gap: gap, alignment: alignment,
-        width: width, height: height, x: x, y: y, z: z, flatten: flatten, line: line, shape: shape, clips: clips, color: color, fill: fill, children: children, position: position, magnification: magnification)
+        width: width, height: height, x: x, y: y, z: z, flatten: flatten, line: line, shape: shape, inset: inset, clips: clips, color: color, fill: fill, children: children, position: position, magnification: magnification)
 }
 
 // A rectangle with rounded corners, each a circle's
@@ -138,8 +145,10 @@ construct Rectangle {
     let height: Sizing.fill(weight: 1.0)
     let corners: Corners(topLeft: 0.0, topRight: 0.0, bottomRight: 0.0, bottomLeft: 0.0)
     let eased: Float<bits: 32>(0.0)
+    // How far inside its frame it is drawn; outside it when negative.
+    let inset: Length(0.0)
     let color: Colors.white()
-    derived body: Stack { Rectangle(id: id, width: width, height: height, corners: corners, eased: eased, color: color, fill: fill, position: position, magnification: magnification) }
+    derived body: Stack { Rectangle(id: id, width: width, height: height, corners: corners, eased: eased, inset: inset, color: color, fill: fill, position: position, magnification: magnification) }
 }
 
 // A window onto its space inside the window: it sits where its stack puts
@@ -229,6 +238,7 @@ construct Circle {
     let id: 0
     let width: Sizing.fill(weight: 1.0)
     let height: Sizing.fill(weight: 1.0)
+    let inset: Length(0.0)
     let color: Colors.white()
-    derived body: Stack(id: id, width: width, height: height, shape: .circle, color: color)
+    derived body: Stack(id: id, width: width, height: height, shape: .circle, inset: inset, color: color)
 }

@@ -1,0 +1,140 @@
+// A view with a transition is somewhere else while it is away, before it
+// has arrived:
+//
+//     Stack(id: 1, color: Colors.white()) { … }
+//         .transition { view in view.offset(x: 0.0, y: 12.0).opacity(to: 0.0) }
+//
+// The block is handed the view and gives it as it is while away. Arriving
+// takes it from there to how it is written, in `duration` seconds. Its
+// children are carried along: they stand where the stack is.
+
+import Math
+
+// How a stack is while away: only what a transition can move.
+construct Transition {
+    // Seconds from away to arrived; 0 for a stack with no transition.
+    let duration: Float<bits: 32>(0.0)
+    let x: Length(0.0)
+    let y: Length(0.0)
+    let inset: Length(0.0)
+    let color: Colors.clear()
+}
+
+// A view on its way: when it began, in milliseconds, and how far it is,
+// from 0, away, to 1, arrived. Time is counted in whole milliseconds: a
+// number of seconds that is not exact cannot be narrowed without the system.
+construct Motion {
+    let id: Int
+    let began: Int
+    let progress: Float<bits: 32>
+}
+
+// The motions a stage keeps for a scene's views, which layout hands down
+// the tree as it does the looks of its lenses. A view is known by its id.
+@environment
+construct Motions {
+    // A plain layout tracks nothing: every view is where it is written.
+    let tracked: false
+    let arriving: Array<Motion>()
+    let arrived: Array<Int>()
+
+    // How far the view with `id` is. One not seen before is still away.
+    function progress {
+        let id: Int
+        !tracked | id = 0 -> return Float<bits: 32>(1.0)
+        for motion in arriving { motion.id = id -> return motion.progress }
+        arrived.contains { known in known = id } -> return Float<bits: 32>(1.0)
+        return Float<bits: 32>(0.0)
+    }
+
+    // These motions with the views in `placed` taken as far as they are at
+    // `to`, in milliseconds. One placed for the first time begins at `to`, away;
+    // one that has taken its time has arrived; one no longer placed is
+    // forgotten, and arrives again if it comes back.
+    function advanced {
+        let placed: Array<Placed>
+        let to: Int
+        state coming: Array<Motion>()
+        state there: Array<Int>()
+        state moved: false
+        for item in placed {
+            item.arrives <= 0.0 | item.id = 0 -> continue
+            there.contains { known in known = item.id } | coming.contains { motion in motion.id = item.id } -> continue
+            arrived.contains { known in known = item.id } -> { there.append(value: item.id); continue }
+            state began: to
+            for motion in arriving { motion.id = item.id -> began: motion.began }
+            // A minute is longer than any transition, and small enough to be exact.
+            let progress: Float<bits: 32>(clamp(value: to - began, low: 0, high: 60000)) / 1000.0 / item.arrives
+            moved: true
+            progress >= 1.0 -> { there.append(value: item.id); continue }
+            coming.append(value: Motion(id: item.id, began: began, progress: progress))
+        }
+        return Advance(motions: Motions(tracked: true, arriving: coming, arrived: there), moved: moved | there.count != arrived.count)
+    }
+}
+
+// Motions a moment later, and whether anything in them changed.
+construct Advance {
+    let motions: Motions
+    let moved: Bool
+}
+
+// Slow at both ends: 0 at 0, 1 at 1.
+function easedProgress {
+    let of: Float<bits: 32>
+    let t: saturate(value: of)
+    return t * t * (3.0 - 2.0 * t)
+}
+
+// The color `at` of the way from one to the other, each part on its own:
+// layout is derived, and the even mix (Color.mixed) reaches the system.
+function between {
+    let from: Color
+    let to: Color
+    let at: Float<bits: 32>
+    return Color(red: from.red + (to.red - from.red) * at, green: from.green + (to.green - from.green) * at,
+        blue: from.blue + (to.blue - from.blue) * at, alpha: from.alpha + (to.alpha - from.alpha) * at)
+}
+
+extension Stack {
+    // The stack with what a transition can move replaced.
+    function drawn {
+        let across: Length
+        let down: Length
+        let inside: Length
+        let ink: Color
+        let moving: Transition
+        return Stack(axis: axis, layout: layout, id: id, padding: padding, gap: gap, alignment: alignment,
+            width: width, height: height, x: across, y: down, z: z, flatten: flatten, line: line, shape: shape, inset: inside, clips: clips,
+            color: ink, fill: fill, children: children, position: position, magnification: magnification, transition: moving)
+    }
+
+    // Moved from where its stack places it.
+    function offset { let x: Length; let y: Length; return drawn(across: x, down: y, inside: inset, ink: color, moving: transition) }
+    function color { let to: Color; return drawn(across: x, down: y, inside: inset, ink: to, moving: transition) }
+    // Its color as clear as `to` says: 0 for not there, 1 for as it is.
+    function opacity { let to: Float<bits: 32>; return drawn(across: x, down: y, inside: inset, ink: color.with(alpha: color.alpha * to), moving: transition) }
+
+    // `away` is called where its result is used: a block's result cannot
+    // be kept in a let yet.
+    function transition {
+        let duration: Float<bits: 32>(0.2)
+        let away: (Stack) -> Stack
+        return arrivingFrom(there: away(drawn(across: x, down: y, inside: inset, ink: color, moving: Transition())), taking: duration)
+    }
+    function arrivingFrom {
+        let there: Stack
+        let taking: Float<bits: 32>
+        return drawn(across: x, down: y, inside: inset, ink: color,
+            moving: Transition(duration: taking, x: there.x, y: there.y, inset: there.inset, color: there.color))
+    }
+
+    // The stack `by` of the way from away to how it is written.
+    function arriving {
+        let by: Float<bits: 32>
+        let t: easedProgress(of: by)
+        let part: Length(t)
+        return drawn(across: transition.x + (x - transition.x) * part, down: transition.y + (y - transition.y) * part,
+            inside: transition.inset + (inset - transition.inset) * part, ink: between(from: transition.color, to: color, at: t), moving: transition)
+    }
+}

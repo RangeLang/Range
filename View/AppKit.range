@@ -139,8 +139,12 @@ construct Window {
     // wheel or trackpad swipe (22) a scroll, a trackpad pinch (30) a zoom,
     // each where it happened, in points from the window's top left, and a
     // key pressed (10) a key.
+    // With `wait`, in seconds, it gives up after that long and gives none:
+    // a stage with a view on its way asks for the next frame so.
     function nextInput {
-        let forever: send(to: classNamed(name: "NSDate"), message: sel_registerName(name: "distantFuture"))
+        let wait: Float(-1.0)
+        let forever: { wait < 0.0 -> send(to: classNamed(name: "NSDate"), message: sel_registerName(name: "distantFuture"))
+            sendFloat(to: classNamed(name: "NSDate"), message: sel_registerName(name: "dateWithTimeIntervalSinceNow:"), value: wait) }
         let event: sendNextEvent(to: app, message: sel_registerName(name: "nextEventMatchingMask:untilDate:inMode:dequeue:"),
             mask: -1, until: forever, mode: text(value: "kCFRunLoopDefaultMode"), dequeue: 1)
         event.value = 0 -> return Input.none
@@ -161,6 +165,14 @@ construct Window {
         return input
     }
 }
+
+// The time since the computer started, in nanoseconds; 8 is the clock that
+// only runs forward.
+@extern
+function clock_gettime_nsec_np { let clock: Int<bits: 32>;  return Int }
+
+// That time in whole milliseconds: what a stage's motions are counted in.
+function milliseconds { return clock_gettime_nsec_np(clock: 8) / 1000000 }
 
 // What an event means to a scene, where it happened in the window: a
 // click; a scroll by so many points across and down; a pinch, zooming in by

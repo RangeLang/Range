@@ -1,0 +1,44 @@
+// A shape is drawn inside its frame by its inset, or outside it when the
+// inset is negative. Layout and the children keep the frame.
+import Math
+
+function placedIn {
+    let root: @view
+    let size: Size
+    return layout(root: root, size: size, looks: Array<Look>(), within: nothingProvided())
+}
+
+@main {
+    let size: Size(width: 200.0, height: 200.0)
+    let child: Rectangle(id: 2, width: .fixed(points: 10.0), height: .fixed(points: 10.0), color: Colors.white())
+    // 100 by 60 at the origin, drawn 4 inside: 92 by 52 from (4, 4), its
+    // corners 12 - 4. The child stays at the frame's corner.
+    let inside: Stack { Stack(id: 1, width: .fixed(points: 100.0), height: .fixed(points: 60.0), shape: .rounded(radius: 12.0), inset: 4.0, color: Colors.white()) { child } }
+    for item in placedIn(root: inside, size: size) {
+        item.id = 1 & item.frame != Frame(position: Position(x: 4.0, y: 4.0), size: Size(width: 92.0, height: 52.0)) -> return 1
+        item.id = 1 & item.corners.topLeft != 8.0 -> return 2
+        item.id = 2 & item.frame.position != Position(x: 0.0, y: 0.0) -> return 3
+    }
+    // A negative inset draws it outside: 108 by 68 from (-4, -4), corners 16.
+    let outside: Stack { Stack(id: 1, width: .fixed(points: 100.0), height: .fixed(points: 60.0), shape: .rounded(radius: 12.0), color: Colors.white()).inset(by: -4.0) }
+    for item in placedIn(root: outside, size: size) {
+        item.id = 1 & item.frame != Frame(position: Position(x: -4.0, y: -4.0), size: Size(width: 108.0, height: 68.0)) -> return 4
+        item.id = 1 & item.corners.topLeft != 16.0 -> return 5
+    }
+    // A box keeps square corners, and an inset past the middle leaves nothing.
+    let gone: Stack { Stack(id: 1, width: .fixed(points: 100.0), height: .fixed(points: 60.0), inset: 40.0, color: Colors.white()) }
+    for item in placedIn(root: gone, size: size) {
+        item.id = 1 & item.corners.topLeft != 0.0 -> return 6
+        item.id = 1 & item.frame != Frame(position: Position(x: 40.0, y: 30.0), size: Size(width: 20.0, height: 0.0)) -> return 7
+    }
+    // A rectangle and a circle take one too.
+    let square: Stack { Rectangle(id: 3, width: .fixed(points: 50.0), height: .fixed(points: 50.0), corners: rounded(radius: 10.0), inset: 5.0, color: Colors.white()) }
+    for item in placedIn(root: square, size: size) {
+        item.id = 3 & (item.frame.size.width != 40.0 | item.corners.topLeft != 5.0) -> return 8
+    }
+    let round: Stack { Circle(id: 4, width: .fixed(points: 50.0), height: .fixed(points: 50.0), inset: -5.0) }
+    for item in placedIn(root: round, size: size) {
+        item.id = 4 & item.frame.size.width != 60.0 -> return 9
+    }
+    return 42
+}

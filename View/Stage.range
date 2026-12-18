@@ -16,12 +16,14 @@ construct Stage<S: @scene> {
     state scene: S
     state size: Size
     state looks: Array<Look>()
+    // How far each view with a transition is (Transition.range).
+    state motions: Motions(tracked: true)
     let typeface: Typeface()
 
     // What is provided to the scene's body: the font, and what it holds.
     function within { return scene.providing(into: layered(values: [typeface], over: nothingProvided())) }
 
-    derived placed: layout(root: windowRoot(body: scene.content(), within: within()), size: size, looks: looks, within: within())
+    derived placed: layout(root: windowRoot(body: scene.content(), within: within()), size: size, looks: looks, within: within(), motions: motions)
 
     // Hands the scene what happened, and gives whether anything may have
     // been written. A click goes to the scene's `click`, a key to its `key`,
@@ -39,6 +41,20 @@ construct Stage<S: @scene> {
         input = .scroll(let at, let by) & lensAt(placed: placed, point: at) = .present(let lens) -> return look(to: lens.scrolled(by: by), from: lens)
         input = .pinch(let at, let by) & lensAt(placed: placed, point: at) = .present(let lens) -> return look(to: lens.pinched(by: by), from: lens)
         return false
+    }
+
+    // Whether a view is still on its way: the window asks for another
+    // frame only then.
+    derived moving: !motions.arriving.isEmpty()
+
+    // Takes the views with a transition as far as they are at `to`, in
+    // milliseconds, and gives whether any moved. When nothing has a transition,
+    // nothing is written, so nothing is worked out or drawn.
+    function advance {
+        let to: Int
+        let next: motions.advanced(placed: placed, to: to)
+        next.moved -> motions: next.motions
+        return next.moved
     }
 
     // Keeps where a lens looks now, if that is somewhere else: a scroll

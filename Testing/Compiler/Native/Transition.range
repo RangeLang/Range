@@ -1,0 +1,53 @@
+// A stack with a transition arrives: it starts as its block says it is
+// while away and ends as it is written, in the time it is given. A stage
+// keeps how far it is; a plain layout has it arrived.
+import Math
+
+@scene
+construct Panel {
+    state space: Plane()
+    state open: false
+    function click { let id: Int; id = 1 -> open: !open }
+    derived body: Stack(children: { open -> [toggle(), card()]; [toggle()] })
+}
+
+function toggle { return aView(of: Stack(id: 1, width: .fixed(points: 20.0), height: .fixed(points: 20.0), color: Colors.white())) }
+function card {
+    let mark: Rectangle(id: 3, width: .fixed(points: 10.0), height: .fixed(points: 10.0), color: Colors.white())
+    return aView(of: Stack(id: 2, width: .fixed(points: 100.0), height: .fixed(points: 40.0), color: Colors.white()) { mark }
+        .transition(duration: 0.5) { view in view.offset(x: 0.0, y: 20.0).opacity(to: 0.0).inset(by: 10.0) })
+}
+
+function found { let placed: Array<Placed>; let id: Int; for item in placed { item.id = id -> return item }; return placed.read(at: 0) }
+
+@main {
+    state stage: Stage<Panel>(scene: Panel(), size: Size(width: 200.0, height: 200.0))
+    // Nothing has a transition yet: nothing moves and nothing is written.
+    stage.advance(to: 10000) | stage.moving -> return 1
+    !stage.answer(input: Input.click(at: Position(x: 5.0, y: 5.0))) -> return 2
+    // Placed for the first time it is away: 20 lower, clear, drawn 10 inside.
+    // Its child stands where the stack is.
+    let away: found(placed: stage.placed, id: 2)
+    away.frame != Frame(position: Position(x: 10.0, y: 50.0), size: Size(width: 80.0, height: 20.0)) | away.color.alpha != 0.0 -> return 3
+    found(placed: stage.placed, id: 3).frame.position.y != 40.0 -> return 4
+    !stage.advance(to: 10000) | !stage.moving -> return 5
+    // Halfway through its half second it is halfway.
+    !stage.advance(to: 10250) -> return 6
+    let half: found(placed: stage.placed, id: 2)
+    half.frame != Frame(position: Position(x: 5.0, y: 35.0), size: Size(width: 90.0, height: 30.0)) -> return 7
+    half.color.alpha <= 0.0 | half.color.alpha >= 1.0 -> return 8
+    // Past its time it has arrived, as written; then nothing moves.
+    !stage.advance(to: 10600) | stage.moving -> return 9
+    let there: found(placed: stage.placed, id: 2)
+    there.frame != Frame(position: Position(x: 0.0, y: 20.0), size: Size(width: 100.0, height: 40.0)) | there.color.alpha != 1.0 -> return 10
+    stage.advance(to: 11000) -> return 11
+    // Gone and back, it arrives again.
+    stage.answer(input: Input.click(at: Position(x: 5.0, y: 5.0)))
+    stage.advance(to: 12000)
+    stage.answer(input: Input.click(at: Position(x: 5.0, y: 5.0)))
+    found(placed: stage.placed, id: 2).color.alpha != 0.0 -> return 12
+    // A plain layout tracks nothing: the view is where it is written.
+    let plain: layout(root: Stack { card() }, size: Size(width: 200.0, height: 200.0), looks: Array<Look>(), within: nothingProvided())
+    found(placed: plain, id: 2).frame.position.y != 0.0 | found(placed: plain, id: 2).color.alpha != 1.0 -> return 13
+    return 42
+}
