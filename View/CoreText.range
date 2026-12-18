@@ -1,0 +1,182 @@
+// The system's font, read and drawn with CoreText and Core Graphics, both C
+// libraries: their functions are declared here as C knows them.
+//
+// A LetterSheet is every character View draws (Text.range), drawn once at one
+// size in a grid, a byte for each pixel saying how much ink covers it. The
+// bytes lie in a Metal buffer, where Core Graphics draws them and the letter
+// shader (Letters.range) reads them, so nothing is copied.
+
+@extern(library: "/System/Library/Frameworks/CoreText.framework/CoreText")
+function CTFontCreateUIFontForLanguage { let use: Int<bits: 32>;  let size: Float;  let language: Address;  return Address }
+
+@extern(library: "/System/Library/Frameworks/CoreText.framework/CoreText")
+function CTFontGetAscent { let font: Address;  return Float }
+
+@extern(library: "/System/Library/Frameworks/CoreText.framework/CoreText")
+function CTFontGetDescent { let font: Address;  return Float }
+
+@extern(library: "/System/Library/Frameworks/CoreText.framework/CoreText")
+function CTLineCreateWithAttributedString { let text: Address;  return Address }
+
+// Gives the line's width; the three addresses, where C would write its
+// ascent, descent and leading, may be 0.
+@extern(library: "/System/Library/Frameworks/CoreText.framework/CoreText")
+function CTLineGetTypographicBounds { let line: Address;  let ascent: Address;  let descent: Address;  let leading: Address;  return Float }
+
+@extern(library: "/System/Library/Frameworks/CoreText.framework/CoreText")
+function CTLineDraw { let line: Address;  let context: Address }
+
+@extern(library: "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
+function CGBitmapContextCreate {
+    let bytes: Address
+    let width: Int
+    let height: Int
+    let bits: Int
+    let rowBytes: Int
+    let space: Address
+    let info: Int<bits: 32>
+    return Address
+}
+
+@extern(library: "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
+function CGContextSaveGState { let context: Address }
+
+@extern(library: "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
+function CGContextRestoreGState { let context: Address }
+
+@extern(library: "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
+function CGContextClipToRect { let context: Address;  let rect: Rect }
+
+@extern(library: "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
+function CGContextScaleCTM { let context: Address;  let x: Float;  let y: Float }
+
+@extern(library: "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
+function CGContextSetTextPosition { let context: Address;  let x: Float;  let y: Float }
+
+@extern(library: "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
+function CGContextRelease { let context: Address }
+
+@extern(library: "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")
+function CFRelease { let object: Address }
+
+// The whole number nearest `of`, and `of` rounded to it.
+@extern function lroundf { let of: Float<bits: 32>;  return Int }
+@extern function roundf { let of: Float<bits: 32>;  return Float<bits: 32> }
+
+// stringWithCharacters:length: with 16-bit characters.
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function sendCharacters { let to: Address;  let message: Address;  let characters: Array<Int<bits: 16, signed: false>>;  let length: Int;  return Address }
+
+// How a sheet lies in its buffer, as the letter shader reads it: the tiles
+// of four by four pixels a character takes, across and down, and how many
+// numbers of four pixels a row of the whole sheet takes.
+construct SheetMeasure {
+    let across: Int<bits: 32, signed: false>
+    let down: Int<bits: 32, signed: false>
+    let row: Int<bits: 32, signed: false>
+}
+
+// Every character, `pixels` large, 16 in a row. Each has a cell of its own,
+// its line `above` pixels under the cell's top and its left `margin` pixels
+// in, so ink that reaches past the character's width is kept.
+construct LetterSheet {
+    let pixels: Int
+    let across: Int
+    let down: Int
+    let above: Int
+    let buffer: Address
+
+    // Where the character's first four pixels lie in the buffer.
+    function start { let letter: Int;  return (letter % 16 + letter / 16 * down * 4 * 16) * across }
+    function measure {
+        return SheetMeasure(across: Int<bits: 32, signed: false>(across), down: Int<bits: 32, signed: false>(down), row: Int<bits: 32, signed: false>(across * 16))
+    }
+}
+
+// Reading the system's font, and drawing sheets of it.
+construct SystemFont {
+    // The system's font is read at 16 points and drawn at any other size from
+    // that, so a line is as wide as layout says whatever its size.
+    function points { return 16 }
+
+    // The system's interface font (2).
+    function made { return CTFontCreateUIFontForLanguage(use: 2, size: Float(points()), language: Address(value: 0)) }
+
+    // One of the characters of Letters, set in `font`, as a line of its own. Whoever
+    // asks releases it.
+    function lineOf {
+        let letter: Int
+        let font: Address
+        let string: sendCharacters(to: classNamed(name: "NSString"), message: selector(name: "stringWithCharacters:length:"),
+            characters: [Int<bits: 16, signed: false>(Letters.character(at: letter))], length: 1)
+        let attributes: sendTwo(to: classNamed(name: "NSDictionary"), message: selector(name: "dictionaryWithObject:forKey:"), first: font, second: text(value: "NSFont"))
+        let attributed: sendTwo(to: allocate(name: "NSAttributedString"), message: selector(name: "initWithString:attributes:"), first: string, second: attributes)
+        let line: CTLineCreateWithAttributedString(text: attributed)
+        CFRelease(object: attributed)
+        return line
+    }
+
+    // What layout needs of `font`: its measures, per point of its size.
+    function typeface {
+        let font: Address
+        let size: Float(points())
+        state widths: Array<Length>()
+        let nothing: Address(value: 0)
+        for letter in 0..<Letters.count() {
+            let line: lineOf(letter: letter, font: font)
+            widths.append(value: Length(nearestSingle(of: CTLineGetTypographicBounds(line: line, ascent: nothing, descent: nothing, leading: nothing) / size)))
+            CFRelease(object: line)
+        }
+        return Typeface(ascent: Length(nearestSingle(of: CTFontGetAscent(font: font) / size)), descent: Length(nearestSingle(of: CTFontGetDescent(font: font) / size)), widths: widths)
+    }
+
+    // How far in a letter stands in its cell, in pixels.
+    function margin { return 2 }
+
+    // Draws a sheet in a buffer of `device`.
+    function sheet {
+        let pixels: Int
+        let font: Address
+        let typeface: Typeface
+        let device: Address
+        let above: lroundf(of: Float<bits: 32>(typeface.ascent) * Float<bits: 32>(pixels)) + margin()
+        let below: lroundf(of: Float<bits: 32>(typeface.descent) * Float<bits: 32>(pixels)) + margin()
+        let across: (pixels * 5 / 4 + margin() * 2 + 3) / 4
+        let down: (above + below + 3) / 4
+        let width: across * 4
+        let height: down * 4
+        let rows: (Letters.count() + 15) / 16
+        let buffer: sendTwoIntegers(to: device, message: selector(name: "newBufferWithLength:options:"), first: width * 16 * height * rows, second: 0)
+        // Eight bits for each pixel, all of them how much it is covered (7).
+        let context: CGBitmapContextCreate(bytes: tell(to: buffer, message: "contents"), width: width * 16, height: height * rows, bits: 8, rowBytes: width * 16,
+            space: Address(value: 0), info: 7)
+        context.value = 0 -> diagnostic(message: "a sheet of letters could not be made")
+        let scale: Float(pixels) / Float(points())
+        for letter in 0..<Letters.count() {
+            let line: lineOf(letter: letter, font: font)
+            // Core Graphics counts up from the bottom.
+            let left: letter % 16 * width
+            let bottom: (rows - letter / 16 - 1) * height
+            CGContextSaveGState(context: context)
+            CGContextClipToRect(context: context, rect: Rect(x: Float(left), y: Float(bottom), width: Float(width), height: Float(height)))
+            CGContextScaleCTM(context: context, x: scale, y: scale)
+            CGContextSetTextPosition(context: context, x: Float(left + margin()) / scale, y: Float(bottom + height - above) / scale)
+            CTLineDraw(line: line, context: context)
+            CGContextRestoreGState(context: context)
+            CFRelease(object: line)
+        }
+        CGContextRelease(context: context)
+        return LetterSheet(pixels: pixels, across: across, down: down, above: above, buffer: buffer)
+    }
+
+    // Use each native pixel size for interface text, including odd sizes
+    // on a 1x display. Keep large zoom levels in buckets to bound memory.
+    function sheetSize {
+        let size: Float<bits: 32>
+        let whole: lroundf(of: size)
+        whole < 8 -> return 8
+        whole <= 64 -> return whole
+        whole <= 160 -> return (whole + 7) / 8 * 8
+        return 160
+    }
+}

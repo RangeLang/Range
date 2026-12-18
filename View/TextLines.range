@@ -1,0 +1,87 @@
+// A piece of a text as it is shown on one line: its bytes from `from` up to
+// `to`.
+construct Piece {
+    let from: Int
+    let to: Int
+}
+
+// The lines `text` takes when none is wider than `width`: a line ends where
+// the text ends it, or else after the last space that fits, and a word longer
+// than a line is cut. The pieces follow one another, so any place in the text
+// is on one of them.
+function wrapped {
+    let text: String
+    let typeface: Typeface
+    let size: Length
+    let width: Length
+    let wrap: true
+    state pieces: Array<Piece>()
+    state start: 0
+    state space: 0
+    state along: Length(0.0)
+    // How wide the line is up to its last space.
+    state upTo: Length(0.0)
+    state at: 0
+    at < text.count {
+        let byte: text.byte(at: at)
+        byte = "\n" -> {
+            pieces.append(value: Piece(from: start, to: at))
+            at: at + 1
+            start: at
+            space: at
+            along: 0.0
+            upTo: 0.0
+            continue
+        }
+        let next: characterAfter(text: text, at: at)
+        let wide: advance(text: text, at: at, typeface: typeface, size: size)
+        wrap & along + wide > width & at > start -> {
+            let end: { space > start & byte != " " -> space;  at }
+            pieces.append(value: Piece(from: start, to: end))
+            along: { end = space -> along - upTo;  0.0 }
+            start: end
+            space: end
+            upTo: 0.0
+            continue
+        }
+        along: along + wide
+        byte = " " -> { space: next;  upTo: along }
+        at: next
+    }
+    pieces.append(value: Piece(from: start, to: text.count))
+    return pieces
+}
+
+// The place among Letters of the character that starts at `at`.
+function placeAt {
+    let text: String
+    let at: Int
+    let byte: text.byte(at: at)
+    byte >= " " & byte < 128 -> return Int(byte) - 32
+    let places: Letters.places(of: cut(text: text, from: at, to: characterAfter(text: text, at: at)))
+    places.isEmpty() -> return 31
+    return places.read(at: 0)
+}
+
+// A tab occupies four spaces in both measurement and drawing.
+function advance {
+    let text: String
+    let at: Int
+    let typeface: Typeface
+    let size: Length
+    text.byte(at: at) = "\t" -> return typeface.width(letter: 0, size: size) * 4.0
+    return typeface.width(letter: placeAt(text: text, at: at), size: size)
+}
+
+function displayedLine {
+    let text: String
+    let line: Piece
+    state start: line.from
+    state result: ""
+    for at in line.from..<line.to {
+        text.byte(at: at) != "\t" -> continue
+        result: result + cut(text: text, from: start, to: at) + "    "
+        start: at + 1
+    }
+    return result + cut(text: text, from: start, to: line.to)
+}
