@@ -36,6 +36,22 @@ Open:
   pointer lookup still scans placements. Uniform rows use ScrollTrace.row.
 - How the presenting point is written, and what C hands the system for one
   changed part.
+- Transitions (2026-12-18, View/Transition.range): a stack arrives from how
+  its block says it is while away. Not done: leaving (a removed view would
+  have to stay placed until its time is up); Text, Rectangle and other
+  views; a curve that is any Range function (a block cannot be stored);
+  fills. Frontier has its own window loop and never calls Stage.advance, so
+  nothing arrives there yet. Views are known by a hand-written `id`.
+- Compiler gaps met there: a block's result cannot be kept in a let when it
+  is a construct (`let there: away(view)`: "native values of <unknown>");
+  a method of a generic construct cannot loop over its own derived member
+  (`for item in placed` in Stage<S>); a seconds value that is not exact
+  cannot be narrowed to Float<bits: 32> without the system, so motions count
+  whole milliseconds; a function named as a member (`transition`, `color`)
+  shadows the member inside itself.
+- The first argument may be written without its label (2026-12-18). Two
+  overloads that differ only in their first label are not told apart by an
+  unlabeled call: the first declared is taken, with no ambiguity reported.
 - Input is the other edge: something outside the program writes a state.
   How an event names the state it writes, with handlers as functions of the
   owner and no stored closure.
@@ -2175,6 +2191,22 @@ holds. Stack is written on about 220 lines of View, Progress, Examples and
 Testing.
 
 ## Implementation
+
+- Editing as a modifier on Text (2026-12-18, View/Text.range, View/UI/Editable.range).
+  `Text(value: name).editable(editor: $editor, width:, …)` and
+  `editor.press(key:, text: $name)` exist: the words are a plain String, the
+  caret a TextEditor beside them. Left over:
+  - The owner still declares the TextEditor: a view has no state that lasts
+    while its body is built again. With that, `.editable` needs no `editor:`.
+  - Compiler: a function in an `extension` with an input filled with `true`
+    or an enum case (`let focused: true`, `let axis: ScrollAxis.y`) reports
+    "C changed function … after reading it", though the program is written
+    and runs. So `editable`, `press` and `insert` are declared inside Text
+    and TextEditor, not in extensions.
+  - Compiler: "calls with more than 8 arguments are not implemented", so
+    Editable.view could not call `editable` and keeps a copy of its body.
+  - Frontier still holds `Editable` states; none is moved to a String and a
+    TextEditor yet. No `@viewModifier` macro exists.
 
 ### Before a launch
 George, 2026-12-17: "i wanna launch range soon". Found that day by using a
