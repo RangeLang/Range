@@ -1,0 +1,55 @@
+// The way to a folder: the folders that lead there, a chevron between each
+// two. Under the home folder the way starts at "~", elsewhere at "/".
+construct Crumb {
+    let name: String
+    let path: String
+}
+
+function crumbsTo {
+    let path: String
+    let home: String
+    let under: path = home | (path.count > home.count & cut(text: path, from: 0, to: home.count + 1) = home + "/")
+    state result: [{ under -> Crumb(name: "~", path: home); Crumb(name: "/", path: "/") }]
+    state base: { under -> home; "" }
+    state start: { under -> home.count + 1; 1 }
+    for at in start..<path.count + 1 {
+        state ends: at = path.count
+        !ends -> ends: path.byte(at: at) = "/"
+        !ends -> continue
+        at > start -> {
+            let name: cut(text: path, from: start, to: at)
+            base: base + "/" + name
+            result.append(value: Crumb(name: name, path: base))
+        }
+        start: at + 1
+    }
+    return result
+}
+
+// The bar's parts: the crumbs' labels, as wide as `widths` says, with a
+// chevron between each two; the first ones are left out until the rest
+// fits in `width`. A click on crumb i reports `firstId` + i. A derived body
+// cannot build a list yet, so this is a function the owner calls.
+//
+//     Stack<axis: .x>(gap: 8.0, alignment: .center, children: pathParts(labels: names, widths: wides, width: 300.0, chevron: grey, firstId: 600))
+function pathParts {
+    let labels: Array<@view>
+    let widths: Array<Length>
+    let width: Length
+    let chevron: Color
+    let firstId: Int
+    let high: Length(22.0)
+    state first: 0
+    first < labels.count - 1 {
+        state wide: Length(0.0)
+        for index in first..<labels.count { wide: wide + widths.read(at: index) + 23.0 }
+        wide <= width -> break
+        first: first + 1
+    }
+    state parts: Array<@view>()
+    for index in first..<labels.count {
+        index > first -> parts.append(value: Chevron(direction: .forward, color: chevron))
+        parts.append(value: Stack(axis: .x, id: firstId + index, alignment: .center, height: .fixed(points: high), children: [labels.read(at: index)]))
+    }
+    return parts
+}

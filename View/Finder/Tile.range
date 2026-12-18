@@ -1,0 +1,49 @@
+// One item of a folder as a tile: its icon in a well, its name on a pill
+// under it. Chosen, the well is shaded and the pill filled; the app makes
+// the label in the pill's ink.
+//
+//     FileTile(id: 10003) {
+//         TileWell(chosen: true, color: line) { folderIcon }
+//         TilePill(chosen: true, color: blue) { name }
+//     }
+@view
+construct FileTile {
+    // What a click on the tile reports.
+    let id: 0
+    let children: Array<@view>
+    derived body: Stack<axis: .z>(id: id, alignment: .center, width: .fill(weight: 1.0), height: .fill(weight: 1.0)) {
+        Stack(gap: 4.0, alignment: .center, children: children)
+    }
+}
+
+@view
+construct TileWell {
+    let chosen: Bool
+    let color: Color
+    let width: Length(76.0)
+    let height: Length(66.0)
+    let children: Array<@view>
+    derived body: Stack(axis: .z, alignment: .center, width: .fixed(points: width), height: .fixed(points: height),
+        shape: .continuous(radius: 8.0), color: { chosen -> color; Colors.clear() }, children: children)
+}
+
+@view
+construct TilePill {
+    let chosen: Bool
+    let color: Color
+    let height: Length(20.0)
+    let children: Array<@view>
+    derived body: Stack<axis: .x>(alignment: .center, height: .fixed(points: height), shape: .continuous(radius: 5.0),
+        color: { chosen -> color; Colors.clear() }) {
+        Rectangle(width: .fixed(points: 1.0), height: .fixed(points: 1.0), color: Colors.clear())
+        Stack(axis: .x, alignment: .center, children: children)
+        Rectangle(width: .fixed(points: 1.0), height: .fixed(points: 1.0), color: Colors.clear())
+    }
+}
+
+// How many tiles of at least `minimum` across a width holds.
+function tileColumns {
+    let width: Length
+    let minimum: Length(152.0)
+    return Grid(columns: 1, minimum: minimum).columnsIn(width: width, gap: 0.0)
+}
