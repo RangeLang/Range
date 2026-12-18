@@ -28,79 +28,13 @@ construct Editable {
     let editable: true
     state editor: TextEditor(caret: text.count, anchor: text.count)
 
-    function insert {
-        let words: String
-        !editable -> return
-        editor.normalize(text: text)
-        let start: editor.lower()
-        state value: words
-        axis = .x -> {
-            value: ""
-            state from: 0
-            for at in 0..<words.count {
-                words.byte(at: at) != "\n" & words.byte(at: at) != 13 -> continue
-                value: value + cut(text: words, from: from, to: at) + " "
-                from: at + 1
-            }
-            value: value + cut(text: words, from: from, to: words.count)
-        }
-        text: cut(text: text, from: 0, to: start) + value + cut(text: text, from: editor.upper(), to: text.count)
-        editor.seek(to: start + value.count)
-    }
+    function insert { let words: String; editor.insert(words: words, text: $text, axis: axis, writable: editable) }
 
     function press {
         let key: Key
         let shift: false
         let command: false
-        editor.normalize(text: text)
-        key = .text(let typed) -> {
-            command & (typed = "a" | typed = "A") -> { editor.anchor: 0; editor.seek(to: text.count, extend: true); return true }
-            command | typed = "" | !editable -> return false
-            insert(words: typed)
-            return true
-        }
-        key = .enter & axis != .x & editable -> { insert(words: "\n"); return true }
-        key = .delete & editable -> {
-            editor.caret = editor.anchor -> {
-                editor.caret = 0 -> return false
-                editor.anchor: characterStart(text: text, at: editor.caret - 1)
-            }
-            insert(words: "")
-            return true
-        }
-        key = .left | key = .right -> {
-            let left: key = .left
-            state to: editor.caret
-            command -> {
-                left -> { to > 0 { text.byte(at: to - 1) = "\n" -> break; to: to - 1 } }
-                !left -> { to < text.count { text.byte(at: to) = "\n" -> break; to: to + 1 } }
-            }
-            !command -> {
-                let collapse: !shift & editor.anchor != editor.caret
-                to: {
-                    collapse & left -> editor.lower()
-                    collapse -> editor.upper()
-                    left -> characterStart(text: text, at: to - 1)
-                    characterAfter(text: text, at: to)
-                }
-            }
-            editor.seek(to: to, extend: shift)
-            return true
-        }
-        key = .down | key = .up -> {
-            editor.prepare(text: text, axis: axis)
-            let row: editor.row()
-            let down: key = .down
-            let next: { down -> row + 1; row - 1 }
-            let x: editor.distance(text: text, row: row, to: editor.caret)
-            editor.seek(to: {
-                command & down | next >= editor.lines.count -> text.count
-                command | next < 0 -> 0
-                editor.index(text: text, row: next, x: x)
-            }, extend: shift)
-            return true
-        }
-        return false
+        return editor.press(key: key, text: $text, axis: axis, writable: editable, shift: shift, command: command)
     }
 
     function clear { text: ""; editor: TextEditor() }
@@ -149,6 +83,22 @@ construct Editable {
     }
 }
 
+// Editing is something done to a Text, not a kind of value: the words are
+// a plain String, whoever's they are, and where the caret and selection are
+// is the view's own, a TextEditor.
+//
+//     state name: "cores"
+//     state editor: TextEditor()
+//     Text(value: name).editable(editor: $editor, width: 300.0, placeholder: "Folder name", axis: .x)
+//     editor.press(key: Key.text(typed: "a"), text: $name, axis: .x)
+//
+// The owner still declares the editor: a view has no state of its own that
+// lasts while its body is built again. Editable, below, holds both as one
+// state for the code written before this.
+// `editable` is declared in Text itself (Text.range), and `press` and
+// `insert` in TextEditor: an extension's function may not yet have an input
+// filled with true or an enum case.
+
 // Byte positions always start a UTF-8 scalar. A click, a movement between
 // lines and the highlight use the very same advances as wrapping.
 construct TextEditor {
@@ -164,6 +114,88 @@ construct TextEditor {
     state measured: ""
     state wrappedAxis: ScrollAxis.y
     state reveal: true
+
+    // Typing and keys, on words that are someone else's state.
+    function insert {
+        let words: String
+        binding text: String
+        let axis: ScrollAxis.y
+        let writable: true
+        !writable -> return
+        normalize(text: text)
+        let start: lower()
+        state value: words
+        axis = .x -> {
+            value: ""
+            state from: 0
+            for at in 0..<words.count {
+                words.byte(at: at) != "\n" & words.byte(at: at) != 13 -> continue
+                value: value + cut(text: words, from: from, to: at) + " "
+                from: at + 1
+            }
+            value: value + cut(text: words, from: from, to: words.count)
+        }
+        text: cut(text: text, from: 0, to: start) + value + cut(text: text, from: upper(), to: text.count)
+        seek(to: start + value.count)
+    }
+
+    function press {
+        let key: Key
+        binding text: String
+        let axis: ScrollAxis.y
+        let writable: true
+        let shift: false
+        let command: false
+        normalize(text: text)
+        key = .text(let typed) -> {
+            command & (typed = "a" | typed = "A") -> { anchor: 0; seek(to: text.count, extend: true); return true }
+            command | typed = "" | !writable -> return false
+            insert(words: typed, text: $text, axis: axis, writable: writable)
+            return true
+        }
+        key = .enter & axis != .x & writable -> { insert(words: "\n", text: $text, axis: axis, writable: writable); return true }
+        key = .delete & writable -> {
+            caret = anchor -> {
+                caret = 0 -> return false
+                anchor: characterStart(text: text, at: caret - 1)
+            }
+            insert(words: "", text: $text, axis: axis, writable: writable)
+            return true
+        }
+        key = .left | key = .right -> {
+            let left: key = .left
+            state to: caret
+            command -> {
+                left -> { to > 0 { text.byte(at: to - 1) = "\n" -> break; to: to - 1 } }
+                !left -> { to < text.count { text.byte(at: to) = "\n" -> break; to: to + 1 } }
+            }
+            !command -> {
+                let collapse: !shift & anchor != caret
+                to: {
+                    collapse & left -> lower()
+                    collapse -> upper()
+                    left -> characterStart(text: text, at: to - 1)
+                    characterAfter(text: text, at: to)
+                }
+            }
+            seek(to: to, extend: shift)
+            return true
+        }
+        key = .down | key = .up -> {
+            prepare(text: text, axis: axis)
+            let row: row()
+            let down: key = .down
+            let next: { down -> row + 1; row - 1 }
+            let x: distance(text: text, row: row, to: caret)
+            seek(to: {
+                command & down | next >= lines.count -> text.count
+                command | next < 0 -> 0
+                index(text: text, row: next, x: x)
+            }, extend: shift)
+            return true
+        }
+        return false
+    }
 
     function lower { return { anchor < caret -> anchor; caret } }
     function upper { return { anchor > caret -> anchor; caret } }

@@ -1,0 +1,22 @@
+// Editing is a modifier on Text: the words are a plain String and the
+// caret is a TextEditor beside them.
+@main {
+    // The words are a plain String; the editor is beside them.
+    state name: "cores"
+    state editor: TextEditor(caret: 5, anchor: 5)
+    editor.press(key: Key.text(typed: "!"), text: $name, axis: ScrollAxis.x)
+    name != "cores!" | editor.caret != 6 -> return 1
+    editor.press(key: Key.left, text: $name, shift: true)
+    editor.selected(text: name) != "!" -> return 2
+    editor.press(key: Key.delete, text: $name)
+    name != "cores" -> return 3
+    let shown: Text(value: name, size: 16.0, color: Colors.black()).editable(editor: $editor, width: 90.0, placeholder: "Folder name", axis: ScrollAxis.x)
+    !shown.children.contains { item in item = Text & item.value = "cores" } -> return 4
+    state empty: ""
+    state other: TextEditor()
+    let hint: Text(value: empty).editable(editor: $other, width: 90.0, placeholder: "Folder name")
+    !hint.children.contains { item in item = Text & item.value = "Folder name" } -> return 5
+    // Only selectable.
+    editor.press(key: Key.text(typed: "x"), text: $name, writable: false) | name != "cores" -> return 6
+    return 42
+}
