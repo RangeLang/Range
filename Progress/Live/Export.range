@@ -1,0 +1,13 @@
+// The only exported call used by the host. No Range storage escapes.
+function frontierAppearanceV1 {
+    let field: Int
+    let dark: Int
+    let theme: chatAppearance(dark: dark != 0)
+    !theme.valid() -> return -1
+    field = 0 -> return theme.canvas
+    field = 1 -> return theme.reply
+    field = 2 -> return theme.accent
+    field = 3 -> return theme.inset
+    field = 4 -> return theme.radius
+    return theme.widthPercent
+}
