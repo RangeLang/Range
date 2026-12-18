@@ -1,0 +1,193 @@
+import Math
+
+// A fill describes the color across one view's bounds. Its plan is data,
+// so the same fill can be used by a shape, a whole path or a line of text.
+macro fill: Construct {
+    #graph { extension #target.name { function brush { return paint } } }
+}
+
+enum GradientAxis { case x, y, radial }
+enum GradientBlend { case linear, spectrum, falloff }
+
+@fill
+@view
+construct Gradient {
+    let from: Color
+    let to: Color
+    let axis: GradientAxis.y
+    let blend: GradientBlend.linear
+    let center: Position(x: 0.5, y: 0.5)
+    let radius: Length(0.5)
+    let width: Sizing.fill(weight: 1.0)
+    let height: Sizing.fill(weight: 1.0)
+    derived paint: Paint(from: from, to: to, axis: axis, blend: blend, center: center, radius: radius)
+    derived body: Stack(width: width, height: height)
+}
+
+// A soft pool of light. Color alpha is the intensity at the center.
+// The shader fades to transparency at radius with a flat slope at each end.
+// It stays at full intensity out to `plateau`, a share of the radius, and
+// fades over the rest. A light that `adds` adds its color to what is
+// behind it, as light does, instead of covering it.
+@fill
+@view
+construct RadialLight {
+    let color: Colors.white()
+    let center: Position(x: 0.5, y: 0.5)
+    let radius: Length(0.5)
+    let plateau: Float<bits: 32>(0.0)
+    let adds: false
+    derived paint: Paint(from: color, to: color.with(alpha: 0.0), axis: .radial, blend: .falloff, center: center, radius: radius,
+        plateau: plateau, adds: adds)
+    derived body: Stack(width: .fill(weight: 1.0), height: .fill(weight: 1.0))
+}
+
+@fill
+construct Solid {
+    let color: Color
+    derived paint: Paint(from: color, to: color, axis: .y)
+}
+
+function fillPaint {
+    let value: @fill?
+    value = .present(let source) -> return Paint?.present(source.brush())
+    return Paint?.absent
+}
+
+construct Paint {
+    let from: Color
+    let to: Color
+    let axis: GradientAxis
+    let blend: GradientBlend.linear
+    let center: Position(x: 0.5, y: 0.5)
+    let radius: Length(0.5)
+    // How far a falloff stays at full strength, as a share of the radius,
+    // and whether the paint adds to what is behind it.
+    let plateau: Float<bits: 32>(0.0)
+    let adds: false
+
+    function ramp {
+        let size: Size
+        let mode: {
+            blend = .spectrum -> Float<bits: 32>(1.0)
+            blend = .falloff -> Float<bits: 32>(2.0)
+            Float<bits: 32>(0.0)
+        }
+        let added: { adds -> Float<bits: 32>(1.0); Float<bits: 32>(0.0) }
+        let w: Float<bits: 32>(size.width)
+        let h: Float<bits: 32>(size.height)
+        axis = .x & w > 0.0 -> return Ramp(end: to, x: 1.0 / w, blend: mode, plateau: plateau, adds: added)
+        axis = .y & h > 0.0 -> return Ramp(end: to, y: 1.0 / h, blend: mode, plateau: plateau, adds: added)
+        axis = .radial & w > 0.0 & h > 0.0 & radius > 0.0 -> {
+            // Center is relative to the frame, radius to its shorter side.
+            let scale: Float<bits: 32>(1.0) / (Float<bits: 32>(radius) * smaller(a: w, b: h))
+            return Ramp(end: to, x: scale, y: scale, u: -w * scale * Float<bits: 32>(center.x), v: -h * scale * Float<bits: 32>(center.y), radial: 1.0, blend: mode,
+                plateau: plateau, adds: added)
+        }
+        return Ramp(adds: added)
+    }
+}
+
+// Keep both coordinates until the fragment stage. Interpolating distances
+// from four equidistant corners would make a radial fill a single color.
+construct Ramp {
+    let end: Colors.clear()
+    let x: Float<bits: 32>(0.0)
+    let y: Float<bits: 32>(0.0)
+    let u: Float<bits: 32>(0.0)
+    let v: Float<bits: 32>(0.0)
+    let radial: Float<bits: 32>(0.0)
+    let blend: Float<bits: 32>(0.0)
+    // The share of a falloff that stays full, and 1 for a paint that adds.
+    let plateau: Float<bits: 32>(0.0)
+    let adds: Float<bits: 32>(0.0)
+
+    function starting {
+        let at: Position
+        let relativeTo: Position
+        return Ramp(end: end, x: x, y: y, radial: radial, blend: blend, plateau: plateau, adds: adds,
+            u: u + x * Float<bits: 32>(at.x - relativeTo.x), v: v + y * Float<bits: 32>(at.y - relativeTo.y))
+    }
+}
+function noFill { state none: @fill?; return none }
+
+// A soft boundary between two bands of the visible spectrum.
+@gpu
+function band {
+    let at: Float<bits: 32>
+    let edge: Float<bits: 32>
+    let softness: Float<bits: 32>
+    let t: saturate(value: (at - edge) / softness + 0.5)
+    return t * t * (3.0 - 2.0 * t)
+}
+
+// Overlapping transitions carry the spectrum across the entire radius.
+// At each end it meets the gradient's own color without a hard boundary.
+@gpu
+function spectrumPixel {
+    let at: Float<bits: 32>
+    let ground: Vector<dimensions: 4>
+    let violet: band(at: at, edge: 0.115, softness: 0.23)
+    let blue: band(at: at, edge: 0.235, softness: 0.30)
+    let sky: band(at: at, edge: 0.345, softness: 0.30)
+    let mint: band(at: at, edge: 0.455, softness: 0.30)
+    let gold: band(at: at, edge: 0.565, softness: 0.30)
+    let orange: band(at: at, edge: 0.675, softness: 0.30)
+    let coral: band(at: at, edge: 0.785, softness: 0.30)
+    let out: band(at: at, edge: 0.885, softness: 0.23)
+    let base: 1.0 - violet + out
+    let a: violet - blue
+    let b: blue - sky
+    let c: sky - mint
+    let d: mint - gold
+    let e: gold - orange
+    let f: orange - coral
+    let g: coral - out
+    return Vector<dimensions: 4>(
+        x: ground.x * base + 0.64 * a + 0.30 * b + 0.26 * c + 0.23 * d + 1.00 * e + 1.00 * f + 0.99 * g,
+        y: ground.y * base + 0.49 * a + 0.47 * b + 0.77 * c + 0.79 * d + 0.84 * e + 0.57 * f + 0.32 * g,
+        z: ground.z * base + 0.96 * a + 0.98 * b + 0.97 * c + 0.62 * d + 0.37 * e + 0.29 * f + 0.37 * g,
+        w: ground.w)
+}
+
+@gpu
+function lightFalloff {
+    let distance: Float<bits: 32>
+    let remaining: 1.0 - distance * distance
+    return 1.0 - remaining * remaining * remaining
+}
+
+// A pixel as the renderer blends it: its color times its alpha, and its
+// alpha, or none for a paint that adds (mode.w), which then adds its color
+// to what is behind.
+@gpu
+function blendedPixel {
+    let pixel: Vector<dimensions: 4>
+    let mode: Vector<dimensions: 4>
+    return Vector<dimensions: 4>(x: pixel.x * pixel.w, y: pixel.y * pixel.w, z: pixel.z * pixel.w, w: { mode.w > 0.5 -> Float<bits: 32>(0.0); pixel.w })
+}
+
+// Interpolate premultiplied sRGB, then return the straight alpha the
+// renderer blends. Coverage comes from the same glyph or shape as before.
+@gpu
+function fillPixel {
+    let start: Vector<dimensions: 4>
+    let end: Vector<dimensions: 4>
+    let coordinates: Vector
+    let mode: Vector<dimensions: 4>
+    let coverage: Float<bits: 32>
+    let amount: { mode.x > 0.0 -> coordinates.length(); coordinates.x + coordinates.y }
+    amount <= 0.0 -> return Vector<dimensions: 4>(x: start.x, y: start.y, z: start.z, w: start.w * coverage)
+    let distance: saturate(value: amount)
+    let t: { mode.y = 2.0 -> lightFalloff(distance: saturate(value: (distance - mode.z) / larger(a: 1.0 - mode.z, b: 0.0001))); distance }
+    let a: start.w * (1.0 - t)
+    let b: end.w * t
+    let alpha: a + b
+    let weight: b / larger(a: alpha, b: 0.000001)
+    let red: start.x + (end.x - start.x) * weight
+    let green: start.y + (end.y - start.y) * weight
+    let blue: start.z + (end.z - start.z) * weight
+    let ground: Vector<dimensions: 4>(x: red, y: green, z: blue, w: alpha * coverage)
+    mode.y = 1.0 -> return spectrumPixel(at: t, ground: ground)
+    return ground
+}

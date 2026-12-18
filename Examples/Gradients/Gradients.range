@@ -1,0 +1,30 @@
+// The same value is a standalone view and the fill of three other views.
+// Click to turn the gradient across all four.
+@scene
+construct Gradients {
+    state space: Plane()
+    state vertical: false
+
+    function click { let id: Int; id = 1 -> vertical: !vertical }
+
+    function sample {
+        let sunrise: Gradient(from: Colors.hex(value: 0x4259FE), to: Colors.hex(value: 0xFD4476),
+            axis: { vertical -> GradientAxis.y; GradientAxis.x })
+        return Stack(id: 1, padding: 32.0, gap: 24.0, width: .fill(weight: 1.0), height: .fill(weight: 1.0), color: Colors.white()) {
+            sunrise
+            Stack(axis: .x, gap: 22.0, alignment: .center, width: .fill(weight: 1.0), height: .fixed(points: 92.0)) {
+                Circle(width: .fixed(points: 92.0), fill: sunrise)
+                Text(value: "Range", size: 76.0, fill: sunrise)
+                Path(size: Size(width: 160.0, height: 84.0), points: [
+                    Position(x: 6.0, y: 52.0), Position(x: 34.0, y: 52.0),
+                    Position(x: 60.0, y: 10.0), Position(x: 90.0, y: 74.0),
+                    Position(x: 118.0, y: 32.0), Position(x: 154.0, y: 32.0)
+                ], stroke: 10.0, fill: sunrise)
+            }
+        }
+    }
+
+    derived body: sample()
+}
+
+@main { return present(scene: Gradients(), title: "Gradients", width: 586.0, height: 310.0) }

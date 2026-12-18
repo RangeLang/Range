@@ -1,0 +1,70 @@
+// A view can choose its shape independently of what paints it.
+@view
+construct Badge {
+    derived body: Stack(shape: .continuous(radius: 12.0), color: Colors.white())
+}
+
+function sampleFill {
+    let view: @view
+    return layout(root: view, size: Size(width: 128.0, height: 64.0), looks: Array<Look>(), within: nothingProvided())
+}
+
+@main {
+    let sky: Gradient(from: Colors.blue(), to: Colors.red(), axis: .x)
+    let bar: quads(placed: sampleFill(view: sky)).read(at: 0)
+    bar.color.blue != 1.0 | bar.ramp.end.red != 1.0 | bar.ramp.x * 128.0 != 1.0 | bar.ramp.y != 0.0 -> return 1
+    let badge: sampleFill(view: Badge(fill: sky)).read(at: 0)
+    badge.eased != continuous() | badge.ramp.x != bar.ramp.x -> return 2
+    let stack: Stack<axis: .x>(fill: sky)
+    sampleFill(view: stack.arranged(by: Grid(columns: 1))).read(at: 0).ramp.x != bar.ramp.x -> return 3
+    let text: sampleFill(view: Text(value: "AB", fill: sky)).read(at: 0)
+    text.ramp.x != bar.ramp.x | text.words != "AB" -> return 4
+    let line: Path(size: Size(width: 128.0, height: 64.0), points: [
+        Position(x: 1.0, y: 2.0), Position(x: 65.0, y: 2.0), Position(x: 127.0, y: 60.0)], fill: sky)
+    let segments: quads(placed: sampleFill(view: line))
+    segments.count != 2 | segments.read(at: 1).ramp.u != 0.5 -> return 5
+
+    let fade: Gradient(from: Colors.clear(), to: Colors.red())
+    let lens: Lens(axes: Axes(x: false), focus: Position(x: 0.0, y: 16.0)) {
+        Rectangle(height: .fixed(points: 128.0), fill: fade)
+    }
+    let clipped: quads(placed: sampleFill(view: lens))
+    clipped.count != 1 -> return 6
+    let item: clipped.read(at: 0)
+    item.position.y != -16.0 | item.clip.size.height != 64.0 | item.ramp.y * 128.0 != 1.0 -> return 7
+    let half: fillPixel(start: Colors.clear().vector, end: Colors.red().vector, coordinates: Vector(x: 0.0, y: 0.5),
+        mode: Vector<dimensions: 4>(x: 0.0, y: 0.0, z: 0.0, w: 0.0), coverage: 0.5)
+    half.x != 1.0 | half.w != 0.25 -> return 8
+    let disk: Gradient(from: Colors.black(), to: Colors.white(), axis: .radial)
+    let circle: sampleFill(view: Circle(fill: disk)).read(at: 0)
+    circle.contour != 1.0 | circle.ramp.u != -2.0 | circle.ramp.v != -1.0 -> return 9
+    let middle: circle.ramp.starting(at: Position(x: 64.0, y: 32.0), relativeTo: circle.frame.position)
+    middle.u != 0.0 | middle.v != 0.0 -> return 10
+    let ordinary: sampleFill(view: Rectangle(color: Colors.red())).read(at: 0)
+    ordinary.color.red != 1.0 | ordinary.ramp.x != 0.0 | ordinary.ramp.y != 0.0 -> return 11
+    // A light is reusable as a fill, with full intensity at the center
+    // and no hard edge where the glow reaches its radius.
+    let glow: RadialLight(color: Colors.red().with(alpha: 0.5), center: Position(x: 0.25, y: 0.5), radius: 0.25)
+    let light: sampleFill(view: glow).read(at: 0)
+    let painted: sampleFill(view: Circle(fill: glow)).read(at: 0)
+    light.ramp != painted.ramp | light.ramp.u != -2.0 | light.ramp.v != -2.0 -> return 12
+    let mode: Vector<dimensions: 4>(x: light.ramp.radial, y: light.ramp.blend, z: light.ramp.plateau, w: light.ramp.adds)
+    let center: fillPixel(start: light.color.vector, end: light.ramp.end.vector, coordinates: Vector(x: 0.0, y: 0.0), mode: mode, coverage: 1.0)
+    let inner: fillPixel(start: light.color.vector, end: light.ramp.end.vector, coordinates: Vector(x: 0.5, y: 0.0), mode: mode, coverage: 1.0)
+    let outside: fillPixel(start: light.color.vector, end: light.ramp.end.vector, coordinates: Vector(x: 1.0, y: 1.0), mode: mode, coverage: 1.0)
+    center.w != 0.5 | inner.x != 1.0 | inner.w != 0.2109375 | outside.w != 0.0 -> return 13
+    // Modifiers preserve the original value and compose without wrapper views.
+    let base: Stack(axis: .z, id: 17, z: 3.0, fill: sky) { glow }
+    let modified: base.frame(side: 32.0).shaped(as: .continuous(radius: 6.0)).filled(with: disk)
+    base.width != .fit | base.shape != .box | sampleFill(view: base).read(at: 0).ramp != bar.ramp -> return 14
+    modified.id != 17 | modified.z != 3.0 | modified.axis != .z | modified.children.count != 1 -> return 15
+    modified.width != .fixed(points: 32.0) | modified.height != modified.width -> return 16
+    modified.shape != .continuous(radius: 6.0) -> return 17
+    let placed: sampleFill(view: modified.arranged(by: Grid(columns: 1)))
+    placed.count != 2 | placed.read(at: 0).ramp != circle.ramp | placed.read(at: 0).eased != continuous() -> return 18
+    let card: Stack { glow }
+        .frame(width: 80.0, height: 48.0)
+        .filled(with: sky)
+    card.width != .fixed(points: 80.0) | card.height != .fixed(points: 48.0) -> return 19
+    return 42
+}
