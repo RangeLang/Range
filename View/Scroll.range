@@ -1,0 +1,214 @@
+import Math
+
+// A scroll retains its position in points. Only its projection onto a
+// display is rounded. Scrolling up releases the bottom of a live chat.
+enum ScrollAxis { case x, y, both }
+
+construct Scroll {
+    let id: Int
+    let axis: ScrollAxis.y
+    let tracksEnd: false
+    state following: false
+    state offset: Position(x: 0.0, y: 0.0)
+    state frame: Frame(position: Position(x: 0.0, y: 0.0), size: Size(width: 0.0, height: 0.0))
+    state extent: Size(width: 0.0, height: 0.0)
+
+    function limit {
+        return Position(x: { axis = .y -> Length(0.0); larger(a: extent.width - frame.size.width, b: 0.0) },
+            y: { axis = .x -> Length(0.0); larger(a: extent.height - frame.size.height, b: 0.0) })
+    }
+
+    function fit {
+        let bounds: Frame
+        let content: Size
+        frame: bounds
+        extent: content
+        let end: limit()
+        offset: Position(x: clamp(value: offset.x, low: Length(0.0), high: end.x),
+            y: { following & tracksEnd -> end.y; clamp(value: offset.y, low: Length(0.0), high: end.y) })
+    }
+
+    function move {
+        let by: Position
+        return navigate(to: offset - by)
+    }
+
+    // Wheel motion, direct navigation and paths all move the same focus.
+    function navigate {
+        let to: Position
+        let end: limit()
+        let before: offset
+        offset: Position(x: clamp(value: to.x, low: Length(0.0), high: end.x),
+            y: clamp(value: to.y, low: Length(0.0), high: end.y))
+        tracksEnd & to.y != before.y -> following: offset.y >= end.y - 1.0
+        return before != offset
+    }
+
+    // The caller supplies progress, so the same curve can be scrubbed,
+    // animated or evaluated directly. It returns the top left in content.
+    function travel {
+        let at: Float<bits: 32>
+        let along: (Float<bits: 32>) -> Position
+        return navigate(to: along(saturate(value: at)))
+    }
+
+    function follow {
+        let path: ScrollPath
+        let at: Float<bits: 32>
+        path.points.isEmpty() -> return false
+        return travel(at: at) { t in path.point(at: t) }
+    }
+
+    // The layout lens and the projected offset always use the same axes.
+    function lens {
+        let width: Sizing.fill(weight: 1.0)
+        let height: Sizing.fill(weight: 1.0)
+        let focus: Position(x: 0.0, y: 0.0)
+        let children: Array<@view>()
+        return Lens(id: id, axes: Axes(x: axis != .y, y: axis != .x), focus: focus,
+            width: width, height: height, children: children)
+    }
+
+    // A stable snapshot for rendering, interaction and diagnostics.
+    function trace {
+        let scale: Length(1.0)
+        let pixels: larger(a: scale, b: 1.0)
+        let focus: Position(x: Length(roundf(of: Float<bits: 32>(offset.x * pixels))) / pixels,
+            y: Length(roundf(of: Float<bits: 32>(offset.y * pixels))) / pixels)
+        return ScrollTrace(frame: frame, lens: lens(focus: focus))
+    }
+}
+
+construct ScrollTrace {
+    let frame: Frame
+    let lens: Lens
+
+    function screen {
+        let at: Position
+        return frame.position + lens.shown(at: at)
+    }
+
+    function content {
+        let at: Position
+        !frame.holds(point: at) -> return Position?.absent
+        return Position?.present(lens.seen(at: at - frame.position))
+    }
+
+    function row {
+        let at: Position
+        let height: Length
+        let count: Int
+        height > 0.0 & content(at: at) = .present(let point) -> {
+            let index: rowBelow(value: point.y / height)
+            index >= 0 & index < count -> return Int?.present(index)
+        }
+        return Int?.absent
+    }
+
+    function rows {
+        let count: Int
+        let height: Length
+        let overscan: 2
+        height <= 0.0 | count <= 0 -> return Interval(lower: 0, upper: 0)
+        let first: rowBelow(value: lens.focus.y / height)
+        let last: -rowBelow(value: -(lens.focus.y + frame.size.height) / height)
+        return Interval(lower: clamp(value: first - overscan, low: 0, high: count),
+            upper: clamp(value: last + overscan, low: 0, high: count))
+    }
+}
+
+function rowBelow {
+    let value: Length
+    let nearest: lroundf(of: Float<bits: 32>(value))
+    return { Length(nearest) > value -> nearest - 1; nearest }
+}
+
+// One axis of a Scroll. The same geometry drives painting, pointer capture
+// and the inverse mapping from a drag back into content coordinates.
+construct ScrollBar {
+    let owner: Int
+    let horizontal: Bool
+    let track: Frame
+    let thumb: Frame
+    let travel: Length
+    let limit: Length
+
+    function grab {
+        let at: Position
+        !track.holds(point: at) -> return Length(-1.0)
+        let distance: { horizontal -> at.x - thumb.position.x; at.y - thumb.position.y }
+        distance > { horizontal -> thumb.size.width; thumb.size.height } -> return Length(-1.0)
+        return distance
+    }
+
+    function offset {
+        let at: Position
+        let grab: Length
+        let along: { horizontal -> at.x - track.position.x; at.y - track.position.y }
+        return limit * clamp(value: (along - grab) / travel, low: Length(0.0), high: Length(1.0))
+    }
+
+    function placed {
+        let color: Color
+        let z: Length(1.0)
+        let radius: smaller(a: thumb.size.width, b: thumb.size.height) * 0.5
+        return Placed(id: 0, frame: thumb, color: color, corners: rounded(radius: radius), z: z, clip: thumb, lens: Looking?.absent)
+    }
+}
+
+extension Scroll {
+    // For full-bleed content, reserve space only on overflowing axes.
+    // One bar can make the other necessary.
+    function fitWithBars {
+        let bounds: Frame
+        let content: Size
+        let gutter: Length
+        state width: bounds.size.width
+        state height: bounds.size.height
+        axis != .x & content.height > height -> width: larger(a: 0.0, b: bounds.size.width - gutter)
+        axis != .y & content.width > width -> height: larger(a: 0.0, b: bounds.size.height - gutter)
+        axis != .x & content.height > height -> width: larger(a: 0.0, b: bounds.size.width - gutter)
+        fit(bounds: Frame(position: bounds.position, size: Size(width: width, height: height)), content: content)
+    }
+
+    // Center each thumb in the available margin beyond the visible frame.
+    function bars {
+        let gutter: Length
+        let thickness: Length(6.0)
+        state result: Array<ScrollBar>()
+        let end: limit()
+        let width: smaller(a: thickness, b: gutter)
+        width <= 0.0 | frame.size.width <= 0.0 | frame.size.height <= 0.0 -> return result
+        let gap: (gutter - width) * 0.5
+        for index in 0..<2 {
+            let horizontal: index = 1
+            let maximum: { horizontal -> end.x; end.y }
+            maximum <= 0.0 -> continue
+            let span: { horizontal -> frame.size.width; frame.size.height }
+            let track: span - 8.0
+            track <= 0.0 -> continue
+            let minimum: smaller(a: Length(24.0), b: track * 0.5)
+            let length: larger(a: minimum, b: track * span / (span + maximum))
+            let travel: track - length
+            travel <= 0.0 -> continue
+            let along: travel * ({ horizontal -> offset.x; offset.y } / maximum)
+            let origin: frame.position + { horizontal -> Position(x: 4.0, y: frame.size.height); Position(x: frame.size.width, y: 4.0) }
+            let size: { horizontal -> Size(width: track, height: gutter); Size(width: gutter, height: track) }
+            let start: origin + { horizontal -> Position(x: along, y: gap); Position(x: gap, y: along) }
+            let thumb: { horizontal -> Size(width: length, height: width); Size(width: width, height: length) }
+            result.append(value: ScrollBar(owner: id, horizontal: horizontal, track: Frame(position: origin, size: size),
+                thumb: Frame(position: start, size: thumb), travel: travel, limit: maximum))
+        }
+        return result
+    }
+
+    function drag {
+        let bar: ScrollBar
+        let at: Position
+        let grab: Length
+        bar.owner != id | grab < 0.0 -> return false
+        let value: bar.offset(at: at, grab: grab)
+        bar.horizontal -> return move(by: Position(x: offset.x - value, y: 0.0))
+        return move(by: Position(x: 0.0, y: offset.y - value))
+    }
+}
