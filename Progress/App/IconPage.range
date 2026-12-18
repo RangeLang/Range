@@ -1,6 +1,9 @@
 import Math
 
-// The Range Icon page: the icon large, with a picker for its size.
+// The Range Icon page: the icon large, with a picker for its size, and
+// beside it the source of everything it is made of, coloured as an opened
+// file is: the icon's own first, then each part it uses, down to the ones
+// every view uses.
 
 function iconSizeButton { return 520 }
 function iconSizes { return [64, 128, 256, 512] }
@@ -13,19 +16,199 @@ function iconSizeLabel {
         size: 13.0, face: { chosen -> Face.strong; Face.plain })
 }
 
+// Where the sources are: the checkout a development bundle came from. A
+// production build carries no source, so it has none to show.
+function iconSourceRoot {
+    readFile(path: resourceFolder() + "/live-root") = .present(let project) & isFolder(path: project) -> return parentOf(path: project)
+    return ""
+}
+
+// The files the parts are written in.
+function iconSourcePaths {
+    return ["Progress/App/RangeIcon.range", "View/Fill.range", "View/Shapes.range", "View/View.range", "Language/Core/Color.range"]
+}
+
+// One part: what it is called, which of the files it is in, and how its
+// declaration's first line starts there; "" for the whole file.
+construct IconPart {
+    let title: String
+    let file: Int
+    let marker: String
+}
+
+// From the icon itself to what any view is made with.
+function iconParts {
+    return [
+        IconPart(title: "RangeIcon", file: 0, marker: ""),
+        IconPart(title: "RadialLight", file: 1, marker: "construct RadialLight {"),
+        IconPart(title: "Gradient", file: 1, marker: "construct Gradient {"),
+        IconPart(title: "frame, shaped, filled", file: 2, marker: "extension Stack {"),
+        IconPart(title: "Shape", file: 2, marker: "enum Shape {"),
+        IconPart(title: "Stack", file: 2, marker: "construct Stack {"),
+        IconPart(title: "@fill", file: 1, marker: "macro fill: Construct {"),
+        IconPart(title: "@view", file: 3, marker: "macro view: Construct {"),
+        IconPart(title: "Colors.hex", file: 4, marker: "    function hex {")]
+}
+
+// The lines of a declaration, `from` up to `to`, and how far it is indented.
+construct Span {
+    let from: Int
+    let to: Int
+    let indent: Int
+}
+
+// A declaration starts at the line that starts with `marker`, with the
+// notes and macros written over it, and ends where its braces close.
+function spanOf {
+    let lines: Array<String>
+    let marker: String
+    marker = "" -> return Span(from: 0, to: lines.count, indent: 0)
+    state at: -1
+    for index in 0..<lines.count {
+        starts(text: lines.read(at: index), with: marker) -> { at: index; break }
+    }
+    at < 0 -> return Span(from: 0, to: 0, indent: 0)
+    state from: at
+    from > 0 {
+        let before: trimmed(text: lines.read(at: from - 1))
+        !(starts(text: before, with: "//") | starts(text: before, with: "@")) -> break
+        from: from - 1
+    }
+    state depth: 0
+    state to: at
+    to < lines.count {
+        let line: lines.read(at: to)
+        for place in 0..<line.count {
+            line.byte(at: place) = "{" -> depth: depth + 1
+            line.byte(at: place) = "}" -> depth: depth - 1
+        }
+        to: to + 1
+        depth <= 0 -> break
+    }
+    let first: lines.read(at: at)
+    state indent: 0
+    indent < first.count {
+        first.byte(at: indent) != " " -> break
+        indent: indent + 1
+    }
+    return Span(from: from, to: to, indent: indent)
+}
+
+// How wide the sources want to be: the icon's longest line, the numbers
+// before it and the card's own edges.
+function iconSourceWidth {
+    let file: OpenedFile
+    let style: Style
+    return codeGutter() + Length(file.widest + 2) * style.fonts.code.width(letter: 0, size: 13.0) + 28.0
+}
+
+// One part as a card: its name and file over its lines, which keep the
+// numbers they have in the file. A line is cut where the card ends.
+function iconPart {
+    let part: IconPart
+    let file: OpenedFile
+    let style: Style
+    let width: Length
+    let light: style.shades
+    let letters: rowBelow(value: (width - 28.0 - codeGutter()) / style.fonts.code.width(letter: 0, size: 13.0))
+    let span: spanOf(lines: file.lines, marker: part.marker)
+    let heading: row(children: [
+        words(value: part.title, style: style, color: light.ink, size: 13.0, face: Face.strong),
+        room(), words(value: file.file.path, style: style, color: light.faint, size: 12.0)])
+    span.to = span.from -> return aView(of: Stack(gap: 8.0, width: .fixed(points: width)) {
+        heading
+        words(value: "Not found in this file", style: style, color: light.bad, size: 13.0)
+    })
+    state rows: Array<@view>()
+    for index in span.from..<span.to {
+        rows.append(value: codeLine(file: file, style: style, index: index, skipped: span.indent, shown: letters))
+    }
+    let card: framed(style: style, radius: 12.0, edge: light.line, fill: light.card,
+        content: Stack(padding: 14.0, gap: 0.0, width: .fill(weight: 1.0), children: rows))
+    return aView(of: Stack(gap: 8.0, width: .fixed(points: width)) {
+        heading
+        card
+    })
+}
+
+// All the parts, one under the other.
+function iconSources {
+    let files: Array<OpenedFile>
+    let style: Style
+    let width: Length
+    state cards: Array<@view>()
+    cards.append(value: gapOf(height: 4.0))
+    for part in iconParts() {
+        part.file >= files.count -> continue
+        cards.append(value: iconPart(part: part, file: files.read(at: part.file), style: style, width: width))
+    }
+    cards.append(value: gapOf(height: 4.0))
+    return aView(of: Stack(gap: 20.0, width: .fixed(points: width), children: cards))
+}
+
+// The sources the page shows, each opened as a file is. They are a
+// construct of their own: the scene has no room for more functions.
+construct IconSources {
+    state files: Array<OpenedFile>()
+
+    // Asks for every source and its colours.
+    function open {
+        let highlighter: String
+        for each in files { each.leave() }
+        files: Array<OpenedFile>()
+        let root: iconSourceRoot()
+        root = "" -> return
+        for path in iconSourcePaths() {
+            let file: ChangedFile(path: path, added: 0, removed: 0, new: false, at: 0)
+            files.append(value: openFile(agent: -1, entry: AgentEntry(folder: root), file: file, highlighter: highlighter))
+        }
+    }
+
+    // Takes the colours of the sources whose highlighter has ended; gives
+    // whether any came.
+    function follow {
+        state came: false
+        for index in 0..<files.count {
+            state file: files.read(at: index)
+            file.roles != .present(_) -> continue
+            file.follow() -> {
+                files.write(at: index, value: file)
+                came: true
+            }
+        }
+        return came
+    }
+
+    function asking {
+        for each in files { each.roles = .present -> return true }
+        return false
+    }
+}
+
 extension Progress {
     function iconView {
         let style: Style
         let picker: SegmentedPicker(selection: $iconSize, options: iconSizes(), firstID: iconSizeButton(),
             background: light.page, highlight: light.card)
         let control: picker.labeled { value, chosen in iconSizeLabel(value: value, chosen: chosen, style: style) }
-        let roomForIcon: smaller(a: contentWidth() - 96.0, b: height - controls.height - 144.0)
+        // The sources stand beside the icon in a window wide enough, and
+        // leave the icon 224 points at least.
+        state pane: Length(0.0)
+        !icons.files.isEmpty() & contentWidth() >= 720.0 ->
+            pane: smaller(a: iconSourceWidth(file: icons.files.read(at: 0), style: style), b: contentWidth() - 376.0)
+        // 20 points on either side, and 16 more that the lens keeps for its bar.
+        let beside: { pane > 0.0 -> pane + 56.0; Length(0.0) }
+        let roomForIcon: smaller(a: contentWidth() - beside - 96.0, b: height - controls.height - 144.0)
         let side: smaller(a: Length(iconSize), b: larger(a: 1.0, b: roomForIcon))
-        return aView(of: Stack(padding: 24.0, gap: 20.0, alignment: .center, width: .fill(weight: 1.0), height: .fill(weight: 1.0), color: light.card) {
+        let preview: aView(of: Stack(padding: 24.0, gap: 20.0, alignment: .center, width: .fill(weight: 1.0), height: .fill(weight: 1.0), color: light.card) {
             Stack(axis: .z, alignment: .center, width: .fill(weight: 1.0), height: .fill(weight: 1.0)) {
                 RangeIcon(side: side)
             }
             control
         })
+        state columns: [preview]
+        pane > 0.0 -> columns.append(value: aView(of: Stack(padding: 20.0, width: Sizing.fixed(points: pane + 56.0), height: .fill(weight: 1.0), children: [
+            scrolling(id: sideLens(), children: [iconSources(files: icons.files, style: style, width: pane)])])))
+        return aView(of: Stack(axis: .x, width: .fill(weight: 1.0), height: .fill(weight: 1.0), color: light.card, children: columns))
     }
 }

@@ -74,6 +74,8 @@ construct Progress {
     // end.
     state page: Page.chats
     state iconSize: 512
+    // The sources the Range Icon page shows (IconPage.range).
+    state icons: IconSources()
     state directory: Directory()
     state viewport: Viewport()
     state moving: false
@@ -414,6 +416,7 @@ construct Progress {
         }
         refresh()
         showComing() -> changed: true
+        icons.follow() -> changed: true
         return changed
     }
 
@@ -422,6 +425,7 @@ construct Progress {
         menu.catalog = .present -> return true
         for each in chats { each.program = .present -> return true }
         for agent in agents { !agent.looks.isEmpty() | agent.reading = .present -> return true }
+        icons.asking() -> return true
         return coming = .present
     }
 

@@ -87,6 +87,7 @@ extension Progress {
         opened: OpenedFile?.absent
         selecting: false
         page: to
+        page = .icon -> { icons.open(highlighter: settings.highlighter); scrolls.files.offset: Position(x: 0.0, y: 0.0) }
         page = .files -> {
             directory.path = "" -> { browse(folder: initialDirectory(folder: settings.folder)); return }
             directory.load(folder: directory.path)
