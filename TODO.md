@@ -27,6 +27,13 @@ Accepted by George on 2026-11-14, not implemented:
   or compares trees, and nothing runs when nothing was written.
 
 Open:
+- A trailing list such as `Stack<axis: .x> { first; second }` holds
+  expressions. Decide how loops and declarations in it should work. The
+  parent can keep named state via `@children`. A macro cannot yet inspect
+  the child expressions, lift their state or identify repeated children.
+- A stack's shape controls its fill and pointer target. Arbitrary shape
+  functions and clipping descendants to the shape remain open. General
+  pointer lookup still scans placements. Uniform rows use ScrollTrace.row.
 - How the presenting point is written, and what C hands the system for one
   changed part.
 - Input is the other edge: something outside the program writes a state.
@@ -1119,19 +1126,10 @@ Accepted by George on 2026-12-02, not built:
   conditions and returns. Forms the language dropped (`enum`/`case`,
   `while`, `if`, `guard`) are never written into the processor; C keeps them
   until the Range side replaces it.
-- A value is made with its type's name, and the leading dot only tests one.
-  A return and an argument are where the value is made, the boundary it
-  crosses, so the name is written there:
-
-      flip { return Power.on }
-      Card(width: Sizing.fixed(points: 2.0))
-      power = .voltage(let volts) -> ...
-
-  The name check then finds `Power` and looks for `on` in its block with no
-  types. A case and a function of one name do not clash: `Power.on` and
-  `power.on()`. Implemented in C's parser: a leading dot is read only right
-  after `=` or `!=`, and in the payload of such a test,
-  `p = .pair(.on, let n)`; anywhere else it is refused.
+- Update on 2026-12-18 in Frontier's checkout. A named slot can supply the
+  enum for a leading dot, including `Stack<axis: .x>`, `Stack(axis: .x)`
+  and `Card(width: .fixed(points: 2.0))`. A bare return still needs the
+  type name. Case tests continue to take their type from the other side.
 
 Measured on 2026-12-02, the name check as it stands against C over every
 test compile (1,528): it reports a name in 91 compiles C accepts, and says
@@ -2132,6 +2130,50 @@ Range solves for the free numbers (Newton or bisection over the derived
 values) and reports a constraint it cannot meet as a diagnostic. The R
 icon's counters were balanced by computing this by hand.
 
+### Alignment lines in the environment
+George, 2026-12-18: "we need environment for alignments like global line you
+define and then .alignment(SomeAlignment) like icon alignment", "so the
+numbers sit inside the icon line".
+
+Built the same day, a first form (View/Alignment.range): an `AlignmentLine`
+is an @environment value with a name, where it starts across and how wide it
+is; `Aligning(line:content:)` provides one, and a stack stands on one by
+name. Layout (`place`) starts such a stack at the line, counted back through
+its stacks' transform, as wide as the line. With no such line provided the
+stack stays where its own stack put it.
+
+```range
+let icons: AlignmentLine(name: "icon", x: 24.0, width: 28.0)
+Aligning(line: icons, content: page)
+Stack(line: "icon", alignment: .center) { Chevron(direction: .back) }
+```
+
+Frontier's file browser uses it: Back and a file's line numbers stand on
+"icon", and code starts where the folder's name does.
+
+Gaps, and what is not George's words:
+- A line is found by its name, a String. George wrote a type
+  (`SomeAlignment`); two values in the environment cannot be asked whether
+  they are of one type, so a type per line cannot be matched yet.
+- It is a slot of Stack, `line: "icon"`, not `.alignment(…)`; only a Stack
+  stands on a line, so a Chevron or a text is wrapped in one.
+- `Aligning` holds a Stack: a view that holds any @view is refused, "@many
+  storage of @view values is not implemented when Aligning holds @view
+  values".
+- `x` is a number the provider computes, across from the left of what
+  layout was given. No view defines a line by standing somewhere. Frontier
+  lays each row of a file out on its own, so Scroll.range provides the line
+  again, counted from the lens's left.
+- One axis, across. The space has more.
+- The stack still takes its room in its own stack; it is only moved.
+
+### Stack named Space
+George, 2026-12-18, a side thought, not decided: "maybe view implements
+Space not Stack hmm just a rename". `Space` is taken in View today:
+Space.range has `@space(dimensions: "xy")` and `Plane`, the space a scene
+holds. Stack is written on about 220 lines of View, Progress, Examples and
+Testing.
+
 ## Implementation
 
 ### Before a launch
@@ -2385,6 +2427,10 @@ holds: more is an error at the use that wrote the count. Left:
   counts from the start of the interpolation.
 
 ### Macro gaps
+- In Frontier, making both `queueAction` and `resumeQueue` members of
+  `Progress` hits the C evaluator's 100,000 step limit during `@scene`.
+  The macro scans the function list for each member. `resumeQueue`
+  currently takes the scene as a binding.
 - `@holding(type: Array<@nominal>)` does not parse.
 - Splicing a specialization of a macro type is not implemented; nothing can
   write one yet.
@@ -2560,6 +2606,27 @@ Language (gpu.c); the program reads the text with `metalSource()`.
   function would let C check it.
 
 ### View
+- Clipping (2026-12-18, `Stack(clips: true)`, Layout.range Clip and Cut):
+  only the innermost clipping stack's shape cuts; outer ones cut by their
+  frames alone. A path-shaped stack clips to its frame. Scroll thumbs
+  (Scroll.range) are not cut. No native test covers clipping yet; it was
+  checked by rendering an icon.
+- Metal names: a Range local called `half` in @gpu code broke the shaders
+  ("the shaders did not compile", no detail). The compiler should rename
+  locals that are Metal type names and keywords, and say Metal's error.
+- `RadialLight(adds: true)` adds in sRGB, not in linear light.
+- Check the intermittent exit 65 at the end of the first offline queue
+  scenario. Added failure details in Progress/Testing/Queue.range. Two
+  subsequent runs passed without reproducing the failure.
+- In Frontier, investigate why passing a ChatBubble directly to aView in
+  chatLine can recurse in resolve until the stack runs out. Seen in the
+  native offscreen preview with a selected multiline draft and a 70-message
+  transcript. Passing the bubble's body to aView works.
+- TextField borrows a String locally and returns a Lens. Storing the bound
+  control in Array<@view> depends on the binding lifetime work above.
+  Caret movement uses UTF-8 scalar boundaries. Composed characters, IME
+  composition and undo still need support.
+
 View (the folder at the repository's root) is Range's GPU UI framework:
 AppKit for the window and events, the quad renderer and its @gpu shader.
 - `range` compiles every program with View, as it does with Core and
@@ -2615,18 +2682,23 @@ AppKit for the window and events, the quad renderer and its @gpu shader.
     Array<@view>) crashed the layout test compiled --as-written (exit 139),
     in quads over the placed views; compiled normally it ran. Placed holds
     the lens's Looking instead. The crash itself is not found.
-  - The axis is a member, `Stack(axis: .x)`, not a value generic: a
-    specialization such as `Stack<axis: .x>` is not counted among the types
-    applying @view, so it cannot go in an Array<@view>, and a function
-    narrowing a @view to it crashed the compiler (exit 139).
+  - A local such as `let count: directory.entries.count` inside an
+    extension of Progress was parsed as a parameter, then moved into the
+    body by C. The written-code check rejected the change. DirectoryView
+    reads the count directly until the compiler resolves it in place.
+  - In `Stack.configured`, a method input default such as `let horizontal:
+    width` triggered the written-code check. Using the @view member `fill`
+    as a default also produced an undeclared-name error. Stack modifiers
+    pass the unchanged values explicitly until these defaults resolve.
+  - `Stack<axis: .x>` is a factory returning the same Stack as the runtime
+    initializer. A generic construct applying @view still cannot join
+    Array<@view>. The compiler diagnoses this now.
   - Every view has a `position`, a Position<points: 3> that @view emits at
     zero: x and y move it from where its stack places it, and z is depth,
     added down the tree, which orders drawing and clicks for now. @list
     gives it a member per point; its `+` is written for three.
-  - @view reads a body through `content()`, which it emits into every view:
-    a one-element Array<@view> holding the body, read back, since a
-    function cannot declare that it returns a @view and `return body`
-    gives each view's own type. The primitives are their own bodies.
+  - @view reads a Stack through `content(within:)`. The `stackBody`
+    input checks the type. Layout stops at primitives.
   - @view checks there is one member named `body`, not that it is derived:
     a macro cannot test which kind of member it reads (`member = Derived`
     is refused), and `filter` over members at macro time failed where this
@@ -2637,8 +2709,6 @@ AppKit for the window and events, the quad renderer and its @gpu shader.
     unique, and a handler is a branch on the id in the program's `click`.
   - Every frame builds and lays out the whole tree again; nothing is kept
     or diffed, and only the changed parts should be laid out again.
-  - The examples still build children with `append` in a function the body
-    calls; `[a, b]` can be written in place now.
   - The event loop lives in each example's @main; live resizing redraws
     only once the resize ends, since AppKit runs its own loop meanwhile.
   - RANGE_BACKGROUND=1 opens a window behind everything without activating
