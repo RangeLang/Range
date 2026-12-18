@@ -2673,6 +2673,36 @@ AppKit for the window and events, the quad renderer and its @gpu shader.
   shape (GPU jump flooding) colored by ranges of distance; tried 2026-12-01
   for the icon, parked (patch kept outside the repository).
 
+### Grad
+The folder Grad is micrograd's design in Range: values that get their
+gradients, and a small network; Examples/Moons trains one. The name is
+provisional. What writing it met, smallest case each:
+- What a receiver is while its arguments change it depends on how it is
+  written. `log.item(at: log.renew())` and `items.read(at: renew())` read
+  the value from before `renew`; `item(at: renew())` inside a method of the
+  same type reads the one after. So `graph.number(of: output(graph: $graph))`
+  asks the graph from before `output`, which Grad reports.
+- A tree that holds itself is released by recursion: an enum
+  `case link: { let next: List }` 100000 long ends the program with a
+  segmentation fault and no message, as deep recursion of any function does.
+  Grad asks for long sums to be recorded as they grow.
+- An enum's method cannot give its receiver as a value: `return
+  Value.sum(left: Value, right: other)` is refused, "'Value' names a type,
+  not a value". Grad's Value is a construct around its enum for that reason,
+  and rebuilds itself from its member.
+- An operator is declared once per type, so `x * 2.0` beside `x * y` is
+  refused; Grad writes `x * constant(number: 2.0)`.
+- An operator cannot add to a graph its values hold with `binding`: what it
+  returns would hold the binding too, which is refused. Grad's operators
+  build a tree instead, and record(value:) computes it.
+- A method written in Range on Float cannot read its receiver: "native
+  access to 'value' is not implemented". Grad's 64-bit power and root are
+  functions of Math, under names of their own (`raised`, `rooted`), since
+  Math's `power` and `squareRoot` take 32 bits. Math has no 64-bit sine,
+  cosine or random numbers either.
+- Arrays are not joined with `+`, and one field of an element is changed only
+  by writing the whole element back.
+
 ### Tooling and site
 - The Website's Range samples are still written in the earlier
   `#environment` dialect: `#environment.target.Declaration`, `if`,

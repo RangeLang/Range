@@ -538,6 +538,16 @@ run float-values 42 "" Testing/Compiler/Native/FloatValues.range
 printf '%s\n' "pair 0.1 -0.1 7 true" "narrow 0.1" "narrow 1.5" "scaled 1.5 3.0" "counter 0.75" "binding 2.5" "generic 2.5 1.75" \
     "choice 2.5 -2.5" "optional true false" "held 1.5" "fruits 5.0" "same true 7.5 true" "neg -2.5 2.5 1.5" \
     | cmp -s - "$work_root/stdout" || fail "float values printed: $(cat "$work_root/stdout")"
+# The folder Grad: every gradient against numbers from outside and against
+# the slope between two outputs, and what a graph refuses.
+grad=(Language/Core Language/Gpu Grad)
+run grad 42 "" Testing/Compiler/Native/Grad.range "${grad[@]}"
+run grad-unrecorded 134 "this value is not recorded" "${grad[@]}" \
+    "$(case_file grad-unrecorded '@main { state graph: Graph();  let a: graph.parameter(number: 2.0);  graph.backward(from: a * a);  return 0 }')"
+run grad-cleared 134 "this value was recorded before the graph was cleared" "${grad[@]}" \
+    "$(case_file grad-cleared '@main { state graph: Graph();  let a: graph.record(value: constant(number: 2.0));  graph.clear();  graph.record(value: a * a);  return 0 }')"
+run grad-late-parameter 134 "a parameter is made before anything is recorded" "${grad[@]}" \
+    "$(case_file grad-late-parameter '@main { state graph: Graph();  graph.record(value: constant(number: 2.0));  graph.parameter(number: 1.0);  return 0 }')"
 # A float with no answer traps: it is never NaN, and division by zero stops,
 # whatever the zero's sign. Run values, so each is reported where it runs.
 float_traps='function divide { let a: Float;  let b: Float;  return a / b }

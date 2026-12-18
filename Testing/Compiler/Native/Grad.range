@@ -1,0 +1,119 @@
+// The folder Grad: what a value computes, and the gradient every value
+// gets. The numbers written out here come from a separate calculation in
+// Python, which carries each derivative forward instead of back.
+
+function close {
+    let a: Float
+    let b: Float
+    let within: Float
+    return Math.absolute(of: a - b) <= within * (1.0 + Math.absolute(of: b))
+}
+
+// The same but for the last digits, which rounding decides.
+function same { let a: Float;  let b: Float;  return close(a: a, b: b, within: 0.0000000000001) }
+
+// Every operation once at least, over two parameters and values used twice.
+function expression {
+    let a: Value
+    let b: Value
+    binding graph: Graph
+    let one: constant(number: 1.0)
+    let two: constant(number: 2.0)
+    state c: graph.record(value: a + b)
+    state d: graph.record(value: a * b + b.power(by: 3.0))
+    c: graph.record(value: c + c + one)
+    c: graph.record(value: c + one + c + -a)
+    d: graph.record(value: d + d * two + (b + a).relu())
+    d: graph.record(value: d + constant(number: 3.0) * d + (b - a).relu())
+    let e: graph.record(value: c - d)
+    let f: graph.record(value: e.power(by: 2.0))
+    let g: graph.record(value: f / two)
+    return graph.record(value: g + constant(number: 10.0) / f)
+}
+
+// The squared output of a network over a few inputs, and its value again
+// with one parameter moved: what each gradient is checked against.
+function squared {
+    let model: Network
+    binding graph: Graph
+    state total: constant(number: 0.0)
+    for x in [-1.5, 0.25, 2.0] {
+        let output: model.outputs(of: [constant(number: x), constant(number: 0.5 - x)], graph: $graph).read(at: 0)
+        total: graph.record(value: total + (output - constant(number: 1.0)).power(by: 2.0))
+    }
+    return total
+}
+
+// Moves the parameter at `at` by `by`: descend takes away rate times the
+// gradient, and here only that parameter has one.
+function moved {
+    let at: Int
+    let by: Float
+    let model: Network
+    binding graph: Graph
+    graph.clear()
+    graph.zeroGradients()
+    graph.gradients.write(at: at, value: 1.0)
+    graph.descend(rate: -by)
+    let output: squared(model: model, graph: $graph)
+    let result: graph.number(of: output)
+    graph.descend(rate: by)
+    return result
+}
+
+@main {
+    state graph: Graph()
+    let a: graph.parameter(number: -4.0)
+    let b: graph.parameter(number: 2.0)
+    let g: expression(a: a, b: b, graph: $graph)
+    graph.backward(from: g)
+    !same(a: graph.number(of: g), b: 24.70408163265306) | graph.gradient(of: g) != 1.0 -> return 1
+    !same(a: graph.gradient(of: a), b: 138.8338192419825) | !same(a: graph.gradient(of: b), b: 645.5772594752186) -> return 2
+
+    // Another run adds to the parameters' gradients until they are zeroed.
+    let once: graph.gradient(of: a)
+    graph.clear()
+    graph.backward(from: expression(a: a, b: b, graph: $graph))
+    !same(a: graph.gradient(of: a), b: 2.0 * once) -> return 3
+    graph.zeroGradients()
+    graph.gradient(of: a) != 0.0 -> return 4
+
+    // A value used twice without being recorded is computed twice, to the
+    // same gradient. A power that is not whole, and one of zero.
+    graph.clear()
+    let sum: a + b
+    graph.backward(from: graph.record(value: sum * sum + b.power(by: 2.5) + a.power(by: 0.0)))
+    !same(a: graph.gradient(of: a), b: -4.0) | !same(a: graph.gradient(of: b), b: 3.0710678118654755) -> return 5
+    Math.raised(value: 3.0, to: 4.0) != 81.0 | Math.raised(value: -2.0, to: -3.0) != -0.125 -> return 6
+    !same(a: Math.raised(value: 10.0, to: -2.7), b: 0.001995262314968879) -> return 7
+
+    // Every gradient of a network against the slope between two outputs.
+    state random: Random(seed: 7)
+    state weights: Graph()
+    let model: network(sizes: [2, 5, 4, 1], graph: $weights, random: $random)
+    model.parameters().count != 44 | weights.parameterCount != 44 -> return 8
+    let loss: squared(model: model, graph: $weights)
+    let before: weights.number(of: loss)
+    weights.backward(from: loss)
+    !same(a: before, b: 3.0104563727799007) -> return 9
+    let gradients: weights.gradients.slice(at: 0..<weights.parameterCount)
+    !same(a: gradients.read(at: 0), b: 0.292864197853131) | !same(a: gradients.read(at: 43), b: -1.2253544311733893) -> return 10
+    let step: 0.00001
+    for at in 0..<gradients.count {
+        let slope: (moved(at: at, by: step, model: model, graph: $weights) - moved(at: at, by: -step, model: model, graph: $weights)) / (2.0 * step)
+        !close(a: slope, b: gradients.read(at: at), within: 0.000000001) -> return 11
+    }
+
+    // Training makes the loss smaller.
+    for _ in 0..<50 {
+        weights.clear()
+        weights.zeroGradients()
+        weights.backward(from: squared(model: model, graph: $weights))
+        weights.descend(rate: 0.01)
+    }
+    weights.clear()
+    let trained: squared(model: model, graph: $weights)
+    let after: weights.number(of: trained)
+    after >= before / 10.0 -> return 12
+    return 42
+}
