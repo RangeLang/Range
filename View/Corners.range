@@ -1,0 +1,133 @@
+// Continuous corners. A circle's arc bends all at once: along the edge it is
+// straight, and at the corner it has its whole bend, which the eye sees as a
+// seam. A continuous corner bends by how far along it one is: from nothing
+// at the straight edge it bends more and more, holds one bend around the
+// middle, and lets go the same way to the other edge. The middle is an arc
+// of the radius asked for, so the corner is no more pointed than a circle's,
+// and the bend neither jumps nor dips anywhere along it.
+//
+//     Rectangle(color: Colors.white(), corners: rounded(radius: 14.0), eased: continuous())
+//
+// `eased` of a Rectangle says how far each end of its corners turns while
+// the bend changes, in radians: 0 for a circle's arc. Each end takes about
+// `eased` times the radius of the straight edge beyond the arc.
+
+import Math
+
+// How much a continuous corner eases, chosen by eye: less is nearer a
+// circle's arc, and more spreads the corner along its edges.
+function continuous { return Float<bits: 32>(0.5) }
+
+// Along an end of a corner of radius 1, at the share `at` of its length, 0 at
+// the straight edge and 1 at the arc. The bend there is 3at² - 2at³, which
+// starts and stops level; the turn is its sum from the edge, `eased` in all;
+// and the place is the sum of the turn's cosine and sine, written as the
+// first terms of each: how far along the edge, and how deep in from it. They
+// are within a ten-thousandth of the radius up to an `eased` of 0.6.
+@gpu
+function easeTurn { let at: Float<bits: 32>;  let eased: Float<bits: 32>;  return eased * at * at * at * (2.0 - at) }
+
+@gpu
+function easePlace {
+    let at: Float<bits: 32>
+    let eased: Float<bits: 32>
+    let a4: at * at * at * at
+    let a7: a4 * at * at * at
+    let a10: a7 * at * at * at
+    let a13: a10 * at * at * at
+    let twice: eased * 2.0
+    return Vector(
+        x: twice * (at - twice * twice * 0.5 * a7 * (1.0 / 7.0 - at / 8.0 + at * at / 36.0)
+            + twice * twice * twice * twice / 24.0 * a13 * (1.0 / 13.0 - at / 7.0 + at * at * 0.1 - at * at * at / 32.0 + at * at * at * at / 272.0)),
+        y: twice * twice * (a4 * (0.25 - at / 10.0) - twice * twice / 6.0 * a10 * (0.1 - at * 3.0 / 22.0 + at * at / 16.0 - at * at * at / 104.0)))
+}
+
+// How far `from`, a point along the edge and in from it, lies from the place
+// at `at`: x along the way the corner runs there, y in from it.
+@gpu
+function easeOffset {
+    let from: Vector
+    let at: Float<bits: 32>
+    let eased: Float<bits: 32>
+    let turn: easeTurn(at: at, eased: eased)
+    let away: from - easePlace(at: at, eased: eased)
+    let c: cosine(of: turn)
+    let s: sine(of: turn)
+    return Vector(x: away.x * c + away.y * s, y: away.y * c - away.x * s)
+}
+
+// A share nearer the place on the end closest to `from`, which is where the
+// offset has nothing left along the way: Newton's step from `at`.
+@gpu
+function easeNearer {
+    let from: Vector
+    let at: Float<bits: 32>
+    let eased: Float<bits: 32>
+    let offset: easeOffset(from: from, at: at, eased: eased)
+    let bend: at * at * (3.0 - at * 2.0)
+    return saturate(value: at + offset.x / (eased * 2.0 * larger(a: 1.0 - bend * offset.y, b: 0.25)))
+}
+
+// How far outside the end `from` lies; negative inside. Three steps find the
+// nearest place.
+@gpu
+function easeOutside {
+    let from: Vector
+    let eased: Float<bits: 32>
+    from.x <= 0.0 | eased <= 0.0 -> return -from.y
+    let first: easeNearer(from: from, at: saturate(value: from.x / (eased * 2.0)), eased: eased)
+    let second: easeNearer(from: from, at: first, eased: eased)
+    return -easeOffset(from: from, at: easeNearer(from: from, at: second, eased: eased), eased: eased).y
+}
+
+// How far `local`, a point measured from a rectangle's center, lies outside
+// the rectangle of half size `halfSize` whose corner nearest the point is
+// rounded by `radius` and `eased`; negative inside. Drawing and hit-testing
+// both measure with it.
+//
+// Where there is no room, the ends give way first, each on its own edge: the
+// end of a pill is one arc from side to side, easing only into its long
+// sides, and a square rounded by half its side is a circle.
+@gpu
+function cornerOutside {
+    let local: Vector
+    let halfSize: Vector
+    let radius: Float<bits: 32>
+    let eased: Float<bits: 32>
+    let most: smaller(a: radius, b: smaller(a: halfSize.x, b: halfSize.y))
+    eased <= 0.0 | most <= 0.0 -> return roundedOutside(local: local, halfSize: halfSize, radius: most)
+    // An end pushes the arc in from its edge by a tenth of its turn squared,
+    // in radii, and takes its turn, in radii, of the edge beyond the arc.
+    let wideRoom: clamp(value: halfSize.x / most - 1.0, low: 0.0, high: eased)
+    let tallRoom: clamp(value: halfSize.y / most - 1.0, low: 0.0, high: eased)
+    let wideIn: wideRoom * wideRoom * 0.1
+    let tallIn: tallRoom * tallRoom * 0.1
+    let r: smaller(a: most, b: smaller(a: halfSize.y / (1.0 + wideIn), b: halfSize.x / (1.0 + tallIn)))
+    let wide: clamp(value: halfSize.x / r - 1.0 - tallIn, low: 0.0, high: wideRoom)
+    let tall: clamp(value: halfSize.y / r - 1.0 - wideIn, low: 0.0, high: tallRoom)
+    // From here on in radii, from the arc's center, the corner being the
+    // bottom right one: `wide` eases the edge below, `tall` the one beside.
+    let wideTurn: Vector(x: sine(of: wide), y: cosine(of: wide))
+    let tallTurn: Vector(x: cosine(of: tall), y: sine(of: tall))
+    let wideEnd: easePlace(at: 1.0, eased: wide)
+    let tallEnd: easePlace(at: 1.0, eased: tall)
+    // From the arc's center to each edge, and how far back along it its end starts.
+    let side: tallEnd.y + tallTurn.x
+    let below: wideEnd.y + wideTurn.y
+    let p: (local.absolute() - halfSize).scaled(by: 1.0 / r) + Vector(x: side, y: below)
+    p.x <= 0.0 & p.y <= 0.0 -> return larger(a: p.x - side, b: p.y - below) * r
+    p.y * tallTurn.x < p.x * tallTurn.y -> return easeOutside(from: Vector(x: p.y + tallEnd.x - tallTurn.y, y: side - p.x), eased: tall) * r
+    p.x * wideTurn.y < p.y * wideTurn.x -> return easeOutside(from: Vector(x: p.x + wideEnd.x - wideTurn.x, y: below - p.y), eased: wide) * r
+    return (p.length() - 1.0) * r
+}
+
+// The radius of the corner nearest `local`, of four clockwise from the top left.
+@gpu
+function nearestRadius {
+    let local: Vector
+    let radii: Vector<dimensions: 4>
+    local.x < 0.0 & local.y < 0.0 -> return radii.x
+    local.x < 0.0 -> return radii.w
+    local.y < 0.0 -> return radii.y
+    return radii.z
+}
