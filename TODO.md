@@ -2673,6 +2673,37 @@ AppKit for the window and events, the quad renderer and its @gpu shader.
   shape (GPU jump flooding) colored by ranges of distance; tried 2026-12-01
   for the icon, parked (patch kept outside the repository).
 
+### Server
+Server/ answers HTTP, and HTTPS through the system's TLS
+(Server/Native/SecureListener.c), on 127.0.0.1; Examples/Server uses it.
+Names are provisional. Open:
+- Not for the internet: it has no limit per client address, so 64 silent
+  clients keep every other one waiting for up to 10 seconds; no log; and a
+  trap in an answer, such as an integer overflow, ends the whole program.
+  Only 127.0.0.1 can be listened on, on purpose.
+- One thread: an answer that takes long holds every client up. More needs
+  async.
+- One request per connection: no keep-alive, so each HTTPS request pays for
+  a handshake. No HTTP/2, no chunked bodies (501), no streamed answers, and
+  `%20` in a path is left as it is.
+- A key is read as SecItemImport reads PEM: RSA in both forms, an elliptic
+  key only as BEGIN EC PRIVATE KEY, none that is encrypted.
+- The C is a library beside the program, which `range build` neither builds
+  nor copies: a project cannot say that it has C of its own.
+- The language gaps it met:
+  - C writes in a collection it is given (recv, poll, getsockname), and
+    the copies that share its storage change with it: `let b: a` then
+    `memset(a, …)` changes b. C is said to only read. The server gives C
+    collections made just before; a way to say "C fills this" would copy
+    shared storage first, as a write in Range does.
+  - Text cannot be made from bytes, nor cut: the server has strstr give the
+    bytes back as text, which a zero byte ends.
+  - Text has no escape for a carriage return, `"\r"`.
+  - A variadic C function cannot be called, so no fcntl, and a socket cannot
+    be set not to wait. The server sends only what poll says fits.
+  - A closure is not kept, so a table of paths and what answers each cannot
+    be held; the program branches on the path in one closure.
+
 ### Tooling and site
 - The Website's Range samples are still written in the earlier
   `#environment` dialect: `#environment.target.Declaration`, `if`,

@@ -1,0 +1,51 @@
+// HTTPS: the same server behind TLS, which the system does. Network.framework
+// listens, proves who the server is with its certificate, and encrypts;
+// Server/Native/SecureListener.c joins each client it lets in to an ordinary
+// socket, and hands that socket's number over. From there on Range reads and
+// answers as it does over plain HTTP, and never sees a key or a cipher.
+//
+// The C is a library of its own, built by Server/Native/build-secure-listener
+// and found beside the program when it starts. A program that only calls
+// `serve` does not need it.
+
+// What C gives: a descriptor each client's number comes on and the port, or
+// a descriptor below 0 that says what went wrong.
+construct SecureStart {
+    let descriptor: Int<bits: 32>
+    let port: Int<bits: 32>
+}
+
+@extern(library: "@executable_path/libRangeSecureListener.dylib")
+function rangeListenSecurely { let certificate: String;  let key: String;  let port: Int;  let clients: Int;  let handshake: Int;  return SecureStart }
+
+// Answers over HTTPS, to this machine alone, until the program is stopped.
+// `certificate` and `key` are paths of PEM files: the certificate, followed
+// by those that vouch for it if there are any, and its private key, not
+// itself encrypted: an RSA key in either form openssl writes, or an elliptic
+// one as `openssl ecparam -genkey` writes it (BEGIN EC PRIVATE KEY). Gives a
+// status only when it cannot start.
+function serveSecurely {
+    let port: Int
+    let certificate: String
+    let key: String
+    let limits: Limits()
+    let answer: (Request) -> Response
+    let started: rangeListenSecurely(certificate: certificate, key: key, port: port, clients: limits.clients, handshake: limits.asking)
+    started.descriptor < 0 -> {
+        complain(message: secureProblem(code: Int(started.descriptor), port: port, certificate: certificate, key: key))
+        return 1
+    }
+    print(message: "listening on https://127.0.0.1:\(started.port)")
+    return answerClients(listener: Listener(descriptor: started.descriptor, port: started.port, secure: true), limits: limits, answer: answer)
+}
+
+function secureProblem {
+    let code: Int
+    let port: Int
+    let certificate: String
+    let key: String
+    code = -1 -> return "cannot read a certificate from \(certificate)"
+    code = -2 -> return "cannot read a private key from \(key)"
+    code = -3 -> return "the private key in \(key) is not the one of the certificate in \(certificate)"
+    return "cannot listen on 127.0.0.1:\(port)"
+}

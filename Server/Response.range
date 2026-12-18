@@ -1,0 +1,101 @@
+// What the program answers, and the bytes that say it.
+
+construct Response {
+    let status: 200
+    let type: "text/plain; charset=utf-8"
+    let body: Array<Byte>()
+    let headers: Array<Header>()
+}
+
+function page { let html: String;  return Response(type: "text/html; charset=utf-8", body: bytesOf(text: html)) }
+
+function json { let text: String;  return Response(type: "application/json", body: bytesOf(text: text)) }
+
+function plain { let text: String;  return Response(body: bytesOf(text: text)) }
+
+function notFound { return failure(status: 404) }
+
+// An answer that is only its status, said in words too.
+function failure { let status: Int;  return Response(status: status, body: bytesOf(text: "\(status) \(reason(status: status))\n")) }
+
+// The words beside a status. A client reads the number; the words are for people.
+function reason {
+    let status: Int
+    status = 200 -> return "OK"
+    status = 201 -> return "Created"
+    status = 204 -> return "No Content"
+    status = 301 -> return "Moved Permanently"
+    status = 302 -> return "Found"
+    status = 303 -> return "See Other"
+    status = 304 -> return "Not Modified"
+    status = 400 -> return "Bad Request"
+    status = 401 -> return "Unauthorized"
+    status = 403 -> return "Forbidden"
+    status = 404 -> return "Not Found"
+    status = 405 -> return "Method Not Allowed"
+    status = 408 -> return "Request Timeout"
+    status = 413 -> return "Content Too Large"
+    status = 417 -> return "Expectation Failed"
+    status = 431 -> return "Request Header Fields Too Large"
+    status = 500 -> return "Internal Server Error"
+    status = 501 -> return "Not Implemented"
+    status = 503 -> return "Service Unavailable"
+    status = 505 -> return "HTTP Version Not Supported"
+    return "Status"
+}
+
+// The bytes of an answer: its head, an empty line, and its body, which is
+// left out when the client asked with HEAD. Every answer ends its connection.
+// A header that would break the head in two, as a line end in its value
+// does, must never go out: the answer becomes a 500.
+function written {
+    let response: Response
+    let withBody: Bool
+    !isSound(response: response) -> return written(response: failure(status: 500), withBody: withBody)
+    // These statuses have no body, and say no length.
+    let bare: response.status = 204 | response.status = 304
+    state bytes: Array<Byte>()
+    addLine(to: $bytes, text: "HTTP/1.1 \(response.status) \(reason(status: response.status))")
+    !bare -> {
+        addLine(to: $bytes, text: "Content-Type: \(response.type)")
+        addLine(to: $bytes, text: "Content-Length: \(response.body.count)")
+    }
+    for header in response.headers { addLine(to: $bytes, text: "\(header.name): \(header.value)") }
+    addLine(to: $bytes, text: "Connection: close")
+    addLine(to: $bytes, text: "")
+    !bare & withBody -> { for byte in response.body { bytes.append(value: byte) } }
+    return bytes
+}
+
+function isSound {
+    let response: Response
+    response.status < 200 | response.status > 599 | !isLine(text: response.type) -> return false
+    for header in response.headers {
+        let name: bytesOf(text: header.name)
+        !isName(bytes: name, at: 0..<name.count) | !isLine(text: header.value) -> return false
+        // The server says these itself.
+        sameName(a: header.name, b: "content-length") | sameName(a: header.name, b: "transfer-encoding") -> return false
+        sameName(a: header.name, b: "connection") | sameName(a: header.name, b: "content-type") -> return false
+    }
+    return true
+}
+
+// Whether a text stays on one line: it holds no control byte.
+function isLine {
+    let text: String
+    for at in 0..<text.count {
+        let byte: text.byte(at: at)
+        byte < 32 & byte != 9 | byte = 127 -> return false
+    }
+    return true
+}
+
+// Adds a line and its end, a carriage return and a line feed, which Range
+// text has no escape for.
+function addLine {
+    binding to: Array<Byte>
+    let text: String
+    for at in 0..<text.count { to.append(value: text.byte(at: at)) }
+    to.append(value: 13)
+    to.append(value: 10)
+}
