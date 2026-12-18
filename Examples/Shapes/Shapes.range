@@ -1,0 +1,42 @@
+// Click a shape to arrange the same three objects in a row. Click again
+// to see them at their original positions. The lens looks down the z axis.
+@space(dimensions: "xyz")
+construct Volume {}
+
+@scene
+construct Shapes {
+    state space: Volume()
+    state flat: false
+    let blue: Position<points: 3>(x: 102.0, y: 154.0, z: 2.0)
+    let orange: Position<points: 3>(x: 172.0, y: 82.0, z: 1.0)
+    let navy: Position<points: 3>(x: 262.0, y: 132.0, z: 3.0)
+
+    function click { let id: Int; id > 0 -> flat: !flat }
+
+    function objects {
+        let circle: Stack(id: 1, width: .fixed(points: 108.0), height: .fixed(points: 108.0),
+            shape: .circle, color: Colors.hex(value: 0x2563EB), position: blue)
+        let diamond: Stack(id: 2, width: .fixed(points: 124.0), height: .fixed(points: 124.0),
+            shape: .diamond, color: Colors.hex(value: 0xF16A38), position: orange)
+        let tile: Stack<axis: .z>(id: 3, alignment: .center, width: .fixed(points: 108.0), height: .fixed(points: 108.0),
+            shape: .continuous(radius: 28.0), color: Colors.hex(value: 0x162236), position: navy) {
+            Stack(id: 3, width: .fixed(points: 40.0), height: .fixed(points: 40.0), x: 39.0, y: -39.0, z: 1.0,
+                shape: .circle, color: Colors.hex(value: 0x12BA97))
+            Text(value: ".z", size: 30.0)
+        }
+        return [aView(of: circle), aView(of: diamond), aView(of: tile)]
+    }
+
+    function arrangement {
+        let items: objects()
+        flat -> return [aView(of: Stack<axis: .x>(gap: 24.0, alignment: .center, x: 66.0, flatten: true, children: items))]
+        return items
+    }
+
+    derived body: Lens(axes: Axes(x: false, y: false)) {
+        Rectangle(color: Colors.white())
+        Lens(axes: Axes(x: false, y: false), children: arrangement())
+    }
+}
+
+@main { return present(scene: Shapes(), title: "Shapes") }
