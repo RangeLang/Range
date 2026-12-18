@@ -71,6 +71,9 @@ function run {
         let pool: objc_autoreleasePoolPush()
         behind -> {
             settle(stage: $stage)
+            // Views with a transition are taken as far as they are now
+            // (View/Transition.range), and what moved is placed again.
+            stage.advance(to: milliseconds()) -> settle(stage: $stage)
             behind: !show(pane: pane, renderers: $drawn, placed: stage.scene.viewport.shown)
         }
         waiting.until(time: stage.scene.nextTime(), now: secondsNow())
@@ -133,7 +136,10 @@ function next {
     // Only bound the normal event wait while the dots are on screen.
     // A tick reuses the measured viewport and the other cached rows.
     let animate: stage.scene.viewport.thinkingVisible & window.isOpen()
-    let event: nextEvent(app: window.app, take: false, animate: animate)
+    // While a view is on its way the wait ends at the next frame.
+    let arriving: stage.moving & window.isOpen()
+    let event: nextEvent(app: window.app, take: false, animate: animate, frame: arriving)
+    event.value = 0 & arriving -> return true
     event.value = 0 & animate -> {
         stage.scene.viewport.phase: (stage.scene.viewport.phase + 1) % 3
         stage.scene.moving: true
@@ -223,8 +229,10 @@ function nextEvent {
     let app: Address
     let take: Bool
     let animate: false
+    let frame: false
     let date: classNamed(name: "NSDate")
-    let until: { animate -> sendFloat(to: date, message: selector(name: "dateWithTimeIntervalSinceNow:"), value: 0.25); tell(to: date, message: "distantFuture") }
+    let until: { frame -> sendFloat(to: date, message: selector(name: "dateWithTimeIntervalSinceNow:"), value: 0.016)
+        animate -> sendFloat(to: date, message: selector(name: "dateWithTimeIntervalSinceNow:"), value: 0.25); tell(to: date, message: "distantFuture") }
     return sendNextEvent(to: app, message: selector(name: "nextEventMatchingMask:untilDate:inMode:dequeue:"), mask: -1, until: until,
         mode: text(value: "kCFRunLoopDefaultMode"), dequeue: { take -> 1;  0 })
 }

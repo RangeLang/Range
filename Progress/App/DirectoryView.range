@@ -165,6 +165,10 @@ function browserWidth {
     return { inspecting -> content - inspectorWidth(room: content) - 1.0; content }
 }
 
+// The ids of what the inspector shows, one for each entry, downward from
+// here; with nothing chosen, the one above.
+function inspected { return -30000 }
+
 // What the inspector shows: the chosen entry's icon, name, kind and size,
 // and the start of it, or that nothing is chosen. Its parts are a list, and
 // a derived body cannot build one yet, so the owner builds them.
@@ -178,8 +182,12 @@ construct DirectoryInspector {
     derived chosen: directory.chosen >= 0 & directory.chosen < directory.entries.count
 
     function view {
-        return aView(of: InspectorColumn(width: width, line: style.shades.line,
-            alignment: { chosen -> Alignment.start; Alignment.center }, children: parts()))
+        // What is chosen slides in: each entry is a view of its own, known
+        // by a negative id, which takes no clicks.
+        let side: { chosen -> Alignment.start; Alignment.center }
+        let content: Stack(id: inspected() - directory.chosen, gap: 4.0, alignment: side, width: .fill(weight: 1.0), height: .fill(weight: 1.0), children: parts())
+            .transition(duration: 0.18) { view in view.offset(x: 14.0, y: 0.0) }
+        return aView(of: InspectorColumn(width: width, line: style.shades.line, alignment: side, children: [aView(of: content)]))
     }
 
     function parts {
