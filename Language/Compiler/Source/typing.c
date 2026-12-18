@@ -1257,7 +1257,7 @@ static void typePayload(Typer *typer, SourceScope *scope, RangeNode *at, RangeNo
         typeError(typer,at,"case '%s' of %s takes %zu payload fields; %zu supplied",entry->name,t,entry->itemCount,count);
     for (size_t i = 0; i < count && i < entry->itemCount; ++i) {
         RangeNode *argument = arguments[i], *field = entry->items[i];
-        if (labeledField(field) && !same(argument->name,field->name))
+        if (labeledField(field) && !same(argument->name,field->name) && (i || argument->name))
             typeError(typer,argument,"payload field %zu of '%s' requires label '%s'",i + 1,entry->name,field->name);
         else if (!labeledField(field) && argument->name)
             typeError(typer,argument,"payload field %zu of '%s' takes no label",i + 1,entry->name);
@@ -1763,10 +1763,6 @@ static RangeNode *typeConstructionOf(Typer *typer, SourceScope *scope, RangeNode
                       declaration->itemCount ? declaration->items[0]->name : "case",t);
         return type;
     }
-    size_t inputs = 0;
-    RangeNode *only = NULL;
-    for (size_t i = 0; i < declaration->itemCount; ++i)
-        if (constructionInput(declaration->items[i])) { ++inputs; only = declaration->items[i]; }
     char typeName[160]; describeType(typeName,sizeof(typeName),type);
     for (size_t i = 0; i < count; ++i) {
         RangeNode *argument = arguments[i], *member = NULL;
@@ -1784,8 +1780,12 @@ static RangeNode *typeConstructionOf(Typer *typer, SourceScope *scope, RangeNode
             }
             if (!member) { typeError(typer,argument,"%s needs exactly one collection input for a trailing list",typeName); continue; }
         } else if (!argument->name) {
-            if (inputs != 1 || count != 1) { typeError(typer,argument,"%s requires labeled arguments",typeName); continue; }
-            member = only;
+            // Only the first argument may leave out its label, and it
+            // fills the first input: `Text("Add one", size: 15.0)`.
+            if (i) { typeError(typer,argument,"only the first argument of %s may be written without its label",typeName); continue; }
+            for (size_t j = 0; j < declaration->itemCount && !member; ++j)
+                if (constructionInput(declaration->items[j])) member = declaration->items[j];
+            if (!member) { typeError(typer,argument,"%s has no input",typeName); continue; }
         } else for (size_t j = 0; j < declaration->itemCount; ++j)
             if (constructionInput(declaration->items[j]) && same(declaration->items[j]->name,argument->name)) member = declaration->items[j];
         if (!member) {

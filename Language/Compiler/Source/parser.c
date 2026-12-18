@@ -593,7 +593,8 @@ static void parseArgumentList(RangeParser *parser, RangeNode *owner)
         argument->a = parseArgumentPattern(parser);
         // A case test's payload is tested too: `p = .pair(.on, let n)`.
         // A named slot can also supply the enum for a value.
-        parser->tested = (pattern || argument->name) && parserAt(parser, ".");
+        // So can the first argument written without its label.
+        parser->tested = (pattern || argument->name || !owner->itemCount) && parserAt(parser, ".");
         if (!argument->a) argument->a = parseExpression(parser, 0);
         rangeNodeAppend(parser->arena, owner, argument);
         parseSeparator(parser, ")", "arguments");

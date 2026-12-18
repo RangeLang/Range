@@ -879,11 +879,11 @@ reject missing-argument-comma "missing-argument-comma.range:2:23: error[names]: 
 reject declaration-action "'let' is not a branch's action by itself; write the action as a block, { let … }" \
     'function f { let b: Bool;  b -> let x: 1; return 0 }
 @main { return f(b: true) }'
-# Wrapping a case in an enum constructor supplies no named slot.
-reject case-construction "case-construction.range:2:26: a leading '.' needs a named slot or a case test; otherwise write the enum name" \
+# An enum is not constructed around one of its cases.
+reject case-construction "case-construction.range:2:9: error[type]: an enum value is written Direction.north, or .north where the context names its type; Direction(.north) is not Range" \
     'enum Direction { case north, south }
 @main { let d: Direction(.north); return 0 }'
-reject optional-case-construction "optional-case-construction.range:1:21: a leading '.' needs a named slot or a case test; otherwise write the enum name" \
+reject optional-case-construction "optional-case-construction.range:1:9: error[type]: an enum value is written Int?.absent, or .absent where the context names its type; Int?(.absent) is not Range" \
     '@main { let n: Int?(.absent); return 0 }'
 reject optional-value-construction "an enum is not constructed: write Int?.present(value), or bind the value directly to infer Int?" \
     '@main { let n: Int?(5); return 0 }'
@@ -2558,9 +2558,10 @@ construct Keeper { binding kept: Stepper;  function keep { let s: Stepper;  kept
 reject syntax-deferred "@syntax is deferred; structural syntax is defined in C" '@main { @syntax(value) return 0 }'
 reject trailing-interpolation "trailing tokens in interpolation" '@main { let value: String("\(1 2)") return value.count }'
 reject immutable "cannot assign to let 'value'" '@main { let value: Int(1); value: 2; return value }'
-reject missing-label "argument 1 of 'identity' requires label 'value'" \
-    'function identity { let value: Int;  return value }
-@main { return identity(42) }'
+# Only the first argument may leave out its label.
+reject missing-label "argument 2 of 'pair' requires label 'second'" \
+    'function pair { let first: Int;  let second: Int;  return first + second }
+@main { return pair(1, 2) }'
 reject wrong-label "argument 1 of 'f' requires label 'value'" \
     'function f { let value: Int;  return value }
 @main { return f(other: 1) }'
@@ -2861,6 +2862,10 @@ reject view-needs-stack "requires Stack; found Text" \
 @main { return 0 }' Language/Core Language/Gpu View
 run stack-blocks 42 "" Language/Core Language/Gpu View Testing/Compiler/Native/StackBlocks.range
 run nested-layout 42 "" Language/Core Language/Gpu View Testing/Compiler/Native/NestedLayout.range
+run editable-text 42 "" Language/Core Language/Gpu View Testing/Compiler/Native/EditableText.range
+run inset 42 "" Language/Core Language/Gpu View Testing/Compiler/Native/Inset.range
+run unlabeled-first 42 "" Testing/Compiler/Native/UnlabeledFirst.range
+run transition 42 "" Language/Core Language/Gpu View Testing/Compiler/Native/Transition.range
 run gradients 42 "" Language/Core Language/Gpu View Testing/Compiler/Native/Gradients.range
 reject scene-without-body "Board is a @scene, so it declares one derived body: the view at its root" \
     '@scene

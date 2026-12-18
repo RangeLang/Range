@@ -854,10 +854,12 @@ static size_t trailingParameter(const RangeNode *function)
 }
 
 /* An argument fits a parameter by its label, or, written as a trailing
- * closure, `xs.filter { m in … }`, by being the last function-typed one. */
+ * closure, `xs.filter { m in … }`, by being the last function-typed one.
+ * The first parameter may also be given without its label: `grow(2)`. */
 int argumentFits(const RangeNode *argument, const RangeNode *function, size_t index)
 {
     if (same(argument->name,function->items[index]->name)) return 1;
+    if (!index && !argument->name && !(argument->flags & RangeFlagImplicit)) return 1;
     if (argument->name || !(argument->flags & RangeFlagImplicit)) return 0;
     if (argument->a && argument->a->kind == RangeNodeList) return index + 1 == function->itemCount;
     return trailingParameter(function) == index;
