@@ -1,0 +1,16 @@
+// Numbers that look random and repeat exactly: the same seed gives the same
+// ones on every run. Each is the one before times 48271, what is left after
+// dividing by 2147483647 (Park and Miller's generator).
+construct Random {
+    // From 1 to 2147483646.
+    state seed: 1
+
+    // The next number, from low up to high.
+    function between {
+        let low: Float
+        let high: Float
+        seed < 1 | seed > 2147483646 -> diagnostic(message: "a Random's seed is from 1 to 2147483646")
+        seed: seed * 48271 % 2147483647
+        return low + (high - low) * (Float(seed) / 2147483647.0)
+    }
+}
