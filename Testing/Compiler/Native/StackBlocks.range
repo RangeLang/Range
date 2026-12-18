@@ -1,0 +1,97 @@
+// Trailing lists fill collection inputs in the same order as written.
+// The same rule works for a function, a construct and a view.
+construct Numbers { let values: Array<Int>() }
+function sum {
+    let values: Array<Int>
+    state total: 0
+    for number in values { total: total + number }
+    return total
+}
+
+@view
+construct Layers {
+    derived body: Stack<axis: .z>(x: 2.0, y: 3.0) {
+        Stack(id: 1, width: .fill(weight: 1.0), height: .fill(weight: 1.0), z: 3.0, shape: .circle, color: Colors.red()) {}
+        Stack(id: 2, width: .fill(weight: 1.0), height: .fill(weight: 1.0), shape: .diamond, color: Colors.white())
+    }
+}
+
+// A rule declared in the application uses the same generic modifier.
+@layout
+construct OffsetRows {
+    let shift: Length
+    function measure {
+        let space: LayoutSpace
+        return AlongAxis(axis: .y).measure(space: space)
+    }
+    function frames {
+        let space: LayoutSpace
+        let inside: Frame
+        let origin: inside.position + Position(x: shift, y: 0.0)
+        return AlongAxis(axis: .y).frames(space: space, inside: Frame(position: origin, size: inside.size))
+    }
+}
+
+@main {
+    let numbers: Numbers { 10; 14 }
+    let total: sum { numbers.values.read(at: 0); numbers.values.read(at: 1) }
+    total != 24 -> return 1
+    sum(values: Numbers { 2; 4 }.values) != 6 -> return 10
+    let row: Stack<axis: .x> {
+        Text(value: "one")
+        Stack { Text(value: "two"); Text(value: "three") }
+    }
+    row.children.count != 2 | row.axis != .x -> return 2
+    let placed: layout(root: Layers(), size: Size(width: 80.0, height: 40.0), looks: Array<Look>(), within: nothingProvided())
+    placed.count != 3 | placed.read(at: 0).z != 0.0 -> return 3
+    placed.read(at: 1).frame.position != Position(x: 2.0, y: 3.0) | placed.read(at: 1).z != 3.0 -> return 4
+    hit(placed: placed, point: Position(x: 42.0, y: 23.0)) != 1 -> return 5
+    hit(placed: placed, point: Position(x: 10.0, y: 23.0)) != 2 -> return 6
+    hit(placed: placed, point: Position(x: 3.0, y: 4.0)) != 0 -> return 7
+    let visible: quads(placed: placed)
+    visible.count != 2 | visible.read(at: 0).contour != 2.0 | visible.read(at: 1).contour != 1.0 -> return 8
+    let pill: Stack(axis: .x, shape: .capsule, x: 3.0, y: 4.0, position: Position<points: 3>(x: 1.0, y: 2.0, z: 7.0))
+    pill.origin != Position<points: 3>(x: 4.0, y: 6.0, z: 7.0) -> return 9
+    // The stack can place existing objects on its plane without changing
+    // their own coordinates or the depth of the layers inside them.
+    let child: Stack(width: .fixed(points: 20.0), height: .fixed(points: 20.0), x: 32.0, y: 8.0, z: 4.0) {
+        Stack(id: 9, z: 1.0)
+    }
+    let layer: Stack<axis: .x>(gap: 3.0, z: 2.0, flatten: true) { child; child }
+    let flat: layout(root: layer, size: Size(width: 100.0, height: 30.0), looks: Array<Look>(), within: nothingProvided())
+    flat.read(at: 1).frame.position != Position(x: 0.0, y: 0.0) | flat.read(at: 1).z != 2.0 -> return 11
+    flat.read(at: 2).z != 3.0 | flat.read(at: 3).frame.position.x != 23.0 -> return 12
+    child.origin != Position<points: 3>(x: 32.0, y: 8.0, z: 4.0) -> return 13
+    let tile: Rectangle(color: Colors.white())
+    let grid: Stack(layout: Grid(columns: 2), padding: 2.0, gap: 4.0) { tile; tile; tile }
+    let cells: layout(root: grid, size: Size(width: 108.0, height: 68.0), looks: Array<Look>(), within: nothingProvided())
+    cells.read(at: 1).frame.size.width != 50.0 | cells.read(at: 1).frame.size.height != 30.0 -> return 14
+    cells.read(at: 2).frame.position != Position(x: 56.0, y: 2.0) -> return 15
+    cells.read(at: 3).frame.position != Position(x: 2.0, y: 36.0) -> return 16
+    let across: Stack(layout: AlongAxis(axis: .x)) { tile; tile }
+    layout(root: across, size: Size(width: 80.0, height: 30.0), looks: Array<Look>(), within: nothingProvided()).read(at: 2).frame.position.x != 40.0 -> return 17
+    let changed: across.arranged(by: Grid(columns: 1))
+    layout(root: changed, size: Size(width: 80.0, height: 30.0), looks: Array<Look>(), within: nothingProvided()).read(at: 2).frame.position.y != 15.0 -> return 18
+
+    let files: Stack { Rectangle(id: 7, color: Colors.red()) }
+    let moved: files.arranged<OffsetRows>(by: OffsetRows(shift: 4.0))
+    let shifted: layout(root: moved, size: Size(width: 88.0, height: 30.0), looks: Array<Look>(), within: nothingProvided())
+    shifted.read(at: 1).frame.position.x != 4.0 -> return 19
+    let anchor: Placed(id: 22, frame: Frame(position: Position(x: 57.0, y: 80.0), size: Size(width: 30.0, height: 14.0)),
+        color: Colors.red(), corners: rounded(radius: 0.0), z: 17.0, clip: unclipped(), lens: Looking?.absent)
+    let menu: Dropdown(anchor: 22, dismiss: 23, width: 45.0)
+    let panel: Rectangle(id: 24, height: .fixed(points: 30.0), color: Colors.white())
+    let overlay: menu.present(content: panel, above: [anchor], size: Size(width: 90.0, height: 100.0), within: nothingProvided())
+    hit(placed: overlay, point: Position(x: 75.0, y: 81.0)) != 23 -> return 20
+    hit(placed: overlay, point: Position(x: 45.0, y: 55.0)) != 24 -> return 21
+    // The nearest stack supplies its direction, including a runtime layout.
+    let line: Separator(color: Colors.red())
+    let vertical: Stack(layout: AlongAxis(axis: .x)) { line; Stack { line } }
+    let dividers: quads(placed: layout(root: vertical, size: Size(width: 90.0, height: 40.0), looks: Array<Look>(), within: nothingProvided()))
+    dividers.read(at: 0).size.width != 1.0 | dividers.read(at: 0).size.height != 40.0 -> return 22
+    dividers.read(at: 1).size.height != 1.0 -> return 23
+    let back: Chevron(direction: .back, color: Colors.red())
+    let glyph: quads(placed: layout(root: back, size: Size(width: 12.0, height: 18.0), looks: Array<Look>(), within: nothingProvided()))
+    glyph.count != 2 | glyph.read(at: 0).contour != 4.0 | glyph.read(at: 1).contour != 3.0 -> return 24
+    return 42
+}

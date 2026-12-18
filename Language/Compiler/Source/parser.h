@@ -16,6 +16,7 @@ typedef struct {
     char error[512];
     int failed;
     int conditionDepth;   /* trailing closures do not bind inside conditions */
+    int loopHead;         /* the next bare block belongs to a possible loop */
     int genericDepth;     /* > terminates an unparenthesized generic RHS */
     int macroDepth;       /* macro bodies permit a bare implicit result */
     const void *graphLead; /* where the macros written on the open #graph start */
@@ -26,7 +27,7 @@ typedef struct {
     size_t previousEnd;   /* end of last consumed token, excluding trivia */
     RangeNode *bindings;  /* where a case test's `let` puts its name: a switch arm's or a for filter's */
     int negated;          /* inside the operand of `!`, where nothing binds */
-    int tested;           /* right after `=` or `!=`, where a leading dot tests a case */
+    int tested;           /* a case test or a slot supplies the enum for a leading dot */
     int pattern;          /* the next argument list is a tested case's: its arguments test too */
     int slotLines;        /* the next block is a function's body: its top lines may be open slots */
     RangeNode *slotBody;  /* that body while its lines are read, for the names declared so far */

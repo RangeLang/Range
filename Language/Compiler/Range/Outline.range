@@ -16,7 +16,7 @@
 //     extension Box { … }       extension   of, line
 //     @main { … }               {           line, applies
 //     import Math, Text         import      name, name
-//     let width: Int            let         name, value, block
+//     let width: Int            let         name, value
 //     case on: Int, off         case        name, value; case: name
 //     total: n                  :           place, value
 //     n > 3 -> return n         ->          condition, outcome
@@ -28,6 +28,7 @@
 //     a.b, .b                   .           of, name
 //     Array<Int>, Int?          Array       fills; optional
 //     [1, 2, 3]                 [           with
+//     Row { a; b }              {           of, with (a list at the same brace)
 //     { a, b in … }             {           takes, line
 //     { n = 0 -> 1;  2 }        {           line
 //     (Int) -> Bool             ->          takes, gives
@@ -362,14 +363,17 @@ construct Outliner {
             }
             // `xs.filter { m in m.unread }` gives the call its last value;
             // with no `( )`, the closure is what calls.
-            closure(at: at) -> {
+            // The line reader stops before a loop's block. In a value a
+            // bare trailing block instead gives a list of expressions.
+            is(at: at, spelled: "{") -> {
+                let argument: { closure(at: at) -> block(); trailingList() }
                 is(at: things.read(at: whole).token, spelled: "(") -> {
-                    hold(holder: whole, fact: "with", held: block())
+                    hold(holder: whole, fact: "with", held: argument)
                     continue
                 }
-                let called: thing(token: at)
+                let called: thing(token: things.read(at: argument).token)
                 hold(holder: called, fact: "of", held: whole)
-                hold(holder: called, fact: "with", held: block())
+                hold(holder: called, fact: "with", held: argument)
                 whole: called
                 continue
             }
@@ -521,6 +525,21 @@ construct Outliner {
 
     // ---- lines
 
+    function trailingList {
+        let close: past(at: at) - 1
+        let outer: to
+        let whole: take()
+        at < close {
+            to: pastLine(from: at, listed: false)
+            hold(holder: whole, fact: "with", held: value(level: 0))
+            at < to -> stop()
+            is(at: at, spelled: ";") -> at: at + 1
+        }
+        at: close + 1
+        to: outer
+        return whole
+    }
+
     // Reads the block that opens at `at`: the names a closure takes, then
     // its lines.
     function block {
@@ -611,8 +630,6 @@ construct Outliner {
                 at: at + 1
                 hold(holder: whole, fact: "value", held: value(level: 0))
             }
-            // `derived body: Array<@component> { … }` is made by its lines.
-            at < to & is(at: at, spelled: "{") -> hold(holder: whole, fact: "block", held: block())
             return whole
         }
         is(at: at, spelled: "import") -> {

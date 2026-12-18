@@ -3985,6 +3985,9 @@ static RangeNode *nativePromote(Native *native, RangeNode *at, RangeNode *option
 {
     RangeNode *present = wrappingCase(native->typer,optional,actual);
     if (!present || nativeKind(native,optional,at) != NativeAggregate) return NULL;
+    RangeNode *wrapped = optionalWrapped(native->typer,optional,NULL);
+    if (wrapped && wrapped != actual && macroUnion(wrapped) && wrappingCase(native->typer,wrapped,actual)
+        && !nativePromote(native,at,wrapped,actual)) return NULL;
     int moved = nativeTakeTemp(native);
     nativeSave(native,0);
     int32_t destination = nativeReserve(native,optional->size,optional->alignment);

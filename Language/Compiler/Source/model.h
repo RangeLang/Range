@@ -80,6 +80,7 @@ enum {
                                     * parameter types as arguments and the result as a */
     RangeFlagImplicit = 1 << 15,   /* switch arm: a default the compiler wrote for a lowering;
                                     * binding: one a lowering wrote, not a pattern's `let`;
+                                    * list: a trailing block, argument: a trailing list or closure;
                                     * state: the collection a list of values is built in;
                                     * name: the receiver a case test reads */
     RangeFlagEarlier = 1 << 16     /* name: read to the left of the case test that binds the same name

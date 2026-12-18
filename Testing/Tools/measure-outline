@@ -140,7 +140,7 @@ def value(node):
     if kind == "call":
         return Thing("(", [("of", value(node.items[0]))] + arguments(node))
     if kind == "list":
-        return Thing("[", [("with", value(item)) for item in node.items])
+        return Thing("{" if node.flags & IMPLICIT else "[", [("with", value(item)) for item in node.items])
     if kind == "binary":
         return Thing(node.name, [("left", value(node.items[0])), ("right", value(node.items[1]))])
     if kind == "unary":
@@ -355,7 +355,7 @@ def plain(thing):
     if hasattr(thing, "slots"):
         made.slots = thing.slots
     facts = [fact for fact, _ in held]
-    # A call by a closure alone stands at the closure.
+    # A call by a closure or trailing list alone stands at the closure.
     if made.token == "{" and "of" in facts:
         made.token = "("
     if made.token == ":" and "applies" in facts and held[-1][1].held and held[-1][1].held[0][1].token == "environment":

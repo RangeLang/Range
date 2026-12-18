@@ -858,7 +858,9 @@ static size_t trailingParameter(const RangeNode *function)
 int argumentFits(const RangeNode *argument, const RangeNode *function, size_t index)
 {
     if (same(argument->name,function->items[index]->name)) return 1;
-    return !argument->name && (argument->flags & RangeFlagImplicit) && trailingParameter(function) == index;
+    if (argument->name || !(argument->flags & RangeFlagImplicit)) return 0;
+    if (argument->a && argument->a->kind == RangeNodeList) return index + 1 == function->itemCount;
+    return trailingParameter(function) == index;
 }
 
 /* The top line of a function's body that declares `name`: a let, state or
@@ -902,7 +904,19 @@ void callInputs(const RangeNode *function, const RangeNode *call, RangeNode **in
 {
     size_t k = 0;
     for (size_t i = 0; i < call->itemCount; ++i) {
-        const char *label = call->items[i]->name;
+        const RangeNode *argument = call->items[i];
+        const char *label = argument->name;
+        // The last input of a function may be a filled let. Resolve the
+        // trailing list here so typing and both execution paths agree.
+        if ((argument->flags & RangeFlagImplicit) && argument->a && argument->a->kind == RangeNodeList
+            && function->a && !(function->flags & (RangeFlagBuiltin | RangeFlagExtern))) {
+            for (size_t j = function->a->itemCount; j-- > 0;) {
+                RangeNode *line = function->a->items[j];
+                if (!filledLet(function,line)) continue;
+                if (!function->itemCount || lineBefore(function->items[function->itemCount-1],line)) label = line->name;
+                break;
+            }
+        }
         int slot = 0;
         for (size_t j = 0; label && j < function->itemCount && !slot; ++j) slot = function->items[j]->name && !strcmp(function->items[j]->name,label);
         RangeNode *line = label && !slot ? functionLine(function,label) : NULL;

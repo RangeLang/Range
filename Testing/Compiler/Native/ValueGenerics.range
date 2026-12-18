@@ -5,7 +5,19 @@ construct Holder { let value: Int<bits: 32>(value: 3) }
 
 function wide { let value: Int<bits: 64>;  return value }
 
+// The factory and constructor share a name. A runtime value can still
+// go to the constructor, and a generic can choose a case before the call.
+enum Direction { case across, down, over }
+function Group<along: Direction> { let count: Int; return Group(direction: along, count: count) }
+construct Group { let direction: Direction.down; let count: Int }
+function groupOf { let count: Int; return Group<along: Direction.across>(count: count) }
+
 @main {
+    Group(count: 1).direction != .down -> return 4
+    groupOf(count: 4).direction != .across -> return 5
+    Group<along: .over>(count: 1).direction != .over -> return 6
+    Group<along: .across>(count: 3).direction != .across -> return 7
+    Group(direction: .over, count: 3).direction != .over -> return 8
     let box: Box()
     box.value != 3 -> return 1
     let holder: Holder()

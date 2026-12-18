@@ -352,6 +352,7 @@ static RangeNode *signatureType(Typer *, RangeNode *, RangeNode *, RangeNode *);
 static int diverges(RangeNode *, RangeNode *);
 static RangeNode *declaredTypeIn(Typer *, SourceScope *, RangeNode *, RangeNode *);
 static void expectType(Typer *, RangeNode *, RangeNode *, RangeNode *, const char *);
+static int admits(const RangeNode *, const RangeNode *);
 static void coerce(Typer *, RangeNode *, RangeNode *, RangeNode *, const char *);
 
 static void typeError(Typer *typer, RangeNode *at, const char *format, ...)
@@ -796,7 +797,8 @@ static RangeNode *macroValues(Typer *typer, RangeNode *macro, RangeNode *at)
         for (size_t u = 0; u < typer->report->count; ++u) for (size_t i = 0; i < typer->report->units[u]->itemCount; ++i) {
             RangeNode *kind = typer->report->units[u]->items[i];
             if ((kind->kind != RangeNodeConstruct && kind->kind != RangeNodeEnum) || !appliesNamed(kind,macro->name)) continue;
-            if (parametric(kind)) {
+            // ownSpecialization cannot describe a value generic either.
+            if (kind->generics && kind->generics->itemCount) {
                 typeError(typer,at,"values of @%s are not implemented for generic types: %s applies @%s, so a @%s value "
                           "would hold any specialization of it",macro->name,kind->name,macro->name,macro->name);
                 continue;
@@ -825,7 +827,9 @@ static RangeNode *macroValues(Typer *typer, RangeNode *macro, RangeNode *at)
 RangeNode *wrappingCase(Typer *typer, RangeNode *type, RangeNode *actual)
 {
     RangeNode *present = NULL, *wrapped = optionalWrapped(typer,type,&present);
-    if (wrapped) return wrapped == actual || converts(wrapped,actual) ? present : NULL;
+    // A concrete value in an optional macro slot first takes its macro case.
+    if (wrapped) return wrapped == actual || converts(wrapped,actual)
+        || (macroUnion(wrapped) && wrappingCase(typer,wrapped,actual)) ? present : NULL;
     if (!macroUnion(type) || !actual || actual->kind != RangeNodeSpecialization) return NULL;
     RangeNode *entry = enumCase(type->resolvedDeclaration,actual->resolvedDeclaration->name);
     return entry && memberTypeIn(typer,type,entry->items[0]) == actual ? entry : NULL;
@@ -1393,6 +1397,16 @@ static void coerce(Typer *typer, RangeNode *expr, RangeNode *expected, RangeNode
     if (expr) finding(typer,expr)->promoted = NULL; /* typing records it afresh */
     if (!actual && givesNothing(typer,expr,expected,what)) return;
     if (deferredType(typer,expected) || deferredType(typer,actual) || converts(expected,actual)) return;
+    // While checking a generic body its constraint proves membership.
+    // The specialization records the concrete case once the type is known.
+    if (expected && actual && actual->kind == RangeNodeSpecialization && faceDeclaration(actual->resolvedDeclaration)) {
+        RangeNode *held = optionalWrapped(typer,expected,NULL);
+        if (!held) held = expected;
+        if (macroUnion(held)) {
+            RangeNode constraint = {.kind = RangeNodeName, .flags = RangeFlagMacroType, .name = held->resolvedDeclaration->owner->name};
+            if (admits(&constraint,actual)) return;
+        }
+    }
     if (expr && expected && actual && expected != actual && wrappingCase(typer,expected,actual)) {
         finding(typer,expr)->promoted = expected;
         return;
@@ -1543,7 +1557,7 @@ int constructionInput(const RangeNode *member)
 static int optionalWithoutValue(const RangeNode *node)
 {
     return (node->kind == RangeNodeLet || node->kind == RangeNodeState) && node->typeName
-        && (node->flags & RangeFlagOptional) && !(node->flags & (RangeFlagApplication | RangeFlagMacroType))
+        && (node->flags & RangeFlagOptional) && !(node->flags & RangeFlagApplication)
         && !node->rhsReference && !node->a && !node->itemCount;
 }
 
@@ -1756,7 +1770,20 @@ static RangeNode *typeConstructionOf(Typer *typer, SourceScope *scope, RangeNode
     char typeName[160]; describeType(typeName,sizeof(typeName),type);
     for (size_t i = 0; i < count; ++i) {
         RangeNode *argument = arguments[i], *member = NULL;
-        if (!argument->name) {
+        if ((argument->flags & RangeFlagImplicit) && argument->a && argument->a->kind == RangeNodeList) {
+            // A trailing list fills the unique collection input, including
+            // when macros have added other inputs after it.
+            for (size_t j = 0; j < declaration->itemCount; ++j) {
+                RangeNode *candidate = declaration->items[j];
+                if (!constructionInput(candidate) || candidate->kind == RangeNodeBinding) continue;
+                RangeNode *held = memberTypeIn(typer,type,candidate);
+                size_t insertions = 0;
+                if (!held || held->kind != RangeNodeSpecialization || !insertionFunction(held->resolvedDeclaration,&insertions)) continue;
+                if (member) { member = NULL; break; }
+                member = candidate;
+            }
+            if (!member) { typeError(typer,argument,"%s needs exactly one collection input for a trailing list",typeName); continue; }
+        } else if (!argument->name) {
             if (inputs != 1 || count != 1) { typeError(typer,argument,"%s requires labeled arguments",typeName); continue; }
             member = only;
         } else for (size_t j = 0; j < declaration->itemCount; ++j)
@@ -2787,11 +2814,12 @@ static size_t slotArguments(Typer *typer, RangeNode *call, RangeNode *callable, 
  * let's value is, under the key the callee's body is typed under. */
 static void typeFilledLets(Typer *typer, SourceScope *scope, RangeNode *call, RangeNode *function, RangeNode *key, RangeNode *context)
 {
+    if (!call->itemCount) return;
+    RangeNode **inputs = rangeArenaAllocate(typer->report->arena,call->itemCount * sizeof(*inputs));
+    callInputs(function,call,inputs);
     for (size_t i = 0; i < call->itemCount; ++i) {
-        RangeNode *argument = call->items[i], *let = argument->name ? functionLine(function,argument->name) : NULL;
-        int slot = 0;
-        for (size_t j = 0; j < function->itemCount && !slot; ++j) slot = same(function->items[j]->name,argument->name);
-        if (slot || !filledLet(function,let)) continue;
+        RangeNode *argument = call->items[i], *let = inputs[i];
+        if (!filledLet(function,let)) continue;
         RangeNode *expected = found(key,let)->type;
         if (argument->a && argument->a->kind == RangeNodeBindingArgument) {
             (void)typeOf(typer,scope,argument->a->a,NULL,context);
@@ -2917,7 +2945,12 @@ static RangeNode *typeGenericCall(Typer *typer, SourceScope *scope, RangeNode *c
         if (!values[v]) values[v] = rangeNodeRHS(generic);
         if (floatGeneric(typer,generic,values[v])) return NULL;
         RangeNodeKind kind; long long integer; const char *text;
-        if (!values[v] || !lawInputs(values[v],&kind,&integer,&text)) {
+        // A qualified, payload-free case is also a constant. Check the
+        // qualifier against the declared enum before treating it as one.
+        RangeNode *owner = values[v] && values[v]->kind == RangeNodeMemberAccess
+            ? typePath(typer->report,scope,values[v]->a) : NULL;
+        RangeNode *entry = owner && owner->kind == RangeNodeEnum ? enumCase(owner,values[v]->name) : NULL;
+        if ((!entry || entry->itemCount) && (!values[v] || !lawInputs(values[v],&kind,&integer,&text))) {
             typeError(typer,values[v] ? values[v] : call,"generic %s of '%s' requires a literal value",generic->name,function->name);
             return NULL;
         }
@@ -2925,6 +2958,16 @@ static RangeNode *typeGenericCall(Typer *typer, SourceScope *scope, RangeNode *c
         types[v] = typeOf(typer,scope,values[v],want,context);
         expectType(typer,values[v],want,types[v],what);
         if (!types[v] || (want && types[v] != want)) return NULL;
+        if (entry) {
+            // Keep a typed constant independent of the caller's scope.
+            // Equal cases then share the same specialization as literals.
+            RangeNode *at = values[v];
+            RangeNode *constant = rangeNodeCreate(typer->report->arena,RangeNodeCase,at->path,at->line,at->column);
+            constant->name = entry->name;
+            constant->resolvedDeclaration = entry;
+            constant->type = types[v];
+            values[v] = constant;
+        }
     }
     // The specialization these make, within the receiver's: a method of
     // Box<T> is typed per specialization of Box, so its types are known.
@@ -3382,6 +3425,20 @@ static RangeNode *typeCall(Typer *typer, SourceScope *scope, RangeNode *call, Ra
             return typeClosureCall(typer,scope,call,value,context);
         function = lookupFunction(typer->report,scope,callee->name);
         if (function && function->owner) function = findCalledFunction(function->owner,callee->name,call);
+        // An unspecialized call cannot supply a required value generic.
+        // Keep the ordinary constructor available beside a generic factory.
+        if (function && !function->owner && !callee->generics && function->generics) {
+            for (size_t i = 0; i < function->generics->itemCount; ++i) {
+                RangeNode *slot = function->generics->items[i];
+                if (slot->kind != RangeNodeLet || !slot->typeName) continue;
+                RangeNode *constructor = sourceLookup(typer->report,scope,callee->name,2);
+                if (constructor && constructor->kind == RangeNodeConstruct && !constructor->generics) {
+                    finding(typer,callee)->resolvedDeclaration = constructor;
+                    return typeConstruction(typer,scope,call,callee->name,NULL,callee->flags,call->items,call->itemCount,context);
+                }
+                break;
+            }
+        }
         RangeNode *imported = function ? NULL : value ? value : importedFunction(typer->report,callee->path,callee->name);
         if (imported && imported->kind == RangeNodeFunction && imported->owner && spaceMember(typer,imported->owner,callee->name)) {
             // `clamp(…)` in a file that imports Math is `Math.clamp(…)`.
@@ -3518,7 +3575,12 @@ static RangeNode *typeList(Typer *typer, SourceScope *scope, RangeNode *expr, Ra
     if (list && list->kind == RangeNodeSpecialization) append = insertionFunction(list->resolvedDeclaration,&count);
     if (append && count == 1 && append->itemCount == 1) element = signatureType(typer,append,append->items[0],list);
     else list = NULL;
-    if (!expr->itemCount) {
+    // A trailing {} has its input's collection type, even without a child.
+    if ((expr->flags & RangeFlagImplicit) && !element) {
+        typeError(typer,expr,"a trailing list needs a collection input with one @insertion function");
+        return NULL;
+    }
+    if (!expr->itemCount && !(expr->flags & RangeFlagImplicit)) {
         typeError(typer,expr,"'[ ]' holds no value to take a type from; an empty collection is made by its type, as in Array<Int>()");
         return NULL;
     }

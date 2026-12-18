@@ -387,6 +387,7 @@ static int atTypePosition(RangeParser *parser)
         for (size_t i = 0; expression[i]; ++i) if (parserAt(&probe, expression[i])) return 0;
         if (parserAt(&probe, "<") || parserAt(&probe, "..<")) return 0;
         // `let n: count { x in x > 2 }` calls count with a trailing closure.
+        if (parserAt(&probe, "{") && !newlineBefore(&probe)) return 0;
         if (startsClosure(&probe)) return 0;
         // `let none: Int?.absent` is a case of the optional type.
         if (parserAt(&probe, "?") && rangeTokenIs(parserPeek(&probe), ".")) return 0;
@@ -576,6 +577,8 @@ static RangeNode *parseArgumentPattern(RangeParser *parser)
 static void parseArgumentList(RangeParser *parser, RangeNode *owner)
 {
     int outerGenericDepth = parser->genericDepth;
+    int outerLoop = parser->loopHead;
+    parser->loopHead = 0;
     int pattern = parser->pattern;
     parser->genericDepth = 0;
     parser->pattern = 0;
@@ -589,13 +592,15 @@ static void parseArgumentList(RangeParser *parser, RangeNode *owner)
         }
         argument->a = parseArgumentPattern(parser);
         // A case test's payload is tested too: `p = .pair(.on, let n)`.
-        parser->tested = pattern && parserAt(parser, ".");
+        // A named slot can also supply the enum for a value.
+        parser->tested = (pattern || argument->name) && parserAt(parser, ".");
         if (!argument->a) argument->a = parseExpression(parser, 0);
         rangeNodeAppend(parser->arena, owner, argument);
         parseSeparator(parser, ")", "arguments");
     }
     parserExpect(parser, ")");
     parser->genericDepth = outerGenericDepth;
+    parser->loopHead = outerLoop;
 }
 
 static RangeNode *parseGenericArguments(RangeParser *parser, int typePosition)
@@ -618,6 +623,7 @@ static RangeNode *parseGenericArguments(RangeParser *parser, int typePosition)
                 parserFail(parser, &parser->current, "generic arguments require a named label");
             parserExpect(parser, ":");
             parser->genericDepth += 1;
+            parser->tested = parserAt(parser, ".");
             argument->a = parseExpression(parser, 0);
             parser->genericDepth -= 1;
         }
@@ -651,7 +657,7 @@ static int startsGenericArguments(RangeParser *parser)
             if (probe.failed) return 0;
         }
         return parserAt(&probe, "(") || parserAt(&probe, ".") || parserAt(&probe, ">") || parserAt(&probe, ",")
-            || parserAt(&probe, ")") || parserAt(&probe, "?");
+            || parserAt(&probe, ")") || parserAt(&probe, "?") || parserAt(&probe, "{");
     }
     // Positional arguments, as in `Array<Int>()`: as in Swift, `<` opens a
     // generic list when a matching `>` follows with only type-like tokens
@@ -669,7 +675,7 @@ static int startsGenericArguments(RangeParser *parser)
         parserAdvance(&probe);
         if (probe.failed) return 0;
     }
-    return parserAt(&probe, "(") || parserAt(&probe, ".") || parserAt(&probe, ")") || parserAt(&probe, ",");
+    return parserAt(&probe, "(") || parserAt(&probe, ".") || parserAt(&probe, ")") || parserAt(&probe, ",") || parserAt(&probe, "{");
 }
 
 /* `{ x in` and `{ a, b in` open a closure; any other `{` is a block. */
@@ -728,6 +734,8 @@ static RangeNode *parseClosure(RangeParser *parser)
     /* The body is its own statements, even inside a condition; a
      * condition's bindings do not reach into it. */
     int outerCondition = parser->conditionDepth, outerGeneric = parser->genericDepth, outerNegated = parser->negated;
+    int outerLoop = parser->loopHead;
+    parser->loopHead = 0;
     RangeNode *outerBindings = parser->bindings;
     parser->conditionDepth = 0;
     parser->genericDepth = 0;
@@ -736,6 +744,7 @@ static RangeNode *parseClosure(RangeParser *parser)
     closure->a = parseClosureBody(parser);
     parserExpect(parser, "}");
     parser->conditionDepth = outerCondition;
+    parser->loopHead = outerLoop;
     parser->genericDepth = outerGeneric;
     parser->bindings = outerBindings;
     parser->negated = outerNegated;
@@ -774,7 +783,7 @@ static RangeNode *parsePrimary(RangeParser *parser)
     if (token.kind == RangeTokenString) return parseString(parser);
     if (parserAt(parser, ".")) {
         if (!parser->tested && parserPeek(parser)->kind == RangeTokenName) {
-            parserFail(parser, &parser->current, "a leading '.' tests a case, after '=' or '!='; a value is made with its type's name");
+            parserFail(parser, &parser->current, "a leading '.' needs a named slot or a case test; otherwise write the enum name");
             return parserNode(parser, RangeNodeCase);
         }
         parser->tested = 0;
@@ -841,15 +850,20 @@ static RangeNode *parsePrimary(RangeParser *parser)
     }
     if (parserAt(parser, "(")) {
         int outerGenericDepth = parser->genericDepth;
+        int outerLoop = parser->loopHead;
+        parser->loopHead = 0;
         parser->genericDepth = 0;
         parserAdvance(parser);
         RangeNode *inner = parseExpression(parser, 0);
         parserExpect(parser, ")");
         parser->genericDepth = outerGenericDepth;
+        parser->loopHead = outerLoop;
         return inner;
     }
     if (parserAt(parser, "[")) {
         int outerGenericDepth = parser->genericDepth;
+        int outerLoop = parser->loopHead;
+        parser->loopHead = 0;
         RangeNode *list = parserNode(parser, RangeNodeList);
         parser->genericDepth = 0;
         parserAdvance(parser);
@@ -859,6 +873,7 @@ static RangeNode *parsePrimary(RangeParser *parser)
         }
         parserExpect(parser, "]");
         parser->genericDepth = outerGenericDepth;
+        parser->loopHead = outerLoop;
         return list;
     }
     if (token.kind == RangeTokenName) {
@@ -885,6 +900,23 @@ static RangeNode *parseTypeSplice(RangeParser *parser)
         value = access;
     }
     return value;
+}
+
+/* In a value position, a block of expressions supplies a collection
+ * argument. Preserve its braces for --tree, and reuse ordinary list typing,
+ * insertion and evaluation. A condition still owns its following block. */
+static RangeNode *parseTrailingList(RangeParser *parser)
+{
+    RangeNode *list = parserNode(parser, RangeNodeList);
+    list->flags |= RangeFlagImplicit;
+    parserExpect(parser, "{");
+    while (!parser->failed && !parserAt(parser, "}") && !parserAtKind(parser, RangeTokenEnd)) {
+        if (list->itemCount) parseLineSeparator(parser, "values");
+        if (parser->failed) break;
+        rangeNodeAppend(parser->arena, list, parseExpression(parser, 0));
+    }
+    parserExpect(parser, "}");
+    return list;
 }
 
 static RangeNode *parsePostfix(RangeParser *parser)
@@ -924,20 +956,19 @@ static RangeNode *parsePostfix(RangeParser *parser)
         if (parserAt(parser, "(")) {
             RangeNode *call = parserNode(parser, RangeNodeCall);
             call->a = value;
-            /* A leading-dot case is read only where it tests, so its
-             * arguments are patterns, tested in turn. */
+            /* A case payload can itself contain cases. */
             parser->pattern = value && value->kind == RangeNodeCase;
             parseArgumentList(parser, call);
             value = call;
             continue;
         }
-        if (value && parser->conditionDepth == 0 && startsClosure(parser)) {
-            /* A trailing closure, `xs.filter { m in m.unread }`: the last
-             * argument, labeled by the function's last function-typed
-             * parameter. Only a `{ name in` block is one. */
+        if (value && !parser->conditionDepth && parserAt(parser, "{")) {
+            int closure = startsClosure(parser);
+            if (!closure && (parser->loopHead || newlineBefore(parser) || parser->genericDepth
+                || (value->kind != RangeNodeName && value->kind != RangeNodeMemberAccess && value->kind != RangeNodeCall))) break;
             RangeNode *argument = parserNode(parser, RangeNodeArgument);
             argument->flags |= RangeFlagImplicit;
-            argument->a = parseClosure(parser);
+            argument->a = closure ? parseClosure(parser) : parseTrailingList(parser);
             if (value->kind != RangeNodeCall) {
                 RangeNode *call = parserNode(parser, RangeNodeCall);
                 call->a = value;
@@ -997,7 +1028,7 @@ static RangeNode *parseExpression(RangeParser *parser, int level)
         node->name = matched;
         node->a = left;
         parserAdvance(parser);
-        // A leading dot tests a case: it is read only right after `=` or `!=`.
+        // The right side of a case test gets its enum from the left.
         parser->tested = (!strcmp(matched, "=") || !strcmp(matched, "!=")) && parserAt(parser, ".");
         // `!=` negates what its right side tests, so that binds nothing.
         int negation = !strcmp(matched, "!=");
@@ -1369,6 +1400,8 @@ static RangeNode *parseValueBlock(RangeParser *parser)
     node->c->name = "subjects";
     RangeToken open = parser->current;
     int outerCondition = parser->conditionDepth, outerGeneric = parser->genericDepth, outerNegated = parser->negated;
+    int outerLoop = parser->loopHead;
+    parser->loopHead = 0;
     RangeNode *outerBindings = parser->bindings;
     parser->conditionDepth = 0;
     parser->genericDepth = 0;
@@ -1444,6 +1477,7 @@ static RangeNode *parseValueBlock(RangeParser *parser)
                    : "'{}' yields no value");
     parserExpect(parser, "}");
     parser->conditionDepth = outerCondition;
+    parser->loopHead = outerLoop;
     parser->genericDepth = outerGeneric;
     parser->bindings = outerBindings;
     parser->negated = outerNegated;
@@ -1876,7 +1910,9 @@ static RangeNode *parseStatement(RangeParser *parser)
      * a branch of its own. */
     RangeNode *bindings = parserNode(parser, RangeNodeBlock);
     bindings->name = "bindings";
+    parser->loopHead = 1;
     RangeNode *target = parseCondition(parser, 0, bindings);
+    parser->loopHead = 0;
     if (!parser->failed && target && parserAt(parser, "->") && !newlineBefore(parser)) return parseBranch(parser, target, bindings);
     if (!parser->failed && bindings->itemCount) {
         parserFailAt(parser, bindings->items[0], "'let %s' binds a name only in the condition of a branch",
