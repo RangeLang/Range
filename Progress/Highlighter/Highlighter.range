@@ -1,0 +1,35 @@
+// The app's highlighter: says what each word of a Range source is, as
+// `range-compiler --roles` does, with the compiler's own Range code: its
+// lexer, its name index and its roles (Language/Compiler/Range/Lexer.range,
+// GraphIndex.range, Names.range and Roles.range) are compiled into this
+// program, and nothing is asked of a compiler while it runs.
+//
+//     highlighter <file>      a line per word: line column length role
+//
+// It is a program of its own, beside the app's, because Roles.range writes
+// its answer with print, to standard output: the app starts this one and
+// reads what it wrote, as it does with git.
+//
+// The compiler's lexer also hands what it reads to C and reads the source
+// back from there. Source.c is that other side, without the compiler: it
+// holds the source and takes the tokens without keeping them.
+
+// Reads the file into C's hands; gives its size, or -1 when it cannot.
+@extern function highlighterRead { let path: String;  return Int }
+
+// The source just read. The compiler declares these in its driver
+// (Driver.range), which is left out with the rest of the compiler.
+@extern function compilerText { return String }
+@extern function compilerSize { return Int }
+@extern function compilerSourcePath { let source: Int;  return String }
+
+@main {
+    let arguments: Array<String>
+    arguments.count != 2 | highlighterRead(path: arguments.read(at: 1)) < 0 -> return 66
+    state index: GraphIndex()
+    index.holdReserved()
+    let text: Source(text: compilerText())
+    let tokens: lexSource(index: index, source: text, end: compilerSize())
+    writeRoles(text: text, tokens: tokens, names: indexSource(index: index, source: 0, text: text, tokens: tokens))
+    return 0
+}
