@@ -1124,6 +1124,16 @@ void listMembers(SourceReport *report, const RangeNode *node)
     for (size_t i = 0; i < node->itemCount; ++i) listMembers(report,node->items[i]);
 }
 
+/* Whether a method shares its name with another function of its owner:
+ * which one a call means, its labels decide, not the lookup. */
+static int overloaded(const RangeNode *declaration)
+{
+    const RangeNode *owner = declaration && declaration->kind == RangeNodeFunction ? declaration->owner : NULL;
+    for (size_t i = 0; owner && i < owner->itemCount; ++i)
+        if (owner->items[i] != declaration && owner->items[i]->kind == RangeNodeFunction && same(owner->items[i]->name,declaration->name)) return 1;
+    return 0;
+}
+
 static RangeNode *sourceReference(SourceReport *report, SourceScope *scope,
                                   RangeNode *at, const char *name, int kind)
 {
@@ -1141,8 +1151,10 @@ static RangeNode *sourceReference(SourceReport *report, SourceScope *scope,
         else sourceDiagnostic(report,at,0,"undeclared","no declaration for %s'%s' in the loaded sources",kind == 1 ? "macro " : "",name);
     }
     // A method's owner is looked up at the method, where nobody wrote it.
-    // An application's macro is listed once its target and labels chose it.
-    if (at->kind != RangeNodeFunction && at->kind != RangeNodeAttribute) listMeaning(report,at,name,declaration);
+    // An application's macro is listed once its target and labels chose it,
+    // and so is a function with overloads, once a call's labels chose one.
+    if (at->kind != RangeNodeFunction && at->kind != RangeNodeAttribute && !overloaded(declaration))
+        listMeaning(report,at,name,declaration);
     return declaration;
 }
 
