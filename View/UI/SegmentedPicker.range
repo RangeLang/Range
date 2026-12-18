@@ -1,0 +1,46 @@
+// A picker binds the option value. Each segment reports firstID + its index.
+// Only the rendered control is kept in the view tree.
+construct SegmentedPicker {
+    binding selection: Int
+    let options: Array<Int>
+    let firstID: 1
+    let segmentWidth: Length(44.0)
+    let segmentHeight: Length(26.0)
+    let background: Colors.hex(value: 0xF5F5F5)
+    let highlight: Colors.white()
+
+    function click {
+        let id: Int
+        id < firstID | id - firstID >= options.count -> return false
+        selection: options.read(at: id - firstID)
+        return true
+    }
+
+    function view {
+        return labeled { value, chosen in
+            aView(of: Text(value: "\(value)", size: 13.0, color: { chosen -> Colors.black(); Colors.hex(value: 0x555555) }))
+        }
+    }
+
+    function labeled {
+        let label: (Int, Bool) -> @view
+        state parts: Array<@view>()
+        for i in 0..<options.count {
+            let value: options.read(at: i)
+            let chosen: value = selection
+            parts.append(value: Stack(axis: .z, id: firstID + i, alignment: .center,
+                width: .fixed(points: segmentWidth), height: .fixed(points: segmentHeight),
+                shape: .continuous(radius: 7.0), color: { chosen -> highlight; Colors.clear() }) {
+                label(value, chosen)
+            })
+        }
+        return SegmentedControl(segments: parts, background: background)
+    }
+}
+
+@view
+construct SegmentedControl {
+    let segments: Array<@view>
+    let background: Color
+    derived body: Stack(axis: .x, padding: 3.0, shape: .continuous(radius: 10.0), color: background, children: segments)
+}

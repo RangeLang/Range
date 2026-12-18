@@ -1,0 +1,289 @@
+import Math
+
+construct TextStyle {
+    let typeface: Typeface()
+    let size: Length(16.0)
+    let high: Length(22.0)
+    let ink: Colors.black()
+    let faint: Colors.hex(value: 0x777777)
+    let accent: Colors.hex(value: 0x1670DB)
+    let highlight: Colors.hex(value: 0xBEDCFF)
+}
+
+// Text that is someone's to change: its words, and where its caret and
+// selection are, kept together as one state, which draws itself as plain
+// Text lines. Text that is only selectable is one that is not `editable`:
+// the caret moves and the selection grows, and the words stay.
+//
+//     state name: Editable(text: "cores", axis: .x)
+//     name.press(key: Key.text(typed: "a"))
+//     let shown: name.view(width: 300.0, placeholder: "Folder name")
+//
+// The state is the view's own; a view drawn again keeps it while the scene
+// keeps it, which for now stands in for a stable id of the view.
+construct Editable {
+    state text: ""
+    let axis: ScrollAxis.y
+    // Off for text that can be selected and not changed.
+    let editable: true
+    state editor: TextEditor(caret: text.count, anchor: text.count)
+
+    function insert {
+        let words: String
+        !editable -> return
+        editor.normalize(text: text)
+        let start: editor.lower()
+        state value: words
+        axis = .x -> {
+            value: ""
+            state from: 0
+            for at in 0..<words.count {
+                words.byte(at: at) != "\n" & words.byte(at: at) != 13 -> continue
+                value: value + cut(text: words, from: from, to: at) + " "
+                from: at + 1
+            }
+            value: value + cut(text: words, from: from, to: words.count)
+        }
+        text: cut(text: text, from: 0, to: start) + value + cut(text: text, from: editor.upper(), to: text.count)
+        editor.seek(to: start + value.count)
+    }
+
+    function press {
+        let key: Key
+        let shift: false
+        let command: false
+        editor.normalize(text: text)
+        key = .text(let typed) -> {
+            command & (typed = "a" | typed = "A") -> { editor.anchor: 0; editor.seek(to: text.count, extend: true); return true }
+            command | typed = "" | !editable -> return false
+            insert(words: typed)
+            return true
+        }
+        key = .enter & axis != .x & editable -> { insert(words: "\n"); return true }
+        key = .delete & editable -> {
+            editor.caret = editor.anchor -> {
+                editor.caret = 0 -> return false
+                editor.anchor: characterStart(text: text, at: editor.caret - 1)
+            }
+            insert(words: "")
+            return true
+        }
+        key = .left | key = .right -> {
+            let left: key = .left
+            state to: editor.caret
+            command -> {
+                left -> { to > 0 { text.byte(at: to - 1) = "\n" -> break; to: to - 1 } }
+                !left -> { to < text.count { text.byte(at: to) = "\n" -> break; to: to + 1 } }
+            }
+            !command -> {
+                let collapse: !shift & editor.anchor != editor.caret
+                to: {
+                    collapse & left -> editor.lower()
+                    collapse -> editor.upper()
+                    left -> characterStart(text: text, at: to - 1)
+                    characterAfter(text: text, at: to)
+                }
+            }
+            editor.seek(to: to, extend: shift)
+            return true
+        }
+        key = .down | key = .up -> {
+            editor.prepare(text: text, axis: axis)
+            let row: editor.row()
+            let down: key = .down
+            let next: { down -> row + 1; row - 1 }
+            let x: editor.distance(text: text, row: row, to: editor.caret)
+            editor.seek(to: {
+                command & down | next >= editor.lines.count -> text.count
+                command | next < 0 -> 0
+                editor.index(text: text, row: next, x: x)
+            }, extend: shift)
+            return true
+        }
+        return false
+    }
+
+    function clear { text: ""; editor: TextEditor() }
+
+    // The lines of the text in a lens as wide as `width` and up to `most`
+    // lines high, with the selection and, when `focused`, the caret.
+    function view {
+        let width: Length
+        let placeholder: ""
+        let style: TextStyle()
+        let most: 8
+        let id: 0
+        let scale: Length(1.0)
+        let focused: true
+        let size: style.size
+        let ink: style.ink
+        let faint: style.faint
+        let accent: style.accent
+        let highlight: style.highlight
+        editor.fit(text: text, across: width, style: style, most: most, id: id, axis: axis, density: scale)
+        let trace: editor.scroll.trace(scale: scale)
+        let row: editor.row()
+        state children: Array<@view>()
+        for index in trace.rows(count: editor.lines.count, height: editor.high, overscan: 0) {
+            let line: editor.lines.read(at: index)
+            let y: Length(index) * editor.high
+            let start: clamp(value: editor.lower(), low: line.from, high: line.to)
+            let end: clamp(value: editor.upper(), low: line.from, high: line.to)
+            focused & end > start -> {
+                let left: editor.distance(text: text, row: index, to: start)
+                let right: editor.distance(text: text, row: index, to: end)
+                children.append(value: Rectangle(width: Sizing.fixed(points: right - left), height: Sizing.fixed(points: editor.high),
+                    color: highlight, position: Position<points: 3>(x: left, y: y, z: 0.0)))
+            }
+            let value: { text = "" -> placeholder; displayedLine(text: text, line: line) }
+            children.append(value: Text(value: value, size: size, color: { text = "" -> faint; ink },
+                position: Position<points: 3>(x: 0.0, y: y, z: 0.0)))
+            focused & index = row & editor.anchor = editor.caret -> {
+                let x: editor.distance(text: text, row: row, to: editor.caret)
+                children.append(value: Rectangle(width: Sizing.fixed(points: 2.0), height: Sizing.fixed(points: editor.high - 2.0),
+                    color: accent, position: Position<points: 3>(x: x, y: y + 1.0, z: 0.0)))
+            }
+        }
+        return editor.scroll.lens(width: Sizing.fixed(points: editor.width), height: Sizing.fixed(points: trace.frame.size.height),
+            focus: trace.lens.focus, children: children)
+    }
+}
+
+// Byte positions always start a UTF-8 scalar. A click, a movement between
+// lines and the highlight use the very same advances as wrapping.
+construct TextEditor {
+    state caret: 0
+    state anchor: 0
+    state scroll: Scroll(id: 0)
+    state typeface: Typeface()
+    state size: Length(16.0)
+    state high: Length(22.0)
+    state width: Length(300.0)
+    state scale: Length(1.0)
+    state lines: Array<Piece>()
+    state measured: ""
+    state wrappedAxis: ScrollAxis.y
+    state reveal: true
+
+    function lower { return { anchor < caret -> anchor; caret } }
+    function upper { return { anchor > caret -> anchor; caret } }
+    function selected { let text: String; return cut(text: text, from: lower(), to: upper()) }
+
+    function seek {
+        let to: Int
+        let extend: false
+        caret: to
+        !extend -> anchor: to
+        reveal: true
+    }
+
+    function row {
+        state first: 0
+        state end: lines.count
+        first + 1 < end {
+            let middle: (first + end) / 2
+            lines.read(at: middle).from > caret -> { end: middle; continue }
+            first: middle
+        }
+        return first
+    }
+
+    function distance {
+        let text: String
+        let row: Int
+        let to: Int
+        state at: lines.read(at: row).from
+        state x: Length(0.0)
+        at < to {
+            x: x + advance(text: text, at: at, typeface: typeface, size: size)
+            at: characterAfter(text: text, at: at)
+        }
+        return x
+    }
+
+    function index {
+        let text: String
+        let row: Int
+        let x: Length
+        let line: lines.read(at: row)
+        state at: line.from
+        state along: Length(0.0)
+        at < line.to {
+            let step: advance(text: text, at: at, typeface: typeface, size: size)
+            x < along + step * 0.5 -> break
+            along: along + step
+            at: characterAfter(text: text, at: at)
+        }
+        return at
+    }
+
+    function point {
+        let text: String
+        let at: Position
+        let extend: false
+        lines.isEmpty() -> return false
+        scroll.trace(scale: scale).content(at: at) = .present(let local) -> {
+            let row: clamp(value: rowBelow(value: local.y / high), low: 0, high: lines.count - 1)
+            seek(to: index(text: text, row: row, x: local.x), extend: extend)
+            return true
+        }
+        return false
+    }
+
+    function normalize {
+        let text: String
+        caret: characterStart(text: text, at: caret)
+        anchor: characterStart(text: text, at: anchor)
+    }
+
+    function prepare {
+        let text: String
+        let axis: ScrollAxis
+        normalize(text: text)
+        !lines.isEmpty() & text = measured & axis = wrappedAxis -> return
+        measured: text
+        wrappedAxis: axis
+        reveal: true
+        lines: wrapped(text: text, typeface: typeface, size: size, width: width - 2.0, wrap: axis = .y)
+    }
+
+    function fit {
+        let text: String
+        let across: Length
+        let style: TextStyle
+        let most: Int
+        let id: Int
+        let axis: ScrollAxis
+        let density: Length
+        // Scrolling and moving a selection reuse the measured line breaks.
+        width != across | size != style.size | typeface != style.typeface -> lines: Array<Piece>()
+        width: larger(a: across, b: 2.0)
+        typeface: style.typeface
+        size: style.size
+        high: larger(a: style.high, b: 3.0)
+        scale: density
+        prepare(text: text, axis: axis)
+        let count: clamp(value: lines.count, low: 1, high: { axis = .x | most < 1 -> 1; most })
+        let height: Length(count) * high
+        state widest: width
+        axis != .y -> {
+            for index in 0..<lines.count {
+                widest: larger(a: widest, b: distance(text: text, row: index, to: lines.read(at: index).to) + 2.0)
+            }
+        }
+        let frame: Frame(position: scroll.frame.position, size: Size(width: width, height: height))
+        let extent: Size(width: widest, height: Length(lines.count) * high)
+        frame.size != scroll.frame.size | scroll.axis != axis -> reveal: true
+        scroll: Scroll(id: id, axis: axis, offset: scroll.offset)
+        scroll.fit(bounds: frame, content: extent)
+        reveal -> {
+            let row: row()
+            let y: Length(row) * high
+            let x: distance(text: text, row: row, to: caret)
+            let left: clamp(value: scroll.offset.x, low: x + 2.0 - width, high: x)
+            let top: clamp(value: scroll.offset.y, low: y + high - height, high: y)
+            scroll.move(by: Position(x: scroll.offset.x - left, y: scroll.offset.y - top))
+            reveal: false
+        }
+    }
+}

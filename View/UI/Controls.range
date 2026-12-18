@@ -1,0 +1,30 @@
+// Views made of the primitive ones, for a scene to be built from.
+
+// A button: `title` on a rounded shape, as large as the title with room
+// around it. A click on it reports `id` to the scene's `click`.
+//
+//     Button(id: 1, title: "Add one")
+@view
+construct Button {
+    let id: Int
+    let title: String
+    let color: Colors.hex(value: 0x3A66D6)
+    let ink: Colors.white()
+    let size: Length(15.0)
+    derived body: Stack<axis: .z>(id: id, padding: 10.0, alignment: .center, shape: .rounded(radius: 8.0), color: color) {
+        Text(value: title, size: size, color: ink)
+    }
+}
+
+@environment
+construct StackDirection { let axis: Axis.y }
+
+// Crosses its parent's axis. For layers and grids, use the stack's axis.
+@view
+construct Separator {
+    @environment direction: StackDirection
+    let color: Colors.white()
+    let thickness: Length(1.0)
+    derived body: Stack(width: { direction.axis = .x -> Sizing.fixed(points: thickness); Sizing.fill(weight: 1.0) },
+        height: { direction.axis = .x -> Sizing.fill(weight: 1.0); Sizing.fixed(points: thickness) }, color: color)
+}

@@ -1,0 +1,54 @@
+// A search field: a magnifying glass, then what is typed in, its child.
+//
+//     SearchBox(width: 200.0, ink: blue, ground: card, id: searchButton()) {
+//         name.view(width: 178.0, placeholder: "Search...", style: fieldStyle)
+//     }
+@view
+construct SearchBox {
+    let width: Length
+    // The glass's colour, and the colour it is cut from.
+    let ink: Color
+    let ground: Color
+    // What a click on the box reports.
+    let id: 0
+    let height: Length(28.0)
+    let children: Array<@view>
+    derived body: Stack<axis: .x>(id: id, gap: 8.0, alignment: .center, width: .fixed(points: width), height: .fixed(points: height)) {
+        MagnifyingGlass(ink: ink, ground: ground)
+        Stack(axis: .x, alignment: .center, children: children)
+    }
+}
+
+@view
+construct MagnifyingGlass {
+    let ink: Color
+    let ground: Color
+    derived body: Stack<axis: .z>(width: .fixed(points: 14.0), height: .fixed(points: 14.0)) {
+        Stack(width: .fixed(points: 10.0), height: .fixed(points: 10.0), shape: .circle, color: ink)
+        Stack(width: .fixed(points: 7.0), height: .fixed(points: 7.0), x: 1.5, y: 1.5, shape: .circle, color: ground)
+        Path(size: Size(width: 14.0, height: 14.0), points: [Position(x: 8.6, y: 8.6), Position(x: 12.6, y: 12.6)], stroke: 1.6, color: ink)
+    }
+}
+
+// A capital letter as its small one; any other byte as it is.
+function folded {
+    let byte: Byte
+    byte >= 65 & byte <= 90 -> return byte + 32
+    return byte
+}
+
+// Whether `text` holds `part` somewhere, letters of either case alike;
+// every text holds "".
+function named {
+    let text: String
+    let part: String
+    part.count > text.count -> return false
+    for start in 0..<text.count - part.count + 1 {
+        state same: true
+        for at in 0..<part.count {
+            folded(byte: text.byte(at: start + at)) != folded(byte: part.byte(at: at)) -> { same: false; break }
+        }
+        same -> return true
+    }
+    return false
+}
