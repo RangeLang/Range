@@ -1,0 +1,275 @@
+// What a client asks, read from the bytes it sends. Nothing here trusts them:
+// a request is kept only when it is written exactly as HTTP/1.1 (RFC 9112)
+// says, and any other is refused with the status that says why. This file
+// touches no socket, so it is tested on bytes alone.
+
+// One line of a request's or a response's head, `name: value`.
+construct Header {
+    let name: String
+    let value: String
+}
+
+// A whole request. `path` is what stands before a `?` and `query` what stands
+// after it, both as the client wrote them: `%20` stays `%20`. They are text a
+// stranger chose, so neither names a file or a command.
+construct Request {
+    let method: String
+    let path: String
+    let query: String
+    let headers: Array<Header>
+    let body: Array<Byte>
+
+    // The first header of this name, its letters in either case.
+    function header {
+        let named: String
+        for each in headers { sameName(a: each.name, b: named) -> return each.value }
+        return String?.absent
+    }
+
+    // The body as text, or absent when it holds a zero byte: C ends text there.
+    function text {
+        for byte in body { byte = 0 -> return String?.absent }
+        return String?.present(textIn(bytes: body, at: 0..<body.count))
+    }
+}
+
+// What a client may send, and how long it may take, in milliseconds.
+construct Limits {
+    let head: 16384         // bytes before the body
+    let headers: 100
+    let body: 1048576       // bytes
+    let clients: 64         // connections open at once
+    let asking: 10000       // to send the whole request
+    let answering: 30000    // to take the whole answer
+}
+
+// What the bytes so far come to.
+enum Arrival {
+    case more
+    case refused: Int       // the status that says why
+    case complete: Request
+}
+
+// A head that was read: the request without its body, where the body starts
+// in the bytes, how long it is, and whether the client waits to be told to
+// send it.
+construct Head {
+    let request: Request
+    let start: Int
+    let length: Int
+    let waits: Bool
+}
+
+enum HeadReading {
+    case refused: Int
+    case read: Head
+}
+
+// Takes a client's bytes as they come and says when they are a request.
+construct Reader {
+    let limits: Limits
+    state bytes: Array<Byte>()
+    state scanned: 0
+    state head: Head?.absent
+
+    function take { let more: Array<Byte>;  for byte in more { bytes.append(value: byte) } }
+
+    // Whether the head is read, its body is not all here, and the client
+    // waits for a word before sending it.
+    function waits {
+        head = .present(let read) -> return read.waits & bytes.count < read.start + read.length
+        return false
+    }
+
+    function next {
+        head = .absent -> {
+            let end: headEnd()
+            end = -2 -> return Arrival.refused(400)
+            end > limits.head | end = -1 & bytes.count > limits.head -> return Arrival.refused(431)
+            end = -1 -> return Arrival.more
+            let reading: readHead(bytes: bytes, end: end, limits: limits)
+            reading = .refused(let status) -> return Arrival.refused(status)
+            reading = .read(let read) -> head: read
+        }
+        head = .present(let read) -> {
+            bytes.count < read.start + read.length -> return Arrival.more
+            let asked: read.request
+            return Arrival.complete(Request(method: asked.method, path: asked.path, query: asked.query, headers: asked.headers,
+                body: bytes.slice(at: read.start..<read.start + read.length)))
+        }
+        return Arrival.more
+    }
+
+    // Where the empty line that ends the head starts, -1 while it has not
+    // come, or -2 when the head cannot be one: it holds a control byte, or a
+    // carriage return (13) and a line feed (10) that are not a pair. Each byte
+    // is looked at once, however slowly they come.
+    function headEnd {
+        scanned < bytes.count {
+            let byte: bytes.read(at: scanned)
+            let before: { scanned > 0 -> bytes.read(at: scanned - 1);  Byte(0) }
+            byte = 10 & before != 13 | byte != 10 & before = 13 -> return -2
+            byte < 32 & byte != 9 & byte != 10 & byte != 13 | byte = 127 -> return -2
+            scanned: scanned + 1
+            byte = 10 & scanned >= 4 -> {
+                bytes.read(at: scanned - 3) = 10 -> return scanned - 4
+            }
+        }
+        return -1
+    }
+}
+
+// Reads the lines of a head, which is every byte before `end`.
+function readHead {
+    let bytes: Array<Byte>
+    let end: Int
+    let limits: Limits
+    // The first line: a method, a space, the target, a space, the version.
+    let first: lineEnd(bytes: bytes, from: 0, end: end)
+    let method: find(bytes: bytes, byte: 32, at: 0..<first)
+    let target: find(bytes: bytes, byte: 32, at: method + 1..<first)
+    method = 0 | target = first -> return HeadReading.refused(400)
+    !isName(bytes: bytes, at: 0..<method) -> return HeadReading.refused(400)
+    // The target is a path: whole addresses and `*` are for proxies.
+    bytes.read(at: method + 1) != "/" -> return HeadReading.refused(400)
+    for at in method + 1..<target { bytes.read(at: at) > 126 -> return HeadReading.refused(400) }
+    let version: textIn(bytes: bytes, at: target + 1..<first)
+    version != "HTTP/1.1" & version != "HTTP/1.0" -> {
+        first - target = 9 & startsWith(text: version, with: "HTTP/") -> return HeadReading.refused(505)
+        return HeadReading.refused(400)
+    }
+
+    state headers: Array<Header>()
+    state hosts: 0
+    state lengths: 0
+    state length: 0
+    state waits: false
+    state at: first + 2
+    at < end {
+        headers.count = limits.headers -> return HeadReading.refused(431)
+        let stop: lineEnd(bytes: bytes, from: at, end: end)
+        let colon: find(bytes: bytes, byte: ":", at: at..<stop)
+        // A line that starts with a space, or has one before its colon, is
+        // refused here too: a space is in no name.
+        colon = stop | !isName(bytes: bytes, at: at..<colon) -> return HeadReading.refused(400)
+        let name: textIn(bytes: bytes, at: at..<colon)
+        let value: textIn(bytes: bytes, at: trimmed(bytes: bytes, at: colon + 1..<stop))
+        headers.append(value: Header(name: name, value: value))
+        sameName(a: name, b: "host") -> hosts: hosts + 1
+        // Only a length says where a body ends. Two lengths, or a length that
+        // is not a plain number, are how requests are smuggled.
+        sameName(a: name, b: "transfer-encoding") -> return HeadReading.refused(501)
+        sameName(a: name, b: "content-length") -> {
+            lengths: lengths + 1
+            let given: number(text: value)
+            given < 0 | lengths > 1 -> return HeadReading.refused(400)
+            length: given
+        }
+        sameName(a: name, b: "expect") -> {
+            !sameName(a: value, b: "100-continue") -> return HeadReading.refused(417)
+            waits: true
+        }
+        at: stop + 2
+    }
+    hosts > 1 | hosts = 0 & version = "HTTP/1.1" -> return HeadReading.refused(400)
+    length > limits.body -> return HeadReading.refused(413)
+    let mark: find(bytes: bytes, byte: "?", at: method + 1..<target)
+    let query: { mark = target -> "";  textIn(bytes: bytes, at: mark + 1..<target) }
+    let request: Request(method: textIn(bytes: bytes, at: 0..<method), path: textIn(bytes: bytes, at: method + 1..<mark),
+        query: query, headers: headers, body: Array<Byte>())
+    return HeadReading.read(Head(request: request, start: end + 4, length: length, waits: waits & version = "HTTP/1.1"))
+}
+
+// Where the line from `from` ends: its carriage return, or the head's end.
+function lineEnd { let bytes: Array<Byte>;  let from: Int;  let end: Int;  return find(bytes: bytes, byte: 13, at: from..<end) }
+
+// The first place of `byte` in `at`, or the end of `at`.
+function find {
+    let bytes: Array<Byte>
+    let byte: Byte
+    let at: Interval
+    for place in at { bytes.read(at: place) = byte -> return place }
+    return at.upper
+}
+
+// The interval without the spaces and tabs at its two ends.
+function trimmed {
+    let bytes: Array<Byte>
+    let at: Interval
+    state lower: at.lower
+    state upper: at.upper
+    lower < upper & isBlank(byte: bytes.read(at: lower)) { lower: lower + 1 }
+    upper > lower & isBlank(byte: bytes.read(at: upper - 1)) { upper: upper - 1 }
+    return lower..<upper
+}
+
+function isBlank { let byte: Byte;  return byte = 32 | byte = 9 }
+
+// Whether the bytes can be a method or a header's name: at least one, each a
+// letter, a digit or one of !#$%&'*+-.^_`|~
+function isName {
+    let bytes: Array<Byte>
+    let at: Interval
+    for place in at {
+        let byte: bytes.read(at: place)
+        byte >= "0" & byte <= "9" | byte >= "A" & byte <= "Z" | byte >= "a" & byte <= "z" -> continue
+        byte = "!" | byte >= "#" & byte <= "'" | byte = "*" | byte = "+" | byte = "-" | byte = "." -> continue
+        byte = "^" | byte = "_" | byte = "`" | byte = "|" | byte = "~" -> continue
+        return false
+    }
+    return at.lower < at.upper
+}
+
+// A number of one to fifteen digits and nothing else, or -1.
+function number {
+    let text: String
+    text.count = 0 | text.count > 15 -> return -1
+    state value: 0
+    for at in 0..<text.count {
+        let byte: text.byte(at: at)
+        byte < "0" | byte > "9" -> return -1
+        value: value * 10 + Int(byte) - 48
+    }
+    return value
+}
+
+// Whether two names are one, their letters in either case.
+function sameName {
+    let a: String
+    let b: String
+    a.count != b.count -> return false
+    for at in 0..<a.count { lowered(byte: a.byte(at: at)) != lowered(byte: b.byte(at: at)) -> return false }
+    return true
+}
+
+function lowered { let byte: Byte;  byte >= "A" & byte <= "Z" -> return byte + 32;  return byte }
+
+function startsWith {
+    let text: String
+    let with: String
+    text.count < with.count -> return false
+    for at in 0..<with.count { text.byte(at: at) != with.byte(at: at) -> return false }
+    return true
+}
+
+// The bytes in `at` as text. Range joins texts but makes none from bytes, so
+// they go to C ended by a zero byte, and C's strstr, asked where nothing
+// first stands in them, gives them back as they are: text is copied then.
+@extern(symbol: "strstr")
+function textHeld { let bytes: Array<Byte>;  let nothing: String;  return String }
+
+function textIn {
+    let bytes: Array<Byte>
+    let at: Interval
+    state held: bytes.slice(at: at)
+    held.append(value: 0)
+    return textHeld(bytes: held, nothing: "")
+}
+
+// The bytes of a text.
+function bytesOf {
+    let text: String
+    state bytes: Array<Byte>()
+    for at in 0..<text.count { bytes.append(value: text.byte(at: at)) }
+    return bytes
+}

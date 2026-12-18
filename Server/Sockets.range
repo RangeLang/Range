@@ -1,0 +1,144 @@
+// What the server needs from the system, declared in Range: sockets, waiting
+// for them, and the time. All of it is libSystem's. A descriptor is the
+// number the system knows an open socket by; -1 is none.
+//
+// C reads a collection it is given in place, and recv, poll and getsockname
+// write in it too. That is sound only while nothing else holds the same
+// storage, so each call here writes in a collection made for it just before.
+
+@extern(symbol: "socket")
+function openSocket { let domain: Int<bits: 32>;  let kind: Int<bits: 32>;  let protocol: Int<bits: 32>;  return Int<bits: 32> }
+
+@extern(symbol: "setsockopt")
+function setOption { let descriptor: Int<bits: 32>;  let level: Int<bits: 32>;  let option: Int<bits: 32>;  let value: Array<Int<bits: 32>>;  let size: Int<bits: 32>;  return Int<bits: 32> }
+
+@extern(symbol: "bind")
+function bindSocket { let descriptor: Int<bits: 32>;  let address: Array<Byte>;  let size: Int<bits: 32>;  return Int<bits: 32> }
+
+@extern(symbol: "listen")
+function listenSocket { let descriptor: Int<bits: 32>;  let waiting: Int<bits: 32>;  return Int<bits: 32> }
+
+@extern(symbol: "getsockname")
+function socketAddress { let descriptor: Int<bits: 32>;  let address: Array<Byte>;  let size: Array<Int<bits: 32>>;  return Int<bits: 32> }
+
+@extern(symbol: "accept")
+function acceptSocket { let descriptor: Int<bits: 32>;  let address: Address;  let size: Address;  return Int<bits: 32> }
+
+@extern(symbol: "recv")
+function receiveBytes { let descriptor: Int<bits: 32>;  let bytes: Array<Byte>;  let count: Int;  let flags: Int<bits: 32>;  return Int }
+
+@extern(symbol: "recv")
+function receiveNumber { let descriptor: Int<bits: 32>;  let number: Array<Int<bits: 32>>;  let count: Int;  let flags: Int<bits: 32>;  return Int }
+
+@extern(symbol: "send")
+function sendBytes { let descriptor: Int<bits: 32>;  let bytes: Array<Byte>;  let count: Int;  let flags: Int<bits: 32>;  return Int }
+
+@extern(symbol: "shutdown")
+function shutSocket { let descriptor: Int<bits: 32>;  let way: Int<bits: 32>;  return Int<bits: 32> }
+
+@extern(symbol: "close")
+function closeSocket { let descriptor: Int<bits: 32>;  return Int<bits: 32> }
+
+@extern(symbol: "poll")
+function pollSockets { let watched: Array<Watched>;  let count: Int;  let wait: Int<bits: 32>;  return Int<bits: 32> }
+
+// Action 1 ignores the signal.
+@extern(symbol: "signal")
+function setSignal { let number: Int<bits: 32>;  let action: Address;  return Address }
+
+@extern(symbol: "clock_gettime_nsec_np")
+function clockNanoseconds { let clock: Int<bits: 32>;  return Int }
+
+@extern(symbol: "write")
+function writeText { let descriptor: Int<bits: 32>;  let text: String;  let count: Int;  return Int }
+
+// C's struct pollfd: what is asked of a descriptor, and what poll found.
+construct Watched {
+    let descriptor: Int<bits: 32>
+    let asked: Int<bits: 16>
+    let found: Int<bits: 16>
+}
+
+// What poll is asked: 1, whether there is something to read; 4, whether
+// there is room to write.
+function toRead { return Int<bits: 16>(1) }
+function toWrite { return Int<bits: 16>(4) }
+
+// Milliseconds from some fixed moment; the clock never goes back.
+function now { return clockNanoseconds(clock: 6) / 1000000 }
+
+// The most a socket is asked to take at once.
+function portion { return 16384 }
+
+// Where clients come from: a descriptor that has something to read when one
+// waits, and the port it answers on. A plain listener's clients are accepted
+// from it; a secure one's come as numbers on it (Secure.range).
+construct Listener {
+    let descriptor: Int<bits: 32>
+    let port: Int<bits: 32>
+    let secure: Bool
+
+    // The next client's descriptor, or -1.
+    function accept {
+        state client: Int<bits: 32>(-1)
+        !secure -> client: acceptSocket(descriptor: descriptor, address: Address(value: 0), size: Address(value: 0))
+        secure -> {
+            state number: Array<Int<bits: 32>>()
+            number.append(value: -1)
+            // 0x80: without waiting.
+            receiveNumber(descriptor: descriptor, number: number, count: 4, flags: 0x80) = 4 -> client: number.read(at: 0)
+        }
+        client < 0 -> return client
+        // poll says a socket has room when a whole portion fits, so sending
+        // one portion after it says so never waits (SO_SNDBUF, SO_SNDLOWAT).
+        setOption(descriptor: client, level: 0xffff, option: 0x1001, value: [131072], size: 4)
+        setOption(descriptor: client, level: 0xffff, option: 0x1003, value: [Int<bits: 32>(portion())], size: 4)
+        return client
+    }
+}
+
+// Listens on a port of 127.0.0.1, this machine alone; port 0 is any free
+// one. The descriptor is -1 when the port cannot be had.
+function listenLocally {
+    let port: Int
+    let none: Listener(descriptor: -1, port: 0, secure: false)
+    port < 0 | port > 65535 -> return none
+    // 2 is IPv4, 1 a stream.
+    let descriptor: openSocket(domain: 2, kind: 1, protocol: 0)
+    descriptor < 0 -> return none
+    // A port whose last connections are still ending may be taken again (SO_REUSEADDR).
+    setOption(descriptor: descriptor, level: 0xffff, option: 4, value: [1], size: 4)
+    // C's struct sockaddr_in: its size, 2 for IPv4, the port, the address.
+    state address: Array<Byte>()
+    address.append(value: 16)
+    address.append(value: 2)
+    address.append(value: Byte(port / 256))
+    address.append(value: Byte(port % 256))
+    address.append(value: 127)
+    address.append(value: 0)
+    address.append(value: 0)
+    address.append(value: 1)
+    for rest in 0..<8 { address.append(value: 0) }
+    bindSocket(descriptor: descriptor, address: address, size: 16) != 0 | listenSocket(descriptor: descriptor, waiting: 128) != 0 -> {
+        closeSocket(descriptor: descriptor)
+        return none
+    }
+    state size: Array<Int<bits: 32>>()
+    size.append(value: 16)
+    socketAddress(descriptor: descriptor, address: address, size: size)
+    let given: Int(address.read(at: 2)) * 256 + Int(address.read(at: 3))
+    return Listener(descriptor: descriptor, port: Int<bits: 32>(given), secure: false)
+}
+
+// The bytes waiting on a socket, up to a portion; none when the client is done.
+function arrived {
+    let descriptor: Int<bits: 32>
+    state bytes: Array<Byte>()
+    bytes.resize(to: portion())
+    bytes.capacity: portion()
+    let count: receiveBytes(descriptor: descriptor, bytes: bytes, count: portion(), flags: 0x80)
+    count > 0 -> bytes.count: count
+    return bytes
+}
+
+function complain { let message: String;  let line: message + "\n";  writeText(descriptor: 2, text: line, count: line.count) }

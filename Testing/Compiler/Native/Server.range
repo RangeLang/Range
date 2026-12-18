@@ -1,0 +1,93 @@
+// Server on bytes alone, with no socket: what the reader makes of requests
+// whole, in pieces, and broken, and the bytes of the answers. `~` in a text
+// here stands for a line's end, a carriage return and a line feed.
+function wire {
+    let text: String
+    state bytes: Array<Byte>()
+    for at in 0..<text.count {
+        text.byte(at: at) = "~" -> {
+            bytes.append(value: 13)
+            bytes.append(value: 10)
+            continue
+        }
+        bytes.append(value: text.byte(at: at))
+    }
+    return bytes
+}
+
+// The status a request is refused with, 100 while more must come, or 200
+// when it is whole.
+function status {
+    let text: String
+    let limits: Limits(head: 100, headers: 3, body: 10)
+    state reader: Reader(limits: limits)
+    reader.take(more: wire(text: text))
+    let arrival: reader.next()
+    arrival = .refused(let status) -> return status
+    arrival = .more -> return 100
+    return 200
+}
+
+// The request, its bytes coming one at a time.
+function slowly {
+    let text: String
+    state reader: Reader(limits: Limits())
+    for byte in wire(text: text) {
+        reader.take(more: [byte])
+        let arrival: reader.next()
+        arrival = .complete(let request) -> return Request?.present(request)
+        arrival = .refused -> return Request?.absent
+    }
+    return Request?.absent
+}
+
+function shown { let response: Response;  let withBody: true;  return written(response: response, withBody: withBody) }
+
+@main {
+    let asked: slowly(text: "POST /a%20b?x=1&y=2 HTTP/1.1~Host: here~X-Note: \t two words ~content-length: 5~~hello")
+    asked = .present(let request) -> {
+        print(message: "\(request.method) \(request.path) \(request.query) \(request.headers.count)")
+        request.header(named: "x-note") = .present(let note) -> print(message: "[\(note)]")
+        request.header(named: "missing") = .present -> return 1
+        request.text() = .present(let body) -> print(message: "\(body)")
+    }
+    asked = .absent -> return 2
+
+    // Whole, and not yet.
+    status(text: "GET / HTTP/1.1~Host: a~~") != 200 | status(text: "GET / HTTP/1.0~~") != 200 -> return 3
+    status(text: "GET / HTTP/1.1~Host: a~") != 100 | status(text: "") != 100 -> return 4
+    status(text: "PUT / HTTP/1.1~Host: a~Content-Length: 3~~ab") != 100 -> return 5
+    // Not a request.
+    for text in ["~~", "GET~~", "GET / ~~", "GET  / HTTP/1.1~Host: a~~", "GET a HTTP/1.1~Host: a~~", "G(T / HTTP/1.1~Host: a~~",
+                 "GET / HTTP/1.1\nHost: a\n\n", "GET /\0 HTTP/1.1~Host: a~~", "GET / HTTP/1.1~~", "GET / HTTP/1.1~Host: a~Host: b~~",
+                 "GET / HTTP/1.1~Host: a~ b: c~~", "GET / HTTP/1.1~Host: a~b : c~~", "GET / HTTP/1.1~Host: a~b~~", "GET / HTTP/1.1~Host: a~: c~~"] {
+        status(text: text) != 400 -> {
+            print(message: "\(status(text: text)): \(text)")
+            return 6
+        }
+    }
+    // A length that is none, or two of them.
+    for length in ["-1", "+1", "1 1", "1,1", "0x1", "", "99999999999999999999", "1~Content-Length: 1"] {
+        status(text: "PUT / HTTP/1.1~Host: a~Content-Length: \(length)~~a") != 400 -> return 7
+    }
+    // Past a limit, and what is not served.
+    status(text: "PUT / HTTP/1.1~Host: a~Content-Length: 11~~") != 413 -> return 8
+    status(text: "GET / HTTP/1.1~Host: a~a: 1~b: 2~c: 3~~") != 431 -> return 9
+    state long: "GET /"
+    for each in 0..<100 { long: long + "a" }
+    status(text: long) != 431 | status(text: long + " HTTP/1.1~Host: a~~") != 431 -> return 10
+    status(text: "PUT / HTTP/1.1~Host: a~Transfer-Encoding: chunked~~") != 501 -> return 11
+    status(text: "GET / HTTP/3.0~Host: a~~") != 505 | status(text: "GET / HTTP/1.1~Host: a~Expect: b~~") != 417 -> return 12
+
+    // The bytes of answers.
+    shown(response: plain(text: "hi")) != wire(text: "HTTP/1.1 200 OK~Content-Type: text/plain; charset=utf-8~Content-Length: 2~Connection: close~~hi") -> return 13
+    shown(response: json(text: "{}"), withBody: false) != wire(text: "HTTP/1.1 200 OK~Content-Type: application/json~Content-Length: 2~Connection: close~~") -> return 14
+    let moved: Response(status: 303, headers: [Header(name: "Location", value: "/")])
+    shown(response: moved) != wire(text: "HTTP/1.1 303 See Other~Content-Type: text/plain; charset=utf-8~Content-Length: 0~Location: /~Connection: close~~") -> return 15
+    shown(response: Response(status: 204)) != wire(text: "HTTP/1.1 204 No Content~Connection: close~~") -> return 16
+    // A header that would split the answer never goes out.
+    let split: shown(response: Response(headers: [Header(name: "A", value: "b\nSet-Cookie: c")]))
+    split != shown(response: failure(status: 500)) | shown(response: Response(status: 42)) != split -> return 17
+    shown(response: Response(headers: [Header(name: "Content-Length", value: "9")])) != split -> return 18
+    return 42
+}

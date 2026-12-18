@@ -3031,4 +3031,57 @@ actual=0
 "$work_root/range-link" run "$work_root/moved/App" > "$work_root/stdout" 2> "$work_root/log" || actual=$?
 [[ "$actual" == 42 && "$(cat "$work_root/stdout")" == "$greeted" ]] || fail "a moved range exited $actual: $(cat "$work_root/log")"
 programs=$((programs + 1))
+# Server: what it makes of bytes, whole and broken, with no socket.
+run server 42 "" Server Testing/Compiler/Native/Server.range
+printf '%s\n' "POST /a%20b x=1&y=2 3" "[two words]" "hello" | cmp -s - "$work_root/stdout" || fail "server printed: $(cat "$work_root/stdout")"
+# Then Examples/Server as a process, on any free port of 127.0.0.1, over
+# HTTP and over HTTPS with a certificate made here and checked by curl. It is
+# stopped by its own process id, also when a check fails.
+site="$work_root/site"
+mkdir "$site"
+"$compiler" -o "$site/Site" "${core[@]}" Server Examples/Server > /dev/null 2> "$work_root/log" || fail "server example did not compile: $(grep -v 'warning\[' "$work_root/log")"
+Server/Native/build-secure-listener "$site" 2> "$work_root/log" || fail "secure listener did not build: $(cat "$work_root/log")"
+for name in certificate other; do
+    /usr/bin/openssl req -x509 -newkey rsa:2048 -nodes -days 2 -keyout "$site/$name.key" -out "$site/$name.pem" \
+        -subj /CN=localhost -addext "subjectAltName=DNS:localhost" < /dev/null 2> "$work_root/log" || fail "no test certificate: $(cat "$work_root/log")"
+done
+server=""
+trap '[[ -z "$server" ]] || kill "$server" 2> /dev/null; rm -rf "$work_root"' EXIT
+for scheme in http https; do
+    words=(0)
+    [[ "$scheme" == http ]] || words=(0 "$site/certificate.pem" "$site/certificate.key")
+    "$site/Site" "${words[@]}" > "$site/out" 2> "$site/err" &
+    server=$!
+    for _ in $(seq 100); do [[ ! -s "$site/out" ]] || break; sleep 0.05; done
+    port="$(sed -n "s|^listening on $scheme://127.0.0.1:||p" "$site/out")"
+    [[ -n "$port" ]] || fail "$scheme server did not start: $(cat "$site/err")"
+    get() { curl --noproxy '*' --cacert "$site/certificate.pem" -s -m 5 -w ' %{http_code}' "$@" || echo " curl $?"; }
+    here="$scheme://localhost:$port"
+    # A client that says nothing holds nobody up.
+    exec 3<> "/dev/tcp/127.0.0.1/$port"
+    get "$here/count" > "$site/got"
+    get "$here/count" >> "$site/got"
+    get "$here/status" >> "$site/got"
+    get "$here/nothing" >> "$site/got"
+    get --data-binary "a body" "$here/echo" >> "$site/got"
+    head -c 1048577 /dev/zero | get --data-binary @- "$here/echo" >> "$site/got"
+    printf '1\n 2002\n 200{"language": "Range", "visits": 2} 200404 Not Found\n 404a body 200413 Content Too Large\n 413' \
+        | cmp -s - "$site/got" || fail "$scheme server answered: $(cat "$site/got")"
+    if [[ "$scheme" == http ]]; then
+        printf 'nonsense\r\n\r\n' >&3
+        IFS= read -r -t 5 line <&3 || true
+        [[ "$line" == $'HTTP/1.1 400 Bad Request\r' ]] || fail "a broken request was answered: $line"
+    else
+        actual=0
+        curl --noproxy '*' --cacert "$site/other.pem" -s -m 5 "$here/" > "$site/got" || actual=$?
+        [[ "$actual" == 60 && ! -s "$site/got" ]] || fail "a certificate not trusted was accepted: $actual $(cat "$site/got")"
+    fi
+    exec 3>&-
+    kill -0 "$server" 2> /dev/null || fail "$scheme server ended: $(cat "$site/err")"
+    kill "$server"
+    wait "$server" 2> /dev/null || true
+    server=""
+done
+trap 'rm -rf "$work_root"' EXIT
+programs=$((programs + 1))
 echo "compiler native: programs=$programs rejections=$rejections case-tests=pass closures=pass collections=pass logic=pass subjects=pass signatures=pass traps=pass literal-law=pass projects=pass aggregates=pass arrays=pass copy-on-write=pass lifetimes=pass output=pass floats=pass enums=pass choices=pass payloads=pass recursive-enums=pass optionals=pass loops=pass intervals=pass guards=pass branch-forms=pass enum-methods=pass equality=pass equatable=pass equality-on-demand=pass equality-syntax=pass operators=pass array-equality=pass extension-macros=pass member-defaults=pass expressions=pass generics=pass promotion=pass unused-bindings=pass strings=pass converted=pass" }

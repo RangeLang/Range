@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Builds the C half of the HTTPS server into the folder of the program that
+# uses it: the program looks for libRangeSecureListener.dylib beside itself.
+set -euo pipefail
+[[ $# -eq 1 ]] || { echo "usage: build-secure-listener <folder>" >&2; exit 64; }
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+mkdir -p "$1"
+clang -std=c17 -Wall -Wextra -Werror -O1 -arch arm64 -mmacosx-version-min=14.0 -dynamiclib \
+    -install_name @executable_path/libRangeSecureListener.dylib \
+    -framework CoreFoundation -framework Network -framework Security \
+    "$here/SecureListener.c" -o "$1/libRangeSecureListener.dylib"

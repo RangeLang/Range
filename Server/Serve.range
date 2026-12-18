@@ -1,0 +1,153 @@
+// Serving: accept clients, read what each asks, and answer it by running the
+// closure the program gives.
+//
+//     @main {
+//         state visits: 0
+//         return serve(port: 8080) { request in
+//             request.path = "/" -> return page(html: "<h1>Hello</h1>")
+//             request.path = "/count" -> {
+//                 visits: visits + 1
+//                 return plain(text: "\(visits)\n")
+//             }
+//             return notFound()
+//         }
+//     }
+//
+// One thread does everything, and only ever waits for all clients together,
+// so one that says nothing keeps no other waiting, and the closure's state
+// needs no lock: answers run one after another. A closure that takes long
+// does hold every client up while it runs, and one that traps ends the
+// program.
+
+// Answers over plain HTTP, to this machine alone, until the program is
+// stopped. Gives a status only when it cannot start.
+function serve {
+    let port: Int
+    let limits: Limits()
+    let answer: (Request) -> Response
+    let listener: listenLocally(port: port)
+    listener.descriptor < 0 -> {
+        complain(message: "cannot listen on 127.0.0.1:\(port)")
+        return 1
+    }
+    print(message: "listening on http://127.0.0.1:\(listener.port)")
+    return answerClients(listener: listener, limits: limits, answer: answer)
+}
+
+// What a client is doing: sending its request, taking its answer, or, its
+// answer sent, ending.
+enum Phase { case asking, answering, ending }
+
+construct Client {
+    let descriptor: Int<bits: 32>
+    state reader: Reader
+    state phase: Phase.asking
+    state outgoing: Array<Byte>()
+    state sent: 0
+    // When the phase it is in must be over.
+    state until: 0
+
+    // Whether it has something of its answer to take.
+    function wants { phase = .answering -> return toWrite();  return toRead() }
+
+    function reply {
+        let response: Response
+        let withBody: Bool
+        let limits: Limits
+        outgoing: written(response: response, withBody: withBody)
+        phase: Phase.answering
+        until: now() + limits.answering
+    }
+
+    // Sends the next portion. Gives false when the client is gone.
+    function push {
+        let upper: { outgoing.count - sent > portion() -> sent + portion();  outgoing.count }
+        let part: outgoing.slice(at: sent..<upper)
+        let count: sendBytes(descriptor: descriptor, bytes: part, count: part.count, flags: 0)
+        count <= 0 -> return false
+        sent: sent + count
+        sent < outgoing.count -> return true
+        // All sent: say so, then wait a moment for the client to finish. A
+        // socket closed while the client still sends would take the answer
+        // back from it.
+        outgoing: Array<Byte>()
+        shutSocket(descriptor: descriptor, way: 1)
+        phase: Phase.ending
+        until: now() + 2000
+        return true
+    }
+}
+
+function answerClients {
+    let listener: Listener
+    let limits: Limits
+    let answer: (Request) -> Response
+    // Writing to a client that left gives an error, not the signal that
+    // would end the program (SIGPIPE).
+    setSignal(number: 13, action: Address(value: 1))
+    let nobody: Client(descriptor: -1, reader: Reader(limits: limits))
+    state clients: Array<Client>()
+    // Set for one round when a client could not be accepted, so that the
+    // server does not spin while it has no descriptors left.
+    state resting: false
+    true {
+        // Wait for the first of: a new client, a client that can go on, a
+        // client's time running out. With `clients` open, new ones wait.
+        let accepting: !resting & clients.count < limits.clients
+        state watched: Array<Watched>()
+        watched.append(value: Watched(descriptor: { accepting -> listener.descriptor;  -1 }, asked: toRead(), found: 0))
+        let start: now()
+        state wait: { resting -> 100;  -1 }
+        for client in clients {
+            watched.append(value: Watched(descriptor: client.descriptor, asked: client.wants(), found: 0))
+            let left: { client.until > start -> client.until - start;  0 }
+            wait < 0 | left < wait -> wait: left
+        }
+        pollSockets(watched: watched, count: watched.count, wait: Int<bits: 32>(wait))
+        resting: false
+        let time: now()
+
+        // Each client is taken out of the list while it is worked on, so its
+        // bytes are held once and grow in place.
+        state kept: Array<Client>()
+        for index in 0..<clients.count {
+            state client: clients.read(at: index)
+            clients.write(at: index, value: nobody)
+            state open: true
+            let ready: watched.read(at: index + 1).found != 0
+            ready & client.phase = .ending -> open: arrived(descriptor: client.descriptor).count > 0
+            ready & client.phase = .answering -> open: client.push()
+            ready & client.phase = .asking -> {
+                let bytes: arrived(descriptor: client.descriptor)
+                open: bytes.count > 0
+                let waited: client.reader.waits()
+                client.reader.take(more: bytes)
+                let arrival: client.reader.next()
+                arrival = .refused(let status) -> client.reply(response: failure(status: status), withBody: true, limits: limits)
+                arrival = .complete(let request) -> client.reply(response: answer(request), withBody: request.method != "HEAD", limits: limits)
+                // A client may ask whether to send its body: it is told once.
+                !waited & client.reader.waits() -> {
+                    state word: Array<Byte>()
+                    addLine(to: $word, text: "HTTP/1.1 100 Continue")
+                    addLine(to: $word, text: "")
+                    open: sendBytes(descriptor: client.descriptor, bytes: word, count: word.count, flags: 0) > 0
+                }
+            }
+            // Out of time: one that sent part of a request is told so.
+            open & time >= client.until -> {
+                client.phase = .asking & client.reader.bytes.count > 0 -> client.reply(response: failure(status: 408), withBody: true, limits: limits)
+                client.phase = .asking | time >= client.until -> open: false
+            }
+            open -> kept.append(value: client)
+            !open -> closeSocket(descriptor: client.descriptor)
+        }
+        clients: kept
+
+        accepting & watched.read(at: 0).found != 0 -> {
+            let descriptor: listener.accept()
+            resting: descriptor < 0
+            descriptor >= 0 -> clients.append(value: Client(descriptor: descriptor, reader: Reader(limits: limits), until: time + limits.asking))
+        }
+    }
+    return 1
+}
