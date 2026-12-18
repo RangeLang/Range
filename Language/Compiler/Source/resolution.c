@@ -1107,7 +1107,7 @@ int requiredPath(SourceReport *report, SourceScope *scope, RangeNode *node)
 
 /* With --resolved, each name and the declaration it means, for
  * Testing/Tools/measure-means: path:line:column name means path:line:column. */
-static void listMeaning(SourceReport *report, const RangeNode *at, const char *name, const RangeNode *declaration)
+void listMeaning(SourceReport *report, const RangeNode *at, const char *name, const RangeNode *declaration)
 {
     if (report->listing && name && declaration)
         printf("%s:%d:%d %s means %s:%d:%d\n",at->path,at->line,at->column,name,declaration->path,declaration->line,declaration->column);
@@ -1141,7 +1141,8 @@ static RangeNode *sourceReference(SourceReport *report, SourceScope *scope,
         else sourceDiagnostic(report,at,0,"undeclared","no declaration for %s'%s' in the loaded sources",kind == 1 ? "macro " : "",name);
     }
     // A method's owner is looked up at the method, where nobody wrote it.
-    if (at->kind != RangeNodeFunction) listMeaning(report,at,name,declaration);
+    // An application's macro is listed once its target and labels chose it.
+    if (at->kind != RangeNodeFunction && at->kind != RangeNodeAttribute) listMeaning(report,at,name,declaration);
     return declaration;
 }
 
@@ -1356,6 +1357,7 @@ void diagnoseSourceNode(SourceReport *report, SourceScope *scope, RangeNode *nod
         if (node->name) {
             RangeNode *macro = sourceReference(report,scope,node,node->name,1);
             if (node->resolvedDeclaration) macro = node->resolvedDeclaration;
+            listMeaning(report,node,node->name,node->resolvedDeclaration);
             metadata = isBuiltin(macro,BuiltinLiteral);
         }
         break;

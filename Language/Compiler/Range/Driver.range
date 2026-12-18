@@ -153,7 +153,9 @@ function listSpan {
 
 // Compiles as the command's words say: the program's name, the options,
 // then the files and folders to compile.
-// `--means` is the driver's own: it lists what each name of the sources
+// `--now` runs the program from its graph (Run.range), in place of
+// compiling it, `--record` writes down that run, and `--steps` lists the
+// steps its functions are laid out in (Steps.range). `--means` is the driver's own: it lists what each name of the sources
 // means (Means.range), in place of parsing. `--seen` lists what every token was seen with (Seen.range), in
 // place of parsing, `--outline` what every source declares at its top
 // (Outline.range), and `--index` the graph index of all the sources
@@ -161,6 +163,9 @@ function listSpan {
 function compileArguments {
     let words: Array<String>
     state meanings: false
+    state runs: false
+    state records: false
+    state lists: false
     state seen: false
     state outlines: false
     state indexes: false
@@ -177,6 +182,20 @@ function compileArguments {
         }
         word = "--index" -> {
             indexes: true
+            continue
+        }
+        word = "--now" -> {
+            runs: true
+            continue
+        }
+        word = "--record" -> {
+            runs: true
+            records: true
+            continue
+        }
+        word = "--steps" -> {
+            runs: true
+            lists: true
             continue
         }
         word = "--means" -> {
@@ -212,12 +231,16 @@ function compileArguments {
             compilerForget(source: source)
             continue
         }
-        meanings -> {
+        meanings | runs -> {
             // Tokens end at the end of the source, or it did not lex whole.
             tokens.count > 0 -> {
                 tokens.read(at: tokens.count - 1).kind = 0 -> {
                     state outliner: Outliner(index: index, text: text, tokens: tokens)
                     let whole: outliner.build()
+                    runs & outliner.stopped >= 0 -> {
+                        print(message: "\(compilerSourcePath(source: source)): not read whole")
+                        return 65
+                    }
                     graph.add(index: index, path: compilerSourcePath(source: source), outliner: outliner, whole: whole)
                 }
             }
@@ -246,6 +269,16 @@ function compileArguments {
             continue
         }
         compilerParse(source: source)
+    }
+    runs -> {
+        state plan: Plan(index: index, graph: graph, records: records, listed: lists)
+        lists -> {
+            plan.begin()
+            plan.report(language: compilerLanguage())
+            return 0
+        }
+        state runner: Runner(plan: plan)
+        return runner.run()
     }
     meanings -> graph.report(index: index)
     indexes -> index.report()

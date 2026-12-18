@@ -238,6 +238,7 @@ size_t filledIndex(const RangeNode *function, const RangeNode *let);
 int lineBefore(const RangeNode *a, const RangeNode *b);
 void callInputs(const RangeNode *function, const RangeNode *call, RangeNode **inputs);
 RangeNode *insertionFunction(const RangeNode *declaration, size_t *count);
+void listMeaning(SourceReport *report, const RangeNode *at, const char *name, const RangeNode *declaration);
 void listMembers(SourceReport *report, const RangeNode *node);
 void sourceDiagnostic(SourceReport *report, RangeNode *at, int warning, const char *category, const char *format, ...);
 RangeNode *methodReceiver(SourceReport *report, RangeNode *function);

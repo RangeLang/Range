@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+"""Measures Range's runner (Language/Compiler/Range/Run.range, --now) against
+the compiled program: what each prints to standard output, and its status.
+
+    measure-run <compiler> <program.range>... [--show N]
+
+Each program is compiled with the language's sources and run, then run from
+its graph. Put aside, and counted: programs the compiler refuses, programs
+that stop on a trap, and programs the runner refuses, by what it says it
+does not run yet. Ends with 1 when a program runs to its end both ways and
+prints or returns something else.
+"""
+import collections
+import concurrent.futures
+import os
+import re
+import subprocess
+import sys
+import tempfile
+
+words = sys.argv[1:]
+show = 20
+if "--show" in words:
+    at = words.index("--show")
+    show = int(words[at + 1])
+    del words[at:at + 2]
+compiler, programs = os.path.abspath(words[0]), words[1:]
+root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../Language")
+language = [os.path.join(root, part) for part in ("Core", "Functions", "Gpu", "Grammar", "Macros", "Types")]
+
+
+def run(command, seconds=20):
+    try:
+        made = subprocess.run(command, capture_output=True, timeout=seconds, stdin=subprocess.DEVNULL)
+        return made.returncode, made.stdout, made.stderr
+    except subprocess.TimeoutExpired:
+        return "timeout", b"", b""
+
+
+def both(program):
+    with tempfile.TemporaryDirectory() as folder:
+        made = os.path.join(folder, "program")
+        status, _, _ = run([compiler, "--quiet", "-o", made, *language, program], 60)
+        if status != 0 or not os.path.exists(made):
+            return program, "refused by the compiler", ""
+        compiled = run([made])
+    if compiled[0] == "timeout" or compiled[0] < 0 or compiled[0] == 134:
+        return program, "stops on a trap", ""
+    ran = run([compiler, "--now", *language, program], 60)
+    says = re.search(rb"^(.*): not run yet: (.*)\n\Z", ran[1], re.M)
+    if ran[0] == 70 and says:
+        return program, "not run yet", says.group(2).decode(errors="replace") + "  " + os.path.basename(says.group(1).decode())
+    if ran[:2] == compiled[:2]:
+        return program, "the same", ""
+    return program, "differs", "compiled %s %r, run %s %r %r" % (compiled[0], compiled[1][-80:], ran[0], ran[1][-80:], ran[2][-120:])
+
+
+counts, reasons, differ = collections.Counter(), collections.Counter(), []
+with concurrent.futures.ThreadPoolExecutor(8) as pool:
+    for program, says, why in pool.map(both, programs):
+        counts[says] += 1
+        if says == "not run yet":
+            reasons[re.sub(r"  \S+$", "", why)] += 1
+            if "--each" in os.environ.get("MEASURE", ""):
+                print("%s: %s" % (os.path.basename(program), why))
+        if says == "differs":
+            differ.append((program, why))
+        if says == "the same" and "--each" in os.environ.get("MEASURE", ""):
+            print("%s: the same" % os.path.basename(program))
+print("programs: %d; %s" % (len(programs), ", ".join("%d %s" % (n, says) for says, n in counts.most_common())))
+for why, n in reasons.most_common(show):
+    print("  %d x %s" % (n, why))
+for program, why in differ[:show]:
+    print("  %s: %s" % (program, why))
+sys.exit(1 if differ else 0)

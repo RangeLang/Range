@@ -1,0 +1,540 @@
+// Runs a program from the steps its graph is laid out in (Steps.range),
+// without compiling it. What exists while it runs is one row of places: a
+// run of a function has its own stretch of them, the next call takes the
+// empty ones past it, and leaving gives them back. A step is run by reading
+// the places it needs and filling the one it makes.
+//
+// A value says itself what it is made of: no types are asked. What the
+// runner meets and does not run it refuses by name, and stops: it never
+// guesses. `--now` runs a program with it; compiling does not use it.
+// Testing/Tools/measure-run runs programs both ways.
+//
+// `--record` writes the run down in place of what the program prints: every
+// time a name comes to hold something, every call with what it was given and
+// what it gave, with the line and column that did it. What happens inside a
+// call stands inside it:
+//
+//     1  total = 0  9:5
+//     2  grow(by: 2)  10:12
+//     3  | width = 3  4:5
+//     4  | gives 9  5:5
+
+// A run of a function that called another: where it goes on, the place that
+// takes what it is given, and the one its value changed is written back to:
+// -2 for its own fields, -1 for nothing.
+construct Called {
+    let at: Int
+    let base: Int
+    let layout: Int
+    let into: Int
+    let owner: Int
+}
+
+construct Runner {
+    state plan: Plan
+    state now: Array<Held>()
+    state calls: Array<Called>()
+    state depth: 0
+    state base: 0
+    state layout: 0
+    state stopped: false
+    // For a step that asks a value: what it last was made of, and the field
+    // or the layout found there.
+    state metKind: Array<Int>()
+    state met: Array<Int>()
+    // For the record: how many lines it has, and the source of the last.
+    state noted: 0
+    state source: -1
+
+    function read {
+        let place: Int
+        place < 0 -> return plan.constants.read(at: -1 - place)
+        return now.read(at: base + place)
+    }
+
+    function refuse {
+        let at: Int
+        let what: String
+        stopped -> return
+        stopped: true
+        print(message: "\(plan.graph.place(of: at)): not run yet: \(what)")
+    }
+
+    function holds {
+        let held: Held
+        let at: Int
+        held = .choice(let case_, let payload) & payload.count = 0 -> return plan.graph.text(of: plan.held(holder: case_, fact: "name")) = "true"
+        refuse(at: at, what: "this condition")
+        return false
+    }
+
+    function truth { let of: Bool;  return plan.constants.read(at: { of -> 1;  2 }) }
+
+    // Whether `declaration` writes when two of it are equal.
+    function saysEqual {
+        let of: Int
+        return plan.graph.within(declaration: of, spelled: plan.graph.spelling(text: "=")) >= 0
+    }
+
+    // Whether it does, or a macro it applies may.
+    function ownEquality {
+        let of: Int
+        saysEqual(of: of) -> return true
+        return plan.graph.isGiven(declaration: of)
+    }
+
+    function same {
+        let a: Held
+        let b: Held
+        let at: Int
+        a = .number(let x) & b = .number(let y) -> return x = y
+        a = .text(let x) & b = .text(let y) -> return x = y
+        a = .choice(let x, let p) & b = .choice(let y, let q) -> {
+            let enum_: plan.graph.things.read(at: x).holder
+            saysEqual(of: enum_) | p.count + q.count > 0 & ownEquality(of: enum_) -> {
+                refuse(at: at, what: "a type's own '='")
+                return false
+            }
+            x != y -> return false
+            return sameAll(a: p, b: q, at: at)
+        }
+        a = .made(let x, let p) & b = .made(let y, let q) -> {
+            x != y -> return false
+            ownEquality(of: x) -> {
+                refuse(at: at, what: "a type's own '='")
+                return false
+            }
+            return sameAll(a: p, b: q, at: at)
+        }
+        a = .list(let p) & b = .list(let q) -> return sameAll(a: p, b: q, at: at)
+        refuse(at: at, what: "comparing these")
+        return false
+    }
+
+    function sameAll {
+        let a: Array<Held>
+        let b: Array<Held>
+        let at: Int
+        a.count != b.count -> return false
+        for place in 0..<a.count { !same(a: a.read(at: place), b: b.read(at: place), at: at) -> return false }
+        return true
+    }
+
+    // Whether `held` is the case the step at `at` asks for, `.red` or
+    // `Light.red`, with or without what it holds. A case its enum does not
+    // have is not a no: a value standing for an optional is not run yet.
+    function isCase {
+        let held: Held
+        let at: Int
+        let step: Step
+        held = .choice(let case_, _) -> {
+            let enum_: plan.graph.things.read(at: case_).holder
+            metKind.read(at: at) != enum_ -> {
+                let asked: plan.caseOf(written: step.b)
+                met.write(at: at, value: {
+                    asked >= 0 -> asked
+                    -> plan.graph.within(declaration: enum_, spelled: plan.spells(of: plan.held(holder: step.b, fact: "name")))
+                })
+                metKind.write(at: at, value: enum_)
+            }
+            let asked: met.read(at: at)
+            plan.graph.ledBy(thing: asked, word: "case") -> {
+                plan.graph.things.read(at: asked).holder = enum_ -> {
+                    asked = case_ & plan.text(of: step.thing) = "(" -> { saysEqual(of: enum_) -> refuse(at: step.thing, what: "a type's own '='") }
+                    return asked = case_
+                }
+            }
+        }
+        refuse(at: step.thing, what: "comparing these")
+        return false
+    }
+
+    // How a value is written inside a string.
+    function shown {
+        let held: Held
+        let at: Int
+        held = .number(let n) -> return "\(n)"
+        held = .text(let text) -> return text
+        held = .choice(let case_, let payload) & payload.count = 0 -> return plan.nameOf(declaration: case_)
+        refuse(at: at, what: "writing this value in a string")
+        return ""
+    }
+
+    function operated {
+        let step: Step
+        let a: read(place: step.a)
+        let b: read(place: step.b)
+        let does: step.does
+        a = .number(let x) & b = .number(let y) -> {
+            does = .adds -> return Held.number(x + y)
+            does = .isLess -> return truth(of: x < y)
+            does = .subtracts -> return Held.number(x - y)
+            does = .multiplies -> return Held.number(x * y)
+            does = .isMore -> return truth(of: x > y)
+            does = .isAtMost -> return truth(of: x <= y)
+            does = .isAtLeast -> return truth(of: x >= y)
+            does = .divides -> return Held.number(x / y)
+            does = .remains -> return Held.number(x % y)
+        }
+        a = .text(let x) & b = .text(let y) & does = .adds -> return Held.text(x + y)
+        refuse(at: step.thing, what: "'\(plan.text(of: step.thing))' of these values")
+        return Held.nothing
+    }
+
+    function some {
+        let first: Int
+        let count: Int
+        state all: Array<Held>()
+        for at in first..<first + count { all.append(value: read(place: at)) }
+        return all
+    }
+
+    // ---- calls
+
+    // Goes into `to`, whose places begin at `from`.
+    function enter {
+        let to: Int
+        let from: Int
+        let next: Int
+        let into: Int
+        let owner: Int
+        let one: Called(at: next, base: base, layout: layout, into: into, owner: owner)
+        depth < calls.count -> calls.write(at: depth, value: one)
+        depth = calls.count -> calls.append(value: one)
+        depth: depth + 1
+        base: from
+        layout: to
+        let end: base + plan.laid.read(at: to).places
+        now.count < end { now.append(value: Held.nothing) }
+    }
+
+    // What it was given stays its caller's; what it changed goes back.
+    function leave {
+        let gives: Held
+        depth: depth - 1
+        let back: calls.read(at: depth)
+        let from: plan.laid.read(at: layout)
+        from.writes & back.owner != -1 -> {
+            let first: from.given.count
+            back.owner >= 0 -> now.write(at: back.owner, value: Held.made(of: from.of, fields: some(first: first, count: from.fields)))
+            back.owner = -2 -> {
+                let to: back.base + plan.laid.read(at: back.layout).given.count
+                for at in 0..<from.fields { now.write(at: to + at, value: read(place: first + at)) }
+            }
+        }
+        back.into >= 0 -> now.write(at: back.into, value: gives)
+        base: back.base
+        layout: back.layout
+        return back.at
+    }
+
+    // The layout of `function_` that `call` runs, or -1 when a label names
+    // none of its lines.
+    function laidFor {
+        let function_: Int
+        let call: Int
+        let given: plan.linesGiven(function_: function_, call: call)
+        for at in 0..<given.count {
+            given.read(at: at) < 0 -> {
+                refuse(at: call, what: "a label of this call, whose line is not found")
+                return -1
+            }
+        }
+        return lay(function_: function_, given: given, declaration: plan.ownerOf(function_: function_))
+    }
+
+    function lay {
+        let function_: Int
+        let given: Array<Int>
+        let declaration: Int
+        let layout: plan.lay(function_: function_, given: given, declaration: declaration)
+        metKind.count < plan.steps.count {
+            metKind.append(value: -1)
+            met.append(value: -1)
+        }
+        return layout
+    }
+
+    function calls_ {
+        let at: Int
+        let step: Step
+        state to: step.a
+        to < 0 -> {
+            to: laidFor(function_: plan.meaning(of: nameIn(call: step.thing)), call: step.thing)
+            to < 0 -> return at
+            plan.steps.write(at: at, value: Step(does: step.does, a: to, b: step.b, makes: step.makes, thing: step.thing))
+        }
+        let laid: plan.laid.read(at: to)
+        let from: base + step.b
+        noteCall(step: step, laid: laid)
+        let mine: base + plan.laid.read(at: layout).given.count
+        enter(to: to, from: from, next: at + 1, into: base + step.makes, owner: { laid.fields > 0 -> -2;  -1 })
+        for field in 0..<laid.fields { now.write(at: from + laid.given.count + field, value: now.read(at: mine + field)) }
+        return laid.first
+    }
+
+    function nameIn {
+        let call: Int
+        let of: plan.held(holder: call, fact: "of")
+        return { plan.text(of: of) = "." -> plan.held(holder: of, fact: "name");  of }
+    }
+
+    // A call on a value: the function is looked for in what it is made of.
+    function asks {
+        let at: Int
+        let step: Step
+        let owner: read(place: step.a)
+        let name: nameIn(call: step.thing)
+        owner = .made(let declaration, let fields) -> {
+            metKind.read(at: at) != declaration -> {
+                let first: plan.graph.within(declaration: declaration, spelled: plan.spells(of: name))
+                !plan.graph.ledBy(thing: first, word: "function") -> {
+                    refuse(at: name, what: "calling '\(plan.text(of: name))' of this value")
+                    return at
+                }
+                let to: laidFor(function_: plan.graph.chosen(first: first, call: step.thing), call: step.thing)
+                to < 0 -> return at
+                met.write(at: at, value: to)
+                metKind.write(at: at, value: declaration)
+            }
+            let to: met.read(at: at)
+            let laid: plan.laid.read(at: to)
+            let after: step.does = .asksAfter & laid.writes
+            after & !laid.surely -> {
+                owner != read(place: step.a + 1) -> {
+                    refuse(at: name, what: "a call that may change what its own values changed")
+                    return at
+                }
+            }
+            noteCall(step: step, laid: laid)
+            let from: { after -> step.a + 1;  step.a }
+            let filled: { after -> { read(place: from) = .made(_, let now_) -> now_;  fields };  fields }
+            enter(to: to, from: base + step.b, next: at + 1, into: base + step.makes, owner: { from >= 0 -> base + from;  -1 })
+            for field in 0..<laid.fields { now.write(at: base + laid.given.count + field, value: filled.read(at: field)) }
+            return laid.first
+        }
+        let count: plan.givenCount(call: step.thing)
+        let word: plan.text(of: name)
+        owner = .list(let before) -> {
+            let after: step.does = .asksAfter & (word = "append" | word = "write")
+            let from: { after -> step.a + 1;  step.a }
+            let all: { after -> { read(place: from) = .list(let now_) -> now_;  before };  before }
+            let gives: listCall(step: step, from: from, name: word, all: all, count: count)
+            now.write(at: base + step.makes, value: gives)
+            return at + 1
+        }
+        owner = .text(let text) & word = "byte" & count = 1 -> {
+            read(place: step.b) = .number(let place) -> {
+                now.write(at: base + step.makes, value: Held.number(Int(text.byte(at: place))))
+                return at + 1
+            }
+        }
+        refuse(at: name, what: "calling '\(word)' of this value")
+        return at
+    }
+
+    // What C does for a list: the storage under every @collection.
+    function listCall {
+        let step: Step
+        let from: Int
+        let name: String
+        let all: Array<Held>
+        let count: Int
+        name = "isEmpty" & count = 0 -> return truth(of: all.count = 0)
+        name = "append" & count = 1 -> {
+            state longer: all
+            longer.append(value: read(place: step.b))
+            now.write(at: base + from, value: Held.list(longer))
+            return Held.nothing
+        }
+        count > 0 -> {
+            read(place: step.b) = .number(let at) -> {
+                name = "read" & count = 1 -> return all.read(at: at)
+                name = "write" & count = 2 -> {
+                    state changed: all
+                    changed.write(at: at, value: read(place: step.b + 1))
+                    now.write(at: base + from, value: Held.list(changed))
+                    return Held.nothing
+                }
+            }
+        }
+        refuse(at: step.thing, what: "'\(name)' of a list")
+        return Held.nothing
+    }
+
+    // ---- fields
+
+    // The field of a value: what it holds, or a derived value, whose lines
+    // are then run.
+    function member {
+        let at: Int
+        let step: Step
+        let owner: read(place: step.a)
+        owner = .made(let declaration, let fields) -> {
+            metKind.read(at: at) != declaration -> {
+                metKind.write(at: at, value: declaration)
+                met.write(at: at, value: plan.fieldOf(declaration: declaration, spelled: plan.spells(of: step.thing)))
+            }
+            let place: met.read(at: at)
+            place >= 0 -> {
+                now.write(at: base + step.makes, value: fields.read(at: place))
+                return at + 1
+            }
+            let line: plan.graph.within(declaration: declaration, spelled: plan.spells(of: step.thing))
+            plan.graph.ledBy(thing: line, word: "derived") -> {
+                let to: lay(function_: line, given: Array<Int>(), declaration: declaration)
+                enter(to: to, from: base + step.b, next: at + 1, into: base + step.makes, owner: -1)
+                for field in 0..<fields.count { now.write(at: base + field, value: fields.read(at: field)) }
+                return plan.laid.read(at: to).first
+            }
+        }
+        plan.text(of: step.thing) = "count" -> {
+            owner = .list(let all) -> { now.write(at: base + step.makes, value: Held.number(all.count));  return at + 1 }
+            owner = .text(let text) -> { now.write(at: base + step.makes, value: Held.number(text.count));  return at + 1 }
+        }
+        refuse(at: step.thing, what: "'\(plan.text(of: step.thing))' of this value")
+        return at
+    }
+
+    function changes {
+        let step: Step
+        let owner: read(place: step.a)
+        owner = .made(let declaration, let fields) -> {
+            let at: plan.fieldOf(declaration: declaration, spelled: plan.spells(of: step.thing))
+            at >= 0 -> {
+                state changed: fields
+                changed.write(at: at, value: read(place: step.b))
+                now.write(at: base + step.a, value: Held.made(of: declaration, fields: changed))
+                return
+            }
+        }
+        refuse(at: step.thing, what: "writing '\(plan.text(of: step.thing))' of this value")
+    }
+
+    // ---- the record
+
+    function note {
+        let what: String
+        let thing: Int
+        noted: noted + 1
+        // The source is said when it is another than the line before's.
+        let written: plan.graph.things.read(at: thing)
+        written.source != source -> print(message: "\(plan.graph.paths.read(at: written.source))")
+        source: written.source
+        state inner: ""
+        for at in 1..<{ depth > 1 -> depth;  1 } { inner: inner + "| " }
+        print(message: "\(noted)  \(inner)\(what)  \(written.line):\(written.column)")
+    }
+
+    function noteCall {
+        let step: Step
+        let laid: Laid
+        !plan.records -> return
+        state all: ""
+        for at in 0..<laid.given.count {
+            all: all + { at > 0 -> ", ";  "" } + "\(plan.nameOf(declaration: laid.given.read(at: at))): \(plan.written(held: read(place: step.b + at)))"
+        }
+        note(what: "\(plan.calledBy(call: step.thing))(\(all))", thing: step.thing)
+    }
+
+    // ---- the steps
+
+    // Runs the step at `at` and gives the next one.
+    function step {
+        let at: Int
+        let step: plan.steps.read(at: at)
+        let does: step.does
+        does = .adds | does = .subtracts | does = .isLess | does = .multiplies | does = .divides | does = .remains
+            | does = .isMore | does = .isAtMost | does = .isAtLeast -> {
+            now.write(at: base + step.makes, value: operated(step: step))
+            return at + 1
+        }
+        does = .unless -> return { holds(held: read(place: step.a), at: step.thing) -> at + 1;  step.b }
+        does = .copies -> { now.write(at: base + step.makes, value: read(place: step.a));  return at + 1 }
+        does = .goes -> return step.a
+        does = .calls -> return calls_(at: at, step: step)
+        does = .leaves -> {
+            let gives: read(place: step.a)
+            plan.records & depth > 1 -> { gives != .nothing -> note(what: "gives \(plan.written(held: gives))", thing: step.thing) }
+            return leave(gives: gives)
+        }
+        does = .asks | does = .asksAfter -> return asks(at: at, step: step)
+        does = .member -> return member(at: at, step: step)
+        does = .whenever -> return { holds(held: read(place: step.a), at: step.thing) -> step.b;  at + 1 }
+        does = .changes -> { changes(step: step);  return at + 1 }
+        does = .prints -> {
+            let text: shown(held: read(place: step.a), at: step.thing)
+            stopped -> return at
+            plan.records -> note(what: "prints \"\(text)\"", thing: step.thing)
+            !plan.records -> print(message: text)
+            return at + 1
+        }
+        does = .refuses -> { refuse(at: step.thing, what: plan.refusals.read(at: step.a));  return at }
+        does = .tells -> {
+            note(what: "\(plan.nameOf(declaration: told(thing: step.thing))) = \(plan.written(held: read(place: step.a)))", thing: step.thing)
+            return at + 1
+        }
+        now.write(at: base + step.makes, value: worked(at: at, step: step))
+        return at + 1
+    }
+
+    // The thing whose name a record says: a name written is the name of
+    // what it means.
+    function told {
+        let thing: Int
+        plan.graph.gives.read(at: thing) >= 0 & plan.held(holder: thing, fact: "name") >= 0 -> return thing
+        let meant: plan.meaning(of: thing)
+        return { meant >= 0 -> meant;  thing }
+    }
+
+    function worked {
+        let at: Int
+        let step: Step
+        let does: step.does
+        does = .builds -> return Held.choice(case_: step.thing, payload: some(first: step.a, count: step.b))
+        does = .makes -> return Held.made(of: step.thing, fields: some(first: step.a, count: step.b))
+        does = .lists -> return Held.list(some(first: step.a, count: step.b))
+        let a: read(place: step.a)
+        does = .isSame -> return truth(of: same(a: a, b: read(place: step.b), at: step.thing))
+        does = .isCase -> return truth(of: isCase(held: a, at: at, step: step))
+        does = .turns -> return truth(of: !holds(held: a, at: step.thing))
+        does = .shows -> return Held.text(shown(held: a, at: step.thing))
+        does = .part -> { a = .choice(_, let payload) -> { step.b < payload.count -> return payload.read(at: step.b) } }
+        does = .reads -> { a = .list(let all) & read(place: step.b) = .number(let which) -> return all.read(at: which) }
+        does = .negates -> { a = .number(let n) -> return Held.number(-n) }
+        does = .isOf -> { a = .made(let declaration, _) -> return truth(of: declaration = step.b) }
+        does = .counts -> {
+            a = .list(let all) -> return Held.number(all.count)
+            refuse(at: step.thing, what: "a loop over this")
+            return Held.nothing
+        }
+        does = .becomes -> {
+            let empty: read(place: step.b)
+            a = .number(_) & empty = .number(_) -> return a
+            a = .text(_) & empty = .text(_) -> return a
+            refuse(at: step.thing, what: "making a value of this one")
+            return Held.nothing
+        }
+        refuse(at: step.thing, what: "'\(plan.text(of: step.thing))' of this value")
+        return Held.nothing
+    }
+
+    // Runs the block that applies @main and gives the program's status: 64
+    // without one, and 70 when something is not run yet.
+    function run {
+        plan.begin()
+        let main: plan.main_()
+        main < 0 -> {
+            print(message: "no block applies @main")
+            return 64
+        }
+        let first: lay(function_: main, given: Array<Int>(), declaration: -1)
+        now.append(value: Held.nothing)
+        enter(to: first, from: 1, next: -1, into: 0, owner: -1)
+        state at: plan.laid.read(at: first).first
+        at >= 0 & !stopped { at: step(at: at) }
+        stopped -> return 70
+        now.read(at: 0) = .number(let status) -> return status
+        return 0
+    }
+}
