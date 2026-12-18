@@ -1,0 +1,193 @@
+construct ToolbarState {
+    state details: false
+    state live: ""
+    state reloadFailed: false
+}
+
+// Offscreen drawings have no AppKit window. The scene publishes actual
+// measurements to its toolbar as soon as a window is available.
+@environment
+construct WindowControls {
+    let leading: Length(9.0)
+    let right: Length(69.0)
+    let center: Length(18.5)
+    // Whether the window's three buttons show: only while the pointer is
+    // over the title bar's leading corner. The title starts at the edge
+    // while they do not.
+    let shown: true
+    // Mirror the native leading inset after the last visible button.
+    derived reserved: right + leading
+    derived height: center * 2.0 + 1.0
+}
+
+function controlsFor {
+    let lights: Array<Frame>
+    lights.isEmpty() -> return WindowControls()
+    let first: lights.read(at: 0)
+    let center: first.position.y + first.size.height * 0.5
+    center < 14.0 | center > 40.0 -> return WindowControls()
+    state left: first.position.x
+    state right: Length(0.0)
+    for button in lights {
+        button.position.x < left -> left: button.position.x
+        button.position.x + button.size.width > right -> right: button.position.x + button.size.width
+    }
+    return WindowControls(leading: left, right: right, center: center)
+}
+
+function controlsShowing {
+    let controls: WindowControls
+    let shown: Bool
+    return WindowControls(leading: controls.leading, right: controls.right, center: controls.center, shown: shown)
+}
+
+function detailsButton { return 41 }
+
+// The toolbar reads its leading column directly from the sidebar stack.
+// The same width places both separators, including after a resize.
+construct AppLayout {
+    let background: Color
+    let line: Color
+    let navigation: Stack
+    let detail: Array<@view>
+
+    function toolbar {
+        let sidebar: Stack
+        let children: Array<@view>
+        return aView(of: Stack(width: .fill(weight: 1.0), height: .fill(weight: 1.0), color: background) {
+            Toolbar(line: line, sidebar: sidebar, sidebarWidth: navigation.width, items: children)
+            Stack(axis: .x, width: .fill(weight: 1.0), height: .fill(weight: 1.0)) {
+                navigation
+                Separator(color: line)
+                Stack(width: .fill(weight: 1.0), height: .fill(weight: 1.0), children: detail)
+            }
+        })
+    }
+}
+
+@view
+construct Toolbar {
+    @environment controls: WindowControls
+    let line: Color
+    let sidebar: Stack
+    let sidebarWidth: Sizing
+    let items: Array<@view>
+    function sidebarHeader {
+        sidebarWidth = .fixed(points: controls.reserved) -> return Stack(width: sidebarWidth)
+        return Stack(width: sidebarWidth) {
+            Stack(axis: .x, alignment: .center, height: .fixed(points: controls.center * 2.0)) {
+                Rectangle(width: .fixed(points: { controls.shown -> controls.reserved; controls.center - 10.0 }), height: .fixed(points: 1.0), color: Colors.clear())
+                sidebar
+            }
+            Separator(color: line)
+        }
+    }
+
+    derived body: Stack(axis: .x, width: .fill(weight: 1.0), height: .fixed(points: controls.height)) {
+        sidebarHeader()
+        Separator(color: line)
+        Stack(width: .fill(weight: 1.0)) {
+            Stack(axis: .x, alignment: .center, width: .fill(weight: 1.0), height: .fixed(points: controls.center * 2.0)) {
+                Rectangle(width: .fixed(points: 24.0), height: .fixed(points: 1.0), color: Colors.clear())
+                Stack(axis: .x, gap: 12.0, alignment: .center, width: .fill(weight: 1.0), children: items)
+                Rectangle(width: .fixed(points: 14.0), height: .fixed(points: 1.0), color: Colors.clear())
+            }
+            Separator(color: line)
+        }
+    }
+}
+
+function toolbarAction {
+    let id: Int
+    let label: String
+    let style: Style
+    let ink: Color
+    let ground: Colors.clear()
+    return aView(of: Stack<axis: .z>(id: id, alignment: .center, height: .fixed(points: 28.0), shape: .capsule, color: ground,
+        children: [Stack<axis: .x>(gap: 8.0, alignment: .center, children: [
+            gapOf(height: 1.0), words(value: label, style: style, color: ink, size: 13.0), gapOf(height: 1.0)])]))
+}
+
+// The icon and title, or the window's three buttons, never both: while the
+// buttons show, the title is gone.
+function frontierTitle {
+    let style: Style
+    let icon: true
+    !icon -> return Stack(axis: .x, alignment: .center)
+    return Stack(axis: .x, gap: 8.0, alignment: .center) {
+        RangeIcon(side: 20.0)
+        words(value: "Frontier", style: style, color: style.shades.ink, size: 14.0, face: Face.strong)
+    }
+}
+
+extension Progress {
+    function pageTitle {
+        let name: String
+        let style: Style
+        return words(value: name, style: style, color: style.shades.ink, size: 14.0, face: Face.strong)
+    }
+
+    function navigation {
+        let style: Style
+        let finder: @view
+        page = .files -> return fileNavigation(style: style, finder: finder)
+        page = .icon -> return row(gap: 12.0, children: [room(), finder])
+        let shades: style.shades
+        state items: Array<@view>()
+        state title: "Chats"
+        let index: place(of: chatShown)
+        let fileOpen: opened = .present
+        let inChat: index >= 0 & !fileOpen
+        let busy: inChat & chats.read(at: index).busy()
+        // The sidebar, divider, content insets and details button are fixed.
+        let barWidth: contentWidth() - 38.0
+        state available: barWidth - 54.0 - { contentWidth() < 520.0 -> Length(0.0); searchWidth() + 12.0 }
+        // A chat's own heading has Back and its name, as a folder's has.
+        fileOpen -> {
+            items.append(value: toolbarAction(id: closeId(), label: "Chats", style: style, ink: shades.blue))
+            available: available - 76.0
+        }
+        opened = .present(let file) & file.agent >= 0 -> {
+            title: file.file.path
+        }
+        inChat -> {
+            let chat: chats.read(at: index)
+            title: chat.title()
+            busy -> available: available - 68.0
+        }
+        available > 20.0 & fileOpen -> items.append(value: pageTitle(
+            name: fitted(text: title, typeface: fonts.strong, size: 14.0, width: available), style: style))
+        items.append(value: room())
+        busy -> items.append(value: toolbarAction(id: stopClick(index: index), label: "Stop", style: style, ink: shades.bad))
+        // The search stands before the three dots, which keep the bar's end.
+        items.append(value: finder)
+        let ink: { barState.reloadFailed -> shades.bad; barState.details -> shades.blue; shades.soft }
+        let dot: Rectangle(width: .fixed(points: 3.5), height: .fixed(points: 3.5), color: ink, corners: rounded(radius: 1.75))
+        items.append(value: Stack<axis: .z>(id: detailsButton(), alignment: .center, width: .fixed(points: 30.0), height: .fixed(points: 28.0),
+            shape: .capsule, color: { barState.details -> shades.tint; Colors.clear() },
+            children: [Stack<axis: .x>(gap: 3.0, children: [dot, dot, dot])]))
+        return row(gap: 12.0, children: items)
+    }
+
+    function toolbarDetails {
+        let style: Style
+        let shades: style.shades
+        let index: place(of: chatShown)
+        let inChat: index >= 0 & opened = .absent
+        state info: homeShort(path: settings.folder)
+        opened = .present(let file) & file.agent >= 0 -> {
+            info: agents.read(at: file.agent).entry.title + " · " + fileSummary(file: file)
+        }
+        inChat -> {
+            let chat: chats.read(at: index)
+            info: homeShort(path: chat.folder)
+            hasUnseen(chat: chat) -> info: info + " · Missing glyphs shown as ?"
+        }
+        state lines: Array<@view>()
+        inChat -> lines.append(value: chatState(chat: chats.read(at: index), style: style, now: now))
+        lines.append(value: words(value: fitted(text: info, typeface: fonts.plain, size: 13.0, width: contentWidth() - 48.0), style: style, color: shades.soft, size: 13.0))
+        barState.live != "" -> lines.append(value: words(value: barState.live, style: style, color: { barState.reloadFailed -> shades.bad; shades.faint }, size: 12.0))
+        return aView(of: Stack<axis: .x>(gap: 24.0, width: .fill(weight: 1.0),
+            children: [gapOf(height: 1.0), column(gap: 4.0, children: lines)]))
+    }
+}

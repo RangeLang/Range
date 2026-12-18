@@ -1,0 +1,17 @@
+# The agents Frontier shows, given to it with --agents <this file>. Each
+# begins with `agent` and a short name of its own; the lines after it say its
+# title, what it is to do, the folder it works in (a git repository or a
+# worktree of one) and the transcript it writes, one JSON value on a line.
+# Lines that start with # are notes. These paths are made up.
+
+agent lexer
+title Faster lexer
+goal Read a source twice as fast without changing what is read
+folder /Users/me/Projects/Compiler/.worktrees/lexer
+transcript /Users/me/.claude/projects/-Users-me-Projects-Compiler/4f1c2a9e/subagents/agent-a1b2c3d4.jsonl
+
+agent site
+title Website
+goal A page for the next release
+folder /Users/me/Projects/Compiler/.worktrees/site
+transcript /Users/me/.claude/projects/-Users-me-Projects-Compiler/4f1c2a9e/subagents/agent-e5f6a7b8.jsonl

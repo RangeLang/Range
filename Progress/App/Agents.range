@@ -1,0 +1,366 @@
+// The agents whose work is shown, and what each is doing, read from its
+// transcript: a file its session adds a line of JSON to for every step. The
+// file is read once, and after that only what was added to it. What it says
+// is shown and never run.
+
+// One agent, as the file of agents names it:
+//
+//     agent view
+//     title View
+//     goal A view written in Range
+//     folder /Users/me/work/view
+//     transcript /Users/me/work/view.jsonl
+//
+// Every `agent` line starts another. A line that starts with `#` is a note.
+construct AgentEntry {
+    state name: ""
+    state title: ""
+    state goal: ""
+    state folder: ""
+    state transcript: ""
+}
+
+function readEntries {
+    let text: String
+    state entries: Array<AgentEntry>()
+    for line in linesOf(text: text) {
+        let words: trimmed(text: line)
+        words = "" | starts(text: words, with: "#") -> continue
+        let space: find(part: " ", text: words)
+        let key: { space = .present(let at) -> cut(text: words, from: 0, to: at);  words }
+        let value: { space = .present(let at) -> trimmed(text: cut(text: words, from: at, to: words.count));  "" }
+        key = "agent" -> {
+            entries.append(value: AgentEntry(name: value, title: value))
+            continue
+        }
+        entries.isEmpty() -> continue
+        state entry: entries.read(at: entries.count - 1)
+        key = "title" -> entry.title: value
+        key = "goal" -> entry.goal: value
+        key = "folder" -> entry.folder: value
+        key = "transcript" -> entry.transcript: value
+        entries.write(at: entries.count - 1, value: entry)
+    }
+    return entries
+}
+
+// One step: when, in seconds since 1970, and what it was in plain words.
+construct Step {
+    let at: Int
+    let says: String
+}
+
+// How many of the last steps are kept to show, and of the last things said,
+// done and answered, for summaries.
+function shownSteps { return 6 }
+function recentLines { return 28 }
+
+construct Agent {
+    let entry: AgentEntry
+    // The transcript, while it is open, how far it was read, and the line
+    // at its end that is not whole yet.
+    state file: Int<bits: 32>(-1)
+    state taken: 0
+    state rest: ""
+    state steps: Array<Step>()
+    state count: 0
+    state began: 0
+    state last: 0
+    state finished: false
+    state recent: Array<String>()
+    // The files it made or changed (Changes.range), its optional summary
+    // (Reading.range), and the programs at work on either.
+    state files: Array<ChangedFile>()
+    state note: Note()
+    state looks: Array<Program>()
+    state lookedAt: 0
+    state stale: true
+    state reading: Program?.absent
+    state askedAt: 0
+    state askedSize: 0
+
+    // Reads what was added to the transcript; gives whether anything was.
+    // A transcript that is not there is looked for again the next time.
+    function follow {
+        binding waiting: Waiting
+        file >= 0 & (!exists(path: entry.transcript) | sizeOf(file: file) < taken) -> {
+            close(file: file)
+            file: -1
+        }
+        file < 0 -> {
+            entry.transcript = "" -> return false
+            file: opened(path: entry.transcript)
+            file < 0 -> return false
+            waiting.watch(file: file)
+            taken: 0
+            rest: ""
+            steps: Array<Step>()
+            recent: Array<String>()
+            count: 0
+            began: 0
+            finished: false
+        }
+        let added: readFrom(file: file, from: taken)
+        added = "" -> return false
+        taken: taken + added.count
+        last: writtenAt(path: resolved(path: entry.transcript))
+        let whole: rest + added
+        let lines: split(text: whole, by: "\n")
+        for index in 0..<lines.count - 1 { add(line: lines.read(at: index)) }
+        // The last piece has no line end yet: it may be half a line.
+        rest: lines.read(at: lines.count - 1)
+        stale: true
+        return true
+    }
+
+    function add {
+        let line: String
+        let value: readJSON(text: line)
+        value != .present -> return
+        let kind: value.at(name: "type").words()
+        // A saved Codex rollout, Codex exec events, or a custom adapter.
+        let payload: value.at(name: "payload")
+        let type: payload.at(name: "type").words()
+        let time: timeOf(stamp: value.at(name: "timestamp").words())
+        let stamp: { time > 0 -> time; last }
+        kind = "event_msg" & type = "agent_message" -> keep(line: "SAYS: " + startOf(text: payload.at(name: "message").words(), most: 900))
+        kind = "response_item" & (type = "function_call" | type = "custom_tool_call") -> {
+            let name: payload.at(name: "name").words()
+            record(told: name, at: stamp)
+            keep(line: "DOES: " + name + " " + startOf(text: payload.at(name: "arguments").words(), most: 800))
+        }
+        kind = "item.completed" -> {
+            let item: value.at(name: "item")
+            let step: stepFromItem(item: item)
+            step != "" -> { record(told: step, at: stamp); keep(line: "DOES: " + step) }
+            item.at(name: "type").words() = "agent_message" -> keep(line: "SAYS: " + startOf(text: item.at(name: "text").words(), most: 900))
+        }
+        kind = "step" -> {
+            let step: startOf(text: value.at(name: "text").words(), most: 160)
+            record(told: step, at: stamp)
+            keep(line: "DOES: " + step)
+        }
+        kind = "message" -> keep(line: "SAYS: " + startOf(text: value.at(name: "text").words(), most: 900))
+        kind = "done" | kind = "turn.completed" | (kind = "event_msg" & type = "task_complete") -> finished: true
+        kind = "turn.started" | (kind = "event_msg" & type = "task_started") -> finished: false
+        kind != "assistant" & kind != "user" -> return
+        for block in value.at(name: "message").at(name: "content").values() {
+            let type: block.at(name: "type").words()
+            type = "text" & kind = "assistant" -> keep(line: "SAYS: " + startOf(text: block.at(name: "text").words(), most: 900))
+            type = "tool_result" -> {
+                let told: resultText(result: block.at(name: "content"))
+                let end: characterStart(text: told, at: told.count - 500)
+                keep(line: "GETS: " + { told.count < 900 -> told;  startOf(text: told, most: 350) + " ... " + cut(text: told, from: end, to: told.count) })
+            }
+            type = "tool_use" & kind = "assistant" -> {
+                let tool: block.at(name: "name").words()
+                let given: block.at(name: "input")
+                record(told: stepWords(tool: tool, given: given), at: stamp)
+                // Only this ends its work: an agent that is quiet is not
+                // done, and one that does more after it was given more.
+                finished: tool = "SubagentHandback"
+                let command: given.at(name: "command").words()
+                keep(line: "DOES: " + startOf(text: { command != "" -> command;  jsonText(value: given) }, most: 900))
+            }
+        }
+    }
+
+    function record {
+        let told: String
+        let at: Int
+        count = 0 -> began: at
+        count: count + 1
+        finished: false
+        !steps.isEmpty() & steps.read(at: steps.count - 1).says = told -> steps.remove(at: steps.count - 1)
+        steps.append(value: Step(at: at, says: told))
+        steps.count > shownSteps() -> steps.remove(at: 0)
+    }
+
+    function keep {
+        let line: String
+        recent.append(value: line)
+        recent.count > recentLines() -> recent.remove(at: 0)
+    }
+}
+
+// The first `most` bytes of a text, or fewer, so no character is cut.
+function startOf { let text: String;  let most: Int;  return cut(text: text, from: 0, to: characterStart(text: text, at: most)) }
+
+// What a tool answered: text, or a list of texts and pictures.
+function resultText {
+    let result: JSON
+    result.isText() -> return result.words()
+    state parts: Array<String>()
+    for part in result.values() {
+        let words: part.at(name: "text")
+        parts.append(value: { words.isText() -> words.words();  "(a picture)" })
+    }
+    return joined(pieces: parts, between: " ")
+}
+
+// A value as JSON again, for what a tool was given.
+function jsonText {
+    let value: JSON
+    value = .truth(let held) -> return "\(held)"
+    value = .number(let written) -> return written
+    value = .text(let words) -> return quoted(text: words)
+    state parts: Array<String>()
+    value = .list(let held) -> {
+        for each in held { parts.append(value: jsonText(value: each)) }
+        return "[" + joined(pieces: parts, between: ", ") + "]"
+    }
+    value = .object(let slots) -> {
+        for slot in slots { parts.append(value: quoted(text: slot.name) + ": " + jsonText(value: slot.value)) }
+        return "{" + joined(pieces: parts, between: ", ") + "}"
+    }
+    return "null"
+}
+
+function quoted {
+    let text: String
+    state bytes: Array<Byte>()
+    bytes.append(value: "\"")
+    for at in 0..<text.count {
+        let byte: text.byte(at: at)
+        byte < 32 -> {
+            let digits: "0123456789abcdef"
+            bytes.append(value: "\\")
+            bytes.append(value: "u")
+            bytes.append(value: "0")
+            bytes.append(value: "0")
+            bytes.append(value: digits.byte(at: Int(byte) / 16))
+            bytes.append(value: digits.byte(at: Int(byte) % 16))
+            continue
+        }
+        byte = "\"" | byte = "\\" -> bytes.append(value: "\\")
+        bytes.append(value: byte)
+    }
+    bytes.append(value: "\"")
+    return textOf(bytes: bytes)
+}
+
+// The seconds since 1970 of a time written 2026-12-17T21:07:39, in UTC, or 0
+// when it is not written so.
+function timeOf {
+    let stamp: String
+    let year: numberAt(text: stamp, from: 0, to: 4)
+    let month: numberAt(text: stamp, from: 5, to: 7)
+    let day: numberAt(text: stamp, from: 8, to: 10)
+    year < 1970 | month < 1 | month > 12 | day < 1 -> return 0
+    // Days before this year and month: with years counted from March, the
+    // day a leap year adds comes last, and months go by 153 days every five.
+    let shifted: { month > 2 -> year;  year - 1 }
+    let since: { month > 2 -> month - 3;  month + 9 }
+    let days: shifted * 365 + shifted / 4 - shifted / 100 + shifted / 400 + (since * 153 + 2) / 5 + day - 1 - 719468
+    return days * 86400 + numberAt(text: stamp, from: 11, to: 13) * 3600 + numberAt(text: stamp, from: 14, to: 16) * 60 + numberAt(text: stamp, from: 17, to: 19)
+}
+
+function numberAt {
+    let text: String
+    let from: Int
+    let to: Int
+    number(text: cut(text: text, from: from, to: to)) = .present(let value) -> return value
+    return 0
+}
+
+// One plain line for a step, from the tool it used and what the tool was
+// given.
+function stepWords {
+    let tool: String
+    let given: JSON
+    let file: nameOf(path: given.at(name: "file_path").words())
+    tool = "Read" -> return "Looking at " + file
+    tool = "Write" | tool = "Edit" -> return "Writing " + file
+    tool = "SubagentHandback" -> return "Reporting back"
+    tool != "Bash" -> return tool
+    let command: given.at(name: "command").words()
+    let check: checkNamed(command: command)
+    check != "" -> return "Running the \(check) check"
+    let names: sourcesNamed(command: command)
+    let listed: joined(pieces: names, between: ", ")
+    let writes: holds(text: command, part: ".write(") | holds(text: command, part: "cat > ") | holds(text: command, part: "sed -i")
+    holds(text: command, part: "build-range-compiler") -> return "Building the compiler"
+    holds(text: command, part: "bench") | holds(text: command, part: "time ") -> return "Measuring speed"
+    writesTrial(command: command) -> return "Trying a small test program"
+    writes & listed != "" -> return "Editing " + listed
+    listed != "" -> return "Reading " + listed
+    holds(text: command, part: "RANGE_") -> return "Running a program and looking at it"
+    writes -> return "Trying something out"
+    return "Looking through the sources"
+}
+
+// The name of the check a command runs, as `native` of check-compiler-native,
+// or "": a line that only reads the check's file runs none.
+function checkNamed {
+    let command: String
+    let start: "check-compiler-"
+    for line in split(text: command, by: "\n") {
+        let reads: holdsWord(text: line, word: "sed") | holdsWord(text: line, word: "grep") | holdsWord(text: line, word: "cat")
+        !reads & findLast(part: start, text: line) = .present(let at) -> {
+            state end: at + start.count
+            end < line.count { line.byte(at: end) < "a" | line.byte(at: end) > "z" -> break;  end: end + 1 }
+            end > at + start.count -> return cut(text: line, from: at + start.count, to: end)
+        }
+    }
+    return ""
+}
+
+// Whether `word` stands in `text` with a space after it and no other letter
+// before it.
+function holdsWord {
+    let text: String
+    let word: String
+    let spaced: word + " "
+    state from: 0
+    from < text.count {
+        let found: find(part: spaced, text: text, from: from)
+        found != .present -> return false
+        found = 0 -> return true
+        !wordByte(byte: text.byte(at: found - 1)) -> return true
+        from: found + 1
+    }
+    return false
+}
+
+// The Range files a command names, and TODO.md, each once, three at most.
+function sourcesNamed {
+    let command: String
+    state names: Array<String>()
+    state at: 0
+    at < command.count & names.count < 3 {
+        let byte: command.byte(at: at)
+        byte < "A" | byte > "Z" -> { at: at + 1;  continue }
+        state end: at
+        end < command.count { !wordByte(byte: command.byte(at: end)) -> break;  end: end + 1 }
+        let range: end > at + 1 & startsAt(part: ".range", text: command, at: end)
+        let list: startsAt(part: "TODO.md", text: command, at: at)
+        !range & !list -> { at: at + 1;  continue }
+        end: end + { range -> 6;  3 }
+        let name: cut(text: command, from: at, to: end)
+        !names.contains { each in each = name } -> names.append(value: name)
+        at: end
+    }
+    return names
+}
+
+// Whether a command writes a small program to try: into a folder `t`, or a
+// Range file with a small first letter.
+function writesTrial {
+    let command: String
+    let write: "cat > "
+    state from: 0
+    from < command.count {
+        let found: find(part: write, text: command, from: from)
+        found != .present -> return false
+        state end: found + write.count
+        end < command.count { blank(byte: command.byte(at: end)) -> break;  end: end + 1 }
+        let path: cut(text: command, from: found + write.count, to: end)
+        holds(text: path, part: "/t/") | starts(text: path, with: "t/") -> return true
+        path != "" & ends(text: path, with: ".range") -> {
+            let first: path.byte(at: 0)
+            first >= "a" & first <= "z" & !holds(text: path, part: "/") -> return true
+        }
+        from: end
+    }
+    return false
+}

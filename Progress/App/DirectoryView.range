@@ -1,0 +1,220 @@
+import Math
+
+function tileHeight { return Length(120.0) }
+
+function entryIcon {
+    let entry: DirectoryEntry
+    let style: Style
+    entry.folder -> return aView(of: Stack(axis: .z, width: .fixed(points: 64.0), height: .fixed(points: 54.0)) {
+        Stack(width: .fixed(points: 29.0), height: .fixed(points: 19.0), y: 2.0, shape: .continuous(radius: 5.0), color: Colors.hex(value: 0x3788DC))
+        Stack(width: .fixed(points: 64.0), height: .fixed(points: 43.0), y: 9.0, shape: .continuous(radius: 6.0), color: Colors.hex(value: 0x3788DC))
+        Stack(width: .fixed(points: 56.0), height: .fixed(points: 32.0), x: 4.0, y: 13.0, shape: .continuous(radius: 3.0), color: Colors.hex(value: 0xE6F6FF))
+        Stack(width: .fixed(points: 64.0), height: .fixed(points: 37.0), y: 16.0, shape: .continuous(radius: 6.0), color: Colors.hex(value: 0x62BCF9))
+    })
+    let source: ends(text: entry.name, with: ".range")
+    let accent: { source -> Colors.hex(value: 0xED7537); Colors.hex(value: 0x72839A) }
+    return aView(of: Stack(axis: .z, alignment: .center, width: .fixed(points: 44.0), height: .fixed(points: 54.0),
+        shape: .continuous(radius: 6.0), color: Colors.hex(value: 0xCBD3DF)) {
+        Stack(gap: 4.0, alignment: .center, width: .fixed(points: 42.0), height: .fixed(points: 52.0), shape: .continuous(radius: 5.0), color: Colors.white()) {
+            gapOf(height: 5.0)
+            Rectangle(width: .fixed(points: 25.0), height: .fixed(points: 2.0), color: accent)
+            Rectangle(width: .fixed(points: 25.0), height: .fixed(points: 2.0), color: Colors.hex(value: 0xCBD3DF))
+            Rectangle(width: .fixed(points: 25.0), height: .fixed(points: 2.0), color: Colors.hex(value: 0xCBD3DF))
+            words(value: { source -> "{ }"; "..." }, style: style, color: accent, size: 13.0, face: Face.strong)
+        }
+    })
+}
+
+function sortNames { return ["Folders first", "Name A to Z", "Name Z to A", "Show hidden files"] }
+
+extension Directory {
+    function panel {
+        let style: Style
+        state items: Array<@view>()
+        let names: sortNames()
+        for index in 0..<names.count {
+            let chosen: { index = 3 -> hidden; order = index }
+            let ink: { chosen -> style.shades.blue; style.shades.ink }
+            items.append(value: Stack(axis: .x, id: sortChoice() + index, gap: 9.0, alignment: .center,
+                width: .fill(weight: 1.0), height: .fixed(points: 32.0), shape: .continuous(radius: 7.0),
+                color: { focus = index -> style.shades.tint; Colors.clear() }, children: [
+                    gapOf(height: 1.0), words(value: names.read(at: index), style: style, color: ink, size: 14.0),
+                    room(), dotOf(color: { chosen -> ink; Colors.clear() }), gapOf(height: 1.0)]))
+        }
+        return framed(style: style, radius: 12.0, edge: style.shades.line, fill: style.shades.card,
+            content: Stack(padding: 6.0, width: .fill(weight: 1.0), children: items))
+    }
+
+    function grid {
+        let style: Style
+        let width: Length
+        let first: Int
+        let end: Int
+        let count: columns(width: width)
+        let wide: width / Length(count)
+        state tiles: Array<@view>()
+        for index in first * count..<end * count {
+            index >= entries.count -> break
+            let entry: entries.read(at: index)
+            let label: fitted(text: entry.name, typeface: style.fonts.plain, size: 14.0, width: wide - 12.0)
+            let chose: index = chosen
+            tiles.append(value: FileTile(id: entryButton() + index) {
+                TileWell(chosen: chose, color: style.shades.line) { entryIcon(entry: entry, style: style) }
+                TilePill(chosen: chose, color: style.shades.blue) {
+                    words(value: label, style: style, color: { chose -> Colors.white(); style.shades.ink }, size: 14.0)
+                }
+            })
+        }
+        let stack: Stack(children: tiles)
+        return stack.arranged(by: Grid(columns: count))
+    }
+}
+
+extension Progress {
+    function fileNavigation {
+        let style: Style
+        let finder: @view
+        state items: Array<@view>()
+        items.append(value: room())
+        opened = .absent -> items.append(value: Stack(axis: .x, id: sortButton(), gap: 8.0, alignment: .center, height: .fixed(points: 28.0)) {
+            words(value: sortNames().read(at: directory.order), style: style, color: light.ink, size: 13.0)
+            Chevron(direction: .down, color: light.soft)
+        })
+        items.append(value: finder)
+        let bar: row(gap: 12.0, children: items)
+        !(inspectorWidth(room: contentWidth()) > 0.0 & opened = .absent) -> return bar
+        // The inspector has a toolbar of its own, over its column, past a
+        // line where the column's line is.
+        state tools: Array<@view>()
+        tools.append(value: toolbarAction(id: pinToggle(), label: { directory.pinned(at: directory.inspected()) -> "Unpin"; "Pin" }, style: style, ink: light.blue))
+        directory.chosen >= 0 & directory.chosen < directory.entries.count ->
+            tools.append(value: toolbarAction(id: openChosen(), label: "Open", style: style, ink: light.blue))
+        return row(gap: 0.0, children: [bar, gapOf(height: 24.0),
+            InspectorBar(width: inspectorWidth(room: contentWidth()), line: light.line, high: controls.center * 2.0, children: tools)])
+    }
+
+    function directoryHeader {
+        let style: Style
+        let file: opened = .present
+        let back: file | directory.path != "/"
+        // The chevron's place is kept at "/" too, so the name stays
+        // where it is when Back comes and goes.
+        let available: browserWidth(content: contentWidth(), inspecting: !file & inspectorWidth(room: contentWidth()) > 0.0) - 48.0 - 34.0
+        state parts: Array<@view>()
+        !back -> parts.append(value: Rectangle(width: .fixed(points: 28.0), height: .fixed(points: 34.0), color: Colors.clear()))
+        back -> parts.append(value: Stack(axis: .z, id: { file -> closeId(); parentButton() }, alignment: .center,
+            width: .fixed(points: 28.0), height: .fixed(points: 34.0), line: "icon") {
+            Chevron(direction: .back, color: light.blue)
+        })
+        directory.editing -> {
+            let lens: directory.input.view(width: available - 20.0, placeholder: "Folder name", style: TextStyle(typeface: fonts.plain, size: 24.0, high: 30.0,
+                ink: light.ink, faint: light.faint, accent: light.blue,
+                highlight: { light.dark -> Colors.hex(value: 0x244774); Colors.hex(value: 0xBDD9FF) }), id: pathLens(), scale: scrolls.scale)
+            parts.append(value: framed(style: style, id: pathButton(), radius: 9.0,
+                edge: { directory.message = "" -> light.blue; light.bad }, fill: light.card, height: .fixed(points: 34.0),
+                content: Stack(axis: .z, alignment: .center, width: .fill(weight: 1.0), height: .fill(weight: 1.0), children: [lens])))
+        }
+        !directory.editing -> {
+            let title: { opened = .present(let source) -> source.file.path; directory.path = "/" -> "/"; nameOf(path: directory.path) }
+            let name: fitted(text: title, typeface: fonts.strong, size: 24.0, width: available)
+            parts.append(value: Stack(axis: .x, id: { file -> 0; pathButton() }, alignment: .center, height: .fixed(points: 34.0)) {
+                words(value: name, style: style, color: light.ink, size: 24.0, face: Face.strong)
+            })
+        }
+        return row(gap: 6.0, children: parts)
+    }
+
+    function directoryView {
+        let style: Style
+        let inspecting: inspectorWidth(room: contentWidth()) > 0.0 & opened = .absent
+        let width: browserWidth(content: contentWidth(), inspecting: inspecting)
+        let header: directoryHeader(style: style)
+        let rows: Grid(columns: directory.columns(width: width - 48.0)).rows(count: directory.entries.count)
+        let empty: { directory.message != "" & !directory.editing -> "Folder unavailable"; "No visible files" }
+        let contents: {
+            opened = .present(let file) -> sourceLens(file: file, style: style)
+            directory.entries.count > 0 -> scrolling(id: directoryLens(), children: [
+                Rectangle(height: .fixed(points: tileHeight() * Length(rows)), color: Colors.clear())])
+            aView(of: Stack(axis: .z, alignment: .center, width: .fill(weight: 1.0), height: .fill(weight: 1.0),
+                children: [words(value: empty, style: style, color: light.soft)]))
+        }
+        let total: { opened = .present -> ""; directory.entries.count = 1 -> "1 item"; "\(directory.entries.count) items" }
+        state parts: Array<@view>()
+        parts.append(value: header)
+        parts.append(value: contents)
+        // A file's trouble shows in the inspector when it is the one chosen.
+        directory.message != "" & !(inspecting & directory.chosen >= 0) -> parts.append(value: words(value: directory.message, style: style, color: light.bad, size: 13.0))
+        parts.append(value: row(children: [
+            NavigationPathView(path: directory.path, style: style, width: width - 144.0).view(),
+            room(), words(value: total, style: style, color: light.faint, size: 13.0)]))
+        let browser: aView(of: Stack(padding: 24.0, gap: 14.0, width: .fill(weight: 1.0), height: .fill(weight: 1.0), children: parts))
+        state columns: [browser]
+        inspecting -> {
+            columns.append(value: DirectoryInspector(directory: directory, style: style, width: inspectorWidth(room: contentWidth()), height: height).view())
+        }
+        return aView(of: Aligning(line: iconLine(left: sidebarWidth() + 1.0),
+            content: Stack(axis: .x, width: .fill(weight: 1.0), height: .fill(weight: 1.0), children: columns)))
+    }
+}
+
+// The browser beside the inspector (View/Finder/Inspector.range), which
+// gives way to a file that is open.
+function browserWidth {
+    let content: Length
+    let inspecting: Bool
+    return { inspecting -> content - inspectorWidth(room: content) - 1.0; content }
+}
+
+// What the inspector shows: the chosen entry's icon, name, kind and size,
+// and the start of it, or that nothing is chosen. Its parts are a list, and
+// a derived body cannot build one yet, so the owner builds them.
+//
+//     InspectorColumn(width: 280.0, line: grey, children: DirectoryInspector(…).parts())
+construct DirectoryInspector {
+    let directory: Directory
+    let style: Style
+    let width: Length
+    let height: Length
+    derived chosen: directory.chosen >= 0 & directory.chosen < directory.entries.count
+
+    function view {
+        return aView(of: InspectorColumn(width: width, line: style.shades.line,
+            alignment: { chosen -> Alignment.start; Alignment.center }, children: parts()))
+    }
+
+    function parts {
+        let light: style.shades
+        let fonts: style.fonts
+        let inner: width - 40.0
+        state parts: Array<@view>()
+        !chosen -> {
+            parts.append(value: room())
+            parts.append(value: words(value: "No selection", style: style, color: light.faint, size: 14.0))
+            parts.append(value: room())
+            return parts
+        }
+        let entry: directory.entries.read(at: directory.chosen)
+        parts.append(value: gapOf(height: 10.0))
+        parts.append(value: aView(of: Stack(axis: .z, alignment: .center, width: .fill(weight: 1.0), children: [entryIcon(entry: entry, style: style)])))
+        parts.append(value: gapOf(height: 4.0))
+        parts.append(value: words(value: fitted(text: entry.name, typeface: fonts.strong, size: 17.0, width: inner), style: style, color: light.ink, size: 17.0, face: Face.strong))
+        let about: { directory.facts = "" -> directory.kind; directory.kind + ", " + directory.facts }
+        parts.append(value: words(value: about, style: style, color: light.soft, size: 13.0))
+        directory.message != "" -> parts.append(value: words(value: fitted(text: directory.message, typeface: fonts.plain, size: 13.0, width: inner), style: style, color: light.bad, size: 13.0))
+        !directory.preview.isEmpty() -> {
+            parts.append(value: gapOf(height: 6.0))
+            parts.append(value: aView(of: Rectangle(width: .fill(weight: 1.0), height: .fixed(points: 1.0), color: light.line)))
+            parts.append(value: gapOf(height: 6.0))
+            // As many lines as the column has room for.
+            let fit: rowBelow(value: (height - 300.0) / 16.0)
+            state shown: 0
+            for line in directory.preview {
+                shown >= fit -> break
+                shown: shown + 1
+                entry.folder -> parts.append(value: words(value: fitted(text: line, typeface: fonts.plain, size: 13.0, width: inner), style: style, color: light.soft, size: 13.0))
+                !entry.folder -> parts.append(value: words(value: fitted(text: line, typeface: fonts.code, size: 11.0, width: inner), style: style, color: light.soft, size: 11.0, face: Face.code))
+            }
+        }
+        return parts
+    }
+}

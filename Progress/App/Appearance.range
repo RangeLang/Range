@@ -1,0 +1,12 @@
+// Edit and save in a live build. The host owns the window and chats.
+// This module owns the chat palette and the geometry of each message.
+function chatAppearance {
+    let dark: Bool
+    return ChatAppearance(
+        canvas: { dark -> 0x191919; 0xFFFFFF },
+        reply: { dark -> 0x101010; 0xF5F5F5 },
+        accent: 0x196AD4,
+        inset: 16,
+        radius: 16,
+        widthPercent: 76)
+}

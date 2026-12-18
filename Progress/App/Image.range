@@ -1,0 +1,45 @@
+// A drawing as a picture, with no window: drawn into a texture whose pixels
+// lie in a buffer, from which Core Graphics makes an image and a PNG. This is
+// View's `savePicture` in two halves, for a drawing made with several
+// renderers (Faces.range) and for the app's icon, which is drawn on nothing
+// (Icon.range).
+
+// `drawing` as an image, `scale` pixels a point. Its memory is let go when
+// the program ends: one that makes pictures makes a few.
+function imageOf {
+    binding renderer: Renderer2D
+    let drawing: Drawing
+    let size: Size
+    let scale: Float<bits: 32>
+    let nothing: Address(value: 0)
+    let width: lroundf(of: Float<bits: 32>(size.width) * scale)
+    let height: lroundf(of: Float<bits: 32>(size.height) * scale)
+    // A row of a texture in a buffer starts at a multiple of 256 bytes.
+    let row: (width * 4 + 255) / 256 * 256
+    let buffer: sendTwoIntegers(to: renderer.device, message: selector(name: "newBufferWithLength:options:"), first: row * height, second: 0)
+    let described: sendFourIntegers(to: classNamed(name: "MTLTextureDescriptor"), message: selector(name: "texture2DDescriptorWithPixelFormat:width:height:mipmapped:"),
+        first: 80, second: width, third: height, fourth: 0)
+    // It is drawn into (4), and shares its memory with the CPU (0).
+    sendInteger(to: described, message: selector(name: "setUsage:"), value: 4)
+    sendInteger(to: described, message: selector(name: "setStorageMode:"), value: 0)
+    let texture: sendWithIntegers(to: buffer, message: selector(name: "newTextureWithDescriptor:offset:bytesPerRow:"), object: described, first: 0, second: row)
+    texture.value = 0 -> return nothing
+    let commands: renderer.draw(drawing: drawing, surface: Surface(texture: texture, size: size, scale: scale))
+    tell(to: commands, message: "commit")
+    tell(to: commands, message: "waitUntilCompleted")
+    // Blue, green, red and an alpha to pass over: a 32-bit number from its
+    // lowest byte (8192), with the alpha first (6).
+    return CGBitmapContextCreateImage(context: CGBitmapContextCreate(bytes: tell(to: buffer, message: "contents"), width: width, height: height, bits: 8, rowBytes: row,
+        space: CGColorSpaceCreateDeviceRGB(), info: 8198))
+}
+
+// Writes an image as a PNG at `path`; gives whether it was written.
+function writeImage {
+    let image: Address
+    let path: String
+    let nothing: Address(value: 0)
+    let file: CGImageDestinationCreateWithURL(url: sendAddress(to: classNamed(name: "NSURL"), message: selector(name: "fileURLWithPath:"), value: text(value: path)), kind: text(value: "public.png"), count: 1, options: nothing)
+    image.value = 0 | file.value = 0 -> return false
+    CGImageDestinationAddImage(to: file, image: image, properties: nothing)
+    return CGImageDestinationFinalize(destination: file) != 0
+}

@@ -1,0 +1,96 @@
+// Each destination supplies a real view for its icon. The same item
+// becomes an icon-only button when space is tight.
+enum Page { case files, icon, chats }
+
+function iconButton { return 507 }
+
+extension Progress {
+    function sidebarGround { return { light.dark -> Colors.black(); Colors.white() } }
+    function sidebarInk { return { light.dark -> Colors.white(); Colors.black() } }
+
+    function compactSidebar { return width < 760.0 }
+    function sidebarWidth { return { compactSidebar() -> controls.reserved; Length(196.0) } }
+    function contentWidth { return width - sidebarWidth() - 1.0 }
+
+    function destination {
+        let style: Style
+        let target: Page
+        let id: Int
+        let title: String
+        // Off while a pin stands for the page instead.
+        let lit: Bool
+        let symbol: (Color, Color) -> @view
+        let selected: page = target & lit
+        let ground: { selected -> light.blue; sidebarGround() }
+        let icon: { selected -> Colors.white(); light.blue }
+        let ink: { selected -> Colors.white(); sidebarInk() }
+        state children: Array<@view>()
+        !compactSidebar() -> children.append(value: gapOf(height: 1.0))
+        children.append(value: Stack(axis: .z, alignment: .center, width: .fixed(points: 20.0), height: .fixed(points: 20.0), children: [symbol(icon, ground)]))
+        !compactSidebar() -> children.append(value: words(value: title, style: style, color: ink,
+            size: 14.0, face: { selected -> Face.strong; Face.plain }))
+        return aView(of: Stack(axis: { compactSidebar() -> Axis.z; Axis.x }, id: id, gap: 10.0, alignment: .center,
+            width: { compactSidebar() -> Sizing.fixed(points: 36.0); Sizing.fill(weight: 1.0) }, height: .fixed(points: 36.0), shape: .continuous(radius: 10.0),
+            color: ground, children: children))
+    }
+
+    function sidebar {
+        let style: Style
+        state pinned: Array<@view>()
+        state onPin: false
+        !directory.pinsLoaded -> directory.loadPins()
+        !directory.pins.isEmpty() & !compactSidebar() -> pinned.append(value: Stack(axis: .x, padding: 9.0) {
+            words(value: "Pinned", style: style, color: sidebarInk(), size: 12.0, face: Face.strong)
+        })
+        for index in 0..<directory.pins.count {
+            let pin: directory.pins.read(at: index)
+            let shown: page = .files & opened = .absent & (directory.path = pin.name | directory.inspected() = pin.name)
+            shown -> onPin: true
+            pinned.append(value: pinRow(pin: pin, id: pinButton() + index, style: style, selected: shown, compact: compactSidebar(),
+                ground: sidebarGround(), ink: sidebarInk()))
+        }
+        state items: Array<@view>()
+        !compactSidebar() -> items.append(value: Stack(axis: .x, padding: 9.0) {
+            words(value: "Views", style: style, color: sidebarInk(), size: 12.0, face: Face.strong)
+        })
+        items.append(value: destination(style: style, target: .files, id: filesButton(), title: "File Browser", lit: !onPin) { ink, ground in
+            aView(of: FolderSymbol(ink: ink, ground: ground))
+        })
+        items.append(value: destination(style: style, target: .icon, id: iconButton(), title: "Range Icon", lit: true) { ink, ground in
+            aView(of: RingSymbol(ink: ink, ground: ground))
+        })
+        items.append(value: destination(style: style, target: .chats, id: chatsButton(), title: "Chats", lit: true) { ink, ground in
+            aView(of: ChatSymbol(ink: ink, ground: ground))
+        })
+        for row in pinned { items.append(value: row) }
+        return Stack(padding: 10.0, gap: 4.0, alignment: { compactSidebar() -> Alignment.center; Alignment.start },
+            width: .fixed(points: sidebarWidth()), height: .fill(weight: 1.0),
+            color: sidebarGround(), children: items)
+    }
+
+    function workspace {
+        let style: Style
+        let content: @view
+        state detail: Array<@view>()
+        page = .chats & barState.details -> detail.append(value: toolbarDetails(style: style))
+        detail.append(value: content)
+        return AppLayout(background: light.card, line: light.line, navigation: sidebar(style: style), detail: detail)
+    }
+
+    function navigate {
+        let to: Page
+        page = to -> return
+        // A preview belongs to the page that requested it. Keep chat,
+        // draft, folder and scroll state alive when switching pages.
+        coming = .present(let previous) -> previous.leave()
+        coming: OpenedFile?.absent
+        opened: OpenedFile?.absent
+        selecting: false
+        page: to
+        page = .files -> {
+            directory.path = "" -> { browse(folder: initialDirectory(folder: settings.folder)); return }
+            directory.load(folder: directory.path)
+        }
+        redo()
+    }
+}

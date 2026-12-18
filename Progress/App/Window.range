@@ -1,0 +1,457 @@
+// The app in its window. View's `present` runs a scene whose changes all come
+// from its window; this app's also come from files and programs, so it has a
+// loop of its own, made of the same parts: the window, its pane, a Stage and
+// the renderer. Nothing is laid out or drawn unless something changed.
+
+import Math
+
+// The scene as it starts: the agents' transcripts and the app's own chats
+// are read, and nothing is asked yet.
+function sceneOf {
+    let agents: Array<AgentEntry>
+    let settings: Settings
+    let providers: Array<Provider>
+    let selected: Int
+    let fonts: Fonts
+    let width: Length
+    let height: Length
+    let dark: looksDark(settings: settings)
+    return Progress(fonts: fonts, settings: settings, light: shades(dark: dark, palette: readPalette(name: { dark -> "dark";  "light" })), width: width, height: height, now: secondsNow(),
+        agents: agents.map { entry in Agent(entry: entry) }, chats: recalled(path: settings.list, providers: providers), providers: providers, selected: selected, scrolls: FrontierScrolls(tracing: environmentAddress(name: "RANGE_TRACE_SCROLL").value != 0))
+}
+
+// Keep the native buttons, resizing and window menu title. Range draws
+// into the title bar using NSWindowStyleMaskFullSizeContentView.
+function prepareToolbar {
+    let window: Address
+    let mask: askInteger(to: window, message: selector(name: "styleMask"))
+    sendInteger(to: window, message: selector(name: "setStyleMask:"), value: mask + 32768)
+    sendInteger(to: window, message: selector(name: "setTitleVisibility:"), value: 1)
+    sendInteger(to: window, message: selector(name: "setTitlebarAppearsTransparent:"), value: 1)
+    sendInteger(to: window, message: selector(name: "setTitlebarSeparatorStyle:"), value: 1)
+    sendSize(to: window, message: selector(name: "setContentMinSize:"), size: Extent(width: 480.0, height: 380.0))
+    // The pointer's moves come as events, so the three buttons can show
+    // only under it: nothing asks where it is.
+    sendInteger(to: window, message: selector(name: "setAcceptsMouseMovedEvents:"), value: 1)
+    // The Mac keeps where the window was, for the next start.
+    sendAddress(to: window, message: selector(name: "setFrameAutosaveName:"), value: text(value: "Frontier"))
+}
+
+// Shows or hides the window's three buttons. Hidden ones are clear, not
+// gone: they keep their places, which the toolbar is measured from.
+function showLights {
+    let window: Address
+    let shown: Bool
+    for index in 0..<3 {
+        let button: sendInteger(to: window, message: selector(name: "standardWindowButton:"), value: index)
+        button.value != 0 -> sendFloat(to: button, message: selector(name: "setAlphaValue:"), value: { shown -> 1.0; 0.0 })
+    }
+}
+
+function run {
+    let app: Progress
+    let renderers: Renderers
+    state drawn: renderers
+    state stage: Stage<Progress>(scene: app, size: Size(width: app.width, height: app.height), typeface: renderers.plain.typeface)
+    let window: openWindow(title: "Frontier", width: Float(Float<bits: 32>(app.width)), height: Float(Float<bits: 32>(app.height)))
+    prepareToolbar(window: window.window)
+    state waiting: waiting()
+    let pane: paneOf(window: window.window, device: renderers.plain.device)
+    stage.scene.follow(waiting: $waiting, at: secondsNow())
+    window.reveal()
+    stage.scene.controls: controlsShowing(controls: controlsFor(lights: window.trafficLights()), shown: false)
+    showLights(window: window.window, shown: false)
+    stage.scene.scrolls.scale: Length(nearestSingle(of: pane.scale()))
+    state reload: Reload()
+    reload.begin(waiting: $waiting)
+    stage.scene.barState.live: reload.details
+    stage.scene.barState.reloadFailed: reload.failed
+    state behind: true
+    isThere(window: window) {
+        let pool: objc_autoreleasePoolPush()
+        behind -> {
+            settle(stage: $stage)
+            behind: !show(pane: pane, renderers: $drawn, placed: stage.scene.viewport.shown)
+        }
+        waiting.until(time: stage.scene.nextTime(), now: secondsNow())
+        next(window: window, stage: $stage, waiting: $waiting, reload: $reload) -> behind: true
+        // The app was built again from a saved source: the new one takes over.
+        reload.ready -> break
+        let size: pane.size()
+        let scale: Length(nearestSingle(of: pane.scale()))
+        size != stage.size | scale != stage.scene.scrolls.scale -> stage.scene.controls: controlsShowing(controls: controlsFor(lights: window.trafficLights()), shown: stage.scene.controls.shown)
+        scale != stage.scene.scrolls.scale -> {
+            stage.scene.scrolls.scale: scale
+            stage.scene.boxOld: true
+            behind: true
+        }
+        size != stage.size -> {
+            stage.size: size
+            stage.scene.resize(to: size)
+            behind: true
+        }
+        let dark: looksDark(settings: stage.scene.settings)
+        dark != stage.scene.light.dark -> {
+            stage.scene.recolor(to: shades(dark: dark, palette: readPalette(name: { dark -> "dark";  "light" })))
+            behind: true
+        }
+        objc_autoreleasePoolPop(pool: pool)
+    }
+    stage.scene.end()
+    reload.ready -> reload.relaunch(page: { stage.scene.page = .files -> "files"; stage.scene.page = .icon -> "icon"; "chats" },
+        folder: stage.scene.directory.path, chat: stage.scene.chatShown, front: ask(to: window.app, message: selector(name: "isActive")) != 0)
+    return reload.end()
+}
+
+// Whether the window was not closed. View's `isOpen` asks whether it is on
+// screen, which one put away in the Dock, or hidden with the app, is not.
+function isThere {
+    let window: Window
+    return window.isOpen() | ask(to: window.window, message: selector(name: "isMiniaturized")) != 0 | ask(to: window.app, message: selector(name: "isHidden")) != 0
+}
+
+// Draws what is placed and shows it; false when the system has nothing to
+// draw into now.
+function show {
+    let pane: Pane
+    binding renderers: Renderers
+    let placed: Array<Placed>
+    let drawing: renderers.drawing(placed: placed, scale: nearestSingle(of: pane.scale()))
+    state whole: renderers.whole()
+    return pane.show(renderer: $whole, drawing: drawing)
+}
+
+// Waits for the next event and answers it; gives whether anything shown may
+// have changed. An event is looked at before it is taken: the app's own and
+// every key are answered here, and the rest are the window's, as View reads
+// them.
+function next {
+    let window: Window
+    binding stage: Stage<Progress>
+    binding waiting: Waiting
+    binding reload: Reload
+    // Only bound the normal event wait while the dots are on screen.
+    // A tick reuses the measured viewport and the other cached rows.
+    let animate: stage.scene.viewport.thinkingVisible & window.isOpen()
+    let event: nextEvent(app: window.app, take: false, animate: animate)
+    event.value = 0 & animate -> {
+        stage.scene.viewport.phase: (stage.scene.viewport.phase + 1) % 3
+        stage.scene.moving: true
+        return true
+    }
+    event.value = 0 -> return false
+    let kind: askInteger(to: event, message: selector(name: "type"))
+    kind = ownEvent() -> {
+        nextEvent(app: window.app, take: true)
+        let files: waiting.filesChanged()
+        let loaded: reload.changed(waiting: $waiting, files: files)
+        reload.sourcesChanged(waiting: $waiting, files: files)
+        let changed: stage.scene.barState.live != reload.details
+        stage.scene.barState.live: reload.details
+        stage.scene.barState.reloadFailed: reload.failed
+        loaded | changed -> stage.scene.redo()
+        return stage.scene.follow(waiting: $waiting, at: secondsNow()) | loaded | changed
+    }
+    kind = 10 -> {
+        nextEvent(app: window.app, take: true)
+        return typed(event: event, window: window, stage: $stage, waiting: $waiting)
+    }
+    // The pointer moved: the three buttons show while it is over the title
+    // bar's leading corner, above the sidebar.
+    kind = 5 -> {
+        let moved: nextEvent(app: window.app, take: true)
+        let point: askPoint(to: moved, message: selector(name: "locationInWindow"))
+        let at: Position(x: Length(nearestSingle(of: point.x)), y: stage.size.height - Length(nearestSingle(of: point.y)))
+        let over: tell(to: moved, message: "window").value = window.window.value & at.x >= 0.0 & at.x < stage.scene.sidebarWidth() &
+            at.y >= 0.0 & at.y < stage.scene.controls.height
+        over = stage.scene.controls.shown -> return false
+        showLights(window: window.window, shown: over)
+        stage.scene.controls: controlsShowing(controls: stage.scene.controls, shown: over)
+        stage.scene.moving: false
+        return true
+    }
+    // Consume toolbar actions before AppKit can start a window drag.
+    // Leave traffic lights, resize edges and title bar double clicks to macOS.
+    kind = 1 & tell(to: event, message: "window").value = window.window.value -> {
+        let point: askPoint(to: event, message: selector(name: "locationInWindow"))
+        let at: Position(x: Length(nearestSingle(of: point.x)), y: stage.size.height - Length(nearestSingle(of: point.y)))
+        at.y >= 4.0 & at.y < stage.scene.controls.height & at.x >= stage.scene.controls.reserved & at.x < stage.size.width - 4.0 -> {
+            let id: hit(placed: stage.scene.viewport.shown, point: at, positiveOnly: true)
+            id > 0 | stage.scene.editingModel -> {
+                nextEvent(app: window.app, take: true)
+                stage.scene.click(id: id)
+                return true
+            }
+            askInteger(to: event, message: selector(name: "clickCount")) = 1 -> {
+                let down: nextEvent(app: window.app, take: true)
+                sendAddress(to: window.window, message: selector(name: "performWindowDragWithEvent:"), value: down)
+                return false
+            }
+        }
+    }
+    // Drain only consecutive wheel events. Apply each delta in order so
+    // direction changes at a boundary and crossing between lenses still work.
+    kind = 22 -> {
+        state wheel: event
+        state moved: false
+        for _ in 0..<32 {
+            let precise: ask(to: wheel, message: selector(name: "hasPreciseScrollingDeltas")) != 0
+            let input: window.nextInput()
+            input = .scroll(let at, let by) -> {
+                scroll(stage: $stage, at: at, by: wheelMotion(by: by, precise: precise)) -> moved: true
+            }
+            wheel: sendNextEvent(to: window.app, message: selector(name: "nextEventMatchingMask:untilDate:inMode:dequeue:"),
+                mask: -1, until: tell(to: classNamed(name: "NSDate"), message: "distantPast"), mode: text(value: "kCFRunLoopDefaultMode"), dequeue: 0)
+            wheel.value = 0 | askInteger(to: wheel, message: selector(name: "type")) != 22 -> break
+        }
+        return moved
+    }
+    let input: window.nextInput()
+    input = .click(let at) -> {
+        let shift: askInteger(to: event, message: selector(name: "modifierFlags")) / 131072 % 2 = 1
+        return click(stage: $stage, at: at, waiting: $waiting, extend: shift)
+    }
+    input = .drag(let at) & stage.scene.scrolls.grab >= 0.0 -> {
+        return stage.scene.dragThumb(at: at)
+    }
+    input = .drag(let at) & stage.scene.selecting -> return selectText(scene: $stage.scene, at: at, extend: true)
+    kind = 2 -> { stage.scene.selecting: false; stage.scene.scrolls.grab: -1.0 }
+    return false
+}
+
+function nextEvent {
+    let app: Address
+    let take: Bool
+    let animate: false
+    let date: classNamed(name: "NSDate")
+    let until: { animate -> sendFloat(to: date, message: selector(name: "dateWithTimeIntervalSinceNow:"), value: 0.25); tell(to: date, message: "distantFuture") }
+    return sendNextEvent(to: app, message: selector(name: "nextEventMatchingMask:untilDate:inMode:dequeue:"), mask: -1, until: until,
+        mode: text(value: "kCFRunLoopDefaultMode"), dequeue: { take -> 1;  0 })
+}
+
+function selectText {
+    binding scene: Progress
+    let at: Position
+    let extend: Bool
+    scene.directory.editing -> {
+        scene.moving: false
+        return scene.directory.input.editor.point(text: scene.directory.input.text, at: at, extend: extend)
+    }
+    scene.finder.active & scene.finder.field.editor.scroll.frame.holds(point: at) -> {
+        scene.moving: false
+        return scene.finder.field.editor.point(text: scene.finder.field.text, at: at, extend: extend)
+    }
+    !scene.writes() -> return false
+    !scene.field.editor.point(text: scene.field.text, at: at, extend: extend) -> return false
+    scene.moving: false
+    scene.boxOld: true
+    return true
+}
+
+// A click: what it lands on is looked up without the texts whose id only
+// says their face (Faces.range) and without the lenses.
+function click {
+    binding stage: Stage<Progress>
+    let at: Position
+    binding waiting: Waiting
+    let extend: false
+    stage.scene.grabThumb(at: at) -> return true
+    stage.scene.editingModel -> {
+        stage.scene.menu.custom & stage.scene.menu.input.editor.point(text: stage.scene.menu.input.text, at: at, extend: extend) -> return true
+        stage.scene.modelClick(id: hit(placed: stage.scene.viewport.shown, point: at, positiveOnly: true))
+        return true
+    }
+    stage.scene.selecting: selectText(scene: $stage.scene, at: at, extend: extend)
+    stage.scene.selecting -> return true
+    let id: hit(placed: stage.scene.viewport.shown, point: at, positiveOnly: true)
+    id <= 0 & stage.scene.directory.editing -> { stage.scene.close(); return true }
+    id <= 0 & stage.scene.finder.active -> { stage.scene.finder.active: false; stage.scene.moving: false; return true }
+    id <= 0 -> return false
+    id = sendButton() -> { stage.scene.now: secondsNow(); stage.scene.send(waiting: $waiting); return true }
+    id = resumeButton() -> { resumeQueue(scene: $stage.scene, waiting: $waiting); return true }
+    stage.scene.click(id: id)
+    return true
+}
+
+// Trackpads report points. A conventional wheel reports lines.
+function wheelMotion {
+    let by: Position
+    let precise: Bool
+    precise -> return by
+    return Position(x: by.x * rowHeight(), y: by.y * rowHeight())
+}
+
+function scroll {
+    binding stage: Stage<Progress>
+    let at: Position
+    let by: Position
+    stage.scene.directory.choosing -> { stage.scene.directory.choosing: false; return true }
+    stage.scene.editingModel -> {
+        stage.scene.menu.custom -> return stage.scene.menu.input.editor.scroll.move(by: by)
+        stage.scene.menu.wheel: stage.scene.menu.wheel - by.y
+        let steps: rowBelow(value: (stage.scene.menu.wheel + 15.0) / 30.0)
+        steps = 0 -> return false
+        stage.scene.menu.wheel: stage.scene.menu.wheel - Length(steps) * 30.0
+        stage.scene.menu.move(rows: stage.scene.menu.rows(listed: listedProviders(providers: stage.scene.providers, chats: stage.scene.chats,
+            index: stage.scene.place(of: stage.scene.chatShown))), height: stage.scene.height, by: steps)
+        return true
+    }
+    stage.scene.directory.editing & stage.scene.directory.input.editor.scroll.frame.holds(point: at) -> {
+        stage.scene.moving: false
+        return stage.scene.directory.input.editor.scroll.move(by: by)
+    }
+    stage.scene.writes() & (stage.scene.field.editor.scroll.frame.holds(point: at) | stage.scene.overTrack(id: fieldLens(), at: at)) -> {
+        !stage.scene.field.editor.scroll.move(by: by) -> return false
+        stage.scene.moving: false
+        stage.scene.boxOld: true
+        stage.scene.scrolls.tracing -> {
+            let trace: stage.scene.field.editor.scroll.trace(scale: stage.scene.scrolls.scale)
+            trace.content(at: at) = .present(let point) -> print(message: "scroll \(fieldLens()) editor content(\(point.x),\(point.y))")
+        }
+        return true
+    }
+    for id in stage.scene.viewport.areas {
+        state area: stage.scene.scrolls.get(id: id)
+        !area.frame.holds(point: at) & !stage.scene.overTrack(id: id, at: at) -> continue
+        let before: area.offset
+        let moved: area.move(by: by)
+        stage.scene.scrolls.keep(view: area)
+        stage.scene.scrolls.tracing -> {
+            let trace: area.trace(scale: stage.scene.scrolls.scale)
+            state target: ""
+            id = chatLens() & trace.row(at: at, height: rowHeight(), count: stage.scene.rows.count) = .present(let index) -> {
+                let message: stage.scene.rows.read(at: index).message
+                target: " row \(index) message \(message)"
+            }
+            id = codeLens() & stage.scene.opened = .present(let file) & trace.row(at: at, height: codeHeight(), count: file.lines.count) = .present(let index) -> target: " line \(index + 1)"
+            trace.content(at: at) = .present(let point) -> print(message: "scroll \(id) screen(\(at.x),\(at.y)) content(\(point.x),\(point.y)) offset(\(before.x),\(before.y)) -> (\(area.offset.x),\(area.offset.y))" + target)
+        }
+        !moved -> return false
+        stage.scene.moving: true
+        return true
+    }
+    return false
+}
+
+// A wheel event changes only the translation. Other changes can resize the
+// lenses or change the rows, so first measure the new layout once.
+function settle {
+    binding stage: Stage<Progress>
+    !stage.scene.moving -> {
+        stage.scene.compose()
+        let placed: stage.placed
+        stage.scene.measure(placed: placed)
+    }
+    stage.scene.moving: false
+    let within: stage.within()
+    stage.scene.project(within: within)
+}
+
+// Keep Shift and Option separate. The composer uses Shift for queueing
+// and Option for a new line. Other editors handle their own Enter key.
+function typed {
+    let event: Address
+    let window: Window
+    binding stage: Stage<Progress>
+    binding waiting: Waiting
+    let held: askInteger(to: event, message: selector(name: "modifierFlags"))
+    let key: keyOf(event: event)
+    let shift: held / 131072 % 2 = 1
+    let option: held / 524288 % 2 = 1
+    let command: held / 1048576 % 2 = 1
+    let control: held / 262144 % 2 = 1
+    return press(key: key, shift: shift, option: option, command: command, control: control, window: window, stage: $stage, waiting: $waiting)
+}
+
+function press {
+    let key: Key
+    let shift: Bool
+    let option: Bool
+    let command: Bool
+    let control: Bool
+    let window: Window
+    binding stage: Stage<Progress>
+    binding waiting: Waiting
+    key = .escape -> { stage.scene.close();  return true }
+    key = .text(let letter) & command & (letter = "q" | letter = "w") -> { tell(to: window.window, message: "close"); return false }
+    stage.scene.directory.choosing & !command -> {
+        let focus: stage.scene.directory.focus
+        key = .up -> stage.scene.directory.focus: (focus + 3) % 4
+        key = .down -> stage.scene.directory.focus: (focus + 1) % 4
+        key = .enter -> stage.scene.directoryClick(id: sortChoice() + focus)
+        return true
+    }
+    key = .text(let letter) & command & letter = "f" & !stage.scene.editingModel -> {
+        stage.scene.click(id: searchButton())
+        return true
+    }
+    stage.scene.directory.editing & !control -> return stage.scene.pathKey(key: key, shift: shift, command: command)
+    stage.scene.finder.active & !control -> return searchKey(scene: $stage.scene, key: key, shift: shift, command: command)
+    stage.scene.editingModel -> return stage.scene.modelKeys(key: key, shift: shift, command: command)
+    key = .text(let letter) & command -> {
+        letter = "r" & stage.scene.page = .files & stage.scene.opened = .absent -> {
+            stage.scene.directory.load(folder: stage.scene.directory.path)
+            stage.scene.redo()
+            return true
+        }
+        !stage.scene.writes() -> return false
+        letter = "v" -> {
+            let value: pasted()
+            value = "" -> return false
+            stage.scene.type(words: value)
+            return true
+        }
+        letter = "c" | letter = "x" -> {
+            let selected: stage.scene.field.editor.selected(text: stage.scene.field.text)
+            selected = "" | !copyText(value: selected) -> return false
+            letter = "x" -> stage.scene.type(words: "")
+            return letter = "x"
+        }
+    }
+    !stage.scene.writes() | control -> return false
+    key = .enter -> {
+        option -> { stage.scene.type(words: "\n"); return true }
+        shift -> {
+            stage.scene.chatShown = "" -> {
+                stage.scene.news: "Start a chat before queuing a follow-up."
+                stage.scene.boxOld: true
+                return true
+            }
+            stage.scene.queueAction(id: enqueueButton())
+            return true
+        }
+        command & stage.scene.chatShown != "" -> { stage.scene.queueAction(id: steerButton()); return true }
+        stage.scene.now: secondsNow()
+        stage.scene.send(waiting: $waiting)
+        return true
+    }
+    key = .text(let letter) & !types(letter: letter) -> return false
+    !stage.scene.field.press(key: key, shift: shift, command: command) -> return false
+    stage.scene.edited()
+    return true
+}
+
+// Whether a key types something: the Mac gives keys without a letter, such
+// as Page Up, one no font has (the three bytes EF 9C to EF A3).
+function types {
+    let letter: String
+    letter = "" -> return false
+    letter.byte(at: 0) < " " | letter.byte(at: 0) = 127 -> return false
+    return !(letter.count = 3 & letter.byte(at: 0) = 0xEF & letter.byte(at: 1) >= 0x9C & letter.byte(at: 1) <= 0xA3)
+}
+
+// What was copied last, when it is text.
+function pasted {
+    let board: tell(to: classNamed(name: "NSPasteboard"), message: "generalPasteboard")
+    return joined(pieces: split(text: textFrom(string: sendAddress(to: board, message: selector(name: "stringForType:"), value: text(value: "public.utf8-plain-text"))), by: 13), between: "")
+}
+
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function writeString { let to: Address; let message: Address; let value: Address; let format: Address; return Int<bits: 8> }
+
+function copyText {
+    let value: String
+    let board: tell(to: classNamed(name: "NSPasteboard"), message: "generalPasteboard")
+    askInteger(to: board, message: selector(name: "clearContents"))
+    return writeString(to: board, message: selector(name: "setString:forType:"), value: text(value: value), format: text(value: "public.utf8-plain-text")) != 0
+}

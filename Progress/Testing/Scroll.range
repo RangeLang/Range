@@ -1,0 +1,287 @@
+// Exercise the rendered thumb through Frontier's pointer path.
+function pullBar {
+    binding stage: Stage<Progress>
+    binding waiting: Waiting
+    let owner: Int
+    let horizontal: false
+    let end: Bool
+    for bar in stage.scene.viewport.bars {
+        bar.owner != owner | bar.horizontal != horizontal -> continue
+        !stage.scene.viewport.shown.contains { item in item.frame = bar.thumb & item.color.alpha > 0.0 } -> return false
+        let point: bar.thumb.position + Position(x: bar.thumb.size.width * 0.5, y: bar.thumb.size.height * 0.5)
+        !click(stage: $stage, at: point, waiting: $waiting) -> return false
+        let far: { end -> Position(x: stage.size.width, y: stage.size.height); Position(x: 0.0, y: 0.0) }
+        let changed: stage.scene.dragThumb(at: far)
+        stage.scene.scrolls.grab: -1.0
+        settle(stage: $stage)
+        return changed
+    }
+    return false
+}
+
+// Exercise the same layout, scroll and hit testing as the native window.
+function checkScroll {
+    let drawn: Renderers
+    let provider: Provider
+    binding waiting: Waiting
+    let check: checkTextField()
+    check != 0 -> return check
+    let bounds: Frame(position: Position(x: 5.0, y: 10.0), size: Size(width: 80.0, height: 60.0))
+    state axis: Scroll(id: 1, axis: ScrollAxis.x)
+    axis.fit(bounds: bounds, content: Size(width: 300.0, height: 240.0))
+    !axis.move(by: Position(x: -10.5, y: -40.0)) | axis.offset.y != 0.0 -> return 81
+    let snapshot: axis.trace(scale: 2.0)
+    let origin: Position(x: 12.0, y: 20.0)
+    let screen: snapshot.screen(at: origin)
+    screen != Position(x: 6.5, y: 30.0) -> return 82
+    snapshot.content(at: screen) != .present(origin) | snapshot.content(at: Position(x: 0.0, y: 0.0)) != .absent -> return 83
+    snapshot.row(at: screen, height: 20.0, count: 5) != .present(1) | snapshot.rows(count: 5, height: 20.0, overscan: 0).upper != 3 -> return 84
+    axis.trace(scale: 1.0).lens.focus.x != 11.0 | axis.offset.x != 10.5 -> return 85
+    SystemFont.sheetSize(size: 13.0) != 13 | SystemFont.sheetSize(size: 26.0) != 26 -> return 86
+    state plane: Scroll(id: 2, axis: .both)
+    plane.fit(bounds: bounds, content: Size(width: 300.0, height: 240.0))
+    let path: scrollPath(points: [Position(x: 0.0, y: 0.0), Position(x: 30.0, y: 0.0),
+        Position(x: 30.0, y: 0.0), Position(x: 30.0, y: 90.0)])
+    !plane.follow(path: path, at: 0.5) | plane.offset != Position(x: 30.0, y: 30.0) -> return 229
+    plane.trace().content(at: bounds.position) != .present(plane.offset) -> return 230
+    plane.travel(at: 0.5) { t in Position(x: Length(t * 200.0), y: Length(t * t * 120.0)) }
+    plane.offset != Position(x: 100.0, y: 30.0) -> return 231
+    plane.follow(path: scrollPath(points: Array<Position>()), at: 1.0) -> return 232
+    axis.follow(path: path, at: 2.0)
+    axis.offset != Position(x: 30.0, y: 0.0) -> return 233
+    let size: Size(width: 900.0, height: 660.0)
+    let scene: sceneOf(agents: Array<AgentEntry>(), settings: Settings(reader: provider), providers: [provider], selected: 0,
+        fonts: drawn.fonts(), width: size.width, height: size.height)
+    state stage: Stage<Progress>(scene: scene, size: size, typeface: drawn.plain.typeface)
+    let center: Position(x: 520.0, y: 410.0)
+    let step: Position(x: 0.0, y: -1.0)
+    wheelMotion(by: step, precise: true) != step | wheelMotion(by: step, precise: false).y != -rowHeight() -> return 41
+    settle(stage: $stage)
+    stage.scene.viewport.shown.isEmpty() | !stage.scene.viewport.areas.isEmpty() -> return 42
+
+    // The model menu and Send fit inside the narrowest composer, and the
+    // menu lists every provider with its models under it.
+    stage.size: Size(width: 480.0, height: 380.0)
+    stage.scene.resize(to: stage.size)
+    stage.scene.providers: [provider.usingModel(value: "a-long-model-for-the-narrow-window"),
+        Provider(key: "claude", path: provider.path), Provider(key: "/local/custom-provider", path: provider.path)]
+    stage.scene.type(words: "draft")
+    settle(stage: $stage)
+    let input: stage.scene.field.editor.scroll.frame
+    state edge: input.position.x
+    for id in [modelButton(), sendButton()] {
+        state seen: false
+        for item in stage.scene.viewport.shown {
+            item.id != id -> continue
+            item.frame.position.x < edge | item.frame.position.y < input.position.y + input.size.height -> return 251
+            edge: item.frame.position.x + item.frame.size.width
+            seen: true
+        }
+        !seen | edge > input.position.x + input.size.width -> return 252
+    }
+    let button: targetCenter(shown: stage.scene.viewport.shown, id: modelButton())
+    !click(stage: $stage, at: button, waiting: $waiting) | !stage.scene.editingModel -> return 254
+    let listed: stage.scene.menu.rows(listed: stage.scene.providers)
+    state claude: -1
+    state headings: 0
+    for i in 0..<listed.count {
+        listed.read(at: i).kind = .heading -> headings: headings + 1
+        listed.read(at: i).provider = 1 & listed.read(at: i).kind = .standard -> claude: i
+    }
+    claude < 0 | headings != 3 -> return 147
+    stage.scene.modelClick(id: choiceButton())
+    !stage.scene.editingModel -> return 148
+    stage.scene.modelClick(id: choiceButton() + claude)
+    stage.scene.selected != 1 | stage.scene.editingModel -> return 253
+    settle(stage: $stage)
+    let again: targetCenter(shown: stage.scene.viewport.shown, id: modelButton())
+    !click(stage: $stage, at: again, waiting: $waiting) | !stage.scene.editingModel | stage.scene.menu.cursor != claude -> return 256
+    // From Claude's default: its three models, then the one typed by hand.
+    for step in 0..<4 { stage.scene.modelKeys(key: .down, shift: false, command: false) }
+    stage.scene.modelKeys(key: .enter, shift: false, command: false)
+    !stage.scene.menu.custom | stage.scene.field.text != "draft" -> return 255
+    stage.scene.menu.catalog = .present(let request) -> request.stop()
+    stage.scene.menu.catalog: Program?.absent
+    stage.scene.close()
+    stage.scene.providers: [provider]
+    stage.scene.selected: 0
+    stage.scene.field.clear()
+    stage.size: size
+    stage.scene.resize(to: size)
+
+    for index in 0..<20 {
+        let id: "chat-000\(index)"
+        state chat: Chat(id: id, folder: "/tmp", provider: provider, session: id)
+        chat.said.append(value: Said(by: Voice.person, words: id))
+        stage.scene.chats.append(value: chat)
+    }
+    stage.scene.redo()
+    settle(stage: $stage)
+    !pullBar(stage: $stage, waiting: $waiting, owner: gridLens(), end: true) -> return 190
+    !pullBar(stage: $stage, waiting: $waiting, owner: gridLens(), end: false) -> return 191
+    !scroll(stage: $stage, at: center, by: Position(x: 0.0, y: -530.0)) -> return 43
+    settle(stage: $stage)
+    state found: false
+    for item in stage.scene.viewport.shown {
+        item.id < 1002 | item.id >= 1020 -> continue
+        let point: item.frame.position + Position(x: 35.0, y: 35.0)
+        !item.clip.holds(point: point) -> continue
+        !click(stage: $stage, at: point, waiting: $waiting) | stage.scene.chatShown != stage.scene.chats.read(at: item.id - 1000).id -> return 44
+        found: true
+        break
+    }
+    !found -> return 45
+
+    state chat: stage.scene.chats.read(at: 0)
+    chat.said.append(value: Said(by: Voice.assistant, words: "Left reply"))
+    stage.scene.chats.write(at: 0, value: chat)
+    stage.scene.chatShown: chat.id
+    stage.scene.redo()
+    settle(stage: $stage)
+    // Reserve the native controls. Window diagnostics only appear on request.
+    stage.scene.barState.live: "Live 2 · PID 123"
+    let shown: stage.scene.viewport.shown
+    !shown.contains { item in item.id = closeId() & item.frame.position.x >= stage.scene.controls.reserved & item.frame.position.y < stage.scene.controls.height } -> return 151
+    shown.contains { item in item.id = modelButton() & item.frame.position.y < stage.scene.controls.height } -> return 152
+    let more: Position(x: size.width - 29.0, y: stage.scene.controls.height * 0.5)
+    hit(placed: shown, point: more, positiveOnly: true) != detailsButton() -> return 153
+    !click(stage: $stage, at: more, waiting: $waiting) -> return 154
+    settle(stage: $stage)
+    !stage.scene.viewport.shown.contains { item in item.words = stage.scene.barState.live } -> return 155
+    !click(stage: $stage, at: more, waiting: $waiting) -> return 156
+    settle(stage: $stage)
+    stage.scene.chatShown != chat.id | stage.scene.viewport.shown.contains { item in item.words = stage.scene.barState.live } -> return 157
+    !shown.contains { item in item.words = chat.id & item.frame.position.x > size.width * 0.5 } -> return 87
+    !shown.contains { item in item.words = "Left reply" & item.frame.position.x < size.width * 0.5 } -> return 88
+    let frame: stage.scene.scrolls.chat.frame
+    !shown.contains { item in item.id = sendButton() & item.frame.position.y >= frame.position.y + frame.size.height } -> return 89
+    // The outer column reserves the composer and gives the chat the rest.
+    let editorFrame: stage.scene.field.editor.scroll.frame
+    let trigger: targetCenter(shown: shown, id: modelButton())
+    let send: targetCenter(shown: shown, id: sendButton())
+    trigger.y < editorFrame.position.y + editorFrame.size.height | trigger.y != send.y | trigger.x >= send.x -> return 250
+    // Opening the model menu must not move the message editor or scroll lens.
+    frame.position.y != stage.scene.controls.height | !stage.scene.viewport.bars.isEmpty() -> return 158
+    stage.scene.type(words: "unsent")
+    stage.scene.editingModel: true
+    stage.scene.menu.choices: ["another-model", "test-model"]
+    settle(stage: $stage)
+    stage.scene.field.editor.scroll.frame != editorFrame | stage.scene.scrolls.chat.frame != frame -> return 159
+    state right: Length(0.0)
+    state picked: false
+    for item in stage.scene.viewport.shown {
+        item.id = modelButton() -> right: item.frame.position.x + item.frame.size.width
+        item.id = modelPanel() & (item.frame.position.y < stage.scene.controls.height | item.frame.position.y + item.frame.size.height >= trigger.y | item.frame.position.x + item.frame.size.width != right) -> return 160
+        item.id != choiceButton() + 2 -> continue
+        picked: click(stage: $stage, at: item.frame.position + Position(x: 20.0, y: 12.0), waiting: $waiting)
+        break
+    }
+    !picked | stage.scene.editingModel | stage.scene.target().model != "another-model" | stage.scene.field.text != "unsent" -> return 161
+    stage.scene.editingModel: true
+    settle(stage: $stage)
+    !click(stage: $stage, at: center, waiting: $waiting) | stage.scene.editingModel | stage.scene.field.text != "unsent" -> return 162
+    stage.scene.editingModel: true
+    for index in 0..<20 { stage.scene.menu.choices.append(value: "choice-\(index)") }
+    settle(stage: $stage)
+    !pullBar(stage: $stage, waiting: $waiting, owner: modelPanel(), end: true) | stage.scene.menu.start <= 0 -> return 192
+    stage.scene.modelClick(id: modelCustom())
+    stage.scene.menu.input.insert(words: "very-long-custom-model-name-overflowing-the-field")
+    settle(stage: $stage)
+    !pullBar(stage: $stage, waiting: $waiting, owner: modelLens(), horizontal: true, end: false) -> return 193
+    stage.scene.dismissModels()
+    stage.scene.field.clear()
+    stage.scene.edited()
+    stage.size: Size(width: size.width + 100.0, height: size.height + 60.0)
+    stage.scene.resize(to: stage.size)
+    settle(stage: $stage)
+    let grown: stage.scene.field.editor.scroll.frame
+    grown.size.width != editorFrame.size.width + 100.0 | grown.position.y != editorFrame.position.y + 60.0 -> return 126
+    stage.scene.scrolls.chat.frame.size.height != frame.size.height + 60.0 -> return 127
+    stage.size: size
+    stage.scene.resize(to: size)
+    settle(stage: $stage)
+    stage.scene.field.editor.scroll.frame != editorFrame -> return 128
+    for index in 0..<500 { chat.said.append(value: Said(by: Voice.assistant, words: "Reply \(index)")) }
+    stage.scene.chats.write(at: 0, value: chat)
+    stage.scene.chatShown: chat.id
+    stage.scene.redo()
+    settle(stage: $stage)
+    let bottom: stage.scene.scrolls.chat.offset.y
+    bottom < 1000.0 | stage.scene.viewport.lines.count > 40 -> return 46
+    stage.scene.viewport.bars.count != 1 -> return 168
+    let thumb: stage.scene.viewport.bars.read(at: 0).thumb
+    let inside: thumb.position.x - (frame.position.x + frame.size.width)
+    let outside: stage.size.width - (thumb.position.x + thumb.size.width)
+    inside != outside | inside <= 0.0 -> return 167
+    thumb.size.width != 6.0 | thumb.size.height != 24.0 | thumb.position.y + thumb.size.height != frame.position.y + frame.size.height - 4.0 -> return 163
+    let hold: thumb.position + Position(x: 3.0, y: 10.0)
+    !click(stage: $stage, at: hold, waiting: $waiting) | stage.scene.scrolls.grab != 10.0 -> return 164
+    !stage.scene.dragThumb(at: frame.position) | stage.scene.scrolls.chat.offset.y != 0.0 | stage.scene.scrolls.chat.following -> return 165
+    !stage.scene.dragThumb(at: hold) | !stage.scene.scrolls.chat.following | stage.scene.scrolls.chat.offset.y != bottom -> return 166
+    stage.scene.scrolls.grab: -1.0
+    settle(stage: $stage)
+    !scroll(stage: $stage, at: center, by: Position(x: 0.0, y: 120.0)) -> return 47
+    settle(stage: $stage)
+    stage.scene.scrolls.chat.following | stage.scene.scrolls.chat.offset.y != bottom - 120.0 -> return 48
+    scroll(stage: $stage, at: center, by: Position(x: 0.0, y: -800.0))
+    settle(stage: $stage)
+    !stage.scene.scrolls.chat.following | stage.scene.scrolls.chat.offset.y != bottom | scroll(stage: $stage, at: center, by: step) -> return 49
+
+    // Wheel and pointer events inside the composer use its own lens.
+    stage.scene.type(words: "aa\nbb\ncc\ndd\nee\nff\ngg\nhh\nii\njj")
+    settle(stage: $stage)
+    let editor: stage.scene.field.editor
+    let before: stage.scene.scrolls.chat.offset.y
+    editor.scroll.offset.y != 44.0 | editor.scroll.frame.position.y < 300.0 -> return 118
+    !pullBar(stage: $stage, waiting: $waiting, owner: fieldLens(), end: false) -> return 194
+    stage.scene.field.editor.scroll.offset.y != 0.0 | stage.scene.scrolls.chat.offset.y != before -> return 195
+    !pullBar(stage: $stage, waiting: $waiting, owner: fieldLens(), end: true) -> return 196
+    let start: editor.scroll.frame.position + Position(x: 0.0, y: 5.0)
+    !scroll(stage: $stage, at: start, by: Position(x: 0.0, y: 22.0)) -> return 119
+    settle(stage: $stage)
+    stage.scene.scrolls.chat.offset.y != before | stage.scene.field.editor.scroll.offset.y != 22.0 -> return 120
+    !click(stage: $stage, at: start, waiting: $waiting) | stage.scene.field.editor.caret != 3 -> return 121
+    !selectText(scene: $stage.scene, at: start + Position(x: 55.0, y: 0.0), extend: true) -> return 122
+    stage.scene.field.editor.selected(text: stage.scene.field.text) != "bb" -> return 123
+    stage.scene.type(words: "new")
+    !starts(text: stage.scene.field.text, with: "aa\nnew\ncc") -> return 124
+    stage.scene.field.clear()
+    stage.scene.edited()
+    settle(stage: $stage)
+    stage.scene.field.editor.scroll.offset.y != 0.0 -> return 125
+
+    let change: ChangedFile(path: "Test.range", added: 1, removed: 0, new: false, at: 0)
+    state agent: Agent(entry: AgentEntry())
+    for index in 0..<40 { agent.files.append(value: change) }
+    stage.scene.agents.append(value: agent)
+    state file: OpenedFile(agent: 0, file: change)
+    for index in 0..<300 {
+        file.lines.append(value: "line \(index) a long row of text with enough columns to move past the right edge of the window and back")
+        file.marks.append(value: false)
+    }
+    file.widest: longestLine(lines: file.lines)
+    stage.scene.opened: OpenedFile?.present(file)
+    settle(stage: $stage)
+    !scroll(stage: $stage, at: Position(x: stage.scene.scrolls.files.frame.position.x + 90.0, y: 410.0), by: Position(x: 0.0, y: -160.0)) -> return 50
+    settle(stage: $stage)
+    stage.scene.scrolls.files.offset.y != 160.0 | stage.scene.scrolls.code.offset.y != 0.0 -> return 51
+    !scroll(stage: $stage, at: stage.scene.scrolls.code.frame.position + Position(x: 50.0, y: 120.0), by: Position(x: -3.0, y: -200.0)) -> return 52
+    settle(stage: $stage)
+    stage.scene.scrolls.code.offset.x != 3.0 | stage.scene.scrolls.code.offset.y != 200.0 | stage.scene.scrolls.files.offset.y != 160.0 -> return 53
+    let moved: stage.scene.viewport.shown.contains { item in starts(text: item.words, with: "line 10 ") & item.frame.position.x = item.clip.position.x - 3.0 }
+    let gutter: stage.scene.viewport.shown.contains { item in item.words = "11" & item.frame.position.x < item.clip.position.x + codeGutter() }
+    !moved | !gutter -> return 54
+    stage.scene.viewport.bars.count != 3 -> return 197
+    !pullBar(stage: $stage, waiting: $waiting, owner: codeLens(), horizontal: true, end: true) -> return 198
+    stage.scene.scrolls.code.offset.x != stage.scene.scrolls.code.limit().x | stage.scene.scrolls.code.offset.y != 200.0 -> return 199
+    !pullBar(stage: $stage, waiting: $waiting, owner: codeLens(), end: true) -> return 200
+    stage.scene.scrolls.code.offset.y != stage.scene.scrolls.code.limit().y | stage.scene.scrolls.files.offset.y != 160.0 -> return 201
+    !pullBar(stage: $stage, waiting: $waiting, owner: sideLens(), end: false) -> return 202
+    stage.scene.scrolls.files.offset.y != 0.0 -> return 203
+    stage.size: Size(width: 1600.0, height: 900.0)
+    stage.scene.resize(to: stage.size)
+    settle(stage: $stage)
+    stage.scene.scrolls.code.offset.x != 0.0 -> return 55
+    stage.scene.viewport.bars.contains { bar in bar.horizontal } -> return 204
+    return 0
+}

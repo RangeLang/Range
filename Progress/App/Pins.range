@@ -1,0 +1,82 @@
+import Math
+
+// Folders and files pinned to the sidebar, kept one path to a line.
+function pinButton { return 700 }
+function pinToggle { return 530 }
+
+function pinsPath { return homeFolder() + "/Library/Application Support/Frontier/pins" }
+
+// Before any are kept, the Range checkout is pinned.
+function startingPins {
+    state pins: Array<DirectoryEntry>()
+    let range: homeFolder() + "/Documents/Range"
+    isFolder(path: range) -> pins.append(value: DirectoryEntry(name: range, folder: true))
+    return pins
+}
+
+extension Directory {
+    function loadPins {
+        pinsLoaded: true
+        pins: Array<DirectoryEntry>()
+        readFile(path: pinsPath()) = .present(let kept) -> {
+            for line in linesOf(text: kept) { line != "" -> pins.append(value: DirectoryEntry(name: line, folder: isFolder(path: line))) }
+            return
+        }
+        pins: startingPins()
+    }
+
+    function pinned {
+        let at: String
+        for pin in pins { pin.name = at -> return true }
+        return false
+    }
+
+    // Pins what is not pinned and unpins what is, then keeps the list.
+    function togglePin {
+        let at: String
+        state kept: Array<DirectoryEntry>()
+        state found: false
+        for pin in pins {
+            pin.name = at -> { found: true; continue }
+            kept.append(value: pin)
+        }
+        !found -> kept.append(value: DirectoryEntry(name: at, folder: isFolder(path: at)))
+        pins: kept
+        state lines: ""
+        for pin in pins { lines: lines + pin.name + "\n" }
+        makeFolder(path: parentOf(path: pinsPath()))
+        saveFile(path: pinsPath(), content: lines)
+    }
+
+    // What the inspector's Pin acts on: the chosen entry, else this folder.
+    function inspected {
+        chosen < 0 | chosen >= entries.count -> return path
+        path = "/" -> return "/" + entries.read(at: chosen).name
+        return path + "/" + entries.read(at: chosen).name
+    }
+}
+
+// A pinned folder or file in the sidebar, drawn as the pages above it are.
+function pinRow {
+    let pin: DirectoryEntry
+    let id: Int
+    let style: Style
+    let selected: Bool
+    let compact: Bool
+    let ground: Color
+    let ink: Color
+    let light: style.shades
+    let fill: { selected -> light.blue; ground }
+    let symbolInk: { selected -> Colors.white(); light.blue }
+    let wordsInk: { selected -> Colors.white(); ink }
+    let symbol: { pin.folder -> aView(of: FolderSymbol(ink: symbolInk, ground: fill)); aView(of: PageSymbol(ink: symbolInk, ground: fill)) }
+    state children: Array<@view>()
+    !compact -> children.append(value: gapOf(height: 1.0))
+    children.append(value: Stack(axis: .z, alignment: .center, width: .fixed(points: 20.0), height: .fixed(points: 20.0), children: [symbol]))
+    let title: { pin.name = "/" -> "/"; nameOf(path: pin.name) }
+    !compact -> children.append(value: words(value: fitted(text: title, typeface: style.fonts.plain, size: 14.0, width: 130.0), style: style, color: wordsInk,
+        size: 14.0, face: { selected -> Face.strong; Face.plain }))
+    return aView(of: Stack(axis: { compact -> Axis.z; Axis.x }, id: id, gap: 10.0, alignment: .center,
+        width: { compact -> Sizing.fixed(points: 36.0); Sizing.fill(weight: 1.0) }, height: .fixed(points: 36.0), shape: .continuous(radius: 10.0),
+        color: fill, children: children))
+}

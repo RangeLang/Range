@@ -1,0 +1,23 @@
+#!/bin/sh
+set -eu
+case ":$PATH:" in *:/opt/homebrew/bin:*) ;; *) exit 4 ;; esac
+if [ "$*" = "debug models" ]; then
+    echo '{"models":[{"slug":"test-model","visibility":"list","supported_in_api":true},{"slug":"hidden","visibility":"hide"},{"slug":"disabled","visibility":"list","supported_in_api":false}]}'
+    exit 0
+fi
+if [ "$*" = "app-server" ]; then exec /usr/bin/python3 "$(dirname "$0")/server.py"; fi
+test "$(cat)" = "hello" || exit 1
+test "${PWD##*/}" = "with spaces" || exit 2
+case "$*" in
+    '-p --output-format stream-json --verbose --include-partial-messages --resume legacy-123')
+        echo '{"type":"system","subtype":"init"}'
+        echo '{"type":"stream_event","event":{"delta":{"type":"text_delta","text":"part"}}}'
+        echo '{"type":"assistant","message":{"content":[{"type":"text","text":"claude reply"}]}}'
+        echo '{"type":"result","result":"claude reply"}' ;;
+    '--session-id local-123 --model local'|'--resume local-123 --model local')
+        echo '{"type":"session"}'
+        echo '{"type":"delta","text":"custom "}'
+        echo '{"type":"delta","text":"reply"}'
+        echo '{"type":"done"}' ;;
+    *) echo "Unexpected arguments $*" >&2; exit 3 ;;
+esac

@@ -1,0 +1,141 @@
+// A Codex app-server belongs to one turn. The next turn resumes the same
+// thread. Only steer addresses the active turn, guarded by its exact id.
+function rpc {
+    let id: String
+    let method: String
+    let params: String
+    return "{\"id\":" + quoted(text: id) + ",\"method\":" + quoted(text: method) + ",\"params\":" + params + "}"
+}
+
+function textInput {
+    let message: String
+    return "\"input\":[{\"type\":\"text\",\"text\":" + quoted(text: message) + ",\"text_elements\":[]}]"
+}
+
+extension Chat {
+    function beginCodex {
+        requestCodex(line: rpc(id: "init", method: "initialize",
+            params: "{\"clientInfo\":{\"name\":\"frontier\",\"title\":\"Frontier\",\"version\":\"0.1\"},\"capabilities\":null}"))
+    }
+
+    function requestCodex {
+        let line: String
+        program = .present(let run) & !run.request(line: line) -> {
+            trouble(words: "Could not deliver the request to Codex.")
+            run.endInput()
+        }
+    }
+
+    function turnAddress {
+        return "{\"threadId\":" + quoted(text: session) + ",\"turnId\":" + quoted(text: turn) + "}"
+    }
+
+    function canSteer {
+        return busy() & provider.key = "codex" & turn != "" & !stopped & !ended & steering = ""
+    }
+
+    function steer {
+        let message: String
+        !canSteer() | trimmed(text: message) = "" -> return false
+        let params: "{\"threadId\":" + quoted(text: session) + ",\"expectedTurnId\":" + quoted(text: turn) + "," + textInput(message: message) + "}"
+        let id: newId()
+        program = .present(let run) & run.request(line: rpc(id: id, method: "turn/steer", params: params)) -> {
+            steering: message
+            steerId: id
+            return true
+        }
+        return false
+    }
+
+    // An unconfirmed steer must never turn into an automatic follow-up.
+    function returnSteer {
+        let reason: String
+        queued.append(value: steering)
+        steering: ""
+        steerId: ""
+        paused: true
+        trouble(words: reason)
+    }
+
+    function receiveCodex {
+        let event: JSON
+        program != .present -> return
+        program = .present(let run) -> {
+            let id: event.at(name: "id").words()
+            let method: event.at(name: "method").words()
+            let result: event.at(name: "result")
+            let params: event.at(name: "params")
+            // No permission or interactive tool request is implicitly approved.
+            method != "" & event.at(name: "id") != .nothing -> {
+                let token: { event.at(name: "id") = .number(let n) -> n; quoted(text: id) }
+                requestCodex(line: "{\"id\":" + token + ",\"error\":{\"code\":-32601,\"message\":\"Frontier cannot answer this request\"}}")
+                trouble(words: "Codex requested " + method + ". Frontier cannot approve it.")
+                return
+            }
+            id != "" & id = steerId -> {
+                result.at(name: "turnId").words() != turn -> {
+                    returnSteer(reason: "Codex did not accept the steer. The message is in the paused queue.")
+                    return
+                }
+                said.append(value: Said(by: Voice.person, words: steering))
+                steering: ""
+                steerId: ""
+                return
+            }
+            id = "stop" -> { event.at(name: "error") = .object(_) -> run.stop(); return }
+            id != "" & event.at(name: "error") = .object(_) -> {
+                codexProblem(event: event)
+                run.endInput()
+                return
+            }
+            id = "init" -> {
+                requestCodex(line: "{\"method\":\"initialized\",\"params\":{}}")
+                let resume: { kept -> ",\"threadId\":" + quoted(text: session) + ",\"excludeTurns\":true"; "" }
+                let model: { provider.model = "" -> ""; ",\"model\":" + quoted(text: provider.model) }
+                requestCodex(line: rpc(id: "thread", method: { kept -> "thread/resume"; "thread/start" },
+                    params: "{\"cwd\":" + quoted(text: folder) + model + resume + "}"))
+                return
+            }
+            id = "thread" -> {
+                let thread: result.at(name: "thread").at(name: "id").words()
+                !plainId(id: thread) | (kept & thread != session) -> {
+                    trouble(words: "Could not verify the Codex thread.")
+                    run.endInput()
+                    return
+                }
+                session: thread
+                kept: true
+                let model: { provider.model = "" -> ""; ",\"model\":" + quoted(text: provider.model) }
+                requestCodex(line: rpc(id: "start", method: "turn/start", params: "{\"threadId\":" + quoted(text: session) + model + "," + textInput(message: lastPrompt()) + "}"))
+                return
+            }
+            id = "start" -> {
+                turn: result.at(name: "turn").at(name: "id").words()
+                turn = "" -> { trouble(words: "Codex did not return a turn."); run.endInput() }
+                return
+            }
+            !kept | params.at(name: "threadId").words() != session | ended -> return
+            method = "turn/completed" -> {
+                let finished: params.at(name: "turn")
+                turn = "" | finished.at(name: "id").words() != turn -> return
+                let status: finished.at(name: "status").words()
+                status = "interrupted" -> stopped: true
+                status != "completed" & !stopped -> codexProblem(event: finished)
+                ended: true
+                run.endInput()
+                return
+            }
+            params.at(name: "turnId").words() != turn | turn = "" -> return
+            method = "item/agentMessage/delta" -> writing: writing + params.at(name: "delta").words()
+            method = "item/completed" -> {
+                let item: params.at(name: "item")
+                let kind: item.at(name: "type").words()
+                kind = "agentMessage" -> answer(words: item.at(name: "text").words())
+                kind = "commandExecution" -> said.append(value: Said(by: Voice.step, words: "Command  " + startOf(text: item.at(name: "command").words(), most: 160)))
+                kind = "fileChange" -> said.append(value: Said(by: Voice.step, words: "Updated files"))
+                kind = "mcpToolCall" -> said.append(value: Said(by: Voice.step, words: item.at(name: "tool").words()))
+                kind = "webSearch" -> said.append(value: Said(by: Voice.step, words: "Search  " + item.at(name: "query").words()))
+            }
+        }
+    }
+}

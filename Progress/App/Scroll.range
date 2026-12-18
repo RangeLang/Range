@@ -1,0 +1,258 @@
+import Math
+
+// Progress has disjoint lenses. The header stays still. Cards or the file
+// sidebar move as one list. A chat or file has a known row height, so the
+// lens only needs a spacer for its extent and a window of laid out rows.
+construct FrontierScrolls {
+    state directory: Scroll(id: directoryLens())
+    state grid: Scroll(id: gridLens())
+    state chat: Scroll(id: chatLens(), tracksEnd: true, following: true)
+    state code: Scroll(id: codeLens(), axis: ScrollAxis.both)
+    state files: Scroll(id: sideLens())
+    state scale: Length(2.0)
+    let tracing: false
+
+    state grab: Length(-1.0)
+    state grabbed: 0
+    state horizontal: false
+
+    // File panes run to their edge. The other panes already have a margin.
+    function inset {
+        let id: Int
+        return { id = code.id | id = files.id -> Length(16.0); Length(0.0) }
+    }
+
+    function get {
+        let id: Int
+        id = directory.id -> return directory
+        id = grid.id -> return grid
+        id = chat.id -> return chat
+        id = code.id -> return code
+        return files
+    }
+
+    function keep {
+        let view: Scroll
+        view.id = directory.id -> directory: view
+        view.id = grid.id -> grid: view
+        view.id = chat.id -> chat: view
+        view.id = code.id -> code: view
+        view.id = files.id -> files: view
+    }
+}
+
+construct Viewport {
+    state thinkingVisible: false
+    state phase: 0
+    state bars: Array<ScrollBar>()
+    state areas: Array<Int>()
+    state fixed: Array<Placed>()
+    state sliding: Array<Placed>()
+    state shown: Array<Placed>()
+    state tiles: Array<Placed>()
+    state end: 0
+    state first: 0
+    state column: 0
+    state lines: Array<Array<Placed>>()
+}
+
+// The drawing and hit testing both use this frame. The clip stays put.
+function translated {
+    let item: Placed
+    let by: Position
+    let clip: Frame
+    return Placed(id: item.id, frame: Frame(position: item.frame.position + by, size: item.frame.size),
+        color: item.color, ramp: item.ramp, corners: item.corners, eased: item.eased, contour: item.contour, z: item.z, clip: clip, cut: item.cut,
+        lens: item.lens, owner: item.owner, words: item.words, letters: item.letters)
+}
+
+extension Progress {
+    function measure {
+        let placed: Array<Placed>
+        state view: Viewport()
+        for item in placed {
+            item.lens = .present -> {
+                item.visible -> view.fixed.append(value: item)
+                item.id = -1 -> continue
+                item.id = pathLens() -> { directory.input.editor.scroll.frame: item.frame; continue }
+                item.id = searchLens() -> { finder.field.editor.scroll.frame: item.frame; continue }
+                item.id = fieldLens() -> {
+                    field.editor.scroll.frame: item.frame
+                    continue
+                }
+                state area: scrolls.get(id: item.id)
+                let bounds: item.frame.overlap(with: item.clip)
+                area.fitWithBars(bounds: bounds, content: item.extent, gutter: scrolls.inset(id: item.id))
+                scrolls.keep(view: area)
+                view.areas.append(value: area.id)
+                continue
+            }
+            // Keep the toolbar, dropdown gap and six-point panel insets clear.
+            item.id = modelButton() -> menu.reserved: height - item.frame.position.y + controls.height + 4.0 + 12.0
+            !item.visible & item.id <= 0 -> continue
+            item.owner = 0 | item.owner = -1 | item.owner = fieldLens() | item.owner = pathLens() | item.owner = searchLens() -> { view.fixed.append(value: item); continue }
+            view.sliding.append(value: item)
+        }
+        viewport: view
+    }
+
+    function project {
+        let within: Array<@environment>
+        state result: viewport.fixed
+        viewport.thinkingVisible: false
+        viewport.bars: Array<ScrollBar>()
+        for id in viewport.areas {
+            let area: scrolls.get(id: id)
+            let trace: area.trace(scale: scrolls.scale)
+            let clip: area.frame
+            let reserved: scrolls.inset(id: id)
+            // The folder's grid keeps its bar in its own 24 point margin, close
+            // to the line before the inspector: a bar is centred in its margin,
+            // so 34 puts it 4 points from that line.
+            let margin: { reserved > 0.0 -> reserved; id = directoryLens() -> Length(34.0); width - clip.position.x - clip.size.width }
+            for bar in area.bars(gutter: margin) { viewport.bars.append(value: bar) }
+            area.id = directoryLens() -> {
+                let width: clip.size.width
+                let rows: Grid(columns: directory.columns(width: width)).rows(count: directory.entries.count)
+                let sight: trace.rows(count: rows, height: tileHeight(), overscan: 1)
+                viewport.first != sight.lower | viewport.end != sight.upper -> {
+                    let style: Style(fonts: fonts, shades: light, chat: currentAppearance(dark: light.dark))
+                    let grid: directory.grid(style: style, width: width, first: sight.lower, end: sight.upper)
+                    let size: Size(width: width, height: tileHeight() * Length(sight.upper - sight.lower))
+                    viewport.tiles: layout(root: grid, size: size, looks: Array<Look>(), within: within)
+                    viewport.first: sight.lower
+                    viewport.end: sight.upper
+                }
+                let shift: trace.screen(at: Position(x: 0.0, y: Length(sight.lower) * tileHeight()))
+                for item in viewport.tiles {
+                    item.id <= 0 & !item.visible -> continue
+                    result.append(value: translated(item: item, by: shift, clip: clip))
+                }
+                continue
+            }
+            area.id = gridLens() | area.id = sideLens() -> {
+                let shift: trace.lens.shown(at: Position(x: 0.0, y: 0.0))
+                for item in viewport.sliding {
+                    item.owner != id -> continue
+                    let top: item.frame.position.y + shift.y
+                    // Leave room for ink extending beyond the font metrics.
+                    top > clip.position.y + clip.size.height + item.letters -> continue
+                    top + item.frame.size.height + item.letters < clip.position.y -> continue
+                    result.append(value: translated(item: item, by: shift, clip: clip))
+                }
+                continue
+            }
+            let code: area.id = codeLens()
+            let high: { code -> codeHeight(); rowHeight() }
+            let count: { code & opened = .present(let file) -> file.lines.count; rows.count }
+            let sight: trace.rows(count: count, height: high)
+            let letter: fonts.code.width(letter: 0, size: 13.0)
+            // Keep extra columns on either side. Slide their ink under
+            // the fixed gutter until we need another group of columns.
+            let across: trace.lens.focus.x
+            let column: lroundf(of: Float<bits: 32>(across / letter))
+            state skipped: viewport.column
+            column < skipped + 1 | column > skipped + 31 -> skipped: { column > 16 -> column - 16; 0 }
+            let gutter: codeGutter()
+            let ink: Frame(position: Position(x: clip.position.x + gutter, y: clip.position.y),
+                size: Size(width: larger(a: clip.size.width - gutter, b: 0.0), height: clip.size.height))
+            let shown: lroundf(of: Float<bits: 32>(ink.size.width / letter)) + 34
+            let style: Style(fonts: fonts, shades: light, chat: currentAppearance(dark: light.dark))
+            state lines: Array<Array<Placed>>()
+            for index in sight {
+                let old: index - viewport.first
+                state line: Array<Placed>()
+                viewport.column = skipped & old >= 0 & old < viewport.lines.count -> line: viewport.lines.read(at: old)
+                let thinking: !code & rows.read(at: index).thinking
+                line.isEmpty() | thinking -> {
+                    let root: {
+                        code & opened = .present(let file) -> codeLine(file: file, style: style, index: index, skipped: skipped, shown: shown)
+                        chatLine(rows: rows, style: style, index: index, phase: viewport.phase)
+                    }
+                    // A row is laid out on its own, from the lens's left: the
+                    // file browser's icon line is counted from there too.
+                    let lined: { code & page = .files -> layered(values: [iconLine(left: sidebarWidth() + 1.0 - clip.position.x)], over: within); within }
+                    line: layout(root: root, size: Size(width: clip.size.width, height: high), looks: Array<Look>(), within: lined)
+                }
+                lines.append(value: line)
+                let shift: trace.screen(at: Position(x: across, y: Length(index) * high))
+                thinking & shift.y + high > clip.position.y & shift.y < clip.position.y + clip.size.height -> viewport.thinkingVisible: true
+                for item in line {
+                    !item.visible -> continue
+                    code & item.words != "" & item.frame.position.x >= gutter -> {
+                        let moved: Position(x: shift.x + Length(skipped) * letter - across, y: shift.y)
+                        result.append(value: translated(item: item, by: moved, clip: ink))
+                        continue
+                    }
+                    result.append(value: translated(item: item, by: shift, clip: clip))
+                }
+            }
+            viewport.first: sight.lower
+            viewport.column: skipped
+            viewport.lines: lines
+        }
+        writes() -> {
+            for bar in field.editor.scroll.bars(gutter: 16.0) { viewport.bars.append(value: bar) }
+        }
+        let accent: Colors.hex(value: currentAppearance(dark: light.dark).accent)
+        for bar in viewport.bars { result.append(value: bar.placed(color: accent)) }
+        directory.choosing -> {
+            let style: Style(fonts: fonts, shades: light, chat: currentAppearance(dark: light.dark))
+            let dropdown: Dropdown(anchor: sortButton(), dismiss: dismissSort(), width: 190.0)
+            result: dropdown.present(content: directory.panel(style: style), above: result, size: Size(width: width, height: height), within: within)
+        }
+        viewport.shown: result
+        // A menu captures input. Keep background indicators visible but inert.
+        directory.choosing | editingModel -> viewport.bars: Array<ScrollBar>()
+        editingModel -> showModels(within: within)
+    }
+}
+
+extension Progress {
+    function grabThumb {
+        let at: Position
+        scrolls.grab: -1.0
+        for bar in viewport.bars {
+            let held: bar.grab(at: at)
+            held < 0.0 -> continue
+            scrolls.grab: held
+            scrolls.grabbed: bar.owner
+            scrolls.horizontal: bar.horizontal
+            selecting: false
+            return true
+        }
+        return false
+    }
+
+    // Resolve the captured axis against this frame, even after resizing.
+    function dragThumb {
+        let at: Position
+        scrolls.grab < 0.0 -> return false
+        for bar in viewport.bars {
+            bar.owner != scrolls.grabbed | bar.horizontal != scrolls.horizontal -> continue
+            bar.owner = fieldLens() -> {
+                !field.editor.scroll.drag(bar: bar, at: at, grab: scrolls.grab) -> return false
+                moving: false
+                boxOld: true
+                return true
+            }
+            editingModel -> return menu.drag(bar: bar, at: at, grab: scrolls.grab)
+            state area: scrolls.get(id: bar.owner)
+            !area.drag(bar: bar, at: at, grab: scrolls.grab) -> return false
+            scrolls.keep(view: area)
+            moving: true
+            return true
+        }
+        scrolls.grab: -1.0
+        return false
+    }
+
+    function overTrack {
+        let id: Int
+        let at: Position
+        for bar in viewport.bars {
+            bar.owner = id & bar.track.holds(point: at) -> return true
+        }
+        return false
+    }
+}

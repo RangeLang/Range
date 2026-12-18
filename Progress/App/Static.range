@@ -1,0 +1,13 @@
+// A production build has no watcher, compiler or dynamic loader.
+construct Reload {
+    let details: ""
+    let failed: false
+    let ready: false
+    function sourcesChanged { binding waiting: Waiting; let files: Bool }
+    function relaunch { let page: String; let folder: String; let chat: String; let front: Bool }
+    function begin { binding waiting: Waiting }
+    function changed { binding waiting: Waiting; let files: Bool; return false }
+    function end { return 0 }
+}
+
+function currentAppearance { let dark: Bool; return chatAppearance(dark: dark) }

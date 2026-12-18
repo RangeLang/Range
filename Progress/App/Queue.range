@@ -1,0 +1,118 @@
+// Pending messages belong to their chat, even when its card is closed.
+// They live in memory. A failed or stopped turn requires an explicit resume.
+function enqueueButton { return 4 }
+function steerButton { return 5 }
+function resumeButton { return 6 }
+function editPending { return 7 }
+function removePending { return 8 }
+function nextPending { return 9 }
+function steerPending { return 30 }
+
+extension Chat {
+    function advance {
+        let at: Int
+        binding waiting: Waiting
+        busy() | queued.isEmpty() -> return
+        paused: false
+        let message: queued.read(at: 0)
+        send(message: message, at: at, waiting: $waiting)
+        !busy() -> { paused: true; return }
+        queued.remove(at: 0)
+        cursor: 0
+    }
+
+    function dropPending {
+        queued.remove(at: cursor)
+        cursor >= queued.count -> cursor: 0
+        queued.isEmpty() -> paused: false
+    }
+}
+
+extension Progress {
+    function queueAction {
+        let id: Int
+        let index: place(of: chatShown)
+        index < 0 | editingModel -> return
+        state chat: chats.read(at: index)
+        news: ""
+        boxOld: true
+        cardsOld: true
+        id = enqueueButton() -> {
+            trimmed(text: field.text) = "" -> { news: "Write a message to queue."; return }
+            chat.queued.append(value: field.text)
+            chat.stopped | !chat.busy() -> chat.paused: true
+            field.clear()
+        }
+        id = steerButton() -> {
+            trimmed(text: field.text) = "" -> { news: "Write a message to steer."; return }
+            !chat.steer(message: field.text) -> { news: "Cannot steer this turn. Your message is still here."; return }
+            field.clear()
+        }
+        !chat.queued.isEmpty() -> {
+            id = nextPending() -> chat.cursor: (chat.cursor + 1) % chat.queued.count
+            id = removePending() -> chat.dropPending()
+            id = editPending() -> {
+                field.text != "" -> { news: "Finish your draft before editing a queued message."; return }
+                field.insert(words: chat.queued.read(at: chat.cursor))
+                chat.dropPending()
+            }
+            id = steerPending() -> {
+                !chat.steer(message: chat.queued.read(at: chat.cursor)) -> { news: "Cannot steer this turn. Your message is still queued."; return }
+                chat.dropPending()
+            }
+        }
+        chats.write(at: index, value: chat)
+    }
+}
+
+function resumeQueue {
+    binding scene: Progress
+    binding waiting: Waiting
+    let index: scene.place(of: scene.chatShown)
+    index < 0 | scene.editingModel -> return
+    state chat: scene.chats.read(at: index)
+    chat.busy() | chat.queued.isEmpty() -> return
+    chat.advance(at: secondsNow(), waiting: $waiting)
+    scene.chats.write(at: index, value: chat)
+    scene.scrolls.chat.following: true
+    scene.news: ""
+    scene.redo()
+}
+
+function queueControls {
+    let chat: Chat
+    let style: Style
+    let width: Length
+    state lines: Array<@view>()
+    chat.busy() -> {
+        state actions: Array<@view>()
+        let hint: {
+            chat.steering != "" -> "Waiting for Codex to confirm"
+            chat.canSteer() -> "Enter steers this turn"
+            chat.stopped -> "Stopping"
+            "Follow-ups run in order"
+        }
+        actions.append(value: words(value: hint, style: style, color: style.shades.soft, size: 13.0))
+        actions.append(value: room())
+        chat.canSteer() -> actions.append(value: quietButton(title: "Steer", id: steerButton(), style: style))
+        actions.append(value: quietButton(title: "Queue", id: enqueueButton(), style: style))
+        lines.append(value: row(children: actions))
+    }
+    !chat.queued.isEmpty() -> {
+        state actions: Array<@view>()
+        let status: { chat.paused -> "Paused"; "Queued" }
+        let count: { chat.queued.count > 1 -> " \(chat.cursor + 1) of \(chat.queued.count)"; "" }
+        actions.append(value: words(value: status + count, style: style, color: style.shades.blue, size: 13.0, face: Face.strong))
+        let preview: joined(pieces: linesOf(text: chat.queued.read(at: chat.cursor)), between: " ")
+        let label: fitted(text: preview, typeface: style.fonts.plain, size: 13.0, width: { width > 440.0 -> width - 440.0; Length(1.0) })
+        actions.append(value: words(value: label, style: style, color: style.shades.ink, size: 13.0))
+        actions.append(value: room())
+        chat.queued.count > 1 -> actions.append(value: quietButton(title: "Show next", id: nextPending(), style: style))
+        chat.canSteer() -> actions.append(value: quietButton(title: "Steer now", id: steerPending(), style: style))
+        actions.append(value: quietButton(title: "Edit", id: editPending(), style: style))
+        actions.append(value: quietButton(title: "Remove", id: removePending(), style: style))
+        !chat.busy() -> actions.append(value: quietButton(title: "Resume queue", id: resumeButton(), style: style))
+        lines.append(value: row(children: actions))
+    }
+    return column(children: lines)
+}

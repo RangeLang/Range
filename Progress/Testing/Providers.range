@@ -1,0 +1,135 @@
+// Run by check-providers with isolated history and fake executables.
+@extern function usleep { let usec: Int<bits: 32>; return Int<bits: 32> }
+
+function asks {
+    binding chat: Chat
+    binding waiting: Waiting
+    let expected: String
+    let before: chat.said.count
+    chat.send(message: "hello", at: 1, waiting: $waiting)
+    for i in 0..<500 {
+        !chat.busy() -> break
+        usleep(usec: 10000)
+        chat.follow(at: 2)
+    }
+    !chat.ended | chat.busy() | !chat.kept -> return false
+    chat.said.count != before + 2 -> return false
+    let last: chat.said.read(at: before + 1)
+    return last.by = .assistant & last.words = expected
+}
+
+@main {
+    let arguments: Array<String>
+    loadSystem()
+    let work: arguments.read(at: 1)
+    let current: work + "/Library/Application Support/Frontier/chats"
+    let previous: work + "/Library/Application Support/Progress/chats"
+    chatListPath(home: work) != current -> return 32
+    makeFolder(path: work + "/Library/Application Support/Progress")
+    !saveFile(path: previous, content: "old chats") | chatListPath(home: work) != previous -> return 33
+    makeFolder(path: work + "/Library/Application Support/Frontier")
+    !saveFile(path: current, content: "new chats") | chatListPath(home: work) != current -> return 34
+    let list: work + "/chats"
+    let folder: work + "/with spaces"
+    let program: work + "/command"
+    let first: Provider(key: "claude", path: program)
+    let second: Provider(key: "codex", path: program, model: "test-model")
+    let custom: Provider(key: program, path: program, model: "local")
+    let providers: [first, second, custom]
+    state watching: waiting()
+    let former: recalled(path: list, providers: providers)
+    former.count != 1 | former.read(at: 0).title() != "old" | former.read(at: 0).folder != "/some path" -> return 1
+    state claude: Chat(id: "legacy-123", folder: folder, provider: first, session: "legacy-123", kept: true)
+    !asks(chat: $claude, waiting: $watching, expected: "claude reply") -> return 2
+    state chat: Chat(id: "app-chat-123", folder: folder, provider: second, session: "app-chat-123")
+    !asks(chat: $chat, waiting: $watching, expected: "codex reply") | chat.session != "thread-123" -> return 3
+    state other: Chat(id: "local-123", folder: folder, provider: custom, session: "local-123")
+    !asks(chat: $other, waiting: $watching, expected: "custom reply") -> return 4
+    !keepList(chats: [chat, claude, other], path: list) -> return 5
+    !saveFile(path: list + ".sessions/local-123.jsonl", content: "{\"type\":\"user\",\"text\":\"from custom\"}\n{\"type\":\"message\",\"text\":\"history\"}\n") -> return 19
+    let restored: recalled(path: list, providers: [custom, first, second])
+    restored.count != 3 -> return 6
+    state reopened: restored.read(at: 0)
+    reopened.provider.key != "codex" | reopened.provider.model != "test-model" | reopened.said.count != 2 -> return 7
+    reopened.said.read(at: 1).words != "restored" -> return 8
+    !asks(chat: $reopened, waiting: $watching, expected: "codex reply") -> return 9
+    state adapter: restored.read(at: 2)
+    adapter.title() != "from custom" | adapter.said.count != 2 -> return 20
+    !asks(chat: $adapter, waiting: $watching, expected: "custom reply") -> return 10
+    let unavailable: recalled(path: list, providers: [first])
+    unavailable.read(at: 2).provider.path != "" | unavailable.read(at: 0).provider.path != "" -> return 11
+    validModel(value: "--flag") | validModel(value: "two words") | !validModel(value: "local/model:8b") -> return 12
+    let note: noteFrom(answer: "{\"type\":\"item.completed\",\"item\":{\"type\":\"agent_message\",\"text\":\"{\\\"now\\\":\\\"Testing\\\"}\"}}", before: Note(), at: 5)
+    note.now != "Testing" -> return 13
+    let drawn: renderers()
+    let settings: Settings(folder: folder, reader: first, list: list)
+    state scene: sceneOf(agents: Array<AgentEntry>(), settings: settings, providers: providers, selected: 0, fonts: drawn.fonts(), width: 900.0, height: 660.0)
+    scene.type(words: "unsent draft")
+    scene.click(id: modelButton())
+    scene.click(id: modelCustom())
+    scene.type(words: "my-model")
+    scene.send(waiting: $watching)
+    scene.field.text != "unsent draft" | scene.target().model != "my-model" | scene.chats.count != 3 -> return 14
+    scene.click(id: modelButton())
+    let listed: scene.menu.rows(listed: scene.providers)
+    for i in 0..<listed.count { listed.read(at: i).provider = 1 & listed.read(at: i).name = "test-model" -> scene.modelClick(id: choiceButton() + i) }
+    scene.target().model != "test-model" -> return 15
+    scene.click(id: modelButton())
+    scene.click(id: modelCustom())
+    scene.type(words: "ignored")
+    scene.close()
+    scene.target().model != "test-model" | scene.field.text != "unsent draft" -> return 16
+    scene.click(id: chatClick(index: 1))
+    scene.target().key != "claude" -> return 17
+    state agent: Agent(entry: AgentEntry())
+    agent.add(line: "{\"type\":\"response_item\",\"payload\":{\"type\":\"function_call\",\"name\":\"test\"}}")
+    agent.add(line: "{\"type\":\"event_msg\",\"payload\":{\"type\":\"task_complete\"}}")
+    agent.count != 1 | !agent.finished -> return 18
+    let raw: noteFrom(answer: "{\"now\":\"Custom summary\"}", before: Note(), at: 6)
+    let wrapped: noteFrom(answer: "{\"result\":\"{\\\"now\\\":\\\"Summary\\\"}\"}", before: Note(), at: 6)
+    raw.now != "Custom summary" | wrapped.now != "Summary" | settings.reads -> return 21
+    let request: readingWords(provider: second)
+    !request.contains { value in value = "test-model" } -> return 22
+    state failure: Chat(id: "failed-123", folder: folder, provider: second, session: "failed-123")
+    failure.add(line: "{\"type\":\"turn.failed\",\"error\":{\"message\":\"offline\"}}", at: 1)
+    !failure.ended | failure.said.read(at: 0).by != .trouble | failure.said.read(at: 0).words != "offline" -> return 23
+
+    // One rejection can arrive both as an error and a failed turn.
+    let problem: quoted(text: "{\"type\":\"error\",\"status\":400,\"error\":{\"message\":\"Model unavailable.\",\"code\":\"model_not_found\"}}")
+    let detail: "{\"message\":" + problem + "}"
+    state denied: Chat(id: "failed-456", folder: folder, provider: second, session: "failed-456")
+    denied.add(line: "{\"type\":\"error\",\"message\":\"Model metadata for missing not found.\"}", at: 1)
+    denied.add(line: "{\"type\":\"error\",\"message\":" + problem + "}", at: 1)
+    denied.add(line: "{\"type\":\"turn.failed\",\"error\":" + detail + "}", at: 1)
+    denied.finish(failed: true, at: 1)
+    !denied.modelRejected | !denied.ended | denied.said.count != 1 -> return 24
+    denied.said.read(at: 0).words != "Model unavailable. Choose another model in the message box." -> return 25
+
+    // Restore public items only. Saving a choice leaves the prompt unsent.
+    state rejected: Chat(id: "app-chat-123", folder: folder, provider: second.usingModel(value: ""), session: "thread-123", kept: true)
+    rejected.recallCodex(saved: "{\"type\":\"response_item\",\"payload\":{\"role\":\"user\",\"content\":\"setup\"}}\n" +
+        "{\"type\":\"event_msg\",\"payload\":{\"type\":\"item_completed\",\"item\":{\"type\":\"UserMessage\",\"content\":[{\"type\":\"text\",\"text\":\"yo?\"}]}}}\n" +
+        "{\"type\":\"event_msg\",\"payload\":{\"type\":\"task_complete\",\"error\":" + detail + "}}")
+    rejected.said.count != 2 | rejected.title() != "yo?" | !rejected.modelRejected -> return 26
+    scene.close()
+    scene.field.clear()
+    scene.chats.write(at: 0, value: rejected)
+    scene.click(id: chatClick(index: 0))
+    !scene.editingModel | scene.field.text != "" | scene.target().model != "" -> return 31
+    for i in 0..<500 {
+        scene.menu.catalog = .absent -> break
+        usleep(usec: 10000)
+        scene.follow(waiting: $watching, at: 2)
+    }
+    scene.menu.choices.count != 1 | scene.menu.choices.read(at: 0) != "test-model" -> return 27
+    scene.click(id: choiceButton() + 2)
+    scene.editingModel | scene.target().model != "test-model" | scene.field.text != "yo?" -> return 28
+    scene.chats.read(at: 0).busy() | scene.chats.read(at: 0).said.count != 2 -> return 29
+    let retry: recalled(path: list, providers: providers).read(at: 0)
+    retry.session != "thread-123" | retry.provider.model != "test-model" -> return 30
+    let directory: checkDirectory(drawn: drawn, provider: second, folder: folder, waiting: $watching)
+    directory != 0 -> return directory
+    let queues: checkQueue(drawn: drawn, provider: second, folder: folder, waiting: $watching)
+    queues != 0 -> return queues
+    return checkScroll(drawn: drawn, provider: second, waiting: $watching)
+}

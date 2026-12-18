@@ -1,0 +1,189 @@
+// Use the app's placed targets, including the clear dismiss layer.
+function targetCenter {
+    let shown: Array<Placed>
+    let id: Int
+    for item in shown {
+        item.id = id -> return item.frame.position + Position(x: item.frame.size.width * 0.5, y: item.frame.size.height * 0.5)
+    }
+    return Position(x: -1.0, y: -1.0)
+}
+
+function titleOrigin {
+    let shown: Array<Placed>
+    let name: String
+    for item in shown { item.words = name -> return item.frame.position }
+    return Position(x: -1.0, y: -1.0)
+}
+
+// Page changes replace the right side only, and the bar does not name the
+// page: the sidebar does.
+function sharedToolbar {
+    let scene: Progress
+    let title: String
+    let shown: scene.viewport.shown
+    let edge: scene.sidebarWidth()
+    let heading: titleOrigin(shown: shown, name: title)
+    heading.x > edge & heading.y >= 0.0 & heading.y < scene.controls.height -> return false
+    !shown.contains { item in
+        item.frame.position.x = edge & item.frame.position.y = 0.0 &
+            item.frame.size.width = 1.0 & item.frame.size.height = scene.controls.height & item.visible
+    } -> return false
+    !shown.contains { item in
+        item.frame.position.x = edge & item.frame.position.y = scene.controls.height &
+            item.frame.size.width = 1.0 & item.frame.size.height = scene.height - scene.controls.height & item.visible
+    } -> return false
+    let brand: titleOrigin(shown: shown, name: "Frontier")
+    let icon: shown.contains { item in
+        item.frame.position.x = scene.controls.reserved & item.frame.position.y < scene.controls.height &
+            item.frame.size.width = 20.0 & item.ramp.radial > 0.0
+    }
+    scene.compactSidebar() -> {
+        let button: targetCenter(shown: shown, id: iconButton())
+        return brand.x < 0.0 & !icon & button.x = edge * 0.5 & edge = scene.controls.reserved
+    }
+    return icon & brand.x >= scene.controls.reserved + 20.0 & brand.x < edge
+}
+
+function checkSegmentedPicker {
+    state size: 128
+    let picker: SegmentedPicker(selection: $size, options: [64, 128, 256, 512])
+    let frame: Size(width: 182.0, height: 32.0)
+    let before: layout(root: picker.view(), size: frame, looks: Array<Look>(), within: nothingProvided())
+    let id: hit(placed: before, point: Position(x: 113.0, y: 16.0), positiveOnly: true)
+    id != 3 | !picker.click(id: id) | size != 256 -> return 246
+    picker.click(id: 0) | picker.click(id: 5) | size != 256 -> return 247
+    let after: layout(root: picker.view(), size: frame, looks: Array<Look>(), within: nothingProvided())
+    !before.contains { item in item.id = 2 & item.visible } -> return 248
+    !after.contains { item in item.id = 3 & item.visible } | after.contains { item in item.id = 2 & item.visible } -> return 249
+    return 0
+}
+
+function checkDirectory {
+    let drawn: Renderers
+    let provider: Provider
+    let folder: String
+    binding waiting: Waiting
+    let result: checkSegmentedPicker()
+    result != 0 -> return result
+    let path: folder + "/files"
+    makeFolder(path: path + "/Folder")
+    !saveFile(path: path + "/Folder/Test.range", content: "hello") -> return 171
+    !saveFile(path: path + "/.hidden", content: "hidden") -> return 172
+    for i in 0..<60 { !saveFile(path: path + "/file \(i)", content: "contents") -> return 173 }
+    let size: Size(width: 640.0, height: 430.0)
+    let scene: sceneOf(agents: Array<AgentEntry>(), settings: Settings(folder: path, reader: provider), providers: [provider], selected: 0,
+        fonts: drawn.fonts(), width: size.width, height: size.height)
+    state stage: Stage<Progress>(scene: scene, size: size, typeface: drawn.plain.typeface)
+    // Use a non-default inset and unordered frames, as AppKit owns their placement.
+    let buttonSize: Size(width: 14.0, height: 14.0)
+    stage.scene.controls: controlsFor(lights: [
+        Frame(position: Position(x: 57.0, y: 9.0), size: buttonSize),
+        Frame(position: Position(x: 11.0, y: 9.0), size: buttonSize),
+        Frame(position: Position(x: 34.0, y: 9.0), size: buttonSize)])
+    stage.scene.sidebarWidth() != 82.0 | stage.scene.controls.leading != 11.0 -> return 217
+    stage.scene.field: Editable(text: "draft")
+    stage.scene.browse(folder: path)
+    settle(stage: $stage)
+    stage.scene.writes() | stage.scene.directory.entries.count != 61 -> return 174
+    let origin: titleOrigin(shown: stage.scene.viewport.shown, name: "files")
+    !sharedToolbar(scene: stage.scene, title: "File Browser") -> return 250
+    origin.x <= stage.scene.sidebarWidth() | origin.y < stage.scene.controls.height -> return 221
+    let label: targetCenter(shown: stage.scene.viewport.shown, id: pathButton())
+    let root: stage.scene.directory.path
+    let foot: stage.scene.scrolls.directory.frame.position.y + stage.scene.scrolls.directory.frame.size.height
+    !click(stage: $stage, at: label, waiting: $waiting) -> return 222
+    settle(stage: $stage)
+    !stage.scene.directory.editing | stage.scene.directory.input.editor.selected(text: stage.scene.directory.input.text) != nameOf(path: root) -> return 223
+    !stage.scene.viewport.shown.contains { item in item.frame.position.y > foot & item.words != "61 items" & item.words != "" } -> return 224
+    let field: stage.scene.directory.input.editor.scroll.frame
+    field.position.y <= stage.scene.controls.height | field.position.y > label.y -> return 225
+    stage.scene.pathKey(key: .text(typed: "missing"), shift: false, command: false)
+    stage.scene.pathKey(key: .enter, shift: false, command: false)
+    !stage.scene.directory.editing | stage.scene.directory.message = "" | stage.scene.directory.path != root -> return 226
+    stage.scene.close()
+    settle(stage: $stage)
+    stage.scene.directory.editing | stage.scene.directory.path != root -> return 227
+    click(stage: $stage, at: label, waiting: $waiting)
+    settle(stage: $stage)
+    stage.scene.pathKey(key: .text(typed: root + "/Folder"), shift: false, command: false)
+    stage.scene.pathKey(key: .enter, shift: false, command: false)
+    settle(stage: $stage)
+    stage.scene.directory.editing | stage.scene.directory.path != root + "/Folder" | stage.scene.field.text != "draft" -> return 228
+    stage.scene.close()
+    settle(stage: $stage)
+    !pullBar(stage: $stage, waiting: $waiting, owner: directoryLens(), end: true) -> return 205
+    !pullBar(stage: $stage, waiting: $waiting, owner: directoryLens(), end: false) -> return 206
+    let first: targetCenter(shown: stage.scene.viewport.shown, id: entryButton())
+    let sort: targetCenter(shown: stage.scene.viewport.shown, id: sortButton())
+    !click(stage: $stage, at: sort, waiting: $waiting) -> return 175
+    settle(stage: $stage)
+    !stage.scene.viewport.bars.isEmpty() -> return 207
+    hit(placed: stage.scene.viewport.shown, point: first, positiveOnly: true) != dismissSort() -> return 176
+    click(stage: $stage, at: first, waiting: $waiting)
+    settle(stage: $stage)
+    stage.scene.directory.choosing | stage.scene.directory.entries.count != 61 -> return 177
+    click(stage: $stage, at: first, waiting: $waiting)
+    settle(stage: $stage)
+    stage.scene.directory.entries.count != 1 -> return 178
+    let nested: titleOrigin(shown: stage.scene.viewport.shown, name: "Folder")
+    nested != origin -> return 218
+    click(stage: $stage, at: first, waiting: $waiting)
+    settle(stage: $stage)
+    stage.scene.opened = .absent | !stage.scene.viewport.shown.contains { item in item.words = "hello" } -> return 179
+    let file: titleOrigin(shown: stage.scene.viewport.shown, name: "Test.range")
+    file.x != nested.x | file.y != origin.y -> return 219
+    let files: targetCenter(shown: stage.scene.viewport.shown, id: closeId())
+    !click(stage: $stage, at: files, waiting: $waiting) -> return 220
+    settle(stage: $stage)
+    let back: targetCenter(shown: stage.scene.viewport.shown, id: parentButton())
+    back.y <= stage.scene.controls.height | back.x <= stage.scene.sidebarWidth() | back.x != files.x -> return 188
+    !click(stage: $stage, at: back, waiting: $waiting) -> return 189
+    settle(stage: $stage)
+    click(stage: $stage, at: sort, waiting: $waiting)
+    settle(stage: $stage)
+    let reverse: targetCenter(shown: stage.scene.viewport.shown, id: sortChoice() + 2)
+    click(stage: $stage, at: reverse, waiting: $waiting)
+    settle(stage: $stage)
+    stage.scene.directory.order != 2 | stage.scene.directory.choosing -> return 180
+    !scroll(stage: $stage, at: first, by: Position(x: 0.0, y: -600.0)) -> return 181
+    settle(stage: $stage)
+    hit(placed: stage.scene.viewport.shown, point: first, positiveOnly: true) != entryButton() + 15 -> return 182
+    stage.scene.click(id: sortButton())
+    stage.scene.click(id: sortChoice() + 3)
+    stage.scene.directory.entries.count != 62 -> return 186
+    settle(stage: $stage)
+    !scroll(stage: $stage, at: first, by: Position(x: 0.0, y: -600.0)) -> return 187
+    settle(stage: $stage)
+    let icon: targetCenter(shown: stage.scene.viewport.shown, id: iconButton())
+    !click(stage: $stage, at: icon, waiting: $waiting) -> return 208
+    settle(stage: $stage)
+    stage.scene.page != .icon | stage.scene.writes() | !stage.scene.viewport.areas.isEmpty() -> return 209
+    !sharedToolbar(scene: stage.scene, title: "Range Icon") -> return 251
+    let small: targetCenter(shown: stage.scene.viewport.shown, id: iconSizeButton())
+    !click(stage: $stage, at: small, waiting: $waiting) -> return 210
+    settle(stage: $stage)
+    !stage.scene.viewport.shown.contains { item in item.frame.size.width = 64.0 & item.eased = continuous() & item.ramp.radial > 0.0 } -> return 211
+    let chats: targetCenter(shown: stage.scene.viewport.shown, id: chatsButton())
+    !click(stage: $stage, at: chats, waiting: $waiting) -> return 212
+    settle(stage: $stage)
+    !stage.scene.writes() | stage.scene.field.text != "draft" -> return 183
+    !sharedToolbar(scene: stage.scene, title: "Chats") -> return 252
+    let browser: targetCenter(shown: stage.scene.viewport.shown, id: filesButton())
+    !click(stage: $stage, at: browser, waiting: $waiting) -> return 213
+    settle(stage: $stage)
+    stage.scene.scrolls.directory.offset.y != 600.0 -> return 184
+    stage.size: Size(width: 970.0, height: 500.0)
+    stage.scene.resize(to: stage.size)
+    settle(stage: $stage)
+    // The wider window expands the sidebar and leaves four columns.
+    let shown: stage.scene.viewport.shown
+    !shown.contains { item in item.words = "File Browser" } | shown.contains { item in item.words = "Refresh" } -> return 214
+    let cell: stage.scene.scrolls.directory.frame.position + Position(x: 90.0, y: 60.0)
+    hit(placed: shown, point: cell, positiveOnly: true) != entryButton() + 20 -> return 185
+    let large: targetCenter(shown: shown, id: iconButton())
+    !click(stage: $stage, at: large, waiting: $waiting) -> return 215
+    settle(stage: $stage)
+    stage.scene.page != .icon | stage.scene.iconSize != 64 -> return 216
+    !sharedToolbar(scene: stage.scene, title: "Range Icon") -> return 253
+    return 0
+}

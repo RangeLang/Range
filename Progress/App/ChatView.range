@@ -1,0 +1,118 @@
+// The toolbar and composer stay outside this scrolling region.
+function chatScreen {
+    let rows: Array<ChatRow>
+    return aView(of: Stack(width: .fill(weight: 1.0), height: .fill(weight: 1.0), children: [
+        scrolling(id: chatLens(), children: [gapOf(height: Length(rows.count) * rowHeight())])]))
+}
+
+import Math
+
+function rowHeight { return Length(24.0) }
+
+// Each message owns its width and end caps. A long message can be drawn
+// from any row without constructing its offscreen lines.
+construct ChatRow {
+    let value: String
+    let by: Voice
+    let message: Int
+    let width: Length(0.0)
+    let first: false
+    let last: false
+    let thinking: false
+}
+
+function chatRows {
+    let chat: Chat
+    let style: Style
+    let width: Length
+    state rows: Array<ChatRow>()
+    let available: larger(a: Length(40.0), b: width * Length(style.chat.widthPercent) / 100.0 - Length(style.chat.inset * 2))
+    rows.append(value: ChatRow(value: "", by: Voice.step, message: -1))
+    for index in 0..<chat.said.count + 1 {
+        index = chat.said.count & chat.writing = "" -> break
+        let each: { index < chat.said.count -> chat.said.read(at: index); Said(by: Voice.assistant, words: chat.writing) }
+        let step: each.by = .step
+        let font: { step -> style.fonts.code; style.fonts.plain }
+        let size: { step -> Length(13.0); 16.0 }
+        let lines: wrappedLines(of: trimmed(text: each.words), typeface: font, size: size, width: available)
+        state longest: Length(16.0)
+        for line in lines { longest: larger(a: longest, b: font.line(value: line, size: size).width) }
+        for i in 0..<lines.count {
+            rows.append(value: ChatRow(value: lines.read(at: i), by: each.by, message: index,
+                width: longest + Length(style.chat.inset * 2), first: i = 0, last: i = lines.count - 1))
+        }
+        !step | index + 1 >= chat.said.count | chat.said.read(at: index + 1).by != .step ->
+            rows.append(value: ChatRow(value: "", by: each.by, message: -1))
+    }
+    // Only the display gets a pending row. It takes the same space as
+    // the first line of the reply, so streaming can replace it in place.
+    chat.busy() & !chat.ended & !chat.stopped & !chat.failedTurn & chat.writing = "" -> {
+        rows.append(value: ChatRow(value: "", by: .assistant, message: -1, thinking: true))
+        rows.append(value: ChatRow(value: "", by: .assistant, message: -1))
+    }
+    return rows
+}
+
+function thinkingBubble {
+    let style: Style
+    let phase: Int
+    let accent: Colors.hex(value: style.chat.accent)
+    state dots: Array<@view>()
+    for i in 0..<3 {
+        dots.append(value: Circle(width: .fixed(points: 5.0), height: .fixed(points: 5.0),
+            color: { i = phase -> accent; style.shades.soft.with(alpha: 0.35) }))
+    }
+    let radius: Length(style.chat.radius)
+    let height: rowHeight() + radius
+    let bubble: Stack(axis: .x, gap: 9.0, alignment: .center, height: .fixed(points: height),
+        shape: .continuous(radius: radius), color: Colors.hex(value: style.chat.reply)) {
+        gapOf(height: 1.0)
+        words(value: "Thinking", style: style, color: style.shades.soft, size: 14.0)
+        Stack(axis: .x, gap: 4.0, children: dots)
+        gapOf(height: 1.0)
+    }
+    return row(children: [bubble])
+}
+
+@view
+construct ChatBubble {
+    let line: ChatRow
+    let style: Style
+    derived body: bubble(line: line, style: style)
+}
+
+function bubble {
+    let line: ChatRow
+    let style: Style
+    let mine: line.by = .person
+    let step: line.by = .step
+    let warning: line.by = .trouble | line.by = .refused
+    let shades: style.shades
+    let ink: { mine -> Colors.white(); step -> shades.soft; warning -> shades.bad; shades.ink }
+    let fill: { mine -> Colors.hex(value: style.chat.accent); step -> Colors.clear(); Colors.hex(value: style.chat.reply) }
+    let top: { line.first -> Length(style.chat.radius) * 0.5; 0.0 }
+    let bottom: { line.last -> Length(style.chat.radius) * 0.5; 0.0 }
+    let start: top * 2.0
+    let end: bottom * 2.0
+    let shape: Corners(topLeft: start, topRight: start, bottomRight: end, bottomLeft: end)
+    let text: words(value: line.value, style: style, color: ink, size: { step -> 13.0; 16.0 }, face: { step -> Face.code; Face.plain })
+    let part: Stack<axis: Axis.z>(width: Sizing.fixed(points: line.width), height: Sizing.fixed(points: rowHeight()), children: [
+        Rectangle(height: Sizing.fixed(points: rowHeight() + top + bottom), color: fill, corners: shape, eased: continuous(),
+            position: Position<points: 3>(x: 0.0, y: -top, z: 0.0)),
+        Stack<axis: Axis.x>(gap: Length(style.chat.inset - 1), alignment: Alignment.center, height: Sizing.fill(weight: 1.0), children: [gapOf(height: 1.0), text])])
+    state parts: Array<@view>()
+    mine -> parts.append(value: room())
+    parts.append(value: part)
+    return Stack<axis: Axis.x>(width: Sizing.fill(weight: 1.0), height: Sizing.fixed(points: rowHeight()), children: parts)
+}
+
+function chatLine {
+    let rows: Array<ChatRow>
+    let style: Style
+    let index: Int
+    let phase: 0
+    let line: rows.read(at: index)
+    line.thinking -> return thinkingBubble(style: style, phase: phase)
+    line.message < 0 -> return gapOf(height: rowHeight())
+    return aView(of: ChatBubble(line: line, style: style).body)
+}

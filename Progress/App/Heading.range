@@ -1,0 +1,23 @@
+import Math
+
+// The heading a page starts with, the same on Files and Chats: Back, a
+// blue chevron standing on the icon line, then the name in bold. The
+// chevron's place is kept when there is no Back, so the name stays put.
+function heading {
+    let title: String
+    let style: Style
+    let width: Length
+    let back: 0
+    let light: style.shades
+    state parts: Array<@view>()
+    back = 0 -> parts.append(value: Rectangle(width: .fixed(points: 28.0), height: .fixed(points: 34.0), color: Colors.clear()))
+    back != 0 -> parts.append(value: Stack(axis: .z, id: back, alignment: .center,
+        width: .fixed(points: 28.0), height: .fixed(points: 34.0), line: "icon") {
+        Chevron(direction: .back, color: light.blue)
+    })
+    let name: fitted(text: title, typeface: style.fonts.strong, size: 24.0, width: width - 34.0)
+    parts.append(value: Stack(axis: .x, alignment: .center, height: .fixed(points: 34.0)) {
+        words(value: name, style: style, color: light.ink, size: 24.0, face: Face.strong)
+    })
+    return row(gap: 6.0, children: parts)
+}
