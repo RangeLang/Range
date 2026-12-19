@@ -160,7 +160,7 @@
         soundManager?.setLayerPresence?.("thing", thing);
       }
       const reentry = reentryPresence();
-      if (reentry !== lastReentry && (Math.abs(reentry - lastReentry) > 0.004 || reentry === 0 || reentry === 1)) {
+      if (reentry !== lastReentry && (lastReentry === 0 || Math.abs(reentry - lastReentry) > 0.004 || reentry === 0 || reentry === 1)) {
         lastReentry = reentry;
         soundManager?.setLayerPresence?.("reentry", reentry);
       }
