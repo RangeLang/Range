@@ -2,6 +2,7 @@
   import { VStack } from "sveltely";
   import SiteHeader from "$lib/components/SiteHeader.svelte";
   import RangeTitle from "$lib/components/RangeTitle.svelte";
+  const macDownload = __RANGE_MAC_DOWNLOAD__;
 </script>
 
 <VStack as="main" spacing={0} data-range-home-page>
@@ -42,9 +43,39 @@
   </section>
   <!-- The way in: the introduction, in its own type. -->
   <a class="introLink" href="/introduction">Introduction&nbsp;→</a>
+  {#if macDownload}
+    <section class="download" aria-label="Range for Mac">
+      <a href={macDownload} download>Download Range for macOS ↓</a>
+      <p>Developer preview · Apple silicon · macOS 14 or later</p>
+      <p>This preview is not notarized by Apple. macOS may block it.</p>
+      <p>Unzip, move Range to Applications, then open it to set up Terminal.</p>
+    </section>
+  {/if}
 </VStack>
 
 <style>
+  .download {
+    align-self: center;
+    max-width: 100%;
+    margin-bottom: 32px;
+    text-align: center;
+    font: 15px/1.5 var(--font-range-serif);
+    color: oklch(0.4 0.004 255);
+  }
+
+  .download a {
+    display: inline-block;
+    padding: 10px 18px;
+    margin-bottom: 10px;
+    border-radius: 24px;
+    background: var(--ink);
+    color: var(--paper);
+    text-decoration: none;
+  }
+
+  .download a:hover { opacity: 0.8; }
+  .download p { margin: 0; }
+
   /* Set as the introduction's text is: its serif, size, leading and grey. */
   .introLink {
     align-self: center;

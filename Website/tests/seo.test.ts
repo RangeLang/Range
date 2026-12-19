@@ -220,6 +220,19 @@ describe("search discovery contract", () => {
     expect(links).toEqual([]);
   });
 
+  test("the Mac preview is offered only with a downloadable archive", async () => {
+    const path = "/downloads/Range-macOS-arm64.zip";
+    const html = await (await request("/")).text();
+    const archive = Bun.file(`public${path}`);
+    const packaged = await archive.exists();
+    expect(html.includes(`href="${path}"`)).toBe(packaged);
+    if (!packaged) return;
+    expect(html).toContain("not notarized by Apple");
+    const response = await request(path);
+    expect(response.status).toBe(200);
+    expect(await response.arrayBuffer()).toEqual(await archive.arrayBuffer());
+  });
+
   test("everything but the home page and the introduction answers 404", async () => {
     for (const path of closedPaths) {
       const response = await request(path);

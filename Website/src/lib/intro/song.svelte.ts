@@ -195,12 +195,12 @@ export function createSong({ places, members }: { places: Places; members: Membe
   const functionStepLines = [4, 5, 6, 7] as const;
   const functionSourceTokens = highlightPiece("clampToday");
   // The four stored members from Language/Core/Color.range.
-  const constructSourceTokens = highlightPiece("colorOld");
+  const constructSourceTokens = highlightPiece("colorToday");
   // Members are the indented lines between the declaration and its brace.
   const constructMemberCount = constructSourceTokens
     .filter((line, index) => index > 0 && index < constructSourceTokens.length - 1 && line.indent > 0)
     .length;
-  const enumSourceTokens = highlightPiece("directionOld");
+  const enumSourceTokens = highlightPiece("directionToday");
 
 
   const functionCodeLines = $derived(

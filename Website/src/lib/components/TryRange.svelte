@@ -1,8 +1,7 @@
 <script lang="ts">
-  // How to get Range and run a first program: the commands as they are run,
-  // and what the program prints. Every one of them works from a fresh clone;
-  // try them again before changing any. The program is try/Mandelbrot.range,
-  // and try/Mandelbrot.txt is what the compiler's program printed for it.
+  // Only point at a release that includes the app. The older CLI-only
+  // installer on GitHub does not understand `range install app`.
+  import { env } from "$env/dynamic/public";
   import { getContext, onMount } from "svelte";
   import { RANGE_SOUND_MANAGER_CONTEXT, type RangeSoundManager } from "$lib/audio/sound-manager";
   import { pageScroll } from "$lib/layout/page-scroll";
@@ -126,11 +125,18 @@
       .replace(/(let zoom: )\S+/, `$1${shownZoom}`),
   );
 
+  const release = env.PUBLIC_RANGE_MACOS_RELEASE;
+  const preview = __RANGE_MAC_DOWNLOAD__;
+  const installer = release && /^v\d+\.\d+\.\d+$/.test(release)
+    ? `${githubUrl}/releases/download/${release}/Range-macOS-arm64.pkg`
+    : undefined;
   const steps = $derived([
-    { does: "Get Range", command: `git clone --depth 1 -b development ${githubUrl}\ncd Range` },
-    { does: "Build it, about ten seconds", command: "./Language/Compiler/Tools/build-range ./range" },
+    ...(installer ? [{ does: "Install the app", command: "range install app" }] : [
+      { does: "Get Range", command: `git clone --depth 1 -b development ${githubUrl}\ncd Range` },
+      { does: "Build the command", command: "./Range/Compiler/Tools/build-range .build/range" },
+    ]),
     { does: "Write a program", program: true, command: `cat > Mandelbrot.range <<'END'\n${shownProgram}\nEND` },
-    { command: "./range run Mandelbrot.range" },
+    { command: installer ? "range run Mandelbrot.range" : ".build/range run Mandelbrot.range" },
   ]);
 
   let copied = $state(-1);
@@ -148,7 +154,23 @@
 </script>
 
 <section class="tryRange" aria-label="Run a Range program yourself">
-  <p class="needs">On a Mac with Apple silicon, for now, with Apple's command line tools (<code>xcode-select --install</code>).</p>
+  <div class="download">
+    <img src="/range-app.png" width="128" height="128" alt="" />
+    <h2>Range</h2>
+    {#if installer}
+      <p>Install the language first. Then use Range to install the app built with it.</p>
+      <a class="installer" href={installer}>Download for macOS</a>
+    {:else if preview}
+      <a class="installer" href={preview} download>Download Range for macOS</a>
+      <p class="needs">Developer preview, not notarized by Apple. macOS may block it. Unzip, move Range to Applications and open it, or build from source below.</p>
+    {:else}
+      <p>Build Range from source with Apple’s command line tools.</p>
+    {/if}
+    <p class="needs">macOS 14 or later · Apple silicon</p>
+  </div>
+  {#if installer}
+    <p class="needs">Open the package, then run this in a new Terminal window. The app goes in <code>~/Applications</code>.</p>
+  {/if}
   <ol>
     {#each steps as step, index}
       <li>
@@ -181,6 +203,39 @@
     margin-inline: auto;
     text-align: left;
   }
+
+  .download {
+    display: grid;
+    justify-items: center;
+    text-align: center;
+    font-family: var(--font-range-sans);
+    color: var(--ink);
+    margin-bottom: 36px;
+  }
+
+  .download h2 {
+    margin: 0;
+    font-size: 32px;
+    letter-spacing: -.04em;
+  }
+
+  .download p {
+    max-width: 36ch;
+    margin: 12px 0;
+    line-height: 1.5;
+  }
+
+  .installer {
+    margin-top: 12px;
+    padding: 13px 24px;
+    border-radius: 999px;
+    background: var(--ink);
+    color: var(--paper, white);
+    font-weight: 550;
+    text-decoration: none;
+  }
+
+  .installer:hover { opacity: .85; }
 
   .tryRange .needs.needs {
     margin: 10px 0 0;

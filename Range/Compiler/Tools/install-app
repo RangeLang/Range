@@ -1,0 +1,24 @@
+#!/bin/bash
+# Installed beside the toolchain, run by `range install app` as the user.
+set -euo pipefail
+root="$(cd "$(dirname "$0")" && pwd -P)"
+archive="$root/Range.app.zip"
+[[ -f "$archive" ]] || { echo "This Range installation does not include the app." >&2; exit 66; }
+[[ $EUID != 0 && "${HOME:-}" == /* ]] || { echo "Run range install app as your user, without sudo." >&2; exit 77; }
+
+folder="$HOME/Applications"
+target="$folder/Range.app"
+mkdir -p "$folder"
+if [[ -e "$target" || -L "$target" ]]; then
+    echo "$target already exists. Move it aside before installing another copy." >&2
+    exit 73
+fi
+
+# Extract on the destination volume and verify before making the app visible.
+stage="$(mktemp -d "$folder/.range-install.XXXXXX")"
+trap 'rm -rf "$stage"' EXIT
+/usr/bin/ditto -x -k "$archive" "$stage"
+/usr/bin/codesign --verify --strict --deep "$stage/Range.app"
+mv -n "$stage/Range.app" "$target"
+[[ ! -e "$stage/Range.app" ]] || exit 73
+echo "Installed $target. Open Range from your Applications folder."

@@ -10,8 +10,7 @@
 //
 // Where things come from (each can be overridden):
 //   RANGE_HIGHLIGHT_SOURCE  a checkout with Editor/Highlighting and the
-//                           compiler sources; default: the tokens worktree
-//                           (.worktrees/tokens) if present, else this repo.
+//                           compiler sources; default: this repo.
 //   RANGE_COMPILER          a built compiler with --roles; default: built
 //                           from that checkout into a cache in the system
 //                           temporary folder (outside the repository).
@@ -35,15 +34,13 @@ const rolesOutput = join(generated, "code-roles.json");
 const snippetsOutput = join(generated, "snippet-roles.json");
 const manualFile = join(website, "src/lib/code-roles.manual.json");
 const colorsOutput = join(generated, "colors.json");
-const tokensWorktree = join(repo, ".worktrees/tokens");
-const source = process.env.RANGE_HIGHLIGHT_SOURCE
-  ?? (existsSync(join(tokensWorktree, "Editor/Highlighting")) ? tokensWorktree : repo);
+const source = process.env.RANGE_HIGHLIGHT_SOURCE ?? repo;
 
 type Role = [line: number, column: number, length: number, role: string, modifier?: string, depth?: number];
 
 function compilerPath(): string | undefined {
   if (process.env.RANGE_COMPILER) return process.env.RANGE_COMPILER;
-  const build = join(source, "Language/Compiler/Tools/build-range-compiler");
+  const build = join(source, "Range/Compiler/Tools/build-range-compiler");
   if (!existsSync(build)) return undefined;
   const cache = join(tmpdir(), "range-code-roles", "compiler");
   // Rebuild when any file of the compiler's sources is newer than the cache
@@ -57,7 +54,7 @@ function compilerPath(): string | undefined {
     }
     return newest;
   };
-  const newest = Math.max(...["Language/Compiler/Source", "Language/Compiler/Range", "Language/Compiler/Main", "Language/Compiler/Tools"]
+  const newest = Math.max(...["Range/Compiler", "Range/Language", "Range/Highlighting"]
     .map((folder) => newestIn(join(source, folder))));
   if (!existsSync(cache) || statSync(cache).mtimeMs < newest) {
     mkdirSync(dirname(cache), { recursive: true });
@@ -318,16 +315,20 @@ function generateRangeGraph(compiler: string | undefined) {
   // declare Extent). Shared declarations keep the same source identity.
   const core = ["Functions", "Grammar", "Macros", "Types"].map(dir => `Language/${dir}`);
   const reports: string[] = [];
-  for (const target of [["Language/Core", "Language/Gpu", "View"],
-    ["Language/Compiler/Range", "Language/Compiler/Main"],
-    ["Language/Compiler/Range", "Language/Command"]]) {
+  for (const target of [["Core", "Gpu", "View"],
+    ["Compiler/Range", "Compiler/Main", "Highlighting/Roles.range"],
+    ["Compiler/Range", "Command", "Core", "Gpu", "Highlighting"]]) {
     const run = spawnSync(compiler, ["--tree", "--names-all", ...core, ...target],
-      { cwd: repo, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
+      { cwd: join(source, "Range"), encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
     if (run.status !== 0 || !run.stdout.includes(" sources, ")) {
       console.warn("Keeping the Range graph:", run.error ?? run.stderr);
       return;
     }
-    reports.push(run.stdout);
+    // Preserve the diagram's module identifiers across the folder move.
+    reports.push(run.stdout.replaceAll(join(source, "Range") + "/", "/")
+      .replace(/\/(Core|Gpu|Command|Compiler)\//g, "/Language/$1/")
+      .replaceAll("/Highlighting/Roles.range", "/Language/Compiler/Range/Roles.range")
+      .replaceAll("/Highlighting/", "/Language/Command/"));
   }
   const nodes: { file: string; line: number; name: string; parent: number; refs: number[] }[] = [];
   const identities = new Map<string, number>();
@@ -377,7 +378,8 @@ if (process.argv.includes("--view-only")) {
 } else {
   copyColors();
   const compiler = generateRoles();
-  generateRangeGraph(compiler);
+  // The diagram has hand-sized islands. Refresh it explicitly with --view-only
+  // so a compiler change cannot silently break the introduction during a deploy.
   generateSnippetRoles(compiler);
   generateLexed(compiler);
 }

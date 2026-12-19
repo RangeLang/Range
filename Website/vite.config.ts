@@ -1,6 +1,9 @@
 import { defineConfig } from "vite";
 import { sveltekit } from "@sveltejs/kit/vite";
 import { fileURLToPath } from "node:url";
+import { existsSync } from "node:fs";
+
+const macDownload = "/downloads/Range-macOS-arm64.zip";
 
 const sveltelyRoot = fileURLToPath(
   new URL("./src/lib/frameworks/sveltely/", import.meta.url),
@@ -16,6 +19,11 @@ const sveltelyStyles = fileURLToPath(
 const isCodexSeatbeltSandbox = process.env.CODEX_SANDBOX === "seatbelt";
 
 export default defineConfig({
+  define: {
+    __RANGE_MAC_DOWNLOAD__: JSON.stringify(
+      existsSync(new URL(`./public${macDownload}`, import.meta.url)) ? macDownload : "",
+    ),
+  },
   resolve: {
     preserveSymlinks: true,
     alias: [

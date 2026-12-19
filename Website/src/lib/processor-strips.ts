@@ -27,12 +27,20 @@ function wordsOf(name: CodePieceName): Word[] {
     .filter((token) => token.role !== "comment")
     .flatMap((token) => [...token.text].filter((ch) => ch.trim()).map(() => token));
   let at = 0;
-  return ((lexed as unknown as Record<string, [number, number, string][]>)[name] ?? []).map(([offset, length]) => {
+  let end = 0;
+  const words: Word[] = [];
+  const tokens = (lexed as unknown as Record<string, [number, number, string][]>)[name] ?? [];
+  for (const [offset, length] of tokens) {
+    // --lexed also reports expressions inside interpolated strings. The
+    // enclosing token already contains those bytes and consumed their roles.
+    if (offset < end) continue;
+    end = offset + length;
     const text = decoder.decode(bytes.subarray(offset, offset + length));
     const look = looks[at];
     at += [...text].filter((ch) => ch.trim()).length;
-    return { text, role: look?.role, declaration: look?.declaration, depth: look?.depth };
-  });
+    words.push({ text, role: look?.role, declaration: look?.declaration, depth: look?.depth });
+  }
+  return words;
 }
 
 export const processorStrips: Record<StripName, Word[]> = {

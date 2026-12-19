@@ -2,38 +2,6 @@
  "_comment": "Declaration headers for older compiler builds that do not recognize explicit keywords. Each override replaces any compiler role it overlaps.",
  "pieces": {},
  "overrides": {
-  "directionOld": [
-   [
-    1,
-    1,
-    4,
-    "keyword"
-   ],
-   [
-    1,
-    6,
-    9,
-    "type",
-    "declaration",
-    0
-   ]
-  ],
-  "colorOld": [
-   [
-    1,
-    1,
-    9,
-    "keyword"
-   ],
-   [
-    1,
-    11,
-    5,
-    "type",
-    "declaration",
-    0
-   ]
-  ],
   "clampOld": [
    [
     1,

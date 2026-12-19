@@ -4,6 +4,7 @@
 //     range run <file-or-folder> [words for the program...]
 //     range version
 //     range doctor
+//     range install app
 //     range colors "#282C33"
 //     range highlight <file>
 //
@@ -57,6 +58,7 @@ function usage {
     print(message: "       range run <file-or-folder> [words for the program...]")
     print(message: "       range version")
     print(message: "       range doctor")
+    print(message: "       range install app")
     print(message: "       range colors '#RRGGBB'")
     print(message: "       range highlight <file>")
 }
@@ -71,6 +73,15 @@ function usage {
     arguments.count < 3 -> { usage();  return 64 }
     let command: argument(at: 1)
     let source: argument(at: 2)
+    command = "install" & source = "app" & arguments.count = 3 -> {
+        let language: compilerLanguage()
+        let installer: "\(language)/../install-app"
+        language.count = 0 | language.byte(at: 0) != "/" | access(path: installer, mode: 1) != 0 -> {
+            reportError(message: "Install the Range macOS package first.")
+            return 1
+        }
+        return Int(execute(program: installer, from: 3))
+    }
     arguments.count = 3 & command = "colors" -> return writePalette(background: source)
     arguments.count = 3 & command = "highlight" -> return highlight(path: source)
     command != "build" & command != "run" -> {

@@ -1,0 +1,26 @@
+#!/bin/bash
+# Build a local installer from the current checkout. The archive isn't a
+# launchable bundle until the installed Range command unpacks it for the user.
+# Developer ID signing and notarization are separate release steps.
+set -euo pipefail
+[[ $# == 2 ]] || { echo "usage: package-macos <output-folder> <version>" >&2; exit 64; }
+[[ "$(uname -sm)" == "Darwin arm64" ]] || { echo "Requires an Apple silicon Mac." >&2; exit 69; }
+tools="$(cd "$(dirname "$0")" && pwd -P)"
+repo="$(cd "$tools/../../.." && pwd -P)"
+[[ -x "$repo/Range/App/build-frontier" ]] || { echo "Requires Range/App/build-frontier." >&2; exit 66; }
+mkdir -p "$1"
+output="$(cd "$1" && pwd -P)/Range-macOS-arm64.pkg"
+[[ ! -e "$output" ]] || { echo "$output already exists." >&2; exit 73; }
+work="$(mktemp -d "${TMPDIR:-/tmp}/range-package.XXXXXX")"
+trap 'rm -rf "$work"' EXIT
+root="$work/root"
+toolchain="$root/Library/Range"
+mkdir -p "$toolchain/Language" "$root/private/etc/paths.d"
+printf '%s\n' /Library/Range > "$root/private/etc/paths.d/Range"
+"$repo/Range/App/build-frontier" "$work"
+bundled="$work/Range.app/Contents/Resources/Toolchain"
+cp -R "$bundled"/{range,Language,Core,Gpu,View,Server} "$repo/LICENSE" "$repo/NOTICE" "$toolchain/"
+install -m 755 "$tools/install-app" "$toolchain/install-app"
+ditto -c -k --keepParent "$work/Range.app" "$toolchain/Range.app.zip"
+pkgbuild --root "$root" --identifier org.rangelang.toolchain --version "$2" \
+    --install-location / --ownership recommended "$output"

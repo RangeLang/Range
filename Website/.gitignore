@@ -16,6 +16,7 @@
 # SvelteKit
 /.svelte-kit/
 /build/
+/public/downloads/Range-macOS-arm64.zip
 /.vinext/
 /.wrangler/
 

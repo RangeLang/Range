@@ -1,0 +1,24 @@
+#!/bin/bash
+# Check a built package without running Installer or touching the user's home.
+set -euo pipefail
+[[ $# == 1 ]] || { echo "usage: check-macos-package <Range.pkg>" >&2; exit 64; }
+work="$(mktemp -d "${TMPDIR:-/tmp}/range-package-test.XXXXXX")"
+trap 'rm -rf "$work"' EXIT
+pkgutil --expand-full "$1" "$work/package"
+payload="$work/package/Payload"
+[[ "$(cat "$payload/private/etc/paths.d/Range")" == /Library/Range ]]
+export HOME="$work/test home"
+mkdir -p "$HOME"
+export PATH="$payload/Library/Range:$PATH"
+app="$HOME/Applications/Range.app"
+[[ ! -e "$app" ]]
+range install app
+[[ -x "$app/Contents/MacOS/Range" ]]
+codesign --verify --strict --deep "$app"
+
+# A second install must not silently replace a user's existing app.
+touch "$app/keep"
+if range install app; then exit 1; fi
+[[ -f "$app/keep" ]]
+if range install app unexpected; then exit 1; fi
+echo "Range package OK"

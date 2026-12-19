@@ -14,6 +14,8 @@ services:
       HOST: 0.0.0.0
       PORT: 3000
       ORIGIN: ${SITE_ADDRESS:-http://localhost}
+      # Set only after the tagged release includes Range-macOS-arm64.pkg.
+      PUBLIC_RANGE_MACOS_RELEASE: ${PUBLIC_RANGE_MACOS_RELEASE:-}
     expose:
       - "3000"
     read_only: true

@@ -136,8 +136,8 @@ macro codable: Construct {
     print(message: "\\(copy.second)")
 }`,
   },
-  // Before the collapse: Direction and the stored members of Color.
-  directionOld: {
+  // The animated declarations and the processor show the same source.
+  directionToday: {
     compiled: true,
     source: `enum Direction {
     case north
@@ -146,7 +146,7 @@ macro codable: Construct {
     case west
 }`,
   },
-  colorOld: {
+  colorToday: {
     compiled: true,
     source: `construct Color {
     let red: Float<bits: 32>
@@ -155,18 +155,17 @@ macro codable: Construct {
     let alpha: Float<bits: 32>(value: 1.0)
 }`,
   },
-  // The black hole at the end: real Range in today's spelling, from
-  // Language/Functions/Math.range and Language/Types/Interval.range (comments
-  // left out), joined into one long line by the component.
+  // Excerpts from Language/Core/Math.range and Language/Types/Interval.range.
   holeMath: {
     compiled: true,
-    source: `Math {
-    add<T: @integer | @float> {
+    source: `construct Math {
+    function add<T: @integer | @float> {
         let a: T
         let b: T
         return a + b
     }
-    clamp<T: @integer | @float> {
+    @metal(name: "clamp")
+    function clamp<T: @integer | @float> {
         let value: T
         let low: T
         let high: T
@@ -175,18 +174,21 @@ macro codable: Construct {
         value > high -> return high
         return value
     }
-    absolute<T: @integer | @float> {
+    @metal(name: "abs")
+    function absolute<T: @integer | @float> {
         let of: T
         of < -of -> return -of
         return of
     }
-    smaller<T: @integer | @float> {
+    @metal(name: "min")
+    function smaller<T: @integer | @float> {
         let a: T
         let b: T
         b < a -> return b
         return a
     }
-    larger<T: @integer | @float> {
+    @metal(name: "max")
+    function larger<T: @integer | @float> {
         let a: T
         let b: T
         b > a -> return b
@@ -207,15 +209,15 @@ macro codable: Construct {
   holeInterval: {
     compiled: true,
     source: `@interval
-Interval {
+construct Interval {
     let lower: Int
     let upper: Int
 
     @iteration
-    element {
+    function element {
         let at: Int
         lower + at < upper -> return lower + at
-        return .absent
+        return Int?.absent
     }
 }`,
   },
@@ -236,25 +238,6 @@ Interval {
     compiled: true,
     source: `Thing {
     ...
-}`,
-  },
-  // After the collapse: today's spellings.
-  directionToday: {
-    compiled: true,
-    source: `Direction {
-    north
-    east
-    south
-    west
-}`,
-  },
-  colorToday: {
-    compiled: true,
-    source: `Color {
-    let red: Float<bits: 32>
-    let green: Float<bits: 32>
-    let blue: Float<bits: 32>
-    let alpha: Float<bits: 32>(value: 1.0)
 }`,
   },
   // Proposed constraint spelling for the introduction. --roles can color
