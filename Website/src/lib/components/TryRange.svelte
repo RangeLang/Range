@@ -275,7 +275,7 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     place-items: center;
-    min-height: 100dvh;
+    min-height: var(--intro-height, 100dvh);
     padding-block: 26px;
   }
 

@@ -301,10 +301,9 @@
       third.style.translate = `${n(-x * mirror)}px ${n(-y)}px`;
     };
     const n = (value: number) => value.toFixed(2);
-    // The layers lie in the page, as tall as it, and the outline is written in
-    // the page's own heights: what is fixed to the page (the horizon, the
-    // white ball, the ball held by the whirlpool) then scrolls with it
-    // exactly, drawn by the browser, and never trails the text by a frame.
+    // Scripted scrolling carries the outlines with the page. On native scroll
+    // keep the filtered surfaces viewport-sized, not as tall as the essay.
+    const native = !pageScroll.inView;
     let pageShift = 0;
     // The bars' colours as last set (see the strips in the markup).
     let topInSpace = false;
@@ -323,7 +322,7 @@
     let spaceBehind = false;
     const h = (value: number) => n(value + pageShift);
     function place(scroll: number) {
-      pageShift = scroll;
+      pageShift = native ? BLEED : scroll;
       const radius = Math.exp(ball.size);
       const horizon = strips.horizon - scroll;
       // The ball, down to the horizon.
@@ -337,8 +336,9 @@
       const everywhere = radius >= reach && horizon > -BLEED;
       // While space fills the window, the page behind it is space too: a
       // phone paints its bars, past the window's ends, in the page's colour.
-      if (everywhere && horizon >= height !== spaceBehind) {
-        spaceBehind = !spaceBehind;
+      const fullSky = everywhere && horizon >= height;
+      if (fullSky !== spaceBehind) {
+        spaceBehind = fullSky;
         document.documentElement.toggleAttribute("data-range-space", spaceBehind);
       }
       // A phone's bars, each by what lies under it: space at the top once
@@ -370,9 +370,15 @@
       // free outline it draws from a picture of it, which came out a pixel
       // or two taller whenever the code under the ball changed colour on the
       // beat: the ball twitched in time while it held Thing or clamp.
-      invert.style.clipPath = sky.style.clipPath = round && !white
-        ? `circle(${n(radius)}px at ${n(ball.x)}px ${h(ball.y)}px)`
-        : `path(evenodd, "${outline}")`;
+      const clip = native && everywhere && horizon >= height + BLEED && !white
+        ? "none"
+        : round && !white
+          ? `circle(${n(radius)}px at ${n(ball.x)}px ${h(ball.y)}px)`
+          : `path(evenodd, "${outline}")`;
+      if (clip !== lastClip) {
+        lastClip = clip;
+        invert.style.clipPath = sky.style.clipPath = clip;
+      }
       spaceBall.x = width / 2;
       spaceBall.y = level;
       spaceBall.radius = white;
@@ -384,6 +390,7 @@
     // Its own clock: it only goes on by what a frame is worth, so after a
     // frame that took long it carries on from where it was, without a lurch.
     let lived = 0;
+    let lastClip = "";
     let last = performance.now();
     let frame = 0;
     const settle = () => {
@@ -450,6 +457,7 @@
     };
     // The layers cover the page from its very top, wherever they stand in it.
     const cover = () => {
+      if (native) return;
       for (const layer of [invert, sky]) layer.style.height = "0"; // they are not part of the page's height
       for (const layer of [invert, sky]) {
         const parent = layer.offsetParent?.getBoundingClientRect();
@@ -533,6 +541,12 @@
     width: 100%;
     visibility: hidden; /* until it is placed */
     pointer-events: none;
+  }
+
+  :global(.nativeIntro) .spaceBall {
+    position: fixed;
+    top: calc(-1 * var(--bleed));
+    height: calc(100vh + 2 * var(--bleed));
   }
 
   /* The sky's own dark (SkyShader's field), behind the page. */

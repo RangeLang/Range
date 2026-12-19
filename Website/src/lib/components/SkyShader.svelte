@@ -469,7 +469,9 @@
     const measure = () => {
       // Preserve native edge resolution on Retina displays while keeping the
       // shader fill rate bounded on unusually dense screens.
-      density = Math.min(window.devicePixelRatio || 1, 2);
+      // On phones the full-screen sky blends over the live page. Render its
+      // soft field at CSS resolution without reducing text or figure detail.
+      density = viewportLayer && !pageScroll.inView ? 1 : Math.min(window.devicePixelRatio || 1, 2);
       const width = Math.max(1, Math.round(canvas.clientWidth * density));
       const height = Math.max(1, Math.round(canvas.clientHeight * density));
       if (canvas.width !== width || canvas.height !== height) {

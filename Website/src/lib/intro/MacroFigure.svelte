@@ -14,6 +14,7 @@
   // the completed figure, its trails and the paragraphs together.
   const riseEnd = 0.9;
   const travel = 1.2 * riseEnd;
+  let stage: HTMLDivElement;
   let offset = $state(0);
   let progress = $state(0);
   let trailLength = $state(0);
@@ -40,8 +41,10 @@
     let scale = 0;
     let figureTop = 0;
     let statementCenter = 0;
+    let viewport = 0;
     function measure() {
       const bounds = figure.getBoundingClientRect();
+      viewport = stage.getBoundingClientRect().height;
       figureTop = bounds.top + pageScroll.y;
       const statement = places.get("understand")?.getBoundingClientRect();
       statementCenter = statement ? statement.top + pageScroll.y + statement.height / 2 : figureTop;
@@ -50,7 +53,7 @@
       const graph = places.get("viewGraph");
       if (!scale || !graph) return;
       // At release the SVG is centered in the final viewport of the figure.
-      const center = bounds.bottom - window.innerHeight / 2;
+      const center = bounds.bottom - viewport / 2;
       const y = (screen: number) => (screen - center) / scale;
       lineEnd = y(graph.getBoundingClientRect().top);
       const ranges = document.createRange();
@@ -98,7 +101,7 @@
       // The scroll view has just moved the page. Don't force layout to
       // read back a translation it already supplied.
       const top = figureTop - pageScroll.y;
-      const viewport = window.innerHeight;
+      if (!viewport) return;
       const distance = Math.max(0, -top);
       offset = reduced.matches ? 0 : Math.min(distance, travel * viewport);
       progress = reduced.matches ? 1 : riseEnd * Math.min(1, distance / (travel * viewport));
@@ -186,8 +189,8 @@
   }));
 </script>
 
-<figure bind:this={figure} style:--travel={`${travel * 100}dvh`} aria-label="Macro rises above Construct, Function and Enum to form a tetrahedron">
-  <div class="stage" style:transform={`translateY(${offset}px)`}>
+<figure bind:this={figure} style:--travel={travel} aria-label="Macro rises above Construct, Function and Enum to form a tetrahedron">
+  <div class="stage" bind:this={stage} style:--offset={`${offset}px`}>
     <svg bind:this={drawing} {@attach places.at("returningTriangle")} viewBox="-160 -164 320 328" aria-hidden="true">
       <defs>
         <!-- SpaceBall inverts the page here, so black becomes white. -->
@@ -261,16 +264,23 @@
 
 <style>
   figure {
-    height: calc(var(--travel) + 100dvh);
+    height: calc((1 + var(--travel)) * var(--intro-height, 100dvh));
     margin: 0;
     color: var(--range);
   }
 
   .stage {
-    height: 100dvh;
+    height: var(--intro-height, 100dvh);
+    transform: translateY(var(--offset));
     pointer-events: none;
     display: grid;
     place-items: center;
+  }
+
+  :global(.nativeIntro) .stage {
+    position: sticky;
+    top: 0;
+    transform: none;
   }
 
   svg {
@@ -293,6 +303,6 @@
   .macro { fill: currentColor; }
 
   @media (prefers-reduced-motion: reduce) {
-    figure { height: 100dvh; }
+    figure { height: var(--intro-height, 100dvh); }
   }
 </style>

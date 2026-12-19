@@ -234,7 +234,7 @@
 <style>
   /* The dots travel with the page, centred in one viewport of space. */
   .dotTrack {
-    --dot-height: 100dvh;
+    --dot-height: var(--intro-height, 100dvh);
     display: grid;
     align-items: center;
     height: var(--dot-height);

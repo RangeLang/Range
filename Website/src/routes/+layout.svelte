@@ -156,6 +156,10 @@
      Unlike hidden, clip leaves the window as the sticky chip's scroll root. */
   .nativeIntro {
     overflow-x: clip;
+    /* SpaceBall inverts the paper, not the dark body used to tint Safari's bars. */
+    background: var(--paper);
+    /* Safari's collapsing bars must not resize every stage above the reader. */
+    --intro-height: 100svh;
   }
 
   .persistentSiteHeader {

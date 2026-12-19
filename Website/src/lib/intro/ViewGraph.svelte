@@ -271,11 +271,33 @@
   const { places, song } = getIntroduction()!;
   const maxLights = 4;
   let canvas: HTMLCanvasElement;
+  let map: SVGSVGElement;
+  let raster: HTMLCanvasElement;
   let graph: HTMLDivElement;
   let zoom = 1;
   let overview = 1;
   let centerX = 0;
   let centerY = 0;
+  onMount(() => {
+    // WebKit retessellates thousands of SVG connections on every zoom step.
+    // Cache the static strokes once; labels and traveling lights stay live.
+    if (pageScroll.inView) return;
+    const context = raster.getContext("2d");
+    if (!context) return;
+    const size = Math.min(2048, Math.ceil(Math.max(screen.width, screen.height) * 2));
+    raster.width = raster.height = size;
+    context.translate(size / 2, size / 2);
+    context.scale(size / span, size / span);
+    for (const path of map.querySelectorAll("path")) {
+      const style = getComputedStyle(path);
+      context.strokeStyle = style.stroke;
+      context.globalAlpha = Number(style.strokeOpacity);
+      context.lineWidth = parseFloat(style.strokeWidth);
+      context.stroke(new Path2D(path.getAttribute("d")!));
+    }
+    map.style.opacity = "0";
+    raster.style.display = "block";
+  });
   onMount(() => {
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     let start = 0;
@@ -301,14 +323,15 @@
       zoom = 2.55 ** (1 - overview);
       centerX = mapCenterX * overview;
       centerY = mapCenterY * overview;
-      graph.style.setProperty("--center-shift", `${-100 * centerX / span}% ${-100 * centerY / span}%`);
+      graph.style.setProperty("--shift-x", `${-100 * centerX / span}%`);
+      graph.style.setProperty("--shift-y", `${-100 * centerY / span}%`);
       graph.style.setProperty("--zoom", zoom.toFixed(4));
       graph.style.setProperty("--overview", overview.toFixed(3));
     }
     function measure() {
       const box = graph.getBoundingClientRect();
       const height = canvas.getBoundingClientRect().height;
-      start = box.top + pageScroll.y + (height - window.innerHeight) / 2;
+      start = box.top + pageScroll.y;
       travel = reduced.matches ? 0 : Math.max(0, box.height - height);
       lastOffset = -1;
       draw();
@@ -436,12 +459,13 @@
 
 <div class="graph" bind:this={graph} {@attach places.at("viewGraph")}>
   <div class="stage">
-  <svg viewBox={`${-middle - 1} ${-middle - 1} ${span} ${span}`} role="img"
+  <svg bind:this={map} viewBox={`${-middle - 1} ${-middle - 1} ${span} ${span}`} role="img"
     aria-label="An isometric map of Range declarations. Light splits along containment and reference links.">
     <path class="bridges" d={paths.bridges} />
     <path class="uses" d={paths.uses} />
     <path class="holds" d={paths.holds} />
   </svg>
+  <canvas class="raster" bind:this={raster} aria-hidden="true"></canvas>
   <canvas class="lights" bind:this={canvas} aria-hidden="true"></canvas>
   <svg class="labels" viewBox="-101 -101 202 202" aria-hidden="true">
     <text class="compiler" y={compilerY} text-anchor="middle">Compiler</text>
@@ -462,11 +486,11 @@
   .graph {
     width: 100vw;
     margin-left: calc(50% - 50vw);
-    padding-bottom: 100svh;
-    --diameter: min(98vw, 100dvh, 1080px);
+    height: calc(var(--intro-height, 100dvh) + 100svh);
+    --diameter: min(98vw, var(--intro-height, 100dvh), 1080px);
   }
   .stage {
-    height: 100dvh;
+    height: var(--intro-height, 100dvh);
     display: grid;
     grid-template: 100% / 100%;
     place-items: center;
@@ -480,15 +504,27 @@
       rgb(0 0 0 / .48) 77%, rgb(0 0 0 / .17) 86%,
       rgb(0 0 0 / .03) 94%, transparent 100%);
   }
+  :global(.nativeIntro) .stage {
+    position: sticky;
+    top: 0;
+    translate: none;
+  }
   /* Rasterize the vectors at their final size, not as a scaled-up layer.
      The light canvas covers just the window and projects the same zoom. */
   svg {
     grid-area: 1 / 1;
-    translate: var(--center-shift, 0% 0%);
+    translate: var(--shift-x, 0%) var(--shift-y, 0%);
     width: calc(var(--diameter) * var(--zoom, 1));
     max-width: none;
     shape-rendering: geometricPrecision;
     text-rendering: geometricPrecision;
+  }
+  .raster {
+    display: none;
+    width: var(--diameter);
+    height: var(--diameter);
+    transform: scale(var(--zoom, 1)) translate(var(--shift-x, 0%), var(--shift-y, 0%));
+    will-change: transform;
   }
   canvas {
     grid-area: 1 / 1;
@@ -513,7 +549,7 @@
   .uses { stroke-opacity: .26; }
   .holds { stroke-opacity: 0.7; }
   @media (prefers-reduced-motion: reduce) {
-    .graph { padding-bottom: 0; }
+    .graph { height: var(--intro-height, 100dvh); }
     .lights { visibility: hidden; }
   }
   .caption {
