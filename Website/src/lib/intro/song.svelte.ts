@@ -127,12 +127,14 @@ export function createSong({ places, members }: { places: Places; members: Membe
     return { steps: path, result: value };
   }
 
-  // The first bell is a pickup. Each subsequent pair cues a new call
-  // halfway between the second bell and the next one.
+  // Function starts on its own entrance, then repeats every two bell periods.
   const enumTicks = 24;
   const enumSplitSeconds = enumTicks * subdivisionMilliseconds / 1_000;
-  const callSeconds = 2 * enumSplitSeconds;
-  const beatSeconds = (RANGE_RHYTHM_SUBDIVISION_MS * 4) / 1_000;
+  const callTicks = 2 * enumTicks;
+  const triangleEdgeTicks = 4;
+  const stepTicks = triangleEdgeTicks / 2;
+  const callSeconds = callTicks * subdivisionMilliseconds / 1_000;
+  const beatSeconds = triangleEdgeTicks * subdivisionMilliseconds / 1_000;
   const functionTiming = {
     parameterGap: beatSeconds,
     travelStart: 0,
@@ -144,16 +146,16 @@ export function createSong({ places, members }: { places: Places; members: Membe
     fadeSeconds: beatSeconds,
   };
 
-  function functionFrame(example: FunctionExample, time: number) {
+  function functionFrame(example: FunctionExample, ticks: number) {
+    const time = ticks * subdivisionMilliseconds / 1_000;
     const run = runClamp(example);
     const t = functionTiming;
     const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
     const ease = (x: number) => 1 - Math.pow(1 - clamp01(x), 3);
     const stepsEnd = t.stepsStart + run.steps.length * t.stepSeconds;
     const length = callSeconds;
-    const activeStep = time >= t.stepsStart && time < stepsEnd
-      ? Math.floor((time - t.stepsStart) / t.stepSeconds)
-      : -1;
+    const step = Math.floor(ticks / stepTicks);
+    const activeStep = step < run.steps.length ? step : -1;
     const fade = 1 - clamp01((time - (length - t.fadeSeconds)) / t.fadeSeconds);
     return {
       example,
@@ -188,7 +190,7 @@ export function createSong({ places, members }: { places: Places; members: Membe
   // A static, finished example until the loop starts (and for reduced motion).
   // Raw: each tick replaces it whole, and its example is compared by identity
   // (a $state proxy is never the same object, so every tick was a new call).
-  let functionView = $state.raw(functionFrame(functionExamples[0], callSeconds));
+  let functionView = $state.raw(functionFrame(functionExamples[0], callTicks));
   // The four steps of runClamp follow the declaration and three inputs.
   const functionStepLines = [4, 5, 6, 7] as const;
   const functionSourceTokens = highlightPiece("clampToday");
@@ -274,11 +276,9 @@ export function createSong({ places, members }: { places: Places; members: Membe
         ? steppedLine(line, propertyGlow(lineIndex - 1, colorTime))
         : line),
   );
-  // The returned value shown on the return type: it rolls to each new result
-  // on the beat the return lands.
-  let functionClock = callSeconds;
-  let bellsUntilCall = 1;
-  let nextCallTick = Infinity;
+  // Count from the first audible call, not from the start of the page.
+  let functionStartTick: number | undefined;
+  let functionClock = callTicks;
   // When the transport last set functionClock (audio clock), so the path's
   // fade can run smoothly between ticks.
   let functionClockAt = -Infinity;
@@ -785,21 +785,18 @@ export function createSong({ places, members }: { places: Places; members: Membe
     return Math.max(0, 1 - collapseLayerPresence);
   }
 
-  // Below Thing the song comes back a layer at a time as the reader scrolls
-  // on (reentryLayerPresence: 0 with Thing centred, 1 with Color centred): the
-  // identity first, then the triangle, members, forms and enum.
-  // Each has its stretch of that scroll, [from, to].
-  const REENTRY: Record<Exclude<VoiceBus, "keyboard" | "hum">, [number, number]> = {
-    identity: [0, 0.25],
+  // Only these layers fade over fractions of the distance from Thing to Color.
+  // Direction's bells follow the position of their own code in pulseEnumSplit.
+  const REENTRY = {
     triangle: [0.25, 0.85],
     properties: [0.35, 0.95],
     forms: [0.55, 0.85],
-    enums: [0.7, 1],
-  };
+  } as const;
   let reentryLayerPresence = 0;
   function returnLevel(bus: Exclude<VoiceBus, "hum">) {
     if (thingLayerPresence < 1) return collapseLevel();
     if (bus === "keyboard") return 1;
+    if (bus === "identity" || bus === "enums") return reentryLayerPresence > 0 ? 1 : 0;
     const [from, to] = REENTRY[bus];
     const t = Math.max(0, Math.min(1, (reentryLayerPresence - from) / (to - from)));
     return t * t * (3 - 2 * t);
@@ -863,7 +860,10 @@ export function createSong({ places, members }: { places: Places; members: Membe
     for (const [bus, gain] of voiceBuses) {
       gain.gain.cancelScheduledValues(now);
       // Follow the scroll envelope closely enough not to spill into the dots.
-      gain.gain.setTargetAtTime(busLevel(bus), now, bus === "hum" || isPercussion(bus) ? 0.045 : timeConstant);
+      const glide = bus === "identity" && thingLayerPresence >= 1
+        ? 0.005
+        : bus === "hum" || isPercussion(bus) ? 0.045 : timeConstant;
+      gain.gain.setTargetAtTime(busLevel(bus), now, glide);
     }
   }
 
@@ -1236,17 +1236,22 @@ export function createSong({ places, members }: { places: Places; members: Membe
   }
 
   function trackFigureAudioStates() {
+    const functionFigure = figure("functionToday");
     for (const target of [
       figure("line"),
       figure("triangle"),
       figure("enumToday"),
       figure("constructToday"),
-      figure("functionToday"),
+      functionFigure,
       figure("square"),
     ]) {
       if (!target) continue;
       const position = figureScrollPosition(target);
       const { distancePastCenter, entryStartDistance, centerRadius } = position;
+      // Re-arm even when one fast scroll skips the intermediate phases.
+      if (target === functionFigure && distancePastCenter <= entryStartDistance) {
+        functionStartTick = undefined;
+      }
       const state = figureAudioStates.get(target);
 
       if (!state) {
@@ -1274,7 +1279,7 @@ export function createSong({ places, members }: { places: Places; members: Membe
         if (movingDown && distancePastCenter > centerRadius) {
           state.phase = "passed";
         } else if (movingUp && distancePastCenter < -centerRadius) {
-          state.phase = "entering";
+          state.phase = phaseForFigurePosition(position);
         }
       } else if (state.phase === "passed" && movingUp) {
         state.phase = phaseForFigurePosition(position);
@@ -1478,7 +1483,7 @@ export function createSong({ places, members }: { places: Places; members: Membe
   let bellsLeft = 0;
 
   function pulseEnumSplit() {
-    const volume = figurePeakLevel * layerEntry("enumToday");
+    const volume = figurePeakLevel * layerEntry("enumToday", 1);
     if (volume <= 0.01) {
       bellIndex = -1;
       bellsLeft = 0;
@@ -1541,9 +1546,11 @@ export function createSong({ places, members }: { places: Places; members: Membe
     return Math.sin((2 * Math.PI * at) / callSeconds) * amount;
   }
 
-  function playMicrobeat(kind: MicrobeatKind) {
+  function playMicrobeat(kind: MicrobeatKind, opening: boolean) {
     if (mandelbrotPresence > 0) return;
-    const level = figurePeakLevel * layerEntry("functionToday");
+    const entry = layerEntry("functionToday");
+    if (!entry) return;
+    const level = figurePeakLevel * (opening ? Math.max(0.5, entry) : entry);
     const volume = level * (1 - holeCrossing());
     if (!audioEnabled || !audioContext || volume <= 0.01) return;
     const destination = voiceOutput("forms");
@@ -1585,16 +1592,30 @@ export function createSong({ places, members }: { places: Places; members: Membe
     }, (voice.seconds * 2.6 + 0.3) * 1_000);
   }
 
-  // One sound per step the call actually runs, on that step's beat: a
-  // waiting tick for each condition, a resolving one for the outcome or the
-  // return. A call that returns early has a shorter phrase, then rests.
-  function playFunctionMicrobeats(
-    previous: ReturnType<typeof functionFrame>,
-    next: ReturnType<typeof functionFrame>,
-  ) {
-    if (next.activeStep >= 0 && next.activeStep !== previous.activeStep) {
-      const step = next.steps[next.activeStep];
-      playMicrobeat(step.part === "condition" ? "wait" : "resolve");
+  function stepFunction() {
+    if (!audioEnabled) return;
+    if (functionStartTick === undefined) {
+      // Wait for a downbeat with an open channel, including when sound is
+      // enabled while the reader is already looking at the function.
+      if (step % triangleEdgeTicks !== 0 || !busLevel("forms") || !layerEntry("functionToday")) return;
+      functionStartTick = rhythmTick;
+    }
+    const elapsed = rhythmTick - functionStartTick;
+    const call = Math.floor(elapsed / callTicks);
+    // The low clamp returns early: two checks and the result one beat later.
+    const example = functionExamples[(call + 1) % functionExamples.length];
+    functionClock = elapsed % callTicks;
+    functionClockAt = sweepClock();
+    functionView = functionFrame(example, functionClock);
+    const index = functionView.activeStep;
+    if (index < 0 || functionClock % stepTicks !== 0) return;
+    const current = functionView.steps[index];
+    if (functionView.result !== undefined && functionView.landed) {
+      functionShownResult = functionView.result;
+    }
+    // Keep both checks visible but phrase them as a single opening note.
+    if (call !== 0 || index === 0 || current.part !== "condition") {
+      playMicrobeat(current.part === "condition" ? "wait" : "resolve", call === 0);
     }
   }
 
@@ -2139,7 +2160,7 @@ export function createSong({ places, members }: { places: Places; members: Membe
     // Ease the highlighted path between the original call's beats.
     if (playing && swimShown && !perfOff("code")) {
       const elapsed = Math.max(0, highlightNow - functionClockAt);
-      const frame = functionFrame(functionView.example, functionClock + elapsed);
+      const frame = functionFrame(functionView.example, functionClock + elapsed * 1_000 / subdivisionMilliseconds);
       functionPathFade = frame.example.value === functionView.example.value ? frame.pathFade : 0;
     }
     // Color's highlights use the same attack schedule as the voices.
@@ -2261,11 +2282,11 @@ export function createSong({ places, members }: { places: Places; members: Membe
   }
 
   // One downbeat per triangle turn: travel to Value, then hold until Identity.
-  const triangleEdgeTicks = 4;
   const triangleLoopTicks = 3 * triangleEdgeTicks;
   const lineTicks = triangleLoopTicks / 2;
   const openingLine = [1, 0, 2, 0] as const;
   const returningLine = [1, 2, 0, 1, 1, 2, 0, 0] as const;
+  let returningLineStart: number | undefined;
   const currentLine = () => thingLayerPresence < 1 ? openingLine : returningLine;
   const lineSeconds = subdivisionMilliseconds * lineTicks / 1_000;
 
@@ -2336,32 +2357,14 @@ export function createSong({ places, members }: { places: Places; members: Membe
       }
     }
 
-    if ((rhythmTick - 1) % lineTicks === 0) {
-      pulseLine((rhythmTick - 1) / lineTicks);
+    const start = thingLayerPresence < 1 ? undefined : returningLineStart;
+    const lineTick = rhythmTick - 1 - (start ?? 0);
+    if (lineTick % lineTicks === 0 && (start === undefined || lineTick > 0) && returnLevel("identity") > 0) {
+      pulseLine(lineTick / lineTicks);
     }
 
-    // Count actual bells, not silent ticks before Direction enters.
-    if (rhythmTick % enumTicks === 1 + enumTicks / 2 && onsetAllowed && pulseEnumSplit()) {
-      if (--bellsUntilCall === 0) {
-        nextCallTick = rhythmTick + enumTicks / 2;
-        bellsUntilCall = 2;
-      }
-    }
-    const previousView = functionView;
-    let example = previousView.example;
-    if (rhythmTick === nextCallTick) {
-      const index = functionExamples.indexOf(example);
-      example = functionExamples[(index + 1) % functionExamples.length];
-      functionClock = 0;
-    } else {
-      functionClock = Math.min(callSeconds, functionClock + subdivisionMilliseconds / 1_000);
-    }
-    functionClockAt = sweepClock();
-    functionView = functionFrame(example, functionClock);
-    playFunctionMicrobeats(previousView, functionView);
-    if (functionView.landed && !previousView.landed && functionView.result !== undefined) {
-      functionShownResult = functionView.result;
-    }
+    if (rhythmTick % enumTicks === 1 + enumTicks / 2 && onsetAllowed) pulseEnumSplit();
+    stepFunction();
 
     // The construct: one member per triangle beat, then rest. It hums once
     // per cycle, on the downbeat where its first member lights.
@@ -2384,8 +2387,8 @@ export function createSong({ places, members }: { places: Places; members: Membe
     playing = true;
     step = -1;
     rhythmTick = 0;
-    bellsUntilCall = 1;
-    nextCallTick = Infinity;
+    returningLineStart = undefined;
+    functionStartTick = undefined;
     trianglePanPhase = -Math.PI / 2;
     rhythmClockStartedAt = performance.now();
     nextStepAt = rhythmClockStartedAt;
@@ -2569,8 +2572,15 @@ export function createSong({ places, members }: { places: Places; members: Membe
   onMount(() => soundManager?.subscribeLayerPresence?.(
     "reentry",
     (presence) => {
+      const exitingThing = reentryLayerPresence === 0 && presence > 0;
       reentryLayerPresence = presence;
       updateBusLevels(0.4);
+      if (exitingThing && playing && audioEnabled) {
+        // Strike now, then count from the nearest subdivision on the shared
+        // clock. If that tick is still ahead, don't strike it a second time.
+        returningLineStart = rhythmTick - 1 + Number(nextStepAt - performance.now() < subdivisionMilliseconds / 2);
+        pulseLine(0);
+      }
     },
   ));
 
