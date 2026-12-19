@@ -472,7 +472,7 @@ export function createSong({ places, members }: { places: Places; members: Membe
         chooseClosest(closest, segmentInfo(point, b, c, ab));
         chooseClosest(closest, segmentInfo(point, c, a, ab + bc));
         edgeSpan = perimeter / 3.0;
-        float circuitProgress = fract(u_time / 1.8);
+        float circuitProgress = fract(u_time); // Triangle time is measured in turns.
         float edgePosition = circuitProgress * 3.0;
         float edgeIndex = floor(edgePosition);
         float edgeProgress = fract(edgePosition);
@@ -1390,6 +1390,12 @@ export function createSong({ places, members }: { places: Places; members: Membe
     }
   }
 
+  // Scale the hits before routing: the graph sends the triangle through
+  // the shared room, where lowering the whole bus would mute other voices.
+  function shapePercussionLevel() {
+    return figurePeakLevel * (thingLayerPresence >= 1 ? 0.2 : 1);
+  }
+
   function playMemberHiss(accent: number, pan: number) {
     if (!audioEnabled || !audioContext) return;
     const destination = voiceOutput("properties");
@@ -1438,7 +1444,7 @@ export function createSong({ places, members }: { places: Places; members: Membe
     lowpass.frequency.setValueAtTime(4000 * pitchRatio, now);
     lowpass.frequency.setTargetAtTime(2400 * pitchRatio, now + 0.008, 0.045);
     lowpass.Q.setValueAtTime(0.18, now);
-    gain.gain.setValueAtTime(0.16 * figurePeakLevel * accent, now);
+    gain.gain.setValueAtTime(0.16 * shapePercussionLevel() * accent, now);
     stereo.pan.setValueAtTime(Math.max(-1, Math.min(1, pan)), now);
     strike
       .connect(highpass)
@@ -1455,7 +1461,7 @@ export function createSong({ places, members }: { places: Places; members: Membe
     triangleBeat = beat;
     const pan = Math.sin(trianglePanPhase) * trianglePanDepth;
     trianglePanPhase = (trianglePanPhase + trianglePanStep) % (Math.PI * 2);
-    playTriangleKnock(beat, figurePeakLevel * TRIANGLE_ACCENTS[beat % 3], pan);
+    playTriangleKnock(beat, shapePercussionLevel() * TRIANGLE_ACCENTS[beat % 3], pan);
   }
 
   function nextEnumCase() {
@@ -2254,25 +2260,20 @@ export function createSong({ places, members }: { places: Places; members: Membe
     playMemberHiss(SQUARE_ACCENTS[beat % 4], pan);
   }
 
-  // Alternate until Thing is centred. Keep the same clock when the bass
-  // returns with rests and a softer repeated identity.
-  const openingLine = [1, 2] as const;
+  // One downbeat per triangle turn: travel to Value, then hold until Identity.
+  const triangleEdgeTicks = 4;
+  const triangleLoopTicks = 3 * triangleEdgeTicks;
+  const lineTicks = triangleLoopTicks / 2;
+  const openingLine = [1, 0, 2, 0] as const;
   const returningLine = [1, 2, 0, 1, 1, 2, 0, 0] as const;
   const currentLine = () => thingLayerPresence < 1 ? openingLine : returningLine;
-  const lineTicks = 6;
   const lineSeconds = subdivisionMilliseconds * lineTicks / 1_000;
-  function linePosition(seconds: number) {
-    const linePhrase = currentLine();
-    const beat = Math.max(0, seconds) / lineSeconds;
-    const slot = Math.floor(beat) % linePhrase.length;
-    const phase = beat % 1;
-    let last = slot;
-    while (!linePhrase[last]) last = (last + linePhrase.length - 1) % linePhrase.length;
-    const from = linePhrase[last] - 1;
-    const next = linePhrase[(slot + 1) % linePhrase.length];
-    if (!next) return from;
-    if (next === linePhrase[last]) return 0.15 * Math.sin(Math.PI * phase);
-    return from + (next - 1 - from) * phase;
+
+  function triangleTurns(now: number) {
+    if (!rhythmTick) return 0;
+    // Interpolate the same transport ticks that trigger the notes.
+    const fraction = Math.max(0, Math.min(1, 1 - (nextStepAt - now) / subdivisionMilliseconds));
+    return (rhythmTick - 1 + fraction) / triangleLoopTicks;
   }
 
   const LINE_OCTAVE = 0.22; // the octave's level, of the note's
@@ -2296,7 +2297,7 @@ export function createSong({ places, members }: { places: Places; members: Membe
         volume * level * (echo ? 0.6 : 1),
         lineSeconds,
         panStart,
-        linePhrase[slot + 1] === 2 ? identityValuePan.value : panStart,
+        linePhrase === openingLine || linePhrase[slot + 1] === 2 ? identityValuePan.value : panStart,
       );
     }
   }
@@ -2309,7 +2310,7 @@ export function createSong({ places, members }: { places: Places; members: Membe
       nextStepAt = now;
     }
 
-    step = (step + 1) % 12;
+    step = (step + 1) % triangleLoopTicks;
     rhythmTick += 1;
     // The walk (black hole section) moves on step boundaries.
     walkTick();
@@ -2321,7 +2322,7 @@ export function createSong({ places, members }: { places: Places; members: Membe
     });
 
     // Three accents divide the shared 12-step cycle into groups of four.
-    if (step % 4 === 0 && onsetAllowed) pulseTriangle(step / 4);
+    if (step % triangleEdgeTicks === 0 && onsetAllowed) pulseTriangle(step / triangleEdgeTicks);
 
     // Four accents divide the same cycle into groups of three.
     if (step % 3 === 0 && onsetAllowed) {
@@ -2755,8 +2756,9 @@ export function createSong({ places, members }: { places: Places; members: Membe
       context.clearColor(0, 0, 0, 0);
       context.clear(context.COLOR_BUFFER_BIT);
 
-      drawTarget(identityTrack, 0, linePosition(time), density);
-      drawTarget(triangleStage, 1, time, density);
+      const turns = triangleTurns(now);
+      drawTarget(identityTrack, 0, Math.min(1, turns % 2), density);
+      drawTarget(triangleStage, 1, turns, density);
       drawTarget(squareStage, members === "pentacle" ? 3 : 2, time, density);
       shaderCanvas.dataset.rendered = "true";
       shaderCanvas.dataset.sharedPaths = "3";
@@ -2933,7 +2935,7 @@ export function createSong({ places, members }: { places: Places; members: Membe
     },
     // The returning triangle follows the same clock as the opening shader.
     trianglePhase(now: number) {
-      return (Math.max(0, now - rhythmClockStartedAt) / 600) % 3;
+      return (triangleTurns(now) % 1) * 3;
     },
     get triangleBeat() {
       return triangleBeat;

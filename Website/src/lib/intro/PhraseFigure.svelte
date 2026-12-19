@@ -183,7 +183,7 @@
   .notes input { font:clamp(17px,4vw,26px) var(--font-geist-mono); width:15ch; text-align:center; border-bottom:1px solid var(--line) }
   .notes input[aria-invalid=true] { border-color:var(--error) }
   .space { position:relative; width:min(100%,740px); height:clamp(240px,min(68vw,53svh),540px); }
-  canvas { width:100%; height:100%; display:block; touch-action:none; cursor:grab }
+  canvas { width:100%; height:100%; display:block; touch-action:pan-y; cursor:grab }
   .zoom { position:absolute; right:2%; bottom:5%; display:grid; justify-items:center }
   .zoom button {width:30px; justify-content:center}
   .levels span,.transport span,.beats,.moment {font:13px var(--font-geist-mono); color:var(--muted)}

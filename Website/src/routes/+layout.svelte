@@ -32,8 +32,10 @@
   let isOgCard = $derived(page.url.pathname.startsWith("/__og-card/"));
   let isError = $derived(page.status >= 400);
   let hasCompactHeader = $derived(page.url.pathname.startsWith("/posts/"));
-  // Pages scrolled by Sveltely's scroll view in place of the browser.
-  let scrollsInView = $derived(page.url.pathname === "/introduction");
+  // Let the browser carry swipes and inertia independently of the figures'
+  // render loop. Choose once: changing scroll owners mid-page loses position.
+  const nativeTouch = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
+  let scrollsInView = $derived(page.url.pathname === "/introduction" && !nativeTouch);
 
   const soundManager = createRangeSoundManager();
   const layoutTracker = createRangeLayoutTracker();
@@ -125,7 +127,7 @@
   {/if}
 </svelte:head>
 
-<range-site-shell>
+<range-site-shell class:nativeIntro={nativeTouch && page.url.pathname === "/introduction"}>
   {#if scrollsInView}
     <PageScrollView>{@render site()}</PageScrollView>
   {:else}
@@ -150,6 +152,12 @@
 {/snippet}
 
 <style>
+  /* Oversized figures must not widen the mobile viewport as they animate.
+     Unlike hidden, clip leaves the window as the sticky chip's scroll root. */
+  .nativeIntro {
+    overflow-x: clip;
+  }
+
   .persistentSiteHeader {
     --page-gutter: 24px;
     width: min(1180px, calc(100% - (2 * var(--page-gutter))));
