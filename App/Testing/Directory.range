@@ -41,8 +41,10 @@ function sharedToolbar {
     menu.x != scene.controls.reserved * 0.5 | menu.y != scene.controls.center -> return false
     hit(placed: shown, point: menu, positiveOnly: true) != windowMenuButton() -> return false
     !shown.contains { item in
-        item.frame.position.x + 13.0 = menu.x & item.frame.position.y + 13.0 = menu.y &
-            item.frame.size.width = 26.0 & item.ramp.radial > 0.0
+        item.frame.position.x = 14.0 & item.frame.position.y = 14.0 &
+            item.frame.size.width = 20.0 & item.frame.size.height = 20.0 &
+            scene.controls.height - 1.0 - item.frame.position.y - item.frame.size.height = 14.0 &
+            item.ramp.radial > 0.0
     } -> return false
     scene.compactSidebar() -> {
         let button: targetCenter(shown: shown, id: filesButton())

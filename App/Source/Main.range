@@ -7,6 +7,8 @@ construct Range {
 
     function launch {
         let windows: Array<Window>
+        arguments.count = 4 & arguments.read(at: 1) = "--graph-summary" -> return graphSummary(arguments: arguments)
+        arguments.count = 2 & arguments.read(at: 1) = "--mandelbrot-frames" -> return streamMandelbrot()
         environmentAddress(name: "RANGE_PICTURE").value = 0 & activateRange() -> return 0
         let folder: wordAfter(arguments: arguments, option: "--folder")
         folder != "" & !isFolder(path: folder) -> {

@@ -32,6 +32,10 @@ construct Reload {
     state stamp: ""
     state rebuilding: Program?.absent
     state ready: false
+    state graph: MapDrawing?.absent
+    state resolving: Program?.absent
+    state graphPending: true
+    state graphStamp: ""
 
     function report {
         let status: String
@@ -49,6 +53,8 @@ construct Reload {
         waiting.watch(file: directory)
         watchSources(waiting: $waiting)
         stamp: signature()
+        graphStamp: signature(graphOnly: true)
+        refreshGraph(files: false)
         report(status: "")
         print(message: "Range[\(getpid())] watching \(root)/Source/Appearance.range")
         changed(waiting: $waiting, files: true)
@@ -119,14 +125,62 @@ construct Reload {
 
     // When each source was written, to a thousandth of a second.
     function signature {
+        let graphOnly: false
         state all: ""
-        for path in sourcePaths() {
+        let paths: { graphOnly -> graphPaths(); sourcePaths() }
+        for path in paths {
             let facts: sendTwo(to: fileManager(), message: selector(name: "attributesOfItemAtPath:error:"), first: text(value: path), second: Address(value: 0))
             facts.value = 0 -> continue
             let at: lround(of: askFloat(to: tell(to: facts, message: "fileModificationDate"), message: selector(name: "timeIntervalSince1970")) * 1000.0)
-            all: all + "\(nameOf(path: path)) \(at)\n"
+            all: all + "\(path) \(at)\n"
         }
         return all
+    }
+
+    function graphPaths {
+        let language: parentOf(path: root) + "/Language/"
+        state paths: Array<String>()
+        for name in ["Core", "Gpu", "Functions", "Grammar", "Macros", "Types", "Command", "Compiler/Main", "Compiler/Range"] {
+            for folder in viewFolders(view: language + name) {
+                for file in folderNames(path: folder) {
+                    ends(text: file, with: ".range") -> paths.append(value: folder + "/" + file)
+                }
+            }
+        }
+        return paths
+    }
+
+    // View saves already rebuild and relaunch the app. Language saves
+    // update the open graph in place. Coalesce edits during resolution.
+    function refreshGraph {
+        let files: Bool
+        directory < 0 -> return false
+        files -> {
+            let now: signature(graphOnly: true)
+            now != graphStamp -> { graphStamp: now; graphPending: true }
+        }
+        resolving = .present(let job) -> {
+            job.running() -> return false
+            let failed: job.failed()
+            let report: job.all()
+            job.finish()
+            resolving: Program?.absent
+            !graphPending -> {
+                failed -> { print(message: "Keeping the previous graph.\n" + report); return false }
+                let next: resolvedMap(text: report)
+                next.nodes.isEmpty() -> { warning(message: "Incomplete graph report"); return false }
+                graph: MapDrawing?.present(next)
+                return true
+            }
+        }
+        graphPending -> {
+            graphPending: false
+            let path: textFrom(string: tell(to: tell(to: classNamed(name: "NSBundle"), message: "mainBundle"), message: "executablePath"))
+            let job: start(path: "/bin/bash", words: [root + "/Highlighter/resolve-graph", compiler, path], folder: root, input: "")
+            job.task.value = 0 -> { job.finish(); return false }
+            resolving: Program?.present(job)
+        }
+        return false
     }
 
     // A save may replace a file, so every source is opened again each time.
@@ -138,6 +192,11 @@ construct Reload {
         paths.append(value: root + "/Examples")
         paths.append(value: root + "/Examples/Mandelbrot")
         for folder in viewFolders(view: parentOf(path: root) + "/View") { paths.append(value: folder) }
+        for path in graphPaths() {
+            paths.append(value: path)
+            let folder: parentOf(path: path)
+            !paths.contains { item in item = folder } -> paths.append(value: folder)
+        }
         for path in paths {
             let source: opened(path: path)
             source < 0 -> continue
@@ -187,13 +246,19 @@ construct Reload {
             words.append(value: given.read(at: index))
         }
         for location in locations {
-            let page: { location.example != "" -> location.example; location.icon -> "icon"; "files" }
+            let page: {
+                location.page = .examples -> location.example
+                location.page = .icon -> "icon"
+                location.page = .introduction -> "introduction"
+                "files"
+            }
             for word in ["--resume-page", page, "--resume-folder", location.folder] { words.append(value: word) }
         }
         start(path: root + "/Live/relaunch", words: words, folder: "/", input: "")
     }
 
     function end {
+        resolving = .present(let job) -> { job.stop(); job.finish() }
         for each in sources { close(file: each) }
         rebuilding = .present(let job) -> { job.stop(); job.finish() }
         file >= 0 -> close(file: file)

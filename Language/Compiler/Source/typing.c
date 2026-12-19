@@ -6275,19 +6275,41 @@ static int graphConstruct(Typer *typer, const RangeNode *declaration)
     return 0;
 }
 
+/* A wide, acyclic value can reach many more types than its nesting depth.
+ * Keep the common case on the stack without treating a full list as a cycle. */
+typedef struct {
+    RangeNode *local[64], **seen;
+    size_t count, capacity;
+} Containment;
+
+static int firstVisit(Containment *visit, RangeNode *type)
+{
+    if (!visit->seen) {
+        visit->seen = visit->local;
+        visit->capacity = sizeof(visit->local)/sizeof(*visit->local);
+    }
+    for (size_t i = 0; i < visit->count; ++i) if (visit->seen[i] == type) return 0;
+    if (visit->count == visit->capacity) {
+        visit->capacity *= 2;
+        RangeNode **more = malloc(visit->capacity * sizeof(*more));
+        if (!more) abort();
+        memcpy(more,visit->seen,visit->count * sizeof(*more));
+        if (visit->seen != visit->local) free(visit->seen);
+        visit->seen = more;
+    }
+    visit->seen[visit->count++] = type;
+    return 1;
+}
+
 /* Whether a value of `type` holds a value of `target` in its own bytes,
  * through construct members and enum payloads stored inline. */
-typedef struct { RangeNode *seen[64]; size_t count; } Containment;
-
 static int containsInline(Typer *typer, RangeNode *type, RangeNode *target, Containment *visit)
 {
     if (type == target) return 1;
     if (!type || type->kind != RangeNodeSpecialization || type->scalarBits) return 0;
     RangeNode *declaration = type->resolvedDeclaration;
     if (graphConstruct(typer,declaration)) return 0;
-    for (size_t i = 0; i < visit->count; ++i) if (visit->seen[i] == type) return 0;
-    if (visit->count == sizeof(visit->seen)/sizeof(*visit->seen)) return 1; /* too deep to tell: store it out of line */
-    visit->seen[visit->count++] = type;
+    if (!firstVisit(visit,type)) return 0;
     size_t field = 0;
     for (size_t i = 0; i < declaration->itemCount; ++i) {
         RangeNode *item = declaration->items[i];
@@ -6340,6 +6362,7 @@ static int layoutVariant(Typer *typer, RangeNode *specialization, RangeNode *at)
             Containment visit = {.count=0};
             specialization->memberBoxed[k] = type && type->kind == RangeNodeSpecialization
                 && containsInline(typer,type,specialization,&visit);
+            if (visit.seen != visit.local) free(visit.seen);
             size_t alignment;
             if (specialization->memberBoxed[k]) { sizes[k] = 8; alignment = 8; }
             else if (!type || type->kind != RangeNodeSpecialization || !layoutOf(typer,type,entry->items[j])) {
@@ -6423,9 +6446,7 @@ static int layoutBusy(Typer *typer, RangeNode *type, Containment *visit)
     if (type->layout == 2) return 0;
     RangeNode *declaration = type->resolvedDeclaration;
     if (graphConstruct(typer,declaration) || declaration->kind == RangeNodeMacro) return 0;
-    for (size_t i = 0; i < visit->count; ++i) if (visit->seen[i] == type) return 0;
-    if (visit->count == sizeof(visit->seen)/sizeof(*visit->seen)) return 1;
-    visit->seen[visit->count++] = type;
+    if (!firstVisit(visit,type)) return 0;
     for (size_t i = 0; i < declaration->itemCount; ++i) {
         RangeNode *item = declaration->items[i];
         if (declaration->kind == RangeNodeEnum) {
@@ -6445,8 +6466,10 @@ static int keeps(Typer *typer, RangeNode *specialization, size_t index)
     if (!typer->keeping || !(found(key,derived)->found & RangeFlagTyped)) return 0;
     RangeNode *type = found(key,derived)->type;
     Containment visit = {.count=0};
-    if (!type || type->kind != RangeNodeSpecialization || macroTimeType(typer,type) || abstractType(type) || holdsBinding(typer,type)
-        || layoutBusy(typer,type,&visit)) return 0;
+    if (!type || type->kind != RangeNodeSpecialization || macroTimeType(typer,type) || abstractType(type) || holdsBinding(typer,type)) return 0;
+    int busy = layoutBusy(typer,type,&visit);
+    if (visit.seen != visit.local) free(visit.seen);
+    if (busy) return 0;
     size_t count = declaration->itemCount;
     Reads reads = {.key=key,.owner=declaration,.read=rangeArenaAllocate(typer->report->arena,count ? count : 1)};
     memset(reads.read,0,count);

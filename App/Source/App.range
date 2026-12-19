@@ -29,6 +29,15 @@ construct Progress {
     state opened: OpenedFile?.absent
     state coming: OpenedFile?.absent
     state page: Page.files
+    state samples: IntroductionSamples?.absent
+    state liveMap: MapDrawing?.absent
+    state traffic: GraphTraffic()
+    state terminalZoom: TerminalPreview()
+    state orbitStart: 0
+    state orbit: BallMotion()
+    state reducedMotion: false
+    state mix: SoundMix()
+    state rhythm: SoundLoop()
     state gallery: Gallery()
     state iconSize: 512
     state icons: IconSources()
@@ -49,6 +58,13 @@ construct Progress {
             sidebar(style: style)
         })
         columns.append(value: Separator(color: light.line))
+        page = .introduction -> {
+            samples = .absent -> samples: IntroductionSamples?.present(introductionSamples())
+            samples = .present(let snippets) -> {
+                let essay: Introduction(style: style, width: contentWidth(), height: height - controls.height, samples: snippets)
+                columns.append(value: WindowColumn(line: light.line, tools: essay.tools()) { essay.article() })
+            }
+        }
         page = .files -> {
             columns.append(value: WindowColumn(line: light.line, tools: browserTools(style: style)) {
                 directoryView(style: style)
@@ -81,12 +97,14 @@ construct Progress {
         directory.editing & id != pathButton() -> directory.cancelPath()
         id = searchButton() -> { finder.active: true; moving: false; return }
         finder.active: false
+        id = introductionButton() -> { navigate(to: .introduction); return }
         id = filesButton() -> { navigate(to: .files); return }
         id = iconButton() -> { navigate(to: .icon); return }
         id = examplesFolderButton() -> { browse(folder: exampleFolder()); return }
         id >= pinButton() & id < pinButton() + 100 -> navigate(to: .files)
         page = .examples -> { exampleAction(id: id); return }
         page = .files -> { directoryClick(id: id); return }
+        page != .icon -> return
         let picker: SegmentedPicker(selection: $iconSize, options: iconSizes(), firstID: iconSizeButton())
         picker.click(id: id)
     }
@@ -133,6 +151,8 @@ construct Progress {
     function asking { return repository.job = .present | icons.asking() | coming = .present }
 
     function end {
+        terminalZoom.stop()
+        rhythm.stop()
         previewRun.stop()
         gallery.leave()
         browser.end()

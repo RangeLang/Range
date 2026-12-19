@@ -221,20 +221,27 @@ function quads {
 construct HitTarget {
     let id: 0
     let linkURL: ""
+    let path: ViewPath()
 }
 
 function targetAt {
     let placed: Array<Placed>
     let point: Position
     let positiveOnly: false
+    // A component can be picked by its structural path even without an
+    // action number. Ordinary clicks still ignore decoration.
+    let kind: ""
     state winner: HitTarget()
     state depth: Length(0.0)
+    state found: false
     for each in placed {
-        each.linkURL = "" & (each.id = 0 | (positiveOnly & each.id < 0)) -> continue
-        (winner.id != 0 | winner.linkURL != "") & each.z < depth -> continue
+        kind != "" & each.path.kind != kind -> continue
+        kind = "" & each.linkURL = "" & (each.id = 0 | (positiveOnly & each.id < 0)) -> continue
+        found & each.z < depth -> continue
         each.admits(point: point) -> {
-            winner: HitTarget(id: each.id, linkURL: each.linkURL)
+            winner: HitTarget(id: each.id, linkURL: each.linkURL, path: each.path)
             depth: each.z
+            found: true
         }
     }
     return winner
@@ -364,6 +371,26 @@ construct Renderer2D {
             let start: result.cuts.count
             for edge in each.cuts { result.cuts.append(value: edge) }
             let span: CutSpan(first: Int<bits: 32>(cutBase + start), end: Int<bits: 32>(cutBase + result.cuts.count))
+            !each.glyphs.isEmpty() -> {
+                // One atlas and one draw for the entire path, even when
+                // every glyph has a different size and orientation.
+                let index: sheet(size: 64.0)
+                let atlas: sheets.read(at: index)
+                let first: result.letters.count
+                for glyph in each.glyphs {
+                    let pixel: glyph.size / Length(atlas.pixels)
+                    let left: -typeface.width(letter: glyph.letter, size: glyph.size) * 0.5 - Length(SystemFont.margin()) * pixel
+                    let top: (typeface.ascent - typeface.descent) * glyph.size * 0.5 - Length(atlas.above) * pixel
+                    let x: Length(glyph.axis.x)
+                    let y: Length(glyph.axis.y)
+                    let origin: each.frame.position + glyph.center + Position(x: left * x - top * y, y: left * y + top * x)
+                    result.letters.append(value: LetterCell(position: origin, axisX: glyph.axis.x, axisY: glyph.axis.y, color: glyph.color,
+                        size: Size(width: Length(atlas.across * 4) * pixel, height: Length(atlas.down * 4) * pixel),
+                        start: Int<bits: 32, signed: false>(atlas.start(letter: glyph.letter)), clip: each.clip, span: span))
+                }
+                result.add(run: DrawingRun(sheet: index, first: first, count: result.letters.count - first))
+                continue
+            }
             each.words = "" -> {
                 let first: result.quads.count
                 result.quads.append(value: each.quad(span: span))
@@ -444,10 +471,9 @@ construct Renderer2D {
             sendAddress(to: encoder, message: selector(name: "setRenderPipelineState:"), value: letterPipeline)
             sendWithIntegers(to: encoder, message: selector(name: "setVertexBuffer:offset:atIndex:"), object: letters, first: 0, second: 0)
             sendMeasures(to: encoder, message: selector(name: "setVertexBytes:length:atIndex:"), measures: [from.measure()], length: 12, index: 2)
-            sendWithIntegers(to: encoder, message: selector(name: "setVertexBuffer:offset:atIndex:"), object: from.buffer, first: 0, second: 3)
-            // Six corners a tile, as triangles (3), once per letter.
-            sendDraw(to: encoder, message: selector(name: "drawPrimitives:vertexStart:vertexCount:instanceCount:baseInstance:"), primitive: 3, start: 0,
-                vertices: from.across * from.down * 6, instances: run.count, first: run.first)
+            sendWithIntegers(to: encoder, message: selector(name: "setFragmentBuffer:offset:atIndex:"), object: from.buffer, first: 0, second: 1)
+            sendDraw(to: encoder, message: selector(name: "drawPrimitives:vertexStart:vertexCount:instanceCount:baseInstance:"), primitive: 4, start: 0,
+                vertices: 4, instances: run.count, first: run.first)
         }
         tell(to: encoder, message: "endEncoding")
         // The commands hold the buffers until they have run.

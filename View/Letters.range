@@ -1,13 +1,18 @@
 import Math
 
-// The letters of text on the GPU. Each letter is one instance, drawn from
-// its cell in a LetterSheet (CoreText.range). GPU code has no textures yet, so a cell is drawn as tiles of four
-// by four pixels: the vertex stage reads a tile's sixteen pixels, four to a
-// number, and hands them on, and the fragment stage picks the one it is on.
+// One quad per glyph. The fragment reads its coverage from the packed
+// CoreText sheet, so the geometry cost is independent of the font size.
+construct PositionedGlyph {
+    let letter: Int
+    let center: Position
+    let axis: Vector
+    let size: Length
+    let color: Color
+}
 
 // A letter's cell in the window: its place and size in points, where its
 // pixels start in the sheet, its color, and what it is cut to: a frame and
-// a shape (Layout.range Cut). Twenty-seven 4-byte numbers, handed to Metal
+// a shape (Layout.range Cut). Twenty-nine 4-byte numbers, handed to Metal
 // as they lie.
 construct LetterCell {
     let position: Position
@@ -17,23 +22,20 @@ construct LetterCell {
     let ramp: Ramp()
     let clip: Frame
     let span: CutSpan()
+    let axisX: Float<bits: 32>(1.0)
+    let axisY: Float<bits: 32>(0.0)
 }
 
 // The bytes one LetterCell takes.
-function letterSize { return 108 }
+function letterSize { return 116 }
 
-// What the vertex stage hands on for a corner of a tile: where it is in clip
-// space and in the window, where it is in the tile, in pixels of the sheet,
-// and, the same at every pixel, the tile's four rows of ink, the color, and
-// the clip's left, top, right and bottom.
-construct TileCorner {
+construct LetterCorner {
     @position let position: Vector<dimensions: 4>
     let inside: Vector
     let point: Vector
-    @flat let first: Vector<dimensions: 4>
-    @flat let second: Vector<dimensions: 4>
-    @flat let third: Vector<dimensions: 4>
-    @flat let fourth: Vector<dimensions: 4>
+    @flat let start: Int<bits: 32, signed: false>
+    @flat let row: Int<bits: 32, signed: false>
+    @flat let last: Vector
     @flat let color: Vector<dimensions: 4>
     @flat let finish: Vector<dimensions: 4>
     let coordinates: Vector
@@ -44,16 +46,14 @@ construct TileCorner {
     @flat let endCut: Int<bits: 32>
 }
 
-// The four pixels `word` holds, a byte each from its lowest, as shares of 1.
-@gpu
-function inks {
-    let word: Int<bits: 32, signed: false>
-    return Vector<dimensions: 4>(x: Float<bits: 32>(word % 256) / 255.0, y: Float<bits: 32>(word / 256 % 256) / 255.0,
-        z: Float<bits: 32>(word / 65536 % 256) / 255.0, w: Float<bits: 32>(word / 16777216) / 255.0)
+// A row of the sheet holds four coverage bytes per word, little endian.
+function coverageByte {
+    let packed: Int<bits: 32, signed: false>
+    let column: Int<bits: 32, signed: false>
+    let byte: { column = 0 -> packed; column = 1 -> packed / 256; column = 2 -> packed / 65536; packed / 16777216 }
+    return Float<bits: 32>(byte % 256) / 255.0
 }
 
-// Places one corner of one tile of one letter: six corners a tile, as two
-// triangles, and tiles in rows from the cell's top left.
 @vertex
 function letterVertex {
     @vertexIndex let corner: Int<bits: 32, signed: false>
@@ -61,28 +61,21 @@ function letterVertex {
     @buffer(index: 0) let letters: Array<LetterCell>
     @buffer(index: 1) let viewport: Array<Vector>
     @buffer(index: 2) let measures: Array<SheetMeasure>
-    @buffer(index: 3) let sheet: Array<Int<bits: 32, signed: false>>
     let letter: letters.read(at: Int(instance))
     let measure: measures.read(at: 0)
-    let column: corner / 6 % measure.across
-    let line: corner / 6 / measure.across
-    let turn: corner % 6
-    let unit: Vector(x: { turn = 1 | turn >= 4 -> Float<bits: 32>(1.0);  0.0 }, y: { turn = 2 | turn = 3 | turn = 5 -> Float<bits: 32>(1.0);  0.0 })
-    let tile: Vector(x: Float<bits: 32>(letter.size.width), y: Float<bits: 32>(letter.size.height)) / Vector(x: Float<bits: 32>(measure.across), y: Float<bits: 32>(measure.down))
-    let point: Vector(x: Float<bits: 32>(letter.position.x), y: Float<bits: 32>(letter.position.y))
-        + (Vector(x: Float<bits: 32>(column), y: Float<bits: 32>(line)) + unit) * tile
+    let unit: Vector(x: Float<bits: 32>(corner % 2), y: Float<bits: 32>(corner / 2))
+    let pixels: Vector(x: Float<bits: 32>(measure.across * 4), y: Float<bits: 32>(measure.down * 4))
+    let local: unit * Vector(x: Float<bits: 32>(letter.size.width), y: Float<bits: 32>(letter.size.height))
+    let axis: Vector(x: letter.axisX, y: letter.axisY)
+    let offset: Vector(x: local.x * axis.x - local.y * axis.y, y: local.x * axis.y + local.y * axis.x)
+    let point: Vector(x: Float<bits: 32>(letter.position.x), y: Float<bits: 32>(letter.position.y)) + offset
     let clip: point / viewport.read(at: 0) * Vector(x: 2.0, y: -2.0) + Vector(x: -1.0, y: 1.0)
-    let start: letter.start + line * 4 * measure.row + column
     let ramp: letter.ramp
-    let offset: point - Vector(x: Float<bits: 32>(letter.position.x), y: Float<bits: 32>(letter.position.y))
-    return TileCorner(
+    return LetterCorner(
         position: Vector<dimensions: 4>(x: clip.x, y: clip.y, z: 0.0, w: 1.0),
-        inside: unit.scaled(by: 4.0),
+        inside: unit * pixels - Vector(x: 0.5, y: 0.5),
         point: point,
-        first: inks(word: sheet.read(at: Int(start))),
-        second: inks(word: sheet.read(at: Int(start + measure.row))),
-        third: inks(word: sheet.read(at: Int(start + measure.row * 2))),
-        fourth: inks(word: sheet.read(at: Int(start + measure.row * 3))),
+        start: letter.start, row: measure.row, last: pixels - Vector(x: 1.0, y: 1.0),
         color: Vector<dimensions: 4>(x: letter.color.red, y: letter.color.green, z: letter.color.blue, w: letter.color.alpha),
         finish: Vector<dimensions: 4>(x: ramp.end.red, y: ramp.end.green, z: ramp.end.blue, w: ramp.end.alpha),
         coordinates: Vector(x: ramp.u + offset.x * ramp.x, y: ramp.v + offset.y * ramp.y),
@@ -92,14 +85,36 @@ function letterVertex {
         firstCut: letter.span.first, endCut: letter.span.end)
 }
 
-// Colors one pixel of a tile: the letter's color, as thick as the ink there.
+// Sheet coordinates are clamped to the nonnegative cell bounds.
+function sheetIndex {
+    let value: Float<bits: 32>
+    return Int<bits: 32, signed: false>(truncated(of: value))
+}
+
+// Bilinear coverage keeps subpixel motion smooth. Clamp both samples to
+// this cell so a rotated glyph never picks up ink from a neighbouring one.
 @fragment
 function letterFragment {
-    let corner: TileCorner
+    let corner: LetterCorner
     @buffer(index: 0) let masks: Array<Cut>
-    let inside: corner.inside
-    let row: { inside.y < 1.0 -> corner.first;  inside.y < 2.0 -> corner.second;  inside.y < 3.0 -> corner.third;  corner.fourth }
-    let ink: { inside.x < 1.0 -> row.x;  inside.x < 2.0 -> row.y;  inside.x < 3.0 -> row.z;  row.w }
+    @buffer(index: 1) let sheet: Array<Int<bits: 32, signed: false>>
+    let u: clamp(value: corner.inside.x, low: 0.0, high: corner.last.x)
+    let v: clamp(value: corner.inside.y, low: 0.0, high: corner.last.y)
+    let x: sheetIndex(value: u)
+    let y: sheetIndex(value: v)
+    let right: smaller(a: x + 1, b: sheetIndex(value: corner.last.x))
+    let below: smaller(a: y + 1, b: sheetIndex(value: corner.last.y))
+    let top: corner.start + y * corner.row
+    let bottom: corner.start + below * corner.row
+    let a: coverageByte(packed: sheet.read(at: Int(top + x / 4)), column: x % 4)
+    let b: coverageByte(packed: sheet.read(at: Int(top + right / 4)), column: right % 4)
+    let c: coverageByte(packed: sheet.read(at: Int(bottom + x / 4)), column: x % 4)
+    let d: coverageByte(packed: sheet.read(at: Int(bottom + right / 4)), column: right % 4)
+    let dx: u - Float<bits: 32>(x)
+    let dy: v - Float<bits: 32>(y)
+    let lower: c + (d - c) * dx
+    let upper: a + (b - a) * dx
+    let ink: upper + (lower - upper) * dy
     let p: corner.point
     state mask: Float<bits: 32>(1.0)
     state index: corner.firstCut

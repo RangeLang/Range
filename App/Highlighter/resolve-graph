@@ -1,0 +1,21 @@
+#!/bin/bash
+# Keep the three compilation units separate. Shared sources can resolve
+# identically in multiple targets; pass each binding to Range only once.
+set -euo pipefail
+root="$(cd "$(dirname "$0")/../.." && pwd -P)"
+work="$(mktemp -d "${TMPDIR:-/tmp}/range-graph.XXXXXXXX")"
+trap 'rm -rf "$work"' EXIT
+compiler="$1"
+language="$root/Language"
+resolve() {
+    "$compiler" --quiet --resolved --object -o "$work/index.o" \
+        "$language"/{Functions,Grammar,Macros,Types} "$@" >> "$work/names" || {
+        # A library without @main can still have a complete resolution report.
+        [[ $? == 66 ]] || return 1
+    }
+}
+resolve "$language"/{Core,Gpu} "$root/View"
+resolve "$language"/Compiler/{Range,Main}
+resolve "$language/Compiler/Range" "$language/Command"
+LC_ALL=C sort -u "$work/names" > "$work/bindings"
+"$2" --graph-summary "$root/" "$work/bindings"

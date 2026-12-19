@@ -3,6 +3,8 @@ construct Reload {
     let details: ""
     let failed: false
     let ready: false
+    let graph: MapDrawing?.absent
+    function refreshGraph { let files: Bool; return false }
     function sourcesChanged { binding waiting: Waiting; let files: Bool }
     function relaunch { let locations: Array<BrowserLocation>; let front: Bool }
     function begin { binding waiting: Waiting }

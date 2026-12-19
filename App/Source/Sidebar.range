@@ -1,7 +1,8 @@
 // Each destination supplies a real view for its icon. The same item
 // becomes an icon-only button when space is tight.
-enum Page { case files, icon, examples }
+enum Page { case introduction, files, icon, examples }
 
+function introductionButton { return 514 }
 function iconButton { return 507 }
 
 // Center symbols on the Range icon and start labels at the title's edge.
@@ -85,6 +86,9 @@ extension Progress {
             words(value: "Apps", style: style, color: sidebarInk(), size: 12.0, face: Face.strong)
         })
         let atExamples: directory.path = exampleFolder()
+        items.append(value: destination(style: style, target: .introduction, id: introductionButton(), title: "Introduction", lit: true) { ink, ground in
+            aView(of: PageSymbol(ink: ink, ground: ground))
+        })
         items.append(value: destination(style: style, target: .files, id: filesButton(), title: "File Browser", lit: !onPin & !atExamples) { ink, ground in
             aView(of: FolderSymbol(ink: ink, ground: ground))
         })
@@ -107,11 +111,19 @@ extension Progress {
         let to: Page
         page = to -> return
         page = .examples -> gallery.leave()
+        page = .introduction -> leaveIntroduction()
         finder.active: false
         clearInspector()
         selecting: false
         page: to
-        page = .icon -> { icons.open(highlighter: settings.highlighter); scrolls.files.offset: Position(x: 0.0, y: 0.0) }
+        page = .introduction -> {
+            orbitStart: milliseconds()
+            orbit: BallMotion(live: orbit.live)
+            let workspace: tell(to: classNamed(name: "NSWorkspace"), message: "sharedWorkspace")
+            reducedMotion: ask(to: workspace, message: selector(name: "accessibilityDisplayShouldReduceMotion")) != 0
+        }
+        page = .icon | page = .introduction -> scrolls.files.navigate(to: Position(x: 0.0, y: 0.0))
+        page = .icon -> icons.open(highlighter: settings.highlighter)
         page = .files -> {
             directory.path = "" -> { browse(folder: initialDirectory(folder: "")); return }
             directory.load(folder: directory.path)

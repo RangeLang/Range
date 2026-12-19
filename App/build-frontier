@@ -12,7 +12,8 @@
 #
 # and Editor/Highlighting/Colors.range, run here for the two palettes. What the
 # app reads is in Contents/Resources: it needs nothing of this repository
-# once it is built. It is signed ad hoc, for this Mac.
+# once it is built. Bun is used only at build time to read the website's
+# Introduction sources and declaration graph. It is signed ad hoc, for this Mac.
 set -euo pipefail
 
 # What the app is called to the Mac.
@@ -48,6 +49,11 @@ compiler="${3:-$work/compiler}"
 app="$work/$NAME.app/Contents"
 mkdir -p "$app/MacOS" "$app/Resources"
 cp -R "$SCRIPT_DIR/Examples" "$app/Resources/"
+cp -R "$SCRIPT_DIR/Fonts" "$app/Resources/"
+cp -R "$REPO_ROOT/Website/public/fonts/geist" "$app/Resources/Fonts/"
+bash "$SCRIPT_DIR/Highlighter/prepare-introduction" "$compiler" "$app/Resources"
+mv "$app/Resources/Introduction/Mandelbrot" "$app/MacOS/Mandelbrot"
+codesign --force --sign - "$app/MacOS/Mandelbrot"
 examples=("$SCRIPT_DIR"/Examples/*.range "$SCRIPT_DIR/Examples/Mandelbrot")
 if $live; then
     sources=()
@@ -63,6 +69,8 @@ if $live; then
 else
     "$compiler" --quiet -o "$app/MacOS/$NAME" "${VIEW[@]}" "$SCRIPT_DIR/Source" "${examples[@]}"
 fi
+
+bash "$SCRIPT_DIR/Highlighter/resolve-graph" "$compiler" "$app/MacOS/$NAME" > "$app/Resources/Introduction/Graph.txt"
 
 # The highlighter: the parts of the compiler's Range half that read a source
 # and say what each word is, with a little C in place of the compiler's.

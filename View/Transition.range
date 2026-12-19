@@ -1,7 +1,7 @@
 // A view with a transition is somewhere else while it is away, before it
 // has arrived:
 //
-//     Stack(id: 1, color: Colors.white()) { … }
+//     Stack(color: Colors.white()) { … }
 //         .transition { view in view.position(x: 0.0, y: 12.0).opacity(to: 0.0) }
 //
 // The block is handed the view and gives it as it is while away. Arriving
@@ -24,26 +24,41 @@ construct Transition {
 // from 0, away, to 1, arrived. Time is counted in whole milliseconds: a
 // number of seconds that is not exact cannot be narrowed without the system.
 construct Motion {
-    let id: Int
+    let key: MotionKey
     let began: Int
     let progress: Float<bits: 32>
 }
 
+// A fixed child lives at its path. An explicit key can follow data that
+// reorders, and keeps the previous behaviour for numbered transitions.
+construct MotionKey {
+    let id: Int
+    let path: ViewPath
+
+    function matches {
+        let other: MotionKey
+        id != 0 | other.id != 0 -> return id = other.id
+        return path.kind = other.path.kind & path.slots = other.path.slots
+    }
+}
+
 // The motions a stage keeps for a scene's views, which layout hands down
-// the tree as it does the looks of its lenses. A view is known by its id.
+// the tree as it does the looks of its lenses.
 @environment
 construct Motions {
     // A plain layout tracks nothing: every view is where it is written.
     let tracked: false
     let arriving: Array<Motion>()
-    let arrived: Array<Int>()
+    let arrived: Array<MotionKey>()
 
-    // How far the view with `id` is. One not seen before is still away.
+    // How far the view is. One not seen before is still away.
     function progress {
         let id: Int
-        !tracked | id = 0 -> return Float<bits: 32>(1.0)
-        for motion in arriving { motion.id = id -> return motion.progress }
-        arrived.contains { known in known = id } -> return Float<bits: 32>(1.0)
+        let path: ViewPath
+        !tracked -> return Float<bits: 32>(1.0)
+        let key: MotionKey(id: id, path: path)
+        for motion in arriving { motion.key.matches(other: key) -> return motion.progress }
+        arrived.contains { known in known.matches(other: key) } -> return Float<bits: 32>(1.0)
         return Float<bits: 32>(0.0)
     }
 
@@ -55,19 +70,20 @@ construct Motions {
         let placed: Array<Placed>
         let to: Int
         state coming: Array<Motion>()
-        state there: Array<Int>()
+        state there: Array<MotionKey>()
         state moved: false
         for item in placed {
-            item.arrives <= 0.0 | item.id = 0 -> continue
-            there.contains { known in known = item.id } | coming.contains { motion in motion.id = item.id } -> continue
-            arrived.contains { known in known = item.id } -> { there.append(value: item.id); continue }
+            item.arrives <= 0.0 -> continue
+            let key: MotionKey(id: item.id, path: item.path)
+            there.contains { known in known.matches(other: key) } | coming.contains { motion in motion.key.matches(other: key) } -> continue
+            arrived.contains { known in known.matches(other: key) } -> { there.append(value: key); continue }
             state began: to
-            for motion in arriving { motion.id = item.id -> began: motion.began }
+            for motion in arriving { motion.key.matches(other: key) -> began: motion.began }
             // A minute is longer than any transition, and small enough to be exact.
             let progress: Float<bits: 32>(clamp(value: to - began, low: 0, high: 60000)) / 1000.0 / item.arrives
             moved: true
-            progress >= 1.0 -> { there.append(value: item.id); continue }
-            coming.append(value: Motion(id: item.id, began: began, progress: progress))
+            progress >= 1.0 -> { there.append(value: key); continue }
+            coming.append(value: Motion(key: key, began: began, progress: progress))
         }
         return Advance(motions: Motions(tracked: true, arriving: coming, arrived: there), moved: moved | there.count != arrived.count)
     }

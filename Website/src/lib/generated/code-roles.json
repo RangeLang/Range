@@ -87,12 +87,20 @@
   [
    1,
    1,
-   5,
-   "type"
+   9,
+   "keyword"
   ],
   [
    1,
-   7,
+   11,
+   5,
+   "type",
+   "declaration",
+   0
+  ],
+  [
+   1,
+   17,
    1,
    "punctuation"
   ],
@@ -106,7 +114,7 @@
    2,
    9,
    3,
-   "variable",
+   "property",
    "declaration",
    1
   ],
@@ -162,7 +170,7 @@
    3,
    9,
    5,
-   "variable",
+   "property",
    "declaration",
    1
   ],
@@ -218,7 +226,7 @@
    4,
    9,
    4,
-   "variable",
+   "property",
    "declaration",
    1
   ],
@@ -274,7 +282,7 @@
    5,
    9,
    5,
-   "variable",
+   "property",
    "declaration",
    1
   ],
@@ -1225,38 +1233,78 @@
   [
    1,
    1,
-   9,
-   "type"
+   4,
+   "keyword"
   ],
   [
    1,
-   11,
+   6,
+   9,
+   "type",
+   "declaration",
+   0
+  ],
+  [
+   1,
+   16,
    1,
    "punctuation"
   ],
   [
    2,
    5,
+   4,
+   "keyword"
+  ],
+  [
+   2,
+   10,
    5,
-   "variable"
+   "enumMember",
+   "declaration",
+   1
   ],
   [
    3,
    5,
    4,
-   "variable"
+   "keyword"
+  ],
+  [
+   3,
+   10,
+   4,
+   "enumMember",
+   "declaration",
+   1
   ],
   [
    4,
    5,
+   4,
+   "keyword"
+  ],
+  [
+   4,
+   10,
    5,
-   "variable"
+   "enumMember",
+   "declaration",
+   1
   ],
   [
    5,
    5,
    4,
-   "variable"
+   "keyword"
+  ],
+  [
+   5,
+   10,
+   4,
+   "enumMember",
+   "declaration",
+   1
   ],
   [
    6,
@@ -1721,304 +1769,348 @@
   [
    1,
    1,
-   4,
-   "type"
-  ],
-  [
-   1,
-   6,
-   1,
-   "punctuation"
-  ],
-  [
-   2,
-   5,
-   3,
-   "variable"
-  ],
-  [
-   2,
-   8,
-   1,
-   "punctuation"
-  ],
-  [
-   2,
    9,
-   1,
-   "label"
-  ],
-  [
-   2,
-   10,
-   1,
-   "punctuation"
-  ],
-  [
-   2,
-   12,
-   1,
-   "decorator"
-  ],
-  [
-   2,
-   13,
-   7,
-   "decorator"
-  ],
-  [
-   2,
-   21,
-   1,
-   "operator"
-  ],
-  [
-   2,
-   23,
-   1,
-   "decorator"
-  ],
-  [
-   2,
-   24,
-   5,
-   "decorator"
-  ],
-  [
-   2,
-   29,
-   1,
-   "punctuation"
-  ],
-  [
-   2,
-   31,
-   1,
-   "punctuation"
-  ],
-  [
-   3,
-   9,
-   3,
    "keyword"
   ],
   [
-   3,
-   13,
    1,
-   "variable",
-   "declaration",
-   2
-  ],
-  [
-   3,
-   14,
-   1,
-   "punctuation"
-  ],
-  [
-   3,
-   16,
-   1,
-   "type"
-  ],
-  [
-   4,
-   9,
-   3,
-   "keyword"
-  ],
-  [
-   4,
-   13,
-   1,
-   "variable",
-   "declaration",
-   2
-  ],
-  [
-   4,
-   14,
-   1,
-   "punctuation"
-  ],
-  [
-   4,
-   16,
-   1,
-   "type"
-  ],
-  [
-   5,
-   9,
-   6,
-   "keyword"
-  ],
-  [
-   5,
-   16,
-   1,
-   "variable"
-  ],
-  [
-   5,
-   18,
-   1,
-   "operator"
-  ],
-  [
-   5,
-   20,
-   1,
-   "variable"
-  ],
-  [
-   6,
-   5,
-   1,
-   "punctuation"
-  ],
-  [
-   7,
-   5,
-   5,
-   "variable"
-  ],
-  [
-   7,
-   10,
-   1,
-   "punctuation"
-  ],
-  [
-   7,
    11,
-   1,
-   "label"
-  ],
-  [
-   7,
-   12,
-   1,
-   "punctuation"
-  ],
-  [
-   7,
-   14,
-   1,
-   "decorator"
-  ],
-  [
-   7,
-   15,
-   7,
-   "decorator"
-  ],
-  [
-   7,
-   23,
-   1,
-   "operator"
-  ],
-  [
-   7,
-   25,
-   1,
-   "decorator"
-  ],
-  [
-   7,
-   26,
-   5,
-   "decorator"
-  ],
-  [
-   7,
-   31,
-   1,
-   "punctuation"
-  ],
-  [
-   7,
-   33,
-   1,
-   "punctuation"
-  ],
-  [
-   8,
-   9,
-   3,
-   "keyword"
-  ],
-  [
-   8,
-   13,
-   5,
-   "variable",
+   4,
+   "type",
    "declaration",
-   2
+   0
   ],
   [
-   8,
-   18,
    1,
-   "punctuation"
-  ],
-  [
-   8,
-   20,
-   1,
-   "type"
-  ],
-  [
-   9,
-   9,
-   3,
-   "keyword"
-  ],
-  [
-   9,
-   13,
-   3,
-   "variable",
-   "declaration",
-   2
-  ],
-  [
-   9,
    16,
    1,
    "punctuation"
   ],
   [
-   9,
-   18,
-   1,
-   "type"
-  ],
-  [
-   10,
-   9,
-   3,
+   2,
+   5,
+   8,
    "keyword"
   ],
   [
-   10,
-   13,
-   4,
-   "variable",
+   2,
+   14,
+   3,
+   "method",
    "declaration",
-   2
+   1
   ],
   [
-   10,
+   2,
    17,
    1,
    "punctuation"
   ],
   [
-   10,
+   2,
+   18,
+   1,
+   "typeParameter",
+   "declaration",
+   1
+  ],
+  [
+   2,
    19,
+   1,
+   "punctuation"
+  ],
+  [
+   2,
+   21,
+   1,
+   "decorator"
+  ],
+  [
+   2,
+   22,
+   7,
+   "decorator"
+  ],
+  [
+   2,
+   30,
+   1,
+   "operator"
+  ],
+  [
+   2,
+   32,
+   1,
+   "decorator"
+  ],
+  [
+   2,
+   33,
+   5,
+   "decorator"
+  ],
+  [
+   2,
+   38,
+   1,
+   "punctuation"
+  ],
+  [
+   2,
+   40,
+   1,
+   "punctuation"
+  ],
+  [
+   3,
+   9,
+   3,
+   "keyword"
+  ],
+  [
+   3,
+   13,
+   1,
+   "variable",
+   "declaration",
+   2
+  ],
+  [
+   3,
+   14,
+   1,
+   "punctuation"
+  ],
+  [
+   3,
+   16,
+   1,
+   "type"
+  ],
+  [
+   4,
+   9,
+   3,
+   "keyword"
+  ],
+  [
+   4,
+   13,
+   1,
+   "variable",
+   "declaration",
+   2
+  ],
+  [
+   4,
+   14,
+   1,
+   "punctuation"
+  ],
+  [
+   4,
+   16,
+   1,
+   "type"
+  ],
+  [
+   5,
+   9,
+   6,
+   "keyword"
+  ],
+  [
+   5,
+   16,
+   1,
+   "variable"
+  ],
+  [
+   5,
+   18,
+   1,
+   "operator"
+  ],
+  [
+   5,
+   20,
+   1,
+   "variable"
+  ],
+  [
+   6,
+   5,
+   1,
+   "punctuation"
+  ],
+  [
+   7,
+   5,
+   1,
+   "decorator"
+  ],
+  [
+   7,
+   6,
+   5,
+   "decorator"
+  ],
+  [
+   7,
+   11,
+   1,
+   "punctuation"
+  ],
+  [
+   7,
+   12,
+   4,
+   "label"
+  ],
+  [
+   7,
+   16,
+   1,
+   "punctuation"
+  ],
+  [
+   7,
+   18,
+   7,
+   "string"
+  ],
+  [
+   7,
+   25,
+   1,
+   "punctuation"
+  ],
+  [
+   8,
+   5,
+   8,
+   "keyword"
+  ],
+  [
+   8,
+   14,
+   5,
+   "method",
+   "declaration",
+   1
+  ],
+  [
+   8,
+   19,
+   1,
+   "punctuation"
+  ],
+  [
+   8,
+   20,
+   1,
+   "typeParameter",
+   "declaration",
+   1
+  ],
+  [
+   8,
+   21,
+   1,
+   "punctuation"
+  ],
+  [
+   8,
+   23,
+   1,
+   "decorator"
+  ],
+  [
+   8,
+   24,
+   7,
+   "decorator"
+  ],
+  [
+   8,
+   32,
+   1,
+   "operator"
+  ],
+  [
+   8,
+   34,
+   1,
+   "decorator"
+  ],
+  [
+   8,
+   35,
+   5,
+   "decorator"
+  ],
+  [
+   8,
+   40,
+   1,
+   "punctuation"
+  ],
+  [
+   8,
+   42,
+   1,
+   "punctuation"
+  ],
+  [
+   9,
+   9,
+   3,
+   "keyword"
+  ],
+  [
+   9,
+   13,
+   5,
+   "variable",
+   "declaration",
+   2
+  ],
+  [
+   9,
+   18,
+   1,
+   "punctuation"
+  ],
+  [
+   9,
+   20,
+   1,
+   "type"
+  ],
+  [
+   10,
+   9,
+   3,
+   "keyword"
+  ],
+  [
+   10,
+   13,
+   3,
+   "variable",
+   "declaration",
+   2
+  ],
+  [
+   10,
+   16,
+   1,
+   "punctuation"
+  ],
+  [
+   10,
+   18,
    1,
    "type"
   ],
@@ -2026,226 +2118,304 @@
    11,
    9,
    3,
-   "variable"
+   "keyword"
   ],
   [
    11,
+   13,
+   4,
+   "variable",
+   "declaration",
+   2
+  ],
+  [
+   11,
+   17,
+   1,
+   "punctuation"
+  ],
+  [
+   11,
+   19,
+   1,
+   "type"
+  ],
+  [
+   12,
+   9,
+   3,
+   "variable"
+  ],
+  [
+   12,
    13,
    1,
    "operator"
   ],
   [
-   11,
+   12,
    15,
    4,
    "variable"
   ],
   [
-   11,
+   12,
    20,
    2,
    "keyword"
   ],
   [
-   11,
+   12,
    23,
    10,
    "function"
   ],
   [
-   11,
+   12,
    33,
    1,
    "punctuation"
   ],
   [
-   11,
+   12,
    34,
    7,
    "label"
   ],
   [
-   11,
+   12,
    41,
    1,
    "punctuation"
   ],
   [
-   11,
+   12,
    43,
    26,
    "string"
   ],
   [
-   11,
+   12,
    69,
    1,
    "punctuation"
   ],
   [
-   12,
+   13,
    9,
    5,
    "variable"
   ],
   [
-   12,
+   13,
    15,
    1,
    "operator"
   ],
   [
-   12,
+   13,
    17,
    3,
    "variable"
   ],
   [
-   12,
+   13,
    21,
    2,
    "keyword"
   ],
   [
-   12,
+   13,
    24,
    6,
    "keyword"
   ],
   [
-   12,
+   13,
    31,
    3,
    "variable"
   ],
   [
-   13,
+   14,
    9,
    5,
    "variable"
   ],
   [
-   13,
+   14,
    15,
    1,
    "operator"
   ],
   [
-   13,
+   14,
    17,
    4,
    "variable"
   ],
   [
-   13,
+   14,
    22,
    2,
    "keyword"
   ],
   [
-   13,
+   14,
    25,
    6,
    "keyword"
   ],
   [
-   13,
+   14,
    32,
    4,
    "variable"
   ],
   [
-   14,
+   15,
    9,
    6,
    "keyword"
   ],
   [
-   14,
+   15,
    16,
    5,
    "variable"
   ],
   [
-   15,
-   5,
-   1,
-   "punctuation"
-  ],
-  [
    16,
    5,
-   8,
-   "variable"
-  ],
-  [
-   16,
-   13,
    1,
    "punctuation"
   ],
   [
-   16,
-   14,
-   1,
-   "label"
-  ],
-  [
-   16,
-   15,
-   1,
-   "punctuation"
-  ],
-  [
-   16,
    17,
+   5,
    1,
    "decorator"
   ],
   [
+   17,
+   6,
+   5,
+   "decorator"
+  ],
+  [
+   17,
+   11,
+   1,
+   "punctuation"
+  ],
+  [
+   17,
+   12,
+   4,
+   "label"
+  ],
+  [
+   17,
    16,
+   1,
+   "punctuation"
+  ],
+  [
+   17,
    18,
+   5,
+   "string"
+  ],
+  [
+   17,
+   23,
+   1,
+   "punctuation"
+  ],
+  [
+   18,
+   5,
+   8,
+   "keyword"
+  ],
+  [
+   18,
+   14,
+   8,
+   "method",
+   "declaration",
+   1
+  ],
+  [
+   18,
+   22,
+   1,
+   "punctuation"
+  ],
+  [
+   18,
+   23,
+   1,
+   "typeParameter",
+   "declaration",
+   1
+  ],
+  [
+   18,
+   24,
+   1,
+   "punctuation"
+  ],
+  [
+   18,
+   26,
+   1,
+   "decorator"
+  ],
+  [
+   18,
+   27,
    7,
    "decorator"
   ],
   [
-   16,
-   26,
+   18,
+   35,
    1,
    "operator"
   ],
   [
-   16,
-   28,
+   18,
+   37,
    1,
    "decorator"
   ],
   [
-   16,
-   29,
+   18,
+   38,
    5,
    "decorator"
   ],
   [
-   16,
-   34,
+   18,
+   43,
    1,
    "punctuation"
   ],
   [
-   16,
-   36,
+   18,
+   45,
    1,
    "punctuation"
   ],
   [
-   17,
+   19,
    9,
    3,
    "keyword"
   ],
   [
-   17,
+   19,
    13,
    2,
    "variable",
@@ -2253,329 +2423,209 @@
    2
   ],
   [
-   17,
+   19,
    15,
    1,
    "punctuation"
   ],
   [
-   17,
+   19,
    17,
    1,
    "type"
   ],
   [
-   18,
+   20,
    9,
-   2,
-   "variable"
-  ],
-  [
-   18,
-   12,
-   1,
-   "operator"
-  ],
-  [
-   18,
-   14,
-   1,
-   "operator"
-  ],
-  [
-   18,
-   15,
-   2,
-   "variable"
-  ],
-  [
-   18,
-   18,
-   2,
-   "keyword"
-  ],
-  [
-   18,
-   21,
-   6,
-   "keyword"
-  ],
-  [
-   18,
-   28,
-   1,
-   "operator"
-  ],
-  [
-   18,
-   29,
-   2,
-   "variable"
-  ],
-  [
-   19,
-   9,
-   6,
-   "keyword"
-  ],
-  [
-   19,
-   16,
    2,
    "variable"
   ],
   [
    20,
-   5,
-   1,
-   "punctuation"
-  ],
-  [
-   21,
-   5,
-   7,
-   "variable"
-  ],
-  [
-   21,
    12,
    1,
-   "punctuation"
+   "operator"
   ],
   [
-   21,
-   13,
-   1,
-   "label"
-  ],
-  [
-   21,
+   20,
    14,
-   1,
-   "punctuation"
-  ],
-  [
-   21,
-   16,
-   1,
-   "decorator"
-  ],
-  [
-   21,
-   17,
-   7,
-   "decorator"
-  ],
-  [
-   21,
-   25,
    1,
    "operator"
   ],
   [
-   21,
-   27,
-   1,
-   "decorator"
-  ],
-  [
-   21,
-   28,
-   5,
-   "decorator"
-  ],
-  [
-   21,
-   33,
-   1,
-   "punctuation"
-  ],
-  [
-   21,
-   35,
-   1,
-   "punctuation"
-  ],
-  [
-   22,
-   9,
-   3,
-   "keyword"
-  ],
-  [
-   22,
-   13,
-   1,
-   "variable",
-   "declaration",
-   2
-  ],
-  [
-   22,
-   14,
-   1,
-   "punctuation"
-  ],
-  [
-   22,
-   16,
-   1,
-   "type"
-  ],
-  [
-   23,
-   9,
-   3,
-   "keyword"
-  ],
-  [
-   23,
-   13,
-   1,
-   "variable",
-   "declaration",
-   2
-  ],
-  [
-   23,
-   14,
-   1,
-   "punctuation"
-  ],
-  [
-   23,
-   16,
-   1,
-   "type"
-  ],
-  [
-   24,
-   9,
-   1,
-   "variable"
-  ],
-  [
-   24,
-   11,
-   1,
-   "operator"
-  ],
-  [
-   24,
-   13,
-   1,
-   "variable"
-  ],
-  [
-   24,
+   20,
    15,
+   2,
+   "variable"
+  ],
+  [
+   20,
+   18,
    2,
    "keyword"
   ],
   [
-   24,
-   18,
+   20,
+   21,
    6,
    "keyword"
   ],
   [
-   24,
-   25,
+   20,
+   28,
    1,
+   "operator"
+  ],
+  [
+   20,
+   29,
+   2,
    "variable"
   ],
   [
-   25,
+   21,
    9,
    6,
    "keyword"
   ],
   [
-   25,
+   21,
    16,
-   1,
+   2,
    "variable"
   ],
   [
-   26,
+   22,
    5,
    1,
    "punctuation"
   ],
   [
-   27,
+   23,
    5,
-   6,
-   "variable"
+   1,
+   "decorator"
   ],
   [
-   27,
+   23,
+   6,
+   5,
+   "decorator"
+  ],
+  [
+   23,
    11,
    1,
    "punctuation"
   ],
   [
-   27,
+   23,
    12,
-   1,
+   4,
    "label"
   ],
   [
-   27,
-   13,
+   23,
+   16,
    1,
    "punctuation"
   ],
   [
-   27,
-   15,
+   23,
+   18,
+   5,
+   "string"
+  ],
+  [
+   23,
+   23,
+   1,
+   "punctuation"
+  ],
+  [
+   24,
+   5,
+   8,
+   "keyword"
+  ],
+  [
+   24,
+   14,
+   7,
+   "method",
+   "declaration",
+   1
+  ],
+  [
+   24,
+   21,
+   1,
+   "punctuation"
+  ],
+  [
+   24,
+   22,
+   1,
+   "typeParameter",
+   "declaration",
+   1
+  ],
+  [
+   24,
+   23,
+   1,
+   "punctuation"
+  ],
+  [
+   24,
+   25,
    1,
    "decorator"
   ],
   [
-   27,
-   16,
+   24,
+   26,
    7,
    "decorator"
   ],
   [
-   27,
    24,
-   1,
-   "operator"
-  ],
-  [
-   27,
-   26,
-   1,
-   "decorator"
-  ],
-  [
-   27,
-   27,
-   5,
-   "decorator"
-  ],
-  [
-   27,
-   32,
-   1,
-   "punctuation"
-  ],
-  [
-   27,
    34,
    1,
+   "operator"
+  ],
+  [
+   24,
+   36,
+   1,
+   "decorator"
+  ],
+  [
+   24,
+   37,
+   5,
+   "decorator"
+  ],
+  [
+   24,
+   42,
+   1,
    "punctuation"
   ],
   [
-   28,
+   24,
+   44,
+   1,
+   "punctuation"
+  ],
+  [
+   25,
    9,
    3,
    "keyword"
   ],
   [
-   28,
+   25,
    13,
    1,
    "variable",
@@ -2583,25 +2633,25 @@
    2
   ],
   [
-   28,
+   25,
    14,
    1,
    "punctuation"
   ],
   [
-   28,
+   25,
    16,
    1,
    "type"
   ],
   [
-   29,
+   26,
    9,
    3,
    "keyword"
   ],
   [
-   29,
+   26,
    13,
    1,
    "variable",
@@ -2609,73 +2659,297 @@
    2
   ],
   [
-   29,
+   26,
    14,
    1,
    "punctuation"
   ],
   [
-   29,
+   26,
    16,
    1,
    "type"
   ],
   [
-   30,
+   27,
    9,
    1,
    "variable"
   ],
   [
-   30,
+   27,
    11,
    1,
    "operator"
   ],
   [
-   30,
+   27,
    13,
    1,
    "variable"
   ],
   [
-   30,
+   27,
    15,
    2,
    "keyword"
   ],
   [
-   30,
+   27,
    18,
    6,
    "keyword"
   ],
   [
-   30,
+   27,
    25,
    1,
    "variable"
   ],
   [
-   31,
+   28,
    9,
    6,
    "keyword"
   ],
   [
-   31,
+   28,
    16,
    1,
    "variable"
   ],
   [
-   32,
+   29,
    5,
    1,
    "punctuation"
   ],
   [
+   30,
+   5,
+   1,
+   "decorator"
+  ],
+  [
+   30,
+   6,
+   5,
+   "decorator"
+  ],
+  [
+   30,
+   11,
+   1,
+   "punctuation"
+  ],
+  [
+   30,
+   12,
+   4,
+   "label"
+  ],
+  [
+   30,
+   16,
+   1,
+   "punctuation"
+  ],
+  [
+   30,
+   18,
+   5,
+   "string"
+  ],
+  [
+   30,
+   23,
+   1,
+   "punctuation"
+  ],
+  [
+   31,
+   5,
+   8,
+   "keyword"
+  ],
+  [
+   31,
+   14,
+   6,
+   "method",
+   "declaration",
+   1
+  ],
+  [
+   31,
+   20,
+   1,
+   "punctuation"
+  ],
+  [
+   31,
+   21,
+   1,
+   "typeParameter",
+   "declaration",
+   1
+  ],
+  [
+   31,
+   22,
+   1,
+   "punctuation"
+  ],
+  [
+   31,
+   24,
+   1,
+   "decorator"
+  ],
+  [
+   31,
+   25,
+   7,
+   "decorator"
+  ],
+  [
+   31,
    33,
+   1,
+   "operator"
+  ],
+  [
+   31,
+   35,
+   1,
+   "decorator"
+  ],
+  [
+   31,
+   36,
+   5,
+   "decorator"
+  ],
+  [
+   31,
+   41,
+   1,
+   "punctuation"
+  ],
+  [
+   31,
+   43,
+   1,
+   "punctuation"
+  ],
+  [
+   32,
+   9,
+   3,
+   "keyword"
+  ],
+  [
+   32,
+   13,
+   1,
+   "variable",
+   "declaration",
+   2
+  ],
+  [
+   32,
+   14,
+   1,
+   "punctuation"
+  ],
+  [
+   32,
+   16,
+   1,
+   "type"
+  ],
+  [
+   33,
+   9,
+   3,
+   "keyword"
+  ],
+  [
+   33,
+   13,
+   1,
+   "variable",
+   "declaration",
+   2
+  ],
+  [
+   33,
+   14,
+   1,
+   "punctuation"
+  ],
+  [
+   33,
+   16,
+   1,
+   "type"
+  ],
+  [
+   34,
+   9,
+   1,
+   "variable"
+  ],
+  [
+   34,
+   11,
+   1,
+   "operator"
+  ],
+  [
+   34,
+   13,
+   1,
+   "variable"
+  ],
+  [
+   34,
+   15,
+   2,
+   "keyword"
+  ],
+  [
+   34,
+   18,
+   6,
+   "keyword"
+  ],
+  [
+   34,
+   25,
+   1,
+   "variable"
+  ],
+  [
+   35,
+   9,
+   6,
+   "keyword"
+  ],
+  [
+   35,
+   16,
+   1,
+   "variable"
+  ],
+  [
+   36,
+   5,
+   1,
+   "punctuation"
+  ],
+  [
+   37,
    1,
    1,
    "punctuation"
@@ -2697,12 +2971,20 @@
   [
    2,
    1,
-   8,
-   "type"
+   9,
+   "keyword"
   ],
   [
    2,
-   10,
+   11,
+   8,
+   "type",
+   "declaration",
+   0
+  ],
+  [
+   2,
+   20,
    1,
    "punctuation"
   ],
@@ -2716,7 +2998,7 @@
    3,
    9,
    5,
-   "variable",
+   "property",
    "declaration",
    1
   ],
@@ -2742,7 +3024,7 @@
    4,
    9,
    5,
-   "variable",
+   "property",
    "declaration",
    1
   ],
@@ -2773,12 +3055,20 @@
   [
    7,
    5,
-   7,
-   "variable"
+   8,
+   "keyword"
   ],
   [
    7,
-   13,
+   14,
+   7,
+   "method",
+   "declaration",
+   1
+  ],
+  [
+   7,
+   22,
    1,
    "punctuation"
   ],
@@ -2877,12 +3167,24 @@
   [
    10,
    16,
+   3,
+   "type"
+  ],
+  [
+   10,
+   19,
+   1,
+   "operator"
+  ],
+  [
+   10,
+   20,
    1,
    "punctuation"
   ],
   [
    10,
-   17,
+   21,
    6,
    "property"
   ],
@@ -2903,1093 +3205,431 @@
   [
    1,
    1,
-   13,
-   "type"
-  ],
-  [
-   1,
-   15,
-   1,
-   "punctuation"
-  ],
-  [
-   2,
-   5,
-   3,
+   9,
    "keyword"
   ],
   [
-   2,
-   9,
    1,
-   "variable",
-   "declaration",
-   1
-  ],
-  [
-   2,
-   10,
-   1,
-   "punctuation"
-  ],
-  [
-   2,
-   12,
-   5,
-   "type"
-  ],
-  [
-   2,
-   17,
-   1,
-   "punctuation"
-  ],
-  [
-   2,
-   18,
-   4,
-   "label"
-  ],
-  [
-   2,
-   22,
-   1,
-   "punctuation"
-  ],
-  [
-   2,
-   24,
-   2,
-   "number"
-  ],
-  [
-   2,
-   26,
-   1,
-   "punctuation"
-  ],
-  [
-   2,
-   27,
-   1,
-   "punctuation"
-  ],
-  [
-   2,
-   28,
-   3,
-   "number"
-  ],
-  [
-   2,
-   31,
-   1,
-   "punctuation"
-  ],
-  [
-   3,
-   5,
-   3,
-   "keyword"
-  ],
-  [
-   3,
-   9,
-   1,
-   "variable",
-   "declaration",
-   1
-  ],
-  [
-   3,
-   10,
-   1,
-   "punctuation"
-  ],
-  [
-   3,
-   12,
-   5,
-   "type"
-  ],
-  [
-   3,
-   17,
-   1,
-   "punctuation"
-  ],
-  [
-   3,
-   18,
-   4,
-   "label"
-  ],
-  [
-   3,
-   22,
-   1,
-   "punctuation"
-  ],
-  [
-   3,
-   24,
-   2,
-   "number"
-  ],
-  [
-   3,
-   26,
-   1,
-   "punctuation"
-  ],
-  [
-   3,
-   27,
-   1,
-   "punctuation"
-  ],
-  [
-   3,
-   28,
-   3,
-   "number"
-  ],
-  [
-   3,
-   31,
-   1,
-   "punctuation"
-  ],
-  [
-   4,
-   5,
-   3,
-   "keyword"
-  ],
-  [
-   4,
-   9,
-   1,
-   "variable",
-   "declaration",
-   1
-  ],
-  [
-   4,
-   10,
-   1,
-   "punctuation"
-  ],
-  [
-   4,
-   12,
-   5,
-   "type"
-  ],
-  [
-   4,
-   17,
-   1,
-   "punctuation"
-  ],
-  [
-   4,
-   18,
-   4,
-   "label"
-  ],
-  [
-   4,
-   22,
-   1,
-   "punctuation"
-  ],
-  [
-   4,
-   24,
-   2,
-   "number"
-  ],
-  [
-   4,
-   26,
-   1,
-   "punctuation"
-  ],
-  [
-   4,
-   27,
-   1,
-   "punctuation"
-  ],
-  [
-   4,
-   28,
-   3,
-   "number"
-  ],
-  [
-   4,
-   31,
-   1,
-   "punctuation"
-  ],
-  [
-   5,
-   1,
-   1,
-   "punctuation"
-  ],
-  [
-   6,
-   1,
-   7,
-   "variable"
-  ],
-  [
-   6,
-   9,
-   1,
-   "punctuation"
-  ],
-  [
-   7,
-   5,
-   3,
-   "keyword"
-  ],
-  [
-   7,
-   9,
-   2,
-   "variable",
-   "declaration",
-   1
-  ],
-  [
-   7,
    11,
-   1,
-   "punctuation"
-  ],
-  [
-   7,
    13,
-   5,
-   "type"
-  ],
-  [
-   7,
-   18,
-   1,
-   "punctuation"
-  ],
-  [
-   7,
-   19,
-   4,
-   "label"
-  ],
-  [
-   7,
-   23,
-   1,
-   "punctuation"
-  ],
-  [
-   7,
-   25,
-   2,
-   "number"
-  ],
-  [
-   7,
-   27,
-   1,
-   "punctuation"
-  ],
-  [
-   8,
-   5,
-   6,
-   "keyword"
-  ],
-  [
-   8,
-   12,
-   13,
-   "type"
-  ],
-  [
-   8,
-   25,
-   1,
-   "punctuation"
-  ],
-  [
-   8,
-   26,
-   1,
-   "label"
-  ],
-  [
-   8,
-   27,
-   1,
-   "punctuation"
-  ],
-  [
-   8,
-   29,
-   2,
-   "variable"
-  ],
-  [
-   8,
-   31,
-   1,
-   "punctuation"
-  ],
-  [
-   8,
-   33,
-   1,
-   "label"
-  ],
-  [
-   8,
-   34,
-   1,
-   "punctuation"
-  ],
-  [
-   8,
-   36,
-   2,
-   "variable"
-  ],
-  [
-   8,
-   38,
-   1,
-   "punctuation"
-  ],
-  [
-   8,
-   40,
-   1,
-   "label"
-  ],
-  [
-   8,
-   41,
-   1,
-   "punctuation"
-  ],
-  [
-   8,
-   43,
-   2,
-   "variable"
-  ],
-  [
-   8,
-   45,
-   1,
-   "punctuation"
-  ],
-  [
-   9,
-   1,
-   1,
-   "punctuation"
-  ],
-  [
-   10,
-   1,
-   5,
-   "keyword"
-  ],
-  [
-   10,
-   7,
-   4,
-   "macro",
+   "type",
    "declaration",
    0
   ],
   [
-   10,
-   11,
    1,
-   "punctuation"
-  ],
-  [
-   10,
-   12,
-   1,
-   "punctuation"
-  ],
-  [
-   10,
-   13,
-   1,
-   "punctuation"
-  ],
-  [
-   10,
-   15,
-   9,
-   "type"
-  ],
-  [
-   10,
    25,
    1,
    "punctuation"
   ],
   [
-   11,
-   5,
-   5,
-   "keyword"
-  ],
-  [
-   11,
-   11,
-   5,
-   "variable",
-   "declaration",
-   1
-  ],
-  [
-   11,
-   16,
-   1,
-   "punctuation"
-  ],
-  [
-   11,
-   18,
-   1,
-   "number"
-  ],
-  [
-   12,
+   2,
    5,
    3,
    "keyword"
   ],
   [
-   12,
+   2,
    9,
-   6,
-   "variable",
+   1,
+   "property",
    "declaration",
    1
   ],
   [
-   12,
-   16,
    2,
-   "keyword"
-  ],
-  [
-   12,
-   19,
-   1,
-   "macro"
-  ],
-  [
-   12,
-   20,
-   6,
-   "macro"
-  ],
-  [
-   12,
-   26,
-   1,
-   "punctuation"
-  ],
-  [
-   12,
-   27,
-   7,
-   "property"
-  ],
-  [
-   12,
-   35,
-   1,
-   "punctuation"
-  ],
-  [
-   12,
-   37,
-   6,
-   "variable"
-  ],
-  [
-   12,
-   43,
-   1,
-   "punctuation"
-  ],
-  [
-   12,
-   44,
-   4,
-   "property"
-  ],
-  [
-   12,
-   49,
-   1,
-   "operator"
-  ],
-  [
-   12,
-   51,
-   6,
-   "string"
-  ],
-  [
-   12,
-   58,
-   2,
-   "keyword"
-  ],
-  [
-   12,
-   61,
-   5,
-   "variable"
-  ],
-  [
-   12,
-   66,
-   1,
-   "punctuation"
-  ],
-  [
-   12,
-   68,
-   5,
-   "variable"
-  ],
-  [
-   12,
-   74,
-   1,
-   "operator"
-  ],
-  [
-   12,
-   76,
-   1,
-   "number"
-  ],
-  [
-   12,
-   78,
-   1,
-   "punctuation"
-  ],
-  [
-   13,
-   5,
-   5,
-   "variable"
-  ],
-  [
-   13,
-   11,
-   2,
-   "operator"
-  ],
-  [
-   13,
-   14,
-   1,
-   "number"
-  ],
-  [
-   13,
-   16,
-   2,
-   "keyword"
-  ],
-  [
-   13,
-   19,
    10,
-   "function"
-  ],
-  [
-   13,
-   29,
    1,
    "punctuation"
   ],
   [
-   13,
-   30,
-   7,
+   2,
+   12,
+   5,
+   "type"
+  ],
+  [
+   2,
+   17,
+   1,
+   "punctuation"
+  ],
+  [
+   2,
+   18,
+   4,
    "label"
   ],
   [
-   13,
-   37,
+   2,
+   22,
    1,
    "punctuation"
   ],
   [
-   13,
-   39,
-   85,
-   "string"
+   2,
+   24,
+   2,
+   "number"
   ],
   [
-   13,
-   124,
-   1,
-   "punctuation"
-  ],
-  [
-   14,
-   5,
-   1,
-   "macro"
-  ],
-  [
-   14,
-   6,
-   5,
-   "macro"
-  ],
-  [
-   14,
-   12,
-   1,
-   "punctuation"
-  ],
-  [
-   15,
-   9,
-   9,
-   "keyword"
-  ],
-  [
-   15,
-   19,
-   1,
-   "macro"
-  ],
-  [
-   15,
-   20,
-   6,
-   "macro"
-  ],
-  [
-   15,
+   2,
    26,
    1,
    "punctuation"
   ],
   [
-   15,
+   2,
    27,
-   4,
-   "property"
-  ],
-  [
-   15,
-   32,
    1,
    "punctuation"
   ],
   [
-   16,
-   13,
-   3,
-   "keyword"
-  ],
-  [
-   16,
-   17,
-   8,
-   "variable",
-   "declaration",
-   3
-  ],
-  [
-   16,
-   25,
-   1,
-   "punctuation"
-  ],
-  [
-   16,
-   27,
-   8,
-   "type"
-  ],
-  [
-   16,
-   35,
-   1,
-   "punctuation"
-  ],
-  [
-   16,
-   36,
-   6,
-   "label"
-  ],
-  [
-   16,
-   42,
-   1,
-   "punctuation"
-  ],
-  [
-   16,
-   44,
-   1,
-   "number"
-  ],
-  [
-   16,
-   45,
-   1,
-   "punctuation"
-  ],
-  [
-   16,
-   46,
-   1,
-   "punctuation"
-  ],
-  [
-   16,
-   47,
-   1,
-   "label"
-  ],
-  [
-   16,
-   48,
-   1,
-   "punctuation"
-  ],
-  [
-   16,
-   50,
+   2,
+   28,
    3,
    "number"
   ],
   [
-   16,
-   53,
+   2,
+   31,
    1,
    "punctuation"
   ],
   [
-   16,
-   55,
-   1,
-   "label"
-  ],
-  [
-   16,
-   56,
-   1,
-   "punctuation"
-  ],
-  [
-   16,
-   58,
    3,
-   "number"
-  ],
-  [
-   16,
-   61,
-   1,
-   "punctuation"
-  ],
-  [
-   16,
-   63,
-   1,
-   "label"
-  ],
-  [
-   16,
-   64,
-   1,
-   "punctuation"
-  ],
-  [
-   16,
-   66,
-   3,
-   "number"
-  ],
-  [
-   16,
-   69,
-   1,
-   "punctuation"
-  ],
-  [
-   17,
-   13,
-   3,
-   "keyword"
-  ],
-  [
-   17,
-   17,
-   13,
-   "variable",
-   "declaration",
-   3
-  ],
-  [
-   17,
-   30,
-   1,
-   "punctuation"
-  ],
-  [
-   17,
-   32,
-   13,
-   "type"
-  ],
-  [
-   17,
-   45,
-   1,
-   "punctuation"
-  ],
-  [
-   17,
-   46,
-   1,
-   "punctuation"
-  ],
-  [
-   18,
-   13,
-   7,
-   "variable"
-  ],
-  [
-   18,
-   21,
-   1,
-   "punctuation"
-  ],
-  [
-   19,
-   17,
    5,
+   3,
    "keyword"
   ],
   [
+   3,
+   9,
+   1,
+   "property",
+   "declaration",
+   1
+  ],
+  [
+   3,
+   10,
+   1,
+   "punctuation"
+  ],
+  [
+   3,
+   12,
+   5,
+   "type"
+  ],
+  [
+   3,
+   17,
+   1,
+   "punctuation"
+  ],
+  [
+   3,
+   18,
+   4,
+   "label"
+  ],
+  [
+   3,
+   22,
+   1,
+   "punctuation"
+  ],
+  [
+   3,
+   24,
+   2,
+   "number"
+  ],
+  [
+   3,
+   26,
+   1,
+   "punctuation"
+  ],
+  [
+   3,
+   27,
+   1,
+   "punctuation"
+  ],
+  [
+   3,
+   28,
+   3,
+   "number"
+  ],
+  [
+   3,
+   31,
+   1,
+   "punctuation"
+  ],
+  [
+   4,
+   5,
+   3,
+   "keyword"
+  ],
+  [
+   4,
+   9,
+   1,
+   "property",
+   "declaration",
+   1
+  ],
+  [
+   4,
+   10,
+   1,
+   "punctuation"
+  ],
+  [
+   4,
+   12,
+   5,
+   "type"
+  ],
+  [
+   4,
+   17,
+   1,
+   "punctuation"
+  ],
+  [
+   4,
+   18,
+   4,
+   "label"
+  ],
+  [
+   4,
+   22,
+   1,
+   "punctuation"
+  ],
+  [
+   4,
+   24,
+   2,
+   "number"
+  ],
+  [
+   4,
+   26,
+   1,
+   "punctuation"
+  ],
+  [
+   4,
+   27,
+   1,
+   "punctuation"
+  ],
+  [
+   4,
+   28,
+   3,
+   "number"
+  ],
+  [
+   4,
+   31,
+   1,
+   "punctuation"
+  ],
+  [
+   5,
+   1,
+   1,
+   "punctuation"
+  ],
+  [
+   6,
+   1,
+   8,
+   "keyword"
+  ],
+  [
+   6,
+   10,
+   7,
+   "function",
+   "declaration",
+   0
+  ],
+  [
+   6,
+   18,
+   1,
+   "punctuation"
+  ],
+  [
+   7,
+   5,
+   3,
+   "keyword"
+  ],
+  [
+   7,
+   9,
+   2,
+   "variable",
+   "declaration",
+   1
+  ],
+  [
+   7,
+   11,
+   1,
+   "punctuation"
+  ],
+  [
+   7,
+   13,
+   5,
+   "type"
+  ],
+  [
+   7,
+   18,
+   1,
+   "punctuation"
+  ],
+  [
+   7,
    19,
+   4,
+   "label"
+  ],
+  [
+   7,
    23,
-   4,
-   "variable",
-   "declaration",
-   4
+   1,
+   "punctuation"
   ],
   [
-   19,
+   7,
+   25,
+   2,
+   "number"
+  ],
+  [
+   7,
    27,
    1,
    "punctuation"
   ],
   [
-   19,
-   29,
+   8,
    5,
+   6,
+   "keyword"
+  ],
+  [
+   8,
+   12,
+   13,
    "type"
   ],
   [
-   19,
+   8,
+   25,
+   1,
+   "punctuation"
+  ],
+  [
+   8,
+   26,
+   1,
+   "label"
+  ],
+  [
+   8,
+   27,
+   1,
+   "punctuation"
+  ],
+  [
+   8,
+   29,
+   2,
+   "variable"
+  ],
+  [
+   8,
+   31,
+   1,
+   "punctuation"
+  ],
+  [
+   8,
+   33,
+   1,
+   "label"
+  ],
+  [
+   8,
    34,
    1,
    "punctuation"
   ],
   [
-   19,
-   35,
-   1,
-   "decorator"
-  ],
-  [
-   19,
+   8,
    36,
-   4,
-   "decorator"
+   2,
+   "variable"
   ],
   [
-   19,
-   40,
+   8,
+   38,
    1,
    "punctuation"
   ],
   [
-   19,
+   8,
+   40,
+   1,
+   "label"
+  ],
+  [
+   8,
    41,
    1,
    "punctuation"
   ],
   [
-   19,
-   42,
-   1,
-   "punctuation"
-  ],
-  [
-   20,
-   17,
-   4,
-   "variable"
-  ],
-  [
-   20,
-   21,
-   1,
-   "punctuation"
-  ],
-  [
-   20,
-   22,
-   6,
-   "method"
-  ],
-  [
-   20,
-   28,
-   1,
-   "punctuation"
-  ],
-  [
-   20,
-   29,
-   5,
-   "label"
-  ],
-  [
-   20,
-   34,
-   1,
-   "punctuation"
-  ],
-  [
-   20,
-   36,
-   4,
-   "variable"
-  ],
-  [
-   20,
-   40,
-   1,
-   "punctuation"
-  ],
-  [
-   21,
-   17,
-   6,
-   "keyword"
-  ],
-  [
-   21,
-   24,
-   4,
-   "variable"
-  ],
-  [
-   21,
-   28,
-   1,
-   "punctuation"
-  ],
-  [
-   21,
-   29,
-   4,
-   "method"
-  ],
-  [
-   21,
-   33,
-   1,
-   "punctuation"
-  ],
-  [
-   21,
-   34,
+   8,
+   43,
    2,
-   "label"
+   "variable"
   ],
   [
-   21,
-   36,
+   8,
+   45,
    1,
    "punctuation"
   ],
   [
-   21,
-   38,
-   1,
-   "number"
-  ],
-  [
-   21,
-   39,
-   1,
-   "punctuation"
-  ],
-  [
-   22,
-   13,
-   1,
-   "punctuation"
-  ],
-  [
-   23,
    9,
    1,
-   "punctuation"
-  ],
-  [
-   24,
-   5,
    1,
    "punctuation"
   ],
   [
-   25,
-   1,
-   1,
-   "punctuation"
-  ],
-  [
-   26,
+   10,
    1,
    5,
    "keyword"
   ],
   [
-   26,
+   10,
    7,
    5,
    "macro",
@@ -3997,935 +3637,129 @@
    0
   ],
   [
-   26,
+   10,
    12,
    1,
    "punctuation"
   ],
   [
-   26,
-   13,
-   1,
-   "punctuation"
-  ],
-  [
-   26,
+   10,
    14,
-   1,
-   "punctuation"
-  ],
-  [
-   26,
-   16,
    9,
    "type"
   ],
   [
-   26,
-   26,
-   1,
-   "punctuation"
-  ],
-  [
-   27,
-   5,
-   5,
-   "keyword"
-  ],
-  [
-   27,
-   11,
-   5,
-   "variable",
-   "declaration",
-   1
-  ],
-  [
-   27,
-   16,
-   1,
-   "punctuation"
-  ],
-  [
-   27,
-   18,
-   1,
-   "number"
-  ],
-  [
-   28,
-   5,
-   3,
-   "keyword"
-  ],
-  [
-   28,
-   9,
-   6,
-   "variable",
-   "declaration",
-   1
-  ],
-  [
-   28,
-   16,
-   2,
-   "keyword"
-  ],
-  [
-   28,
-   19,
-   1,
-   "macro"
-  ],
-  [
-   28,
-   20,
-   6,
-   "macro"
-  ],
-  [
-   28,
-   26,
-   1,
-   "punctuation"
-  ],
-  [
-   28,
-   27,
-   7,
-   "property"
-  ],
-  [
-   28,
-   35,
-   1,
-   "punctuation"
-  ],
-  [
-   28,
-   37,
-   6,
-   "variable"
-  ],
-  [
-   28,
-   43,
-   1,
-   "punctuation"
-  ],
-  [
-   28,
-   44,
-   4,
-   "property"
-  ],
-  [
-   28,
-   49,
-   1,
-   "operator"
-  ],
-  [
-   28,
-   51,
-   6,
-   "string"
-  ],
-  [
-   28,
-   58,
-   2,
-   "keyword"
-  ],
-  [
-   28,
-   61,
-   5,
-   "variable"
-  ],
-  [
-   28,
-   66,
-   1,
-   "punctuation"
-  ],
-  [
-   28,
-   68,
-   5,
-   "variable"
-  ],
-  [
-   28,
-   74,
-   1,
-   "operator"
-  ],
-  [
-   28,
-   76,
-   1,
-   "number"
-  ],
-  [
-   28,
-   78,
-   1,
-   "punctuation"
-  ],
-  [
-   29,
-   5,
-   5,
-   "variable"
-  ],
-  [
-   29,
-   11,
-   2,
-   "operator"
-  ],
-  [
-   29,
-   14,
-   1,
-   "number"
-  ],
-  [
-   29,
-   16,
-   2,
-   "keyword"
-  ],
-  [
-   29,
-   19,
    10,
-   "function"
-  ],
-  [
-   29,
-   29,
-   1,
-   "punctuation"
-  ],
-  [
-   29,
-   30,
-   7,
-   "label"
-  ],
-  [
-   29,
-   37,
-   1,
-   "punctuation"
-  ],
-  [
-   29,
-   39,
-   84,
-   "string"
-  ],
-  [
-   29,
-   123,
-   1,
-   "punctuation"
-  ],
-  [
-   30,
-   5,
-   5,
-   "keyword"
-  ],
-  [
-   30,
-   11,
-   6,
-   "variable",
-   "declaration",
-   1
-  ],
-  [
-   30,
-   17,
-   1,
-   "punctuation"
-  ],
-  [
-   30,
-   19,
-   1,
-   "number"
-  ],
-  [
-   31,
-   5,
-   3,
-   "keyword"
-  ],
-  [
-   31,
-   9,
-   6,
-   "variable",
-   "declaration",
-   1
-  ],
-  [
-   31,
-   16,
-   2,
-   "keyword"
-  ],
-  [
-   31,
-   19,
-   1,
-   "macro"
-  ],
-  [
-   31,
-   20,
-   6,
-   "macro"
-  ],
-  [
-   31,
-   26,
-   1,
-   "punctuation"
-  ],
-  [
-   31,
-   27,
-   7,
-   "property"
-  ],
-  [
-   31,
-   35,
-   1,
-   "punctuation"
-  ],
-  [
-   31,
-   37,
-   6,
-   "variable"
-  ],
-  [
-   31,
-   43,
-   1,
-   "punctuation"
-  ],
-  [
-   31,
-   44,
-   4,
-   "property"
-  ],
-  [
-   31,
-   49,
-   1,
-   "operator"
-  ],
-  [
-   31,
-   51,
-   7,
-   "string"
-  ],
-  [
-   31,
-   59,
-   2,
-   "keyword"
-  ],
-  [
-   31,
-   62,
-   6,
-   "variable"
-  ],
-  [
-   31,
-   68,
-   1,
-   "punctuation"
-  ],
-  [
-   31,
-   70,
-   6,
-   "variable"
-  ],
-  [
-   31,
-   77,
-   1,
-   "operator"
-  ],
-  [
-   31,
-   79,
-   1,
-   "number"
-  ],
-  [
-   31,
-   81,
-   1,
-   "punctuation"
-  ],
-  [
-   32,
-   5,
-   6,
-   "variable"
-  ],
-  [
-   32,
-   12,
-   2,
-   "operator"
-  ],
-  [
-   32,
-   15,
-   1,
-   "number"
-  ],
-  [
-   32,
-   17,
-   2,
-   "keyword"
-  ],
-  [
-   32,
-   20,
-   10,
-   "function"
-  ],
-  [
-   32,
-   30,
-   1,
-   "punctuation"
-  ],
-  [
-   32,
-   31,
-   7,
-   "label"
-  ],
-  [
-   32,
-   38,
-   1,
-   "punctuation"
-  ],
-  [
-   32,
-   40,
-   96,
-   "string"
-  ],
-  [
-   32,
-   136,
-   1,
-   "punctuation"
-  ],
-  [
-   33,
-   5,
-   1,
-   "macro"
-  ],
-  [
-   33,
-   6,
-   5,
-   "macro"
-  ],
-  [
-   33,
-   12,
-   1,
-   "punctuation"
-  ],
-  [
-   34,
-   9,
-   9,
-   "keyword"
-  ],
-  [
-   34,
-   19,
-   1,
-   "macro"
-  ],
-  [
-   34,
-   20,
-   6,
-   "macro"
-  ],
-  [
-   34,
-   26,
-   1,
-   "punctuation"
-  ],
-  [
-   34,
-   27,
-   4,
-   "property"
-  ],
-  [
-   34,
-   32,
-   1,
-   "punctuation"
-  ],
-  [
-   35,
-   13,
-   7,
-   "variable"
-  ],
-  [
-   35,
-   21,
-   1,
-   "punctuation"
-  ],
-  [
-   36,
-   17,
-   5,
-   "keyword"
-  ],
-  [
-   36,
-   23,
-   4,
-   "variable",
-   "declaration",
-   4
-  ],
-  [
-   36,
-   27,
-   1,
-   "punctuation"
-  ],
-  [
-   36,
-   29,
-   5,
-   "type"
-  ],
-  [
-   36,
-   34,
-   1,
-   "punctuation"
-  ],
-  [
-   36,
-   35,
-   1,
-   "decorator"
-  ],
-  [
-   36,
-   36,
-   4,
-   "decorator"
-  ],
-  [
-   36,
-   40,
-   1,
-   "punctuation"
-  ],
-  [
-   36,
-   41,
-   1,
-   "punctuation"
-  ],
-  [
-   36,
-   42,
-   1,
-   "punctuation"
-  ],
-  [
-   37,
-   17,
-   4,
-   "variable"
-  ],
-  [
-   37,
-   21,
-   1,
-   "punctuation"
-  ],
-  [
-   37,
-   22,
-   6,
-   "method"
-  ],
-  [
-   37,
-   28,
-   1,
-   "punctuation"
-  ],
-  [
-   37,
-   29,
-   5,
-   "label"
-  ],
-  [
-   37,
-   34,
-   1,
-   "punctuation"
-  ],
-  [
-   37,
-   36,
-   4,
-   "variable"
-  ],
-  [
-   37,
-   40,
-   1,
-   "punctuation"
-  ],
-  [
-   38,
-   17,
-   6,
-   "keyword"
-  ],
-  [
-   38,
    24,
-   4,
-   "variable"
-  ],
-  [
-   38,
-   28,
    1,
    "punctuation"
   ],
   [
-   38,
-   29,
-   4,
-   "method"
-  ],
-  [
-   38,
-   33,
-   1,
-   "punctuation"
-  ],
-  [
-   38,
-   34,
-   2,
-   "label"
-  ],
-  [
-   38,
-   36,
-   1,
-   "punctuation"
-  ],
-  [
-   38,
-   38,
-   1,
-   "number"
-  ],
-  [
-   38,
-   39,
-   1,
-   "punctuation"
-  ],
-  [
-   39,
-   13,
-   1,
-   "punctuation"
-  ],
-  [
-   40,
-   13,
-   7,
-   "variable"
-  ],
-  [
-   40,
-   21,
-   1,
-   "punctuation"
-  ],
-  [
-   40,
-   23,
+   11,
+   5,
    3,
    "keyword"
   ],
   [
-   40,
-   27,
-   2,
+   11,
+   9,
+   10,
    "variable",
    "declaration",
-   4
+   1
   ],
   [
-   40,
-   29,
+   11,
+   19,
    1,
    "punctuation"
   ],
   [
-   40,
-   31,
-   3,
-   "type"
-  ],
-  [
-   40,
-   34,
-   1,
-   "punctuation"
-  ],
-  [
-   40,
-   37,
-   5,
-   "function"
-  ],
-  [
-   40,
-   42,
-   1,
-   "punctuation"
-  ],
-  [
-   40,
-   43,
-   2,
-   "label"
-  ],
-  [
-   40,
-   45,
-   1,
-   "punctuation"
-  ],
-  [
-   40,
-   47,
-   2,
-   "variable"
-  ],
-  [
-   40,
-   49,
-   1,
-   "punctuation"
-  ],
-  [
-   40,
-   51,
-   1,
-   "punctuation"
-  ],
-  [
-   41,
-   9,
-   1,
-   "punctuation"
-  ],
-  [
-   42,
-   5,
-   1,
-   "punctuation"
-  ],
-  [
-   43,
-   1,
-   1,
-   "punctuation"
-  ],
-  [
-   44,
-   1,
-   5,
-   "keyword"
-  ],
-  [
-   44,
-   7,
-   5,
-   "macro",
-   "declaration",
-   0
-  ],
-  [
-   44,
-   12,
-   1,
-   "punctuation"
-  ],
-  [
-   44,
-   13,
-   10,
-   "enumMember",
-   "declaration",
-   0
-  ],
-  [
-   44,
-   23,
-   1,
-   "punctuation"
-  ],
-  [
-   44,
-   25,
+   11,
+   21,
    6,
    "type"
   ],
   [
-   44,
-   31,
-   1,
-   "punctuation"
-  ],
-  [
-   44,
-   32,
-   1,
-   "punctuation"
-  ],
-  [
-   44,
-   34,
-   9,
-   "type"
-  ],
-  [
-   44,
-   44,
-   1,
-   "punctuation"
-  ],
-  [
-   45,
+   12,
    5,
    10,
    "variable"
   ],
   [
-   45,
+   12,
    15,
    1,
    "punctuation"
   ],
   [
-   45,
+   12,
    16,
    5,
    "property"
   ],
   [
-   45,
+   12,
    22,
    1,
    "operator"
   ],
   [
-   45,
+   12,
    24,
    1,
    "number"
   ],
   [
-   45,
+   12,
    26,
    2,
    "keyword"
   ],
   [
-   45,
+   12,
    29,
    10,
    "function"
   ],
   [
-   45,
+   12,
    39,
    1,
    "punctuation"
   ],
   [
-   45,
+   12,
    40,
    7,
    "label"
   ],
   [
-   45,
+   12,
    47,
    1,
    "punctuation"
   ],
   [
-   45,
+   12,
    49,
    37,
    "string"
   ],
   [
-   45,
+   12,
    86,
    1,
    "punctuation"
   ],
   [
-   46,
+   13,
    5,
    3,
    "keyword"
   ],
   [
-   46,
+   13,
    9,
    4,
    "variable",
@@ -4933,567 +3767,607 @@
    1
   ],
   [
-   46,
+   13,
    13,
    1,
    "punctuation"
   ],
   [
-   46,
+   13,
    15,
    24,
    "string"
   ],
   [
-   46,
+   13,
    40,
    1,
    "operator"
   ],
   [
-   46,
+   13,
    42,
    10,
    "variable"
   ],
   [
-   46,
+   13,
    53,
    1,
    "operator"
   ],
   [
-   46,
+   13,
    55,
    49,
    "string"
   ],
   [
-   47,
+   14,
    5,
    1,
    "macro"
   ],
   [
-   47,
+   14,
    6,
    5,
    "macro"
   ],
   [
-   47,
+   14,
    12,
    1,
    "punctuation"
   ],
   [
-   47,
+   14,
    14,
    9,
    "keyword"
   ],
   [
-   47,
+   14,
    24,
    1,
    "macro"
   ],
   [
-   47,
+   14,
    25,
    6,
    "macro"
   ],
   [
-   47,
+   14,
    31,
    1,
    "punctuation"
   ],
   [
-   47,
+   14,
    32,
    4,
    "property"
   ],
   [
-   47,
+   14,
    37,
    1,
    "punctuation"
   ],
   [
-   47,
+   14,
    39,
    1,
    "macro"
   ],
   [
-   47,
+   14,
    40,
    4,
    "macro"
   ],
   [
-   47,
+   14,
    45,
    1,
    "punctuation"
   ],
   [
-   47,
+   14,
    47,
    1,
    "punctuation"
   ],
   [
-   48,
+   15,
    1,
    1,
    "punctuation"
   ],
   [
-   49,
+   16,
    1,
    1,
    "decorator"
   ],
   [
-   49,
+   16,
    2,
    5,
    "decorator"
   ],
   [
-   49,
+   16,
    7,
    1,
    "punctuation"
   ],
   [
-   49,
+   16,
    8,
    10,
    "label"
   ],
   [
-   49,
+   16,
    18,
    1,
    "punctuation"
   ],
   [
-   49,
+   16,
    20,
    4,
    "string"
   ],
   [
-   49,
+   16,
    24,
    1,
    "punctuation"
   ],
   [
-   50,
+   17,
    1,
+   9,
+   "keyword"
+  ],
+  [
+   17,
+   11,
    5,
-   "type"
+   "type",
+   "declaration",
+   0
   ],
   [
-   50,
-   7,
+   17,
+   17,
    1,
    "punctuation"
   ],
   [
-   50,
-   8,
+   17,
+   18,
    1,
    "punctuation"
   ],
   [
-   51,
+   18,
    1,
+   9,
+   "keyword"
+  ],
+  [
+   18,
+   11,
    4,
-   "type"
+   "type",
+   "declaration",
+   0
   ],
   [
-   51,
-   6,
+   18,
+   16,
    1,
    "punctuation"
   ],
   [
-   52,
+   19,
    5,
    3,
    "keyword"
   ],
   [
-   52,
+   19,
    9,
    1,
-   "variable",
+   "property",
    "declaration",
    1
   ],
   [
-   52,
+   19,
    10,
    1,
    "punctuation"
   ],
   [
-   52,
+   19,
    12,
    4,
    "boolean"
   ],
   [
-   53,
+   20,
    5,
    3,
    "keyword"
   ],
   [
-   53,
+   20,
    9,
    1,
-   "variable",
+   "property",
    "declaration",
    1
   ],
   [
-   53,
+   20,
    10,
    1,
    "punctuation"
   ],
   [
-   53,
+   20,
    12,
    4,
    "boolean"
   ],
   [
-   54,
+   21,
    1,
    1,
    "punctuation"
   ],
   [
-   55,
+   22,
    1,
+   9,
+   "keyword"
+  ],
+  [
+   22,
+   11,
    4,
-   "type"
+   "type",
+   "declaration",
+   0
   ],
   [
-   55,
-   6,
+   22,
+   16,
    1,
    "punctuation"
   ],
   [
-   56,
+   23,
    5,
    3,
    "keyword"
   ],
   [
-   56,
+   23,
    9,
    5,
-   "variable",
+   "property",
    "declaration",
    1
   ],
   [
-   56,
+   23,
    14,
    1,
    "punctuation"
   ],
   [
-   56,
+   23,
    16,
    5,
    "type"
   ],
   [
-   56,
+   23,
    21,
    1,
    "punctuation"
   ],
   [
-   56,
+   23,
    22,
    4,
    "label"
   ],
   [
-   56,
+   23,
    26,
    1,
    "punctuation"
   ],
   [
-   56,
+   23,
    28,
    2,
    "number"
   ],
   [
-   56,
+   23,
    30,
    1,
    "punctuation"
   ],
   [
-   56,
+   23,
    31,
    1,
    "punctuation"
   ],
   [
-   56,
+   23,
    32,
    3,
    "number"
   ],
   [
-   56,
+   23,
    35,
    1,
    "punctuation"
   ],
   [
-   57,
+   24,
    5,
    3,
    "keyword"
   ],
   [
-   57,
+   24,
    9,
    5,
-   "variable",
+   "property",
    "declaration",
    1
   ],
   [
-   57,
+   24,
    14,
    1,
    "punctuation"
   ],
   [
-   57,
+   24,
    16,
    5,
    "type"
   ],
   [
-   57,
+   24,
    21,
    1,
    "punctuation"
   ],
   [
-   57,
+   24,
    22,
    4,
    "label"
   ],
   [
-   57,
+   24,
    26,
    1,
    "punctuation"
   ],
   [
-   57,
+   24,
    28,
    2,
    "number"
   ],
   [
-   57,
+   24,
    30,
    1,
    "punctuation"
   ],
   [
-   57,
+   24,
    31,
    1,
    "punctuation"
   ],
   [
-   57,
+   24,
    32,
    3,
    "number"
   ],
   [
-   57,
+   24,
    35,
    1,
    "punctuation"
   ],
   [
-   58,
+   25,
    1,
    1,
    "punctuation"
   ],
   [
-   59,
+   26,
    1,
+   9,
+   "keyword"
+  ],
+  [
+   26,
+   11,
    4,
-   "type"
+   "type",
+   "declaration",
+   0
   ],
   [
-   59,
-   6,
+   26,
+   16,
    1,
    "punctuation"
   ],
   [
-   60,
+   27,
    5,
    3,
    "keyword"
   ],
   [
-   60,
+   27,
    9,
    2,
-   "variable",
+   "property",
    "declaration",
    1
   ],
   [
-   60,
+   27,
    11,
    1,
    "punctuation"
   ],
   [
-   60,
+   27,
    13,
    3,
    "type"
   ],
   [
-   61,
+   28,
    5,
    3,
    "keyword"
   ],
   [
-   61,
+   28,
    9,
    5,
-   "variable",
+   "property",
    "declaration",
    1
   ],
   [
-   61,
+   28,
    14,
    1,
    "punctuation"
   ],
   [
-   61,
+   28,
    16,
    8,
    "type"
   ],
   [
-   62,
+   29,
    5,
    3,
    "keyword"
   ],
   [
-   62,
+   29,
    9,
    13,
-   "variable",
+   "property",
    "declaration",
    1
   ],
   [
-   62,
+   29,
    22,
    1,
    "punctuation"
   ],
   [
-   62,
+   29,
    24,
    5,
    "type"
   ],
   [
-   62,
+   29,
    29,
    1,
    "punctuation"
   ],
   [
-   62,
+   29,
    30,
    4,
    "label"
   ],
   [
-   62,
+   29,
    34,
    1,
    "punctuation"
   ],
   [
-   62,
+   29,
    36,
    2,
    "number"
   ],
   [
-   62,
+   29,
    38,
    1,
    "punctuation"
   ],
   [
-   63,
+   30,
    1,
    1,
    "punctuation"
   ],
   [
-   64,
+   31,
    1,
+   8,
+   "keyword"
+  ],
+  [
+   31,
+   10,
    7,
-   "variable"
+   "function",
+   "declaration",
+   0
   ],
   [
-   64,
-   9,
+   31,
+   18,
    1,
    "punctuation"
   ],
   [
-   65,
+   32,
    5,
    3,
    "keyword"
   ],
   [
-   65,
+   32,
    9,
    2,
    "variable",
@@ -5501,25 +4375,25 @@
    1
   ],
   [
-   65,
+   32,
    11,
    1,
    "punctuation"
   ],
   [
-   65,
+   32,
    13,
    3,
    "type"
   ],
   [
-   66,
+   33,
    5,
    3,
    "keyword"
   ],
   [
-   66,
+   33,
    9,
    5,
    "variable",
@@ -5527,43 +4401,43 @@
    1
   ],
   [
-   66,
+   33,
    14,
    1,
    "punctuation"
   ],
   [
-   66,
+   33,
    16,
    5,
    "type"
   ],
   [
-   66,
+   33,
    21,
    1,
    "punctuation"
   ],
   [
-   66,
+   33,
    22,
    4,
    "type"
   ],
   [
-   66,
+   33,
    26,
    1,
    "punctuation"
   ],
   [
-   67,
+   34,
    5,
    3,
    "keyword"
   ],
   [
-   67,
+   34,
    9,
    4,
    "variable",
@@ -5571,169 +4445,177 @@
    1
   ],
   [
-   67,
+   34,
    14,
    2,
    "keyword"
   ],
   [
-   67,
+   34,
    17,
    5,
    "variable"
   ],
   [
-   67,
+   34,
    23,
    1,
    "punctuation"
   ],
   [
-   67,
+   34,
    25,
    4,
    "variable"
   ],
   [
-   67,
+   34,
    29,
    1,
    "punctuation"
   ],
   [
-   67,
+   34,
    30,
    2,
    "property"
   ],
   [
-   67,
+   34,
    33,
    1,
    "operator"
   ],
   [
-   67,
+   34,
    35,
    2,
    "variable"
   ],
   [
-   67,
+   34,
    38,
    2,
    "keyword"
   ],
   [
-   67,
+   34,
    41,
    6,
    "keyword"
   ],
   [
-   67,
+   34,
    48,
    4,
    "type"
   ],
   [
-   67,
+   34,
    52,
    1,
    "operator"
   ],
   [
-   67,
+   34,
    53,
    1,
    "punctuation"
   ],
   [
-   67,
+   34,
    54,
    7,
    "method"
   ],
   [
-   67,
+   34,
    61,
    1,
    "punctuation"
   ],
   [
-   67,
+   34,
    62,
    4,
    "variable"
   ],
   [
-   67,
+   34,
    66,
    1,
    "punctuation"
   ],
   [
-   67,
+   34,
    68,
    1,
    "punctuation"
   ],
   [
-   68,
+   35,
    5,
    6,
    "keyword"
   ],
   [
-   68,
+   35,
    12,
    4,
    "type"
   ],
   [
-   68,
+   35,
    16,
    1,
    "operator"
   ],
   [
-   68,
+   35,
    17,
    1,
    "punctuation"
   ],
   [
-   68,
+   35,
    18,
    6,
    "property"
   ],
   [
-   69,
+   36,
    1,
    1,
    "punctuation"
   ],
   [
-   70,
+   37,
    1,
+   8,
+   "keyword"
+  ],
+  [
+   37,
+   10,
    7,
-   "variable"
+   "function",
+   "declaration",
+   0
   ],
   [
-   70,
-   9,
+   37,
+   18,
    1,
    "punctuation"
   ],
   [
-   71,
+   38,
    5,
    3,
    "keyword"
   ],
   [
-   71,
+   38,
    9,
    4,
    "variable",
@@ -5741,25 +4623,25 @@
    1
   ],
   [
-   71,
+   38,
    13,
    1,
    "punctuation"
   ],
   [
-   71,
+   38,
    15,
    4,
    "type"
   ],
   [
-   72,
+   39,
    5,
    3,
    "keyword"
   ],
   [
-   72,
+   39,
    9,
    5,
    "variable",
@@ -5767,43 +4649,43 @@
    1
   ],
   [
-   72,
+   39,
    14,
    1,
    "punctuation"
   ],
   [
-   72,
+   39,
    16,
    5,
    "type"
   ],
   [
-   72,
+   39,
    21,
    1,
    "punctuation"
   ],
   [
-   72,
+   39,
    22,
    4,
    "type"
   ],
   [
-   72,
+   39,
    26,
    1,
    "punctuation"
   ],
   [
-   73,
+   40,
    5,
    5,
    "keyword"
   ],
   [
-   73,
+   40,
    11,
    6,
    "variable",
@@ -5811,55 +4693,55 @@
    1
   ],
   [
-   73,
+   40,
    17,
    1,
    "punctuation"
   ],
   [
-   73,
+   40,
    19,
    5,
    "type"
   ],
   [
-   73,
+   40,
    24,
    1,
    "punctuation"
   ],
   [
-   73,
+   40,
    25,
    4,
    "type"
   ],
   [
-   73,
+   40,
    29,
    1,
    "punctuation"
   ],
   [
-   73,
+   40,
    30,
    1,
    "punctuation"
   ],
   [
-   73,
+   40,
    31,
    1,
    "punctuation"
   ],
   [
-   74,
+   41,
    5,
    3,
    "keyword"
   ],
   [
-   74,
+   41,
    9,
    4,
    "variable",
@@ -5867,187 +4749,187 @@
    1
   ],
   [
-   74,
+   41,
    14,
    2,
    "keyword"
   ],
   [
-   74,
+   41,
    17,
    5,
    "variable"
   ],
   [
-   74,
+   41,
    23,
    1,
    "punctuation"
   ],
   [
-   74,
+   41,
    25,
    4,
    "variable"
   ],
   [
-   74,
+   41,
    29,
    1,
    "punctuation"
   ],
   [
-   74,
+   41,
    30,
    2,
    "property"
   ],
   [
-   74,
+   41,
    33,
    2,
    "operator"
   ],
   [
-   74,
+   41,
    36,
    4,
    "variable"
   ],
   [
-   74,
+   41,
    40,
    1,
    "punctuation"
   ],
   [
-   74,
+   41,
    41,
    2,
    "property"
   ],
   [
-   74,
+   41,
    44,
    2,
    "keyword"
   ],
   [
-   74,
+   41,
    47,
    6,
    "variable"
   ],
   [
-   74,
+   41,
    53,
    1,
    "punctuation"
   ],
   [
-   74,
+   41,
    54,
    6,
    "method"
   ],
   [
-   74,
+   41,
    60,
    1,
    "punctuation"
   ],
   [
-   74,
+   41,
    61,
    5,
    "label"
   ],
   [
-   74,
+   41,
    66,
    1,
    "punctuation"
   ],
   [
-   74,
+   41,
    68,
    4,
    "variable"
   ],
   [
-   74,
+   41,
    72,
    1,
    "punctuation"
   ],
   [
-   74,
+   41,
    74,
    1,
    "punctuation"
   ],
   [
-   75,
+   42,
    5,
    6,
    "variable"
   ],
   [
-   75,
+   42,
    11,
    1,
    "punctuation"
   ],
   [
-   75,
+   42,
    12,
    6,
    "method"
   ],
   [
-   75,
+   42,
    18,
    1,
    "punctuation"
   ],
   [
-   75,
+   42,
    19,
    5,
    "label"
   ],
   [
-   75,
+   42,
    24,
    1,
    "punctuation"
   ],
   [
-   75,
+   42,
    26,
    4,
    "variable"
   ],
   [
-   75,
+   42,
    30,
    1,
    "punctuation"
   ],
   [
-   76,
+   43,
    5,
    6,
    "keyword"
   ],
   [
-   76,
+   43,
    12,
    6,
    "variable"
   ],
   [
-   77,
+   44,
    1,
    1,
    "punctuation"
@@ -6057,12 +4939,20 @@
   [
    1,
    1,
-   6,
-   "type"
+   9,
+   "keyword"
   ],
   [
    1,
-   8,
+   11,
+   6,
+   "type",
+   "declaration",
+   0
+  ],
+  [
+   1,
+   18,
    1,
    "punctuation"
   ],
@@ -6076,7 +4966,7 @@
    2,
    9,
    7,
-   "variable",
+   "property",
    "declaration",
    1
   ],
@@ -6150,7 +5040,7 @@
    3,
    9,
    4,
-   "variable",
+   "property",
    "declaration",
    1
   ],
@@ -6205,12 +5095,20 @@
   [
    5,
    1,
-   3,
-   "variable"
+   8,
+   "keyword"
   ],
   [
    5,
+   10,
+   3,
+   "function",
+   "declaration",
+   0
+  ],
+  [
    5,
+   14,
    1,
    "punctuation"
   ],
@@ -6385,8 +5283,56 @@
   [
    8,
    16,
+   5,
+   "type"
+  ],
+  [
+   8,
+   21,
+   1,
+   "punctuation"
+  ],
+  [
+   8,
+   22,
+   4,
+   "label"
+  ],
+  [
+   8,
+   26,
+   1,
+   "punctuation"
+  ],
+  [
+   8,
+   28,
+   2,
+   "number"
+  ],
+  [
+   8,
+   30,
+   1,
+   "punctuation"
+  ],
+  [
+   8,
+   31,
+   1,
+   "punctuation"
+  ],
+  [
+   8,
+   32,
    3,
    "number"
+  ],
+  [
+   8,
+   35,
+   1,
+   "punctuation"
   ],
   [
    9,
@@ -6597,12 +5543,20 @@
   [
    12,
    1,
-   4,
-   "variable"
+   8,
+   "keyword"
   ],
   [
    12,
-   6,
+   10,
+   4,
+   "function",
+   "declaration",
+   0
+  ],
+  [
+   12,
+   15,
    1,
    "punctuation"
   ],
@@ -6749,12 +5703,20 @@
   [
    16,
    1,
-   4,
-   "variable"
+   8,
+   "keyword"
   ],
   [
    16,
-   6,
+   10,
+   4,
+   "function",
+   "declaration",
+   0
+  ],
+  [
+   16,
+   15,
    1,
    "punctuation"
   ],
@@ -6999,12 +5961,20 @@
   [
    21,
    1,
-   4,
-   "variable"
+   8,
+   "keyword"
   ],
   [
    21,
-   6,
+   10,
+   4,
+   "function",
+   "declaration",
+   0
+  ],
+  [
+   21,
+   15,
    1,
    "punctuation"
   ],

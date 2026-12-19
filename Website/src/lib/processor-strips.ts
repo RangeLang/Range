@@ -27,12 +27,18 @@ function wordsOf(name: CodePieceName): Word[] {
     .filter((token) => token.role !== "comment")
     .flatMap((token) => [...token.text].filter((ch) => ch.trim()).map(() => token));
   let at = 0;
-  return ((lexed as unknown as Record<string, [number, number, string][]>)[name] ?? []).map(([offset, length]) => {
+  let end = 0;
+  const words: Word[] = [];
+  for (const [offset, length] of (lexed as unknown as Record<string, [number, number, string][]>)[name] ?? []) {
+    // Interpolated names are also reported inside the enclosing string.
+    if (offset < end) continue;
+    end = offset + length;
     const text = decoder.decode(bytes.subarray(offset, offset + length));
     const look = looks[at];
     at += [...text].filter((ch) => ch.trim()).length;
-    return { text, role: look?.role, declaration: look?.declaration, depth: look?.depth };
-  });
+    words.push({ text, role: look?.role, declaration: look?.declaration, depth: look?.depth });
+  }
+  return words;
 }
 
 export const processorStrips: Record<StripName, Word[]> = {

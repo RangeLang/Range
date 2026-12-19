@@ -19,12 +19,26 @@ The accepted rules for ticks, commits and bindings of `state` still stand.
 Revisit together with namespacing.
 
 ### Views, presentation and propagation
+- Layout now supplies slot paths and unnumbered transitions use them.
+  Decide how a view binds an action to its path, how items keep keys
+  across reordering, and how to scope paths across virtualized subtrees.
+  Clicks, scroll lenses and font selection still use numeric IDs.
+- Navigation: how should a view request a typed destination from its
+  scene? The Range app routes button IDs through `Progress.click`; a
+  scene can already call `navigate(to: .introduction)` directly. Decide
+  whether the scene also owns Back and Forward history.
 - Support `Text(value: "Hello").color(.red).padding(points: 10)` in a
   derived body. Decide how a color name resolves in context, how Length
   accepts whole-number literals, and how padding composes with other
   modifiers without making the compiler recognize View types.
 
 Range app (`App/`):
+- Introduction follows the local essay through Try Range. Finish the
+  held-point glow and sound, processor strand geometry and timing,
+  routed graph lights, rhythm-driven declarations, and Mandelbrot zoom.
+  Match the website's paragraph breaks, overlays and full score; the
+  sound switch currently plays a chord loop.
+  Decide how `.sound` should attach to a view and follow its lifetime.
 - File Browser can mount the visual apps compiled into Range. Opening an
   arbitrary Range project in the same window still needs a way to join
   its scene graph to the host and detach it when the user leaves.
@@ -2351,9 +2365,6 @@ Missing from the language, in the order a newcomer meets it:
   storage"; it should name the position and the count.
 
 Missing around it:
-- The introduction's first program (Website/src/lib/try/Mandelbrot.range) is
-  in the form before `construct` and `function` came back, and does not
-  compile. The introduction is not live yet.
 - The latest release on GitHub, v0.1.28 of 2026-05-20, is an older Range.
 - The repository has no README, so its page on GitHub explains nothing.
   AGENTS.md says no duplicate READMEs; whether there is one is George's.
@@ -2685,8 +2696,12 @@ holds: more is an error at the use that wrote the count. Left:
   and a direct `xs.capacity: 3` can break. No primitive empties one slot.
 
 ### GPU code
-C writes @gpu, @vertex and @fragment functions in the Metal Shading
-Language (gpu.c); the program reads the text with `metalSource()`.
+C emits the ordinary Range functions reached from @vertex and @fragment
+in the Metal Shading Language (gpu.c). @gpu checks an otherwise unused
+function; it does not schedule work. The program reads `metalSource()`.
+- Keep platform bindings out of drawing code. A general checked conversion
+  with explicit rounding is still missing: Math.truncated bridges lroundf
+  and Metal's int conversion for signed 32-bit values.
 - `Fragment` is a View rectangle with a named quad shader. Check the name
   and stage signature before Metal runs, and share quad coverage with custom
   shaders: the shader currently has to respect the clip and cuts itself.

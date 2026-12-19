@@ -70,8 +70,9 @@ function showWindowMenu {
 
 construct BrowserLocation {
     let folder: String
-    let icon: Bool
+    let page: Page
     let example: ""
+    let file: ""
 }
 
 function resumedLocations {
@@ -84,9 +85,16 @@ function resumedLocations {
         let option: arguments.read(at: index)
         let value: arguments.read(at: index + 1)
         option = "--resume-page" -> { page: value; index: index + 2; continue }
+        option = "--resume-file" -> {
+            let folder: parentOf(path: value)
+            isFolder(path: folder) -> locations.append(value: BrowserLocation(folder: folder, page: .files, file: nameOf(path: value)))
+            index: index + 2
+            continue
+        }
         option = "--resume-folder" -> {
             let folder: { isFolder(path: value) -> value; fallback }
-            locations.append(value: BrowserLocation(folder: folder, icon: page = "icon", example: { page = "icon" | page = "files" -> ""; page }))
+            let target: { page = "files" -> Page.files; page = "icon" -> Page.icon; page = "introduction" -> Page.introduction; Page.examples }
+            locations.append(value: BrowserLocation(folder: folder, page: target, example: { target = .examples -> page; "" }))
             index: index + 2
             continue
         }
@@ -100,6 +108,12 @@ construct BrowserWindow {
     let pane: Pane
     state stage: Stage<Progress>
     state behind: true
+    state nextOrbit: 0
+    function animatingIntroduction {
+        return stage.scene.page = .introduction & !stage.scene.reducedMotion &
+            (stage.scene.viewport.terminalVisible | stage.scene.viewport.mapVisible | stage.scene.viewport.horizon = 0.0 |
+                stage.scene.scrolls.files.offset.y < stage.scene.viewport.horizon)
+    }
 
     function draw {
         binding drawn: Renderers
@@ -122,15 +136,22 @@ construct BrowserWindow {
             stage.scene.recolor(to: shades(dark: dark, palette: readPalette(name: { dark -> "dark";  "light" })))
             behind: true
         }
-        behind | stage.moving | stage.scene.gallery.animating -> {
+        // The graph and terminal only advance while in the viewport.
+        let orbiting: animatingIntroduction()
+        let now: milliseconds()
+        behind | stage.moving | stage.scene.gallery.animating | (orbiting & now >= nextOrbit) -> {
+            // Pointer events can arrive much faster than the display. Only
+            // an actual change (e.g. wheel input) needs an early frame.
+            nextOrbit: now + { stage.scene.viewport.terminalVisible -> terminalFrameTime(); stage.scene.viewport.mapVisible -> 33; 16 }
             !behind & !stage.moving -> stage.scene.moving: true
             // A scroll reuses the measured scene; advancing reads the full layout.
             let advance: !stage.scene.moving | stage.moving
             settle(stage: $stage)
             advance & stage.advance(to: milliseconds()) -> settle(stage: $stage)
             behind: !show(pane: pane, renderers: $drawn, placed: stage.scene.viewport.shown)
+            !behind & stage.scene.page = .introduction -> stage.scene.updatePlayback()
         }
-        return behind | stage.moving | stage.scene.gallery.animating
+        return behind | stage.moving | stage.scene.gallery.animating | orbiting
     }
 }
 
@@ -139,12 +160,12 @@ function browserScene {
     let settings: Settings
     let fonts: Fonts
     let folder: String
-    let icon: Bool
+    let page: Page.files
     let original: spec.scenes.read(at: 0)
     original = Progress -> {
         state scene: sceneOf(original: original, settings: settings, fonts: fonts, width: spec.width, height: spec.height)
         scene.browse(folder: folder)
-        icon -> scene.navigate(to: .icon)
+        page != .examples -> scene.navigate(to: page)
         return scene
     }
     diagnostic(message: "Range expects a browser scene")
@@ -163,6 +184,11 @@ function openBrowser {
     stage.scene.follow(waiting: $waiting)
     window.reveal(first: index = 0)
     stage.scene.scrolls.scale: Length(nearestSingle(of: pane.scale()))
+    stage.scene.orbit.live: true
+    index = 0 & scene.page = .introduction & startingScroll() = .present(let down) -> {
+        settle(stage: $stage)
+        scroll(stage: $stage, at: Position(x: scene.width * 0.5, y: scene.height * 0.6), by: Position(x: 0.0, y: -down))
+    }
     return BrowserWindow(window: window, pane: pane, stage: stage)
 }
 
@@ -188,6 +214,70 @@ function installRangeMenu {
 }
 
 // One AppKit queue and one live compiler serve all browser windows.
+// Draw each window once and wait only for the remainder of the frame:
+// nextDrawable may already have waited for the display.
+function awaitWindowEvent {
+    binding active: Array<BrowserWindow>
+    binding about: AboutPanel
+    binding drawn: Renderers
+    binding watching: Waiting
+    let settings: Settings
+    state arriving: about.draw(drawn: $drawn, settings: settings)
+    state deadline: milliseconds() + 16
+    for index in 0..<active.count {
+        state item: active.read(at: index)
+        item.draw(drawn: $drawn, waiting: $watching) -> {
+            arriving: true
+            item.animatingIntroduction() -> deadline: smaller(a: deadline, b: item.nextOrbit)
+        }
+        active.write(at: index, value: item)
+    }
+    state wait: Float(-1.0)
+    arriving -> wait: Float(larger(a: 0, b: deadline - milliseconds())) / 1000.0
+    return windowEvent(app: watching.app, wait: wait, take: false)
+}
+
+function refreshWindows {
+    binding active: Array<BrowserWindow>
+    binding watching: Waiting
+    binding reload: Reload
+    let files: watching.filesChanged()
+    let loaded: reload.changed(waiting: $watching, files: files)
+    reload.sourcesChanged(waiting: $watching, files: files)
+    let updated: reload.refreshGraph(files: files)
+    for index in 0..<active.count {
+        state item: active.read(at: index)
+        updated -> {
+            item.stage.scene.liveMap: reload.graph
+            item.stage.scene.traffic: GraphTraffic()
+            item.stage.scene.page = .introduction -> { item.stage.scene.moving: true; item.behind: true }
+        }
+        files & item.stage.scene.page = .files -> item.stage.scene.refreshBrowser(waiting: $watching)
+        let dark: item.stage.scene.light.dark
+        loaded -> item.stage.scene.recolor(to: shades(dark: dark, palette: readPalette(name: { dark -> "dark"; "light" })))
+        item.stage.scene.follow(waiting: $watching) | loaded | files -> item.behind: true
+        active.write(at: index, value: item)
+    }
+}
+
+function restoreScene {
+    let spec: Window
+    let settings: Settings
+    let fonts: Fonts
+    let location: BrowserLocation
+    state scene: browserScene(spec: spec, settings: settings, fonts: fonts, folder: location.folder, page: location.page)
+    location.file != "" -> {
+        for i in 0..<scene.directory.entries.count {
+            scene.directory.entries.read(at: i).name = location.file -> { scene.inspectEntry(index: i); break }
+        }
+    }
+    location.example != "" -> {
+        let samples: examples()
+        for at in 0..<samples.count { samples.read(at: at).title = location.example -> scene.chooseExample(at: at) }
+    }
+    return scene
+}
+
 function run {
     let windows: Array<Window>
     let renderers: Renderers
@@ -205,14 +295,11 @@ function run {
     let count: { resumed.isEmpty() -> windows.count; resumed.count }
     for index in 0..<count {
         let spec: windows.read(at: { index < windows.count -> index; 0 })
-        let location: { resumed.isEmpty() -> BrowserLocation(folder: folder, icon: icon, example: example); resumed.read(at: index) }
-        state scene: browserScene(spec: spec, settings: settings, fonts: drawn.fonts(), folder: location.folder, icon: location.icon)
-        location.example != "" -> {
-            let samples: examples()
-            for at in 0..<samples.count { samples.read(at: at).title = location.example -> scene.chooseExample(at: at) }
-            // A live reload can remove the open example. Keep its folder open.
-            scene.page != .examples & resumed.isEmpty() -> { print(message: "Unknown example: \(location.example)"); return 64 }
-        }
+        let location: { resumed.isEmpty() -> BrowserLocation(folder: folder,
+            page: { example != "" -> Page.examples; icon -> Page.icon; Page.files }, example: example); resumed.read(at: index) }
+        let scene: restoreScene(spec: spec, settings: settings, fonts: drawn.fonts(), location: location)
+        // A live reload can remove the open example. Keep its folder open.
+        location.example != "" & scene.page != .examples & resumed.isEmpty() -> { print(message: "Unknown example: \(location.example)"); return 64 }
         environmentAddress(name: "RANGE_PICTURE").value != 0 -> return takePicture(app: scene, renderers: drawn, path: environmentText(name: "RANGE_PICTURE"))
         active.append(value: openBrowser(spec: spec, scene: scene, drawn: drawn, index: active.count, waiting: $watching))
     }
@@ -221,28 +308,12 @@ function run {
     reload.begin(waiting: $watching)
     !active.isEmpty() & !reload.ready {
         let pool: objc_autoreleasePoolPush()
-        state arriving: about.draw(drawn: $drawn, settings: settings)
-        for index in 0..<active.count {
-            state item: active.read(at: index)
-            item.draw(drawn: $drawn, waiting: $watching) -> arriving: true
-            active.write(at: index, value: item)
-        }
-        let event: nextEvent(app: app, take: false, frame: arriving)
+        let event: awaitWindowEvent(active: $active, about: $about, drawn: $drawn, watching: $watching, settings: settings)
         event.value != 0 -> {
             let kind: askInteger(to: event, message: selector(name: "type"))
             kind = ownEvent() -> {
                 nextEvent(app: app, take: true)
-                let files: watching.filesChanged()
-                let loaded: reload.changed(waiting: $watching, files: files)
-                reload.sourcesChanged(waiting: $watching, files: files)
-                for index in 0..<active.count {
-                    state item: active.read(at: index)
-                    files & item.stage.scene.page = .files -> item.stage.scene.refreshBrowser(waiting: $watching)
-                    let dark: item.stage.scene.light.dark
-                    loaded -> item.stage.scene.recolor(to: shades(dark: dark, palette: readPalette(name: { dark -> "dark"; "light" })))
-                    item.stage.scene.follow(waiting: $watching) | loaded | files -> item.behind: true
-                    active.write(at: index, value: item)
-                }
+                refreshWindows(active: $active, watching: $watching, reload: $reload)
             }
             kind != ownEvent() -> {
                 let target: eventWindow(event: event, app: app)
@@ -264,7 +335,8 @@ function run {
                     command = "n" -> {
                         nextEvent(app: app, take: true)
                         let spec: windows.read(at: 0)
-                        let scene: browserScene(spec: spec, settings: settings, fonts: drawn.fonts(), folder: item.stage.scene.directory.path, icon: false)
+                        state scene: browserScene(spec: spec, settings: settings, fonts: drawn.fonts(), folder: item.stage.scene.directory.path)
+                        scene.liveMap: reload.graph
                         active.append(value: openBrowser(spec: spec, scene: scene, drawn: drawn, index: serial, waiting: $watching))
                         serial: serial + 1
                     }
@@ -287,7 +359,7 @@ function run {
         objc_autoreleasePoolPop(pool: pool)
     }
     reload.ready & !active.isEmpty() -> {
-        let locations: active.map { item in BrowserLocation(folder: item.stage.scene.directory.path, icon: item.stage.scene.page = .icon,
+        let locations: active.map { item in BrowserLocation(folder: item.stage.scene.directory.path, page: item.stage.scene.page,
             example: { item.stage.scene.page = .examples -> examples().read(at: item.stage.scene.gallery.index).title; "" }) }
         reload.relaunch(locations: locations, front: ask(to: app, message: selector(name: "isActive")) != 0)
     }
@@ -324,9 +396,11 @@ function next {
         let point: askPoint(to: event, message: selector(name: "locationInWindow"))
         let at: Position(x: Length(nearestSingle(of: point.x)), y: stage.size.height - Length(nearestSingle(of: point.y)))
         at.y >= 4.0 & at.y < stage.scene.controls.height & at.x >= 4.0 & at.x < stage.size.width - 4.0 -> {
-            let id: hit(placed: stage.scene.viewport.shown, point: at, positiveOnly: true)
-            id > 0 -> {
+            let target: targetAt(placed: stage.scene.viewport.shown, point: at, positiveOnly: true)
+            let id: target.id
+            id > 0 | target.linkURL != "" -> {
                 nextEvent(app: window.app, take: true)
+                target.linkURL != "" -> { openWebLink(navigation: target.linkURL); return true }
                 id = windowMenuButton() -> { showWindowMenu(window: window.window, controls: stage.scene.controls); return true }
                 stage.scene.click(id: id)
                 return true
@@ -379,8 +453,7 @@ function next {
 function nextEvent {
     let app: Address
     let take: Bool
-    let frame: false
-    return windowEvent(app: app, wait: { frame -> 0.016; -1.0 }, take: take)
+    return windowEvent(app: app, take: take)
 }
 
 function selectText {
@@ -411,6 +484,16 @@ function click {
         return true
     }
     stage.scene.grabThumb(at: at) -> return true
+    stage.scene.page = .introduction & targetAt(placed: stage.scene.viewport.shown, point: at, kind: "GraphChip").path.kind != "" -> {
+        stage.scene.toggleSound()
+        return true
+    }
+    stage.scene.page = .introduction & targetAt(placed: stage.scene.viewport.shown, point: at, kind: "RunInTerminal").path.kind != "" -> {
+        runInTerminal()
+        return true
+    }
+    stage.scene.page = .introduction & stage.scene.commandAt(point: at) = .present(let command) ->
+        return copyText(value: command + "\n")
     stage.scene.selecting: selectText(scene: $stage.scene, at: at, extend: extend)
     stage.scene.selecting -> return true
     let target: targetAt(placed: stage.scene.viewport.shown, point: at, positiveOnly: true)
@@ -501,6 +584,7 @@ function press {
     binding waiting: Waiting
     key = .escape & stage.scene.page != .examples -> { stage.scene.close();  return true }
     key = .text(let letter) & command & letter = "w" -> { tell(to: window.window, message: "close"); return false }
+    stage.scene.page = .introduction -> return false
     stage.scene.page = .examples -> {
         !command & !control & stage.scene.gallery.bounds.size.width > 0.0 -> { stage.scene.gallery.input(event: Input.key(pressed: key)); return true }
         return false

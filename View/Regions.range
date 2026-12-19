@@ -1,0 +1,35 @@
+extension Frame {
+    // Split in window points. Do not round to pixels at intermediate depths.
+    function quadrants {
+        let half: Size(width: size.width * 0.5, height: size.height * 0.5)
+        let x: position.x + half.width
+        let y: position.y + half.height
+        return CornerSet<Frame>(
+            topLeft: Frame(position: position, size: half),
+            topRight: Frame(position: Position(x: x, y: position.y), size: half),
+            bottomLeft: Frame(position: Position(x: position.x, y: y), size: half),
+            bottomRight: Frame(position: Position(x: x, y: y), size: half))
+    }
+}
+
+extension Drawing {
+    // Leave unresolved areas to whatever was drawn underneath.
+    function drawRegion {
+        let region: Region<Color>
+        let frame: Frame
+        frame.size.width <= 0.0 | frame.size.height <= 0.0 -> return
+        region = .value(let color) -> {
+            let first: quads.count
+            quads.append(value: Quad(position: frame.position, size: frame.size, color: color))
+            add(run: DrawingRun(sheet: -1, first: first, count: 1))
+            return
+        }
+        region = .subdivision(let children) -> {
+            let boxes: frame.quadrants()
+            drawRegion(region: children.topLeft, frame: boxes.topLeft)
+            drawRegion(region: children.topRight, frame: boxes.topRight)
+            drawRegion(region: children.bottomLeft, frame: boxes.bottomLeft)
+            drawRegion(region: children.bottomRight, frame: boxes.bottomRight)
+        }
+    }
+}

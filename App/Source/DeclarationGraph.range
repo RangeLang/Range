@@ -1,0 +1,542 @@
+import Math
+
+// --resolved prints "file:line:column name means file:line:column".
+// The worker reads sorted bindings so it only needs one file's counters.
+function graphModule {
+    let path: String
+    starts(text: path, with: "View/") -> return "View"
+    starts(text: path, with: "Language/") & find(part: "/", text: path, from: 9) = .present(let end) -> {
+        let name: cut(text: path, from: 9, to: end)
+        name = "Gpu" -> return "GPU"
+        return name
+    }
+    return ""
+}
+
+construct FileReferences {
+    let path: String
+    state names: Array<String>()
+    state counts: Array<Int>()
+
+    function add {
+        let name: String
+        for i in 0..<names.count {
+            names.read(at: i) = name -> { counts.write(at: i, value: counts.read(at: i) + 1); return }
+        }
+        names.append(value: name)
+        counts.append(value: 1)
+    }
+
+    function emit {
+        let source: graphModule(path: path)
+        source = "" -> return
+        state line: source
+        for i in 0..<names.count { line: line + " \(names.read(at: i)) \(counts.read(at: i))" }
+        !names.isEmpty() -> print(message: line)
+    }
+}
+
+function graphSummary {
+    let arguments: Array<String>
+    let root: arguments.read(at: 2)
+    readFile(path: arguments.read(at: 3)) = .present(let report) -> {
+        state file: FileReferences(path: "")
+        for line in linesOf(text: report) {
+            starts(text: line, with: root) & find(part: ".range:", text: line, from: root.count) = .present(let end) &
+                find(part: " means ", text: line, from: end) = .present(let split) &
+                startsAt(part: root, text: line, at: split + 7) -> {
+                let path: cut(text: line, from: root.count, to: end)
+                path != file.path -> { file.emit(); file: FileReferences(path: path) }
+                let target: graphModule(path: cut(text: line, from: split + 7 + root.count, to: line.count))
+                target != "" -> file.add(name: target)
+            }
+        }
+        file.emit()
+        file.path != "" -> return 0
+    }
+    return 65
+}
+
+construct FileDemand {
+    let uses: Int
+    let destination: Int
+}
+
+construct ModuleGraph {
+    state names: Array<String>()
+    state files: Array<Array<FileDemand>>()
+    state links: Array<Int>()
+    state anchors: Array<Vector>()
+
+    function index {
+        let name: String
+        for i in 0..<names.count { names.read(at: i) = name -> return i }
+        return -1
+    }
+
+    function cost {
+        state sum: Float<bits: 32>(0.0)
+        for i in 0..<names.count {
+            for j in 0..<i {
+                let uses: links.read(at: i * names.count + j)
+                sum: sum + (anchors.read(at: i) - anchors.read(at: j)).length() * squareRoot(of: Float<bits: 32>(uses))
+            }
+        }
+        return sum
+    }
+
+    function swap {
+        let i: Int
+        let j: Int
+        let a: anchors.read(at: i)
+        let b: anchors.read(at: j)
+        anchors.write(at: i, value: b)
+        anchors.write(at: j, value: a)
+    }
+
+    function layout {
+        // Reserve the wide ends for the two busiest modules. Exchange
+        // the remaining slots when doing so shortens weighted references.
+        let top: (names.count - 1) / 2
+        let pi: Float<bits: 32>(3.141593)
+        for i in 0..<names.count {
+            let angle: {
+                i = 0 -> Float<bits: 32>(0.0)
+                i = 1 -> pi
+                i <= top + 1 -> -pi * Float<bits: 32>(i - 1) / Float<bits: 32>(top + 1)
+                pi * Float<bits: 32>(i - top - 1) / Float<bits: 32>(names.count - top - 1)
+            }
+            anchors.append(value: Vector(x: 560.0 + cosine(of: angle) * 290.0, y: 360.0 + sine(of: angle) * 156.0))
+        }
+        state fixed: Array<Int>()
+        let ends: [anchors.read(at: 0), anchors.read(at: 1)]
+        for i in 0..<2 {
+            state biggest: -1
+            state most: -1
+            for j in 0..<names.count {
+                fixed.contains { item in item = j } -> continue
+                state uses: 0
+                for file in files.read(at: j) { uses: uses + file.uses }
+                uses > most -> { biggest: j; most: uses }
+            }
+            for slot in 0..<anchors.count {
+                anchors.read(at: slot) = ends.read(at: i) -> { swap(i: slot, j: biggest); break }
+            }
+            fixed.append(value: biggest)
+        }
+        state best: cost()
+        for i in 0..<names.count {
+            for j in 0..<i {
+                fixed.contains { item in item = i | item = j } -> continue
+                swap(i: i, j: j)
+                let next: cost()
+                next < best -> { best: next; continue }
+                swap(i: i, j: j)
+            }
+        }
+    }
+}
+
+function resolvedMap {
+    let text: String
+    let lines: linesOf(text: text)
+    state graph: ModuleGraph()
+    for line in lines {
+        let fields: split(text: line, by: " ")
+        fields.count < 3 | fields.count % 2 = 0 -> return MapDrawing()
+        for i in 0..<fields.count {
+            i > 0 & i % 2 = 0 -> continue
+            let name: fields.read(at: i)
+            graph.index(name: name) >= 0 -> continue
+            graph.names.append(value: name)
+            graph.files.append(value: Array<FileDemand>())
+        }
+    }
+    let n: graph.names.count
+    let view: graph.index(name: "View")
+    n < 3 | view < 0 -> return MapDrawing()
+    for i in 0..<n * n { graph.links.append(value: 0) }
+    state total: 0
+    for line in lines {
+        let fields: split(text: line, by: " ")
+        let a: graph.index(name: fields.read(at: 0))
+        state uses: 0
+        state destination: a
+        state strongest: 0
+        for i in 0..<(fields.count / 2) {
+            let b: graph.index(name: fields.read(at: 1 + i * 2))
+            let count: numberAt(text: fields.read(at: 2 + i * 2), from: 0, to: 18)
+            count <= 0 | count > 10000000 -> return MapDrawing()
+            uses: uses + count
+            a = b -> continue
+            count > strongest -> { destination: b; strongest: count }
+            let pair: larger(a: a, b: b) * n + smaller(a: a, b: b)
+            let before: graph.links.read(at: pair)
+            graph.links.write(at: pair, value: before + count)
+        }
+        state sizes: graph.files.read(at: a)
+        sizes.append(value: FileDemand(uses: uses, destination: destination))
+        graph.files.write(at: a, value: sizes)
+        total: total + uses
+    }
+    graph.layout()
+    state geometry: GraphGeometry()
+    geometry.begin()
+    let palette: [0x79bcff, 0xb59aff, 0x6de6dc, 0xf6ab78, 0x8ca4ff, 0xff87b7, 0xfadc88, 0x76d6ff, 0x8ff3ca]
+    state nodes: [MapNode(name: "Range", at: Position(x: 0.0, y: 0.0))]
+    for i in 0..<n {
+        let at: graph.anchors.read(at: i)
+        nodes.append(value: MapNode(name: graph.names.read(at: i), at: Position(x: Length(at.x) - 560.0, y: Length(at.y) - 360.0)))
+        for j in 0..<i {
+            let uses: graph.links.read(at: i * n + j)
+            uses > 0 -> geometry.connect(a: at, b: graph.anchors.read(at: j), uses: uses, lane: (i + j) % n)
+        }
+        geometry.tree(at: at, files: graph.files.read(at: i), modules: n, tint: palette.read(at: i % palette.count))
+    }
+    return MapDrawing(caption: "\(n) modules · \(lines.count) files · \(total) references", nodes: nodes,
+        trails: geometry.data, routes: geometry.routes, viewIndex: view + 1)
+}
+
+function mapFade {
+    let y: Float<bits: 32>
+    let top: Float<bits: 32>
+    let height: Float<bits: 32>
+    let t: (y - top) / height
+    return skyEase(value: smaller(a: t, b: 1.0 - t) / 0.18)
+}
+
+extension Frame {
+    function mapOpacity {
+        let y: Length
+        return mapFade(y: Float<bits: 32>(y), top: Float<bits: 32>(position.y), height: Float<bits: 32>(size.height))
+    }
+}
+
+// The four sides of the highway share an isometric slope. A module joins
+// at its radial projection; the shorter perimeter interval stays clear
+// of the title even when the endpoints are opposite one another.
+function highwayEntry {
+    let at: Vector
+    let x: at.x - 560.0
+    let y: (at.y - 360.0) * 2.0
+    let fraction: absolute(of: y) / (absolute(of: x) + absolute(of: y))
+    x >= 0.0 -> { y >= 0.0 -> return fraction; return 4.0 - fraction }
+    y >= 0.0 -> return 2.0 - fraction
+    return 2.0 + fraction
+}
+
+function highwayPoint {
+    let step: Float<bits: 32>
+    let lane: Int
+    let t: step - 4.0 * floor(of: step / 4.0)
+    let x: absolute(of: t - 2.0) - 1.0
+    let y: 1.0 - absolute(of: absolute(of: t - 3.0) - 2.0)
+    let radius: 176.0 + Float<bits: 32>(lane) * 7.0
+    return Vector(x: 560.0 + radius * x, y: 360.0 + radius * y * 0.5)
+}
+
+construct GraphRoute {
+    let points: Array<Vector>
+}
+
+construct GraphRunner {
+    let route: Int
+    let direction: Int
+    state next: Int
+    state at: Vector
+    state carry: Float<bits: 32>(0.0)
+}
+
+construct LightSegment {
+    let a: Vector
+    let b: Vector
+    let start: Float<bits: 32>
+    let end: Float<bits: 32>
+}
+
+construct GraphTraffic {
+    state active: Array<GraphRunner>()
+    state fading: Array<LightSegment>()
+    state last: -1
+    state time: Float<bits: 32>(0.0)
+    state choices: 0
+
+    // Only route endpoints are junctions. Crossing a parallel lane never
+    // switches tracks. Keep a dead end alive by reversing its last runner.
+    function depart {
+        let routes: Array<GraphRoute>
+        let at: Vector
+        let previous: Int
+        let carry: Float<bits: 32>
+        state exits: Array<GraphRunner>()
+        for i in 0..<routes.count {
+            i = previous -> continue
+            let points: routes.read(at: i).points
+            points.read(at: 0) = at -> exits.append(value: GraphRunner(route: i, direction: 1, next: 1, at: at, carry: carry))
+            points.read(at: points.count - 1) = at -> exits.append(value: GraphRunner(route: i, direction: -1, next: points.count - 2, at: at, carry: carry))
+        }
+        exits.isEmpty() & previous >= 0 -> {
+            let points: routes.read(at: previous).points
+            let forward: points.read(at: 0) = at
+            active.append(value: GraphRunner(route: previous, direction: { forward -> 1; -1 },
+                next: { forward -> 1; points.count - 2 }, at: at, carry: carry))
+            return
+        }
+        choices: choices + 1
+        let seed: Vector(x: Float<bits: 32>(choices), y: at.x)
+        exits.count >= 2 & !active.isEmpty() & (active.count >= 3 | skyHash(point: seed) < 0.5) -> return
+        for i in 0..<smaller(a: 2, b: exits.count) {
+            let noise: skyHash(point: seed + Vector(x: 7.0, y: Float<bits: 32>(i)))
+            let pick: Int(truncated(of: noise * Float<bits: 32>(exits.count)))
+            active.append(value: exits.remove(at: pick))
+        }
+    }
+
+    function advance {
+        let routes: Array<GraphRoute>
+        let dt: Float<bits: 32>
+        let speed: Float<bits: 32>
+        time: time + dt
+        state keep: Array<LightSegment>()
+        for piece in fading { time - piece.end < 0.34 -> keep.append(value: piece) }
+        fading: keep
+        state i: active.count
+        i > 0 {
+            i: i - 1
+            state runner: active.read(at: i)
+            let path: routes.read(at: runner.route).points
+            state left: dt * speed + runner.carry
+            runner.carry: 0.0
+            left > 0.0 {
+                let target: path.read(at: runner.next)
+                let delta: target - runner.at
+                let span: delta.length()
+                let distance: smaller(a: left, b: span)
+                let end: { span <= left -> target; runner.at + delta.scaled(by: distance / span) }
+                span > 0.0 -> fading.append(value: LightSegment(a: runner.at, b: end,
+                    start: time - left / speed, end: time - (left - distance) / speed))
+                runner.at: end
+                left: left - distance
+                distance < span -> break
+                runner.next: runner.next + runner.direction
+                runner.next < 0 | runner.next >= path.count -> break
+            }
+            runner.next < 0 | runner.next >= path.count -> {
+                active.remove(at: i)
+                depart(routes: routes, at: runner.at, previous: runner.route, carry: left)
+                continue
+            }
+            active.write(at: i, value: runner)
+        }
+    }
+
+    function frame {
+        let graph: MapDrawing
+        let elapsed: Int
+        let still: Bool
+        let overview: Float<bits: 32>(1.0)
+        still | graph.routes.isEmpty() -> return graph.trails
+        let dt: { last < 0 -> Float<bits: 32>(0.0); Float<bits: 32>(clamp(value: elapsed - last, low: 0, high: 50)) / 1000.0 }
+        last: elapsed
+        active.isEmpty() -> {
+            let origin: graph.nodes.read(at: graph.viewIndex).at.vector + Vector(x: 560.0, y: 360.0)
+            depart(routes: graph.routes, at: origin, previous: -1, carry: 0.0)
+            active.isEmpty() -> depart(routes: graph.routes, at: graph.routes.read(at: 0).points.read(at: 0), previous: -1, carry: 0.0)
+        }
+        let speed: 64.0 + 300.0 * overview
+        time = 0.0 -> advance(routes: graph.routes, dt: 0.34, speed: speed)
+        advance(routes: graph.routes, dt: dt, speed: speed)
+        state geometry: GraphGeometry(data: graph.trails)
+        for piece in fading {
+            geometry.mark(a: piece.a, b: piece.b, tint: 0,
+                profile: Vector(x: (time - piece.start) / 0.34, y: (time - piece.end) / 0.34))
+        }
+        return geometry.data
+    }
+}
+
+// Each 16-unit tile points to the segments and nodes touching it. The
+// fragment measures distance in graph space, not in an enlarged bitmap.
+construct GraphGeometry {
+    state data: Array<Vector>()
+    state routes: Array<GraphRoute>()
+
+    function begin {
+        for i in 0..<3150 { data.append(value: Vector(x: 0.0, y: 0.0)) }
+    }
+
+    function mark {
+        let a: Vector
+        let b: Vector
+        let tint: Int
+        // Static marks store radius and opacity. A zero tint instead
+        // identifies a traveler and stores ages at its two endpoints.
+        let profile: Vector(x: 0.52, y: 1.0)
+        let pad: Float<bits: 32>(5.0)
+        let low: a.smaller(than: b) - Vector(x: pad, y: pad)
+        let high: a.larger(than: b) + Vector(x: pad, y: pad)
+        let left: larger(a: 0, b: Int(truncated(of: low.x / 16.0)))
+        let top: larger(a: 0, b: Int(truncated(of: low.y / 16.0)))
+        let right: smaller(a: 70, b: Int(truncated(of: high.x / 16.0)) + 1)
+        let bottom: smaller(a: 45, b: Int(truncated(of: high.y / 16.0)) + 1)
+        for y in top..<bottom {
+            for x in left..<right {
+                let tile: y * 70 + x
+                let previous: data.read(at: tile).x
+                data.write(at: tile, value: Vector(x: Float<bits: 32>(data.count), y: 0.0))
+                data.append(value: a)
+                data.append(value: b)
+                data.append(value: Vector(x: Float<bits: 32>(tint), y: previous))
+                data.append(value: profile)
+            }
+        }
+    }
+
+    function connect {
+        let a: Vector
+        let b: Vector
+        let uses: Int
+        let lane: Int
+        let start: highwayEntry(at: a)
+        state end: highwayEntry(at: b)
+        end - start > 2.0 -> end: end - 4.0
+        start - end > 2.0 -> end: end + 4.0
+        state points: [a, highwayPoint(step: start, lane: lane)]
+        state turn: floor(of: start) + 1.0
+        end < start -> turn: -floor(of: -start) - 1.0
+        turn < end & end > start | turn > end & end < start {
+            points.append(value: highwayPoint(step: turn, lane: lane))
+            turn: turn + { end > start -> 1.0; -1.0 }
+        }
+        points.append(value: highwayPoint(step: end, lane: lane))
+        points.append(value: b)
+        let strength: smaller(a: 12, b: 2 + Int(truncated(of: log<base: 2>(of: Float<bits: 32>(uses)))))
+        for i in 1..<points.count {
+            let from: points.read(at: i - 1)
+            let delta: points.read(at: i) - from
+            let steps: 1 + Int(truncated(of: delta.length() / 16.0))
+            let step: delta.scaled(by: 1.0 / Float<bits: 32>(steps))
+            for j in 0..<steps {
+                let p: from + step.scaled(by: Float<bits: 32>(j))
+                mark(a: p, b: p + step, tint: strength * 0x04080b)
+            }
+        }
+        routes.append(value: GraphRoute(points: points))
+    }
+
+    // A tidy tree in local coordinates. The two control points share the
+    // same depth, so every link leaves and enters parallel to its parent.
+    function branch {
+        let a: Vector
+        let b: Vector
+        let away: Vector
+        let tint: Int
+        let delta: b - a
+        let depth: away.scaled(by: delta.x * away.x + delta.y * away.y)
+        let sideways: delta - depth
+        let steps: 8 + Int(truncated(of: delta.length() / 9.0))
+        state last: a
+        for i in 1..<steps + 1 {
+            let t: Float<bits: 32>(i) / Float<bits: 32>(steps)
+            let s: easedProgress(of: t)
+            let point: a + depth.scaled(by: 1.5 * t - 0.5 * s) + sideways.scaled(by: s)
+            mark(a: last, b: point, tint: tint, profile: Vector(x: 0.38, y: 0.39))
+            last: point
+        }
+    }
+
+    function tree {
+        let at: Vector
+        let files: Array<FileDemand>
+        let modules: Int
+        let tint: Int
+        let axis: (at - Vector(x: 560.0, y: 360.0)) * Vector(x: 1.0, y: 2.5)
+        let away: axis.scaled(by: 1.0 / axis.length())
+        let across: Vector(x: -away.y, y: away.x)
+        let wide: absolute(of: axis.y) < 1.0
+        mark(a: at, b: at, tint: tint, profile: Vector(x: 3.0, y: 1.0))
+        files.isEmpty() -> return
+        state groups: Array<Int>()
+        state branches: 0
+        for i in 0..<modules {
+            state count: 0
+            for file in files { file.destination = i -> count: count + 1 }
+            groups.append(value: count)
+            count > 0 -> branches: branches + 1
+        }
+        // Leave two empty positions between neighboring groups.
+        let slots: files.count - 1 + 2 * (branches - 1)
+        let width: { wide -> Float<bits: 32>(324.0); Float<bits: 32>(126.0) }
+        let depth: { wide -> Float<bits: 32>(184.0); Float<bits: 32>(91.0) }
+        let gap: smaller(a: Float<bits: 32>(14.0), b: width / Float<bits: 32>(larger(a: 1, b: slots)))
+        state cursor: -Float<bits: 32>(slots) * gap * 0.5
+        for i in 0..<modules {
+            let count: groups.read(at: i)
+            count = 0 -> continue
+            let mid: cursor + Float<bits: 32>(count - 1) * gap * 0.5
+            let joint: at + away.scaled(by: depth * 0.48) + across.scaled(by: mid * 0.68)
+            branch(a: at, b: joint, away: away, tint: tint)
+            mark(a: joint, b: joint, tint: tint, profile: Vector(x: 1.95, y: 0.94))
+            for file in files {
+                file.destination != i -> continue
+                let size: smaller(a: gap * 0.37, b: 1.08 + log<base: 2>(of: Float<bits: 32>(file.uses)) * 0.12)
+                // Bow the tips into a fan without changing their spacing.
+                let reach: depth - 0.32 * cursor * cursor / depth
+                let leaf: at + away.scaled(by: reach) + across.scaled(by: cursor)
+                branch(a: joint, b: leaf, away: away, tint: tint)
+                mark(a: leaf, b: leaf, tint: tint, profile: Vector(x: size, y: 0.9))
+                cursor: cursor + gap
+            }
+            cursor: cursor + gap * 2.0
+        }
+    }
+}
+
+@fragment
+function declarationPixel {
+    let corner: Corner
+    @buffer(index: 1) let trails: Array<Vector>
+    let p: corner.point
+    let uv: corner.coordinates
+    let clear: Vector<dimensions: 4>(x: 0.0, y: 0.0, z: 0.0, w: 0.0)
+    p.x < corner.clip.x | p.y < corner.clip.y | p.x > corner.clip.z | p.y > corner.clip.w -> return clear
+    uv.x < 0.0 | uv.y < 0.0 | uv.x >= 1120.0 | uv.y >= 720.0 -> return clear
+    let tile: Int(truncated(of: uv.y / 16.0)) * 70 + Int(truncated(of: uv.x / 16.0))
+    state index: Int(truncated(of: trails.read(at: tile).x))
+    index = 0 -> return clear
+    state ink: Vector<dimensions: 3>(x: 0.0, y: 0.0, z: 0.0)
+    let softness: corner.mode.y
+    index > 0 {
+        let a: trails.read(at: index)
+        let line: trails.read(at: index + 1) - a
+        let info: trails.read(at: index + 2)
+        let profile: trails.read(at: index + 3)
+        let offset: uv - a
+        let length2: line.x * line.x + line.y * line.y
+        let t: saturate(value: (offset.x * line.x + offset.y * line.y) / larger(a: length2, b: 0.0001))
+        let radial: offset - line.scaled(by: t)
+        let d: radial.length()
+        index: Int(truncated(of: info.y))
+        info.x = 0.0 & d < 5.0 -> {
+            let brightness: saturate(value: 1.0 - profile.x - (profile.y - profile.x) * t)
+            let core: skyEase(value: 0.5 + (0.45 - d) / softness)
+            let glow: 0.46 * power(of: 2.71828, exponent: -0.32 * d * d)
+            let alpha: saturate(value: core + glow) * brightness * brightness
+            let streak: Vector<dimensions: 3>(x: 0.95 + 0.05 * core, y: 0.76 + 0.24 * core, z: 0.49 + 0.51 * core)
+            ink: ink.larger(than: streak.scaled(by: alpha))
+        }
+        info.x > 0.0 & d < 5.0 -> {
+            let code: info.x
+            let red: floor(of: code / 65536.0)
+            let green: floor(of: code / 256.0) - red * 256.0
+            let rgb: Vector<dimensions: 3>(x: red, y: green, z: code - floor(of: code / 256.0) * 256.0)
+            let tint: rgb.scaled(by: 1.0 / 255.0)
+            let radius: larger(a: profile.x, b: 0.4)
+            let core: skyEase(value: 0.5 + (radius - d) / softness)
+            ink: ink.larger(than: tint.scaled(by: core * profile.y))
+        }
+    }
+    let fade: mapFade(y: p.y, top: corner.mode.z, height: corner.mode.w)
+    let peak: larger(a: ink.x, b: larger(a: ink.y, b: ink.z))
+    return Vector<dimensions: 4>(x: ink.x * fade, y: ink.y * fade, z: ink.z * fade, w: saturate(value: peak) * fade)
+}

@@ -28,5 +28,36 @@ function placedIn {
     let column: Stack(gap: 0.0) { flow; Rectangle(id: 9, height: .fixed(points: 5.0), color: Colors.white()) }
     let below: placedIn(root: column, size: Size(width: 100.0, height: 200.0))
     for item in below { item.id = 9 & item.frame.position.y != 50.0 -> return 6 }
+
+    let box: Size(width: 100.0, height: 100.0)
+    let trailing: placedIn(root: flow.layout(by: Wrap(alignment: .trailing)), size: box)
+    trailing.read(at: 1).frame.position.x != 10.0 | trailing.read(at: 3).frame.position.x != 60.0 -> return 7
+    let centered: placedIn(root: flow.layout(by: Wrap(alignment: .center)), size: box)
+    centered.read(at: 1).frame.position.x != 5.0 | centered.read(at: 3).frame.position.x != 30.0 -> return 8
+
+    // Three would fit on the first line, but that strands the last child.
+    // The justified flow opens two equal pairs to both edges instead.
+    let word: Rectangle(width: .fixed(points: 24.0), height: .fixed(points: 12.0))
+    let paragraph: Stack(gap: 6.0) { word; word; word; word }.layout(by: Wrap(lineGap: 4.0, alignment: .justified))
+    let pairs: placedIn(root: paragraph, size: box)
+    pairs.read(at: 2).frame.position != Position(x: 76.0, y: 0.0) -> return 9
+    pairs.read(at: 3).frame.position != Position(x: 0.0, y: 16.0) -> return 10
+    pairs.read(at: 4).frame.position != Position(x: 76.0, y: 16.0) -> return 11
+    let triple: placedIn(root: Stack(gap: 6.0) { word; word; word }.layout(by: Wrap(alignment: .justified)), size: box)
+    triple.read(at: 2).frame.position.x != 38.0 | triple.read(at: 3).frame.position.x != 76.0 -> return 12
+    let single: placedIn(root: Stack { word }.layout(by: Wrap(alignment: .justified)), size: box)
+    single.read(at: 1).frame.position.x != 38.0 -> return 13
+
+    // Reflow changes geometry, not the nested address. Selection keeps
+    // the index of the chosen alternative, even when it alone is placed.
+    let nested: Stack { flow }
+    let tight: placedIn(root: nested, size: box)
+    let roomy: placedIn(root: nested, size: Size(width: 160.0, height: 100.0))
+    let point: targetAt(placed: tight, point: Position(x: 2.0, y: 34.0), kind: "Rectangle")
+    point.id != 0 | point.path.slots.count != 2 | point.path.slots.read(at: 1) != 2 -> return 14
+    roomy.read(at: 4).path.slots.read(at: 1) != 2 -> return 15
+    let alternative: Stack { tile; word }.layout(by: FirstFit())
+    let chosen: placedIn(root: alternative, size: Size(width: 30.0, height: 50.0))
+    chosen.read(at: 1).path.slots.read(at: 0) != 1 -> return 16
     return 42
 }

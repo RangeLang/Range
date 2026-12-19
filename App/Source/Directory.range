@@ -171,6 +171,7 @@ extension Progress {
     function browse {
         let folder: String
         page = .examples -> gallery.leave()
+        page = .introduction -> leaveIntroduction()
         clearInspector()
         page: Page.files
         directory.choosing: false

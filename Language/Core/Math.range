@@ -61,6 +61,24 @@ construct Math {
         return value
     }
 
+    // A finite single in the signed 32-bit range, rounded toward zero.
+    // The rounding rule is explicit: Int(value) cannot choose one.
+    @metal(name: "int")
+    function truncated {
+        let of: Float<bits: 32>
+        let nearest: Int<bits: 32>(lroundf(of: of))
+        of > 0.0 & Float<bits: 32>(nearest) > of -> return nearest - 1
+        of < 0.0 & Float<bits: 32>(nearest) < of -> return nearest + 1
+        return nearest
+    }
+
+    function floor {
+        let of: Float<bits: 32>
+        let whole: Float<bits: 32>(truncated(of: of))
+        whole > of -> return whole - 1.0
+        return whole
+    }
+
     // Sine and cosine of an angle in radians, and the square root.
     @metal(name: "sin")
     function sine { let of: Float<bits: 32>;  return sinf(of: of) }
@@ -127,6 +145,7 @@ construct Math {
 // libSystem's functions Math's call on the CPU. A function another language
 // provides takes no receiver, so these are not Math's own members.
 @extern function sinf { let of: Float<bits: 32>;  return Float<bits: 32> }
+@extern function lroundf { let of: Float<bits: 32>;  return Int }
 @extern function cosf { let of: Float<bits: 32>;  return Float<bits: 32> }
 @extern function sqrtf { let of: Float<bits: 32>;  return Float<bits: 32> }
 @extern function powf { let of: Float<bits: 32>;  let exponent: Float<bits: 32>;  return Float<bits: 32> }

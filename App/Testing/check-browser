@@ -5,12 +5,16 @@ work="$(mktemp -d "${TMPDIR:-/tmp}/range-browser.XXXXXXXX")"
 trap 'rm -rf "$work"' EXIT
 compiler="${1:-$work/compiler}"
 if [[ $# == 0 ]]; then Language/Compiler/Tools/build-range-compiler "$compiler"; fi
+bash App/Highlighter/prepare-introduction "$compiler" "$work"
 sources=()
 for file in App/Source/*.range; do
     if [[ "$file" != App/Source/Main.range ]]; then sources+=("$file"); fi
 done
 "$compiler" --quiet -o "$work/check" Language/{Core,Gpu,Functions,Grammar,Macros,Types} View "${sources[@]}" App/Examples/*.range App/Examples/Mandelbrot App/Testing/{Directory,TextField,Scroll,Browser}.range
+bash App/Highlighter/resolve-graph "$compiler" "$work/check" > "$work/Introduction/Graph.txt"
 cp -R App/Examples "$work/"
+cp -R App/Fonts "$work/"
+cp -R Website/public/fonts/geist "$work/Fonts/"
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 mkdir -p "$work/with spaces"
 repo="$work/with spaces/repo"

@@ -40,7 +40,7 @@ function strokePath {
             let start: Position(x: smaller(a: a.x, b: b.x) - radius, y: smaller(a: a.y, b: b.y) - radius)
             let frame: Frame(position: start, size: Size(width: Length(delta.x) + stroke, height: Length(delta.y) + stroke))
             let falling: (b.x - a.x) * (b.y - a.y) >= 0.0
-            result.append(value: Placed(id: stack.id, frame: frame, color: path.color,
+            result.append(value: Placed(path: path.path, id: stack.id, frame: frame, color: path.color,
                 ramp: path.ramp.starting(at: start, relativeTo: path.frame.position), corners: rounded(radius: radius),
                 contour: { falling -> 3.0; 4.0 }, z: path.z, clip: path.clip, cuts: path.cuts, lens: Looking?.absent, owner: path.owner))
         }

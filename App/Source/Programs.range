@@ -16,7 +16,7 @@ function namelessFile {
 construct Program {
     // The system's NSTask, or nothing when the program did not start.
     let task: Address
-    // Everything it writes, its errors too, and how far that was read.
+    // Captured output and errors, or just errors when stdout is piped.
     let output: Int<bits: 32>
     function running { return task.value != 0 & ask(to: task, message: selector(name: "isRunning")) != 0 }
     function failed { return task.value = 0 | askInteger(to: task, message: selector(name: "terminationStatus")) != 0 }
@@ -43,6 +43,7 @@ function start {
     let words: Array<String>
     let folder: String
     let input: String
+    let stdout: Address(value: 0)
     let output: namelessFile()
     let nothing: Program(task: Address(value: 0), output: output)
     !runnable(path: path) | !isFolder(path: folder) -> return nothing
@@ -57,7 +58,7 @@ function start {
     sendAddress(to: task, message: selector(name: "setCurrentDirectoryPath:"), value: stringOf(value: folder))
     sendAddress(to: task, message: selector(name: "setStandardInput:"), value: handleOf(file: given))
     let written: handleOf(file: output)
-    sendAddress(to: task, message: selector(name: "setStandardOutput:"), value: written)
+    sendAddress(to: task, message: selector(name: "setStandardOutput:"), value: { stdout.value = 0 -> written; stdout })
     sendAddress(to: task, message: selector(name: "setStandardError:"), value: written)
     let started: askOf(to: task, message: selector(name: "launchAndReturnError:"), value: Address(value: 0)) != 0
     close(file: given)

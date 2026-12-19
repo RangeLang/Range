@@ -16,6 +16,57 @@ function waitForSound { let microseconds: Int<bits: 32, signed: false>;  return 
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
 function copySoundBytes { let to: Address;  let message: Address;  let bytes: Array<Byte>;  let size: Int;  return Address }
 
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function setSoundLevel { let to: Address; let message: Address; let value: Float<bits: 32> }
+
+// The scene can expose the setting without handing a native player to
+// views. Playback belongs outside the layout pass.
+@environment
+construct SoundMix {
+    let enabled: false
+}
+
+construct SoundLoop {
+    state player: Address(value: 0)
+    state playing: false
+
+    function start {
+        let clip: Sound
+        stop()
+        player: clip.startPlayer(repeating: true)
+        playing: true
+    }
+
+    // Keep the decoded loop until its owner leaves the page.
+    function pause {
+        !playing -> return
+        tell(to: player, message: "pause")
+        playing: false
+    }
+
+    function resume {
+        player.value = 0 -> return false
+        !playing -> playing: ask(to: player, message: selector(name: "play")) != 0
+        return playing
+    }
+
+    function place {
+        let pan: Float<bits: 32>
+        let volume: Float<bits: 32>
+        player.value = 0 -> return
+        setSoundLevel(to: player, message: selector(name: "setPan:"), value: Math.clamp(value: pan, low: -1.0, high: 1.0))
+        setSoundLevel(to: player, message: selector(name: "setVolume:"), value: Math.saturate(value: volume))
+    }
+
+    function stop {
+        player.value = 0 -> return
+        tell(to: player, message: "stop")
+        tell(to: player, message: "release")
+        player: Address(value: 0)
+        playing: false
+    }
+}
+
 // A little-endian PCM wave, so AVAudioPlayer can read it entirely in memory.
 construct Sound {
     state bytes: Array<Byte>()

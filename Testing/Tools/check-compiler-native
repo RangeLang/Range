@@ -341,6 +341,17 @@ printf '%s\n' "mass 150" "fruits 4" | cmp -s - "$work_root/stdout" || fail "macr
 # Array<@fruit> keeps one block per type and an order list; random edits
 # match an Array<Int> model throughout.
 run partitioned 42 "" Testing/Compiler/Native/Partitioned.range
+# Breadth is not recursion: no field here contains another @page.
+{
+    echo 'macro page: Construct { #graph { extension #target.name { function answer { return last.value } } } }'
+    for i in {1..70}; do echo "construct Part$i { let value: 42 }"; done
+    echo '@page construct Article {'
+    for i in {1..69}; do echo "    let part$i: Part$i()"; done
+    echo '    let last: Part70()'
+    echo '}'
+    echo '@main { state pages: Array<@page>(); pages.append(value: Article()); return pages.read(at: 0).answer() }'
+} > "$work_root/wide-page.range"
+run wide-page 42 "" "$work_root/wide-page.range"
 run partitioned-model 42 "" Testing/Compiler/Native/PartitionedModel.range
 [[ "$(cat "$work_root/stdout")" == "count 270" ]] || fail "partitioned model printed: $(cat "$work_root/stdout")"
 # filter returns an Array of what its predicate's true result narrows the
@@ -2827,6 +2838,8 @@ run gpu-on-cpu 42 "" Language/Gpu Language/Core "$(case_file gpu-on-cpu 'import 
     print(message: "\(c.xy.y) \(c.zw.x) \(c.smaller(than: c.scaled(by: -1.0)).w) \(clamp(value: 1.5, low: 0.0, high: 1.0)) \(saturate(value: -0.5))")
     print(message: "\(sine(of: 0.0)) \(cosine(of: 0.0)) \(squareRoot(of: 2.25)) \(absolute(of: -0.5))")
     log<base: 2>(of: 0.5) != -1.0 | Math.log<base: 3>(of: 9.0) != 2.0 -> return 1
+    truncated(of: 1.75) != 1 | truncated(of: -1.75) != -1 -> return 2
+    floor(of: -0.25) != -1.0 | floor(of: -2.0) != -2.0 | floor(of: 1.75) != 1.0 -> return 3
     return 42
 }')"
 printf '%s\n' "5.0 3.0 1.375 2.75 1.375 -3.0" "-2.0 3.0 -4.0 1.0 0.0" "0.0 1.0 1.5 0.5" \

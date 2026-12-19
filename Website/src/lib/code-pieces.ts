@@ -156,17 +156,18 @@ macro codable: Construct {
 }`,
   },
   // The black hole at the end: real Range in today's spelling, from
-  // Language/Functions/Math.range and Language/Types/Interval.range (comments
+  // Language/Core/Math.range and Language/Types/Interval.range (comments
   // left out), joined into one long line by the component.
   holeMath: {
     compiled: true,
-    source: `Math {
-    add<T: @integer | @float> {
+    source: `construct Math {
+    function add<T: @integer | @float> {
         let a: T
         let b: T
         return a + b
     }
-    clamp<T: @integer | @float> {
+    @metal(name: "clamp")
+    function clamp<T: @integer | @float> {
         let value: T
         let low: T
         let high: T
@@ -175,18 +176,21 @@ macro codable: Construct {
         value > high -> return high
         return value
     }
-    absolute<T: @integer | @float> {
+    @metal(name: "abs")
+    function absolute<T: @integer | @float> {
         let of: T
         of < -of -> return -of
         return of
     }
-    smaller<T: @integer | @float> {
+    @metal(name: "min")
+    function smaller<T: @integer | @float> {
         let a: T
         let b: T
         b < a -> return b
         return a
     }
-    larger<T: @integer | @float> {
+    @metal(name: "max")
+    function larger<T: @integer | @float> {
         let a: T
         let b: T
         b > a -> return b
@@ -207,15 +211,15 @@ macro codable: Construct {
   holeInterval: {
     compiled: true,
     source: `@interval
-Interval {
+construct Interval {
     let lower: Int
     let upper: Int
 
     @iteration
-    element {
+    function element {
         let at: Int
         lower + at < upper -> return lower + at
-        return .absent
+        return Int?.absent
     }
 }`,
   },
@@ -241,16 +245,16 @@ Interval {
   // After the collapse: today's spellings.
   directionToday: {
     compiled: true,
-    source: `Direction {
-    north
-    east
-    south
-    west
+    source: `enum Direction {
+    case north
+    case east
+    case south
+    case west
 }`,
   },
   colorToday: {
     compiled: true,
-    source: `Color {
+    source: `construct Color {
     let red: Float<bits: 32>
     let green: Float<bits: 32>
     let blue: Float<bits: 32>
