@@ -47,38 +47,34 @@ function loop {
     return sum
 }
 
-// A block given as a value in a return, with `|` alternatives that bind, a
-// guard for both, and a payload binding.
+// `|` alternatives that bind, a guard for both, and a payload binding.
 function measure {
     let s: Shape
-    return {
+    let result: {
         (s = .circle(radius: let n) | s = .square(side: let n)) & n > 10 -> 1000
         s = .circle(let n) | s = .square(let n) -> n
         s = .group(let items) -> items.count
         0
     }
+    return result
 }
 
 // Branches comparing Int and String values.
 function classify {
     let n: Int
-    return {
-        n = 0 -> 1
-        n = -1 -> 2
-        n < 0 -> 3
-        n >= 100 -> 4
-        n = 7 -> 5
-        6
-    }
+    n = 0 -> 1
+    n = -1 -> 2
+    n < 0 -> 3
+    n >= 100 -> 4
+    n = 7 -> 5
+    return 6
 }
 
 function command {
     let word: String
-    return {
-        word = "quit" -> 1
-        word = "go" -> 2
-        0
-    }
+    word = "quit" -> 1
+    word = "go" -> 2
+    return 0
 }
 
 // A branch that diverges with return: the value is bound for the rest.
@@ -98,12 +94,15 @@ function twice {
 
 function next {
     let l: Light
-    return { l = .red -> Light.green;  l = .amber -> Light.red;  Light.amber }
+    l = .red -> Light.green
+    l = .amber -> Light.red
+    return Light.amber
 }
 
 function lookup {
     let found: Bool
-    return { found -> 5;  Int?.absent }
+    found -> 5
+    return Int?.absent
 }
 
 // An aggregate value: the chosen branch's value moves or is retained into place.
@@ -111,7 +110,8 @@ function pick {
     let left: Bool
     let a: Array<Int>
     let b: Array<Int>
-    return { left -> a;  b }
+    left -> a
+    return b
 }
 
 function made {
@@ -126,7 +126,8 @@ function nested {
     let a: Bool
     let b: Bool
     a -> { b -> return 1;  return 2 }
-    return { b -> 3;  -> { a -> 9;  4 } }
+    let result: { b -> 3;  -> { a -> 9;  4 } }
+    return result
 }
 
 // break and continue inside a branch of a block given as a value, with the left operand

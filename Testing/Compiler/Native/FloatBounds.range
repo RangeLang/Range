@@ -1,0 +1,89 @@
+// All three outcomes are between -2 and 3. Their union survives a call.
+function limited {
+    let x: Float
+    x < -2.0 -> -2.0
+    3.0 < x -> 3.0
+    -> x
+}
+
+function mapped {
+    let x: Float
+    let y: limited(x: x)
+    return (y * -4.0 + 12.0) / 2.0
+}
+
+function distanceSquared {
+    let x: Float
+    let y: Float
+    return x * x + y * y
+}
+
+function separate {
+    let x: Float
+    let y: Float
+    let horizontal: x * x
+    let vertical: y * y
+    return horizontal + vertical
+}
+
+function ratio {
+    let x: Float
+    x <= 0.0 -> 0.0
+    return 1.0 / x
+}
+
+function scaled {
+    let x: Float<bits: 32>
+    x < 1.0 -> 0.0
+    x > 16777216.0 -> 0.0
+    // Rounding the sum to single precision matters before subtraction.
+    return (x + 1.0) - x
+}
+
+function interior {
+    let x: Float
+    let y: limited(x: x)
+    return y * y
+}
+
+// The inputs may have overlapping ranges. Their order is known on each path.
+function gap {
+    let x: Float
+    let y: Float
+    x < y -> y - x
+    return x - y
+}
+
+function boundsHold {
+    let x: Float
+    let y: Float
+    let value: mapped(x: x)
+    value < 0.0 -> return false
+    value > 10.0 -> return false
+    return gap(x: x, y: y) >= 0.0
+}
+
+function nextSingle {
+    let x: Float<bits: 32>
+    x <= 16777216.0 -> 0.0
+    return x - 16777216.0
+}
+
+@main {
+    for i in 0..<13 {
+        let x: Float(i) - 6.0
+        let result: mapped(x: x)
+        result < 0.0 | result > 10.0 -> return 1
+        x < -2.0 & result != 10.0 -> return 2
+        x > 3.0 & result != 0.0 -> return 3
+        distanceSquared(x: x, y: 3.0) != separate(x: x, y: 3.0) -> return 4
+        !boundsHold(x: x, y: 2.0) -> return 9
+    }
+    interior(x: 0.0) > 0.0 -> return 5
+    interior(x: 3.0) < 9.0 -> return 6
+    ratio(x: -0.0) != 0.0 | ratio(x: 0.25) != 4.0 -> return 7
+    scaled(x: 16777216.0) > 0.0 | scaled(x: 1.0) <= 0.0 -> return 8
+    nextSingle(x: 16777218.0) != 2.0 -> return 10
+    gap(x: 3.0, y: 7.0) != 4.0 | gap(x: 1.0, y: -2.0) != 3.0 -> return 11
+    return 42
+}

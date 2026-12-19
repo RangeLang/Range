@@ -1,0 +1,319 @@
+import Math
+
+function directoryLens { return -26 }
+function pathLens { return -27 }
+function pathButton { return 504 }
+function filesButton { return 501 }
+function parentButton { return 503 }
+function sortButton { return 505 }
+function dismissSort { return 506 }
+function openAppButton { return 826 }
+function runPreviewButton { return 827 }
+function sortChoice { return 510 }
+function entryButton { return 10000 }
+
+function parentOf {
+    let path: String
+    return textFrom(string: tell(to: text(value: path), message: "stringByDeletingLastPathComponent"))
+}
+
+function absoluteFolder {
+    let path: String
+    starts(text: path, with: "/") -> return resolved(path: path)
+    return resolved(path: textFrom(string: tell(to: fileManager(), message: "currentDirectoryPath")) + "/" + path)
+}
+
+// The development bundle already knows which checkout it came from.
+function initialDirectory {
+    let folder: String
+    folder != "" -> return absoluteFolder(path: folder)
+    readFile(path: resourceFolder() + "/live-root") = .present(let project) & isFolder(path: project) -> return parentOf(path: project)
+    return homeFolder()
+}
+
+construct DirectoryEntry {
+    let name: String
+    let folder: Bool
+}
+
+construct Directory {
+    state path: ""
+    state entries: Array<DirectoryEntry>()
+    state order: 0
+    state hidden: false
+    // Only entries whose name holds this are listed; "" lists all.
+    state filter: ""
+    state choosing: false
+    state focus: 0
+    state message: ""
+    state editing: false
+    state input: Editable(axis: .x)
+    // The entry the inspector shows, -1 for none, and what it says of it.
+    state chosen: -1
+    state app: -1
+    state kind: ""
+    state facts: ""
+    state preview: Array<String>()
+    // Paths pinned to the sidebar, read once.
+    state pins: Array<DirectoryEntry>()
+    state pinsLoaded: false
+
+    // The heading becomes a field holding this folder's name, all of it
+    // chosen. It is left by Enter, Escape or a click elsewhere.
+    function beginPath {
+        editing: true
+        message: ""
+        input: Editable(text: { path = "/" -> "/"; nameOf(path: path) }, axis: .x)
+        input.editor.anchor: 0
+    }
+
+    function cancelPath {
+        editing: false
+        message: ""
+        input.clear()
+    }
+
+    // Any folder the Mac lets the app read opens.
+    function acceptPath {
+        let value: input.text
+        value = "" -> { message: "Enter a folder name"; return false }
+        // A name is a folder beside this one, since it stands where this
+        // one's name stood; a path from "/" or "~" is still taken whole.
+        let target: {
+            value = "~" -> homeFolder()
+            starts(text: value, with: "~/") -> homeFolder() + cut(text: value, from: 1, to: value.count)
+            starts(text: value, with: "/") -> value
+            path = "/" -> "/" + value
+            parentOf(path: path) + "/" + value
+        }
+        load(folder: target)
+        message != "" -> return false
+        cancelPath()
+        return true
+    }
+
+    function load {
+        let folder: String
+        let target: absoluteFolder(path: folder)
+        let found: sendTwo(to: fileManager(), message: selector(name: "contentsOfDirectoryAtPath:error:"), first: text(value: target), second: Address(value: 0))
+        found.value = 0 & path != "" -> { message: "Cannot read this folder"; return }
+        path: target
+        entries: Array<DirectoryEntry>()
+        message: ""
+        chosen: -1
+        found.value = 0 -> { message: "Cannot read this folder"; return }
+        let sorted: sendAddress(to: found, message: selector(name: "sortedArrayUsingSelector:"), value: selector(name: "localizedStandardCompare:"))
+        let count: askInteger(to: sorted, message: selector(name: "count"))
+        state files: Array<DirectoryEntry>()
+        for i in 0..<count {
+            let index: { order = 2 -> count - 1 - i; i }
+            let name: textFrom(string: sendInteger(to: sorted, message: selector(name: "objectAtIndex:"), value: index))
+            name = "" | (!hidden & starts(text: name, with: ".")) | !named(text: name, part: filter) -> continue
+            let entry: DirectoryEntry(name: name, folder: isFolder(path: path + "/" + name))
+            order = 0 & !entry.folder -> { files.append(value: entry); continue }
+            entries.append(value: entry)
+        }
+        for file in files { entries.append(value: file) }
+    }
+
+    // Chooses an entry for the inspector: what it is, its size, and the
+    // first names in it when a folder. Files use the full source lens.
+    function choose {
+        let index: Int
+        chosen: index
+        message: ""
+        preview: Array<String>()
+        let entry: entries.read(at: index)
+        app: appTarget(folder: path, entry: entry)
+        let at: path + "/" + entry.name
+        kind: { app >= 0 -> "Range app"; kindOf(entry: entry) }
+        entry.folder -> {
+            let found: sendTwo(to: fileManager(), message: selector(name: "contentsOfDirectoryAtPath:error:"), first: text(value: at), second: Address(value: 0))
+            found.value = 0 -> { facts: "Cannot read this folder"; return }
+            let sorted: sendAddress(to: found, message: selector(name: "sortedArrayUsingSelector:"), value: selector(name: "localizedStandardCompare:"))
+            let count: askInteger(to: sorted, message: selector(name: "count"))
+            facts: { count = 1 -> "1 item"; "\(count) items" }
+            for i in 0..<count {
+                preview.count >= previewLines() -> break
+                let name: textFrom(string: sendInteger(to: sorted, message: selector(name: "objectAtIndex:"), value: i))
+                name = "" | (!hidden & starts(text: name, with: ".")) -> continue
+                preview.append(value: name)
+            }
+            return
+        }
+        let about: sendTwo(to: fileManager(), message: selector(name: "attributesOfItemAtPath:error:"), first: text(value: at), second: Address(value: 0))
+        about.value = 0 -> { facts: ""; return }
+        let bytes: askInteger(to: about, message: selector(name: "fileSize"))
+        facts: sizeWords(bytes: bytes)
+    }
+
+    function columns { let width: Length;  return tileColumns(width: width) }
+}
+
+extension Progress {
+    function clearInspector {
+        coming = .present(let previous) -> previous.leave()
+        coming: OpenedFile?.absent
+        opened: OpenedFile?.absent
+        directory.chosen: -1
+        directory.message: ""
+        moving: false
+    }
+
+    function inspectEntry {
+        let index: Int
+        clearInspector()
+        directory.choose(index: index)
+        let entry: directory.entries.read(at: index)
+        !entry.folder & directory.kind != "Image" & !binaryName(name: entry.name) -> previewFile(name: entry.name)
+    }
+
+    function browse {
+        let folder: String
+        page = .examples -> gallery.leave()
+        clearInspector()
+        page: Page.files
+        directory.choosing: false
+        directory.editing -> directory.cancelPath()
+        // A search is of the folder it was typed in.
+        folder != directory.path -> { finder.active: false; finder.field.clear(); directory.filter: "" }
+        directory.load(folder: folder)
+        scrolls.directory.navigate(to: Position(x: 0.0, y: 0.0))
+        redo()
+    }
+
+    function pathKey {
+        let key: Key
+        let shift: Bool
+        let command: Bool
+        moving: false
+        key = .enter -> {
+            let previous: directory.path
+            directory.acceptPath() -> {
+                clearInspector()
+                previous != directory.path -> scrolls.directory.navigate(to: Position(x: 0.0, y: 0.0))
+            }
+            return true
+        }
+        directory.message: ""
+        return directory.input.edit(key: key, shift: shift, command: command)
+    }
+
+    function openSelectedApp {
+        directory.chosen < 0 | directory.app < 0 -> return
+        directory.app = iconButton() -> { navigate(to: .icon); return }
+        chooseExample(at: directory.app)
+    }
+
+    function canRunPreview {
+        directory.chosen < 0 | directory.app >= 0 | coming = .present -> return false
+        opened = .present(let file) & file.hasPreview ->
+            return iconSourceRoot() != "" & runnable(path: programFolder() + "/range-compiler")
+        return false
+    }
+
+    function directoryClick {
+        let id: Int
+        id = branchButton() -> { repository.listBranches(); return }
+        moving: false
+        directory.choosing -> {
+            directory.choosing: false
+            let choice: id - sortChoice()
+            choice < 0 | choice > 3 -> return
+            choice = 3 -> directory.hidden: !directory.hidden
+            choice < 3 -> directory.order: choice
+            browse(folder: directory.path)
+            return
+        }
+        id = closeId() -> { clearInspector(); return }
+        id = openAppButton() -> { openSelectedApp(); return }
+        id = runPreviewButton() -> {
+            canRunPreview() & environmentAddress(name: "RANGE_PICTURE").value = 0 ->
+                previewRun.launch(path: directory.inspected())
+            return
+        }
+        id >= pinButton() & id < pinButton() + 100 -> {
+            let index: id - pinButton()
+            index >= directory.pins.count -> return
+            let pin: directory.pins.read(at: index)
+            pin.folder -> { browse(folder: pin.name); return }
+            // A file opens its folder, chosen in it.
+            browse(folder: parentOf(path: pin.name))
+            let name: nameOf(path: pin.name)
+            for i in 0..<directory.entries.count {
+                directory.entries.read(at: i).name = name -> { inspectEntry(index: i); return }
+            }
+            return
+        }
+        id = pinToggle() -> { directory.togglePin(at: directory.inspected()); return }
+        id >= crumbButton() & id < crumbButton() + 100 -> {
+            let crumbs: crumbsOf(path: directory.path)
+            let index: id - crumbButton()
+            index < crumbs.count -> {
+                browse(folder: crumbs.read(at: index).path)
+            }
+            return
+        }
+        id = pathButton() -> { !directory.editing -> directory.beginPath(); return }
+        id = parentButton() & directory.path != "/" -> { browse(folder: parentOf(path: directory.path)); return }
+        id = sortButton() -> { directory.choosing: true; directory.focus: directory.order; return }
+        let index: id - entryButton()
+        index < 0 | index >= directory.entries.count -> return
+        let entry: directory.entries.read(at: index)
+        entry.folder & (inspectorWidth(room: contentWidth()) = 0.0 | directory.chosen = index) -> {
+            browse(folder: directory.path + "/" + entry.name)
+            return
+        }
+        let target: appTarget(folder: directory.path, entry: entry)
+        target = iconButton() -> { navigate(to: .icon); return }
+        target >= 0 -> { chooseExample(at: target); return }
+        directory.chosen != index -> inspectEntry(index: index)
+    }
+
+    function previewFile {
+        let name: String
+        let path: directory.path + "/" + name
+        let facts: sendTwo(to: fileManager(), message: selector(name: "attributesOfItemAtPath:error:"), first: text(value: path), second: Address(value: 0))
+        facts.value = 0 | textFrom(string: tell(to: facts, message: "fileType")) != "NSFileTypeRegular" -> {
+            directory.message: "Cannot preview this item"
+            return
+        }
+        askInteger(to: facts, message: selector(name: "fileSize")) > 1048576 -> {
+            directory.message: "Text previews are limited to 1 MB"
+            return
+        }
+        let source: openFile(folder: directory.path, path: name, highlighter: settings.highlighter)
+        !source.there -> { directory.message: "Cannot read this as UTF-8 text"; return }
+        directory.message: ""
+        coming: OpenedFile?.present(source)
+        showComing()
+    }
+}
+
+function previewLines { return 60 }
+
+function kindOf {
+    let entry: DirectoryEntry
+    entry.folder -> return "Folder"
+    ends(text: entry.name, with: ".range") -> return "Range source"
+    ends(text: entry.name, with: ".md") -> return "Markdown"
+    ends(text: entry.name, with: ".png") | ends(text: entry.name, with: ".jpg") -> return "Image"
+    return "Document"
+}
+
+function sizeWords {
+    let bytes: Int
+    bytes = 1 -> return "1 byte"
+    bytes < 1024 -> return "\(bytes) bytes"
+    bytes < 1048576 -> return "\((bytes + 512) / 1024) KB"
+    return "\((bytes + 524288) / 1048576) MB"
+}
+
+// Files whose bytes are not text, so the inspector shows no lines of them.
+function binaryName {
+    let name: String
+    for end in [".o", ".a", ".pdf", ".zip", ".gif", ".icns", ".jpeg", ".heic", ".mov", ".mp4", ".dylib", ".bundle", ".DS_Store", ".ttf", ".otf", ".wasm"] {
+        ends(text: name, with: end) -> return true
+    }
+    return false
+}

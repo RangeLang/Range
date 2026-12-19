@@ -95,10 +95,12 @@ construct Box<T> {
         return x > 5
     }
     seen != 18 | big != 2 -> return 5
-    // `return` returns from the closure only, with a block given as a value.
+    // Both outcomes and explicit returns leave the closure only.
     let sign: count(xs: xs) { x in
         x < 2 -> return false
-        return { x = 3 -> true;  x = 8 -> true;  false }
+        x = 3 -> true
+        x = 8 -> true
+        return false
     }
     sign != 2 -> return 6
     // A closure that returns Void, with `return` and a loop of its own.

@@ -25,7 +25,8 @@ enum Either<L: @integer, R> {
     case left: L, right: R
     function sum {
         let other: L
-        return { Either = .left(let v) -> v + other;  other }
+        Either = .left(let v) -> v + other
+        return other
     }
 }
 

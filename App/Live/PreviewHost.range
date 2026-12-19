@@ -1,0 +1,7 @@
+// Compile this host together with the selected source, never into Range itself.
+@main {
+    let arguments: Array<String>
+    loadSystem()
+    let window: PreviewFiles().open(file: arguments.read(at: 1))
+    return presentWindows(windows: [window])
+}

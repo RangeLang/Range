@@ -120,7 +120,8 @@ construct ScrollTrace {
 function rowBelow {
     let value: Length
     let nearest: lroundf(of: Float<bits: 32>(value))
-    return { Length(nearest) > value -> nearest - 1; nearest }
+    Length(nearest) > value -> nearest - 1
+    return nearest
 }
 
 // One axis of a Scroll. The same geometry drives painting, pointer capture

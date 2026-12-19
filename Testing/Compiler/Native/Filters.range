@@ -1,6 +1,24 @@
 // filter returns an Array of what a true result of its predicate narrows the
 // element to: Array<Apple> from a @fruit array and a type test, Array<String>
 // from a String? array and `= .present`, and Array<Element> otherwise.
+// A reflection list holds declarations rather than runtime union values.
+macro checkFields: Construct {
+    let fields: #target.members.filter { member in member = Let | member = State }
+    state names: ""
+    for field in fields { names: names + field.name }
+    names != "firstsecond" -> diagnostic(message: "unexpected fields: \(names)")
+    let others: #target.members.filter { member in member != Let & member != State }
+    others.count != 2 -> diagnostic(message: "expected the binding and derived member")
+}
+
+@checkFields
+construct FilterProbe {
+    let first: Int
+    binding external: Int
+    state second: 2
+    derived total: first + second
+}
+
 macro fruit: Construct {
     #graph { extension #target.name { function weight { return grams } } }
 }

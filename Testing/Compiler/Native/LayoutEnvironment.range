@@ -14,7 +14,8 @@ construct Measure { let points: Length(1.0) }
 construct Probe {
     @environment measure: Measure
     let id: Int
-    derived body: Stack(id: id, width: Sizing.fixed(points: measure.points), height: Sizing.fixed(points: 2.0), color: Colors.red())
+    derived width: measure.points
+    derived body: Rectangle(id: id, width: Sizing.fixed(points: width), height: Sizing.fixed(points: 2.0), color: Colors.red())
 }
 
 @view

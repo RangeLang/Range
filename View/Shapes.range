@@ -29,216 +29,39 @@ enum Alignment {
     case end
 }
 
-// A stack paints its own shape behind its children. Layout still uses its
-// bounding box. The shape only changes the fill and the stack's own target.
-enum Shape {
-    case box
-    case rounded: { let radius: Length }
-    case continuous: { let radius: Length }
-    case capsule
-    case circle
-    case diamond
-    case path: { let points: Array<Position>; let stroke: Length }
-}
-
-// Lays out its children along its axis, `gap` apart, inside `padding`.
-// With flatten, the stack supplies each child's position on its plane.
-// Child coordinates stay intact, including depth within each component.
-@view
-construct Stack {
-    let axis: Axis.y
-    // A supplied rule takes precedence over the axis shorthand.
-    let layout: @layout?
-    // What a click on the stack reports; 0 for one that takes no clicks.
-    let id: 0
-    let padding: Length(0.0)
-    let gap: Length(0.0)
-    let alignment: Alignment.start
-    let width: Sizing.fit
-    let height: Sizing.fit
-    let x: Length(0.0)
-    let y: Length(0.0)
-    let z: Length(0.0)
-    let flatten: false
-    // The AlignmentLine it stands on, by name; "" for none (Alignment.range).
-    let line: ""
-    let shape: Shape.box
-    // How far inside its frame the shape is drawn, on every side; outside
-    // it when negative. Layout and the children keep the frame.
-    let inset: Length(0.0)
-    // How it is while away, and how long arriving takes (Transition.range).
-    let transition: Transition()
-    // Whether its children are cut to its frame and shape.
-    let clips: false
-    let color: Colors.clear()
-    let children: Array<@view>()
-    // Children can read the direction of their nearest enclosing stack.
-    derived direction: StackDirection(axis: childAxis())
-    function childAxis {
-        layout = .present(let rule) & rule = AlongAxis -> return rule.axis
-        return axis
+// A shape works in the painted frame. One result drives drawing, picking
+// and the cut inherited by children.
+macro shape: Construct {
+    // A shape is also usable as a painted leaf. Copy its stored inputs
+    // into the boundary, without introducing a stack or a new primitive.
+    state inputs: ""
+    for member in #target.members {
+        member != Derived -> inputs: inputs + { inputs = "" -> ""; ", " } + member.name + ": " + member.name
     }
-    // The local translation is added to the position common to all views.
-    derived origin: position + Position<points: 3>(x: x, y: y, z: z)
-    derived body: configured(surface: fill, rule: layout, horizontal: width, vertical: height, outline: shape)
-}
-
-extension Stack {
-    // A modifier returns the same stack with just the requested values
-    // replaced. It adds no parent to the layout or hit-test tree.
-    function configured {
-        let surface: @fill?
-        let rule: @layout?
-        let horizontal: Sizing
-        let vertical: Sizing
-        let outline: Shape
-        return Stack(axis: axis, layout: rule, id: id, padding: padding, gap: gap, alignment: alignment,
-            width: horizontal, height: vertical, x: x, y: y, z: z, flatten: flatten, line: line, shape: outline, inset: inset, clips: clips,
-            color: color, fill: surface, children: children, position: position, magnification: magnification, transition: transition)
+    let leaf: "function shapeView { return Rectangle().shape(as: \(#target.name)(" + inputs + ")) }"
+    // Only outline is required when reading an erased @shape.
+    #target.functions.contains { method in method.name = "geometry" } -> #graph {
+        extension #target.name { #leaf }
     }
-
-    function frame {
-        let width: Length
-        let height: Length
-        return configured(surface: fill, rule: layout, horizontal: .fixed(points: width), vertical: .fixed(points: height), outline: shape)
-    }
-    function frame { let side: Length; return frame(width: side, height: side) }
-    function shaped { let as: Shape; return configured(surface: fill, rule: layout, horizontal: width, vertical: height, outline: as) }
-    function inset { let by: Length; return drawn(across: x, down: y, inside: by, ink: color, moving: transition) }
-    function filled { let with: @fill; return configured(surface: with, rule: layout, horizontal: width, vertical: height, outline: shape) }
-}
-
-// Choose the axis once. Every specialization gives layout the same Stack,
-// so rows, columns and layers can live together in Array<@view>. For an
-// axis chosen while running, use the ordinary Stack(axis: direction, …).
-function Stack<axis: Axis> {
-    let id: 0
-    let padding: Length(0.0)
-    let gap: Length(0.0)
-    let alignment: Alignment.start
-    let width: Sizing.fit
-    let height: Sizing.fit
-    let x: Length(0.0)
-    let y: Length(0.0)
-    let z: Length(0.0)
-    let flatten: false
-    let line: ""
-    let shape: Shape.box
-    let inset: Length(0.0)
-    let clips: false
-    let color: Colors.clear()
-    let fill: noFill()
-    let position: Position<points: 3>(x: 0.0, y: 0.0, z: 0.0)
-    let magnification: Magnification()
-    let children: Array<@view>()
-    return Stack(axis: axis, id: id, padding: padding, gap: gap, alignment: alignment,
-        width: width, height: height, x: x, y: y, z: z, flatten: flatten, line: line, shape: shape, inset: inset, clips: clips, color: color, fill: fill, children: children, position: position, magnification: magnification)
-}
-
-// A rectangle with rounded corners, each a circle's
-// arc unless `eased` (Corners.range). It fills what it is given unless sized
-// otherwise.
-@view
-construct Rectangle {
-    let id: 0
-    let width: Sizing.fill(weight: 1.0)
-    let height: Sizing.fill(weight: 1.0)
-    let corners: Corners(topLeft: 0.0, topRight: 0.0, bottomRight: 0.0, bottomLeft: 0.0)
-    let eased: Float<bits: 32>(0.0)
-    // How far inside its frame it is drawn; outside it when negative.
-    let inset: Length(0.0)
-    let color: Colors.white()
-    derived body: Stack { Rectangle(id: id, width: width, height: height, corners: corners, eased: eased, inset: inset, color: color, fill: fill, position: position, magnification: magnification) }
-}
-
-// A window onto its space inside the window: it sits where its stack puts
-// it, and shows its space, from `focus`, the point of the space at its top
-// left, `magnification` times as large, cut to its own frame. Its children
-// are laid out in the space from its origin, each as large as its own
-// sizing says, a child that fills taking the lens's size: a tall column
-// that fills across is as wide as the lens and as tall as its cards. A
-// scroll over it moves its focus along `axes`, and a pinch changes its
-// magnification within `zoom`; the renderer keeps both, by `id`, while the
-// body is built again. A scene with no lens is shown through one the size
-// of the window.
-@view
-construct Lens {
-    let id: 0
-    let axes: Axes()
-    let zoom: Zoom()
-    let focus: Position(x: 0.0, y: 0.0)
-    let width: Sizing.fill(weight: 1.0)
-    let height: Sizing.fill(weight: 1.0)
-    let children: Array<@view>()
-    derived body: Stack { Lens(fill: fill, id: id, axes: axes, zoom: zoom, focus: focus, width: width, height: height, children: children,
-        position: position, magnification: magnification) }
-
-    // How much larger the space is drawn: its magnification across. For a
-    // lens, magnification enlarges what it shows, not the lens.
-    derived zoomed: magnification.x
-
-    // A point of its space, from the lens's top left. Every mapping into
-    // and out of a lens goes through these two.
-    function shown {
-        let at: Position
-        return Position(x: (at.x - focus.x) * Length(zoomed), y: (at.y - focus.y) * Length(zoomed))
-    }
-
-    // A point from the lens's top left, in its space: `shown`, undone.
-    function seen {
-        let at: Position
-        return Position(x: at.x / Length(zoomed) + focus.x, y: at.y / Length(zoomed) + focus.y)
-    }
-
-    // The lens with the look kept for it, if any.
-    function looking {
-        let looks: Array<Look>
-        lookFor(id: id, looks: looks) = .present(let look) ->
-            return Lens(fill: fill, id: id, axes: axes, zoom: zoom, focus: look.focus, width: width, height: height, children: children,
-                position: position, magnification: uniform(by: look.magnification))
-        return Lens(fill: fill, id: id, axes: axes, zoom: zoom, focus: focus, width: width, height: height, children: children,
-            position: position, magnification: magnification)
-    }
-
-    // How it looks, without its children: what a scroll or a pinch over
-    // it changes, and what it provides to them.
-    derived look: Looking(id: id, axes: axes, zoom: zoom, focus: focus, magnification: zoomed)
-}
-
-// A lens as it looks, without what it shows: what layout keeps of each lens
-// it places, for scrolls and pinches, and what a lens provides to the views
-// in it: `@environment lens: Looking` reads the nearest lens's.
-@environment
-construct Looking {
-    let id: 0
-    let axes: Axes()
-    let zoom: Zoom()
-    let focus: Position(x: 0.0, y: 0.0)
-    let magnification: Float<bits: 32>(1.0)
-
-    // Its look after a scroll of `by` points, along the axes it allows:
-    // what was under the pointer follows it.
-    function scrolled {
-        let by: Position
-        let x: { axes.x -> focus.x - by.x / Length(magnification);  focus.x }
-        let y: { axes.y -> focus.y - by.y / Length(magnification);  focus.y }
-        return Look(id: id, focus: Position(x: x, y: y), magnification: magnification)
-    }
-
-    // Its look after a pinch of `by`, 0.1 for ten percent closer, kept
-    // within `zoom`.
-    function pinched {
-        let by: Float<bits: 32>
-        return Look(id: id, focus: focus, magnification: clamp(value: magnification * (1.0 + by), low: zoom.lower, high: zoom.upper))
+    #graph {
+        extension #target.name {
+            function frame { let width: Length; let height: Length; return shapeView().frame(width: width, height: height) }
+            function frame { let side: Length; return shapeView().frame(side: side) }
+            function outline { let space: ShapeSpace; return geometry(inside: space) }
+        }
     }
 }
 
-@view
-construct Circle {
-    let id: 0
-    let width: Sizing.fill(weight: 1.0)
-    let height: Sizing.fill(weight: 1.0)
-    let inset: Length(0.0)
-    let color: Colors.white()
-    derived body: Stack(id: id, width: width, height: height, shape: .circle, inset: inset, color: color)
+function aShape { let of: @shape; return of }
+
+construct ShapeSpace {
+    let frame: Frame
+    let inset: Length
+    let scale: Length
+    function box {
+        let radius: Length
+        let ease: Float<bits: 32>(0.0)
+        let r: larger(a: insetRadius(radius: radius, by: inset) * scale, b: 0.0)
+        return Cut(frame: frame, corners: rounded(radius: r), eased: ease)
+    }
 }

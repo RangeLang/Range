@@ -1,0 +1,10 @@
+// Calls: recursive Fibonacci.
+function fib {
+    let n: Int
+    n < 2 -> return n
+    return fib(n: n - 1) + fib(n: n - 2)
+}
+@main {
+    print(message: "\(fib(n: argumentCount() + 35))")
+    return 0
+}

@@ -5,18 +5,18 @@
 // space; the window is the lens of a scene that has none.
 //
 // A view is a construct that applies @view: what it holds, `let` and
-// `state`, and one `derived body`, the stack of its parts. @view brings
+// `state`, and one `derived body`, the view it is made of. @view brings
 // where it sits in space and how much larger it is drawn, `position` and
 // `magnification`. Four views are
 // primitive, the ones layout knows: Stack, which lays out its children,
-// Rectangle, a filled rounded rectangle, and Lens (Shapes.range), and Text,
+// Rectangle, a filled rounded rectangle, and Lens, and Text,
 // a line of text (Text.range). Layout reads any other view through its body,
 // and that body's body, down to those.
 //
 //     @view
 //     Card {
 //         let weight: Float<bits: 32>
-//         derived body: Stack(width: .fill(weight: weight), shape: .rounded(radius: 14.0), color: Colors.white())
+//         derived body: Stack(width: .fill(weight: weight), boundary: RoundedRectangle(radius: 14.0), color: Colors.white())
 //     }
 
 // How much larger a view is drawn than laid out, along each axis: 1 is as
@@ -42,7 +42,7 @@ function aView { let of: @view;  return of }
 
 // This slot checks the result of every body, including those built with
 // values from the environment. Layout stops at primitives before reading it.
-function stackBody { let of: Stack; return of }
+function viewBody { let body: @view; return body }
 
 // A view declares one derived body. @view gives every view `position`, a
 // Position<points: 3> moved from where its stack places it, x and y in
@@ -50,58 +50,118 @@ function stackBody { let of: Stack; return of }
 // given; `magnification`, 1 unless given; `content(within:)`, its body as a
 // @view, each member it reads filled from the environment, which is how
 // layout reads a view whatever its type; and `providing(into:)`, what is
-// provided to its body and children (Environment.range). A view that reads
-// the environment has no derived member but its body: @view builds it again
-// to fill it, and cannot tell a derived member from one it is given. For now z orders
+// provided to its body and children (Environment.range). Only stored inputs
+// are copied when applying a modifier or filling the environment. For now z orders
 // drawing and clicks: a higher z draws on top and is hit first. Each passes
 // down the tree: a view's position, z and magnification carry its
 // children.
 macro view: Construct {
-    // That it is derived is not checked: a macro cannot yet test which kind
-    // of member it reads.
-    // A view that is itself a fill supplies its own paint. Giving it a
-    // stored @fill would make its representation contain itself.
-    let paints: #target.macros.contains { attached in attached.name = "fill" }
-    paints -> #graph { extension #target.name { function surfacePaint { return Paint?.present(brush()) } } }
-    !paints -> #graph {
-        extension #target.name {
-            let fill: @fill?
-            function surfacePaint { return fillPaint(value: fill) }
-        }
-    }
-    state named: 0
-    for member in #target.members { member.name = "body" -> named: named + 1 }
-    named != 1 -> diagnostic(message: "\(#target.name) is a @view, so it declares one derived body: the stack of its parts")
+    // A window's root is an ordinary view. Input handlers are optional.
+    let methods: #target.functions
+    let clicks: methods.contains { method in method.name = "click" }
+    let keys: methods.contains { method in method.name = "key" }
+    let ownFrame: methods.contains { method in method.name = "resized" }
+    clicks -> #graph { extension #target.name { function previewClick { let id: Int; click(id: id) } } }
+    !clicks -> #graph { extension #target.name { function previewClick { let id: Int } } }
+    keys -> #graph { extension #target.name { function previewKey { let pressed: Key; key(pressed: pressed) } } }
+    !keys -> #graph { extension #target.name { function previewKey { let pressed: Key } } }
+    let bodies: #target.members.filter { member in member = Derived & member.name = "body" }
+    bodies.count != 1 -> diagnostic(message: "\(#target.name) is a @view, so it declares one derived body: the view it is made of")
     // Code of its own, from its members: the values it provides, and its
     // body, which a view that reads takes from itself built again with each
     // member it reads filled.
     state values: ""
     state inputs: ""
+    state stored: ""
     state reading: false
     for member in #target.members {
-        // A construct's functions are listed among its members.
-        #target.functions.contains { declared in declared.name = member.name } -> continue
         let reads: member.environment = .present
         reads -> reading: true
         member.provided = .present & !reads -> values: values + { values = "" -> "";  ", " } + member.name
-        member.name != "body" -> {
+        member != Derived -> {
             let comma: { inputs = "" -> "";  ", " }
+            let source: {
+                member.name = "coating" -> "newSurface"
+                member.name = "placement" -> "newRule"
+                member.name = "boundary" -> "newEdge"
+                member.name = "clips" -> "newClip"
+                member.name = "translation" -> "newPlace"
+                member.name = "frameSize" -> "newSize"
+                member.name
+            }
+            stored: stored + comma + member.name + ": " + source
             let value: { reads -> "nearest(within: within, like: " + member.name + ")";  member.name }
             inputs: inputs + comma + member.name + ": " + value
         }
     }
     let again: { reading -> "\(#target.name)(" + inputs + ").body";  "body" }
-    let code: providedCode(values: values) + "\nfunction filledBody { let within: Array<@environment>;  return " + again + " }"
-    named = 1 -> #graph { extension #target.name { #code } }
+    let copy: "function restyled { let newSurface: @fill?; let newRule: @layout?; let newEdge: @shape?; let newClip: Bool; let newPlace: Position<points: 3>; let newSize: Size?; return \(#target.name)(" + stored + ") }"
+    let code: providedCode(values: values) + "\nfunction filledBody { let within: Array<@environment>;  return " + again + " }\n" + copy
+    bodies.count = 1 -> #graph { extension #target.name { #code } }
+    !ownFrame -> #graph {
+        extension #target.name {
+            function resized {
+                let requested: Size
+                return restyled(newSurface: coating, newRule: placement, newEdge: boundary, newClip: clips,
+                    newPlace: translation, newSize: requested)
+            }
+        }
+    }
     #graph {
         extension #target.name {
-            let position: Position<points: 3>(x: 0.0, y: 0.0, z: 0.0)
+            // Requested size, not the absolute frame assigned during placement.
+            let frameSize: Size?
+            function frame { let width: Length; let height: Length; return resized(requested: Size(width: width, height: height)) }
+            function frame { let side: Length; return frame(width: side, height: side) }
+            let translation: Position<points: 3>(x: 0.0, y: 0.0, z: 0.0)
             let magnification: Magnification()
+            let placement: @layout?
+            let boundary: @shape?
+            let clips: false
+            let coating: @fill?
+            function link {
+                let navigation: String
+                let label: restyled(newSurface: coating, newRule: placement, newEdge: boundary, newClip: clips,
+                    newPlace: Position<points: 3>(x: 0.0, y: 0.0, z: 0.0), newSize: frameSize)
+                return Stack(axis: .z, linkURL: navigation, boundary: boundary, translation: translation, children: [label])
+            }
+            function position {
+                let x: Length
+                let y: Length
+                return restyled(newSurface: coating, newRule: placement, newEdge: boundary, newClip: clips,
+                    newPlace: Position<points: 3>(x: x, y: y, z: translation.z), newSize: frameSize)
+            }
+            function shape { let as: @shape; return shape(as: as, clip: true) }
+            function shape {
+                let as: @shape
+                let clip: Bool
+                return restyled(newSurface: coating, newRule: placement, newEdge: as, newClip: clip, newPlace: translation, newSize: frameSize)
+            }
+            function layout {
+                let by: @layout
+                return restyled(newSurface: coating, newRule: by, newEdge: boundary, newClip: clips, newPlace: translation, newSize: frameSize)
+            }
+            function fill {
+                let with: @fill
+                return restyled(newSurface: with, newRule: placement, newEdge: boundary, newClip: clips, newPlace: translation, newSize: frameSize)
+            }
+            function fill { let color: Color; return fill(with: Solid(color: color)) }
+            function inheriting {
+                let rule: @layout?
+                let edge: @shape?
+                let cut: Bool
+                let requested: Size?
+                return aView(of: restyled(newSurface: coating, newRule: { rule = .present -> rule; placement },
+                    newEdge: { edge = .present -> edge; boundary }, newClip: { edge = .present -> cut; clips }, newPlace: translation,
+                    newSize: { requested = .present -> requested; frameSize }))
+            }
             function content {
                 let within: Array<@environment>
-                return stackBody(of: filledBody(within: within))
+                let base: viewBody(body: filledBody(within: within))
+                placement = .absent & boundary = .absent & frameSize = .absent -> return base
+                return base.inheriting(rule: placement, edge: boundary, cut: clips, requested: frameSize)
             }
-            function viewPaint { return surfacePaint() }
+            function viewPaint { return fillPaint(value: coating) }
             function providing { let into: Array<@environment>;  return provided(over: into) }
         }
     }

@@ -1,0 +1,24 @@
+construct Window {
+    let title: String
+    let width: Length(520.0)
+    let height: Length(360.0)
+    let scenes: Array<@scene>
+
+    function initialStage {
+        let typeface: Typeface
+        return WindowStage(content: scenes.read(at: 0), size: Size(width: width, height: height), typeface: typeface)
+    }
+
+    // A single window and a list of windows share the same iteration rule.
+    @iteration
+    function element {
+        let at: Int
+        at = 0 -> return Window(title: title, width: width, height: height, scenes: scenes)
+        return Window?.absent
+    }
+
+    function open {
+        let index: Int
+        return openWindow(title: title, width: Float(Float<bits: 32>(width)), height: Float(Float<bits: 32>(height)), index: index)
+    }
+}

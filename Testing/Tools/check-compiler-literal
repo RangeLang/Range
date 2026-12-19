@@ -49,7 +49,7 @@ for mode in ordinary sanitized; do
             Invalid) expected='invalid literal regex' ;;
             Duplicate) expected="@literal is already applied to 'invalid' at" ;;
             Argument) expected='literal pattern requires a non-interpolated string' ;;
-            Target) expected="no macro 'literal' targets Construct" ;;
+            Target) expected="@literal on a construct needs a pattern block; a regex targets a macro" ;;
         esac
         status=0
         "$compiler" --match-literal invalid 64 "$core" "$fixtures/$fixture.range" > "$work_root/out" 2> "$work_root/error" || status=$?
@@ -103,5 +103,56 @@ for mode in ordinary sanitized; do
     [[ "$status" == 65 ]] || fail "$mode a word naming no case compiled"
     grep -Fq "error[type]: Power has no case 'idle'" "$work_root/error" || fail "$mode a word naming no case: $(grep 'error\[' "$work_root/error")"
     rejections=$((rejections + 1))
-    echo "compiler literal: $mode matches=$matches rejections=$rejections normal-resolution=pass word-enums=pass"
+    # Keep Array available for reflection. Only the designation moves;
+    # neither the compiler nor the collection implementation is rebuilt.
+    lists="$work_root/$mode-lists.range"
+    cat > "$lists" <<'RANGE'
+@default
+@literal { "["; items.separated(by: ","); "]" }
+construct Bucket<T> {
+    state items: Array<T>()
+    @insertion function push { let item: T; items.append(value: item) }
+}
+enum Side { case left, right }
+function count { let values: Array<Int>; return values.count }
+function add { let a: Int; let b: Int; return a + b }
+@main {
+    let nested: [[add(a: 19, b: 21)]]
+    let first: nested.items.read(at: 0).items.read(at: 0)
+    Side.names.count != 2 -> return 1
+    return first + count(values: [1, 2])
+}
+RANGE
+    reject_list() {
+        status=0
+        "$work_root/$mode-power" --quiet -o "$work_root/list-program" "${power_core[@]}" "$lists" \
+            > "$work_root/out" 2> "$work_root/error" || status=$?
+        [[ "$status" == 65 ]] && grep -Fq "$1" "$work_root/error" || fail "$mode $1: $(cat "$work_root/error")"
+        rejections=$((rejections + 1))
+    }
+    reject_list 'exactly one @default bracket literal; found 2'
+    sed '/^@default$/d' Language/Types/Array.range > "$language/Types/Array.range"
+    "$work_root/$mode-power" --quiet -o "$work_root/list-program" "${power_core[@]}" "$lists"
+    if [[ "$(uname -sm)" == "Darwin arm64" ]]; then
+        status=0
+        "$work_root/list-program" || status=$?
+        [[ "$status" == 42 ]] || fail "$mode alternate list collection exited $status"
+    fi
+    printf '%s\n' '@main { let list: [1]; return 0 }' > "$lists"
+    reject_list 'exactly one @default bracket literal; found 0'
+    for shape in 'Bad { let items: Array<Int> }' 'Bad<T> { let items: Array<T> }' 'Bad<T> { let items: Array<T>; @insertion function put { let value: String } }'; do
+        printf '%s\n' '@default @literal { "["; items.separated(by: ","); "]" }' "construct $shape" '@main { let list: [1]; return 0 }' > "$lists"
+        reject_list "@default bracket literal 'Bad' needs a repeated capture, one type parameter and one @insertion method taking that element type"
+    done
+    cp Language/Types/Array.range "$language/Types/Array.range"
+    printf '%s\n' '@literal { "["; x; ","; x; "]" } construct Bad { let x: Int }' > "$lists"
+    reject_list "@literal captures 'x' twice"
+    printf '%s\n' '@literal { "["; missing; "]" } construct Bad {}' > "$lists"
+    reject_list "cannot capture 'missing'"
+    printf '%s\n' '@literal { "["; x; ":"; y; "]" } construct Bad { let x: Int; let y: Int }' > "$lists"
+    reject_list 'expected a quoted comma between captures'
+    printf '%s\n' '@literal { "["; x; ","; y; "]" } construct Pair { let x: Int; let y: Int }' \
+        'function read { let p: Pair; return p.x }' '@main { return read(p: [1]) }' > "$lists"
+    reject_list 'a Pair literal takes 2 values; found 1'
+    echo "compiler literal: $mode matches=$matches rejections=$rejections normal-resolution=pass word-enums=pass lists=pass"
 done

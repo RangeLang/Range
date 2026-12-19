@@ -1,0 +1,11 @@
+@view
+construct PageSymbol {
+    let ink: Color
+    let ground: Color
+    derived body: Stack(axis: .z, alignment: .center) {
+        ContinuousRectangle(radius: 3.0).frame(width: 14.0, height: 18.0).fill(color: ink)
+        Rectangle().frame(width: 8.0, height: 1.0).position(x: 0.0, y: -3.0).fill(color: ground)
+        Rectangle().frame(width: 8.0, height: 1.0).fill(color: ground)
+        Rectangle().frame(width: 8.0, height: 1.0).position(x: 0.0, y: 3.0).fill(color: ground)
+    }.frame(side: 18.0)
+}

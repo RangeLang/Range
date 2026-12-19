@@ -1,12 +1,13 @@
+import Math
+
 // The letters of text on the GPU. Each letter is one instance, drawn from
-// its cell in a LetterSheet (CoreText.range). GPU code reads a buffer only in the
-// vertex stage and has no textures yet, so a cell is drawn as tiles of four
+// its cell in a LetterSheet (CoreText.range). GPU code has no textures yet, so a cell is drawn as tiles of four
 // by four pixels: the vertex stage reads a tile's sixteen pixels, four to a
 // number, and hands them on, and the fragment stage picks the one it is on.
 
 // A letter's cell in the window: its place and size in points, where its
 // pixels start in the sheet, its color, and what it is cut to: a frame and
-// a shape (Layout.range Cut). Thirty-five 4-byte numbers, handed to Metal
+// a shape (Layout.range Cut). Twenty-seven 4-byte numbers, handed to Metal
 // as they lie.
 construct LetterCell {
     let position: Position
@@ -15,11 +16,11 @@ construct LetterCell {
     let color: Color
     let ramp: Ramp()
     let clip: Frame
-    let cut: Cut()
+    let span: CutSpan()
 }
 
 // The bytes one LetterCell takes.
-function letterSize { return 140 }
+function letterSize { return 108 }
 
 // What the vertex stage hands on for a corner of a tile: where it is in clip
 // space and in the window, where it is in the tile, in pixels of the sheet,
@@ -39,9 +40,8 @@ construct TileCorner {
     // How the ramp runs: radial, blend, plateau, and whether it adds.
     @flat let mode: Vector<dimensions: 4>
     @flat let clip: Vector<dimensions: 4>
-    @flat let cutFrame: Vector<dimensions: 4>
-    @flat let cutRadii: Vector<dimensions: 4>
-    @flat let cutShape: Vector
+    @flat let firstCut: Int<bits: 32>
+    @flat let endCut: Int<bits: 32>
 }
 
 // The four pixels `word` holds, a byte each from its lowest, as shares of 1.
@@ -89,18 +89,26 @@ function letterVertex {
         mode: Vector<dimensions: 4>(x: ramp.radial, y: ramp.blend, z: ramp.plateau, w: ramp.adds),
         clip: Vector<dimensions: 4>(x: Float<bits: 32>(letter.clip.position.x), y: Float<bits: 32>(letter.clip.position.y),
             z: Float<bits: 32>(letter.clip.position.x + letter.clip.size.width), w: Float<bits: 32>(letter.clip.position.y + letter.clip.size.height)),
-        cutFrame: cutFrame(cut: letter.cut), cutRadii: cutRadii(cut: letter.cut), cutShape: Vector(x: letter.cut.eased, y: letter.cut.contour))
+        firstCut: letter.span.first, endCut: letter.span.end)
 }
 
 // Colors one pixel of a tile: the letter's color, as thick as the ink there.
 @fragment
 function letterFragment {
     let corner: TileCorner
+    @buffer(index: 0) let masks: Array<Cut>
     let inside: corner.inside
     let row: { inside.y < 1.0 -> corner.first;  inside.y < 2.0 -> corner.second;  inside.y < 3.0 -> corner.third;  corner.fourth }
     let ink: { inside.x < 1.0 -> row.x;  inside.x < 2.0 -> row.y;  inside.x < 3.0 -> row.z;  row.w }
     let p: corner.point
+    state mask: Float<bits: 32>(1.0)
+    state index: corner.firstCut
+    index < corner.endCut {
+        let edge: masks.read(at: Int(index))
+        mask: smaller(a: mask, b: cutCoverage(point: p, frame: cutFrame(cut: edge), radii: cutRadii(cut: edge), shape: Vector(x: edge.eased, y: edge.contour)))
+        index: index + 1
+    }
     let shown: { p.x < corner.clip.x | p.y < corner.clip.y | p.x > corner.clip.z | p.y > corner.clip.w -> Float<bits: 32>(0.0)
-        ink * cutCoverage(point: p, frame: corner.cutFrame, radii: corner.cutRadii, shape: corner.cutShape) }
+        ink * mask }
     return blendedPixel(pixel: fillPixel(start: corner.color, end: corner.finish, coordinates: corner.coordinates, mode: corner.mode, coverage: shown), mode: corner.mode)
 }

@@ -1,0 +1,5 @@
+@presentation
+construct Overlay {
+    let content: @view
+    derived plan: Presentation(overlays: [content])
+}

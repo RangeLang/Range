@@ -2,12 +2,37 @@ import Math
 // A stack owns its children. Its layout measures their natural size and
 // gives each one a frame in child order, before transforms and clipping.
 macro layout: Construct {
+    // A layout can choose a subset before assigning frames. Omitted views
+    // have no drawing, click targets or scroll areas.
+    let selects: #target.functions.contains { method in method.name = "selectChildren" }
+    !selects -> #graph { extension #target.name { function selectChildren { let space: LayoutSpace; return space } } }
     #graph {
         extension #target.name {
-            function measured { let space: LayoutSpace; return measure(space: space) }
+            function selectedChildren { let space: LayoutSpace; return selectChildren(space: space) }
+            function measured { let space: LayoutSpace; return measure(space: selectChildren(space: space)) }
             function distributed { let space: LayoutSpace; let inside: Frame; return frames(space: space, inside: inside) }
         }
     }
+}
+
+// Stack { detailed; compact; icon }.layout(by: FirstFit())
+// Prefer the first alternative that fits both dimensions, falling back
+// to the last. Check again at placement: siblings can take some of the
+// space offered during measurement.
+@layout
+construct FirstFit {
+    function selectChildren {
+        let space: LayoutSpace
+        for index in 0..<space.children.count {
+            let child: space.children.read(at: index)
+            index + 1 = space.children.count | (child.size.width <= space.room.width & child.size.height <= space.room.height) ->
+                return LayoutSpace(gap: space.gap, alignment: space.alignment, children: [child], room: space.room)
+        }
+        return space
+    }
+
+    function measure { let space: LayoutSpace; return AlongAxis(axis: .z).measure(space: space) }
+    function frames { let space: LayoutSpace; let inside: Frame; return AlongAxis(axis: .z).frames(space: space, inside: inside) }
 }
 
 function aLayout { let of: @layout; return of }
@@ -98,7 +123,7 @@ construct AlongAxis {
 // With a minimum, there are as many columns as cells that wide fit in the
 // room the grid is given; `columns` is the count when nothing bounds it.
 //
-//     Stack(layout: Grid(columns: 1, minimum: 152.0), gap: 8.0) { tiles }
+//     Stack(gap: 8.0) { tiles }.layout(by: Grid(columns: 1, minimum: 152.0))
 @layout
 construct Grid {
     let columns: Int
@@ -162,7 +187,7 @@ construct Grid {
 // stands by the stack's alignment. Lines are `lineGap` apart, or the
 // stack's gap when that is negative.
 //
-//     Stack(layout: Wrap(), gap: 12.0) { toolbar items }
+//     Stack(gap: 12.0) { toolbar items }.layout(by: Wrap())
 @layout
 construct Wrap {
     let lineGap: Length(-1.0)
@@ -224,15 +249,8 @@ construct Wrap {
 }
 
 extension Stack {
-    // Keep the concrete rule while configuring the stack. Its children,
-    // position and identity survive a change in distribution.
-    function arranged<L: @layout> {
-        let by: L
-        return configured(surface: fill, rule: by, horizontal: width, vertical: height, outline: shape)
-    }
-
     function distribution {
-        layout = .present(let selected) -> return selected
+        placement = .present(let selected) -> return selected
         return aLayout(of: AlongAxis(axis: axis))
     }
 }

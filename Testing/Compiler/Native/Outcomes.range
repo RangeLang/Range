@@ -87,7 +87,8 @@ function pick {
 
 function label {
     let n: Int
-    return { n > 0 -> "positive";  -> "other" }
+    n > 0 -> "positive"
+    -> "other"
 }
 
 @main {

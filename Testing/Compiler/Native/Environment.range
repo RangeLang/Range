@@ -16,6 +16,42 @@ construct Camera { state x: Int(0) }
 @environment
 construct Theme { let dark: Int(1) }
 
+// A bare optional starts absent, and empty parentheses supply a value.
+// Inspecting an initializer must not try to run it at macro time.
+macro inspectDefaults: Construct {
+    #target.members.count != 6 | #target.functions.count != 1 ->
+        diagnostic(message: "members must not include methods or nested declarations")
+    // The filtered result must fit Array<Derived>, not Array<@member>.
+    state items: Array<Derived>()
+    items: #target.members.filter { member in member = Derived }
+    let names: items.map { item in item.name }
+    names.count != 1 | names.read(at: 0) != "current" -> diagnostic(message: "wrong derived members")
+    let stored: #target.members.first { member in member = State & member.name = "doubled" }
+    stored = .absent -> diagnostic(message: "missing state")
+    for member in #target.members {
+        (member = Derived) != (member.name = "current") ->
+            diagnostic(message: "wrong declaration kind for \(member.name)")
+        member.isOptional != (member.name = "override") ->
+            diagnostic(message: "wrong optional flag for \(member.name)")
+        // `derived current: doubled` is a bare reference, not a construction.
+        member.hasInitializer != (member.name != "override" & member.name != "current") ->
+            diagnostic(message: "wrong initializer flag for \(member.name)")
+    }
+}
+
+@inspectDefaults
+@environment
+construct Defaults {
+    construct Local {}
+    function read { return current }
+    let base: 21
+    state doubled: base * 2
+    let names: Array<String>()
+    let override: Int?
+    derived current: doubled
+    @environment spacing: Spacing
+}
+
 // The first value in within of the type like is, else like.
 function nearest<T: @environment> {
     let within: Array<@environment>
@@ -87,6 +123,9 @@ construct Stage {
 }
 
 @main {
+    let defaults: Defaults()
+    defaults.current != 42 | defaults.names.count != 0 | defaults.spacing.gap != 8 -> return 9
+    defaults.override != .absent -> return 10
     let card: Card(id: 1)
     card.spacing.gap != 8 | card.gap != 8 | card.camera.x != 0 -> return 1
     let spaced: Card(spacing: Spacing(gap: 12), id: 2)

@@ -15,7 +15,7 @@ function toggle { return aView(of: Stack(id: 1, width: .fixed(points: 20.0), hei
 function card {
     let mark: Rectangle(id: 3, width: .fixed(points: 10.0), height: .fixed(points: 10.0), color: Colors.white())
     return aView(of: Stack(id: 2, width: .fixed(points: 100.0), height: .fixed(points: 40.0), color: Colors.white()) { mark }
-        .transition(duration: 0.5) { view in view.offset(x: 0.0, y: 20.0).opacity(to: 0.0).inset(by: 10.0) })
+        .transition(duration: 0.5) { view in view.position(x: 0.0, y: 20.0).opacity(to: 0.0).inset(by: 10.0) })
 }
 
 function found { let placed: Array<Placed>; let id: Int; for item in placed { item.id = id -> return item }; return placed.read(at: 0) }

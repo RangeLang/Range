@@ -4,7 +4,7 @@
 // state with $. Compiled with --check-derived, every read here computes its
 // result again, and one that was not marked traps.
 function id { let n: Int;  return n }
-function text { let n: Int;  return { n > 2 -> "big";  "small" } }
+function text { let n: Int;  n > 2 -> "big";  return "small" }
 function bump { binding value: Int;  value: value + 1 }
 function swap<T> {
     binding a: T

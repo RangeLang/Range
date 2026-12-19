@@ -1,0 +1,56 @@
+// Both spellings of a return contribute to the same result. A guard
+// that carries on, or a read of mutable state, gives no such guarantee.
+function magnitude {
+    let x: Float
+    x < 0.0 -> -x
+    -> x
+}
+
+function downward {
+    let x: Float
+    0.0 < x -> return -x
+    return x
+}
+
+function ordered {
+    let x: Float
+    let high: magnitude(x: x)
+    let low: downward(x: x)
+    return low <= high
+}
+
+function changes {
+    let x: Float
+    state y: x
+    y < 0.0 -> {
+        y: -y
+        return -y
+    }
+    return y
+}
+
+function carriesOn {
+    let x: Float
+    x < 0.0 -> print(message: "action")
+    return x
+}
+
+function reported {
+    let x: Float<bits: 32>
+    let note: String
+    print(message: note)
+    x >= 0.0 -> x
+    -> -x
+}
+
+@main {
+    state x: -3.0
+    !ordered(x: x) | !ordered(x: -x) | !ordered(x: -0.0) -> return 1
+    changes(x: x) >= 0.0 -> return 2
+    carriesOn(x: x) >= 0.0 -> return 3
+    reported(x: -2.0, note: "single") < 0.0 -> return 4
+    reported(x: 0.0, note: "left") < -reported(x: 1.0, note: "right") -> return 5
+    magnitude(x: x) < 2.0 -> return 6
+    magnitude(x: x) > 4.0 -> return 7
+    return 42
+}

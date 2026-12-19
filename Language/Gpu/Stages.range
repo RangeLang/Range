@@ -9,13 +9,15 @@
 // What GPU code may use: Float<bits: 32>, Int<bits: 32> signed or not, Bool,
 // Vector of any size, and constructs of those; `let` and `state` locals,
 // assignments, arithmetic and comparisons, branches and blocks given as
-// values; calls of other @gpu functions and of functions that apply @metal.
+// values; calls of ordinary Range functions whose bodies use these same
+// operations, and of functions that apply @metal. A generic call uses the
+// specialization resolved by typing. A literal diagnostic traps without text.
 // No growing collections, no text, no effects such as print, no recursion.
 // Each is reported where it is written. A construct GPU code uses is written
 // for Metal with its members in the same order, so it is declared once.
 
-// A function the GPU runs, called from other GPU code. A method may apply
-// it too; Metal gets it as a function taking the receiver first.
+// Check a function for GPU use even when no stage calls it. A method may
+// apply it too; Metal gets it as a function taking the receiver first.
 @builtin
 macro gpu: Function
 
@@ -26,8 +28,8 @@ macro gpu: Function
 @builtin
 macro vertex: Function
 
-// The fragment stage's entry: run once per pixel a shape covers. Its one
-// parameter is what the vertex stage returned, blended at that pixel. It
+// The fragment stage's entry: run once per pixel a shape covers. Alongside
+// buffers it can take one vertex result, blended at that pixel. It
 // returns the pixel's color as a Vector<dimensions: 4>: red, green, blue and alpha.
 @builtin
 macro fragment: Function

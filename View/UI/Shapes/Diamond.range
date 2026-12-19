@@ -1,0 +1,4 @@
+@shape
+construct Diamond {
+    function geometry { let inside: ShapeSpace; return Cut(frame: inside.frame, contour: 2.0) }
+}

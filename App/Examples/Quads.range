@@ -1,0 +1,27 @@
+@preview { Quads() }
+
+// The original Range badge, using the same R as the current app icon.
+@view
+construct Quads {
+    derived body: Stack(axis: .z, alignment: .center,
+        width: .fill(weight: 1.0), height: .fill(weight: 1.0), color: Colors.white()) {
+        Stack {
+            Badge(side: 280.0)
+            Badge(side: 180.0)
+            Badge(side: 96.0)
+        }.layout(by: FirstFit())
+    }
+}
+
+@view
+construct Badge {
+    let side: Length
+    derived unit: side / 280.0
+    derived orange: Stack(color: Color(red: 0.95, green: 0.45, blue: 0.2))
+        .frame(side: 240.0 * unit).shape(as: RoundedRectangle(radius: 22.0 * unit))
+
+    derived body: Stack(axis: .z, alignment: .center, color: Colors.hex(value: 0x698DD6)) {
+        orange
+        RangeGlyph(side: side, ink: Color(red: 1.0, green: 0.97, blue: 0.92), ground: orange)
+    }.frame(side: side).shape(as: ContinuousRectangle(radius: 64.0 * unit))
+}

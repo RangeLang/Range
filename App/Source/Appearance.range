@@ -1,0 +1,5 @@
+function accentColor {
+    let dark: Bool
+    dark -> return 0x338CED
+    return 0x257DE0
+}

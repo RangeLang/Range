@@ -1,0 +1,51 @@
+macro checkText: Construct {
+    let words: "one two".words
+    words.count != 2 | words.read(at: 1) != "two" -> diagnostic(message: "bad words")
+    UTF8.decode(bytes: [195, 169]) != .present("é") -> diagnostic(message: "bad decode")
+}
+
+@checkText construct TextProbe {}
+
+function snapshot {
+    state raw: Array<Byte>()
+    raw.append(value: 65)
+    raw.append(value: 0)
+    raw.append(value: 66)
+    let decoded: UTF8.decode(bytes: raw)
+    raw.write(at: 0, value: 67)
+    return decoded
+}
+
+@main {
+    let text: String("Aé🇬🇪\0!")
+    let bytes: text.bytes
+    bytes.count != 13 -> return 1
+    state index: 0
+    for byte in bytes {
+        byte != text.byte(at: index) -> return 2
+        index: index + 1
+    }
+    index != 13 -> return 3
+    let part: bytes.slice(at: 1..<3)
+    part.count != 2 | part.read(at: 0) != 195 | part.read(at: 1) != 169 -> return 4
+    let codes: text.scalars
+    codes.count != 6 | codes.read(at: 1) != 233 | codes.read(at: 2) != 127468 -> return 5
+    codes.read(at: 4) != 0 | codes.read(at: 5) != 33 -> return 6
+    text.slice(at: 1..<3) != .present("é") -> return 7
+    text.slice(at: 2..<3) != .absent | text.slice(at: 1..<2) != .absent -> return 8
+    text.slice(at: 13..<13) != .present("") | text.slice(at: 0..<14) != .absent -> return 9
+    snapshot() != .present("A\0B") -> return 10
+    UTF8.decode(bytes: Array<Byte>()) != .present("") -> return 11
+    UTF8.decode(bytes: [192, 128]) != .absent -> return 12
+    UTF8.decode(bytes: [237, 160, 128]) != .absent -> return 13
+    UTF8.decode(bytes: [244, 144, 128, 128]) != .absent -> return 14
+    UTF8.decode(bytes: [226, 130]) != .absent -> return 15
+    UTF8.decode(bytes: [195, 169]) != .present("é") -> return 16
+    let words: "  one é!\t three ".words
+    words.count != 3 | words.read(at: 1) != "é!" -> return 17
+    let mixed: UTF8.decode(bytes: [97, 13, 10, 13, 206, 178, 10])
+    mixed = .absent -> return 19
+    let lines: mixed.lines
+    lines.count != 3 | lines.read(at: 1) != "" | lines.read(at: 2) != "β" -> return 18
+    return 42
+}

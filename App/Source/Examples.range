@@ -1,0 +1,225 @@
+import Math
+
+function examplesFolderButton { return 800 }
+function previousExample { return 820 }
+function nextExample { return 821 }
+function exampleSource { return 823 }
+function exampleFile { return 830 }
+function previewID { return 825 }
+
+function exampleFolder {
+    let checkout: iconSourceRoot()
+    checkout != "" -> return checkout + "/App/Examples"
+    return resourceFolder() + "/Examples"
+}
+
+// Only entry files belonging to scenes in this build can be mounted.
+// A matching filename elsewhere is just source, not the compiled app.
+function appTarget {
+    let folder: String
+    let entry: DirectoryEntry
+    entry.folder | !ends(text: entry.name, with: ".range") -> return -1
+    let root: iconSourceRoot()
+    root != "" & folder + "/" + entry.name = resolved(path: root + "/" + iconSourcePaths().read(at: 0)) -> return iconButton()
+    let base: resolved(path: exampleFolder())
+    !starts(text: folder + "/", with: base + "/") -> return -1
+    let samples: examples()
+    for index in 0..<samples.count {
+        let sample: samples.read(at: index)
+        sample.kind != .language & base + "/" + sample.files.read(at: 0) = folder + "/" + entry.name -> return index
+    }
+    return -1
+}
+
+function exampleArrow {
+    let id: Int
+    let ink: Color
+    let edge: { id = previousExample() -> Length(8.0); Length(3.0) }
+    return aView(of: Stack(axis: .z, id: id, alignment: .center, width: .fixed(points: 26.0), height: .fixed(points: 28.0)) {
+        Path(size: Size(width: 11.0, height: 14.0), points: [
+            Position(x: edge, y: 2.0), Position(x: 11.0 - edge, y: 7.0), Position(x: edge, y: 12.0)
+        ], stroke: 1.4, color: ink)
+    })
+}
+
+function exampleToolbar {
+    let title: String
+    let style: Style
+    let actions: Array<@view>
+    return Stack(axis: .x, alignment: .center, width: .fill(weight: 1.0)) {
+        Rectangle(width: .fixed(points: 12.0), color: Colors.clear())
+        words(value: title, style: style, color: style.shades.ink, size: 12.0)
+        room()
+        Stack(axis: .x, gap: 2.0, alignment: .center, children: actions)
+    }
+}
+
+extension Progress {
+    function chooseExample {
+        let at: Int
+        let entry: examples().read(at: at).files.read(at: 0)
+        let folder: parentOf(path: exampleFolder() + "/" + entry)
+        directory.path != resolved(path: folder) -> browse(folder: folder)
+        navigate(to: .examples)
+        gallery.begin(at: at, typeface: fonts.plain)
+        readExample()
+    }
+
+    function readExample {
+        clearInspector()
+        let folder: exampleFolder()
+        let path: examples().read(at: gallery.index).files.read(at: gallery.file)
+        coming: OpenedFile?.present(openFile(folder: folder, path: path, highlighter: settings.highlighter))
+        showComing()
+    }
+
+    function exampleAction {
+        let id: Int
+        let samples: examples()
+        id = previousExample() -> chooseExample(at: (gallery.index + samples.count - 1) % samples.count)
+        id = nextExample() -> chooseExample(at: (gallery.index + 1) % samples.count)
+        id = exampleSource() -> gallery.showSource: !gallery.showSource
+        let file: id - exampleFile()
+        file >= 0 & file < samples.read(at: gallery.index).files.count -> {
+            gallery.showSource: true
+            file != gallery.file -> {
+                gallery.file: file
+                readExample()
+            }
+        }
+        redo()
+    }
+
+    function exampleColumns {
+        let style: Style
+        binding columns: Array<@view>
+        let sample: examples().read(at: gallery.index)
+        let split: contentWidth() >= 900.0 & sample.kind != .language
+        let preview: sample.kind != .language & (split | !gallery.showSource)
+        state tools: [exampleArrow(id: previousExample(), ink: light.ink), exampleArrow(id: nextExample(), ink: light.ink)]
+        !split & sample.kind != .language -> tools.append(value: toolbarAction(id: exampleSource(),
+            label: { preview -> "Source"; "Preview" }, style: style, ink: light.ink))
+        let name: nameOf(path: sample.files.read(at: gallery.file))
+        preview -> {
+            let dark: sample.kind = .preview
+            columns.append(value: WindowColumn(line: light.line, toolbarColor: light.page,
+                tools: exampleToolbar(title: sample.title, style: style, actions: tools)) {
+                Stack(id: previewID(), width: .fill(weight: 1.0), height: .fill(weight: 1.0),
+                    color: { dark -> Colors.hex(value: 0x171C28); Colors.white() })
+            })
+            !split -> return
+            columns.append(value: Separator(color: light.line))
+            let empty: Array<@view>()
+            tools: empty
+        }
+        state content: [gapOf(height: 12.0)]
+        opened = .present(let file) -> {
+            file.there -> content.append(value: Stack(axis: .x, width: .fill(weight: 1.0), height: .fill(weight: 1.0)) {
+                Rectangle(width: .fixed(points: 16.0), color: Colors.clear())
+                sourceLens(file: file, style: style, bottom: 16.0)
+            })
+            !file.there -> content.append(value: words(value: "Could not read \(name)", style: style, color: light.faint))
+        }
+        columns.append(value: WindowColumn(line: light.line, toolbarColor: light.page,
+            tools: exampleToolbar(title: name, style: style, actions: tools), children: content))
+    }
+}
+
+enum SampleKind { case preview, mandelbrot, drift, language }
+
+construct Example {
+    let title: String
+    let kind: SampleKind
+    let files: Array<String>
+
+}
+
+function examples {
+    let files: PreviewFiles().names()
+    state result: Array<Example>()
+    for name in files {
+        result.append(value: Example(title: name, kind: .preview, files: [name + ".range"]))
+    }
+    for sample in [
+        Example(title: "Mandelbrot", kind: .mandelbrot, files: ["Mandelbrot/Mandelbrot.range", "Mandelbrot/Orbit.range"]),
+        Example(title: "Drift", kind: .drift, files: ["Drift.range"]),
+        Example(title: "Moons", kind: .language, files: ["Moons/Moons.range", "Moons/Project.range"]),
+        Example(title: "Server", kind: .language, files: ["Server/Server.range", "Server/Project.range"])
+    ] { result.append(value: sample) }
+    return result
+}
+
+// Preview input and rendering use the same local coordinate space. The
+// preview's IDs never participate in the surrounding browser's hit test.
+construct Gallery {
+    state index: 0
+    state file: 0
+    state showSource: false
+    state bounds: Frame(position: Position(x: 0.0, y: 0.0), size: Size(width: 0.0, height: 0.0))
+    state stages: Array<WindowStage>()
+    state fractal: Mandelbrot()
+    state started: 0
+    state animating: false
+
+    function leave {
+        fractal: Mandelbrot()
+        stages: Array<WindowStage>()
+        animating: false
+    }
+
+    function begin {
+        let at: Int
+        let typeface: Typeface
+        leave()
+        index: at
+        file: 0
+        showSource: false
+        let sample: examples().read(at: index)
+        sample.kind = .drift -> started: milliseconds()
+        sample.kind = .preview -> stages.append(value: PreviewFiles().open(file: sample.title).initialStage(typeface: typeface))
+    }
+
+    function input {
+        let event: Input
+        examples().read(at: index).kind = .mandelbrot -> { fractal.respond(event: event, size: bounds.size); return }
+        !stages.isEmpty() -> {
+            state frame: stages.read(at: 0)
+            updateWindowStage(frame: $frame, input: event, time: milliseconds())
+            stages.write(at: 0, value: frame)
+        }
+    }
+
+    function project {
+        binding result: Array<Placed>
+        bounds: Frame(position: Position(x: 0.0, y: 0.0), size: Size(width: 0.0, height: 0.0))
+        for item in result { item.id = previewID() -> { bounds: item.frame; break } }
+        animating: false
+        bounds.size.width <= 0.0 | bounds.size.height <= 0.0 -> return
+        state local: Array<Placed>()
+        let kind: examples().read(at: index).kind
+        kind = .mandelbrot | kind = .drift -> {
+            let now: milliseconds()
+            kind = .mandelbrot -> fractal.advance(size: bounds.size, now: now)
+            animating: true
+            let fragment: { kind = .drift -> drift(size: bounds.size, elapsed: now - started); fractal.preview(size: bounds.size) }
+            let root: windowRoot(body: fragment, within: nothingProvided())
+            local: layout(root: root, size: bounds.size, looks: Array<Look>(), within: nothingProvided())
+        }
+        let origin: bounds.position
+        !stages.isEmpty() -> {
+            state frame: stages.read(at: 0)
+            frame.size != bounds.size | frame.placed.isEmpty() | !frame.motions.arriving.isEmpty() -> {
+                frame.size: bounds.size
+                updateWindowStage(frame: $frame, input: Input.none, time: milliseconds())
+                stages.write(at: 0, value: frame)
+            }
+            local: frame.placed
+            animating: !frame.motions.arriving.isEmpty()
+        }
+        for item in local {
+            !item.visible -> continue
+            let clip: Frame(position: item.clip.position + origin, size: item.clip.size)
+            result.append(value: translated(item: item, by: origin, clip: bounds.overlap(with: clip)))
+        }
+    }
+}

@@ -29,11 +29,9 @@ function describe {
 function combine {
     let a: Phase
     let b: Phase
-    return {
-        a = .loaded(let x) & b = .loaded(let y) -> x + y
-        a = .loaded(let x) | b = .loaded(let x) -> x
-        0
-    }
+    a = .loaded(let x) & b = .loaded(let y) -> x + y
+    a = .loaded(let x) | b = .loaded(let x) -> x
+    return 0
 }
 
 // Inside the parentheses, `_` ignores a field and a case tests it.

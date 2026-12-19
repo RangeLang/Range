@@ -1,0 +1,227 @@
+// Inclusive bounds for a float at a particular point in the program.
+// Single precision endpoints are exact in a Float. Arithmetic still
+// happens at the program's width, including rounding and overflow.
+@extern function nextafter { let from: Float; let toward: Float; return Float }
+@extern function nextafterf {
+    let from: Float<bits: 32>
+    let toward: Float<bits: 32>
+    return Float<bits: 32>
+}
+
+// The typer supplies the representation once, not through a callback
+// for every endpoint.
+construct FloatDomain {
+    let bits: Int
+    let infinity: Float
+}
+
+construct Bounds {
+    let low: Float
+    let high: Float
+
+    function containsZero { return low <= 0.0 & high >= 0.0 }
+    function unbounded { let infinity: Float; return low = -infinity | high = infinity }
+
+    // Facts on one path must all hold. Different outcomes, on the
+    // other hand, can contribute any value from either interval.
+    function intersection {
+        let other: Bounds
+        return Bounds(low: { low > other.low -> low; other.low },
+                      high: { high < other.high -> high; other.high })
+    }
+
+    function union {
+        let other: Bounds
+        return Bounds(low: { low < other.low -> low; other.low },
+                      high: { high > other.high -> high; other.high })
+    }
+}
+
+// The typer passes two-double values by address and lends a binding
+// for the result. No graph pointers or storage are retained here.
+function combineBounds {
+    binding result: Bounds
+    let other: Bounds
+    let alternatives: Int
+    alternatives = 1 -> { result: result.union(other: other); return }
+    result: result.intersection(other: other)
+}
+
+// The typed graph encodes possible orders as less (1), equal (2),
+// greater (4), or their sum. Keep that representation at the boundary.
+construct Ordering {
+    let less: Bool
+    let equal: Bool
+    let greater: Bool
+}
+
+function ordering {
+    let mask: Int
+    return Ordering(less: mask % 2 = 1, equal: mask / 2 % 2 = 1, greater: mask >= 4)
+}
+
+// `x < y` constrains x from above and y from below. A strict bound
+// advances one representable value at the operand's own precision.
+function restrictBounds {
+    binding result: Bounds
+    let other: Bounds
+    let mask: Int
+    let side: Int
+    let domain: FloatDomain
+    let relation: ordering(mask: mask)
+    let upper: relation.less = (side = 0)
+    let infinity: domain.infinity
+    state limit: { upper -> other.high; other.low }
+    !relation.equal -> {
+        let toward: { upper -> -infinity; infinity }
+        limit: {
+            domain.bits = 32 -> Float(nextafterf(from: Float<bits: 32>(limit), toward: Float<bits: 32>(toward)))
+            nextafter(from: limit, toward: toward)
+        }
+    }
+    result: { upper -> Bounds(low: -infinity, high: limit); Bounds(low: limit, high: infinity) }
+    return { upper -> 1; 4 } + { relation.equal -> 2; 0 }
+}
+
+// A comparison is proven only if all possible orders agree. 1 is
+// always true, -1 always false, 0 means evaluate the comparison.
+function compareBounds {
+    let left: Bounds
+    let right: Bounds
+    let relation: Int
+    let test: Int
+    let known: ordering(mask: relation)
+    let accepts: ordering(mask: test)
+    let less: known.less & left.low < right.high
+    let equal: known.equal & left.low <= right.high & right.low <= left.high
+    let greater: known.greater & left.high > right.low
+    let yes: (less & accepts.less) | (equal & accepts.equal) | (greater & accepts.greater)
+    let no: (less & !accepts.less) | (equal & !accepts.equal) | (greater & !accepts.greater)
+    yes & !no -> 1
+    no & !yes -> -1
+    -> 0
+}
+
+// Never evaluate a potentially invalid endpoint in the compiler. The
+// program must keep its trap instead. Zero divisors and zero times
+// infinity are excluded over the whole interval before this point.
+function endpoint {
+    let op: Byte
+    let x: Float
+    let y: Float
+    let domain: FloatDomain
+    let infinity: domain.infinity
+    let add: op = "+".byte(at: 0)
+    let subtract: op = "-".byte(at: 0)
+    let multiply: op = "*".byte(at: 0)
+    let divide: op = "/".byte(at: 0)
+    let infiniteX: x = infinity | x = -infinity
+    infiniteX & (y = infinity | y = -infinity) -> {
+        divide | (add & x != y) | (subtract & x = y) -> return Float?.absent
+    }
+    domain.bits = 32 -> {
+        let a: Float<bits: 32>(x)
+        let b: Float<bits: 32>(y)
+        add -> return Float(a + b)
+        subtract -> return Float(a - b)
+        multiply -> return Float(a * b)
+        return Float(a / b)
+    }
+    add -> x + y
+    subtract -> x - y
+    multiply -> x * y
+    -> x / y
+}
+
+// The result binding describes successful outcomes. The return value
+// separately says whether the operation itself is safe on every path.
+function arithmeticBounds {
+    binding result: Bounds
+    let left: Bounds
+    let right: Bounds
+    let relation: Int
+    let op: Byte
+    let domain: FloatDomain
+    let known: ordering(mask: relation)
+    let shared: known.equal & !known.less & !known.greater
+    state a: left
+    state b: right
+    shared -> {
+        a: left.intersection(other: right)
+        a.low > a.high -> return 0
+        b: a
+    }
+    op = "/".byte(at: 0) & b.containsZero() -> 0
+    let multiply: op = "*".byte(at: 0)
+    // Zero can be inside an interval without being a corner.
+    let infinity: domain.infinity
+    multiply & !shared & ((a.containsZero() & b.unbounded(infinity: infinity))
+        | (b.containsZero() & a.unbounded(infinity: infinity))) -> 0
+
+    state low: infinity
+    state high: -infinity
+    state safe: 1
+    for corner in 0..<4 {
+        // Equal operands lie on the diagonal. A square also has an
+        // interior minimum at zero when its input straddles zero.
+        shared & (corner = 1 | corner = 2) -> continue
+        let x: { corner % 2 = 0 -> a.low; a.high }
+        let y: { corner < 2 -> b.low; b.high }
+        let value: endpoint(op: op, x: x, y: y, domain: domain)
+        value = .absent -> {
+            safe: 0
+            low: -infinity
+            high: infinity
+            break
+        }
+        value < low -> low: value
+        value > high -> high: value
+    }
+    shared & multiply & a.containsZero() -> low: 0.0
+    // Even when equal infinities could trap, x >= y establishes
+    // that a successful subtraction cannot be negative.
+    op = "-".byte(at: 0) -> {
+        !known.less & low < 0.0 -> low: 0.0
+        !known.greater & high > 0.0 -> high: 0.0
+    }
+    result: Bounds(low: low, high: high)
+    return safe
+}
+
+// Integer endpoints must stay exact, including the last units next to
+// either limit. Compare against the space a shift needs *before* doing
+// it, so proving that the program can overflow never traps the compiler.
+construct IntegerBounds {
+    let low: Int
+    let high: Int
+
+    function canShift {
+        let by: Int
+        by > 0 -> high <= 9223372036854775807 - by
+        by < 0 -> low >= (-9223372036854775807 - 1) - by
+        -> true
+    }
+}
+
+// The loop guard still holds for the counter at its only write.
+// The guard's other operand need not be constant: use its whole
+// interval when only the type is known. Both signed and unsigned
+// counters are expressed relative to the middle of their domain.
+function guardedShift {
+    let limit: IntegerBounds
+    let upper: Int
+    let strict: Int
+    let by: Int
+    state low: (-9223372036854775807 - 1)
+    state high: 9223372036854775807
+    upper = 1 -> {
+        limit.high = low & strict = 1 -> return 0
+        high: limit.high - strict
+    }
+    upper = 0 -> {
+        limit.low = high & strict = 1 -> return 0
+        low: limit.low + strict
+    }
+    IntegerBounds(low: low, high: high).canShift(by: by) -> 1
+    -> 0
+}

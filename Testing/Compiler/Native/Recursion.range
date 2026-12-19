@@ -54,7 +54,6 @@ function total {
     let tree: Tree
     tree = .leaf(let value) -> return value
     tree = .node(let pair) -> return sides(pair: pair)
-    return 0
 }
 
 function sides {

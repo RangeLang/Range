@@ -90,8 +90,8 @@ construct Outliner {
         return tokens.read(at: at).line != tokens.read(at: at - 1).line
     }
 
-    function opens { let at: Int;  return is(at: at, spelled: "{") | is(at: at, spelled: "(") | is(at: at, spelled: "[") }
-    function closes { let at: Int;  return is(at: at, spelled: "}") | is(at: at, spelled: ")") | is(at: at, spelled: "]") }
+    function opens { let at: Int;  return is(at: at, spelled: "{") | is(at: at, spelled: "(") | is(at: at, spelled: ListSyntax().opening) }
+    function closes { let at: Int;  return is(at: at, spelled: "}") | is(at: at, spelled: ")") | is(at: at, spelled: ListSyntax().closing) }
 
     // The token past the closer of the opener at `at`.
     function past {
@@ -147,7 +147,7 @@ construct Outliner {
         let token: tokens.read(at: at)
         let last: text.byte(at: token.offset + token.length - 1)
         return last = "+" | last = "-" | last = "*" | last = "/" | last = "%" | last = "<" | last = ">" | last = "="
-             | last = "&" | last = "|" | last = "!" | last = ":" | last = "," | last = "(" | last = "[" | last = "."
+             | last = "&" | last = "|" | last = "!" | last = ":" | last = "," | last = "(" | last = ListSyntax().opening.byte(at: 0) | last = "."
     }
 
     function valueWord {
@@ -170,7 +170,9 @@ construct Outliner {
         let at: Int
         state p: at
         is(at: p, spelled: "@") & isName(at: p + 1) {
+            let literal: is(at: p + 1, spelled: "literal")
             p: p + 2
+            literal & is(at: p, spelled: "{") -> { p: past(at: p); continue }
             is(at: p, spelled: "<") -> p: pastAngles(at: p)
             is(at: p, spelled: "(") -> p: past(at: p)
         }
@@ -412,13 +414,14 @@ construct Outliner {
         let holder: Int
         let fact: String
         let close: Int
+        let separator: ","
         let outer: to
         at: at + 1
         to: close
         at < to {
             hold(holder: holder, fact: fact, held: item())
             at < to -> {
-                is(at: at, spelled: ",") -> {
+                is(at: at, spelled: separator) -> {
                     at: at + 1
                     continue
                 }
@@ -470,9 +473,9 @@ construct Outliner {
             return inner
         }
         is(at: at, spelled: "{") -> return block()
-        is(at: at, spelled: "[") -> {
+        is(at: at, spelled: ListSyntax().opening) -> {
             let whole: thing(token: at)
-            items(holder: whole, fact: "with", close: past(at: at) - 1)
+            items(holder: whole, fact: "with", close: past(at: at) - 1, separator: ListSyntax().separator)
             return whole
         }
         is(at: at, spelled: ".") | is(at: at, spelled: "@") -> {
@@ -653,7 +656,17 @@ construct Outliner {
         is(at: at, spelled: "break") | is(at: at, spelled: "continue") -> return take()
         is(at: at, spelled: "return") -> {
             let whole: take()
-            at < to -> hold(holder: whole, fact: "value", held: value(level: 0))
+            at < to -> {
+                let result: value(level: 0)
+                result < 0 -> return whole
+                // Inspect the whole expression, not its first token: a block
+                // may still be an operand. A trailing closure is a call.
+                let root: things.read(at: result).token
+                is(at: root, spelled: "{") & !closure(at: root) -> {
+                    stopped < 0 -> stopped: root
+                }
+                hold(holder: whole, fact: "value", held: result)
+            }
             return whole
         }
         is(at: at, spelled: "for") -> {

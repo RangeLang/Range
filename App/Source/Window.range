@@ -1,0 +1,543 @@
+// Browser windows also receive file and process notifications. They share
+// one event queue and renderer, not selection, scroll or scene state.
+
+import Math
+
+function sceneOf {
+    let original: Progress
+    let settings: Settings
+    let fonts: Fonts
+    let width: Length
+    let height: Length
+    let dark: looksDark(settings: settings)
+    state scene: original
+    scene.fonts: fonts
+    scene.settings: settings
+    scene.light: shades(dark: dark, palette: readPalette(name: { dark -> "dark"; "light" }))
+    scene.scrolls: BrowserScrolls(tracing: environmentAddress(name: "RANGE_TRACE_SCROLL").value != 0)
+    scene.resize(to: Size(width: width, height: height))
+    return scene
+}
+
+// Keep the native window actions and resizing, but draw one menu button
+// in the full-size content view instead of AppKit's three buttons.
+function prepareToolbar {
+    let window: Address
+    let index: Int
+    let mask: askInteger(to: window, message: selector(name: "styleMask"))
+    sendInteger(to: window, message: selector(name: "setStyleMask:"), value: mask + 32768)
+    sendInteger(to: window, message: selector(name: "setTitleVisibility:"), value: 1)
+    sendInteger(to: window, message: selector(name: "setTitlebarAppearsTransparent:"), value: 1)
+    sendInteger(to: window, message: selector(name: "setTitlebarSeparatorStyle:"), value: 1)
+    for index in 0..<3 {
+        let button: sendInteger(to: window, message: selector(name: "standardWindowButton:"), value: index)
+        sendInteger(to: button, message: selector(name: "setHidden:"), value: 1)
+    }
+    sendSize(to: window, message: selector(name: "setContentMinSize:"), size: Extent(width: 480.0, height: 380.0))
+    // The Mac keeps where the window was, for the next start.
+    let name: { index = 0 -> "Frontier"; "Range \(index)" }
+    sendAddress(to: window, message: selector(name: "setFrameAutosaveName:"), value: text(value: name))
+}
+
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function popUpMenu { let to: Address; let message: Address; let item: Address; let point: Point; let view: Address; return Int<bits: 8> }
+
+function windowMenu {
+    let window: Address
+    let menu: tell(to: allocate(name: "NSMenu"), message: "init")
+    let titles: ["Close", "Minimize", "Maximize"]
+    let actions: ["performClose:", "miniaturize:", "zoom:"]
+    for index in 0..<titles.count {
+        let item: sendThree(to: menu, message: selector(name: "addItemWithTitle:action:keyEquivalent:"),
+            first: text(value: titles.read(at: index)), second: selector(name: actions.read(at: index)), third: text(value: ""))
+        sendAddress(to: item, message: selector(name: "setTarget:"), value: window)
+    }
+    return menu
+}
+
+function showWindowMenu {
+    let window: Address
+    let controls: WindowControls
+    let menu: windowMenu(window: window)
+    let view: tell(to: window, message: "contentView")
+    let bounds: askRect(to: view, message: selector(name: "bounds"))
+    let top: Float(Float<bits: 32>(controls.height))
+    let y: { ask(to: view, message: selector(name: "isFlipped")) != 0 -> top; bounds.height - top }
+    popUpMenu(to: menu, message: selector(name: "popUpMenuPositioningItem:atLocation:inView:"),
+        item: Address(value: 0), point: Point(x: 6.0, y: y), view: view)
+    tell(to: menu, message: "release")
+}
+
+construct BrowserLocation {
+    let folder: String
+    let icon: Bool
+    let example: ""
+}
+
+function resumedLocations {
+    let arguments: Array<String>
+    let fallback: String
+    state locations: Array<BrowserLocation>()
+    state page: "files"
+    state index: 1
+    index + 1 < arguments.count {
+        let option: arguments.read(at: index)
+        let value: arguments.read(at: index + 1)
+        option = "--resume-page" -> { page: value; index: index + 2; continue }
+        option = "--resume-folder" -> {
+            let folder: { isFolder(path: value) -> value; fallback }
+            locations.append(value: BrowserLocation(folder: folder, icon: page = "icon", example: { page = "icon" | page = "files" -> ""; page }))
+            index: index + 2
+            continue
+        }
+        index: index + 1
+    }
+    return locations
+}
+
+construct BrowserWindow {
+    let window: NativeWindow
+    let pane: Pane
+    state stage: Stage<Progress>
+    state behind: true
+
+    function draw {
+        binding drawn: Renderers
+        binding waiting: Waiting
+        stage.scene.watchBrowser(waiting: $waiting)
+        !window.isOpen() -> return false
+        let size: pane.size()
+        let scale: Length(nearestSingle(of: pane.scale()))
+        scale != stage.scene.scrolls.scale -> {
+            stage.scene.scrolls.scale: scale
+            behind: true
+        }
+        size != stage.size -> {
+            stage.size: size
+            stage.scene.resize(to: size)
+            behind: true
+        }
+        let dark: looksDark(settings: stage.scene.settings)
+        dark != stage.scene.light.dark -> {
+            stage.scene.recolor(to: shades(dark: dark, palette: readPalette(name: { dark -> "dark";  "light" })))
+            behind: true
+        }
+        behind | stage.moving | stage.scene.gallery.animating -> {
+            !behind & !stage.moving -> stage.scene.moving: true
+            // A scroll reuses the measured scene; advancing reads the full layout.
+            let advance: !stage.scene.moving | stage.moving
+            settle(stage: $stage)
+            advance & stage.advance(to: milliseconds()) -> settle(stage: $stage)
+            behind: !show(pane: pane, renderers: $drawn, placed: stage.scene.viewport.shown)
+        }
+        return behind | stage.moving | stage.scene.gallery.animating
+    }
+}
+
+function browserScene {
+    let spec: Window
+    let settings: Settings
+    let fonts: Fonts
+    let folder: String
+    let icon: Bool
+    let original: spec.scenes.read(at: 0)
+    original = Progress -> {
+        state scene: sceneOf(original: original, settings: settings, fonts: fonts, width: spec.width, height: spec.height)
+        scene.browse(folder: folder)
+        icon -> scene.navigate(to: .icon)
+        return scene
+    }
+    diagnostic(message: "Range expects a browser scene")
+}
+
+function openBrowser {
+    let spec: Window
+    let scene: Progress
+    let drawn: Renderers
+    let index: Int
+    binding waiting: Waiting
+    state stage: Stage<Progress>(scene: scene, size: Size(width: scene.width, height: scene.height), typeface: drawn.plain.typeface)
+    let window: spec.open(index: index)
+    prepareToolbar(window: window.window, index: index)
+    let pane: paneOf(window: window.window, device: drawn.plain.device)
+    stage.scene.follow(waiting: $waiting)
+    window.reveal(first: index = 0)
+    stage.scene.scrolls.scale: Length(nearestSingle(of: pane.scale()))
+    return BrowserWindow(window: window, pane: pane, stage: stage)
+}
+
+function installRangeMenu {
+    let app: Address
+    let panel: Address
+    let bar: tell(to: allocate(name: "NSMenu"), message: "init")
+    let title: text(value: "Range")
+    let add: selector(name: "addItemWithTitle:action:keyEquivalent:")
+    let item: sendThree(to: bar, message: add, first: title, second: Address(value: 0), third: text(value: ""))
+    let menu: sendAddress(to: allocate(name: "NSMenu"), message: selector(name: "initWithTitle:"), value: title)
+    sendAddress(to: item, message: selector(name: "setSubmenu:"), value: menu)
+    let about: sendThree(to: menu, message: add,
+        first: text(value: "About Range"), second: selector(name: "makeKeyAndOrderFront:"), third: text(value: ""))
+    sendAddress(to: about, message: selector(name: "setTarget:"), value: panel)
+    sendAddress(to: menu, message: selector(name: "addItem:"), value: tell(to: classNamed(name: "NSMenuItem"), message: "separatorItem"))
+    let quit: sendThree(to: menu, message: add,
+        first: text(value: "Quit Range"), second: selector(name: "terminate:"), third: text(value: "q"))
+    sendAddress(to: quit, message: selector(name: "setTarget:"), value: app)
+    sendAddress(to: app, message: selector(name: "setMainMenu:"), value: bar)
+    tell(to: menu, message: "release")
+    tell(to: bar, message: "release")
+}
+
+// One AppKit queue and one live compiler serve all browser windows.
+function run {
+    let windows: Array<Window>
+    let renderers: Renderers
+    let settings: Settings
+    let folder: String
+    let icon: Bool
+    let example: ""
+    let resumed: Array<BrowserLocation>()
+    state drawn: renderers
+    state watching: waiting()
+    let app: watching.app
+    state about: aboutPanel(app: app, device: drawn.plain.device)
+    installRangeMenu(app: app, panel: about.window.window)
+    state active: Array<BrowserWindow>()
+    let count: { resumed.isEmpty() -> windows.count; resumed.count }
+    for index in 0..<count {
+        let spec: windows.read(at: { index < windows.count -> index; 0 })
+        let location: { resumed.isEmpty() -> BrowserLocation(folder: folder, icon: icon, example: example); resumed.read(at: index) }
+        state scene: browserScene(spec: spec, settings: settings, fonts: drawn.fonts(), folder: location.folder, icon: location.icon)
+        location.example != "" -> {
+            let samples: examples()
+            for at in 0..<samples.count { samples.read(at: at).title = location.example -> scene.chooseExample(at: at) }
+            // A live reload can remove the open example. Keep its folder open.
+            scene.page != .examples & resumed.isEmpty() -> { print(message: "Unknown example: \(location.example)"); return 64 }
+        }
+        environmentAddress(name: "RANGE_PICTURE").value != 0 -> return takePicture(app: scene, renderers: drawn, path: environmentText(name: "RANGE_PICTURE"))
+        active.append(value: openBrowser(spec: spec, scene: scene, drawn: drawn, index: active.count, waiting: $watching))
+    }
+    state serial: active.count
+    state reload: Reload()
+    reload.begin(waiting: $watching)
+    !active.isEmpty() & !reload.ready {
+        let pool: objc_autoreleasePoolPush()
+        state arriving: about.draw(drawn: $drawn, settings: settings)
+        for index in 0..<active.count {
+            state item: active.read(at: index)
+            item.draw(drawn: $drawn, waiting: $watching) -> arriving: true
+            active.write(at: index, value: item)
+        }
+        let event: nextEvent(app: app, take: false, frame: arriving)
+        event.value != 0 -> {
+            let kind: askInteger(to: event, message: selector(name: "type"))
+            kind = ownEvent() -> {
+                nextEvent(app: app, take: true)
+                let files: watching.filesChanged()
+                let loaded: reload.changed(waiting: $watching, files: files)
+                reload.sourcesChanged(waiting: $watching, files: files)
+                for index in 0..<active.count {
+                    state item: active.read(at: index)
+                    files & item.stage.scene.page = .files -> item.stage.scene.refreshBrowser(waiting: $watching)
+                    let dark: item.stage.scene.light.dark
+                    loaded -> item.stage.scene.recolor(to: shades(dark: dark, palette: readPalette(name: { dark -> "dark"; "light" })))
+                    item.stage.scene.follow(waiting: $watching) | loaded | files -> item.behind: true
+                    active.write(at: index, value: item)
+                }
+            }
+            kind != ownEvent() -> {
+                let target: eventWindow(event: event, app: app)
+                let command: windowCommand(event: event)
+                state handled: false
+                target.value = about.window.window.value -> {
+                    about.handle(event: nextEvent(app: app, take: true))
+                    handled: true
+                }
+                for index in 0..<active.count {
+                    state item: active.read(at: index)
+                    item.window.window.value != target.value -> continue
+                    handled: true
+                    command = "q" -> {
+                        nextEvent(app: app, take: true)
+                        for each in active { tell(to: each.window.window, message: "close") }
+                        break
+                    }
+                    command = "n" -> {
+                        nextEvent(app: app, take: true)
+                        let spec: windows.read(at: 0)
+                        let scene: browserScene(spec: spec, settings: settings, fonts: drawn.fonts(), folder: item.stage.scene.directory.path, icon: false)
+                        active.append(value: openBrowser(spec: spec, scene: scene, drawn: drawn, index: serial, waiting: $watching))
+                        serial: serial + 1
+                    }
+                    command != "n" & next(event: event, window: item.window, stage: $item.stage, waiting: $watching) -> item.behind: true
+                    active.write(at: index, value: item)
+                    break
+                }
+                !handled -> sendAddress(to: app, message: selector(name: "sendEvent:"), value: nextEvent(app: app, take: true))
+                state remaining: active.count
+                remaining > 0 {
+                    remaining: remaining - 1
+                    !active.read(at: remaining).window.remains() -> {
+                        state closed: active.remove(at: remaining)
+                        closed.stage.scene.end()
+                        tell(to: closed.window.window, message: "release")
+                    }
+                }
+            }
+        }
+        objc_autoreleasePoolPop(pool: pool)
+    }
+    reload.ready & !active.isEmpty() -> {
+        let locations: active.map { item in BrowserLocation(folder: item.stage.scene.directory.path, icon: item.stage.scene.page = .icon,
+            example: { item.stage.scene.page = .examples -> examples().read(at: item.stage.scene.gallery.index).title; "" }) }
+        reload.relaunch(locations: locations, front: ask(to: app, message: selector(name: "isActive")) != 0)
+    }
+    for each in active { state closing: each.stage.scene; closing.end() }
+    tell(to: about.window.window, message: "release")
+    return reload.end()
+}
+
+// Draws what is placed and shows it; false when the system has nothing to
+// draw into now.
+function show {
+    let pane: Pane
+    binding renderers: Renderers
+    let placed: Array<Placed>
+    let drawing: renderers.drawing(placed: placed, scale: nearestSingle(of: pane.scale()))
+    state whole: renderers.whole()
+    return pane.show(renderer: $whole, drawing: drawing)
+}
+
+// The application has peeked at this event and matched it to this window.
+function next {
+    let event: Address
+    let window: NativeWindow
+    binding stage: Stage<Progress>
+    binding waiting: Waiting
+    let kind: askInteger(to: event, message: selector(name: "type"))
+    kind = 10 -> {
+        nextEvent(app: window.app, take: true)
+        return typed(event: event, window: window, stage: $stage, waiting: $waiting)
+    }
+    // Consume toolbar actions before AppKit can start a window drag.
+    // Leave resize edges and title bar double clicks to macOS.
+    kind = 1 & tell(to: event, message: "window").value = window.window.value -> {
+        let point: askPoint(to: event, message: selector(name: "locationInWindow"))
+        let at: Position(x: Length(nearestSingle(of: point.x)), y: stage.size.height - Length(nearestSingle(of: point.y)))
+        at.y >= 4.0 & at.y < stage.scene.controls.height & at.x >= 4.0 & at.x < stage.size.width - 4.0 -> {
+            let id: hit(placed: stage.scene.viewport.shown, point: at, positiveOnly: true)
+            id > 0 -> {
+                nextEvent(app: window.app, take: true)
+                id = windowMenuButton() -> { showWindowMenu(window: window.window, controls: stage.scene.controls); return true }
+                stage.scene.click(id: id)
+                return true
+            }
+            askInteger(to: event, message: selector(name: "clickCount")) = 1 -> {
+                let down: nextEvent(app: window.app, take: true)
+                sendAddress(to: window.window, message: selector(name: "performWindowDragWithEvent:"), value: down)
+                return false
+            }
+        }
+    }
+    // Drain only consecutive wheel events. Apply each delta in order so
+    // direction changes at a boundary and crossing between lenses still work.
+    kind = 22 -> {
+        state wheel: event
+        state moved: false
+        for _ in 0..<32 {
+            let precise: ask(to: wheel, message: selector(name: "hasPreciseScrollingDeltas")) != 0
+            let input: window.nextInput()
+            input = .scroll(let at, let by) -> {
+                scroll(stage: $stage, at: at, by: wheelMotion(by: by, precise: precise)) -> moved: true
+            }
+            wheel: sendNextEvent(to: window.app, message: selector(name: "nextEventMatchingMask:untilDate:inMode:dequeue:"),
+                mask: -1, until: tell(to: classNamed(name: "NSDate"), message: "distantPast"), mode: text(value: "kCFRunLoopDefaultMode"), dequeue: 0)
+            wheel.value = 0 | askInteger(to: wheel, message: selector(name: "type")) != 22 -> break
+            eventWindow(event: wheel, app: window.app).value != window.window.value -> break
+        }
+        return moved
+    }
+    let input: window.nextInput()
+    stage.scene.page = .examples -> {
+        let bounds: stage.scene.gallery.bounds
+        input = .pinch(let at, let by) & bounds.holds(point: at) -> {
+            stage.scene.gallery.input(event: Input.pinch(at: at - bounds.position, by: by))
+            return true
+        }
+    }
+    input = .click(let at) -> {
+        let shift: askInteger(to: event, message: selector(name: "modifierFlags")) / 131072 % 2 = 1
+        return click(stage: $stage, at: at, waiting: $waiting, extend: shift)
+    }
+    input = .drag(let at) & stage.scene.scrolls.grab >= 0.0 -> {
+        return stage.scene.dragThumb(at: at)
+    }
+    input = .drag(let at) & stage.scene.selecting -> return selectText(scene: $stage.scene, at: at, extend: true)
+    kind = 2 -> { stage.scene.selecting: false; stage.scene.scrolls.grab: -1.0 }
+    return false
+}
+
+function nextEvent {
+    let app: Address
+    let take: Bool
+    let frame: false
+    return windowEvent(app: app, wait: { frame -> 0.016; -1.0 }, take: take)
+}
+
+function selectText {
+    binding scene: Progress
+    let at: Position
+    let extend: Bool
+    scene.directory.editing -> {
+        scene.moving: false
+        return scene.directory.input.editor.point(text: scene.directory.input.text, at: at, extend: extend)
+    }
+    scene.finder.active & scene.finder.field.editor.scroll.frame.holds(point: at) -> {
+        scene.moving: false
+        return scene.finder.field.editor.point(text: scene.finder.field.text, at: at, extend: extend)
+    }
+    return false
+}
+
+// A click: what it lands on is looked up without the texts whose id only
+// says their face (Faces.range) and without the lenses.
+function click {
+    binding stage: Stage<Progress>
+    let at: Position
+    binding waiting: Waiting
+    let extend: false
+    stage.scene.page = .examples & stage.scene.gallery.bounds.holds(point: at) -> {
+        let local: at - stage.scene.gallery.bounds.position
+        stage.scene.gallery.input(event: Input.click(at: local))
+        return true
+    }
+    stage.scene.grabThumb(at: at) -> return true
+    stage.scene.selecting: selectText(scene: $stage.scene, at: at, extend: extend)
+    stage.scene.selecting -> return true
+    let target: targetAt(placed: stage.scene.viewport.shown, point: at, positiveOnly: true)
+    target.linkURL != "" -> { openWebLink(navigation: target.linkURL); return true }
+    let id: target.id
+    id <= 0 & stage.scene.directory.editing -> { stage.scene.close(); return true }
+    id <= 0 & stage.scene.finder.active -> { stage.scene.finder.active: false; stage.scene.moving: false; return true }
+    id <= 0 -> return false
+    stage.scene.click(id: id)
+    return true
+}
+
+// Trackpads report points. A conventional wheel reports lines.
+function wheelMotion {
+    let by: Position
+    let precise: Bool
+    precise -> return by
+    return Position(x: by.x * Length(24.0), y: by.y * Length(24.0))
+}
+
+function scroll {
+    binding stage: Stage<Progress>
+    let at: Position
+    let by: Position
+    stage.scene.page = .examples & stage.scene.gallery.bounds.holds(point: at) -> {
+        let local: at - stage.scene.gallery.bounds.position
+        stage.scene.gallery.input(event: Input.scroll(at: local, by: by))
+        return true
+    }
+    stage.scene.directory.choosing -> { stage.scene.directory.choosing: false; return true }
+    stage.scene.directory.editing & stage.scene.directory.input.editor.scroll.frame.holds(point: at) -> {
+        stage.scene.moving: false
+        return stage.scene.directory.input.editor.scroll.move(by: by)
+    }
+    for id in stage.scene.viewport.areas {
+        state area: stage.scene.scrolls.get(id: id)
+        !area.frame.holds(point: at) & !stage.scene.overTrack(id: id, at: at) -> continue
+        let before: area.offset
+        let moved: area.move(by: by)
+        stage.scene.scrolls.keep(view: area)
+        stage.scene.scrolls.tracing -> {
+            let trace: area.trace(scale: stage.scene.scrolls.scale)
+            state target: ""
+            id = codeLens() & stage.scene.opened = .present(let file) & trace.row(at: at, height: codeHeight(), count: file.lines.count) = .present(let index) -> target: " line \(index + 1)"
+            trace.content(at: at) = .present(let point) -> print(message: "scroll \(id) screen(\(at.x),\(at.y)) content(\(point.x),\(point.y)) offset(\(before.x),\(before.y)) -> (\(area.offset.x),\(area.offset.y))" + target)
+        }
+        !moved -> return false
+        stage.scene.moving: true
+        return true
+    }
+    return false
+}
+
+// A wheel event changes only the translation. Other changes can resize the
+// lenses or change the rows, so first measure the new layout once.
+function settle {
+    binding stage: Stage<Progress>
+    !stage.scene.moving -> {
+        stage.scene.compose()
+        let placed: stage.placed
+        stage.scene.measure(placed: placed)
+    }
+    stage.scene.moving: false
+    let within: stage.within()
+    stage.scene.project(within: within)
+}
+
+function typed {
+    let event: Address
+    let window: NativeWindow
+    binding stage: Stage<Progress>
+    binding waiting: Waiting
+    let held: askInteger(to: event, message: selector(name: "modifierFlags"))
+    let key: keyOf(event: event)
+    let shift: held / 131072 % 2 = 1
+    let command: held / 1048576 % 2 = 1
+    let control: held / 262144 % 2 = 1
+    return press(key: key, shift: shift, command: command, control: control, window: window, stage: $stage, waiting: $waiting)
+}
+
+function press {
+    let key: Key
+    let shift: Bool
+    let command: Bool
+    let control: Bool
+    let window: NativeWindow
+    binding stage: Stage<Progress>
+    binding waiting: Waiting
+    key = .escape & stage.scene.page != .examples -> { stage.scene.close();  return true }
+    key = .text(let letter) & command & letter = "w" -> { tell(to: window.window, message: "close"); return false }
+    stage.scene.page = .examples -> {
+        !command & !control & stage.scene.gallery.bounds.size.width > 0.0 -> { stage.scene.gallery.input(event: Input.key(pressed: key)); return true }
+        return false
+    }
+    stage.scene.directory.choosing & !command -> {
+        let focus: stage.scene.directory.focus
+        key = .up -> stage.scene.directory.focus: (focus + 3) % 4
+        key = .down -> stage.scene.directory.focus: (focus + 1) % 4
+        key = .enter -> stage.scene.directoryClick(id: sortChoice() + focus)
+        return true
+    }
+    key = .text(let letter) & command & letter = "f" -> {
+        stage.scene.click(id: searchButton())
+        return true
+    }
+    stage.scene.directory.editing & !control -> return stage.scene.pathKey(key: key, shift: shift, command: command)
+    stage.scene.finder.active & !control -> return searchKey(scene: $stage.scene, key: key, shift: shift, command: command)
+    key = .text(let letter) & command -> {
+        letter = "r" & stage.scene.page = .files -> {
+            stage.scene.refreshBrowser(waiting: $waiting)
+            return true
+        }
+    }
+    return false
+}
+// What was copied last, when it is text.
+function pasted {
+    let board: tell(to: classNamed(name: "NSPasteboard"), message: "generalPasteboard")
+    return joined(pieces: split(text: textFrom(string: sendAddress(to: board, message: selector(name: "stringForType:"), value: text(value: "public.utf8-plain-text"))), by: 13), between: "")
+}
+
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function writeString { let to: Address; let message: Address; let value: Address; let format: Address; return Int<bits: 8> }
+
+function copyText {
+    let value: String
+    let board: tell(to: classNamed(name: "NSPasteboard"), message: "generalPasteboard")
+    askInteger(to: board, message: selector(name: "clearContents"))
+    return writeString(to: board, message: selector(name: "setString:forType:"), value: text(value: value), format: text(value: "public.utf8-plain-text")) != 0
+}

@@ -3,6 +3,8 @@
 // expressions. Its statements are C-backed: Range declares no statement
 // kinds yet, so a block's other statements are not reflected.
 construct Block {
+    // The name of the source file without its directory or extension.
+    let fileStem: String
     let members: Array<@member>
     let graph: Array<Expression>
 }

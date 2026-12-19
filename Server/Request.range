@@ -26,7 +26,7 @@ construct Request {
         return String?.absent
     }
 
-    // The body as text, or absent when it holds a zero byte: C ends text there.
+    // The body as text. Reject zero bytes here, not in the storage layer.
     function text {
         for byte in body { byte = 0 -> return String?.absent }
         return String?.present(textIn(bytes: body, at: 0..<body.count))
@@ -252,18 +252,11 @@ function startsWith {
     return true
 }
 
-// The bytes in `at` as text. Range joins texts but makes none from bytes, so
-// they go to C ended by a zero byte, and C's strstr, asked where nothing
-// first stands in them, gives them back as they are: text is copied then.
-@extern(symbol: "strstr")
-function textHeld { let bytes: Array<Byte>;  let nothing: String;  return String }
-
 function textIn {
     let bytes: Array<Byte>
     let at: Interval
-    state held: bytes.slice(at: at)
-    held.append(value: 0)
-    return textHeld(bytes: held, nothing: "")
+    let text: byteStorage(bytes: bytes, length: bytes.count)
+    return byteRegion(text: text, from: at.lower, to: at.upper)
 }
 
 // The bytes of a text.

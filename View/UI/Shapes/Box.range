@@ -1,0 +1,4 @@
+@shape
+construct Box {
+    function geometry { let inside: ShapeSpace; return Cut(frame: inside.frame) }
+}

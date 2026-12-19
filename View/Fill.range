@@ -10,7 +10,14 @@ enum GradientAxis { case x, y, radial }
 enum GradientBlend { case linear, spectrum, falloff }
 
 @fill
-@view
+construct FragmentInk {
+    let shader: String
+    let samples: Array<Vector>
+    let coordinates: Ramp
+    derived paint: Paint(from: Colors.white(), to: Colors.white(), axis: .x, shader: shader, coordinates: coordinates, samples: samples)
+}
+
+@fill
 construct Gradient {
     let from: Color
     let to: Color
@@ -18,10 +25,7 @@ construct Gradient {
     let blend: GradientBlend.linear
     let center: Position(x: 0.5, y: 0.5)
     let radius: Length(0.5)
-    let width: Sizing.fill(weight: 1.0)
-    let height: Sizing.fill(weight: 1.0)
     derived paint: Paint(from: from, to: to, axis: axis, blend: blend, center: center, radius: radius)
-    derived body: Stack(width: width, height: height)
 }
 
 // A soft pool of light. Color alpha is the intensity at the center.
@@ -30,7 +34,6 @@ construct Gradient {
 // fades over the rest. A light that `adds` adds its color to what is
 // behind it, as light does, instead of covering it.
 @fill
-@view
 construct RadialLight {
     let color: Colors.white()
     let center: Position(x: 0.5, y: 0.5)
@@ -39,7 +42,6 @@ construct RadialLight {
     let adds: false
     derived paint: Paint(from: color, to: color.with(alpha: 0.0), axis: .radial, blend: .falloff, center: center, radius: radius,
         plateau: plateau, adds: adds)
-    derived body: Stack(width: .fill(weight: 1.0), height: .fill(weight: 1.0))
 }
 
 @fill
@@ -55,6 +57,9 @@ function fillPaint {
 }
 
 construct Paint {
+    let shader: ""
+    let samples: Array<Vector>()
+    let coordinates: Ramp()
     let from: Color
     let to: Color
     let axis: GradientAxis
@@ -68,6 +73,7 @@ construct Paint {
 
     function ramp {
         let size: Size
+        shader != "" -> return coordinates
         let mode: {
             blend = .spectrum -> Float<bits: 32>(1.0)
             blend = .falloff -> Float<bits: 32>(2.0)

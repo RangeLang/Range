@@ -1,0 +1,114 @@
+// The app's colours, light and dark. Those of code come from Range: the
+// palettes in the app's Resources are what Editor/Highlighting/Colors.range
+// computed from the card's colour when the app was built, for each role
+// --roles names, so that each reads well on it. The rest are the window's
+// own.
+
+// One role's colour, and whether it is set heavier.
+construct Ink {
+    let name: String
+    let color: Color
+    let heavy: Bool
+}
+
+construct Shades {
+    let dark: Bool
+    let page: Color
+    let card: Color
+    let ink: Color
+    let soft: Color
+    let faint: Color
+    let line: Color
+    let blue: Color
+    let bad: Color
+    let tint: Color
+    let roles: Array<Ink>
+    // Declared names, by how many blocks they are in.
+    let declared: Array<Ink>
+
+    function role {
+        let name: String
+        for each in roles { each.name = name -> return each }
+        return Ink(name: name, color: ink, heavy: false)
+    }
+
+    function declaration {
+        let depth: Int
+        declared.isEmpty() -> return role(name: "type")
+        return declared.read(at: { depth < declared.count -> depth;  declared.count - 1 })
+    }
+}
+
+function shades {
+    let dark: Bool
+    let palette: JSON
+    state roles: Array<Ink>()
+    state declared: Array<Ink>()
+    palette.at(name: "roles") = .object(let slots) -> {
+        for slot in slots { roles.append(value: Ink(name: slot.name, color: hexColor(text: slot.value.at(name: "use").at(name: "hex").words()), heavy: weighs(value: slot.value.at(name: "weight")))) }
+    }
+    for level in palette.at(name: "declared").values() {
+        declared.append(value: Ink(name: "", color: hexColor(text: level.at(name: "colour").at(name: "hex").words()), heavy: weighs(value: level.at(name: "weight"))))
+    }
+    return paletteShades(dark: dark, accent: currentAccent(dark: dark), roles: roles, declared: declared)
+}
+
+function paletteShades {
+    let dark: Bool
+    let accent: Int
+    let roles: Array<Ink>()
+    let declared: Array<Ink>()
+    dark -> return Shades(dark: true, page: Colors.hex(value: 0x101010), card: Colors.hex(value: 0x191919), ink: Colors.hex(value: 0xEFEFEF), soft: Colors.hex(value: 0xB5B5B5),
+        faint: Colors.hex(value: 0x9C9C9C), line: Colors.hex(value: 0x303030), blue: Colors.hex(value: accent), bad: Colors.hex(value: 0xEC835A),
+        tint: Colors.hex(value: 0x1C2A3B), roles: roles, declared: declared)
+    return Shades(dark: false, page: Colors.hex(value: 0xF5F5F5), card: Colors.hex(value: 0xFFFFFF), ink: Colors.hex(value: 0x191919), soft: Colors.hex(value: 0x555555),
+        faint: Colors.hex(value: 0x666666), line: Colors.hex(value: 0xE0E0E0), blue: Colors.hex(value: accent), bad: Colors.hex(value: 0xB9481B),
+        tint: Colors.hex(value: 0xE8F1FC), roles: roles, declared: declared)
+}
+
+function weighs {
+    let value: JSON
+    value = .number(let written) -> return numberAt(text: written, from: 0, to: 18) >= 600
+    return false
+}
+
+// A colour written #RRGGBB; gray when it is not.
+function hexColor {
+    let text: String
+    state value: 0
+    text.count != 7 -> return Colors.gray()
+    for at in 1..<7 {
+        let byte: text.byte(at: at)
+        let digit: {
+            byte >= "0" & byte <= "9" -> Int(byte) - 48
+            byte >= "A" & byte <= "F" -> Int(byte) - 55
+            byte >= "a" & byte <= "f" -> Int(byte) - 87
+            0
+        }
+        value: value * 16 + digit
+    }
+    return Colors.hex(value: value)
+}
+
+// The folder the app keeps what it reads in, Contents/Resources of the app
+// the program is in, and the folder the program itself is in, wherever the app
+// was put.
+function resourceFolder { return textFrom(string: tell(to: tell(to: classNamed(name: "NSBundle"), message: "mainBundle"), message: "resourcePath")) }
+function programFolder {
+    let path: textFrom(string: tell(to: tell(to: classNamed(name: "NSBundle"), message: "mainBundle"), message: "executablePath"))
+    return cut(text: path, from: 0, to: path.count - nameOf(path: path).count - 1)
+}
+
+function readPalette {
+    let name: String
+    let path: "\(resourceFolder())/\(name).json"
+    let text: readFile(path: path)
+    text != .present -> { warning(message: "the app's colours are not at \(path)");  return JSON.nothing }
+    let value: readJSON(text: text)
+    value = .present -> return value
+    warning(message: "\(path) is not JSON")
+    return JSON.nothing
+}
+
+// Whether the Mac is set to dark now.
+function isDark { return holds(text: textFrom(string: tell(to: tell(to: tell(to: classNamed(name: "NSApplication"), message: "sharedApplication"), message: "effectiveAppearance"), message: "name")), part: "Dark") }

@@ -1,0 +1,6 @@
+@view
+construct Icon {
+    derived body: Stack(padding: 100.0) {
+        RangeIcon(side: 824.0)
+    }
+}

@@ -146,9 +146,9 @@ construct Plan {
 
     function text { let of: Int;  return graph.text(of: of) }
     function held { let holder: Int;  let fact: String;  return graph.held(holder: holder, fact: fact) }
-    function next { let of: Int;  return { of < 0 -> -1;  graph.things.read(at: of).next } }
-    function kind { let of: Int;  return { of < 0 -> 0;  graph.things.read(at: of).kind } }
-    function spells { let of: Int;  return { of < 0 -> -1;  graph.things.read(at: of).spells } }
+    function next { let of: Int;  of < 0 -> -1;  return graph.things.read(at: of).next }
+    function kind { let of: Int;  of < 0 -> 0;  return graph.things.read(at: of).kind }
+    function spells { let of: Int;  of < 0 -> -1;  return graph.things.read(at: of).spells }
 
     function meaning {
         let of: Int
@@ -456,7 +456,7 @@ construct Plan {
             held(holder: of, fact: "takes") >= 0 -> return refuse(at: of, what: "a closure")
             return blockValue(of: of, into: into)
         }
-        word = "[" -> {
+        word = ListSyntax().opening -> {
             state count: 0
             state each: graph.things.read(at: of).first
             each >= 0 {
@@ -702,7 +702,8 @@ construct Plan {
         at >= 0 {
             graph.things.read(at: at).fact = "condition" -> {
                 let first: graph.tested(condition: at, spelled: graph.gives.read(at: form), until: graph.things.count)
-                return { first >= 0 -> first;  form }
+                first >= 0 -> return first
+                return form
             }
             at: graph.things.read(at: at).holder
         }
@@ -1231,7 +1232,8 @@ construct Plan {
         let moment: Int
         place < 0 -> return moment
         let made: madeAt.read(at: place) + 1
-        return { made > moment -> made;  moment }
+        made > moment -> return made
+        return moment
     }
 
     // Says what a step does, and when it can: once all it needs exists, and

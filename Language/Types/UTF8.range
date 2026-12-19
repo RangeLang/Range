@@ -1,0 +1,108 @@
+// UTF-8 policy lives here, not in the representation of a string.
+construct UTF8 {
+    function boundary {
+        let text: String
+        let at: Int
+        at = text.count -> true
+        let byte: text.byte(at: at)
+        return byte < 128 | byte >= 192
+    }
+
+    // A negative code marks a malformed sequence. Consume one byte on
+    // failure so even text received from an unchecked source makes progress.
+    function next {
+        let text: String
+        let at: Int
+        let lead: Int(text.byte(at: at))
+        lead < 128 -> return UTF8Step(code: lead, width: 1)
+        let invalid: UTF8Step(code: -1, width: 1)
+        lead < 194 | lead > 244 -> invalid
+        let width: { lead < 224 -> 2; lead < 240 -> 3; 4 }
+        width > text.count - at -> invalid
+        state code: lead % { width = 2 -> 32; width = 3 -> 16; 8 }
+        for i in 1..<width {
+            let byte: Int(text.byte(at: at + i))
+            byte < 128 | byte >= 192 -> invalid
+            code: code * 64 + byte % 64
+        }
+        // No overlong encodings, surrogate code points, or values past U+10FFFF.
+        width = 3 & code < 2048 | width = 4 & code < 65536 -> invalid
+        code >= 55296 & code <= 57343 | code > 1114111 -> invalid
+        return UTF8Step(code: code, width: width)
+    }
+
+    function decode {
+        let bytes: Array<Byte>
+        let text: byteStorage(bytes: bytes, length: bytes.count)
+        state at: 0
+        at < text.count {
+            let step: next(text: text, at: at)
+            step.code < 0 -> return String?.absent
+            at: at + step.width
+        }
+        return text
+    }
+
+    function scalars {
+        let of: String
+        state result: Array<Int>()
+        state at: 0
+        at < of.count {
+            let step: next(text: of, at: at)
+            result.append(value: { step.code < 0 -> 65533; step.code })
+            at: at + step.width
+        }
+        return result
+    }
+
+    // Unicode White_Space. Words here are whitespace-separated fields,
+    // not language-specific word boundaries. Punctuation stays attached.
+    function whitespace {
+        let code: Int
+        return (code >= 9 & code <= 13) | code = 32 | code = 133 | code = 160 | code = 5760
+            | (code >= 8192 & code <= 8202) | code = 8232 | code = 8233 | code = 8239
+            | code = 8287 | code = 12288
+    }
+
+    function words {
+        let of: String
+        state result: Array<String>()
+        state start: 0
+        state at: 0
+        at < of.count {
+            let step: next(text: of, at: at)
+            whitespace(code: step.code) -> {
+                at > start -> result.append(value: byteRegion(text: of, from: start, to: at))
+                start: at + step.width
+            }
+            at: at + step.width
+        }
+        start < at -> result.append(value: byteRegion(text: of, from: start, to: at))
+        return result
+    }
+
+    // LF, CR and CRLF terminate a line. Keep blank lines, but don't
+    // invent another line after the final terminator.
+    function lines {
+        let of: String
+        state result: Array<String>()
+        state start: 0
+        state at: 0
+        at < of.count {
+            let byte: of.byte(at: at)
+            byte = 10 | byte = 13 -> {
+                result.append(value: byteRegion(text: of, from: start, to: at))
+                byte = 13 & at + 1 < of.count & of.byte(at: at + 1) = 10 -> at: at + 1
+                start: at + 1
+            }
+            at: at + 1
+        }
+        start < at -> result.append(value: byteRegion(text: of, from: start, to: at))
+        return result
+    }
+}
+
+construct UTF8Step {
+    let code: Int
+    let width: Int
+}

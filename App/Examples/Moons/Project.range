@@ -1,0 +1,4 @@
+// `range build App/Examples/Moons` compiles it with the folder Grad.
+@project construct Moons {
+    import Grad
+}

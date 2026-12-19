@@ -2,7 +2,7 @@
 // has arrived:
 //
 //     Stack(id: 1, color: Colors.white()) { … }
-//         .transition { view in view.offset(x: 0.0, y: 12.0).opacity(to: 0.0) }
+//         .transition { view in view.position(x: 0.0, y: 12.0).opacity(to: 0.0) }
 //
 // The block is handed the view and gives it as it is while away. Arriving
 // takes it from there to how it is written, in `duration` seconds. Its
@@ -104,13 +104,11 @@ extension Stack {
         let inside: Length
         let ink: Color
         let moving: Transition
-        return Stack(axis: axis, layout: layout, id: id, padding: padding, gap: gap, alignment: alignment,
-            width: width, height: height, x: across, y: down, z: z, flatten: flatten, line: line, shape: shape, inset: inside, clips: clips,
-            color: ink, fill: fill, children: children, position: position, magnification: magnification, transition: moving)
+        return Stack(axis: axis, placement: placement, id: id, linkURL: linkURL, padding: padding, gap: gap, alignment: alignment,
+            width: width, height: height, x: across, y: down, z: z, flatten: flatten, line: line, boundary: boundary, stroke: stroke, inset: inside, clips: clips,
+            color: ink, coating: coating, children: children, translation: translation, magnification: magnification, transition: moving, frameSize: frameSize)
     }
 
-    // Moved from where its stack places it.
-    function offset { let x: Length; let y: Length; return drawn(across: x, down: y, inside: inset, ink: color, moving: transition) }
     function color { let to: Color; return drawn(across: x, down: y, inside: inset, ink: to, moving: transition) }
     // Its color as clear as `to` says: 0 for not there, 1 for as it is.
     function opacity { let to: Float<bits: 32>; return drawn(across: x, down: y, inside: inset, ink: color.with(alpha: color.alpha * to), moving: transition) }
@@ -126,7 +124,7 @@ extension Stack {
         let there: Stack
         let taking: Float<bits: 32>
         return drawn(across: x, down: y, inside: inset, ink: color,
-            moving: Transition(duration: taking, x: there.x, y: there.y, inset: there.inset, color: there.color))
+            moving: Transition(duration: taking, x: there.origin.x - translation.x, y: there.origin.y - translation.y, inset: there.inset, color: there.color))
     }
 
     // The stack `by` of the way from away to how it is written.

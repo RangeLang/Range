@@ -1,0 +1,215 @@
+// Why do we need a second way to zoom?
+//
+// Imagine a ruler that shows just three digits
+// after the decimal point. The positions
+// 0.25011 and 0.25012 both read as 0.250.
+// Give the same number to two pixels and they
+// follow the same orbit, so the detail vanishes.
+//
+// Instead, put the ruler's zero at 0.25011
+// and measure in millionths. Now the readings
+// are 0 and 10. That's the trick here: keep
+// one precise anchor and measure small changes
+// from it in units that suit the current zoom.
+//
+// The CPU follows the anchor C and records its
+// orbit Z. A nearby pixel starts at C + offset.
+// How far is its orbit z from Z after each step?
+//
+// Call that difference d, so z = Z + d.
+// Subtract the anchor's next step from ours:
+//
+//     d(next) = (Z + d)^2 + C + offset - (Z^2 + C)
+//             = 2*Z*d + d*d + offset
+//
+// The CPU builds the shared reference path.
+// The GPU uses perturb() for each pixel and
+// tests whether Z + d escapes.
+import Math
+
+// Signed base-65536 digits. Each zoom block adds a fractional digit.
+construct OrbitPoint {
+    state real: Array<Int>()
+    state imaginary: Array<Int>()
+
+    function move {
+        let by: Vector
+        let block: Int
+        real.count < block + 6 -> {
+            for _ in real.count..<block + 6 {
+                real.append(value: 0)
+                imaginary.append(value: 0)
+            }
+        }
+        let at: block + 2
+        real.write(at: at, value: real.read(at: at) + lroundf(of: by.x * 4294967296.0))
+        imaginary.write(at: at, value: imaginary.read(at: at) + lroundf(of: by.y * 4294967296.0))
+        normalize()
+    }
+
+    function normalize {
+        state i: real.count - 1
+        i > 0 {
+            let x: real.read(at: i)
+            let y: imaginary.read(at: i)
+            real.write(at: i, value: x % 65536)
+            imaginary.write(at: i, value: y % 65536)
+            real.write(at: i - 1, value: real.read(at: i - 1) + x / 65536)
+            imaginary.write(at: i - 1, value: imaginary.read(at: i - 1) + y / 65536)
+            i: i - 1
+        }
+    }
+
+    function squaredPlus {
+        let c: OrbitPoint
+        state next: OrbitPoint()
+        for i in 0..<real.count {
+            state x: c.real.read(at: i)
+            state y: c.imaginary.read(at: i)
+            for j in 0..<i + 1 {
+                let a: real.read(at: j)
+                let b: imaginary.read(at: j)
+                x: x + a * real.read(at: i - j) - b * imaginary.read(at: i - j)
+                y: y + 2 * a * imaginary.read(at: i - j)
+            }
+            next.real.append(value: x)
+            next.imaginary.append(value: y)
+        }
+        next.normalize()
+        return next
+    }
+
+    function approximate {
+        state x: Float<bits: 32>(0.0)
+        state y: Float<bits: 32>(0.0)
+        for j in 0..<4 {
+            x: x / 65536.0 + Float<bits: 32>(real.read(at: 3 - j))
+            y: y / 65536.0 + Float<bits: 32>(imaginary.read(at: 3 - j))
+        }
+        return Vector(x: x, y: y)
+    }
+
+    function reference {
+        let block: Int
+        let limit: Int
+        state z: OrbitPoint()
+        z.move(by: Vector(x: 0.0, y: 0.0), block: block)
+        let zero: Vector(x: 0.0, y: 0.0)
+        state path: [zero, zero, zero, Vector(x: Float<bits: 32>(block), y: 0.0)]
+        // Until the entire pixel displacement becomes significant it is
+        // linear in the offset. Compute this common prefix once per orbit.
+        state slope: Vector<dimensions: 4>(x: 0.0, y: 0.0, z: Float<bits: 32>(block), w: 1.0)
+        state skip: 0
+        for _ in 0..<limit {
+            let p: z.approximate()
+            path.append(value: p)
+            p.x * p.x + p.y * p.y > 4.0 -> break
+            slope.z >= 2.0 & skip < limit - 1 -> {
+                slope: perturb(z: p, d: slope, offset: Vector(x: 1.0, y: 0.0))
+                skip: skip + 1
+            }
+            z: z.squaredPlus(c: OrbitPoint(real: real, imaginary: imaginary))
+        }
+        path.write(at: 0, value: Vector(x: Float<bits: 32>(path.count - 1), y: Float<bits: 32>(limit)))
+        path.write(at: 1, value: Vector(x: slope.x, y: slope.y))
+        path.write(at: 2, value: Vector(x: slope.z, y: Float<bits: 32>(skip)))
+        return path
+    }
+}
+
+// xy is displacement in units of 65536^-z. w converts the original pixel
+// offset to those units. Rescale when the displacement grows.
+@gpu
+function orbitScale {
+    let blocks: Float<bits: 32>
+    blocks = 0.0 -> return Float<bits: 32>(1.0)
+    blocks > 7.0 -> return Float<bits: 32>(0.0)
+    return power(of: 65536.0, exponent: -blocks)
+}
+
+@gpu
+function perturb {
+    let z: Vector
+    let d: Vector<dimensions: 4>
+    let offset: Vector
+    let scale: orbitScale(blocks: d.z)
+    let a: 2.0 * z.x + d.x * scale
+    let b: 2.0 * z.y + d.y * scale
+    let x: a * d.x - b * d.y + offset.x * d.w
+    let y: a * d.y + b * d.x + offset.y * d.w
+    d.z > 0.0 & (absolute(of: x) >= 1.0 | absolute(of: y) >= 1.0) ->
+        return Vector<dimensions: 4>(x: x / 65536.0, y: y / 65536.0, z: d.z - 1.0, w: d.w / 65536.0)
+    return Vector<dimensions: 4>(x: x, y: y, z: d.z, w: d.w)
+}
+
+// The header stores an integral count, exactly representable as a float.
+@metal(name: "int")
+function orbitIndex { let value: Float<bits: 32>; return Int<bits: 32>(lroundf(of: value)) }
+
+@gpu
+function firstDelta {
+    let slope: Vector
+    let blocks: Float<bits: 32>
+    let offset: Vector
+    let original: Float<bits: 32>
+    return Vector<dimensions: 4>(x: slope.x * offset.x - slope.y * offset.y,
+        y: slope.y * offset.x + slope.x * offset.y, z: blocks, w: orbitScale(blocks: original - blocks))
+}
+
+@fragment
+function deepPixel {
+    let corner: Corner
+    @buffer(index: 1) let orbit: Array<Vector>
+    let header: orbit.read(at: 0)
+    let prefix: orbit.read(at: 2)
+    let offset: corner.coordinates
+    state delta: firstDelta(slope: orbit.read(at: 1), blocks: prefix.x, offset: offset, original: orbit.read(at: 3).x)
+    state i: orbitIndex(value: prefix.y) + 4
+    state count: prefix.y
+    count < header.y {
+        let z: orbit.read(at: Int(i))
+        let scale: orbitScale(blocks: delta.z)
+        let dx: delta.x * scale
+        let dy: delta.y * scale
+        let x: z.x + dx
+        let y: z.y + dy
+        let radius: x * x + y * y
+        radius > 4.0 -> return orbitColor(escaped: Vector(x: count, y: radius), limit: header.y)
+        Float<bits: 32>(i) >= header.x | radius < dx * dx + dy * dy -> {
+            i: 4
+            delta: Vector<dimensions: 4>(x: x, y: y, z: 0.0, w: delta.w * scale)
+        }
+        delta: perturb(z: orbit.read(at: Int(i)), d: delta, offset: offset)
+        i: i + 1
+        count: count + 1.0
+    }
+    return orbitColor(escaped: Vector(x: count, y: 4.0), limit: header.y)
+}
+
+function orbitCount {
+    let orbit: Array<Vector>
+    let offset: Vector
+    let limit: Int
+    let block: Int
+    let prefix: orbit.read(at: 2)
+    state delta: firstDelta(slope: orbit.read(at: 1), blocks: prefix.x, offset: offset, original: Float<bits: 32>(block))
+    let skipped: lroundf(of: prefix.y)
+    state i: 4 + skipped
+    for count in skipped..<limit {
+        let z: orbit.read(at: i)
+        let scale: orbitScale(blocks: delta.z)
+        let dx: delta.x * scale
+        let dy: delta.y * scale
+        let x: z.x + dx
+        let y: z.y + dy
+        let radius: x * x + y * y
+        radius > 4.0 -> return count
+        i = orbit.count - 1 | radius < dx * dx + dy * dy -> {
+            i: 4
+            delta: Vector<dimensions: 4>(x: x, y: y, z: 0.0, w: delta.w * scale)
+        }
+        delta: perturb(z: orbit.read(at: i), d: delta, offset: offset)
+        i: i + 1
+    }
+    return limit
+}

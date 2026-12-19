@@ -1,0 +1,20 @@
+// Reading the bytes of a String, as a lexer does.
+@main {
+    state text: "let x: 42 + y // a comment\n"
+    state j: 0
+    j < 12 { text: text + text;  j: j + 1 }
+    state letters: 0
+    state round: 0
+    let rounds: argumentCount() * 1500
+    round < rounds {
+        state k: 0
+        k < text.count {
+            let b: text.byte(at: k)
+            b >= 97 & b <= 122 -> { letters: letters + 1 }
+            k: k + 1
+        }
+        round: round + 1
+    }
+    print(message: "\(letters)")
+    return 0
+}

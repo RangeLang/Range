@@ -5,6 +5,8 @@
 @member
 construct Binding {
     let name: String
+    let hasInitializer: Bool
+    let isOptional: Bool
     @builtin let value
     // `@environment spacing: Spacing`: its name, read from the nearest provider.
     let environment: String?

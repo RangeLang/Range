@@ -136,9 +136,10 @@ typedef struct RangeMacroApplication RangeMacroApplication;
 
 /* What C's reflection adapter holds in a field of a graph node: a node, a
  * list of nodes, or text, such as a declaration's name. */
-typedef enum { RangeGraphNone, RangeGraphNode, RangeGraphNodes, RangeGraphText } RangeGraphValueKind;
+typedef enum { RangeGraphNone, RangeGraphNode, RangeGraphNodes, RangeGraphText, RangeGraphBoolean } RangeGraphValueKind;
 typedef struct RangeGraphValue {
     RangeGraphValueKind kind;
+    int boolean;
     RangeNode *node;
     RangeNode **nodes;
     size_t count;
@@ -159,6 +160,9 @@ typedef struct RangeGraphValue {
 typedef struct RangeFacts {
     RangeNode *resolvedDeclaration, *type, *lowered, *narrowed, *promoted, *specialization;
     int found;
+    unsigned char safeArithmetic; /* this operation cannot trap; its inputs may still trap */
+    signed char comparison; /* -1 false, 1 true, 0 unknown; operands still run */
+    struct FloatBounds *bounds; /* inclusive bounds when the value returns; NULL if unknown */
 } RangeFacts;
 
 struct RangeMacroApplication {
@@ -168,6 +172,8 @@ struct RangeMacroApplication {
     RangeNode *attribute; /* the application site on the target */
     int applied;          /* each application runs once */
     int shaped;           /* its shape-only #graph blocks have landed */
+    int splicedBody;      /* the block is typed where the macro used its value */
+    int failed;           /* the shape is incomplete without the body's output */
     /* A law run checks the target as one specialization sees it, and emits
      * nothing: that specialization, the member a supplied literal populates
      * and the literal, and how many items the target had as the run began. */
@@ -178,6 +184,7 @@ struct RangeMacroApplication {
      * macro time; every run binds them to the macro's parameters. */
     int argued;
     struct RangeValue *arguments;
+    RangeNode *captures; /* structured @literal: ordered member links, not values */
 };
 
 struct RangeNode {

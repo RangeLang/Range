@@ -43,8 +43,7 @@ RangeNode *runMacroApplication(Resolver *vm, RangeNode *attribute)
     // @many marks layout, @optional the `?` sugar's enum, @interval the `..<`
     // sugar's construct, @iteration the function `for … in` calls, and
     // @insertion the function C builds reflection lists with; applying any of
-    // them has no compile-time effect, nor has @environment, whose construct
-    // C marked as it parsed it.
+    // them has no compile-time effect.
     if (builtinTrait(app->declaration,BuiltinInert)) return emitted;
     // The GPU's macros are read by the pass that writes GPU code; applying
     // one computes its arguments, such as @buffer's index.
@@ -58,7 +57,7 @@ RangeNode *runMacroApplication(Resolver *vm, RangeNode *attribute)
         if (evalApplication(vm,app,0)) checkNarrows(vm->typer,app);
         return emitted;
     }
-    if (builtinMacro(app->declaration))
+    if (builtinMacro(app->declaration) && !builtinTrait(app->declaration,BuiltinValidation))
         fail(vm,attribute,"no C primitive is implemented for builtin macro '%s'",app->declaration->name);
     // A body that stopped on a problem typing reported emits nothing.
     vm->emitted = emitted;
@@ -144,11 +143,11 @@ void mergeEmitted(Resolver *vm, RangeNode *emitted)
     for (size_t i = 0; i < emitted->itemCount; ++i) {
         RangeNode *node = emitted->items[i];
         if (node->kind == RangeNodeExtension) { mergeExtension(vm,node); continue; }
-        // What #graph holds lands in the declaration the macro is applied
-        // to, when that is a construct or an enum. Applied to a parameter, a
-        // function, a member or a block, it lands in the program.
+        // An attributed block is a program declaration, never a member.
+        // Other lines belong to the construct or enum receiving the macro.
         RangeMacroApplication *emitter = node->emittedBy ? node->emittedBy->macroApplication : NULL;
-        if (emitter && emitter->target && (emitter->target->kind == RangeNodeConstruct || emitter->target->kind == RangeNodeEnum)) {
+        if (node->kind != RangeNodeMain && emitter && emitter->target &&
+            (emitter->target->kind == RangeNodeConstruct || emitter->target->kind == RangeNodeEnum)) {
             landLine(vm,emitter->target,node);
             continue;
         }
@@ -174,7 +173,10 @@ static void guarded(Resolver *vm, SourceReport *report, const char *category,
     jmp_buf outer;
     memcpy(outer,vm->failure,sizeof(outer));
     if (setjmp(vm->failure) == 0) step(vm,node);
-    else sourceDiagnostic(report,NULL,0,category,"%s",vm->error);
+    else {
+        if (node->macroApplication) node->macroApplication->failed = 1;
+        sourceDiagnostic(report,NULL,0,category,"%s",vm->error);
+    }
     memcpy(vm->failure,outer,sizeof(outer));
 }
 
@@ -183,9 +185,10 @@ static void applyAndMerge(Resolver *vm, RangeNode *attribute)
     mergeEmitted(vm,runMacroApplication(vm,attribute));
 }
 
-/* One round over a target and its members: in a shape round, the shape
- * parts not run yet; otherwise the applications not run yet. */
-static int applyTarget(Resolver *vm, SourceReport *report, RangeNode *unit, RangeNode *target, int shape)
+/* Validation sees even the extensions emitted in later rounds. */
+typedef enum { ApplyShapes, ApplyBodies, ApplyValidation } ApplicationPhase;
+
+static int applyTarget(Resolver *vm, SourceReport *report, RangeNode *unit, RangeNode *target, ApplicationPhase phase)
 {
     if (!target->graphType) return 0;
     int ran = 0;
@@ -197,10 +200,16 @@ static int applyTarget(Resolver *vm, SourceReport *report, RangeNode *unit, Rang
         if (compilerAttribute(target,attribute)) continue;
         // An unresolved application here comes from a merge that already failed.
         RangeMacroApplication *app = attribute->macroApplication;
-        if (!app || app->applied || (shape && app->shaped)) continue;
+        if (!app || app->applied || (phase == ApplyShapes && app->shaped)) continue;
+        if (phase == ApplyBodies && builtinTrait(app->declaration,BuiltinValidation)) continue;
         ran = 1;
         vm->unit = unit;
-        if (shape) { guarded(vm,report,"macro-validation",shapeApplication,attribute); continue; }
+        // @narrows is part of the callable signature. A macro body in an
+        // earlier source can call a method added by a later shape round.
+        if (phase == ApplyShapes && !isBuiltin(app->declaration,BuiltinNarrows)) {
+            guarded(vm,report,"macro-validation",shapeApplication,attribute);
+            continue;
+        }
         app->applied = 1;
         ++vm->checked;
         guarded(vm,report,"macro-validation",applyAndMerge,attribute);
@@ -208,18 +217,18 @@ static int applyTarget(Resolver *vm, SourceReport *report, RangeNode *unit, Rang
     // A function's items are its parameters.
     if (target->kind == RangeNodeConstruct || target->kind == RangeNodeEnum || target->kind == RangeNodeFunction)
         for (size_t i = 0, n = members; i < n; ++i)
-            ran |= applyTarget(vm,report,unit,target->items[i],shape);
+            ran |= applyTarget(vm,report,unit,target->items[i],phase);
     return ran;
 }
 
 /* Rounds until one runs nothing; whether they settled. */
-static int applyRounds(Resolver *vm, SourceReport *report, int shape)
+static int applyRounds(Resolver *vm, SourceReport *report, ApplicationPhase phase)
 {
     for (int round = 0; round < RangeMacroRounds; ++round) {
         int ran = 0;
         for (size_t u = 0; u < vm->count; ++u)
             for (size_t i = 0, n = vm->units[u]->itemCount; i < n; ++i)
-                ran |= applyTarget(vm,report,vm->units[u],vm->units[u]->items[i],shape);
+                ran |= applyTarget(vm,report,vm->units[u],vm->units[u]->items[i],phase);
         drainLaws(vm->typer);
         if (!ran) return 1;
     }
@@ -233,7 +242,8 @@ static void applyMacros(Resolver *vm, SourceReport *report)
         for (size_t i = 0; i < vm->units[u]->itemCount; ++i)
             if (vm->units[u]->items[i]->kind == RangeNodeExtension)
                 guarded(vm,report,"resolution",mergeExtension,vm->units[u]->items[i]);
-    if (applyRounds(vm,report,1)) (void)applyRounds(vm,report,0);
+    if (applyRounds(vm,report,ApplyShapes) && applyRounds(vm,report,ApplyBodies))
+        (void)applyRounds(vm,report,ApplyValidation);
     settleShapes(vm->units,vm->count);
 }
 
@@ -362,7 +372,7 @@ static void checkLaws(Typer *typer, RangeNode *specialization, RangeNode *value,
         RangeNode *attribute = declaration->c->items[i];
         RangeMacroApplication *declared = attribute->macroApplication;
         if (!declared || compilerAttribute(declaration,attribute) || !declared->declaration->a) continue;
-        if (isBuiltin(declared->declaration,BuiltinMany)) continue;
+        if (isBuiltin(declared->declaration,BuiltinMany) || builtinTrait(declared->declaration,BuiltinValidation)) continue;
         RangeMacroApplication *app = rangeArenaAllocate(arena,sizeof(*app));
         *app = (RangeMacroApplication){.declaration=declared->declaration,.target=declaration,.unit=declared->unit,
             .attribute=attribute,.specialization=specialization,.slot=holder,.literal=value,.items=items};

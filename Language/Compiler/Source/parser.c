@@ -163,6 +163,13 @@ static const char *parserExpectMemberName(RangeParser *parser, RangeNode *member
         RangeNode *splice = parserNode(parser, RangeNodeEnvironment);
         parserAdvance(parser);
         splice->name = parserExpectName(parser);
+        if (parserAt(parser, ".")) {
+            RangeNode *field = parserNode(parser, RangeNodeMemberAccess);
+            parserAdvance(parser);
+            field->a = splice;
+            field->name = parserExpectName(parser);
+            splice = field;
+        }
         member->annotations = splice;
         char text[256];
         snprintf(text, sizeof(text), "#%s", splice->name);
@@ -397,6 +404,8 @@ static int atTypePosition(RangeParser *parser)
     return parserPeek(parser)->kind == RangeTokenName;
 }
 
+static RangeNode *parseTrailingList(RangeParser *parser);
+
 static RangeNode *parseAttributes(RangeParser *parser)
 {
     RangeNode *list = parser->leading ? parser->leading : parserNode(parser, RangeNodeAttribute);
@@ -408,6 +417,11 @@ static RangeNode *parseAttributes(RangeParser *parser)
         if (strcmp(attribute->name, "syntax") == 0) {
             parserFail(parser, &parser->current, "@syntax is deferred; structural syntax is defined in C");
             return list;
+        } else if (!strcmp(attribute->name,"literal") && parserAt(parser,"{")) {
+            RangeNode *argument = parserNode(parser,RangeNodeArgument);
+            argument->flags |= RangeFlagImplicit;
+            argument->a = parseTrailingList(parser);
+            rangeNodeAppend(parser->arena,attribute,argument);
         } else if (strcmp(attribute->name, "builtin") == 0
                    && (parserAt(parser, "<") || parserAt(parser, "("))) {
             /* The declaration's own name selects the compiler primitive. */
@@ -752,12 +766,56 @@ static RangeNode *parseClosure(RangeParser *parser)
     return closure;
 }
 
+#ifndef RANGE_SEED
+RangeNode *readListLiteral(RangeParser *parser);
+
+long compilerAtGlyph(RangeParser *parser, unsigned char glyph)
+{
+    return parserAtKind(parser,RangeTokenSymbol) && parser->current.length == 1
+        && (unsigned char)parser->current.text[0] == glyph;
+}
+
+long compilerTakeGlyph(RangeParser *parser, unsigned char glyph)
+{
+    if (!compilerAtGlyph(parser,glyph)) return 0;
+    parserAdvance(parser);
+    return 1;
+}
+
+RangeNode *compilerOpenList(RangeParser *parser, unsigned char glyph)
+{
+    if (!compilerAtGlyph(parser,glyph)) return NULL;
+    RangeNode *list = parserNode(parser,RangeNodeList);
+    parserAdvance(parser);
+    return list;
+}
+
+long compilerAppendExpression(RangeParser *parser, RangeNode *list)
+{
+    RangeNode *value = parseExpression(parser,0);
+    if (parser->failed) return 0;
+    rangeNodeAppend(parser->arena,list,value);
+    return 1;
+}
+
+void compilerListError(RangeParser *parser, const char *message, long showToken)
+{
+    RangeToken *token = &parser->current;
+    if (showToken) parserFail(parser,token,"%s, found '%.*s'",message,(int)token->length,token->text);
+    else parserFail(parser,token,"%s",message);
+}
+#endif
+
 static RangeNode *parsePrimary(RangeParser *parser)
 {
     if (parser->failed) return NULL;
     RangeToken token = parser->current;
     if (startsClosure(parser)) return parseClosure(parser);
-    if (parserAt(parser, "{")) return parseValueBlock(parser);
+    if (parserAt(parser, "{")) {
+        RangeNode *value = parseValueBlock(parser);
+        parser->lastValueBlock = value;
+        return value;
+    }
 
     if (token.kind == RangeTokenInteger) {
         RangeNode *node = parserNode(parser, RangeNodeInteger);
@@ -861,6 +919,8 @@ static RangeNode *parsePrimary(RangeParser *parser)
         parser->loopHead = outerLoop;
         return inner;
     }
+#ifdef RANGE_SEED
+    // Only the bootstrap compiler needs to read lists before Range can.
     if (parserAt(parser, "[")) {
         int outerGenericDepth = parser->genericDepth;
         int outerLoop = parser->loopHead;
@@ -877,6 +937,16 @@ static RangeNode *parsePrimary(RangeParser *parser)
         parser->loopHead = outerLoop;
         return list;
     }
+#else
+    if (token.kind == RangeTokenSymbol) {
+        int depth = parser->genericDepth, loop = parser->loopHead;
+        parser->genericDepth = parser->loopHead = 0;
+        RangeNode *list = readListLiteral(parser);
+        parser->genericDepth = depth;
+        parser->loopHead = loop;
+        if (list) return list;
+    }
+#endif
     if (token.kind == RangeTokenName) {
         RangeNode *node = parserNode(parser, RangeNodeName);
         node->name = parserExpectName(parser);
@@ -1903,6 +1973,9 @@ static RangeNode *parseStatement(RangeParser *parser)
         int ends = parserAt(parser,"}") || parserAt(parser,",") || parserAt(parser,";") || parserAtKind(parser,RangeTokenEnd)
             || newlineBefore(parser);
         if (!ends) node->a = parseExpression(parser,0);
+        // A block may be an operand or argument, but not the whole return value.
+        if (node->a && node->a == parser->lastValueBlock)
+            parserFailAt(parser,node,"return does not take a value block; write branches directly and return the fallback value");
         return node;
     }
     if (parserAt(parser, "->")) return parseConditionless(parser);
@@ -2181,7 +2254,7 @@ static int declarationWord(RangeParser *parser)
 {
     if (parser->current.kind != RangeTokenName) return 0;
     const RangeToken *next = parserPeek(parser);
-    if (parserAt(parser, "construct")) return next->kind == RangeTokenName ? 1 : 0;
+    if (parserAt(parser, "construct")) return next->kind == RangeTokenName || (parser->macroDepth && rangeTokenIs(next, "#")) ? 1 : 0;
     if (parserAt(parser, "enum")) return next->kind == RangeTokenName ? 2 : 0;
     if (!parserAt(parser, "function")) return 0;
     if (next->kind == RangeTokenName) return 3;
@@ -2432,7 +2505,7 @@ static void parseConstructBody(RangeParser *parser, RangeNode *node, const char 
 static RangeNode *parseConstruct(RangeParser *parser, RangeNode *attributes)
 {
     RangeNode *node = parserNode(parser, RangeNodeConstruct);
-    node->name = parserExpectName(parser);
+    node->name = parser->macroDepth ? parserExpectMemberName(parser, node) : parserExpectName(parser);
     if (parserAt(parser, "<")) node->generics = parseGenericMembers(parser);
     // `@environment construct Spacing { }` marks Spacing a thing the environment
     // carries. The attribute stays: Spacing applies the builtin macro
@@ -2742,8 +2815,28 @@ static int parseDeclaration(RangeParser *parser, RangeNode *owner)
         rangeNodeAppend(parser->arena, owner, parseExtension(parser, attributes));
     } else if (parserAt(parser, "{")) {
         RangeNode *emitted = parserNode(parser, RangeNodeMain);
+        RangeParser start = *parser;
         emitted->a = parseBlock(parser);
         outcomeAtEnd(parser, emitted->a);
+        // `Name { ... }` is a loop as a statement, but a call with a
+        // trailing list when a block macro splices its target as a value.
+        // Keep the expression reading for that use without changing @main.
+        if (attributes && attributes->itemCount && (parser->failed ||
+            (emitted->a->itemCount == 1 && emitted->a->items[0]->kind == RangeNodeWhile))) {
+            parserAdvance(&start);
+            RangeNode *value = parseExpression(&start, 0);
+            if (!start.failed && parserAt(&start, "}") && value && value->kind == RangeNodeCall) {
+                emitted->b = value;
+                if (parser->failed) {
+                    emitted->a = parserNode(&start, RangeNodeBlock);
+                    RangeNode *statement = parserNode(&start, RangeNodeExpressionStatement);
+                    statement->a = value;
+                    rangeNodeAppend(start.arena, emitted->a, statement);
+                    parserAdvance(&start);
+                    *parser = start;
+                }
+            }
+        }
         emitted->c = attributes;
         rangeNodeAppend(parser->arena, owner, emitted);
     } else if (parserAtKind(parser, RangeTokenEnd)) {

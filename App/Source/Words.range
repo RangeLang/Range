@@ -1,0 +1,140 @@
+function startOf { let text: String; let most: Int; return cut(text: text, from: 0, to: characterStart(text: text, at: most)) }
+
+function numberAt {
+    let text: String
+    let from: Int
+    let to: Int
+    number(text: cut(text: text, from: from, to: to)) = .present(let value) -> return value
+    return 0
+}
+
+// `text`, or its first `most` bytes when it is longer, ended by three dots.
+function shortened {
+    let text: String
+    let most: Int
+    text.count <= most -> return text
+    return cut(text: text, from: 0, to: characterStart(text: text, at: most)) + "..."
+}
+
+// Where `part` is first written in `text`, from `from` on, or absence.
+function find {
+    let part: String
+    let text: String
+    let from: 0
+    state at: from
+    at + part.count <= text.count {
+        state step: 0
+        step < part.count {
+            text.byte(at: at + step) != part.byte(at: step) -> break
+            step: step + 1
+        }
+        step = part.count -> return at
+        at: at + 1
+    }
+    return Int?.absent
+}
+
+// Where `part` is last written in `text`, or absence.
+function findLast {
+    let part: String
+    let text: String
+    state at: text.count - part.count
+    at >= 0 {
+        startsAt(part: part, text: text, at: at) -> return at
+        at: at - 1
+    }
+    return Int?.absent
+}
+
+function startsAt {
+    let part: String
+    let text: String
+    let at: Int
+    at < 0 | at + part.count > text.count -> return false
+    for step in 0..<part.count { text.byte(at: at + step) != part.byte(at: step) -> return false }
+    return true
+}
+
+function holds { let text: String;  let part: String;  return find(part: part, text: text) = .present }
+function starts { let text: String;  let with: String;  return startsAt(part: with, text: text, at: 0) }
+function ends { let text: String;  let with: String;  return startsAt(part: with, text: text, at: text.count - with.count) }
+
+// The pieces of `text` between one byte and the next, all of them, empty
+// ones too.
+function split {
+    let text: String
+    let by: Byte
+    state pieces: Array<String>()
+    state start: 0
+    state at: 0
+    at < text.count {
+        text.byte(at: at) = by -> {
+            pieces.append(value: cut(text: text, from: start, to: at))
+            start: at + 1
+        }
+        at: at + 1
+    }
+    pieces.append(value: cut(text: text, from: start, to: text.count))
+    return pieces
+}
+
+// The lines of a text; a last line end starts no line of its own.
+function linesOf {
+    let text: String
+    state lines: split(text: text, by: "\n")
+    lines.read(at: lines.count - 1) = "" -> lines.remove(at: lines.count - 1)
+    return lines
+}
+
+// `text` without the spaces, tabs and line ends around it.
+function trimmed {
+    let text: String
+    state from: 0
+    state to: text.count
+    from < to { !blank(byte: text.byte(at: from)) -> break;  from: from + 1 }
+    to > from { !blank(byte: text.byte(at: to - 1)) -> break;  to: to - 1 }
+    return cut(text: text, from: from, to: to)
+}
+
+// 13 is a carriage return, which a string has no escape for.
+function blank { let byte: Byte;  return byte = " " | byte = "\t" | byte = "\n" | byte = 13 }
+
+// The pieces joined, `between` between them.
+function joined {
+    let pieces: Array<String>
+    let between: String
+    state bytes: Array<Byte>()
+    for index in 0..<pieces.count {
+        index > 0 -> { for at in 0..<between.count { bytes.append(value: between.byte(at: at)) } }
+        let piece: pieces.read(at: index)
+        for at in 0..<piece.count { bytes.append(value: piece.byte(at: at)) }
+    }
+    return textOf(bytes: bytes)
+}
+
+// The whole number `text` is written as, or absence when it is none.
+function number {
+    let text: String
+    text.count = 0 | text.count > 18 -> return Int?.absent
+    state value: 0
+    for at in 0..<text.count {
+        let byte: text.byte(at: at)
+        byte < "0" | byte > "9" -> return Int?.absent
+        value: value * 10 + Int(byte) - 48
+    }
+    return value
+}
+
+// The last part of a path.
+function nameOf {
+    let path: String
+    let slash: findLast(part: "/", text: path)
+    slash = .present -> return cut(text: path, from: slash + 1, to: path.count)
+    return path
+}
+
+// A capital or small letter, a digit or `_`: what a word is made of.
+function wordByte {
+    let byte: Byte
+    return byte >= "a" & byte <= "z" | byte >= "A" & byte <= "Z" | byte >= "0" & byte <= "9" | byte = "_"
+}

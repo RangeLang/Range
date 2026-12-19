@@ -47,6 +47,8 @@ static const Builtin BUILTINS[BuiltinCount_] = {
     // On a construct that holds UTF-8 bytes.
     [BuiltinByte] = {"byte",OnBytes,1,0,"builtin function 'byte' reads one byte in C, checking the index",NULL},
     [BuiltinCount] = {"count",OnBytesMember,0,0,"builtin member 'count' is the byte count C holds, read in C",NULL},
+    [BuiltinByteStorage] = {"byteStorage",OnTop,2,BuiltinPure,"builtin function 'byteStorage' shares counted @many byte storage in C",NULL},
+    [BuiltinByteRegion] = {"byteRegion",OnTop,3,BuiltinPure,"builtin function 'byteRegion' shares a checked range of bytes in C",NULL},
 
     [BuiltinLiteral] = {"literal",OnMacro,0,0,NULL,NULL},
     [BuiltinMany] = {"many",OnMacro,0,BuiltinInert,
@@ -69,9 +71,9 @@ static const Builtin BUILTINS[BuiltinCount_] = {
     [BuiltinDefault] = {"default",OnMacro,0,BuiltinInert,
         "C reads a literal as the construct applying @default when nothing gives it a type, and as the expected type when "
         "that type applies a literal macro whose rule matches it",NULL},
-    [BuiltinEnvironment] = {"environment",OnMacro,0,BuiltinInert,
-        "C marks a construct applying @environment as it parses it, checks that every member has a default, and marks each "
-        "member of its type a provider",NULL},
+    [BuiltinEnvironment] = {"environment",OnMacro,0,BuiltinValidation,
+        "C marks a construct applying @environment as it parses it, marks each member of its type a provider, "
+        "and runs the Range validation after macro emission",NULL},
     [BuiltinSpecializes] = {"specializes",OnMacro,0,BuiltinInert,
         "C copies a construct that a macro applying @specializes shapes, once for each set of integers written for its value "
         "generics, before anything resolves; each copy runs its macros as its own declaration",NULL},

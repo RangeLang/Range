@@ -5,7 +5,7 @@ it, and in what order.
 
     measure-outline <compiler> <file-or-folder-or-list.txt>... [--show N]
 
-A folder gives every .range file under it; a .txt gives one path a line.
+A folder gives every .range source outside build caches; a .txt gives one path a line.
 A source C refuses is counted and left out. It is a measurement, not a
 check: it always ends with 0.
 
@@ -149,7 +149,10 @@ def value(node):
         return Thing("$", [("of", value(node.items[0]))])
     if kind in ("attribute", "manyLiteral"):
         whole = Thing("@", [("name", Thing(node.name))] + fills(node))
-        return Thing("(", [("of", whole)] + arguments(node)) if node.of("argument") else whole
+        args = node.of("argument")
+        if not args:
+            return whole
+        return Thing("{" if args[0].flags & IMPLICIT else "(", [("of", whole)] + arguments(node))
     if kind == "pattern":
         return Thing("let", [("name", Thing(node.items[0].name))]) if node.items else Thing("_")
     if kind == "closure":
@@ -414,7 +417,8 @@ def sources(arguments):
     found = []
     for argument in arguments:
         if os.path.isdir(argument):
-            for folder, _, files in sorted(os.walk(argument)):
+            for folder, dirs, files in os.walk(argument):
+                dirs[:] = sorted(name for name in dirs if name not in (".range", ".build"))
                 found.extend(os.path.join(folder, name) for name in sorted(files) if name.endswith(".range"))
         elif argument.endswith(".txt"):
             found.extend(line.strip() for line in open(argument) if line.strip())

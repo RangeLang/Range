@@ -1,0 +1,15 @@
+// A rectangle with rounded corners, each a circle's
+// arc unless `eased` (Corners.range). It fills what it is given unless sized
+// otherwise.
+@view
+construct Rectangle {
+    let id: 0
+    let width: Sizing.fill(weight: 1.0)
+    let height: Sizing.fill(weight: 1.0)
+    let corners: Corners(topLeft: 0.0, topRight: 0.0, bottomRight: 0.0, bottomLeft: 0.0)
+    let eased: Float<bits: 32>(0.0)
+    // How far inside its frame it is drawn; outside it when negative.
+    let inset: Length(0.0)
+    let color: Colors.white()
+    derived body: Stack { Rectangle(id: id, width: width, height: height, corners: corners, eased: eased, inset: inset, color: color, coating: coating, translation: translation, magnification: magnification) }
+}

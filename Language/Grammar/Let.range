@@ -5,6 +5,9 @@
 @member @generic
 construct Let {
     let name: String
+    // An initializer (including empty parentheses) and a written `?`, independently.
+    let hasInitializer: Bool
+    let isOptional: Bool
     @builtin let value
     // `@environment spacing: Spacing`: its name, read from the nearest provider.
     let environment: String?

@@ -1,0 +1,52 @@
+// The toolbar's search: one field at its trailing side on every page. What
+// is typed narrows what the page lists, by name, letters of either case
+// alike.
+function searchLens { return -28 }
+function searchButton { return 508 }
+function searchWidth { return Length(200.0) }
+
+construct Finder {
+    state field: Editable(axis: .x)
+    // Whether keys go to the field.
+    state active: false
+
+    // A magnifying glass, the field and nothing around them. A row is as
+    // high as the face's own line, so the words sit at the bar's middle.
+    function box {
+        let style: Style
+        let scale: Length
+        let light: style.shades
+        let high: style.fonts.plain.line(value: "Search", size: 13.0).height
+        let lens: field.view(width: searchWidth() - 22.0, placeholder: "Search...", style: TextStyle(typeface: style.fonts.plain, size: 13.0, high: high,
+            ink: light.ink, faint: light.faint, accent: light.blue,
+            highlight: { light.dark -> Colors.hex(value: 0x244774); Colors.hex(value: 0xBDD9FF) }), id: searchLens(), scale: scale, focused: active)
+        return aView(of: SearchBox(width: searchWidth(), ink: { active -> light.blue; light.faint }, ground: light.card, id: searchButton()) { lens })
+    }
+}
+
+// What is searched for changed: the lists are made again. Not a function of
+// the scene: @scene reads every function for every member, and runs out of
+// steps (TODO.md, Macro gaps).
+function narrow {
+    binding scene: Progress
+    scene.directory.filter: scene.finder.field.text
+    scene.page = .files -> {
+        scene.clearInspector()
+        scene.directory.load(folder: scene.directory.path)
+        scene.scrolls.directory.navigate(to: Position(x: 0.0, y: 0.0))
+    }
+    scene.redo()
+}
+
+function searchKey {
+    binding scene: Progress
+    let key: Key
+    let shift: Bool
+    let command: Bool
+    scene.moving: false
+    key = .enter -> { scene.finder.active: false; return true }
+    let before: scene.finder.field.text
+    let changed: scene.finder.field.edit(key: key, shift: shift, command: command)
+    scene.finder.field.text != before -> narrow(scene: $scene)
+    return changed
+}

@@ -16,6 +16,9 @@ macro project: Construct {
     for member in #target.members {
         diagnostic(message: "project \(#target.name) declares '\(member.name)'; a project declares only what it imports, as in 'import View, Math'")
     }
+    for nested in #target.nested {
+        diagnostic(message: "project \(#target.name) declares '\(nested.name)'; a project declares only what it imports, as in 'import View, Math'")
+    }
     #target.functions.count != 0 ->
         diagnostic(message: "project \(#target.name) declares functions; a project declares only what it imports, as in 'import View, Math'")
 }

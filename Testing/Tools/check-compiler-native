@@ -101,6 +101,19 @@ run optionals 42 "" Testing/Compiler/Native/Optionals.range
 run loops 42 "" Testing/Compiler/Native/Loops.range
 # Checks a loop's shape proves, and look-alikes that keep them.
 run proven-checks 42 "" Testing/Compiler/Native/ProvenChecks.range
+"$compiler" --quiet --object -o "$work_root/shifts.o" "${core[@]}" Testing/Compiler/Native/ProvenChecks.range
+otool -tv "$work_root/shifts.o" | awk '
+    /^_/ { body = /^_(rising|falling):/; bodies += body }
+    $2 == "ret" { body = 0 }
+    body && $2 == "b.vs" { checks++ }
+    END { exit !(bodies == 2 && !checks) }
+' || fail "bounded counter steps should need no overflow checks"
+run step-overflow 134 "result of '+' does not fit" "$(case_file step-overflow \
+    '@main { state i: 9223372036854775806; i < 9223372036854775807 { i: i + 2 }; return 0 }')"
+run step-underflow 134 "result of '-' does not fit" "$(case_file step-underflow \
+    '@main { state i: (-9223372036854775807 - 1); i >= (-9223372036854775807 - 1) { i: i - 1 }; return 0 }')"
+run inclusive-index 134 "byte index is outside the bytes" "$(case_file inclusive-index \
+    '@main { let text: "abc"; state i: 0; i <= text.count { let b: text.byte(at: i); i: i + 1 }; return 0 }')"
 run unpacked 42 "" Testing/Compiler/Native/Unpacked.range
 run skipped-temporaries 42 "" Testing/Compiler/Native/SkippedTemporaries.range
 run below-zero 134 "byte index is outside the bytes" \
@@ -274,6 +287,7 @@ printf '%s\n' "amount 4" "amount 6 read 12 scaled 18" "count 1 names 2" "count 0
 run expressions 42 "" Testing/Compiler/Native/Expressions.range
 run generics 42 "" Testing/Compiler/Native/Generics.range
 run bytes 42 "" Testing/Compiler/Native/Bytes.range
+run utf8 42 "" Testing/Compiler/Native/UTF8.range
 run control 42 "" Testing/Compiler/Native/Control.range
 run evaluation 42 "" Testing/Compiler/Native/Evaluation.range
 run identity-references 42 "" Testing/Compiler/Native/IdentityReferences.range
@@ -534,6 +548,15 @@ printf '%s\n' "0.30000000000000004 false 3.75 1.0" "100.0 1000000.0 1.5 -1.5 -0.
     "1e+16 1000000000000000.0 0.0001 1e-05" "inf -inf 0.0 inf true true true" \
     "0.1 1.5 0.3 -0.1" "true true false true true false" "1.5 -2.5 true true" "0.5 0.0 2.5" "3.75 2 0.0" \
     | cmp -s - "$work_root/stdout" || fail "floats printed: $(cat "$work_root/stdout")"
+run float-bounds 42 "" Testing/Compiler/Native/FloatBounds.range
+# Both spellings of the same computation should lose the arithmetic
+# checks. Check the object, not just the answers the programs produce.
+"$compiler" --quiet --object -o "$work_root/bounds.o" "${core[@]}" Testing/Compiler/Native/FloatBounds.range
+otool -tv "$work_root/bounds.o" | awk '
+    /^_/ { body = /^_(distanceSquared|separate):/; bodies += body }
+    body && $2 == "fcmp" { checks++ }
+    END { exit !(bodies == 2 && !checks) }
+' || fail "squared distances should need no floating-point checks"
 run float-values 42 "" Testing/Compiler/Native/FloatValues.range
 printf '%s\n' "pair 0.1 -0.1 7 true" "narrow 0.1" "narrow 1.5" "scaled 1.5 3.0" "counter 0.75" "binding 2.5" "generic 2.5 1.75" \
     "choice 2.5 -2.5" "optional true false" "held 1.5" "fruits 5.0" "same true 7.5 true" "neg -2.5 2.5 1.5" \
@@ -567,6 +590,27 @@ run float-quotient 134 "result of '/' is not a number in Float<bits: 64>" "$(cas
 @main { let h: huge(); let a: h / h; return 0 }")"
 run float-add 134 "result of '+' is not a number in Float<bits: 64>" "$(case_file float-add "$float_traps
 @main { let h: huge(); let a: h + -h; return 0 }")"
+run float-tree 42 "" "$(case_file float-tree 'function norm {
+    let x: Float<bits: 32>; let y: Float<bits: 32>
+    return x * x + y * y
+}
+@main { norm(x: 3.0, y: 4.0) != 25.0 -> return 1; return 42 }')"
+run float-tree-first 134 "result of '-' is not a number" "$(case_file float-tree-first "$float_traps
+@main { let h: huge(); let a: (h - h) + (h * 0.0); return 0 }")"
+run float-tree-right 134 "result of '*' is not a number" "$(case_file float-tree-right "$float_traps
+@main { let h: huge(); let a: (h + h) + (h * 0.0); return 0 }")"
+run float-tree-root 134 "result of '-' is not a number" "$(case_file float-tree-root "$float_traps
+@main { let h: huge(); let a: (h * 1.0) - (h * 2.0); return 0 }")"
+run float-tree-divide 134 "division by zero in '/'" "$(case_file float-tree-divide "$float_traps
+@main { let h: huge(); let a: (h / 0.0) + (h - h); return 0 }")"
+run float-interior-trap 134 "result of '*' is not a number" "$(case_file float-interior-trap "$float_traps
+function product { let x: Float; x < -1.0 -> 0.0; x > 1.0 -> 0.0; return huge() * x }
+@main { let a: product(x: 0.0); return 0 }")"
+run float-child-trap 134 "result of '-' is not a number" "$(case_file float-child-trap "$float_traps
+@main { let h: huge(); let a: (h - h) + 1.0; return 0 }")"
+run float-ordered-trap 134 "result of '-' is not a number" "$(case_file float-ordered-trap "$float_traps
+function gap { let x: Float; let y: Float; x < y -> y - x; return x - y }
+@main { let h: huge(); gap(x: h, y: h) >= 0.0 -> return 1; return 0 }")"
 run float-narrow-divide 134 "division by zero in '/'" "$(case_file float-narrow-divide 'function divide { let a: Float<bits: 32>;  let b: Float<bits: 32>;  return a / b }
 @main { let a: divide(a: 1.5, b: 0.0); return 0 }')"
 reject float-int-operand "operator '+' requires matching types; found Float<bits: 64> and Int<bits: 64, signed: true>" '@main { let a: 1.5 + 1; return 0 }'
@@ -659,12 +703,20 @@ function f { let d: Direction;  d = .north -> return 1;  d = .up -> return 2;  r
 reject unknown-case-value "Direction has no case 'up'" \
     'enum Direction { case north, south }
 @main { let d: Direction.up; return 0 }'
+reject return-block "return does not take a value block" \
+    'function f { let n: Int;  return { n = 0 -> 1;  6 } }
+@main { return f(n: 0) }'
+reject return-single-block "return does not take a value block" \
+    '@main { return { 42 } }'
+reject return-grouped-block "return does not take a value block" \
+    '@main { return ({ true -> 42;  0 }) }'
+run return-block-operand 42 "" "$(case_file return-block-operand '@main { return { true -> 40;  0 } + 2 }')"
 reject duplicate-case "this condition is already handled by earlier branches" \
     'enum Direction { case north, south }
-function f { let d: Direction;  return { d = .north -> 1;  d = .north -> 2;  3 } }
+function f { let d: Direction;  d = .north -> 1;  d = .north -> return 2;  return 3 }
 @main { return f(d: Direction.north) }'
 reject unreachable-last "the last line is never reached" \
-    'function f { let b: Bool;  return { b = .true -> 1;  b = .false -> 0;  2 } }
+    'function f { let b: Bool;  b = .true -> 1;  b = .false -> 0;  return 2 }
 @main { return f(b: true) }'
 reject duplicate-declaration "'north' is declared more than once in Direction" \
     'enum Direction { case north, south, north }
@@ -710,7 +762,7 @@ run never-branch 134 "never-branch.range:3:54: stopped at 3" "$(case_file never-
     let n: Int
     n = 1 -> diagnostic(message: "stopped at one");  diagnostic(message: "stopped at \(n)")
 }
-function pick { let n: Int;  return { n > 5 -> n;  stop(n: n) } }
+function pick { let n: Int;  n > 5 -> n;  stop(n: n) }
 @main { print(message: "\(pick(n: 6))"); let v: pick(n: 3); print(message: "after"); return v }')"
 [[ "$(cat "$work_root/stdout")" == "6" ]] || fail "never branch printed: $(cat "$work_root/stdout")"
 # A construct whose returns give no value and whose every path ends in a call
@@ -718,12 +770,12 @@ function pick { let n: Int;  return { n > 5 -> n;  stop(n: n) } }
 # with a path that reaches its end gives no result, so it is a statement.
 run never-inferred 134 "never-inferred.range:2:30: one" "$(case_file never-inferred 'function stop { let n: Int;  n = 1 -> diagnostic(message: "one") }
 function halt { let n: Int;  diagnostic(message: "one") }
-function pick { let n: Int;  return { n > 5 -> n;  halt(n: n) } }
+function pick { let n: Int;  n > 5 -> n;  halt(n: n) }
 @main { stop(n: 2); print(message: "\(pick(n: 6))"); return pick(n: 1) }')"
 [[ "$(cat "$work_root/stdout")" == "6" ]] || fail "never inferred printed: $(cat "$work_root/stdout")"
 reject never-not-inferred "a branch of a block given as a value yields a value or diverges; 'stop' returns no value" \
     'function stop { let n: Int;  n = 1 -> diagnostic(message: "one") }
-function pick { let n: Int;  return { n > 5 -> n;  stop(n: n) } }
+function pick { let n: Int;  let v: { n > 5 -> n;  stop(n: n) };  return v }
 @main { return pick(n: 1) }'
 # A construct that runs writes no result type: it gives what its returns give.
 run results 42 "" Testing/Compiler/Native/Results.range
@@ -899,7 +951,7 @@ reject optional-value-construction "an enum is not constructed: write Int?.prese
     '@main { let n: Int?(5); return 0 }'
 # The branches of a block given as a value yield one type, or diverge.
 reject empty-branch-in-value "'{}' does nothing, so it is not a branch of a block given as a value" \
-    'function f { let b: Bool;  return { b -> {};  1 } }
+    'function f { let b: Bool;  let v: { b -> {};  1 };  return v }
 @main { return f(b: true) }'
 reject mismatched-branches "the branches of a block given as a value yield one type; this one yields Bool, an earlier one Int<bits: 64, signed: true>" \
     'function f { let b: Bool;  let v: { b -> 1;  false }; return 0 }
@@ -948,10 +1000,10 @@ reject binding-twice "'x' is bound twice in this condition" \
 # line, must be reachable.
 reject condition-unreachable "this condition is already handled by earlier branches" \
     'enum Phase { case loading, loaded: Int, failed: String }
-function f { let phase: Phase;  return { phase = .loading | phase = .failed -> 1;  phase = .failed(let s) -> 2;  0 } }
+function f { let phase: Phase;  let v: { phase = .loading | phase = .failed -> 1;  phase = .failed(let s) -> 2;  0 };  return v }
 @main { return 0 }'
 reject condition-last-unreached "the last line is never reached: the branches above match every value" \
-    'function f { let o: Int?;  return { o = .present -> 1;  o = .absent -> 0;  2 } }
+    'function f { let o: Int?;  let v: { o = .present -> 1;  o = .absent -> 0;  2 };  return v }
 @main { return 0 }'
 # Case tests run at compile time too, in conditions and as plain Bools.
 paired='macro paired: Enum {
@@ -983,15 +1035,15 @@ enum Light { case on, off }
 # `subject = .case`: the right side decides what `=` does.
 phase='enum Phase { case loading, loaded: Int, failed: String }'
 run equality-value-covers-nothing 4 "" "$(case_file equality-value-covers-nothing "$phase
-function f { let phase: Phase;  return { phase = .loading -> 1;  phase = .loaded(0) -> 2;  phase = .failed -> 3;  4 } }
+function f { let phase: Phase;  phase = .loading -> 1;  phase = .loaded(0) -> 2;  phase = .failed -> 3;  return 4 }
 @main { return f(phase: Phase.loaded(1)) }")"
 reject equality-unreachable "this condition is already handled by earlier branches" \
     "$phase
-function f { let phase: Phase;  return { phase = .failed -> 1;  phase = Phase.failed(let s) -> 2;  0 } }
+function f { let phase: Phase;  phase = .failed -> 1;  phase = Phase.failed(let s) -> 2;  return 0 }
 @main { return 0 }"
 reject equality-last-unreached "the last line is never reached: the branches above match every value" \
     "$phase
-function f { let phase: Phase;  return { phase = .loading -> 1;  phase = .loaded -> 2;  phase = .failed(_) -> 3;  4 } }
+function f { let phase: Phase;  phase = .loading -> 1;  phase = .loaded -> 2;  phase = .failed(_) -> 3;  return 4 }
 @main { return 0 }"
 reject equality-no-case "Phase has no case 'gone'" \
     "$phase
@@ -1061,18 +1113,18 @@ reject form-mixed-receiver "a case form binds or compares, not both: bind 'code'
 # A literal of an enum is the case with the same text: it tests and covers as
 # the case does, and elsewhere is an ordinary value of its own enum.
 reject literal-unreachable "this condition is already handled by earlier branches" \
-    'function f { let b: Bool;  return { b = true -> 1;  b = true -> 2;  3 } }
+    'function f { let b: Bool;  let v: { b = true -> 1;  b = true -> 2;  3 };  return v }
 @main { return 0 }'
 reject literal-unreachable-dotted "this condition is already handled by earlier branches" \
-    'function f { let b: Bool;  return { b = .true -> 1;  b = true -> 2;  3 } }
+    'function f { let b: Bool;  b = .true -> 1;  b = true -> 2;  return 3 }
 @main { return 0 }'
 reject literal-unreachable-nested "this condition is already handled by earlier branches" \
-    'function f { let o: Bool?;  return { o = .present(true) -> 1;  o = .present(.true) -> 2;  3 } }
+    'function f { let o: Bool?;  o = .present(true) -> 1;  o = .present(.true) -> 2;  return 3 }
 @main { return 0 }'
 # Beside a value the form is a value, which covers nothing; a binding beside a
 # literal is a test.
 run literal-beside-value 3 "" "$(case_file literal-beside-value 'enum E { case pair: { let _: Bool;  let _: Int }, none }
-function f { let e: E;  return { e = .pair(true, 1) -> 1;  e = .pair(false, _) -> 2;  3 } }
+function f { let e: E;  e = .pair(true, 1) -> 1;  e = .pair(false, _) -> 2;  return 3 }
 @main { return f(e: E.pair(true, 2)) }')"
 reject literal-non-enum "operator '=' requires matching types; found Int<bits: 64, signed: true> and Bool" \
     'function f { let x: Int;  return x = true }
@@ -1129,7 +1181,7 @@ reject receiver-construct "'Phase' names a type; its receiver is available only 
 construct Holder { function f { return Phase != Phase.loading } }
 @main { return 0 }"
 reject receiver-unreachable "this condition is already handled by earlier branches" \
-    'enum Phase { case loading, loaded: Int;  function f { return { Phase = .loaded -> 1;  Phase = .loaded(let n) -> n;  0 } } }
+    'enum Phase { case loading, loaded: Int;  function f { Phase = .loaded -> 1;  Phase = .loaded(let n) -> n;  return 0 } }
 @main { return 0 }'
 # Emitted functions are the enum's own, with its name written or spliced.
 run receiver-emitted 3 "" "$(case_file receiver-emitted 'macro emits: Enum {
@@ -1182,6 +1234,9 @@ reject narrowing-left "'>' is not declared on $optional" \
 fruit='macro fruit: Construct { #graph { extension #target.name { function weight { return 1 } } } }
 @fruit construct Apple { let color: Int }
 @fruit construct Banana { let length: Int }'
+run macro-open-fallback 1 "" "$(case_file macro-open-fallback "$fruit
+function f { let x: @fruit;  x = Apple -> 1;  x = Banana -> 2;  return 3 }
+@main { return f(x: Apple(color: 0)) }")"
 reject macro-value-member "@fruit has no member 'color': a @fruit value has what @fruit gives every type applying it; related: 'value = Apple' narrows a value to the type it holds" \
     "$fruit"'
 function f { let x: @fruit;  return x.color }
@@ -1192,7 +1247,7 @@ function f { let x: @fruit;  return x.Apple }
 @main { return 0 }'
 reject macro-value-case-value "@fruit has no cases; related: 'value = Apple' tests whether a @fruit value holds Apple" \
     "$fruit"'
-function f { let x: @fruit;  return { x = .Apple -> 1;  0 } }
+function f { let x: @fruit;  x = .Apple -> 1;  return 0 }
 @main { return f(x: Apple(color: 1)) }'
 reject macro-value-foreign "Pear does not apply @fruit, so a @fruit value never holds one" \
     "$fruit"'
@@ -1763,17 +1818,17 @@ reject case-other-enum "no declaration for 'on' in the loaded sources" \
 # Equality is a single `=`; `==` is no Range symbol.
 reject double-equals "double-equals.range:1:21: unexpected '=='" \
     '@main { let a: 1; a == 1 -> return 1 return 0 }'
-# In a block given as a value, case tests on several subjects are checked as a
+# In consecutive returning branches, case tests on several subjects are checked as a
 # table of their combinations; a guard narrows its branch, which then covers
 # nothing after it.
 power='enum Power { case on, off }'
 reject handled-row "this condition is already handled by earlier branches" \
     "$power
-function f { let p: Power;  let q: Power;  return { q = .on -> 1;  p = .off & q = .on -> 2;  0 } }
+function f { let p: Power;  let q: Power;  q = .on -> 1;  p = .off & q = .on -> 2;  return 0 }
 @main { return f(p: Power.on, q: Power.on) }"
 reject unreachable-last-rows "the last line is never reached: the branches above match every value" \
     "$power
-function f { let p: Power;  let q: Power;  return { p = .on -> 1;  p = .off -> 2;  0 } }
+function f { let p: Power;  let q: Power;  p = .on -> 1;  p = .off -> 2;  return 0 }
 @main { return f(p: Power.on, q: Power.on) }"
 reject condition-other-branch "no declaration for 'x' in the loaded sources" \
     'function f { let o: Int?;  o = .present(let x) -> return x;  o = .absent & x > 0 -> return 1;  return 0 }
@@ -2199,7 +2254,7 @@ construct Cart {
     derived total: outer(n: count)
 }
 @main { state c: Cart(); return c.total }'
-run derived-may-stop 3 "" "$(case_file derived-may-stop 'function checked { let n: Int;  return { n > 100 -> diagnostic(message: "too big");  n } }
+run derived-may-stop 3 "" "$(case_file derived-may-stop 'function checked { let n: Int;  n > 100 -> diagnostic(message: "too big");  return n }
 construct Cart {
     state count: 3
     derived safe: checked(n: count)
@@ -2446,6 +2501,15 @@ reject branch-int-condition "condition requires Bool" '@main { let n: 1; n -> re
 run outcomes 42 "" Testing/Compiler/Native/Outcomes.range
 printf '%s\n' "positive" "big" "medium" "small" "full now" "three" "carried on" | cmp -s - "$work_root/stdout" \
     || fail "outcomes printed: $(cat "$work_root/stdout")"
+run outcome-facts 42 "" Testing/Compiler/Native/OutcomeFacts.range
+printf '%s\n' "action" "single" "left" "right" | cmp -s - "$work_root/stdout" \
+    || fail "outcome facts changed effects: $(cat "$work_root/stdout")"
+run outcome-trap 134 "stopped" "$(case_file outcome-trap 'function checked {
+    let x: Float
+    x < 0.0 -> diagnostic(message: "stopped")
+    return x
+}
+@main { checked(x: -1.0) < 0.0 -> return 1; return 0 }')"
 reject outcome-two-types "outcome-two-types.range:1:44: error[type]: 'f' returns String at " \
     'function f { let n: Int;  n > 0 -> "big";  return 0 }
 @main { return 0 }'
@@ -2762,6 +2826,7 @@ run gpu-on-cpu 42 "" Language/Gpu Language/Core "$(case_file gpu-on-cpu 'import 
     print(message: "\(a.length()) \(a.absolute().x) \(a.larger(than: b).y) \(b.x) \(b.y) \(-a.x)")
     print(message: "\(c.xy.y) \(c.zw.x) \(c.smaller(than: c.scaled(by: -1.0)).w) \(clamp(value: 1.5, low: 0.0, high: 1.0)) \(saturate(value: -0.5))")
     print(message: "\(sine(of: 0.0)) \(cosine(of: 0.0)) \(squareRoot(of: 2.25)) \(absolute(of: -0.5))")
+    log<base: 2>(of: 0.5) != -1.0 | Math.log<base: 3>(of: 9.0) != 2.0 -> return 1
     return 42
 }')"
 printf '%s\n' "5.0 3.0 1.375 2.75 1.375 -3.0" "-2.0 3.0 -4.0 1.0 0.0" "0.0 1.0 1.5 0.5" \
@@ -2821,14 +2886,58 @@ reject gpu-recursion "GPU code does not recurse; 'down' calls itself through thi
     '@gpu
 function down { let value: Float<bits: 32>;  value > 1.0 -> return down(value: value * 0.5);  return value }
 @main { return 0 }' Language/Gpu Language/Core
-reject gpu-loop "GPU code has no loops yet" \
-    '@gpu
-function sum { let value: Float<bits: 32>;  state total: value;  total < 10.0 { total: total + value };  return total }
+run gpu-fragment-buffer 0 "" Language/Gpu Language/Core "$(case_file gpu-fragment-buffer \
+    'construct SamplePoint { @position let point: Vector<dimensions: 4> }
+@fragment
+function shade {
+    let samplePoint: SamplePoint
+    @buffer(index: 0) let weights: Array<Float<bits: 32>>
+    state i: Int<bits: 32>(0)
+    state total: Float<bits: 32>(0.0)
+    i < 3 { total: total + weights.read(at: Int(i)); i: i + 1 }
+    return Vector<dimensions: 4>(x: total, y: samplePoint.point.y, z: 0.0, w: 1.0)
+}
+@main { print(message: metalSource()); return 0 }')"
+grep -Fq 'SamplePoint samplePoint [[stage_in]], constant float *weights [[buffer(0)]]' "$work_root/stdout" || fail "fragment buffer signature"
+grep -Fq 'while (i < 3)' "$work_root/stdout" || fail "fragment buffer loop"
+reject gpu-stage-twice "a fragment stage takes only one vertex result" \
+    'construct SamplePoint { @position let point: Vector<dimensions: 4> }
+@fragment
+function shade { let a: SamplePoint; let b: SamplePoint; return a.point }
 @main { return 0 }' Language/Gpu Language/Core
-reject gpu-unmarked "'twice' is not GPU code: GPU code calls functions that apply @gpu, and Metal's, which apply @metal" \
-    'function twice { let value: Float<bits: 32>;  return value * 2.0 }
-@gpu
-function four { let value: Float<bits: 32>;  return twice(value: twice(value: value)) }
+# Ordinary helpers, type generics and value generics share their Range bodies.
+# Repeated calls share a specialization, but different bases must not.
+run gpu-shared-log 42 "" Language/Gpu Language/Core "$(case_file gpu-shared-log 'import Math
+function twice { let value: Float<bits: 32>; return add(a: value, b: value) }
+@fragment
+function shade {
+    @buffer(index: 0) let values: Array<Float<bits: 32>>
+    let x: values.read(at: 0)
+    return Vector<dimensions: 4>(x: log<base: 2>(of: x), y: Math.log<base: 3>(of: x),
+        z: log<base: 2>(of: twice(value: x)), w: 1.0)
+}
+@main {
+    state x: Float<bits: 32>(1.0)
+    for exponent in 0..<128 {
+        log<base: 2>(of: x) != Float<bits: 32>(exponent) -> return 1
+        x: twice(value: x)
+    }
+    log<base: 2>(of: x) != x -> return 2
+    absolute(of: log<base: 2>(of: 0.75) + 0.4150375) > 0.000001 -> return 3
+    absolute(of: log<base: 10>(of: 1000.0) - 3.0) > 0.000001 -> return 4
+    print(message: metalSource())
+    return 42
+}')"
+[[ $(grep -c '^float Math_log_instance' "$work_root/stdout") == 2 ]] || fail "log instances"
+[[ $(grep -c '^float Math_binaryLog(' "$work_root/stdout") == 1 ]] || fail "shared binary logarithm"
+grep -Fq 'return Math_add_instance' "$work_root/stdout" || fail "generic helper in ordinary GPU callee"
+run log-invalid-base 134 "log: the base must be at least 2" Language/Gpu Language/Core "$(case_file log-invalid-base \
+    '@main { let value: Math.log<base: 1>(of: 2.0); return 0 }')"
+run log-invalid-input 134 "log: the argument must be positive" Language/Gpu Language/Core "$(case_file log-invalid-input \
+    '@main { let value: Math.log<base: 2>(of: 0.0); return 0 }')"
+reject gpu-helper-effect "'print' has an effect, and GPU code has none" \
+    'function tell { print(message: "not allowed"); return 1 }
+@gpu function callHelper { return tell() }
 @main { return 0 }' Language/Gpu Language/Core
 reject gpu-wide "GPU code holds 32-bit floats and integers; this is Float" \
     '@gpu
@@ -2852,6 +2961,7 @@ reject gpu-only "'pixelChange' has a value only in GPU code" \
 # lens that looks at magnification 2 and one that scrolls down only: a
 # sideways scroll leaves its focus, its children move by it, are cut to its
 # frame and are hit inside it; and two nested lenses scrolling apart.
+run sound 42 "" Language/Core Language/Gpu View Testing/Compiler/Native/Sound.range
 run layout 42 "" Language/Core Language/Gpu View Testing/Compiler/Native/Layout.range
 printf '%s\n' "0 0.0 0.0 200.0 100.0" "1 10.0 10.0 180.0 20.0" "0 10.0 40.0 180.0 32.0" "2 10.0 40.0 40.0 32.0" \
     "3 60.0 40.0 80.0 32.0" "4 150.0 40.0 40.0 32.0" "0 10.0 82.0 36.0 8.0" "0 10.0 84.0 6.0 6.0" \
@@ -2863,12 +2973,12 @@ printf '%s\n' "0 0.0 0.0 200.0 100.0" "1 10.0 10.0 180.0 20.0" "0 10.0 40.0 180.
     "11 0.0 -20.0 40.0 30.0 clip 0.0 50.0" "12 0.0 10.0 40.0 30.0 clip 0.0 50.0" "11 12 10 0" "2 0.0 50.0" \
     "30 0.0 0.0 40.0 60.0 clip -1000000.0 2000000.0" "31 0.0 10.0 40.0 30.0 clip 0.0 60.0" "41 0.0 5.0 40.0 30.0 clip 10.0 30.0" \
     | cmp -s - "$work_root/stdout" || fail "layout printed: $(cat "$work_root/stdout")"
-reject view-without-body "Panel is a @view, so it declares one derived body: the stack of its parts" \
-    '@view
-construct Panel { let width: 10 }
-@main { return 0 }' Language/Core Language/Gpu View
-reject view-needs-stack "requires Stack; found Text" \
-    '@view construct Leaf { derived body: Text(value: "hi") }
+run shape-modifiers 0 "" Language/Core Language/Gpu View App/Testing/Shapes.range
+run app-windows 42 "" Language/Core Language/Gpu View Testing/Compiler/Native/AppWindows.range
+reject app-without-body "Empty is an @app, so it declares one derived body" \
+    '@app construct Empty {}' Language/Core Language/Gpu View
+reject app-and-main "@main is applied to 2 blocks" \
+    '@app construct Duplicate { derived body: Window(title: "Duplicate") { ViewScene { Stack() } } }
 @main { return 0 }' Language/Core Language/Gpu View
 run stack-blocks 42 "" Language/Core Language/Gpu View Testing/Compiler/Native/StackBlocks.range
 run nested-layout 42 "" Language/Core Language/Gpu View Testing/Compiler/Native/NestedLayout.range
@@ -2877,6 +2987,24 @@ run inset 42 "" Language/Core Language/Gpu View Testing/Compiler/Native/Inset.ra
 run unlabeled-first 42 "" Testing/Compiler/Native/UnlabeledFirst.range
 run transition 42 "" Language/Core Language/Gpu View Testing/Compiler/Native/Transition.range
 run gradients 42 "" Language/Core Language/Gpu View Testing/Compiler/Native/Gradients.range
+# App sorts before Language: @view must see filter's @narrows
+# signature even when the first application precedes Array in source order.
+run counter 42 "" Language/Core Language/Gpu View App/Examples/Counter.range Testing/Compiler/Native/CounterScene.range
+run window-quads 42 "" Language/Core Language/Gpu View App/Source/RangeIcon.range App/Examples/Quads.range Testing/Compiler/Native/WindowQuads.range
+reject view-without-body "Panel is a @view, so it declares one derived body: the view it is made of" \
+    '@view
+construct Panel { let width: 10 }
+@main { return 0 }' Language/Core Language/Gpu View
+reject view-stored-body "Panel is a @view, so it declares one derived body" \
+    '@view construct Panel { let body: Stack();  derived other: Rectangle(color: Colors.white()) }
+@main { return 0 }' Language/Core Language/Gpu View
+if grep -q 'error\[undeclared\]' "$work_root/log"; then fail "failed view reported missing generated helpers"; fi
+reject view-wrong-body "argument 'body' of 'viewBody' requires @view; found Int" \
+    '@view construct Panel { derived body: 42 }
+@main { return 0 }' Language/Core Language/Gpu View
+reject scene-stored-body "Board is a @scene, so it declares one derived body" \
+    '@scene construct Board { state space: Plane();  function click { let id: Int };  state body: Stack() }
+@main { return 0 }' Language/Core Language/Gpu View
 reject scene-without-body "Board is a @scene, so it declares one derived body: the view at its root" \
     '@scene
 construct Board { state space: Plane();  state count: 0;  function click { let id: Int } }
@@ -2995,6 +3123,15 @@ cp -R "${core[@]}" Language/Core Language/Gpu "$projects/Language/"
 cp -R View "$projects/"
 cp -R Testing/Compiler/Projects/. "$projects/"
 Language/Compiler/Tools/build-range "$work_root/range" --language "$projects/Language" > /dev/null
+mkdir "$projects/a.folder"
+for source in my.app.range .hidden.range a.folder/main.range; do
+    printf '@main { return 42 }\n' > "$projects/$source"
+done
+for source in my.app.range .hidden.range a.folder/; do
+    (cd "$projects/out" && "$work_root/range" build "$projects/$source") || fail "could not build $source"
+    name="${source%/}"
+    [[ -x "$projects/out/${name%.range}" ]] || fail "wrong output name for $source"
+done
 # A project is named by Project.range, and compiled with the folders it imports.
 (cd "$projects/out" && "$work_root/range" build "$projects/App" 2> "$work_root/log") \
     || fail "project did not build: $(cat "$work_root/log")"
@@ -3034,12 +3171,12 @@ programs=$((programs + 1))
 # Server: what it makes of bytes, whole and broken, with no socket.
 run server 42 "" Server Testing/Compiler/Native/Server.range
 printf '%s\n' "POST /a%20b x=1&y=2 3" "[two words]" "hello" | cmp -s - "$work_root/stdout" || fail "server printed: $(cat "$work_root/stdout")"
-# Then Examples/Server as a process, on any free port of 127.0.0.1, over
+# Then App/Examples/Server as a process, on any free port of 127.0.0.1, over
 # HTTP and over HTTPS with a certificate made here and checked by curl. It is
 # stopped by its own process id, also when a check fails.
 site="$work_root/site"
 mkdir "$site"
-"$compiler" -o "$site/Site" "${core[@]}" Server Examples/Server > /dev/null 2> "$work_root/log" || fail "server example did not compile: $(grep -v 'warning\[' "$work_root/log")"
+"$compiler" -o "$site/Site" "${core[@]}" Server App/Examples/Server > /dev/null 2> "$work_root/log" || fail "server example did not compile: $(grep -v 'warning\[' "$work_root/log")"
 Server/Native/build-secure-listener "$site" 2> "$work_root/log" || fail "secure listener did not build: $(cat "$work_root/log")"
 for name in certificate other; do
     /usr/bin/openssl req -x509 -newkey rsa:2048 -nodes -days 2 -keyout "$site/$name.key" -out "$site/$name.pem" \

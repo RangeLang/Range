@@ -3,3 +3,9 @@
 // that rule's macro selects; converting numbers and strings is deferred.
 @builtin
 macro literal: Macro { let pattern: String }
+
+// A structured spelling captures expressions into the target's members.
+// Quoted marks match exactly. A repeated capture supplies the collection
+// through its insertion method. @default selects the uncontextualized form.
+@builtin
+macro literal: Construct { let pattern: Expression }

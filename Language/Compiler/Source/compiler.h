@@ -79,7 +79,7 @@ struct Typer {
     RangeNode *output;   /* what its `return` gives: the function's result, or the entry block's status */
     RangeNode *key;      /* whose findings typing writes: the specialization being typed, or NULL */
     /* Values compared with `=`, and the key they were typed under: checked once every type is known. */
-    struct { RangeNode *type, *at, *key; } *equalities; size_t equalityCount, equalityCapacity;
+    struct { RangeNode *type, *at, *key; } *equalities; size_t equalityCount, equalityCapacity, equalityChecked;
     RangeNode *instances; /* interned specializations of generic functions, in the order typing met them */
     RangeNode *faces;     /* faces of type parameters, each owned by the type parameter it stands for */
     RangeNode *unions;    /* the enums values of macro types are, each owned by its macro */
@@ -93,7 +93,8 @@ struct Typer {
      * the return, its type, and its form (see decideResult); a `.case` is
      * typed once the result is known, where it was written: in its scope,
      * with the narrowings there, path, entry, and type in turn. */
-    struct { RangeNode *at, *type; int form; SourceScope *scope; RangeNode **narrowings; size_t narrowingCount; } *returns;
+    struct OutcomePath *path; /* conditions known on the way to this statement */
+    struct { RangeNode *at, *type; int form; SourceScope *scope; RangeNode **narrowings; size_t narrowingCount; struct OutcomePath *path; } *returns;
     size_t returnCount, returnCapacity;
     int pending; /* a call read the result of the function whose returns are deciding it */
     /* The functions whose returns are deciding their results, outermost
@@ -258,7 +259,7 @@ void diagnoseDuplicates(SourceReport *report);
 typedef enum {
     BuiltinNone,
     BuiltinPrint, BuiltinDiagnostic, BuiltinWarning, BuiltinArgumentCount, BuiltinArgument, BuiltinMetalSource,
-    BuiltinResize, BuiltinRead, BuiltinWrite, BuiltinByte, BuiltinCount,
+    BuiltinResize, BuiltinRead, BuiltinWrite, BuiltinByte, BuiltinCount, BuiltinByteStorage, BuiltinByteRegion,
     BuiltinLiteral, BuiltinMany, BuiltinOptional, BuiltinIteration, BuiltinInsertion, BuiltinInterval, BuiltinMain,
     BuiltinDefault, BuiltinEnvironment, BuiltinSpecializes, BuiltinNarrows,
     BuiltinGpu, BuiltinVertex, BuiltinFragment, BuiltinVertexIndex, BuiltinInstanceIndex, BuiltinBuffer,
@@ -269,7 +270,9 @@ enum {
     BuiltinEffect = 1,   /* a function that writes its message: print, warning, diagnostic */
     BuiltinMutates = 2,  /* a function that changes its receiver */
     BuiltinInert = 4,    /* a macro that marks its target: applying it runs nothing */
-    BuiltinGpuMark = 8   /* a macro gpu.c reads: applying it computes its arguments */
+    BuiltinGpuMark = 8,  /* a macro gpu.c reads: applying it computes its arguments */
+    BuiltinValidation = 16, /* a marker whose Range body checks the finished declaration */
+    BuiltinPure = 32 /* top-level computation depending only on its arguments */
 };
 int builtinMember(const RangeNode *member);
 int builtinMacro(const RangeNode *node);
@@ -314,6 +317,8 @@ int literalWord(const RangeNode *node);
 RangeNode *literalRule(const RangeNode *declaration);
 int scalarSigned(Typer *typer, const RangeNode *specialization);
 int floatLiteralBits(const char *spelling, int bits, long long *raw);
+double floatValue(long long raw, int bits);
+double floatArithmetic(char op, double left, double right, int bits);
 int bytesType(const RangeNode *type);
 RangeNode *operatorFunction(const RangeNode *declaration, const char *symbol, size_t arity);
 int operatorName(const char *name);

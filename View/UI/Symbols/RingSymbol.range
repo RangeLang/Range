@@ -1,0 +1,9 @@
+@view
+construct RingSymbol {
+    let ink: Color
+    let ground: Color
+    derived body: Stack(axis: .z, alignment: .center) {
+        Circle().frame(side: 17.0).fill(color: ink)
+        Circle().frame(side: 9.0).fill(color: ground)
+    }
+}

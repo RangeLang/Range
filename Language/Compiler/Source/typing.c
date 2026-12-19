@@ -4,6 +4,7 @@
 #include "compiler.h"
 #include <ctype.h>
 #include <limits.h>
+#include <math.h>
 #include <setjmp.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -109,7 +110,7 @@ void patternRow(RangeNode *row, RangeNode **vector, size_t width)
     for (size_t k = 0; k < width && k < row->itemCount; ++k) vector[k] = row->items[k];
 }
 
-static int useful(Typer *, RangeNode ***, size_t, RangeNode **, RangeNode **, size_t);
+static int useful(Typer *, RangeNode ***, size_t, RangeNode **, RangeNode **, size_t, int);
 
 /* ---- the static structure of a block of branches given as a value ----
  * A branch's condition is a Bool, but its case tests on stable subjects
@@ -255,7 +256,7 @@ static void conditionCoverage(RangeArena *arena, Typer *typer, ConditionShape *s
     RangeNode ***rows = rangeArenaAllocate(arena,(shape->count ? shape->count : 1) * sizeof(*rows));
     size_t count = 0;
     for (size_t i = 0; i < shape->count; ++i) {
-        reached[i] = useful(typer,rows,count,shape->rows[i],types,shape->width);
+        reached[i] = useful(typer,rows,count,shape->rows[i],types,shape->width,1);
         if (!shape->guarded[i]) rows[count++] = shape->rows[i];
     }
 }
@@ -276,13 +277,14 @@ static void conditionCoverage(RangeArena *arena, Typer *typer, ConditionShape *s
  * it was. */
 typedef struct {
     RangeNode *function, *output, *macro, *inferred, *closureSite, *key;
+    struct OutcomePath *path;
     int loops, inferring, closures, arguments;
     size_t narrowedFloor, narrowedCount, typingCount;
 } TyperContext;
 
 static TyperContext typerSave(const Typer *typer)
 {
-    return (TyperContext){.function=typer->function,.output=typer->output,.macro=typer->macro,
+    return (TyperContext){.function=typer->function,.output=typer->output,.macro=typer->macro,.path=typer->path,
         .inferred=typer->inferred,.closureSite=typer->closureSite,.key=typer->key,.loops=typer->loops,
         .inferring=typer->inferring,.closures=typer->closures,.arguments=typer->arguments,.narrowedFloor=typer->narrowedFloor,
         .narrowedCount=typer->narrowedCount,.typingCount=typer->typingCount};
@@ -291,6 +293,7 @@ static TyperContext typerSave(const Typer *typer)
 static void typerRestore(Typer *typer, TyperContext saved)
 {
     typer->function = saved.function; typer->output = saved.output; typer->macro = saved.macro;
+    typer->path = saved.path;
     typer->inferred = saved.inferred; typer->closureSite = saved.closureSite; typer->key = saved.key; typer->loops = saved.loops;
     typer->inferring = saved.inferring; typer->closures = saved.closures; typer->arguments = saved.arguments;
     typer->narrowedFloor = saved.narrowedFloor; typer->narrowedCount = saved.narrowedCount;
@@ -303,6 +306,7 @@ static TyperContext typerTop(Typer *typer)
 {
     TyperContext saved = typerSave(typer);
     typer->function = NULL; typer->output = NULL; typer->macro = NULL; typer->inferred = NULL; typer->closureSite = NULL;
+    typer->path = NULL;
     typer->key = NULL; typer->loops = 0; typer->inferring = 0; typer->closures = 0; typer->arguments = 0;
     typer->narrowedFloor = typer->narrowedCount; typer->typingCount = 0;
     return saved;
@@ -365,7 +369,7 @@ static void typeError(Typer *typer, RangeNode *at, const char *format, ...)
     size_t length = strlen(text);
     if (app && app->target && length < sizeof(text))
         snprintf(text + length,sizeof(text) - length,"; in the code @%s emits for %s at %s:%d",
-                 emitter->name,app->target->name,app->target->path,app->target->line);
+                 emitter->name,app->target->name ? app->target->name : "block",app->target->path,app->target->line);
     // Code typed for one specialization of a generic declaration names it.
     RangeNode *key = typer->key;
     length = strlen(text);
@@ -1202,22 +1206,22 @@ static RangeNode *namedCase(Typer *typer, RangeNode *type, const char *name, Ran
     return found;
 }
 
-/* Array of `element`, and the @insertion function that adds to it, or NULL
- * when the loaded sources declare no such Array. C names Array as the
- * collection values are listed in. */
-static RangeNode *arrayOf(Typer *typer, RangeNode *element, RangeNode *at, RangeNode **append)
+/* Specialize a one-parameter collection and check the call that lowering
+ * will make. A generic parameter alone doesn't guarantee that the method
+ * actually accepts that parameter. */
+static RangeNode *collectionOf(Typer *typer, RangeNode *collection, RangeNode *element, RangeNode *at, RangeNode **append)
 {
-    RangeNode *array = sourceLookup(typer->report,NULL,"Array",2);
+    if (!collection || collection->kind != RangeNodeConstruct || !collection->generics
+        || collection->generics->itemCount != 1 || collection->generics->items[0]->kind != RangeNodeTypeParameter) return NULL;
     size_t count = 0;
-    *append = array && array->kind == RangeNodeConstruct && array->generics && array->generics->itemCount == 1
-        && array->generics->items[0]->kind == RangeNodeTypeParameter ? insertionFunction(array,&count) : NULL;
-    if (!*append || count != 1) return NULL;
-    RangeNode **values = genericValues(typer->report->arena,array);
+    *append = insertionFunction(collection,&count);
+    if (!*append || count != 1 || (*append)->itemCount != 1) return NULL;
+    RangeNode **values = genericValues(typer->report->arena,collection);
     values[0] = element;
     int created = 0;
-    RangeNode *list = internSpecialization(typer,array,values,NULL,at,&created);
+    RangeNode *list = internSpecialization(typer,collection,values,NULL,at,&created);
     if (created) queueLaws(typer,list,NULL,at);
-    return list;
+    return signatureType(typer,*append,(*append)->items[0],list) == element ? list : NULL;
 }
 
 /* `Direction.names`: every value of a declaration of names, in written
@@ -1236,7 +1240,9 @@ static RangeNode *typeNames(Typer *typer, RangeNode *access, RangeNode *type)
                   written,access->a->flags & RangeFlagOptional ? "?" : "",entry->name);
         return NULL;
     }
-    RangeNode *append = NULL, *list = arrayOf(typer,type,access,&append);
+    // The reflection API promises Array independently of literal syntax.
+    RangeNode *array = sourceLookup(typer->report,NULL,"Array",2);
+    RangeNode *append = NULL, *list = collectionOf(typer,array,type,access,&append);
     if (!list) {
         typeError(typer,access,"%s.names is an Array<%s>, and no Array<Element> with one @insertion function is declared in the loaded sources",
                   written,written);
@@ -1285,8 +1291,6 @@ int bytesType(const RangeNode *type)
 {
     return type && type->kind == RangeNodeSpecialization && bytesDeclaration(type->resolvedDeclaration);
 }
-
-typedef struct { RangeNode *seen[64]; size_t count; } Comparing;
 
 /* `a + b` calls the function named by the operator, `+`, that a's type
  * declares, with b as its one argument; `-a` calls the `-` that takes none.
@@ -3107,7 +3111,8 @@ static void narrowCalled(Typer *typer, RangeNode *call, RangeNode *parameter)
     RangeNode *kept = slot ? *slot : NULL;
     if (!kept || !from || kept == from || !narrowablePath(typer->key,path)) return;
     RangeNode *entry = wrappingCase(typer,from,kept);
-    if (!entry && !abstractType(kept)) {
+    // Reflected declarations are already the value, not a case with a payload.
+    if (!entry && !abstractType(kept) && !converts(from,kept)) {
         char k[160], f[160]; describeType(k,sizeof(k),kept); describeType(f,sizeof(f),from);
         typeError(typer,path,"narrowing %s to %s, what '%s' narrows it to, is not implemented: %s holds no case of it",f,k,parameter->name,f);
         return;
@@ -3124,12 +3129,14 @@ static int narrowingCall(Typer *typer, RangeNode *expr)
     return callee && callee->kind == RangeNodeParameter && narrowsGeneric(callee,NULL);
 }
 
-/* Whether an expression is `value = T` tested for a type parameter's face,
- * which narrows beyond it as a case test does. */
-static int faceTest(Typer *typer, RangeNode *expr)
+/* A type test without a runtime case: a type parameter's face or the
+ * grammar declaration of a reflected value. */
+static int directTypeTest(Typer *typer, RangeNode *expr)
 {
-    return expr->kind == RangeNodeBinary && same(expr->name,"=") && expr->b
-        && faceDeclaration(found(typer->key,expr->b)->resolvedDeclaration);
+    if (expr->kind != RangeNodeBinary || !same(expr->name,"=") || !expr->b) return 0;
+    RangeNode *resolved = found(typer->key,expr)->resolvedDeclaration;
+    return (resolved && resolved->kind == RangeNodeConstruct)
+        || faceDeclaration(found(typer->key,expr->b)->resolvedDeclaration);
 }
 
 /* `where(element)`: a call of the closure a parameter holds, with one
@@ -3522,20 +3529,29 @@ static RangeNode *typeCall(Typer *typer, SourceScope *scope, RangeNode *call, Ra
     return callResult(typer,&functionScope,function,receiver,call);
 }
 
+/* Syntax selects a declaration by its resolved role, never by source order. */
+static RangeNode *constructApplying(Typer *typer, RangeBuiltin role, RangeNode *at, const char *requirement)
+{
+    RangeNode *selected = NULL;
+    size_t found = 0;
+    for (size_t u = 0; u < typer->report->count; ++u) for (size_t i = 0; i < typer->report->units[u]->itemCount; ++i) {
+        RangeNode *candidate = typer->report->units[u]->items[i];
+        if (candidate->kind != RangeNodeConstruct || !appliesBuiltin(candidate,role)) continue;
+        if (role == BuiltinLiteral && !literalDefaultMarked(candidate)) continue;
+        selected = candidate;
+        ++found;
+    }
+    if (found == 1) return selected;
+    sourceDiagnostic(typer->report,at,0,"undeclared","%s; found %zu",requirement,found);
+    return NULL;
+}
+
 /* `a..<b` is sugar for the construct applying @interval, constructed with
  * lower: a and upper: b: that construction, typed, is what runs in its place. */
 static RangeNode *typeInterval(Typer *typer, SourceScope *scope, RangeNode *expr, RangeNode *context)
 {
-    RangeNode *interval = NULL;
-    size_t found = 0;
-    for (size_t u = 0; u < typer->report->count; ++u) for (size_t i = 0; i < typer->report->units[u]->itemCount; ++i) {
-        RangeNode *candidate = typer->report->units[u]->items[i];
-        if (candidate->kind == RangeNodeConstruct && appliesBuiltin(candidate,BuiltinInterval)) { interval = candidate; ++found; }
-    }
-    if (found != 1) {
-        sourceDiagnostic(typer->report,expr,0,"undeclared","'..<' needs exactly one construct applying @interval; found %zu",found);
-        return NULL;
-    }
+    RangeNode *interval = constructApplying(typer,BuiltinInterval,expr,"'..<' needs exactly one construct applying @interval");
+    if (!interval) return NULL;
     RangeArena *arena = typer->report->arena;
     RangeNode *callee = rangeNodeCreate(arena,RangeNodeName,expr->path,expr->line,expr->column);
     callee->name = interval->name;
@@ -3564,9 +3580,136 @@ static int takesType(const RangeNode *node)
     return 1;
 }
 
+typedef struct {
+    Typer *typer;
+    RangeMacroApplication *app;
+    RangeNode *parts;
+} PatternReader;
+
+static int exactMark(RangeNode *part, const char *mark)
+{
+    return part && part->kind == RangeNodeString && part->itemCount == 1
+        && (part->items[0]->flags & RangeFlagLiteral) && same(part->items[0]->name,mark);
+}
+
+long compilerMatchesMark(PatternReader *reader, long at, const char *mark)
+{
+    return (size_t)at < reader->parts->itemCount && exactMark(reader->parts->items[at],mark);
+}
+
+void compilerPatternError(PatternReader *reader, long at, const char *message)
+{
+    RangeNode *part = (size_t)at < reader->parts->itemCount ? reader->parts->items[at] : reader->parts;
+    typeError(reader->typer,part,"@literal on %s: %s",reader->app->target->name,message);
+}
+
+long compilerCapture(PatternReader *reader, long at, const char *separator)
+{
+    RangeNode *part = reader->parts->items[at], *target = reader->app->target;
+    RangeNode *captures = reader->app->captures;
+    int repeated = part->kind == RangeNodeCall;
+    if (repeated) {
+        if (!*separator || part->a->kind != RangeNodeMemberAccess || !same(part->a->name,"separated")
+            || part->itemCount != 1 || !same(part->items[0]->name,"by") || !exactMark(part->items[0]->a,separator)) {
+            compilerPatternError(reader,at,"a repeated capture stands alone, as in items.separated(by: \",\")");
+            return 0;
+        }
+        part = part->a->a;
+    }
+    if (!part || part->kind != RangeNodeName || part->generics || part->flags) {
+        compilerPatternError(reader,at,"expected a member name");
+        return 0;
+    }
+    RangeNode *member = findMember(target,part->name);
+    if (!member || (!constructionInput(member) && !(repeated && (member->flags & RangeFlagMany)))) {
+        typeError(reader->typer,part,"@literal on %s cannot capture '%s': not a stored input",target->name,part->name);
+        return 0;
+    }
+    for (size_t i = 0; i < captures->itemCount; ++i) if (captures->items[i] == member) {
+        typeError(reader->typer,part,"@literal captures '%s' twice",part->name);
+        return 0;
+    }
+    part->resolvedDeclaration = member;
+    listMeaning(reader->typer->report,part,part->name,member);
+    rangeNodeAppend(reader->typer->report->arena,captures,member);
+    if (repeated) captures->flags |= RangeFlagMany;
+    return 1;
+}
+
+#ifndef RANGE_SEED
+void checkBracketPattern(PatternReader *reader, long count);
+#endif
+
+static void checkStructuredLiteral(Typer *typer, RangeMacroApplication *app)
+{
+    RangeNode *site = app->attribute;
+    RangeNode *parts = site->itemCount == 1 ? site->items[0]->a : NULL;
+    if (!parts || parts->kind != RangeNodeList || !(parts->flags & RangeFlagImplicit)) {
+        typeError(typer,site,"@literal on a construct needs a pattern block");
+        return;
+    }
+    app->captures = rangeNodeCreate(typer->report->arena,RangeNodeList,site->path,site->line,site->column);
+    PatternReader reader = {typer,app,parts};
+#ifdef RANGE_SEED
+    // The seed only builds the compiler, whose sole pattern is Array's.
+    if (parts->itemCount == 3 && compilerMatchesMark(&reader,0,"[") && compilerMatchesMark(&reader,2,"]"))
+        compilerCapture(&reader,1,",");
+    else compilerPatternError(&reader,0,"the seed only reads a single capture");
+#else
+    checkBracketPattern(&reader,(long)parts->itemCount);
+#endif
+}
+
+static RangeNode *literalCollection(Typer *typer, RangeNode *element, RangeNode *at, RangeNode **append)
+{
+    RangeNode *selected = constructApplying(typer,BuiltinLiteral,at,
+        "a list without an expected collection needs exactly one @default bracket literal");
+    if (!selected) return NULL;
+    RangeMacroApplication *app = builtinApplication(selected,BuiltinLiteral)->macroApplication;
+    if (!typeApplicationOnDemand(typer,app)) return NULL;
+    RangeNode *list = collectionOf(typer,selected,element,at,append);
+    if (!list || !(app->captures->flags & RangeFlagMany)) {
+        typeError(typer,at,"@default bracket literal '%s' needs a repeated capture, one type parameter and one @insertion method taking that element type",selected->name);
+        return NULL;
+    }
+    return list;
+}
+
+/* Captures become labelled inputs of an ordinary construction, so each
+ * expression receives its member's specialized type. A repeated field
+ * gets a collection argument, not another application of the same rule. */
+static RangeNode *typeCapturedInputs(Typer *typer, SourceScope *scope, RangeNode *expr,
+                                     RangeNode *type, RangeNode *captures, RangeNode *context)
+{
+    RangeArena *arena = typer->report->arena;
+    int repeated = captures->flags & RangeFlagMany;
+    if (!repeated && expr->itemCount != captures->itemCount) {
+        typeError(typer,expr,"a %s literal takes %zu values; found %zu",type->resolvedDeclaration->name,captures->itemCount,expr->itemCount);
+        return NULL;
+    }
+    RangeNode *call = rangeNodeCreate(arena,RangeNodeCall,expr->path,expr->line,expr->column);
+    call->a = rangeNodeCreate(arena,RangeNodeName,expr->path,expr->line,expr->column);
+    call->a->name = type->resolvedDeclaration->name;
+    call->a->resolvedDeclaration = type->resolvedDeclaration;
+    for (size_t i = 0; i < captures->itemCount; ++i) {
+        RangeNode *value = repeated ? expr : expr->items[i];
+        RangeNode *arg = rangeNodeCreate(arena,RangeNodeArgument,value->path,value->line,value->column);
+        arg->name = captures->items[i]->name;
+        arg->a = value;
+        if (repeated) {
+            arg->a = rangeNodeCreate(arena,RangeNodeList,value->path,value->line,value->column);
+            arg->a->flags |= RangeFlagImplicit;
+            for (size_t j = 0; j < value->itemCount; ++j) rangeNodeAppend(arena,arg->a,value->items[j]);
+        }
+        rangeNodeAppend(arena,call,arg);
+    }
+    finding(typer,expr)->lowered = call;
+    return finding(typer,call)->type = typeConstructionOf(typer,scope,call,type,call->items,call->itemCount,context);
+}
+
 /* `[a, b]`: a collection holding the values in order. Where a collection is
  * expected, one whose type declares an @insertion function, it is that one;
- * elsewhere it is an Array of what its values are: the first value that has
+ * elsewhere @default supplies the collection: the first value that has
  * a type of its own decides, else the first literal's default. What runs is
  * a block that makes an empty collection, adds each value with its
  * @insertion function, called by its role as `for … in` calls the
@@ -3577,16 +3720,25 @@ static RangeNode *typeList(Typer *typer, SourceScope *scope, RangeNode *expr, Ra
     RangeNode *list = expected ? optionalWrapped(typer,expected,NULL) : NULL, *append = NULL, *element = NULL;
     size_t count = 0, decided = expr->itemCount;
     if (!list) list = expected;
+    if (!expr->itemCount && !(expr->flags & RangeFlagImplicit)) {
+        typeError(typer,expr,"'[ ]' holds no value to take a type from; an empty collection is made by its type, as in Array<Int>()");
+        return NULL;
+    }
     if (list && list->kind == RangeNodeSpecialization) append = insertionFunction(list->resolvedDeclaration,&count);
+    if (!(expr->flags & RangeFlagImplicit) && list && list->kind == RangeNodeSpecialization) {
+        RangeNode *site = builtinApplication(list->resolvedDeclaration,BuiltinLiteral);
+        if (site) {
+            if (!typeApplicationOnDemand(typer,site->macroApplication)) return NULL;
+            RangeNode *captures = site->macroApplication->captures;
+            if (!(captures->flags & RangeFlagMany) || !append)
+                return typeCapturedInputs(typer,scope,expr,list,captures,context);
+        }
+    }
     if (append && count == 1 && append->itemCount == 1) element = signatureType(typer,append,append->items[0],list);
     else list = NULL;
     // A trailing {} has its input's collection type, even without a child.
     if ((expr->flags & RangeFlagImplicit) && !element) {
         typeError(typer,expr,"a trailing list needs a collection input with one @insertion function");
-        return NULL;
-    }
-    if (!expr->itemCount && !(expr->flags & RangeFlagImplicit)) {
-        typeError(typer,expr,"'[ ]' holds no value to take a type from; an empty collection is made by its type, as in Array<Int>()");
         return NULL;
     }
     if (!element) {
@@ -3598,8 +3750,7 @@ static RangeNode *typeList(Typer *typer, SourceScope *scope, RangeNode *expr, Ra
             (void)givesNothing(typer,expr->items[decided],NULL,what);
         }
         if (element && !deferredType(typer,element)) {
-            list = arrayOf(typer,element,expr,&append);
-            if (!list) typeError(typer,expr,"a list of values is an Array, and no Array<Element> with one @insertion function is declared in the loaded sources");
+            list = literalCollection(typer,element,expr,&append);
         }
         if (!list) {
             for (size_t i = 0; i < expr->itemCount; ++i) if (i != decided) (void)typeOf(typer,scope,expr->items[i],element,context);
@@ -3785,6 +3936,8 @@ static void typeSplices(Typer *typer, SourceScope *scope, RangeNode *node)
     for (size_t i = 0; i < node->itemCount; ++i) typeSplices(typer,scope,node->items[i]);
 }
 
+static void analyzeBinary(Typer *, RangeNode *);
+
 /* An expression's type. A case test's narrowing holds beyond it only
  * through `&` and `|`; reads of a narrowed value read its payload. */
 static RangeNode *typeOf(Typer *typer, SourceScope *scope, RangeNode *expr, RangeNode *expected, RangeNode *context)
@@ -3801,9 +3954,10 @@ static RangeNode *typeOf(Typer *typer, SourceScope *scope, RangeNode *expr, Rang
         finding(typer,expr)->type = type;
     } else type = typeExpression(typer,scope,expr,expected,context);
     RangeNode *lowered = found(typer->key,expr)->lowered;
-    if (!logic && !(lowered && lowered->kind == RangeNodeCaseTest) && !narrowingCall(typer,expr) && !faceTest(typer,expr))
+    if (!logic && !(lowered && lowered->kind == RangeNodeCaseTest) && !narrowingCall(typer,expr) && !directTypeTest(typer,expr))
         typer->narrowedCount = mark;
     type = narrowedRead(typer,expr,type);
+    if (expr->kind == RangeNodeBinary && type) analyzeBinary(typer,expr);
     return type;
 }
 
@@ -4305,6 +4459,16 @@ static RangeNode *typeExpression(Typer *typer, SourceScope *scope, RangeNode *ex
         }
         RangeNode *named = !rightFirst ? namedType(typer,scope,expr->b) : NULL;
         if (named && macroUnion(left)) { type = typeTypeTest(typer,scope,expr,left,named,context); break; }
+        // `member = Derived` tests a graph node's kind. Other names remain
+        // ordinary declaration values, e.g. `parameter.type = Int`.
+        if (named && isMacroType(left) && graphConstruct(typer,named) && appliesMacro(named,left->resolvedDeclaration)) {
+            finding(typer,expr->b)->resolvedDeclaration = named;
+            finding(typer,expr)->resolvedDeclaration = named;
+            if (same(op,"=") && narrowablePath(typer->key,expr->a))
+                pushNarrowed(typer,expr->a,NULL,ownSpecialization(typer,named));
+            type = typer->booleanType;
+            break;
+        }
         if (named && left && !typer->macro && !typer->arguments && !deferredType(typer,left)) {
             char l[160]; describeType(l,sizeof(l),left);
             typeError(typer,expr->b,"'%s' names a type; '%s' tests which type a value holds only on a value of a macro "
@@ -4447,34 +4611,53 @@ static int returnsInside(const RangeNode *node)
     return 0;
 }
 
-static int exits(Typer *typer, RangeNode *key, RangeNode *node, int breaking)
+/* A path may carry on, leave without continuing here, or end in an
+ * uninhabited type. Completeness and result inference ask the same
+ * question, including which statements can actually reach the end. */
+typedef struct { int leaves; RangeNode *never; } OutcomeFlow;
+
+static OutcomeFlow outcomeFlow(Typer *typer, RangeNode *key, RangeNode *node, int breaking)
 {
-    if (!node) return 0;
+    OutcomeFlow next = {0}, leave = {.leaves=1};
+    if (!node) return next;
     switch (node->kind) {
-    case RangeNodeReturn: return 1;
+    case RangeNodeReturn: return leave;
     // A loop whose condition always holds, with no break out of it, ends
     // only by leaving the function.
-    case RangeNodeWhile: return node->a && alwaysHolds(typer,node->a) && !breaksOut(node->b);
-    case RangeNodeBreak: case RangeNodeContinue: return breaking;
+    case RangeNodeWhile: return node->a && alwaysHolds(typer,node->a) && !breaksOut(node->b) ? leave : next;
+    case RangeNodeBreak: case RangeNodeContinue: return breaking ? leave : next;
     case RangeNodeBlock:
         for (size_t i = 0; i < node->itemCount; ++i) {
-            if (exits(typer,key,node->items[i],breaking)) return 1;
+            OutcomeFlow step = outcomeFlow(typer,key,node->items[i],breaking);
+            if (step.leaves) return step;
             // Branches in a row that each leave, and whose case tests cover every case, leave together.
             if (key == typer->key && leavingBranch(typer,key,node->items[i],breaking)
-                && (!i || !leavingBranch(typer,key,node->items[i - 1],breaking)) && coveredRun(typer,node,i,breaking,NULL,0)) return 1;
+                && (!i || !leavingBranch(typer,key,node->items[i - 1],breaking)) && coveredRun(typer,node,i,breaking,NULL,0)) return leave;
         }
-        return 0;
+        return next;
     case RangeNodeSwitch:
-        if (!node->itemCount) return 0;
+        if (!node->itemCount) return next;
         for (size_t i = 0; i < node->itemCount; ++i) {
             RangeNode *entry = node->items[i];
-            if (!exits(typer,key,entry->a ? entry->a : entry->b,breaking)) return 0;
+            OutcomeFlow arm = outcomeFlow(typer,key,entry->a ? entry->a : entry->b,breaking);
+            if (!arm.leaves) return next;
+            if (!i) leave.never = arm.never;
+            else if (!arm.never) leave.never = NULL;
         }
-        return 1;
-    case RangeNodeExpressionStatement: return diverges(key,node->a);
-    case RangeNodeCall: return diverges(key,node);
-    default: return 0;
+        return leave;
+    case RangeNodeExpressionStatement: case RangeNodeCall: {
+        RangeNode *call = node->kind == RangeNodeCall ? node : node->a;
+        if (!diverges(key,call)) return next;
+        leave.never = found(key,call)->type;
+        return leave;
     }
+    default: return next;
+    }
+}
+
+static int exits(Typer *typer, RangeNode *key, RangeNode *node, int breaking)
+{
+    return outcomeFlow(typer,key,node,breaking).leaves;
 }
 
 /* The function a construct or enum declares with @iteration, which `for … in`
@@ -4778,6 +4961,7 @@ static void typeStatementOnly(Typer *typer, SourceScope *scope, RangeNode *node,
                 typer->returns = grown;
             }
             typer->returns[typer->returnCount].at = node;
+            typer->returns[typer->returnCount].path = typer->path;
             typer->returns[typer->returnCount].type = actual;
             typer->returns[typer->returnCount].form = form;
             typer->returns[typer->returnCount].scope = NULL;
@@ -4862,7 +5046,7 @@ static RangeNode *patternField(const RangeNode *pattern, size_t index)
 
 /* Rows and the vector specialized to one case: its payload fields replace the column. */
 static int usefulCase(Typer *typer, RangeNode ***rows, size_t count, RangeNode **q, RangeNode **types, size_t width,
-                      RangeNode *entry)
+                      RangeNode *entry, int openMacros)
 {
     RangeArena *arena = typer->report->arena;
     size_t arity = entry->itemCount, w = arity + width - 1;
@@ -4879,21 +5063,23 @@ static int usefulCase(Typer *typer, RangeNode ***rows, size_t count, RangeNode *
         for (size_t i = 1; i < width; ++i) row[arity + i - 1] = source[i];
         if (r < count) nrows[n++] = row; else q = row;
     }
-    return useful(typer,nrows,n,q,ntypes,w);
+    return useful(typer,nrows,n,q,ntypes,w,openMacros);
 }
 
-static int useful(Typer *typer, RangeNode ***rows, size_t count, RangeNode **q, RangeNode **types, size_t width)
+static int useful(Typer *typer, RangeNode ***rows, size_t count, RangeNode **q, RangeNode **types, size_t width, int openMacros)
 {
     if (!width) return count == 0;
     RangeArena *arena = typer->report->arena;
     RangeNode *head = q[0], *type = types[0];
     if (head && head->integer == RangePatternCase) {
         RangeNode *entry = patternCase(typer->key,head);
-        return entry ? usefulCase(typer,rows,count,q,types,width,entry) : 1;
+        return entry ? usefulCase(typer,rows,count,q,types,width,entry,openMacros) : 1;
     }
     RangeNode ***rest = rangeArenaAllocate(arena,(count ? count : 1) * sizeof(*rest));
     size_t n = 0;
-    if (isEnum(type)) {
+    // A library's fallback remains reachable when another project adds a
+    // type applying the macro. Exhaustiveness checks use the actual project.
+    if (isEnum(type) && !(openMacros && macroUnion(type))) {
         RangeNode *declaration = type->resolvedDeclaration;
         int complete = 1;
         size_t cases = 0;
@@ -4909,12 +5095,12 @@ static int useful(Typer *typer, RangeNode ***rows, size_t count, RangeNode **q, 
         if (complete) {
             for (size_t i = 0; i < declaration->itemCount; ++i)
                 if (declaration->items[i]->kind == RangeNodeEnumCase
-                    && usefulCase(typer,rows,count,q,types,width,declaration->items[i])) return 1;
+                    && usefulCase(typer,rows,count,q,types,width,declaration->items[i],openMacros)) return 1;
             return 0;
         }
     }
     for (size_t r = 0; r < count; ++r) if (patternWild(rows[r][0])) rest[n++] = rows[r] + 1;
-    return useful(typer,rest,n,q + 1,types + 1,width - 1);
+    return useful(typer,rest,n,q + 1,types + 1,width - 1,openMacros);
 }
 
 /* `light = .red -> return "stop"`: a branch written as a statement whose
@@ -4961,7 +5147,7 @@ static void patternMissing(Typer *typer, RangeNode ***rows, size_t count, RangeN
                 }
             if (!q[k]) valid = 0;
         }
-        if (valid && useful(typer,rows,count,q,types,width)) {
+        if (valid && useful(typer,rows,count,q,types,width,0)) {
             char text[256]; size_t used = 0;
             for (size_t k = 0, written = 0; k < width; ++k) {
                 if (!q[k]) continue;
@@ -4990,6 +5176,20 @@ static void patternMissing(Typer *typer, RangeNode ***rows, size_t count, RangeN
     }
 }
 
+/* Consecutive branches that leave have the same alternatives as a value block. */
+static RangeNode leavingRun(RangeArena *arena, RangeNode *block, size_t start, size_t end, RangeNode *fallback)
+{
+    RangeNode run = {.kind=RangeNodeSwitch,.itemCount=end - start + (fallback != NULL)};
+    run.items = rangeArenaAllocate(arena,run.itemCount * sizeof(*run.items));
+    for (size_t i = start; i < end; ++i) run.items[i - start] = block->items[i]->items[0];
+    if (fallback) {
+        RangeNode *entry = rangeNodeCreate(arena,RangeNodeSwitchCase,fallback->path,fallback->line,fallback->column);
+        entry->flags |= RangeFlagLiteral;
+        run.items[end - start] = entry;
+    }
+    return run;
+}
+
 /* Whether the branches of `block` from `start` on that each leave cover
  * every value between them, so that nothing passes the last: their case
  * tests name every case of each subject they test. A condition that needs
@@ -5002,21 +5202,16 @@ static int coveredRun(Typer *typer, RangeNode *block, size_t start, int breaking
     while (end < block->itemCount && leavingBranch(typer,typer->key,block->items[end],breaking)) ++end;
     if (missing) *missing = '\0';
     if (end == start) return 0;
-    RangeNode *run = rangeArenaAllocate(arena,sizeof(*run));
-    memset(run,0,sizeof(*run));
-    run->kind = RangeNodeSwitch;
-    run->itemCount = end - start;
-    run->items = rangeArenaAllocate(arena,run->itemCount * sizeof(*run->items));
-    for (size_t i = start; i < end; ++i) run->items[i - start] = block->items[i]->items[0];
+    RangeNode run = leavingRun(arena,block,start,end,NULL);
     ConditionShape shape;
-    conditionShape(arena,typer->key,run,&shape);
+    conditionShape(arena,typer->key,&run,&shape);
     size_t width = shape.width, count = 0;
     if (!width) return 0;
     RangeNode **types = rangeArenaAllocate(arena,width * sizeof(*types)), **wild = rangeArenaAllocate(arena,width * sizeof(*wild));
     RangeNode ***rows = rangeArenaAllocate(arena,(shape.count ? shape.count : 1) * sizeof(*rows));
     for (size_t k = 0; k < width; ++k) { types[k] = found(typer->key,shape.subjects[k])->type; wild[k] = NULL; }
     for (size_t i = 0; i < shape.count; ++i) if (!shape.guarded[i]) rows[count++] = shape.rows[i];
-    if (!useful(typer,rows,count,wild,types,width)) return 1;
+    if (!useful(typer,rows,count,wild,types,width,0)) return 1;
     if (missing) patternMissing(typer,rows,count,types,shape.subjects,width,missing,size);
     return 0;
 }
@@ -5137,6 +5332,231 @@ static void typeConditionCoverage(Typer *typer, RangeNode *node)
     }
 }
 
+/* Inclusive intervals of representable values. Every single is exact
+ * in a double. Keep infinities: overflow is a value, not a trap. */
+typedef struct FloatBounds { double low, high; } FloatBounds;
+typedef struct { long bits; double infinity; } FloatDomain;
+static const FloatBounds unknownBounds = {-INFINITY,INFINITY};
+enum { Less = 1, Equal = 2, Greater = 4, AnyOrder = Less | Equal | Greater };
+
+/* Bounds.range owns the interval operations. As in native codegen,
+ * an aggregate argument is passed by address, a binding by writable
+ * address. The graph, its path links and its arena stay with the typer.
+ * The seed must build Bounds.range before any of these calls can run. */
+#ifndef RANGE_SEED
+void combineBounds(FloatBounds *result, const FloatBounds *other, long alternatives);
+long restrictBounds(FloatBounds *result, const FloatBounds *other, long mask, long side, const FloatDomain *domain);
+long compareBounds(const FloatBounds *left, const FloatBounds *right, long relation, long test);
+long arithmeticBounds(FloatBounds *result, const FloatBounds *left, const FloatBounds *right,
+                      long relation, unsigned char op, const FloatDomain *domain);
+#else
+static void combineBounds(FloatBounds *result, const FloatBounds *other, long alternatives)
+{
+    result->low = alternatives ? fmin(result->low,other->low) : fmax(result->low,other->low);
+    result->high = alternatives ? fmax(result->high,other->high) : fmin(result->high,other->high);
+}
+
+static long restrictBounds(FloatBounds *result, const FloatBounds *other, long mask, long side, const FloatDomain *domain)
+{
+    int upper = (mask & Less) ? !side : side;
+    double limit = upper ? other->high : other->low;
+    if (!(mask & Equal)) {
+        double toward = upper ? -INFINITY : INFINITY;
+        limit = domain->bits == 32 ? nextafterf((float)limit,(float)toward) : nextafter(limit,toward);
+    }
+    *result = upper ? (FloatBounds){-INFINITY,limit} : (FloatBounds){limit,INFINITY};
+    return (upper ? Less : Greater) | (mask & Equal);
+}
+
+static long compareBounds(const FloatBounds *left, const FloatBounds *right, long relation, long test)
+{
+    int order = left->low <= right->high && right->low <= left->high ? Equal : 0;
+    if (left->low < right->high) order |= Less;
+    if (left->high > right->low) order |= Greater;
+    order &= relation;
+    return !order ? 0 : !(order & test) ? -1 : !(order & ~test) ? 1 : 0;
+}
+#endif
+
+static int floatWidth(RangeNode *type)
+{
+    if (!type || type->kind != RangeNodeSpecialization || !type->resolvedDeclaration
+        || !floatDeclaration(type->resolvedDeclaration)) return 0;
+    RangeNode *width = scalarGeneric(type,"bits");
+    if (!width || width->kind != RangeNodeInteger) return 0;
+    return width->integer == 32 || width->integer == 64 ? (int)width->integer : 0;
+}
+
+static void keepBounds(Typer *typer, RangeNode *node, FloatBounds bounds)
+{
+    RangeFacts *facts = finding(typer,node);
+    facts->bounds = NULL;
+    if (bounds.low > bounds.high || (bounds.low == -INFINITY && bounds.high == INFINITY)) return;
+    facts->bounds = rangeArenaAllocate(typer->report->arena,sizeof(*facts->bounds));
+    *facts->bounds = bounds;
+}
+
+static int comparisonOrder(RangeNode *key, RangeNode *test)
+{
+    if (!test || test->kind != RangeNodeBinary) return 0;
+    RangeFacts *facts = found(key,test);
+    if (facts->lowered || !facts->resolvedDeclaration || !(facts->resolvedDeclaration->flags & RangeFlagBuiltin)) return 0;
+    RangeNode *type = found(key,test->a)->type;
+    if (!floatWidth(type) || found(key,test->b)->type != type) return 0;
+    return same(test->name,"<") ? Less : same(test->name,">") ? Greater
+        : same(test->name,"<=") ? Less | Equal : same(test->name,">=") ? Greater | Equal : 0;
+}
+
+/* An outcome shares its enclosing path with the other returns there.
+ * The true edge enters the action. Only a leaving action establishes
+ * the false edge for the statements that follow it. */
+typedef struct OutcomePath {
+    struct OutcomePath *parent;
+    RangeNode *subject, *other;
+    int order; /* subject compared to other, when both reads are stable */
+    FloatBounds bounds;
+} OutcomePath;
+
+static int stableRead(RangeNode *key, RangeNode *expr)
+{
+    return expr->kind == RangeNodeName && !found(key,expr)->lowered && narrowablePath(key,expr);
+}
+
+static FloatBounds possibleBounds(RangeNode *key, RangeNode *expr, OutcomePath *path)
+{
+    if (!expr) return unknownBounds;
+    RangeFacts *facts = found(key,expr);
+    int width = floatWidth(facts->type);
+    if (!width || facts->promoted || facts->narrowed || facts->lowered) return unknownBounds;
+    if (expr->kind == RangeNodeFloat) {
+        long long raw;
+        if (!floatLiteralBits(expr->name,width,&raw)) return unknownBounds;
+        double value = floatValue(raw,width);
+        return (FloatBounds){value,value};
+    }
+    if (expr->kind == RangeNodeBinary) return facts->bounds ? *facts->bounds : unknownBounds;
+    if (expr->kind == RangeNodeUnary && same(expr->name,"-") && facts->resolvedDeclaration
+        && (facts->resolvedDeclaration->flags & RangeFlagBuiltin)) {
+        FloatBounds value = possibleBounds(key,expr->a,path);
+        return (FloatBounds){-value.high,-value.low};
+    }
+    if (expr->kind == RangeNodeCall && expr->a) {
+        RangeFacts *callee = found(key,expr->a);
+        if (!callee->resolvedDeclaration || callee->resolvedDeclaration->kind != RangeNodeFunction) return unknownBounds;
+        FloatBounds *bounds = found(callee->specialization,callee->resolvedDeclaration)->bounds;
+        return bounds ? *bounds : unknownBounds;
+    }
+    // Repeated reads must denote the same value. Never carry a path
+    // fact through a state, binding, derived read or another call.
+    if (!stableRead(key,expr)) return unknownBounds;
+    FloatBounds *known = found(key,facts->resolvedDeclaration)->bounds;
+    FloatBounds value = known ? *known : unknownBounds;
+    for (; path; path = path->parent) {
+        if (!sameNarrowedPath(key,expr,path->subject)) continue;
+        combineBounds(&value,&path->bounds,0);
+    }
+    return value.low <= value.high ? value : unknownBounds;
+}
+
+static void assumeEdge(Typer *typer, RangeNode *condition, int truth)
+{
+    int order = comparisonOrder(typer->key,condition);
+    if (!order) return;
+    if (!truth) order ^= AnyOrder;
+    FloatDomain domain = {floatWidth(found(typer->key,condition->a)->type),INFINITY};
+    for (int side = 0; side < 2; ++side) {
+        RangeNode *subject = side ? condition->b : condition->a;
+        if (!stableRead(typer->key,subject)) continue;
+        RangeNode *peer = side ? condition->a : condition->b;
+        FloatBounds other = possibleBounds(typer->key,peer,typer->path);
+        OutcomePath *edge = rangeArenaAllocate(typer->report->arena,sizeof(*edge));
+        *edge = (OutcomePath){.parent=typer->path,.subject=subject,.other=stableRead(typer->key,peer) ? peer : NULL};
+        edge->order = (int)restrictBounds(&edge->bounds,&other,order,side,&domain);
+        typer->path = edge;
+    }
+}
+
+/* Bounds alone lose x < y when the intervals overlap. Preserve both
+ * directions of such a guard, but only for the very same values. */
+static int relativeOrder(Typer *typer, RangeNode *left, RangeNode *right)
+{
+    RangeNode *key = typer->key;
+    if (!stableRead(key,left) || !stableRead(key,right)) return AnyOrder;
+    if (sameNarrowedPath(key,left,right)) return Equal;
+    int order = AnyOrder;
+    for (OutcomePath *path = typer->path; path; path = path->parent)
+        if (path->other && sameNarrowedPath(key,left,path->subject) && sameNarrowedPath(key,right,path->other))
+            order &= path->order;
+    return order ? order : AnyOrder;
+}
+
+#ifdef RANGE_SEED
+static int containsZero(FloatBounds value) { return value.low <= 0 && value.high >= 0; }
+static int unbounded(FloatBounds value) { return isinf(value.low) || isinf(value.high); }
+
+static long arithmeticBounds(FloatBounds *out, const FloatBounds *left, const FloatBounds *right,
+                             long relation, unsigned char op, const FloatDomain *domain)
+{
+    FloatBounds a = *left, b = *right;
+    int shared = relation == Equal;
+    if (shared) {
+        combineBounds(&a,&b,0);
+        if (a.low > a.high) return 0;
+        b = a;
+    }
+    if (op == '/' && containsZero(b)) return 0;
+    if (op == '*' && !shared && ((containsZero(a) && unbounded(b)) || (containsZero(b) && unbounded(a)))) return 0;
+    FloatBounds result = {INFINITY,-INFINITY};
+    int safe = 1;
+    for (int i = 0; i < 4; ++i) {
+        if (shared && (i == 1 || i == 2)) continue;
+        double x = i & 1 ? a.high : a.low, y = i & 2 ? b.high : b.low;
+        double value = floatArithmetic(op,x,y,domain->bits);
+        if (isnan(value)) {
+            // Keep the trap. The order can still constrain a successful
+            // result: x >= y implies x - y >= 0 unless both are infinite.
+            safe = 0;
+            result = unknownBounds;
+            break;
+        }
+        result.low = fmin(result.low,value);
+        result.high = fmax(result.high,value);
+    }
+    if (shared && op == '*' && containsZero(a)) result.low = 0;
+    if (op == '-') {
+        if (!(relation & Less)) result.low = fmax(0,result.low);
+        if (!(relation & Greater)) result.high = fmin(0,result.high);
+    }
+    *out = result;
+    return safe;
+}
+#endif
+
+static void analyzeBinary(Typer *typer, RangeNode *expr)
+{
+    RangeFacts *facts = finding(typer,expr);
+    facts->comparison = facts->safeArithmetic = 0;
+    facts->bounds = NULL;
+    if (facts->lowered || !facts->resolvedDeclaration || !(facts->resolvedDeclaration->flags & RangeFlagBuiltin)) return;
+    RangeNode *type = found(typer->key,expr->a)->type;
+    int width = floatWidth(type);
+    if (!width || found(typer->key,expr->b)->type != type) return;
+    FloatBounds a = possibleBounds(typer->key,expr->a,typer->path);
+    FloatBounds b = possibleBounds(typer->key,expr->b,typer->path);
+    int relation = relativeOrder(typer,expr->a,expr->b);
+    int mask = comparisonOrder(typer->key,expr);
+    if (mask) {
+        facts->comparison = compareBounds(&a,&b,relation,mask);
+        return;
+    }
+    const char *op = expr->name;
+    if (facts->type != type || !(same(op,"+") || same(op,"-") || same(op,"*") || same(op,"/"))) return;
+    FloatBounds result = unknownBounds;
+    FloatDomain domain = {width,INFINITY};
+    facts->safeArithmetic = arithmeticBounds(&result,&a,&b,relation,*op,&domain);
+    keepBounds(typer,expr,result);
+}
+
 /* A switch node: a branch, a block given as a value (RangeFlagValue), or a
  * lowering, of a for loop or of a read through a macro type's face, which
  * has subjects. A value's type is the one its branches yield, each typed
@@ -5180,7 +5600,10 @@ static RangeNode *typeSwitch(Typer *typer, SourceScope *scope, RangeNode *node, 
             typer->narrowedCount = narrowed;
             continue;
         }
+        OutcomePath *parent = typer->path;
+        if (!width && entry->itemCount == 1) assumeEdge(typer,entry->items[0]->b,1);
         typeBlock(typer,&body,entry->b,context,output);
+        typer->path = parent;
         typer->narrowedCount = narrowed;
         if (value && !exits(typer,typer->key,entry->b,typer->loops > 0))
             typeError(typer,entry->b,"a branch of a block given as a value yields a value or diverges; this block ends without return, break, continue, or a call that never returns");
@@ -5235,35 +5658,34 @@ static void typeBlock(Typer *typer, SourceScope *parent, RangeNode *block, Range
     if (!block) return;
     SourceScope scope = {.owner=block,.parent=parent};
     size_t mark = typer->narrowedCount;
-    for (size_t i = 0; i < block->itemCount; ++i) {
-        RangeNode *node = block->items[i];
-        typeStatement(typer,&scope,node,context,output);
-        // A branch is a switch node of its arm and a default the parser wrote.
-        if (!node || node->kind != RangeNodeSwitch || node->a || (node->flags & RangeFlagValue) || node->itemCount != 2) continue;
-        RangeNode *entry = node->items[0];
-        if (entry->itemCount && exits(typer,typer->key,entry->b,typer->loops > 0)) narrowWhen(typer,entry->items[0]->b,0);
+    OutcomePath *parentPath = typer->path;
+    size_t start = 0;
+    size_t errors = typer->report->errors;
+    // Check the final run too, even when it has no fallback.
+    for (size_t i = 0; i <= block->itemCount; ++i) {
+        RangeNode *node = i < block->itemCount ? block->items[i] : NULL;
+        if (node) typeStatement(typer,&scope,node,context,output);
+        if (node && node->kind == RangeNodeLet && floatWidth(found(typer->key,node)->type))
+            keepBounds(typer,node,possibleBounds(typer->key,declarationValue(typer->key,node),typer->path));
+        if (leavingBranch(typer,typer->key,node,typer->loops > 0)) {
+            assumeEdge(typer,node->items[0]->items[0]->b,0);
+            narrowWhen(typer,node->items[0]->items[0]->b,0);
+            continue;
+        }
+        // An action that carries on ends the run: it may change the subject.
+        RangeNode *fallback = node && node->kind == RangeNodeReturn ? node : NULL;
+        if (typer->report->errors == errors && i > start && (i - start > 1 || fallback)) {
+            RangeNode run = leavingRun(typer->report->arena,block,start,i,fallback);
+            typeConditionCoverage(typer,&run);
+        }
+        start = i + 1;
     }
+    typer->path = parentPath;
     typer->narrowedCount = mark;
 }
 
 static int genericBody(const RangeNode *);
 static int checkOnce(Typer *, RangeNode *);
-
-/* The type without values that every path of a body ends in, as a call of
- * diagnostic ends in Never; NULL when some path reaches the end. */
-static RangeNode *divergence(Typer *typer, RangeNode *key, RangeNode *node)
-{
-    if (!node || !exits(typer,key,node,0)) return NULL;
-    switch (node->kind) {
-    case RangeNodeBlock:
-        for (size_t i = 0; i < node->itemCount; ++i) if (exits(typer,key,node->items[i],0)) return divergence(typer,key,node->items[i]);
-        return NULL;
-    case RangeNodeSwitch: return divergence(typer,key,node->items[0]->a ? node->items[0]->a : node->items[0]->b);
-    case RangeNodeExpressionStatement: return found(key,node->a)->type;
-    case RangeNodeCall: return found(key,node)->type;
-    default: return NULL;
-    }
-}
 
 /* T?: the enum applying @optional, specialized with `type`. */
 static RangeNode *optionalOf(Typer *typer, RangeNode *type, RangeNode *at)
@@ -5359,7 +5781,7 @@ static int decideResult(Typer *typer, RangeNode *function, RangeNode *body, size
                   function->name,function->name);
         return 0;
     }
-    *result = type ? type : typer->returnCount == base ? divergence(typer,typer->key,body) : NULL;
+    *result = type ? type : typer->returnCount == base ? outcomeFlow(typer,typer->key,body,0).never : NULL;
     *giver = from;
     return 1;
 }
@@ -5369,6 +5791,7 @@ static int decideResult(Typer *typer, RangeNode *function, RangeNode *body, size
  * value becomes the result, promoted when the result is its optional. */
 static void settleReturns(Typer *typer, RangeNode *function, size_t base, RangeNode *output, RangeNode *giver, RangeNode *context)
 {
+    FloatBounds bounds = {INFINITY,-INFINITY};
     for (size_t i = base; i < typer->returnCount; ++i) {
         RangeNode *at = typer->returns[i].at, *value = at->a, *actual = typer->returns[i].type;
         if (!value) {
@@ -5388,8 +5811,13 @@ static void settleReturns(Typer *typer, RangeNode *function, size_t base, RangeN
             }
         } else if (typer->returns[i].form == ReturnCase) actual = typeKept(typer,i,output,context);
         coerce(typer,value,output,actual,"return");
+        if (floatWidth(output) && !uninhabited(actual)) {
+            FloatBounds given = possibleBounds(typer->key,value,typer->returns[i].path);
+            combineBounds(&bounds,&given,1);
+        }
         if (holdsBinding(typer,output)) bindingEscape(typer,at,value);
     }
+    if (floatWidth(output)) keepBounds(typer,function,bounds);
 }
 
 /* What a call of `function` typed under `key` gives. While the function's
@@ -5491,6 +5919,7 @@ static void typeFunction(Typer *typer, SourceScope *parent, RangeNode *function,
     typer->macro = NULL; /* a function a macro instantiates is not macro code */
     typer->arguments = 0;
     typer->function = function;
+    typer->path = NULL;
     for (size_t i = 0; i < function->itemCount; ++i)
         finding(typer,function->items[i])->type = declaredType(typer,&scope,function->items[i],context);
     // A result type is written only where C or a library implements the
@@ -6325,14 +6754,14 @@ static int derivedWrites(Typer *typer, RangeNode *derived, RangeNode *node)
 /* Whether `call`, typed under typer->key, of `function` performs an effect:
  * it calls a construct C or a library implements that belongs to no type,
  * a top-level @builtin or @extern construct, as print and warning are. The
- * rule is structural; no name is selected. A method C implements on a type,
+ * rule exempts explicitly pure builtins. A method C implements on a type,
  * as read and + are, computes and is not an effect. A construct whose
  * result has no values, as diagnostic's Never has none, ends the program as
  * a trap does: nothing it computes is ever kept or read, so it is allowed. */
 static int effectCall(Typer *typer, RangeNode *call, RangeNode *function)
 {
     return function && function->kind == RangeNodeFunction && (function->flags & (RangeFlagBuiltin | RangeFlagExtern))
-        && !function->typeName && !function->owner && !diverges(typer->key,call);
+        && !function->typeName && !function->owner && !builtinTrait(function,BuiltinPure) && !diverges(typer->key,call);
 }
 
 /* The functions one search has looked into, each under its key: one seen
@@ -6521,7 +6950,7 @@ RangeNode *equalityFunction(const RangeNode *type)
  * stored member, or every payload field, to be comparable in turn. A type
  * already being compared counts as comparable, so recursive enums are. On
  * failure, `why` says which field stops it. */
-static int comparable(Typer *typer, RangeNode *type, Comparing *visit, char *why, size_t size)
+static int comparable(Typer *typer, RangeNode *type, RangeNode *seen, size_t depth, char *why, size_t size)
 {
     char name[160]; describeType(name,sizeof(name),type);
     if (!type || type->kind != RangeNodeSpecialization) { snprintf(why,size,"%s is not a value type",name); return 0; }
@@ -6531,9 +6960,10 @@ static int comparable(Typer *typer, RangeNode *type, Comparing *visit, char *why
         if (keyOf(function->owner,type)) (void)typeOnDemand(typer,function,type);
         return 1;
     }
-    for (size_t i = 0; i < visit->count; ++i) if (visit->seen[i] == type) return 1;
-    if (visit->count == sizeof(visit->seen)/sizeof(*visit->seen)) { snprintf(why,size,"%s nests too deeply to compare",name); return 0; }
-    visit->seen[visit->count++] = type;
+    // Sibling cases grow the set of types visited, not the recursion depth.
+    for (size_t i = 0; i < seen->itemCount; ++i) if (seen->items[i] == type) return 1;
+    if (depth == 64) { snprintf(why,size,"%s nests too deeply to compare",name); return 0; }
+    rangeNodeAppend(typer->report->arena,seen,type);
     if (!layoutOf(typer,type,declaration)) { snprintf(why,size,"%s has no runtime layout",name); return 0; }
     if (type->scalarBits || bytesType(type)) return 1;
     char inner[512];
@@ -6542,7 +6972,7 @@ static int comparable(Typer *typer, RangeNode *type, Comparing *visit, char *why
             RangeNode *entry = declaration->items[i];
             if (entry->kind != RangeNodeEnumCase) continue;
             for (size_t j = 0; j < entry->itemCount; ++j, ++k) {
-                if (comparable(typer,type->memberTypes[k],visit,inner,sizeof(inner))) continue;
+                if (comparable(typer,type->memberTypes[k],seen,depth + 1,inner,sizeof(inner))) continue;
                 char field[160]; describeType(field,sizeof(field),type->memberTypes[k]);
                 snprintf(why,size,"payload field '%s' of case '%s' is %s%s%s",entry->items[j]->name,entry->name,field,
                          type->memberTypes[k] && type->memberTypes[k]->kind == RangeNodeSpecialization ? ", and " : "",
@@ -6564,7 +6994,7 @@ static int comparable(Typer *typer, RangeNode *type, Comparing *visit, char *why
             snprintf(why,size,"field '%s' of %s is a binding, which the structural '=' does not compare",member->name,name);
             return 0;
         }
-        if (comparable(typer,type->memberTypes[i],visit,inner,sizeof(inner))) continue;
+        if (comparable(typer,type->memberTypes[i],seen,depth + 1,inner,sizeof(inner))) continue;
         char field[160]; describeType(field,sizeof(field),type->memberTypes[i]);
         snprintf(why,size,"field '%s' is %s, and %s",member->name,field,inner);
         return 0;
@@ -6574,12 +7004,13 @@ static int comparable(Typer *typer, RangeNode *type, Comparing *visit, char *why
 
 static void checkEqualities(Typer *typer)
 {
-    for (size_t i = 0; i < typer->equalityCount; ++i) {
+    while (typer->equalityChecked < typer->equalityCount) {
+        size_t i = typer->equalityChecked++;
         RangeNode *type = typer->equalities[i].type;
         if (abstractType(type)) continue; /* compared per use */
-        Comparing visit = {.count=0};
+        RangeNode seen = {0};
         char why[512], name[160];
-        if (comparable(typer,type,&visit,why,sizeof(why))) {
+        if (comparable(typer,type,&seen,0,why,sizeof(why))) {
             if (!equalityFunction(type))
                 sourceDiagnostic(typer->report,typer->equalities[i].at,1,"C-implementation","'=' here is C's built-in structural comparison: "
                     "every stored member, or the case then its payload fields; it is emitted only for the types a program compares");
@@ -6758,6 +7189,12 @@ int typeApplicationOnDemand(Typer *typer, RangeMacroApplication *app)
 {
     if (!app->argued) {
         RangeNode *macro = app->declaration;
+        if (isBuiltin(macro,BuiltinLiteral) && app->target->kind == RangeNodeConstruct) {
+            size_t before = typer->report->errors;
+            checkStructuredLiteral(typer,app);
+            app->argued = typer->report->errors == before ? 1 : -1;
+            return app->argued == 1;
+        }
         SourceScope written[33], declared[33], unit = {.owner=app->unit};
         // A parameter's applications are written in its function's
         // signature, so they see the function's own generics.
@@ -6819,6 +7256,12 @@ void typeCheck(Typer *typer)
                 item->type = status;
                 if (!item->c || !item->c->itemCount)
                     typeError(typer,item,"a top-level block is run by the macro applied to it; none is applied");
+                int spliced = 0;
+                for (size_t j = 0; item->c && j < item->c->itemCount; ++j) {
+                    RangeMacroApplication *app = item->c->items[j]->macroApplication;
+                    if (app && app->splicedBody) spliced = 1;
+                }
+                if (spliced && !appliesBuiltin(item,BuiltinMain)) continue;
                 typer->output = status;
                 typer->entryBlock = appliesBuiltin(item,BuiltinMain) ? item->a : NULL;
                 typer->entrySlot = NULL;
@@ -6902,7 +7345,11 @@ int holdsState(Typer *typer, RangeNode *type) { return holdsBinding(typer,type);
 /* Whether `=` compares values of `type`. */
 int compares(Typer *typer, RangeNode *type)
 {
-    Comparing visit = {.count=0};
+    RangeNode seen = {0};
     char why[512];
-    return comparable(typer,type,&visit,why,sizeof(why));
+    // Checking a kept result can be the first use of a generic `=`. Its
+    // body may demand further comparisons after ordinary typing finished.
+    int result = comparable(typer,type,&seen,0,why,sizeof(why));
+    checkEqualities(typer);
+    return result;
 }

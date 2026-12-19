@@ -18,7 +18,7 @@ construct Text {
     let color: Colors.white()
     // What a click on it reports; 0 for text that takes no clicks.
     let id: 0
-    derived body: Stack { Text(value: value, size: size, color: color, fill: fill, id: id, position: position, magnification: magnification) }
+    derived body: Stack { Text(value: value, size: size, color: color, coating: coating, id: id, translation: translation, magnification: magnification) }
 
     // The text as something to edit: its lines in a lens as wide as `width`
     // and up to `most` lines high, with the selection and, when `focused`,
@@ -52,15 +52,15 @@ construct Text {
                 let left: editor.distance(text: text, row: index, to: start)
                 let right: editor.distance(text: text, row: index, to: end)
                 children.append(value: Rectangle(width: Sizing.fixed(points: right - left), height: Sizing.fixed(points: editor.high),
-                    color: highlight, position: Position<points: 3>(x: left, y: y, z: 0.0)))
+                    color: highlight, translation: Position<points: 3>(x: left, y: y, z: 0.0)))
             }
             let value: { text = "" -> placeholder; displayedLine(text: text, line: line) }
             children.append(value: Text(value: value, size: size, color: { text = "" -> faint; ink },
-                position: Position<points: 3>(x: 0.0, y: y, z: 0.0)))
+                translation: Position<points: 3>(x: 0.0, y: y, z: 0.0)))
             focused & index = row & editor.anchor = editor.caret -> {
                 let x: editor.distance(text: text, row: row, to: editor.caret)
                 children.append(value: Rectangle(width: Sizing.fixed(points: 2.0), height: Sizing.fixed(points: editor.high - 2.0),
-                    color: accent, position: Position<points: 3>(x: x, y: y + 1.0, z: 0.0)))
+                    color: accent, translation: Position<points: 3>(x: x, y: y + 1.0, z: 0.0)))
             }
         }
         return editor.scroll.lens(width: Sizing.fixed(points: editor.width), height: Sizing.fixed(points: trace.frame.size.height),
@@ -101,7 +101,7 @@ construct Letters {
     // 32 to 383 of Unicode, Latin with its accents, and then 8192 to 8223,
     // its dashes and quotes; 384 in all.
     function count { return 384 }
-    function character { let at: Int;  return { at < 352 -> at + 32;  at - 352 + 8192 } }
+    function character { let at: Int;  at < 352 -> at + 32;  return at - 352 + 8192 }
 
     // The places of the characters of `of`. Text is bytes, a character from
     // one to four of them in UTF-8. The first says how many, by how large it

@@ -1,0 +1,134 @@
+function branchButton { return 530 }
+
+enum GitAction { case discover, list, change }
+
+// Ask Git for the worktree's own HEAD, including when .git is a file.
+// Run commands off the event loop, with arguments passed directly to Git.
+construct Repository {
+    state folder: ""
+    state root: ""
+    state head: ""
+    state branch: ""
+    state action: GitAction.discover
+    state job: Program?.absent
+
+    function label {
+        job = .present & action = .change -> return "Switching…"
+        return branch
+    }
+
+    function request {
+        let doing: GitAction
+        let words: Array<String>
+        action: doing
+        job: Program?.present(start(path: gitPath(), words: gitWords(folder: folder, rest: words), folder: "/", input: ""))
+    }
+
+    function discover {
+        let path: String
+        path = folder | job = .present -> return
+        folder: path
+        root: ""
+        branch: ""
+        head: ""
+        path != "" -> request(doing: .discover, words: ["rev-parse", "--show-toplevel", "--absolute-git-dir"])
+    }
+
+    function readHead {
+        head = "" -> return
+        readFile(path: head) = .present(let value) -> {
+            let ref: trimmed(text: value)
+            let prefix: "ref: refs/heads/"
+            branch: {
+                starts(text: ref, with: prefix) -> cut(text: ref, from: prefix.count, to: ref.count)
+                ref.count >= 8 -> "Detached " + cut(text: ref, from: 0, to: 8)
+                "Detached"
+            }
+            return
+        }
+        folder: ""
+    }
+
+    function listBranches {
+        job = .present | branch = "" -> return
+        request(doing: .list, words: ["for-each-ref", "--sort=refname", "--format=%(refname:lstrip=2)", "refs/heads/"])
+    }
+
+    function switchBranch {
+        let name: String
+        job = .present | name = "" | name = branch -> return
+        request(doing: .change, words: ["switch", "--no-guess", "--no-overwrite-ignore", "--no-recurse-submodules", "--", name])
+    }
+}
+
+extension Progress {
+    function updateRepository {
+        binding waiting: Waiting
+        watchBrowser(waiting: $waiting)
+        repository.job = .present(let task) & !task.running() -> {
+            let failed: task.failed()
+            let output: task.all()
+            task.finish()
+            repository.job: Program?.absent
+            repository.action = .change & failed -> gitNotice(title: "Could not switch branches", detail: output)
+            page != .files | directory.path != repository.folder -> { watchBrowser(waiting: $waiting); return true }
+            moving: false
+            repository.action = .discover -> {
+                let paths: linesOf(text: output)
+                failed | paths.count != 2 -> return false
+                repository.root: paths.read(at: 0)
+                repository.head: paths.read(at: 1) + "/HEAD"
+                repository.readHead()
+                watchBrowser(waiting: $waiting)
+                return true
+            }
+            repository.action = .list -> {
+                failed -> { gitNotice(title: "Could not list branches", detail: output); return true }
+                let names: linesOf(text: output).filter { name in name != repository.branch }
+                names.isEmpty() -> { gitNotice(title: "No other local branches", detail: repository.root); return true }
+                let selected: chooseBranch(root: repository.root, current: repository.branch, names: names)
+                repository.switchBranch(name: selected)
+                return true
+            }
+            refreshBrowser(waiting: $waiting)
+            return true
+        }
+        return false
+    }
+}
+
+function gitAlert {
+    let title: String
+    let detail: String
+    let alert: tell(to: tell(to: allocate(name: "NSAlert"), message: "init"), message: "autorelease")
+    sendAddress(to: alert, message: selector(name: "setMessageText:"), value: text(value: title))
+    sendAddress(to: alert, message: selector(name: "setInformativeText:"), value: text(value: detail))
+    return alert
+}
+
+function gitNotice {
+    let title: String
+    let detail: String
+    let alert: gitAlert(title: title, detail: trimmed(text: detail))
+    sendAddress(to: alert, message: selector(name: "addButtonWithTitle:"), value: text(value: "OK"))
+    askInteger(to: alert, message: selector(name: "runModal"))
+}
+
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function initBranchPicker { let to: Address; let message: Address; let frame: Rect; let pullsDown: Int; return Address }
+
+function chooseBranch {
+    let root: String
+    let current: String
+    let names: Array<String>
+    let alert: gitAlert(title: "Switch from \(current)?", detail: "Changes the working files in \(root). Git may carry local edits to the new branch.")
+    let picker: initBranchPicker(to: allocate(name: "NSPopUpButton"), message: selector(name: "initWithFrame:pullsDown:"),
+        frame: Rect(x: 0.0, y: 0.0, width: 320.0, height: 28.0), pullsDown: 0)
+    for name in names { sendAddress(to: picker, message: selector(name: "addItemWithTitle:"), value: text(value: name)) }
+    sendAddress(to: alert, message: selector(name: "setAccessoryView:"), value: picker)
+    tell(to: picker, message: "release")
+    sendAddress(to: alert, message: selector(name: "addButtonWithTitle:"), value: text(value: "Cancel"))
+    sendAddress(to: alert, message: selector(name: "addButtonWithTitle:"), value: text(value: "Switch"))
+    askInteger(to: alert, message: selector(name: "runModal")) != 1001 -> return ""
+    return textFrom(string: tell(to: picker, message: "titleOfSelectedItem"))
+}

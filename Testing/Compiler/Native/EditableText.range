@@ -1,6 +1,8 @@
 // Editing is a modifier on Text: the words are a plain String and the
 // caret is a TextEditor beside them.
 @main {
+    let embedded: textOf(bytes: [65, 0, 66])
+    embedded != "A\0B" | cut(text: embedded, from: 1, to: 3) != "\0B" -> return 41
     // The words are a plain String; the editor is beside them.
     state name: "cores"
     state editor: TextEditor(caret: 5, anchor: 5)

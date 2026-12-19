@@ -1,5 +1,11 @@
 import Math
 
+// An open stroke has no interior. It is paint, not a clipping shape.
+construct Stroke {
+    let points: Array<Position>
+    let weight: Length
+}
+
 // An open path in local points. Each segment is a capsule, with
 // round ends that meet at the shared point. The stack owns the hit area.
 @view
@@ -9,7 +15,7 @@ construct Path {
     let stroke: Length(2.0)
     let color: Colors.white()
     derived body: Stack(axis: .z, width: .fixed(points: size.width), height: .fixed(points: size.height),
-        shape: .path(points: points, stroke: stroke), color: color)
+        stroke: Stroke(points: points, weight: stroke), color: color)
 }
 
 // Map endpoints before measuring the bounds, including when the two axes
@@ -21,8 +27,9 @@ function strokePath {
     let path: Placed
     let placed: Array<Placed>
     state result: placed
-    stack.shape = .path(let points, let weight) -> {
-        let stroke: weight * Length(smaller(a: transform.scale.x, b: transform.scale.y))
+    stack.stroke = .present(let line) -> {
+        let points: line.points
+        let stroke: line.weight * Length(smaller(a: transform.scale.x, b: transform.scale.y))
         stroke <= 0.0 | points.count < 2 -> return result
         for index in 1..<points.count {
             let a: transform.applied(to: Frame(position: origin + points.read(at: index - 1), size: Size(width: 0.0, height: 0.0))).position
@@ -35,27 +42,10 @@ function strokePath {
             let falling: (b.x - a.x) * (b.y - a.y) >= 0.0
             result.append(value: Placed(id: stack.id, frame: frame, color: path.color,
                 ramp: path.ramp.starting(at: start, relativeTo: path.frame.position), corners: rounded(radius: radius),
-                contour: { falling -> 3.0; 4.0 }, z: path.z, clip: path.clip, cut: path.cut, lens: Looking?.absent, owner: path.owner))
+                contour: { falling -> 3.0; 4.0 }, z: path.z, clip: path.clip, cuts: path.cuts, lens: Looking?.absent, owner: path.owner))
         }
     }
     return result
-}
-
-enum ChevronDirection { case back, down, forward }
-
-@view
-construct Chevron {
-    let direction: ChevronDirection
-    let color: Colors.white()
-    derived body: path().body
-    function path {
-        direction = .back -> return Path(size: Size(width: 12.0, height: 18.0), points: [
-            Position(x: 9.5, y: 2.0), Position(x: 2.5, y: 9.0), Position(x: 9.5, y: 16.0)], color: color)
-        direction = .forward -> return Path(size: Size(width: 7.0, height: 10.0), points: [
-            Position(x: 1.5, y: 1.5), Position(x: 5.5, y: 5.0), Position(x: 1.5, y: 8.5)], stroke: 1.3, color: color)
-        return Path(size: Size(width: 12.0, height: 8.0), points: [
-            Position(x: 1.5, y: 1.75), Position(x: 6.0, y: 6.25), Position(x: 10.5, y: 1.75)], stroke: 1.6, color: color)
-    }
 }
 
 // Measure a polyline once. Unevenly spaced vertices then take time

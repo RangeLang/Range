@@ -168,7 +168,7 @@ typedef struct Native {
     /* Values held while another expression runs: the first NativeHeldRegisters
      * in x19 up, which the function saves, the rest on the stack. */
     NativeDispatch *pendingDispatch; /* for the region of its call, once */
-    RangeNode *provenStep; /* an `i + 1` that cannot overflow: see nativeProvenStep */
+    RangeNode *provenStep; /* a counter update that cannot overflow: see nativeProvenStep */
     /* The call whose inlined result moves straight into the members of the
      * unpacked slot wantSlot (1 + its index); gotUnpacked says it did. */
     RangeNode *wantCall; size_t wantSlot; int gotUnpacked;
@@ -1024,19 +1024,96 @@ static void nativeFloatOperands(Native *native, RangeNode *type)
 /* No float is ever not a number: an operator traps instead of making one, and
  * a result too large for the width is infinity. NaN is the one value that
  * does not equal itself, so comparing the result with itself finds it. */
+static void nativeFloatCheck(Native *native, RangeNode *expr, RangeNode *type, int reg)
+{
+    char name[160]; describeType(name,sizeof(name),type);
+    nativeEmit(native,armFcmp(type->scalarBits == 64,reg,reg));
+    nativeTrap(native,armBcond(RangeVS,0),expr,"result of '%s' is not a number in %s",expr->name,name);
+}
+
+static uint32_t nativeFloatOp(const char *op, int wide, int dest, int a, int b)
+{
+    return same(op,"+") ? armFadd(wide,dest,a,b) : same(op,"-") ? armFsub(wide,dest,a,b)
+        : same(op,"*") ? armFmul(wide,dest,a,b) : armFdiv(wide,dest,a,b);
+}
+
+/* Keep each result in a separate caller-saved register (v16..v31).
+ * Only literal and local reads: no calls, writes or other traps may
+ * intervene. Until the whole tree fits, emit only disposable instructions. */
+typedef struct {
+    int next, inputs[32], needsCheck;
+    RangeNode *operations[16];
+} NativeFloatGroup;
+
+static int nativeFloatPart(Native *native, RangeNode *expr, RangeNode *type, NativeFloatGroup *group, int depth)
+{
+    if (depth >= 16 || group->next >= 32) return 0;
+    RangeFacts *facts = found(native->key,expr);
+    if (facts->type != type || facts->lowered || facts->promoted || facts->narrowed) return 0;
+    int wide = type->scalarBits == 64;
+    if (expr->kind == RangeNodeBinary) {
+        const char *op = expr->name;
+        if (!facts->resolvedDeclaration || !(facts->resolvedDeclaration->flags & RangeFlagBuiltin)
+            || !(same(op,"+") || same(op,"-") || same(op,"*"))) return 0;
+        int a = nativeFloatPart(native,expr->a,type,group,depth+1);
+        if (!a) return 0;
+        int b = nativeFloatPart(native,expr->b,type,group,depth+1);
+        if (!b || group->next >= 32) return 0;
+        int dest = group->next++;
+        group->operations[dest-16] = expr;
+        if (!facts->safeArithmetic) group->needsCheck = 1;
+        nativeEmit(native,nativeFloatOp(op,wide,dest,a,b));
+        return dest;
+    }
+    int source = 0;
+    if (expr->kind == RangeNodeFloat) {
+        long long raw;
+        if (!floatLiteralBits(expr->name,type->scalarBits,&raw)) return 0;
+        nativeConstant(native,0,(uint64_t)raw);
+    } else {
+        NativeSlot *slot = nativeRegisterSlot(native,expr);
+        if (!slot || slot->type != type) return 0;
+        source = slot->reg;
+        if (group->inputs[source]) return group->inputs[source];
+        group->inputs[source] = group->next;
+    }
+    nativeEmit(native,armFmovToFloat(wide,group->next,source));
+    return group->next++;
+}
+
+/* +, - and * propagate every NaN. Check just the root on success;
+ * on failure inspect saved results in evaluation order for the original
+ * diagnostic. Division also traps on zero, even when the result is infinity. */
+static int nativeFloatGroup(Native *native, RangeNode *expr, RangeNode *type)
+{
+    size_t start = native->machine.size;
+    NativeFloatGroup group = {.next = 16};
+    int root = nativeFloatPart(native,expr,type,&group,0);
+    if (!root) { native->machine.size = start; return 0; }
+    int wide = type->scalarBits == 64;
+    if (group.needsCheck) {
+        nativeEmit(native,armFcmp(wide,root,root));
+        size_t ok = nativeEmit(native,armBcond(RangeVC,0));
+        for (int reg = 16; reg <= root; reg++)
+            if (group.operations[reg-16]) nativeFloatCheck(native,group.operations[reg-16],type,reg);
+        nativeBranchHere(native,ok,armBcond(RangeVC,0));
+    }
+    nativeEmit(native,armFmovFromFloat(wide,0,root));
+    return 1;
+}
+
 static void nativeFloatArithmetic(Native *native, RangeNode *expr, RangeNode *type)
 {
     const char *op = expr->name;
-    char name[160]; describeType(name,sizeof(name),type);
     int wide = type->scalarBits == 64;
+    int check = native->asWritten || !found(native->key,expr)->safeArithmetic;
     nativeFloatOperands(native,type);
-    if (same(op,"/")) {
+    if (check && same(op,"/")) {
         nativeEmit(native,armFcmpZero(wide,1));
         nativeTrap(native,armBcond(RangeEQ,0),expr,"division by zero in '/'");
     }
-    nativeEmit(native,same(op,"+") ? armFadd(wide,0,0,1) : same(op,"-") ? armFsub(wide,0,0,1) : same(op,"*") ? armFmul(wide,0,0,1) : armFdiv(wide,0,0,1));
-    nativeEmit(native,armFcmp(wide,0,0));
-    nativeTrap(native,armBcond(RangeVS,0),expr,"result of '%s' is not a number in %s",op,name);
+    nativeEmit(native,nativeFloatOp(op,wide,0,0,1));
+    if (check) nativeFloatCheck(native,expr,type,0);
     nativeEmit(native,armFmovFromFloat(wide,0,0));
 }
 
@@ -3443,6 +3520,73 @@ static void nativeEffect(Native *native, RangeNode *call, RangeNode *function)
     }
 }
 
+/* A byte array block and a text block both hold [references, size,
+ * bytes]. Keep the owner, not just an interior pointer. A later array
+ * write will detach through nativeUnique. Only the visible span changes. */
+static RangeNode *nativeByteRegion(Native *native, RangeNode *call, int array)
+{
+    RangeNode *type = found(native->key,call)->type;
+    if (!bytesType(type) || nativeKind(native,type,call) != NativeAggregate) {
+        nativeMissing(native,call,"a byte region must give text");
+        return NULL;
+    }
+    RangeNode *source = nativeExpression(native,call->items[0]->a);
+    if (!source) return NULL;
+    NativeSlots slots;
+    if (array ? !source->memberOffsets || !nativeSlotsOf(native,source,call,&slots) || slots.element->scalarBits != 8
+              : !bytesType(source)) {
+        nativeMissing(native,call,"a byte region needs text or byte slots");
+        return NULL;
+    }
+    if (nativeLaterCalls(native,call,1)) nativeHold(native,source,call);
+    nativeSave(native,0);
+    for (size_t i = 1; i < call->itemCount; ++i) {
+        RangeNode *index = nativeExpression(native,call->items[i]->a);
+        if (!index || !index->scalarBits || index->scalarFloat) {
+            nativeMissing(native,call,"byte positions must be integers");
+            return NULL;
+        }
+        if (i + 1 < call->itemCount) nativeSave(native,0);
+    }
+    // x0: end, x1: start, x2: data, x3: available, x4: owning block.
+    if (array) {
+        nativeRestore(native,4);
+        nativeAddOffset(native,4,4,slots.offset);
+        nativeEmit(native,armLdr(4,4,0));
+        nativeEmit(native,armMovz(3,0,0));
+        // An empty array need not have a block. Give even a zero-length
+        // span a valid address for callers such as C's memcpy.
+        NativeText empty = {.at=nativeEmit(native,armAdr(1,0)),.bytes="",.length=1};
+        NATIVE_PUSH(native->texts,native->textCount,native->textCapacity,empty);
+        nativeEmit(native,armMov(2,1));
+        nativeEmit(native,armMovz(1,0,0));
+        nativeEmit(native,armCbz(4,3));
+        nativeEmit(native,armLdr(3,4,8));
+        nativeEmit(native,armAddImm(2,4,16));
+    } else {
+        nativeRestore(native,1);
+        nativeRestore(native,4);
+        nativeEmit(native,armLdr(2,4,0));
+        nativeEmit(native,armLdr(3,4,8));
+        nativeEmit(native,armLdr(4,4,16));
+    }
+    nativeEmit(native,armCmp(0,3));
+    nativeTrap(native,armBcond(RangeHI,0),call,"byte region is outside the storage");
+    nativeEmit(native,armCmp(1,0));
+    nativeTrap(native,armBcond(RangeHI,0),call,"byte region is outside the storage");
+    nativeEmit(native,armSub(0,0,1));
+    nativeEmit(native,armAdd(2,2,1));
+    int32_t value = nativeReserve(native,type->size,type->alignment);
+    nativeFrameAddress(native,1,value);
+    nativeEmit(native,armStr(2,1,0));
+    nativeEmit(native,armStr(0,1,8));
+    nativeEmit(native,armStr(4,1,16));
+    nativeRetainBlock(native,1,16);
+    nativeTrackTemp(native,value,type);
+    nativeFrameAddress(native,0,value);
+    return type;
+}
+
 static RangeNode *nativeCallOf(Native *native, RangeNode *call)
 {
     RangeNode *callee = call->a;
@@ -3465,6 +3609,8 @@ static RangeNode *nativeCallOf(Native *native, RangeNode *call)
     }
     if (which == BuiltinArgumentCount || which == BuiltinArgument)
         return nativeStartWord(native,call,target);
+    if (which == BuiltinByteRegion || which == BuiltinByteStorage)
+        return nativeByteRegion(native,call,which == BuiltinByteStorage);
     // The text of the program's GPU code, in the executable as a literal's bytes are.
     if (which == BuiltinMetalSource) {
         RangeNode *output = found(native->key,call)->type;
@@ -3867,6 +4013,11 @@ static RangeNode *nativePlainAddress(Native *native, RangeNode *expr, int *frame
             return slot->type;
         }
         size_t index = native->owner && native->owner->kind == RangeNodeConstruct ? nativeMemberIndex(native->owner,declaration) : SIZE_MAX;
+        if (index != SIZE_MAX && bytesType(native->self) && declaration->kind == RangeNodeLet
+            && facts->type == native->self) {
+            nativeSelfAddress(native);
+            return native->self;
+        }
         if (index != SIZE_MAX && native->self->memberOffsets && native->self->memberOffsets[index] != SIZE_MAX) {
             nativeSelfAddress(native);
             if (marking) nativeMarkMember(native,native->self,declaration);
@@ -3894,6 +4045,7 @@ static RangeNode *nativePlainAddress(Native *native, RangeNode *expr, int *frame
             nativeEmit(native,armAddImm(0,0,8));
             return facts->type;
         }
+        if (bytesType(receiver) && member && member->kind == RangeNodeLet && facts->type == receiver) return receiver;
         size_t index = nativeMemberIndex(receiver->resolvedDeclaration,member);
         if (index == SIZE_MAX || !receiver->memberOffsets || receiver->memberOffsets[index] == SIZE_MAX) {
             nativeMissing(native,expr,"native access to member '%s' is not implemented",expr->name);
@@ -4192,24 +4344,47 @@ static size_t nativeAssignments(Native *native, RangeNode *node, RangeNode *decl
     return count;
 }
 
-/* `while i < n { …; i: i + 1 }`: the loop tests i < n, and i, a local in a
- * register, changes only in the last statement, so i + 1 there is at most n,
- * which its type holds. That `i + 1`, or NULL. */
+typedef struct { long low, high; } IntegerBounds;
+#ifndef RANGE_SEED
+long guardedShift(const IntegerBounds *limit, long upper, long strict, long by);
+#else
+/* Bootstrap equivalent of Bounds.range, using a wider temporary. */
+static long guardedShift(const IntegerBounds *limit, long upper, long strict, long by)
+{
+    if (upper) return by >= 0 && limit->high >= INT64_MIN + strict && (__int128)limit->high - strict + by <= INT64_MAX;
+    return by <= 0 && limit->low <= INT64_MAX - strict && (__int128)limit->low + strict + by >= INT64_MIN;
+}
+#endif
+
+/* A register counter changes only in the last statement. Give Range
+ * the guard and the proposed shift, not the instruction encoding. */
 static RangeNode *nativeProvenStep(Native *native, RangeNode *loop)
 {
     RangeNode *test = loop->a, *body = loop->b;
     if (!test || !body || body->kind != RangeNodeBlock || !body->itemCount || found(native->key,test)->lowered
-        || test->kind != RangeNodeBinary || !same(test->name,"<") || !test->a || test->a->kind != RangeNodeName) return NULL;
+        || test->kind != RangeNodeBinary || !test->a || test->a->kind != RangeNodeName) return NULL;
+    int upper = same(test->name,"<") || same(test->name,"<=");
+    if (!upper && !same(test->name,">") && !same(test->name,">=")) return NULL;
     NativeSlot *slot = nativeRegisterSlot(native,test->a);
     RangeNode *step = body->items[body->itemCount - 1], *declaration = slot ? found(native->key,test->a)->resolvedDeclaration : NULL;
-    if (!slot || !slot->type->scalarBits || slot->type->scalarFloat || step->kind != RangeNodeAssign || !step->a || !step->b
+    if (!slot || slot->type->scalarBits != 64 || slot->type->scalarFloat || found(native->key,test->b)->type != slot->type
+        || step->kind != RangeNodeAssign || !step->a || !step->b
         || step->a->kind != RangeNodeName || found(native->key,step->a)->resolvedDeclaration != declaration) return NULL;
     RangeNode *sum = step->b;
     RangeFacts *facts = found(native->key,sum);
-    if (facts->lowered || facts->promoted || sum->kind != RangeNodeBinary || !same(sum->name,"+") || !sum->a || !sum->b
+    if (facts->lowered || facts->promoted || sum->kind != RangeNodeBinary || (!same(sum->name,"+") && !same(sum->name,"-"))
+        || !sum->a || !sum->b
         || sum->a->kind != RangeNodeName || found(native->key,sum->a)->resolvedDeclaration != declaration
-        || sum->b->kind != RangeNodeInteger || sum->b->integer != 1 || facts->type != slot->type) return NULL;
-    return nativeAssignments(native,body,declaration,0) == 1 ? sum : NULL;
+        || sum->b->kind != RangeNodeInteger || sum->b->integer <= 0 || facts->type != slot->type
+        || nativeAssignments(native,body,declaration,0) != 1) return NULL;
+    IntegerBounds limit = {INT64_MIN,INT64_MAX};
+    if (test->b->kind == RangeNodeInteger) {
+        // Translate unsigned order to signed order without changing distances.
+        uint64_t bias = slot->type->scalarSigned ? 0 : UINT64_C(1) << 63;
+        limit.low = limit.high = (long)((uint64_t)test->b->integer ^ bias);
+    }
+    long by = same(sum->name,"+") ? sum->b->integer : -sum->b->integer;
+    return guardedShift(&limit,upper,test->name[1] == '\0',by) ? sum : NULL;
 }
 
 /* Whether `declaration` is only read in node: never assigned, passed with
@@ -4241,7 +4416,9 @@ static int nativeOnlyRead(Native *native, RangeNode *node, RangeNode *declaratio
 static RangeNode *nativeProvenIndex(Native *native, RangeNode *loop, RangeNode **index)
 {
     RangeNode *test = loop->a, *count = test->b;
-    if (!count || count->kind != RangeNodeMemberAccess || !isBuiltin(found(native->key,count)->resolvedDeclaration,BuiltinCount) || !count->a || count->a->kind != RangeNodeName) return NULL;
+    // Overflow safety alone does not establish a valid byte index.
+    if (!same(test->name,"<") || !same(native->provenStep->name,"+")
+        || !count || count->kind != RangeNodeMemberAccess || !isBuiltin(found(native->key,count)->resolvedDeclaration,BuiltinCount) || !count->a || count->a->kind != RangeNodeName) return NULL;
     RangeFacts *facts = found(native->key,count);
     RangeNode *bytes = found(native->key,count->a)->resolvedDeclaration, *owner = found(native->key,count->a)->type;
     if (facts->lowered || !bytes || !owner || !bytesType(owner)) return NULL;
@@ -4429,6 +4606,18 @@ static RangeNode *nativeExpressionValue(Native *native, RangeNode *expr)
     }
     case RangeNodeBinary: {
         const char *op = expr->name;
+        if (!native->asWritten && type && type->scalarFloat
+            && (expr->a->kind == RangeNodeBinary || expr->b->kind == RangeNodeBinary)
+            && nativeFloatGroup(native,expr,type)) return type;
+        if (!native->asWritten && facts->comparison) {
+            // Even a settled comparison can have effects or trap.
+            RangeNode *inputs[] = {expr->a,expr->b};
+            for (int i = 0; i < 2; ++i)
+                if (inputs[i]->kind != RangeNodeFloat && !nativeRegisterSlot(native,inputs[i])
+                    && !nativeExpression(native,inputs[i])) return NULL;
+            nativeConstant(native,0,facts->comparison > 0);
+            return type;
+        }
         if (operatorForm(expr,facts->resolvedDeclaration,0) == OperatorShortCircuit) {
             nativeExpression(native,expr->a);
             uint32_t base = same(op,"&") ? armCbz(0,0) : armCbnz(0,0);
@@ -4481,9 +4670,9 @@ static RangeNode *nativeExpressionValue(Native *native, RangeNode *expr)
             }
             int add = same(op,"+");
             char name[160]; describeType(name,sizeof(name),operand);
-            if (expr == native->provenStep && immediate && add) {
+            if (expr == native->provenStep && immediate) {
                 // The loop proved it fits: no flags, no check.
-                nativeEmit(native,0x91000000u | (uint32_t)constant << 10 | (uint32_t)leftReg << 5); /* add x0, xL, #constant */
+                nativeEmit(native,add ? armAddImm(0,leftReg,(uint32_t)constant) : armSubImm(0,leftReg,(uint32_t)constant));
                 return type;
             }
             nativeEmit(native,immediate ? (add ? 0xB1000000u : 0xF1000000u) | (uint32_t)constant << 10 | (uint32_t)leftReg << 5

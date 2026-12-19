@@ -1,0 +1,65 @@
+// C lends us its cursor and arena for the duration of one expression.
+// Reading an element re-enters the ordinary expression parser: commas in
+// calls, strings and nested lists belong to those expressions.
+@extern
+function compilerOpenList { let parser: Int; let glyph: Byte; return Int }
+@extern
+function compilerAtGlyph { let parser: Int; let glyph: Byte; return Int }
+@extern
+function compilerTakeGlyph { let parser: Int; let glyph: Byte; return Int }
+@extern
+function compilerAppendExpression { let parser: Int; let list: Int; return Int }
+@extern
+function compilerListError { let parser: Int; let message: String; let showToken: Int }
+
+function readListLiteral {
+    let parser: Int
+    let syntax: ListSyntax()
+    let list: compilerOpenList(parser: parser, glyph: syntax.opening.byte(at: 0))
+    list = 0 -> return list
+    let close: syntax.closing.byte(at: 0)
+    compilerTakeGlyph(parser: parser, glyph: close) != 0 -> return list
+    compilerAppendExpression(parser: parser, list: list) != 0 {
+        compilerTakeGlyph(parser: parser, glyph: close) != 0 -> break
+        compilerTakeGlyph(parser: parser, glyph: syntax.separator.byte(at: 0)) = 0 -> {
+            compilerListError(parser: parser, message: "expected '\(syntax.separator)' between values or '\(syntax.closing)'", showToken: 1)
+            break
+        }
+        compilerAtGlyph(parser: parser, glyph: close) != 0 -> {
+            compilerListError(parser: parser, message: "no '\(syntax.separator)' after the last of the values", showToken: 0)
+            break
+        }
+    }
+    return list
+}
+
+// A pattern is a quoted expression, not a list of values to evaluate.
+// The graph supplies its exact strings and links captures to real members.
+@extern
+function compilerMatchesMark { let pattern: Int; let at: Int; let mark: String; return Int }
+@extern
+function compilerCapture { let pattern: Int; let at: Int; let separator: String; return Int }
+@extern
+function compilerPatternError { let pattern: Int; let at: Int; let message: String }
+
+function checkBracketPattern {
+    let pattern: Int
+    let count: Int
+    let syntax: ListSyntax()
+    count < 3 | compilerMatchesMark(pattern: pattern, at: 0, mark: syntax.opening) = 0
+        | compilerMatchesMark(pattern: pattern, at: count - 1, mark: syntax.closing) = 0 -> {
+        compilerPatternError(pattern: pattern, at: 0, message: "expected a bracket pattern with at least one capture")
+        return
+    }
+    for at in 1..<count - 1 {
+        at % 2 = 0 -> {
+            compilerMatchesMark(pattern: pattern, at: at, mark: syntax.separator) = 0 | at = count - 2 -> {
+                compilerPatternError(pattern: pattern, at: at, message: "expected a quoted comma between captures")
+                return
+            }
+            continue
+        }
+        let separator: { count = 3 -> syntax.separator; "" }
+        compilerCapture(pattern: pattern, at: at, separator: separator) = 0 -> return
+    }
+}

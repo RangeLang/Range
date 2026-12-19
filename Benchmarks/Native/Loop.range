@@ -1,0 +1,12 @@
+// Integer arithmetic in a tight loop.
+@main {
+    let n: argumentCount() * 200000000
+    state total: 0
+    state i: 0
+    i < n {
+        total: total + i % 7 * 3
+        i: i + 1
+    }
+    print(message: "\(total)")
+    return 0
+}

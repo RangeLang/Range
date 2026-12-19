@@ -1,0 +1,4 @@
+@shape
+construct Circle {
+    function geometry { let inside: ShapeSpace; return Cut(frame: inside.frame, contour: 1.0) }
+}

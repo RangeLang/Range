@@ -1,0 +1,48 @@
+// Exercise the generated entry and window stages without opening AppKit windows.
+// A file preview can coexist with the program's entry. Its trailing block
+// supplies children to Stack rather than declaring a loop.
+@preview {
+    Stack { Text(value: "Preview") }
+}
+
+@scene
+construct Tally {
+    state space: Plane()
+    state count: 0
+    derived body: Stack(id: 1, width: .fill(weight: 1.0), height: .fill(weight: 1.0))
+    function click { let id: Int; count: count + id }
+    function key { let pressed: Key; pressed = .up -> count: count + 1 }
+}
+
+@app
+construct TestApp {
+    derived body: [
+        Window(title: "First", width: 320.0) { Tally(count: 40) },
+        Window(title: "Second") { Tally() },
+        Window(title: "About") { ViewScene { Stack(id: 3) } }
+    ]
+
+    function launch {
+        let windows: Array<Window>
+        arguments.isEmpty() | windows.count != 3 -> return 1
+        let previews: PreviewFiles()
+        previews.names() != ["AppWindows"] -> return 6
+        state sample: previews.open(file: "AppWindows").initialStage(typeface: Typeface())
+        updateWindowStage(frame: $sample, input: Input.none, time: 0)
+        !sample.placed.contains { item in item.words = "Preview" } -> return 7
+        state first: windows.read(at: 0).initialStage(typeface: Typeface())
+        state second: windows.read(at: 1).initialStage(typeface: Typeface())
+        state about: windows.read(at: 2).initialStage(typeface: Typeface())
+        first.size.width != 320.0 | second.size.width != 520.0 -> return 2
+        updateWindowStage(frame: $first, input: Input.key(pressed: Key.up), time: 0)
+        updateWindowStage(frame: $first, input: Input.click(at: Position(x: 10.0, y: 10.0)), time: 1)
+        updateWindowStage(frame: $second, input: Input.none, time: 2)
+        updateWindowStage(frame: $about, input: Input.none, time: 3)
+        !about.placed.contains { item in item.id = 3 } -> return 3
+        let unchanged: second.content
+        unchanged = Tally & unchanged.count != 0 -> return 4
+        let changed: first.content
+        changed = Tally -> return changed.count
+        return 5
+    }
+}

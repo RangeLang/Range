@@ -38,10 +38,27 @@ function skipping {
     return n
 }
 
+// The guard leaves enough room for a non-unit step in either direction.
+function rising {
+    let start: Int
+    state i: start
+    i <= 20 { i: i + 4 }
+    return i
+}
+
+function falling {
+    let start: Int
+    state i: start
+    i > 2 { i: i - 3 }
+    return i
+}
+
 @main {
     count(text: "banana") != 3 -> return 1
     count(text: "") != 0 -> return 2
     shrinking() != 2 -> return 3
     skipping(text: "abba") != 3 -> return 4
+    rising(start: 0) != 24 -> return 5
+    falling(start: 20) != 2 -> return 6
     return 42
 }

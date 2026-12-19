@@ -1,0 +1,27 @@
+function crumbButton { return 600 }
+
+function crumbsOf {
+    let path: String
+    return crumbsTo(path: path, home: homeFolder())
+}
+
+// Where the file browser is: a click on a folder of the way goes to it.
+// Drawn with View's pathParts (View/App/Finder/Path.range), in this app's faces.
+construct NavigationPathView {
+    let path: String
+    let style: Style
+    let width: Length
+
+    function view {
+        let crumbs: crumbsOf(path: path)
+        state labels: Array<@view>()
+        state widths: Array<Length>()
+        for index in 0..<crumbs.count {
+            let name: crumbs.read(at: index).name
+            labels.append(value: words(value: name, style: style, color: { index = crumbs.count - 1 -> style.shades.soft; style.shades.faint }, size: 13.0))
+            widths.append(value: style.fonts.plain.line(value: name, size: 13.0).width)
+        }
+        return aView(of: Stack<axis: .x>(gap: 8.0, alignment: .center,
+            children: pathParts(labels: labels, widths: widths, width: width, chevron: style.shades.faint, firstId: crumbButton())))
+    }
+}

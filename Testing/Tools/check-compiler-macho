@@ -49,8 +49,8 @@ for source in Testing/Compiler/Native/*.range; do
     check "$name" "$source"
     checkObject "$name" "$source"
 done
-check Window Examples/Window
-checkObject Window Examples/Window
+check Window Language/Core Language/Gpu View App/Source/RangeIcon.range App/Examples/Quads.range Testing/Compiler/Native/WindowQuads.range
+checkObject Window Language/Core Language/Gpu View App/Source/RangeIcon.range App/Examples/Quads.range Testing/Compiler/Native/WindowQuads.range
 checkObject Compiler Language/Compiler/Range Language/Compiler/Main
 # A signed executable the Range writer wrote verifies and runs.
 codesign -v "$work/range/Arithmetic" 2> /dev/null || fail "the signature does not verify"

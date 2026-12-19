@@ -189,7 +189,8 @@ construct Meanings {
         // `(Int) -> Bool` reads the names it takes.
         written.fact = "takes" & text(of: written.holder) != "->" -> {
             let place: held(holder: thing, fact: "place")
-            return { place >= 0 -> place;  thing }
+            place >= 0 -> return place
+            return thing
         }
         written.fact = "element" -> return thing
         let word: spellings.read(at: written.spells)
@@ -420,7 +421,7 @@ construct Meanings {
     // The name of the macro applied at `at`: `@flat` or `@metal(name: "x")`.
     function applied {
         let at: Int
-        text(of: at) = "(" -> return held(holder: held(holder: at, fact: "of"), fact: "name")
+        text(of: at) = "(" | text(of: at) = "{" -> return held(holder: held(holder: at, fact: "of"), fact: "name")
         return held(holder: at, fact: "name")
     }
 
@@ -635,7 +636,9 @@ construct Meanings {
         let applied: written.fact = "name" & text(of: written.holder) = "@"
         let whole: { applied | written.fact = "name" & text(of: written.holder) = "." -> written.holder;  thing }
         let holder: things.read(at: whole).holder
-        things.read(at: whole).fact = "of" & holder >= 0 -> { text(of: holder) = "(" -> return holder }
+        things.read(at: whole).fact = "of" & holder >= 0 -> {
+            text(of: holder) = "(" | text(of: holder) = "{" -> return holder
+        }
         // `@flat` alone is a call that gives nothing.
         applied -> return whole
         return -1
@@ -669,7 +672,10 @@ construct Meanings {
         text(of: holder) = "@" -> return macros.read(at: written.spells)
         text(of: holder) = "import" -> return tops.read(at: written.spells)
         // `#target` is what the macro is applied to, `#width` a name around it.
-        text(of: holder) = "#" -> return { text(of: thing) = "target" -> -1;  lookup(from: holder, spelled: written.spells) }
+        text(of: holder) = "#" -> {
+            text(of: thing) = "target" -> return -1
+            return lookup(from: holder, spelled: written.spells)
+        }
         text(of: holder) = "." -> {
             let of: held(holder: holder, fact: "of")
             of < 0 -> return -1

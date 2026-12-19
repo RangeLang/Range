@@ -181,6 +181,9 @@ warns balanced "" '@main { let n: (1 + 2);  print(message: "} ) ] \\(n + (1)) {"
 refuses comma-last "1:27: error[separators]: this ',' separates two items; none follows it" '@main { print(message: "a",) }\n'
 refuses comma-first "1:15: error[separators]: this ',' separates two items; none comes before it" '@main { print(, message: "a") }\n'
 refuses comma-twice "1:30: error[separators]: this ',' separates two items; none comes before it" 'enum Side { case left, right,, up }\n'
+# Interpolation spans bypass the source-wide separator check. The list
+# reader must reject a dangling separator there too.
+refuses list-in-string "1:4: no ',' after the last of the values" '@main { print(message: "\\([1,])") }\n'
 refuses semicolon-last "1:17: error[separators]: this ';' separates two things on one line; none follows it" '@main { let n: 1;\n  print(message: "a") }\n'
 refuses semicolon-first "1:8: error[separators]: this ';' separates two things on one line; none comes before it" '@main {; let n: 1 }\n'
 warns separated "" 'enum Side { case left, right }\n@main { let n: 1;  print(message: ", ; \\(n)") }\n'
@@ -323,7 +326,7 @@ construct Box<T> {
 extension Box { function wide { return width } }
 function each { let true: Int;  let f: (Int) -> Box<Int>
     for at in 0..<at { f(at) }
-    return { found = .present(let found) & found > 1 -> found;  true }
+    let v: { found = .present(let found) & found > 1 -> found;  true }
 }
 @main { let box: Box<Int>(width: 1);  box.width: 2;  box.grow(by: 3) }
 MEANT
@@ -381,6 +384,10 @@ done
 
 # --now runs a program from that graph (Run.range): the same lines and status
 # as the compiled program, and a refusal, by name, of what it does not run.
+printf '@main { return ({ true -> 42;  0 }) }\n' > "$work_root/return-block.range"
+status=0
+"$compiler" --now "${language_sources[@]}" "$work_root/return-block.range" > "$work_root/result" || status=$?
+[[ "$status" = 65 ]] || fail "--now accepted a returned value block: $status"
 cat > "$work_root/run.range" <<'RUNS'
 enum Phase { case idle, loaded: { let items: Int;  let from: String } }
 construct Box {

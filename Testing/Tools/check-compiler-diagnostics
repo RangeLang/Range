@@ -116,6 +116,28 @@ assert 'first application failed' in errors and 'second application failed' in e
 assert 'error[undeclared]' not in errors, errors
 assert 'error[macro-validation]' in errors, errors
 
+# An environment is checked once, even if unused or explicitly constructed
+# with the missing input. Include extensions emitted after the declaration.
+for body, extra in (
+    ('let gap: Int', ''),
+    ('state gap: Int', '@main { let s: Spacing(gap: 1); return 0 }'),
+    ('binding gap: Int', ''),
+    ('', 'extension Spacing { let gap: Int }'),
+    ('', '''macro add: Construct {
+        true -> { #graph { extension Spacing { let gap: Int } } }
+    }
+    @add construct Later {}'''),
+):
+    first.write_text('@environment\nconstruct Spacing { ' + body + ' }\n' + extra)
+    errors = compile_sources('Language/Functions', 'Language/Grammar', 'Language/Macros', 'Language/Types', first)
+    assert errors.count("every member of the @environment thing 'Spacing' needs a default") == 1, errors
+    assert "First.range:1:1: every member" in errors and "'gap' has none" in errors, errors
+
+# Nested types no longer appear in Array<@member>, but still count as declarations.
+first.write_text('@project construct Broken { construct Nested {} }')
+errors = compile_sources('Language/Functions', 'Language/Grammar', 'Language/Macros', 'Language/Types', first)
+assert "project Broken declares 'Nested'" in errors, errors
+
 # The retired text export is rejected and creates no output directory.
 output = folder/'graphs'
 retired = subprocess.run([compiler, '--emit-graph', str(output),

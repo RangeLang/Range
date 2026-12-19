@@ -1,0 +1,10 @@
+// A quad fragment receives a Corner at each pixel. Its coordinates are
+// interpolated from the origin and the two per-point increments in Ramp.
+@view
+construct Fragment {
+    let shader: String
+    // Slot zero belongs to View's masks; slot one carries per-view data.
+    let samples: Array<Vector>()
+    let coordinates: Ramp()
+    derived body: Rectangle().fill(with: FragmentInk(shader: shader, coordinates: coordinates, samples: samples))
+}

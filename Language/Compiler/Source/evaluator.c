@@ -182,7 +182,7 @@ int floatLiteralBits(const char *spelling, int bits, long long *raw)
 }
 
 /* A float scalar's value: every 32-bit float is exactly one double. */
-static double floatValue(long long raw, int bits)
+double floatValue(long long raw, int bits)
 {
     if (bits == 32) {
         uint32_t held = (uint32_t)raw;
@@ -363,6 +363,8 @@ static void evalPrepare(Eval *eval, RangeNode *declaration)
         RangeNode *attribute = declaration->c->items[i];
         RangeMacroApplication *app = attribute->macroApplication;
         if (compilerAttribute(declaration,attribute) || !app || app->applied) continue;
+        // Validation supplies no members; it needs all emissions to have landed.
+        if (builtinTrait(app->declaration,BuiltinValidation)) continue;
         app->applied = 1;
         RangeNode *emitted = vm->emitted, *unit = vm->unit;
         vm->unit = app->unit ? app->unit : unit;
@@ -489,7 +491,7 @@ static int evalField(Eval *eval, RangeNode *owner, const char *name, RangeNode *
     RangeGraphValue raw = rangeGraphStoredField(arena,owner,name);
     const RangeMacroApplication *law = eval->application && eval->application->specialization ? eval->application : NULL;
     if (law && owner == law->target && raw.kind == RangeGraphNodes
-        && (same(name,"members") || same(name,"functions") || same(name,"cases"))) {
+        && (same(name,"members") || same(name,"functions") || same(name,"nested") || same(name,"cases"))) {
         // A law run reads the target as it was when the run began, without
         // what its own application emitted: that is its output, not its input.
         RangeNode **seen = rangeArenaAllocate(arena,(raw.count ? raw.count : 1) * sizeof(*seen));
@@ -506,7 +508,8 @@ static int evalField(Eval *eval, RangeNode *owner, const char *name, RangeNode *
                         name,grammar ? grammar->name : shape->name,name);
     RangeNode *type = member ? memberType(eval->typer,grammar,member,ownSpecialization(eval->typer,grammar)) : NULL;
     if (raw.kind == RangeGraphNodes) return evalList(eval,grammar,name,type,raw,at,out);
-    *out = raw.kind == RangeGraphText ? (RangeValue){.kind=ValueText,.node=owner,.text=raw.text,.length=strlen(raw.text)}
+    *out = raw.kind == RangeGraphBoolean ? evalBool(eval,raw.boolean)
+        : raw.kind == RangeGraphText ? (RangeValue){.kind=ValueText,.node=owner,.text=raw.text,.length=strlen(raw.text)}
         : raw.kind == RangeGraphNode ? (RangeValue){.kind=ValueDeclaration,.node=raw.node} : (RangeValue){0};
     // An optional field, such as Function.output, is a case of the optional.
     RangeNode *present = NULL;
@@ -643,7 +646,8 @@ static int evalSplice(Eval *eval, EvalFrame *frame, RangeNode *at, RangeNode **o
         && !found(frame->key,at)->narrowed) {
         RangeGraphValue raw = rangeGraphStoredField(eval->vm->arena,eval->application->target,at->name);
         if (raw.kind == RangeGraphNodes) return evalFail(eval,at,"cannot splice a list of %zu declarations",raw.count);
-        value = raw.kind == RangeGraphText ? (RangeValue){.kind=ValueText,.text=raw.text,.length=strlen(raw.text)}
+        value = raw.kind == RangeGraphBoolean ? evalBool(eval,raw.boolean)
+            : raw.kind == RangeGraphText ? (RangeValue){.kind=ValueText,.text=raw.text,.length=strlen(raw.text)}
             : raw.kind == RangeGraphNode ? (RangeValue){.kind=ValueDeclaration,.node=raw.node} : (RangeValue){0};
     } else {
         int status = evalExpression(eval,frame,at,&value);
@@ -659,6 +663,18 @@ static int evalEmitNode(Eval *eval, EvalFrame *frame, RangeNode *node, int splic
     *out = NULL;
     if (!node) return EvalNormal;
     RangeNode *attribute = eval->application->attribute;
+    // An unnamed block spliced as an expression contributes its expression,
+    // not a reference to a declaration. Keep the original source locations.
+    if (splice && node->kind == RangeNodeEnvironment && same(node->name,"target")
+        && eval->application->target->kind == RangeNodeMain) {
+        RangeNode *body = eval->application->target->a;
+        RangeNode *value = eval->application->target->b;
+        if (!value && body->itemCount == 1 && body->items[0]->kind == RangeNodeExpressionStatement)
+            value = body->items[0]->a;
+        if (!value) return evalFail(eval,attribute,"@%s needs one expression in its block",attribute->name);
+        eval->application->splicedBody = 1;
+        return evalEmitNode(eval,frame,value,0,out);
+    }
     if (splice && spliceChain(node)) return evalSplice(eval,frame,node,out);
     if (node->kind == RangeNodeMacro) splice = 0;
     size_t mask = eval->emittedCapacity - 1, slot = ((uintptr_t)node >> 4) & mask;
@@ -713,6 +729,8 @@ static int evalEmitNode(Eval *eval, EvalFrame *frame, RangeNode *node, int splic
             if (!unit || unit->itemCount != 1) return evalFail(eval,node->items[i],"#%s does not read as members: %s",node->items[i]->name,error);
             RangeNode *held = unit->items[0];
             for (size_t j = 0; j < held->itemCount; ++j) {
+                // Literal spans belong to the parsed text, not the macro file.
+                held->items[j]->source = unit->source;
                 held->items[j]->emittedBy = copy->emittedBy;
                 rangeNodeAppend(eval->vm->arena,copy,held->items[j]);
             }
@@ -740,12 +758,18 @@ static int evalEmitNode(Eval *eval, EvalFrame *frame, RangeNode *node, int splic
         }
     }
     // `let #name: T`: the member takes the text the macro local holds.
-    if (splice && node->name && node->name[0] == '#' && node->annotations && node->annotations->kind == RangeNodeEnvironment) {
+    if (splice && node->name && node->name[0] == '#' && spliceChain(node->annotations)) {
         RangeNode *held = copy->annotations;
         const char *name = held && held->kind == RangeNodeName ? held->name
             : held && held->kind == RangeNodeString && held->itemCount == 1 && (held->items[0]->flags & RangeFlagLiteral) ? held->items[0]->name : NULL;
         if (!name || !*name) return evalFail(eval,node,"#%s names a member only when it holds text",node->annotations->name);
+        if (strspn(name,"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_0123456789") != strlen(name)
+            || (*name >= '0' && *name <= '9'))
+            return evalFail(eval,attribute,"'%s' is not a member name",name);
         copy->name = name;
+        if (copy->kind == RangeNodeConstruct)
+            for (size_t i = 0; i < copy->itemCount; ++i)
+                if (copy->items[i]->kind == RangeNodeFunction) copy->items[i]->typeName = name;
         copy->annotations = NULL;
     }
     *out = copy;
@@ -832,6 +856,8 @@ static int evalEffect(Eval *eval, RangeNode *function, RangeValue message, Range
     // A macro shaping a copy reports at the use that wrote its values, or at
     // the declaration it shapes.
     RangeNode *target = eval->application ? eval->application->target : NULL;
+    if (eval->application && builtinTrait(eval->application->declaration,BuiltinValidation))
+        site = eval->application->attribute;
     if (target && (target->shapedAt || target->shapedFrom || target->shapes)) site = target->shapedAt ? target->shapedAt : target;
     if (isBuiltin(function,BuiltinDiagnostic)) return evalFail(eval,site,"%.*s",(int)length,text);
     printf("%.*s\n",(int)length,text);
@@ -856,6 +882,26 @@ static int evalBuiltin(Eval *eval, RangeNode *function, RangeValue *self, RangeV
         return EvalNormal;
     }
     if (appliesBuiltin(function,BuiltinMetal)) return evalFail(eval,at,"'%s' has a value only in GPU code",function->name);
+    if (which == BuiltinByteRegion || which == BuiltinByteStorage) {
+        RangeValue source = arguments[0];
+        int array = which == BuiltinByteStorage;
+        long long start = array ? 0 : arguments[1].integer, end = arguments[array ? 1 : 2].integer;
+        RangeValue *slots = NULL;
+        if (array && source.kind == ValueInstance)
+            for (size_t i = 0; i < source.count; ++i)
+                if (source.values[i].kind == ValueSlots) { slots = &source.values[i]; break; }
+        if (array ? !slots : source.kind != ValueText) return evalStop(eval);
+        if (start < 0 || end < start || (size_t)end > (array ? slots->count : source.length))
+            return evalTrap(eval,at,"byte region is outside the storage");
+        size_t length = (size_t)(end - start);
+        char *text = rangeArenaAllocate(eval->vm->arena,length + 1);
+        if (array) {
+            for (size_t i = 0; i < length; ++i) text[i] = (char)slots->values[i].integer;
+        } else if (length) memcpy(text,source.text + start,length);
+        text[length] = '\0';
+        *out = (RangeValue){.kind=ValueText,.type=function->type,.text=text,.length=length};
+        return EvalNormal;
+    }
     if (self && self->kind == ValueText && which == BuiltinByte) {
         if (arguments[0].integer < 0 || (size_t)arguments[0].integer >= self->length) return evalTrap(eval,at,"byte index is outside the bytes");
         *out = (RangeValue){.kind=ValueScalar,.type=function->type,.integer=(unsigned char)self->text[arguments[0].integer]};
@@ -1190,9 +1236,15 @@ int operatorForm(const RangeNode *expr, const RangeNode *function, int bytes)
     return binary && same(expr->name,"+") && bytes ? OperatorJoin : OperatorScalar;
 }
 
-/* A float operator's C primitive, trapping where native code traps. A 32-bit
- * result is computed as a double and rounded again: a double has more than
- * twice the digits, so that is the one correctly rounded result. */
+/* Evaluation and interval endpoints round at the same operation boundary.
+ * Callers validate the operator and exclude zero divisors first. */
+double floatArithmetic(char op, double left, double right, int bits)
+{
+    double result = op == '+' ? left + right : op == '-' ? left - right : op == '*' ? left * right : left / right;
+    return bits == 32 ? (float)result : result;
+}
+
+/* A float operator's C primitive, trapping where native code traps. */
 static int evalFloatPrimitive(Eval *eval, RangeNode *expr, RangeValue left, RangeValue right, int bits, const char *name, RangeValue *out)
 {
     const char *op = expr->name;
@@ -1201,12 +1253,9 @@ static int evalFloatPrimitive(Eval *eval, RangeNode *expr, RangeValue left, Rang
     else if (same(op,"<") || same(op,"<=") || same(op,">") || same(op,">=")) {
         *out = evalBool(eval,same(op,"<") ? a < b : same(op,"<=") ? a <= b : same(op,">") ? a > b : a >= b);
         return EvalNormal;
-    } else if (same(op,"+")) result = a + b;
-    else if (same(op,"-")) result = a - b;
-    else if (same(op,"*")) result = a * b;
-    else if (same(op,"/")) {
-        if (b == 0) return evalTrap(eval,expr,"division by zero in '/'");
-        result = a / b;
+    } else if (same(op,"+") || same(op,"-") || same(op,"*") || same(op,"/")) {
+        if (*op == '/' && b == 0) return evalTrap(eval,expr,"division by zero in '/'");
+        result = floatArithmetic(*op,a,b,bits);
     } else return evalFail(eval,expr,"no C primitive implements builtin operator '%s' on %s",op,name);
     if (isnan(result)) return evalTrap(eval,expr,"result of '%s' is not a number in %s",op,name);
     *out = (RangeValue){.kind=ValueScalar,.type=left.type,.integer=floatBits(result,bits)};
@@ -1264,11 +1313,17 @@ static int evalOperator(Eval *eval, EvalFrame *frame, RangeNode *expr, RangeValu
         *out = (RangeValue){.kind=ValueLiteral,.node=expr->a,.integer=-expr->a->integer};
         return evalAdopt(eval,out,found(frame->key,expr)->type,expr);
     }
-    RangeNode *function = found(frame->key,expr)->resolvedDeclaration;
-    if (function && function->kind != RangeNodeFunction) function = NULL;
+    RangeNode *resolved = found(frame->key,expr)->resolvedDeclaration;
+    RangeNode *function = resolved && resolved->kind == RangeNodeFunction ? resolved : NULL;
     int logic = binary && (same(op,"&") || same(op,"|"));
     RangeValue left, right = {0};
     if ((status = evalExpression(eval,frame,expr->a,&left))) return status;
+    if (resolved && resolved->kind == RangeNodeConstruct && (same(op,"=") || same(op,"!="))) {
+        if (left.kind != ValueDeclaration) return evalFail(eval,expr,"a declaration kind test needs a declaration");
+        RangeNode *node = left.node->kind == RangeNodeSpecialization ? left.node->resolvedDeclaration : left.node;
+        *out = evalBool(eval,(grammarDeclaration(eval->vm,node) == resolved) == same(op,"="));
+        return EvalNormal;
+    }
     if (binary && !logic && (status = evalExpression(eval,frame,expr->b,&right))) return status;
     if (operatorForm(expr,function,left.kind == ValueText) == OperatorEquality) {
         int equal;
@@ -1306,7 +1361,7 @@ static int evalOperator(Eval *eval, EvalFrame *frame, RangeNode *expr, RangeValu
  * which continues the one it was declared in. */
 static int evalDerived(Eval *eval, EvalFrame *frame, RangeValue *self, RangeNode *derived, RangeNode *at, RangeValue *out)
 {
-    if (derived->owner && evalMember(self,derived) == SIZE_MAX)
+    if (derived->owner && !(self && self->kind == ValueText && bytesType(self->type)) && evalMember(self,derived) == SIZE_MAX)
         return evalRooted(eval,frame) ? EvalUnknown : evalFail(eval,at,"the value of '%s' is not known at macro time",derived->name);
     int status = evalDeeper(eval,at);
     if (status) return status;
@@ -1334,6 +1389,12 @@ static int evalName(Eval *eval, EvalFrame *frame, RangeNode *expr, RangeValue *o
     RangeValue *bound = evalNamed(frame,declaration);
     if (bound) { *out = *bound; return EvalNormal; }
     if (declaration && frame->self && frame->function && declaration == frame->function->receiver) { *out = *frame->self; return EvalNormal; }
+    if (frame->self && frame->self->kind == ValueText && bytesType(frame->self->type) && declaration
+        && declaration->kind == RangeNodeLet && nativeMemberIndex(frame->self->type->resolvedDeclaration,declaration) != SIZE_MAX
+        && found(frame->key,expr)->type == frame->self->type) {
+        *out = *frame->self;
+        return EvalNormal;
+    }
     size_t member = evalMember(frame->self,declaration);
     if (member != SIZE_MAX) { *out = frame->self->values[member]; return EvalNormal; }
     RangeNode *constant = declaration ? evalGeneric(frame,declaration) : NULL;
@@ -1392,6 +1453,12 @@ static int evalMemberAccess(Eval *eval, EvalFrame *frame, RangeNode *expr, Range
         return EvalNormal;
     }
     case ValueText:
+        if (member && member->kind == RangeNodeDerived)
+            return evalDerived(eval,frame,&receiver,member,expr,out);
+        if (member && member->kind == RangeNodeLet && found(frame->key,expr)->type == receiver.type) {
+            *out = receiver;
+            return EvalNormal;
+        }
         if (!declaration || !isBuiltin(findMember(declaration,expr->name),BuiltinCount)) break;
         *out = (RangeValue){.kind=ValueScalar,.integer=(long long)receiver.length,
             .type=memberType(eval->typer,declaration,findMember(declaration,expr->name),receiver.type)};

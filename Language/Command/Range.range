@@ -20,16 +20,6 @@
 @extern
 function execute { let program: String;  let from: Int;  return Int<bits: 32> }
 
-// From libSystem: the last part of a path, the first piece of text before
-// a separator, and a variable of the environment the command started in.
-// Range has no way to cut text yet, so the name of a program is found by C's
-// basename and strtok.
-@extern
-function basename { let path: String;  return String }
-
-@extern
-function strtok { let text: String;  let separators: String;  return String }
-
 @extern
 function getenv { let name: String;  return String }
 
@@ -39,7 +29,16 @@ function programName {
     let path: String
     let project: Project
     project = .named(name: let name, uses: _) -> return name
-    return strtok(text: basename(path: path), separators: ".")
+    state end: path.count
+    end > 0 & path.byte(at: end - 1) = "/" { end: end - 1 }
+    state start: end
+    start > 0 & path.byte(at: start - 1) != "/" { start: start - 1 }
+    let suffix: ".range"
+    end - start >= suffix.count & byteRegion(text: path, from: end - suffix.count, to: end) = suffix ->
+        end: end - suffix.count
+    let name: byteRegion(text: path, from: start, to: end)
+    name = "" | name = "." | name = ".." -> return "program"
+    return name
 }
 
 // The folders a project uses, none without one.

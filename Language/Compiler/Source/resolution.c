@@ -94,6 +94,9 @@ void resolveApplication(Resolver *vm, RangeNode *target, RangeNode *attribute)
     if (same(attribute->name,"builtin")
         || (target->kind == RangeNodeFunction && same(attribute->name,"extern"))) return;
     RangeNode *macro = resolveMacroDeclaration(vm,attribute,target,&unit);
+    if (isBuiltin(macro,BuiltinLiteral) && target->kind == RangeNodeConstruct
+        && (attribute->itemCount != 1 || !(attribute->items[0]->flags & RangeFlagImplicit)))
+        fail(vm,attribute,"@literal on a construct needs a pattern block; a regex targets a macro");
     // An application of @literal is a registered compiler primitive: it never
     // runs, and its arguments are typed as every application's are.
     RangeMacroApplication *app = rangeArenaAllocate(vm->arena,sizeof(*app));
@@ -154,7 +157,8 @@ static size_t graphValueCount(RangeGraphValue value)
 void validateGraphShape(Resolver *vm, RangeNode *node, const char *source)
 {
     if (!node) return;
-    if (node->kind == RangeNodeUnit) source = node->source;
+    // A quoted declaration can include subtrees from other source files.
+    if (node->source) source = node->source;
     else node->source = source;
     const char *type = node->kind == RangeNodeMacro ? "Macro"
         : node->kind == RangeNodeConstruct ? "Construct"
@@ -175,7 +179,8 @@ void validateGraphShape(Resolver *vm, RangeNode *node, const char *source)
         type = node->graphType->name;
         /* These are physical storage adapters, not a list of permitted fields. */
         static const char *const storage[] = {"name","target","members","graph","macros","generics","value",
-            "receiver","parameters","output","body","cases","functions","type","environment","provided"};
+            "receiver","parameters","output","body","cases","functions","type","environment","provided",
+            "nested","hasInitializer","isOptional"};
         for (size_t i = 0; i < sizeof(storage)/sizeof(*storage); ++i) {
             RangeGraphValue value = rangeGraphStoredField(vm->arena,node,storage[i]);
             if (graphValueCount(value) && !rangeGraphField(node->graphType,storage[i]))
@@ -252,6 +257,11 @@ static void registerLiteralRules(Resolver *vm)
     for (size_t u = 0; u < vm->count; ++u) for (size_t i = 0; i < vm->units[u]->itemCount; ++i) {
         RangeNode *node = vm->units[u]->items[i];
         if (!isBuiltin(node,BuiltinLiteral)) continue;
+        if (node->b && same(node->b->name,"Construct")) {
+            if (node->itemCount != 1 || !node->items[0]->b || node->a)
+                fail(vm,node,"structured literal builtin requires one pattern parameter and no body");
+            continue;
+        }
         if (builtin) fail(vm,node,"ambiguous literal builtin");
         if (!node->b || !same(node->b->name,"Macro") || node->itemCount != 1
             || !node->items[0]->b || node->a)
@@ -564,6 +574,9 @@ static void readLiteralWord(Resolver *vm, RangeNode *node)
 void resolveLiteralDefaults(Resolver *vm, RangeNode *node)
 {
     if (!node) return;
+    if (node->kind == RangeNodeAttribute && node->macroApplication
+        && node->macroApplication->target->kind == RangeNodeConstruct
+        && isBuiltin(node->resolvedDeclaration,BuiltinLiteral)) return;
     readLiteralWord(vm,node);
     if (node->kind == RangeNodeInteger || node->kind == RangeNodeFloat || node->kind == RangeNodeString) {
         RangeNode *selected = selectedLiteralRule(vm,node,node->kind == RangeNodeString ? stringSpelling(vm,node) : node->name);
@@ -1274,6 +1287,10 @@ static void diagnoseImport(SourceReport *report, RangeNode *imported)
 void diagnoseSourceNode(SourceReport *report, SourceScope *scope, RangeNode *node, int metadata)
 {
     if (!node) return;
+    // Shape declarations land before validation. Their references to helpers
+    // the failed application never emitted are not separate source errors.
+    const RangeNode *origin = node->emittedBy;
+    if (origin && origin->macroApplication && origin->macroApplication->failed) return;
     switch (node->kind) {
     case RangeNodeUnit: case RangeNodeBlock: {
         for (size_t i = 0; node->kind == RangeNodeUnit && node->annotations && i < node->annotations->itemCount; ++i)
@@ -1297,15 +1314,6 @@ void diagnoseSourceNode(SourceReport *report, SourceScope *scope, RangeNode *nod
         if (node->kind == RangeNodeFunction)
             (void)sourceReference(report,scope,node,node->typeName,2);
         if (node->kind == RangeNodeFunction || node->kind == RangeNodeMacro) diagnoseType(report,&declaration,node->b);
-        // An @environment thing always exists, made with its defaults.
-        for (size_t i = 0; node->kind == RangeNodeConstruct && (node->flags & RangeFlagEnvironment) && i < node->itemCount; ++i) {
-            RangeNode *member = node->items[i];
-            if ((member->kind == RangeNodeLet || member->kind == RangeNodeState || member->kind == RangeNodeBinding)
-                && !member->a && !member->itemCount && !(member->flags & (RangeFlagApplication | RangeFlagOptional))) {
-                sourceDiagnostic(report,member,0,"type","every member of the @environment thing '%s' needs a default",node->name);
-                break;
-            }
-        }
         if (node->kind == RangeNodeConstruct && scalarDeclaration(node))
             sourceDiagnostic(report,node,1,"C-implementation","%s made from a value of another number type converts it in C, "
                              "trapping when the value does not fit or has no exact %s",node->name,node->name);
@@ -1371,6 +1379,9 @@ void diagnoseSourceNode(SourceReport *report, SourceScope *scope, RangeNode *nod
             if (node->resolvedDeclaration) macro = node->resolvedDeclaration;
             listMeaning(report,node,node->name,node->resolvedDeclaration);
             metadata = isBuiltin(macro,BuiltinLiteral);
+            // Structured captures are resolved in the target, not the
+            // surrounding scope. They are not ordinary value expressions.
+            if (metadata && node->macroApplication && node->macroApplication->target->kind == RangeNodeConstruct) return;
         }
         break;
     }
@@ -1388,7 +1399,7 @@ void diagnoseSourceNode(SourceReport *report, SourceScope *scope, RangeNode *nod
         break;
     case RangeNodeList:
         sourceDiagnostic(report,node,1,"C-implementation",
-            "a list of values is built by C: where nothing says which collection it is, C names Array, and adds each value with the collection's @insertion function");
+            "C lowers a structured literal to construction inputs or @insertion calls");
         break;
     case RangeNodeUnary: case RangeNodeBinary:
         if (node->kind == RangeNodeBinary && same(node->name,"..<")) break; /* the @interval sugar */

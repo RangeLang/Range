@@ -20,7 +20,8 @@ function label {
 // A case test binds and narrows inside its branch's value.
 function size {
     let phase: Phase
-    return { phase = .loaded(let items) -> items;  phase = .failed(_, let code) -> code;  0 }
+    let result: { phase = .loaded(let items) -> items;  phase = .failed(_, let code) -> code;  0 }
+    return result
 }
 
 // A branch's value may be a block of its own, and a branch may leave.
@@ -32,7 +33,8 @@ function sign {
 
 function next {
     let found: Int?
-    return { found = .present(let value) -> value + 1;  0 }
+    let result: { found = .present(let value) -> value + 1;  0 }
+    return result
 }
 
 function twice { let n: Int;  return n * 2 }

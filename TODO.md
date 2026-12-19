@@ -6,12 +6,41 @@ gaps in the compiler.
 
 ## Design discussion
 
+### First command-line program
+How should a program read a decimal integer from a command-line word and
+handle invalid input? `argument(at: 1)` gives a String. `Int(argument(at: 1))`
+fails a type check. The first-use trial needed a byte loop and a bound.
+Consider showing argument access, conversion and an early error return in
+the introduction, including how an absent check narrows an optional.
+
 ### Async, from scratch
 The earlier exploration document was deleted on 2026-10-29; start over.
 The accepted rules for ticks, commits and bindings of `state` still stand.
 Revisit together with namespacing.
 
 ### Views, presentation and propagation
+- Support `Text(value: "Hello").color(.red).padding(points: 10)` in a
+  derived body. Decide how a color name resolves in context, how Length
+  accepts whole-number literals, and how padding composes with other
+  modifiers without making the compiler recognize View types.
+
+Range app (`App/`):
+- File Browser can mount the visual apps compiled into Range. Opening an
+  arbitrary Range project in the same window still needs a way to join
+  its scene graph to the host and detach it when the user leaves.
+- A window's `@scene` cannot yet receive a call that changes its state.
+  `View/App/Scene.range` emits `updateStage` to narrow the value, update a
+  concrete stage and return the changed scene. Support receiver writes
+  through macro values without teaching C about scenes.
+- Port the separate View experiments (Sheet, sampled corners and glyphs)
+  to the current modifier and clipping APIs. Reconcile Scroll and Lens
+  before retiring the old View checkout.
+- Chained modifiers in a derived child inside a trailing list can lose
+  the child's frame or translation. Calling a function that builds the
+  child currently keeps them. Reduce this to a compiler test.
+- View modifiers are emitted by `@view`, not yet independently definable
+  as `@modifier<@view>` functions.
+
 Accepted by George on 2026-11-14, not implemented:
 
 - A view is data. Its parts are `let`, `state`, `derived` and `binding`
@@ -157,9 +186,9 @@ statement on its line, refused as "statements on one line are separated by
   nothing; where a value is expected it is refused, "return requires Int…;
   'print' gives no value", which also closed `@main { return print(…) }`,
   accepted before.
-- Coverage is checked only in a block given as a value: "this condition is
-  already handled by earlier branches", and "the last line is never
-  reached: the branches above match every value".
+- Write branches directly instead of `return { … }`: `n = 0 -> 1; return 6`.
+  Value blocks and consecutive branches that leave share the checks for
+  conditions already handled and a fallback that is never reached.
 
 See Outcomes.range, BranchForms.range and Choices.range.
 
@@ -188,8 +217,6 @@ What `switch` checked that branches do not, and other gaps:
   branches whose actions carry on, `light = .red -> stop()`, skip a new
   case silently; a construct that ends in a line for what is left takes it
   too. 20 tests of the old check were removed, 6 written for this one.
-- In statements, an unreachable branch is not reported: `d = .north ->
-  return 1;  d = .north -> return 2` is accepted.
 - Of several actions, only the first whose condition holds running and the
   body carrying on after it has no form, as decided on 2026-11-28; it is
   written as a value chosen once, an early leave, or conditions that
@@ -641,7 +668,7 @@ construct tick { count: count + 1 }                         // runs: a statement
     specialization: in Array<String?>, `return .absent` beside
     `return read(at: at)` gives String?, not String??. Collection writes
     `return Element?.absent`.
-  - Only a literal itself leans: `return { c -> 1;  2 }`
+  - Only a literal itself leans: `let v: { c -> 1;  2 }; return v`
     beside an `Int<bits: 8>` gives Int and is refused as two types.
   - Values that a macro type admits do not join: `return apple` and
     `return banana` are two types, even where both apply @fruit. A test
@@ -932,6 +959,22 @@ Gaps:
 - `return` in a reference is followed by a type and in a body by a value;
   nothing but `@builtin` or `@extern` tells which.
 
+### Which `@extern` calls can become Range?
+- `compilerSlice` can go once Range can read the whole source, not just
+  the prefix before the first zero. Use counted storage and byte ranges;
+  source offsets need not be UTF-8 scalar boundaries.
+- Keep spans and tokens in Range after lexing. The driver and outline
+  reader currently ask C for each field of records Range just produced.
+  The C parser still needs a view of them, including interpolation spans
+  and deferred lex failures. Likewise the Mach-O writer reads machine
+  code and relocation records back through individual calls.
+- `Bounds.range` still uses `nextafter` and `nextafterf` for strict
+  endpoints. A representable-neighbor operation needs both widths,
+  infinities, signed zero and subnormals. For the remaining math imports,
+  compare accuracy and speed before replacing them. Keep OS calls and
+  libraries behind typed declarations: multiple `objc_msgSend` signatures
+  describe different calling conventions, not duplicate implementations.
+
 ### Range as the core of a C program
 George, 2026-12-01, wanted: C is not a place Range reaches out to. Range
 compiles into what C compiles into, so one linked program holds both and
@@ -1003,14 +1046,12 @@ builds into `$TMPDIR` and becomes the program with `execute(program,
 from)`, C written for the command, which passes on the words after the
 source. Through `range` the compiler leaves out its notes on its own C (`--quiet`).
 Gaps:
-- Range cannot cut text, so the program's name comes from C's `basename`
-  and `strtok`: `my.app.range` is named `my`.
 - `run` needs `TMPDIR`, which macOS always sets: with none `getenv` gives
   no text and the command traps.
 - `execute` exists because a list of words cannot cross to C yet; with
   arrays crossing, `execv` is declared in Range and it goes.
 - Moving the repository leaves `range` looking in the old folder.
-A window (Examples/Window, `range run Examples/Window`), 2026-12-01: Range
+A window (now the Quads example in `App/Examples`), 2026-12-01: Range
 opens an AppKit window and fills a rectangle in it, through the
 Objective-C runtime, with no C of its own, and drives the event loop
 itself, by polling. What it shows:
@@ -1802,7 +1843,7 @@ the names, and Range should be able to say `Array<Something.names>`.
   evaluator builds it as it builds `#target.cases` (construct, then Array's
   `@insertion` function per name), and codegen writes it from its image, as
   a literal is.
-- C shortcuts: C names `Array` as the collection a list of values is; a
+- C shortcuts: C names `Array` for `.names` independently of `@literal`; a
   member access that resolves to an enum declaration is the mark of a names
   list. With `--as-written` it is still written from its image, not built
   by running `append`: that waits on `state` in a block given as a value,
@@ -2245,7 +2286,7 @@ Testing.
 
 ## Implementation
 
-- Editing as a modifier on Text (2026-12-18, View/Text.range, View/UI/Editable.range).
+- Editing as a modifier on Text (2026-12-18, View/Text.range, View/UI/Editing/TextEditor.range).
   `Text(value: name).editable(editor: $editor, width:, …)` and
   `editor.press(key:, text: $name)` exist: the words are a plain String, the
   caret a TextEditor beside them. Left over:
@@ -2287,8 +2328,12 @@ Done on 2026-12-17:
   a type of its own deciding and a literal following. Each value is added
   with the @insertion function, so typing turns the list into calls and
   nothing new runs. `[]` is refused, since no value gives its type: an empty
-  one is `Array<Int>()`. Still open: C names Array where nothing is expected,
-  as for `Direction.names`; a list computed while running grows as `append`
+  one is `Array<Int>()`. `@default` and a bracket `@literal` on Array select
+  it when no collection is expected. Range checks bracket patterns with
+  member captures or a single repeated capture; general glyph sequences and
+  declaration syntax are still open. The C seed only reads single captures.
+  Move element parsing, inference, capture binding and insertion-call
+  construction out of C. A list computed while running grows as `append`
   does, without reserving room for the values it can count; nothing reads a
   position as `list[0]`.
 - A call that gives nothing is refused wherever a value is needed, as it was
@@ -2479,9 +2524,9 @@ holds: more is an error at the use that wrote the count. Left:
   whose bound state outlives the call needs lifetimes of what it binds.
 - `@narrows` reads what a closure narrows only from a closure written at the
   call whose body is one expression; one whose body is statements narrows
-  nothing, so Kept is its parameter's type. A call of a function with
-  `@narrows` typed at macro time before that application has run is
-  reported as not implemented.
+  nothing, so Kept is its parameter's type. `@narrows` runs with the
+  signature in shape rounds. A function emitted later by a macro body
+  can still be used before its parameter's application has run.
 - A form of a case whose arguments are values, as in `a = .degrees(0)`, is
   typed from its left side, so one compared with a value known only at macro
   time is reported: "'.degrees' needs a context that names its enum". Bind the
@@ -2582,10 +2627,11 @@ holds: more is an error at the use that wrote the count. Left:
   - Every function keeps a full frame and five no-ops where the registers it
     uses are saved. A branch to a branch is sent to the last target, but
     the skipped branch stays in the code.
-  - Each arithmetic operator checks overflow and each `/` and `%` checks its
-    divisor unless it is a known constant. Two loop shapes drop a check:
-    `while i < n { …; i: i + 1 }`, where i changes only in that last
-    statement, drops the step's overflow check; and with i starting at a
+  - `Bounds.range` proves float arithmetic and comparisons from intervals
+    and path order. Integer analysis is still limited to guarded 64-bit
+    counter steps: if the only write is a final immediate addition or
+    subtraction, the guard can prove the step fits. Carry integer bounds
+    through ordinary expressions and outcomes too. With i starting at a
     literal of zero or more, changing nowhere else in the function, and
     `while i < text.count` over bytes the loop never changes,
     `text.byte(at: i)` drops its bounds check (ProvenChecks.range). The
@@ -2641,6 +2687,12 @@ holds: more is an error at the use that wrote the count. Left:
 ### GPU code
 C writes @gpu, @vertex and @fragment functions in the Metal Shading
 Language (gpu.c); the program reads the text with `metalSource()`.
+- `Fragment` is a View rectangle with a named quad shader. Check the name
+  and stage signature before Metal runs, and share quad coverage with custom
+  shaders: the shader currently has to respect the clip and cuts itself.
+- Mandelbrot navigation scans a 49 × 37 grid of the visible rectangle.
+  The fragment returns only color; sharing its escape counts with the
+  navigator instead of sampling on the CPU needs a GPU output buffer.
 - Writing it is a C pass, not a Range macro: `Expression` has no fields,
   so a macro cannot read a function body. Moving it to Range waits on
   expression kinds in the grammar.
@@ -2652,8 +2704,10 @@ Language (gpu.c); the program reads the text with `metalSource()`.
 - Float literals are written as spelled, without `f`; Metal has no double,
   but whether it rounds such a literal to float exactly as Range does is
   unverified.
-- Not in GPU code yet: loops, derived locals, enums other than Bool, case
-  tests, generics, optionals, struct members with defaults left out.
+- Not in GPU code yet: for loops, break, continue, derived locals, enums other than Bool, case
+  tests, optionals, struct members with defaults left out. Ordinary helpers can
+  specialize on types and integer values. Generic receivers and generic stage
+  entries are still unsupported.
 - `Int` (64-bit) is allowed, written `long`, only because `read(at:)` takes
   an Int; a buffer position type, or Int<bits: 32> positions, would remove it.
 - A buffer's construct elements hold 32-bit scalars, or constructs of them
@@ -2665,8 +2719,10 @@ Language (gpu.c); the program reads the text with `metalSource()`.
 - No overloading by parameter type, so vector math is methods
   (`v.larger(than:)`, `v.scaled(by:)` for a vector times a number), apart
   from Math's scalar functions.
-- Scalar math lives in Math (Language/Core/Math.range), each function with
-  @metal. absolute, smaller, larger, clamp and saturate are generic; GPU
+- Scalar math lives in Math (Language/Core/Math.range). `log<base: 2>` uses
+  one Range body on CPU and GPU. Improve the native cost of checked float
+  arithmetic and measure against libSystem before migrating more functions.
+  absolute, smaller, larger, clamp and saturate are generic; GPU
   code calls them by Metal's name without specializing them, so a call
   Metal has no overload for surfaces only when Metal compiles the text.
   sine, cosine, squareRoot, power, cubeRoot and arcTangent take
@@ -2675,8 +2731,8 @@ Language (gpu.c); the program reads the text with `metalSource()`.
   a function another language provides takes no receiver, and a space's
   function has one. cubeRoot has no Metal function and runs on the CPU only.
 - GPU code calls a space's function without a receiver, through the space's
-  name or, after an import, by its own; GPU code still calls no generic
-  function that lacks @metal.
+  name or, after an import, by its own. A literal `diagnostic` traps in
+  Metal without reporting its message.
 - Inside generic `saturate<T: @float>`, a call of `clamp<T: @integer |
   @float>` is refused ("T does not satisfy it"): a constraint does not yet
   count as satisfying a wider one, so saturate repeats clamp's body.
@@ -2700,10 +2756,7 @@ Language (gpu.c); the program reads the text with `metalSource()`.
   ("the shaders did not compile", no detail). The compiler should rename
   locals that are Metal type names and keywords, and say Metal's error.
 - `RadialLight(adds: true)` adds in sRGB, not in linear light.
-- Check the intermittent exit 65 at the end of the first offline queue
-  scenario. Added failure details in Progress/Testing/Queue.range. Two
-  subsequent runs passed without reproducing the failure.
-- In Frontier, investigate why passing a ChatBubble directly to aView in
+- In the retired Frontier chat UI, passing a ChatBubble directly to aView in
   chatLine can recurse in resolve until the stack runs out. Seen in the
   native offscreen preview with a selected multiline draft and a 70-message
   transcript. Passing the bubble's body to aView works.
@@ -2722,7 +2775,7 @@ AppKit for the window and events, the quad renderer and its @gpu shader.
 - Scenes, views and renderers: a view (View.range) is a construct that
   applies @view, with data, one `derived body`, and the `position` and
   `magnification` @view brings; Stack (x, y or z), Rectangle and Lens
-  (Shapes.range) are the primitives layout knows, and any other view is
+  (View/UI/Layout and View/UI/Shapes) are the primitives layout knows, and any other view is
   laid out as its body.
   A scene (Scene.range) applies @scene: unbounded, with the state, the
   `click` that answers input, and a body. Renderer2D (Renderer2D.range)
@@ -2782,23 +2835,20 @@ AppKit for the window and events, the quad renderer and its @gpu shader.
     zero: x and y move it from where its stack places it, and z is depth,
     added down the tree, which orders drawing and clicks for now. @list
     gives it a member per point; its `+` is written for three.
-  - @view reads a Stack through `content(within:)`. The `stackBody`
-    input checks the type. Layout stops at primitives.
-  - @view checks there is one member named `body`, not that it is derived:
-    a macro cannot test which kind of member it reads (`member = Derived`
-    is refused), and `filter` over members at macro time failed where this
-    macro runs, so it counts with a loop.
+  - `@view` and `@scene` filter for `member = Derived & member.name = "body"`.
+    `viewBody(body:)` checks the inferred result is a `@view` and returns
+    it as one. Layout stops at primitives.
   - No text, images or scrolling; no min/max sizes; `fill` children get no
     less than nothing, not their fitted size, when space runs out.
   - Ids are plain integers the program picks; nothing checks they are
     unique, and a handler is a branch on the id in the program's `click`.
   - Every frame builds and lays out the whole tree again; nothing is kept
     or diffed, and only the changed parts should be laid out again.
-  - The event loop lives in each example's @main; live resizing redraws
-    only once the resize ends, since AppKit runs its own loop meanwhile.
+  - The visual examples share the Range app's event loop. Live resizing
+    redraws only once the resize ends, since AppKit runs its own loop meanwhile.
   - RANGE_BACKGROUND=1 opens a window behind everything without activating
-    the app, and Examples/Layout takes RANGE_CLICK="x,y" as one click at
-    start, so examples run and are captured without taking focus.
+    the app. For an offscreen capture use RANGE_PICTURE with `--example Layout`;
+    RANGE_CLICK="x,y" sends one click in window coordinates before capture.
   - Mouse positions are converted from AppKit's doubles to 32-bit floats,
     which traps if one has no exact float, as a fraction finer than
     float precision would.
@@ -2808,19 +2858,15 @@ AppKit for the window and events, the quad renderer and its @gpu shader.
   view holds of an @environment type is provided to its body and children,
   and layout fills each `@environment` member with the nearest one of its
   type. Open:
-  - A view that reads has no derived member but its body: @view builds the
-    view again to fill it, and a macro cannot tell a derived member from one
-    to supply (`member = Derived` is refused). It is reported as "Panel has no
-    input 'twice': it is derived", in the code @view emits.
   - A value given to a reader at construction is replaced by the nearest
     provider's; it is kept only where nothing provides the type. Nothing at
     run tells a given value from the default.
   - A view is resolved again each time layout measures it, its body with it.
   - Copying what is provided costs its length at each provider.
-- @environment is a @builtin macro (Language/Macros/Environment.range), so
-  `Array<@environment>` and `each = Spacing` work; C still marks the
-  construct by the attribute's name as it parses, checks defaults, and
-  finds providers. Moving the default check into the macro body is open.
+- `@environment` checks defaults in Range after macros emit their members.
+  C still recognizes the attribute while parsing, finds providers and
+  readers, and schedules the check. A missing default names the member
+  but points to the macro application, not the member's declaration.
 - `each = T` for a type parameter: checked once, it narrows to T's face
   without checking that T's constraint admits the tested macro type; each
   use reports a T that does not apply it.
@@ -2830,7 +2876,7 @@ AppKit for the window and events, the quad renderer and its @gpu shader.
 
 ### Grad
 The folder Grad is micrograd's design in Range: values that get their
-gradients, and a small network; Examples/Moons trains one. The name is
+gradients, and a small network; App/Examples/Moons trains one. The name is
 provisional. What writing it met, smallest case each:
 - What a receiver is while its arguments change it depends on how it is
   written. `log.item(at: log.renew())` and `items.read(at: renew())` read
@@ -2860,7 +2906,7 @@ provisional. What writing it met, smallest case each:
 
 ### Server
 Server/ answers HTTP, and HTTPS through the system's TLS
-(Server/Native/SecureListener.c), on 127.0.0.1; Examples/Server uses it.
+(Server/Native/SecureListener.c), on 127.0.0.1; App/Examples/Server uses it.
 Names are provisional. Open:
 - Not for the internet: it has no limit per client address, so 64 silent
   clients keep every other one waiting for up to 10 seconds; no log; and a

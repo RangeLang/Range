@@ -1,0 +1,88 @@
+// Git, highlighting and live builds run asynchronously without a shell.
+@extern function tmpfile { return Address }
+@extern function fileno { let of: Address;  return Int<bits: 32> }
+@extern function dup { let file: Int<bits: 32>;  return Int<bits: 32> }
+@extern function fclose { let file: Address;  return Int<bits: 32> }
+
+// An open file with no name.
+function namelessFile {
+    let made: tmpfile()
+    made.value = 0 -> diagnostic(message: "the system gave no temporary file")
+    let file: dup(file: fileno(of: made))
+    fclose(file: made)
+    return file
+}
+
+construct Program {
+    // The system's NSTask, or nothing when the program did not start.
+    let task: Address
+    // Everything it writes, its errors too, and how far that was read.
+    let output: Int<bits: 32>
+    function running { return task.value != 0 & ask(to: task, message: selector(name: "isRunning")) != 0 }
+    function failed { return task.value = 0 | askInteger(to: task, message: selector(name: "terminationStatus")) != 0 }
+
+    // Asks it to end, this one program and no other.
+    function stop { running() -> tell(to: task, message: "terminate") }
+
+    // Everything it wrote.
+    function all { return readFrom(file: output, from: 0) }
+
+    // Gives back what it held. It must have ended.
+    function finish {
+        close(file: output)
+        task.value = 0 -> return
+        sendAddress(to: notices(), message: selector(name: "removeObserver:"), value: task)
+        tell(to: task, message: "release")
+    }
+}
+
+// Starts the program at `path` in `folder` with `words`, and `input` to
+// read.
+function start {
+    let path: String
+    let words: Array<String>
+    let folder: String
+    let input: String
+    let output: namelessFile()
+    let nothing: Program(task: Address(value: 0), output: output)
+    !runnable(path: path) | !isFolder(path: folder) -> return nothing
+    let given: namelessFile()
+    input != "" -> writeText(file: given, text: input, count: input.count)
+    lseek(file: given, by: 0, from: 0)
+    let list: tell(to: classNamed(name: "NSMutableArray"), message: "array")
+    for word in words { sendAddress(to: list, message: selector(name: "addObject:"), value: stringOf(value: word)) }
+    let task: tell(to: allocate(name: "NSTask"), message: "init")
+    sendAddress(to: task, message: selector(name: "setLaunchPath:"), value: stringOf(value: path))
+    sendAddress(to: task, message: selector(name: "setArguments:"), value: list)
+    sendAddress(to: task, message: selector(name: "setCurrentDirectoryPath:"), value: stringOf(value: folder))
+    sendAddress(to: task, message: selector(name: "setStandardInput:"), value: handleOf(file: given))
+    let written: handleOf(file: output)
+    sendAddress(to: task, message: selector(name: "setStandardOutput:"), value: written)
+    sendAddress(to: task, message: selector(name: "setStandardError:"), value: written)
+    let started: askOf(to: task, message: selector(name: "launchAndReturnError:"), value: Address(value: 0)) != 0
+    close(file: given)
+    !started -> {
+        tell(to: task, message: "release")
+        return nothing
+    }
+    // Quitting from the Dock ends the app inside AppKit, with no word to
+    // Range, so AppKit is asked to end the program as well then.
+    sendObserver(to: notices(), message: selector(name: "addObserver:selector:name:object:"), observer: task, call: selector(name: "terminate"), name: text(value: "NSApplicationWillTerminateNotification"), object: Address(value: 0))
+    return Program(task: task, output: output)
+}
+
+// Where the system's notifications are asked for.
+function notices { return tell(to: classNamed(name: "NSNotificationCenter"), message: "defaultCenter") }
+
+// Text as an NSString; bytes that spell none are an empty one.
+function stringOf {
+    let value: String
+    let made: text(value: value)
+    made.value = 0 -> return text(value: "")
+    return made
+}
+
+function handleOf {
+    let file: Int<bits: 32>
+    return tell(to: sendInteger(to: allocate(name: "NSFileHandle"), message: selector(name: "initWithFileDescriptor:"), value: Int(file)), message: "autorelease")
+}

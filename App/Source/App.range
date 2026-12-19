@@ -1,0 +1,147 @@
+construct Settings {
+    let highlighter: ""
+    let look: ""
+}
+
+function looksDark {
+    let settings: Settings
+    settings.look = "" -> return isDark()
+    return settings.look = "dark"
+}
+
+// The declared scene is pure. The host supplies system fonts, appearance
+// and a folder after launch, independently for each window.
+function browser {
+    return Progress(light: paletteShades(dark: false, accent: accentColor(dark: false)))
+}
+
+@scene
+construct Progress {
+    state space: Plane()
+    state fonts: Fonts()
+    state settings: Settings()
+    state light: Shades
+    state width: Length(0.0)
+    state height: Length(0.0)
+    state controls: WindowControls()
+    state finder: Finder()
+    state selecting: false
+    state opened: OpenedFile?.absent
+    state coming: OpenedFile?.absent
+    state page: Page.files
+    state gallery: Gallery()
+    state iconSize: 512
+    state icons: IconSources()
+    state directory: Directory()
+    state browser: BrowserWatch()
+    state previewRun: PreviewRun()
+    state repository: Repository()
+    state viewport: Viewport()
+    state moving: false
+    state scrolls: BrowserScrolls()
+    state screen: Array<@view>()
+    derived body: screen.read(at: 0)
+
+    function compose {
+        let style: Style(fonts: fonts, shades: light)
+        state columns: Array<@view>()
+        columns.append(value: WindowColumn(width: .fixed(points: sidebarWidth()), line: light.line, tools: controls.menu(style: style), trailing: 0.0) {
+            sidebar(style: style)
+        })
+        columns.append(value: Separator(color: light.line))
+        page = .files -> {
+            columns.append(value: WindowColumn(line: light.line, tools: browserTools(style: style)) {
+                directoryView(style: style)
+            })
+            let span: inspectorSpan()
+            span > 0.0 -> {
+                columns.append(value: Separator(color: light.line))
+                columns.append(value: WindowColumn(width: .fixed(points: span), line: light.line, tools: inspectorTools(style: style)) {
+                    DirectoryInspector(directory: directory, style: style, width: span, height: height, source: opened,
+                        previewError: { previewRun.source = directory.inspected() -> previewRun.error; "" }).view()
+                })
+            }
+        }
+        page = .icon -> {
+            state tools: Array<@view>()
+            contentWidth() >= 520.0 -> tools.append(value: finder.box(style: style, scale: scrolls.scale))
+            columns.append(value: WindowColumn(line: light.line, tools: toolbarItems(children: tools)) { iconView(style: style) })
+        }
+        page = .examples -> exampleColumns(style: style, columns: $columns)
+        screen: [Stack(axis: .x, width: .fill(weight: 1.0), height: .fill(weight: 1.0), color: light.card, children: columns)]
+    }
+
+    function redo { moving: false }
+    function resize { let to: Size; width: to.width; height: to.height; redo() }
+    function recolor { let to: Shades; light: to; redo() }
+
+    function click {
+        let id: Int
+        directory.choosing -> { directoryClick(id: id); return }
+        directory.editing & id != pathButton() -> directory.cancelPath()
+        id = searchButton() -> { finder.active: true; moving: false; return }
+        finder.active: false
+        id = filesButton() -> { navigate(to: .files); return }
+        id = iconButton() -> { navigate(to: .icon); return }
+        id = examplesFolderButton() -> { browse(folder: exampleFolder()); return }
+        id >= pinButton() & id < pinButton() + 100 -> navigate(to: .files)
+        page = .examples -> { exampleAction(id: id); return }
+        page = .files -> { directoryClick(id: id); return }
+        let picker: SegmentedPicker(selection: $iconSize, options: iconSizes(), firstID: iconSizeButton())
+        picker.click(id: id)
+    }
+
+    function close {
+        finder.active | finder.field.text != "" -> {
+            finder.active: false
+            finder.field.clear()
+            directory.filter: ""
+            page = .files -> browse(folder: directory.path)
+            redo()
+            return
+        }
+        directory.editing -> { directory.cancelPath(); moving: false; return }
+        directory.choosing -> { directory.choosing: false; return }
+        page != .files -> return
+        directory.chosen >= 0 -> { clearInspector(); return }
+        directory.path != "/" -> browse(folder: parentOf(path: directory.path))
+    }
+
+    function showComing {
+        coming = .present(let pending) -> {
+            state file: pending
+            !file.follow() -> { coming: OpenedFile?.present(file); return false }
+            let again: { opened = .present(let before) & before.path = file.path -> true; false }
+            !again -> scrolls.code.navigate(to: Position(x: 0.0, y: 0.0))
+            opened: OpenedFile?.present(file)
+            coming: OpenedFile?.absent
+            moving: false
+            return true
+        }
+        return false
+    }
+
+    function follow {
+        binding waiting: Waiting
+        state changed: updateRepository(waiting: $waiting)
+        previewRun.follow() -> { moving: false; changed: true }
+        showComing() -> changed: true
+        icons.follow() -> changed: true
+        return changed
+    }
+
+    function asking { return repository.job = .present | icons.asking() | coming = .present }
+
+    function end {
+        previewRun.stop()
+        gallery.leave()
+        browser.end()
+        repository.job = .present(let request) -> {
+            request.stop()
+            request.finish()
+            repository.job: Program?.absent
+        }
+        coming = .present(let file) -> file.leave()
+        for file in icons.files { file.leave() }
+    }
+}

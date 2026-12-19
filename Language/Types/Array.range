@@ -3,6 +3,8 @@
 // Equality comes with @collection: it emits Array's own `=`, which compares
 // count and elements, never capacity.
 
+@default
+@literal { "["; elements.separated(by: ","); "]" }
 @collection
 construct Array<Element> {}
 

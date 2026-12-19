@@ -1,0 +1,78 @@
+// Watch both the directory (including atomic replacements) and the file
+// being inspected (in-place writes). A descriptor follows an inode, not a path.
+construct BrowserWatch {
+    state folder: ""
+    state item: ""
+    state head: ""
+    state files: Array<Int<bits: 32>>()
+
+    function end {
+        for file in files { close(file: file) }
+        files: Array<Int<bits: 32>>()
+        folder: ""
+        item: ""
+        head: ""
+    }
+
+    function add {
+        let path: String
+        binding waiting: Waiting
+        path = "" -> return
+        // O_EVTONLY | O_CLOEXEC: never block opening a selected pipe.
+        let file: open(path: path, mode: 16809984)
+        file < 0 -> return
+        waiting.watch(file: file)
+        files.append(value: file)
+    }
+}
+
+extension Progress {
+    function watchBrowser {
+        binding waiting: Waiting
+        page != .files -> { browser.folder != "" -> browser.end(); return }
+        repository.discover(path: directory.path)
+        let item: {
+            coming = .present(let next) -> directory.path + "/" + next.path
+            opened = .present(let shown) -> directory.path + "/" + shown.path
+            directory.chosen >= 0 -> directory.inspected()
+            ""
+        }
+        browser.folder = directory.path & browser.item = item & browser.head = repository.head -> return
+        browser.end()
+        browser.folder: directory.path
+        browser.item: item
+        browser.head: repository.head
+        for path in [directory.path, item, repository.head] { browser.add(path: path, waiting: $waiting) }
+    }
+
+    function refreshBrowser {
+        binding waiting: Waiting
+        browser.end()
+        moving: false
+        let selected: directory.inspected()
+        let name: { coming = .present(let next) -> next.path; opened = .present(let shown) -> shown.path; "" }
+        state folder: absoluteFolder(path: directory.path)
+        folder != "/" & !isFolder(path: folder) { folder: parentOf(path: folder) }
+        folder != directory.path -> {
+            coming = .present(let pending) -> pending.leave()
+            coming: OpenedFile?.absent
+            opened: OpenedFile?.absent
+            browse(folder: folder)
+            watchBrowser(waiting: $waiting)
+            return
+        }
+        directory.load(folder: folder)
+        for index in 0..<directory.entries.count {
+            let entry: directory.entries.read(at: index)
+            entry.name = nameOf(path: selected) & selected != folder -> { directory.choose(index: index); break }
+        }
+        name != "" -> {
+            coming = .present(let previous) -> previous.leave()
+            coming: OpenedFile?.absent
+            previewFile(name: name)
+            directory.message != "" -> opened: OpenedFile?.absent
+        }
+        repository.readHead()
+        watchBrowser(waiting: $waiting)
+    }
+}

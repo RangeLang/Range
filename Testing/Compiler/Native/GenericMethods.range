@@ -5,7 +5,8 @@ construct Picker {
     function choose<U> {
         let a: U
         let b: U
-        return { first -> a;  b }
+        first -> a
+        return b
     }
 }
 

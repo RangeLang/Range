@@ -1,0 +1,117 @@
+// Moons: trains a small network to tell two half circles of points apart,
+// each reaching into the other, which no straight line does. This is the
+// demonstration micrograd comes with, on Grad.
+//
+//     range run App/Examples/Moons
+
+// A point, and which moon it is on: 1 or -1.
+construct Sample {
+    let x: Float
+    let y: Float
+    let side: Float
+}
+
+// Sine and cosine of an angle from 0 to pi, by their series: each term is the
+// one before times the angle twice, over the next two whole numbers.
+// Math's own are 32-bit.
+construct Direction {
+    let cosine: Float
+    let sine: Float
+}
+
+function direction {
+    let angle: Float
+    state cosine: 1.0
+    state sine: angle
+    state even: 1.0
+    state odd: angle
+    for n in 1..<16 {
+        let twice: Float(2 * n)
+        even: -even * angle * angle / (twice * (twice - 1.0))
+        odd: -odd * angle * angle / (twice * (twice + 1.0))
+        cosine: cosine + even
+        sine: sine + odd
+    }
+    return Direction(cosine: cosine, sine: sine)
+}
+
+// Noise around zero, mostly within `spread` of it: twelve even numbers added
+// come close to the bell curve.
+function noise {
+    let spread: Float
+    binding random: Random
+    state sum: 0.0
+    for _ in 0..<12 { sum: sum + random.between(low: -0.5, high: 0.5) }
+    return sum * spread
+}
+
+// `each` points on either moon: an upper half circle around 0, 0, and a lower
+// one around 1, 0.5.
+function moons {
+    let each: Int
+    let spread: Float
+    binding random: Random
+    state samples: Array<Sample>()
+    for i in 0..<each {
+        let on: direction(angle: 3.141592653589793 * Float(i) / Float(each - 1))
+        samples.append(value: Sample(
+            x: on.cosine + noise(spread: spread, random: $random),
+            y: on.sine + noise(spread: spread, random: $random),
+            side: -1.0))
+        samples.append(value: Sample(
+            x: 1.0 - on.cosine + noise(spread: spread, random: $random),
+            y: 0.5 - on.sine + noise(spread: spread, random: $random),
+            side: 1.0))
+    }
+    return samples
+}
+
+// How well the network does on the samples: the loss, and how many are on
+// the side it says.
+construct Result {
+    let loss: Value
+    let right: Int
+}
+
+// A sample costs nothing once its score is past 1 on its own side, and the
+// distance to that otherwise. The squares of all parameters, scaled down, are
+// added, so that none grows larger than it helps.
+function judge {
+    let model: Network
+    let samples: Array<Sample>
+    binding graph: Graph
+    state cost: constant(number: 0.0)
+    state right: 0
+    for sample in samples {
+        let inputs: [constant(number: sample.x), constant(number: sample.y)]
+        let score: model.outputs(of: inputs, graph: $graph).read(at: 0)
+        cost: graph.record(value: cost + (constant(number: 1.0) - score * constant(number: sample.side)).relu())
+        graph.number(of: score) * sample.side > 0.0 -> right: right + 1
+    }
+    state squares: constant(number: 0.0)
+    for parameter in model.parameters() { squares: graph.record(value: squares + parameter * parameter) }
+    let loss: cost / constant(number: Float(samples.count)) + squares * constant(number: 0.0001)
+    return Result(loss: graph.record(value: loss), right: right)
+}
+
+@main {
+    state random: Random(seed: 1337)
+    let samples: moons(each: 50, spread: 0.1, random: $random)
+    state graph: Graph()
+    let model: network(sizes: [2, 16, 16, 1], graph: $graph, random: $random)
+    print(message: "\(graph.parameterCount) parameters, \(samples.count) samples")
+
+    for step in 0..<100 {
+        graph.clear()
+        graph.zeroGradients()
+        let result: judge(model: model, samples: samples, graph: $graph)
+        graph.backward(from: result.loss)
+        // The rate falls from 1 to 0.1.
+        graph.descend(rate: 1.0 - 0.9 * Float(step) / 100.0)
+        step % 10 = 0 -> print(message: "step \(step): loss \(graph.number(of: result.loss)), \(result.right) of \(samples.count) right")
+    }
+
+    graph.clear()
+    let result: judge(model: model, samples: samples, graph: $graph)
+    print(message: "trained: loss \(graph.number(of: result.loss)), \(result.right) of \(samples.count) right")
+}

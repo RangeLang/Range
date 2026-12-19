@@ -1,0 +1,10 @@
+@view
+construct MagnifyingGlass {
+    let ink: Color
+    let ground: Color
+    derived body: Stack(axis: .z) {
+        Circle().frame(side: 10.0).fill(color: ink)
+        Circle().frame(side: 7.0).position(x: 1.5, y: 1.5).fill(color: ground)
+        Path(size: Size(width: 14.0, height: 14.0), points: [Position(x: 8.6, y: 8.6), Position(x: 12.6, y: 12.6)], stroke: 1.6, color: ink)
+    }.frame(side: 14.0)
+}

@@ -28,7 +28,7 @@ function closesAt {
     at >= tokens.count -> return true
     tokens.read(at: at).kind = 0 -> return true
     return symbolAt(text: text, tokens: tokens, at: at, byte: "}") | symbolAt(text: text, tokens: tokens, at: at, byte: ")")
-         | symbolAt(text: text, tokens: tokens, at: at, byte: "]") | symbolAt(text: text, tokens: tokens, at: at, byte: ">")
+         | symbolAt(text: text, tokens: tokens, at: at, byte: ListSyntax().closing.byte(at: 0)) | symbolAt(text: text, tokens: tokens, at: at, byte: ">")
 }
 
 // Whether nothing an item could be stands at `at`: the source's start, an
@@ -39,7 +39,7 @@ function opensAt {
     let at: Int
     at < 0 -> return true
     return symbolAt(text: text, tokens: tokens, at: at, byte: "{") | symbolAt(text: text, tokens: tokens, at: at, byte: "(")
-         | symbolAt(text: text, tokens: tokens, at: at, byte: "[") | symbolAt(text: text, tokens: tokens, at: at, byte: ",")
+         | symbolAt(text: text, tokens: tokens, at: at, byte: ListSyntax().opening.byte(at: 0)) | symbolAt(text: text, tokens: tokens, at: at, byte: ",")
          | symbolAt(text: text, tokens: tokens, at: at, byte: ";")
 }
 

@@ -1,0 +1,8 @@
+// Provides a line to everything in `content`. It holds a Stack: a view
+// that holds any @view cannot be compiled yet.
+@view
+construct Aligning {
+    let line: AlignmentLine
+    let content: Stack
+    derived body: content
+}

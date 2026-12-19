@@ -1,0 +1,9 @@
+construct TextStyle {
+    let typeface: Typeface()
+    let size: Length(16.0)
+    let high: Length(22.0)
+    let ink: Colors.black()
+    let faint: Colors.hex(value: 0x777777)
+    let accent: Colors.hex(value: 0x1670DB)
+    let highlight: Colors.hex(value: 0xBEDCFF)
+}

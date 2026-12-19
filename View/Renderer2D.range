@@ -9,12 +9,18 @@
 
 import Math
 
+// The half-open range of masks in the drawing's fragment buffer.
+construct CutSpan {
+    let first: Int<bits: 32>(0)
+    let end: Int<bits: 32>(0)
+}
+
 // A rectangle in window points: its top left at `position`, from the
 // window's top left, each corner rounded by its own radius, turned by `angle` about its
 // center (positive turns clockwise on screen), filled with one color, and
-// cut to `clip`, in window points, and to the shape of `cut` (Layout.range).
+// cut to `clip`, in window points, and to the shapes in `span` (Layout.range).
 // `eased` says how its corners bend (Corners.range).
-// Each member is 32-bit floats, forty-one in all in the order the shader
+// Each member is 32-bit floats, thirty-three in all in the order the shader
 // reads them: an Array<Quad> is handed to Metal as
 // it lies in memory.
 construct Quad {
@@ -27,11 +33,11 @@ construct Quad {
     let color: Color
     let ramp: Ramp()
     let clip: Frame(position: Position(x: -1000000.0, y: -1000000.0), size: Size(width: 2000000.0, height: 2000000.0))
-    let cut: Cut()
+    let span: CutSpan()
 }
 
-// The bytes one Quad takes: forty-one 4-byte floats.
-function quadSize { return 164 }
+// The bytes one Quad takes: thirty-three 4-byte floats.
+function quadSize { return 132 }
 
 // What the vertex stage hands the fragment stage for each corner: where it
 // is in clip space, where it is in the quad, measured from its center, and,
@@ -56,11 +62,8 @@ construct Corner {
     // right and bottom.
     let point: Vector
     @flat let clip: Vector<dimensions: 4>
-    // The cut's frame (left, top, right, bottom), corner radii clockwise
-    // from the top left, and how they ease and its contour.
-    @flat let cutFrame: Vector<dimensions: 4>
-    @flat let cutRadii: Vector<dimensions: 4>
-    @flat let cutShape: Vector
+    @flat let firstCut: Int<bits: 32>
+    @flat let endCut: Int<bits: 32>
 }
 
 // Places one corner of one quad. Corners 0 to 3 are the top left, top
@@ -102,7 +105,7 @@ function quadVertex {
         point: point,
         clip: Vector<dimensions: 4>(x: Float<bits: 32>(quad.clip.position.x), y: Float<bits: 32>(quad.clip.position.y),
             z: Float<bits: 32>(quad.clip.position.x + quad.clip.size.width), w: Float<bits: 32>(quad.clip.position.y + quad.clip.size.height)),
-        cutFrame: cutFrame(cut: quad.cut), cutRadii: cutRadii(cut: quad.cut), cutShape: Vector(x: quad.cut.eased, y: quad.cut.contour))
+        firstCut: quad.span.first, endCut: quad.span.end)
 }
 
 // A cut's frame for the GPU: left, top, right and bottom.
@@ -183,23 +186,31 @@ function shapeOutside {
 @fragment
 function quadFragment {
     let corner: Corner
+    @buffer(index: 0) let masks: Array<Cut>
     let local: corner.local
     let outside: shapeOutside(local: local, halfSize: corner.halfSize, radius: nearestRadius(local: local, radii: corner.radii), eased: corner.eased, contour: corner.contour)
     // A pixel across, in points: the edge is as soft whichever way it runs.
     let coverage: saturate(value: 0.5 - outside / larger(a: pixelChange(of: corner.point.x), b: 0.0001))
     let p: corner.point
+    state mask: Float<bits: 32>(1.0)
+    state index: corner.firstCut
+    index < corner.endCut {
+        let edge: masks.read(at: Int(index))
+        mask: smaller(a: mask, b: cutCoverage(point: p, frame: cutFrame(cut: edge), radii: cutRadii(cut: edge), shape: Vector(x: edge.eased, y: edge.contour)))
+        index: index + 1
+    }
     let clipped: { p.x < corner.clip.x | p.y < corner.clip.y | p.x > corner.clip.z | p.y > corner.clip.w -> Float<bits: 32>(0.0)
-        coverage * cutCoverage(point: p, frame: corner.cutFrame, radii: corner.cutRadii, shape: corner.cutShape) }
+        coverage * mask }
     return blendedPixel(pixel: fillPixel(start: corner.color, end: corner.finish, coordinates: corner.coordinates, mode: corner.mode, coverage: clipped), mode: corner.mode)
 }
 
-// The placed rectangles as quads, lowest z first and in placing order among
-// equal ones; clear ones are left out.
+// Geometry alone, for inspecting placement without a renderer. A Drawing
+// owns the mask buffer, so these quads carry no fragment-buffer indices.
 function quads {
     let placed: Array<Placed>
     state result: Array<Quad>()
     for each in byDepth(placed: placed) {
-        each.visible & each.words = "" -> result.append(value: each.quad())
+        each.visible & each.words = "" -> result.append(value: each.quad(span: CutSpan()))
     }
     return result
 }
@@ -207,28 +218,33 @@ function quads {
 // Look up the highest target under a point. Later siblings win ties.
 // Reject by id, depth and bounds before evaluating a curved edge. No
 // temporary array or depth sort is needed.
-function hit {
+construct HitTarget {
+    let id: 0
+    let linkURL: ""
+}
+
+function targetAt {
     let placed: Array<Placed>
     let point: Position
     let positiveOnly: false
-    state winner: 0
+    state winner: HitTarget()
     state depth: Length(0.0)
     for each in placed {
-        each.id = 0 | (positiveOnly & each.id < 0) | (winner != 0 & each.z < depth) -> continue
-        !each.frame.holds(point: point) | !each.clip.holds(point: point) | !each.cut.holds(point: point) -> continue
-        let half: each.frame.size.scaled(by: 0.5).vector
-        let center: each.frame.position.vector + half
-        let corners: each.corners
-        let local: point.vector - center
-        let radius: nearestRadius(local: local, radii: Vector<dimensions: 4>(x: Float<bits: 32>(corners.topLeft), y: Float<bits: 32>(corners.topRight),
-            z: Float<bits: 32>(corners.bottomRight), w: Float<bits: 32>(corners.bottomLeft)))
-        let outside: shapeOutside(local: local, halfSize: half, radius: radius, eased: each.eased, contour: each.contour)
-        outside <= 0.0 -> {
-            winner: each.id
+        each.linkURL = "" & (each.id = 0 | (positiveOnly & each.id < 0)) -> continue
+        (winner.id != 0 | winner.linkURL != "") & each.z < depth -> continue
+        each.admits(point: point) -> {
+            winner: HitTarget(id: each.id, linkURL: each.linkURL)
             depth: each.z
         }
     }
     return winner
+}
+
+function hit {
+    let placed: Array<Placed>
+    let point: Position
+    let positiveOnly: false
+    return targetAt(placed: placed, point: point, positiveOnly: positiveOnly).id
 }
 
 // The innermost lens under `point` in the window, as it looked, which a
@@ -238,7 +254,7 @@ function lensAt {
     let point: Position
     state found: Looking?.absent
     for each in byDepth(placed: placed) {
-        each.lens = .present(let lens) & each.frame.holds(point: point) & each.clip.holds(point: point) & each.cut.holds(point: point) -> found: Looking?.present(lens)
+        each.lens = .present(let lens) & each.admits(point: point) -> found: Looking?.present(lens)
     }
     return found
 }
@@ -257,6 +273,7 @@ function windowRoot {
 // What one picture is drawn from, in drawing order: runs of quads and runs
 // of letters, each from one of the two lists.
 construct Drawing {
+    state cuts: Array<Cut>()
     state quads: Array<Quad>()
     state letters: Array<LetterCell>()
     state runs: Array<DrawingRun>()
@@ -268,8 +285,8 @@ construct Drawing {
         let last: runs.count - 1
         last >= 0 -> {
             let before: runs.read(at: last)
-            before.sheet = run.sheet -> {
-                runs.write(at: last, value: DrawingRun(sheet: run.sheet, first: before.first, count: before.count + run.count))
+            before.sheet = run.sheet & before.pipeline.value = run.pipeline.value & before.samples.isEmpty() & run.samples.isEmpty() -> {
+                runs.write(at: last, value: DrawingRun(sheet: run.sheet, first: before.first, count: before.count + run.count, pipeline: run.pipeline))
                 return
             }
         }
@@ -283,6 +300,9 @@ construct DrawingRun {
     let sheet: Int
     let first: Int
     let count: Int
+    // A quad run can supply its own fragment stage over the same corners.
+    let pipeline: Address(value: 0)
+    let samples: Array<Vector>()
 }
 
 // What is drawn into: a Metal texture, how large it is in points, and how
@@ -291,19 +311,36 @@ construct Surface {
     let texture: Address
     let size: Size
     let scale: Float<bits: 32>
+    let transparent: false
 }
 
 // What stays the same from picture to picture: the GPU and the queue that
 // takes its work, the compiled pipelines, the system's font with what layout
 // reads of it, and the sheets of letters drawn so far.
+construct FragmentPipeline {
+    let shader: String
+    let handle: Address
+}
+
 construct Renderer2D {
     let device: Address
     let queue: Address
+    let library: Address
     let quadPipeline: Address
     let letterPipeline: Address
     let font: Address
     let typeface: Typeface
     state sheets: Array<LetterSheet>()
+    state fragments: Array<FragmentPipeline>()
+
+    function pipelineFor {
+        let shader: String
+        shader = "" -> return Address(value: 0)
+        for entry in fragments { entry.shader = shader -> return entry.handle }
+        let handle: drawingPipeline(device: device, library: library, vertex: "quadVertex", fragment: shader)
+        fragments.append(value: FragmentPipeline(shader: shader, handle: handle))
+        return handle
+    }
 
     // Which sheet holds letters `size` pixels large, drawn now if none does.
     function sheet {
@@ -320,13 +357,17 @@ construct Renderer2D {
     function drawing {
         let placed: Array<Placed>
         let scale: Float<bits: 32>
+        let cutBase: 0
         state result: Drawing()
         for each in byDepth(placed: placed) {
             !each.visible -> continue
+            let start: result.cuts.count
+            for edge in each.cuts { result.cuts.append(value: edge) }
+            let span: CutSpan(first: Int<bits: 32>(cutBase + start), end: Int<bits: 32>(cutBase + result.cuts.count))
             each.words = "" -> {
                 let first: result.quads.count
-                result.quads.append(value: each.quad())
-                result.add(run: DrawingRun(sheet: -1, first: first, count: 1))
+                result.quads.append(value: each.quad(span: span))
+                result.add(run: DrawingRun(sheet: -1, first: first, count: 1, pipeline: pipelineFor(shader: each.shader), samples: each.samples))
                 continue
             }
             let size: Float<bits: 32>(each.letters) * scale
@@ -345,7 +386,7 @@ construct Renderer2D {
                 // A space (0) has no ink.
                 letter != 0 -> result.letters.append(value: LetterCell(position: Position(x: Length(left), y: Length(top)), size: cell,
                     start: Int<bits: 32, signed: false>(from.start(letter: letter)), color: each.color,
-                    ramp: each.ramp.starting(at: Position(x: Length(left), y: Length(top)), relativeTo: each.frame.position), clip: each.clip, cut: each.cut))
+                    ramp: each.ramp.starting(at: Position(x: Length(left), y: Length(top)), relativeTo: each.frame.position), clip: each.clip, span: span))
                 at: at + typeface.width(letter: letter, size: each.letters)
             }
             result.add(run: DrawingRun(sheet: index, first: first, count: result.letters.count - first))
@@ -363,7 +404,8 @@ construct Renderer2D {
         sendAddress(to: target, message: selector(name: "setTexture:"), value: surface.texture)
         sendInteger(to: target, message: selector(name: "setLoadAction:"), value: 2)
         sendInteger(to: target, message: selector(name: "setStoreAction:"), value: 1)
-        sendColor(to: target, message: selector(name: "setClearColor:"), red: 0.11, green: 0.11, blue: 0.13, alpha: 1.0)
+        !surface.transparent -> sendColor(to: target, message: selector(name: "setClearColor:"), red: 0.11, green: 0.11, blue: 0.13, alpha: 1.0)
+        surface.transparent -> sendColor(to: target, message: selector(name: "setClearColor:"), red: 0.0, green: 0.0, blue: 0.0, alpha: 0.0)
 
         let commands: tell(to: queue, message: "commandBuffer")
         let encoder: sendAddress(to: commands, message: selector(name: "renderCommandEncoderWithDescriptor:"), value: pass)
@@ -378,10 +420,20 @@ construct Renderer2D {
             drawing.letters.isEmpty() -> nothing
             sendLetters(to: device, message: selector(name: "newBufferWithBytes:length:options:"), letters: drawing.letters, length: drawing.letters.count * letterSize(), options: 0)
         }
+        // Metal requires a bound buffer even for a draw with zero masks.
+        let masks: { drawing.cuts.isEmpty() -> [Cut()]; drawing.cuts }
+        let cuts: sendCuts(to: device, message: selector(name: "newBufferWithBytes:length:options:"), cuts: masks, length: masks.count * 40, options: 0)
+        sendWithIntegers(to: encoder, message: selector(name: "setFragmentBuffer:offset:atIndex:"), object: cuts, first: 0, second: 0)
         for run in drawing.runs {
             run.count = 0 -> continue
             run.sheet < 0 -> {
-                sendAddress(to: encoder, message: selector(name: "setRenderPipelineState:"), value: quadPipeline)
+                let pipeline: { run.pipeline.value != 0 -> run.pipeline; quadPipeline }
+                sendAddress(to: encoder, message: selector(name: "setRenderPipelineState:"), value: pipeline)
+                !run.samples.isEmpty() -> {
+                    let data: sendVectors(to: device, message: selector(name: "newBufferWithBytes:length:options:"), vectors: run.samples, length: run.samples.count * 8, index: 0)
+                    sendWithIntegers(to: encoder, message: selector(name: "setFragmentBuffer:offset:atIndex:"), object: data, first: 0, second: 1)
+                    tell(to: data, message: "release")
+                }
                 sendWithIntegers(to: encoder, message: selector(name: "setVertexBuffer:offset:atIndex:"), object: quads, first: 0, second: 0)
                 // Four corners as a triangle strip (4), once per quad.
                 sendDraw(to: encoder, message: selector(name: "drawPrimitives:vertexStart:vertexCount:instanceCount:baseInstance:"), primitive: 4, start: 0, vertices: 4,
@@ -399,6 +451,7 @@ construct Renderer2D {
         }
         tell(to: encoder, message: "endEncoding")
         // The commands hold the buffers until they have run.
+        tell(to: cuts, message: "release")
         quads.value != 0 -> tell(to: quads, message: "release")
         letters.value != 0 -> tell(to: letters, message: "release")
         return commands
@@ -441,7 +494,7 @@ function renderer2D {
     let library: sendThree(to: device, message: selector(name: "newLibraryWithSource:options:error:"), first: text(value: metalSource()), second: nothing, third: nothing)
     library.value = 0 -> diagnostic(message: "the shaders did not compile")
     let font: SystemFont.made()
-    let made: Renderer2D(device: device, queue: tell(to: device, message: "newCommandQueue"),
+    let made: Renderer2D(device: device, queue: tell(to: device, message: "newCommandQueue"), library: library,
         quadPipeline: drawingPipeline(device: device, library: library, vertex: "quadVertex", fragment: "quadFragment"),
         letterPipeline: drawingPipeline(device: device, library: library, vertex: "letterVertex", fragment: "letterFragment"),
         font: font, typeface: SystemFont.typeface(font: font))

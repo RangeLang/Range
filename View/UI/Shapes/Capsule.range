@@ -1,0 +1,10 @@
+import Math
+
+@shape
+construct Capsule {
+    function geometry {
+        let inside: ShapeSpace
+        let size: inside.frame.size
+        return Cut(frame: inside.frame, corners: rounded(radius: smaller(a: size.width, b: size.height) * 0.5))
+    }
+}

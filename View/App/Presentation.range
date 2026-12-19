@@ -1,0 +1,27 @@
+import Math
+
+// Present after projection. The anchor has already moved with its lens.
+// The overlay occupies window space and never changes the stack's fit.
+macro presentation: Construct {
+    #graph { extension #target.name { function arrangement { return plan } } }
+}
+
+construct Presentation {
+    let overlays: Array<@view>()
+
+    function above {
+        let placed: Array<Placed>
+        let size: Size
+        let within: Array<@environment>
+        state result: placed
+        state depth: Length(0.0)
+        for item in placed { depth: larger(a: depth, b: item.z) }
+        let window: Frame(position: Position(x: 0.0, y: 0.0), size: size)
+        for content in overlays {
+            let fitted: fit(view: content, within: within)
+            result: place(fitted: fitted, given: window, outer: Transform(), depth: depth + 1.0, clip: Clip(frame: window), placed: result)
+            depth: depth + 1.0
+        }
+        return result
+    }
+}

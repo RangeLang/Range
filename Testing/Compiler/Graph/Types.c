@@ -280,14 +280,14 @@ int main(void)
 
     // A promoted value keeps its written form and type; the optional it is promoted to is recorded beside it.
     compile(&c,"function wrap { let n: Int;  let flag: Bool;  flag -> return Int?.absent;  return n }; "
-        "function pick { let flag: Bool;  return { flag -> 1;  wrap(n: 2, flag: false) } }; "
+        "function pick { let flag: Bool;  let v: { flag -> 1;  wrap(n: 2, flag: false) };  return v }; "
         "function equal { let a: Int?;  return a = 5 | a = -5 }");
     assert(!errorsIn(&c,"type") && !errorsIn(&c,"law"));
     RangeNode *wrapped = named(c.project,"wrap")->a->items[1]->a;
     assert(wrapped->kind == RangeNodeName && wrapped->promoted);
     expectDescription(wrapped->type,"Int<bits: 64, signed: true>");
     expectDescription(wrapped->promoted,"Optional<Wrapped: Int<bits: 64, signed: true>>");
-    RangeNode *first = named(c.project,"pick")->a->items[0]->a->items[0]->a;
+    RangeNode *first = rangeNodeRHS(local(&c,"pick","v"))->items[0]->a;
     assert(first->kind == RangeNodeInteger && first->promoted);
     RangeNode *five = named(c.project,"equal")->a->items[0]->a->a->b;
     assert(five->kind == RangeNodeInteger && five->promoted);
@@ -297,7 +297,7 @@ int main(void)
     // `let v: T?` keeps its written form; the absent case it starts as is recorded beside it.
     compile(&c,"construct Box { let size: Int?; let label: Int }; "
         "function boxes { let box: Box?;  state empty: Int?; let made: Box(label: 1); "
-        "return { box = .present & box.size = .present -> 1;  box = .present & box.size = .absent -> 2;  box = .absent -> 3;  0 } }; "
+        "box = .present & box.size = .present -> 1;  box = .present & box.size = .absent -> 2;  box = .absent -> 3;  return 0 }; "
         "macro probe: Construct { let first: #target.members.first(); "
         "first = .present(let m) & m.value = .absent -> warning(message: \"starts absent\") }; "
         "@probe construct Starts { let size: Int? }");

@@ -1,0 +1,5 @@
+@shape
+construct RoundedRectangle {
+    let radius: Length
+    function geometry { let inside: ShapeSpace; return inside.box(radius: radius) }
+}

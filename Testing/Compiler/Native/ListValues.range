@@ -16,7 +16,7 @@ macro sized: Construct {
 @sized construct Ruler { let length: Int }
 
 // A collection of its own: the values go through `push`.
-construct Stack {
+construct NumberStack {
     state top: 0
     state held: Array<Int>()
     @insertion
@@ -33,6 +33,17 @@ construct Tree { let under: Array<Tree> }
 
 enum Direction { case north;  case south }
 
+// Pattern order, not declaration order, binds the inputs. A repeated
+// capture gives each inner bracket the type required by the field.
+@literal { "["; x; ","; y; "]" }
+construct Coordinate { let y: Int; let x: Int }
+@literal { "["; points.separated(by: ","); "]" }
+construct Route { let points: Array<Coordinate> }
+function distance {
+    let route: Route
+    return route.points.read(at: 0).x * 10 + route.points.read(at: 1).y
+}
+
 function total { let of: Array<Int>
     state sum: 0
     for n in of { sum: sum + n }
@@ -43,7 +54,7 @@ function mass { let of: Array<@fruit>
     for each in of { sum: sum + each.weight() }
     return sum
 }
-function peek { let of: Stack;  return of.top * 10 + of.held.count }
+function peek { let of: NumberStack;  return of.top * 10 + of.held.count }
 function halves { let of: Array<Float>;  return of.read(at: 0) / 2.0 }
 function present { let of: Array<Int?>
     state n: 0
@@ -61,7 +72,7 @@ function size { let of: Tree
     for each in of.under { n: n + size(of: each) }
     return n
 }
-function tell { let n: Int;  print(message: "tell \(n)");  return n }
+function tellElement { let n: Int;  print(message: "tell \(n)");  return n }
 // Leaving inside a list ends what it holds so far.
 function early { let n: Int
     let list: ["n\(n)", { n > 3 -> return 0;  "small" }]
@@ -69,13 +80,14 @@ function early { let n: Int
 }
 
 @main {
+    distance(route: [[4, 8], [7, 2]]) != 42 -> return 1
     let list: [1, 2, 3]
     print(message: "\(total(of: list)) \(total(of: [list.count, 5])) \(total(of: [-1]))")
     print(message: "\([1, 2].count) \([1.5, 2.5].read(at: 1)) \(halves(of: [5.0]))")
     let words: ["a", "b\(list.count)"]
     for word in words { print(message: word) }
     // The values are computed in order, once each.
-    let order: [tell(n: 1), tell(n: 2)]
+    let order: [tellElement(n: 1), tellElement(n: 2)]
     // A literal takes the type of a value that has one.
     let small: Int<bits: 8>(3)
     print(message: "\([1, small].read(at: 1) = small) \(order.count)")

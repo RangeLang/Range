@@ -1,0 +1,20 @@
+// Small constructs and their methods.
+construct Point {
+    let x: Int
+    let y: Int
+    function plus { let other: Point;  return Point(x: x + other.x, y: y + other.y) }
+    function dot { let other: Point;  return x * other.x + y * other.y }
+}
+@main {
+    let n: argumentCount() * 50000000
+    state p: Point(x: 0, y: 0)
+    state total: 0
+    state i: 0
+    i < n {
+        p: p.plus(other: Point(x: 1, y: i % 3))
+        total: total + p.dot(other: Point(x: 1, y: 1)) % 5
+        i: i + 1
+    }
+    print(message: "\(total)")
+    return 0
+}

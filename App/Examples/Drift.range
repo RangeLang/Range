@@ -1,0 +1,53 @@
+import Math
+
+// Light is the white source's share of the total influence.
+@gpu
+function driftInfluence {
+    let offset: Vector
+    let strength: Float<bits: 32>
+    let distance: 0.075 + offset.x * offset.x + offset.y * offset.y
+    return strength / (distance * distance)
+}
+
+@fragment
+function driftPixel {
+    let corner: Corner
+    @buffer(index: 1) let points: Array<Vector>
+    let strength: points.read(at: 2)
+    let white: driftInfluence(offset: corner.coordinates - points.read(at: 0), strength: strength.x)
+    let black: driftInfluence(offset: corner.coordinates - points.read(at: 1), strength: strength.y)
+    let light: white / (white + black)
+    return Vector<dimensions: 4>(x: light, y: light, z: light, w: 1.0)
+}
+
+// A source enters at (-1, -1) and peaks at (+0.42, -0.42).
+// A quarter turn puts the next entrance at its farthest corner (-1, +1).
+function driftCenter {
+    let age: Float<bits: 32>
+    let turns: Int
+    let along: -cosine(of: age * 3.14159265)
+    let bend: 0.42 * sine(of: age * 3.14159265)
+    state point: Vector(x: along + bend, y: along - bend)
+    for _ in 0..<turns { point: Vector(x: point.y, y: -point.x) }
+    return point
+}
+
+function drift {
+    let size: Size
+    let elapsed: Int
+    let span: size.vector
+    let unit: 1.0 / smaller(a: span.x, b: span.y)
+    let half: span.scaled(by: unit * 0.5)
+    // Start midway through a handoff. Only relocate a source at zero strength.
+    let whiteTime: (elapsed + 6000) % 48000
+    let blackTime: (whiteTime + 36000) % 48000
+    let whiteAge: Float<bits: 32>(whiteTime % 24000) / 24000.0
+    let blackAge: Float<bits: 32>(blackTime % 24000) / 24000.0
+    let white: half * driftCenter(age: whiteAge, turns: whiteTime / 24000 * 2)
+    let black: half * driftCenter(age: blackAge, turns: blackTime / 24000 * 2 + 1)
+    let w: sine(of: whiteAge * 3.14159265)
+    let b: sine(of: blackAge * 3.14159265)
+    let strength: Vector(x: w * w * w * w, y: b * b * b * b)
+    return Fragment(shader: "driftPixel", samples: [white, black, strength],
+        coordinates: Ramp(x: unit, y: unit, u: -half.x, v: -half.y))
+}

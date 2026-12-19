@@ -17,12 +17,19 @@ function compilerTokenError { let source: Int;  let line: Int;  let column: Int;
 @extern
 function compilerRefuse { let source: Int }
 
+// List punctuation belongs to the compiler grammar, not a project's macros.
+construct ListSyntax {
+    let opening: "["
+    let separator: ","
+    let closing: "]"
+}
+
 // The symbol that closes an opener, 0 for any other byte.
 function closerOf {
     let opener: Byte
     opener = "{" -> return Byte("}")
     opener = "(" -> return Byte(")")
-    opener = "[" -> return Byte("]")
+    opener = ListSyntax().opening.byte(at: 0) -> return ListSyntax().closing.byte(at: 0)
     return Byte(0)
 }
 
@@ -33,8 +40,8 @@ function pairText {
     symbol = "}" -> return "}"
     symbol = "(" -> return "("
     symbol = ")" -> return ")"
-    symbol = "[" -> return "["
-    return "]"
+    symbol = ListSyntax().opening.byte(at: 0) -> return ListSyntax().opening
+    return ListSyntax().closing
 }
 
 // Checks the pairs of one source from its tokens, and gives how many
@@ -52,11 +59,11 @@ function checkPairs {
         let token: tokens.read(at: at)
         token.kind != 5 | token.length != 1 -> continue
         let symbol: text.byte(at: token.offset)
-        symbol = "{" | symbol = "(" | symbol = "[" -> {
+        closerOf(opener: symbol) != 0 -> {
             open.append(value: at)
             continue
         }
-        symbol != "}" & symbol != ")" & symbol != "]" -> continue
+        symbol != "}" & symbol != ")" & symbol != ListSyntax().closing.byte(at: 0) -> continue
         open.count = 0 -> {
             compilerTokenError(source: source, line: token.line, column: token.column, category: "pairs",
                                  message: "this '\(pairText(symbol: symbol))' closes nothing")

@@ -31,6 +31,10 @@ function sendTwo { let to: Address;  let message: Address;  let first: Address; 
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
 function sendThree { let to: Address;  let message: Address;  let first: Address;  let second: Address;  let third: Address;  return Address }
 
+// Each cut is a frame, four radii, easing and contour: ten 32-bit floats.
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function sendCuts { let to: Address; let message: Address; let cuts: Array<Cut>; let length: Int; let options: Int; return Address }
+
 // newBufferWithBytes:length:options: with the quads or the letters, and
 // setVertexBytes:length:atIndex: with the viewport or a sheet's measures. Metal
 // copies the bytes while the call runs.

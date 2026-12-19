@@ -1,0 +1,16 @@
+// The strip over the column, in a toolbar `high` points high: a line where
+// the column's is, then its children from the trailing end. `trailing` is
+// the toolbar's own inset at its end, which the strip stands in.
+@view
+construct InspectorBar {
+    let width: Length
+    let line: Color
+    let high: Length
+    let trailing: Length(14.0)
+    let children: Array<@view>
+    derived body: Stack<axis: .x>(alignment: .center, width: .fixed(points: width - trailing + 1.0)) {
+        Rectangle(width: .fixed(points: 1.0), height: .fixed(points: high), color: line)
+        Rectangle(height: .fixed(points: 1.0), color: Colors.clear())
+        Stack(axis: .x, gap: 12.0, alignment: .center, children: children)
+    }
+}

@@ -145,6 +145,13 @@ RangeGraphValue rangeGraphStoredField(RangeArena *arena, RangeNode *node, const 
     RangeGraphValue none = {0};
     // A top-level block is a Block: its fields are its body's.
     if (node->kind == RangeNodeMain && node->a) node = node->a;
+    if (node->kind == RangeNodeBlock && !strcmp(name,"fileStem")) {
+        const char *slash = strrchr(node->path,'/');
+        const char *file = slash ? slash + 1 : node->path;
+        const char *dot = strrchr(file,'.');
+        return (RangeGraphValue){.kind=RangeGraphText,
+            .text=rangeArenaIntern(arena,file,dot ? (size_t)(dot - file) : strlen(file))};
+    }
     if (!strcmp(name,"body") && node->kind == RangeNodeMacro)
         return node->a ? (RangeGraphValue){.kind=RangeGraphNode,.node=node->a} : none;
     if (!strcmp(name,"parameters") && node->kind == RangeNodeMacro)
@@ -168,6 +175,14 @@ RangeGraphValue rangeGraphStoredField(RangeArena *arena, RangeNode *node, const 
     if (!strcmp(name,"type") && node->kind == RangeNodeParameter)
         return node->b && node->b->resolvedDeclaration
             ? (RangeGraphValue){.kind=RangeGraphNode,.node=node->b->resolvedDeclaration} : none;
+    // Reflect syntax without evaluating the initializer. Even empty () is
+    // an application; a bare type (which may have a rhsReference) isn't.
+    if (rangeNodeDeclaresValue(node->kind)) {
+        if (!strcmp(name,"hasInitializer")) return (RangeGraphValue){.kind=RangeGraphBoolean,
+            .boolean=node->a || node->itemCount || (node->flags & RangeFlagApplication)};
+        if (!strcmp(name,"isOptional")) return (RangeGraphValue){.kind=RangeGraphBoolean,
+            .boolean=!!(node->flags & RangeFlagOptional)};
+    }
     // A member's type is the name its written type gives, generic arguments
     // and `?` aside: "Spacing" for `let spacing: Spacing(gap: 12)`, "@view"
     // for `let body: @view`; absent when none is written, as in `let x: 1`.
@@ -207,15 +222,21 @@ RangeGraphValue rangeGraphStoredField(RangeArena *arena, RangeNode *node, const 
         RangeNode result = {0};
         for (size_t i = 0; node->c && i < node->c->itemCount; ++i) rangeNodeAppend(arena,&result,node->c->items[i]);
         return (RangeGraphValue){.kind=RangeGraphNodes,.nodes=result.items,.count=result.itemCount};
+    } else if (!strcmp(name,"nested") && node->kind == RangeNodeConstruct) {
+        RangeNode result = {0};
+        for (size_t i = 0; i < node->itemCount; ++i)
+            if (node->items[i]->kind == RangeNodeConstruct || node->items[i]->kind == RangeNodeEnum)
+                rangeNodeAppend(arena,&result,node->items[i]);
+        return (RangeGraphValue){.kind=RangeGraphNodes,.nodes=result.items,.count=result.itemCount};
     } else if (!strcmp(name,"functions") && (node->kind == RangeNodeConstruct || node->kind == RangeNodeEnum)) {
         RangeNode result = {0};
         for (size_t i = 0; i < node->itemCount; ++i)
             if (node->items[i]->kind == RangeNodeFunction) rangeNodeAppend(arena,&result,node->items[i]);
         return (RangeGraphValue){.kind=RangeGraphNodes,.nodes=result.items,.count=result.itemCount};
     }
-    else if (!strcmp(name,"members") && node->kind == RangeNodeConstruct) list = node;
     else if (!strcmp(name,"cases") && node->kind == RangeNodeEnum) list = node;
-    else if (!strcmp(name,"members") && node->kind == RangeNodeBlock) {
+    else if (!strcmp(name,"members") && (node->kind == RangeNodeBlock || node->kind == RangeNodeConstruct)) {
+        // Array<@member> excludes methods and nested declarations.
         RangeNode result = {0};
         for (size_t i = 0; i < node->itemCount; ++i)
             if (rangeNodeDeclaresValue(node->items[i]->kind)) rangeNodeAppend(arena,&result,node->items[i]);
@@ -237,6 +258,7 @@ void rangeGraphInitTypes(RangeArena *arena)
         {"Construct","generics",RangeFlagMany|RangeFlagOptional},
         {"Construct","members",RangeFlagMany|RangeFlagOptional},
         {"Construct","functions",RangeFlagMany|RangeFlagOptional},
+        {"Construct","nested",RangeFlagMany|RangeFlagOptional},
         {"Enum","name",0},
         {"Enum","macros",RangeFlagMany|RangeFlagOptional},
         {"Enum","cases",RangeFlagMany|RangeFlagOptional},
@@ -257,16 +279,21 @@ void rangeGraphInitTypes(RangeArena *arena)
         {"Macro","body",RangeFlagOptional},
         {"Let","name",0}, {"Let","value",RangeFlagOptional}, {"Let","environment",RangeFlagOptional}, {"Let","provided",RangeFlagOptional},
         {"Let","type",RangeFlagOptional},
+        {"Let","hasInitializer",0}, {"Let","isOptional",0},
         {"State","name",0}, {"State","value",RangeFlagOptional}, {"State","environment",RangeFlagOptional}, {"State","provided",RangeFlagOptional},
         {"State","type",RangeFlagOptional},
+        {"State","hasInitializer",0}, {"State","isOptional",0},
         {"Derived","name",0}, {"Derived","value",RangeFlagOptional}, {"Derived","environment",RangeFlagOptional}, {"Derived","provided",RangeFlagOptional},
         {"Derived","type",RangeFlagOptional},
+        {"Derived","hasInitializer",0}, {"Derived","isOptional",0},
         {"Binding","name",0}, {"Binding","value",RangeFlagOptional}, {"Binding","environment",RangeFlagOptional}, {"Binding","provided",RangeFlagOptional},
         {"Binding","type",RangeFlagOptional},
+        {"Binding","hasInitializer",0}, {"Binding","isOptional",0},
         {"TypeParameter","name",0},
         {"Parameter","name",0},
         {"Parameter","type",RangeFlagOptional},
         {"Return","value",RangeFlagOptional},
+        {"Block","fileStem",0},
         {"Block","members",RangeFlagMany|RangeFlagOptional},
         {"Block","graph",RangeFlagMany|RangeFlagOptional}
     };

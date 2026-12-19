@@ -1,0 +1,7 @@
+// The program is named Site, and is compiled with the folder Server beside
+// the language's:
+//
+//     range build App/Examples/Server
+@project construct Site {
+    import Server
+}

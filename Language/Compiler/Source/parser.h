@@ -24,6 +24,7 @@ typedef struct {
     RangeNode **reference; /* inside a block C or a library implements: where its `return Type` goes */
     int functionTypes;    /* a function type may be written here: a parameter's type */
     int closureStatement; /* the next statement is a closure body's: it may be one comparison */
+    RangeNode *lastValueBlock; /* even a single-value block, which folds to its expression */
     size_t previousEnd;   /* end of last consumed token, excluding trivia */
     RangeNode *bindings;  /* where a case test's `let` puts its name: a switch arm's or a for filter's */
     int negated;          /* inside the operand of `!`, where nothing binds */

@@ -1,0 +1,12 @@
+@environment
+construct StackDirection { let axis: Axis.y }
+
+// Crosses its parent's axis. For layers and grids, use the stack's axis.
+@view
+construct Separator {
+    @environment direction: StackDirection
+    let color: Colors.white()
+    let thickness: Length(1.0)
+    derived body: Stack(width: { direction.axis = .x -> Sizing.fixed(points: thickness); Sizing.fill(weight: 1.0) },
+        height: { direction.axis = .x -> Sizing.fill(weight: 1.0); Sizing.fixed(points: thickness) }, color: color)
+}

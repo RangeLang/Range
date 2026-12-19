@@ -276,7 +276,8 @@ construct Runner {
     function nameIn {
         let call: Int
         let of: plan.held(holder: call, fact: "of")
-        return { plan.text(of: of) = "." -> plan.held(holder: of, fact: "name");  of }
+        plan.text(of: of) = "." -> return plan.held(holder: of, fact: "name")
+        return of
     }
 
     // A call on a value: the function is looked for in what it is made of.
@@ -449,7 +450,10 @@ construct Runner {
             now.write(at: base + step.makes, value: operated(step: step))
             return at + 1
         }
-        does = .unless -> return { holds(held: read(place: step.a), at: step.thing) -> at + 1;  step.b }
+        does = .unless -> {
+            holds(held: read(place: step.a), at: step.thing) -> return at + 1
+            return step.b
+        }
         does = .copies -> { now.write(at: base + step.makes, value: read(place: step.a));  return at + 1 }
         does = .goes -> return step.a
         does = .calls -> return calls_(at: at, step: step)
@@ -460,7 +464,10 @@ construct Runner {
         }
         does = .asks | does = .asksAfter -> return asks(at: at, step: step)
         does = .member -> return member(at: at, step: step)
-        does = .whenever -> return { holds(held: read(place: step.a), at: step.thing) -> step.b;  at + 1 }
+        does = .whenever -> {
+            holds(held: read(place: step.a), at: step.thing) -> return step.b
+            return at + 1
+        }
         does = .changes -> { changes(step: step);  return at + 1 }
         does = .prints -> {
             let text: shown(held: read(place: step.a), at: step.thing)
@@ -484,7 +491,8 @@ construct Runner {
         let thing: Int
         plan.graph.gives.read(at: thing) >= 0 & plan.held(holder: thing, fact: "name") >= 0 -> return thing
         let meant: plan.meaning(of: thing)
-        return { meant >= 0 -> meant;  thing }
+        meant >= 0 -> return meant
+        return thing
     }
 
     function worked {

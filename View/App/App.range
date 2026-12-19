@@ -1,0 +1,31 @@
+// An app declares one Window or an Array<Window>. The ordinary @main
+// rules still apply: there is one entry, however many windows it opens.
+// The app can read its arguments. A host with its own event sources
+// supplies launch(windows:) instead of the standard presentation loop.
+macro app: Construct {
+    let bodies: #target.members.filter { member in member = Derived & member.name = "body" }
+    bodies.count != 1 -> diagnostic(message: "\(#target.name) is an @app, so it declares one derived body: a Window or an Array<Window>")
+    let custom: #target.functions.contains { method in method.name = "launch" }
+    !custom -> #graph {
+        function launch {
+            let windows: Array<Window>
+            return presentWindows(windows: windows)
+        }
+    }
+    bodies.count = 1 -> #graph {
+        let arguments: Array<String>
+        @main {
+            let arguments: Array<String>
+            loadSystem()
+            let application: #target.name(arguments: arguments)
+            state windows: Array<Window>()
+            for window in application.body {
+                window.scenes.count != 1 -> diagnostic(message: "a Window needs one scene")
+                window.width <= 0.0 | window.height <= 0.0 -> diagnostic(message: "a Window needs positive width and height")
+                windows.append(value: window)
+            }
+            windows.isEmpty() -> diagnostic(message: "an app needs at least one window")
+            return application.launch(windows: windows)
+        }
+    }
+}

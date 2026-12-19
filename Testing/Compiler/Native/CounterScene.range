@@ -1,0 +1,6 @@
+@main {
+    state counter: Counter()
+    counter.click(id: 2)
+    counter.count != 1 | counter.label.value != "1" -> return 1
+    return 42
+}

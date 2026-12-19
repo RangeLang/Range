@@ -1,0 +1,5 @@
+@shape
+construct ContinuousRectangle {
+    let radius: Length
+    function geometry { let inside: ShapeSpace; return inside.box(radius: radius, ease: continuous()) }
+}

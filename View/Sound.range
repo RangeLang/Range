@@ -1,0 +1,100 @@
+// A mono clip made in Range. The closure runs once per sample, with time
+// in seconds. Playback never calls Range from the system's audio thread.
+//
+//     let note: sound(milliseconds: 500) { t in
+//         0.04 * Math.sine(of: 1382.3008 * t) * Math.sine(of: 6.2831853 * t)
+//     }
+//     note.play()
+//
+// Use clip.loop() { duration in ... } while a window runs.
+@extern(symbol: "lrintf")
+function roundedSample { let value: Float<bits: 32>;  return Int }
+
+@extern(symbol: "usleep")
+function waitForSound { let microseconds: Int<bits: 32, signed: false>;  return Int<bits: 32> }
+
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function copySoundBytes { let to: Address;  let message: Address;  let bytes: Array<Byte>;  let size: Int;  return Address }
+
+// A little-endian PCM wave, so AVAudioPlayer can read it entirely in memory.
+construct Sound {
+    state bytes: Array<Byte>()
+
+    function word {
+        let n: Int
+        bytes.append(value: Byte(n % 256))
+        bytes.append(value: Byte(n / 256 % 256))
+    }
+
+    function number {
+        let n: Int
+        word(n: n % 65536)
+        word(n: n / 65536)
+    }
+
+    function tag {
+        let name: String
+        for at in 0..<4 { bytes.append(value: name.byte(at: at)) }
+    }
+
+    // A one-shot holds the caller until it finishes, even in a CLI program.
+    function play {
+        let player: startPlayer(repeating: false)
+        ask(to: player, message: selector(name: "isPlaying")) != 0 {
+            waitForSound(microseconds: 5000)
+        }
+        tell(to: player, message: "release")
+    }
+
+    // The calling thread runs the body. The player lives only for that call.
+    function loop {
+        let body: (Float) -> Void
+        let player: startPlayer(repeating: true)
+        body(askFloat(to: player, message: selector(name: "duration")))
+        tell(to: player, message: "stop")
+        tell(to: player, message: "release")
+    }
+
+    function startPlayer {
+        let repeating: Bool
+        let pool: objc_autoreleasePoolPush()
+        let library: dlopen(path: "/System/Library/Frameworks/AVFAudio.framework/AVFAudio", mode: 2)
+        library.value = 0 -> diagnostic(message: "Could not load AVFAudio")
+        let data: copySoundBytes(to: classNamed(name: "NSData"), message: selector(name: "dataWithBytes:length:"), bytes: bytes, size: bytes.count)
+        let player: sendTwo(to: allocate(name: "AVAudioPlayer"), message: selector(name: "initWithData:error:"), first: data, second: Address(value: 0))
+        player.value = 0 -> diagnostic(message: "Could not decode the sound")
+        repeating -> sendInteger(to: player, message: selector(name: "setNumberOfLoops:"), value: -1)
+        ask(to: player, message: selector(name: "play")) = 0 -> diagnostic(message: "Could not start audio playback")
+        objc_autoreleasePoolPop(pool: pool)
+        return player
+    }
+}
+
+function sound {
+    let milliseconds: Int
+    let sample: (Float<bits: 32>) -> Float<bits: 32>
+    // The RIFF size is an unsigned 32-bit count: 36 + 96 bytes per ms.
+    milliseconds <= 0 | milliseconds > 44739242 -> diagnostic(message: "Sound duration is outside the PCM wave range")
+    let count: milliseconds * 48
+    state clip: Sound()
+    clip.tag(name: "RIFF")
+    clip.number(n: 36 + count * 2)
+    clip.tag(name: "WAVE")
+    clip.tag(name: "fmt ")
+    clip.number(n: 16)
+    clip.word(n: 1)
+    clip.word(n: 1)
+    clip.number(n: 48000)
+    clip.number(n: 96000)
+    clip.word(n: 2)
+    clip.word(n: 16)
+    clip.tag(name: "data")
+    clip.number(n: count * 2)
+    for index in 0..<count {
+        let value: Float<bits: 32>(sample(Float<bits: 32>(index) / 48000.0))
+        let bounded: Math.clamp<Float<bits: 32>>(value: value, low: -1.0, high: 1.0)
+        let n: roundedSample(value: bounded * 32767.0)
+        clip.word(n: { n < 0 -> n + 65536;  n })
+    }
+    return clip
+}
