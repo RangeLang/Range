@@ -1,7 +1,6 @@
 <script lang="ts">
   import { frame as perfFrame } from "$lib/local-perf";
   import { pageScroll } from "$lib/layout/page-scroll";
-  import { keyed } from "$lib/audio/song-key";
   import Point, { type PointSpace } from "$lib/components/Point.svelte";
   import { getContext, onMount } from "svelte";
   import CodePiece from "$lib/components/CodePiece.svelte";
@@ -13,15 +12,9 @@
     type RangeSoundRoute,
   } from "$lib/audio/sound-manager";
 
-  // Everything has collapsed into one point. The first song is gone by the
-  // time the dot is centred; then, once, one very low, very quiet A sounds,
-  // almost all of it in a long reverb so it reads as distant, and dies away
-  // to silence. The space after it is real quiet until the today's pieces
-  // bring in their own tracks below Thing.
-
-  // The level of that one low note. 0 turns it off.
-  const COLLAPSE_NOTE_LEVEL = 0.014;
-  const COLLAPSE_NOTE_FREQUENCY = 55; // A1
+  // A continuous sub-bass, independent of the song's key and beat.
+  const droneHz = 38;
+  const droneLevel = 0.0003;
 
   // The page places the dot and Thing as two points: `dot` and `thing` are
   // their spacing parameters.
@@ -46,60 +39,41 @@
 
   onMount(() => {
     let route: RangeSoundRoute | undefined;
-    let reverb: ConvolverNode | undefined;
+    let drone: OscillatorNode | undefined;
+    let volume: GainNode | undefined;
 
-    // A long, dark impulse: noise decaying over about five seconds.
-    function longReverb(context: AudioContext) {
-      const seconds = 5;
-      const length = Math.round(context.sampleRate * seconds);
-      const buffer = context.createBuffer(2, length, context.sampleRate);
-      for (let channel = 0; channel < 2; channel += 1) {
-        const samples = buffer.getChannelData(channel);
-        let seed = 0x1f2e3d4c + channel * 7919;
-        for (let index = 0; index < length; index += 1) {
-          seed = (seed * 1664525 + 1013904223) >>> 0;
-          const noise = seed / 2147483648 - 1;
-          samples[index] = noise * Math.pow(1 - index / length, 3.2);
-        }
-      }
-      const convolver = context.createConvolver();
-      convolver.buffer = buffer;
-      return convolver;
+    // Hold through the dots, then roll off in dB. A sine has no upper
+    // partials to filter, so shape its amplitude without a resonant tail.
+    function envelope(near: number, thing: number) {
+      if (thing === 0) return near;
+      const t = Math.max(0, (thing - 0.35) / 0.65);
+      const fade = t * t * (3 - 2 * t);
+      return (1 - fade) * 2 ** (-5 * fade);
     }
 
-    async function soundCollapseNote() {
-      if (COLLAPSE_NOTE_LEVEL <= 0 || !soundManager?.isEnabled()) return;
-      await soundManager.resume();
-      route ??= soundManager.register("held-point", 1);
-      if (!route) return;
-      const context = route.audioContext;
-      if (!reverb) {
-        reverb = longReverb(context);
-        reverb.connect(route.input);
+    function followDrone(near: number, thing: number) {
+      const level = soundManager?.isEnabled() ? droneLevel * envelope(near, thing) : 0;
+      if (!volume) {
+        if (!level) return;
+        route = soundManager?.register("held-point", 1);
+        if (!route) return;
+        const context = route.audioContext;
+        volume = context.createGain();
+        volume.gain.value = 0;
+        drone = context.createOscillator();
+        drone.type = "sine";
+        drone.frequency.value = droneHz;
+        // The shelf reaches half its cut at the fundamental and approaches
+        // -3 dB below it. Keep this gentle roll-off local to the drone.
+        const shelf = context.createBiquadFilter();
+        shelf.type = "lowshelf";
+        shelf.frequency.value = droneHz;
+        shelf.gain.value = -3;
+        drone.connect(shelf).connect(volume).connect(route.input);
+        // Never restart on scroll or reversal: even in silence phase advances.
+        drone.start();
       }
-      const at = context.currentTime + 0.01;
-      const oscillator = context.createOscillator();
-      const shape = context.createGain();
-      const dry = context.createGain();
-      const wet = context.createGain();
-      oscillator.type = "sine";
-      oscillator.frequency.value = keyed(COLLAPSE_NOTE_FREQUENCY, { drone: true });
-      shape.gain.value = 0;
-      shape.gain.setValueAtTime(0, at);
-      shape.gain.linearRampToValueAtTime(COLLAPSE_NOTE_LEVEL, at + 0.6);
-      shape.gain.exponentialRampToValueAtTime(0.0001, at + 4);
-      dry.gain.value = 0.12;
-      wet.gain.value = 0.9;
-      oscillator.connect(shape);
-      shape.connect(dry).connect(route.input);
-      shape.connect(wet).connect(reverb);
-      oscillator.start(at);
-      oscillator.stop(at + 4.1);
-      oscillator.onended = () => {
-        shape.disconnect();
-        dry.disconnect();
-        wet.disconnect();
-      };
+      volume.gain.setTargetAtTime(level, volume.context.currentTime, 0.12);
     }
 
     // How close the dot is to the middle of the screen, 0 to 1.
@@ -119,10 +93,6 @@
       { threshold: 0 },
     );
     observer.observe(element);
-
-    // The note sounds once each time the dot reaches the centre; it re-arms
-    // only after the dot has moved well away.
-    let noteArmed = true;
 
     // The collapse: as the point nears the middle of the screen, every layer
     // the song has built folds into its one note and the space turns airy,
@@ -162,31 +132,29 @@
       return Math.max(0, Math.min(1, (middle - dotCenter) / span));
     }
 
-    // Below Thing the song comes back a layer at a time (the song):
-    // 0 with Thing centred, 1 this many window heights of scroll further.
-    const REENTRY_OVER = 1.2;
+    // Measure the interval between the two code centres, not a fixed
+    // number of screens: Direction and the text above it can reflow.
     let lastReentry = -1;
     function reentryPresence() {
       if (!thingElement) return 0;
       const thing = thingElement.getBoundingClientRect();
-      const below = window.innerHeight / 2 - (thing.top + thing.height / 2);
-      return Math.max(0, Math.min(1, below / (window.innerHeight * REENTRY_OVER)));
+      const start = thing.top + thing.height / 2;
+      const middle = window.innerHeight / 2;
+      if (start >= middle) return 0;
+      const color = places?.get("constructToday")?.getBoundingClientRect();
+      if (!color) return 0;
+      const end = color.top + color.height / 2;
+      return end <= middle ? 1 : (middle - start) / (end - start);
     }
 
     function followCollapse() {
-      const near = proximity();
-      if (noteArmed && near > 0.92) {
-        noteArmed = false;
-        void soundCollapseNote();
-      } else if (!noteArmed && near < 0.3) {
-        noteArmed = true;
-      }
       const presence = collapsePresence();
       if (presence !== lastCollapse && (Math.abs(presence - lastCollapse) > 0.004 || presence === 0 || presence === 1)) {
         lastCollapse = presence;
         soundManager?.setLayerPresence?.("collapse", presence);
       }
       const thing = thingPresence();
+      followDrone(proximity(), thing);
       if (thing !== lastThing && (Math.abs(thing - lastThing) > 0.004 || thing === 0 || thing === 1)) {
         lastThing = thing;
         soundManager?.setLayerPresence?.("thing", thing);
@@ -198,11 +166,7 @@
       }
     }
 
-    // The presences depend only on where the dot and Thing are, so they are
-    // followed on scroll and resize (one pass per frame at most), and only
-    // while the dot or Thing is within a screen of the window. Leaving that
-    // range runs one more pass, so the values settle at their ends instead
-    // of stopping mid-fade.
+    // Keep following the interval even if neither endpoint is visible.
     let near = false;
     const nearOf = new Map<Element, boolean>();
     const schedule = () => {
@@ -214,7 +178,7 @@
       }
     };
     const onScroll = () => {
-      if (near) schedule();
+      if (near || (lastReentry > 0 && lastReentry < 1)) schedule();
     };
     const nearObserver = new IntersectionObserver(
       (entries) => {
@@ -226,6 +190,9 @@
     );
     nearObserver.observe(element);
     if (thingElement) nearObserver.observe(thingElement);
+    const color = places?.get("constructToday");
+    if (color) nearObserver.observe(color);
+    const unfollowSound = soundManager?.subscribe(schedule);
     const unfollowScroll = pageScroll.subscribe(onScroll);
     window.addEventListener("resize", schedule);
     schedule();
@@ -234,22 +201,27 @@
       cancelAnimationFrame(collapseFrame);
       nearObserver.disconnect();
       unfollowScroll();
+      unfollowSound?.();
+      drone?.stop();
+      drone?.disconnect();
+      volume?.disconnect();
       window.removeEventListener("resize", schedule);
       soundManager?.setLayerPresence?.("collapse", 0);
       soundManager?.setLayerPresence?.("thing", 0);
       soundManager?.setLayerPresence?.("reentry", 0);
       observer.disconnect();
-      reverb?.disconnect();
       route?.dispose();
     };
   });
 </script>
 
 <Point {...dot}>
-  <figure class="heldPoint" class:visible bind:this={element}>
-    <span class="glow" aria-hidden="true"></span>
-    <span class="point" aria-hidden="true" bind:this={pointElement} {@attach places?.at("dot")}></span>
-  </figure>
+  <div class="dotTrack">
+    <figure class="heldPoint" class:visible bind:this={element} {@attach places?.at("dot")}>
+      <span class="glow" aria-hidden="true"></span>
+      <span class="point" aria-hidden="true" bind:this={pointElement}></span>
+    </figure>
+  </div>
 </Point>
 <Point {...thing}>
   <div class="thing">
@@ -260,8 +232,14 @@
 </Point>
 
 <style>
-  /* The quiet before the dot and before Thing are the page's spacing
-     parameters on these two points (see the intro page). */
+  /* The dots travel with the page, centred in one viewport of space. */
+  .dotTrack {
+    --dot-height: 100dvh;
+    display: grid;
+    align-items: center;
+    height: var(--dot-height);
+  }
+
   .heldPoint {
     display: grid;
     justify-items: center;
@@ -278,8 +256,6 @@
   }
 
   .glow {
-    /* How far from the dot the page is white again. */
-    --reach: 34vh;
     --ease: linear-gradient(
       to bottom,
       rgb(0 0 0 / 0) 0%,
@@ -314,7 +290,7 @@
     top: 7px;
     left: 50%;
     width: 100vw;
-    height: calc(2 * var(--reach));
+    height: var(--dot-height);
     transform: translate(-50%, -50%);
     background: color-mix(in oklch, var(--ink), transparent 96.5%);
     -webkit-mask-image: var(--ease);

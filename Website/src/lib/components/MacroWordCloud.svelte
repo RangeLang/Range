@@ -98,11 +98,8 @@
     text?: string;
     weight?: number;
   };
-  // graphOnly keeps #graph, its sentence and the environment space it
-  // opens as it scrolls into view, without the flowing macro rows. The
-  // sentence sits below #graph at the distance the full cloud put between them.
   let { graphOnly = false }: { graphOnly?: boolean } = $props();
-  // On a phone the whole field's width would show #graph and its sentence
+  // On a phone the whole field's width would show #graph
   // tiny: graphOnly then shows only the field's middle, and so larger.
   let narrow = $state(false);
   $effect(() => {
@@ -114,8 +111,6 @@
     return () => phone.removeEventListener("change", follow);
   });
   const shownWidth = $derived.by(() => (graphOnly && narrow ? 440 : fieldWidth));
-  const bridgeWidth = $derived(graphOnly && narrow ? 400 : 600);
-
   const soundManager = getContext<RangeSoundManager | undefined>(
     RANGE_SOUND_MANAGER_CONTEXT,
   );
@@ -959,7 +954,7 @@
   const macroFlowRows = makeMacroFlowRows();
   const graphOnlyGraphY = 60;
   const graphOnlyBridgeY = graphOnlyGraphY + 1_075 - 740 - 75;
-  const graphOnlyHeight = graphOnlyBridgeY; // the sentence follows it, in the page
+  const graphOnlyHeight = graphOnlyBridgeY; // the opening paragraph follows it, in the page
   const environmentCell = graphOnly
     ? { ...makeEnvironmentCell(), y: graphOnlyGraphY }
     : makeEnvironmentCell();
@@ -2086,7 +2081,7 @@
     viewBox={`${(fieldWidth - shownWidth) / 2} 0 ${shownWidth} ${graphOnly ? graphOnlyHeight : fieldHeight}`}
     role="img"
     aria-label={graphOnly
-      ? "#graph: everything is a graph, code is one look into it"
+      ? "#graph"
       : "Flowing strip of Range macro forms activating in sequence"}
   >
     <defs>
@@ -2167,20 +2162,6 @@
         </g>
       {/each}
     </g>
-    {/if}
-    <!-- In the intro (graphOnly) the sentence is the page's own text, set
-         like the rest of it: not drawn here. -->
-    {#if !graphOnly}
-    <foreignObject x={(fieldWidth - bridgeWidth) / 2} y={665} width={bridgeWidth} height="150">
-      <div
-        class="macroBridge"
-        xmlns="http://www.w3.org/1999/xhtml"
-      >
-        <p>
-          Everything is a graph. Code is one look into it.
-        </p>
-      </div>
-    </foreignObject>
     {/if}
     {#each [environmentCell] as cell}
       {#if graphOnly}
@@ -2297,23 +2278,6 @@
   .macroCloudGraphic text {
     font-family: var(--font-geist-mono), monospace;
     font-variant-ligatures: none;
-  }
-
-  .macroBridge {
-    width: 100%;
-    height: 100%;
-    display: grid;
-    place-items: center;
-    color: oklch(0.31 0.012 255);
-    font-family: var(--font-geist-sans), sans-serif;
-    font-size: 22px;
-    line-height: 1.42;
-    text-align: center;
-  }
-
-  .macroBridge p {
-    max-width: 560px;
-    margin: 0;
   }
 
   .macroTreeEdge {

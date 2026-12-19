@@ -39,9 +39,12 @@
     // rows so that consecutive lines of prose share one quiet stretch.
     let scale = 0;
     let figureTop = 0;
+    let statementCenter = 0;
     function measure() {
       const bounds = figure.getBoundingClientRect();
       figureTop = bounds.top + pageScroll.y;
+      const statement = places.get("understand")?.getBoundingClientRect();
+      statementCenter = statement ? statement.top + pageScroll.y + statement.height / 2 : figureTop;
       const box = drawing.getBoundingClientRect();
       scale = box.width / 320;
       const graph = places.get("viewGraph");
@@ -102,7 +105,13 @@
       // Each pixel scrolled moves the base up one pixel and the tips down one.
       trailLength = reduced.matches ? lineEnd : scale ? Math.min(lineEnd, 2 * (distance - offset) / scale) : 0;
       // With a static tetrahedron, restore the mix as it enters the centre.
-      song.setMacroRise(reduced.matches ? ease(0.5 - top / viewport, 0, 0.5) : rise);
+      const entry = ease(0.5 - top / viewport, 0, 0.5);
+      // Bend after the statement crosses centre, then release as Macro rises.
+      const start = statementCenter - viewport / 2;
+      const peak = figureTop - (reduced.matches ? viewport / 2 : 0);
+      const bend = ease(pageScroll.y, start, Math.max(start + 1, peak));
+      const release = reduced.matches ? entry : projectedLift;
+      song.setMacroRise(reduced.matches ? entry : rise, bend * (1 - release));
       animate = !reduced.matches && top + offset < viewport && top + offset + viewport > 0;
     }
     const resize = new ResizeObserver(measure);
@@ -110,7 +119,7 @@
     if (page) resize.observe(page);
     resize.observe(figure);
     resize.observe(drawing);
-    for (const name of [...sections, "viewGraph"] as const) {
+    for (const name of [...sections, "understand", "viewGraph"] as const) {
       const element = places.get(name);
       if (element) resize.observe(element);
     }
@@ -121,7 +130,7 @@
       unsubscribe();
       resize.disconnect();
       reduced.removeEventListener("change", follow);
-      song.setMacroRise(0);
+      song.setMacroRise(0, 0);
     };
   });
 
@@ -155,6 +164,9 @@
     return { name, ...project(radius * Math.sin(angle), -radius * Math.cos(angle), 0) };
   }));
   const tip = $derived(project(0, 0, radius * Math.SQRT2 * rise));
+  // Match cents to the visible tip-to-base distance, excluding the whole
+  // figure's translation. Both the rise and the rotation shape its speed.
+  const projectedLift = $derived(rise * Math.sin(pitch) / Math.sin(finalPitch));
   const labelShift = $derived(ease(turn, 0.12, 0.83));
   // Travel one edge per beat, easing into each corner like the first triangle.
   const head = $derived(Math.floor(phase) + ease(phase % 1, 0, 1));

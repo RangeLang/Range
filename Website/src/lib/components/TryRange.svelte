@@ -161,7 +161,9 @@
         {:else if step.does}
           <pre><code>{step.command}</code></pre>
         {:else}
-          <pre id="mandelbrot" class="printed" bind:this={picture}><code>{shownPicture}</code></pre>
+          <div class="pictureStage">
+            <pre id="mandelbrot" class="printed" bind:this={picture}><code>{shownPicture}</code></pre>
+          </div>
         {/if}
       </li>
     {/each}
@@ -268,11 +270,20 @@
     }
   }
 
+  /* Keep the command and footer outside the frame at the picture's centre. */
+  .pictureStage {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    place-items: center;
+    min-height: 100dvh;
+    padding-block: 26px;
+  }
+
   /* What it printed: all of it in view, however narrow the window. */
   pre.printed {
     width: fit-content;
     max-width: 100%;
-    margin: 6px auto 0;
+    margin: 0;
     padding: 6px 8px;
     overflow: hidden;
     border: 1px solid var(--line);

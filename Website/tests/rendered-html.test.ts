@@ -1807,10 +1807,9 @@ test("keeps the anchored Range sound deep and restrained", async () => {
   const pulled = deepAcidWowParameters(1, 1, 1);
 
   expect(resting).toEqual({
-    cutoff: 105,
-    gain: 0.018,
-    resonance: 2.15,
-    sawLevel: 0.1,
+    pitch: 55,
+    gain: 0.009,
+    bandGain: 1,
   });
   expect(deepAcidWowEnvelope).toEqual({
     attackTimeConstant: 0.035,
@@ -1824,10 +1823,12 @@ test("keeps the anchored Range sound deep and restrained", async () => {
   expect(deepAcidWowAxisStrength(0.25)).toBeCloseTo(
     deepAcidWowAxisStrength(0.75),
   );
-  expect(pulled.cutoff).toBe(500);
-  expect(pulled.gain).toBe(0.05);
-  expect(pulled.resonance).toBe(3);
-  expect(pulled.sawLevel).toBe(0.15000000000000002);
+  expect(pulled.pitch).toBeCloseTo(36.71);
+  expect(pulled.gain).toBeCloseTo(0.012);
+  expect(pulled.bandGain).toBe(4);
+  const halfway = deepAcidWowParameters(0.5, 0, 0);
+  expect(halfway.pitch).toBeCloseTo(Math.sqrt(resting.pitch * pulled.pitch));
+  expect(deepAcidWowParameters(0.5, 1, 0).pitch).toBe(halfway.pitch);
 
   const source = await readFile(
     new URL("../src/lib/audio/deep-acid-wow.ts", import.meta.url),

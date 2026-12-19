@@ -47,7 +47,7 @@
     project(left + 2 * cols - middle, top - middle, 0)[0]));
   const mapCenterX = (leftX + rightX) / 2;
   const bottomY = Math.max(...islands.map(({ left, top, cols, rows }) =>
-    project(left + 2 * cols - middle, top + 2 * rows - middle, 0)[1]));
+    project(left + 2 * cols - middle, top + 2 * rows - middle, drop)[1]));
   const mapCenterY = (compilerY + bottomY) / 2;
   function moduleFor(file: string) {
     if (file.startsWith("View/")) return "View";
@@ -117,6 +117,7 @@
   open(126 - gap, 42 - gap, 126, 42 - gap);
   open(64 - gap, 54 - gap, 64 - gap, 68);
   open(52 - gap, 84 - gap, 52 - gap, 118);
+  const hubs: number[] = [];
   const cutout = (u: number, v: number) => Math.abs(u - middle) <= 25 && Math.abs(v - middle) <= 13;
   for (const { name, left, top, cols, rows } of islands) {
     const ids = members.get(name)!;
@@ -129,9 +130,27 @@
       if (!cutout(u, v)) slots.push(index(u, v));
     }
     if (ids.length > slots.length) throw new Error(`Expand ${name} on the Range map`);
-    ids.forEach((id, index) => {
-      cells[id] = slots[Math.floor(index * slots.length / ids.length)];
+    // Each patch of the surface shares one interior junction. Choose an
+    // open lane near its centre, even where View wraps around the opening.
+    const patches = new Map<number, number[]>();
+    const across = Math.ceil(cols / 9), down = Math.ceil(rows / 9);
+    ids.forEach((id, i) => {
+      const cell = slots[Math.floor(i * slots.length / ids.length)];
+      cells[id] = cell;
+      const col = Math.floor((x(cell) - gap - left) * across / (2 * cols));
+      const row = Math.floor((y(cell) - gap - top) * down / (2 * rows));
+      const key = row * across + col;
+      if (!patches.has(key)) patches.set(key, []);
+      patches.get(key)!.push(id);
     });
+    for (const patch of patches.values()) {
+      const cx = patch.reduce((sum, id) => sum + x(cells[id]), 0) / patch.length;
+      const cy = patch.reduce((sum, id) => sum + y(cells[id]), 0) / patch.length;
+      const distance = (cell: number) => Math.hypot(x(cell) - cx, y(cell) - cy);
+      const hub = patch.map(id => cells[id] - size - 1)
+        .reduce((a, b) => distance(a) < distance(b) ? a : b);
+      for (const id of patch) hubs[id] = hub;
+    }
   }
   for (let i = 0; i < closed.length; i++) if (cutout(x(i) - gap, y(i) - gap)) closed[i] = 1;
   for (const cell of cells) closed[cell] = 1;
@@ -165,21 +184,50 @@
   }
 
   const directions = [-size, size, -1, 1];
-  const level = size * size;
-  const position = (cell: number) =>
-    project(x(cell % level) - gap - middle, y(cell % level) - gap - middle, cell >= level ? drop : 0);
+  // Root declarations below, members above. Only the shared junctions
+  // descend into the middle of the volume, not every individual link.
+  const plane = size * size;
+  const position = (cell: number) => project(
+    x(cell % plane) - gap - middle, y(cell % plane) - gap - middle,
+    Math.floor(cell / plane) * drop / 2,
+  );
+  const branches = nodes.map((node, id) => {
+    const surface = node.parent < 0 ? 2 * plane : 0;
+    // route returns its destination first.
+    const branch = route(hubs[id], cells[id]).map(cell => cell + surface);
+    branch.push(hubs[id] + plane);
+    return branch;
+  });
+  const trunks = new Map<number, number[]>();
+  function spatialRoute(from: number, to: number) {
+    const a = branches[from], b = branches[to];
+    const start = hubs[from], end = hubs[to];
+    if (start === end) {
+      // Turn at the first common branch rather than retracing the stem.
+      let shared = 1;
+      while (a[a.length - shared - 1] === b[b.length - shared - 1]) shared++;
+      return [...a.slice(0, a.length - shared + 1), ...b.slice(0, -shared).reverse()];
+    }
+    const key = start * plane + end;
+    if (!trunks.has(key)) {
+      const trunk = route(end, start).slice(1, -1).map(cell => cell + plane);
+      trunks.set(key, trunk);
+      trunks.set(end * plane + start, trunk.slice().reverse());
+    }
+    return [...a, ...trunks.get(key)!, ...b.slice().reverse()];
+  }
   const neighbors = nodes.map(() => new Map<number, number[]>());
-  const paths = { holds: "", uses: "", links: 0 };
+  const paths = { holds: "", uses: "", bridges: "", links: 0 };
   for (const [i, node] of nodes.entries()) {
     for (const j of [node.parent, ...node.refs]) {
       if (j < 0 || neighbors[i].has(j)) continue;
-      const lower = j !== node.parent && nodes[j].parent !== i;
-      const steps = route(cells[i], cells[j]);
-      const path = lower ? [cells[j], ...steps.map(cell => cell + level), cells[i]] : steps;
+      const reference = j !== node.parent && nodes[j].parent !== i;
+      const path = spatialRoute(j, i);
       neighbors[i].set(j, path.slice().reverse());
       neighbors[j].set(i, path);
       const d = `M${path.map(cell => position(cell).join(" ")).join(" ")}`;
-      if (lower) paths.uses += d;
+      if (groups[i] !== groups[j]) paths.bridges += d;
+      else if (reference) paths.uses += d;
       else paths.holds += d;
       paths.links++;
     }
@@ -233,18 +281,23 @@
     let start = 0;
     let travel = 0;
     let lastOffset = -1;
+    const ease = (fraction: number) => {
+      const t = Math.max(0, Math.min(1, fraction));
+      return t * t * (3 - 2 * t);
+    };
     function draw() {
       // Spend the extra section height on zoom alone. At either end the
       // stage moves with the page again, without intercepting scroll input.
       const distance = pageScroll.y - start;
       const offset = Math.max(0, Math.min(travel, distance));
-      const progress = travel ? offset / travel : Math.max(0, Math.min(1, 1 + distance / window.innerHeight));
-      const reveal = progress * progress * (3 - 2 * progress);
-      song.setGraphSpace(reveal);
+      // Open the room from the first glimpse of the stage through the full
+      // overview, even while the close-up itself is still at a fixed scale.
+      const viewport = window.innerHeight;
+      song.setGraphSpace(ease((distance + viewport) / (viewport + travel)));
       if (offset === lastOffset) return;
       lastOffset = offset;
       graph.style.setProperty("--focus-offset", `${offset}px`);
-      overview = reduced.matches ? 1 : reveal;
+      overview = travel ? ease(offset / travel) : 1;
       zoom = 2.55 ** (1 - overview);
       centerX = mapCenterX * overview;
       centerY = mapCenterY * overview;
@@ -300,7 +353,7 @@
           trail: i === 0 ? trail : trail.slice(-1) });
       }
     }
-    const [startX, startY] = position(cells[start]);
+    const [startX, startY] = position(branches[start][0]);
     depart(start, -1, 0, [{ x: startX, y: startY, at: 0 }]);
 
     let frame = 0;
@@ -385,6 +438,7 @@
   <div class="stage">
   <svg viewBox={`${-middle - 1} ${-middle - 1} ${span} ${span}`} role="img"
     aria-label="An isometric map of Range declarations. Light splits along containment and reference links.">
+    <path class="bridges" d={paths.bridges} />
     <path class="uses" d={paths.uses} />
     <path class="holds" d={paths.holds} />
   </svg>
@@ -394,7 +448,6 @@
     {#each islands as island}
       {@const origin = project(island.left - middle, island.top - middle, 0)}
       <g transform={`translate(${origin.join(" ")}) rotate(30) skewX(-30) scale(1 .866)`}>
-        <rect width={island.cols * 2 * .566} height={island.rows * 2 * .566} />
         <text y="-1.2">{island.name}</text>
       </g>
     {/each}
@@ -448,20 +501,16 @@
     fill: currentColor;
     font: 600 calc(2.6px / var(--zoom, 1)) var(--font-geist-mono), monospace;
   }
-  .labels rect {
-    stroke: var(--range);
-    stroke-width: .24;
-    fill: none;
-  }
   .compiler { font-size: calc(3.6px / var(--zoom, 1)); }
   path {
     fill: none;
     stroke: var(--range);
     stroke-width: 0.25;
-    stroke-linejoin: round;
+    stroke-linejoin: miter;
     pointer-events: none;
   }
-  .uses { stroke-opacity: 0.34; }
+  .bridges { stroke-opacity: .13; }
+  .uses { stroke-opacity: .26; }
   .holds { stroke-opacity: 0.7; }
   @media (prefers-reduced-motion: reduce) {
     .graph { padding-bottom: 0; }

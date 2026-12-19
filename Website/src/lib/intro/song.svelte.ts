@@ -127,41 +127,30 @@ export function createSong({ places, members }: { places: Places; members: Membe
     return { steps: path, result: value };
   }
 
-  // The walkthrough runs on the page rhythm: every change lands on a
-  // triangle beat (4 ticks, 0.6 s), and each call lasts exactly two enum
-  // phrases (48 ticks, 7.2 s), however many lines it runs.
+  // The first bell is a pickup. Each subsequent pair cues a new call
+  // halfway between the second bell and the next one.
+  const enumTicks = 24;
+  const enumSplitSeconds = enumTicks * subdivisionMilliseconds / 1_000;
+  const callSeconds = 2 * enumSplitSeconds;
   const beatSeconds = (RANGE_RHYTHM_SUBDIVISION_MS * 4) / 1_000;
   const functionTiming = {
     parameterGap: beatSeconds,
     travelStart: 0,
     travelSeconds: beatSeconds,
-    stepsStart: beatSeconds,
+    stepsStart: 0,
     // One level up: each step of the call takes half a beat (2 ticks).
     stepSeconds: beatSeconds / 2,
     returnSeconds: beatSeconds,
     fadeSeconds: beatSeconds,
   };
 
-  function functionLoopLength(example: FunctionExample) {
-    void example;
-    return beatSeconds * 12;
-  }
-
-  function functionFrame(clock: number) {
-    const total = functionExamples.reduce((sum, example) => sum + functionLoopLength(example), 0);
-    let time = ((clock % total) + total) % total;
-    let index = 0;
-    while (time >= functionLoopLength(functionExamples[index])) {
-      time -= functionLoopLength(functionExamples[index]);
-      index += 1;
-    }
-    const example = functionExamples[index];
+  function functionFrame(example: FunctionExample, time: number) {
     const run = runClamp(example);
     const t = functionTiming;
     const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
     const ease = (x: number) => 1 - Math.pow(1 - clamp01(x), 3);
     const stepsEnd = t.stepsStart + run.steps.length * t.stepSeconds;
-    const length = functionLoopLength(example);
+    const length = callSeconds;
     const activeStep = time >= t.stepsStart && time < stepsEnd
       ? Math.floor((time - t.stepsStart) / t.stepSeconds)
       : -1;
@@ -199,7 +188,7 @@ export function createSong({ places, members }: { places: Places; members: Membe
   // A static, finished example until the loop starts (and for reduced motion).
   // Raw: each tick replaces it whole, and its example is compared by identity
   // (a $state proxy is never the same object, so every tick was a new call).
-  let functionView = $state.raw(functionFrame(functionLoopLength(functionExamples[0]) - 0.7));
+  let functionView = $state.raw(functionFrame(functionExamples[0], callSeconds));
   // The four steps of runClamp follow the declaration and three inputs.
   const functionStepLines = [4, 5, 6, 7] as const;
   const functionSourceTokens = highlightPiece("clampToday");
@@ -261,7 +250,6 @@ export function createSong({ places, members }: { places: Places; members: Membe
   let highlightNow = $state(0);
   // The enum's cases: the case lit on its split (one split every 24 ticks),
   // then easing back to the grey well before the next split.
-  const enumSplitSeconds = (24 * RANGE_RHYTHM_SUBDIVISION_MS) / 1_000;
   let enumLitAt = $state<number[]>(Array(enumCases.length).fill(-Infinity));
   const enumCodeLines = $derived(
     enumSourceTokens.map((line, lineIndex) => {
@@ -270,22 +258,31 @@ export function createSong({ places, members }: { places: Places; members: Membe
       return steppedLine(line, triggerFade(highlightNow - enumLitAt[member], enumSplitSeconds));
     }),
   );
-  // The whole chord flashes together; scroll still mixes the individual voices.
-  let constructGlow = $state(0);
+  // Keep the syntax visible at rest. Each voice crests separately over
+  // the chord's shared swell, once per half-phrase.
+  let colorTime = $state(-1);
+  function propertyGlow(member: number, since: number) {
+    const base = 0.48;
+    if (since < 0) return base;
+    const phase = (since - beatSeconds) / colorPeriod - member / constructMemberCount;
+    const twinkle = Math.cos(Math.PI * phase) ** 8;
+    return base + 0.2 * colorFlash(since).swell + 0.32 * twinkle;
+  }
   const constructCodeLines = $derived(
     constructSourceTokens.map((line, lineIndex) =>
       lineIndex >= 1 && lineIndex <= constructMemberCount
-        ? steppedLine(line, constructGlow)
+        ? steppedLine(line, propertyGlow(lineIndex - 1, colorTime))
         : line),
   );
   // The returned value shown on the return type: it rolls to each new result
   // on the beat the return lands.
-  let functionClock = 0;
+  let functionClock = callSeconds;
+  let bellsUntilCall = 1;
+  let nextCallTick = Infinity;
   // When the transport last set functionClock (audio clock), so the path's
   // fade can run smoothly between ticks.
   let functionClockAt = -Infinity;
   let functionPathFade = $state(1);
-  let functionLastFrame = 0;
   let introMix = $state<IntroMixSettings>({ ...DEFAULT_INTRO_MIX });
   let nextStepAt = 0;
   let rhythmClockStartedAt = 0;
@@ -325,7 +322,9 @@ export function createSong({ places, members }: { places: Places; members: Membe
   // "forms"), which does not move with the ball of space as the rhythm does.
   type VoiceBus = IntroMixChannel | "triangle" | "hum";
   const channelOf = (bus: VoiceBus): IntroMixChannel => (bus === "triangle" || bus === "hum" ? "forms" : bus);
-  const RHYTHM_BUSES: readonly VoiceBus[] = ["forms", "triangle", "enums", "properties"];
+  const isPercussion = (bus: VoiceBus) => bus === "triangle" || bus === "properties";
+  let percussionRoom: ReturnType<typeof createPercussionRoom> | undefined;
+  const percussionEQ = new Map<VoiceBus, ReturnType<typeof createPercussionEQ>>();
   let rhythmPan: ReturnType<typeof createSpacePan> | undefined;
   const voiceBuses = new Map<VoiceBus, GainNode>();
   const transportLayerLevels = new Map<IntroMixChannel, number>();
@@ -454,8 +453,7 @@ export function createSong({ places, members }: { places: Places; members: Membe
         perimeter = length(end - start);
         closest = segmentInfo(point, start, end, 0.0);
 
-        float cycle = mod(u_time, 1.8) / 0.9;
-        float progress = cycle < 1.0 ? cycle : 2.0 - cycle;
+        float progress = u_time; // Line position follows the bass phrase.
         head = progress * perimeter;
         lineValueX = mix(start.x, end.x, progress);
         nearestVertexDistance = min(head, perimeter - head);
@@ -782,33 +780,24 @@ export function createSong({ places, members }: { places: Places; members: Membe
     return macroSidechain * environmentDissolve;
   }
 
-  function propertiesLayerLevel() {
-    return Math.max(
-      0.015,
-      Math.pow(1 - environmentLayerPresence, 3.2),
-    );
-  }
-
-  // At the collapse every rhythmic layer folds away completely: fully
-  // silent by the time the dot is centred.
+  // At the dots the pitched layers and percussion leave the drone alone.
   function collapseLevel() {
     return Math.max(0, 1 - collapseLayerPresence);
   }
 
   // Below Thing the song comes back a layer at a time as the reader scrolls
-  // on (reentryLayerPresence: 0 with Thing centred, 1 well below it): the
-  // identity first, then the hum, triangle, members, forms and enum.
+  // on (reentryLayerPresence: 0 with Thing centred, 1 with Color centred): the
+  // identity first, then the triangle, members, forms and enum.
   // Each has its stretch of that scroll, [from, to].
-  const REENTRY: Record<Exclude<VoiceBus, "keyboard">, [number, number]> = {
+  const REENTRY: Record<Exclude<VoiceBus, "keyboard" | "hum">, [number, number]> = {
     identity: [0, 0.25],
-    hum: [0.2, 0.5],
-    triangle: [0.4, 0.7],
-    properties: [0.5, 0.8],
+    triangle: [0.25, 0.85],
+    properties: [0.35, 0.95],
     forms: [0.55, 0.85],
     enums: [0.7, 1],
   };
   let reentryLayerPresence = 0;
-  function returnLevel(bus: VoiceBus) {
+  function returnLevel(bus: Exclude<VoiceBus, "hum">) {
     if (thingLayerPresence < 1) return collapseLevel();
     if (bus === "keyboard") return 1;
     const [from, to] = REENTRY[bus];
@@ -816,19 +805,17 @@ export function createSong({ places, members }: { places: Places; members: Membe
     return t * t * (3 - 2 * t);
   }
 
-  // The triangle folds only halfway by the dot; from the dot down to Thing
-  // it fades on to silence (thingLayerPresence: 0 at the dot, 1 with Thing
-  // centred). The returning triangle plays separately on the forms bus.
-  const TRIANGLE_AT_DOT = 0.5;
   let thingLayerPresence = 0;
-  function triangleCollapseLevel() {
-    if (thingLayerPresence <= 0) return 1 - (1 - TRIANGLE_AT_DOT) * collapseLayerPresence;
-    if (thingLayerPresence < 1) return TRIANGLE_AT_DOT * (1 - thingLayerPresence);
-    return returnLevel("triangle") * (1 - pastMembersPresence);
+  // Start darkening the percussion before the shorter volume fade at the dots.
+  // After Thing the rhythm returns, but the EQ stays in the deep register.
+  function percussionDepth() {
+    if (thingLayerPresence > 0) return 1;
+    const dot = places.get("dot")?.getBoundingClientRect();
+    if (!dot) return 0;
+    const below = dot.top + dot.height / 2 - window.innerHeight / 2;
+    return 1 - smoothRange(0, 1.1 * window.innerHeight, below);
   }
 
-  // Both opening rhythms fade at the hole. The macro triangle brings
-  // its knock back on the forms bus when it appears.
   const HOLE_THINNING: Partial<Record<IntroMixChannel, number>> = {
     enums: 0.9,
     identity: 0.6,
@@ -837,7 +824,7 @@ export function createSong({ places, members }: { places: Places; members: Membe
   let holeLayerPresence = 0;
   let pastMembersPresence = 0;
   // In the cosmos below the lexer the song nearly stills: the hits thin
-  // away, the held hum stays (on "forms", which only thins a little).
+  // away, but Color continues underneath.
   const COSMOS_THINNING: Partial<Record<IntroMixChannel, number>> = {
     enums: 0.95,
     identity: 0.8,
@@ -846,17 +833,24 @@ export function createSong({ places, members }: { places: Places; members: Membe
   let cosmosLayerPresence = 0;
 
   function channelLayerLevel(bus: VoiceBus) {
+    // Leave the ellipsis to its own low note. Close Color a little before
+    // the dots align and finish opening only when Color is centred.
+    if (bus === "hum") {
+      return thingLayerPresence < 1
+        ? smoothRange(0.2, 1, collapseLevel())
+        : smoothRange(0.2, 1, reentryLayerPresence);
+    }
     const channel = channelOf(bus);
     const thinned = (1 - (HOLE_THINNING[channel] ?? 0) * holeLayerPresence)
       * (1 - (COSMOS_THINNING[channel] ?? 0) * cosmosLayerPresence);
-    if (bus === "triangle") return triangleCollapseLevel() * thinned;
     if (channel === "identity") return identityLayerLevel() * returnLevel(bus) * thinned;
-    if (channel === "properties") return propertiesLayerLevel() * returnLevel(bus) * (1 - pastMembersPresence);
     return returnLevel(bus) * thinned;
   }
 
   // A bus's level: the mix, the page's layers, and the transport.
   function busLevel(bus: VoiceBus) {
+    // The ellipsis is the only scroll transition that fades percussion gain.
+    if (isPercussion(bus)) return mixLevel(bus) * introMix.master * returnLevel(bus);
     return mixLevel(bus)
       * channelLayerLevel(bus)
       * (transportLayerLevels.get(channelOf(bus)) ?? 1);
@@ -864,15 +858,15 @@ export function createSong({ places, members }: { places: Places; members: Membe
 
   function updateBusLevels(timeConstant: number) {
     if (!audioContext) return;
+    scheduleFunctionSwim();
     const now = audioContext.currentTime;
     for (const [bus, gain] of voiceBuses) {
       gain.gain.cancelScheduledValues(now);
-      gain.gain.setTargetAtTime(busLevel(bus), now, timeConstant);
+      // Follow the scroll envelope closely enough not to spill into the dots.
+      gain.gain.setTargetAtTime(busLevel(bus), now, bus === "hum" || isPercussion(bus) ? 0.045 : timeConstant);
     }
   }
 
-  // Both go through busLevel, so the collapse, the hole and the cosmos
-  // always hold (a scroll or a #graph change never lifts them back up).
   function updateIdentityLayer(timeConstant: number) {
     if (!audioEnabled || !audioContext) return;
     const identityBus = voiceBuses.get("identity");
@@ -881,17 +875,10 @@ export function createSong({ places, members }: { places: Places; members: Membe
     identityBus.gain.setTargetAtTime(busLevel("identity"), audioContext.currentTime, timeConstant);
   }
 
-  function updatePropertiesLayer(timeConstant: number) {
-    if (!audioEnabled || !audioContext) return;
-    const propertiesBus = voiceBuses.get("properties");
-    if (!propertiesBus) return;
-    propertiesBus.gain.cancelScheduledValues(audioContext.currentTime);
-    propertiesBus.gain.setTargetAtTime(busLevel("properties"), audioContext.currentTime, timeConstant);
-  }
-
   function voiceOutput(channel: VoiceBus) {
     const master = masterOutput();
     if (!master || !audioContext) return;
+    // Color has no local fade, but shares the other views' score fades.
     const destination = channel === "keyboard" ? master : scoreGain;
     if (!destination) return;
 
@@ -899,7 +886,13 @@ export function createSong({ places, members }: { places: Places; members: Membe
     if (!bus) {
       bus = audioContext.createGain();
       bus.gain.setValueAtTime(busLevel(channel), audioContext.currentTime);
-      if (RHYTHM_BUSES.includes(channel)) {
+      if (isPercussion(channel)) {
+        if (!masterLimiter) return;
+        percussionRoom ??= createPercussionRoom(audioContext, masterLimiter);
+        const eq = createPercussionEQ(bus, percussionRoom.input);
+        percussionEQ.set(channel, eq);
+        updatePercussionEQ();
+      } else if (channel === "forms" || channel === "enums") {
         rhythmPan ??= createSpacePan(audioContext, destination);
         bus.connect(rhythmPan.input);
       } else bus.connect(destination);
@@ -1018,12 +1011,18 @@ export function createSong({ places, members }: { places: Places; members: Membe
     // Keep the drops' attack dry. Only the upper part of each drop feeds
     // the distant tail, so the bass never accumulates in the map.
     graphDrops = context.createGain();
-    graphDrops.connect(destination);
+    // Keep the attack distinct without exposing the full treble of the
+    // clicks when the backing recedes. Soften the reflections too.
+    const air = context.createBiquadFilter();
+    air.type = "highshelf";
+    air.frequency.value = 2000;
+    air.gain.value = -4;
+    graphDrops.connect(air).connect(destination);
     const dropTail = context.createBiquadFilter();
     dropTail.type = "highpass";
     dropTail.frequency.value = 420;
     dropTail.Q.value = -3;
-    graphDrops.connect(dropTail).connect(predelay);
+    air.connect(dropTail).connect(predelay);
     farConnected = false;
     updateRoom(true);
   }
@@ -1031,6 +1030,7 @@ export function createSong({ places, members }: { places: Places; members: Membe
   // Crossing the hole retires clamp. Only the distance effect reverses
   // when Macro rises, so the computation never starts up again below it.
   let macroRise = 0;
+  let colorBend = 0;
   let graphZoom = 0;
   let graphRelease = 0;
   let graphSpace = 0;
@@ -1039,22 +1039,25 @@ export function createSong({ places, members }: { places: Places; members: Membe
     const space = graphZoom * (1 - graphRelease);
     if (graphSpace === space) return;
     graphSpace = space;
-    updateRoom();
+    if (audioContext && functionSwimVoices) {
+      functionSwimVoices.output.gain.setTargetAtTime(colorLevel(), audioContext.currentTime, 0.25);
+    }
+    updateRoom(false, 0.18);
   }
 
   // Move the backing away without turning up the whole room.
   // Read scroll state at startup too: sound can be enabled mid-zoom.
-  function updateRoom(initial = false) {
+  function updateRoom(initial = false, glide = 0.045) {
     if (!audioContext || !masterDryGain || !masterReverbWet || !farWet || !graphShelf || !graphDrops) return;
     const now = audioContext.currentTime;
     const set = (node: GainNode | BiquadFilterNode, value: number) => {
       if (initial) node.gain.value = value;
-      else node.gain.setTargetAtTime(value, now, 0.045);
+      else node.gain.setTargetAtTime(value, now, glide);
     };
     set(masterDryGain, 0.96 - 0.52 * graphSpace);
     set(masterReverbWet, 0.32 - 0.18 * graphSpace);
     set(graphShelf, -14 * graphSpace);
-    set(graphDrops, 0.72 * graphSpace * introMix.master);
+    set(graphDrops, graphSpace);
     set(farWet, Math.max(FAR_REVERB_WET * (1 - macroRise), 0.28 * graphSpace));
     updateFarReverb(initial ? 0.01 : 0.045);
   }
@@ -1180,13 +1183,15 @@ export function createSong({ places, members }: { places: Places; members: Membe
   // until an explicit musical transition, even after its figure leaves.
   const figurePeakLevel = 0.92;
 
-  function layerEntry(name: PlaceName, full = 0.85) {
+  function layerEntry(name: PlaceName, full = 0.85, stretch = 1) {
     const target = places.get(name);
     if (!target) return 0;
     const content = target.querySelector(".identityExpression, .shapeStage, .codePiece") ?? target;
     const rect = content.getBoundingClientRect();
     const span = (window.innerHeight + rect.height) / 2;
-    return smoothRange(0, full * span, window.innerHeight - rect.top);
+    // Stretch around the same midpoint so the beat stays aligned to its figure.
+    const padding = full * span * (stretch - 1) / 2;
+    return smoothRange(-padding, full * span + padding, window.innerHeight - rect.top);
   }
 
   function figureScrollPosition(target: HTMLElement): FigureScrollPosition {
@@ -1279,21 +1284,118 @@ export function createSong({ places, members }: { places: Places; members: Membe
       exposeFigurePhase(target, state);
     }
     stopShaderAnimation();
-    updatePropertiesLayer(0.025);
   }
 
-  function playMemberHiss(
-    volumeScale: number,
-    channel: IntroMixChannel = "forms",
-    pan = 0,
-    bus: VoiceBus = channel,
-  ) {
-    if (!audioEnabled || !audioContext || volumeScale <= 0.01) return;
-    const destination = voiceOutput(bus);
-    if (!destination) return;
+  // Each band moves in octaves toward a quieter low register at the dots.
+  // [open centre, deep centre, dB retained from the broad 24 dB cut]
+  const percussionBands = [
+    [165, 65, 10],
+    [330, 105, 12],
+    [800, 165, 10],
+    [1450, 250, 7],
+    [2400, 390, 6],
+  ] as const;
 
+  // One small room for both instruments. Keep the direct transient intact;
+  // the first reflections arrive separately, followed by a diffuse tail.
+  function createPercussionRoom(context: AudioContext, destination: AudioNode) {
+    const pan = createSpacePan(context, destination);
+    if (perfOff("reverb")) return pan;
+    const rate = context.sampleRate;
+    const impulse = context.createBuffer(2, Math.round(rate * 1.1), rate);
+    let seed = 0x451f;
+    for (let ear = 0; ear < 2; ear++) {
+      const samples = impulse.getChannelData(ear);
+      for (let i = Math.round(rate * 0.028); i < samples.length; i++) {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        const noise = seed / 2147483648 - 1;
+        samples[i] = noise * 0.04 * Math.exp(-6.5 * i / rate);
+      }
+      samples[Math.round(rate * (0.012 + ear * 0.003))] = 0.7;
+      samples[Math.round(rate * (0.024 - ear * 0.004))] = -0.38;
+    }
+    const room = context.createConvolver();
+    room.buffer = impulse;
+    const lowCut = context.createBiquadFilter();
+    lowCut.type = "highpass";
+    lowCut.frequency.value = 150;
+    const highCut = context.createBiquadFilter();
+    highCut.type = "lowpass";
+    highCut.frequency.value = 3500;
+    lowCut.Q.value = highCut.Q.value = -3;
+    const wet = context.createGain();
+    wet.gain.value = 0.22;
+    pan.input.connect(lowCut).connect(highCut).connect(room).connect(wet).connect(destination);
+    return {
+      input: pan.input,
+      dispose() {
+        pan.dispose();
+        room.disconnect();
+        wet.disconnect();
+      },
+    };
+  }
+
+  // Keep one EQ per bus so a scroll also shapes strikes already ringing.
+  function createPercussionEQ(source: GainNode, destination: AudioNode) {
+    const context = source.context;
+    const shelf = context.createBiquadFilter();
+    shelf.type = "highshelf";
+    shelf.frequency.value = 40;
+    let tail: AudioNode = source.connect(shelf);
+    const bands = percussionBands.map(([open, deep, relief]) => {
+      const band = context.createBiquadFilter();
+      band.type = "peaking";
+      band.Q.value = 1.6;
+      tail = tail.connect(band);
+      return { band, open, deep, relief };
+    });
+    const rolloff = context.createBiquadFilter();
+    rolloff.type = "lowpass";
+    rolloff.Q.value = -3;
+    tail.connect(rolloff).connect(destination);
+    let lastDepth = -1, lastDistance = -1;
+    return (depth: number, distance: number) => {
+      if (depth === lastDepth && distance === lastDistance) return;
+      const now = context.currentTime;
+      const glide = (param: AudioParam, value: number) => {
+        if (lastDepth < 0) param.value = value;
+        else param.setTargetAtTime(value, now, 0.12);
+      };
+      glide(shelf.gain, -24 * distance);
+      for (const { band, open, deep, relief } of bands) {
+        glide(band.frequency, open * (deep / open) ** depth);
+        glide(band.gain, relief * distance);
+      }
+      glide(rolloff.frequency, 16_000 * (390 / 16_000) ** depth);
+      lastDepth = depth;
+      lastDistance = distance;
+    };
+  }
+
+  function updatePercussionEQ() {
+    if (!percussionEQ.size) return;
+    const depth = percussionDepth();
+    const space = Math.max(graphSpace, mandelbrotPresence, environmentLayerPresence);
+    for (const [bus, tune] of percussionEQ) {
+      let clarity = 0;
+      if (depth < 1 && space < 1) {
+        const entry = layerEntry(bus === "triangle" ? "triangle" : "square", 0.85, 2);
+        clarity = entry * (1 - pastMembersPresence);
+        if (bus === "triangle") {
+          clarity = Math.max(clarity, layerEntry("returningTriangle", 0.85, 2)) * (1 - 0.45 * cosmosLayerPresence);
+        }
+      }
+      tune(depth, 1 - clarity * (1 - space) * (1 - depth));
+    }
+  }
+
+  function playMemberHiss(accent: number, pan: number) {
+    if (!audioEnabled || !audioContext) return;
+    const destination = voiceOutput("properties");
+    if (!destination) return;
     const now = audioContext.currentTime;
-    const pitchRatio = pitchRatioFor(channel);
+    const pitchRatio = pitchRatioFor("properties");
     triangleBuffer ??= (() => {
       const duration = 0.22;
       const length = Math.max(
@@ -1336,14 +1438,14 @@ export function createSong({ places, members }: { places: Places; members: Membe
     lowpass.frequency.setValueAtTime(4000 * pitchRatio, now);
     lowpass.frequency.setTargetAtTime(2400 * pitchRatio, now + 0.008, 0.045);
     lowpass.Q.setValueAtTime(0.18, now);
-    gain.gain.setValueAtTime(0.16 * volumeScale, now);
+    gain.gain.setValueAtTime(0.16 * figurePeakLevel * accent, now);
     stereo.pan.setValueAtTime(Math.max(-1, Math.min(1, pan)), now);
     strike
       .connect(highpass)
       .connect(lowpass)
       .connect(gain)
-      .connect(stereo)
-      .connect(destination);
+      .connect(stereo);
+    stereo.connect(destination);
     strike.start(now);
   }
 
@@ -1353,20 +1455,7 @@ export function createSong({ places, members }: { places: Places; members: Membe
     triangleBeat = beat;
     const pan = Math.sin(trianglePanPhase) * trianglePanDepth;
     trianglePanPhase = (trianglePanPhase + trianglePanStep) % (Math.PI * 2);
-    // The sharper the corners, the blockier the sound: the triangle knocks
-    // on wood, and the square has the soft "tss" (George, 4 December).
-    // The opening triangle's bus fades to silence at Thing. When its
-    // shape returns, follow the pinned triangle on the same three beats.
-    const returning = layerEntry("returningTriangle", 0.85);
-    const volume = returning > 0
-      ? figurePeakLevel * returning
-      : figurePeakLevel * layerEntry("triangle");
-    playTriangleKnock(
-      beat,
-      volume * TRIANGLE_ACCENTS[beat % 3],
-      pan,
-      voiceOutput(returning > 0 ? "forms" : "triangle"),
-    );
+    playTriangleKnock(beat, figurePeakLevel * TRIANGLE_ACCENTS[beat % 3], pan);
   }
 
   function nextEnumCase() {
@@ -1387,18 +1476,19 @@ export function createSong({ places, members }: { places: Places; members: Membe
     if (volume <= 0.01) {
       bellIndex = -1;
       bellsLeft = 0;
-      return;
+      return false;
     }
     enumPulse = enumPulse === 0 ? 1 : 0;
     enumCaseBeat = nextEnumCase();
     enumLitAt[enumCaseBeat] = sweepClock();
-    if (!audioEnabled || !audioContext) return;
+    if (!audioEnabled || !audioContext) return false;
     if (bellsLeft === 0) {
       bellIndex = (bellIndex + 1) % directionBells.length;
       bellsLeft = 3 + Math.floor(Math.random() * 3);
     }
     playDirectionBell(directionBells[bellIndex], volume, Math.random() * 1.7 - 0.85);
     bellsLeft -= 1;
+    return true;
   }
 
   function playDirectionBell(caseNote: number, volumeScale: number, pan: number) {
@@ -1442,8 +1532,7 @@ export function createSong({ places, members }: { places: Places; members: Membe
 
   // The pan sweeps once per call. The return lands near the centre.
   function functionSwayPan(at: number, amount = 0.6) {
-    const cycle = beatSeconds * 12;
-    return Math.sin((2 * Math.PI * at) / cycle) * amount;
+    return Math.sin((2 * Math.PI * at) / callSeconds) * amount;
   }
 
   function playMicrobeat(kind: MicrobeatKind) {
@@ -1649,49 +1738,69 @@ export function createSong({ places, members }: { places: Places; members: Membe
     playStone(undefined, level * 0.35, delaySeconds, 2);
   }
 
-  // The second Color's micro-beats: where in its 48 ticks each falls, which
-  // of the two it is, how strong, and where between left and right. Sparse
-  // and uneven, clear of the rattle (ticks 12 and 13).
-  const COLOR_CLACK_LEVEL = 0.08;
-  const colorClacks: Readonly<Record<number, readonly ["click" | "clack", number, number]>> = {
+  // Tick, timbre, accent and pan. Leave space around the rattle (12–13).
+  type ColorHit = "click" | "clack" | "drop";
+  const colorHits: Readonly<Record<number, readonly [ColorHit, number, number]>> = {
     3: ["click", 0.7, -0.5],
     8: ["clack", 1, 0.3],
     9: ["click", 0.5, 0.6],
+    17: ["drop", 1, 0.25],
     21: ["click", 0.8, -0.2],
     26: ["clack", 0.7, -0.6],
     33: ["click", 0.6, 0.5],
     34: ["click", 0.9, 0.1],
     39: ["clack", 0.8, 0.4],
+    43: ["drop", 0.7, -0.25],
     45: ["click", 0.5, -0.4],
   };
   let clackNoise: AudioBuffer | undefined;
   function routeDrop(source: AudioNode, destination: GainNode) {
-    if (!audioContext || !graphDrops || graphSpace === 0) {
+    if (!audioContext || !graphDrops || graphDrops.gain.value === 0) {
       source.connect(destination);
       return;
     }
-    // Crossfade each short hit out of the backing, retaining its mix controls.
+    // Sample the audible blend, not the scroll target. Otherwise a fast
+    // reverse scroll can briefly play a full hit through both paths.
     const backing = audioContext.createGain();
-    backing.gain.value = 1 - graphSpace;
+    backing.gain.value = 1 - graphDrops.gain.value;
     source.connect(backing).connect(destination);
     const clear = audioContext.createGain();
-    clear.gain.value = busLevel("forms") * scoreLevelForEnvironment();
+    clear.gain.value = 0.56 * introMix.master * busLevel("forms") * scoreLevelForEnvironment();
     source.connect(clear).connect(graphDrops);
   }
 
-  // A click is a few milliseconds of noise ringing high and thin; a clack
-  // rings lower, a little longer, like wood.
-  function playClack(kind: "click" | "clack", level: number, panAt: number) {
-    if (mandelbrotPresence > 0 || !audioEnabled || !audioContext || level <= 0.0005) return;
+  function playColorHit(kind: ColorHit, accent: number, panAt: number) {
+    if (mandelbrotPresence > 0 || !audioEnabled || !audioContext || accent * 0.08 <= 0.0005) return;
     const destination = voiceOutput("forms");
     if (!destination) return;
     const context = audioContext;
+    const at = context.currentTime + 0.005;
+    const gain = context.createGain();
+    const pan = context.createStereoPanner();
+    pan.pan.value = panAt;
+    gain.connect(pan);
+    routeDrop(pan, destination);
+    gain.gain.setValueAtTime(0, at);
+    if (kind === "drop") {
+      // A glassy tap: a brief bright edge, not a rising bubble.
+      const drop = context.createOscillator();
+      const pitch = keyed(2640) * pitchRatioFor("forms");
+      const peak = at + 0.0006;
+      drop.frequency.setValueAtTime(pitch * 1.05, at);
+      drop.frequency.exponentialRampToValueAtTime(pitch, at + 0.002);
+      gain.gain.linearRampToValueAtTime(0.0007 * accent, peak);
+      gain.gain.setTargetAtTime(0, peak, 0.005);
+      drop.connect(gain);
+      drop.start(at);
+      drop.stop(at + 0.04);
+      return;
+    }
+    // A click rings high and thin; a clack rings lower, like wood.
     if (!clackNoise) {
       clackNoise = context.createBuffer(1, Math.ceil(context.sampleRate * 0.05), context.sampleRate);
       const data = clackNoise.getChannelData(0);
       for (let index = 0; index < data.length; index++) data[index] = Math.random() * 2 - 1;
     }
-    const at = context.currentTime + 0.005;
     const seconds = kind === "click" ? 0.012 : 0.03;
     const source = context.createBufferSource();
     source.buffer = clackNoise;
@@ -1699,14 +1808,9 @@ export function createSong({ places, members }: { places: Places; members: Membe
     ring.type = "bandpass";
     ring.frequency.value = kind === "click" ? 3_400 : 1_250;
     ring.Q.value = kind === "click" ? 5 : 7;
-    const gain = context.createGain();
-    gain.gain.setValueAtTime(0, at);
-    gain.gain.linearRampToValueAtTime(level, at + 0.001);
+    gain.gain.linearRampToValueAtTime(0.08 * accent, at + 0.001);
     gain.gain.exponentialRampToValueAtTime(0.0001, at + seconds);
-    const pan = context.createStereoPanner();
-    pan.pan.value = panAt;
-    source.connect(ring).connect(gain).connect(pan);
-    routeDrop(pan, destination);
+    source.connect(ring).connect(gain);
     source.onended = () => {
       ring.disconnect();
       gain.disconnect();
@@ -1765,12 +1869,8 @@ export function createSong({ places, members }: { places: Places; members: Membe
         playDampedTwin("glottal", frequency, phraseLevel, index * step, 0.045);
       });
     }
-    // Short clicks accompany the member checks.
-    const clack = colorClacks[(tick - 1) % 48];
-    if (clack) {
-      const near = layerEntry("requirement", 0.55);
-      playClack(clack[0], COLOR_CLACK_LEVEL * clack[1] * near, clack[2]);
-    }
+    const hit = colorHits[(tick - 1) % 48];
+    if (hit) playColorHit(hit[0], hit[1] * layerEntry("requirement", 0.55), hit[2]);
     // @codable: two syncopated 3–3–6 phrases, resolving on the second.
     const pulse = phase % 12;
     if (pulse !== 0 && pulse !== 3 && pulse !== 6) return;
@@ -1791,7 +1891,9 @@ export function createSong({ places, members }: { places: Places; members: Membe
   }
 
   // Color shares the choir's resting harmony, with a common bass and filter.
-  const functionSwimLevel = 0.0095;
+  // Recede by 3 dB with the map, without changing the drops or their tail.
+  const colorLevel = () => 0.002 * 10 ** (-3 * graphSpace / 20);
+  const colorShelfDb = -4;
 
   type FunctionSwimVoices = {
     oscillators: { oscillator: OscillatorNode; pitch: () => number }[];
@@ -1846,9 +1948,8 @@ export function createSong({ places, members }: { places: Places; members: Membe
     const pitchRatio = pitchRatioFor("forms");
     fluidWave ??= choirWave(context);
     const output = context.createGain();
-    // De-click startup once. Scroll position never multiplies the chord.
     output.gain.value = 0;
-    output.gain.setTargetAtTime(functionSwimLevel, now, 0.12);
+    output.gain.setTargetAtTime(colorLevel(), now, 0.12);
     output.connect(destination);
     const skin = [0.6, 0.8].map((q) => {
       const filter = context.createBiquadFilter();
@@ -1859,12 +1960,6 @@ export function createSong({ places, members }: { places: Places; members: Membe
     });
     skin[0]!.connect(skin[1]!).connect(output);
     const nodes: AudioNode[] = [output, ...skin];
-    if (masterReverbCenter) {
-      const room = context.createGain();
-      room.gain.value = 1.1;
-      output.connect(room).connect(masterReverbCenter);
-      nodes.push(room);
-    }
     const chord = [0, 2, 4, 6];
     const focus: FunctionSwimVoices["focus"] = [];
     const start = (degree: number, pan: number) => {
@@ -1876,12 +1971,13 @@ export function createSong({ places, members }: { places: Places; members: Membe
         const shelf = context.createBiquadFilter();
         shelf.type = "highshelf";
         shelf.frequency.value = 720;
-        shelf.gain.value = -10;
+        shelf.gain.value = colorShelfDb;
         focus.push({ node: shelf, target: shelf.gain.value });
         nodes.push(shelf);
         oscillator.connect(shelf).connect(level);
       } else oscillator.connect(level);
-      const pitch = () => choirPitch(degree, degree <= 0 || degree === 4);
+      // Bend all five voices together, leaving detune for the breathing cycle.
+      const pitch = () => choirPitch(degree, degree <= 0 || degree === 4) * 2 ** (-colorBend / 12);
       oscillator.frequency.value = pitch() * pitchRatio;
       level.gain.value = degree < 0 ? 0.08 : 0.15 / chord.length;
       place.pan.value = pan;
@@ -1934,9 +2030,10 @@ export function createSong({ places, members }: { places: Places; members: Membe
     return audioContext?.currentTime ?? performance.now() / 1_000;
   }
 
-  const FLUID_REST = 650; // Hz
-  function colorFlash(since: number) {
-    for (const { at, strength } of colorAttacks) {
+  // Keep upper partials audible between swells without raising the peak.
+  const FLUID_REST = 1200; // Hz
+  function colorFlash(since: number, attacks = colorAttacks) {
+    for (const { at, strength } of attacks) {
       // One beat up, four down, one at rest. The bend and glow share this clock.
       const t = (since - at) / beatSeconds;
       if (t < 0 || t >= 5) continue;
@@ -1970,11 +2067,17 @@ export function createSong({ places, members }: { places: Places; members: Membe
     const points = Math.ceil(duration / 0.005) + 1;
     const opening = new Float32Array(points);
     const bend = new Float32Array(points);
+    const firstAttack = colorAttacks.slice(0, 1);
+    const depth = graphSpace * 0.45;
     for (let index = 0; index < points; index += 1) {
       const since = begun + (index / (points - 1)) * duration;
       const { swell, cents } = colorFlash(since);
-      bend[index] = cents;
-      opening[index] = FLUID_REST * 2 ** (1.35 * swell);
+      // In the graph, stretch the first breath over the whole phrase.
+      // Blend envelopes, not clocks, so the second attack fades in place.
+      const slow = colorFlash(since / 2, firstAttack);
+      const lift = swell * (1 - graphSpace) + slow.swell * depth;
+      bend[index] = cents * (1 - graphSpace) + slow.cents * depth;
+      opening[index] = FLUID_REST * 2 ** (0.46 * lift);
     }
     for (const filter of voices.skin) setCurveSafely(filter.frequency, opening, at, duration);
     for (const { oscillator } of voices.oscillators) setCurveSafely(oscillator.detune, bend, at, duration);
@@ -2002,15 +2105,14 @@ export function createSong({ places, members }: { places: Places; members: Membe
     if (!voices || !audioContext) return;
     const now = audioContext.currentTime;
     for (const { oscillator, pitch } of voices.oscillators) {
-      oscillator.frequency.cancelScheduledValues(now);
       oscillator.frequency.setTargetAtTime(pitch() * pitchRatioFor("forms"), now, timeConstant);
     }
   }
 
   // Whether the figures or any code piece is on (or near) the screen. Only
   // then does the swim run every frame and write the highlights into the
-  // page's state; otherwise it runs once per scroll frame, for the hum's
-  // presence alone, and nothing on the page re-renders.
+  // page's state; otherwise it runs once per scroll frame, for Color's
+  // line EQ alone, and nothing on the page re-renders.
   let swimShown = false;
   let swimRunning = false;
   function scheduleFunctionSwim() {
@@ -2020,9 +2122,8 @@ export function createSong({ places, members }: { places: Places; members: Membe
   }
   function updateFunctionSwim() {
     functionSwimFrame = undefined;
+    updatePercussionEQ();
     if (swimShown && swimRunning) scheduleFunctionSwim();
-    const presence = layerEntry("constructToday", 0.55);
-    const seconds = audioContext?.currentTime ?? performance.now() / 1_000;
     // The highlights' clock: the audio time being heard right now.
     if (swimShown) {
       highlightNow = audioContext
@@ -2032,34 +2133,12 @@ export function createSong({ places, members }: { places: Places; members: Membe
     // Ease the highlighted path between the original call's beats.
     if (playing && swimShown && !perfOff("code")) {
       const elapsed = Math.max(0, highlightNow - functionClockAt);
-      const frame = functionFrame(functionClock + elapsed);
+      const frame = functionFrame(functionView.example, functionClock + elapsed);
       functionPathFade = frame.example.value === functionView.example.value ? frame.pathFade : 0;
     }
     // Color's highlights use the same attack schedule as the voices.
-    if (playing && swimShown) {
-      const since = highlightNow - constructSweepAt;
-      if (since >= 0 && since <= constructCycleSeconds) {
-        constructGlow = colorFlash(since).swell;
-      } else {
-        constructGlow = 0;
-      }
-    }
-    const frameNow = performance.now();
-    const elapsed = Math.min(0.1, (frameNow - functionLastFrame) / 1_000);
-    functionLastFrame = frameNow;
-    if (presence > 0 && playing) {
-      functionSwim = 0;
-      void elapsed;
-    }
-
-    const audible = audioEnabled && presence > 0.005;
-    if (!audible) {
-      stopFunctionSwimVoices();
-      return;
-    }
-    if (!functionSwimVoices) {
-      startFunctionSwimVoices();
-      singConstructSweep();
+    if (playing && swimShown && Number.isFinite(constructSweepAt)) {
+      colorTime = Math.max(0, highlightNow - constructSweepAt);
     }
     if (!functionSwimVoices || !audioContext) return;
     const now = audioContext.currentTime;
@@ -2070,7 +2149,7 @@ export function createSong({ places, members }: { places: Places; members: Membe
       const rect = lines?.[index + 1]?.getBoundingClientRect();
       if (!rect?.height) return;
       const distance = (rect.top + rect.height / 2 - innerHeight / 2) / rect.height;
-      const target = -10 * (1 - Math.exp(-0.5 * distance * distance));
+      const target = colorShelfDb * (1 - Math.exp(-0.5 * distance * distance));
       if (Math.abs(target - focus.target) < 0.05) return;
       focus.target = target;
       focus.node.gain.setTargetAtTime(target, now, 0.16);
@@ -2084,10 +2163,9 @@ export function createSong({ places, members }: { places: Places; members: Membe
     beat: number,
     volumeScale: number,
     pan: number,
-    distant?: AudioNode,
   ) {
     if (!audioEnabled || !audioContext || volumeScale <= 0.01) return;
-    const destination = distant ?? voiceOutput("properties");
+    const destination = voiceOutput("triangle");
     if (!destination) return;
 
     const now = audioContext.currentTime;
@@ -2139,7 +2217,22 @@ export function createSong({ places, members }: { places: Places; members: Membe
 
     bodyGain.connect(stereo);
     knockGain.connect(stereo);
-    stereo.connect(destination);
+    // As the map opens, return the wood to the score's room instead of
+    // stacking its 390 Hz filter with the graph's own distance treatment.
+    // Stay on that path through Mandelbrot so the choir takes over cleanly.
+    const room = graphZoom > 0 ? voiceOutput("forms") : undefined;
+    if (!room) {
+      stereo.connect(destination);
+    } else if (graphZoom >= 1) {
+      stereo.connect(room);
+    } else {
+      const low = audioContext.createGain();
+      const resonant = audioContext.createGain();
+      low.gain.value = 1 - graphZoom;
+      resonant.gain.value = graphZoom;
+      stereo.connect(low).connect(destination);
+      stereo.connect(resonant).connect(room);
+    }
     strike.connect(bodyFilter).connect(bodyGain);
     strike.connect(knockFilter).connect(knockGain);
     strike.start(now);
@@ -2151,20 +2244,45 @@ export function createSong({ places, members }: { places: Places; members: Membe
   function pulsePentacle(hit: number) {
     const point = pentacleStroke[hit];
     squareBeat = point;
-    if (propertiesLayerLevel() <= 0.001) return;
     const pan = ((pentaclePoints[point].x - 160) / 100) * 0.14;
-    playMemberHiss(figurePeakLevel * layerEntry("square") * SQUARE_ACCENTS[hit % 4], "properties", pan);
+    playMemberHiss(SQUARE_ACCENTS[hit % 4], pan);
   }
 
   function pulseSquare(beat: number) {
     squareBeat = beat;
-    if (propertiesLayerLevel() <= 0.001) return;
     const pan = squareBeatPan[beat % squareBeatPan.length] ?? 0;
-    playMemberHiss(figurePeakLevel * layerEntry("square") * SQUARE_ACCENTS[beat % 4], "properties", pan);
+    playMemberHiss(SQUARE_ACCENTS[beat % 4], pan);
+  }
+
+  // Alternate until Thing is centred. Keep the same clock when the bass
+  // returns with rests and a softer repeated identity.
+  const openingLine = [1, 2] as const;
+  const returningLine = [1, 2, 0, 1, 1, 2, 0, 0] as const;
+  const currentLine = () => thingLayerPresence < 1 ? openingLine : returningLine;
+  const lineTicks = 6;
+  const lineSeconds = subdivisionMilliseconds * lineTicks / 1_000;
+  function linePosition(seconds: number) {
+    const linePhrase = currentLine();
+    const beat = Math.max(0, seconds) / lineSeconds;
+    const slot = Math.floor(beat) % linePhrase.length;
+    const phase = beat % 1;
+    let last = slot;
+    while (!linePhrase[last]) last = (last + linePhrase.length - 1) % linePhrase.length;
+    const from = linePhrase[last] - 1;
+    const next = linePhrase[(slot + 1) % linePhrase.length];
+    if (!next) return from;
+    if (next === linePhrase[last]) return 0.15 * Math.sin(Math.PI * phase);
+    return from + (next - 1 - from) * phase;
   }
 
   const LINE_OCTAVE = 0.22; // the octave's level, of the note's
-  function pulseLine(side: "identity" | "value") {
+  function pulseLine(beat: number) {
+    const linePhrase = currentLine();
+    const slot = beat % linePhrase.length;
+    const note = linePhrase[slot];
+    if (!note) return;
+    const side = note === 1 ? "identity" : "value";
+    const echo = note === linePhrase[slot - 1];
     const panStart = identityValuePan[side];
     const frequency = keyed(side === "identity" ? 82.4069 : 55, { drone: true }) * pitchRatioFor("identity");
     const volume = 0.03 * figurePeakLevel * layerEntry("line");
@@ -2175,11 +2293,10 @@ export function createSong({ places, members }: { places: Places; members: Membe
         "identity",
         frequency * ratio,
         "sine",
-        volume * level,
-        2.1,
+        volume * level * (echo ? 0.6 : 1),
+        lineSeconds,
         panStart,
-        side === "identity" ? identityValuePan.value : panStart,
-        subdivisionMilliseconds * 6 / 1_000,
+        linePhrase[slot + 1] === 2 ? identityValuePan.value : panStart,
       );
     }
   }
@@ -2218,17 +2335,28 @@ export function createSong({ places, members }: { places: Places; members: Membe
       }
     }
 
-    // Identity and value alternate across the same shared cycle.
-    if (step % 6 === 0) {
-      pulseLine(step === 0 ? "identity" : "value");
+    if ((rhythmTick - 1) % lineTicks === 0) {
+      pulseLine((rhythmTick - 1) / lineTicks);
     }
 
-    // The clamp walkthrough moves on the same ticks; tick 1 is the first
-    // accent, so every change lands on a triangle beat.
-    functionClock = (rhythmTick - 1) * subdivisionMilliseconds / 1_000;
-    functionClockAt = sweepClock();
+    // Count actual bells, not silent ticks before Direction enters.
+    if (rhythmTick % enumTicks === 1 + enumTicks / 2 && onsetAllowed && pulseEnumSplit()) {
+      if (--bellsUntilCall === 0) {
+        nextCallTick = rhythmTick + enumTicks / 2;
+        bellsUntilCall = 2;
+      }
+    }
     const previousView = functionView;
-    functionView = functionFrame(functionClock);
+    let example = previousView.example;
+    if (rhythmTick === nextCallTick) {
+      const index = functionExamples.indexOf(example);
+      example = functionExamples[(index + 1) % functionExamples.length];
+      functionClock = 0;
+    } else {
+      functionClock = Math.min(callSeconds, functionClock + subdivisionMilliseconds / 1_000);
+    }
+    functionClockAt = sweepClock();
+    functionView = functionFrame(example, functionClock);
     playFunctionMicrobeats(previousView, functionView);
     if (functionView.landed && !previousView.landed && functionView.result !== undefined) {
       functionShownResult = functionView.result;
@@ -2239,11 +2367,6 @@ export function createSong({ places, members }: { places: Places; members: Membe
     if (humStartsOn(rhythmTick)) startConstructSweep();
     stepMacroTracks(rhythmTick);
 
-    // Enum makes one split at the midpoint of each two-loop phrase.
-    if (rhythmTick % 24 === 13 && onsetAllowed) {
-      pulseEnumSplit();
-    }
-
     nextStepAt += subdivisionMilliseconds;
     loopTimer = window.setTimeout(
       playStep,
@@ -2252,11 +2375,16 @@ export function createSong({ places, members }: { places: Places; members: Membe
   }
 
   function startRhythm() {
+    // The silent animation already owns a timer on first play. Replace it
+    // before resetting the clock so it cannot advance the new phrase.
+    window.clearTimeout(loopTimer);
     bellIndex = -1;
     bellsLeft = 0;
     playing = true;
     step = -1;
     rhythmTick = 0;
+    bellsUntilCall = 1;
+    nextCallTick = Infinity;
     trianglePanPhase = -Math.PI / 2;
     rhythmClockStartedAt = performance.now();
     nextStepAt = rhythmClockStartedAt;
@@ -2276,7 +2404,7 @@ export function createSong({ places, members }: { places: Places; members: Membe
     enumPulse = -1;
     enumCaseBeat = -1;
     clearEnumVisuals();
-    constructGlow = 0;
+    colorTime = -1;
     stopShaderAnimation();
   }
 
@@ -2295,7 +2423,8 @@ export function createSong({ places, members }: { places: Places; members: Membe
     transportLayerLevels.set(channel, level);
     if (!audioContext) return;
     const now = audioContext.currentTime;
-    for (const bus of channel === "forms" ? ["forms", "triangle", "hum"] as const : [channel]) {
+    for (const bus of channel === "forms" ? ["forms", "hum"] as const : [channel]) {
+      if (isPercussion(bus)) continue;
       const gain = voiceBuses.get(bus);
       if (!gain) continue;
       gain.gain.cancelScheduledValues(now);
@@ -2307,6 +2436,7 @@ export function createSong({ places, members }: { places: Places; members: Membe
     transportRestoreGeneration += 1;
     transportState = "stopped";
     audioEnabled = false;
+    stopFunctionSwimVoices();
     mandelbrot?.stop();
     mandelbrot = undefined;
     soundManager?.setEnabled(false);
@@ -2322,7 +2452,8 @@ export function createSong({ places, members }: { places: Places; members: Membe
       if (generation === transportRestoreGeneration) transportState = "stopped";
       return;
     }
-    if (generation !== transportRestoreGeneration || transportState === "stopped") return;
+    // Stopping or unmounting invalidates any pending resume.
+    if (generation !== transportRestoreGeneration) return;
 
     trackFigureAudioStates();
     const encountered = figureChannels().filter(([figure]) =>
@@ -2337,6 +2468,7 @@ export function createSong({ places, members }: { places: Places; members: Membe
     if (mandelbrotOutput) mandelbrot = playMandelbrot(audioContext, mandelbrotOutput, pitchRatioFor("identity"));
     mixMandelbrot();
     setEnvironmentScoreTreatment(0.12);
+    startFunctionSwimVoices();
     startRhythm();
 
     for (const [, channel] of encountered) {
@@ -2413,7 +2545,6 @@ export function createSong({ places, members }: { places: Places; members: Membe
       if (audioEnabled) {
         setEnvironmentScoreTreatment(0.9);
         updateIdentityLayer(1.15);
-        updatePropertiesLayer(0.9);
       }
     },
   ));
@@ -2624,7 +2755,7 @@ export function createSong({ places, members }: { places: Places; members: Membe
       context.clearColor(0, 0, 0, 0);
       context.clear(context.COLOR_BUFFER_BIT);
 
-      drawTarget(identityTrack, 0, time, density);
+      drawTarget(identityTrack, 0, linePosition(time), density);
       drawTarget(triangleStage, 1, time, density);
       drawTarget(squareStage, members === "pentacle" ? 3 : 2, time, density);
       shaderCanvas.dataset.rendered = "true";
@@ -2709,7 +2840,7 @@ export function createSong({ places, members }: { places: Places; members: Membe
       }
     }, 0);
     const onSwimScroll = () => {
-      if (swimRunning) scheduleFunctionSwim();
+      if (swimRunning || percussionEQ.size) scheduleFunctionSwim();
     };
     const unfollowScroll = pageScroll.subscribe(onSwimScroll);
     if (swimRunning) scheduleFunctionSwim();
@@ -2733,6 +2864,7 @@ export function createSong({ places, members }: { places: Places; members: Membe
   });
 
   onDestroy(() => {
+    transportRestoreGeneration += 1;
     mandelbrot?.stop();
     soundManager?.setEnabled(false);
     clearEnumVisuals();
@@ -2746,6 +2878,8 @@ export function createSong({ places, members }: { places: Places; members: Membe
     activeOscillators.clear();
     for (const bus of voiceBuses.values()) bus.disconnect();
     voiceBuses.clear();
+    percussionEQ.clear();
+    percussionRoom?.dispose();
     rhythmPan?.dispose();
     rhythmPan = undefined;
     scoreGain?.disconnect();
@@ -2787,7 +2921,11 @@ export function createSong({ places, members }: { places: Places; members: Membe
       graphRelease = smoothRange(0, 1, progress);
       syncGraphSpace();
     },
-    setMacroRise(rise: number) {
+    setMacroRise(rise: number, bend: number) {
+      if (colorBend !== bend) {
+        colorBend = bend;
+        retuneHeld(0.012); // Smooth between scroll frames without trailing the lift.
+      }
       if (macroRise === rise) return;
       macroRise = rise;
       updateCabinet(false, 0.045);

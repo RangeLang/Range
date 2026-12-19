@@ -1,8 +1,7 @@
 export type DeepAcidWowParameters = {
-  cutoff: number;
+  pitch: number;
   gain: number;
-  resonance: number;
-  sawLevel: number;
+  bandGain: number;
 };
 
 export const deepAcidWowEnvelope = Object.freeze({
@@ -47,13 +46,11 @@ export function deepAcidWowParameters(
   const motion = clampUnit(speed);
   const height = clampUnit(vertical);
   const energy = clampUnit(pull * 0.78 + motion * 0.5);
-  const roundedSweep = Math.pow(energy, 0.72);
-
+  // Pull down a fifth. Motion reveals the harmonics without a volume spike.
   return {
-    cutoff: 105 + roundedSweep * 360 + height * 35,
-    gain: 0.018 + energy * 0.032,
-    resonance: 2.15 + energy * 0.85,
-    sawLevel: 0.1 + motion * 0.05,
+    pitch: 55 * 2 ** (-7 * pull / 12),
+    gain: 0.009 + 0.003 * energy,
+    bandGain: 1 + 2 * motion + height,
   };
 }
 
@@ -63,46 +60,26 @@ export function createDeepAcidWow(
   { transposeSemitones = 0 }: { transposeSemitones?: number } = {},
 ): DeepAcidWow {
   const pitchRatio = 2 ** (transposeSemitones / 12);
-  const fundamental = audio.createOscillator();
-  fundamental.type = "triangle";
-  fundamental.frequency.value = 55 * pitchRatio;
-
-  const sub = audio.createOscillator();
-  sub.type = "sine";
-  sub.frequency.value = 27.5 * pitchRatio;
-
-  const acidEdge = audio.createOscillator();
-  acidEdge.type = "sawtooth";
-  acidEdge.frequency.value = 55 * pitchRatio;
-
-  const fundamentalGain = audio.createGain();
-  fundamentalGain.gain.value = 0.62;
-  const subGain = audio.createGain();
-  subGain.gain.value = 0.18;
-  const acidEdgeGain = audio.createGain();
-  acidEdgeGain.gain.value = 0.1;
-
-  const filter = audio.createBiquadFilter();
-  filter.type = "lowpass";
-  filter.frequency.value = 105;
-  filter.Q.value = 2.15;
-
-  const highpass = audio.createBiquadFilter();
-  highpass.type = "highpass";
-  highpass.frequency.value = 24;
-  highpass.Q.value = 0.7;
-
-  const saturation = audio.createWaveShaper();
-  const curve = new Float32Array(1024);
-  for (let index = 0; index < curve.length; index += 1) {
-    const input = (index / (curve.length - 1)) * 2 - 1;
-    curve[index] = Math.tanh(input * 1.75) / Math.tanh(1.75);
-  }
-  saturation.curve = curve;
-  saturation.oversample = "2x";
-
+  const oscillator = audio.createOscillator();
+  const rest = deepAcidWowParameters(0, 0, 0);
+  oscillator.frequency.value = rest.pitch * pitchRatio;
+  oscillator.setPeriodicWave(audio.createPeriodicWave(
+    new Float32Array(5), new Float32Array([0, 1, 0.14, 0.06, 0.035]),
+  ));
+  const shelf = audio.createBiquadFilter();
+  shelf.type = "lowshelf";
+  shelf.frequency.value = 38;
+  shelf.gain.value = -3;
+  const bands = [2, 4].map(ratio => {
+    const filter = audio.createBiquadFilter();
+    filter.type = "peaking";
+    filter.frequency.value = oscillator.frequency.value * ratio;
+    filter.Q.value = 2;
+    filter.gain.value = rest.bandGain;
+    return { filter, ratio };
+  });
   const output = audio.createGain();
-  output.gain.value = 0.018;
+  output.gain.value = rest.gain;
   const volumeGain = audio.createGain();
   volumeGain.gain.value = 0.0001;
   const idleGain = audio.createGain();
@@ -110,15 +87,21 @@ export function createDeepAcidWow(
   const envelopeGain = audio.createGain();
   envelopeGain.gain.value = 0.0001;
 
-  fundamental.connect(fundamentalGain).connect(filter);
-  sub.connect(subGain).connect(filter);
-  acidEdge.connect(acidEdgeGain).connect(filter);
-  filter.connect(highpass).connect(saturation).connect(output);
+  oscillator.connect(shelf).connect(bands[0].filter).connect(bands[1].filter).connect(output);
   output.connect(volumeGain).connect(idleGain).connect(envelopeGain).connect(destination);
+  oscillator.start();
 
-  fundamental.start();
-  sub.start();
-  acidEdge.start();
+  // One uninterrupted voice. Both EQ peaks glide with its second and fourth partials.
+  function tune(parameters: DeepAcidWowParameters, glide: number) {
+    const time = audio.currentTime;
+    const pitch = parameters.pitch * pitchRatio;
+    oscillator.frequency.setTargetAtTime(pitch, time, glide);
+    for (const { filter, ratio } of bands) {
+      filter.frequency.setTargetAtTime(pitch * ratio, time, glide);
+      filter.gain.setTargetAtTime(parameters.bandGain, time, glide);
+    }
+    output.gain.setTargetAtTime(parameters.gain, time, glide);
+  }
 
   let envelopeTarget = 0;
   let releasing = false;
@@ -157,20 +140,7 @@ export function createDeepAcidWow(
 
   return {
     shape(displacement, speed, vertical) {
-      const time = audio.currentTime;
-      const parameters = deepAcidWowParameters(
-        displacement,
-        speed,
-        vertical,
-      );
-      filter.frequency.cancelScheduledValues(time);
-      filter.frequency.setTargetAtTime(parameters.cutoff, time, 0.055);
-      filter.Q.cancelScheduledValues(time);
-      filter.Q.setTargetAtTime(parameters.resonance, time, 0.075);
-      acidEdgeGain.gain.cancelScheduledValues(time);
-      acidEdgeGain.gain.setTargetAtTime(parameters.sawLevel, time, 0.06);
-      output.gain.cancelAndHoldAtTime(time);
-      output.gain.setTargetAtTime(parameters.gain, time, 0.065);
+      tune(deepAcidWowParameters(displacement, speed, vertical), 0.055);
     },
     sustain(strength = 1) {
       sustainEnvelope(strength);
@@ -189,24 +159,14 @@ export function createDeepAcidWow(
       trailOff(duration);
     },
     silence() {
-      const time = audio.currentTime;
       trailOff(deepAcidWowEnvelope.releaseDuration);
-      filter.frequency.cancelScheduledValues(time);
-      filter.frequency.setTargetAtTime(105, time, 0.16);
+      tune(rest, 0.16);
     },
     dispose() {
-      fundamental.stop();
-      sub.stop();
-      acidEdge.stop();
-      fundamental.disconnect();
-      sub.disconnect();
-      acidEdge.disconnect();
-      fundamentalGain.disconnect();
-      subGain.disconnect();
-      acidEdgeGain.disconnect();
-      filter.disconnect();
-      highpass.disconnect();
-      saturation.disconnect();
+      oscillator.stop();
+      oscillator.disconnect();
+      shelf.disconnect();
+      for (const { filter } of bands) filter.disconnect();
       output.disconnect();
       volumeGain.disconnect();
       idleGain.disconnect();

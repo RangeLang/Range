@@ -141,10 +141,7 @@
       <MacroWordCloud graphOnly />
     </Point>
 
-    <!-- The opening sentence: a paragraph like the rest, set by the same boxing. -->
-    <Text {...paragraph} {...places.text("opening")}>Everything is a graph. Code is one look into it.</Text>
-
-    <Text {...paragraph} {...places.text()}>
+    <Text {...paragraph} {...places.text("opening")}>
         The world is made of things and the relationships between them. It
         is a vast space, where context keeps shifting, gradually, in the
         understanding of whoever is looking. Every program you have ever
@@ -220,10 +217,7 @@
       <SquareFigure />
     </Point>
 
-    <HeldPoint
-      dot={{ extraAbove: "70vh" }}
-      thing={{ extraAbove: "18vh" }}
-    />
+    <HeldPoint />
 
     <!-- On Thing's screen, below it, in the room it keeps for this text
          (see --thing-gap): drawn up over the list's gap and into that room. -->
@@ -438,9 +432,7 @@
       <Processor />
     </Point>
 
-    <!-- The page began with code being one look into the graph. It ends
-         on the same sentence, now an invitation: a program of their own. -->
-    <Text {...statement} {...places.text()} marginTop="20vh">Code is one look into it. Write yours.</Text>
+    <Text {...statement} {...places.text()} marginTop="20vh">Write yours.</Text>
     <Point>
       <TryRange />
     </Point>

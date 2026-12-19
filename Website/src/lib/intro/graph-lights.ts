@@ -1,6 +1,6 @@
 // Equal-length axes at ±30°. Both the vector paths and the runners
 // use this projection, including the vertical connections between decks.
-export const drop = 2.2;
+export const drop = 7.5;
 export function project(x: number, y: number, depth: number) {
   return [0.49 * (x - y), 0.49 * (x + y) / Math.sqrt(3) + depth - drop / 2];
 }
@@ -46,9 +46,11 @@ export function createGraphLights(canvas: HTMLCanvasElement, span: number) {
       float distance = length(vec2(local.x - t * span, local.y));
       float core = 1. - smoothstep(.095 - pixel, .095 + pixel, distance);
       float glow = .46 * exp(-5. * distance * distance);
-      float alpha = min(1., core + glow) * brightness * brightness;
-      // The space layer inverts the page, so black becomes white.
-      gl_FragColor = vec4(vec3(.05, .24, .51) * (1. - core) * alpha, alpha);
+      // Fade into the blue of the route rather than flashing pure white.
+      // The space layer inverts these colours.
+      float alpha = .85 * min(1., core + glow) * smoothstep(0., 1., brightness);
+      vec3 tint = mix(vec3(.05, .24, .51), vec3(.04, .09, .16), core * brightness);
+      gl_FragColor = vec4(tint * alpha, alpha);
     }
   `);
   gl.linkProgram(program);
