@@ -1,0 +1,48 @@
+import Math
+
+// Alignment chooses a point of a box, independently on each axis.
+extension Frame {
+    // Frame is shared with Metal. A method adds no cached field to it.
+    function center { return point(horizontal: .center, vertical: .center) }
+
+    function point {
+        let horizontal: Alignment
+        let vertical: Alignment
+        return position + Position(x: aligned(alignment: horizontal, length: size.width, size: 0.0),
+            y: aligned(alignment: vertical, length: size.height, size: 0.0))
+    }
+
+    function aligning {
+        let child: Size
+        let horizontal: Alignment
+        let vertical: Alignment
+        let origin: Frame(position: Position(x: 0.0, y: 0.0), size: child)
+        let anchor: point(horizontal: horizontal, vertical: vertical)
+        return Frame(position: anchor - origin.point(horizontal: horizontal, vertical: vertical), size: child)
+    }
+}
+
+// Each entrance has its own box. During measurement only the proposal
+// is known. Placement can change the contents, never the parent's decision.
+construct LocalLayout {
+    let proposal: Size(width: 1000000.0, height: 1000000.0)
+    let placed: false
+    let intrinsic: Size(width: 0.0, height: 0.0)
+    let frame: Frame(position: Position(x: 0.0, y: 0.0), size: Size(width: 0.0, height: 0.0))
+    let window: Frame(position: Position(x: 0.0, y: 0.0), size: Size(width: 0.0, height: 0.0))
+    let viewport: Frame(position: Position(x: 0.0, y: 0.0), size: Size(width: 0.0, height: 0.0))
+    derived size: frame.size
+    derived width: size.width
+    derived height: size.height
+    derived bounds: Frame(position: Position(x: 0.0, y: 0.0), size: size)
+    derived center: frame.center()
+    // Rectangular visibility in window points, before curved edge coverage.
+    derived visible: window.overlap(with: viewport)
+    derived visibility: fraction()
+
+    function fraction {
+        let area: window.size.width * window.size.height
+        area <= 0.0 -> return Length(0.0)
+        return visible.size.width * visible.size.height / area
+    }
+}

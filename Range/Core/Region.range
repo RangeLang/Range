@@ -1,0 +1,39 @@
+enum Quadrant {
+    case topLeft, topRight, bottomLeft, bottomRight
+}
+
+// Four quadrants in reading order, with y increasing down the screen.
+construct CornerSet<Element> {
+    let topLeft: Element
+    let topRight: Element
+    let bottomLeft: Element
+    let bottomRight: Element
+}
+
+// A value covers the whole region. Only a subdivision needs recursive
+// storage; its children may be at different stages of refinement.
+enum Region<Value> {
+    case unresolved
+    case value: Value
+    case subdivision: CornerSet<Region<Value>>
+
+    // A leaf describes all four quadrants until more detail is available.
+    function quadrants {
+        Region = .subdivision(let children) -> return children
+        let leaf: { Region = .value(let sample) -> Region<Value>.value(sample); Region<Value>.unresolved }
+        return CornerSet<Region<Value>>(topLeft: leaf, topRight: leaf,
+            bottomLeft: leaf, bottomRight: leaf)
+    }
+
+    // Preserve the other three quadrants and the previous tree.
+    function refined {
+        let at: Quadrant
+        let with: Region<Value>
+        let old: quadrants()
+        return Region<Value>.subdivision(CornerSet<Region<Value>>(
+            topLeft: { at = .topLeft -> with; old.topLeft },
+            topRight: { at = .topRight -> with; old.topRight },
+            bottomLeft: { at = .bottomLeft -> with; old.bottomLeft },
+            bottomRight: { at = .bottomRight -> with; old.bottomRight }))
+    }
+}

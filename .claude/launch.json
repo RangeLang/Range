@@ -4,8 +4,33 @@
     {
       "name": "range-site",
       "runtimeExecutable": "bun",
-      "runtimeArgs": ["run", "--cwd", "Website", "dev", "--", "--port", "5199", "--strictPort"],
+      "runtimeArgs": [
+        "run",
+        "--cwd",
+        "Website",
+        "dev",
+        "--",
+        "--port",
+        "5199",
+        "--strictPort"
+      ],
       "port": 5199,
+      "autoPort": false
+    },
+    {
+      "name": "range-site-5287",
+      "runtimeExecutable": "bun",
+      "runtimeArgs": [
+        "run",
+        "--cwd",
+        "Website",
+        "dev",
+        "--",
+        "--port",
+        "5287",
+        "--strictPort"
+      ],
+      "port": 5287,
       "autoPort": false
     }
   ]

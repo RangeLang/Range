@@ -68,9 +68,9 @@ int main(void)
         "construct Construct { let name: String; let members: Array<Member>; "
         "let generics: Array<Generic>; let macros: Array<Macro> }; "
         "construct Function { let name: String; let parameters: Array<Parameter>; "
-        "let output: Construct?; let body: Array<Return> }; "
+        "let output: Construct?; let body: Block? }; "
         "construct Enum { let name: String; let cases: Array<EnumCase>; let macros: Array<Macro> }; "
-        "construct Macro { let name: String; let target: Construct? }");
+        "construct Macro { let name: String; let target: Construct?; let body: Block? }");
     RangeNode *units[] = {targets,macros,grammar};
     RangeNode *first = targets->items[0], *second = targets->items[1];
     RangeNode *function = targets->items[2], *enumeration = targets->items[3], *recipe = targets->items[4];
@@ -89,7 +89,7 @@ int main(void)
         assert(rangeGraphStoredField(&arena,function,"parameters").nodes[0] == function->items[0]);
         // A function with a body writes no result type: it gives what its
         // returns give, which macro time, before typing, does not see.
-        assert(rangeGraphStoredField(&arena,function,"output").kind == RangeGraphNone);
+        assert(!rangeGraphPresent(rangeGraphStoredField(&arena,function,"output")));
         assert(rangeGraphStoredField(&arena,function,"body").node == function->a);
         application(first->items[1],macros->items[1]);
         application(enumeration,macros->items[2]);

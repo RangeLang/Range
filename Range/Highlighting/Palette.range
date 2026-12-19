@@ -1,0 +1,53 @@
+import Math
+
+// Search along the role's hue, leaving a small margin for sRGB byte rounding.
+function paletteInk {
+    let role: SyntaxInk
+    let needed: Float<bits: 32>
+    let ground: Color
+    let light: ground.luminance() > 0.18
+    state near: Float<bits: 32>(0.0)
+    state far: Float<bits: 32>(1.0)
+    light -> { near: 1.0; far: 0.0 }
+    for step in 0..<24 {
+        let middle: (near + far) * 0.5
+        let ink: OKLCH(lightness: middle, chroma: role.chroma, hue: role.hue)
+        ink.color().contrast(against: ground) >= needed + 0.05 -> {
+            far: middle
+            continue
+        }
+        near: middle
+    }
+    return OKLCH(lightness: far, chroma: role.chroma, hue: role.hue)
+}
+
+// Nearest byte or thousandth, without a floating-point to integer cast.
+function paletteStep {
+    let value: Float<bits: 32>
+    let scale: Int
+    let target: saturate(value: value) * Float<bits: 32>(scale) + 0.5
+    state low: 0
+    state high: scale + 1
+    low + 1 < high {
+        let middle: (low + high) / 2
+        Float<bits: 32>(middle) <= target -> { low: middle; continue }
+        high: middle
+    }
+    return low
+}
+
+function paletteBackground {
+    let text: String
+    text.count != 7 -> return Color?.absent
+    text.byte(at: 0) != "#" -> return Color?.absent
+    state value: 0
+    for index in 1..<7 {
+        let digit: text.byte(at: index)
+        value: value * 16
+        digit >= "0" & digit <= "9" -> { value: value + Int(digit) - 48; continue }
+        digit >= "a" & digit <= "f" -> { value: value + Int(digit) - 87; continue }
+        digit >= "A" & digit <= "F" -> { value: value + Int(digit) - 55; continue }
+        return Color?.absent
+    }
+    return Colors.hex(value: value)
+}

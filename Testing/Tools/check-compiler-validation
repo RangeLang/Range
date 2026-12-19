@@ -15,14 +15,18 @@ for mode in ordinary sanitized; do
         link_options=(-fsanitize=address,undefined -fno-omit-frame-pointer -g)
     fi
     compiler="$work_root/$mode"
-    Language/Compiler/Tools/build-range-compiler "$compiler" ${options[@]+"${options[@]}"}
+    Range/Compiler/Tools/build-range-compiler "$compiler" ${options[@]+"${options[@]}"}
     clang -std=c17 -Wall -Wextra -Werror -O1 ${link_options[@]+"${link_options[@]}"} \
-        -DRANGE_SEED Testing/Compiler/Graph/Validation.c Language/Compiler/Source/{lexer,parser,model,graph,native,shapes,builtins}.c \
+        -DRANGE_SEED Testing/Compiler/Graph/Validation.c Range/Compiler/Source/{lexer,parser,model,graph,native,shapes,builtins}.c \
         -o "$work_root/$mode-validation"
     "$work_root/$mode-validation"
+    # The C harness above boots with the seed. Exercise the Range traversal
+    # and reentrant insertion bridge in the linked compiler too.
+    "$compiler" --quiet --object -o "$work_root/$mode-reflection.o" \
+        Range/Language/{Functions,Grammar,Macros,Types} Testing/Compiler/Native/Reflection.range
     for option in --validate-macros --check-return; do
         status=0
-        "$compiler" "$option" Language/Macros Language/Types > "$work_root/out" 2> "$work_root/error" || status=$?
+        "$compiler" "$option" Range/Language/Macros Range/Language/Types > "$work_root/out" 2> "$work_root/error" || status=$?
         [[ "$status" == 64 ]] || fail "$mode removed specialized checker still accepted"
     done
     echo "compiler validation: $mode internal-evaluator=pass Range-integer-rules=pass specialized-entry-removed=pass"

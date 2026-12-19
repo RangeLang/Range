@@ -1,0 +1,30 @@
+@main {
+    let size: Size(width: 100.0, height: 100.0)
+    let space: ShapeSpace(frame: Frame(position: Position(x: 0.0, y: 0.0), size: size), inset: 0.0, scale: 1.0)
+    let center: Position(x: 50.0, y: 50.0)
+    let ring: Glyph(value: "O").geometry(inside: space)
+    ring.holds(point: center) -> return 1
+    !ring.holds(point: Position(x: 5.0, y: 50.0)) -> return 2
+    let light: RangeFont(weight: 0.04).glyph(value: "I")
+    let bold: RangeFont(weight: 0.18).glyph(value: "I")
+    let beside: Position(x: 56.0, y: 50.0)
+    light.geometry(inside: space).holds(point: beside) -> return 3
+    !bold.geometry(inside: space).holds(point: beside) -> return 4
+    let root: Stack { Rectangle(id: 7) }.frame(side: 100.0).shape(as: light)
+    let placed: layout(root: root, size: size, looks: Array<Look>(), within: nothingProvided())
+    hit(placed: placed, point: center) != 7 | hit(placed: placed, point: beside) != 0 -> return 5
+    for code in 33..<127 {
+        let edges: rangeSegments(code: code)
+        edges.isEmpty() -> return 6
+        for edge in edges {
+            edge.from.x < 0.0 | edge.from.x > 6.0 | edge.to.x < 0.0 | edge.to.x > 6.0 -> return 7
+            edge.from.y < 0.0 | edge.from.y > 9.0 | edge.to.y < 0.0 | edge.to.y > 9.0 -> return 8
+        }
+    }
+    let title: RangeFont(width: 0.5, tracking: 0.1).text(value: "ABC", size: 20.0)
+    fit(view: title, within: nothingProvided()).size.width != 34.0 -> return 9
+    let a: Vector(x: 0.5, y: -1.0)
+    let b: Vector(x: 0.5, y: 2.0)
+    edgeArea(from: a, to: b) != 0.5 | edgeArea(from: b, to: a) != -0.5 -> return 10
+    return 42
+}

@@ -1,0 +1,101 @@
+// A picture of a scene as a file, drawn as a window's is, by the same
+// renderer, with no window: into a texture whose pixels lie in a buffer,
+// which Core Graphics then writes as a PNG.
+
+@extern(library: "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
+function CGBitmapContextCreate {
+    let bytes: Address
+    let width: Int
+    let height: Int
+    let bits: Int
+    let rowBytes: Int
+    let space: Address
+    let info: Int<bits: 32>
+    return Address
+}
+
+@extern(library: "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
+function CGContextRelease { let context: Address }
+
+@extern(library: "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")
+function CFRelease { let object: Address }
+
+@extern(library: "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
+function CGColorSpaceCreateDeviceRGB { return Address }
+
+@extern(library: "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
+function CGBitmapContextCreateImage { let context: Address;  return Address }
+
+@extern(library: "/System/Library/Frameworks/ImageIO.framework/ImageIO")
+function CGImageDestinationCreateWithURL { let url: Address;  let kind: Address;  let count: Int;  let options: Address;  return Address }
+
+@extern(library: "/System/Library/Frameworks/ImageIO.framework/ImageIO")
+function CGImageDestinationAddImage { let to: Address;  let image: Address;  let properties: Address }
+
+@extern(library: "/System/Library/Frameworks/ImageIO.framework/ImageIO")
+function CGImageDestinationFinalize { let destination: Address;  return Int<bits: 8, signed: false> }
+
+// Draws `placed` as a window of `size` would show it, by default two pixels a point,
+// and writes it at `path`; gives whether it was written.
+function savePicture {
+    binding renderer: Renderer2D
+    let placed: Array<Placed>
+    let size: Size
+    let path: String
+    let scale: Float<bits: 32>(2.0)
+    let transparent: false
+    let drawing: renderer.drawing(placed: placed, scale: scale)
+    return savePNG(renderer: $renderer, drawing: drawing, size: size, scale: scale, transparent: transparent, path: path)
+}
+
+function savePNG {
+    binding renderer: Renderer2D
+    let drawing: Drawing
+    let size: Size
+    let scale: Float<bits: 32>
+    let transparent: false
+    let path: String
+    let width: lroundf(of: Float<bits: 32>(size.width) * scale)
+    let height: lroundf(of: Float<bits: 32>(size.height) * scale)
+    // A row of a texture in a buffer starts at a multiple of 256 bytes.
+    let row: (width * 4 + 255) / 256 * 256
+    let buffer: sendTwoIntegers(to: renderer.device, message: selector(name: "newBufferWithLength:options:"), first: row * height, second: 0)
+    let described: sendFourIntegers(to: classNamed(name: "MTLTextureDescriptor"), message: selector(name: "texture2DDescriptorWithPixelFormat:width:height:mipmapped:"),
+        first: 80, second: width, third: height, fourth: 0)
+    // It is drawn into (4), and shares its memory with the CPU (0).
+    sendInteger(to: described, message: selector(name: "setUsage:"), value: 4)
+    sendInteger(to: described, message: selector(name: "setStorageMode:"), value: 0)
+    let texture: sendWithIntegers(to: buffer, message: selector(name: "newTextureWithDescriptor:offset:bytesPerRow:"), object: described, first: 0, second: row)
+    texture.value = 0 -> { tell(to: buffer, message: "release"); return false }
+    let commands: renderer.draw(drawing: drawing, surface: Surface(texture: texture, size: size, scale: scale, transparent: transparent))
+    tell(to: commands, message: "commit")
+    tell(to: commands, message: "waitUntilCompleted")
+
+    // Metal blends premultiplied BGRA. Keep its alpha for transparent
+    // surfaces (little-endian, premultiplied first), skip it for windows.
+    let space: CGColorSpaceCreateDeviceRGB()
+    let context: CGBitmapContextCreate(bytes: tell(to: buffer, message: "contents"), width: width, height: height, bits: 8, rowBytes: row,
+        space: space, info: { transparent -> 8194; 8198 })
+    CFRelease(object: space)
+    let written: context.value != 0 & writePNG(context: context, path: path)
+    context.value != 0 -> CGContextRelease(context: context)
+    tell(to: texture, message: "release")
+    tell(to: buffer, message: "release")
+    return written
+}
+
+function writePNG {
+    let context: Address
+    let path: String
+    let nothing: Address(value: 0)
+    let url: sendAddress(to: classNamed(name: "NSURL"), message: selector(name: "fileURLWithPath:"), value: text(value: path))
+    let file: CGImageDestinationCreateWithURL(url: url, kind: text(value: "public.png"), count: 1, options: nothing)
+    file.value = 0 -> return false
+    let image: CGBitmapContextCreateImage(context: context)
+    image.value = 0 -> { CFRelease(object: file); return false }
+    CGImageDestinationAddImage(to: file, image: image, properties: nothing)
+    let written: CGImageDestinationFinalize(destination: file)
+    CFRelease(object: image)
+    CFRelease(object: file)
+    return written != 0
+}

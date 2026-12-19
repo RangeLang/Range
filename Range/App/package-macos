@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Range/App/build-frontier .build/release
+# Range/App/package-macos .build/release/Range.app
+# Then build Website to include the preview download.
+set -euo pipefail
+[[ $# == 1 ]] || { echo "usage: package-macos <path to Range.app>" >&2; exit 64; }
+app=${1%/}
+[[ $(basename "$app") == Range.app && -x "$app/Contents/MacOS/Range" &&
+   -x "$app/Contents/Resources/Toolchain/range" && ! -e "$app/Contents/Resources/live-root" ]] ||
+    { echo "Expected a standalone Range.app with the bundled command" >&2; exit 1; }
+codesign --verify --deep --strict "$app"
+for binary in "$app/Contents/MacOS/"* "$app/Contents/Resources/Toolchain/range"; do
+    lipo -verify_arch arm64 "$binary"
+done
+downloads="$(cd "$(dirname "$0")/../../Website" && pwd)/public/downloads"
+mkdir -p "$downloads"
+work=$(mktemp -d "${TMPDIR:-/tmp}/range-zip.XXXXXXXX")
+trap 'rm -rf "$work"' EXIT
+name=Range-macOS-arm64.zip
+ditto -c -k --keepParent --norsrc "$app" "$work/$name"
+ditto -x -k "$work/$name" "$work/check"
+codesign --verify --deep --strict "$work/check/Range.app"
+mv "$work/$name" "$downloads/$name"
+shasum -a 256 "$downloads/$name"

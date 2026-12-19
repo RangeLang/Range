@@ -1,0 +1,77 @@
+import Math
+
+// A conservative rectangular mask in window points. An empty mask means
+// no drawable is needed. Include both footprints when a primitive moves.
+construct Damage {
+    state left: Length(0.0)
+    state top: Length(0.0)
+    state right: Length(0.0)
+    state bottom: Length(0.0)
+
+    // Expand outward by one pixel for coverage and fractional coordinates.
+    function pixels {
+        let scale: Float<bits: 32>
+        let width: Int
+        let height: Int
+        let x: larger(a: 0, b: lroundf(of: Float<bits: 32>(left) * scale) - 1)
+        let y: larger(a: 0, b: lroundf(of: Float<bits: 32>(top) * scale) - 1)
+        let endX: smaller(a: width, b: lroundf(of: Float<bits: 32>(right) * scale) + 1)
+        let endY: smaller(a: height, b: lroundf(of: Float<bits: 32>(bottom) * scale) + 1)
+        return Scissor(x: x, y: y, width: endX - x, height: endY - y)
+    }
+
+    function include {
+        let position: Position
+        let size: Size
+        size.width <= 0.0 | size.height <= 0.0 -> return
+        right <= left -> {
+            left: position.x
+            top: position.y
+            right: position.x + size.width
+            bottom: position.y + size.height
+            return
+        }
+        left: smaller(a: left, b: position.x)
+        top: smaller(a: top, b: position.y)
+        right: larger(a: right, b: position.x + size.width)
+        bottom: larger(a: bottom, b: position.y + size.height)
+    }
+}
+
+// A drawable can change on every presentation. Keep one render target
+// alive with the layer, not with copies of the Range window state.
+@extern(library: "/usr/lib/libobjc.A.dylib")
+function objc_setAssociatedObject { let object: Address; let key: Address; let value: Address; let policy: Int }
+
+@extern(library: "/usr/lib/libobjc.A.dylib")
+function objc_getAssociatedObject { let object: Address; let key: Address; return Address }
+
+construct WindowImage {
+    state texture: Address(value: 0)
+    state previous: Drawing()
+    state sheets: Array<Address>()
+    state size: Size(width: 0.0, height: 0.0)
+    state scale: Float<bits: 32>(0.0)
+}
+
+extension Drawing {
+    function damage {
+        let previous: Drawing
+        let size: Size
+        let full: Damage(right: size.width, bottom: size.height)
+        // Reordering, new masks and changing instance counts can affect
+        // compositing even when the individual primitives are unchanged.
+        cuts != previous.cuts | runs != previous.runs -> return full
+        quads.count != previous.quads.count -> return full
+        state changed: Damage()
+        for index in 0..<quads.count {
+            let a: previous.quads.read(at: index)
+            let b: quads.read(at: index)
+            a = b -> continue
+            a.angle.radians != 0.0 | b.angle.radians != 0.0 -> return full
+            changed.include(position: a.position, size: a.size)
+            changed.include(position: b.position, size: b.size)
+        }
+        return changed
+    }
+}

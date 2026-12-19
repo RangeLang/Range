@@ -1,0 +1,67 @@
+// The separator check: a `,` stands between two items and a `;` between two
+// things written on one line, so each has something before it and something
+// after it. It reads the lexer's tokens and nothing else, and it decides: a
+// source with a separator that separates nothing is refused here, and C's
+// parser never reads it.
+//
+// A separator that is missing is left to the parser: where one item ends
+// and the next begins is not in the tokens. A source whose lexing failed is
+// left to that failure.
+
+// Whether nothing an item could be stands at `at`: the source's end or a
+// closer.
+function closesAt {
+    let text: Source
+    let tokens: Array<Token>
+    let at: Int
+    at >= tokens.count -> return true
+    tokens.read(at: at).kind = 0 -> return true
+    return symbolAt(text: text, tokens: tokens, at: at, byte: "}") | symbolAt(text: text, tokens: tokens, at: at, byte: ")")
+         | symbolAt(text: text, tokens: tokens, at: at, byte: ListSyntax().closing.byte(at: 0)) | symbolAt(text: text, tokens: tokens, at: at, byte: ">")
+}
+
+// Whether nothing an item could be stands at `at`: the source's start, an
+// opener, or another separator.
+function opensAt {
+    let text: Source
+    let tokens: Array<Token>
+    let at: Int
+    at < 0 -> return true
+    return symbolAt(text: text, tokens: tokens, at: at, byte: "{") | symbolAt(text: text, tokens: tokens, at: at, byte: "(")
+         | symbolAt(text: text, tokens: tokens, at: at, byte: ListSyntax().opening.byte(at: 0)) | symbolAt(text: text, tokens: tokens, at: at, byte: ",")
+         | symbolAt(text: text, tokens: tokens, at: at, byte: ";")
+}
+
+// Checks the separators of one source from its tokens, and gives how many
+// errors it wrote: any refuses the source.
+function checkSeparators {
+    let source: Int
+    let text: Source
+    let tokens: Array<Token>
+    tokens.count = 0 -> return 0
+    tokens.read(at: tokens.count - 1).kind != 0 -> return 0
+    state errors: 0
+    for at in 0..<tokens.count {
+        let token: tokens.read(at: at)
+        let comma: symbolAt(text: text, tokens: tokens, at: at, byte: ",")
+        let semicolon: symbolAt(text: text, tokens: tokens, at: at, byte: ";")
+        !comma & !semicolon -> continue
+        let mark: { comma -> ",";  ";" }
+        let joins: { comma -> "two items";  "two things on one line" }
+        opensAt(text: text, tokens: tokens, at: at - 1) -> {
+            compilerTokenError(source: source, line: token.line, column: token.column, category: "separators",
+                                 message: "this '\(mark)' separates \(joins); none comes before it")
+            errors: errors + 1
+            continue
+        }
+        // A `;` joins what is on its own line: the next line's first token
+        // does not follow it.
+        let alone: semicolon & at + 1 < tokens.count & tokens.read(at: at + 1).line != token.line
+        closesAt(text: text, tokens: tokens, at: at + 1) | alone -> {
+            compilerTokenError(source: source, line: token.line, column: token.column, category: "separators",
+                                 message: "this '\(mark)' separates \(joins); none follows it")
+            errors: errors + 1
+        }
+    }
+    return errors
+}

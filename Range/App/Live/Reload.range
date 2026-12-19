@@ -1,0 +1,264 @@
+// Development builds use the browser's event queue for live reload.
+@extern function frontierStage { let path: String; return Int }
+@extern function getpid { return Int<bits: 32> }
+@extern function unlink { let path: String; return Int<bits: 32> }
+
+function newId { return textFrom(string: tell(to: tell(to: tell(to: classNamed(name: "NSUUID"), message: "UUID"), message: "UUIDString"), message: "lowercaseString")) }
+
+function generationPath {
+    let suffix: String
+    let temporary: { environmentAddress(name: "TMPDIR").value != 0 -> environmentText(name: "TMPDIR"); "/tmp" }
+    let separator: { ends(text: temporary, with: "/") -> ""; "/" }
+    return temporary + separator + "frontier-" + newId() + suffix
+}
+
+construct Reload {
+    state accents: AccentPair()
+    state details: ""
+    state failed: false
+    state generation: 0
+    state root: ""
+    state compiler: ""
+    state directory: Int<bits: 32>(-1)
+    state file: Int<bits: 32>(-1)
+    state latest: ""
+    state building: ""
+    state child: Program?.absent
+    // Browser generations replace the event handler, not the windows.
+    state sources: Array<Int<bits: 32>>()
+    state stamp: ""
+    state host: ""
+    state bundle: ""
+    state rebuilding: Program?.absent
+    state ready: false
+
+    function report {
+        let status: String
+        details: "Live \(generation) · PID \(getpid())" + status
+        failed: status != ""
+    }
+
+    function begin {
+        binding waiting: Waiting
+        root = "" & readFile(path: resourceFolder() + "/live-root") = .present(let folder) -> root: folder
+        compiler = "" -> compiler: programFolder() + "/range-compiler"
+        root = "" -> { report(status: " · Missing source"); return }
+        directory: opened(path: root + "/Source")
+        directory < 0 -> { report(status: " · Watch failed"); print(message: "Frontier could not watch " + root); return }
+        waiting.watch(file: directory)
+        watchSources(waiting: $waiting)
+        stamp: signature()
+        host: hostSignature()
+        report(status: "")
+        print(message: "Range[\(getpid())] watching \(root)/Source/Appearance.range")
+        changed(waiting: $waiting, files: true)
+    }
+
+    // Commit both modes together. Never publish a half-valid snapshot.
+    function accept {
+        let output: String
+        let fields: output.words
+        fields.count != 2 -> return false
+        number(text: fields.read(at: 0)) = .present(let day) &
+            number(text: fields.read(at: 1)) = .present(let night) &
+            day <= 0xFFFFFF & night <= 0xFFFFFF -> {
+            accents: AccentPair(day: day, night: night)
+            return true
+        }
+        return false
+    }
+
+    function changed {
+        binding waiting: Waiting
+        let files: Bool
+        directory < 0 -> return false
+        // Most editors replace the inode on save. Reopen from the watched
+        // directory before reading, so a subsequent in-place edit also wakes us.
+        files -> {
+            file >= 0 -> close(file: file)
+            file: opened(path: root + "/Source/Appearance.range")
+            file >= 0 -> {
+                waiting.watch(file: file)
+                latest: readFrom(file: file, from: 0)
+            }
+            file < 0 -> latest: ""
+        }
+        child = .present(let job) -> {
+            job.running() -> return false
+            let failed: job.failed()
+            let output: job.all()
+            failed -> print(message: "Frontier kept the previous appearance.\n" + output)
+            job.finish()
+            child: Program?.absent
+            let current: latest = building
+            let loaded: current & !failed & accept(output: output)
+            current & !failed & !loaded -> print(message: "Frontier kept the previous appearance. Check both color values.")
+            current -> {
+                loaded -> generation: generation + 1
+                report(status: { loaded -> ""; " · Reload failed" })
+                return loaded
+            }
+        }
+        latest = "" | latest = building -> return false
+        building: latest
+        let job: start(path: root + "/Live/build-module", words: [compiler], folder: root, input: building)
+        job.task.value = 0 -> { job.finish(); report(status: " · Build failed"); print(message: "Frontier could not start the module build."); return false }
+        child: Program?.present(job)
+        print(message: "Frontier[\(getpid())] building with process \(askInteger(to: job.task, message: selector(name: "processIdentifier")))")
+        return false
+    }
+
+    // Appearance.range is evaluated separately, without replacing the tick.
+    function sourcePaths {
+        state paths: Array<String>()
+        for name in folderNames(path: root + "/Source") {
+            ends(text: name, with: ".range") & name != "Appearance.range" & name != "Static.range" -> paths.append(value: root + "/Source/" + name)
+        }
+        paths.append(value: root + "/Live/Reload.range")
+        paths.append(value: root + "/Live/Module.c")
+        for folder in [root + "/Examples", root + "/Examples/Mandelbrot"] {
+            for name in folderNames(path: folder) {
+                ends(text: name, with: ".range") -> paths.append(value: folder + "/" + name)
+            }
+        }
+        let view: parentOf(path: root) + "/View"
+        for folder in viewFolders(view: view) {
+            for name in folderNames(path: folder) { ends(text: name, with: ".range") -> paths.append(value: folder + "/" + name) }
+        }
+        return paths
+    }
+
+    // Startup and the loader themselves aren't part of a replaceable tick.
+    function hostSignature {
+        return signatureOf(paths: [root + "/Source/Main.range", root + "/Live/Module.c", root + "/Live/Reload.range"])
+    }
+
+    function signature {
+        return signatureOf(paths: sourcePaths())
+    }
+
+    // When each source was written, to a thousandth of a second.
+    function signatureOf {
+        let paths: Array<String>
+        state all: ""
+        for path in paths {
+            let facts: sendTwo(to: fileManager(), message: selector(name: "attributesOfItemAtPath:error:"), first: text(value: path), second: Address(value: 0))
+            facts.value = 0 -> continue
+            let at: lround(of: askFloat(to: tell(to: facts, message: "fileModificationDate"), message: selector(name: "timeIntervalSince1970")) * 1000.0)
+            all: all + "\(path) \(at)\n"
+        }
+        return all
+    }
+
+    // A save may replace a file, so every source is opened again each time.
+    function watchSources {
+        binding waiting: Waiting
+        for each in sources { close(file: each) }
+        sources: Array<Int<bits: 32>>()
+        state paths: sourcePaths()
+        paths.append(value: root + "/Examples")
+        paths.append(value: root + "/Examples/Mandelbrot")
+        for folder in viewFolders(view: parentOf(path: root) + "/View") { paths.append(value: folder) }
+        for path in paths {
+            let source: opened(path: path)
+            source < 0 -> continue
+            waiting.watch(file: source)
+            sources.append(value: source)
+        }
+    }
+
+    // Called with every event of the app's own: builds when a source was
+    // written since the last build, and takes a build that ended.
+    function sourcesChanged {
+        binding waiting: Waiting
+        let files: Bool
+        directory < 0 | ready -> return false
+        !files & rebuilding = .absent -> return false
+        files -> watchSources(waiting: $waiting)
+        rebuilding = .present(let job) -> {
+            job.running() -> return false
+            let bad: job.failed()
+            bad -> print(message: "Frontier kept running: the build failed.\n" + job.all())
+            job.finish()
+            rebuilding: Program?.absent
+            let current: signature() = stamp
+            let installed: {
+                bad | !current -> 0
+                hostSignature() != host -> -1
+                frontierStage(path: bundle)
+            }
+            unlink(path: bundle)
+            bundle: ""
+            installed < 0 -> { ready: true; return false }
+            installed > 0 -> { generation: generation + 1; report(status: ""); return true }
+            current -> { report(status: " · Build failed"); return false }
+        }
+        let now: signature()
+        now = stamp -> return false
+        stamp: now
+        bundle: generationPath(suffix: ".bundle")
+        let job: start(path: root + "/Live/build-app", words: [compiler, parentOf(path: parentOf(path: programFolder())), bundle], folder: root, input: "")
+        job.task.value = 0 -> { job.finish(); report(status: " · Build failed"); return false }
+        rebuilding: Program?.present(job)
+        details: "Live \(generation) · PID \(getpid()) · Building"
+        failed: false
+        print(message: "Frontier[\(getpid())] building browser generation")
+        return false
+    }
+
+    // Starts what opens the new program once this one has ended, with the
+    // words this one was started with and where it was.
+    function relaunch {
+        let locations: Array<BrowserLocation>
+        let front: Bool
+        state words: ["\(getpid())", { front -> "front"; "back" }, parentOf(path: parentOf(path: programFolder()))]
+        let given: arguments()
+        state skip: false
+        for index in 1..<given.count {
+            skip -> { skip: false; continue }
+            starts(text: given.read(at: index), with: "--resume-") -> { skip: true; continue }
+            words.append(value: given.read(at: index))
+        }
+        for location in locations {
+            let page: { location.example != "" -> location.example; location.icon -> "icon"; location.font -> "font"; "files" }
+            for word in ["--resume-page", page, "--resume-folder", location.folder] { words.append(value: word) }
+        }
+        start(path: root + "/Live/relaunch", words: words, folder: "/", input: "")
+    }
+
+    function end {
+        for each in sources { close(file: each) }
+        rebuilding = .present(let job) -> {
+            job.stop()
+            tell(to: job.task, message: "waitUntilExit")
+            job.finish()
+            unlink(path: bundle)
+        }
+        file >= 0 -> close(file: file)
+        directory >= 0 -> close(file: directory)
+        child = .present(let job) -> {
+            job.stop()
+            tell(to: job.task, message: "waitUntilExit")
+            job.finish()
+        }
+        return 0
+    }
+}
+
+// Watch the whole View tree, including nested components. Skip links so
+// a link to an ancestor cannot send the walk back around the tree.
+function viewFolders {
+    let view: String
+    state folders: [resolved(path: view)]
+    state index: 0
+    index < folders.count {
+        let folder: folders.read(at: index)
+        for name in folderNames(path: folder) {
+            starts(text: name, with: ".") -> continue
+            let path: folder + "/" + name
+            isFolder(path: path) & resolved(path: path) = path -> folders.append(value: path)
+        }
+        index: index + 1
+    }
+    return folders
+}

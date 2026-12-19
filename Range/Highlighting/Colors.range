@@ -1,0 +1,162 @@
+// Range's colours, computed. Each role a token can have is a hue and a
+// chroma (how colourful it is, 0 being gray), and how far it must stand out:
+// a contrast to the background. Given a background, Range finds for each
+// role the lightness that reaches that contrast and no more, so the colour
+// is as vivid as it can be while still reading well. The same roles give
+// every theme its palette; only the background differs.
+//
+//     range colors "#282C33"     Zed's background: the dark palette
+//     range colors "#FFFFFF"     white pages: the light palette
+//
+// Each role comes in two situations: where a name is used, and where it is
+// declared, which stands out further and is set heavier. A declared name
+// also has a colour by its depth, `declared`: the deeper, the fainter. The roles are what
+// `compiler --roles` writes for each token (Roles.range); `comment` is for
+// the text between tokens that starts with `//`, and `plain` for anything
+// without a role. The program prints the palette as JSON, each colour in
+// OKLCH and in hex:
+//
+//     { "background": "#282C33", "roles": {
+//         "keyword": { "use": { "oklch": "oklch(0.733 0.151 262)", "hex": "#6A9BFF" },
+//                      "declaration": { … }, "weight": 700, "italic": false }, … } }
+//
+// Contrast is WCAG's, from relative luminance: 4.5 to 1 is the least for
+// text, 7 to 1 the stricter level. Colours are OKLCH, Björn Ottosson's
+// perceptual space, turned to sRGB with his matrices and clipped to sRGB.
+
+// A role: its hue in degrees, its chroma, the contrast it needs where it is
+// used and where it is declared, its weight, and whether it is italic.
+construct SyntaxInk {
+    let name: String
+    let hue: Float<bits: 32>
+    let chroma: Float<bits: 32>
+    let contrast: Float<bits: 32>
+    let declared: Float<bits: 32>
+    let weight: Int
+    let italic: Bool
+}
+
+// What every theme derives from.
+//
+// Names are most of what is read, so none is dim: where a name is used it
+// reads at 8:1, and where it is declared at 11:1, close to text, and set
+// heavier. Each kind of name keeps a hue of its own, colourful enough to
+// tell apart at that lightness: functions gold, members (properties and methods)
+// green, values (variables and parameters) blue-gray, cases neutral.
+//
+// Names that carry the structure (keywords, types, strings, literals) read
+// at 5:1, which keeps them vivid; the quieter marks (comments, punctuation,
+// labels) at 4.5:1, the least for text.
+function roles {
+    state all: Array<SyntaxInk>()
+    all.append(value: SyntaxInk(name: "plain", hue: 265.0, chroma: 0.02, contrast: 12.0, declared: 12.0, weight: 400, italic: false))
+    all.append(value: SyntaxInk(name: "function", hue: 85.0, chroma: 0.14, contrast: 8.0, declared: 11.0, weight: 400, italic: false))
+    all.append(value: SyntaxInk(name: "method", hue: 140.0, chroma: 0.14, contrast: 8.0, declared: 11.0, weight: 400, italic: false))
+    all.append(value: SyntaxInk(name: "property", hue: 165.0, chroma: 0.13, contrast: 8.0, declared: 11.0, weight: 400, italic: false))
+    all.append(value: SyntaxInk(name: "variable", hue: 255.0, chroma: 0.06, contrast: 8.0, declared: 11.0, weight: 400, italic: false))
+    all.append(value: SyntaxInk(name: "parameter", hue: 255.0, chroma: 0.06, contrast: 8.0, declared: 11.0, weight: 400, italic: false))
+    all.append(value: SyntaxInk(name: "enumMember", hue: 265.0, chroma: 0.02, contrast: 8.0, declared: 11.0, weight: 400, italic: false))
+    all.append(value: SyntaxInk(name: "keyword", hue: 262.0, chroma: 0.22, contrast: 5.0, declared: 7.0, weight: 700, italic: false))
+    all.append(value: SyntaxInk(name: "type", hue: 188.0, chroma: 0.13, contrast: 5.0, declared: 7.0, weight: 400, italic: false))
+    all.append(value: SyntaxInk(name: "typeParameter", hue: 292.0, chroma: 0.2, contrast: 5.0, declared: 7.0, weight: 400, italic: false))
+    all.append(value: SyntaxInk(name: "string", hue: 60.0, chroma: 0.18, contrast: 5.0, declared: 7.0, weight: 400, italic: false))
+    all.append(value: SyntaxInk(name: "number", hue: 288.0, chroma: 0.24, contrast: 5.0, declared: 7.0, weight: 400, italic: false))
+    all.append(value: SyntaxInk(name: "boolean", hue: 40.0, chroma: 0.18, contrast: 5.0, declared: 7.0, weight: 400, italic: false))
+    all.append(value: SyntaxInk(name: "macro", hue: 296.0, chroma: 0.22, contrast: 5.0, declared: 7.0, weight: 600, italic: false))
+    all.append(value: SyntaxInk(name: "decorator", hue: 325.0, chroma: 0.24, contrast: 5.0, declared: 7.0, weight: 400, italic: false))
+    all.append(value: SyntaxInk(name: "operator", hue: 225.0, chroma: 0.13, contrast: 4.5, declared: 7.0, weight: 400, italic: false))
+    all.append(value: SyntaxInk(name: "comment", hue: 248.0, chroma: 0.03, contrast: 4.5, declared: 7.0, weight: 400, italic: true))
+    all.append(value: SyntaxInk(name: "punctuation", hue: 258.0, chroma: 0.02, contrast: 4.5, declared: 7.0, weight: 400, italic: false))
+    all.append(value: SyntaxInk(name: "label", hue: 258.0, chroma: 0.02, contrast: 4.5, declared: 7.0, weight: 400, italic: false))
+    return all
+}
+
+// Two hexadecimal digits of a value from 0 to 255.
+function hexDigit {
+    let value: Int
+    value < 10 -> return "\(value)"
+    value = 10 -> return "A"
+    value = 11 -> return "B"
+    value = 12 -> return "C"
+    value = 13 -> return "D"
+    value = 14 -> return "E"
+    return "F"
+}
+
+function hexByte {
+    let channel: Float<bits: 32>
+    let value: paletteStep(value: channel, scale: 255)
+    return hexDigit(value: value / 16) + hexDigit(value: value % 16)
+}
+
+function hex {
+    let colour: Color
+    return "#" + hexByte(channel: colour.red) + hexByte(channel: colour.green) + hexByte(channel: colour.blue)
+}
+
+// One situation of a role: its colour in OKLCH and in hex.
+function situation {
+    let role: SyntaxInk
+    let needed: Float<bits: 32>
+    let ground: Color
+    let ink: paletteInk(role: role, needed: needed, ground: ground)
+    let shown: hex(colour: ink.color())
+    let lightness: Float(paletteStep(value: ink.lightness, scale: 1000)) / 1000.0
+    return "{ \"oklch\": \"oklch(\(lightness) \(role.chroma) \(role.hue))\", \"hex\": \"\(shown)\" }"
+}
+
+function json {
+    let role: SyntaxInk
+    let ground: Color
+    state italic: "false"
+    role.italic -> italic: "true"
+    // A declaration stands out as far as its role says, and is set a step
+    // heavier.
+    let declared: role.declared
+    state heavier: role.weight + 200
+    heavier > 800 -> heavier: 800
+    return "    \"\(role.name)\": { \"use\": \(situation(role: role, needed: role.contrast, ground: ground)), \"declaration\": \(situation(role: role, needed: declared, ground: ground)), \"weight\": \(role.weight), \"declarationWeight\": \(heavier), \"italic\": \(italic) }"
+}
+
+// Declared names, by depth. A name where it is declared takes the type
+// green, whatever kind of name it is, so the declarations read as the
+// structure: full at the top level, as `Math` and `Rectangle` are, and
+// fading one step for each block it is in, toward the colour of text.
+// Names where they are used keep their own kind's colour.
+function declarations {
+    state levels: Array<SyntaxInk>()
+    levels.append(value: SyntaxInk(name: "0", hue: 188.0, chroma: 0.14, contrast: 5.0, declared: 5.0, weight: 700, italic: false))
+    levels.append(value: SyntaxInk(name: "1", hue: 188.0, chroma: 0.11, contrast: 6.5, declared: 6.5, weight: 600, italic: false))
+    levels.append(value: SyntaxInk(name: "2", hue: 188.0, chroma: 0.08, contrast: 8.0, declared: 8.0, weight: 600, italic: false))
+    return levels
+}
+
+function writePalette {
+    let background: String
+    let ground: paletteBackground(text: background)
+    ground = .absent -> {
+        reportError(message: "a background is written #RRGGBB")
+        return 64
+    }
+    let all: roles()
+    print(message: "{ \"background\": \"\(background)\", \"roles\": {")
+    state index: 0
+    index < all.count {
+        state line: json(role: all.read(at: index), ground: ground)
+        index + 1 < all.count -> line: line + ","
+        print(message: line)
+        index: index + 1
+    }
+    print(message: "}, \"declared\": [")
+    let levels: declarations()
+    state level: 0
+    level < levels.count {
+        let role: levels.read(at: level)
+        state line: "    { \"colour\": \(situation(role: role, needed: role.contrast, ground: ground)), \"weight\": \(role.weight) }"
+        level + 1 < levels.count -> line: line + ","
+        print(message: line)
+        level: level + 1
+    }
+    print(message: "] }")
+    return 0
+}

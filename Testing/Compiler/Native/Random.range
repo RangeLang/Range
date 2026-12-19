@@ -1,0 +1,26 @@
+@main {
+    let first: Math.random()
+    state changed: false
+    for step in 0..<256 {
+        let sample: Math.random()
+        sample < 0.0 | sample >= 1.0 -> return 1
+        sample != first -> changed: true
+    }
+    !changed -> return 2
+    state a: Random(seed: 7)
+    state b: Random(seed: 7)
+    for step in 0..<8 {
+        a.random() != b.between(low: 0.0, high: 1.0) -> return 3
+    }
+    state choices: Random(seed: 7)
+    choices.integer(below: 10) != 6 -> return 4
+    choices.integer(below: 3) != 2 -> return 5
+    choices.integer(below: 100) != 13 -> return 6
+    choices.integer(below: 1) != 0 -> return 7
+    // The third raw draw is in the incomplete group and must be retried.
+    state wide: Random(seed: 1)
+    wide.integer(below: 1073741824) != 48270 -> return 8
+    wide.integer(below: 1073741824) != 182605793 -> return 9
+    wide.integer(below: 1073741824) != 407355682 -> return 10
+    return 42
+}

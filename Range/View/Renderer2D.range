@@ -1,0 +1,529 @@
+// Renderer2D: View's renderer for a window, through Metal. It reads a
+// scene's views as layout places them, through the lenses they are in, and
+// flattens them to a Drawing, ordered by z: a quad for each rectangle
+// or glyph (Letters.range). Every quad
+// is one instance of the same four corners; the fragment shader cuts the
+// rounded rectangle out of it by its distance to the edge, so corners stay
+// smooth at any size. Quads are drawn in order, each over the ones before
+// it.
+
+import Math
+
+// The half-open range of masks in the drawing's fragment buffer.
+construct CutSpan {
+    let first: Int<bits: 32>(0)
+    let end: Int<bits: 32>(0)
+}
+
+// A rectangle in window points: its top left at `position`, from the
+// window's top left, each corner rounded by its own radius, turned by `angle` about its
+// center (positive turns clockwise on screen), filled with one color, and
+// cut to `clip`, in window points, and to the shapes in `span` (Layout.range).
+// `eased` says how its corners bend (Corners.range).
+// Each member is 32-bit floats, thirty-three in all in the order the shader
+// reads them: an Array<Quad> is handed to Metal as
+// it lies in memory.
+construct Quad {
+    let position: Position
+    let size: Size
+    let corners: Corners(topLeft: 0.0, topRight: 0.0, bottomRight: 0.0, bottomLeft: 0.0)
+    let eased: Float<bits: 32>(0.0)
+    let contour: Float<bits: 32>(0.0)
+    let angle: Angle(radians: 0.0)
+    let color: Color
+    let ramp: Ramp()
+    let clip: Frame(position: Position(x: -1000000.0, y: -1000000.0), size: Size(width: 2000000.0, height: 2000000.0))
+    let span: CutSpan()
+}
+
+// The bytes one Quad takes: thirty-three 4-byte floats.
+function quadSize { return 132 }
+
+// What the vertex stage hands the fragment stage for each corner: where it
+// is in clip space, where it is in the quad, measured from its center, and,
+// the same at every pixel, the quad's half size, corner radii, how they
+// ease and color.
+// Metal passes only numbers and vectors between stages, so these are
+// Vectors: radii clockwise from the top left, color as red, green, blue and
+// alpha.
+construct Corner {
+    @position let position: Vector<dimensions: 4>
+    let local: Vector
+    @flat let halfSize: Vector
+    @flat let radii: Vector<dimensions: 4>
+    @flat let eased: Float<bits: 32>
+    @flat let contour: Float<bits: 32>
+    @flat let color: Vector<dimensions: 4>
+    @flat let finish: Vector<dimensions: 4>
+    let coordinates: Vector
+    // How the ramp runs: radial, blend, plateau, and whether it adds.
+    @flat let mode: Vector<dimensions: 4>
+    // Where the corner is in window points, and the quad's clip: left, top,
+    // right and bottom.
+    let point: Vector
+    @flat let clip: Vector<dimensions: 4>
+    @flat let firstCut: Int<bits: 32>
+    @flat let endCut: Int<bits: 32>
+}
+
+// Places one corner of one quad. Corners 0 to 3 are the top left, top
+// right, bottom left and bottom right of a unit square, drawn as a triangle
+// strip. The corner is set out from the quad's center, turned by its angle,
+// and mapped from points in the window to clip space, where x runs from -1
+// to 1 rightward and y from -1 to 1 upward.
+@vertex
+function quadVertex {
+    @vertexIndex let corner: Int<bits: 32, signed: false>
+    @instanceIndex let instance: Int<bits: 32, signed: false>
+    @buffer(index: 0) let quads: Array<Quad>
+    @buffer(index: 1) let viewport: Array<Vector>
+    let quad: quads.read(at: Int(instance))
+    let size: Vector(x: Float<bits: 32>(quad.size.width), y: Float<bits: 32>(quad.size.height))
+    let unit: Vector(x: Float<bits: 32>(corner % 2), y: Float<bits: 32>(corner / 2))
+    let local: (unit - Vector(x: 0.5, y: 0.5)) * size
+    let c: cosine(of: quad.angle.radians)
+    let s: sine(of: quad.angle.radians)
+    let turned: Vector(x: local.x * c - local.y * s, y: local.x * s + local.y * c)
+    let point: Vector(x: Float<bits: 32>(quad.position.x), y: Float<bits: 32>(quad.position.y)) + size.scaled(by: 0.5) + turned
+    let clip: point / viewport.read(at: 0) * Vector(x: 2.0, y: -2.0) + Vector(x: -1.0, y: 1.0)
+    let corners: quad.corners
+    let radii: Vector<dimensions: 4>(x: Float<bits: 32>(corners.topLeft), y: Float<bits: 32>(corners.topRight),
+        z: Float<bits: 32>(corners.bottomRight), w: Float<bits: 32>(corners.bottomLeft))
+    let ramp: quad.ramp
+    let offset: local + size.scaled(by: 0.5)
+    return Corner(
+        position: Vector<dimensions: 4>(x: clip.x, y: clip.y, z: 0.0, w: 1.0),
+        local: local,
+        halfSize: size.scaled(by: 0.5),
+        radii: radii,
+        eased: quad.eased,
+        contour: quad.contour,
+        color: Vector<dimensions: 4>(x: quad.color.red, y: quad.color.green, z: quad.color.blue, w: quad.color.alpha),
+        finish: Vector<dimensions: 4>(x: ramp.end.red, y: ramp.end.green, z: ramp.end.blue, w: ramp.end.alpha),
+        coordinates: fillCoordinates(ramp: ramp, point: point, offset: offset),
+        mode: Vector<dimensions: 4>(x: ramp.radial, y: ramp.blend, z: ramp.plateau, w: ramp.adds),
+        point: point,
+        clip: Vector<dimensions: 4>(x: Float<bits: 32>(quad.clip.position.x), y: Float<bits: 32>(quad.clip.position.y),
+            z: Float<bits: 32>(quad.clip.position.x + quad.clip.size.width), w: Float<bits: 32>(quad.clip.position.y + quad.clip.size.height)),
+        firstCut: quad.span.first, endCut: quad.span.end)
+}
+
+// A cut's frame for the GPU: left, top, right and bottom.
+@gpu
+function cutFrame {
+    let cut: Cut
+    let f: cut.frame
+    return Vector<dimensions: 4>(x: Float<bits: 32>(f.position.x), y: Float<bits: 32>(f.position.y),
+        z: Float<bits: 32>(f.position.x + f.size.width), w: Float<bits: 32>(f.position.y + f.size.height))
+}
+
+// A cut's corner radii for the GPU, clockwise from the top left.
+@gpu
+function cutRadii {
+    let cut: Cut
+    let c: cut.corners
+    return Vector<dimensions: 4>(x: Float<bits: 32>(c.topLeft), y: Float<bits: 32>(c.topRight), z: Float<bits: 32>(c.bottomRight), w: Float<bits: 32>(c.bottomLeft))
+}
+
+// How much of the pixel at `point` a cut leaves, from 0 to 1: its edge is
+// soft over a pixel, as a quad's own edge is.
+@gpu
+function cutCoverage {
+    let point: Vector
+    let frame: Vector<dimensions: 4>
+    let radii: Vector<dimensions: 4>
+    let shape: Vector
+    let reach: Vector(x: (frame.z - frame.x) * 0.5, y: (frame.w - frame.y) * 0.5)
+    let local: point - Vector(x: frame.x, y: frame.y) - reach
+    let outside: shapeOutside(local: local, halfSize: reach, radius: nearestRadius(local: local, radii: radii), eased: shape.x, contour: shape.y)
+    return saturate(value: 0.5 - outside / larger(a: pixelChange(of: point.x), b: 0.0001))
+}
+
+// How far `local`, a point measured from a rectangle's center, lies outside
+// the rectangle of half size `halfSize` with its corners rounded by `radius`;
+// negative inside.
+@gpu
+function roundedOutside {
+    let local: Vector
+    let halfSize: Vector
+    let radius: Float<bits: 32>
+    let inside: local.absolute() - halfSize + Vector(x: radius, y: radius)
+    return inside.larger(than: Vector(x: 0.0, y: 0.0)).length() + smaller(a: larger(a: inside.x, b: inside.y), b: 0.0) - radius
+}
+
+// One edge function for Metal and pointer lookup. The flat selector is
+// encoded as a float in the quad buffer. 0 uses the corner radii, 1 is
+// an inscribed circle, 2 is the four edges joining the side midpoints.
+// 3 and 4 are the two diagonal directions of a round line segment.
+@gpu
+function shapeOutside {
+    let local: Vector
+    let halfSize: Vector
+    let radius: Float<bits: 32>
+    let eased: Float<bits: 32>
+    let contour: Float<bits: 32>
+    contour = 1.0 -> return local.length() - smaller(a: halfSize.x, b: halfSize.y)
+    contour = 2.0 -> {
+        let p: local.absolute()
+        return (p.x * halfSize.y + p.y * halfSize.x - halfSize.x * halfSize.y) / larger(a: halfSize.length(), b: 0.0001)
+    }
+    // A segment joins opposite corners inset by the stroke radius.
+    // Project onto its center line and clamp to the round end caps.
+    contour >= 3.0 -> {
+        let dx: halfSize.x - radius
+        let dy: { contour = 3.0 -> halfSize.y - radius; radius - halfSize.y }
+        let t: (local.x * dx + local.y * dy) / larger(a: dx * dx + dy * dy, b: 0.000001)
+        let along: smaller(a: larger(a: t, b: -1.0), b: 1.0)
+        return (local - Vector(x: dx * along, y: dy * along)).length() - radius
+    }
+    return cornerOutside(local: local, halfSize: halfSize, radius: radius, eased: eased)
+}
+
+// Colors one pixel of a quad: its distance outside the rounded rectangle,
+// rounded by the radius of the corner it is nearest, says how much of the
+// pixel the quad covers, and that thins the color's alpha at the edge. A
+// pixel outside the quad's clip is not covered, and its cut thins it.
+@fragment
+function quadFragment {
+    let corner: Corner
+    @buffer(index: 0) let masks: Array<Cut>
+    @buffer(index: 2) let face: Array<Vector<dimensions: 4>>
+    @buffer(index: 3) let shapes: Array<Vector<dimensions: 4>>
+    let local: corner.local
+    let outside: shapeOutside(local: local, halfSize: corner.halfSize, radius: nearestRadius(local: local, radii: corner.radii), eased: corner.eased, contour: corner.contour)
+    // A pixel across, in points: the edge is as soft whichever way it runs.
+    let pixel: larger(a: pixelChange(of: corner.point.x), b: 0.0001)
+    state coverage: saturate(value: 0.5 - outside / pixel)
+    let p: corner.point
+    state mask: Float<bits: 32>(1.0)
+    // The first observation is the glyph itself; subsequent ones are
+    // clipping glyphs. Sample outline area or distance to the skeleton.
+    state index: { corner.contour >= 5.0 -> corner.firstCut - 1; corner.firstCut }
+    index < corner.endCut {
+        let own: index + 1 = corner.firstCut
+        state contour: corner.contour
+        state style: corner.radii
+        state roundness: corner.eased
+        state size: corner.halfSize.scaled(by: 2.0)
+        state offset: local + corner.halfSize
+        !own -> {
+            let edge: masks.read(at: Int(index))
+            let frame: cutFrame(cut: edge)
+            contour: edge.contour
+            style: cutRadii(cut: edge)
+            roundness: edge.eased
+            size: frame.zw - frame.xy
+            offset: p - frame.xy
+            contour < 5.0 -> mask: smaller(a: mask, b: cutCoverage(point: p, frame: frame, radii: cutRadii(cut: edge), shape: Vector(x: edge.eased, y: edge.contour)))
+        }
+        contour >= 5.0 -> {
+            let slot: glyphIndex(value: contour - 5.0)
+            let header: { own -> face.read(at: Int(slot)); shapes.read(at: Int(slot)) }
+            state at: glyphIndex(value: header.x)
+            let end: glyphIndex(value: header.y)
+            state area: Float<bits: 32>(0.0)
+            state distance: pixel
+            let origin: offset - Vector(x: pixel * 0.5, y: pixel * 0.5)
+            at < end {
+                let edge: { own -> face.read(at: Int(at)); shapes.read(at: Int(at)) }
+                header.z > 0.0 -> {
+                    distance: smaller(a: distance, b: rangeDistance(point: offset, from: edge.xy, to: edge.zw,
+                        size: size, style: style, roundness: roundness))
+                }
+                header.z = 0.0 -> {
+                    area: area + edgeArea(from: (edge.xy * size - origin).scaled(by: 1.0 / pixel),
+                        to: (edge.zw * size - origin).scaled(by: 1.0 / pixel))
+                }
+                at: at + 1
+            }
+            let ink: saturate(value: { header.z > 0.0 -> 0.5 - distance / pixel; absolute(of: area) })
+            own -> coverage: ink
+            !own -> mask: smaller(a: mask, b: ink)
+        }
+        index: index + 1
+    }
+    let clipped: { p.x < corner.clip.x | p.y < corner.clip.y | p.x > corner.clip.z | p.y > corner.clip.w -> Float<bits: 32>(0.0)
+        coverage * mask }
+    return blendedPixel(pixel: fillPixel(start: corner.color, end: corner.finish, coordinates: corner.coordinates, mode: corner.mode, coverage: clipped), mode: corner.mode)
+}
+
+// Geometry alone, for inspecting placement without a renderer. A Drawing
+// owns the mask buffer, so these quads carry no fragment-buffer indices.
+function quads {
+    let placed: Array<Placed>
+    state result: Array<Quad>()
+    for each in byDepth(placed: placed) {
+        each.visible & each.words = "" -> result.append(value: each.quad(span: CutSpan()))
+    }
+    return result
+}
+
+// Look up the highest target under a point. Later siblings win ties.
+// Reject by id, depth and bounds before evaluating a curved edge. No
+// temporary array or depth sort is needed.
+construct HitTarget {
+    let id: 0
+    let linkURL: ""
+}
+
+function targetAt {
+    let placed: Array<Placed>
+    let point: Position
+    let positiveOnly: false
+    state winner: HitTarget()
+    state depth: Length(0.0)
+    for each in placed {
+        each.linkURL = "" & (each.id = 0 | (positiveOnly & each.id < 0)) -> continue
+        (winner.id != 0 | winner.linkURL != "") & each.z < depth -> continue
+        each.admits(point: point) -> {
+            winner: HitTarget(id: each.id, linkURL: each.linkURL)
+            depth: each.z
+        }
+    }
+    return winner
+}
+
+function hit {
+    let placed: Array<Placed>
+    let point: Position
+    let positiveOnly: false
+    return targetAt(placed: placed, point: point, positiveOnly: positiveOnly).id
+}
+
+// The innermost lens under `point` in the window, as it looked, which a
+// scroll or a pinch there moves, or none.
+function lensAt {
+    let placed: Array<Placed>
+    let point: Position
+    state found: Looking?.absent
+    for each in byDepth(placed: placed) {
+        each.lens = .present(let lens) & each.admits(point: point) -> found: Looking?.present(lens)
+    }
+    return found
+}
+
+// What the window shows of a scene: its body, or, when the body holds no
+// lens, the body in one the size of the window, id -1, which the body
+// fills. That lens scrolls along no axis: a scene that scrolls says so
+// with a Lens of its own.
+function windowRoot {
+    let body: @view
+    let within: Array<@environment>
+    holdsLens(view: body, within: within) -> return body
+    return aView(of: Lens(id: -1, axes: Axes(x: false, y: false), children: [body]))
+}
+
+// Geometry and glyphs share the same ordered list of quads.
+construct Drawing {
+    state cuts: Array<Cut>()
+    state quads: Array<Quad>()
+    state runs: Array<DrawingRun>()
+
+    // Adds `run`, as one with the last when that draws from the same list
+    // and sheet: its quads or letters follow the last's.
+    function add {
+        let run: DrawingRun
+        let last: runs.count - 1
+        last >= 0 -> {
+            let before: runs.read(at: last)
+            before.sheet = run.sheet & before.pipeline.value = run.pipeline.value & before.samples.isEmpty() & run.samples.isEmpty() -> {
+                runs.write(at: last, value: DrawingRun(sheet: run.sheet, first: before.first, count: before.count + run.count, pipeline: run.pipeline))
+                return
+            }
+        }
+        runs.append(value: run)
+    }
+}
+
+// `count` quads from `first`. Text selects a face; -1 uses the default.
+construct DrawingRun {
+    let sheet: Int
+    let first: Int
+    let count: Int
+    // A quad run can supply its own fragment stage over the same corners.
+    let pipeline: Address(value: 0)
+    let samples: Array<Vector>()
+}
+
+// What is drawn into: a Metal texture, how large it is in points, and how
+// many of its pixels a point is.
+construct Surface {
+    let texture: Address
+    let size: Size
+    let scale: Float<bits: 32>
+    let transparent: false
+}
+
+// What stays the same from picture to picture: the GPU and the queue that
+// takes its work, the compiled pipelines, the system's font with what layout
+// reads of it, and the glyph outlines of each face.
+construct FragmentPipeline {
+    let shader: String
+    let handle: Address
+}
+
+construct Renderer2D {
+    let device: Address
+    let queue: Address
+    let library: Address
+    let quadPipeline: Address
+    let typeface: Typeface
+    state sheets: Array<Address>
+    state fragments: Array<FragmentPipeline>()
+
+    function pipelineFor {
+        let shader: String
+        shader = "" -> return Address(value: 0)
+        for entry in fragments { entry.shader = shader -> return entry.handle }
+        let handle: drawingPipeline(device: device, library: library, vertex: "quadVertex", fragment: shader)
+        fragments.append(value: FragmentPipeline(shader: shader, handle: handle))
+        return handle
+    }
+
+    // The placed views as a drawing for a surface of `scale` pixels a point,
+    // lowest z first and in placing order among equal ones; clear ones are
+    // left out.
+    function drawing {
+        let placed: Array<Placed>
+        let scale: Float<bits: 32>
+        let cutBase: 0
+        state result: Drawing()
+        for each in byDepth(placed: placed) {
+            !each.visible -> continue
+            let start: result.cuts.count
+            for edge in each.cuts { result.cuts.append(value: edge) }
+            let span: CutSpan(first: Int<bits: 32>(cutBase + start), end: Int<bits: 32>(cutBase + result.cuts.count))
+            each.words = "" -> {
+                let first: result.quads.count
+                result.quads.append(value: each.quad(span: span))
+                result.add(run: DrawingRun(sheet: -1, first: first, count: 1, pipeline: pipelineFor(shader: each.shader), samples: each.samples))
+                continue
+            }
+            let size: Float<bits: 32>(each.letters)
+            let stand: roundf(of: Float<bits: 32>(each.frame.position.y + typeface.ascent * each.letters) * scale) / scale
+            let first: result.quads.count
+            state at: each.frame.position.x
+            for letter in Letters.places(of: each.words) {
+                let glyph: typeface.glyphs.read(at: letter)
+                !glyph.edges.isEmpty() -> {
+                    let origin: Position(x: at + Length(glyph.low.x * size), y: Length(stand + glyph.low.y * size))
+                    let ink: (glyph.high - glyph.low).scaled(by: size)
+                    result.quads.append(value: Quad(position: origin, size: Size(width: Length(ink.x), height: Length(ink.y)),
+                        contour: Float<bits: 32>(5 + letter), color: each.color,
+                        ramp: each.ramp.starting(at: origin, relativeTo: each.frame.position), clip: each.clip, span: span))
+                }
+                at: at + typeface.width(letter: letter, size: each.letters)
+            }
+            result.add(run: DrawingRun(sheet: 0, first: first, count: result.quads.count - first))
+        }
+        return result
+    }
+
+    // Draws into `surface` over a background color, and gives the commands,
+    // for whoever asks to present or wait for, and to commit.
+    function draw {
+        let drawing: Drawing
+        let surface: Surface
+        let mask: Scissor(x: 0, y: 0, width: 0, height: 0)
+        let pass: tell(to: classNamed(name: "MTLRenderPassDescriptor"), message: "renderPassDescriptor")
+        let target: sendInteger(to: tell(to: pass, message: "colorAttachments"), message: selector(name: "objectAtIndexedSubscript:"), value: 0)
+        sendAddress(to: target, message: selector(name: "setTexture:"), value: surface.texture)
+        sendInteger(to: target, message: selector(name: "setLoadAction:"), value: { mask.width > 0 -> 1; 2 })
+        sendInteger(to: target, message: selector(name: "setStoreAction:"), value: 1)
+        !surface.transparent -> sendColor(to: target, message: selector(name: "setClearColor:"), red: 0.11, green: 0.11, blue: 0.13, alpha: 1.0)
+        surface.transparent -> sendColor(to: target, message: selector(name: "setClearColor:"), red: 0.0, green: 0.0, blue: 0.0, alpha: 0.0)
+
+        let commands: tell(to: queue, message: "commandBuffer")
+        let encoder: sendAddress(to: commands, message: selector(name: "renderCommandEncoderWithDescriptor:"), value: pass)
+        mask.width > 0 -> sendScissor(to: encoder, message: selector(name: "setScissorRect:"), rect: [mask])
+        sendVectors(to: encoder, message: selector(name: "setVertexBytes:length:atIndex:"), vectors: [surface.size.vector], length: 8, index: 1)
+        // Each list goes to the GPU once, whole; a run starts at its first.
+        let nothing: Address(value: 0)
+        let quads: {
+            drawing.quads.isEmpty() -> nothing
+            sendQuads(to: device, message: selector(name: "newBufferWithBytes:length:options:"), quads: drawing.quads, length: drawing.quads.count * quadSize(), options: 0)
+        }
+        // Metal requires a bound buffer even for a draw with zero masks.
+        let masks: { drawing.cuts.isEmpty() -> [Cut()]; drawing.cuts }
+        let cuts: sendCuts(to: device, message: selector(name: "newBufferWithBytes:length:options:"), cuts: masks, length: masks.count * 40, options: 0)
+        sendWithIntegers(to: encoder, message: selector(name: "setFragmentBuffer:offset:atIndex:"), object: cuts, first: 0, second: 0)
+        let bind: selector(name: "setFragmentBuffer:offset:atIndex:")
+        sendWithIntegers(to: encoder, message: bind, object: sheets.read(at: 0), first: 0, second: 2)
+        sendWithIntegers(to: encoder, message: bind, object: sheets.read(at: 0), first: 0, second: 3)
+        // Restore the window background inside the scissor before replaying
+        // all layers in order, including translucent and overlapping ones.
+        mask.width > 0 -> {
+            let background: Quad(position: Position(x: 0.0, y: 0.0), size: surface.size,
+                color: Color(red: 0.11, green: 0.11, blue: 0.13))
+            sendAddress(to: encoder, message: selector(name: "setRenderPipelineState:"), value: quadPipeline)
+            sendQuads(to: encoder, message: selector(name: "setVertexBytes:length:atIndex:"), quads: [background], length: quadSize(), options: 0)
+            sendDraw(to: encoder, message: selector(name: "drawPrimitives:vertexStart:vertexCount:instanceCount:baseInstance:"),
+                primitive: 4, start: 0, vertices: 4, instances: 1, first: 0)
+        }
+        for run in drawing.runs {
+            run.count = 0 -> continue
+            sendWithIntegers(to: encoder, message: bind, object: sheets.read(at: larger(a: 0, b: run.sheet)), first: 0, second: 2)
+            let pipeline: { run.pipeline.value != 0 -> run.pipeline; quadPipeline }
+            sendAddress(to: encoder, message: selector(name: "setRenderPipelineState:"), value: pipeline)
+            !run.samples.isEmpty() -> {
+                let data: sendVectors(to: device, message: selector(name: "newBufferWithBytes:length:options:"), vectors: run.samples, length: run.samples.count * 8, index: 0)
+                sendWithIntegers(to: encoder, message: bind, object: data, first: 0, second: 1)
+                tell(to: data, message: "release")
+            }
+            sendWithIntegers(to: encoder, message: selector(name: "setVertexBuffer:offset:atIndex:"), object: quads, first: 0, second: 0)
+            // Four corners as a triangle strip (4), once per quad.
+            sendDraw(to: encoder, message: selector(name: "drawPrimitives:vertexStart:vertexCount:instanceCount:baseInstance:"), primitive: 4, start: 0, vertices: 4,
+                instances: run.count, first: run.first)
+        }
+        tell(to: encoder, message: "endEncoding")
+        // The commands hold the buffers until they have run.
+        tell(to: cuts, message: "release")
+        quads.value != 0 -> tell(to: quads, message: "release")
+        return commands
+    }
+}
+
+// A pipeline that draws with two of the stages C wrote into `library`, into
+// 8-bit blue, green, red and alpha (pixel format 80), blending over what is
+// behind by alpha. The fragments give color already times alpha
+// (Fill.range blendedPixel), so a paint that adds gives alpha 0.
+function drawingPipeline {
+    let device: Address
+    let library: Address
+    let vertex: String
+    let fragment: String
+    let described: tell(to: allocate(name: "MTLRenderPipelineDescriptor"), message: "init")
+    sendAddress(to: described, message: selector(name: "setVertexFunction:"), value: sendAddress(to: library, message: selector(name: "newFunctionWithName:"), value: text(value: vertex)))
+    sendAddress(to: described, message: selector(name: "setFragmentFunction:"), value: sendAddress(to: library, message: selector(name: "newFunctionWithName:"), value: text(value: fragment)))
+    let color: sendInteger(to: tell(to: described, message: "colorAttachments"), message: selector(name: "objectAtIndexedSubscript:"), value: 0)
+    sendInteger(to: color, message: selector(name: "setPixelFormat:"), value: 80)
+    sendInteger(to: color, message: selector(name: "setBlendingEnabled:"), value: 1)
+    // One (1) and one minus source alpha (5), for both.
+    sendInteger(to: color, message: selector(name: "setSourceRGBBlendFactor:"), value: 1)
+    sendInteger(to: color, message: selector(name: "setDestinationRGBBlendFactor:"), value: 5)
+    sendInteger(to: color, message: selector(name: "setSourceAlphaBlendFactor:"), value: 1)
+    sendInteger(to: color, message: selector(name: "setDestinationAlphaBlendFactor:"), value: 5)
+    let made: sendTwo(to: device, message: selector(name: "newRenderPipelineStateWithDescriptor:error:"), first: described, second: Address(value: 0))
+    made.value = 0 -> diagnostic(message: "the pipeline of \(vertex) could not be made")
+    return made
+}
+
+// Finds the GPU, compiles the shaders, the Metal source C wrote from the
+// stages in this file and in Letters.range, and reads the system's font.
+function renderer2D {
+    loadSystem()
+    let pool: objc_autoreleasePoolPush()
+    let device: MTLCreateSystemDefaultDevice()
+    device.value = 0 -> diagnostic(message: "this computer has no Metal device")
+    let nothing: Address(value: 0)
+    let library: sendThree(to: device, message: selector(name: "newLibraryWithSource:options:error:"), first: text(value: metalSource()), second: nothing, third: nothing)
+    library.value = 0 -> diagnostic(message: "the shaders did not compile")
+    let font: SystemFont.made()
+    let face: SystemFont.typeface(font: font)
+    tell(to: font, message: "release")
+    let made: Renderer2D(device: device, queue: tell(to: device, message: "newCommandQueue"), library: library,
+        quadPipeline: drawingPipeline(device: device, library: library, vertex: "quadVertex", fragment: "quadFragment"),
+        typeface: face, sheets: [face.upload(device: device)])
+    objc_autoreleasePoolPop(pool: pool)
+    return made
+}

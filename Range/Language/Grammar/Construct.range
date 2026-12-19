@@ -1,0 +1,12 @@
+@nominal
+construct Construct {
+    let name: String
+    let members: Array<@member>
+    let functions: Array<Function>
+    // Lexical names read by the written members, before name resolution.
+    // Not member labels, nested types or the output of macros.
+    let readNames: Array<String>
+    let nested: Array<@nominal>
+    let generics: Array<@generic>
+    let macros: Array<Macro>
+}

@@ -30,14 +30,25 @@ int main(void)
     assert(function->b->resolvedDeclaration == construct);
     assert(rangeGraphStoredField(&arena,function,"output").node == construct);
     assert(!units[0]->items[1]->b->resolvedDeclaration);
-    assert(rangeGraphStoredField(&arena,units[0]->items[1],"output").kind == RangeGraphNone);
+    assert(!rangeGraphPresent(rangeGraphStoredField(&arena,units[0]->items[1],"output")));
     RangeNode *start = units[0]->items[2];
-    assert(!start->b && rangeGraphStoredField(&arena,start,"output").kind == RangeGraphNone);
+    assert(!start->b && !rangeGraphPresent(rangeGraphStoredField(&arena,start,"output")));
+    RangeGraphValue empty = rangeGraphStoredField(&arena,start,"parameters");
+    RangeGraphValue single = rangeGraphStoredField(&arena,function,"parameters");
+    RangeGraphValue scalar = rangeGraphStoredField(&arena,function,"output");
+    assert(rangeGraphPresent(empty) && empty.collection && empty.count == 0);
+    assert(rangeGraphPresent(single) && single.collection && single.count == 1);
+    assert(rangeGraphPresent(scalar) && !scalar.collection && scalar.count == 1);
+    RangeGraphValue bit = rangeGraphStoredField(&arena,construct->items[0],"isOptional");
+    assert(rangeGraphPresent(bit) && bit.storage == RangeGraphBit && !bit.boolean);
+    RangeNode blank = {.name=""};
+    RangeGraphValue text = rangeGraphStoredField(&arena,&blank,"name");
+    assert(rangeGraphPresent(text) && text.storage == RangeGraphBytes && !text.text[0]);
     RangeMacroApplication *app = construct->c->items[0]->macroApplication;
     assert(app && app->target == construct && app->declaration == units[2]->items[0]);
     // #target.generics reads the construct's own generics; a generic's value is its literal.
     RangeGraphValue generics = rangeGraphStoredField(&arena,construct,"generics");
-    assert(generics.kind == RangeGraphNodes && generics.nodes[0] == construct->generics->items[0]);
+    assert(generics.collection && generics.count == 2 && generics.nodes[0] == construct->generics->items[0]);
     assert(rangeNodeRHS(generics.nodes[0])->integer == 64);
     assert(start->a->items[0]->a->integer == 42);
     RangeNode *call = units[0]->items[3]->a->items[0]->a;
@@ -49,8 +60,8 @@ int main(void)
     // Parameter.type and Function.receiver are declarations, absent when unresolved.
     RangeNode *take = units[0]->items[5], *method = construct->items[1];
     assert(rangeGraphStoredField(&arena,take->items[0],"type").node == construct);
-    assert(rangeGraphStoredField(&arena,take->items[1],"type").kind == RangeGraphNone);
-    assert(rangeGraphStoredField(&arena,take,"receiver").kind == RangeGraphNone);
+    assert(!rangeGraphPresent(rangeGraphStoredField(&arena,take->items[1],"type")));
+    assert(!rangeGraphPresent(rangeGraphStoredField(&arena,take,"receiver")));
     assert(rangeGraphStoredField(&arena,method,"receiver").node == construct);
     assert(rangeGraphStoredField(&arena,method->items[0],"type").node == construct);
     rangeNodeAppend(&arena,units[1],rangeNodeCreate(&arena,RangeNodeConstruct,"duplicate.range",1,1));

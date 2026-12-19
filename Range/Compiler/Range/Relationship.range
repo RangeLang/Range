@@ -1,0 +1,26 @@
+// A field's optionality is independent of the size of its collection.
+// An absent field has no value. An empty collection is a value, and a
+// collection with one element is still not a scalar.
+construct Relationship {
+    let optional: Bool
+    let many: Bool
+
+    function accepts {
+        let collection: Bool
+        let count: Int
+        collection -> return many
+        count = 0 -> return optional
+        return !many & count = 1
+    }
+}
+
+// Only the storage facts cross the bootstrap boundary; no node pointers.
+function acceptsRelationship {
+    let optional: Int
+    let many: Int
+    let collection: Int
+    let count: Int
+    let rule: Relationship(optional: optional != 0, many: many != 0)
+    rule.accepts(collection: collection != 0, count: count) -> return 1
+    return 0
+}

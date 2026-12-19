@@ -1,0 +1,17 @@
+// How much larger a view is drawn than laid out, along each axis: 1 is as
+// laid out. Its stack gives it a place, and it grows or shrinks about that
+// place's center, its children with it.
+construct Magnification {
+    let x: Float<bits: 32>(1.0)
+    let y: Float<bits: 32>(1.0)
+    let z: Float<bits: 32>(1.0)
+}
+
+// The same magnification along every axis.
+function uniform {
+    let by: Float<bits: 32>
+    return Magnification(x: by, y: by, z: by)
+}
+
+// Give an inferred result the type @view instead of one concrete view.
+function aView { let of: @view;  return of }

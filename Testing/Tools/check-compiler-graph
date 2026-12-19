@@ -11,37 +11,38 @@ for mode in ordinary sanitized; do
     compiler="$work_root/$mode"
     options=()
     if [[ "$mode" == sanitized ]]; then options=(--sanitize); fi
-    Language/Compiler/Tools/build-range-compiler "$compiler" ${options[@]+"${options[@]}"}
+    Range/Compiler/Tools/build-range-compiler "$compiler" ${options[@]+"${options[@]}"}
+    sources=(Range/Compiler/Source/{lexer,parser,model,graph,native,shapes,builtins}.c)
     link_options=()
     if [[ "$mode" == sanitized ]]; then link_options=(-fsanitize=address,undefined -fno-omit-frame-pointer -g); fi
     clang -std=c17 -Wall -Wextra -Werror -O1 ${link_options[@]+"${link_options[@]}"} \
-        -DRANGE_SEED Testing/Compiler/Graph/OutputLinks.c Language/Compiler/Source/{lexer,parser,model,graph,native,shapes,builtins}.c \
+        -DRANGE_SEED Testing/Compiler/Graph/OutputLinks.c "${sources[@]}" \
         -o "$work_root/$mode-output-links"
     "$work_root/$mode-output-links"
     clang -std=c17 -Wall -Wextra -Werror -O1 ${link_options[@]+"${link_options[@]}"} \
-        -DRANGE_SEED Testing/Compiler/Graph/GrammarLinks.c Language/Compiler/Source/{lexer,parser,model,graph,native,shapes,builtins}.c \
+        -DRANGE_SEED Testing/Compiler/Graph/GrammarLinks.c "${sources[@]}" \
         -o "$work_root/$mode-grammar-links"
     "$work_root/$mode-grammar-links"
     clang -std=c17 -Wall -Wextra -Werror -O1 ${link_options[@]+"${link_options[@]}"} \
-        -DRANGE_SEED Testing/Compiler/Graph/MacroTargets.c Language/Compiler/Source/{lexer,parser,model,graph,native,shapes,builtins}.c \
+        -DRANGE_SEED Testing/Compiler/Graph/MacroTargets.c "${sources[@]}" \
         -o "$work_root/$mode-macro-targets"
     "$work_root/$mode-macro-targets"
     clang -std=c17 -Wall -Wextra -Werror -O1 ${link_options[@]+"${link_options[@]}"} \
-        -DRANGE_SEED Testing/Compiler/Graph/Emission.c Language/Compiler/Source/{lexer,parser,model,graph,native,shapes,builtins}.c \
+        -DRANGE_SEED Testing/Compiler/Graph/Emission.c "${sources[@]}" \
         -o "$work_root/$mode-emission"
     "$work_root/$mode-emission"
     clang -std=c17 -Wall -Wextra -Werror -O1 ${link_options[@]+"${link_options[@]}"} \
-        -DRANGE_SEED Testing/Compiler/Graph/MemberKinds.c Language/Compiler/Source/{lexer,parser,model,graph,native,shapes,builtins}.c \
+        -DRANGE_SEED Testing/Compiler/Graph/MemberKinds.c "${sources[@]}" \
         -o "$work_root/$mode-member-kinds"
     "$work_root/$mode-member-kinds"
     clang -std=c17 -Wall -Wextra -Werror -O1 ${link_options[@]+"${link_options[@]}"} \
-        -DRANGE_SEED Testing/Compiler/Graph/Types.c Language/Compiler/Source/{lexer,parser,model,graph,native,shapes,builtins}.c \
+        -DRANGE_SEED Testing/Compiler/Graph/Types.c "${sources[@]}" \
         -o "$work_root/$mode-types"
     "$work_root/$mode-types"
     for fixture in Unknown UnknownBody Forward; do
         # With the language, as every program that runs a macro body.
         status=0
-        "$compiler" Language/Functions Language/Grammar Language/Macros Language/Types "Testing/Compiler/Graph/ResolutionFail/$fixture.range" > "$work_root/log" 2> "$work_root/error" || status=$?
+        "$compiler" Range/Language/{Functions,Grammar,Macros,Types} "Testing/Compiler/Graph/ResolutionFail/$fixture.range" > "$work_root/log" 2> "$work_root/error" || status=$?
         [[ "$status" == 65 ]] || fail "$mode $fixture exited $status"
         grep -Eq ':[0-9]+:[0-9]+:' "$work_root/error" || fail "$mode $fixture lacks source location"
         [[ ! -s "$work_root/log" ]] || fail "$mode $fixture claimed success"
@@ -57,10 +58,10 @@ for mode in ordinary sanitized; do
     status=0
     "$compiler" Testing/Compiler/Graph/Resolution > "$work_root/log" 2> "$work_root/error" || status=$?
     [[ "$status" == 65 && ! -s "$work_root/log" ]] || fail "$mode incomplete compilation claimed success"
-    grep -Fq 'is a reflection list: C builds' "$work_root/error" || fail "$mode normal path concealed bootstrap behavior"
+    grep -Fq 'is a reflection list: C invokes' "$work_root/error" || fail "$mode normal path concealed bootstrap behavior"
     if grep -Fq 'error[resolution]' "$work_root/error"; then fail "$mode graph resolution failed"; fi
     status=0
-    "$compiler" --run start Language/Types > "$work_root/log" 2> "$work_root/error" || status=$?
+    "$compiler" --run start Range/Language/Types > "$work_root/log" 2> "$work_root/error" || status=$?
     [[ "$status" == 64 ]] || fail "$mode retired interpreter command was accepted"
     echo "compiler graph: $mode contexts=2 reflection=pass normal-resolution=pass rejections=4"
 done

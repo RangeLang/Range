@@ -1,0 +1,20 @@
+// Share a circle in window points across independently placed inks.
+// The mask selects colors, not geometry: text still has one glyph run.
+@fill
+construct AppearanceMask {
+    let center: Position
+    let radius: Length
+    let inside: Color
+    let outside: Color
+    derived paint: Paint(from: inside, to: outside, axis: .windowCircle, center: center, radius: radius)
+
+    // A moving mask can repaint a cached placement without measuring it.
+    function applied {
+        let to: Placed
+        return Placed(backdrop: to.backdrop, linkURL: to.linkURL, id: to.id, frame: to.frame,
+            color: inside, ramp: paint.ramp(size: to.frame.size), corners: to.corners,
+            eased: to.eased, contour: to.contour, z: to.z, clip: to.clip, cuts: to.cuts,
+            arrives: to.arrives, lens: to.lens, owner: to.owner, extent: to.extent,
+            words: to.words, letters: to.letters)
+    }
+}

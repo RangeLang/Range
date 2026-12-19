@@ -1,0 +1,107 @@
+// AppKit supplies the installed face, character-to-glyph mapping, metrics
+// and control points. Range lays out and samples the contours itself.
+@extern function lroundf { let of: Float<bits: 32>; return Int }
+@extern function roundf { let of: Float<bits: 32>; return Float<bits: 32> }
+
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function sendCharacters { let to: Address; let message: Address; let characters: Array<Int<bits: 16, signed: false>>; let length: Int; return Address }
+
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function glyphAt { let to: Address; let message: Address; let index: Int; let valid: Address; return Int<bits: 16, signed: false> }
+
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function glyphAdvance { let to: Address; let message: Address; let glyph: Int<bits: 16, signed: false>; return Extent }
+
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function appendGlyph { let to: Address; let message: Address; let glyph: Int<bits: 16, signed: false>; let font: Address }
+
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function pathElement { let to: Address; let message: Address; let at: Int; let points: Array<Point>; return Int }
+
+construct SystemFont {
+    function points { return 16 }
+
+    function made {
+        return tell(to: sendFloat(to: classNamed(name: "NSFont"), message: selector(name: "systemFontOfSize:"),
+            value: Float(points())), message: "retain")
+    }
+
+    // Ask for one isolated character, never a shaped line: ligatures in a
+    // lookup table would change the indices of all subsequent characters.
+    function index {
+        let letter: Int
+        let font: Address
+        let string: sendCharacters(to: classNamed(name: "NSString"), message: selector(name: "stringWithCharacters:length:"),
+            characters: [Int<bits: 16, signed: false>(Letters.character(at: letter))], length: 1)
+        let attributes: sendTwo(to: classNamed(name: "NSDictionary"), message: selector(name: "dictionaryWithObject:forKey:"), first: font, second: text(value: "NSFont"))
+        let storage: sendTwo(to: allocate(name: "NSTextStorage"), message: selector(name: "initWithString:attributes:"), first: string, second: attributes)
+        let mapping: tell(to: allocate(name: "NSLayoutManager"), message: "init")
+        sendAddress(to: storage, message: selector(name: "addLayoutManager:"), value: mapping)
+        let glyph: glyphAt(to: mapping, message: selector(name: "CGGlyphAtIndex:isValidIndex:"), index: 0, valid: Address(value: 0))
+        tell(to: mapping, message: "release")
+        tell(to: storage, message: "release")
+        return glyph
+    }
+
+    // Convert upward font coordinates to downward ems about the baseline.
+    function em {
+        let point: Point
+        return Vector(x: nearestSingle(of: point.x / Float(points())), y: nearestSingle(of: -point.y / Float(points())))
+    }
+
+    function outline {
+        let glyph: Int<bits: 16, signed: false>
+        let font: Address
+        state shape: GlyphOutline()
+        glyph = 0 | Int(glyph) >= askInteger(to: font, message: selector(name: "numberOfGlyphs")) -> return shape
+        let path: tell(to: classNamed(name: "NSBezierPath"), message: "bezierPath")
+        sendSize(to: path, message: selector(name: "moveToPoint:"), size: Extent(width: 0.0, height: 0.0))
+        appendGlyph(to: path, message: selector(name: "appendBezierPathWithCGGlyph:inFont:"), glyph: glyph, font: font)
+        let zero: Point(x: 0.0, y: 0.0)
+        state start: Vector(x: 0.0, y: 0.0)
+        state here: start
+        let read: selector(name: "elementAtIndex:associatedPoints:")
+        let count: askInteger(to: path, message: selector(name: "elementCount"))
+        for i in 0..<count {
+            state controls: [zero, zero, zero]
+            let kind: pathElement(to: path, message: read, at: i, points: controls)
+            let a: em(point: controls.read(at: 0))
+            kind = 0 -> { start: a; here: a }
+            kind = 1 -> { shape.line(from: here, to: a); here: a }
+            kind = 2 -> {
+                let b: em(point: controls.read(at: 1))
+                let c: em(point: controls.read(at: 2))
+                shape.curve(from: here, first: a, second: b, to: c, depth: 0)
+                here: c
+            }
+            kind = 3 -> { shape.line(from: here, to: start); here: start }
+            kind = 4 -> {
+                let b: em(point: controls.read(at: 1))
+                shape.curve(from: here, first: here + (a - here).scaled(by: 0.66666667),
+                    second: b + (a - b).scaled(by: 0.66666667), to: b, depth: 0)
+                here: b
+            }
+        }
+        return shape
+    }
+
+    function typeface {
+        let font: Address
+        let size: Float(points())
+        state widths: Array<Length>()
+        state glyphs: Array<GlyphOutline>()
+        let fallback: index(letter: 31, font: font)
+        let count: askInteger(to: font, message: selector(name: "numberOfGlyphs"))
+        for letter in 0..<Letters.count() {
+            let code: Letters.character(at: letter)
+            let raw: index(letter: letter, font: font)
+            let glyph: { raw = 0 | Int(raw) >= count -> fallback; raw }
+            let advance: glyphAdvance(to: font, message: selector(name: "advancementForCGGlyph:"), glyph: glyph)
+            let invisible: (code >= 127 & code <= 159) | (code >= 8203 & code <= 8207)
+            widths.append(value: { invisible -> Length(0.0); Length(nearestSingle(of: advance.width / size)) })
+            glyphs.append(value: { invisible -> GlyphOutline(); outline(glyph: glyph, font: font) })
+        }
+        return Typeface(ascent: Length(nearestSingle(of: askFloat(to: font, message: selector(name: "ascender")) / size)),
+            descent: Length(nearestSingle(of: -askFloat(to: font, message: selector(name: "descender")) / size)), widths: widths, glyphs: glyphs)
+    }
+}

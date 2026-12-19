@@ -1,9 +1,0 @@
-@nominal
-construct Construct {
-    let name: String
-    let members: Array<@member>
-    let functions: Array<Function>
-    let nested: Array<@nominal>
-    let generics: Array<@generic>
-    let macros: Array<Macro>
-}

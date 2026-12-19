@@ -1,0 +1,39 @@
+import Math
+
+// The thumb stays inside the hit frame. Use the same travel for drawing
+// and for captured drags, including a pointer beyond either end.
+function sliderDiameter {
+    let width: Length
+    return smaller(a: width, b: Length(16.0))
+}
+
+function sliderProgress {
+    let width: Length
+    let x: Length
+    let diameter: sliderDiameter(width: width)
+    let travel: width - diameter
+    travel <= 0.0 -> return Length(0.0)
+    return clamp(value: (x - diameter * 0.5) / travel, low: Length(0.0), high: Length(1.0))
+}
+
+@view
+construct Slider {
+    let id: Int
+    let width: Length
+    let fraction: Length
+    let accent: Color
+    let rail: Color
+    let thumb: Color
+    derived diameter: sliderDiameter(width: width)
+    derived travel: width - diameter
+    derived offset: travel * clamp(value: fraction, low: Length(0.0), high: Length(1.0))
+    derived body: Stack(axis: .z, alignment: .center, id: id, width: .fixed(points: width), height: .fixed(points: 28.0), children: [
+        Rectangle(height: .fixed(points: 4.0), color: rail, corners: rounded(radius: 2.0)),
+        Rectangle(width: .fixed(points: offset + diameter * 0.5), height: .fixed(points: 4.0),
+            color: accent, corners: rounded(radius: 2.0)).position(x: (offset - travel - diameter * 0.5) * 0.5, y: 0.0),
+        Rectangle(width: .fixed(points: diameter), height: .fixed(points: diameter),
+            color: accent, boundary: Circle()).position(x: offset - travel * 0.5, y: 0.0),
+        Rectangle(width: .fixed(points: diameter * 0.65), height: .fixed(points: diameter * 0.65),
+            color: thumb, boundary: Circle()).position(x: offset - travel * 0.5, y: 0.0)
+    ])
+}

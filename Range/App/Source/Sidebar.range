@@ -1,0 +1,120 @@
+// Each destination supplies a real view for its icon. The same item
+// becomes an icon-only button when space is tight.
+enum Page { case files, icon, examples, font }
+
+function iconButton { return 507 }
+
+// The artwork has its own square frame, independent of the row's hit area.
+function sidebarIconSide { return Length(18.0) }
+
+function sidebarIcon {
+    let symbol: @view
+    let side: sidebarIconSide()
+    return Stack(axis: .z, alignment: .center, children: [symbol]).frame(side: side)
+}
+
+extension Progress {
+    function sidebarGround { light.dark -> return Colors.black(); return Colors.white() }
+    function sidebarInk { light.dark -> return Colors.white(); return Colors.black() }
+
+    function compactSidebar { return width < 760.0 }
+    function sidebarWidth { compactSidebar() -> controls.reserved; return Length(196.0) }
+    function contentWidth { return width - sidebarWidth() - 1.0 }
+
+    function destination {
+        let style: Style
+        let target: Page
+        let id: Int
+        let title: String
+        // Off while a pin stands for the page instead.
+        let lit: Bool
+        let symbol: (Color, Color) -> @view
+        let selected: page = target & lit
+        let ground: { selected -> light.blue; sidebarGround() }
+        let icon: { selected -> Colors.white(); light.blue }
+        let ink: { selected -> Colors.white(); sidebarInk() }
+        return Button(id: id, color: ground,
+            icon: sidebarIcon(symbol: symbol(icon, ground))) {
+            words(value: title, style: style, color: ink, size: 14.0, face: { selected -> Face.strong; Face.plain })
+        }
+    }
+
+    function exampleFiles {
+        let style: Style
+        binding items: Array<@view>
+        let files: examples().read(at: gallery.index).files
+        for index in 0..<files.count {
+            let selected: gallery.file = index
+            let name: nameOf(path: files.read(at: index))
+            let ground: { selected -> light.tint; sidebarGround() }
+            let label: words(value: { compactSidebar() -> cut(text: name, from: 0, to: 1); name },
+                style: style, color: { selected -> light.blue; sidebarInk() }, size: 13.0,
+                face: { selected -> Face.strong; Face.plain })
+            let symbol: { compactSidebar() -> label; aView(of: PageSymbol(ink: light.blue, ground: ground)) }
+            items.append(value: Button(id: exampleFile() + index, color: ground,
+                icon: sidebarIcon(symbol: symbol), height: 28.0) { label })
+        }
+    }
+
+    function sidebarHeading {
+        let title: String
+        let style: Style
+        return Stack(axis: .x, padding: 9.0) {
+            words(value: title, style: style, color: sidebarInk(), size: 12.0, face: Face.strong)
+        }
+    }
+
+    function sidebar {
+        let style: Style
+        state pinned: Array<@view>()
+        state onPin: false
+        !directory.pinsLoaded -> directory.loadPins()
+        !directory.pins.isEmpty() & !compactSidebar() -> pinned.append(value: sidebarHeading(title: "Pinned", style: style))
+        for index in 0..<directory.pins.count {
+            let pin: directory.pins.read(at: index)
+            let shown: page = .files & opened = .absent & (directory.path = pin.name | directory.inspected() = pin.name)
+            shown -> onPin: true
+            pinned.append(value: pinRow(pin: pin, id: pinButton() + index, style: style, selected: shown,
+                ground: sidebarGround(), ink: sidebarInk()))
+        }
+        state items: Array<@view>()
+        !compactSidebar() -> items.append(value: sidebarHeading(title: "Apps", style: style))
+        let atExamples: directory.path = exampleFolder()
+        items.append(value: destination(style: style, target: .files, id: filesButton(), title: "File Browser", lit: !onPin & !atExamples) { ink, ground in
+            aView(of: FolderSymbol(ink: ink, ground: ground))
+        })
+        items.append(value: destination(style: style, target: .files, id: examplesFolderButton(), title: "Examples", lit: !onPin & atExamples) { ink, ground in
+            words(value: "{ }", style: style, color: ink, size: 14.0, face: Face.strong)
+        })
+        items.append(value: destination(style: style, target: .font, id: fontButton(), title: "Range Font", lit: true) { ink, ground in
+            aView(of: RangeFont(weight: 0.13).glyph(value: "R").frame(width: 14.0, height: 18.0).fill(color: ink))
+        })
+        page = .examples -> {
+            !compactSidebar() -> items.append(value: sidebarHeading(title: examples().read(at: gallery.index).title, style: style))
+            exampleFiles(style: style, items: $items)
+        }
+        for row in pinned { items.append(value: row) }
+        return Sidebar(compact: compactSidebar(), background: sidebarGround(), children: items)
+    }
+
+    function navigate {
+        let to: Page
+        page = to -> return
+        page = .examples -> gallery.leave()
+        finder.active: false
+        clearInspector()
+        selecting: false
+        page: to
+        specimen.dragging: -1
+        page = .font -> {
+            specimen.values.isEmpty() -> specimen.reset()
+            scrolls.files.offset: Position(x: 0.0, y: 0.0)
+        }
+        page = .icon -> { icons.open(highlighter: settings.highlighter); scrolls.files.offset: Position(x: 0.0, y: 0.0) }
+        page = .files -> {
+            directory.path = "" -> { browse(folder: initialDirectory(folder: "")); return }
+            directory.load(folder: directory.path)
+        }
+        redo()
+    }
+}

@@ -1,0 +1,31 @@
+@extern function compilerProgram { return String }
+
+// Also supplies CFBundleShortVersionString when building Range.app.
+function commandVersion { return "Range 0.1" }
+
+// Check the same sources used by `range build`, without writing or
+// executing a program. A directory check alone misses mismatched macros.
+function doctor {
+    let language: compilerLanguage()
+    let view: platformFolder(language: language) + "/View"
+    print(message: commandVersion())
+    print(message: "Compiler: \(compilerProgram())")
+    print(message: "Language: \(language)")
+    print(message: "View: \(view)")
+    let folders: toolchainFolders(language: language)
+    state words: ["range", "--quiet", "--check-only"]
+    for path in folders {
+        access(path: "\(path)/.", mode: 5) != 0 -> {
+            reportError(message: "Missing or unreadable: \(path). Reinstall the complete Range toolchain.")
+            return 66
+        }
+        words.append(value: path)
+    }
+    let status: compileArguments(words: words)
+    status != 0 -> {
+        reportError(message: "Toolchain check failed. Check that the compiler, Language and View came from the same build.")
+        return status
+    }
+    print(message: "OK: the compiler checked Language and View.")
+    return 0
+}

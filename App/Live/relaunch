@@ -1,8 +1,0 @@
-#!/bin/bash
-# relaunch <pid> <front|back> <Range.app> [words…] opens the app again
-# once the one with this pid has ended: the bundle allows one at a time.
-# `back` opens it behind what is in front, as the old one was.
-while kill -0 "$1" 2>/dev/null; do sleep 0.05; done
-mode="$2"; app="$3"; shift 3
-if [[ "$mode" == back ]]; then exec /usr/bin/open -g "$app" --args "$@"; fi
-exec /usr/bin/open "$app" --args "$@"

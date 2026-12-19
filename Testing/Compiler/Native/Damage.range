@@ -1,0 +1,23 @@
+@main {
+    let size: Size(width: 100.0, height: 80.0)
+    let small: Size(width: 10.0, height: 5.0)
+    let a: Quad(position: Position(x: 8.0, y: 17.0), size: small, color: Colors.red())
+    let b: Quad(position: Position(x: 22.0, y: 4.0), size: small, color: Colors.white())
+    let runs: [DrawingRun(sheet: -1, first: 0, count: 1)]
+    let first: Drawing(quads: [a], runs: runs)
+    let next: Drawing(quads: [b], runs: runs)
+    let change: next.damage(previous: first, size: size)
+    change.left != 8.0 | change.top != 4.0 | change.right != 32.0 | change.bottom != 22.0 -> return 1
+    next.damage(previous: next, size: size).right != 0.0 -> return 2
+    Drawing().damage(previous: next, size: size).right != 100.0 -> return 3
+    let rect: change.pixels(scale: 2.0, width: 200, height: 160)
+    rect.x != 15 | rect.y != 7 | rect.width != 50 | rect.height != 38 -> return 4
+    let edge: Damage(left: -3.0, top: 0.0, right: 5.25, bottom: 100.0)
+    let clipped: edge.pixels(scale: 2.0, width: 200, height: 160)
+    clipped.x != 0 | clipped.y != 0 | clipped.width != 12 | clipped.height != 160 -> return 5
+    let rotated: Quad(position: a.position, size: small, angle: Angle(radians: 1.0), color: Colors.red())
+    Drawing(quads: [rotated], runs: runs).damage(previous: first, size: size).right != 100.0 -> return 6
+    let faded: Quad(position: a.position, size: small, color: Colors.red().with(alpha: 0.5))
+    Drawing(quads: [faded], runs: runs).damage(previous: first, size: size).right != 18.0 -> return 7
+    return 42
+}

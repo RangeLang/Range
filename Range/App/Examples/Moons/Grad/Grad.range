@@ -1,0 +1,211 @@
+// Grad: numbers remember how they were computed, so that each can be
+// told how much it changes the last one. The design is that of micrograd by
+// Andrej Karpathy (https://github.com/karpathy/micrograd, MIT License,
+// Copyright (c) 2020 Andrej Karpathy), written anew in Range.
+//
+//     state graph: Graph()
+//     let a: graph.parameter(number: -4.0)
+//     let b: graph.parameter(number: 2.0)
+//     let c: graph.record(value: a * b + b.power(by: 3.0))
+//     graph.backward(from: c)
+//     print(message: "\(graph.number(of: c)) \(graph.gradient(of: a))")
+//
+// Range copies values and has no shared references, so a value cannot hold
+// the values it came from and be changed through them. The computation is
+// data instead. An operator only writes down what is to be done: `a * b + c`
+// is a Value holding a small tree, and nothing is computed yet. A Graph does
+// it: record(value:) computes the tree, keeps every operation as a step in
+// one Array, and gives a Value that is only that step's position. A step
+// knows its operation and the positions of its inputs, which always come
+// before it, so the steps are in order as they stand and backward(from:) is
+// one pass from the last to the first.
+//
+// Record a value that is used more than once. One that is not is computed
+// again at each use: its gradients are still right, but the work is
+// repeated, and in a network each layer would repeat all of those before it.
+// Record a long sum as it grows, too: a tree some thousands deep is more than
+// the program's stack holds.
+
+// A number, a step of a graph, or what is to be done with other values.
+construct Value {
+    let form: Form
+
+    enum Form {
+        case number: Float
+        case step: Place
+        case sum: { let left: Value;  let right: Value }
+        case product: { let left: Value;  let right: Value }
+        case power: { let base: Value;  let exponent: Float }
+        case relu: Value
+    }
+
+    function + { let other: Value;  return Value(form: Form.sum(left: Value(form: form), right: other)) }
+    function * { let other: Value;  return Value(form: Form.product(left: Value(form: form), right: other)) }
+
+    // The rest are made of those two and a power, so that the chain rule is
+    // written for four operations only.
+    function - { return Value(form: form) * constant(number: -1.0) }
+    function - { let other: Value;  return Value(form: form) + -other }
+    function / { let other: Value;  return Value(form: form) * other.power(by: -1.0) }
+
+    // Raised to an exponent that is a plain number, not a Value.
+    function power { let by: Float;  return Value(form: Form.power(base: Value(form: form), exponent: by)) }
+
+    // Itself above zero, and zero below: the bend of a neuron.
+    function relu { return Value(form: Form.relu(Value(form: form))) }
+}
+
+// A plain number among values, as in `x * constant(number: 2.0)`.
+function constant { let number: Float;  return Value(form: Value.Form.number(number)) }
+
+// Where a recorded value is: the step's position, and which run of the graph
+// it belongs to, since the next run puts other steps at the same positions.
+construct Place {
+    let at: Int
+    let run: Int
+}
+
+// One operation done, by the positions of its inputs, and the number it gave.
+construct Step {
+    let operation: Operation
+    let number: Float
+
+    enum Operation {
+        case given
+        case sum: { let left: Int;  let right: Int }
+        case product: { let left: Int;  let right: Int }
+        case power: { let base: Int;  let exponent: Float }
+        case relu: Int
+    }
+}
+
+// Everything computed, in order. The first steps are the parameters: the
+// numbers training changes, which stay when the rest is cleared for the next
+// run. A Value belongs to the graph that gave it.
+construct Graph {
+    state steps: Array<Step>()
+    // One for each step: how much the value backward started from changes
+    // with that step's number.
+    state gradients: Array<Float>()
+    state parameterCount: 0
+    state run: 0
+
+    // A number training changes. Parameters are made before anything is
+    // computed.
+    function parameter {
+        let number: Float
+        steps.count != parameterCount -> diagnostic(message: "a parameter is made before anything is recorded; clear the graph first")
+        parameterCount: parameterCount + 1
+        return placed(at: added(operation: Step.Operation.given, number: number))
+    }
+
+    // Computes a value and keeps how. A value already recorded is itself.
+    function record { let value: Value;  return placed(at: computed(value: value)) }
+
+    // The position of a value's step, added after those of its inputs unless
+    // it is there already.
+    function computed {
+        let value: Value
+        value.form = .step -> return position(of: value)
+        value.form = .number(let number) -> return added(operation: Step.Operation.given, number: number)
+        value.form = .sum(let left, let right) -> {
+            let a: computed(value: left)
+            let b: computed(value: right)
+            return added(operation: Step.Operation.sum(left: a, right: b), number: steps.read(at: a).number + steps.read(at: b).number)
+        }
+        value.form = .product(let left, let right) -> {
+            let a: computed(value: left)
+            let b: computed(value: right)
+            return added(operation: Step.Operation.product(left: a, right: b), number: steps.read(at: a).number * steps.read(at: b).number)
+        }
+        value.form = .power(let base, let exponent) -> {
+            let a: computed(value: base)
+            return added(operation: Step.Operation.power(base: a, exponent: exponent), number: Math.raised(value: steps.read(at: a).number, to: exponent))
+        }
+        value.form = .relu(let input) -> {
+            let a: computed(value: input)
+            return added(operation: Step.Operation.relu(a), number: Math.larger(a: steps.read(at: a).number, b: 0.0))
+        }
+    }
+
+    function added {
+        let operation: Step.Operation
+        let number: Float
+        steps.append(value: Step(operation: operation, number: number))
+        gradients.append(value: 0.0)
+        return steps.count - 1
+    }
+
+    function placed { let at: Int;  return Value(form: Value.Form.step(Place(at: at, run: run))) }
+
+    // Where a recorded value's step is. A parameter's place holds in every
+    // run, any other only in the run that recorded it.
+    function position {
+        let of: Value
+        let place: { of.form = .step(let place) -> place;  -> diagnostic(message: "this value is not recorded; record(value:) gives the one to ask about") }
+        place.at >= parameterCount & place.run != run -> diagnostic(message: "this value was recorded before the graph was cleared")
+        place.at >= steps.count -> diagnostic(message: "this value is not in this graph; was it recorded inside the same call that asks about it?")
+        return place.at
+    }
+
+    function number { let of: Value;  return steps.read(at: position(of: of)).number }
+    function gradient { let of: Value;  return gradients.read(at: position(of: of)) }
+
+    // Gives every step its gradient, by the chain rule. `from` changes one
+    // for one with itself; then each step, from the last to the first, hands
+    // its inputs its own gradient times how much it changes with each. When a
+    // step's turn comes, all that use it have handed theirs over.
+    //
+    // A parameter's gradient adds to what it holds, so several runs can share
+    // one change; zeroGradients() starts over. The others start at zero here.
+    function backward {
+        let from: Value
+        let last: position(of: from)
+        for at in parameterCount..<gradients.count { gradients.write(at: at, value: 0.0) }
+        pass(to: last, gradient: 1.0)
+        state at: last
+        at >= parameterCount {
+            let step: steps.read(at: at)
+            let gradient: gradients.read(at: at)
+            step.operation = .sum(let left, let right) -> {
+                pass(to: left, gradient: gradient)
+                pass(to: right, gradient: gradient)
+            }
+            step.operation = .product(let left, let right) -> {
+                pass(to: left, gradient: gradient * steps.read(at: right).number)
+                pass(to: right, gradient: gradient * steps.read(at: left).number)
+            }
+            step.operation = .power(let base, let exponent) & exponent != 0.0 ->
+                pass(to: base, gradient: gradient * exponent * Math.raised(value: steps.read(at: base).number, to: exponent - 1.0))
+            step.operation = .relu(let input) & step.number > 0.0 -> pass(to: input, gradient: gradient)
+            at: at - 1
+        }
+    }
+
+    function pass {
+        let to: Int
+        let gradient: Float
+        gradients.write(at: to, value: gradients.read(at: to) + gradient)
+    }
+
+    function zeroGradients {
+        for at in 0..<gradients.count { gradients.write(at: at, value: 0.0) }
+    }
+
+    // Moves every parameter against its gradient, so that the value backward
+    // started from gets smaller.
+    function descend {
+        let rate: Float
+        for at in 0..<parameterCount {
+            let moved: steps.read(at: at).number - rate * gradients.read(at: at)
+            steps.write(at: at, value: Step(operation: Step.Operation.given, number: moved))
+        }
+    }
+
+    // Forgets all but the parameters and their gradients, for the next run.
+    function clear {
+        steps: steps.slice(at: 0..<parameterCount)
+        gradients: gradients.slice(at: 0..<parameterCount)
+        run: run + 1
+    }
+}

@@ -1,0 +1,128 @@
+// Text: one line of it, as a view. Layout asks how wide a line is while it
+// works out where everything goes, so a Typeface, the widths of a font's
+// characters, is data handed down the tree as any @environment value is.
+// present reads one from the system's font when it starts (Font.range).
+// Where nothing provides one, its defaults stand, so a test lays text out
+// without a font.
+//
+//     Text(value: "Count \(count)", size: 24.0)
+
+import Math
+
+// A line of `value`, its letters `size` points large. It is as large as its
+// letters take unless sized otherwise, and a line does not break.
+@view
+construct Text {
+    let value: String
+    let size: Length(15.0)
+    let color: Colors.white()
+    // What a click on it reports; 0 for text that takes no clicks.
+    let id: 0
+    derived body: Stack { Text(value: value, size: size, color: color, coating: coating, id: id, translation: translation, magnification: magnification) }
+
+    // The text as something to edit: its lines in a lens as wide as `width`
+    // and up to `most` lines high, with the selection and, when `focused`,
+    // the caret, both kept in `editor`. Its letters are the text's own size
+    // and color; the rest is `style`'s.
+    function editable {
+        binding editor: TextEditor
+        let width: Length
+        let placeholder: ""
+        let axis: Axis.y
+        let style: TextStyle()
+        let most: 8
+        let scale: Length(1.0)
+        let focused: true
+        let text: String(value)
+        let ink: Color(red: color.red, green: color.green, blue: color.blue, alpha: color.alpha)
+        let fitting: TextStyle(typeface: style.typeface, size: size, high: style.high, ink: ink, faint: style.faint, accent: style.accent, highlight: style.highlight)
+        let faint: fitting.faint
+        let accent: fitting.accent
+        let highlight: fitting.highlight
+        editor.fit(text: text, across: width, style: fitting, most: most, id: id, axis: axis, density: scale)
+        let trace: editor.scroll.trace(scale: scale)
+        let row: editor.row()
+        state children: Array<@view>()
+        for index in trace.rows(count: editor.lines.count, height: editor.high, overscan: 0) {
+            let line: editor.lines.read(at: index)
+            let y: Length(index) * editor.high
+            let start: clamp(value: editor.lower(), low: line.from, high: line.to)
+            let end: clamp(value: editor.upper(), low: line.from, high: line.to)
+            focused & end > start -> {
+                let left: editor.distance(text: text, row: index, to: start)
+                let right: editor.distance(text: text, row: index, to: end)
+                children.append(value: Rectangle(width: Sizing.fixed(points: right - left), height: Sizing.fixed(points: editor.high),
+                    color: highlight, translation: Position<points: 3>(x: left, y: y, z: 0.0)))
+            }
+            let value: { text = "" -> placeholder; displayedLine(text: text, line: line) }
+            children.append(value: Text(value: value, size: size, color: { text = "" -> faint; ink },
+                translation: Position<points: 3>(x: 0.0, y: y, z: 0.0)))
+            focused & index = row & editor.anchor = editor.caret -> {
+                let x: editor.distance(text: text, row: row, to: editor.caret)
+                children.append(value: Rectangle(width: Sizing.fixed(points: 2.0), height: Sizing.fixed(points: editor.high - 2.0),
+                    color: accent, translation: Position<points: 3>(x: x, y: y + 1.0, z: 0.0)))
+            }
+        }
+        return editor.scroll.lens(width: Sizing.fixed(points: editor.width), height: Sizing.fixed(points: trace.frame.size.height),
+            focus: trace.lens.focus, children: children)
+    }
+}
+
+// How large a font's characters are, per point of its size: how far it
+// reaches above and below the line they stand on, and how wide each is, in
+// the order of Letters. A character past the end of `widths` is half as
+// wide as the font is large, as all are while there are none.
+@environment
+construct Typeface {
+    let ascent: Length(1.0)
+    let descent: Length(0.25)
+    let widths: Array<Length>()
+    let glyphs: Array<GlyphOutline>()
+
+    // How wide the character at `letter` is, at `size`.
+    function width {
+        let letter: Int
+        let size: Length
+        letter < widths.count -> return widths.read(at: letter) * size
+        return size * 0.5
+    }
+
+    // How large a line of `value` is, at `size`.
+    function line {
+        let value: String
+        let size: Length
+        state along: Length(0.0)
+        for letter in Letters.places(of: value) { along: along + width(letter: letter, size: size) }
+        return Size(width: along, height: (ascent + descent) * size)
+    }
+}
+
+// The characters View draws, each known by its place among them.
+construct Letters {
+    // 32 to 383 of Unicode, Latin with its accents, and then 8192 to 8223,
+    // its dashes and quotes; 384 in all.
+    function count { return 384 }
+    function character { let at: Int;  at < 352 -> at + 32;  return at - 352 + 8192 }
+
+    // The places of the characters of `of`. Text is bytes, a character from
+    // one to four of them in UTF-8. The first says how many, by how large it
+    // is, and the others hold six bits each, above 128. One View does not
+    // draw is shown as a question mark.
+    function places {
+        let of: String
+        state result: Array<Int>()
+        state at: 0
+        at < of.count {
+            let first: Int(of.byte(at: at))
+            let more: { first >= 240 -> 3;  first >= 224 -> 2;  first >= 192 -> 1;  0 }
+            state code: { first >= 240 -> first - 240;  first >= 224 -> first - 224;  first >= 192 -> first - 192;  first }
+            for step in 1..<more + 1 { at + step < of.count -> code: code * 64 + Int(of.byte(at: at + step)) - 128 }
+            state place: 31
+            code >= 32 & code < 384 -> place: code - 32
+            code >= 8192 & code < 8224 -> place: code - 8192 + 352
+            result.append(value: place)
+            at: at + more + 1
+        }
+        return result
+    }
+}

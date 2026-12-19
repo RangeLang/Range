@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Builds Command Range, the `range` command: its Range code with the
+# compiler's own Range half, compiled to an object, linked with the
+# compiler's C. The language's sources are found where they are now: this
+# repository's Range/Language folder, fixed in `range`.
+#
+# --language <folder> fixes another folder as the language's sources, as
+# build-range-compiler's does; a project's uses are found beside it. The
+# command's Range code is compiled with this repository's.
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+PLATFORM="$(cd "$SCRIPT_DIR/../.." && pwd -P)"
+LANGUAGE="$PLATFORM/Language"
+
+usage() { echo "usage: build-range <output> [--language folder]" >&2; exit 64; }
+[[ $# -eq 1 || ( $# -eq 3 && "$2" == --language ) ]] || usage
+output="$1"
+language="${3:-$LANGUAGE}"
+work="$(mktemp -d "${TMPDIR:-/tmp}/build-range.XXXXXX")"
+trap 'rm -rf "$work"' EXIT
+
+# The compiler compiles the command's Range code, with the compiler's
+# driver and lexer, into an object.
+"$SCRIPT_DIR/build-range-compiler" "$work/compiler"
+"$work/compiler" --quiet --object -o "$work/range.o" \
+    "$LANGUAGE/Functions" "$LANGUAGE/Grammar" "$LANGUAGE/Macros" "$LANGUAGE/Types" \
+    "$PLATFORM"/{Core,Gpu,Highlighting,Compiler/Range,Command}
+
+# Then the compiler's C joins it; the command's entry is its Range @main.
+# It runs on macOS 14 and later, as the programs it writes do (MachO.range).
+mkdir -p "$(dirname "$output")"
+clang -std=c17 -Wall -Wextra -Werror -O1 -mmacosx-version-min=14.0 \
+    "-DRANGE_LANGUAGE_DIR=\"$language\"" \
+    "$PLATFORM/Compiler/Source"/*.c "$PLATFORM/Command"/*.c "$work/range.o" \
+    -o "$work/range"
+mv -f "$work/range" "$output"
+echo "built $output"

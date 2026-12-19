@@ -1,0 +1,38 @@
+// A title or custom label, optionally alongside an icon. The button owns
+// the hit area even when its style hides the label.
+//
+//     Button(id: 1, title: "Add one")
+@view
+construct Button {
+    let id: Int
+    @environment style: ButtonStyle
+    let title: ""
+    let icon: Stack?
+    let height: Length?
+    let color: Colors.hex(value: 0x3A66D6)
+    let ink: Colors.white()
+    let size: Length(15.0)
+    let children: Array<@view>()
+
+    function contentRow {
+        state parts: Array<@view>()
+        icon = .present(let symbol) -> {
+            style.expanded & !style.iconOnly -> parts.append(value:
+                Stack(axis: .z, alignment: .center, width: .fixed(points: style.column)) { symbol })
+            !style.expanded | style.iconOnly -> parts.append(value: symbol)
+        }
+        let centered: style.iconOnly & icon = .present
+        !centered -> {
+            children.isEmpty() -> parts.append(value: Text(value: title, size: size, color: ink))
+            for child in children { parts.append(value: child) }
+        }
+        !style.expanded -> return Stack(axis: { parts.count = 1 -> Axis.z; Axis.x }, id: id, padding: 10.0, gap: style.gap,
+            alignment: .center, children: parts).shape(as: RoundedRectangle(radius: style.radius))
+        let high: { height = .present(let points) -> points; style.height }
+        return Stack(axis: { centered -> Axis.z; Axis.x }, id: id, alignment: .center, gap: style.gap,
+            width: .fill(weight: 1.0), height: .fixed(points: high), children: parts)
+            .shape(as: ContinuousRectangle(radius: style.radius))
+    }
+
+    derived body: contentRow().fill(color: color)
+}

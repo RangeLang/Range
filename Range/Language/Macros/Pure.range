@@ -1,0 +1,5 @@
+// A library primitive whose result depends only on its inputs. A derived
+// value can use it. Only the language can make this promise for a builtin
+// or foreign function; Range bodies are checked by following their calls.
+@builtin
+macro pure: Function

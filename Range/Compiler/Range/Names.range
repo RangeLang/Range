@@ -1,0 +1,510 @@
+// The compiler's name index: the names in a source's tokens, and only the
+// names, each with the block it is in, the role it plays there, and for a
+// declaration the value it carries. It is a sparse layer over the token row:
+// no tree is built. Roles.range and Project.range read it; what each name
+// means is asked of the tree (Means.range).
+
+// A token as the lexer handed it to C: kind is 1 for a name, 2 an integer,
+// 3 a float, 4 a string, 5 a symbol, and 0 the end of the source.
+construct Token { let kind: Int;  let offset: Int;  let length: Int;  let line: Int;  let column: Int }
+
+// A block: the whole source, or a brace pair. parent is the block around it,
+// -1 for the source. A block declares when its lines are declarations (the
+// source, a construct, an extension, a #graph block) and runs when they are
+// statements (a function, a loop, a branch, a closure). A name in front of a
+// block declares it only in a block that declares. owner is the name of the
+// declaration the block belongs to, and borrows the name an extension is
+// written with, whose declaration's names the block reads as its own: each
+// the position of that name in the source's names, or -1.
+construct Scope { let open: Int;  let parent: Int;  let declares: Bool;  let owner: Int;  let borrows: Int }
+
+// The role a name plays where it is written.
+enum Role {
+    case use          // a bare name: names a declaration, a type by default
+    case application  // a name and `(`: makes or calls what it names, Int(4), print(…)
+    case declaration  // let, state, derived, binding, macro, a block's name, a name a
+                 // declaration contains, a for's element, a closure's parameter,
+                 // a case test's let
+    case member       // after `.` or `#`: found through a type, later
+    case attribute    // after `@`: a macro's name
+    case label        // an argument's label, `name:` inside ( ) or < >
+    case keyword      // a word of the language
+}
+
+// What a declaration carries, read from what follows its name. `{ }`
+// declares: the declaration carries its block. After a `:`, a bare name is
+// a shape, a type by default (`let x: Int`, `Array<Int>`, `Int?`), and a
+// name with `( )` is an application, a value made or called (`Int(4)`,
+// `Array<Int>()`, `word(at: 1)`); anything else is a value written another
+// way (`4`, `""`, `a + b`, `.absent`). Each holds its tokens, first to last,
+// and their text.
+enum Value {
+    case none
+    case shape: { let first: Int;  let last: Int;  let text: String }
+    case application: { let first: Int;  let last: Int;  let text: String }
+    case written: { let first: Int;  let last: Int;  let text: String }
+    case block: Int
+}
+
+// Two names of one source by their positions: an attribute and the name of
+// the declaration it is applied to.
+construct Pair { let from: Int;  let to: Int }
+
+// A name of the source. A declaration overloads when it is a function or a
+// macro, which may share a name with others; a pattern's `let` binds in a
+// condition and is not held to one per block. scope is -1 for a parameter
+// of a declaration without a block.
+construct Name {
+    let token: Int
+    let text: String
+    let line: Int
+    let column: Int
+    let scope: Int
+    let role: Role
+    let overloads: Bool
+    let pattern: Bool
+    let value: Value
+}
+
+// One source's index.
+construct SourceNames {
+    let source: Int
+    let path: String
+    let names: Array<Name>
+    let scopes: Array<Scope>
+    // What `import Math` at the top brings in: the names of Math's block.
+    let imports: Array<String>
+    // Every name written after `import`, at the top or in a block (as a
+    // project's are, Project.range), by its position.
+    let imported: Array<Int>
+    // Each attribute and the declaration it is applied to.
+    let applied: Array<Pair>
+}
+
+// Builds a source's index in one pass over its tokens, keeping a stack of
+// the blocks open at each token.
+construct Indexer {
+    let index: GraphIndex
+    let text: Source
+    let tokens: Array<Token>
+    state names: Array<Name>()
+    state scopes: Array<Scope>()
+    state open: Array<Int>()
+    // A block declaration's header runs from its name to its `{`: what it
+    // declares there (generic slots, a macro's parameters) belongs to its
+    // block. A for's element belongs to the loop's block.
+    state header: false
+    state headerOverloads: false
+    state pending: Array<Int>()
+    // The next `{` opens a block that declares: an extension's or #graph's.
+    state declaringNext: false
+    // Whether the block of the declaration being headed runs: a function's
+    // or a macro's does, a construct's or an enum's declares.
+    state headingRuns: false
+    // The name of the declaration the next `{` belongs to, and of the one it
+    // extends, by position.
+    state heading: -1
+    // The token of the name the header is for.
+    state headed: -1
+    state extended: -1
+    state imports: Array<String>()
+    state imported: Array<Int>()
+    // After `import`, on its line: the names of `import View, Math`.
+    state importing: false
+    // The attributes written since the last declaration, waiting for the
+    // declaration they are applied to.
+    state attributes: Array<Int>()
+    state applied: Array<Pair>()
+    // Inside ( ) and < > of a call or a list.
+    state parens: 0
+    // Inside a `<` list of labeled arguments, `Int<bits: 64, signed: false>`.
+    state angles: 0
+
+    function token { let at: Int;  return tokens.read(at: at) }
+    function kind { let at: Int;  return tokens.read(at: at).kind }
+
+    // Whether the token at `at` is the one-byte symbol `byte`.
+    function symbol {
+        let at: Int
+        let byte: Byte
+        at < 0 | at >= tokens.count -> return false
+        let t: tokens.read(at: at)
+        return t.kind = 5 & t.length = 1 & text.byte(at: t.offset) = byte
+    }
+
+    // How many `<` are open before the token at `at` in a block's header.
+    function headDepth {
+        let at: Int
+        state depth: 0
+        state back: at - 1
+        back > headed {
+            symbol(at: back, byte: "<") -> depth: depth + 1
+            symbol(at: back, byte: ">") -> depth: depth - 1
+            back: back - 1
+        }
+        return depth
+    }
+
+    // The text of a name token.
+    function word { let at: Int;  return text.slice(start: token(at: at).offset, length: token(at: at).length) }
+
+    function isName {
+        let at: Int
+        at < 0 | at >= tokens.count -> return false
+        return kind(at: at) = 1
+    }
+
+    // Whether the token at `at` is the name `text`. (A String made in an
+    // `&` operand that is skipped crashes a function without a result when
+    // it returns; asking here keeps the String inside a function with one.)
+    function wordIs {
+        let at: Int
+        let text: String
+        !isName(at: at) -> return false
+        return word(at: at) = text
+    }
+
+    // A word of the language: a reserved name of the graph index. `switch`
+    // and `_` are kept here beside them: the index does not hold them.
+    function keyword {
+        let text: String
+        return index.isReservedName(text: text) | text = "switch" | text = "_"
+    }
+
+    // Whether the token at `at` starts a line: the first, or the first on its
+    // line, or the first after `;` or `{`.
+    function startsLine {
+        let at: Int
+        at = 0 -> return true
+        symbol(at: at - 1, byte: ";") | symbol(at: at - 1, byte: "{") -> return true
+        return token(at: at).line > token(at: at - 1).line
+    }
+
+    // Whether a name is a closure's parameter: after the `{` that opens the
+    // closure, or a comma, with only names and commas up to `in`.
+    function closureParameter {
+        let at: Int
+        !(symbol(at: at - 1, byte: "{") | symbol(at: at - 1, byte: ",")) -> return false
+        state scan: at + 1
+        scan < tokens.count {
+            wordIs(at: scan, text: "in") -> return true
+            !(symbol(at: scan, byte: ",") | isName(at: scan)) -> return false
+            scan: scan + 1
+        }
+        return false
+    }
+
+    // The token after a `<` list starting at `at`, or `at` when there is none.
+    function pastAngles {
+        let at: Int
+        !symbol(at: at, byte: "<") -> return at
+        state depth: 0
+        state scan: at
+        scan < tokens.count {
+            symbol(at: scan, byte: "<") -> depth: depth + 1
+            symbol(at: scan, byte: ">") -> {
+                depth: depth - 1
+                depth = 0 -> return scan + 1
+            }
+            symbol(at: scan, byte: "{") | symbol(at: scan, byte: "}") | symbol(at: scan, byte: ";") -> return at
+            scan: scan + 1
+        }
+        return at
+    }
+
+    function current { return open.read(at: open.count - 1) }
+
+    function add {
+        let at: Int
+        let scope: Int
+        let role: Role
+        let overloads: Bool
+        let pattern: Bool
+        let t: token(at: at)
+        names.append(value: Name(token: at, text: word(at: at), line: t.line, column: t.column, scope: scope,
+                                 role: role, overloads: overloads, pattern: pattern, value: Value.none))
+    }
+
+    // The name at `index` in another block, carrying another value.
+    function rewrite {
+        let index: Int
+        let scope: Int
+        let value: Value
+        let held: names.read(at: index)
+        names.write(at: index, value: Name(token: held.token, text: held.text, line: held.line, column: held.column,
+                                           scope: scope, role: held.role, overloads: held.overloads, pattern: held.pattern,
+                                           value: value))
+    }
+
+    // Whether the token before `at` leaves its line open, as an operator or
+    // an opening bracket does, so the next line goes on with it.
+    function continues {
+        let at: Int
+        kind(at: at - 1) != 5 -> return false
+        return !(symbol(at: at - 1, byte: ")") | symbol(at: at - 1, byte: "]") | symbol(at: at - 1, byte: "}")
+                 | symbol(at: at - 1, byte: ">"))
+    }
+
+    // The last token of a value that starts at `first`: up to a `;`, a comma
+    // or a closing bracket outside its own brackets, or the end of its line.
+    // A `<` right after a name opens a list whose commas are its own. In a
+    // block's header, a `>` it did not open closes the header's list.
+    function valueEnd {
+        let first: Int
+        let listed: Bool
+        state depth: 0
+        state angle: 0
+        state scan: first
+        scan < tokens.count {
+            kind(at: scan) = 0 -> return scan - 1
+            depth = 0 & angle = 0 & scan > first & startsLine(at: scan) & !continues(at: scan) -> return scan - 1
+            symbol(at: scan, byte: "(") | symbol(at: scan, byte: "[") | symbol(at: scan, byte: "{") -> depth: depth + 1
+            symbol(at: scan, byte: ")") | symbol(at: scan, byte: "]") | symbol(at: scan, byte: "}") -> {
+                depth = 0 -> return scan - 1
+                depth: depth - 1
+            }
+            symbol(at: scan, byte: "<") & isName(at: scan - 1)
+                & token(at: scan - 1).offset + token(at: scan - 1).length = token(at: scan).offset -> angle: angle + 1
+            symbol(at: scan, byte: ">") & angle = 0 & depth = 0 & listed -> return scan - 1
+            symbol(at: scan, byte: ">") & angle > 0 -> angle: angle - 1
+            depth = 0 & angle = 0 & (symbol(at: scan, byte: ";") | symbol(at: scan, byte: ",")) -> return scan - 1
+            scan: scan + 1
+        }
+        return tokens.count - 1
+    }
+
+    // The `)` that closes the `(` at `at`.
+    function closingParen {
+        let at: Int
+        state depth: 0
+        state scan: at
+        scan < tokens.count {
+            symbol(at: scan, byte: "(") -> depth: depth + 1
+            symbol(at: scan, byte: ")") -> {
+                depth: depth - 1
+                depth = 0 -> return scan
+            }
+            scan: scan + 1
+        }
+        return tokens.count - 1
+    }
+
+    // What the declaration at `at` carries when a `:` follows it.
+    function carried {
+        let at: Int
+        !symbol(at: at + 1, byte: ":") -> return Value.none
+        let first: at + 2
+        let last: valueEnd(first: first, listed: header)
+        last < first -> return Value.none
+        let start: token(at: first).offset
+        let end: token(at: last).offset + token(at: last).length
+        let written: text.slice(start: start, length: end - start)
+        isName(at: first) -> {
+            state after: pastAngles(at: first + 1)
+            symbol(at: after, byte: "?") -> after: after + 1
+            after = last + 1 -> return Value.shape(first: first, last: last, text: written)
+            symbol(at: after, byte: "(") & closingParen(at: after) = last -> return Value.application(first: first, last: last, text: written)
+        }
+        return Value.written(first: first, last: last, text: written)
+    }
+
+    // The attributes waiting are applied to the name at `index`.
+    function applyTo {
+        let index: Int
+        for attribute in attributes { applied.append(value: Pair(from: attribute, to: index)) }
+        state cleared: Array<Int>()
+        attributes: cleared
+    }
+
+    // A declaration: into the block being headed or the loop being opened,
+    // or into the block it is written in. Gives its position.
+    function declare {
+        let at: Int
+        let overloads: Bool
+        let pattern: Bool
+        let index: names.count
+        header -> {
+            pending.append(value: index)
+            add(at: at, scope: -1, role: Role.declaration, overloads: overloads, pattern: pattern)
+        }
+        !header -> add(at: at, scope: current(), role: Role.declaration, overloads: overloads, pattern: pattern)
+        let value: carried(at: at)
+        value != .none -> rewrite(index: index, scope: names.read(at: index).scope, value: value)
+        applyTo(index: index)
+        return index
+    }
+
+    // Gives the names held for a block to the block just opened.
+    function settle {
+        let scope: Int
+        for index in pending { rewrite(index: index, scope: scope, value: names.read(at: index).value) }
+        state cleared: Array<Int>()
+        pending: cleared
+    }
+
+    function openBlock {
+        let at: Int
+        let declares: declaringNext | (header & !headingRuns)
+        scopes.append(value: Scope(open: at, parent: current(), declares: declares, owner: heading, borrows: extended))
+        open.append(value: scopes.count - 1)
+        settle(scope: scopes.count - 1)
+        heading >= 0 -> rewrite(index: heading, scope: names.read(at: heading).scope, value: Value.block(scopes.count - 1))
+        // Attributes still waiting are applied to a block without a name,
+        // as @main { } is: not recorded yet.
+        state cleared: Array<Int>()
+        attributes: cleared
+        header: false
+        declaringNext: false
+        headingRuns: false
+        heading: -1
+        extended: -1
+    }
+
+    // A name after `import`: a use, and at the top, one the source imports.
+    function importName {
+        let at: Int
+        importing: true
+        imported.append(value: names.count)
+        current() = 0 -> imports.append(value: word(at: at))
+        add(at: at, scope: current(), role: Role.use, overloads: false, pattern: false)
+    }
+
+    // The role of the name at `at`, and its declaration if it declares.
+    function name {
+        let at: Int
+        let w: word(at: at)
+        let scope: scopes.read(at: current())
+        importing & symbol(at: at - 1, byte: ",") -> {
+            importName(at: at)
+            return
+        }
+        importing: false
+        symbol(at: at - 1, byte: ".") | symbol(at: at - 1, byte: "#") -> {
+            symbol(at: at - 1, byte: "#") & w = "graph" -> declaringNext: true
+            add(at: at, scope: current(), role: Role.member, overloads: false, pattern: false)
+            return
+        }
+        symbol(at: at - 1, byte: "@") -> {
+            // In a constraint, `T: @integer | @float`, an attribute names a
+            // macro type and is applied to nothing.
+            let before: at - 2
+            !(symbol(at: before, byte: ":") | symbol(at: before, byte: "|") | symbol(at: before, byte: "&")
+              | symbol(at: before, byte: "(") | symbol(at: before, byte: ",") | symbol(at: before, byte: "<")) ->
+                attributes.append(value: names.count)
+            add(at: at, scope: current(), role: Role.attribute, overloads: false, pattern: false)
+            return
+        }
+        keyword(text: w) -> {
+            add(at: at, scope: current(), role: Role.keyword, overloads: false, pattern: false)
+            w = "extension" -> declaringNext: true
+            return
+        }
+        isName(at: at - 1) -> {
+            let before: word(at: at - 1)
+            before = "let" | before = "state" | before = "derived" | before = "binding" -> {
+                let _: declare(at: at, overloads: false, pattern: parens > 0 & !header)
+                return
+            }
+            before = "macro" -> {
+                heading: declare(at: at, overloads: true, pattern: false)
+                headed: at
+                header: true
+                headingRuns: true
+                return
+            }
+            // `construct Box`, `enum Direction`, `function grow`: the word
+            // says what the name declares, and whether its block runs.
+            before = "construct" | before = "enum" | before = "function" -> {
+                heading: declare(at: at, overloads: before = "function", pattern: false)
+                headed: at
+                header: true
+                headingRuns: before = "function"
+                return
+            }
+            // `case north`: one of an enum's names.
+            before = "case" -> {
+                let _: declare(at: at, overloads: false, pattern: false)
+                return
+            }
+            before = "extension" -> {
+                extended: names.count
+                add(at: at, scope: current(), role: Role.use, overloads: false, pattern: false)
+                applyTo(index: extended)
+                return
+            }
+            before = "import" -> {
+                importName(at: at)
+                return
+            }
+            before = "for" -> {
+                pending.append(value: names.count)
+                add(at: at, scope: -1, role: Role.declaration, overloads: false, pattern: false)
+                return
+            }
+        }
+        // `north, east` and `north: "N",\n east: "E"`: each name after a
+        // comma in such a list, on its line or the next.
+        symbol(at: at - 1, byte: ",") & parens = 0 & angles = 0 & scope.declares & current() > 0
+            & (symbol(at: at + 1, byte: ",") | symbol(at: at + 1, byte: ":") | symbol(at: at + 1, byte: ";")
+               | symbol(at: at + 1, byte: "}") | startsLine(at: at + 1)) -> {
+            let _: declare(at: at, overloads: false, pattern: false)
+            return
+        }
+        // `{ member in … }`, `{ total, x in … }`: a closure's parameter.
+        closureParameter(at: at) -> {
+            add(at: at, scope: current(), role: Role.declaration, overloads: false, pattern: true)
+            return
+        }
+        // A slot in a block's header: `Array<Element>`, `clamp<T: @integer>`,
+        // and not a name its constraint writes deeper, as in `<T: Array<Int> | Int>`.
+        header & headDepth(at: at) < 2 & (symbol(at: at - 1, byte: "<") | symbol(at: at - 1, byte: ",") | symbol(at: at - 1, byte: "(")) -> {
+            let _: declare(at: at, overloads: false, pattern: false)
+            return
+        }
+        // `name:` inside ( ) or < >: a label.
+        symbol(at: at + 1, byte: ":") & (symbol(at: at - 1, byte: "(") | symbol(at: at - 1, byte: "<")
+            | symbol(at: at - 1, byte: ",") & (parens > 0 | angles > 0)) -> {
+            add(at: at, scope: current(), role: Role.label, overloads: false, pattern: false)
+            return
+        }
+        symbol(at: pastAngles(at: at + 1), byte: "(") -> {
+            add(at: at, scope: current(), role: Role.application, overloads: false, pattern: false)
+            return
+        }
+        add(at: at, scope: current(), role: Role.use, overloads: false, pattern: false)
+    }
+
+    function build {
+        scopes.append(value: Scope(open: -1, parent: -1, declares: true, owner: -1, borrows: -1))
+        open.append(value: 0)
+        for at in 0..<tokens.count {
+            let t: tokens.read(at: at)
+            // A header ends with its line when no block follows, as for a
+            // @builtin macro: its parameters are in no block, and no use
+            // finds them.
+            header & startsLine(at: at) & !symbol(at: at, byte: "{") -> {
+                header: false
+                settle(scope: -1)
+            }
+            t.kind = 1 -> name(at: at)
+            symbol(at: at, byte: "{") -> openBlock(at: at)
+            symbol(at: at, byte: "}") & open.count > 1 -> open.remove(at: open.count - 1)
+            symbol(at: at, byte: "(") | symbol(at: at, byte: "[") -> parens: parens + 1
+            symbol(at: at, byte: ")") | symbol(at: at, byte: "]") -> parens: parens - 1
+            symbol(at: at, byte: "<") & isName(at: at + 1) & symbol(at: at + 2, byte: ":") -> angles: angles + 1
+            symbol(at: at, byte: ">") & angles > 0 -> angles: angles - 1
+        }
+    }
+}
+
+// Indexes the source just read, from the tokens the lexer kept.
+function indexSource {
+    let index: GraphIndex
+    let source: Int
+    let text: Source
+    let tokens: Array<Token>
+    state indexer: Indexer(index: index, text: text, tokens: tokens)
+    indexer.build()
+    return SourceNames(source: source, path: text.path, names: indexer.names, scopes: indexer.scopes,
+                       imports: indexer.imports, imported: indexer.imported, applied: indexer.applied)
+}

@@ -1,0 +1,22 @@
+// The stage keeps this camera's look between evaluations of the body.
+@view
+construct Scroll {
+    let id: 0
+    let axis: Axis.y
+    let axes: Axes?
+    let zoom: Zoom(lower: 0.25, upper: 8.0)
+    let width: Sizing.fill(weight: 1.0)
+    let height: Sizing.fill(weight: 1.0)
+    let children: Array<@view>()
+    derived camera: ScrollCamera(id: id, axis: axis, axes: axes, zoom: zoom)
+    derived body: camera.lens(width: width, height: height, children: children)
+}
+
+function Scroll<axis: Axis> {
+    let id: 0
+    let width: Sizing.fill(weight: 1.0)
+    let height: Sizing.fill(weight: 1.0)
+    let zoom: Zoom(lower: 0.25, upper: 8.0)
+    let children: Array<@view>()
+    return Scroll(id: id, axis: axis, width: width, height: height, zoom: zoom, children: children)
+}

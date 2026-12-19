@@ -1,0 +1,19 @@
+// The outer stack draws the edge. The inset stack paints the surface
+// behind its children without shrinking the space proposed to them.
+@view
+construct Bordered {
+    @environment outside: LocalLight
+    let id: 0
+    let radius: Length(14.0)
+    let edge: Color?
+    let surface: Color
+    let height: Sizing.fit
+    let children: Array<@view>
+
+    derived line: { edge = .present(let supplied) -> supplied; outside.edge(inside: surface) }
+    derived body: Stack<axis: Axis.z>(id: id, width: .fill(weight: 1.0), height: height,
+        boundary: ContinuousRectangle(radius: radius), color: line) {
+        Stack(axis: .z, width: .fill(weight: 1.0), height: height, inset: 1.0,
+            boundary: ContinuousRectangle(radius: radius), color: surface.over(under: outside.background), children: children)
+    }
+}

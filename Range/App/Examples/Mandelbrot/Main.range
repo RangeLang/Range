@@ -1,0 +1,52 @@
+// range run Range/App/Examples/Mandelbrot
+// The same ASCII panel as the gallery, here filling its own window.
+@main {
+    let base: renderer2D()
+    let font: sendFloat(to: classNamed(name: "NSFont"), message: selector(name: "userFixedPitchFontOfSize:"),
+        value: Float(SystemFont.points()))
+    let face: SystemFont.typeface(font: font)
+    state renderer: Renderer2D(device: base.device, queue: base.queue, library: base.library,
+        quadPipeline: base.quadPipeline, typeface: face, sheets: [face.upload(device: base.device)])
+    let size: Size(width: 680.0, height: 540.0)
+    environmentAddress(name: "RANGE_PICTURE").value != 0 -> {
+        state grid: MandelbrotGrid()
+        grid.render(camera: Mandelbrot(), frame: Frame(position: Position(x: 0.0, y: 0.0), size: size),
+            font: renderer.typeface, face: 0, now: milliseconds())
+        savePicture(renderer: $renderer, placed: grid.lines, size: size, path: environmentText(name: "RANGE_PICTURE")) -> return 0
+        return 1
+    }
+    // Whole cycles in four seconds, including the slow swell at the seam.
+    let drone: sound(milliseconds: 4000) { t in
+        let phase: t * 6.2831853
+        let low: Math.sine(of: phase * 112.0)
+        let high: Math.sine(of: phase * 223.75) + Math.sine(of: phase * 282.5)
+        return 0.018 * low + (0.009 + 0.005 * Math.cosine(of: phase * 0.25)) * high
+    }
+    drone.loop() { duration in explore(renderer: renderer) }
+    return 0
+}
+
+function explore {
+    let renderer: Renderer2D
+    state drawn: renderer
+    let window: openWindow(title: "Range — Mandelbrot", width: 680.0, height: 540.0)
+    state pane: paneOf(window: window.window, device: drawn.device)
+    window.reveal()
+    state camera: Mandelbrot()
+    state grid: MandelbrotGrid()
+    window.isOpen() {
+        let pool: objc_autoreleasePoolPush()
+        let now: milliseconds()
+        let size: pane.size()
+        size.width > 0.0 & size.height > 0.0 & (now - grid.last >= 66 | size != grid.bounds.size) -> {
+            !camera.touring -> camera: camera.nextDive()
+            camera.advance(size: size, now: now)
+            grid.render(camera: camera, frame: Frame(position: Position(x: 0.0, y: 0.0), size: size),
+                font: drawn.typeface, face: 0, now: now)
+            pane.show(renderer: $drawn, placed: grid.lines)
+        }
+        let remaining: Math.clamp(value: 66 - (milliseconds() - grid.last), low: 1, high: 66)
+        window.nextInput(wait: Float(remaining) / 1000.0)
+        objc_autoreleasePoolPop(pool: pool)
+    }
+}

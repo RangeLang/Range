@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Builds the Range compiler: its driver, lexer and Mach-O writer in Range
+# (Range/Compiler/Range, entered from Range/Compiler/Main), and the
+# rest in C (Range/Compiler/Source). A seed compiler, the C with the C
+# scanner and Mach-O writer the Range half replaced (RANGE_SEED), compiles
+# the Range half into an object; the C, without them, is linked with it.
+#
+# --language <folder> fixes another folder as the language's sources, the
+# folder C reads as the language's own; the Range half is compiled with
+# this repository's.
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+PLATFORM="$(cd "$SCRIPT_DIR/../.." && pwd -P)"
+LANGUAGE="$PLATFORM/Language"
+SOURCE_DIR="$PLATFORM/Compiler/Source"
+
+usage() { echo "usage: build-range-compiler <output> [--sanitize] [--language folder]" >&2; exit 64; }
+[[ $# -ge 1 ]] || usage
+output="$1"
+shift
+sanitize=()
+language="$LANGUAGE"
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --sanitize) sanitize=(-fsanitize=address,undefined -fno-omit-frame-pointer -g) ;;
+        --language) [[ $# -ge 2 ]] || usage; language="$2"; shift ;;
+        *) echo "unknown option: $1" >&2; exit 64 ;;
+    esac
+    shift
+done
+
+mkdir -p "$(dirname "$output")"
+work="$(mktemp -d "${TMPDIR:-/tmp}/build-range-compiler.XXXXXX")"
+trap 'rm -rf "$work"' EXIT
+clang -std=c17 -Wall -Wextra -Werror -O1 -DRANGE_SEED \
+    "-DRANGE_LANGUAGE_DIR=\"$LANGUAGE\"" \
+    "$SOURCE_DIR"/*.c \
+    -o "$work/seed"
+"$work/seed" --quiet --object -o "$work/compiler.o" \
+    "$LANGUAGE/Functions" "$LANGUAGE/Grammar" "$LANGUAGE/Macros" "$LANGUAGE/Types" \
+    "$PLATFORM/Compiler/Range" "$PLATFORM/Highlighting/Roles.range" "$PLATFORM/Compiler/Main"
+clang -std=c17 -Wall -Wextra -Werror -O1 ${sanitize[@]+"${sanitize[@]}"} \
+    "-DRANGE_LANGUAGE_DIR=\"$language\"" \
+    "$SOURCE_DIR"/*.c "$work/compiler.o" \
+    -o "$work/compiler"
+chmod 755 "$work/compiler"
+# RANGE_COLLECT_SOURCES=<folder>: for measuring. The compiler is built as
+# <output>.real, and <output> copies every .range file it is given outside
+# the language's own into the folder, named by its contents, then runs it.
+# The checks build their compiler here, so one run of them collects every
+# source they write (Testing/Tools/measure-outline reads the folder).
+if [[ -n "${RANGE_COLLECT_SOURCES:-}" ]]; then
+    mkdir -p "$RANGE_COLLECT_SOURCES"
+    mv -f "$work/compiler" "$output.real"
+    {
+        echo '#!/usr/bin/env bash'
+        echo "language=\"$LANGUAGE\"; folder=\"$RANGE_COLLECT_SOURCES\""
+        echo 'for argument in "$@"; do'
+        echo '    if [[ -f "$argument" && "$argument" == *.range && "$argument" != "$language"/* ]]; then'
+        echo '        cp "$argument" "$folder/$(cksum < "$argument" | tr " " "-").range" 2>/dev/null || true'
+        echo '    fi'
+        echo 'done'
+        echo 'exec "$0.real" "$@"'
+    } > "$output"
+    chmod 755 "$output"
+    exit 0
+fi
+mv -f "$work/compiler" "$output"

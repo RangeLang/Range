@@ -1,0 +1,211 @@
+// Running a scene in a window: open the window, and hand the scene each
+// thing that happens in it (Stage.range). The program waits in the system
+// for the next event. One that writes nothing draws nothing; after one that
+// may have written something, or a change of the window's size, the scene is
+// placed again and drawn once. Started with RANGE_BACKGROUND set, the
+// window opens behind everything; with RANGE_CLICK set to "x,y", one click
+// at that point in the window, from its top left, is handed to the scene
+// as it opens, and with RANGE_SCROLL set to "dy", one scroll down by dy
+// points in the middle of the window. With RANGE_PICTURE set to a path, the
+// scene, after those, is drawn into a PNG there and no window opens.
+//
+//     @main { return present(scene: Counter()) }
+
+// Shows `scene` in a window titled `title`, at first `width` by `height`
+// points, until the window is closed.
+function present<S: @scene> {
+    let scene: S
+    let title: "Range"
+    let width: Length(520.0)
+    let height: Length(360.0)
+    state renderer: renderer2D()
+    state stage: Stage<S>(scene: scene, size: Size(width: width, height: height), typeface: renderer.typeface)
+    startingClick() = .present(let point) -> stage.answer(input: Input.click(at: point))
+    startingScroll() = .present(let down) -> stage.answer(input: Input.scroll(at: Position(x: width * 0.5, y: height * 0.5), by: Position(x: 0.0, y: down)))
+    environmentAddress(name: "RANGE_PICTURE").value != 0 -> {
+        let path: environmentText(name: "RANGE_PICTURE")
+        let pool: objc_autoreleasePoolPush()
+        let saved: savePicture(renderer: $renderer, placed: stage.placed, size: stage.size, path: path)
+        objc_autoreleasePoolPop(pool: pool)
+        saved -> return 0
+        diagnostic(message: "the picture could not be written at \(path)")
+    }
+    let window: openWindow(title: title, width: Float(Float<bits: 32>(width)), height: Float(Float<bits: 32>(height)))
+    state pane: paneOf(window: window.window, device: renderer.device)
+    window.reveal()
+    // Whether the window shows something older than the scene.
+    state behind: true
+    state density: pane.scale()
+    window.isOpen() {
+        let pool: objc_autoreleasePoolPush()
+        // Views on their way are taken as far as they are now. Only while
+        // one is moving does the window ask for another frame.
+        stage.advance(to: milliseconds()) -> behind: true
+        behind -> behind: !pane.show(renderer: $renderer, placed: stage.placed)
+        stage.answer(input: window.nextInput(wait: { stage.moving -> 0.016; -1.0 })) -> behind: true
+        let size: pane.size()
+        pane.scale() != density -> { density: pane.scale(); behind: true }
+        size != stage.size -> {
+            stage.size: size
+            behind: true
+        }
+        objc_autoreleasePoolPop(pool: pool)
+    }
+    return 0
+}
+
+// Shows `quads` as they are, in window points, in a window `width` by
+// `height` points titled `title`, until it is closed.
+function show {
+    let quads: Array<Quad>
+    let title: String
+    let width: Float
+    let height: Float
+    state renderer: renderer2D()
+    let window: openWindow(title: title, width: width, height: height)
+    state pane: paneOf(window: window.window, device: renderer.device)
+    window.reveal()
+    let drawing: Drawing(quads: quads, runs: [DrawingRun(sheet: -1, first: 0, count: quads.count)])
+    state shown: Size(width: 0.0, height: 0.0)
+    window.isOpen() {
+        let pool: objc_autoreleasePoolPush()
+        let size: pane.size()
+        size != shown & pane.show(renderer: $renderer, drawing: drawing) -> shown: size
+        window.nextInput()
+        objc_autoreleasePoolPop(pool: pool)
+    }
+    return 0
+}
+
+// The part of a window that is drawn into: its content view, and the Metal
+// layer in it, which hands out a texture for each picture.
+construct Pane {
+    let view: Address
+    let layer: Address
+    state image: WindowImage()
+
+    // Its size in points, which follows resizing.
+    function size {
+        let bounds: askRect(to: view, message: selector(name: "bounds"))
+        return Size(width: Length(nearestSingle(of: bounds.width)), height: Length(nearestSingle(of: bounds.height)))
+    }
+
+    function scale {
+        let window: tell(to: view, message: "window")
+        let native: askFloat(to: window, message: selector(name: "backingScaleFactor"))
+        native > 0.0 -> return native
+        return askFloat(to: layer, message: selector(name: "contentsScale"))
+    }
+
+    // Draws the placed views and shows them; false when the system has no
+    // texture to give now.
+    function show {
+        binding renderer: Renderer2D
+        let placed: Array<Placed>
+        let drawing: renderer.drawing(placed: placed, scale: nearestSingle(of: scale()))
+        return show(renderer: $renderer, drawing: drawing)
+    }
+
+    function show {
+        binding renderer: Renderer2D
+        let drawing: Drawing
+        let bounds: askRect(to: view, message: selector(name: "bounds"))
+        let density: scale()
+        askFloat(to: layer, message: selector(name: "contentsScale")) != density -> sendFloat(to: layer, message: selector(name: "setContentsScale:"), value: density)
+        let pixels: Extent(width: bounds.width * density, height: bounds.height * density)
+        let points: size()
+        let scaleNow: nearestSingle(of: density)
+        let imageKey: selector(name: "rangeWindowImage")
+        let resized: image.texture.value = 0 | image.size != points | image.scale != scaleNow |
+            objc_getAssociatedObject(object: layer, key: imageKey).value != image.texture.value
+        resized -> sendSize(to: layer, message: selector(name: "setDrawableSize:"), size: pixels)
+        state mask: Scissor(x: 0, y: 0, width: 0, height: 0)
+        !resized & image.sheets = renderer.sheets -> {
+            let changed: drawing.damage(previous: image.previous, size: points)
+            changed.right <= changed.left -> return true
+            let width: askInteger(to: image.texture, message: selector(name: "width"))
+            let height: askInteger(to: image.texture, message: selector(name: "height"))
+            let area: changed.pixels(scale: scaleNow, width: width, height: height)
+            area.width <= 0 | area.height <= 0 -> return true
+            area.width < width | area.height < height -> mask: area
+        }
+        let drawable: tell(to: layer, message: "nextDrawable")
+        drawable.value = 0 -> return false
+        let target: tell(to: drawable, message: "texture")
+        resized -> {
+            let descriptor: sendFourIntegers(to: classNamed(name: "MTLTextureDescriptor"),
+                message: selector(name: "texture2DDescriptorWithPixelFormat:width:height:mipmapped:"), first: 80,
+                second: askInteger(to: target, message: selector(name: "width")),
+                third: askInteger(to: target, message: selector(name: "height")), fourth: 0)
+            sendInteger(to: descriptor, message: selector(name: "setUsage:"), value: 4)
+            sendInteger(to: descriptor, message: selector(name: "setStorageMode:"), value: 2)
+            image.texture: sendAddress(to: renderer.device, message: selector(name: "newTextureWithDescriptor:"), value: descriptor)
+            objc_setAssociatedObject(object: layer, key: imageKey, value: image.texture, policy: 1)
+            image.texture.value != 0 -> tell(to: image.texture, message: "release")
+            image.size: points
+            image.scale: scaleNow
+        }
+        let backing: { image.texture.value != 0 -> image.texture; target }
+        let commands: renderer.draw(drawing: drawing, surface: Surface(texture: backing, size: points, scale: scaleNow), mask: mask)
+        image.texture.value != 0 -> {
+            let copy: tell(to: commands, message: "blitCommandEncoder")
+            sendTwo(to: copy, message: selector(name: "copyFromTexture:toTexture:"), first: backing, second: target)
+            tell(to: copy, message: "endEncoding")
+        }
+        sendAddress(to: commands, message: selector(name: "presentDrawable:"), value: drawable)
+        tell(to: commands, message: "commit")
+        image.previous: drawing
+        image.sheets: renderer.sheets
+        return true
+    }
+}
+
+// Gives the window's content view a Metal layer of 8-bit blue, green, red
+// and alpha (pixel format 80).
+function paneOf {
+    let window: Address
+    let device: Address
+    let layer: tell(to: classNamed(name: "CAMetalLayer"), message: "layer")
+    sendAddress(to: layer, message: selector(name: "setDevice:"), value: device)
+    sendInteger(to: layer, message: selector(name: "setPixelFormat:"), value: 80)
+    sendInteger(to: layer, message: selector(name: "setFramebufferOnly:"), value: 0)
+    sendFloat(to: layer, message: selector(name: "setContentsScale:"), value: askFloat(to: window, message: selector(name: "backingScaleFactor")))
+    let view: tell(to: window, message: "contentView")
+    sendAddress(to: view, message: selector(name: "setLayer:"), value: layer)
+    sendInteger(to: view, message: selector(name: "setWantsLayer:"), value: 1)
+    return Pane(view: view, layer: layer)
+}
+
+// The scroll RANGE_SCROLL names, "dy" in whole points, which may be
+// negative, or none.
+function startingScroll {
+    environmentAddress(name: "RANGE_SCROLL").value = 0 -> return Length?.absent
+    let given: environmentText(name: "RANGE_SCROLL")
+    state amount: 0
+    state negative: false
+    for at in 0..<given.count {
+        let byte: Int(given.byte(at: at))
+        byte = 45 -> negative: true
+        byte >= 48 & byte <= 57 -> amount: amount * 10 + byte - 48
+    }
+    negative -> amount: -amount
+    return Length?.present(Length(amount))
+}
+
+// The point RANGE_CLICK names, "x,y" in whole points, or none.
+function startingClick {
+    environmentAddress(name: "RANGE_CLICK").value = 0 -> return Position?.absent
+    let given: environmentText(name: "RANGE_CLICK")
+    state x: 0
+    state y: 0
+    state second: false
+    for at in 0..<given.count {
+        let byte: Int(given.byte(at: at))
+        byte = 44 -> second: true
+        byte >= 48 & byte <= 57 -> {
+            second -> y: y * 10 + byte - 48
+            !second -> x: x * 10 + byte - 48
+        }
+    }
+    return Position?.present(Position(x: Length(x), y: Length(y)))
+}

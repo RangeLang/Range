@@ -1,0 +1,44 @@
+// A small site: a page, an answer in JSON, a counter, and what a client
+// sent, given back. Anything else is not found.
+//
+// Started with a port it serves plain HTTP; with a port, a certificate and
+// its key, HTTPS. Both answer this machine alone.
+
+// Plain HTTP:
+//
+//     range build Range/App/Examples/Server && ./Site 8080
+//
+// HTTPS, with the C half of the server beside the program:
+//
+//     Range/Server/Native/build-secure-listener .
+//     ./Site 8443 certificate.pem key.pem
+
+// The counter, held in `state` while the program runs.
+construct Pages {
+    state visits: 0
+
+    function answer {
+        let request: Request
+        request.path = "/" -> return page(html: "<!doctype html><title>Range</title><h1>Hello from Range</h1>")
+        request.path = "/status" -> return json(text: "{\"language\": \"Range\", \"visits\": \(visits)}")
+        request.path = "/count" -> {
+            visits: visits + 1
+            return plain(text: "\(visits)\n")
+        }
+        request.path = "/echo" -> {
+            request.method != "POST" -> return failure(status: 405)
+            return Response(body: request.body)
+        }
+        return notFound()
+    }
+}
+
+@main {
+    let words: Array<String>
+    state pages: Pages()
+    let port: { words.count > 1 -> number(text: words.read(at: 1));  8080 }
+    words.count = 4 -> return serveSecurely(port: port, certificate: words.read(at: 2), key: words.read(at: 3)) { request in
+        pages.answer(request: request)
+    }
+    return serve(port: port) { request in pages.answer(request: request) }
+}

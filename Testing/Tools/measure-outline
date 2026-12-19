@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Measures the tree Range reads (Language/Compiler/Range/Outline.range,
+"""Measures the tree Range reads (Range/Compiler/Range/Outline.range,
 --outline) against C's parser (--tree): every thing in a source, what holds
 it, and in what order.
 
@@ -199,6 +199,14 @@ def applies(node):
     return [("applies", value(item)) for one in attributes for item in one.items]
 
 
+def declared_name(node):
+    if not node.name.startswith("#"):
+        return Thing(node.name)
+    # --tree abbreviates #target.fileStem to #fileStem in the header.
+    # The attached expression retains the receiver.
+    return value(node.of("environment", "memberAccess")[0])
+
+
 def member(node, word=None):
     """A `let` line: its name, and what stands after its `:`."""
     given = None
@@ -221,7 +229,7 @@ def member(node, word=None):
         rest = [item for item in node.items if item.kind not in ("attribute", "block")]
         given = value(rest[0]) if rest else None
     # `let #name: T`, a name a macro writes.
-    name = Thing("#", [("name", Thing(node.name[1:]))]) if node.name.startswith("#") else Thing(node.name)
+    name = declared_name(node)
     block = [item for item in node.items if item.kind == "block" and not item.name]
     return Thing(word or node.kind, [("name", name), ("value", given)]
                  + [("block", Thing("{", lines(one))) for one in block] + applies(node))
@@ -262,7 +270,7 @@ def line(node):
             given = Thing("{", [("line", member(field)) for field in fields])
         return [Thing("case", [("name", Thing(node.name)), ("value", given)])]
     if kind in ("construct", "enum"):
-        held = [("line", one) for item in node.items for one in line(item) if item.kind not in ("attribute", "block", "name")]
+        held = [("line", one) for item in node.items if item.kind not in ("attribute", "block", "name", "environment", "memberAccess") for one in line(item)]
         # A name's fixed value is an outcome of the function C writes.
         written = [one for _, one in held if one.token == "function" and one.held[0][1].token == "value"]
         names = [one for _, one in held if one.token == "case"]
@@ -275,7 +283,7 @@ def line(node):
                         last = last.held[0][1]
                     name.held.append(("value", last))
                 held = [pair for pair in held if pair[1] is not written[0]]
-        return [Thing(kind, [("name", Thing(node.name))] + takes(node) + held + applies(node))]
+        return [Thing(kind, [("name", declared_name(node))] + takes(node) + held + applies(node))]
     if kind == "extension":
         of = [item for item in node.items if item.kind not in ("attribute",)][0]
         rest = [item for item in node.items if item is not of and item.kind != "attribute"]

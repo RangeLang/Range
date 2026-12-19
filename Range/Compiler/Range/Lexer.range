@@ -1,0 +1,246 @@
+// A counted source shared by the compiler and standalone highlighter.
+construct Source {
+    let text: String
+    let path: ""
+    function byte {
+        let at: Int
+        at < text.count -> return text.byte(at: at)
+        return Byte(0)
+    }
+    function slice {
+        let start: Int
+        let length: Int
+        return byteRegion(text: text, from: start, to: start + length)
+    }
+}
+
+construct LexFailure {
+    let reason: Int
+    let offset: Int
+    let length: Int
+    let line: Int
+    let column: Int
+}
+
+// Reads one span, counting lines and columns as it passes each byte.
+construct Scanner {
+    let source: Source
+    let end: Int
+    state cursor: Int
+    state line: Int
+    state column: 1
+    state interpolations: Array<Interpolation>()
+    // The span's tokens, kept for the passes after the lexer (Names.range).
+    state row: Array<Token>()
+    state failure: LexFailure?.absent
+
+    function hand {
+        let kind: Int
+        let offset: Int
+        let length: Int
+        let line: Int
+        let column: Int
+        row.append(value: Token(kind: kind, offset: offset, length: length, line: line, column: column))
+    }
+
+    function here { return source.byte(at: cursor) }
+
+    function advance {
+        here() = "\n" -> {
+            line: line + 1
+            column: 0
+        }
+        column: column + 1
+        cursor: cursor + 1
+    }
+
+    function digit { let byte: Byte;  return byte >= "0" & byte <= "9" }
+    function hexDigit { let byte: Byte;  return digit(byte: byte) | byte >= "a" & byte <= "f" | byte >= "A" & byte <= "F" }
+    function nameStart { let byte: Byte;  return byte >= "a" & byte <= "z" | byte >= "A" & byte <= "Z" | byte = "_" }
+
+    // Whether the `width` bytes here are the same as those at `opener`: a
+    // comment's closer is its opener written again.
+    function repeats {
+        let opener: Int
+        let width: Int
+        cursor + width > end -> return false
+        for step in 0..<width { source.byte(at: cursor + step) != source.byte(at: opener + step) -> return false }
+        return true
+    }
+
+    // Spaces, tabs, returns, newlines and comments. What opens a comment is
+    // the graph index's: `//` runs to the line's end, and `///` to the next
+    // `///`, over lines. A comment left open fails the span.
+    function skipSpace {
+        let index: GraphIndex
+        cursor < end {
+            let c: here()
+            // 13 is a carriage return, which a string has no escape for.
+            c = " " | c = "\t" | c = 13 | c = "\n" -> {
+                advance()
+                continue
+            }
+            state second: Byte(0)
+            cursor + 1 < end -> second: source.byte(at: cursor + 1)
+            state third: Byte(0)
+            cursor + 2 < end -> third: source.byte(at: cursor + 2)
+            let width: index.commentWidth(first: c, second: second, third: third)
+            width = 0 -> break
+            !index.commentCloses(width: width) -> {
+                cursor < end & here() != "\n" { advance() }
+                continue
+            }
+            let opener: cursor
+            let openLine: line
+            let openColumn: column
+            for step in 0..<width { advance() }
+            cursor < end & !repeats(opener: opener, width: width) { advance() }
+            cursor >= end -> {
+                failure: LexFailure?.present(LexFailure(reason: 6, offset: opener, length: width, line: openLine, column: openColumn))
+                return
+            }
+            for step in 0..<width { advance() }
+        }
+    }
+
+    // A string from its opening quote to its closing one, past escapes and
+    // past \( ) with strings of its own inside. Gives false when it is left
+    // open, after handing over the failure.
+    function string {
+        let offset: Int
+        let startLine: Int
+        let startColumn: Int
+        advance()
+        state nested: Array<Interpolation>()
+        cursor < end {
+            let c: here()
+            c = "\"" -> {
+                advance()
+                hand(kind: 4, offset: offset, length: cursor - offset, line: startLine, column: startColumn)
+                for span in nested { interpolations.append(value: span) }
+                return true
+            }
+            c = "\\" -> {
+                cursor + 1 >= end -> {
+                    failure: LexFailure?.present(LexFailure(reason: 2, offset: offset, length: 0, line: startLine, column: startColumn))
+                    return false
+                }
+                source.byte(at: cursor + 1) = "(" -> {
+                    advance()
+                    advance()
+                    let start: cursor
+                    state depth: 0
+                    cursor < end {
+                        let inner: here()
+                        inner = "(" -> depth: depth + 1
+                        inner = ")" & depth = 0 -> break
+                        inner = ")" -> depth: depth - 1
+                        inner = "\"" -> {
+                            advance()
+                            cursor < end & here() != "\"" {
+                                here() = "\\" -> advance()
+                                advance()
+                            }
+                        }
+                        advance()
+                    }
+                    cursor >= end -> {
+                        failure: LexFailure?.present(LexFailure(reason: 3, offset: offset, length: 0, line: startLine, column: startColumn))
+                        return false
+                    }
+                    nested.append(value: Interpolation(start: start, end: cursor, line: startLine))
+                    advance()
+                    continue
+                }
+                advance()
+                advance()
+                continue
+            }
+            advance()
+        }
+        failure: LexFailure?.present(LexFailure(reason: 1, offset: offset, length: 0, line: startLine, column: startColumn))
+        return false
+    }
+
+    // Skips space and comments, and tells whether a token starts before
+    // the span's end.
+    function more {
+        let index: GraphIndex
+        skipSpace(index: index)
+        return failure = .absent & cursor < end
+    }
+
+    // Every token of the span, then its end. A failure ends the span.
+    function tokens {
+        let index: GraphIndex
+        more(index: index) {
+            let offset: cursor
+            let startLine: line
+            let startColumn: column
+            let c: here()
+            c = "\"" -> {
+                !string(offset: offset, startLine: startLine, startColumn: startColumn) -> return
+                continue
+            }
+            // 0x then hexadecimal digits: an integer written in base 16, as in
+            // 0xF2733A for a color's red, green and blue bytes.
+            c = "0" & cursor + 2 < end & source.byte(at: cursor + 1) = "x" & hexDigit(byte: source.byte(at: cursor + 2)) -> {
+                advance()
+                advance()
+                cursor < end & hexDigit(byte: here()) { advance() }
+                hand(kind: 2, offset: offset, length: cursor - offset, line: startLine, column: startColumn)
+                continue
+            }
+            digit(byte: c) -> {
+                cursor < end & digit(byte: here()) { advance() }
+                // A '.' followed by a digit begins a fraction; any other
+                // begins an operator or a member, as in `0..<n` and `5.clamp`.
+                state kind: 2
+                cursor + 1 < end & here() = "." & digit(byte: source.byte(at: cursor + 1)) -> {
+                    kind: 3
+                    advance()
+                    cursor < end & digit(byte: here()) { advance() }
+                }
+                hand(kind: kind, offset: offset, length: cursor - offset, line: startLine, column: startColumn)
+                continue
+            }
+            nameStart(byte: c) -> {
+                cursor < end & (nameStart(byte: here()) | digit(byte: here())) { advance() }
+                hand(kind: 1, offset: offset, length: cursor - offset, line: startLine, column: startColumn)
+                continue
+            }
+            // Past the span's end a byte is 0, which no symbol has.
+            state second: Byte(0)
+            cursor + 1 < end -> second: source.byte(at: cursor + 1)
+            state third: Byte(0)
+            cursor + 2 < end -> third: source.byte(at: cursor + 2)
+            // `==`, `&&` and `||` are no Range symbols; they are lexed whole
+            // so the diagnostic points at them, and never accepted.
+            c = "=" & second = "=" | c = "&" & second = "&" | c = "|" & second = "|" -> {
+                failure: LexFailure?.present(LexFailure(reason: 4, offset: offset, length: 2, line: startLine, column: startColumn))
+                return
+            }
+            // The symbols are the graph index's reserved ones: the longest
+            // that is written here.
+            let width: index.symbolWidth(first: c, second: second, third: third)
+            width = 0 -> {
+                failure: LexFailure?.present(LexFailure(reason: 5, offset: offset, length: 0, line: startLine, column: startColumn))
+                return
+            }
+            state step: 0
+            step < width {
+                advance()
+                step: step + 1
+            }
+            hand(kind: 5, offset: offset, length: width, line: startLine, column: startColumn)
+        }
+        failure = .present -> return
+        hand(kind: 0, offset: cursor, length: 0, line: line, column: column)
+    }
+}
+
+construct Interpolation {
+    let start: Int
+    let end: Int
+    let line: Int
+}

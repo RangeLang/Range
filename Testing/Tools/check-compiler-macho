@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The Mach-O writer is Range (Language/Compiler/Range/MachO.range); the seed
+# The Mach-O writer is Range (Range/Compiler/Range/MachO.range); the seed
 # compiler still writes with the C writer it replaced. Compiles each native
 # test program, the window example and the compiler's own Range half with
 # both, as executables and as objects, and requires the same bytes.
@@ -11,11 +11,11 @@ work="$(mktemp -d "${TMPDIR:-/tmp}/range-compiler-macho.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 fail() { echo "compiler macho: $*" >&2; exit 1; }
 [[ "$(uname -sm)" == "Darwin arm64" ]] || { echo "compiler macho: skipped (needs Apple silicon)"; exit 0; }
-LANGUAGE="$REPO_ROOT/Language"
+LANGUAGE="$REPO_ROOT/Range/Language"
 clang -std=c17 -Wall -Wextra -Werror -O1 -DRANGE_SEED "-DRANGE_LANGUAGE_DIR=\"$LANGUAGE\"" \
-    Language/Compiler/Source/*.c -o "$work/seed"
-Language/Compiler/Tools/build-range-compiler "$work/compiler"
-core=(Language/Functions Language/Grammar Language/Macros Language/Types)
+    Range/Compiler/Source/*.c -o "$work/seed"
+Range/Compiler/Tools/build-range-compiler "$work/compiler"
+core=(Range/Language/{Functions,Grammar,Macros,Types})
 mkdir -p "$work/c" "$work/range"
 
 # check NAME SOURCES... and checkObject NAME SOURCES...: both compilers
@@ -49,9 +49,10 @@ for source in Testing/Compiler/Native/*.range; do
     check "$name" "$source"
     checkObject "$name" "$source"
 done
-check Window Language/Core Language/Gpu View App/Source/RangeIcon.range App/Examples/Quads.range Testing/Compiler/Native/WindowQuads.range
-checkObject Window Language/Core Language/Gpu View App/Source/RangeIcon.range App/Examples/Quads.range Testing/Compiler/Native/WindowQuads.range
-checkObject Compiler Language/Compiler/Range Language/Compiler/Main
+window=(Range/{Core,Gpu,View} Range/App/Source/RangeIcon.range Range/App/Examples/Quads.range Testing/Compiler/Native/WindowQuads.range)
+check Window "${window[@]}"
+checkObject Window "${window[@]}"
+checkObject Compiler Range/Compiler/{Range,Main}
 # A signed executable the Range writer wrote verifies and runs.
 codesign -v "$work/range/Arithmetic" 2> /dev/null || fail "the signature does not verify"
 echo "compiler macho: $compared files byte-identical"

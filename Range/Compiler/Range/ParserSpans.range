@@ -1,0 +1,48 @@
+// Only the parser needs the C span table. Finish a parent row before
+// publishing its interpolation spans: each compilerSpan changes the sink.
+@extern function compilerSpan { let start: Int; let end: Int; let line: Int }
+@extern function compilerToken { let kind: Int; let offset: Int; let length: Int; let line: Int; let column: Int; let bodyStart: Int; let bodyEnd: Int }
+@extern function compilerLexFailure { let reason: Int; let offset: Int; let length: Int; let line: Int; let column: Int }
+@extern function compilerByte { let at: Int; return Int }
+@extern function compilerSlice { let start: Int; let length: Int; return String }
+
+// The compiler's foreign String stops at NUL. Recover the full byte
+// sequence only when the file is longer than that string.
+function compilerSource {
+    let path: ""
+    let text: compilerText()
+    let size: compilerSize()
+    size = text.count -> return Source(text: text, path: path)
+    state bytes: Array<Byte>()
+    for at in 0..<size { bytes.append(value: Byte(compilerByte(at: at))) }
+    return Source(text: byteStorage(bytes: bytes, length: size), path: path)
+}
+
+function lexSource {
+    let index: GraphIndex
+    let source: Source
+    let end: Int
+    let start: 0
+    let line: 1
+    state scanner: Scanner(source: source, end: end, cursor: start, line: line)
+    scanner.tokens(index: index)
+    compilerSpan(start: start, end: end, line: line)
+    for token in scanner.row {
+        compilerToken(kind: token.kind, offset: token.offset, length: token.length, line: token.line, column: token.column,
+            bodyStart: { token.kind = 4 -> token.offset + 1; 0 },
+            bodyEnd: { token.kind = 4 -> token.offset + token.length - 1; 0 })
+    }
+    scanner.failure = .present(let error) -> compilerLexFailure(reason: error.reason, offset: error.offset,
+        length: error.length, line: error.line, column: error.column)
+    for span in scanner.interpolations {
+        lexSource(index: index, source: source, end: span.end, start: span.start, line: span.line)
+    }
+    return scanner.row
+}
+
+// Entry used by compilerParseText for text built by a macro.
+function lexText {
+    state index: GraphIndex()
+    index.holdReserved()
+    return lexSource(index: index, source: compilerSource(), end: compilerSize()).count
+}

@@ -1,0 +1,10 @@
+// body is absent for a @builtin macro. A target can be a grammar
+// declaration such as Construct or a macro type such as @member.
+construct Macro {
+    let name: String
+    @builtin let target
+    let parameters: Array<Parameter>
+    let generics: Array<@generic>
+    let macros: Array<Macro>
+    let body: Block?
+}

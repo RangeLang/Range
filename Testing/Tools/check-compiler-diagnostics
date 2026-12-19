@@ -14,9 +14,9 @@ for mode in ordinary sanitized; do
         link_options=(-fsanitize=address,undefined -fno-omit-frame-pointer -g)
     fi
     compiler="$work_root/$mode"
-    Language/Compiler/Tools/build-range-compiler "$compiler" ${options[@]+"${options[@]}"}
+    Range/Compiler/Tools/build-range-compiler "$compiler" ${options[@]+"${options[@]}"}
     clang -std=c17 -Wall -Wextra -Werror -O1 ${link_options[@]+"${link_options[@]}"} \
-        -DRANGE_SEED Testing/Compiler/Graph/Diagnostics.c Language/Compiler/Source/{lexer,parser,model,graph,native,shapes,builtins}.c \
+        -DRANGE_SEED Testing/Compiler/Graph/Diagnostics.c Range/Compiler/Source/{lexer,parser,model,graph,native,shapes,builtins}.c \
         -o "$work_root/$mode-diagnostics"
     "$work_root/$mode-diagnostics"
     python3 - "$compiler" "$work_root" <<'PY'
@@ -34,7 +34,8 @@ def compile_sources(*paths):
 
 # Every feature the language sources declare is provided by Range or by C:
 # they check with no errors, and each C-provided piece is a warning.
-language = subprocess.run([compiler, 'Language/Functions', 'Language/Grammar', 'Language/Macros', 'Language/Types'],
+sources = [f'Range/Language/{part}' for part in ('Functions', 'Grammar', 'Macros', 'Types')]
+language = subprocess.run([compiler, *sources],
                           capture_output=True, text=True)
 active = language.stderr
 assert language.returncode == 0 and not language.stdout, language.stdout + active
@@ -46,7 +47,7 @@ for provided in ('@many storage is a C heap block', "builtin function 'resize' i
                  "builtin member 'count' is the byte count C holds", "builtin function 'byte' reads one byte",
                  "'for … in' calls the function applying @iteration at positions 0, 1, 2",
                  "the @iteration law (one per type, one Int parameter, an optional result) is checked in C",
-                 "C builds each reflection list by calling the function applying @insertion on its collection",
+                 "Range builds reflection lists through @insertion; C invokes the selected method in the macro evaluator",
                  "the @insertion law (at most one per type, one parameter of the element its @iteration function yields) is checked in C",
                  "'a..<b' resolves to the construct applying @interval, constructed with lower: a, upper: b, in C",
                  "a value of T where T? is expected"):
@@ -73,9 +74,9 @@ assert 'optional types are not implemented' not in active, active
 assert "'?' sugar resolves to the enum applying @optional, and 'for … in' unwraps its payload case, in C" in active, active
 # Macros reflect through Range: first, count, and filter are Array's own
 # functions and member, and a macro reads an element's name as its field,
-# through a closure. C builds reflection lists and runs closures, and says so.
+# through a closure. C invokes the methods and runs closures, and says so.
 assert "is hard-coded in C" not in active, active
-assert "'.cases' is a reflection list: C builds the collection its grammar field declares" in active, active
+assert "'.cases' is a reflection list: C invokes the grammar collection's @insertion method" in active, active
 assert "name(of:)" not in active, active
 assert "a compile-time closure is run by C's evaluator while the call it is passed to runs" in active, active
 assert "function types are C's: a parameter typed (A) -> R takes a closure" in active, active
@@ -111,7 +112,7 @@ macro second: Construct { diagnostic(message: "second application failed") }
 @first construct First {}
 @second construct Second {}
 ''')
-errors = compile_sources('Language/Functions', 'Language/Grammar', 'Language/Macros', 'Language/Types', first)
+errors = compile_sources(*sources, first)
 assert 'first application failed' in errors and 'second application failed' in errors, errors
 assert 'error[undeclared]' not in errors, errors
 assert 'error[macro-validation]' in errors, errors
@@ -129,19 +130,19 @@ for body, extra in (
     @add construct Later {}'''),
 ):
     first.write_text('@environment\nconstruct Spacing { ' + body + ' }\n' + extra)
-    errors = compile_sources('Language/Functions', 'Language/Grammar', 'Language/Macros', 'Language/Types', first)
+    errors = compile_sources(*sources, first)
     assert errors.count("every member of the @environment thing 'Spacing' needs a default") == 1, errors
     assert "First.range:1:1: every member" in errors and "'gap' has none" in errors, errors
 
 # Nested types no longer appear in Array<@member>, but still count as declarations.
 first.write_text('@project construct Broken { construct Nested {} }')
-errors = compile_sources('Language/Functions', 'Language/Grammar', 'Language/Macros', 'Language/Types', first)
+errors = compile_sources(*sources, first)
 assert "project Broken declares 'Nested'" in errors, errors
 
 # The retired text export is rejected and creates no output directory.
 output = folder/'graphs'
 retired = subprocess.run([compiler, '--emit-graph', str(output),
-    'Language/Types'], capture_output=True, text=True)
+    'Range/Language/Types'], capture_output=True, text=True)
 assert retired.returncode == 64 and not retired.stdout, retired.stdout + retired.stderr
 assert 'unsupported option: --emit-graph' in retired.stderr, retired.stderr
 assert not output.exists()

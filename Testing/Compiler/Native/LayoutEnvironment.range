@@ -81,7 +81,53 @@ function shown<S: @scene> {
     return layout(root: scene.content(), size: Size(width: 40.0, height: 40.0), looks: looks, within: scene.providing(into: nothingProvided()))
 }
 
+@view
+construct LightProbe {
+    @environment light: LocalLight
+    let id: Int
+    derived ink: AdaptiveColor(light: Colors.black(), dark: Colors.white()).resolve(on: light)
+    derived body: Rectangle(id: id, color: light.background)
+}
+
+function localColors {
+    let root: Stack(color: Colors.white()) {
+        Stack {
+            LightProbe(id: 1)
+            Stack(color: Colors.white().with(alpha: 0.5)) {
+                Lens(id: 2) { LightProbe(id: 3) }
+            }
+        }.fill(color: Colors.black())
+        LightProbe(id: 4)
+    }
+    let placed: layout(root: root, size: Size(width: 60.0, height: 60.0), looks: Array<Look>(), within: nothingProvided())
+    state seen: 0
+    for item in placed {
+        item.id = 0 -> continue
+        seen: seen + 1
+        item.id = 1 & item.color.red != 0.0 -> return 1
+        item.id = 2 & item.backdrop.red != 0.5 -> return 2
+        item.id = 3 & item.color.red != 0.5 -> return 3
+        item.id = 4 & item.color.red != 1.0 -> return 4
+    }
+    seen != 4 -> return 5
+    let ink: AdaptiveColor(light: Colors.black(), dark: Colors.white())
+    let edge: AdaptiveColor(light: Colors.gray(), dark: Colors.gray(), contrast: 1.25)
+    for paper in [Colors.black(), Colors.hex(value: 0x757575), Colors.gray(), Colors.hex(value: 0x5687BA), Colors.white()] {
+        let light: LocalLight(background: paper)
+        light.contrast(ink: ink.resolve(on: light)) < 4.5 -> return 6
+        light.contrast(ink: edge.resolve(on: light)) < 1.25 -> return 7
+        for inside in [Colors.black(), Colors.hex(value: 0x888888), Colors.white()] {
+            let separator: light.edge(inside: inside)
+            light.contrast(ink: separator) < 1.2499 -> return 8
+            LocalLight(background: inside).contrast(ink: separator) < 1.2499 -> return 9
+        }
+    }
+    return 0
+}
+
 @main {
+    let colors: localColors()
+    colors != 0 -> return colors
     let none: Array<Look>()
     // Nothing above: the default.
     state alone: Array<@view>()

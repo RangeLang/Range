@@ -1,0 +1,335 @@
+// The compiler's driver: the compiler as a command, in Range. It hands C
+// the command's words, then for each source C finds, has C read it, lexes
+// it, and has C parse it; C does everything after the parse. Each step's
+// messages are C's, and the status is the command's.
+
+// One word of the command, the program's own name first.
+@extern
+function compilerArgument { let text: String }
+
+// Reads the options and finds the sources. Gives how many there are, or,
+// when the compilation ends here, its status negated.
+@extern
+function compilerBegin { return Int }
+
+// Reads the source at a position in C's sorted list. Gives 0 when it cannot
+// be read, and the compilation ends.
+@extern
+function compilerRead { let source: Int;  return Int }
+
+// The source just read: its text and its size in bytes.
+@extern
+function compilerText { return String }
+
+@extern
+function compilerSize { return Int }
+
+// Parses the source just read, from the tokens the lexer handed over.
+@extern
+function compilerParse { let source: Int }
+
+// Everything after the parse; gives the status and ends the compilation.
+@extern
+function compilerFinish { return Int }
+
+// The folder of the language's own sources, fixed when the compiler was built.
+@extern
+function compilerLanguage { return String }
+
+// With --lexed, each source's tokens are listed in place of parsing it, and
+// with --roles what each name is (Roles.range); compilerListsTokens says 1
+// or 2.
+// C reads back what the lexer handed over (lexer.c): the spans in the order
+// they start, the whole source's first, and each token by its position.
+@extern
+function compilerListsTokens { return Int }
+
+@extern
+function compilerSourcePath { let source: Int;  return String }
+
+@extern
+function compilerSpans { return Int }
+
+@extern
+function compilerSpanStart { let span: Int;  return Int }
+
+@extern
+function compilerSpanEnd { let span: Int;  return Int }
+
+@extern
+function compilerSpanFirst { let span: Int;  return Int }
+
+@extern
+function compilerSpanTokens { let span: Int;  return Int }
+
+@extern
+function compilerTokenKind { let index: Int;  return Int }
+
+@extern
+function compilerTokenOffset { let index: Int;  return Int }
+
+@extern
+function compilerTokenLength { let index: Int;  return Int }
+
+@extern
+function compilerTokenLine { let index: Int;  return Int }
+
+@extern
+function compilerTokenColumn { let index: Int;  return Int }
+
+@extern
+function compilerTokenBodyStart { let index: Int;  return Int }
+
+@extern
+function compilerTokenBodyEnd { let index: Int;  return Int }
+
+// The reason lexing failed at a marker, 0 for a token, and its message.
+@extern
+function compilerTokenFailure { let index: Int;  return Int }
+
+@extern
+function compilerTokenMessage { let index: Int;  return String }
+
+// Forgets the source just listed, counting its lex failures for the status.
+@extern
+function compilerForget { let source: Int }
+
+// The tokens of a source, one line each:
+//
+//     path:line:column kind offset length
+//
+// kind is name, integer, float, string, symbol or end, and offset and
+// length count bytes of the file. After a string, each \( ) in it is listed
+// as the parser lexes it, indented two spaces a level under a line
+// `span start end`, its bytes; its tokens count lines from the string's and
+// columns from 1, as the parser reads them. A failure is listed where it
+// stops its span, in place of the rest:
+//
+//     path:line:column failure offset message
+//
+// and the status is then 65.
+function tokenKind {
+    let kind: Int
+    kind = 1 -> return "name"
+    kind = 2 -> return "integer"
+    kind = 3 -> return "float"
+    kind = 4 -> return "string"
+    kind = 5 -> return "symbol"
+    return "end"
+}
+
+function listSpan {
+    let path: String
+    let span: Int
+    let indent: String
+    let first: compilerSpanFirst(span: span)
+    state index: first
+    index < first + compilerSpanTokens(span: span) {
+        let place: "\(indent)\(path):\(compilerTokenLine(index: index)):\(compilerTokenColumn(index: index))"
+        compilerTokenFailure(index: index) != 0 -> {
+            print(message: "\(place) failure \(compilerTokenOffset(index: index)) \(compilerTokenMessage(index: index))")
+            return
+        }
+        let kind: compilerTokenKind(index: index)
+        print(message: "\(place) \(tokenKind(kind: kind)) \(compilerTokenOffset(index: index)) \(compilerTokenLength(index: index))")
+        // The interpolations of a string: the spans that start in its body,
+        // each past the one before it, which holds its own.
+        kind = 4 -> {
+            state inner: span + 1
+            state after: compilerTokenBodyStart(index: index)
+            inner < compilerSpans() {
+                let start: compilerSpanStart(span: inner)
+                start >= compilerTokenBodyStart(index: index) & start < compilerTokenBodyEnd(index: index) & start >= after -> {
+                    print(message: "\(indent)  span \(start) \(compilerSpanEnd(span: inner))")
+                    listSpan(path: path, span: inner, indent: indent + "  ")
+                    after: compilerSpanEnd(span: inner)
+                }
+                inner: inner + 1
+            }
+        }
+        index: index + 1
+    }
+}
+
+// Compiles as the command's words say: the program's name, the options,
+// then the files and folders to compile.
+// `--now` runs the program from its graph (Run.range), in place of
+// compiling it, `--record` writes down that run, and `--steps` lists the
+// steps its functions are laid out in (Steps.range). `--means` is the driver's own: it lists what each name of the sources
+// means (Means.range), in place of parsing. `--seen` lists what every token was seen with (Seen.range), in
+// place of parsing, `--outline` what every source declares at its top
+// (Outline.range), and `--index` the graph index of all the sources
+// (GraphIndex.range). C never sees these words.
+function compileArguments {
+    let words: Array<String>
+    state meanings: false
+    state runs: false
+    state records: false
+    state lists: false
+    state seen: false
+    state outlines: false
+    state indexes: false
+    state index: GraphIndex()
+    index.holdReserved()
+    for word in words {
+        word = "--seen" -> {
+            seen: true
+            continue
+        }
+        word = "--outline" -> {
+            outlines: true
+            continue
+        }
+        word = "--index" -> {
+            indexes: true
+            continue
+        }
+        word = "--now" -> {
+            runs: true
+            continue
+        }
+        word = "--record" -> {
+            runs: true
+            records: true
+            continue
+        }
+        word = "--steps" -> {
+            runs: true
+            lists: true
+            continue
+        }
+        word = "--means" -> {
+            meanings: true
+            continue
+        }
+        compilerArgument(text: word)
+    }
+    let count: compilerBegin()
+    count < 0 -> return -count
+    state graph: Meanings()
+    for source in 0..<count {
+        compilerRead(source: source) = 0 -> return compilerFinish()
+        let text: compilerSource(path: compilerSourcePath(source: source))
+        let tokens: lexSource(index: index, source: text, end: compilerSize())
+        compilerListsTokens() = 2 -> {
+            writeRoles(text: text, tokens: tokens, names: indexSource(index: index, source: source, text: text, tokens: tokens))
+            compilerForget(source: source)
+            continue
+        }
+        compilerListsTokens() = 1 -> {
+            listSpan(path: compilerSourcePath(source: source), span: 0, indent: "")
+            compilerForget(source: source)
+            continue
+        }
+        indexes -> {
+            index.add(source: source, text: text, tokens: tokens)
+            compilerForget(source: source)
+            continue
+        }
+        outlines -> {
+            listOutline(index: index, path: compilerSourcePath(source: source), text: text, tokens: tokens)
+            compilerForget(source: source)
+            continue
+        }
+        meanings | runs -> {
+            // Tokens end at the end of the source, or it did not lex whole.
+            tokens.count > 0 -> {
+                tokens.read(at: tokens.count - 1).kind = 0 -> {
+                    state outliner: Outliner(index: index, text: text, tokens: tokens)
+                    let whole: outliner.build()
+                    runs & outliner.stopped >= 0 -> {
+                        print(message: "\(compilerSourcePath(source: source)): not read whole")
+                        return 65
+                    }
+                    graph.add(index: index, path: compilerSourcePath(source: source), outliner: outliner, whole: whole)
+                }
+            }
+            compilerForget(source: source)
+            continue
+        }
+        seen -> {
+            listSeen(index: index, path: compilerSourcePath(source: source), text: text, tokens: tokens)
+            compilerForget(source: source)
+            continue
+        }
+        // A source whose pairs do not close is refused here: C does not
+        // parse it, and the checks after this one are not asked.
+        checkPairs(source: source, text: text, tokens: tokens) > 0 -> {
+            compilerRefuse(source: source)
+            continue
+        }
+        // The same for a separator that separates nothing.
+        checkSeparators(source: source, text: text, tokens: tokens) > 0 -> {
+            compilerRefuse(source: source)
+            continue
+        }
+        // And for two things side by side with no symbol between them.
+        checkAdjacent(index: index, source: source, text: text, tokens: tokens) > 0 -> {
+            compilerRefuse(source: source)
+            continue
+        }
+        compilerParse(source: source)
+    }
+    runs -> {
+        state plan: Plan(index: index, graph: graph, records: records, listed: lists)
+        lists -> {
+            plan.begin()
+            plan.report(language: compilerLanguage())
+            return 0
+        }
+        state runner: Runner(plan: plan)
+        return runner.run()
+    }
+    meanings -> graph.report(index: index)
+    indexes -> {
+        state paths: Array<String>()
+        for source in 0..<count { paths.append(value: compilerSourcePath(source: source)) }
+        index.report(paths: paths)
+    }
+    return compilerFinish()
+}
+
+// For Command Range: compiles `source`, a file or a folder, with the
+// language's own sources, View (Range's UI framework, beside the
+// language's folder) and the folders in `uses` (a project's, Project.range)
+// into the program `output`. Errors and warnings in the program go to
+// standard error; the compiler's notes on its own C are left out. The status
+// is the compiler's: 0 when the program was written.
+function compile {
+    let source: String
+    let uses: Array<String>
+    let output: String
+    let language: compilerLanguage()
+    state words: Array<String>()
+    words.append(value: "range")
+    words.append(value: "--quiet")
+    words.append(value: "-o")
+    words.append(value: output)
+    for folder in toolchainFolders(language: language) { words.append(value: folder) }
+    // These siblings of Language are already compiled into every program.
+    for folder in uses {
+        folder = "\(language)/../View" | folder = "\(language)/../Core" | folder = "\(language)/../Gpu" -> continue
+        words.append(value: folder)
+    }
+    words.append(value: source)
+    return compileArguments(words: words)
+}
+
+function platformFolder {
+    let language: String
+    let end: language.count - "/Language".count
+    end >= 0 & byteRegion(text: language, from: end, to: language.count) = "/Language" ->
+        return byteRegion(text: language, from: 0, to: end)
+    return "\(language)/.."
+}
+
+function toolchainFolders {
+    let language: String
+    state paths: Array<String>()
+    for folder in ["Functions", "Grammar", "Macros", "Types"] {
+        paths.append(value: "\(language)/\(folder)")
+    }
+    let platform: platformFolder(language: language)
+    for folder in ["Core", "Gpu", "View"] { paths.append(value: "\(platform)/\(folder)") }
+    return paths
+}

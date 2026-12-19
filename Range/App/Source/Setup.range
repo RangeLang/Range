@@ -1,0 +1,143 @@
+// A link follows in-place updates of Range.app. symlink never replaces an
+// existing file, even if the destination is a dangling link.
+@extern function symlink { let target: String; let path: String; return Int<bits: 32> }
+
+construct RangeTools {
+    let home: String
+    let folder: String
+    derived bin: home + "/.local/bin"
+    derived command: bin + "/range"
+    derived tool: folder + "/range"
+
+    function available {
+        return runnable(path: tool) & isFolder(path: folder + "/Language/Types") & isFolder(path: folder + "/View")
+    }
+
+    function installed {
+        return home != "" & runnable(path: command) & resolved(path: command) = resolved(path: tool)
+    }
+
+    function install {
+        home = "" | !available() -> return false
+        installed() -> return true
+        makeFolder(path: bin)
+        return symlink(target: tool, path: command) = 0 & installed()
+    }
+
+    // Quote the app path even if it contains spaces or a single quote.
+    function example {
+        let path: replaced(text: folder + "/Mandelbrot", part: "'", with: "'\\''")
+        return "export PATH=\"$HOME/.local/bin:$PATH\" && range run '\(path)'"
+    }
+}
+
+function setupCard {
+    let style: Style
+    let ready: Bool
+    let notice: String
+    let ink: style.shades
+    let title: { ready -> "Range is installed"; "Set up Range for Terminal" }
+    let detail: { ready -> "Paste the command in Terminal to run Mandelbrot."; "Build and run Range programs from your shell." }
+    let note: { ready -> "The command adds ~/.local/bin to PATH for this session."; "Links ~/.local/bin/range to this app. No administrator required." }
+    return Stack(alignment: .center, color: ink.card) {
+        gapOf(height: 46.0)
+        RangeIcon(side: 88.0)
+        gapOf(height: 18.0)
+        words(value: title, style: style, color: ink.ink, size: 25.0, face: .strong)
+        gapOf(height: 10.0)
+        words(value: detail, style: style, color: ink.ink, size: 15.0)
+        gapOf(height: 16.0)
+        Stack(alignment: .center) {
+            gapOf(height: 12.0)
+            words(value: { ready -> "range run .../Mandelbrot"; "~/.local/bin/range" }, style: style, color: ink.blue, size: 14.0, face: .code)
+        }.frame(width: 362.0, height: 42.0).shape(as: RoundedRectangle(radius: 10.0)).fill(color: ink.tint)
+        gapOf(height: 12.0)
+        words(value: note, style: style, color: ink.soft, size: 13.0)
+        gapOf(height: 8.0)
+        words(value: notice, style: style, color: { ready -> ink.blue; ink.bad }, size: 13.0)
+        gapOf(height: 20.0)
+        Stack(axis: .x, gap: 12.0) {
+            Button(id: 1, title: { ready -> "Done"; "Not Now" }, color: ink.tint, ink: ink.blue).frame(width: 108.0, height: 40.0)
+            Button(id: 2, title: { ready -> "Copy Command"; "Install Range" }, color: ink.blue).frame(width: 158.0, height: 40.0)
+        }
+    }
+}
+
+construct SetupPanel {
+    let window: NativeWindow
+    state pane: Pane
+    let tools: RangeTools
+    state ready: false
+    state notice: ""
+    state placed: Array<Placed>()
+    state density: Float(0.0)
+    state dark: false
+
+    function firstLaunch {
+        let defaults: tell(to: classNamed(name: "NSUserDefaults"), message: "standardUserDefaults")
+        return tools.available() & !tools.installed() &
+            askOf(to: defaults, message: selector(name: "boolForKey:"), value: text(value: "RangeSetupShown")) = 0
+    }
+
+    function layoutCard {
+        let drawn: Renderers
+        let night: Bool
+        let accents: AccentPair()
+        let style: Style(fonts: drawn.fonts(), shades: paletteShades(dark: night, accent: accents.value(dark: night)))
+        return layout(root: setupCard(style: style, ready: ready, notice: notice), size: pane.size(),
+            looks: Array<Look>(), within: layered(values: [drawn.plain.typeface], over: nothingProvided()))
+    }
+
+    function draw {
+        binding drawn: Renderers
+        let settings: Settings
+        let accents: AccentPair
+        !window.isOpen() -> { density: 0.0; notice: ""; return false }
+        let scale: pane.scale()
+        let night: looksDark(settings: settings)
+        scale = density & night = dark -> return false
+        ready: tools.installed()
+        placed: layoutCard(drawn: drawn, night: night, accents: accents)
+        !show(pane: $pane, renderers: $drawn, placed: placed) -> return true
+        let defaults: tell(to: classNamed(name: "NSUserDefaults"), message: "standardUserDefaults")
+        let key: text(value: "RangeSetupShown")
+        askOf(to: defaults, message: selector(name: "boolForKey:"), value: key) = 0 ->
+            sendTwo(to: defaults, message: selector(name: "setObject:forKey:"), first: text(value: "YES"), second: key)
+        density: scale
+        dark: night
+        return false
+    }
+
+    function handle {
+        let event: Address
+        windowCommand(event: event) = "w" -> { tell(to: window.window, message: "close"); return }
+        let input: window.inputFor(event: event)
+        let action: {
+            input = .click(let at) -> hit(placed: placed, point: at, positiveOnly: true)
+            input = .key(let key) & key = .escape -> 1
+            input = .key(let key) & key = .enter -> 2
+            0
+        }
+        action = 1 -> tell(to: window.window, message: "close")
+        action != 2 -> return
+        density: 0.0
+        ready -> {
+            notice: { copyText(value: tools.example()) -> "Command copied"; "Could not copy the command." }
+            return
+        }
+        notice: {
+            !tools.available() -> "The command is missing from this app. Reinstall Range."
+            tools.install() -> ""
+            exists(path: tools.command) -> "Another command is already there. Nothing was replaced."
+            "Could not create the link. Check ~/.local/bin and try again."
+        }
+    }
+}
+
+function setupPanel {
+    let app: Address
+    let device: Address
+    let window: utilityWindow(app: app, title: "Set Up Range", width: 500.0, height: 406.0)
+    let tools: RangeTools(home: homeFolder(), folder: resourceFolder() + "/Toolchain")
+    return SetupPanel(window: window, pane: paneOf(window: window.window, device: device), tools: tools, ready: tools.installed())
+}

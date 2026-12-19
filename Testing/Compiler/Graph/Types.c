@@ -44,7 +44,7 @@ static void compile(Compiled *c, const char *project)
 {
     rangeArenaInit(&c->arena); rangeGraphInitTypes(&c->arena);
     Sources sources = {0};
-    const char *directories[] = {"Language/Functions","Language/Grammar","Language/Macros","Language/Types"};
+    const char *directories[] = {RANGE_LANGUAGE_DIR "/Functions", RANGE_LANGUAGE_DIR "/Grammar", RANGE_LANGUAGE_DIR "/Macros", RANGE_LANGUAGE_DIR "/Types"};
     for (size_t i = 0; i < 4; ++i) assert(collectSources(&c->arena,&sources,directories[i],0));
     c->units = rangeArenaAllocate(&c->arena,(sources.count + 1) * sizeof(*c->units));
     c->count = 0;
@@ -237,7 +237,7 @@ int main(void)
     assert(read && same(read->name,"a"));
     read->name = "c";
     assert(writtenChanged(c.typer,"Project.range") == named(c.project,"probe"));
-    assert(!writtenChanged(c.typer,"Language/Types/Int.range"));
+    assert(!writtenChanged(c.typer,RANGE_LANGUAGE_DIR "/Types/Int.range"));
     rangeArenaDestroy(&c.arena);
 
     // A trailing closure fills the parameter it fits; its label stays as written.

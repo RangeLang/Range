@@ -36,7 +36,7 @@ static char *editLanguage(char *text, size_t *size)
  * Optional, so macros that reflect need them. */
 static size_t loadLanguage(RangeArena *arena, RangeNode **units, size_t capacity)
 {
-    static const char *const directories[] = {"Language/Functions", "Language/Grammar", "Language/Macros", "Language/Types"};
+    static const char *const directories[] = {RANGE_LANGUAGE_DIR "/Functions", RANGE_LANGUAGE_DIR "/Grammar", RANGE_LANGUAGE_DIR "/Macros", RANGE_LANGUAGE_DIR "/Types"};
     size_t count = 0;
     char error[512];
     for (size_t d = 0; d < 4; ++d) {
@@ -76,10 +76,8 @@ static void validateLanguage(const char *source, const char *expected, size_t co
             ++n;
         }
         int ok = resolveGraphApplications(&arena,units,n,error,sizeof(error));
-        if (!ok) fprintf(stderr,"%s\n",error);
-        assert(ok);
         size_t checked = 999;
-        ok = validateMacroApplications(&arena,units,n,&checked,error,sizeof(error));
+        if (ok) ok = validateMacroApplications(&arena,units,n,&checked,error,sizeof(error));
         if (!pass) { if (!ok) fprintf(stderr,"%s\n",error); assert(ok); baseline = checked; }
         else if (expected) {
             if (ok || !strstr(error,expected)) fprintf(stderr,"expected %s; got %s\n",expected,ok ? "success" : error);
@@ -231,6 +229,10 @@ int main(void)
     validateLanguage("macro assess: Construct { let leaked: 7; " FIRST_VALUE
                      "m.value = 7 -> {} } }; @assess construct Parcel { let payload: leaked }",
                      "the value of 'leaked' is not known at macro time",0);
+    validateLanguage("@pure @extern function external { return Int }",
+                     "@pure is reserved for primitive functions in the language library",0);
+    validateLanguage("@pure function noisy { print(message: \"side effect\") }",
+                     "@pure is reserved for primitive functions in the language library",0);
     // Reflection lists are Array values: count is its member, and first,
     // first(where:), filter(where:), and map(transform:) are the Range
     // functions @collection emits, run here with the closures a macro writes.
@@ -264,7 +266,19 @@ int main(void)
     validateLanguage("macro probe: Function { let body: #target.body; "
                      "body = .present(let b) & b.members.count != 2 -> diagnostic(message: \"members\") }; "
                      "@probe function work { let a: 1; let b: 2; return a + b }",NULL,1);
-    // C builds reflection lists through the collection's @insertion function,
+    validateLanguage("macro probe: Function { "
+                     "#target.macros.count != 1 -> diagnostic(message: \"macros\"); "
+                     "#target.generics.count != 1 -> diagnostic(message: \"generics\") }; "
+                     "@probe function identity<T> { let input: T; return input }",NULL,1);
+    // Optionality is not emptiness: a list of reads exists even when a
+    // construct reads nothing. A singleton remains a list.
+    languageEdits = (const char *const[]){"let readNames: Array<String>","let readNames: Array<String>?",NULL};
+    validateLanguage("macro probe: Construct { let inputs: #target.readNames; "
+                     "inputs = .absent -> diagnostic(message: \"missing list\"); "
+                     "#target.name = \"Empty\" & inputs.count != 0 -> diagnostic(message: \"not empty\"); "
+                     "#target.name = \"One\" & inputs.count != 1 -> diagnostic(message: \"not one\") }; "
+                     "@probe construct Empty {}; @probe construct One { let x: 1; function read { return x } }",NULL,2);
+    // Reflection lists are built through the collection's @insertion function,
     // found by that role: renamed, it still builds them, under its own label.
     languageEdits = (const char *const[]){"append {\n                let value: Element","add {\n                let element: Element",
                                           "result.append(value:","result.add(element:",
@@ -281,10 +295,10 @@ int main(void)
     languageEdits = (const char *const[]){"@iteration\n","",NULL};
     validateLanguage(LIGHT "macro probe: Enum { let none: #target.cases.first() }; @probe extension Light {}",
                      "which declares no @iteration function; a reflection list's collection declares both @iteration and @insertion",0);
-    // Without a grammar member for the field, it has no Range type: typing the macro says so.
+    // An adapter alone does not expose a field, even during target resolution.
     languageEdits = (const char *const[]){"    let members: Array<@member>\n","",NULL};
     validateLanguage("macro assess: Construct { let none: #target.members.first() }; @assess construct Parcel {}",
-                     "Construct has no member 'members'",0);
+                     "field 'members' is not declared by @type Construct",0);
     languageEdits = NULL;
     puts("macro validation: source policies, renamed declarations, diagnostics, scopes, control flow, limits=pass");
     return 0;

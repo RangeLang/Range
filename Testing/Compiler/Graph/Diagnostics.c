@@ -73,7 +73,7 @@ int main(void)
     report = collect(&arena,source,"construct Bag { function filter { let named: Bag;  return named }; "
         "function first { return Bag }; function isTarget { return Bag } }");
     assert(!report.errors);
-    assert(diagnostic(&report,"C-implementation","'.members' is a reflection list: C builds"));
+    assert(diagnostic(&report,"C-implementation","'.members' is a reflection list: C invokes"));
     assert(!diagnostic(&report,"C-implementation","'.first'"));
     assert(!diagnostic(&report,"C-implementation","filter(named:)"));
     assert(!diagnostic(&report,"C-implementation","hard-coded"));

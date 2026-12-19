@@ -1,0 +1,54 @@
+// check-live compiles this host and two edits to the same event handler.
+@extern function frontierStage { let path: String; return Int }
+
+construct RowState {
+    state selected: 42
+    state scroll: 0
+}
+
+construct Session {
+    state rows: [RowState()]
+    state title: ""
+    state previous: ""
+    state shown: ""
+    state events: 0
+    state next: ""
+    state installed: 0
+    // A kept result must be recomputed after an edit even without a write.
+    state value: 5
+    derived label: "first \(value)"
+}
+
+function browserTick {
+    binding session: Session
+    session.events: session.events + 1
+    session.previous: session.title
+    session.title: "first"
+    session.shown: session.label
+    session.installed: frontierStage(path: session.next)
+}
+
+@main {
+    let arguments: Array<String>
+    state session: Session()
+    session.rows.write(at: 0, value: RowState(scroll: 160))
+    session.label != "first 5" -> return 1
+    session.next: arguments.read(at: 1)
+    browserTick(session: $session)
+    session.title != "first" | session.installed != 1 -> return 2
+    session.next: arguments.read(at: 2)
+    browserTick(session: $session)
+    session.title != "second" | session.installed != 1 -> return 3
+    session.shown != "second 5" -> return 8
+    // The second image has been unloaded. Its text is still in the session.
+    session.next: arguments.read(at: 3)
+    browserTick(session: $session)
+    session.previous != "second" | session.title != "third" -> return 4
+    session.shown != "third 5" -> return 9
+    session.installed != -1 -> return 5
+    browserTick(session: $session)
+    session.title != "third" | session.events != 4 -> return 6
+    let row: session.rows.read(at: 0)
+    row.selected != 42 | row.scroll != 160 -> return 7
+    return 0
+}

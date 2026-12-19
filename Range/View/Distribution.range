@@ -1,0 +1,273 @@
+import Math
+
+// Stack { detailed; compact; icon }.layout(by: FirstFit())
+// Prefer the first alternative that fits both dimensions, falling back
+// to the last. Check again at placement: siblings can take some of the
+// space offered during measurement.
+@layout
+construct FirstFit {
+    function selectChildren {
+        let space: LayoutSpace
+        for index in 0..<space.children.count {
+            let child: space.children.read(at: index)
+            index + 1 = space.children.count | (child.size.width <= space.room.width & child.size.height <= space.room.height) ->
+                return LayoutSpace(gap: space.gap, alignment: space.alignment, children: [child], room: space.room)
+        }
+        return space
+    }
+
+    function measure { let space: LayoutSpace; return AlongAxis(axis: .z).measure(space: space) }
+    function frames { let space: LayoutSpace; let inside: Frame; return AlongAxis(axis: .z).frames(space: space, inside: inside) }
+}
+
+function aLayout { let of: @layout; return of }
+
+// One stack's layout computation. The fitted children already contain
+// their subtrees. The proposal used to measure them need not be the room
+// finally allocated, so select again when distributing the actual frame.
+construct LayoutComputation {
+    let rule: @layout
+    let gap: Length
+    let alignment: Alignment
+    let children: Array<Fitted>
+
+    function space {
+        let room: Size
+        return LayoutSpace(gap: gap, alignment: alignment, children: children, room: room)
+    }
+
+    function measure {
+        let proposal: Size
+        return rule.measured(space: space(room: proposal))
+    }
+
+    function distribute {
+        let inside: Frame
+        let selected: rule.selectedChildren(space: space(room: inside.size))
+        let frames: rule.distributed(space: selected, inside: inside)
+        frames.count != selected.children.count -> diagnostic(message: "A layout must give one frame per child")
+        return LayoutAllocation(children: selected.children, frames: frames)
+    }
+}
+
+construct LayoutAllocation {
+    let children: Array<Fitted>
+    let frames: Array<Frame>
+}
+
+construct LayoutSpace {
+    let gap: Length
+    let alignment: Alignment
+    let children: Array<Fitted>
+    // The room the stack has for them, inside its padding: unbounded when
+    // nothing bounds it.
+    let room: Size(width: 1000000.0, height: 1000000.0)
+
+    function alignedChild {
+        let child: Fitted
+        let cell: Frame
+        state width: child.size.width
+        state height: child.size.height
+        sizing(leaf: child.found.leaf, x: true) = .fill(_) -> width: cell.size.width
+        sizing(leaf: child.found.leaf, x: false) = .fill(_) -> height: cell.size.height
+        return cell.aligning(child: Size(width: width, height: height), horizontal: alignment, vertical: alignment)
+    }
+}
+
+@layout
+construct AlongAxis {
+    let axis: Axis
+
+    function measure {
+        let space: LayoutSpace
+        state along: Length(0.0)
+        state across: Length(0.0)
+        for one in space.children {
+            let row: axis != .y
+            let main: { row -> one.size.width;  one.size.height }
+            axis = .z -> along: larger(a: along, b: main)
+            axis != .z -> along: along + main
+            across: larger(a: across, b: { row -> one.size.height;  one.size.width })
+        }
+        axis != .z & space.children.count > 1 -> along: along + space.gap * Length(space.children.count - 1)
+        axis = .y -> return Size(width: across, height: along)
+        return Size(width: along, height: across)
+    }
+
+    function frames {
+        let space: LayoutSpace
+        let inside: Frame
+        state result: Array<Frame>()
+        axis = .z -> {
+            for child in space.children { result.append(value: space.alignedChild(child: child, cell: inside)) }
+            return result
+        }
+        let row: axis = .x
+        let length: { row -> inside.size.width;  inside.size.height }
+        let breadth: { row -> inside.size.height;  inside.size.width }
+        // What the children that do not fill take along the axis, and the
+        // weights of those that do.
+        state used: Length(0.0)
+        state weights: Float<bits: 32>(0.0)
+        for one in space.children {
+            state weight: Float<bits: 32>(0.0)
+            sizing(leaf: one.found.leaf, x: row) = .fill(let share) -> weight: share
+            weights: weights + weight
+            weight = 0.0 -> used: used + { row -> one.size.width;  one.size.height }
+        }
+        space.children.count > 1 -> used: used + space.gap * Length(space.children.count - 1)
+        let left: larger(a: length - used, b: 0.0)
+
+        state at: { row -> inside.position.x;  inside.position.y }
+        for one in space.children {
+            state along: { row -> one.size.width;  one.size.height }
+            state across: { row -> one.size.height;  one.size.width }
+            sizing(leaf: one.found.leaf, x: row) = .fill(let share) & weights > 0.0 -> along: left * Length(share) / Length(weights)
+            sizing(leaf: one.found.leaf, x: !row) = .fill(_) -> across: breadth
+            let offset: aligned(alignment: space.alignment, length: breadth, size: across)
+            let placedFrame: {
+                row -> Frame(position: Position(x: at, y: inside.position.y + offset), size: Size(width: along, height: across))
+                Frame(position: Position(x: inside.position.x + offset, y: at), size: Size(width: across, height: along))
+            }
+            result.append(value: placedFrame)
+            at: at + along + space.gap
+        }
+        return result
+    }
+}
+
+// Equal cells in reading order. A partial final row keeps its empty slots.
+// With a minimum, there are as many columns as cells that wide fit in the
+// room the grid is given; `columns` is the count when nothing bounds it.
+//
+//     Stack(gap: 8.0) { tiles }.layout(by: Grid(columns: 1, minimum: 152.0))
+@layout
+construct Grid {
+    let columns: Int
+    let minimum: Length(0.0)
+    derived across: { columns > 0 -> columns; 1 }
+
+    function rows { let count: Int; return down(count: count, across: across) }
+
+    // How many columns a width holds.
+    function columnsIn {
+        let width: Length
+        let gap: Length
+        minimum <= 0.0 | !bounded(length: width) -> return across
+        // Counted, not rounded: layout calls nothing outside Range.
+        state count: 1
+        Length(count + 1) * (minimum + gap) <= width + gap { count: count + 1 }
+        return count
+    }
+
+    function down {
+        let count: Int
+        let across: Int
+        return count / across + { count % across = 0 -> 0; 1 }
+    }
+
+    function measure {
+        let space: LayoutSpace
+        space.children.isEmpty() -> return Size(width: 0.0, height: 0.0)
+        state width: Length(0.0)
+        state height: Length(0.0)
+        for child in space.children {
+            width: larger(a: width, b: child.size.width)
+            height: larger(a: height, b: child.size.height)
+        }
+        let wide: columnsIn(width: space.room.width, gap: space.gap)
+        let lines: down(count: space.children.count, across: wide)
+        return Size(width: width * Length(wide) + space.gap * Length(wide - 1),
+            height: height * Length(lines) + space.gap * Length(lines - 1))
+    }
+
+    function frames {
+        let space: LayoutSpace
+        let inside: Frame
+        state result: Array<Frame>()
+        let wide: columnsIn(width: inside.size.width, gap: space.gap)
+        let lines: down(count: space.children.count, across: wide)
+        lines = 0 -> return result
+        let width: larger(a: 0.0, b: (inside.size.width - space.gap * Length(wide - 1)) / Length(wide))
+        let height: larger(a: 0.0, b: (inside.size.height - space.gap * Length(lines - 1)) / Length(lines))
+        for index in 0..<space.children.count {
+            let at: Position(x: Length(index % wide) * (width + space.gap), y: Length(index / wide) * (height + space.gap))
+            let cell: Frame(position: inside.position + at, size: Size(width: width, height: height))
+            result.append(value: space.alignedChild(child: space.children.read(at: index), cell: cell))
+        }
+        return result
+    }
+}
+
+// Children in lines, each as long as the room lets it be: one that does not
+// fit begins the next line. Each keeps the size it fits; in its line it
+// stands by the stack's alignment. Lines are `lineGap` apart, or the
+// stack's gap when that is negative.
+//
+//     Stack(gap: 12.0) { toolbar items }.layout(by: Wrap())
+@layout
+construct Wrap {
+    let lineGap: Length(-1.0)
+
+    // The frames from the top left, in a width.
+    function lines {
+        let space: LayoutSpace
+        let width: Length
+        let between: { lineGap < 0.0 -> space.gap; lineGap }
+        state frames: Array<Frame>()
+        state lineOf: Array<Int>()
+        state highs: Array<Length>()
+        state x: Length(0.0)
+        state y: Length(0.0)
+        state high: Length(0.0)
+        for one in space.children {
+            x > 0.0 & x + one.size.width > width -> {
+                highs.append(value: high)
+                y: y + high + between
+                x: 0.0
+                high: 0.0
+            }
+            frames.append(value: Frame(position: Position(x: x, y: y), size: one.size))
+            lineOf.append(value: highs.count)
+            x: x + one.size.width + space.gap
+            high: larger(a: high, b: one.size.height)
+        }
+        highs.append(value: high)
+        state result: Array<Frame>()
+        for index in 0..<frames.count {
+            let frame: frames.read(at: index)
+            let line: highs.read(at: lineOf.read(at: index))
+            result.append(value: Frame(position: Position(x: frame.position.x,
+                y: frame.position.y + aligned(alignment: space.alignment, length: line, size: frame.size.height)), size: frame.size))
+        }
+        return result
+    }
+
+    function measure {
+        let space: LayoutSpace
+        state width: Length(0.0)
+        state height: Length(0.0)
+        for frame in lines(space: space, width: space.room.width) {
+            width: larger(a: width, b: frame.position.x + frame.size.width)
+            height: larger(a: height, b: frame.position.y + frame.size.height)
+        }
+        return Size(width: width, height: height)
+    }
+
+    function frames {
+        let space: LayoutSpace
+        let inside: Frame
+        state result: Array<Frame>()
+        for frame in lines(space: space, width: inside.size.width) {
+            result.append(value: Frame(position: inside.position + frame.position, size: frame.size))
+        }
+        return result
+    }
+}
+
+extension Stack {
+    function distribution {
+        placement = .present(let selected) -> return selected
+        return aLayout(of: AlongAxis(axis: axis))
+    }
+}

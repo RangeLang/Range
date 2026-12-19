@@ -9,14 +9,14 @@ trap 'rm -rf "$work_root"' EXIT
 
 fail() { echo "compiler parser: $*" >&2; exit 1; }
 compiler="$work_root/range-compiler"
-"$REPO_ROOT/Language/Compiler/Tools/build-range-compiler" "$compiler"
+"$REPO_ROOT/Range/Compiler/Tools/build-range-compiler" "$compiler"
 
-language_sources=("$REPO_ROOT/Language/Functions" "$REPO_ROOT/Language/Grammar" "$REPO_ROOT/Language/Macros" "$REPO_ROOT/Language/Types")
+language_sources=("$REPO_ROOT"/Range/Language/{Functions,Grammar,Macros,Types})
 structure="$("$compiler" --tree "${language_sources[@]}")"
 [[ "$("$compiler" --tree "${language_sources[3]}" "${language_sources[1]}" "${language_sources[0]}" "${language_sources[2]}")" == "$structure" ]] \
     || fail "language folder order changed parsing"
 
-(cd "$REPO_ROOT" && "$compiler" --tree Language/Types/Int.range) > "$work_root/int-tree"
+(cd "$REPO_ROOT" && "$compiler" --tree Range/Language/Types/Int.range) > "$work_root/int-tree"
 grep -q 'construct name=Int ' "$work_root/int-tree" || fail "Int construct is missing"
 grep -q 'let name=value ' "$work_root/int-tree" || fail "Int payload member is missing"
 grep -q 'attribute name=integer' "$work_root/int-tree" || fail "Int integer macro application is missing"
@@ -145,6 +145,21 @@ for expected in '1 1 1 decorator' '1 2 4 decorator' '2 1 9 keyword' '2 11 3 type
     grep -qx "$expected" "$work_root/roles" || fail "--roles lacks '$expected'"
 done
 
+# The editor command uses counted bytes and accepts unfinished sources.
+if [[ "$(uname -sm)" == "Darwin arm64" ]]; then
+    "$REPO_ROOT/Range/Compiler/Tools/build-range" "$work_root/range"
+    printf 'let title: "é\000x"\nlet after: 42\nlet unfinished: "' > "$work_root/raw.range"
+    "$work_root/range" highlight "$work_root/raw.range" > "$work_root/highlighted"
+    grep -qx '2 5 5 variable declaration 0' "$work_root/highlighted" || fail "highlighter stopped at NUL"
+    status=0
+    "$compiler" --roles "$work_root/raw.range" > "$work_root/expected" || status=$?
+    [[ "$status" == 65 ]] || fail "compiler did not flag unfinished string"
+    cmp "$work_root/expected" "$work_root/highlighted" || fail "standalone roles differ"
+    status=0
+    "$work_root/range" highlight "$work_root/missing.range" || status=$?
+    [[ "$status" == 66 ]] || fail "highlighter did not refuse a missing file"
+fi
+
 # The checks that read tokens alone: the pair, separator and name checks
 # (below) each refuse the source itself. `warns` with no warning expects a
 # source none of them refuses.
@@ -195,7 +210,7 @@ refuses statement-unjoined "1:18: error[names]: this 'let' follows '1' with no s
 refuses word-unjoined "1:12: error[names]: this 'c' follows 'if' with no symbol between them" '@main { if c { return 1 } }\n'
 refuses string-unjoined "1:29: error[names]: this 'a' follows '\"on\"' with no symbol between them" '@main { print(message: "on" a) }\n'
 warns joined "" '@flat construct Box { let n: Int }\n@main { state n: 1;  for i in 0..<3 { n: n + i }\n  return n }\n'
-! grep -Eq '(warning|error)\[(pairs|separators|names)\]' <(cd "$REPO_ROOT" && "$compiler" --quiet "${language_sources[@]}" Language/Core Language/Gpu Language/Compiler/Range 2>&1) \
+! grep -Eq '(warning|error)\[(pairs|separators|names)\]' <(cd "$REPO_ROOT" && "$compiler" --quiet "${language_sources[@]}" Range/{Core,Gpu,Compiler/Range,Highlighting/Roles.range} 2>&1) \
     || fail "a token check warned in the language's own sources"
 
 # Comments are no tokens: a source with `//` and `/// … ///` comments lexes
@@ -294,7 +309,7 @@ function walk { let list: Array<Int>
 enum Round { case circle: { let radius: Float }, none }
 @main { return 0 }
 OUTLINED
-outlined="$("$REPO_ROOT/Testing/Tools/measure-outline" "$compiler" "$work_root/outlined.range" "$REPO_ROOT/Language" "$REPO_ROOT/View")"
+outlined="$("$REPO_ROOT/Testing/Tools/measure-outline" "$compiler" "$work_root/outlined.range" "$REPO_ROOT"/Range/{Language,Core,Gpu,Compiler,Command,View})"
 grep -q '^the same tree in [1-9][0-9]*, not in 0$' <<<"$outlined" && grep -q 'C refuses 0$' <<<"$outlined" \
     || fail "Range's tree is not C's: $outlined"
 
@@ -377,7 +392,7 @@ b.range:3:28 Bool means b.range:2:1
 LISTED
 # The two programs the language's sources make: every name C resolves means
 # the same to Range.
-for program in View "Language/Compiler/Range Language/Command"; do
+for program in "Range/Core Range/Gpu Range/View" "Range/Compiler/Range Range/Command Range/Core Range/Gpu Range/Highlighting"; do
     meant="$(cd "$REPO_ROOT" && Testing/Tools/measure-means "$compiler" "${language_sources[@]}" $program)" \
         || fail "a name does not mean what C says it means: $meant"
 done
@@ -419,7 +434,7 @@ function told {
 }
 RUNS
 status=0
-ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Language/Core" "$work_root/run.range")" || status=$?
+ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Range/Core" "$work_root/run.range")" || status=$?
 [[ "$status" = 27 && "$ran" = $'9 81 1 b"ox\n3 from disk\nnothing\n27 4 false' ]] || fail "--now gave $status: $ran"
 printf '@main { print(message: "on");  print(message: "\\(1.5)");  print(message: "past") }\n' > "$work_root/refused.range"
 status=0

@@ -24,12 +24,12 @@ Revisit together with namespacing.
   accepts whole-number literals, and how padding composes with other
   modifiers without making the compiler recognize View types.
 
-Range app (`App/`):
+Range app (`Range/App/`):
 - File Browser can mount the visual apps compiled into Range. Opening an
   arbitrary Range project in the same window still needs a way to join
   its scene graph to the host and detach it when the user leaves.
 - A window's `@scene` cannot yet receive a call that changes its state.
-  `View/App/Scene.range` emits `updateStage` to narrow the value, update a
+  `Range/View/Macros/Scene.range` emits `updateStage` to narrow the value, update a
   concrete stage and return the changed scene. Support receiver writes
   through macro values without teaching C about scenes.
 - Port the separate View experiments (Sheet, sampled corners and glyphs)
@@ -65,7 +65,7 @@ Open:
   pointer lookup still scans placements. Uniform rows use ScrollTrace.row.
 - How the presenting point is written, and what C hands the system for one
   changed part.
-- Transitions (2026-12-18, View/Transition.range): a stack arrives from how
+- Transitions (2026-12-18, Range/View/Transition.range): a stack arrives from how
   its block says it is while away. Not done: leaving (a removed view would
   have to stay placed until its time is up); Text, Rectangle and other
   views; a curve that is any Range function (a block cannot be stored);
@@ -113,7 +113,7 @@ is a type, so `Logger()` is always a value.
   one value, so its functions are called through its name: `Math.clamp(…)`
   is typed as `Math().clamp(…)`. `import Math` at the top of a file lets it
   call `clamp(…)`; what is declared in scope or at the top level keeps its
-  name. Math (Language/Core/Math.range) holds `add`, `clamp`,
+  name. Math (Range/Core/Math.range) holds `add`, `clamp`,
   `absolute`, `smaller` and `larger` for integers and floats. See
   Spaces.range and Imports.range. Open:
   - Constants (`Math.pi`): a `let` in a space makes it hold a value.
@@ -192,7 +192,7 @@ statement on its line, refused as "statements on one line are separated by
 
 See Outcomes.range, BranchForms.range and Choices.range.
 
-Of the 1016 `switch {` in Language/ and Testing/, 71 became blocks given as
+Of the 1016 `switch {` in Range/Language/ and Testing/, 71 became blocks given as
 values, 797 branches whose arms all leave (the default as the lines after,
 or as a last line with no condition), 41 a single branch (one arm beside
 `default: {}`), and 44 a guard (`cond: {}, default: return 3` as `x !=
@@ -859,7 +859,7 @@ extension). What protocols and classes give that Range does not have yet:
   array, `Array<@fruit>`, accepted 2026-10-31 (see `named:` above).
 - **Shared identity.** Range does not nest values that point at each other; it
   references them by ID, as in `let parent: ID?`. No ID type exists in
-  Language/Types today. The July 2026 model had
+  Range/Language/Types today. The July 2026 model had
   `Identifier { name, id, parent }`.
 
 Ideas from algebraic subtyping (Dolan, MLscript) worth keeping, without its
@@ -1006,7 +1006,7 @@ Gaps:
   Apple's C passes on the stack. A Range function C calls still takes
   floats and constructs as it did. A result narrower than 64 bits is read
   at its width; a parameter narrower than 64 bits that C passes is not.
-- `Address` (Language/Types) is a place the system handed out: one
+- `Address` (Range/Language/Types) is a place the system handed out: one
   `let value: Int<bits: 64, signed: false>`, passed as a pointer is.
   `Address(value: 0)` is NULL. Range never reads through one; whether it
   ever should, and whether it stays a construct or becomes a scalar of its
@@ -1036,8 +1036,8 @@ slot is. Typing records the call `arguments()` beside it as its value.
 - The slot is told from a local without a value only by standing at the
   top of the entry block; a block applying another macro has none.
 Built 2026-12-01: `range build <file-or-folder> [-o program]` and `range
-run <file-or-folder> [words…]`. Language/Command/Range.range is the
-command; `Language/Compiler/Tools/build-range <output>` compiles it with
+run <file-or-folder> [words…]`. Range/Command/Range.range is the
+command; `Range/Compiler/Tools/build-range <output>` compiles it with
 `--object`, with the compiler's driver and lexer, and links it with the
 compiler's C; the driver's `compile(source:uses:output:)` compiles with the
 language's folder the repository was in when `range` was built. `build`
@@ -1051,7 +1051,7 @@ Gaps:
 - `execute` exists because a list of words cannot cross to C yet; with
   arrays crossing, `execv` is declared in Range and it goes.
 - Moving the repository leaves `range` looking in the old folder.
-A window (now the Quads example in `App/Examples`), 2026-12-01: Range
+A window (now the Quads example in `Range/App/Examples`), 2026-12-01: Range
 opens an AppKit window and fills a rectangle in it, through the
 Objective-C runtime, with no C of its own, and drives the event loop
 itself, by polling. What it shows:
@@ -1070,8 +1070,8 @@ nothing would write `return Void`, since slots alone are a type.
 
 ### The compiler's lexer in Range
 Built 2026-12-01: the first part of the compiler written in Range.
-Language/Compiler/Range/Lexer.range lexes, Driver.range runs the compiler,
-and Language/Compiler/Main/Main.range is the `range-compiler` entry; the
+Range/Compiler/Range/Lexer.range lexes, Driver.range runs the compiler,
+and Range/Compiler/Main/Main.range is the `range-compiler` entry; the
 rest is C. C cannot call Range yet, so Range is the caller: the driver hands
 C the command's words and drives its steps (`compilerBegin`, `compilerRead`,
 `compilerParse`, `compilerFinish` in compiler.c), and the lexer hands C one
@@ -1116,7 +1116,7 @@ through the compiler's own steps: C reads the file, the Range lexer and name
 index read it, nothing is parsed. A name with no folder is an error at the
 name, `Project.range:4:22: error[project]: …`, and nothing is compiled.
 Project.range is then compiled with the program, where `@project`
-(Language/Macros/Project.range) refuses any member or function, and a
+(Range/Language/Macros/Project.range) refuses any member or function, and a
 project without a name, `@project { }`, is a block no macro targets. Tests:
 Testing/Compiler/Projects, run by check-compiler-native.
 `import` takes a list, `import Math, Text`, at a file's top (each name as
@@ -1650,8 +1650,8 @@ values included. It is things and what each holds, the direction settled on
 
 Handing the port on (George, 2026-12-04, to continue from a cloud session).
 What is not in the repository's sources and is needed to go on:
-- Build: `Language/Compiler/Tools/build-range-compiler <output>`. A seed
-  (the C alone, `-DRANGE_SEED`) compiles Language/Compiler/Range into an
+- Build: `Range/Compiler/Tools/build-range-compiler <output>`. A seed
+  (the C alone, `-DRANGE_SEED`) compiles Range/Compiler/Range into an
   object, and the C is linked with it.
 - The compiler writes ARM64 Mach-O and nothing else, and the Range half is
   linked as a Mach-O object: it builds and runs on an Apple Silicon Mac
@@ -1667,7 +1667,7 @@ What is not in the repository's sources and is needed to go on:
 - What the compiler lists, each from tokens and deciding nothing: `--lexed`,
   `--seen`, `--index`, `--outline`, `--means`, `--steps`; C's parse is `--tree`, and
   what C resolves each name to is `--resolved`.
-- Where the Range half is: Language/Compiler/Range. Driver.range
+- Where the Range half is: Range/Compiler/Range. Driver.range
   (`compileArguments`) runs, per source: lex, then the checks that refuse
   (Pairs, Separators, Adjacent), then C's parser. GraphIndex.range holds
   the reserved names and symbols, the one place they are written.
@@ -1816,7 +1816,7 @@ macro twice: Construct { let count: Int }
   `~/Documents/RangeView` is stale and holds the old forms; whether it is
   deleted is George's to say.
 - The folder is named `View`, no longer `RangeView` (George, 2026-12-13):
-  `View/View.range`, and the driver compiles `Language/../View` into every
+  `Range/View/Macros/View.range`, and the driver compiles `Range/Language/../View` into every
   program. Notes dated before that day call it RangeView. The website
   still says RangeView.
 - All eight checks pass: native 176 programs, 458 rejections (two fewer:
@@ -1893,7 +1893,7 @@ Open:
 - Only Equatable.range and Project.range read `#target.functions` today.
 
 ### The compiler's Mach-O writer in Range
-Built 2026-12-01: Language/Compiler/Range/MachO.range lays out and writes
+Built 2026-12-01: Range/Compiler/Range/MachO.range lays out and writes
 the executable (header, load commands, `__text`, GOT, chained fixups, the
 ad-hoc code signature) and the relocatable object (segment, relocations,
 symbol and string tables); Sha256.range hashes the signature's pages. C
@@ -2038,7 +2038,7 @@ George, 2026-12-01: a literal is shared by default. Built the same day:
   rule matches it (`typeLiteral`, `sharedLiteralRule`). Where none is, it
   is the construct that applies `@default` (Int, Float, String, Bool), or
   the only one the language declares.
-- `Byte` (Language/Types) is an unsigned 8-bit `@integer` that also applies
+- `Byte` (Range/Language/Types) is an unsigned 8-bit `@integer` that also applies
   `@character`, whose rule matches a one-byte string literal: `"("`, `"\n"`.
   Where a Byte is expected, `"("` is its byte, the integer literal that runs
   in its place; elsewhere it is a String. `text.byte(at:)` gives a Byte.
@@ -2163,7 +2163,7 @@ function clamp<T: @integer, n: 2> { let x: T;  return x }
 - All eight checks pass: native 176 programs, 459 rejections (one new: a
   word in `< >`). The Range outline still agrees with C's tree.
 - Open: in C and in the grammar a value generic is still a `Let`
-  (`Language/Macros/Generic.range` says so, and a macro reading
+  (`Range/Language/Macros/Generic.range` says so, and a macro reading
   `#target.generics` gets Lets). What it is, now that it is not written as
   one, is not decided.
 - Still writing `<let …>`: the website's samples.
@@ -2207,11 +2207,11 @@ specializations would mean typing references under a context, and the shape
 of a generic declaration would differ between its own run and its law runs.
 
 ### Range's colours described in Range
-Implemented: `Editor/Highlighting/Colors.range` computes each role's colour
+Implemented: `Range/Highlighting/Colors.range` computes each role's colour
 in OKLCH from a theme's background and a contrast target, and
 `Scripts/build-colors` writes them to `colors.json` for Zed's dark and light
 backgrounds, white pages and the website's panels. `compiler --roles`
-(Language/Compiler/Range/Roles.range) says every token's role from the Range
+(Range/Highlighting/Roles.range) says every token's role from the Range
 lexer and the name index, with a declaration's depth; the language server
 sends these as semantic tokens, so a file being edited keeps its colours.
 Remaining gaps:
@@ -2219,9 +2219,6 @@ Remaining gaps:
   `codability-palette.yaml`; the computed colours replace the palette's only
   when it is run with `--colors colors.json`. The proposal was for one Range
   file that `range run` turns into the theme directly.
-- Colors.range declares its own `pow`, `cos`, `sin` and `round` externs and
-  its own OKLCH-to-sRGB conversion, since it is built without Language/Core;
-  Core now has OKLCH (`Language/Core/Color.range`), with 32-bit components.
 - `--roles` reads a name's use by its spelling, not by what it resolves to:
   a capitalized name is a type, a name before `(` a function (`used` in
   Roles.range).
@@ -2245,7 +2242,7 @@ George, 2026-12-18: "we need environment for alignments like global line you
 define and then .alignment(SomeAlignment) like icon alignment", "so the
 numbers sit inside the icon line".
 
-Built the same day, a first form (View/Alignment.range): an `AlignmentLine`
+Built the same day, a first form (Range/View/Alignment.range): an `AlignmentLine`
 is an @environment value with a name, where it starts across and how wide it
 is; `Aligning(line:content:)` provides one, and a stack stands on one by
 name. Layout (`place`) starts such a stack at the line, counted back through
@@ -2286,7 +2283,7 @@ Testing.
 
 ## Implementation
 
-- Editing as a modifier on Text (2026-12-18, View/Text.range, View/UI/Editing/TextEditor.range).
+- Editing as a modifier on Text (2026-12-18, Range/View/Text.range, Range/View/UI/Editing/TextEditor.range).
   `Text(value: name).editable(editor: $editor, width:, …)` and
   `editor.press(key:, text: $name)` exist: the words are a plain String, the
   caret a TextEditor beside them. Left over:
@@ -2311,7 +2308,7 @@ closures (`filter`, `map`), recursion; the three Examples build; an unpacked
 release runs from any folder with no developer tools.
 
 Done on 2026-12-17:
-- `Language/Compiler/Tools/package-range <folder>` makes
+- `Range/Compiler/Tools/package-range <folder>` makes
   `range-macos-arm64.tar.gz` (0.6 MB): `range` with Language and View, which
   it finds beside itself. It is built from the last commit and holds no path
   of the machine that built it.
@@ -2381,7 +2378,7 @@ Missing around it:
   - Which results are kept is a policy C holds (see Code generation).
 
 ### Range core
-Language/Core is the library written in Range that every program gets:
+Range/Core is the library written in Range that every program gets:
 Math (its scalar math included), Vector<dimensions: n>, Color, Angle,
 Length and Area, and Geometry's Position, Size and Corners, which
 View's Quad and layout are made of. Types,
@@ -2431,7 +2428,7 @@ integers written as generic arguments (and once for the defaults, which a
 bare `Vector` names), names each copy as its specialization is written,
 and runs every macro on each copy; once macros have run, a copy without
 type parameters drops its value generics and is typed as a plain
-construct. @list (Language/Macros/List.range) gives one member per count,
+construct. @list (Range/Language/Macros/List.range) gives one member per count,
 named by `names`, written bare (`names: width, height, depth`), and typed
 `of`; and each list's `+`, `-` and `scaled(by:)`, member by member. A
 macro parameter declared `Names` takes the bare names written from its
@@ -2719,7 +2716,7 @@ Language (gpu.c); the program reads the text with `metalSource()`.
 - No overloading by parameter type, so vector math is methods
   (`v.larger(than:)`, `v.scaled(by:)` for a vector times a number), apart
   from Math's scalar functions.
-- Scalar math lives in Math (Language/Core/Math.range). `log<base: 2>` uses
+- Scalar math lives in Math (Range/Core/Math.range). `log<base: 2>` uses
   one Range body on CPU and GPU. Improve the native cost of checked float
   arithmetic and measure against libSystem before migrating more functions.
   absolute, smaller, larger, clamp and saturate are generic; GPU
@@ -2736,7 +2733,7 @@ Language (gpu.c); the program reads the text with `metalSource()`.
 - Inside generic `saturate<T: @float>`, a call of `clamp<T: @integer |
   @float>` is refused ("T does not satisfy it"): a constraint does not yet
   count as satisfying a wider one, so saturate repeats clamp's body.
-- Language/Core and Language/Gpu are among the folders `range` compiles
+- Range/Core and Range/Gpu are among the folders `range` compiles
   every program with, so their top-level names (sinf, cosf, sqrtf, powf,
   cbrtf, atan2f, pixelChange, metalSource, Math, Vector, Color,
   OKLab, OKLCH, Colors) are taken in every program. Core uses @metal and
@@ -2775,7 +2772,7 @@ AppKit for the window and events, the quad renderer and its @gpu shader.
 - Scenes, views and renderers: a view (View.range) is a construct that
   applies @view, with data, one `derived body`, and the `position` and
   `magnification` @view brings; Stack (x, y or z), Rectangle and Lens
-  (View/UI/Layout and View/UI/Shapes) are the primitives layout knows, and any other view is
+  (Range/View/UI/Layout and Range/View/UI/Shapes) are the primitives layout knows, and any other view is
   laid out as its body.
   A scene (Scene.range) applies @scene: unbounded, with the state, the
   `click` that answers input, and a body. Renderer2D (Renderer2D.range)
@@ -2854,7 +2851,7 @@ AppKit for the window and events, the quad renderer and its @gpu shader.
     float precision would.
   - GPU code may not name a local or parameter after a Metal type (`half`
     broke the shader); C does not check this yet.
-- The environment in layout (View/Environment.range): what a scene or a
+- The environment in layout (Range/View/Environment.range): what a scene or a
   view holds of an @environment type is provided to its body and children,
   and layout fills each `@environment` member with the nearest one of its
   type. Open:
@@ -2875,8 +2872,8 @@ AppKit for the window and events, the quad renderer and its @gpu shader.
   for the icon, parked (patch kept outside the repository).
 
 ### Grad
-The folder Grad is micrograd's design in Range: values that get their
-gradients, and a small network; App/Examples/Moons trains one. The name is
+Range/App/Examples/Moons/Grad is micrograd's design in Range: values that get their
+gradients, and a small network; Range/App/Examples/Moons trains one. The name is
 provisional. What writing it met, smallest case each:
 - What a receiver is while its arguments change it depends on how it is
   written. `log.item(at: log.renew())` and `items.read(at: renew())` read
@@ -2899,14 +2896,14 @@ provisional. What writing it met, smallest case each:
 - A method written in Range on Float cannot read its receiver: "native
   access to 'value' is not implemented". Grad's 64-bit power and root are
   functions of Math, under names of their own (`raised`, `rooted`), since
-  Math's `power` and `squareRoot` take 32 bits. Math has no 64-bit sine,
-  cosine or random numbers either.
+  Math's `power` and `squareRoot` take 32 bits. Math has no 64-bit sine
+  or cosine either.
 - Arrays are not joined with `+`, and one field of an element is changed only
   by writing the whole element back.
 
 ### Server
-Server/ answers HTTP, and HTTPS through the system's TLS
-(Server/Native/SecureListener.c), on 127.0.0.1; App/Examples/Server uses it.
+Range/Server/ answers HTTP, and HTTPS through the system's TLS
+(Range/Server/Native/SecureListener.c), on 127.0.0.1; Range/App/Examples/Server uses it.
 Names are provisional. Open:
 - Not for the internet: it has no limit per client address, so 64 silent
   clients keep every other one waiting for up to 10 seconds; no log; and a

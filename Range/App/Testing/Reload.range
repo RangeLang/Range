@@ -1,0 +1,61 @@
+// Save over a watched source and wait for the same AppKit events as the
+// window. A failure must finish its task but keep both previous values.
+function waitForBuild {
+    binding reload: Reload
+    binding watching: Waiting
+    let source: String
+    true {
+        let event: nextEvent(app: watching.app, take: true)
+        askInteger(to: event, message: selector(name: "type")) != ownEvent() -> continue
+        let files: watching.filesChanged()
+        let installed: reload.changed(waiting: $watching, files: files)
+        reload.building = source & reload.child = .absent -> return installed
+    }
+    return false
+}
+
+@main {
+    let arguments: Array<String>
+    loadSystem()
+    let pid: getpid()
+    let root: arguments.read(at: 1)
+    let folders: viewFolders(view: root + "/View")
+    folders.count != 3 | folders.read(at: 2) != resolved(path: root + "/View/App/Finder") -> return 17
+    // Never install into the Mac user's home during a test.
+    let tools: RangeTools(home: root + "/Test Home", folder: root + "/Tools")
+    tools.installed() | !tools.install() | !tools.installed() | !tools.install() -> return 18
+    let conflict: RangeTools(home: root + "/Other", folder: root + "/Tools")
+    makeFolder(path: conflict.bin)
+    !saveFile(path: conflict.command, content: "keep") | conflict.install() -> return 19
+    readFile(path: conflict.command) != .present("keep") -> return 20
+    let path: root + "/Source/Appearance.range"
+    let original: { readFile(path: path) = .present(let value) -> value; "" }
+    state watching: waiting()
+    state reload: Reload(root: root, compiler: arguments.read(at: 2))
+    reload.begin(waiting: $watching)
+    !waitForBuild(reload: $reload, watching: $watching, source: original) -> return 1
+    reload.failed | reload.details != "Live 1 · PID \(pid)" -> return 16
+    state scene: Progress(fonts: Fonts(), settings: Settings(), light: paletteShades(dark: false, accent: reload.accents.day),
+        width: 880.0, height: 680.0)
+    scene.browse(folder: root)
+    let edited: replaced(text: replaced(text: original, part: "0x257DE0", with: "0x119966"), part: "0x338CED", with: "0x336699")
+    edited = original | !saveFile(path: path, content: edited) -> return 2
+    !waitForBuild(reload: $reload, watching: $watching, source: edited) -> return 3
+    reload.accents.value(dark: true) != 0x336699 -> return 21
+    scene.recolor(to: paletteShades(dark: false, accent: reload.accents.value(dark: false)))
+    scene.light.blue != Colors.hex(value: 0x119966) -> return 4
+    scene.directory.path != absoluteFolder(path: root) -> return 5
+    !saveFile(path: path, content: "broken {") -> return 6
+    waitForBuild(reload: $reload, watching: $watching, source: "broken {") -> return 7
+    !reload.failed | reload.accents.day != 0x119966 -> return 8
+    let invalid: replaced(text: original, part: "0x338CED", with: "0x1000000")
+    !saveFile(path: path, content: invalid) -> return 13
+    waitForBuild(reload: $reload, watching: $watching, source: invalid) -> return 14
+    reload.accept(output: "-1 0") | reload.accept(output: "0 0 extra") -> return 22
+    reload.accents.day != 0x119966 | reload.accents.night != 0x336699 | reload.generation != 2 -> return 15
+    !saveFile(path: path, content: original) -> return 9
+    !waitForBuild(reload: $reload, watching: $watching, source: original) -> return 10
+    reload.end() != 0 -> return 12
+    reload.failed | pid != getpid() | reload.generation != 3 | reload.accents.day != 0x257DE0 -> return 11
+    return 0
+}

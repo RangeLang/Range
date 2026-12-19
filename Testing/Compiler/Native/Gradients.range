@@ -69,5 +69,19 @@ function sampleFill {
         .frame(width: 80.0, height: 48.0)
         .fill(with: sky)
     card.width != .fixed(points: 80.0) | card.height != .fixed(points: 48.0) -> return 19
+    let mask: AppearanceMask(center: Position(x: 40.0, y: 20.0), radius: 8.0,
+        inside: Colors.white(), outside: Colors.black())
+    let run: mask.applied(to: text)
+    run.frame != text.frame | run.words != text.words | run.clip != text.clip -> return 21
+    let surface: sampleFill(view: Rectangle().fill(with: mask)).read(at: 0)
+    let glyph: run.ramp.starting(at: Position(x: 38.0, y: 17.0), relativeTo: run.frame.position)
+    glyph != surface.ramp -> return 22
+    let selection: Vector<dimensions: 4>(x: glyph.radial, y: glyph.blend, z: glyph.plateau, w: glyph.adds)
+    for index in 0..<3 {
+        let p: Vector(x: 47.0 + Float<bits: 32>(index), y: 20.0)
+        let at: fillCoordinates(ramp: glyph, point: p, offset: Vector(x: 9.0, y: 3.0))
+        let pixel: fillPixel(start: run.color.vector, end: glyph.end.vector, coordinates: at, mode: selection, coverage: 0.25)
+        pixel.x != 1.0 - Float<bits: 32>(index) * 0.5 | pixel.w != 0.25 -> return 23
+    }
     return 42
 }

@@ -1,0 +1,44 @@
+// Layout reads Stack, Rectangle, Text and Lens directly. Only a composite
+// view needs its body expanded to place it.
+
+import Math
+
+// Which way a stack lays out its children: across (x), down (y), or one on
+// top of another (z), each the size its own sizing gives within the stack.
+enum Axis {
+    case x
+    case y
+    case z
+}
+
+// How large a view is along one axis: a fixed number of points; a share of
+// the space its parent has left, by weight against its siblings' shares;
+// or just large enough for its children and padding.
+enum Sizing {
+    case fixed: { let points: Length }
+    case fill: { let weight: Float<bits: 32> }
+    case fit
+}
+
+// Where children sit across a stack's axis when they are smaller than it,
+// and in a z stack along both: at the start (top, left), in the middle, or
+// at the end (bottom, right).
+enum Alignment {
+    case start
+    case center
+    case end
+}
+
+function aShape { let of: @shape; return of }
+
+construct ShapeSpace {
+    let frame: Frame
+    let inset: Length
+    let scale: Length
+    function box {
+        let radius: Length
+        let ease: Float<bits: 32>(0.0)
+        let r: larger(a: insetRadius(radius: radius, by: inset) * scale, b: 0.0)
+        return Cut(frame: frame, corners: rounded(radius: r), eased: ease)
+    }
+}

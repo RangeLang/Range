@@ -1,0 +1,32 @@
+// `range highlight <file>` uses the compiler's lexer and role writer but
+// doesn't reject an unfinished source while the editor is typing.
+@extern function fgetc { let file: Address; return Int<bits: 32> }
+@extern function ferror { let file: Address; return Int<bits: 32> }
+
+// Keep byte offsets even in incomplete UTF-8 and across embedded zeros.
+function readSource {
+    let path: String
+    let file: fopen(path: path, mode: "rb")
+    file.value = 0 -> return Source?.absent
+    state bytes: Array<Byte>()
+    true {
+        let next: fgetc(file: file)
+        next < 0 -> break
+        bytes.append(value: Byte(next))
+    }
+    let failed: ferror(file: file) != 0
+    fclose(file: file) != 0 | failed -> return Source?.absent
+    return Source(text: byteStorage(bytes: bytes, length: bytes.count), path: path)
+}
+
+function highlight {
+    let path: String
+    let text: readSource(path: path)
+    text = .absent -> return 66
+    state index: GraphIndex()
+    index.holdReserved()
+    state scanner: Scanner(source: text, end: text.text.count, cursor: 0, line: 1)
+    scanner.tokens(index: index)
+    writeRoles(text: text, tokens: scanner.row, names: indexSource(index: index, source: 0, text: text, tokens: scanner.row))
+    return 0
+}

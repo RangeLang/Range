@@ -45,16 +45,16 @@ function same {
 }
 
 @main {
-    state seed: 7
+    // Replay the same edits in every compiler mode.
+    state random: Random(seed: 7)
     state fruits: Array<@fruit>()
     state model: Array<Int>()
     state saved: Array<@fruit>()
     state savedModel: Array<Int>()
     for step in 0..<1500 {
-        seed: (seed * 1103515245 + 12345) % 2147483648
-        let choice: seed / 65536 % 10
-        let kind: seed / 1024 % 3 + 1
-        let grams: seed / 16 % 100
+        let choice: random.integer(below: 10)
+        let kind: random.integer(below: 3) + 1
+        let grams: random.integer(below: 100)
         // One of four steps: chosen once, before any of them changes the model.
         let action: { choice < 4 | model.count = 0 -> 1;  choice < 7 -> 2;  choice < 9 -> 3;  4 }
         action = 1 -> {
@@ -62,12 +62,12 @@ function same {
             model.append(value: kind * 1000 + grams)
         }
         action = 2 -> {
-            let at: seed / 8 % model.count
+            let at: random.integer(below: model.count)
             fruits.write(at: at, value: made(kind: kind, grams: grams))
             model.write(at: at, value: kind * 1000 + grams)
         }
         action = 3 -> {
-            let at: seed / 8 % model.count
+            let at: random.integer(below: model.count)
             fruits.remove(at: at)
             model.remove(at: at)
         }

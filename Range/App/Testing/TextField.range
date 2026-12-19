@@ -1,0 +1,49 @@
+// No Frontier state, system font, window or clipboard needed.
+function checkTextField {
+    state field: Editable(axis: Axis.y)
+    let initial: field.view(width: 90.0, placeholder: "Write")
+    !initial.children.contains { item in item = Text & item.value = "Write" } -> return 101
+    field.press(key: Key.text(typed: "aé🙂"))
+    field.text != "aé🙂" | field.editor.caret != field.text.count -> return 102
+    field.press(key: Key.left, shift: true)
+    field.editor.selected(text: field.text) != "🙂" -> return 103
+    field.press(key: Key.delete)
+    field.text != "aé" | field.editor.caret != 3 -> return 104
+    field.press(key: Key.left)
+    field.press(key: Key.right, shift: true)
+    field.insert(words: "z")
+    field.text != "az" -> return 105
+    field.press(key: Key.text(typed: "a"), command: true)
+    field.insert(words: "ab\nc\ndef\ngh")
+    let bottom: field.view(width: 90.0, most: 2, scale: 2.0)
+    bottom.focus.y != 44.0 | field.editor.scroll.frame.size.height != 44.0 -> return 106
+    !field.editor.point(text: field.text, at: Position(x: 8.0, y: 4.0)) | field.editor.caret != 6 -> return 107
+    !field.editor.point(text: field.text, at: Position(x: 16.0, y: 26.0), extend: true) -> return 108
+    field.editor.selected(text: field.text) != "ef\ngh" -> return 109
+    field.press(key: Key.left)
+    field.press(key: Key.up)
+    field.editor.caret != 4 -> return 110
+    field.view(width: 90.0, most: 2)
+    field.editor.scroll.offset.y != 22.0 -> return 111
+    field.press(key: Key.text(typed: "a"), command: true)
+    field.insert(words: "abcdef")
+    field.view(width: 26.0, most: 2)
+    field.editor.lines.count != 2 | field.editor.row() != 1 -> return 112
+    field.view(width: 50.0, most: 2)
+    field.editor.lines.count != 1 -> return 113
+
+    state model: Editable(axis: Axis.x)
+    model.insert(words: "one\ntwo")
+    model.press(key: Key.enter) | model.text != "one two" -> return 114
+    let narrow: model.view(width: 26.0)
+    narrow.focus.x != 32.0 | narrow.focus.y != 0.0 -> return 115
+    !model.editor.point(text: model.text, at: Position(x: 0.0, y: 5.0)) | model.editor.caret != 4 -> return 116
+    model.press(key: Key.left, command: true)
+    model.view(width: 26.0).focus.x != 0.0 -> return 117
+    // Only selectable: the caret moves and the words stay.
+    state shown: Editable(text: "read", axis: Axis.x, editable: false)
+    shown.press(key: Key.text(typed: "x")) | shown.text != "read" -> return 118
+    shown.press(key: Key.left, shift: true)
+    shown.editor.selected(text: shown.text) != "d" -> return 119
+    return 0
+}

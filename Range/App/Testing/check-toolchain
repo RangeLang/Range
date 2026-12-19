@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Check a packaged app without touching the user's installation.
+set -euo pipefail
+app="$(cd "${1:?usage: check-toolchain Range.app}" && pwd -P)"
+work="$(mktemp -d "${TMPDIR:-/tmp}/range-toolchain.XXXXXXXX")"
+trap 'rm -rf "$work"' EXIT
+cd "$work"
+tools="$(pwd -P)/Range Tools"
+cp -R "$app/Contents/Resources/Toolchain" "$tools"
+ln -s "$tools/range" range
+version="$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")"
+[[ "$(./range version)" == "Range $version" ]]
+[[ "$(./range --version)" == "$(./range version)" ]]
+./range doctor > report
+grep -Fxq "Compiler: $tools/range" report
+grep -Fxq "Language: $tools/Language" report
+grep -Fxq "View: $tools/View" report
+[[ ! -e a.out ]]
+
+# A damaged installation must not silently borrow the working directory's
+# language, even if it is a complete checkout.
+mv "$tools"/{Language,Core,Gpu,View} .
+status=0
+./range doctor > report 2>&1 || status=$?
+[[ $status == 66 ]]
+grep -Fq "$tools/Language/Functions" report
+mv Language Core Gpu View "$tools/"
+mv "$tools/Core" Core
+status=0
+./range doctor > report 2>&1 || status=$?
+[[ $status == 66 ]]
+grep -Fq "$tools/Core" report
+mv Core "$tools/"
+printf 'broken {\n' > "$tools/View/Broken.range"
+status=0
+./range doctor > report 2>&1 || status=$?
+[[ $status == 65 ]]
+grep -Fq 'Broken.range' report
+echo "Range toolchain checks passed"

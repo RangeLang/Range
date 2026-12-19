@@ -1,0 +1,116 @@
+import Math
+
+// What the views are drawn with.
+construct Style {
+    let fonts: Fonts
+    let shades: Shades
+}
+
+function words {
+    let value: String
+    let style: Style
+    let color: Color
+    let size: Length(15.0)
+    let face: Face.plain
+    return aView(of: Words(value: value, size: size, color: color, face: face, measures: style.fonts.of(face: face)))
+}
+
+// Room that takes what is left, and room of one height.
+function room { return aView(of: Rectangle(height: Sizing.fixed(points: 1.0), color: Colors.clear())) }
+function gapOf { let height: Length;  return aView(of: Rectangle(width: Sizing.fixed(points: 1.0), height: Sizing.fixed(points: height), color: Colors.clear())) }
+
+function row {
+    let gap: Length(8.0)
+    let children: Array<@view>
+    return aView(of: Stack<axis: Axis.x>(gap: gap, alignment: Alignment.center, width: Sizing.fill(weight: 1.0), children: children))
+}
+
+function dotOf { let color: Color;  return aView(of: Rectangle(width: Sizing.fixed(points: 8.0), height: Sizing.fixed(points: 8.0), color: color, corners: rounded(radius: 4.0))) }
+
+function closeId { return 1 }
+// The lenses, for a scroll to find them by: their ids are below zero, and
+// nothing clicked has one.
+function codeLens { return -22 }
+function sideLens { return -23 }
+
+function codeGutter { return Length(34.0) }
+function codeHeight { return Length(20.0) }
+
+// Only make the columns in sight. One line can be as long as a file.
+function codeLine {
+    let file: OpenedFile
+    let style: Style
+    let shades: SyntaxPalette
+    let index: Int
+    let skipped: Int
+    let shown: Int
+    let line: file.lines.read(at: index)
+    state pieces: Array<@view>()
+    pieces.append(value: Stack<axis: Axis.x>(width: Sizing.fixed(points: 28.0), children: [room(), words(value: "\(index + 1)", style: style, color: shades.faint, size: 11.0, face: Face.code)]))
+    pieces.append(value: Rectangle(width: .fixed(points: codeGutter() - 28.0), color: Colors.clear()))
+    // Which letters of the line are in sight, counted from its start.
+    state letters: 0
+    for stretch in stretchesOf(file: file, index: index) {
+        let text: untabbed(text: cut(text: line, from: stretch.from, to: stretch.to))
+        let count: Letters.places(of: text).count
+        let visible: lettersCut(text: text, from: skipped - letters, to: skipped + shown - letters)
+        letters: letters + count
+        visible = "" -> { letters > skipped + shown -> break;  continue }
+        let ink: { stretch.depth >= 0 -> shades.declaration(depth: stretch.depth);  stretch.role = "" -> Ink(name: "", color: shades.role(name: "plain").color, heavy: false);  shades.role(name: stretch.role) }
+        pieces.append(value: words(value: visible, style: style, color: ink.color, size: 13.0, face: { ink.heavy -> Face.strongCode;  Face.code }))
+    }
+    return aView(of: Stack(axis: .x, alignment: .center, height: .fixed(points: codeHeight()), children: pieces))
+}
+
+// The stretches of a line: the highlighter's, or, for another file or one it
+// said nothing of, the whole line, faint when it is a note.
+function stretchesOf {
+    let file: OpenedFile
+    let index: Int
+    index < file.stretches.count -> return file.stretches.read(at: index)
+    let line: file.lines.read(at: index)
+    let start: trimmed(text: startOf(text: line, most: 200))
+    let note: starts(text: start, with: "//") | starts(text: start, with: "#") | starts(text: start, with: "/*") | starts(text: start, with: "* ")
+    return [Stretch(from: 0, to: line.count, role: { note -> "comment";  "" }, depth: -1)]
+}
+
+// The letters of `text` from the one at `from` up to the one at `to`.
+function lettersCut {
+    let text: String
+    let from: Int
+    let to: Int
+    to <= 0 -> return ""
+    from <= 0 & to >= text.count -> return text
+    state at: 0
+    state letter: 0
+    state start: 0
+    at < text.count & letter < to {
+        letter = from -> start: at
+        at: characterAfter(text: text, at: at)
+        letter: letter + 1
+    }
+    letter <= from -> return ""
+    return cut(text: text, from: start, to: at)
+}
+
+// How many letters the longest line of a file takes, for how far it
+// scrolls.
+function longestLine {
+    let lines: Array<String>
+    state most: 0
+    for line in lines { line.count > most -> most: line.count }
+    return most
+}
+function sourceLens {
+    let file: OpenedFile
+    let style: Style
+    // Leading space stays with the line numbers. Bottom space scrolls
+    // with the last line. The outer edges belong to the scrollbars.
+    let margin: Length(16.0)
+    return aView(of: Stack(axis: .x, width: .fill(weight: 1.0), height: .fill(weight: 1.0)) {
+        Rectangle(width: .fixed(points: margin), color: Colors.clear())
+        Scroll(id: codeLens(), axes: Axes(), children: [Rectangle(
+            width: Sizing.fixed(points: codeGutter() + Length(file.widest + 4) * style.fonts.code.width(letter: 0, size: 13.0)),
+            height: Sizing.fixed(points: Length(file.lines.count) * codeHeight() + margin), color: Colors.clear())])
+    })
+}

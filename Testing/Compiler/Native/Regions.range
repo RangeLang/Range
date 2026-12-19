@@ -1,0 +1,22 @@
+@main {
+    let empty: Region<Int>.unresolved
+    let first: Region<Int>.subdivision(CornerSet<Region<Int>>(
+        topLeft: Region<Int>.value(1), topRight: empty,
+        bottomLeft: Region<Int>.value(3), bottomRight: empty))
+    let deeper: empty.refined(at: .bottomRight, with: Region<Int>.value(9))
+    let next: first.refined(at: .topRight, with: deeper)
+    let parts: next.quadrants()
+    parts.topRight.quadrants().bottomRight != Region<Int>.value(9) -> return 1
+    parts.topRight.quadrants().topLeft != .unresolved -> return 2
+    first.quadrants().topRight != .unresolved -> return 3
+    parts.topLeft != Region<Int>.value(1) -> return 4
+    parts.bottomLeft != Region<Int>.value(3) -> return 5
+    parts.bottomRight != .unresolved -> return 6
+    let base: Region<String>.value("coarse")
+    let a: base.refined(at: .topLeft, with: Region<String>.value("fine"))
+    let b: a.refined(at: .bottomLeft, with: Region<String>.unresolved)
+    b.quadrants().topLeft != Region<String>.value("fine") -> return 7
+    b.quadrants().bottomLeft != .unresolved -> return 8
+    b.quadrants().bottomRight != Region<String>.value("coarse") -> return 9
+    return 42
+}

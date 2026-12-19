@@ -1,0 +1,155 @@
+import Math
+
+function fontButton { return 901 }
+function resetFont { return 902 }
+function fontSlider { return 910 }
+
+// Values are thousandths so the labels and the actual font always agree.
+construct FontControl {
+    let title: String
+    let low: Int
+    let high: Int
+    let initial: Int
+}
+
+function fontControls {
+    return [
+        FontControl(title: "Weight", low: 10, high: 240, initial: 85),
+        FontControl(title: "Width", low: 350, high: 1150, initial: 720),
+        FontControl(title: "Slant", low: -500, high: 500, initial: 0),
+        FontControl(title: "Crossbar", low: 250, high: 750, initial: 500),
+        FontControl(title: "Contrast", low: -800, high: 800, initial: 0),
+        FontControl(title: "Roundness", low: 0, high: 1000, initial: 1000),
+        FontControl(title: "Tracking", low: -100, high: 400, initial: 80)
+    ]
+}
+
+function fontNumber {
+    let value: Int
+    let n: absolute(of: value)
+    let sign: { value < 0 -> "-"; "" }
+    return "\(sign)\(n / 1000).\(n / 100 % 10)\(n / 10 % 10)\(n % 10)"
+}
+
+construct FontPreview {
+    state values: Array<Int>()
+    state sample: "Range"
+    state replace: true
+    state dragging: -1
+    state left: Length(0.0)
+    state span: Length(0.0)
+
+    function reset {
+        values: fontControls().map { control in control.initial }
+        dragging: -1
+    }
+
+    function amount { let index: Int; return Length(values.read(at: index)) / 1000.0 }
+
+    function font {
+        return RangeFont(weight: amount(index: 0), width: amount(index: 1), slant: amount(index: 2),
+            crossbar: amount(index: 3), contrast: amount(index: 4), roundness: Float<bits: 32>(amount(index: 5)), tracking: amount(index: 6))
+    }
+
+    function drag {
+        let x: Length
+        dragging < 0 -> return false
+        let control: fontControls().read(at: dragging)
+        let progress: sliderProgress(width: span, x: x - left)
+        let delta: Float<bits: 32>(progress) * Float<bits: 32>(control.high - control.low)
+        let value: control.low + lroundf(of: delta)
+        values.read(at: dragging) = value -> return false
+        values.write(at: dragging, value: value)
+        return true
+    }
+
+    function press {
+        let key: Key
+        key = .delete & sample.count > 0 -> {
+            sample: cut(text: sample, from: 0, to: sample.count - 1)
+            replace: false
+            return true
+        }
+        key = .text(let typed) & typed.count > 0 -> {
+            for i in 0..<typed.count { typed.byte(at: i) < 32 | typed.byte(at: i) > 126 -> return false }
+            let next: { replace -> typed; sample + typed }
+            next.count > 32 -> return false
+            sample: next
+            replace: false
+            return true
+        }
+        return false
+    }
+
+    function panel {
+        let style: Style
+        let width: Length
+        let light: style.shades
+        let controls: fontControls()
+        state rows: Array<@view>()
+        for index in 0..<controls.count {
+            let control: controls.read(at: index)
+            let value: values.read(at: index)
+            rows.append(value: Stack(width: .fill(weight: 1.0), gap: 4.0) {
+                row {
+                    words(value: control.title, style: style, color: light.ink, size: 14.0)
+                    room()
+                    words(value: fontNumber(value: value), style: style, color: light.soft, size: 13.0, face: .code)
+                }
+                Slider(id: fontSlider() + index, width: width - 48.0,
+                    fraction: Length(value - control.low) / Length(control.high - control.low),
+                    accent: light.blue, rail: light.line, thumb: light.card)
+            })
+        }
+        return Stack(width: .fixed(points: width), gap: 20.0, padding: 24.0, children: rows)
+    }
+
+    function specimen {
+        let style: Style
+        let width: Length
+        let light: style.shades
+        let face: font()
+        let text: { sample = "" -> "Range"; sample }
+        let room: larger(a: Length(1.0), b: width - 64.0)
+        let hero: smaller(a: Length(144.0), b: room / (Length(text.count) * (face.width + face.tracking) - face.tracking))
+        let small: smaller(a: Length(36.0), b: room / (13.0 * (face.width + face.tracking) - face.tracking))
+        return Stack(width: .fixed(points: width), padding: 24.0, gap: 18.0) {
+            Stack(axis: .z, alignment: .center, width: .fill(weight: 1.0), height: .fixed(points: 226.0),
+                color: light.page, boundary: ContinuousRectangle(radius: 12.0)) {
+                face.text(value: text, size: hero, color: { sample = "" -> light.faint; light.ink })
+            }
+            words(value: "Type to try your own text", style: style, color: light.soft, size: 13.0)
+            Separator(color: light.line)
+            face.text(value: "ABCDEFGHIJKLM", size: small, color: light.ink)
+            face.text(value: "NOPQRSTUVWXYZ", size: small, color: light.ink)
+            face.text(value: "abcdefghijklm", size: small, color: light.ink)
+            face.text(value: "nopqrstuvwxyz", size: small, color: light.ink)
+            face.text(value: "0123456789!?", size: small, color: light.blue)
+        }
+    }
+
+    function column {
+        let style: Style
+        let width: Length
+        let light: style.shades
+        let split: width >= 700.0
+        let available: larger(a: Length(80.0), b: width - 16.0)
+        let side: { split -> Length(276.0); available }
+        let main: { split -> available - side - 1.0; available }
+        let tools: Stack(axis: .x, alignment: .center, width: .fill(weight: 1.0)) {
+            Rectangle(width: .fixed(points: 16.0), height: .fixed(points: 1.0), color: Colors.clear())
+            words(value: "Range Font", style: style, color: light.ink, size: 15.0, face: .strong)
+            room()
+            toolbarAction(id: resetFont(), label: "Reset", style: style, ink: light.blue)
+        }
+        return WindowColumn(line: light.line, tools: tools) {
+            Scroll<axis: .y>(id: sideLens()) {
+                Stack(axis: { split -> Axis.x; Axis.y }, width: .fixed(points: available)) {
+                    specimen(style: style, width: main)
+                    Separator(color: light.line)
+                    panel(style: style, width: side)
+                }
+            }
+        }
+    }
+}

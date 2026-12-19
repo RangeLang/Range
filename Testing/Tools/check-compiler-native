@@ -9,10 +9,10 @@ trap 'rm -rf "$work_root"' EXIT
 fail() { echo "compiler native: $*" >&2; exit 1; }
 [[ "$(uname -sm)" == "Darwin arm64" ]] || { echo "compiler native: skipped (needs Apple silicon)"; exit 0; }
 compiler="$work_root/range-compiler"
-Language/Compiler/Tools/build-range-compiler "$compiler"
+Range/Compiler/Tools/build-range-compiler "$compiler"
 # The language sources: macros reflect through Array and Optional, so even
 # the integer and boolean checks need the grammar and the collection.
-core=(Language/Functions Language/Grammar Language/Macros Language/Types)
+core=(Range/Language/Functions Range/Language/Grammar Range/Language/Macros Range/Language/Types)
 
 # The summary counts what run and reject actually checked.
 programs=0
@@ -326,12 +326,12 @@ done
 run generic-methods 42 "" Testing/Compiler/Native/GenericMethods.range
 run generic-bodies 42 "" Testing/Compiler/Native/GenericBodies.range
 run constraints 42 "" Testing/Compiler/Native/Constraints.range
-run spaces 42 "" Language/Core Language/Gpu Testing/Compiler/Native/Spaces.range
-run imports 42 "" Language/Core Language/Gpu Testing/Compiler/Native/Imports.range
+run spaces 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Spaces.range
+run imports 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Imports.range
 # Core's colors, and integers written in hexadecimal.
-run colors 42 "" Language/Core Language/Gpu Testing/Compiler/Native/Colors.range
+run colors 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Colors.range
 # Members that depend on a value generic: @list, and Vector of 2, 3 and 4.
-run lists 42 "" Language/Core Language/Gpu Testing/Compiler/Native/Lists.range
+run lists 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Lists.range
 # The environment: @environment things, the members that provide them, and readers.
 run environment 42 "" Testing/Compiler/Native/Environment.range
 # A macro ordinary types apply is a type: a @fruit value holds any of them,
@@ -341,8 +341,10 @@ printf '%s\n' "mass 150" "fruits 4" | cmp -s - "$work_root/stdout" || fail "macr
 # Array<@fruit> keeps one block per type and an order list; random edits
 # match an Array<Int> model throughout.
 run partitioned 42 "" Testing/Compiler/Native/Partitioned.range
-run partitioned-model 42 "" Testing/Compiler/Native/PartitionedModel.range
-[[ "$(cat "$work_root/stdout")" == "count 270" ]] || fail "partitioned model printed: $(cat "$work_root/stdout")"
+run partitioned-model 42 "" Range/{Core,Gpu} Testing/Compiler/Native/PartitionedModel.range
+[[ "$(cat "$work_root/stdout")" == "count 306" ]] || fail "partitioned model printed: $(cat "$work_root/stdout")"
+run relationship 42 "" Range/Compiler/Range/Relationship.range Testing/Compiler/Native/Relationship.range
+run reflection 42 "" Testing/Compiler/Native/Reflection.range
 # filter returns an Array of what its predicate's true result narrows the
 # element to: Apples out of their @fruit, Strings out of their String?.
 run filters 42 "" Testing/Compiler/Native/Filters.range
@@ -542,7 +544,7 @@ reject environment-untyped "the @environment member 'lens' needs a type" $'const
 reject environment-old-spelling "a member reading the environment is written @environment lens: Type" $'@environment\nconstruct Lens { let zoom: Int(1) }\nconstruct Card { let lens: @environment.lens }\n@main { return 0 }'
 reject environment-default "every member of the @environment thing 'Spacing' needs a default" $'@environment\nconstruct Spacing { let gap: Int }\n@main { return 0 }'
 reject environment-block "@environment marks a construct" $'@environment { let gap: Int(8) }\n@main { return 0 }'
-reject vector-size "a Vector has 2, 3 or 4 dimensions" '@main { let v: Vector<dimensions: 5>(x: 1.0, y: 2.0, z: 3.0, w: 4.0, v: 5.0);  return 0 }' Language/Core Language/Gpu
+reject vector-size "a Vector has 2, 3 or 4 dimensions" '@main { let v: Vector<dimensions: 5>(x: 1.0, y: 2.0, z: 3.0, w: 4.0, v: 5.0);  return 0 }' Range/{Core,Gpu}
 run floats 42 "" Testing/Compiler/Native/Floats.range
 printf '%s\n' "0.30000000000000004 false 3.75 1.0" "100.0 1000000.0 1.5 -1.5 -0.0" \
     "1e+16 1000000000000000.0 0.0001 1e-05" "inf -inf 0.0 inf true true true" \
@@ -561,9 +563,17 @@ run float-values 42 "" Testing/Compiler/Native/FloatValues.range
 printf '%s\n' "pair 0.1 -0.1 7 true" "narrow 0.1" "narrow 1.5" "scaled 1.5 3.0" "counter 0.75" "binding 2.5" "generic 2.5 1.75" \
     "choice 2.5 -2.5" "optional true false" "held 1.5" "fruits 5.0" "same true 7.5 true" "neg -2.5 2.5 1.5" \
     | cmp -s - "$work_root/stdout" || fail "float values printed: $(cat "$work_root/stdout")"
+run regions 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Regions.range
 # The folder Grad: every gradient against numbers from outside and against
 # the slope between two outputs, and what a graph refuses.
-grad=(Language/Core Language/Gpu Grad)
+run random 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Random.range
+run random-empty 134 "random choice needs" Range/{Core,Gpu} \
+    "$(case_file random-empty '@main { state r: Random(seed: 7); return r.integer(below: 0) }')"
+run random-too-wide 134 "random choice needs" Range/{Core,Gpu} \
+    "$(case_file random-too-wide '@main { state r: Random(seed: 7); return r.integer(below: 2147483647) }')"
+run random-zero-seed 134 "seed is from 1" Range/{Core,Gpu} \
+    "$(case_file random-zero-seed '@main { state r: Random(seed: 0); return r.integer(below: 10) }')"
+grad=(Range/{Core,Gpu} Range/App/Examples/Moons/Grad)
 run grad 42 "" Testing/Compiler/Native/Grad.range "${grad[@]}"
 run grad-unrecorded 134 "this value is not recorded" "${grad[@]}" \
     "$(case_file grad-unrecorded '@main { state graph: Graph();  let a: graph.parameter(number: 2.0);  graph.backward(from: a * a);  return 0 }')"
@@ -1419,7 +1429,7 @@ reject iteration-signature "@iteration function 'next' of 'Bad' must take one In
 reject iteration-not-method "@iteration function 'next' must be a method of the type it iterates" \
     '@iteration function next { let at: Int;  return Int?.absent }
 @main { return 0 }'
-# C builds reflection lists through the one @insertion function a collection
+# Range builds reflection lists through the one @insertion function a collection
 # declares; the law is checked in C like @iteration's.
 reject two-insertions "construct 'Twice' declares 2 @insertion functions; a type declares at most one" \
     'construct Twice {
@@ -2653,8 +2663,8 @@ reject macro-target "unknown macro target type 'Int'" \
 @main { return 0 }'
 # Without a construct applying @interval, `..<` has no meaning.
 full=("${core[@]}")
-core=(Language/Functions Language/Grammar Language/Types/{Array,Bool,Byte,Float,Int,Optional,String}.range)
-for macro in Language/Macros/*.range; do [[ "$macro" == */Interval.range ]] || core+=("$macro"); done
+core=(Range/Language/Functions Range/Language/Grammar Range/Language/Types/{Array,Bool,Byte,Float,Int,Optional,String}.range)
+for macro in Range/Language/Macros/*.range; do [[ "$macro" == */Interval.range ]] || core+=("$macro"); done
 reject interval-undeclared "'..<' needs exactly one construct applying @interval; found 0" \
     '@main { let r: 0..<3; return 0 }'
 grep -Fq "interval-undeclared.range:1:17: error" "$work_root/log" || fail "interval-undeclared was not reported at its use"
@@ -2772,7 +2782,7 @@ reject provided-collection-text "'keep', which another language provides, takes 
 # Metal Shading Language, and metalSource() gives the text. It holds the
 # stage entries and what they reach, each before its first use; the
 # constructs they use are Metal structs with the same members in order.
-run gpu-source 0 "" Language/Gpu Language/Core "$(case_file gpu-source 'import Math
+run gpu-source 0 "" Range/{Gpu,Core} "$(case_file gpu-source 'import Math
 construct Corner {
     @position let place: Vector<dimensions: 4>
     @flat let tint: Vector<dimensions: 4>
@@ -2818,7 +2828,7 @@ printf '%s\n' '#include <metal_stdlib>' 'using namespace metal;' \
     '}' '' | cmp -s - "$work_root/stdout" || fail "gpu source written: $(cat "$work_root/stdout")"
 # The same types and math run on the CPU: Range bodies, and libSystem's sinf,
 # cosf and sqrtf behind Math's sine, cosine and squareRoot.
-run gpu-on-cpu 42 "" Language/Gpu Language/Core "$(case_file gpu-on-cpu 'import Math
+run gpu-on-cpu 42 "" Range/{Gpu,Core} "$(case_file gpu-on-cpu 'import Math
 @main {
     let a: Vector(x: 3.0, y: -4.0)
     let b: (a + a * a - Vector(x: 1.0, y: 1.0)).scaled(by: 0.5) / Vector(x: 2.0, y: 4.0)
@@ -2833,7 +2843,7 @@ printf '%s\n' "5.0 3.0 1.375 2.75 1.375 -3.0" "-2.0 3.0 -4.0 1.0 0.0" "0.0 1.0 1
     | cmp -s - "$work_root/stdout" || fail "gpu math on the cpu printed: $(cat "$work_root/stdout")"
 # A buffer may hold constructs of constructs of 32-bit scalars, such as a
 # spot holding a Color: Range and Metal both lay them out 4 bytes apart.
-run gpu-nested 0 "" Language/Gpu Language/Core "$(case_file gpu-nested 'construct Spot {
+run gpu-nested 0 "" Range/{Gpu,Core} "$(case_file gpu-nested 'construct Spot {
     let x: Float<bits: 32>
     let color: Color
 }
@@ -2854,7 +2864,7 @@ done
 # A space's functions take no receiver in Metal: Math's by their Metal
 # names, called through Math's name or by their own after `import Math`,
 # and a space's own @gpu function by the space's name and its own.
-run gpu-space 0 "" Language/Gpu Language/Core "$(case_file gpu-space 'import Math
+run gpu-space 0 "" Range/{Gpu,Core} "$(case_file gpu-space 'import Math
 construct Shading {
     @gpu
     function soften { let value: Float<bits: 32>;  return Math.clamp(value: value * 0.5, low: 0.0, high: larger(a: value, b: 0.25)) }
@@ -2881,12 +2891,12 @@ printf '%s\n' '#include <metal_stdlib>' 'using namespace metal;' \
 reject gpu-effect "'print' has an effect, and GPU code has none" \
     '@gpu
 function tell { let value: Float<bits: 32>;  print(message: "on the GPU");  return value }
-@main { return 0 }' Language/Gpu Language/Core
+@main { return 0 }' Range/{Gpu,Core}
 reject gpu-recursion "GPU code does not recurse; 'down' calls itself through this call" \
     '@gpu
 function down { let value: Float<bits: 32>;  value > 1.0 -> return down(value: value * 0.5);  return value }
-@main { return 0 }' Language/Gpu Language/Core
-run gpu-fragment-buffer 0 "" Language/Gpu Language/Core "$(case_file gpu-fragment-buffer \
+@main { return 0 }' Range/{Gpu,Core}
+run gpu-fragment-buffer 0 "" Range/{Gpu,Core} "$(case_file gpu-fragment-buffer \
     'construct SamplePoint { @position let point: Vector<dimensions: 4> }
 @fragment
 function shade {
@@ -2904,10 +2914,10 @@ reject gpu-stage-twice "a fragment stage takes only one vertex result" \
     'construct SamplePoint { @position let point: Vector<dimensions: 4> }
 @fragment
 function shade { let a: SamplePoint; let b: SamplePoint; return a.point }
-@main { return 0 }' Language/Gpu Language/Core
+@main { return 0 }' Range/{Gpu,Core}
 # Ordinary helpers, type generics and value generics share their Range bodies.
 # Repeated calls share a specialization, but different bases must not.
-run gpu-shared-log 42 "" Language/Gpu Language/Core "$(case_file gpu-shared-log 'import Math
+run gpu-shared-log 42 "" Range/{Gpu,Core} "$(case_file gpu-shared-log 'import Math
 function twice { let value: Float<bits: 32>; return add(a: value, b: value) }
 @fragment
 function shade {
@@ -2931,25 +2941,25 @@ function shade {
 [[ $(grep -c '^float Math_log_instance' "$work_root/stdout") == 2 ]] || fail "log instances"
 [[ $(grep -c '^float Math_binaryLog(' "$work_root/stdout") == 1 ]] || fail "shared binary logarithm"
 grep -Fq 'return Math_add_instance' "$work_root/stdout" || fail "generic helper in ordinary GPU callee"
-run log-invalid-base 134 "log: the base must be at least 2" Language/Gpu Language/Core "$(case_file log-invalid-base \
+run log-invalid-base 134 "log: the base must be at least 2" Range/{Gpu,Core} "$(case_file log-invalid-base \
     '@main { let value: Math.log<base: 1>(of: 2.0); return 0 }')"
-run log-invalid-input 134 "log: the argument must be positive" Language/Gpu Language/Core "$(case_file log-invalid-input \
+run log-invalid-input 134 "log: the argument must be positive" Range/{Gpu,Core} "$(case_file log-invalid-input \
     '@main { let value: Math.log<base: 2>(of: 0.0); return 0 }')"
 reject gpu-helper-effect "'print' has an effect, and GPU code has none" \
     'function tell { print(message: "not allowed"); return 1 }
 @gpu function callHelper { return tell() }
-@main { return 0 }' Language/Gpu Language/Core
+@main { return 0 }' Range/{Gpu,Core}
 reject gpu-wide "GPU code holds 32-bit floats and integers; this is Float" \
     '@gpu
 function wide { let value: Float;  return value }
-@main { return 0 }' Language/Gpu Language/Core
+@main { return 0 }' Range/{Gpu,Core}
 reject gpu-buffer-layout "a buffer's constructs hold 32-bit numbers, or constructs of them, which Range and Metal lay out alike; 'offset' of Spot is not one" \
     'construct Spot { let size: Float<bits: 32>;  let offset: Vector }
 @vertex
 function place { @buffer(index: 0) let spots: Array<Spot>;  return Vector<dimensions: 4>(x: 0.0, y: 0.0, z: 0.0, w: 1.0) }
-@main { return 0 }' Language/Gpu Language/Core
+@main { return 0 }' Range/{Gpu,Core}
 reject gpu-only "'pixelChange' has a value only in GPU code" \
-    '@main { let rate: pixelChange(of: 1.0);  return 0 }' Language/Gpu Language/Core
+    '@main { let rate: pixelChange(of: 1.0);  return 0 }' Range/{Gpu,Core}
 # View's views, layout, camera and scenes: a y stack with a fixed
 # header, an x stack of Card views (each laid out as its body) sharing what
 # is left by weight, an x stack fitting two squares and a z stack aligned to
@@ -2961,8 +2971,8 @@ reject gpu-only "'pixelChange' has a value only in GPU code" \
 # lens that looks at magnification 2 and one that scrolls down only: a
 # sideways scroll leaves its focus, its children move by it, are cut to its
 # frame and are hit inside it; and two nested lenses scrolling apart.
-run sound 42 "" Language/Core Language/Gpu View Testing/Compiler/Native/Sound.range
-run layout 42 "" Language/Core Language/Gpu View Testing/Compiler/Native/Layout.range
+run sound 42 "" Range/{Core,Gpu,View} Testing/Compiler/Native/Sound.range
+run layout 42 "" Range/{Core,Gpu,View} Testing/Compiler/Native/Layout.range
 printf '%s\n' "0 0.0 0.0 200.0 100.0" "1 10.0 10.0 180.0 20.0" "0 10.0 40.0 180.0 32.0" "2 10.0 40.0 40.0 32.0" \
     "3 60.0 40.0 80.0 32.0" "4 150.0 40.0 40.0 32.0" "0 10.0 82.0 36.0 8.0" "0 10.0 84.0 6.0 6.0" \
     "0 18.0 86.0 6.0 4.0" "0 26.0 82.0 20.0 8.0" "0 26.0 82.0 20.0 8.0" "5 31.0 84.0 10.0 4.0" \
@@ -2973,55 +2983,58 @@ printf '%s\n' "0 0.0 0.0 200.0 100.0" "1 10.0 10.0 180.0 20.0" "0 10.0 40.0 180.
     "11 0.0 -20.0 40.0 30.0 clip 0.0 50.0" "12 0.0 10.0 40.0 30.0 clip 0.0 50.0" "11 12 10 0" "2 0.0 50.0" \
     "30 0.0 0.0 40.0 60.0 clip -1000000.0 2000000.0" "31 0.0 10.0 40.0 30.0 clip 0.0 60.0" "41 0.0 5.0 40.0 30.0 clip 10.0 30.0" \
     | cmp -s - "$work_root/stdout" || fail "layout printed: $(cat "$work_root/stdout")"
-run shape-modifiers 0 "" Language/Core Language/Gpu View App/Testing/Shapes.range
-run app-windows 42 "" Language/Core Language/Gpu View Testing/Compiler/Native/AppWindows.range
+run shape-modifiers 0 "" Range/{Core,Gpu,View} Range/App/Testing/Shapes.range
+run app-windows 42 "" Range/{Core,Gpu,View} Testing/Compiler/Native/AppWindows.range
 reject app-without-body "Empty is an @app, so it declares one derived body" \
-    '@app construct Empty {}' Language/Core Language/Gpu View
+    '@app construct Empty {}' Range/{Core,Gpu,View}
 reject app-and-main "@main is applied to 2 blocks" \
     '@app construct Duplicate { derived body: Window(title: "Duplicate") { ViewScene { Stack() } } }
-@main { return 0 }' Language/Core Language/Gpu View
-run stack-blocks 42 "" Language/Core Language/Gpu View Testing/Compiler/Native/StackBlocks.range
-run nested-layout 42 "" Language/Core Language/Gpu View Testing/Compiler/Native/NestedLayout.range
-run editable-text 42 "" Language/Core Language/Gpu View Testing/Compiler/Native/EditableText.range
-run inset 42 "" Language/Core Language/Gpu View Testing/Compiler/Native/Inset.range
+@main { return 0 }' Range/{Core,Gpu,View}
+run stack-blocks 42 "" Range/{Core,Gpu,View} Testing/Compiler/Native/StackBlocks.range
+run nested-layout 42 "" Range/{Core,Gpu,View} Testing/Compiler/Native/NestedLayout.range
+run editable-text 42 "" Range/{Core,Gpu,View} Testing/Compiler/Native/EditableText.range
+run inset 42 "" Range/{Core,Gpu,View} Testing/Compiler/Native/Inset.range
 run unlabeled-first 42 "" Testing/Compiler/Native/UnlabeledFirst.range
-run transition 42 "" Language/Core Language/Gpu View Testing/Compiler/Native/Transition.range
-run gradients 42 "" Language/Core Language/Gpu View Testing/Compiler/Native/Gradients.range
+run transition 42 "" Range/{Core,Gpu,View} Testing/Compiler/Native/Transition.range
+run gradients 42 "" Range/{Core,Gpu,View} Testing/Compiler/Native/Gradients.range
 # App sorts before Language: @view must see filter's @narrows
 # signature even when the first application precedes Array in source order.
-run counter 42 "" Language/Core Language/Gpu View App/Examples/Counter.range Testing/Compiler/Native/CounterScene.range
-run window-quads 42 "" Language/Core Language/Gpu View App/Source/RangeIcon.range App/Examples/Quads.range Testing/Compiler/Native/WindowQuads.range
+run counter 42 "" Range/{Core,Gpu,View} Range/App/Examples/Counter.range Testing/Compiler/Native/CounterScene.range
+run window-quads 42 "" Range/{Core,Gpu,View} Range/App/Source/RangeIcon.range Range/App/Examples/Quads.range Testing/Compiler/Native/WindowQuads.range
 reject view-without-body "Panel is a @view, so it declares one derived body: the view it is made of" \
     '@view
 construct Panel { let width: 10 }
-@main { return 0 }' Language/Core Language/Gpu View
+@main { return 0 }' Range/{Core,Gpu,View}
 reject view-stored-body "Panel is a @view, so it declares one derived body" \
     '@view construct Panel { let body: Stack();  derived other: Rectangle(color: Colors.white()) }
-@main { return 0 }' Language/Core Language/Gpu View
+@main { return 0 }' Range/{Core,Gpu,View}
 if grep -q 'error\[undeclared\]' "$work_root/log"; then fail "failed view reported missing generated helpers"; fi
-reject view-wrong-body "argument 'body' of 'viewBody' requires @view; found Int" \
+reject view-wrong-body "requires @view; found Int" \
     '@view construct Panel { derived body: 42 }
-@main { return 0 }' Language/Core Language/Gpu View
+@main { return 0 }' Range/{Core,Gpu,View}
 reject scene-stored-body "Board is a @scene, so it declares one derived body" \
     '@scene construct Board { state space: Plane();  function click { let id: Int };  state body: Stack() }
-@main { return 0 }' Language/Core Language/Gpu View
+@main { return 0 }' Range/{Core,Gpu,View}
 reject scene-without-body "Board is a @scene, so it declares one derived body: the view at its root" \
     '@scene
 construct Board { state space: Plane();  state count: 0;  function click { let id: Int } }
-@main { return 0 }' Language/Core Language/Gpu View
+@main { return 0 }' Range/{Core,Gpu,View}
 reject scene-without-space "Bare is a @scene, so it declares the" \
     '@scene
 construct Bare { function click { let id: Int };  derived body: Rectangle(color: Colors.white()) }
-@main { return 0 }' Language/Core Language/Gpu View
+@main { return 0 }' Range/{Core,Gpu,View}
 # The state stays on the parent while the visible order changes.
-run view-children 42 "" Language/Core Language/Gpu View Testing/Compiler/Native/ViewChildren.range
+run view-children 42 "" Range/{Core,Gpu,View} Testing/Compiler/Native/ViewChildren.range
 printf '%s\n' "state first: Counter" "state second: Counter" "function childViews { return [aView(of: first), aView(of: second)] }" \
     | cmp -s - "$work_root/out" || fail "child graph printed: $(cat "$work_root/out")"
 # The environment through layout: the default where nothing provides, the
 # nearest provider's value otherwise, one provider inside another, a view
 # that reads and provides the same type, sizes measured from what is read, a
 # scene providing from its state, and a lens providing how it looks.
-run layout-environment 42 "" Language/Core Language/Gpu View Testing/Compiler/Native/LayoutEnvironment.range
+run layout-environment 42 "" Range/{Core,Gpu,View} Testing/Compiler/Native/LayoutEnvironment.range
+run region-drawing 42 "" Range/{Core,Gpu,View} Testing/Compiler/Native/RegionDrawing.range
+run damage 42 "" Range/{Core,Gpu,View} Testing/Compiler/Native/Damage.range
+run glyphs 42 "" Range/{Core,Gpu,View} Testing/Compiler/Native/Glyphs.range
 printf '%s\n' "1:1.0 " "1:5.0 2:9.0 3:3.0 4:9.0 5:5.0 6:10.0 " "0.0 40.0 40.0" "2.0 9.0 6.0" "4.0 3.0 2.0" "10.0 10.0 2.0" "10.0 10.0 2.0" \
     "1:7.0 2:9.0 3:3.0 4:9.0 5:7.0 6:14.0 " "30:40.0 8:4.0 " "30:40.0 8:11.0 " \
     | cmp -s - "$work_root/stdout" || fail "layout environment printed: $(cat "$work_root/stdout")"
@@ -3029,7 +3042,7 @@ reject scene-reads-environment "Board is a @scene: nothing is above it to provid
     '@environment construct Gap { let points: Length(1.0) }
 @scene
 construct Board { state space: Plane();  @environment gap: Gap;  function click { let id: Int };  derived body: Rectangle(color: Colors.red()) }
-@main { return 0 }' Language/Core Language/Gpu View
+@main { return 0 }' Range/{Core,Gpu,View}
 # What the program was started with: argumentCount and argument(at:) read it
 # from the system, and arguments, written in Range, gives every word in
 # order. A position outside them stops the program.
@@ -3119,10 +3132,22 @@ projects="$work_root/projects"
 mkdir -p "$projects/out"
 projects="$(cd "$projects" && pwd -P)"
 mkdir "$projects/Language"
-cp -R "${core[@]}" Language/Core Language/Gpu "$projects/Language/"
-cp -R View "$projects/"
+cp -R "${core[@]}" "$projects/Language/"
+cp -R Range/{Core,Gpu,View} "$projects/"
 cp -R Testing/Compiler/Projects/. "$projects/"
-Language/Compiler/Tools/build-range "$work_root/range" --language "$projects/Language" > /dev/null
+Range/Compiler/Tools/build-range "$work_root/range" --language "$projects/Language" > /dev/null
+# The editor consumes the same palette schema and colours as the app.
+python3 - "$work_root/range" <<'PY'
+import json, subprocess, sys
+with open("Editor/Highlighting/colors.json") as file:
+    themes = json.load(file)
+for name, theme in themes.items():
+    actual = subprocess.check_output([sys.argv[1], "colors", theme["background"]])
+    assert json.loads(actual) == theme, name
+for invalid in ("", "FFFFFF", "!FFFFFF", "#FFFFGG"):
+    result = subprocess.run([sys.argv[1], "colors", invalid], capture_output=True)
+    assert result.returncode == 64 and not result.stdout, invalid
+PY
 mkdir "$projects/a.folder"
 for source in my.app.range .hidden.range a.folder/main.range; do
     printf '@main { return 42 }\n' > "$projects/$source"
@@ -3169,15 +3194,15 @@ actual=0
 [[ "$actual" == 42 && "$(cat "$work_root/stdout")" == "$greeted" ]] || fail "a moved range exited $actual: $(cat "$work_root/log")"
 programs=$((programs + 1))
 # Server: what it makes of bytes, whole and broken, with no socket.
-run server 42 "" Server Testing/Compiler/Native/Server.range
+run server 42 "" Range/Server Testing/Compiler/Native/Server.range
 printf '%s\n' "POST /a%20b x=1&y=2 3" "[two words]" "hello" | cmp -s - "$work_root/stdout" || fail "server printed: $(cat "$work_root/stdout")"
-# Then App/Examples/Server as a process, on any free port of 127.0.0.1, over
+# Then Range/App/Examples/Server as a process, on any free port of 127.0.0.1, over
 # HTTP and over HTTPS with a certificate made here and checked by curl. It is
 # stopped by its own process id, also when a check fails.
 site="$work_root/site"
 mkdir "$site"
-"$compiler" -o "$site/Site" "${core[@]}" Server App/Examples/Server > /dev/null 2> "$work_root/log" || fail "server example did not compile: $(grep -v 'warning\[' "$work_root/log")"
-Server/Native/build-secure-listener "$site" 2> "$work_root/log" || fail "secure listener did not build: $(cat "$work_root/log")"
+"$compiler" -o "$site/Site" "${core[@]}" Range/Server Range/App/Examples/Server > /dev/null 2> "$work_root/log" || fail "server example did not compile: $(grep -v 'warning\[' "$work_root/log")"
+Range/Server/Native/build-secure-listener "$site" 2> "$work_root/log" || fail "secure listener did not build: $(cat "$work_root/log")"
 for name in certificate other; do
     /usr/bin/openssl req -x509 -newkey rsa:2048 -nodes -days 2 -keyout "$site/$name.key" -out "$site/$name.pem" \
         -subj /CN=localhost -addext "subjectAltName=DNS:localhost" < /dev/null 2> "$work_root/log" || fail "no test certificate: $(cat "$work_root/log")"

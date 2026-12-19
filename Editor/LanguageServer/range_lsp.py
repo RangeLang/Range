@@ -559,9 +559,9 @@ class LanguageServer:
 
 
 # ── Semantic tokens ────────────────────────────────────────────────────────
-# What each token is comes from the compiler: `compiler --roles` reads the
+# What each token is comes from Range: `range highlight` reads the
 # text with the Range lexer and the name index and says, token by token,
-# what it is (Language/Compiler/Range/Roles.range), and for a declaration
+# what it is (Range/Highlighting/Roles.range), and for a declaration
 # how many blocks are around it, sent as depth0, depth1 or depth2 (and
 # deeper). It needs no parse, so a text being edited keeps its colours.
 # Comments are no tokens and are left to the editor's grammar.
@@ -587,18 +587,19 @@ TOKEN_TYPES = [
 ]
 TOKEN_MODIFIERS = ["declaration", "depth0", "depth1", "depth2"]
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
-COMPILER_SOURCES = REPO_ROOT / "Language" / "Compiler" / "Source"
-COMPILER = REPO_ROOT / ".range" / "editor" / "compiler"
+PLATFORM = REPO_ROOT / "Range"
+COMPILER = REPO_ROOT / ".range" / "editor" / "range"
 
 
 def compiler() -> Optional[pathlib.Path]:
     """The compiler, built from this checkout when it is missing or older
     than its sources."""
-    sources = list(COMPILER_SOURCES.glob("*.[ch]")) + list(COMPILER_SOURCES.parent.glob("Range/*.range"))
+    sources = [path for folder in ("Compiler", "Command", "Core", "Gpu", "Language", "Highlighting")
+               for path in (PLATFORM / folder).rglob("*") if path.is_file()]
     newest = max((path.stat().st_mtime for path in sources), default=0)
     if COMPILER.exists() and COMPILER.stat().st_mtime >= newest:
         return COMPILER
-    build = REPO_ROOT / "Language" / "Compiler" / "Tools" / "build-range-compiler"
+    build = PLATFORM / "Compiler" / "Tools" / "build-range"
     result = subprocess.run(
         [str(build), str(COMPILER)], capture_output=True, text=True
     )
@@ -622,7 +623,7 @@ def semantic_tokens(source: str) -> List[int]:
         path = file.name
     try:
         result = subprocess.run(
-            [str(command), "--roles", path], capture_output=True, text=True, timeout=10
+            [str(command), "highlight", path], capture_output=True, text=True, timeout=10
         )
     except subprocess.TimeoutExpired:
         return []

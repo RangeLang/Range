@@ -1,0 +1,91 @@
+import Math
+
+// One sample per cell, one text run per row. Both the ordinary and the
+// deep zoom use the camera's own escape test, not a second fractal.
+construct MandelbrotGrid {
+    state last: 0
+    state bounds: Frame(position: Position(x: 0.0, y: 0.0), size: Size(width: 0.0, height: 0.0))
+    state lines: Array<Placed>()
+    state snapshot: Mandelbrot()
+    state counts: Array<Int>()
+    state minimum: 0
+
+    function glyph {
+        let count: Int
+        let minimum: Int
+        let limit: Int
+        count >= limit -> return Byte(" ")
+        let level: count - minimum
+        level > 32 -> return Byte("@")
+        level > 20 -> return Byte("#")
+        level > 12 -> return Byte("8")
+        level > 7 -> return Byte("*")
+        level > 4 -> return Byte("+")
+        level > 2 -> return Byte("=")
+        level > 1 -> return Byte("-")
+        level > 0 -> return Byte(":")
+        return Byte(".")
+    }
+
+    function render {
+        let camera: Mandelbrot
+        let frame: Frame
+        let font: Typeface
+        let face: Int
+        let now: Int
+        let budget: 0
+        // Keep the previous picture while sampling a single camera instant.
+        // Resizing discards the partial grid, never mixing row widths.
+        let resized: frame != bounds
+        resized -> { counts: Array<Int>(); bounds: frame }
+        counts.isEmpty() -> {
+            !resized & last > 0 & now - last < 66 -> return
+            last: now
+            snapshot: camera
+            minimum: camera.limit
+        }
+        let size: frame.size
+        let zero: rounded(radius: 0.0)
+        let paper: Placed(id: 0, frame: frame, clip: frame, corners: zero, color: Colors.hex(value: 0x060919), z: 0.0)
+        resized -> lines: [paper]
+        // Bound the sample count on large displays. Measure the actual
+        // monospaced font: cells are taller than they are wide.
+        let em: font.line(value: "M", size: 1.0)
+        let points: larger(a: Length(10.0), b: larger(a: size.width / (em.width * 96.0), b: size.height / (em.height * 32.0)))
+        let cell: font.line(value: "M", size: points)
+        let columns: lroundf(of: Float<bits: 32>((size.width - 0.5 * cell.width) / cell.width))
+        let rows: lroundf(of: Float<bits: 32>((size.height - 0.5 * cell.height) / cell.height))
+        columns < 1 | rows < 1 -> return
+        let width: Length(columns) * cell.width
+        let height: Length(rows) * cell.height
+        let origin: frame.position + Position(x: (size.width - width) * 0.5, y: (size.height - height) * 0.5)
+        let step: snapshot.unit(size: size)
+        let began: milliseconds()
+        let first: counts.count / columns
+        for row in first..<rows {
+            let dy: (Length(row) + 0.5) * cell.height - height * 0.5
+            for column in 0..<columns {
+                let dx: (Length(column) + 0.5) * cell.width - width * 0.5
+                let point: snapshot.center + Vector(x: Float<bits: 32>(dx), y: Float<bits: 32>(dy)).scaled(by: step)
+                let count: snapshot.escape(at: point)
+                counts.append(value: count)
+                minimum: smaller(a: minimum, b: count)
+            }
+            budget > 0 & row + 1 < rows & milliseconds() - began >= budget -> return
+        }
+        // Measure density relative to this frame so detail stays visible
+        // even when every orbit takes hundreds of iterations.
+        lines: [paper]
+        for row in 0..<rows {
+            state bytes: Array<Byte>()
+            for column in 0..<columns {
+                bytes.append(value: glyph(count: counts.read(at: row * columns + column), minimum: minimum, limit: snapshot.limit))
+            }
+            let position: Position(x: origin.x, y: origin.y + Length(row) * cell.height)
+            lines.append(value: Placed(id: face, frame: Frame(position: position, size: Size(width: width, height: cell.height)),
+                clip: frame, corners: zero, z: 0.0, color: Colors.hex(value: 0xA8DFFB),
+                words: byteStorage(bytes: bytes, length: columns), letters: points))
+        }
+        counts: Array<Int>()
+    }
+}

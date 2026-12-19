@@ -1,0 +1,94 @@
+import Math
+
+// Folders and files pinned to the sidebar, kept one path to a line.
+function pinButton { return 700 }
+function pinToggle { return 531 }
+
+@view
+construct PinSymbol {
+    let ink: Color
+    let pinned: Bool
+    derived stroke: { pinned -> Colors.white(); ink }
+    derived size: Size(width: 18.0, height: 18.0)
+    derived body: Stack(axis: .z, alignment: .center, width: .fixed(points: 26.0), height: .fixed(points: 26.0),
+        boundary: Circle(), color: { pinned -> ink; Colors.clear() }) {
+        Path(size: size, color: stroke, stroke: 1.6, points: [
+            Position(x: 10.0, y: 1.5), Position(x: 16.5, y: 8.0),
+            Position(x: 15.0, y: 8.0), Position(x: 11.5, y: 11.5),
+            Position(x: 11.0, y: 15.0), Position(x: 3.0, y: 7.0),
+            Position(x: 6.5, y: 6.5), Position(x: 10.0, y: 3.0),
+            Position(x: 10.0, y: 1.5)])
+        Path(size: size, color: stroke, stroke: 1.6, points: [Position(x: 7.0, y: 11.0), Position(x: 1.8, y: 16.2)])
+    }
+}
+
+function pinsPath { return homeFolder() + "/Library/Application Support/Frontier/pins" }
+
+// Before any are kept, the Range checkout is pinned.
+function startingPins {
+    state pins: Array<DirectoryEntry>()
+    let range: homeFolder() + "/Documents/Range"
+    isFolder(path: range) -> pins.append(value: DirectoryEntry(name: range, folder: true))
+    return pins
+}
+
+extension Directory {
+    function loadPins {
+        pinsLoaded: true
+        pins: Array<DirectoryEntry>()
+        readFile(path: pinsPath()) = .present(let kept) -> {
+            for line in linesOf(text: kept) { line != "" -> pins.append(value: DirectoryEntry(name: line, folder: isFolder(path: line))) }
+            return
+        }
+        pins: startingPins()
+    }
+
+    function pinned {
+        let at: String
+        for pin in pins { pin.name = at -> return true }
+        return false
+    }
+
+    // Pins what is not pinned and unpins what is, then keeps the list.
+    function togglePin {
+        let at: String
+        state kept: Array<DirectoryEntry>()
+        state found: false
+        for pin in pins {
+            pin.name = at -> { found: true; continue }
+            kept.append(value: pin)
+        }
+        !found -> kept.append(value: DirectoryEntry(name: at, folder: isFolder(path: at)))
+        pins: kept
+        state lines: ""
+        for pin in pins { lines: lines + pin.name + "\n" }
+        makeFolder(path: parentOf(path: pinsPath()))
+        saveFile(path: pinsPath(), content: lines)
+    }
+
+    // What the inspector's Pin acts on: the chosen entry, else this folder.
+    function inspected {
+        chosen < 0 | chosen >= entries.count -> return path
+        path = "/" -> return "/" + entries.read(at: chosen).name
+        return path + "/" + entries.read(at: chosen).name
+    }
+}
+
+// A pinned folder or file in the sidebar, drawn as the pages above it are.
+function pinRow {
+    let pin: DirectoryEntry
+    let id: Int
+    let style: Style
+    let selected: Bool
+    let ground: Color
+    let ink: Color
+    let light: style.shades
+    let fill: { selected -> light.blue; ground }
+    let symbolInk: { selected -> Colors.white(); light.blue }
+    let wordsInk: { selected -> Colors.white(); ink }
+    let symbol: { pin.folder -> aView(of: FolderSymbol(ink: symbolInk, ground: fill)); aView(of: PageSymbol(ink: symbolInk, ground: fill)) }
+    let title: { pin.name = "/" -> "/"; nameOf(path: pin.name) }
+    let label: words(value: fitted(text: title, typeface: style.fonts.plain, size: 14.0, width: 130.0), style: style, color: wordsInk,
+        size: 14.0, face: { selected -> Face.strong; Face.plain })
+    return Button(id: id, color: fill, icon: sidebarIcon(symbol: symbol)) { label }
+}

@@ -1,0 +1,22 @@
+// A shape works in the painted frame. One result drives drawing, picking
+// and the cut inherited by children.
+macro shape: Construct {
+    // A shape is also usable as a painted leaf. Copy its stored inputs
+    // into the boundary, without introducing a stack or a new primitive.
+    state inputs: ""
+    for member in #target.members {
+        member != Derived -> inputs: inputs + { inputs = "" -> ""; ", " } + member.name + ": " + member.name
+    }
+    let leaf: "function shapeView { return Rectangle().shape(as: \(#target.name)(" + inputs + ")) }"
+    // Only outline is required when reading an erased @shape.
+    #target.functions.contains { method in method.name = "geometry" } -> #graph {
+        extension #target.name { #leaf }
+    }
+    #graph {
+        extension #target.name {
+            function frame { let width: Length; let height: Length; return shapeView().frame(width: width, height: height) }
+            function frame { let side: Length; return shapeView().frame(side: side) }
+            function outline { let space: ShapeSpace; return geometry(inside: space) }
+        }
+    }
+}

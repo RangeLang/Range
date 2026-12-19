@@ -1,0 +1,92 @@
+import Math
+
+// The flat surface behind a view. Transparent containers pass it through;
+// translucent ones composite as the renderer does. This isn't a readback of
+// siblings, gradients or shaders.
+@environment
+construct LocalLight {
+    let background: Colors.white()
+
+    function covered {
+        let by: Color
+        return LocalLight(background: by.over(under: background))
+    }
+
+    function contrast {
+        let ink: Color
+        return ink.over(under: background).contrast(against: background)
+    }
+
+    // A neutral separator has three possible places on the luminance
+    // axis: below both surfaces, between them, or above both. Work in
+    // luminance + 0.05 so multiplying by the ratio gives the exact limits.
+    function edge {
+        let inside: Color
+        let ratio: Float<bits: 32>(1.25)
+        ratio < 1.0 -> diagnostic(message: "edge contrast must be at least 1")
+        let outer: background.luminance() + 0.05
+        let inner: inside.over(under: background).luminance() + 0.05
+        let low: smaller(a: outer, b: inner)
+        let high: larger(a: outer, b: inner)
+        let darker: low / ratio
+        let lighter: high * ratio
+        let middle: squareRoot(of: low * high)
+        let mark: {
+            low * ratio <= high / ratio -> middle
+            darker >= 0.05 & (lighter > 1.05 | darker / 0.05 >= 1.05 / lighter) -> darker
+            lighter <= 1.05 -> lighter
+            // No feasible mark: take the best worst-side contrast.
+            middle / low >= larger(a: low / 0.05, b: 1.05 / high) -> middle
+            low / 0.05 > 1.05 / high -> Float<bits: 32>(0.05)
+            Float<bits: 32>(1.05)
+        }
+        let gray: Colors.encoded(of: mark - 0.05)
+        return Color(red: gray, green: gray, blue: gray)
+    }
+}
+
+// Two opaque inks, named for the surfaces they were designed for. Mix
+// perceptually, then move only as far toward black or white as necessary.
+construct AdaptiveColor {
+    let light: Color
+    let dark: Color
+    let contrast: Float<bits: 32>(4.5)
+
+    function resolve {
+        let on: LocalLight
+        return interpolate(on: on, amount: on.background.oklab().lightness)
+    }
+
+    // A palette can share the same interpolation position across its inks.
+    function interpolate {
+        let on: LocalLight
+        let amount: Float<bits: 32>
+        let preferred: dark.mixed(with: light, amount: saturate(value: amount))
+        on.contrast(ink: preferred) >= contrast -> return preferred
+        let paper: on.background.luminance() + 0.05
+        let darker: paper / 0.05 >= 1.05 / paper
+        let limit: { darker -> paper / contrast; paper * contrast }
+        limit <= 0.05 -> return Colors.black()
+        limit >= 1.05 -> return Colors.white()
+        let start: preferred.oklab()
+        state answer: { darker -> Colors.black(); Colors.white() }
+        state low: Float<bits: 32>(0.0)
+        state high: Float<bits: 32>(1.0)
+        for step in 0..<12 {
+            let middle: (low + high) * 0.5
+            let keep: 1.0 - middle
+            let lift: { darker -> Float<bits: 32>(0.0); middle }
+            let mark: OKLab(lightness: start.lightness * keep + lift,
+                a: start.a * keep, b: start.b * keep).color()
+            let value: mark.luminance() + 0.05
+            let enough: { darker -> value <= limit; value >= limit }
+            enough -> {
+                high: middle
+                answer: mark
+                continue
+            }
+            low: middle
+        }
+        return answer
+    }
+}

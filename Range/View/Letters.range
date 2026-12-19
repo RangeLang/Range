@@ -1,0 +1,127 @@
+import Math
+
+construct GlyphEdge {
+    let from: Vector
+    let to: Vector
+}
+
+// Directed edges in ems. Keep bearings and baseline for Text; a standalone
+// Glyph uses the same ink normalized to its own frame.
+construct GlyphOutline {
+    state edges: Array<GlyphEdge>()
+    state low: Vector(x: 1000.0, y: 1000.0)
+    state high: Vector(x: -1000.0, y: -1000.0)
+
+    function line {
+        let from: Vector
+        let to: Vector
+        from = to -> return
+        low: low.smaller(than: from).smaller(than: to)
+        high: high.larger(than: from).larger(than: to)
+        edges.append(value: GlyphEdge(from: from, to: to))
+    }
+
+    // Split a cubic at its midpoint until the control polygon is close
+    // to the chord. The error bound is in ems, not window pixels.
+    function curve {
+        let from: Vector
+        let first: Vector
+        let second: Vector
+        let to: Vector
+        let depth: Int
+        let a: (from + first).scaled(by: 0.5)
+        let b: (first + second).scaled(by: 0.5)
+        let c: (second + to).scaled(by: 0.5)
+        depth >= 8 | ((a + b - first.scaled(by: 2.0)).length() < 0.001 & (b + c - second.scaled(by: 2.0)).length() < 0.001) -> {
+            line(from: from, to: to)
+            return
+        }
+        let left: (a + b).scaled(by: 0.5)
+        let right: (b + c).scaled(by: 0.5)
+        let middle: (left + right).scaled(by: 0.5)
+        curve(from: from, first: a, second: left, to: middle, depth: depth + 1)
+        curve(from: middle, first: right, second: c, to: to, depth: depth + 1)
+    }
+
+    function normalized {
+        let edge: GlyphEdge
+        let size: (high - low).larger(than: Vector(x: 0.00001, y: 0.00001))
+        let a: (edge.from - low) / size
+        let b: (edge.to - low) / size
+        return Vector<dimensions: 4>(x: a.x, y: a.y, z: b.x, w: b.y)
+    }
+
+    function holds {
+        let point: Vector
+        state winding: Float<bits: 32>(0.0)
+        for edge in edges { winding: winding + crossing(point: point, edge: normalized(edge: edge)) }
+        return winding != 0.0
+    }
+}
+
+// Nonzero winding, including counters (the hole in an O). A vertex
+// belongs to just one end of a crossing interval.
+@gpu
+function crossing {
+    let point: Vector
+    let edge: Vector<dimensions: 4>
+    let above: edge.y > point.y
+    above = (edge.w > point.y) -> return Float<bits: 32>(0.0)
+    let x: edge.x + (point.y - edge.y) * (edge.z - edge.x) / (edge.w - edge.y)
+    x <= point.x -> return Float<bits: 32>(0.0)
+    edge.y < edge.w -> return Float<bits: 32>(1.0)
+    return Float<bits: 32>(-1.0)
+}
+
+// Integrate the signed area to the left of an edge inside one pixel.
+// Clipping the vertical span first avoids counting a shared vertex twice.
+// Summing areas before saturating keeps overlapping stems solid.
+@gpu
+function edgeArea {
+    let from: Vector
+    let to: Vector
+    let a: saturate(value: from.y)
+    let b: saturate(value: to.y)
+    a = b -> return Float<bits: 32>(0.0)
+    let slope: (to.x - from.x) / (to.y - from.y)
+    let x: from.x + (a - from.y) * slope
+    let y: from.x + (b - from.y) * slope
+    let low: smaller(a: x, b: y)
+    let high: larger(a: x, b: y)
+    let left: saturate(value: low)
+    let right: saturate(value: high)
+    high - low < 0.0001 -> return (b - a) * left
+    let trapezoid: (right - left) * (left + right) * 0.5
+    let solid: larger(a: 0.0, b: high - larger(a: 1.0, b: low))
+    return (b - a) * (trapezoid + solid) / (high - low)
+}
+
+@metal(name: "int")
+function glyphIndex { let value: Float<bits: 32>; return Int<bits: 32>(lroundf(of: value)) }
+
+// One header per character followed by the directed edges of every glyph.
+// A face is uploaded once, not once per point size.
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function uploadEdges { let to: Address; let message: Address; let edges: Array<Vector<dimensions: 4>>; let length: Int; let options: Int; return Address }
+
+extension Typeface {
+    function upload {
+        let device: Address
+        state data: Array<Vector<dimensions: 4>>()
+        for i in 0..<Letters.count() + 95 { data.append(value: Vector<dimensions: 4>(x: 0.0, y: 0.0, z: 0.0, w: 0.0)) }
+        for slot in 0..<95 {
+            let start: data.count
+            for edge in rangeSegments(code: slot + 32) {
+                data.append(value: Vector<dimensions: 4>(x: edge.from.x, y: edge.from.y, z: edge.to.x, w: edge.to.y))
+            }
+            data.write(at: Letters.count() + slot, value: Vector<dimensions: 4>(x: Float<bits: 32>(start), y: Float<bits: 32>(data.count), z: 1.0, w: 0.0))
+        }
+        for i in 0..<glyphs.count {
+            let glyph: glyphs.read(at: i)
+            let start: data.count
+            for edge in glyph.edges { data.append(value: glyph.normalized(edge: edge)) }
+            data.write(at: i, value: Vector<dimensions: 4>(x: Float<bits: 32>(start), y: Float<bits: 32>(data.count), z: 0.0, w: 0.0))
+        }
+        return uploadEdges(to: device, message: selector(name: "newBufferWithBytes:length:options:"), edges: data, length: data.count * 16, options: 0)
+    }
+}

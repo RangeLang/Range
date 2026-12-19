@@ -1,0 +1,12 @@
+#!/bin/bash
+# Evaluate the snapshot outside the browser. Only values cross back.
+set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd -P)"
+root="$(cd "$here/../.." && pwd -P)"
+work="$(mktemp -d "${TMPDIR:-/tmp}/frontier-module.XXXXXXXX")"
+trap 'rm -rf "$work"' EXIT
+cat > "$work/Appearance.range"
+"$1" --quiet --object -o "$work/module.o" "$root"/Language/{Functions,Grammar,Macros,Types} \
+    "$work/Appearance.range" "$here/Export.range"
+/usr/bin/clang -o "$work/evaluate" "$work/module.o"
+"$work/evaluate"

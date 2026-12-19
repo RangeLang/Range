@@ -23,7 +23,7 @@ static void compile(Compiled *compiled, const char *source)
 {
     rangeArenaInit(&compiled->arena); rangeGraphInitTypes(&compiled->arena);
     char error[512];
-    compiled->units[0] = rangeParseUnit(&compiled->arena,"Language/Types/Text.range",text,strlen(text),error,sizeof(error));
+    compiled->units[0] = rangeParseUnit(&compiled->arena,RANGE_LANGUAGE_DIR "/Types/Text.range",text,strlen(text),error,sizeof(error));
     compiled->unit = compiled->units[1] = rangeParseUnit(&compiled->arena,"Emission.range",source,strlen(source),error,sizeof(error));
     if (!compiled->units[0] || !compiled->unit) fprintf(stderr,"%s\n",error);
     assert(compiled->units[0] && compiled->unit);

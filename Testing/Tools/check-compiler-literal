@@ -7,7 +7,7 @@ cd "$REPO_ROOT"
 work_root="$(mktemp -d "${TMPDIR:-/tmp}/range-compiler-literal.XXXXXX")"
 trap 'rm -rf "$work_root"' EXIT
 fail() { echo "compiler literal: $*" >&2; exit 1; }
-core=Language/Macros/Literal.range
+core=Range/Language/Macros/Literal.range
 fixtures=Testing/Compiler/Literal
 for mode in ordinary sanitized; do
     compiler="$work_root/$mode"
@@ -15,12 +15,12 @@ for mode in ordinary sanitized; do
     rejections=0
     options=()
     if [[ "$mode" == sanitized ]]; then options=(--sanitize); fi
-    Language/Compiler/Tools/build-range-compiler "$compiler" ${options[@]+"${options[@]}"}
+    Range/Compiler/Tools/build-range-compiler "$compiler" ${options[@]+"${options[@]}"}
     native_options=()
     if [[ "$mode" == sanitized ]]; then native_options=(-fsanitize=address,undefined -fno-omit-frame-pointer -g); fi
     clang -std=c17 -Wall -Wextra -Werror -O1 ${native_options[@]+"${native_options[@]}"} \
-        "-DRANGE_LANGUAGE_DIR=\"$REPO_ROOT/Language\"" \
-        -DRANGE_SEED Testing/Compiler/Literal/Defaults.c Language/Compiler/Source/{lexer,parser,model,graph,native,shapes,builtins}.c \
+        "-DRANGE_LANGUAGE_DIR=\"$REPO_ROOT/Range/Language\"" \
+        -DRANGE_SEED Testing/Compiler/Literal/Defaults.c Range/Compiler/Source/{lexer,parser,model,graph,native,shapes,builtins}.c \
         -o "$work_root/$mode-defaults"
     "$work_root/$mode-defaults"
     check() {
@@ -86,9 +86,9 @@ for mode in ordinary sanitized; do
     language="$work_root/$mode-language"
     mkdir -p "$language"
     language="$(cd "$language" && pwd -P)"
-    cp -R Language/Functions Language/Grammar Language/Macros Language/Types "$language/"
+    cp -R Range/Language/{Functions,Grammar,Macros,Types} "$language/"
     cp "$fixtures/PowerLanguage.range" "$language/Macros/Power.range"
-    Language/Compiler/Tools/build-range-compiler "$work_root/$mode-power" ${options[@]+"${options[@]}"} --language "$language"
+    Range/Compiler/Tools/build-range-compiler "$work_root/$mode-power" ${options[@]+"${options[@]}"} --language "$language"
     power_core=("$language/Functions" "$language/Grammar" "$language/Macros" "$language/Types")
     "$work_root/$mode-power" -o "$work_root/$mode-power-program" "${power_core[@]}" "$fixtures/Power.range" \
         > "$work_root/out" 2> "$work_root/error" || fail "$mode a second word literal did not compile: $(grep -v 'warning\[' "$work_root/error")"
@@ -131,7 +131,7 @@ RANGE
         rejections=$((rejections + 1))
     }
     reject_list 'exactly one @default bracket literal; found 2'
-    sed '/^@default$/d' Language/Types/Array.range > "$language/Types/Array.range"
+    sed '/^@default$/d' Range/Language/Types/Array.range > "$language/Types/Array.range"
     "$work_root/$mode-power" --quiet -o "$work_root/list-program" "${power_core[@]}" "$lists"
     if [[ "$(uname -sm)" == "Darwin arm64" ]]; then
         status=0
@@ -144,7 +144,7 @@ RANGE
         printf '%s\n' '@default @literal { "["; items.separated(by: ","); "]" }' "construct $shape" '@main { let list: [1]; return 0 }' > "$lists"
         reject_list "@default bracket literal 'Bad' needs a repeated capture, one type parameter and one @insertion method taking that element type"
     done
-    cp Language/Types/Array.range "$language/Types/Array.range"
+    cp Range/Language/Types/Array.range "$language/Types/Array.range"
     printf '%s\n' '@literal { "["; x; ","; x; "]" } construct Bad { let x: Int }' > "$lists"
     reject_list "@literal captures 'x' twice"
     printf '%s\n' '@literal { "["; missing; "]" } construct Bad {}' > "$lists"

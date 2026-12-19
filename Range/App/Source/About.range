@@ -1,0 +1,95 @@
+function repositoryLink {
+    let style: Style
+    let ink: style.shades
+    let button: Stack(axis: .z, alignment: .center, width: .fixed(points: 128.0), height: .fixed(points: 36.0), color: ink.tint) {
+        Stack(axis: .x, alignment: .center, gap: 9.0) {
+            words(value: "GitHub", style: style, color: ink.blue, size: 14.0)
+            Path(size: Size(width: 10.0, height: 10.0), points: [
+                Position(x: 1.0, y: 9.0), Position(x: 9.0, y: 1.0), Position(x: 2.0, y: 1.0),
+                Position(x: 9.0, y: 1.0), Position(x: 9.0, y: 8.0)
+            ], stroke: 1.5, color: ink.blue)
+        }
+    }
+    return button.shape(as: Capsule()).link(navigation: "https://github.com/RangeLang/Range")
+}
+
+function aboutCard {
+    let style: Style
+    let version: String
+    let ink: style.shades
+    return Stack(alignment: .center, width: .fill(weight: 1.0), height: .fill(weight: 1.0), color: ink.card) {
+        gapOf(height: 48.0)
+        RangeIcon(side: 180.0)
+        gapOf(height: 20.0)
+        words(value: "Range", style: style, color: ink.ink, size: 28.0, face: .strong)
+        gapOf(height: 4.0)
+        words(value: "Version \(version)", style: style, color: ink.soft, size: 14.0)
+        gapOf(height: 24.0)
+        repositoryLink(style: style)
+    }
+}
+
+// The menu brings the same card forward on every invocation. Keep its
+// window alive between closes, but only draw while it is visible.
+construct AboutPanel {
+    let window: NativeWindow
+    state pane: Pane
+    let version: String
+    state placed: Array<Placed>()
+    state density: Float(0.0)
+    state dark: false
+
+    function draw {
+        binding drawn: Renderers
+        let settings: Settings
+        let accents: AccentPair
+        !window.isOpen() -> { density: 0.0; return false }
+        let scale: pane.scale()
+        let night: looksDark(settings: settings)
+        scale = density & night = dark -> return false
+        let style: Style(fonts: drawn.fonts(), shades: paletteShades(dark: night, accent: accents.value(dark: night)))
+        placed: layout(root: aboutCard(style: style, version: version), size: pane.size(), looks: Array<Look>(),
+            within: layered(values: [drawn.plain.typeface], over: nothingProvided()))
+        !show(pane: $pane, renderers: $drawn, placed: placed) -> return true
+        density: scale
+        dark: night
+        return false
+    }
+
+    function handle {
+        let event: Address
+        windowCommand(event: event) = "w" -> { tell(to: window.window, message: "close"); return }
+        let input: window.inputFor(event: event)
+        input = .key(let key) & key = .escape -> tell(to: window.window, message: "close")
+        input = .click(let at) -> {
+            let target: targetAt(placed: placed, point: at, positiveOnly: true)
+            target.linkURL != "" -> openWebLink(navigation: target.linkURL)
+        }
+    }
+}
+
+function utilityWindow {
+    let app: Address
+    let title: String
+    let width: Float
+    let height: Float
+    let panel: sendWindow(to: allocate(name: "NSPanel"), message: selector(name: "initWithContentRect:styleMask:backing:defer:"),
+        rect: Rect(x: 0.0, y: 0.0, width: width, height: height), style: 32771, backing: 2, defer: 0)
+    sendInteger(to: panel, message: selector(name: "setReleasedWhenClosed:"), value: 0)
+    sendAddress(to: panel, message: selector(name: "setTitle:"), value: text(value: title))
+    sendInteger(to: panel, message: selector(name: "setTitleVisibility:"), value: 1)
+    sendInteger(to: panel, message: selector(name: "setTitlebarAppearsTransparent:"), value: 1)
+    sendInteger(to: panel, message: selector(name: "setTitlebarSeparatorStyle:"), value: 1)
+    tell(to: panel, message: "center")
+    return NativeWindow(window: panel, app: app)
+}
+
+function aboutPanel {
+    let app: Address
+    let device: Address
+    let panel: utilityWindow(app: app, title: "About Range", width: 320.0, height: 400.0)
+    let bundle: tell(to: classNamed(name: "NSBundle"), message: "mainBundle")
+    let version: textFrom(string: sendAddress(to: bundle, message: selector(name: "objectForInfoDictionaryKey:"),
+        value: text(value: "CFBundleShortVersionString")))
+    return AboutPanel(window: panel, pane: paneOf(window: panel.window, device: device), version: version)
+}

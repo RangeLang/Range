@@ -1,0 +1,13 @@
+// The column owns the insets. Buttons fill the space between them.
+@view
+construct Sidebar {
+    let compact: false
+    let background: Colors.clear()
+    let gap: Length(4.0)
+    let children: Array<@view>
+
+    derived body: Stack(axis: .y, padding: { compact -> 6.0; 10.0 }, gap: gap,
+        width: .fill(weight: 1.0), height: .fill(weight: 1.0),
+        color: background, children: children)
+        .buttonStyle(with: ButtonStyle(expanded: true, iconOnly: compact, radius: 6.0))
+}

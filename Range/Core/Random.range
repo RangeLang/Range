@@ -1,0 +1,46 @@
+// LibSystem supplies the bits. Convert before dividing so the maximum
+// 32-bit word still lands strictly below 1 in a 64-bit Float.
+@extern function arc4random { return Int<bits: 32, signed: false> }
+
+extension Math {
+    // Fresh on every call. For a sequence that can be replayed, keep
+    // a Random(seed: ...) and pass it by binding to its consumers.
+    function random {
+        return Float(Int(arc4random())) / 4294967296.0
+    }
+}
+
+// Numbers that look random and repeat exactly: the same seed gives the same
+// ones on every run. Each is the one before times 48271, what is left after
+// dividing by 2147483647 (Park and Miller's generator).
+construct Random {
+    // From 1 to 2147483646.
+    state seed: 1
+
+    function next {
+        seed < 1 | seed > 2147483646 -> diagnostic(message: "a Random's seed is from 1 to 2147483646")
+        seed: seed * 48271 % 2147483647
+        return seed
+    }
+
+    function random {
+        return Float(next()) / 2147483647.0
+    }
+
+    function between {
+        let low: Float
+        let high: Float
+        return low + (high - low) * random()
+    }
+
+    // A zero-based choice. Drop the incomplete group at the top of the
+    // generator's range so every remainder occurs equally often.
+    function integer {
+        let below: Int
+        below < 1 | below > 2147483646 -> diagnostic(message: "random choice needs 1 to 2147483646 possibilities")
+        let limit: 2147483646 - 2147483646 % below
+        state draw: next() - 1
+        draw >= limit { draw: next() - 1 }
+        return draw % below
+    }
+}

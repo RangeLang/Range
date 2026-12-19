@@ -1,0 +1,20 @@
+@main {
+    let one: Relationship(optional: false, many: false)
+    let maybe: Relationship(optional: true, many: false)
+    let list: Relationship(optional: false, many: true)
+    let optionalList: Relationship(optional: true, many: true)
+
+    one.accepts(collection: false, count: 0) -> return 1
+    !maybe.accepts(collection: false, count: 0) -> return 2
+    list.accepts(collection: false, count: 0) -> return 3
+    !optionalList.accepts(collection: false, count: 0) -> return 4
+    !one.accepts(collection: false, count: 1) -> return 5
+    optionalList.accepts(collection: false, count: 1) -> return 6
+    for count in 0..<3 {
+        one.accepts(collection: true, count: count) -> return 7
+        maybe.accepts(collection: true, count: count) -> return 8
+        !list.accepts(collection: true, count: count) -> return 9
+        !optionalList.accepts(collection: true, count: count) -> return 10
+    }
+    return 42
+}
