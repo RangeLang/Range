@@ -255,6 +255,7 @@ void diagnoseDuplicates(SourceReport *report);
 typedef enum {
     BuiltinNone,
     BuiltinPrint, BuiltinDiagnostic, BuiltinWarning, BuiltinArgumentCount, BuiltinArgument, BuiltinMetalSource,
+    BuiltinVolatileLoad, BuiltinVolatileStore,
     BuiltinResize, BuiltinRead, BuiltinWrite, BuiltinByte, BuiltinCount,
     BuiltinLiteral, BuiltinMany, BuiltinOptional, BuiltinIteration, BuiltinInsertion, BuiltinInterval, BuiltinMain,
     BuiltinDefault, BuiltinEnvironment, BuiltinSpecializes, BuiltinNarrows,

@@ -2088,6 +2088,17 @@ icon's counters were balanced by computing this by hand.
 
 ## Implementation
 
+### Embedded targets
+- `Embedded` is an opt-in project import. The host register test redirects
+  RP2350 SIO to allocated memory. It checks bus addresses and values, not
+  device behaviour. Raw volatile accesses still use unsigned 64-bit addresses
+  and ARM64 loads/stores; keep the opaque system `Address` separate.
+- For Pico 2 firmware: target-width addresses and RV32 lowering, bare-metal
+  startup and traps, RP2350 boot metadata and UF2 output. Configure reset,
+  pin function and pad before enabling GPIO 25, add timer support, and
+  verify the blink on a non-wireless board. Do not run physical register
+  addresses on the host.
+
 ### Next
 - `derived` and `binding` are built as values. What is left of the rules
   accepted for them:

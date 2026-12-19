@@ -35,6 +35,10 @@ static const Builtin BUILTINS[BuiltinCount_] = {
         "it writes its located message, marked a warning, to standard error in C and continues",NULL},
     [BuiltinArgumentCount] = {"argumentCount",OnTop,0,0,START_SAYS,NULL},
     [BuiltinArgument] = {"argument",OnTop,1,0,START_SAYS,NULL},
+    [BuiltinVolatileLoad] = {"volatileLoad",OnTop,1,0,
+        "builtin function '%s' emits one native integer load in C; it never runs at macro time",NULL},
+    [BuiltinVolatileStore] = {"volatileStore",OnTop,2,0,
+        "builtin function '%s' emits one native integer store in C; it never runs at macro time",NULL},
     [BuiltinMetalSource] = {"metalSource",OnTop,0,0,
         "builtin function 'metalSource' is the Metal Shading Language text C writes for the program's GPU code, held in the "
         "executable",NULL},

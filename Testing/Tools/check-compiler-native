@@ -70,6 +70,12 @@ trace() {
 
 run arithmetic 42 "" Testing/Compiler/Native/Arithmetic.range
 run aggregates 42 "" Testing/Compiler/Native/Aggregates.range
+run registers 42 "" Embedded Testing/Compiler/Native/Registers.range
+# The read is observable even if nobody uses its result.
+run volatile-unused 134 "misaligned volatile access" Embedded \
+    "$(case_file volatile-unused '@main { let r: Register<Int<bits: 32>>(address: 1); let unused: r.read(); return 0 }')"
+run volatile-store 134 "misaligned volatile access" Embedded \
+    "$(case_file volatile-store '@main { let r: OutputRegister<Int<bits: 16>>(address: 1); r.write(value: 0) }')"
 
 # Array's emitted methods over @many storage.
 run arrays 42 "" Testing/Compiler/Native/Arrays.range
@@ -506,6 +512,14 @@ reject() {
     done
     rejections=$((rejections + 1))
 }
+reject register-read-only "has no function 'write'" \
+    '@main { let r: InputRegister<Byte>(address: 0); r.write(value: 1) }' Embedded
+reject register-write-only "has no function 'read'" \
+    '@main { let r: OutputRegister<Byte>(address: 0); return Int(r.read()) }' Embedded
+reject register-width "volatile access requires an 8, 16, 32 or 64 bit integer" \
+    '@main { let r: Register<Int<bits: 12>>(address: 0); return Int(r.read()) }' Embedded
+reject register-derived "cannot call 'read', which reaches 'volatileLoad'" \
+    'construct Bad { let r: Register<Byte>; derived result: r.read() }; @main { return 0 }' Embedded
 # A `///` comment left open refuses the source, at the `///` that opens it.
 reject comment-open "comment-open.range:2:1: this '///' opens a comment, and no '///' closes it" $'@main { return 0 }\n/// never closed\nlet x: 1\n'
 reject import-undeclared "no declaration for 'Nowhere' to import" $'import Nowhere\n@main { return 0 }'

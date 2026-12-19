@@ -1,0 +1,12 @@
+// RP2350 SIO, GPIO 0–31. The SET, CLR and XOR aliases take a mask;
+// writing one does not require reading the output latch first.
+construct RP2350SIO {
+    let base: Int<bits: 64, signed: false>(0xD0000000)
+    derived input: InputRegister<Int<bits: 32, signed: false>>(address: base + 0x04)
+    derived output: Register<Int<bits: 32, signed: false>>(address: base + 0x10)
+    derived setOutput: OutputRegister<Int<bits: 32, signed: false>>(address: base + 0x18)
+    derived clearOutput: OutputRegister<Int<bits: 32, signed: false>>(address: base + 0x20)
+    derived toggleOutput: OutputRegister<Int<bits: 32, signed: false>>(address: base + 0x28)
+    derived enableOutput: OutputRegister<Int<bits: 32, signed: false>>(address: base + 0x38)
+    derived disableOutput: OutputRegister<Int<bits: 32, signed: false>>(address: base + 0x40)
+}

@@ -847,8 +847,9 @@ static int evalBuiltin(Eval *eval, RangeNode *function, RangeValue *self, RangeV
     RangeBuiltin which = builtinOf(function);
     if (builtinTrait(function,BuiltinEffect))
         return evalEffect(eval,function,arguments[0],at);
-    // What the program is started with is known only when it runs.
-    if (which == BuiltinArgumentCount || which == BuiltinArgument) return EvalUnknown;
+    // Neither startup arguments nor volatile memory belong to the compiler.
+    if (which == BuiltinArgumentCount || which == BuiltinArgument ||
+        which == BuiltinVolatileLoad || which == BuiltinVolatileStore) return EvalUnknown;
     // The GPU code's text is written once typing ends; Metal's own functions run only on the GPU.
     if (which == BuiltinMetalSource) {
         if (!eval->typer->metal) return eval->outside ? EvalUnknown : evalFail(eval,at,"the program's GPU code is written once it is typed, after macro time");

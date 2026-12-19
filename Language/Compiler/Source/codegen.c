@@ -3443,6 +3443,43 @@ static void nativeEffect(Native *native, RangeNode *call, RangeNode *function)
     }
 }
 
+/* Each access is one instruction of the declared width, never a padded or
+ * split access. The address is the first argument of both primitives. */
+static RangeNode *nativeVolatile(Native *native, RangeNode *call, int store)
+{
+    RangeNode *pointer = found(native->key,call->items[0]->a)->type;
+    RangeNode *value = found(native->key,store ? call->items[1]->a : call)->type;
+    if (!pointer || nativeKind(native,pointer,call) != NativeScalar || pointer->scalarBits != 64 ||
+        pointer->scalarSigned || pointer->scalarFloat) {
+        nativeMissing(native,call,"volatile access requires an unsigned native address");
+        return NULL;
+    }
+    if (!value || nativeKind(native,value,call) != NativeScalar || !scalarDeclaration(value->resolvedDeclaration) ||
+        value->scalarFloat || value->scalarBits != (int)value->size * 8) {
+        nativeMissing(native,call,"volatile access requires an 8, 16, 32 or 64 bit integer");
+        return NULL;
+    }
+    if (!nativeExpression(native,call->items[0]->a)) return NULL;
+    if (store) {
+        nativeSave(native,0);
+        if (!nativeExpression(native,call->items[1]->a)) return NULL;
+        nativeRestore(native,1);
+    }
+    int base = store ? 1 : 0;
+    if (value->size > 1) {
+        int bits = value->size == 8 ? 3 : value->size == 4 ? 2 : 1;
+        nativeEmit(native,armUbfx(9,base,bits));
+        nativeTrap(native,armCbnz(9,0),call,"misaligned volatile access");
+    }
+    native->resultTemp = -1;
+    if (store) {
+        nativeStoreScalar(native,0,base,0,value);
+        return NULL;
+    }
+    nativeLoadScalar(native,0,base,0,value);
+    return value;
+}
+
 static RangeNode *nativeCallOf(Native *native, RangeNode *call)
 {
     RangeNode *callee = call->a;
@@ -3459,6 +3496,8 @@ static RangeNode *nativeCallOf(Native *native, RangeNode *call)
         nativeMissing(native,call,"native calls to builtin function '%s' with a filled slot are not implemented",target->name);
         return NULL;
     }
+    if (which == BuiltinVolatileLoad || which == BuiltinVolatileStore)
+        return nativeVolatile(native,call,which == BuiltinVolatileStore);
     if (which == BuiltinPrint || which == BuiltinWarning || which == BuiltinDiagnostic) {
         nativeEffect(native,call,target);
         return NULL;
