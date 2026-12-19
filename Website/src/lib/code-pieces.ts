@@ -19,7 +19,124 @@ export type CodePieceSource = {
 };
 
 export const codePieces = {
-  // Before the collapse: the earlier spellings.
+  named: {
+    compiled: true,
+    source: `macro named: Construct {
+    #graph { let name: String }
+}
+
+@named construct Track {}
+@named construct Instrument {}
+
+function label {
+    let item: @named
+    return item.name
+}`,
+  },
+  phrase: {
+    compiled: true,
+    source: `@codable
+construct Phrase {
+    let first: Int
+    let second: Int
+    let third: Int
+}`,
+  },
+  nextPitch: {
+    compiled: true,
+    source: `function next {
+    let pitch: Int
+    return pitch + 1
+}`,
+  },
+  notes: {
+    compiled: true,
+    source: `// This macro attaches to a construct.
+macro notes: Construct {
+    // The caller supplies the count.
+    let count: Int
+
+    // #target is the declaration below.
+    let fields: #target.members
+
+    // Reject a phrase of the wrong length.
+    fields.count != count ->
+        diagnostic(message: "Expected \\(count) notes")
+
+    // Read each name at compile time.
+    for field in fields {
+        print(message: field.name)
+    }
+
+    // Give the program a function to call.
+    // #count becomes the number 3.
+    #graph {
+        function noteCount { return #count }
+    }
+}
+
+@notes(count: 3)
+construct Phrase {
+    let first: Int
+    let second: Int
+    let third: Int
+}`,
+  },
+  codable: {
+    compiled: true,
+    // Feed the proposal to --roles for highlighting, not native execution.
+    source: `// Like @notes, this macro reads a construct.
+macro codable: Construct {
+    // Keep the values the phrase stores.
+    // Skip bindings and computed values.
+    let fields: #target.members.filter { member in
+        member = Let | member = State
+    }
+
+    // Give Phrase two functions.
+    #graph {
+        extension #target.name {
+            function encoded {
+                state pairs: Array<Field>()
+
+                // Write one pair per note.
+                // For example: second → 66.
+                #fields.map { field in
+                    pairs.append(value: Field(
+                        key: #field.name,
+                        value: #field))
+                }
+                return pairs
+            }
+
+            function decoded {
+                let pairs: Array<Field>
+
+                // Look up each pitch by name.
+                // Use it to build a new Phrase.
+                return #target.name(
+                    #fields.map { field in
+                        #field.name: lookup(
+                            fields: pairs,
+                            key: #field.name)
+                    }
+                )
+            }
+        }
+    }
+}`,
+  },
+  roundTrip: {
+    compiled: true,
+    source: `@main {
+    let tune: Phrase(
+        first: 62, second: 66, third: 69)
+    let pairs: tune.encoded()
+    let copy: tune.decoded(pairs: pairs)
+    print(message: "\\(copy.second)")
+}`,
+  },
+  // Before the collapse: Direction and the stored members of Color.
   directionOld: {
     compiled: true,
     source: `enum Direction {
@@ -104,10 +221,13 @@ Interval {
   },
   clampOld: {
     compiled: true,
-    source: `function clamp(value: Int, low: Int, high: Int): Int {
-    if low > high { diagnostic(message: "clamp: low is above high") }
-    if value < low { return low }
-    if value > high { return high }
+    source: `function clamp {
+    let value: Int
+    let low: Int
+    let high: Int
+    low > high -> diagnostic(message: "clamp: low is above high")
+    value < low -> return low
+    value > high -> return high
     return value
 }`,
   },
@@ -137,10 +257,11 @@ Interval {
     let alpha: Float<bits: 32>(value: 1.0)
 }`,
   },
+  // Proposed constraint spelling for the introduction. --roles can color
+  // this example, but the compiler currently requires @integer | @float.
   clampToday: {
     compiled: true,
-    wrap: { before: "Math {", after: "}", indent: 4 },
-    source: `clamp<T: @integer | @float> {
+    source: `function clamp<T: Int | Float> {
     let value: T
     let low: T
     let high: T

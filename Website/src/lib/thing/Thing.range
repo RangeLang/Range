@@ -1,0 +1,565 @@
+// The thing at the end of the intro, in Range: living neurons under a
+// microscope, as in the Allen Institute's film "Neuronal Communications".
+//
+// Nothing here is a picture that was composed. A small object and the
+// instrument that looks at it are modelled, in their own units, and the
+// picture is what the instrument makes of the object.
+//
+// The object (lengths in µm, 1000 to a millimetre): a culture of neurons on
+// glass, a few µm thick. Cell bodies 10 to 15 µm across; from them
+// dendrites, 1 to 2 µm thick and tapering, and axons, 0.2 to 0.5 µm thick
+// and long, that meander, fork and run along each other, a few µm above
+// the glass; on the axons boutons, 0.5 to 1 µm, every few µm. The sensor
+// (iGluSnFR3) is on the membrane, so what gives light is skin, not bulk: a
+// neurite gives light by its girth, a cell body is a hollow shell. Now and
+// then a bouton lets one vesicle of glutamate go, and the sensor about it
+// lights for some tens of ms. Nothing hides anything: light only adds.
+//
+// The instrument: an objective looking straight down at a field 90 µm
+// wide, a crop of a much larger culture. It is widefield: it takes the
+// light of the whole thickness at once. One height is in focus; a point
+// there is imaged 0.3 µm wide, and a point above or below it wider, in
+// step with how far it is, with the same light, so as much fainter. The
+// camera counts the light at each pixel, 100 pictures a second, with the
+// grain that counting light has, and the light is painted for showing.
+//
+// The film (540 px across the 90 µm, so 6 px to the µm; shown 5 times
+// slower than life, 20 pictures a second) was watched picture by picture,
+// 120 of them, and every thing in it listed and measured. Each thing has
+// its description here, above the code that draws it, in the film's px and
+// in brightness of 255, beside the model's own units.
+//
+// The compiler writes these GPU functions in Metal (metalSource(),
+// generated/Thing.metal); the website runs them on WebGL from shader.ts,
+// which turns that text into GLSL word by word: this file is the truth.
+
+import Math
+
+// What one frame draws: the picture and the window in it (px), the time
+// (s, of the neurons' own), and the numbers of the source beside it: how
+// many neurons, how many places flash and how often each (a second), the
+// field's width (µm), the height in focus (µm above the glass), the depth
+// of field (µm), the exposure, and the grain.
+Scene {
+    let viewportWidth: Float<bits: 32>
+    let viewportHeight: Float<bits: 32>
+    let centreX: Float<bits: 32>
+    let centreY: Float<bits: 32>
+    let radius: Float<bits: 32>
+    let seconds: Float<bits: 32>
+    let neurons: Float<bits: 32>
+    let sparks: Float<bits: 32>
+    let rate: Float<bits: 32>
+    let field: Float<bits: 32>
+    let focus: Float<bits: 32>
+    let depthOfField: Float<bits: 32>
+    let exposure: Float<bits: 32>
+    let grain: Float<bits: 32>
+}
+
+@gpu
+eased {
+    let value: Float<bits: 32>
+    let from: Float<bits: 32>
+    let to: Float<bits: 32>
+    let part: saturate<Float<bits: 32>>(value: (value - from) / (to - from))
+    return part * part * (3.0 - 2.0 * part)
+}
+
+@gpu
+falling { let by: Float<bits: 32>;  return power(of: 2.718282, exponent: 0.0 - by) }
+
+// What is left of a number past the last whole one. Range has not decided
+// how a fraction becomes an integer, so this asks a circle.
+@gpu
+fraction {
+    let of: Float<bits: 32>
+    let turn: of * 6.2831853 - 3.1415927
+    return arcTangent(y: sine(of: turn), x: cosine(of: turn)) / 6.2831853 + 0.5
+}
+
+// A number between 0 and 1 that looks like chance.
+@gpu
+chance { let seed: Float<bits: 32>;  return fraction(of: sine(of: seed * 12.9898 + 4.1414) * 43.8545) }
+
+// ---------------------------------------------------------------------
+// The instrument: the objective.
+// ---------------------------------------------------------------------
+
+// How many px of the picture a µm is: the window is the field.
+@gpu
+magnified { let scene: Scene;  return scene.radius * 2.0 / larger<Float<bits: 32>>(a: scene.field, b: 1.0) }
+
+// THE OBJECTIVE. How wide (µm; the half-width of its bell) a point at a
+// height is imaged. In focus 0.13, which is 0.3 µm across; away from the
+// height in focus it widens in step with the distance, by as much again
+// for every depth of field. The light is the same however wide: a line
+// is fainter by its width, a point by its width squared.
+@gpu
+spread {
+    let height: Float<bits: 32>
+    let scene: Scene
+    return 0.13 + 0.13 * absolute<Float<bits: 32>>(of: height - scene.focus) / larger<Float<bits: 32>>(a: scene.depthOfField, b: 0.01)
+}
+
+// How much of a pixel is in the window: all of it within, none beyond the
+// edge. x and y are µm from the middle of the field.
+@gpu
+covered {
+    let x: Float<bits: 32>
+    let y: Float<bits: 32>
+    let scene: Scene
+    let away: squareRoot(of: x * x + y * y) * magnified(scene: scene)
+    return 1.0 - saturate<Float<bits: 32>>(value: away - scene.radius + 1.0)
+}
+
+// A place of the field (µm from its middle) in clip space.
+@gpu
+imaged {
+    let x: Float<bits: 32>
+    let y: Float<bits: 32>
+    let scene: Scene
+    let size: magnified(scene: scene)
+    return Vector<dimensions: 4>(x: (scene.centreX + x * size) / scene.viewportWidth * 2.0 - 1.0, y: (scene.centreY + y * size) / scene.viewportHeight * 2.0 - 1.0, z: 0.0, w: 1.0)
+}
+
+// ---------------------------------------------------------------------
+// The object. Each thing in it only adds light to the picture: x is the
+// light that stays, y the light of flashes.
+// ---------------------------------------------------------------------
+
+// A place along a neurite: where it is and how high above the glass (µm),
+// how far along its neurite (0 to 1; the places beyond its ends, marked -1,
+// only give it a direction there), which neuron's it is, how thick the neurite is
+// there (µm) and how much light a µm of it gives.
+Bead {
+    let x: Float<bits: 32>
+    let y: Float<bits: 32>
+    let z: Float<bits: 32>
+    let along: Float<bits: 32>
+    let neuron: Float<bits: 32>
+    let thick: Float<bits: 32>
+    let light: Float<bits: 32>
+    let spare: Float<bits: 32>
+}
+
+// What a neurite's corner carries to its pixels: how far across the line
+// the pixel is (in its half-widths), the light at its middle, and where
+// the pixel is in the field (µm).
+Thread {
+    @position let place: Vector<dimensions: 4>
+    let across: Float<bits: 32>
+    let light: Float<bits: 32>
+    let fieldX: Float<bits: 32>
+    let fieldY: Float<bits: 32>
+}
+
+// THE NEURITES. In the film: long thin lines over the whole field, most
+// from edge to edge and beyond, gently curved with a kink here and there,
+// forking in a Y every 50 to 100 px (8 to 17 µm), running together in
+// bundles, going every way; a line across 100 px of the field crosses 4.6
+// of them that stand out. A sharp one is 2 to 4 px wide (0.3 to 0.7 µm)
+// and stands 8 to 30 above what is round it, a few 50 to 100; many more
+// are wider and fainter, out of focus, and their light together is the
+// haze: blurred over 24 px the film goes from 19 in the gaps (rounded, 5
+// to 13 µm wide) to 63 where bundles cross. 14% of the field is brighter
+// than 60. They do not move.
+// Here: a neurite is a ribbon through its beads, one instance from each
+// bead to the next. Its width is its own (a tube's skin seen from above
+// is 0.29 of its thickness to each side) and the objective's spread at
+// its height, the two squared and summed; its light is its membrane's, a
+// µm of length giving `light`, laid over that width.
+@gpu
+threadCorner {
+    let corner: Int<bits: 32>
+    let before: Bead
+    let from: Bead
+    let to: Bead
+    let after: Bead
+    let scene: Scene
+    let end: corner / 2
+    let side: Float<bits: 32>(corner % 2) * 2.0 - 1.0
+    let hereX: { end = 1 -> to.x;  from.x }
+    let hereY: { end = 1 -> to.y;  from.y }
+    let hereZ: { end = 1 -> to.z;  from.z }
+    let wayX: { end = 1 -> after.x - from.x;  to.x - before.x }
+    let wayY: { end = 1 -> after.y - from.y;  to.y - before.y }
+    let way: larger<Float<bits: 32>>(a: squareRoot(of: wayX * wayX + wayY * wayY), b: 0.000001)
+    let thick: { end = 1 -> to.thick;  from.thick }
+    let given: { end = 1 -> to.light;  from.light }
+    let size: magnified(scene: scene)
+    // A line cannot be drawn thinner than half a px: it is then fainter.
+    let blur: spread(height: hereZ, scene: scene)
+    let wide: larger<Float<bits: 32>>(a: squareRoot(of: thick * thick * 0.084 + blur * blur), b: 0.55 / size)
+    let reach: wide * 2.5
+    let there: saturate<Float<bits: 32>>(value: scene.neurons - from.neuron)
+    let same: { from.neuron = to.neuron & from.along >= -0.001 & to.along >= -0.001 & there > 0.0 -> Float<bits: 32>(1.0);  Float<bits: 32>(0.0) }
+    // What is wholly outside the field is not drawn.
+    let shown: { squareRoot(of: from.x * from.x + from.y * from.y) < scene.field * 0.55 + reach + 3.0 -> same;  Float<bits: 32>(0.0) }
+    let x: hereX - wayY / way * side * reach * shown
+    let y: hereY + wayX / way * side * reach * shown
+    return Thread(
+        place: imaged(x: x, y: y, scene: scene),
+        across: side * 2.5,
+        light: given * there * shown / (2.5066 * wide),
+        fieldX: x,
+        fieldY: y)
+}
+
+@vertex
+threadVertex {
+    @vertexIndex let corner: Int<bits: 32, signed: false>
+    @instanceIndex let instance: Int<bits: 32, signed: false>
+    @buffer(index: 0) let beads: Array<Bead>
+    @buffer(index: 1) let scenes: Array<Scene>
+    let first: Int(instance)
+    return threadCorner(corner: Int<bits: 32>(corner), before: beads.read(at: first), from: beads.read(at: first + 1), to: beads.read(at: first + 2), after: beads.read(at: first + 3), scene: scenes.read(at: 0))
+}
+
+// Something round in the object: where it is and how high (µm), how far
+// across (µm), how much light it gives in all, which neuron's it is, and
+// whether it is a ring of a hollow shell (1) or a point (0), and how much
+// wider than the objective makes it a ring is (µm).
+Blob {
+    let x: Float<bits: 32>
+    let y: Float<bits: 32>
+    let z: Float<bits: 32>
+    let across: Float<bits: 32>
+    let light: Float<bits: 32>
+    let neuron: Float<bits: 32>
+    let shell: Float<bits: 32>
+    let smear: Float<bits: 32>
+}
+
+// What a blob's corner carries to its pixels: where the pixel is from the
+// blob's middle (µm) and in the field (µm), the blob's radius and the
+// objective's spread there (µm), its light, and whether it is a shell.
+Dot {
+    @position let place: Vector<dimensions: 4>
+    let x: Float<bits: 32>
+    let y: Float<bits: 32>
+    let fieldX: Float<bits: 32>
+    let fieldY: Float<bits: 32>
+    @flat let radius: Float<bits: 32>
+    @flat let wide: Float<bits: 32>
+    @flat let light: Float<bits: 32>
+    @flat let shell: Float<bits: 32>
+}
+
+// THE BOUTONS. In the film: about 1150 small round bright points (43 in a
+// square of 100 px), nearly all on fibres and thick at forks and ends, 3
+// to 6 px wide (most 4.5: 0.5 to 1 µm), soft. Most stand 10 to 45 above
+// what is round them, a few 100; about 50 are pale and bright (over 130),
+// one or two white (230). They are there in every picture and do not move.
+// THE CELL BODIES. In the film: soft brighter clumps with no edge, 30 to
+// 60 px across, where fibres meet.
+// Here: both are blobs. A bouton is a point, 0.5 to 1 µm, on its axon. A
+// cell body is a hollow shell 10 to 15 µm across, as rings of its skin,
+// one above another. The objective spreads each by its height.
+@gpu
+dotCorner {
+    let corner: Int<bits: 32>
+    let blob: Blob
+    let scene: Scene
+    let right: Float<bits: 32>(corner % 2) * 2.0 - 1.0
+    let up: Float<bits: 32>(corner / 2) * 2.0 - 1.0
+    let size: magnified(scene: scene)
+    let own: blob.across * 0.29 * (1.0 - blob.shell) + blob.smear
+    let blur: spread(height: blob.z, scene: scene)
+    let wide: larger<Float<bits: 32>>(a: squareRoot(of: own * own + blur * blur), b: 0.6 / size)
+    let radius: blob.across * 0.5 * blob.shell
+    let there: saturate<Float<bits: 32>>(value: scene.neurons - blob.neuron)
+    let reach: radius + wide * 2.6
+    let shown: { there > 0.0 & squareRoot(of: blob.x * blob.x + blob.y * blob.y) < scene.field * 0.5 + reach -> Float<bits: 32>(1.0);  Float<bits: 32>(0.0) }
+    return Dot(
+        place: imaged(x: blob.x + right * reach * shown, y: blob.y + up * reach * shown, scene: scene),
+        x: right * reach,
+        y: up * reach,
+        fieldX: blob.x + right * reach * shown,
+        fieldY: blob.y + up * reach * shown,
+        radius: radius,
+        wide: wide,
+        light: blob.light * there * shown,
+        shell: blob.shell)
+}
+
+@vertex
+dotVertex {
+    @vertexIndex let corner: Int<bits: 32, signed: false>
+    @instanceIndex let instance: Int<bits: 32, signed: false>
+    @buffer(index: 0) let blobs: Array<Blob>
+    @buffer(index: 1) let scenes: Array<Scene>
+    return dotCorner(corner: Int<bits: 32>(corner), blob: blobs.read(at: Int(instance)), scene: scenes.read(at: 0))
+}
+
+// A point: its light in a bell as wide as it is imaged. A ring: its light
+// round its circle, as soft as it is imaged.
+@gpu
+dotPixel {
+    let dot: Dot
+    let scene: Scene
+    let away: squareRoot(of: dot.x * dot.x + dot.y * dot.y)
+    let point: falling(by: away * away / (2.0 * dot.wide * dot.wide)) / (6.2832 * dot.wide * dot.wide)
+    let off: away - dot.radius
+    let skin: falling(by: off * off / (2.0 * dot.wide * dot.wide)) / (15.75 * dot.wide * larger<Float<bits: 32>>(a: dot.radius, b: dot.wide))
+    let light: dot.light * { dot.shell > 0.5 -> skin;  point } * covered(x: dot.fieldX, y: dot.fieldY, scene: scene)
+    return Vector<dimensions: 4>(x: light, y: 0.0, z: 0.0, w: 0.0)
+}
+
+// Where a place that flashes is, on its axon, and how high (µm); its seed
+// twice; and which neuron's it is.
+Spark {
+    let x: Float<bits: 32>
+    let y: Float<bits: 32>
+    let z: Float<bits: 32>
+    let seed: Float<bits: 32>
+    let other: Float<bits: 32>
+    let neuron: Float<bits: 32>
+    let spare: Float<bits: 32>
+    let more: Float<bits: 32>
+}
+
+// What a flash's corner carries to its pixels: where the pixel is from
+// the flash's middle and in the field (µm), how wide its heart and its
+// glow are imaged (µm), and how much light there is at the heart.
+Flash {
+    @position let place: Vector<dimensions: 4>
+    let x: Float<bits: 32>
+    let y: Float<bits: 32>
+    let fieldX: Float<bits: 32>
+    let fieldY: Float<bits: 32>
+    @flat let heart: Float<bits: 32>
+    @flat let glow: Float<bits: 32>
+    @flat let level: Float<bits: 32>
+}
+
+// THE FLASHES. Each is one vesicle of glutamate let go at a bouton: it
+// spreads over about a µm of membrane, and the sensor there lights.
+// In the film (5 times slower than life; times here are life's):
+// Where: at points on fibres; about 350 places flashed in 1.2 s, 70% of
+// them once, 20% twice, a few five to ten times, the next time as
+// strongly as the last. No place flashes because its neighbour did.
+// How many: about 450 a second that are plain to see, each seen for 40
+// ms, so about a dozen in the field at once, four of them green or
+// yellow, the rest small and blue. You just happen to see them.
+// Its course (of its most): 10 ms before the most 0.26, then 1, 10 ms
+// after 0.52, then 0.24, 0.14, 0.11, 0.08 and 0.05 at 80 ms. So it is up
+// within one picture, half gone in the next, and a tenth of it lingers.
+// How strong: the most is 40 to 180 above what was there; of ten, seven
+// are under 65, two between 65 and 110, one over.
+// Its shape: a round heart, 3 px wide in a weak one and 7 px in a strong
+// one (0.5 to 1.2 µm), in a wide glow that is a quarter of the heart 1 µm
+// out, an eighth 1.5 µm out and a twentieth 2.5 µm out.
+// Here: a place goes off `rate` times a second, give or take, at times of
+// its own, a few places much more often; each time with a strength near
+// what the place has. Level 1 is 160 more light. The objective spreads it
+// by its height.
+@gpu
+flashCorner {
+    let corner: Int<bits: 32>
+    let index: Float<bits: 32>
+    let spark: Spark
+    let scene: Scene
+    let right: Float<bits: 32>(corner % 2) * 2.0 - 1.0
+    let up: Float<bits: 32>(corner / 2) * 2.0 - 1.0
+    let often: chance(seed: spark.seed * 91.0 + 3.0)
+    let period: (0.22 + 2.34 * often * often) / larger<Float<bits: 32>>(a: scene.rate, b: 0.0001)
+    let turns: scene.seconds / period + spark.other * 17.0
+    let part: fraction(of: turns)
+    let since: part * period
+    let place: chance(seed: spark.seed * 57.0 + 8.0)
+    let time: chance(seed: (turns - part) * 7.31 + spark.seed * 40.0)
+    let strength: saturate<Float<bits: 32>>(value: place * place * 0.85 + time * time * time * 0.6)
+    let after: larger<Float<bits: 32>>(a: since - 0.010, b: 0.0)
+    let course: saturate<Float<bits: 32>>(value: since / 0.010) * (0.86 * falling(by: after / 0.012) + 0.14 * falling(by: after / 0.060))
+    let there: saturate<Float<bits: 32>>(value: scene.sparks - index) * larger<Float<bits: 32>>(a: saturate<Float<bits: 32>>(value: scene.neurons - spark.neuron), b: 1.0 - saturate<Float<bits: 32>>(value: scene.neurons)) * saturate<Float<bits: 32>>(value: scene.rate * 1000.0)
+    let wide: spread(height: spark.z, scene: scene)
+    let sharp: 0.07 + 0.29 * strength
+    let heart: sharp + wide
+    let glow: 1.13 + wide
+    let level: (0.26 + 0.86 * strength) * course * there * (sharp + 0.13) * (sharp + 0.13) / (heart * heart)
+    let reach: { level > 0.01 -> larger<Float<bits: 32>>(a: glow, b: 1.0 / magnified(scene: scene)) * 3.4;  Float<bits: 32>(0.0) }
+    return Flash(
+        place: imaged(x: spark.x + right * reach, y: spark.y + up * reach, scene: scene),
+        x: right * reach,
+        y: up * reach,
+        fieldX: spark.x + right * reach,
+        fieldY: spark.y + up * reach,
+        heart: heart,
+        glow: glow,
+        level: level)
+}
+
+@vertex
+flashVertex {
+    @vertexIndex let corner: Int<bits: 32, signed: false>
+    @instanceIndex let instance: Int<bits: 32, signed: false>
+    @buffer(index: 0) let sparks: Array<Spark>
+    @buffer(index: 1) let scenes: Array<Scene>
+    return flashCorner(corner: Int<bits: 32>(corner), index: Float<bits: 32>(instance), spark: sparks.read(at: Int(instance)), scene: scenes.read(at: 0))
+}
+
+@gpu
+flashPixel {
+    let flash: Flash
+    let scene: Scene
+    let away: squareRoot(of: flash.x * flash.x + flash.y * flash.y)
+    let near: away / flash.heart
+    let light: flash.level * larger<Float<bits: 32>>(a: 0.55 * falling(by: near * near * 0.5) + 0.45 * falling(by: away / flash.glow) - 0.015, b: 0.0) * covered(x: flash.fieldX, y: flash.fieldY, scene: scene)
+    return Vector<dimensions: 4>(x: 0.0, y: light, z: 0.0, w: 0.0)
+}
+
+@gpu
+threadPixel {
+    let thread: Thread
+    let scene: Scene
+    let light: thread.light * falling(by: thread.across * thread.across * 0.5) * covered(x: thread.fieldX, y: thread.fieldY, scene: scene)
+    return Vector<dimensions: 4>(x: light, y: 0.0, z: 0.0, w: 0.0)
+}
+
+// What the object's pixel stages are given: what their corner carried,
+// and the scene.
+Lines {
+    @position let place: Vector<dimensions: 4>
+    let thread: Thread
+    let scene: Scene
+}
+
+Dots {
+    @position let place: Vector<dimensions: 4>
+    let dot: Dot
+    let scene: Scene
+}
+
+Flashes {
+    @position let place: Vector<dimensions: 4>
+    let flash: Flash
+    let scene: Scene
+}
+
+@fragment
+threadFragment { let lines: Lines;  return threadPixel(thread: lines.thread, scene: lines.scene) }
+
+@fragment
+dotFragment { let dots: Dots;  return dotPixel(dot: dots.dot, scene: dots.scene) }
+
+@fragment
+flashFragment { let flashes: Flashes;  return flashPixel(flash: flashes.flash, scene: flashes.scene) }
+
+// ---------------------------------------------------------------------
+// The instrument: the camera.
+// ---------------------------------------------------------------------
+
+// The camera's picture is a triangle over the canvas. Its pixels find
+// themselves from the middle of the window, in px.
+Layer {
+    @position let place: Vector<dimensions: 4>
+    let x: Float<bits: 32>
+    let y: Float<bits: 32>
+    @flat let radius: Float<bits: 32>
+    @flat let exposure: Float<bits: 32>
+    @flat let grain: Float<bits: 32>
+    @flat let seconds: Float<bits: 32>
+}
+
+@gpu
+layerCorner {
+    let corner: Int<bits: 32>
+    let scene: Scene
+    let x: Float<bits: 32>(corner % 2) * 2.0 * scene.viewportWidth
+    let y: Float<bits: 32>(corner / 2) * 2.0 * scene.viewportHeight
+    return Layer(
+        place: Vector<dimensions: 4>(x: x / scene.viewportWidth * 2.0 - 1.0, y: y / scene.viewportHeight * 2.0 - 1.0, z: 0.0, w: 1.0),
+        x: x - scene.centreX,
+        y: y - scene.centreY,
+        radius: scene.radius,
+        exposure: scene.exposure,
+        grain: scene.grain,
+        seconds: scene.seconds)
+}
+
+@vertex
+layerVertex {
+    @vertexIndex let corner: Int<bits: 32, signed: false>
+    @buffer(index: 0) let scenes: Array<Scene>
+    return layerCorner(corner: Int<bits: 32>(corner), scene: scenes.read(at: 0))
+}
+
+// THE COLOUR OF WHAT STAYS. Measured over the mean of 120 pictures, colour
+// against brightness is one straight line: at brightness 10 it is
+// rgb(2, 20, 44), at 50 (33, 59, 89), at 100 (78, 111, 141), at 180
+// (157, 193, 215). So with no light at all the film is a dark blue, the
+// ground (brightness 15 to 17 in the gaps), and light adds what is nearly
+// grey: pale blue, then white.
+@gpu
+lit { let light: Float<bits: 32>;  return Vector<dimensions: 3>(x: 0.008 + 0.92 * light, y: 0.076 + 1.02 * light, z: 0.170 + light) }
+
+// THE COLOUR OF A FLASH. The film paints the light a flash adds by how
+// much it is. Measured from the heart of the strong ones outward, what a
+// flash adds to the red, green and blue under it: at 10 more light
+// (2, 10, 12), at 20 (5, 25, 20), at 40 (15, 50, 30), at 70 (46, 88, 33),
+// at 100 (84, 122, 43), at 127 (127, 157, 61), at 160 (185, 191, 86). So:
+// blue at the rim, then teal, green, and yellow-white at the heart. A
+// bouton that is always as bright stays white: the film colours the
+// change in the light, not the light. Here level 1 is 160 more light.
+@gpu
+shade {
+    let level: Float<bits: 32>
+    let red: 0.725 * power(of: level, exponent: 1.6)
+    let green: 0.75 * level
+    let blue: 0.118 * saturate<Float<bits: 32>>(value: level / 0.19) + 0.22 * saturate<Float<bits: 32>>(value: (level - 0.5) / 0.5)
+    return Vector<dimensions: 3>(x: red, y: green, z: blue)
+}
+
+// A chance of its own for every pixel of the screen and every picture.
+@gpu
+speck {
+    let x: Float<bits: 32>
+    let y: Float<bits: 32>
+    let salt: Float<bits: 32>
+    return fraction(of: sine(of: x * 12.9898 + y * 78.233 + salt * 37.719) * 43758.5453)
+}
+
+// THE CAMERA. It counts the light that reached each pixel, all that the
+// object gave along that line of sight, times the `exposure`, 100 times a
+// second.
+// THE GRAIN. In the film no picture is like the next: every pixel jumps
+// about its own mean, the more the brighter it is (at brightness 20 by
+// 7.6, at 50 by 12, at 100 by 23), so fibres look dotted and points
+// flicker. Light comes in grains, and counting them is never even: the
+// jump goes as the square root of the light.
+// Here: every pixel of the screen has its own jump, new with every
+// picture, never a pattern. `grain` is how far it jumps at the film's
+// mean brightness, of that brightness; the film's is 0.22.
+// Then the light is painted, the light that stays and the flashes' each
+// in its colours.
+@gpu
+cameraPixel {
+    let layer: Layer
+    let stays: Float<bits: 32>
+    let flashes: Float<bits: 32>
+    let pictures: layer.seconds * 100.0
+    let picture: pictures - fraction(of: pictures)
+    let one: speck(x: layer.x - fraction(of: layer.x), y: layer.y - fraction(of: layer.y), salt: picture)
+    let other: speck(x: layer.y - fraction(of: layer.y) + 31.0, y: layer.x - fraction(of: layer.x) + 17.0, salt: picture + 0.5)
+    let counted: (0.066 + stays + flashes) * layer.exposure
+    let jump: (one + other - 1.0) / 0.408 * layer.grain * squareRoot(of: counted * 0.157)
+    let seen: larger<Float<bits: 32>>(a: stays * layer.exposure + jump, b: -0.04)
+    let color: lit(light: seen) + shade(level: smaller<Float<bits: 32>>(a: flashes * layer.exposure, b: 1.0))
+    let away: squareRoot(of: layer.x * layer.x + layer.y * layer.y)
+    let cover: (1.0 - saturate<Float<bits: 32>>(value: away - layer.radius + 1.0)) * saturate<Float<bits: 32>>(value: layer.exposure * 1000.0)
+    return Vector<dimensions: 4>(x: color.x * cover, y: color.y * cover, z: color.z * cover, w: cover)
+}
+
+// What the camera's stage is given: its layer, and the light that was
+// added up at the pixel. Range cannot read a texture yet, so shader.ts
+// reads the two numbers by hand.
+Counted {
+    @position let place: Vector<dimensions: 4>
+    let layer: Layer
+    let stays: Float<bits: 32>
+    let flashes: Float<bits: 32>
+}
+
+@fragment
+cameraFragment { let counted: Counted;  return cameraPixel(layer: counted.layer, stays: counted.stays, flashes: counted.flashes) }

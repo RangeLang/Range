@@ -11,6 +11,7 @@ export type CodeRhythmCall = {
   example: { value: number; low: number; high: number };
   steps: CodeRhythmStep[];
   activeStep: number;
+  landed: boolean;
   doneSteps: number;
   // 1 while the call runs; after the return, easing to 0 by the next call.
   pathFade: number;

@@ -3,138 +3,134 @@
   // and what the program prints. Every one of them works from a fresh clone;
   // try them again before changing any. The program is try/Mandelbrot.range,
   // and try/Mandelbrot.txt is what the compiler's program printed for it.
+  import { getContext, onMount } from "svelte";
+  import { RANGE_SOUND_MANAGER_CONTEXT, type RangeSoundManager } from "$lib/audio/sound-manager";
+  import { pageScroll } from "$lib/layout/page-scroll";
+  import { getIntroduction } from "$lib/intro/introduction";
   import { githubUrl } from "$lib/benchmarks";
   import program from "$lib/try/Mandelbrot.range?raw";
   import printed from "$lib/try/Mandelbrot.txt?raw";
-  import { float, mandelbrot } from "$lib/try/mandelbrot";
+  import {
+    createDeepView,
+    float,
+    formatDeepCoord,
+    formatDeepZoom,
+    renderDeep,
+    stepLocalSolver,
+    type SolverMomentum,
+  } from "$lib/try/mandelbrot";
 
-  // The numbers the buttons under the picture change. They are kept as short
-  // as they are written in the program, so the program above, run, prints
-  // exactly the picture shown.
-  const START = { centerX: -0.6, centerY: 0, zoom: 1.3 };
-  const ZOOM_STEP = 1.5;
-  const ZOOM_MIN = 0.5;
-  // As far in as a Float still tells one letter of the picture from the
-  // next: past about this, neighbouring letters are the same number.
-  const ZOOM_MAX = 1e12;
-  let centerX = $state(START.centerX);
-  let centerY = $state(START.centerY);
-  let zoom = $state(START.zoom);
-  const moved = $derived(centerX !== START.centerX || centerY !== START.centerY || zoom !== START.zoom);
+  // Procedural infinite Mandelbrot zoom: a constant-cost local information
+  // solver inspects the current 72x28 frame and steers smoothly along the
+  // fractal boundary while BigInt perturbation + rebasing keeps full detail
+  // far past Float precision.
+  const START = { width: 72, height: 28, centerX: -0.6, centerY: 0, zoom: 1.3, detail: 60, limit: 20000 };
 
-  const round = (value: number, digits: number) => Number(value.toFixed(digits)) + 0;
-  // Enough digits that one letter of the picture is still told apart.
-  const digits = (atZoom: number) => Math.max(2, Math.ceil(Math.log10(atZoom)) + 3);
-
-  function zoomBy(factor: number) {
-    const next = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom * factor));
-    zoom = Number(next.toPrecision(3));
-  }
-  function pan(right: number, down: number) {
-    centerX = round(centerX + (right * 3.2) / zoom, digits(zoom));
-    centerY = round(centerY + (down * 2.4) / zoom, digits(zoom));
-  }
-  function reset() {
-    ({ centerX, centerY, zoom } = START);
-  }
-
-  // Dragging the picture with a mouse moves it by whole letters.
+  let shownCenterX = $state(float(START.centerX));
+  let shownCenterY = $state(float(START.centerY));
+  let shownZoom = $state(float(START.zoom));
+  let shownPicture = $state(printed.trimEnd());
+  let playing = $state(true);
   let picture: HTMLElement | undefined = $state();
-  let drag: { x: number; y: number; centerX: number; centerY: number } | undefined;
-  function dragStart(event: PointerEvent) {
-    if (event.pointerType !== "mouse" || event.button !== 0) return;
-    drag = { x: event.clientX, y: event.clientY, centerX, centerY };
-    picture?.setPointerCapture(event.pointerId);
-  }
-  function dragMove(event: PointerEvent) {
-    if (!drag || !picture) return;
-    const box = picture.querySelector("code")!.getBoundingClientRect();
-    centerX = round(drag.centerX - (((event.clientX - drag.x) / box.width) * 3.2) / zoom, digits(zoom));
-    centerY = round(drag.centerY - (((event.clientY - drag.y) / box.height) * 2.4) / zoom, digits(zoom));
-  }
-  function dragEnd() {
-    drag = undefined;
-  }
+  let source: HTMLElement | undefined = $state();
+  let visible = $state(false);
+  const sound = getContext<RangeSoundManager | undefined>(RANGE_SOUND_MANAGER_CONTEXT);
+  const song = getIntroduction()?.song;
 
-  // On a trackpad, pinching zooms about the letter under the pointer. Chrome and
-  // Firefox report a pinch as a wheel turn with ctrl held; Safari as a gesture.
-  let pinched = zoom;
-  function zoomAbout(next: number, clientX: number, clientY: number) {
-    if (!picture) return;
-    const box = picture.querySelector("code")!.getBoundingClientRect();
-    const across = (clientX - box.left) / box.width - 0.5;
-    const down = (clientY - box.top) / box.height - 0.5;
-    const before = zoom;
-    pinched = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, next));
-    zoom = Number(pinched.toPrecision(3));
-    centerX = round(centerX + across * 3.2 * (1 / before - 1 / zoom), digits(zoom));
-    centerY = round(centerY + down * 2.4 * (1 / before - 1 / zoom), digits(zoom));
-  }
-  // The pinch so far, unrounded, so that slow pinches still add up.
-  const pinchedFrom = () => (Number(pinched.toPrecision(3)) === zoom ? pinched : zoom);
+  const view = createDeepView(START);
+  const momentum: SolverMomentum = { nx: 0, ny: 0, biasX: -0.6, biasY: 0.8 };
+
+  onMount(() => {
+    const angle = Math.random() * Math.PI * 2;
+    momentum.biasX = Math.cos(angle);
+    momentum.biasY = Math.sin(angle);
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      playing = false;
+    }
+  });
   $effect(() => {
     const element = picture;
     if (!element) return;
-    // Two fingers sliding move the picture, but only a slide begun over it: one
-    // that was already scrolling the page goes on scrolling the page.
-    let last = -Infinity;
-    let ours = false;
-    const heard = (event: WheelEvent) => {
-      const over = event.target instanceof Node && element.contains(event.target);
-      if (event.timeStamp - last > 200) ours = over;
-      last = event.timeStamp;
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  });
+  $effect(() => {
+    const code = source;
+    const graph = picture;
+    if (!code || !graph || !sound) return;
+    // A long code block can fill the screen without its visible fraction
+    // changing. Follow the distance read, independently of the animation.
+    const update = () => {
+      const start = code.getBoundingClientRect().top;
+      const end = graph.getBoundingClientRect();
+      const span = end.top - start + window.innerHeight / 2;
+      const enter = (window.innerHeight - start) / Math.max(1, span);
+      const leave = end.bottom / Math.max(1, end.height);
+      // Crossfade through the code, finishing at the picture's peak.
+      // Use entry alone so scrolling past the peak doesn't reopen the room.
+      song?.setGraphRelease(enter);
+      sound.setLayerPresence("mandelbrot", Math.min(enter, leave));
     };
-    window.addEventListener("wheel", heard, { passive: true, capture: true });
-    const wheel = (event: WheelEvent) => {
-      if (!event.ctrlKey && !ours) return;
-      event.preventDefault();
-      event.stopPropagation();
-      if (event.ctrlKey) {
-        zoomAbout(pinchedFrom() * Math.exp(-event.deltaY * 0.01), event.clientX, event.clientY);
-        return;
-      }
-      const box = element.querySelector("code")!.getBoundingClientRect();
-      const lines = event.deltaMode === 1 ? 16 : 1;
-      centerX = round(centerX + ((event.deltaX * lines) / box.width) * (3.2 / zoom), digits(zoom));
-      centerY = round(centerY + ((event.deltaY * lines) / box.height) * (2.4 / zoom), digits(zoom));
-    };
-    let from = 1;
-    const gestureStart = (event: Event) => {
-      event.preventDefault();
-      from = zoom;
-    };
-    const gestureChange = (event: Event) => {
-      event.preventDefault();
-      const gesture = event as Event & { scale: number; clientX: number; clientY: number };
-      zoomAbout(from * gesture.scale, gesture.clientX, gesture.clientY);
-    };
-    element.addEventListener("wheel", wheel, { passive: false });
-    element.addEventListener("gesturestart", gestureStart);
-    element.addEventListener("gesturechange", gestureChange);
+    const unsubscribe = pageScroll.subscribe(update);
+    const resize = new ResizeObserver(update);
+    resize.observe(code);
+    resize.observe(graph);
+    window.addEventListener("resize", update);
+    update();
     return () => {
-      element.removeEventListener("wheel", wheel);
-      window.removeEventListener("wheel", heard, { capture: true });
-      element.removeEventListener("gesturestart", gestureStart);
-      element.removeEventListener("gesturechange", gestureChange);
+      unsubscribe();
+      resize.disconnect();
+      window.removeEventListener("resize", update);
+      song?.setGraphRelease(0);
+      sound.setLayerPresence("mandelbrot", 0);
     };
+  });
+  $effect(() => {
+    if (!playing || !visible) return;
+    let raf = 0;
+    let last = performance.now();
+    let sinceFrame = 0;
+    const FRAME_MS = 1000 / 30;
+
+    const tick = (now: number) => {
+      const dt = Math.min(0.1, (now - last) / 1000);
+      last = now;
+      if (document.visibilityState === "visible") {
+        sinceFrame += dt * 1000;
+        if (sinceFrame >= FRAME_MS) {
+          const stepDt = sinceFrame / 1000;
+          sinceFrame = 0;
+          const frame = renderDeep(view);
+          shownPicture = frame.text;
+          shownCenterX = formatDeepCoord(view.cx, view.shift, view.log2Zoom);
+          shownCenterY = formatDeepCoord(view.cy, view.shift, view.log2Zoom);
+          shownZoom = formatDeepZoom(view.log2Zoom);
+          const saliency = stepLocalSolver(view, frame, stepDt, momentum);
+          song?.followMandelbrot(saliency, stepDt);
+        }
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
   });
 
   const shownProgram = $derived(
     program
       .trim()
-      .replace(/(let centerX: )\S+/, `$1${float(centerX)}`)
-      .replace(/(let centerY: )\S+/, `$1${float(centerY)}`)
-      .replace(/(let zoom: )\S+/, `$1${float(zoom)}`),
-  );
-  const shownPicture = $derived(
-    moved ? mandelbrot({ width: 72, height: 28, centerX, centerY, zoom, detail: 60, limit: 20000 }) : printed.trimEnd(),
+      .replace(/(let centerX: )\S+/, `$1${shownCenterX}`)
+      .replace(/(let centerY: )\S+/, `$1${shownCenterY}`)
+      .replace(/(let zoom: )\S+/, `$1${shownZoom}`),
   );
 
   const steps = $derived([
     { does: "Get Range", command: `git clone --depth 1 -b development ${githubUrl}\ncd Range` },
     { does: "Build it, about ten seconds", command: "./Language/Compiler/Tools/build-range ./range" },
-    { does: "Write a program", command: `cat > Mandelbrot.range <<'END'\n${shownProgram}\nEND` },
-    { does: "Run it", command: "./range run Mandelbrot.range" },
+    { does: "Write a program", program: true, command: `cat > Mandelbrot.range <<'END'\n${shownProgram}\nEND` },
+    { command: "./range run Mandelbrot.range" },
   ]);
 
   let copied = $state(-1);
@@ -156,47 +152,23 @@
   <ol>
     {#each steps as step, index}
       <li>
-        <div class="does">
-          <span>{step.does}</span>
-          <button onclick={() => copy(index)} aria-label={`Copy: ${step.does}`}>{copied === index ? "Copied" : "Copy"}</button>
+        <div class="does" class:run={!step.does}>
+          {#if step.does}<span>{step.does}</span>{:else}<code>{step.command}</code>{/if}
+          <button onclick={() => copy(index)} aria-label={`Copy: ${step.does ?? step.command}`}>{copied === index ? "Copied" : "Copy"}</button>
         </div>
-        <pre><code>{step.command}</code></pre>
+        {#if step.program}
+          <pre bind:this={source}><code>{step.command}</code></pre>
+        {:else if step.does}
+          <pre><code>{step.command}</code></pre>
+        {:else}
+          <pre id="mandelbrot" class="printed" bind:this={picture}><code>{shownPicture}</code></pre>
+        {/if}
       </li>
     {/each}
-    <li>
-      <div class="does"><span>It prints</span></div>
-      <pre
-        class="printed"
-        bind:this={picture}
-        onpointerdown={dragStart}
-        onpointermove={dragMove}
-        onpointerup={dragEnd}
-        onpointercancel={dragEnd}><code>{shownPicture}</code></pre>
-      <div class="controls" role="group" aria-label="Move around the picture">
-        <button onclick={() => zoomBy(1 / ZOOM_STEP)} disabled={zoom <= ZOOM_MIN} aria-label="Zoom out">−</button>
-        <button onclick={() => zoomBy(ZOOM_STEP)} disabled={zoom >= ZOOM_MAX} aria-label="Zoom in">+</button>
-        <span class="gap"></span>
-        <button onclick={() => pan(-0.15, 0)} aria-label="Move left">←</button>
-        <button onclick={() => pan(0, -0.15)} aria-label="Move up">↑</button>
-        <button onclick={() => pan(0, 0.15)} aria-label="Move down">↓</button>
-        <button onclick={() => pan(0.15, 0)} aria-label="Move right">→</button>
-        <span class="gap"></span>
-        <button class="word" onclick={reset} disabled={!moved}>Reset</button>
-      </div>
-    </li>
-    <li>
-      <div class="does"><span>Change it</span></div>
-      <p class="change">
-        The buttons only change three numbers in the program above: <code>zoom: {float(zoom)}</code>,
-        <code>centerX: {float(centerX)}</code> and <code>centerY: {float(centerY)}</code>. Copy it again and it prints this
-        picture.
-      </p>
-    </li>
   </ol>
 </section>
 
 <style>
-  /* Its two paragraphs break into even lines. */
   p {
     text-wrap: balance;
   }
@@ -259,6 +231,7 @@
     color: var(--ink);
   }
 
+  .run,
   pre {
     margin: 6px 0 0;
     padding: 14px 16px;
@@ -271,6 +244,17 @@
     font-size: 13px;
     line-height: 1.65;
     white-space: pre;
+  }
+
+  .run {
+    margin-top: 0;
+    padding-block: 8px;
+    font-weight: 400;
+    flex-wrap: wrap;
+  }
+
+  .run button {
+    margin-left: auto;
   }
 
   /* On a touch device a code block does not scroll sideways: its long lines
@@ -286,74 +270,20 @@
 
   /* What it printed: all of it in view, however narrow the window. */
   pre.printed {
-    padding: 14px 12px;
+    width: fit-content;
+    max-width: 100%;
+    margin: 6px auto 0;
+    padding: 6px 8px;
     overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    background: none;
     font-size: min(13px, calc((100vw - 80px) / 44));
     line-height: 1.25;
-    text-align: center;
-  }
-
-  pre.printed {
-    cursor: grab;
-    user-select: none;
-    -webkit-user-select: none;
-  }
-
-  pre.printed:active {
-    cursor: grabbing;
-  }
-
-  .controls {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    margin-top: 10px;
-  }
-
-  .controls .gap {
-    width: 10px;
-  }
-
-  .controls button {
-    min-width: 36px;
-    height: 36px;
-    padding: 0 10px;
-    border-radius: 9px;
-    background: oklch(0.972 0.003 255);
-    color: var(--ink);
-    font-size: 15px;
-    line-height: 1;
-    touch-action: manipulation;
-  }
-
-  .controls button.word {
-    font-size: 12px;
-  }
-
-  .controls button:hover:not(:disabled),
-  .controls button:focus-visible {
-    background: oklch(0.94 0.004 255);
-  }
-
-  .controls button:disabled {
-    color: var(--muted);
-    opacity: 0.5;
-    cursor: default;
-  }
-
-  .tryRange .change.change {
-    margin: 6px 0 0;
-    color: var(--muted);
-    font-family: var(--font-range-sans);
-    font-size: 14px;
-    line-height: 1.6;
     text-align: left;
   }
 
-  .change code {
-    color: var(--ink);
-    font-size: 13px;
-    white-space: nowrap;
+  pre.printed code {
+    display: block;
   }
 </style>

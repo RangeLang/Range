@@ -1,7 +1,5 @@
 <script lang="ts">
-  // clamp, a function in the parenthesised spelling: the song calls it on
-  // one example after another and lights each line as it runs, the call
-  // above it and its result rolling in.
+  // The song lights each step as the example calls and results roll in.
   import CodePiece from "$lib/components/CodePiece.svelte";
   import { getIntroduction } from "$lib/intro/introduction";
 
@@ -18,7 +16,7 @@
       lines={song.functionCodeLines}
       eyebrow={song.functionCallTokens}
       breath={song.functionSwim}
-      label="clamp, in the parenthesised function spelling Range used before 29 November 2026"
+      label="function clamp with three integer inputs"
     />
   </div>
 </figure>

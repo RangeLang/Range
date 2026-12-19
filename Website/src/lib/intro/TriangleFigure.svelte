@@ -10,7 +10,7 @@
   class="shapeFigure triangleFigure"
   class:playing={song.playing}
   data-figures-shown={song.figuresShown === undefined ? undefined : String(song.figuresShown)}
-  aria-label="Construct, enum, and function"
+  aria-label="Construct, function, and enum"
   {@attach places.at("triangle")}
 >
   <div class="figureHeader">
@@ -30,12 +30,12 @@
         x="292"
         y="247"
         text-anchor="end"
-      >Enum</text>
+      >Function</text>
       <text
         class="shapeLabel triangleLabel triangleLabel2"
         x="28"
         y="247"
-      >Function</text>
+      >Enum</text>
     </svg>
   </div>
 </figure>

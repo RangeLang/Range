@@ -31,15 +31,26 @@ export type PlaceName =
   | "enumToday"
   | "constructToday"
   | "functionToday"
-  // The whirlpool, and the processor after it.
+  // The whirlpool, the returning triangle and the processor.
   | "hole"
+  | "returningTriangle"
+  | "macroExample"
+  | "macroResult"
+  | "requirement"
+  | "requirementText"
+  | "phrase"
+  | "graphQuestion"
+  | "viewGraph"
+  | "graphIntro"
   | "processor"
   // #graph, the song's switch, in the graph at the top.
   | "graph"
   // The named texts: the opening sentence, and the statement after the
   // whirlpool.
   | "opening"
-  | "understand";
+  | "understand"
+  | "metaprogramming"
+  | "macros";
 
 // A text of the page, as the reading text sees it: where it is (its element),
 // what it is to the page, and how to soften it at the window's ends (a CSS

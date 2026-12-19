@@ -95,6 +95,7 @@
     const page = hole?.closest("range-essay-page");
     const focal = places?.get("dot");
     const code = places?.get("thing");
+    const color = places?.get("constructToday");
     const clamp = places?.get("functionToday")?.querySelector(".codePiece");
     const processor = places?.get("processor");
     const statement = places?.get("understand");
@@ -103,6 +104,7 @@
     let holeAt = Infinity; // page y of their middles
     let statementAt = Infinity;
     let focalAt = Infinity;
+    let colorAt = Infinity;
     const thing = { x: 0, at: Infinity, radius: 1 }; // the code's own letters, not their box
     const strips = { at: Infinity, font: 18, horizon: Infinity };
     let line = LINE_LENGTH;
@@ -144,6 +146,7 @@
       holeAt = middle(hole);
       statementAt = middle(statement);
       focalAt = middle(focal);
+      colorAt = middle(color);
       const thingBox = code && lettersOf([code]);
       if (thingBox) {
         thing.x = thingBox.x;
@@ -218,6 +221,11 @@
       wish.size = mix(Math.log(small), Math.log(DOT), ease(1.5 * height, 0.9 * height, focus) * leaving);
       wish.hold = 0;
       wish.stiffness = STIFFNESS;
+
+      // Settle in the right margin before Color arrives. The fall towards
+      // clamp takes over from here, independently of the page's length.
+      const right = ease(colorAt - 1.35 * height, colorAt - 0.9 * height, scroll);
+      wish.x = mix(wish.x, width - margin, right);
 
       // Thing, while it is in the middle of the window.
       const off = thing.at - scroll - height / 2;

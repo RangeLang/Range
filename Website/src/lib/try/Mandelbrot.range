@@ -1,5 +1,7 @@
-// The Mandelbrot set, drawn in the terminal. Change a number and run it again.
-Picture {
+// The Mandelbrot set, navigated procedurally in the terminal.
+// A constant-cost O(width * height) local information solver reads each frame
+// and steers smoothly into the richest fractal boundary.
+construct Picture {
     let width: 72
     let height: 28
     let centerX: -0.6
@@ -7,10 +9,17 @@ Picture {
     let zoom: 1.3
     let detail: 60
     let limit: 20000
+    let frames: 24
+}
+
+construct Focus {
+    let column: Int
+    let row: Int
+    let found: Bool
 }
 
 // How many steps a point takes to fly away, or `most` if it has not by then.
-flight {
+function flight {
     let x: Float
     let y: Float
     let most: Int
@@ -26,10 +35,10 @@ flight {
 }
 
 // The letter for a point: how many steps it took to fly away, of all it had.
-shade {
+function shade {
     let steps: Int
     let of: Int
-    steps = of -> return " "
+    steps >= of -> return " "
     steps > 20 -> return "@"
     steps > 10 -> return "#"
     steps > 6 -> return "*"
@@ -37,31 +46,123 @@ shade {
     return "."
 }
 
-@main {
-    let picture: Picture()
-    let wide: 3.2 / picture.zoom
-    let tall: 2.4 / picture.zoom
-    // The first point to fly away sets the count the others start from, so
-    // the picture has the same detail however far in it is.
-    state fewest: picture.limit
-    for row in 0..<picture.height {
-        for column in 0..<picture.width {
-            let x: picture.centerX + (Float(column) / Float(picture.width) - 0.5) * wide
-            let y: picture.centerY + (Float(row) / Float(picture.height) - 0.5) * tall
-            let steps: flight(x: x, y: y, most: fewest)
-            steps < fewest -> {
-                fewest: steps
+function absInt {
+    let value: Int
+    value < 0 -> return -value
+    return value
+}
+
+// Constant-cost local information solver: scores each cell's 3x3 neighborhood
+// for boundary presence, shade variety, and gradient, then picks the richest
+// point near the center to steer toward next.
+function focus {
+    let steps: Array<Int>
+    let width: Int
+    let height: Int
+    let fewest: Int
+    let detail: Int
+    let limit: fewest + detail
+    state bestScore: 0.0
+    state bestColumn: width / 2
+    state bestRow: height / 2
+    for row in 2..<(height - 2) {
+        for column in 2..<(width - 2) {
+            state hasInterior: false
+            state hasExterior: false
+            state s0: 0
+            state s1: 0
+            state s2: 0
+            state s3: 0
+            state s4: 0
+            state s5: 0
+            for dr in 0..<3 {
+                let rOffset: (row + dr - 1) * width
+                for dc in 0..<3 {
+                    let s: steps.read(at: rOffset + column + dc - 1)
+                    s >= limit -> { hasInterior: true }
+                    s < limit -> { hasExterior: true }
+                    let rel: s - fewest
+                    rel >= detail -> { s5: 1 }
+                    rel < detail & rel > 20 -> { s4: 1 }
+                    rel <= 20 & rel > 10 -> { s3: 1 }
+                    rel <= 10 & rel > 6 -> { s2: 1 }
+                    rel <= 6 & rel > 3 -> { s1: 1 }
+                    rel <= 3 -> { s0: 1 }
+                }
+            }
+            let distinct: s0 + s1 + s2 + s3 + s4 + s5
+            let center: steps.read(at: row * width + column)
+            let grad: absInt(value: steps.read(at: row * width + column + 1) - center)
+                + absInt(value: steps.read(at: row * width + column - 1) - center)
+                + absInt(value: steps.read(at: (row + 1) * width + column) - center)
+                + absInt(value: steps.read(at: (row - 1) * width + column) - center)
+            let cappedGrad: { Float(grad) * 0.45 > 36.0 -> 36.0; Float(grad) * 0.45 }
+            state info: Float(distinct * 7) + cappedGrad
+            hasInterior & hasExterior -> { info: info + 42.0 }
+            !(hasInterior & hasExterior) & distinct <= 1 -> { info: 0.0 }
+            info > 0.0 -> {
+                let nx: (Float(column) / Float(width) - 0.5) * 2.0
+                let ny: (Float(row) / Float(height) - 0.5) * 2.0
+                let centerWeight: 1.0 / (1.0 + 2.4 * (nx * nx + ny * ny))
+                let align: 1.0 + 0.14 * (nx * -0.6 + ny * 0.8)
+                let score: info * centerWeight * align
+                score > bestScore -> {
+                    bestScore: score
+                    bestColumn: column
+                    bestRow: row
+                }
             }
         }
     }
-    for row in 0..<picture.height {
-        state line: ""
-        for column in 0..<picture.width {
-            let x: picture.centerX + (Float(column) / Float(picture.width) - 0.5) * wide
-            let y: picture.centerY + (Float(row) / Float(picture.height) - 0.5) * tall
-            let steps: flight(x: x, y: y, most: fewest + picture.detail)
-            line: line + shade(steps: steps - fewest, of: picture.detail)
+    return Focus(column: bestColumn, row: bestRow, found: bestScore > 0.0)
+}
+
+@main {
+    let picture: Picture()
+    state centerX: picture.centerX
+    state centerY: picture.centerY
+    state zoom: picture.zoom
+    state smoothX: 0.0
+    state smoothY: 0.0
+    for frame in 0..<picture.frames {
+        let wide: 3.2 / zoom
+        let tall: 2.4 / zoom
+        state fewest: picture.limit
+        for row in 0..<picture.height {
+            for column in 0..<picture.width {
+                let x: centerX + (Float(column) / Float(picture.width) - 0.5) * wide
+                let y: centerY + (Float(row) / Float(picture.height) - 0.5) * tall
+                let steps: flight(x: x, y: y, most: fewest)
+                steps < fewest -> {
+                    fewest: steps
+                }
+            }
         }
-        print(message: line)
+        state grid: Array<Int>()
+        for row in 0..<picture.height {
+            let y: centerY + (Float(row) / Float(picture.height) - 0.5) * tall
+            state line: ""
+            for column in 0..<picture.width {
+                let x: centerX + (Float(column) / Float(picture.width) - 0.5) * wide
+                let steps: flight(x: x, y: y, most: fewest + picture.detail)
+                grid.append(value: steps)
+                line: line + shade(steps: steps - fewest, of: picture.detail)
+            }
+            print(message: line)
+        }
+        print(message: "")
+        let target: focus(steps: grid, width: picture.width, height: picture.height, fewest: fewest, detail: picture.detail)
+        target.found -> {
+            let targetNx: Float(target.column) / Float(picture.width) - 0.5
+            let targetNy: Float(target.row) / Float(picture.height) - 0.5
+            smoothX: smoothX + (targetNx - smoothX) * 0.35
+            smoothY: smoothY + (targetNy - smoothY) * 0.35
+            centerX: centerX + smoothX * wide * 0.35
+            centerY: centerY + smoothY * tall * 0.35
+            zoom: zoom * 1.35
+        }
+        !target.found -> {
+            zoom: zoom / 1.5
+        }
     }
 }

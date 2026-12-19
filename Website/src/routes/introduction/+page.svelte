@@ -1,8 +1,11 @@
 <script lang="ts">
+  import { page } from "$app/state";
+  import PhraseFigure from "$lib/intro/PhraseFigure.svelte";
+  let instrument = $state(false);
+  let relation = $state(0);
   import EssayPage from "$lib/components/EssayPage.svelte";
-  import CodePiece, { codeLines, type CodeLine, type CodeToken } from "$lib/components/CodePiece.svelte";
-  import { codeRhythm } from "$lib/audio/code-rhythm.svelte";
-  import { clampLineParts, highlightPiece, steppedLine, tagParts } from "$lib/range-highlight";
+  import CodePiece from "$lib/components/CodePiece.svelte";
+  import { highlightPiece } from "$lib/range-highlight";
   import HeldPoint from "$lib/components/HeldPoint.svelte";
   import MacroWordCloud from "$lib/components/MacroWordCloud.svelte";
   import SpaceBall from "$lib/components/SpaceBall.svelte";
@@ -31,10 +34,10 @@
   const UNDERSTAND = "This is how you understand.";
   import LineFigure from "$lib/intro/LineFigure.svelte";
   import TriangleFigure from "$lib/intro/TriangleFigure.svelte";
+  import MacroFigure from "$lib/intro/MacroFigure.svelte";
+  import ViewGraph from "$lib/intro/ViewGraph.svelte";
+  import UniverseGraph from "$lib/intro/UniverseGraph.svelte";
   import SquareFigure from "$lib/intro/SquareFigure.svelte";
-  import EnumFigure from "$lib/intro/EnumFigure.svelte";
-  import ConstructFigure from "$lib/intro/ConstructFigure.svelte";
-  import FunctionFigure from "$lib/intro/FunctionFigure.svelte";
 
   // The members figure: "pentacle" (a pentagon of five kinds of member,
   // with case) or "square" (the earlier four). One line switches both
@@ -81,6 +84,9 @@
     boxAlign: phone.current ? "own" : "justify",
     hiddenUntilBoxed: true,
   } as const);
+  // Direction is centered in a full screen. Repeat its lower clearance
+  // after Color, including when the code changes size on narrow screens.
+  let directionBox = $state<DOMRectReadOnly>();
   const statement = $derived({ ...paragraph, maxWidth: "32em", boxMaxWidth: undefined, box: "wrapped" } as const);
   const backing = "rgb(255 255 255 / 0.93)";
   const backed = $derived({
@@ -92,6 +98,9 @@
     borderRadius: 0,
     shadow: `0 0 36px 28px ${backing}`,
   } as const);
+
+  // Preview the disconnected drafts without taking over the reader's scroll.
+  const figure = $derived(page.url.hash.slice(1));
 
   // Thing and the text after it share one screen, spread evenly (as they
   // did when the text was inside Thing's point): the page measures the two,
@@ -113,80 +122,6 @@
     return () => sizes.disconnect();
   });
 
-  // After the collapse: the same things as Range writes them today, each
-  // animated and sounding on the page rhythm (see code-rhythm.svelte.ts).
-  // Color and clamp are from Language/Core/Color.range (ui-framework) and
-  // Language/Functions/Math.range; the enum is the bare-name shape George
-  // intends for it (not something the compiler accepts yet).
-
-  // The sources live in src/lib/code-pieces.ts (edit them there); their
-  // highlighting comes from the compiler's roles or the hand-marked ones.
-  const enumTodayLines = highlightPiece("directionToday");
-  const colorTodayLines = highlightPiece("colorToday");
-  const clampTodayLines = highlightPiece("clampToday");
-
-  // The enum lights its cases in turn on the rhythm's off-beats.
-  // Each lights on its turn, then fades to grey until its next turn.
-  const enumNow = $derived(
-    enumTodayLines.map((line, index) =>
-      index > 0 && index < enumTodayLines.length - 1
-        ? steppedLine(line, codeRhythm.enumFades[index - 1] ?? 0)
-        : line),
-  );
-
-  // The construct strums: its members flash in turn, then glow and fade.
-  const colorNow = $derived(
-    colorTodayLines.map((line, index) =>
-      index > 0 && index < colorTodayLines.length - 1
-        ? steppedLine(line, codeRhythm.constructGlow[index - 1] ?? 0)
-        : line),
-  );
-
-  // Today's clamp runs the same call as the one above, half a call later:
-  // condition first, then the outcome if it holds; numbers roll.
-  // Today's clamp steps on the highlighted source: each body line is split
-  // into its condition and outcome parts; a part is lit while it runs, half
-  // lit once run this call, grey otherwise (flushed each call).
-  const clampBodyLines = [4, 5, 6, 7];
-  function clampNow(): CodeLine[] {
-    const call = codeRhythm.call;
-    const step = call && call.activeStep >= 0 ? call.steps[call.activeStep] : undefined;
-    return clampTodayLines.map((line, index) => {
-      const bodyLine = clampBodyLines.indexOf(index);
-      if (bodyLine < 0) return line;
-      const here = step?.line === bodyLine ? step.part : undefined;
-      const ran = (call?.steps ?? [])
-        .slice(0, call && call.activeStep >= 0 ? call.activeStep + 1 : call?.doneSteps ?? 0)
-        .filter((done) => done.line === bodyLine)
-        .map((done) => done.part);
-      const fade = call && call.activeStep >= 0 ? 1 : call?.pathFade ?? 1;
-      const text = line.tokens.map((token) => token.text).join("");
-      return {
-        indent: line.indent,
-        tokens: tagParts(line.tokens, clampLineParts(text)).map((token) => ({
-          ...token,
-          lit: token.part !== undefined && ran.includes(token.part),
-          fade: token.part !== undefined && ran.includes(token.part) ? fade : undefined,
-        })),
-        active: here !== undefined,
-        partial: true,
-        dim: true,
-      };
-    });
-  }
-  type CodeStepPart = "condition" | "outcome" | "whole";
-  const functionNow = $derived(clampNow());
-  // The call, its numbers rolling together, and the result rolling in.
-  const callNow = $derived<CodeToken[]>([
-    { text: "Math.clamp(value: ", kind: "plain" },
-    { text: "", kind: "number", value: codeRhythm.call?.example.value ?? 12 },
-    { text: ", low: ", kind: "plain" },
-    { text: "", kind: "number", value: codeRhythm.call?.example.low ?? 0 },
-    { text: ", high: ", kind: "plain" },
-    { text: "", kind: "number", value: codeRhythm.call?.example.high ?? 10 },
-    { text: ")", kind: "plain" },
-    { text: "", kind: "number", value: codeRhythm.shownResult, accent: true },
-  ]);
 </script>
 
 <EssayPage
@@ -285,18 +220,6 @@
       <SquareFigure />
     </Point>
 
-    <Point layer={1}>
-      <EnumFigure />
-    </Point>
-
-    <Point layer={1}>
-      <ConstructFigure />
-    </Point>
-
-    <Point layer={1}>
-      <FunctionFigure />
-    </Point>
-
     <HeldPoint
       dot={{ extraAbove: "70vh" }}
       thing={{ extraAbove: "18vh" }}
@@ -310,35 +233,206 @@
       marginTop="calc(-1 * (var(--gap-thing) + var(--thing-text, 0px) + var(--thing-gap)))"
       marginBottom="var(--thing-gap)"
     >
-        A shape is only a name. Construct, enum, switch, all of them names for
-        what we need to do. Under the names, one structure, hollow the way bone
-        is hollow. Nothing fills it, and it holds.
-      </Text>
+      Everything begins with a name. Braces declare. Angle brackets specialize. Parentheses apply.
+    </Text>
 
-    <section class="nowShapes" aria-label="The same shapes, written as Range writes them now">
+    <section class="nowShapes" aria-label="Three forms of declaration"
+      style:--direction-height={`${directionBox?.height ?? 0}px`}>
       <Point>
         <div class="nowPiece spread" data-now="enum" {@attach places.at("enumToday")}>
-          <CodePiece lines={enumNow} label="An enum, as Range means to write it" />
+          <div bind:contentRect={directionBox}>
+            <CodePiece lines={song.enumCodeLines} label="enum Direction" />
+          </div>
         </div>
       </Point>
-      <Point extraAbove="10vh">
+      <Point>
         <div class="nowPiece" data-now="construct" {@attach places.at("constructToday")}>
-          <CodePiece lines={colorNow} label="A construct today: Color" />
+          <CodePiece lines={song.constructCodeLines} label="construct Color" />
         </div>
       </Point>
-      <Point extraAbove="30vh">
+      <Point extraAbove="max(0px, (100vh - var(--direction-height)) / 2)">
         <div class="nowPiece" data-now="function" {@attach places.at("functionToday")}>
-          <CodePiece lines={functionNow} eyebrow={callNow} label="A function today: Math.clamp" />
+          <CodePiece lines={song.functionCodeLines} eyebrow={song.functionCallTokens} label="Generic clamp specialized for Int" />
         </div>
       </Point>
     </section>
 
-    <Point>
+    <Point extraAbove="12vh">
       <div data-space-ball="hole" {@attach places.at("hole")}><BlackHole /></div>
     </Point>
 
     <!-- After the whirlpool, emptiness, and one statement in the middle of it. -->
     <Text {...backed} {...places.text("understand")} data-space-ball="statement" marginTop="45vh" marginBottom="45vh">{UNDERSTAND}</Text>
+
+    <Point layer={2}>
+      <MacroFigure />
+    </Point>
+
+    <Text {...paragraph} {...places.text("metaprogramming")} zIndex={3}>
+      Code can read other code. It can look inside a declaration, ask
+      what it holds and write new declarations of its own. This is
+      <span class="accentTerm">metaprogramming</span>.
+    </Text>
+
+    <Text {...paragraph} {...places.text("macros")} zIndex={3}>
+      A <span class="accentTerm">macro</span> runs when the compiler reads
+      the declaration it’s attached to. Let’s give it a phrase of three notes.
+    </Text>
+
+    <Point layer={3} spaceAbove={1}>
+      <div class="macroExample" id="notes" {@attach places.at("requirement")}>
+        <CodePiece lines={highlightPiece("notes")} label="Inspect a phrase at compile time and give it a note count" />
+      </div>
+    </Point>
+
+    <Text {...paragraph} {...places.text("requirementText")} zIndex={3}>
+      Before the program runs, the compiler prints
+      <span class="accentTerm">first</span>, <span class="accentTerm">second</span>
+      and <span class="accentTerm">third</span>. When the program runs,
+      it can ask the phrase for its noteCount. The answer is 3.
+    </Text>
+
+    <Text {...paragraph} {...places.text("graphQuestion")} zIndex={3} marginTop="var(--gap-thing)">
+      Here’s a map of Range itself, from its types and macros to the compiler,
+      command-line tools and View framework. Each dot is a declaration.
+      The upper paths show what it holds. The lower paths show what it uses.
+    </Text>
+
+    <Point layer={2}>
+      <ViewGraph />
+    </Point>
+
+    <Text {...paragraph} {...places.text()} zIndex={3}>
+      A graph can take any shape. Imagine a universe with one star,
+      a planet and a moon. The planet orbits the star. The star has a
+      luminous material that gives it its color and brightness.
+    </Text>
+
+    <Point layer={3}>
+      <UniverseGraph />
+    </Point>
+
+    <Text {...paragraph} {...places.text("graphIntro")} zIndex={3}>
+      Imagine closing a song and opening it again tomorrow. We need to
+      save each note and remember where it belongs. For our three notes,
+      we can keep each pitch beside its name: first, second or third.
+    </Text>
+
+    <Text {...paragraph} {...places.text()} zIndex={3}>
+      Turning a phrase into those pairs is called encoding. Building
+      the phrase again is decoding. Instead of writing both functions
+      by hand, we can replace @notes with <span class="accentTerm">@codable</span>.
+    </Text>
+
+    <Point layer={3} spaceAbove={1}>
+      <div class="macroExample" id="phrase" {@attach places.at("phrase")}>
+        <CodePiece lines={highlightPiece("phrase")} label="Apply codable to Phrase" />
+      </div>
+    </Point>
+
+    <Text {...paragraph} {...places.text()} zIndex={3}>
+      How does the macro know what to save? It looks for
+      <span class="accentTerm">Let</span> and <span class="accentTerm">State</span>
+      members. Each Field pairs a name with a pitch. The proposed
+      <span class="accentTerm">#fields.map</span> syntax would let the compiler
+      insert one statement or argument for each of those members.
+    </Text>
+
+    <Point layer={3} spaceAbove={1}>
+      <div class="macroExample" id="codable" {@attach places.at("macroExample")}>
+        <CodePiece lines={highlightPiece("codable")} label="Proposed codable macro for encoding and decoding a phrase" />
+      </div>
+    </Point>
+
+    <Text {...paragraph} {...places.text("macroResult")} zIndex={3}>
+      Here <span class="accentTerm">#target.name</span> becomes Phrase.
+      The encoder would save first: 62, second: 66 and third: 69.
+      The decoder would look up each name to rebuild the phrase.
+      Its middle pitch would still be <span class="accentTerm">66</span>.
+    </Text>
+
+    <Point layer={3}>
+      <div class="macroExample">
+        <CodePiece lines={highlightPiece("roundTrip")} label="Encode and decode a phrase" />
+      </div>
+    </Point>
+
+    {#if figure === "named"}
+    <Text {...paragraph} {...places.text()} zIndex={3}>
+      A track has a name. So does an instrument. How do we write
+      one function that reads either name?
+    </Text>
+
+    <Point layer={3}>
+      <div class="macroExample" id="named">
+        <CodePiece lines={highlightPiece("named")} label="A name for both a track and an instrument" />
+      </div>
+    </Point>
+
+    <Text {...paragraph} {...places.text()} zIndex={3}>
+      The first <span class="accentTerm">@named</span> gives Track a name.
+      The second gives Instrument a name. In label, the same word tells us
+      which values the function takes.
+    </Text>
+
+    <Point layer={3}>
+      <div class="call">
+        <button onclick={() => instrument = !instrument} aria-label="Change the argument to label">
+          label(item: <span class="accentTerm">{instrument ? "Instrument" : "Track"}</span>(name: "{instrument ? "Bells" : "Orbit"}"))
+        </button>
+        <output>{instrument ? "Bells" : "Orbit"}</output>
+      </div>
+    </Point>
+
+    <Text {...paragraph} {...places.text()} zIndex={3}>
+      Change Track to Instrument. The function still reads item.name.
+      Many languages call this shared part a <span class="accentTerm">protocol</span>.
+      Here the macro supplies the member itself.
+    </Text>
+
+    {:else if figure === "runs"}
+    <Text {...paragraph} {...places.text()} zIndex={3}>
+      Here is the array as JSON. Play it. Change the middle number
+      from 66 to 65 and play it again.
+    </Text>
+
+    <Point layer={3}>
+      <PhraseFigure />
+    </Point>
+
+    {:else if figure === "next"}
+    <Point layer={3}>
+      <div class="macroExample" id="next">
+        <CodePiece lines={highlightPiece("nextPitch")} label="Raise a pitch by one semitone" />
+      </div>
+    </Point>
+
+    <Text {...paragraph} {...places.text()} zIndex={3}>
+      Which pitch does the last line mean? We can point to its
+      declaration. Which number does it hold? We have to say
+      when we looked.
+    </Text>
+
+    <Point layer={3}>
+      <div class="call">
+        <div class="facts">
+          {#each ["holds", "means", "after"] as word, i}
+            <button aria-pressed={relation === i} onclick={() => relation = i}>{word}</button>
+          {/each}
+        </div>
+        <output>{["next holds pitch and the return line.", "The pitch in the sum names the slot above it.", "We add one before we return the result."][relation]}</output>
+      </div>
+    </Point>
+
+    <Text {...paragraph} {...places.text()} zIndex={3}>
+      Suppose pitch is 65. In an ARM64 register called X0, adding
+      one can take a single instruction.
+    </Text>
+    <Point layer={3}>
+      <div class="call"><code>ADD X0, X0, #1</code><output>65 → 66</output></div>
+    </Point>
+
+    {/if}
 
     <Point spaceBelow={1}>
       <Processor />
@@ -360,6 +454,17 @@
 <SongKeyOverlay />
 
 <style>
+  .call {
+    text-align:center;
+    color:oklch(0.4 0.004 255);
+    font:var(--text-size)/var(--text-leading) var(--font-range-serif);
+  }
+  .call button,.call code {color:var(--ink); font:clamp(12px,3vw,22px)/1.55 var(--font-geist-mono)}
+  .call button {border:0; background:none; padding:0; cursor:pointer}
+  .call button:hover, .call button[aria-pressed="true"] {color:var(--range); cursor:pointer}
+  .call output {display:block; margin-top:20px}
+  .facts {display:flex; gap:24px; justify-content:center}
+
   .accentTerm {
     color: var(--range);
   }
@@ -404,6 +509,21 @@
   /* The whirlpool's arms run on over the page (a fixed layer, z-index 1).
      What they would cross sits above them on a soft, nearly opaque backing
      (the statement after the whirlpool is a backed Text). */
+  .macroExample {
+    display: grid;
+    justify-items: center;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .macroExample :global(.codeDeclaration) {
+    font-size: clamp(12px, min(3.45vw, 3.7svh), 32px);
+    line-height: 1.32;
+  }
+
+  .macroExample :global(.codeLine:empty) {
+    height: 0.8em;
+  }
+
   .nowPiece {
     position: relative;
     z-index: 2;
@@ -428,7 +548,7 @@
   .nowShapes {
     display: flex;
     flex-direction: column;
-    gap: var(--gap-thing);
+    gap: calc(var(--gap-thing) + 10vh);
     align-items: center;
     box-sizing: border-box;
     width: 100vw;

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Color, a construct in the earlier spelling: the song strums its members
+  // The song strums the four stored members of Color
   // in turn, and each is lit as the strum crosses it.
   import CodePiece from "$lib/components/CodePiece.svelte";
   import { getIntroduction } from "$lib/intro/introduction";

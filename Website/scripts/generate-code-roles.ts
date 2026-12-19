@@ -105,6 +105,7 @@ function generateRoles(): string | undefined {
         continue;
       }
       const roles: Role[] = [];
+      const sourceLines = piece.source.split("\n");
       for (const line of run.stdout.trim().split("\n")) {
         const [row, column, length, role, modifier, depth] = line.trim().split(/\s+/);
         if (!role || Number.isNaN(Number(row))) continue;
@@ -113,7 +114,20 @@ function generateRoles(): string | undefined {
         if (wrap) {
           r -= 1;
           c -= wrap.indent;
-          if (r < 1 || c < 1 || r > piece.source.split("\n").length) continue;
+          if (r < 1 || c < 1 || r > sourceLines.length) continue;
+        }
+        // The compiler reports a multiline string as one span. CodePiece
+        // renders each line independently, so carry its colour across breaks.
+        if (role === "string" && c - 1 + Number(length) > (sourceLines[r - 1]?.length ?? 0)) {
+          let remaining = Number(length);
+          while (remaining > 0 && r <= sourceLines.length) {
+            const part = Math.min(remaining, sourceLines[r - 1]!.length - c + 1);
+            if (part > 0) roles.push([r, c, part, role]);
+            remaining -= part + 1 + (wrap?.indent ?? 0);
+            r++;
+            c = 1;
+          }
+          continue;
         }
         // A declaration carries its depth (0 at the top level).
         roles.push(modifier
@@ -296,7 +310,74 @@ function generateLexed(compiler: string | undefined) {
 }
 
 mkdirSync(generated, { recursive: true });
-copyColors();
-const compiler = generateRoles();
-generateSnippetRoles(compiler);
-generateLexed(compiler);
+// Keep the compiler's source identities, not a join by spelling. A use in
+// a known block links the declaration carrying that block to its referent.
+function generateRangeGraph(compiler: string | undefined) {
+  if (!compiler) return;
+  // Index each target in its own namespace (e.g. View and MachO both
+  // declare Extent). Shared declarations keep the same source identity.
+  const core = ["Functions", "Grammar", "Macros", "Types"].map(dir => `Language/${dir}`);
+  const reports: string[] = [];
+  for (const target of [["Language/Core", "Language/Gpu", "View"],
+    ["Language/Compiler/Range", "Language/Compiler/Main"],
+    ["Language/Compiler/Range", "Language/Command"]]) {
+    const run = spawnSync(compiler, ["--tree", "--names-all", ...core, ...target],
+      { cwd: repo, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
+    if (run.status !== 0 || !run.stdout.includes(" sources, ")) {
+      console.warn("Keeping the Range graph:", run.error ?? run.stderr);
+      return;
+    }
+    reports.push(run.stdout);
+  }
+  const nodes: { file: string; line: number; name: string; parent: number; refs: number[] }[] = [];
+  const identities = new Map<string, number>();
+  const blocks = new Map<string, number>();
+  const links: { from: number; target: string; parent: boolean }[] = [];
+  let from: number | undefined;
+  for (const row of reports.join("\n").split("\n")) {
+    if (row.startsWith("names:")) {
+      from = undefined;
+      const match = row.match(/\/((?:Language|View)\/.+\.range):(\d+):(\d+): (\w+) '([^']+)' in block (\d+)$/);
+      if (!match) continue;
+      const [, file, line, col, role, name, block] = match;
+      if (role === "declaration") {
+        const key = `${file}:${line}:${col}`;
+        from = identities.get(key);
+        if (from === undefined) {
+          from = nodes.length;
+          identities.set(key, from);
+          nodes.push({ file, line: Number(line), name, parent: -1, refs: [] });
+        }
+      } else {
+        from = blocks.get(`${file}:${block}`);
+      }
+    } else if (from !== undefined) {
+      const block = row.match(/^    carries block (\d+)$/);
+      if (block) blocks.set(`${nodes[from].file}:${block[1]}`, from);
+      const link = row.match(/^    (belongs|refers) to .*\/((?:Language|View)\/.+\.range:\d+:\d+)$/);
+      if (link) links.push({ from, target: link[2], parent: link[1] === "belongs" });
+    }
+  }
+  for (const { from, target, parent } of links) {
+    const to = identities.get(target);
+    if (to === undefined || to === from) continue;
+    const node = nodes[from];
+    if (parent) node.parent = to;
+    else if (!node.refs.includes(to)) node.refs.push(to);
+  }
+  if (!nodes.length || !nodes.some(node => node.refs.length)) {
+    console.warn("No Range references found; keeping the committed graph.");
+    return;
+  }
+  writeFileSync(join(generated, "view-graph.json"), JSON.stringify(nodes) + "\n");
+}
+
+if (process.argv.includes("--view-only")) {
+  generateRangeGraph(compilerPath());
+} else {
+  copyColors();
+  const compiler = generateRoles();
+  generateRangeGraph(compiler);
+  generateSnippetRoles(compiler);
+  generateLexed(compiler);
+}

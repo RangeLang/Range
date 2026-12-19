@@ -465,11 +465,22 @@
       return Math.max(0, Math.min(1, middle / (height * 0.8)));
     };
 
+    // The processor has no clock of its own. Only the scroll and the
+    // moving white aperture can change its pixels between layout updates.
+    let lastScroll = NaN;
+    let lastY = NaN;
+    let lastRadius = NaN;
     let frame = 0;
     const loop = () => {
       frame = 0;
-      draw();
-      if (near && !document.hidden && !reduced) frame = perfFrame("processor+file+layer/frame", loop);
+      if (!near || document.hidden) return;
+      if (scroll !== lastScroll || spaceBall.y !== lastY || spaceBall.radius !== lastRadius) {
+        draw();
+        lastScroll = scroll;
+        lastY = spaceBall.y;
+        lastRadius = spaceBall.radius;
+      }
+      if (!reduced) run();
     };
     const run = () => {
       if (!frame && near && !document.hidden) frame = perfFrame("processor+file+layer/frame", loop);
@@ -484,9 +495,10 @@
       soundManager?.setLayerPresence?.("cosmos", near ? presence() : 0);
       if (near) {
         measure();
+        lastScroll = NaN;
         run();
       }
-    }, { root: pageScroll.root, rootMargin: "100% 0px" });
+    }, { root: pageScroll.root });
     if (document.documentElement.hasAttribute("data-range-local-preview")) {
       (window as unknown as { __processor?: unknown }).__processor = { scriptTimes: () => scriptTimes.slice() };
     }

@@ -12,9 +12,8 @@
   // gradually: the gaps and the text shrink together, so it never becomes a
   // tight coil. The three sway in depth like strands of DNA, one near while
   // the next is further off, and fade into the white well before the
-  // centre: an asymptote, not a hole. The song's music box plays from
-  // a score of its own, made of the same code (black-hole-strip.ts,
-  // song-walk.ts): what is drawn flows slowly and evenly on its own clock.
+  // centre: an asymptote, not a hole. The strips flow slowly and
+  // evenly on their own clock.
   //
   // The glyphs and their path are written in Range
   // (src/lib/black-hole/BlackHole.range). WebGPU runs them from
@@ -54,7 +53,7 @@
   const GLYPH_CUTOFF = 2; // glyphs smaller than this (px) are not drawn
   const FADE_SIZE = 16; // below this size (px) glyphs fade into the white
   const FAR_START = 0.75; // past this distance from the centre (window heights) arms fade
-  const FAR_LENGTH = 0.9; // over this much more
+  const FAR_LENGTH = 1.1; // keep the outer strip visible as it emerges above clamp
   const GLYPHS_PER_SECOND = 5; // how fast the strips flow
   const ATLAS_FONT = 96; // px the glyph atlas is drawn at (sharp at 2x for the largest glyphs)
   const SLOTS = 2048; // glyph slots per arm on the GPU (BlackHole.range: instance / 2048)

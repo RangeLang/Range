@@ -1,32 +1,17 @@
-// The black hole's strips, and the music box's score, from the same code.
-//
 // A strip (`strips`) is what is seen: a loop of today's Range, its code whole
 // and in order, its end joined to its start with the same space as anywhere
 // else in it, so nothing shows where it closes.
-//
-// The score (`score`) is only heard. Each side of the walk (song-walk.ts)
-// owns a stretch of it, STEP_GLYPHS glyphs per walk step, so one turn of it
-// is one period of the walk; every stretch starts with a declaration, and is
-// filled out with whatever fits.
-
 import { highlightPiece } from "$lib/range-highlight";
-import { walkLoop } from "$lib/audio/song-walk";
 import type { CodePieceName } from "$lib/code-pieces";
-
-// Glyphs the score moves per walk step (3 triangle beats).
-export const STEP_GLYPHS = 36;
 
 export type StripGlyph = {
   ch: string;
   role?: string;
   declaration?: boolean;
   depth?: number;
-  side: number; // which side of the walk loop owns this glyph
-  pin: boolean; // the first glyph of a declared name: a pin of the music box
+  side: number; // -1 leaves the entire strip unaccented
 };
 
-// The real code each strip is made of, in today's spelling. The score is
-// made of Math's.
 const mathSources: CodePieceName[] = ["holeMath", "holeInterval", "directionToday", "colorToday"];
 const viewSources: CodePieceName[] = ["holeView"];
 const mlSources: CodePieceName[] = ["holeMl"];
@@ -46,18 +31,17 @@ function chunks(sources: CodePieceName[]): Chunk[] {
       const glyphs: Chunk["glyphs"] = [];
       line.tokens.forEach((token, index) => {
         const text = index === 0 ? token.text.trimStart() : token.text;
-        [...text].forEach((ch, at) => glyphs.push({
+        [...text].forEach((ch) => glyphs.push({
           ch,
           role: token.role,
           declaration: token.declaration,
           depth: token.depth,
-          pin: Boolean(token.declaration) && at === 0,
         }));
       });
       const startsDeclaration = tokens.some((token) => token.declaration) && !tokens[0].text.startsWith("}");
       const macroOnly = tokens.length <= 2 && tokens[0].text.startsWith("@");
       if (macroOnly) {
-        pendingMacro = [...pendingMacro, ...glyphs, { ch: " ", pin: false }];
+        pendingMacro = [...pendingMacro, ...glyphs, { ch: " " }];
         continue;
       }
       if (startsDeclaration || !current) {
@@ -65,43 +49,12 @@ function chunks(sources: CodePieceName[]): Chunk[] {
         pendingMacro = [];
         result.push(current);
       } else {
-        current.glyphs.push({ ch: " ", pin: false }, ...glyphs);
+        current.glyphs.push({ ch: " " }, ...glyphs);
       }
     }
   }
   return result;
 }
-
-function build(): StripGlyph[] {
-  const pool = chunks(mathSources);
-  const strip: StripGlyph[] = [];
-  let next = 0;
-  walkLoop.forEach((side, sideIndex) => {
-    const length = side.steps * STEP_GLYPHS;
-    const start = strip.length;
-    let tries = 0;
-    // Fill the stretch with whole chunks, in order, skipping one that would
-    // overrun it; then pad with spaces up to the boundary.
-    while (tries < pool.length) {
-      const chunk = pool[next % pool.length];
-      const used = strip.length - start;
-      const gap = used > 0 ? 2 : 0;
-      if (used + gap + chunk.glyphs.length <= length) {
-        for (let space = 0; space < gap; space += 1) strip.push({ ch: " ", side: sideIndex, pin: false });
-        for (const glyph of chunk.glyphs) strip.push({ ...glyph, side: sideIndex });
-        next += 1;
-        tries = 0;
-      } else {
-        next += 1;
-        tries += 1;
-      }
-    }
-    while (strip.length - start < length) strip.push({ ch: " ", side: sideIndex, pin: false });
-  });
-  return strip;
-}
-
-export const score = build();
 
 // Every chunk once, two spaces after each, the last one too: there the loop
 // starts again.
@@ -109,7 +62,7 @@ function loop(sources: CodePieceName[]): StripGlyph[] {
   const glyphs: StripGlyph[] = [];
   for (const chunk of chunks(sources)) {
     for (const glyph of chunk.glyphs) glyphs.push({ ...glyph, side: -1 });
-    glyphs.push({ ch: " ", side: -1, pin: false }, { ch: " ", side: -1, pin: false });
+    glyphs.push({ ch: " ", side: -1 }, { ch: " ", side: -1 });
   }
   return glyphs;
 }
