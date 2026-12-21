@@ -369,8 +369,8 @@ static void validateTargetReferences(Resolver *vm, RangeNode *node, RangeNode *t
 {
     if (!node || node->kind == RangeNodeEmission) return; /* deferred code */
     if (node->kind == RangeNodeEnvironment && !same(node->name,"target"))
-        fail(vm,node,"'#%s' names nothing here; in macro code, #target is the declaration the macro is attached to",node->name);
-    if (node->kind == RangeNodeEnvironment && !type && !nominal) fail(vm,node,"#target requires a declared macro target");
+        fail(vm,node,"'#%s' names nothing here; in macro code, # with the type the macro is for, as in #Construct, is the declaration it is attached to",node->name);
+    if (node->kind == RangeNodeEnvironment && !type && !nominal) fail(vm,node,"a macro reads what it is attached to by the type it is for, as in macro mark: Construct { #Construct.name }; this macro is for none");
     int field = node->kind == RangeNodeMemberAccess && node->a && node->a->kind == RangeNodeEnvironment && same(node->a->name,"target");
     if (field && nominal) {
         size_t kinds = 0;

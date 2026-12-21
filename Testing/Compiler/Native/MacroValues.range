@@ -3,7 +3,7 @@
 // type tests which one it holds, narrowing a stable value to it.
 macro fruit: Construct {
     #graph {
-        extension #target.name {
+        extension #Construct.name {
             function weight { return mass() }
             function heavier { let than: Int;  return mass() > than }
             function show { print(message: "mass \(mass())") }
@@ -13,7 +13,7 @@ macro fruit: Construct {
 // Enums apply it too; the face is what both give.
 macro fruit: Enum {
     #graph {
-        extension #target.name {
+        extension #Enum.name {
             function weight { return mass() }
             function heavier { let than: Int;  return mass() > than }
             function show { print(message: "mass \(mass())") }

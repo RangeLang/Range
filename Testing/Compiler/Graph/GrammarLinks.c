@@ -53,7 +53,7 @@ int main(void)
         "construct Function { let name: String; let parameters: Array<Parameter>; let output: Construct?; let body: Block? }; "
         "construct Let { let name: String; let value: Any? }; "
         "construct Return { let value: Any? }; "
-        "macro probe: Construct { let chosen: #target.members }";
+        "macro probe: Construct { let chosen: #Construct.members }";
     RangeNode *units[] = {
         parse(&arena,RANGE_LANGUAGE_DIR "/Grammar/Grammar.range",core),
         parse(&arena,"Project.range",
@@ -117,7 +117,7 @@ int main(void)
            "@type Return requires field 'value'");
     reject("construct Construct { let members: Let }",
            "field 'members' requires a collection with one element type");
-    reject("construct Construct { let name: String }; macro probe: Construct { let x: #target.members }",
+    reject("construct Construct { let name: String }; macro probe: Construct { let x: #Construct.members }",
            "field 'members' is not declared by @type Construct");
     // Structural syntax stays in C; old @syntax annotations fail explicitly.
     RangeArena rejected; rangeArenaInit(&rejected);

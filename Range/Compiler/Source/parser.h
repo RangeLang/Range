@@ -19,6 +19,7 @@ typedef struct {
     int loopHead;         /* the next bare block belongs to a possible loop */
     int genericDepth;     /* > terminates an unparenthesized generic RHS */
     int macroDepth;       /* macro bodies permit a bare implicit result */
+    const char *macroTarget; /* the type the macro being read is for: `#Construct` is what it is attached to */
     const void *graphLead; /* where the macros written on the open #graph start */
     RangeNode *leading;   /* those macros, parsed again for the next line of that #graph */
     RangeNode **reference; /* inside a block C or a library implements: where its `return Type` goes */

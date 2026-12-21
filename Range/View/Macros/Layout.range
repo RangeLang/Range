@@ -3,10 +3,10 @@
 macro layout: Construct {
     // A layout can choose a subset before assigning frames. Omitted views
     // have no drawing, click targets or scroll areas.
-    let selects: #target.functions.contains { method in method.name = "selectChildren" }
-    !selects -> #graph { extension #target.name { function selectChildren { let space: LayoutSpace; return space } } }
+    let selects: #Construct.functions.contains { method in method.name = "selectChildren" }
+    !selects -> #graph { extension #Construct.name { function selectChildren { let space: LayoutSpace; return space } } }
     #graph {
-        extension #target.name {
+        extension #Construct.name {
             function selectedChildren { let space: LayoutSpace; return selectChildren(space: space) }
             function measured { let space: LayoutSpace; return measure(space: selectChildren(space: space)) }
             function distributed { let space: LayoutSpace; let inside: Frame; return frames(space: space, inside: inside) }

@@ -1,5 +1,5 @@
 macro unknown: Macro {
-    let value: #target.body.unknown
+    let value: #Macro.body.unknown
 }
 @unknown
 macro example: Construct {}

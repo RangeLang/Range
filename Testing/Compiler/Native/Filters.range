@@ -3,11 +3,11 @@
 // from a String? array and `= .present`, and Array<Element> otherwise.
 // A reflection list holds declarations rather than runtime union values.
 macro checkFields: Construct {
-    let fields: #target.members.filter { member in member = Let | member = State }
+    let fields: #Construct.members.filter { member in member = Let | member = State }
     state names: ""
     for field in fields { names: names + field.name }
     names != "firstsecond" -> diagnostic(message: "unexpected fields: \(names)")
-    let others: #target.members.filter { member in member != Let & member != State }
+    let others: #Construct.members.filter { member in member != Let & member != State }
     others.count != 2 -> diagnostic(message: "expected the binding and derived member")
 }
 
@@ -20,7 +20,7 @@ construct FilterProbe {
 }
 
 macro fruit: Construct {
-    #graph { extension #target.name { function weight { return grams } } }
+    #graph { extension #Construct.name { function weight { return grams } } }
 }
 @fruit construct Apple { let grams: Int;  let color: String }
 @fruit construct Banana { let grams: Int;  let length: Int }

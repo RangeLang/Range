@@ -1,7 +1,7 @@
 // Capabilities supply only the operations the peripheral permits.
 macro readable: Construct {
     #graph {
-        extension #target.name {
+        extension #Construct.name {
             function read { return volatileLoad<Element>(address: address) }
         }
     }
@@ -9,7 +9,7 @@ macro readable: Construct {
 
 macro writable: Construct {
     #graph {
-        extension #target.name {
+        extension #Construct.name {
             function write {
                 let value: Element
                 volatileStore(address: address, value: value)

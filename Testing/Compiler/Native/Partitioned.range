@@ -2,7 +2,7 @@
 // writing either type, removing, copying, and comparing behave as for any
 // array, whatever position each type's values take in their own block.
 macro fruit: Construct {
-    #graph { extension #target.name { function weight { return grams } } }
+    #graph { extension #Construct.name { function weight { return grams } } }
 }
 @fruit construct Apple { let grams: Int }
 @fruit construct Banana { let grams: Int;  let spots: Array<Int> }

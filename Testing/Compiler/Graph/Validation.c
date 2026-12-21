@@ -93,8 +93,8 @@ static void validateLanguage(const char *source, const char *expected, size_t co
 
 #define POLICY \
     "macro assess: Construct { " \
-    "let payload: #target.members.first(where: { m in m.name = \"payload\" }); " \
-    "let ceiling: #target.generics.first(where: { g in g.name = \"ceiling\" }); " \
+    "let payload: #Construct.members.first(where: { m in m.name = \"payload\" }); " \
+    "let ceiling: #Construct.generics.first(where: { g in g.name = \"ceiling\" }); " \
     "payload = .absent -> diagnostic(message: \"missing payload\"); " \
     "ceiling = .absent -> diagnostic(message: \"missing ceiling\"); " \
     "!accepts(candidate: payload.value, limit: ceiling.value) -> diagnostic(message: \"source policy rejected\") }; " \
@@ -128,14 +128,14 @@ int main(void)
                     "@assess construct Second<ceiling: 2> { let payload: 2 }",NULL,2);
     validateLanguage(POLICY "@assess construct First<ceiling: 7> { let payload: 7 }; "
                     "@assess construct Second<ceiling: 2> { let payload: 3 }","source policy rejected",0);
-    validateLanguage("macro assess: Construct { #target.members.first() = .present(let m) & m.value < 0 -> diagnostic(message: \"negative\") }; "
-                     "macro assess: Function { let input: #target.parameters.first(); input = .absent -> diagnostic(message: \"missing input\") }; "
+    validateLanguage("macro assess: Construct { #Construct.members.first() = .present(let m) & m.value < 0 -> diagnostic(message: \"negative\") }; "
+                     "macro assess: Function { let input: #Function.parameters.first(); input = .absent -> diagnostic(message: \"missing input\") }; "
                      "@assess construct Parcel { let payload: 8 }; @assess function start { let input: Int;  return input }",NULL,2);
     // A call of diagnostic is the builtin function, never a macro of that name.
     validateLanguage("macro diagnostic: Construct {}; macro assess: Function { diagnostic(message: \"selected effect\") }; "
                      "@assess function start { return }","selected effect",0);
     // Whole rule bodies are executed. Reversing the source condition changes validity.
-#define FIRST_VALUE "let first: #target.members.first(); first = .present(let m) -> { "
+#define FIRST_VALUE "let first: #Construct.members.first(); first = .present(let m) -> { "
     validateLanguage("macro assess: Construct { " FIRST_VALUE "m.value < 10 -> diagnostic(message: \"too small\") } }; "
                      "@assess construct Parcel { let payload: 8 }","too small",0);
     validateLanguage("macro assess: Construct { " FIRST_VALUE "m.value > 10 -> diagnostic(message: \"too large\") } }; "
@@ -145,7 +145,7 @@ int main(void)
     languageEdits = (const char *const[]){"String","Text","Bool","Truth","diagnostic(message:","diagnostic(text:",
                                           "diagnostic { let message:","diagnostic { let text:",NULL};
     validateLanguage("@literal(pattern: \"[0-9]+\") macro decimalRule: Construct { "
-                     "!small(text: #target.name) -> diagnostic(text: \"too big\") }; "
+                     "!small(text: #Construct.name) -> diagnostic(text: \"too big\") }; "
                      "function small { let text: Text;  return text = \"Quantity\" }; "
                      "@decimalRule construct Quantity { let storage: 3 }",NULL,1);
     languageEdits = NULL;
@@ -175,11 +175,11 @@ int main(void)
     validateLanguage(SIZES "@assess construct Parcel { let payload: -3 }","negative",0);
     validateLanguage(SIZES "@assess construct Parcel { let payload: 7 }","seven",0);
     validateLanguage(SIZES "@assess construct Parcel { let payload: 50 }",NULL,1);
-    validateLanguage("macro assess: Construct { let first: #target.members.first(); let kind: { first = .present -> \"filled\";  \"empty\" }; "
-                     "diagnostic(message: \"\\(#target.name) is \\(kind)\") }; @assess construct Parcel {}","Parcel is empty",0);
-    validateLanguage("macro assess: Construct { let first: #target.members.first(); let size: { first = .present(let m) -> { m.value = 3 -> 30;  0 };  0 }; "
+    validateLanguage("macro assess: Construct { let first: #Construct.members.first(); let kind: { first = .present -> \"filled\";  \"empty\" }; "
+                     "diagnostic(message: \"\\(#Construct.name) is \\(kind)\") }; @assess construct Parcel {}","Parcel is empty",0);
+    validateLanguage("macro assess: Construct { let first: #Construct.members.first(); let size: { first = .present(let m) -> { m.value = 3 -> 30;  0 };  0 }; "
                      "size = 30 -> diagnostic(message: \"thirty\") }; @assess construct Parcel { let payload: 3 }","thirty",0);
-    validateLanguage("macro assess: Construct { #target.name = \"Parcel\" -> diagnostic(message: \"named\") }; "
+    validateLanguage("macro assess: Construct { #Construct.name = \"Parcel\" -> diagnostic(message: \"named\") }; "
                      "@assess construct Parcel {}","named",0);
     validateLanguage("macro assess: Construct { let b: true; let v: { b = .true -> 1;  b = .false -> 2;  3 } }; @assess construct Parcel {}",
                      "the last line is never reached",0);
@@ -240,43 +240,43 @@ int main(void)
 #define LIGHT "enum Light { case red; case green: Int; case blue }; " \
     "extension Array { function last { count > 0 -> return read(at: count - 1); return Element?.absent } }; "
     validateLanguage(LIGHT "macro probe: Enum { "
-                     "#target.cases.count != 3 -> diagnostic(message: \"count\"); "
-                     "let first: { #target.cases.first() = .present(let c) & c.name = \"red\" -> c;  -> diagnostic(message: \"first\") }; "
-                     "let last: { #target.cases.last() = .present(let c) & c.name = \"blue\" -> c;  -> diagnostic(message: \"last\") }; "
-                     "let green: #target.cases.first(where: { c in c.name = \"green\" }); "
+                     "#Enum.cases.count != 3 -> diagnostic(message: \"count\"); "
+                     "let first: { #Enum.cases.first() = .present(let c) & c.name = \"red\" -> c;  -> diagnostic(message: \"first\") }; "
+                     "let last: { #Enum.cases.last() = .present(let c) & c.name = \"blue\" -> c;  -> diagnostic(message: \"last\") }; "
+                     "let green: #Enum.cases.first(where: { c in c.name = \"green\" }); "
                      "green = .absent -> diagnostic(message: \"missing green\");  green.name != \"green\" -> diagnostic(message: \"named\"); "
-                     "#target.cases.first(where: { c in c.name = \"purple\" }) != .absent -> diagnostic(message: \"purple\"); "
-                     "#target.cases.filter(where: { c in c.name = \"blue\" }).count != 1 -> diagnostic(message: \"filter\"); "
-                     "let mapped: { #target.cases.map(transform: { c in c.name }).last() = .present(let n) & n = \"blue\" -> n;  -> diagnostic(message: \"map\") } }; "
+                     "#Enum.cases.first(where: { c in c.name = \"purple\" }) != .absent -> diagnostic(message: \"purple\"); "
+                     "#Enum.cases.filter(where: { c in c.name = \"blue\" }).count != 1 -> diagnostic(message: \"filter\"); "
+                     "let mapped: { #Enum.cases.map(transform: { c in c.name }).last() = .present(let n) & n = \"blue\" -> n;  -> diagnostic(message: \"map\") } }; "
                      "@probe extension Light {}",NULL,1);
-    validateLanguage(LIGHT "macro probe: Enum { let none: #target.cases.second() }; @probe extension Light {}",
+    validateLanguage(LIGHT "macro probe: Enum { let none: #Enum.cases.second() }; @probe extension Light {}",
                      "Array<Element: EnumCase> has no function 'second'",0);
-    validateLanguage(LIGHT "macro probe: Enum { let none: #target.cases.first.name }; @probe extension Light {}",
+    validateLanguage(LIGHT "macro probe: Enum { let none: #Enum.cases.first.name }; @probe extension Light {}",
                      "'Array.first' is a function; call it",0);
     // An optional is tested by its cases; it has no isTarget, or any member.
-    validateLanguage(LIGHT "macro probe: Enum { let none: #target.cases.first().isTarget }; @probe extension Light {}",
+    validateLanguage(LIGHT "macro probe: Enum { let none: #Enum.cases.first().isTarget }; @probe extension Light {}",
                      "Optional<Wrapped: EnumCase> has no member 'isTarget'",0);
     // Bodies are Block values, absent for a builtin; a block lists the
     // declarations written in it.
-    validateLanguage("macro probe: Function { let body: #target.body; body = .absent -> diagnostic(message: \"no body\");  "
+    validateLanguage("macro probe: Function { let body: #Function.body; body = .absent -> diagnostic(message: \"no body\");  "
                      "body.members.count != 2 -> diagnostic(message: \"members\") }; "
                      "@probe function work { let a: 1; let b: 2; return a + b }; "
                      "construct Holder { @probe @builtin function read { return Int } }",
                      "no body",0);
-    validateLanguage("macro probe: Function { let body: #target.body; "
+    validateLanguage("macro probe: Function { let body: #Function.body; "
                      "body = .present(let b) & b.members.count != 2 -> diagnostic(message: \"members\") }; "
                      "@probe function work { let a: 1; let b: 2; return a + b }",NULL,1);
     validateLanguage("macro probe: Function { "
-                     "#target.macros.count != 1 -> diagnostic(message: \"macros\"); "
-                     "#target.generics.count != 1 -> diagnostic(message: \"generics\") }; "
+                     "#Function.macros.count != 1 -> diagnostic(message: \"macros\"); "
+                     "#Function.generics.count != 1 -> diagnostic(message: \"generics\") }; "
                      "@probe function identity<T> { let input: T; return input }",NULL,1);
     // Optionality is not emptiness: a list of reads exists even when a
     // construct reads nothing. A singleton remains a list.
     languageEdits = (const char *const[]){"let readNames: Array<String>","let readNames: Array<String>?",NULL};
-    validateLanguage("macro probe: Construct { let inputs: #target.readNames; "
+    validateLanguage("macro probe: Construct { let inputs: #Construct.readNames; "
                      "inputs = .absent -> diagnostic(message: \"missing list\"); "
-                     "#target.name = \"Empty\" & inputs.count != 0 -> diagnostic(message: \"not empty\"); "
-                     "#target.name = \"One\" & inputs.count != 1 -> diagnostic(message: \"not one\") }; "
+                     "#Construct.name = \"Empty\" & inputs.count != 0 -> diagnostic(message: \"not empty\"); "
+                     "#Construct.name = \"One\" & inputs.count != 1 -> diagnostic(message: \"not one\") }; "
                      "@probe construct Empty {}; @probe construct One { let x: 1; function read { return x } }",NULL,2);
     // Reflection lists are built through the collection's @insertion function,
     // found by that role: renamed, it still builds them, under its own label.
@@ -284,20 +284,20 @@ int main(void)
                                           "result.append(value:","result.add(element:",
                                           "write(at: count, value: value)","write(at: count, value: element)",NULL};
     validateLanguage(LIGHT "macro probe: Enum { "
-                     "#target.cases.count != 3 -> diagnostic(message: \"count\"); "
-                     "#target.cases.first(where: { c in c.name = \"green\" }) != .present -> diagnostic(message: \"missing green\") }; "
+                     "#Enum.cases.count != 3 -> diagnostic(message: \"count\"); "
+                     "#Enum.cases.first(where: { c in c.name = \"green\" }) != .present -> diagnostic(message: \"missing green\") }; "
                      "@probe extension Light {}",NULL,1);
     // Without the role, C has no function to build them with.
     languageEdits = (const char *const[]){"@insertion\n","",NULL};
-    validateLanguage(LIGHT "macro probe: Enum { let none: #target.cases.first() }; @probe extension Light {}",
+    validateLanguage(LIGHT "macro probe: Enum { let none: #Enum.cases.first() }; @probe extension Light {}",
                      "which declares no @insertion function to build it with",0);
     // A reflection list is also read: its collection declares @iteration too.
     languageEdits = (const char *const[]){"@iteration\n","",NULL};
-    validateLanguage(LIGHT "macro probe: Enum { let none: #target.cases.first() }; @probe extension Light {}",
+    validateLanguage(LIGHT "macro probe: Enum { let none: #Enum.cases.first() }; @probe extension Light {}",
                      "which declares no @iteration function; a reflection list's collection declares both @iteration and @insertion",0);
     // An adapter alone does not expose a field, even during target resolution.
     languageEdits = (const char *const[]){"    let members: Array<@member>\n","",NULL};
-    validateLanguage("macro assess: Construct { let none: #target.members.first() }; @assess construct Parcel {}",
+    validateLanguage("macro assess: Construct { let none: #Construct.members.first() }; @assess construct Parcel {}",
                      "field 'members' is not declared by @type Construct",0);
     languageEdits = NULL;
     puts("macro validation: source policies, renamed declarations, diagnostics, scopes, control flow, limits=pass");

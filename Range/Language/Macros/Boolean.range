@@ -1,7 +1,7 @@
 @literal(pattern: "true|false")
 macro boolean: Enum {
-  let no: #target.cases.first(where: { entry in entry.name = "false" })
-  let yes: #target.cases.first(where: { entry in entry.name = "true" })
+  let no: #Enum.cases.first(where: { entry in entry.name = "false" })
+  let yes: #Enum.cases.first(where: { entry in entry.name = "true" })
   no = .absent -> diagnostic(message: "Enum must declare case false")
   yes = .absent -> diagnostic(message: "Enum must declare case true")
 
@@ -21,8 +21,8 @@ macro boolean: Enum {
   // type, and C writes the branch. No other type may declare `&` or `|`:
   // they also join the case tests of a branch's condition.
   @builtin #graph {
-    function ! { return #target.name }
-    function & { let other: #target.name;  return #target.name }
-    function | { let other: #target.name;  return #target.name }
+    function ! { return #Enum.name }
+    function & { let other: #Enum.name;  return #Enum.name }
+    function | { let other: #Enum.name;  return #Enum.name }
   }
 }

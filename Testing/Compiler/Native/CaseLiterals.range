@@ -90,7 +90,7 @@ macro decided: Construct {
     on = false -> diagnostic(message: "true is case true")
     off != .false -> diagnostic(message: "false is case false")
     #graph {
-        extension #target.name {
+        extension #Construct.name {
             function on { return #on }
             function off { state value: #off; return value }
             function tested { let b: Bool;  b = true -> return 7;  return 8 }

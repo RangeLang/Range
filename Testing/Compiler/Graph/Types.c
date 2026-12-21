@@ -171,10 +171,10 @@ int main(void)
     // generics' values are the specialization's, and what its own
     // application emitted is not among the members it sees.
     compile(&c,"macro sized: Construct { "
-        "let extra: #target.members.first(where: { member in member.name = \"extra\" }); "
-        "let n: #target.generics.first(where: { generic in generic.name = \"n\" }); "
+        "let extra: #Construct.members.first(where: { member in member.name = \"extra\" }); "
+        "let n: #Construct.generics.first(where: { generic in generic.name = \"n\" }); "
         "extra = .present -> diagnostic(message: \"sees what it emits\");  n = .present & n.value > 2 -> diagnostic(message: \"n is too big\"); "
-        "let zero: 0; #graph { extension #target.name { let extra: #zero } } }; "
+        "let zero: 0; #graph { extension #Construct.name { let extra: #zero } } }; "
         "@sized construct Pair<T, n: 1> { let first: T }; "
         "function pairs { let small: Pair<Int, n: 2>(first: 1); let big: Pair<Bool, n: 3>(first: true); return small.extra + big.extra }");
     assert(!errorsIn(&c,"type"));
@@ -298,7 +298,7 @@ int main(void)
     compile(&c,"construct Box { let size: Int?; let label: Int }; "
         "function boxes { let box: Box?;  state empty: Int?; let made: Box(label: 1); "
         "box = .present & box.size = .present -> 1;  box = .present & box.size = .absent -> 2;  box = .absent -> 3;  return 0 }; "
-        "macro probe: Construct { let first: #target.members.first(); "
+        "macro probe: Construct { let first: #Construct.members.first(); "
         "first = .present(let m) & m.value = .absent -> warning(message: \"starts absent\") }; "
         "@probe construct Starts { let size: Int? }");
     assert(errorsIn(&c,"type") == 1);

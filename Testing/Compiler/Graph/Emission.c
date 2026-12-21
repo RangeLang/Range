@@ -81,7 +81,7 @@ int main(void)
     // Splices take literal values and field text; an emitted type lands in the target too.
     compile(&c,CORE
         "macro label: Construct { let width: 8; "
-        "#graph { construct Label { let size: #width; let owner: #target.name } } }; "
+        "#graph { construct Label { let size: #width; let owner: #Construct.name } } }; "
         "construct Owner {}; @label construct Box {}");
     RangeNode *label = declaration(declaration(c.unit,"Box"),"Label");
     assert(label && label->emittedBy && !declaration(c.unit,"Label"));
@@ -107,7 +107,7 @@ int main(void)
 
     // Emitted code may apply macros; they run in a later round.
     compile(&c,CORE
-        "macro mark: Construct { #graph { extension #target.name { let marked: 1 } } }; "
+        "macro mark: Construct { #graph { extension #Construct.name { let marked: 1 } } }; "
         "macro build: Construct { #graph { @mark construct Built {} } }; "
         "@build construct Seed {}");
     RangeNode *built = declaration(declaration(c.unit,"Seed"),"Built");
@@ -129,7 +129,7 @@ int main(void)
     // which splices only the target's shape, landed before the body ran.
     compile(&c,CORE
         "macro partial: Construct { let size: 1; #graph { construct Partial { let value: #size } }; "
-        "#graph { construct Shaped { let owner: #target.name } }; diagnostic(message: \"stop\") }; "
+        "#graph { construct Shaped { let owner: #Construct.name } }; diagnostic(message: \"stop\") }; "
         "@partial construct Box {}");
     assert(reported(&c,"macro-validation","stop") && !declaration(declaration(c.unit,"Box"),"Partial"));
     RangeNode *shaped = declaration(declaration(c.unit,"Box"),"Shaped");

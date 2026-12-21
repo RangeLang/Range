@@ -3,8 +3,8 @@
 // application is written, and bound to the macro's parameters.
 macro sized: Construct {
     let width: Int
-    #target.members.count != width ->
-        diagnostic(message: "\(#target.name) must have \(width) members")
+    #Construct.members.count != width ->
+        diagnostic(message: "\(#Construct.name) must have \(width) members")
 }
 
 @sized(width: 2)
@@ -13,8 +13,8 @@ construct Point { let x: Int;  let y: Int }
 // Overloads are selected by name, target type, and labels.
 macro sized: Construct {
     let atLeast: Int
-    #target.members.count < atLeast ->
-        diagnostic(message: "\(#target.name) must have at least \(atLeast) members")
+    #Construct.members.count < atLeast ->
+        diagnostic(message: "\(#Construct.name) must have at least \(atLeast) members")
 }
 
 @sized(atLeast: 1)
@@ -30,7 +30,7 @@ construct Wrap<Element> { let value: Element }
 // #graph it names that type.
 macro holding: Construct {
     let type: @nominal
-    #graph { extension #target.name { let inner: #type } }
+    #graph { extension #Construct.name { let inner: #type } }
 }
 
 construct Box { let value: Int }
@@ -44,14 +44,14 @@ construct Holder { let tag: Int }
 // defaults is the declaration its bare name names.
 macro measuring: Construct {
     let type: @nominal
-    #graph { extension #target.name { function measure { let of: #type;  return of.count } } }
+    #graph { extension #Construct.name { function measure { let of: #type;  return of.count } } }
 }
 
 macro matching: Construct {
     let left: @nominal
     let right: @nominal
     left != right -> diagnostic(message: "\(left) is not \(right)")
-    print(message: "\(#target.name) holds \(left)")
+    print(message: "\(#Construct.name) holds \(left)")
 }
 
 @holding(type: Array<Int>)

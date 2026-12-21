@@ -1,13 +1,13 @@
 // One file, one preview expression. Only the selected body is evaluated.
 // File stems are member names, so they must be distinct Range identifiers.
 macro preview: Block {
-    #graph { extension PreviewFiles { let #target.fileStem: true } }
-    let name: "Preview" + #target.fileStem
+    #graph { extension PreviewFiles { let #Block.fileStem: true } }
+    let name: "Preview" + #Block.fileStem
     #graph {
         @scene
         construct #name {
             state space: Plane()
-            state root: #target
+            state root: #Block
             derived body: root
             function click { let id: Int; root.previewClick(id: id) }
             function key { let pressed: Key; root.previewKey(pressed: pressed) }

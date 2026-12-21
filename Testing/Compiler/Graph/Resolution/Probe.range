@@ -1,12 +1,12 @@
 macro probe: Construct {
-    let targetName: #target.name
-    let selected: #target.members.first { member in member.name = "payload" }
-    let width: #target.generics.first { generic in generic.name = "width" }
-    let evaluated: #target.members.first { member in member.name = "payload" }
-    let missing: #target.members.first { member in member.name = "absent" }
+    let targetName: #Construct.name
+    let selected: #Construct.members.first { member in member.name = "payload" }
+    let width: #Construct.generics.first { generic in generic.name = "width" }
+    let evaluated: #Construct.members.first { member in member.name = "payload" }
+    let missing: #Construct.members.first { member in member.name = "absent" }
     false -> diagnostic(message: "Hidden control flow must remain parsed but not displayed")
     #graph {
-        extension #target.name {
+        extension #Construct.name {
             let probed: #width
         }
     }

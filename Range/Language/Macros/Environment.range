@@ -7,8 +7,8 @@
 // `value = Spacing`. C still marks constructs, providers and readers.
 @builtin
 macro environment: Construct {
-    for member in #target.members {
+    for member in #Construct.members {
         member != Derived & !member.hasInitializer & !member.isOptional ->
-            diagnostic(message: "every member of the @environment thing '\(#target.name)' needs a default; '\(member.name)' has none")
+            diagnostic(message: "every member of the @environment thing '\(#Construct.name)' needs a default; '\(member.name)' has none")
     }
 }

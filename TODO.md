@@ -9,7 +9,7 @@ before that date is in git history.
 - Stored closures. Today a closure runs only inside the call it is passed
   to, and `let pressed: () -> Void` is refused. Written by hand it works:
 
-      macro action: Construct { #graph { extension #target.name { function run { perform() } } } }
+      macro action: Construct { #graph { extension #Construct.name { function run { perform() } } } }
       @action construct Add { binding total: Int; let by: Int; function perform { total: total + by } }
       construct Button { let pressed: @action }
 
@@ -22,6 +22,28 @@ before that date is in git history.
   as a tag and the captured values; a `state` is captured as a binding and
   a `let` as a copy. To decide: whether this is the model, and how a
   closure with no parameters is written, since `Shelf { … }` is also a block.
+- Accepted, not built: holding is one fact read from both ends. A construct
+  lists its `members`; a member has no way to name what holds it. `parent`
+  is `members` read from the other end, on every kind of declaration
+  (`#Let.parent.name`), absent at the top level. `#Let` stays the one thing
+  the macro is attached to; nothing farther out is reached by `#`.
+- Accepted direction, not built: a macro on a member stands before it by
+  emitting a binding in its place, "like a property wrapper, but nicer"
+  (George, 2026-12-21). Everyone who names the member goes through the
+  binding; the stored state is reached only through it.
+
+      macro cyclic: State {
+          let period: Int
+          #graph { binding #State.name: #State.value % period }
+      }
+      construct Color { @cyclic(period: 360) state hue: Int }
+
+  Missing for it: a `binding` emitted with a value of its own (today one is
+  only received), an emitted member taking the name of the member the macro
+  is on, and `#State.value` as the live stored value inside `#graph` (today
+  `.value` is the initializer at macro time; proposed by Claude: name that
+  `.initial`). Undecided: whether a write stores the value as given and the
+  read wraps it, or the write wraps before storing.
 - `&`, `|`, `!` and `^` on integers beside the named bit functions. On a
   Bool, xor is `!=`. Boolean.range says no other type may declare `&` or
   `|`, because C skips their right operand and joins case tests with them.
@@ -80,7 +102,7 @@ Refused, and should work:
 - `let s: make(1)` with a closure parameter has no native code; nor has a
   function declared inside a block that runs.
 - `@holding(type: Array<@nominal>)` does not parse.
-- `first(named:)` on `#target.members`.
+- `first(named:)` on `#Construct.members`.
 - A parenthesized condition at a line's start continues the line before.
 - `1e-9`; a `"\r"` escape; `list[0]`; arrays joined with `+`; changing one
   member of an element in place (`xs.read(at: 0).x: 5` is refused).
@@ -109,10 +131,10 @@ Macros:
 - `#graph` in a macro applied to a function lands in the program, not the
   target; applied to a parameter it is refused.
 - A macro applying another to its target needs the wrapper
-  `extension #target.name { … }`.
+  `extension #Construct.name { … }`.
 - `equatable` is written twice, for Construct and Enum: a macro cannot name
   two targets. A macro's slot has no default.
-- `#target.output` is absent for a function with a body.
+- `#Function.output` is absent for a function with a body.
 
 Lifetimes of values holding bindings:
 - Through a binding parameter a function keeps only what its let
@@ -129,7 +151,7 @@ Integer bit functions:
 - Not in GPU code, and the runner in Range does not know them.
 
 Test failing in check-compiler-native, which stops at the first:
-`macro-grammar-field` expects `#target.target` on a Macro to be refused, and
+`macro-grammar-field` expects `#Macro.target` on a Macro to be refused, and
 Grammar/Macro.range declares `@builtin let target`. One of the two is out
 of date; which is George's to say.
 
@@ -227,6 +249,17 @@ of date; which is George's to say.
 - The language server does not know `import`. Zed's theme is made by Ruby.
 - Website samples still show `macro name()`, `<let …>`, bare-name
   declarations and "RangeView".
+- The introduction shows `@cyclic` as plain Range (`macro cyclic: State`
+  emitting `binding #State.name: #State.value % period` through `#graph`).
+  No macro stands before a member's value yet: the piece is only coloured by
+  `--roles`, never compiled. George chose to show the design unmarked.
+- The introduction no longer mounts `ViewGraph.svelte` (with its
+  declaration map files) or `Processor.svelte`; they are left in place,
+  unused, until the new ending is settled. Its sky closes to a point round
+  the window's middle as Get Range comes up to it: still being tried.
+- The introduction's Thing shows the name, then the three pairs of
+  brackets on the returning line's two notes, over its sentence. Not heard yet, only seen:
+  whether each pair sits on its notes is George's to judge.
 - A downloaded `range` is signed ad hoc, not notarized. The repository has
   no README (George's decision). The release on GitHub is an older Range.
 - Pico 2 firmware: RV32 lowering, target-width addresses, startup, UF2.

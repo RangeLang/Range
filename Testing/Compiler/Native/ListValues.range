@@ -2,7 +2,7 @@
 // with one @insertion function, it is that one; elsewhere it is an Array of
 // what its values are.
 macro fruit: Construct {
-    #graph { extension #target.name { function weight { return grams } } }
+    #graph { extension #Construct.name { function weight { return grams } } }
 }
 @fruit construct Apple { let grams: Int }
 @fruit construct Banana { let grams: Int;  let length: Int }
@@ -11,7 +11,7 @@ macro fruit: Construct {
 macro sized: Construct {
     state sum: 0
     for width in [1, 2, 4] { sum: sum + width }
-    #graph { extension #target.name { function widest { return #sum } } }
+    #graph { extension #Construct.name { function widest { return #sum } } }
 }
 @sized construct Ruler { let length: Int }
 

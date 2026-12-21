@@ -4113,7 +4113,7 @@ static void typeSplices(Typer *typer, SourceScope *scope, RangeNode *node)
         while (root->kind != RangeNodeEnvironment) root = root->a;
         RangeNode *local = same(root->name,"target") ? NULL : spliceLocal(typer->key,scope,root->name);
         if (!local && !same(root->name,"target"))
-            typeError(typer,root,"#%s names no macro local declared before this #graph block; #target is the declaration the macro is attached to",root->name);
+            typeError(typer,root,"#%s names no macro local declared before this #graph block; # with the type the macro is for, as in #Construct, is the declaration it is attached to",root->name);
         else {
             finding(typer,root)->resolvedDeclaration = local;
             (void)typeOf(typer,scope,node,NULL,NULL);
@@ -4579,9 +4579,9 @@ static RangeNode *typeExpression(Typer *typer, SourceScope *scope, RangeNode *ex
         // its target type; `#target.cases` is a member of it. A target with
         // no grammar declaration has fields without Range types; a field C
         // has no adapter for is reported where the macro resolves.
-        if (!same(expr->name,"target")) { typeError(typer,expr,"'#%s' names nothing here; in macro code, #target is the declaration the macro is attached to",expr->name); break; }
+        if (!same(expr->name,"target")) { typeError(typer,expr,"'#%s' names nothing here; in macro code, # with the type the macro is for, as in #Construct, is the declaration it is attached to",expr->name); break; }
         RangeNode *target = typer->macro && typer->macro->b ? typer->macro->b->resolvedDeclaration : NULL;
-        if (!typer->macro) typeError(typer,expr,"#target is written only in a macro's body");
+        if (!typer->macro) typeError(typer,expr,"what a macro is attached to is read only in the macro's body");
         else if (target && target->kind == RangeNodeMacro) type = macroTypeNamed(typer,target->name,expr);
         else if (target && target->kind == RangeNodeConstruct) type = ownSpecialization(typer,target);
         break;

@@ -1,8 +1,8 @@
 @literal(pattern: "[0-9]+[.][0-9]+")
 macro float: Construct {
   // The law runs per specialization, so bits is the specialized one here.
-  let stored: #target.members.first(where: { member in member.name = "value" })
-  let bits: #target.generics.first(where: { generic in generic.name = "bits" })
+  let stored: #Construct.members.first(where: { member in member.name = "value" })
+  let bits: #Construct.generics.first(where: { generic in generic.name = "bits" })
   stored = .absent | bits = .absent -> diagnostic(message: "Construct must specify value and bits")
   bits.value != 32 & bits.value != 64 -> diagnostic(message: "Float bits must be 32 or 64")
 
@@ -15,17 +15,17 @@ macro float: Construct {
   // each operator traps when it has no answer, as infinity minus infinity
   // has none, and `/` traps on division by zero. A result too large for the
   // width is infinity, which is larger than every other value. Inside the
-  // construct `#target.name` is the specialization itself, so Float<bits: 32>
+  // construct `#Construct.name` is the specialization itself, so Float<bits: 32>
   // adds only Float<bits: 32> values: mixed widths are rejected.
   @builtin #graph {
-    function + { let other: #target.name;  return #target.name }
-    function - { let other: #target.name;  return #target.name }
-    function * { let other: #target.name;  return #target.name }
-    function / { let other: #target.name;  return #target.name }
-    function - { return #target.name }
-    function < { let other: #target.name;  return Bool }
-    function > { let other: #target.name;  return Bool }
-    function <= { let other: #target.name;  return Bool }
-    function >= { let other: #target.name;  return Bool }
+    function + { let other: #Construct.name;  return #Construct.name }
+    function - { let other: #Construct.name;  return #Construct.name }
+    function * { let other: #Construct.name;  return #Construct.name }
+    function / { let other: #Construct.name;  return #Construct.name }
+    function - { return #Construct.name }
+    function < { let other: #Construct.name;  return Bool }
+    function > { let other: #Construct.name;  return Bool }
+    function <= { let other: #Construct.name;  return Bool }
+    function >= { let other: #Construct.name;  return Bool }
   }
 }

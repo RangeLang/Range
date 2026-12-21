@@ -671,9 +671,15 @@ construct Meanings {
         written.fact != "name" -> return lookup(from: thing, spelled: written.spells)
         text(of: holder) = "@" -> return macros.read(at: written.spells)
         text(of: holder) = "import" -> return tops.read(at: written.spells)
-        // `#target` is what the macro is applied to, `#width` a name around it.
+        // `#Construct` in `macro app: Construct` is what the macro is applied
+        // to, `#width` a name around it.
         text(of: holder) = "#" -> {
-            text(of: thing) = "target" -> return -1
+            state around: holder
+            around >= 0 & !ledBy(thing: around, word: "macro") { around: things.read(at: around).holder }
+            around >= 0 -> {
+                let target: held(holder: around, fact: "target")
+                target >= 0 -> { text(of: target) = text(of: thing) -> return -1 }
+            }
             return lookup(from: holder, spelled: written.spells)
         }
         text(of: holder) = "." -> {

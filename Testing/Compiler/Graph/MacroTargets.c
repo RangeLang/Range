@@ -47,22 +47,22 @@ int main(void)
     RangeArena arena; rangeArenaInit(&arena); rangeGraphInitTypes(&arena);
     RangeNode *macros = parse(&arena,"Macros.range",
         "macro inspect: Construct { let name: \"local\"; let members: 0; "
-        "let targetName: #target.name; let chosen: #target.members; "
-        "let config: #target.generics; let attached: #target.macros; "
-        "let width: #target.generics.first { generic in generic.name = \"width\" }; "
-        "let missing: #target.members.first { member in member.name = \"absent\" } }; "
-        "macro inspect: Function { let targetName: #target.name; let parameters: #target.parameters; "
-        "let output: #target.output; let body: #target.body }; "
-        "macro inspect: Enum { let targetName: #target.name; let chosen: #target.cases }; "
-        "macro inspect: Macro { let targetName: #target.name; let targetType: #target.target; "
-        "let body: #target.body; let original: #target.body.members; let expansions: #target.body.graph }");
+        "let targetName: #Construct.name; let chosen: #Construct.members; "
+        "let config: #Construct.generics; let attached: #Construct.macros; "
+        "let width: #Construct.generics.first { generic in generic.name = \"width\" }; "
+        "let missing: #Construct.members.first { member in member.name = \"absent\" } }; "
+        "macro inspect: Function { let targetName: #Function.name; let parameters: #Function.parameters; "
+        "let output: #Function.output; let body: #Function.body }; "
+        "macro inspect: Enum { let targetName: #Enum.name; let chosen: #Enum.cases }; "
+        "macro inspect: Macro { let targetName: #Macro.name; let targetType: #Macro.target; "
+        "let body: #Macro.body; let original: #Macro.body.members; let expansions: #Macro.body.graph }");
     RangeNode *targets = parse(&arena,"Targets.range",
         "@inspect construct First<width: 8> { let payload: 11; "
         "@inspect function nested { return } }; "
         "@inspect construct Second<width: 16> { let payload: 22 }; "
         "@inspect function start { let input: Any;  return 0 }; "
         "@inspect enum Choice { case alpha; case beta }; "
-        "@inspect macro recipe: Construct { let original: #target.members; "
+        "@inspect macro recipe: Construct { let original: #Construct.members; "
         "#graph { construct Deferred {} } }");
     RangeNode *grammar = parse(&arena,RANGE_LANGUAGE_DIR "/Grammar/Nodes.range",
         "construct Construct { let name: String; let members: Array<Member>; "
@@ -119,20 +119,20 @@ int main(void)
     reject("macro mark: Missing {}","unknown macro target type 'Missing'");
     reject("macro mark: Construct? {}","macro target requires one declaration type");
     reject("macro mark: Array<Construct> {}","macro target requires one declaration type");
-    reject("macro mark: Construct { let old: #target.target.members }","field 'target' is not declared by @type Construct");
-    reject("macro mark: Construct { let old: #target.body }","field 'body' is not declared by @type Construct");
-    reject("macro mark: Function { false -> { let bad: #target.members } }","field 'members' is not declared by @type Function");
-    reject("macro mark { let bad: #target.name }","#target requires a declared macro target");
+    reject("macro mark: Construct { let old: #Construct.target.members }","field 'target' is not declared by @type Construct");
+    reject("macro mark: Construct { let old: #Construct.body }","field 'body' is not declared by @type Construct");
+    reject("macro mark: Function { false -> { let bad: #Function.members } }","field 'members' is not declared by @type Function");
+    reject("macro mark { let bad: #target.name }","this macro is for none");
     // `#` names #target, the declaration the macro is attached to, and #graph;
     // the target's fields are members of #target.
     reject("macro mark: Construct { let old: #members }",
-           "'#members' names nothing here; in macro code, #target is the declaration the macro is attached to");
+           "'#members' names nothing here; in macro code, # with the type the macro is for, as in #Construct, is the declaration it is attached to");
 
     // Primitive annotation spelling is overloadable by target too.
     rangeArenaInit(&arena); rangeGraphInitTypes(&arena);
     RangeNode *literal = parse(&arena,"LiteralTargets.range",
         "@builtin macro literal: Macro { let pattern: Text }; "
-        "macro literal: Construct { let targetName: #target.name }; "
+        "macro literal: Construct { let targetName: #Construct.name }; "
         "@literal(pattern: \"[0-9]+\") macro digits: Construct {}; "
         "macro digits: Function {}; "
         "@digits construct Quantity {}; @digits function start { return }; "

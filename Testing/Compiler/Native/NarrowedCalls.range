@@ -4,7 +4,7 @@
 // is read as Kept holds it: an Apple held in a @fruit is read out of it, and
 // a present String? is its String.
 macro fruit: Construct {
-    #graph { extension #target.name { function weight { return grams } } }
+    #graph { extension #Construct.name { function weight { return grams } } }
 }
 @fruit construct Apple { let grams: Int;  let color: String }
 @fruit construct Banana { let grams: Int;  let length: Int }

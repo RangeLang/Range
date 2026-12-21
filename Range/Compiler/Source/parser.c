@@ -153,6 +153,21 @@ static void parserExpect(RangeParser *parser, const char *text)
 static const char *parserExpectName(RangeParser *parser);
 static RangeNode *parserNode(RangeParser *parser, RangeNodeKind kind);
 
+/* The name after `#`. In a macro, `#` with the type the macro is for, as
+ * `#Construct` in `macro app: Construct`, is the declaration the macro is
+ * attached to: the one thing a macro is given, named by what it is. */
+static const char *parserSpliceName(RangeParser *parser)
+{
+    RangeToken at = parser->current;
+    const char *name = parserExpectName(parser);
+    if (!name || !parser->macroTarget) return name;
+    if (!strcmp(name, parser->macroTarget)) return rangeArenaIntern(parser->arena, "target", 6);
+    if (!strcmp(name, "target"))
+        parserFail(parser, &at, "'#target' is written '#%s' here: # with the type a macro is for is the declaration it is attached to",
+                   parser->macroTarget);
+    return name;
+}
+
 /* A member's name, or in #graph a macro local holding it: `let #name: T`
  * stands for a member named by the text #name holds when the block is
  * emitted. The splice waits in the member's annotations, where the macro's
@@ -162,7 +177,7 @@ static const char *parserExpectMemberName(RangeParser *parser, RangeNode *member
     if (!parser->failed && parserAt(parser, "#") && parserPeek(parser)->kind == RangeTokenName) {
         RangeNode *splice = parserNode(parser, RangeNodeEnvironment);
         parserAdvance(parser);
-        splice->name = parserExpectName(parser);
+        splice->name = parserSpliceName(parser);
         if (parserAt(parser, ".")) {
             RangeNode *field = parserNode(parser, RangeNodeMemberAccess);
             parserAdvance(parser);
@@ -514,6 +529,7 @@ static RangeNode *parseString(RangeParser *parser)
                 inner.arena = parser->arena;
                 inner.path = parser->path;
                 inner.source = parser->source;
+                inner.macroTarget = parser->macroTarget;
                 rangeLexerInit(&inner.lexer, parser->path, parser->source,
                                start, scan, token.line);
                 parserAdvance(&inner);
@@ -854,7 +870,7 @@ static RangeNode *parsePrimary(RangeParser *parser)
     if (parserAt(parser, "#")) {
         RangeNode *node = parserNode(parser, RangeNodeEnvironment);
         parserAdvance(parser);
-        node->name = parserExpectName(parser);
+        node->name = parserSpliceName(parser);
         if (parser->conditionDepth == 0 && parserAt(parser, "{")) {
             /* #graph quotes declarations and the lines of a construct; inside it,
              * #target.name or a macro local such as #width splices a
@@ -2398,7 +2414,7 @@ static int parseMember(RangeParser *parser, RangeNode *node, const char *receive
     if (parserAt(parser, "#") && parserPeek(parser)->kind == RangeTokenName && (!memberAttributes || !memberAttributes->itemCount)) {
         RangeNode *splice = parserNode(parser, RangeNodeEnvironment);
         parserAdvance(parser);
-        splice->name = parserExpectName(parser);
+        splice->name = parserSpliceName(parser);
         rangeNodeAppend(parser->arena, node, splice);
         return 1;
     }
@@ -2768,10 +2784,13 @@ static RangeNode *parseMacro(RangeParser *parser, RangeNode *attributes)
     }
 
     if (parserAt(parser, "{")) {
+        const char *around = parser->macroTarget;
+        parser->macroTarget = node->typeName;
         parser->macroDepth += 1;
         parser->slotLines = 1;
         parser->macroSlots = 1;
         RangeNode *body = parseBlock(parser);
+        parser->macroTarget = around;
         parser->slotLines = 0;
         parser->macroSlots = 0;
         parser->macroTop = NULL;

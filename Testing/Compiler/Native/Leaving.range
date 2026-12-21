@@ -2,7 +2,7 @@
 // call that never returns) narrows the statements after it in its block:
 // they run only when its condition failed.
 macro fruit: Construct {
-    #graph { extension #target.name { function weight { return grams } } }
+    #graph { extension #Construct.name { function weight { return grams } } }
 }
 @fruit construct Apple { let grams: Int;  let color: String }
 @fruit construct Banana { let grams: Int;  let length: Int }

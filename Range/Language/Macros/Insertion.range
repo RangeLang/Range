@@ -1,4 +1,4 @@
-// Reflection.range builds a list, such as `#target.cases` or `#target.members`, by
+// Reflection.range builds a list, such as `#Enum.cases` or `#Construct.members`, by
 // constructing the collection its grammar field declares and calling that
 // collection's one function applying @insertion once per declaration, in order.
 //

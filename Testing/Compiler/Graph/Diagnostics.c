@@ -69,7 +69,7 @@ int main(void)
     // first and filter are Range functions on the reflection list's
     // collection; C builds that collection, and reports so.
     source = "construct Construct {}; macro inspect: Construct { "
-        "let payload: #target.members.first(where: { member in member.name = \"payload\" }); payload = .absent -> {} }";
+        "let payload: #Construct.members.first(where: { member in member.name = \"payload\" }); payload = .absent -> {} }";
     report = collect(&arena,source,"construct Bag { function filter { let named: Bag;  return named }; "
         "function first { return Bag }; function isTarget { return Bag } }");
     assert(!report.errors);

@@ -2,11 +2,11 @@
 macro previewIndex: Construct {
     state names: ""
     state open: "function open { let file: String; "
-    for member in #target.members {
+    for member in #Construct.members {
         names: names + { names = "" -> ""; ", " } + "\"\(member.name)\""
         open: open + "file = \"\(member.name)\" -> return Window(title: file) { Preview\(member.name)() }; "
     }
     names = "" -> return
     let code: "function names { return [" + names + "] }\n" + open + "diagnostic(message: \"No preview for this file\") }"
-    #graph { extension #target.name { #code } }
+    #graph { extension #Construct.name { #code } }
 }

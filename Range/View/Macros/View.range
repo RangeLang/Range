@@ -32,16 +32,16 @@
 // children.
 macro view: Construct {
     // A window's root is an ordinary view. Input handlers are optional.
-    let methods: #target.functions
+    let methods: #Construct.functions
     let clicks: methods.contains { method in method.name = "click" }
     let keys: methods.contains { method in method.name = "key" }
     let ownFrame: methods.contains { method in method.name = "resized" }
-    clicks -> #graph { extension #target.name { function previewClick { let id: Int; click(id: id) } } }
-    !clicks -> #graph { extension #target.name { function previewClick { let id: Int } } }
-    keys -> #graph { extension #target.name { function previewKey { let pressed: Key; key(pressed: pressed) } } }
-    !keys -> #graph { extension #target.name { function previewKey { let pressed: Key } } }
-    let bodies: #target.members.filter { member in member = Derived & member.name = "body" }
-    bodies.count != 1 -> diagnostic(message: "\(#target.name) is a @view, so it declares one derived body: the view it is made of")
+    clicks -> #graph { extension #Construct.name { function previewClick { let id: Int; click(id: id) } } }
+    !clicks -> #graph { extension #Construct.name { function previewClick { let id: Int } } }
+    keys -> #graph { extension #Construct.name { function previewKey { let pressed: Key; key(pressed: pressed) } } }
+    !keys -> #graph { extension #Construct.name { function previewKey { let pressed: Key } } }
+    let bodies: #Construct.members.filter { member in member = Derived & member.name = "body" }
+    bodies.count != 1 -> diagnostic(message: "\(#Construct.name) is a @view, so it declares one derived body: the view it is made of")
     // Code of its own, from its members: the values it provides, and its
     // body, which a view that reads takes from itself built again with each
     // member it reads filled.
@@ -51,9 +51,9 @@ macro view: Construct {
     state reading: false
     // Only a body that mentions layout needs a placement pass. A view
     // with a field of its own by that name retains its ordinary meaning.
-    let local: #target.readNames.contains { name in name = "layout" } & !#target.members.contains { member in member.name = "layout" }
-    local -> #graph { extension #target.name { let layout: LocalLayout() } }
-    for member in #target.members {
+    let local: #Construct.readNames.contains { name in name = "layout" } & !#Construct.members.contains { member in member.name = "layout" }
+    local -> #graph { extension #Construct.name { let layout: LocalLayout() } }
+    for member in #Construct.members {
         let reads: member.environment = .present
         reads -> reading: true
         member.provided = .present & !reads -> values: values + { values = "" -> "";  ", " } + member.name
@@ -74,15 +74,15 @@ macro view: Construct {
         }
     }
     local -> inputs: inputs + { inputs = "" -> ""; ", " } + "layout: geometry"
-    let again: { reading | local -> "\(#target.name)(" + inputs + ").body";  "body" }
-    let copy: "function restyled { let newSurface: @fill?; let newRule: @layout?; let newEdge: @shape?; let newClip: Bool; let newPlace: Position<points: 3>; let newSize: Size?; return \(#target.name)(" + stored + ") }"
-    let kind: "function declaredKind { return \"\(#target.name)\" }\n"
+    let again: { reading | local -> "\(#Construct.name)(" + inputs + ").body";  "body" }
+    let copy: "function restyled { let newSurface: @fill?; let newRule: @layout?; let newEdge: @shape?; let newClip: Bool; let newPlace: Position<points: 3>; let newSize: Size?; return \(#Construct.name)(" + stored + ") }"
+    let kind: "function declaredKind { return \"\(#Construct.name)\" }\n"
     let code: kind + providedCode(values: values) + "\nfunction filledBody { let within: Array<@environment>; let geometry: LocalLayout; return " + again + " }\n" + copy
-    local -> #graph { extension #target.name { function usesBox { return true } } }
-    !local -> #graph { extension #target.name { function usesBox { return false } } }
-    bodies.count = 1 -> #graph { extension #target.name { #code } }
+    local -> #graph { extension #Construct.name { function usesBox { return true } } }
+    !local -> #graph { extension #Construct.name { function usesBox { return false } } }
+    bodies.count = 1 -> #graph { extension #Construct.name { #code } }
     !ownFrame -> #graph {
-        extension #target.name {
+        extension #Construct.name {
             function resized {
                 let requested: Size
                 return restyled(newSurface: coating, newRule: placement, newEdge: boundary, newClip: clips,
@@ -91,7 +91,7 @@ macro view: Construct {
         }
     }
     #graph {
-        extension #target.name {
+        extension #Construct.name {
             // Requested size, not the absolute frame assigned during placement.
             let frameSize: Size?
             function frame { let width: Length; let height: Length; return resized(requested: Size(width: width, height: height)) }

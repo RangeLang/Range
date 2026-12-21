@@ -19,11 +19,11 @@ macro list: Construct {
     let count: String
     let of: @nominal
     let names: Names
-  let size: #target.generics.first(where: { generic in generic.name = count })
+  let size: #Construct.generics.first(where: { generic in generic.name = count })
   size = .absent -> diagnostic(message: "list: the target has no value generic of that name")
   size.value < 1 -> diagnostic(message: "list: a list holds at least one member")
   let most: listNameCount(names: names)
-  most < size.value -> diagnostic(message: "list: \(#target.name) has more members than names: this list holds at most \(most); a longer one is a @list of its own with more names")
+  most < size.value -> diagnostic(message: "list: \(#Construct.name) has more members than names: this list holds at most \(most); a longer one is a @list of its own with more names")
   state sums: ""
   state differences: ""
   state products: ""
@@ -35,12 +35,12 @@ macro list: Construct {
     differences: differences + comma + name + ": " + name + " - other." + name
     products: products + comma + name + ": " + name + " * by"
   }
-  let type: "\(#target.name)"
+  let type: "\(#Construct.name)"
   let held: "\(of)"
   state math: "function + { let other: " + type + ";  return " + type + "(" + sums + ") }\n"
   math: math + "function - { let other: " + type + ";  return " + type + "(" + differences + ") }\n"
   math: math + "@gpu\nfunction scaled { let by: " + held + ";  return " + type + "(" + products + ") }"
-  #graph { extension #target.name { #math } }
+  #graph { extension #Construct.name { #math } }
 }
 
 // How many names `names` holds, apart by spaces.

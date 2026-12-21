@@ -8,7 +8,7 @@
 // with the roles in the Language Server Protocol's words: type, function,
 // method, property, variable, parameter, enumMember, decorator for a macro
 // application such as `@flat`, macro for a macro's declaration and a splice
-// such as `#target`, and label for an argument's label; and for the other
+// such as `#Construct`, and label for an argument's label; and for the other
 // tokens keyword, boolean, number, string, operator and punctuation. The
 // roles and their colours are Range/Highlighting/Colors.range.
 //

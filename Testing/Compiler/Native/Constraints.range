@@ -34,7 +34,7 @@ construct Labeled<T: @integer | @string> {
 
 // A face holds an emitted function's signature; each use calls its type's own.
 macro greets: Construct {
-    #graph { extension #target.name { function greeting { return "hi" } } }
+    #graph { extension #Construct.name { function greeting { return "hi" } } }
 }
 @greets construct Dog { let name: String }
 function greet<T: @greets> { let a: T;  return a.greeting().count }

@@ -1,22 +1,22 @@
 // A macro may target Parameter: it applies to a function's parameter, written
-// before its `let`, and reads it through #target, as macros on other
+// before its `let`, and reads it through #Parameter, as macros on other
 // declarations read theirs. It runs once per parameter, with its arguments
 // checked and known at macro time where it is written.
 macro counted: Parameter {
-    #target.type != Int -> diagnostic(message: "'\(#target.name)' must be an Int")
-    warning(message: "'\(#target.name)' is counted")
+    #Parameter.type != Int -> diagnostic(message: "'\(#Parameter.name)' must be an Int")
+    warning(message: "'\(#Parameter.name)' is counted")
 }
 
 // A parameter that takes a closure has no nominal type.
 macro closured: Parameter {
-    #target.type = .present -> diagnostic(message: "'\(#target.name)' must take a closure")
-    warning(message: "'\(#target.name)' takes a closure")
+    #Parameter.type = .present -> diagnostic(message: "'\(#Parameter.name)' must take a closure")
+    warning(message: "'\(#Parameter.name)' takes a closure")
 }
 
 macro limited: Parameter {
     let below: Int
-    below < 1 -> diagnostic(message: "'\(#target.name)' needs a positive limit")
-    warning(message: "'\(#target.name)' is limited below \(below)")
+    below < 1 -> diagnostic(message: "'\(#Parameter.name)' needs a positive limit")
+    warning(message: "'\(#Parameter.name)' is limited below \(below)")
 }
 
 function keep { @counted let value: Int;  return value }

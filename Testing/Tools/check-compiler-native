@@ -323,8 +323,8 @@ function g {
     o = .present(let x) & x > 0 | p = .present(let x) -> return 1;  return 0
 }
 macro checked: Enum {
-    let on: #target.cases.first(where: { c in c.name = "on" })
-    on = .present(let c) -> {};  on = .absent -> diagnostic(message: "\(#target.name) has no case on")
+    let on: #Enum.cases.first(where: { c in c.name = "on" })
+    on = .present(let c) -> {};  on = .absent -> diagnostic(message: "\(#Enum.name) has no case on")
 }
 @checked
 enum Light { case on, off }
@@ -360,7 +360,7 @@ printf '%s\n' "square 90" "four 40" | cmp -s - "$work_root/stdout" || fail "macr
 run partitioned 42 "" Testing/Compiler/Native/Partitioned.range
 # Breadth is not recursion: no field here contains another @page.
 {
-    echo 'macro page: Construct { #graph { extension #target.name { function answer { return last.value } } } }'
+    echo 'macro page: Construct { #graph { extension #Construct.name { function answer { return last.value } } } }'
     for i in {1..70}; do echo "construct Part$i { let value: 42 }"; done
     echo '@page construct Article {'
     for i in {1..69}; do echo "    let part$i: Part$i()"; done
@@ -432,12 +432,12 @@ run compile-time-closures 0 "" "$(case_file compile-time-closures 'function coun
 }
 macro counted: Enum {
     state seen: 0
-    let others: count(cases: #target.cases) { c in
+    let others: count(cases: #Enum.cases) { c in
         seen: seen + 1
         c.name = "on" -> return false
         return true
     }
-    warning(message: "\(#target.name) has \(others) other cases of \(seen)")
+    warning(message: "\(#Enum.name) has \(others) other cases of \(seen)")
 }
 @counted
 enum Light { case on, off, dim }
@@ -447,17 +447,17 @@ grep -Fq "compile-time-closures.range:21:1: warning[macro]: Light has 2 other ca
 # Array's functions take closures at compile time too, on reflection lists.
 run compile-time-collections 0 "" "$(case_file compile-time-collections 'macro checked: Enum {
     let wanted: "on"
-    let found: { #target.cases.first(where: { c in c.name = wanted }) = .present(let c) -> c;  -> diagnostic(message: "\(#target.name) has no case on") }
-    warning(message: "\(#target.name) has \(found.name)")
+    let found: { #Enum.cases.first(where: { c in c.name = wanted }) = .present(let c) -> c;  -> diagnostic(message: "\(#Enum.name) has no case on") }
+    warning(message: "\(#Enum.name) has \(found.name)")
     state seen: 0
-    let others: #target.cases.filter { c in
+    let others: #Enum.cases.filter { c in
         seen: seen + 1
         return c.name != "on"
     }
-    let total: #target.cases.reduce(initial: 0) { sum, c in sum + 1 }
-    let names: #target.cases.map { c in c.name }
-    names.first() = .present(let n) -> warning(message: "\(#target.name) has \(others.count) other cases of \(seen), \(total) in all, first \(n)")
-    #target.cases.contains(where: { c in #target.cases.contains(where: { d in d.name = c.name & c.name = "dim" }) }) -> warning(message: "\(#target.name) dims")
+    let total: #Enum.cases.reduce(initial: 0) { sum, c in sum + 1 }
+    let names: #Enum.cases.map { c in c.name }
+    names.first() = .present(let n) -> warning(message: "\(#Enum.name) has \(others.count) other cases of \(seen), \(total) in all, first \(n)")
+    #Enum.cases.contains(where: { c in #Enum.cases.contains(where: { d in d.name = c.name & c.name = "dim" }) }) -> warning(message: "\(#Enum.name) dims")
 }
 @checked
 enum Light { case on, off, dim }
@@ -727,7 +727,7 @@ float_macro='macro scaled: Construct {
     let quarter: by / 4.0
     print(message: "doubled \(doubled) \(by = 0.25) \(doubled > 0.0)")
     #graph {
-        extension #target.name {
+        extension #Construct.name {
             function factor { return #doubled }
             function small { return #quarter }
         }
@@ -771,7 +771,7 @@ reject float-splice-infinity "cannot splice infinity: no literal writes it" 'mac
         i: i + 1
     }
     let held: h
-    #graph { extension #target.name { function top { return #held } } }
+    #graph { extension #Construct.name { function top { return #held } } }
 }
 @broken
 construct Thing { }
@@ -1087,12 +1087,12 @@ reject condition-last-unreached "the last line is never reached: the branches ab
 @main { return 0 }'
 # Case tests run at compile time too, in conditions and as plain Bools.
 paired='macro paired: Enum {
-    let on: #target.cases.first(where: { c in c.name = "on" })
-    let off: #target.cases.first(where: { c in c.name = "off" })
+    let on: #Enum.cases.first(where: { c in c.name = "on" })
+    let off: #Enum.cases.first(where: { c in c.name = "off" })
     let both: on = .present & off = .present
-    on = .present(let c) & c.name != "on" -> diagnostic(message: "\(#target.name) misnames on")
-    both -> return warning(message: "\(#target.name) has on and off")
-    diagnostic(message: "\(#target.name) needs on and off")
+    on = .present(let c) & c.name != "on" -> diagnostic(message: "\(#Enum.name) misnames on")
+    both -> return warning(message: "\(#Enum.name) has on and off")
+    diagnostic(message: "\(#Enum.name) needs on and off")
 }'
 run macro-case-tests 0 "" "$(case_file macro-case-tests "$paired
 @paired
@@ -1105,7 +1105,7 @@ enum Half { case on }
 @main { return 0 }"
 reject macro-case-unreachable "this condition is already handled by earlier branches" \
     'macro both: Enum {
-    let off: #target.cases.first(where: { c in c.name = "off" })
+    let off: #Enum.cases.first(where: { c in c.name = "off" })
     let seen: { off = .present -> 1;  off = .absent -> 2;  off = .present(let c) -> 3;  4 }
 }
 @both
@@ -1265,9 +1265,9 @@ reject receiver-unreachable "this condition is already handled by earlier branch
 @main { return 0 }'
 # Emitted functions are the enum's own, with its name written or spliced.
 run receiver-emitted 3 "" "$(case_file receiver-emitted 'macro emits: Enum {
-    #graph { extension #target.name {
+    #graph { extension #Enum.name {
         function isOn { return Light = .on }
-        function count { #target.name = .on -> return 3;  return 2 }
+        function count { #Enum.name = .on -> return 3;  return 2 }
     } }
 }
 @emits
@@ -1275,12 +1275,12 @@ enum Light { case on, off }
 @main { let l: Light.on; l.isOn() -> return l.count();  return 0 }')"
 # At macro time a case test reads the value's case when it runs.
 run macro-case-comparisons 0 "" "$(case_file macro-case-comparisons 'macro paired: Enum {
-    let on: #target.cases.first(where: { c in c.name = "on" })
-    let off: #target.cases.first(where: { c in c.name = "off" })
+    let on: #Enum.cases.first(where: { c in c.name = "on" })
+    let off: #Enum.cases.first(where: { c in c.name = "off" })
     let both: on = .present & off != .absent
-    on = .present(let c) & c.name != "on" -> diagnostic(message: "\(#target.name) misnames on")
-    both -> return warning(message: "\(#target.name) has on and off")
-    diagnostic(message: "\(#target.name) needs on and off")
+    on = .present(let c) & c.name != "on" -> diagnostic(message: "\(#Enum.name) misnames on")
+    both -> return warning(message: "\(#Enum.name) has on and off")
+    diagnostic(message: "\(#Enum.name) needs on and off")
 }
 @paired
 enum Light { case on, off }
@@ -1311,7 +1311,7 @@ reject narrowing-left "'>' is not declared on $optional" \
     'function f { let x: Int?;  x > 0 & x = .present -> return 1;  return 0 }
 @main { return f(x: 1) }'
 # A @fruit value shows what @fruit gives every type, and names none of its cases.
-fruit='macro fruit: Construct { #graph { extension #target.name { function weight { return 1 } } } }
+fruit='macro fruit: Construct { #graph { extension #Construct.name { function weight { return 1 } } } }
 @fruit construct Apple { let color: Int }
 @fruit construct Banana { let length: Int }'
 run macro-open-fallback 1 "" "$(case_file macro-open-fallback "$fruit
@@ -1347,12 +1347,12 @@ reject macro-value-value-generic "values of @fruit are not implemented for gener
 function f { let x: @fruit; return x.weight() }
 @main { return f(x: Apple(color: 1)) }'
 reject macro-value-own-type "a @fruit value has no 'same': its signature names the type applying @fruit, which differs from value to value" \
-    'macro fruit: Construct { #graph { extension #target.name { function same { let other: #target.name;  return true } } } }
+    'macro fruit: Construct { #graph { extension #Construct.name { function same { let other: #Construct.name;  return true } } } }
 @fruit construct Apple { let color: Int }
 function f { let x: @fruit;  return x.same(other: x) }
 @main { return 0 }'
 reject macro-value-mutating "Apple's 'ripen' changes its receiver; calling it on a @fruit value is not implemented" \
-    'macro fruit: Construct { #graph { extension #target.name { function ripen { grams: grams + 1 } } } }
+    'macro fruit: Construct { #graph { extension #Construct.name { function ripen { grams: grams + 1 } } } }
 @fruit construct Apple { state grams: Int }
 function pick { let f: @fruit;  return f }
 @main { state f: pick(f: Apple(grams: 1)); f.ripen(); return 0 }'
@@ -1370,11 +1370,11 @@ function f { let b: Box;  b = .full -> return b + 1;  return 0 }
 # At compile time too: a macro's lets narrow through `&`, through `|` when
 # both sides narrow, and in the branch's action.
 run macro-narrowing 0 "" "$(case_file macro-narrowing 'macro named: Enum {
-    let on: #target.cases.first(where: { c in c.name = "on" })
-    let off: #target.cases.first(where: { c in c.name = "off" })
-    on = .present & on.name != "on" -> diagnostic(message: "\(#target.name) misnames on")
-    on = .present & off = .present | on = .present & on.name = "on" -> return warning(message: "\(#target.name) has \(on.name)")
-    diagnostic(message: "\(#target.name) has no case on")
+    let on: #Enum.cases.first(where: { c in c.name = "on" })
+    let off: #Enum.cases.first(where: { c in c.name = "off" })
+    on = .present & on.name != "on" -> diagnostic(message: "\(#Enum.name) misnames on")
+    on = .present & off = .present | on = .present & on.name = "on" -> return warning(message: "\(#Enum.name) has \(on.name)")
+    diagnostic(message: "\(#Enum.name) has no case on")
 }
 @named
 enum Light { case on, off }
@@ -1382,7 +1382,7 @@ enum Light { case on, off }
 grep -Fq "warning[macro]: Light has on" "$work_root/log" || fail "a compile-time narrowing did not hold"
 reject macro-narrowing-shadow "'on' is already narrowed to the payload here" \
     'macro named: Enum {
-    let on: #target.cases.first(where: { c in c.name = "on" })
+    let on: #Enum.cases.first(where: { c in c.name = "on" })
     on = .present(let on) -> warning(message: "\(on.name)")
 }
 @named
@@ -1390,7 +1390,7 @@ enum Light { case on, off }
 @main { return 0 }'
 reject macro-narrowing-state "Optional<Wrapped: EnumCase> has no member 'name'" \
     'macro named: Enum {
-    state on: #target.cases.first(where: { c in c.name = "on" })
+    state on: #Enum.cases.first(where: { c in c.name = "on" })
     on = .present -> warning(message: "\(on.name)")
 }
 @named
@@ -1399,9 +1399,9 @@ enum Light { case on, off }
 # A macro's body is typed as a function's is: #target.members is Array<@member>, so
 # a member's name is a String, and the same mistake is the same type error.
 # A body with a type error does not run, so the mistake is reported once.
-reject macro-mismatch "macro-mismatch.range:2:70: error[type]: operator '=' requires matching types; found String and Int<bits: 64, signed: true>" \
+reject macro-mismatch "macro-mismatch.range:2:73: error[type]: operator '=' requires matching types; found String and Int<bits: 64, signed: true>" \
     'macro valued: Construct {
-    let stored: #target.members.first(where: { member in member.name = 5 })
+    let stored: #Construct.members.first(where: { member in member.name = 5 })
 }
 @valued
 construct Box { let value: 1 }
@@ -1411,18 +1411,18 @@ construct Box { let value: 1 }
 # them declares is an error; one only some declare is known at macro time.
 reject macro-type-member "@member has no member 'nmae'" \
     'macro named: Construct {
-    let first: #target.members.first(where: { member in member.nmae = "value" })
+    let first: #Construct.members.first(where: { member in member.nmae = "value" })
 }
 @main { return 0 }'
 reject macro-field "field 'nmae' is not declared by @type Construct" \
-    'macro named: Construct { let name: #target.nmae }
+    'macro named: Construct { let name: #Construct.nmae }
 @main { return 0 }'
 reject macro-grammar-field "Macro has no member 'target'" \
-    'macro targeted: Macro { let target: #target.target }
+    'macro targeted: Macro { let target: #Macro.target }
 @main { return 0 }'
 run macro-time-value 0 "" "$(case_file macro-time-value 'macro sized: Construct {
-    let width: #target.generics.first(where: { generic in generic.name = "width" })
-    width = .present & width.value > 4 -> warning(message: "\(#target.name) is \(width.value) wide")
+    let width: #Construct.generics.first(where: { generic in generic.name = "width" })
+    width = .present & width.value > 4 -> warning(message: "\(#Construct.name) is \(width.value) wide")
 }
 @sized
 construct Grid<width: 8> { let cells: 0 }
@@ -1455,13 +1455,13 @@ reject case-off-optional "Optional<Wrapped: Int<bits: 64, signed: true>> has no 
     'function f { let o: Int?;  return o.present }
 @main { return 0 }'
 reject case-off-macro-value "Optional<Wrapped: EnumCase> has no member 'present'; 'present' is a case, tested with =" \
-    'macro named: Enum { #target.cases.first().present -> {} }
+    'macro named: Enum { #Enum.cases.first().present -> {} }
 @named
 enum Light { case on, off }
 @main { return 0 }'
 reject case-off-macro-time "has no member 'present'; 'present' is a case, tested with =" \
     'macro named: Construct {
-    #target.members.first() = .present(let m) -> { m.value.present -> {} }
+    #Construct.members.first() = .present(let m) -> { m.value.present -> {} }
 }
 @named
 construct Holder { let x: Int? }
@@ -1469,7 +1469,7 @@ construct Holder { let x: Int? }
 # A value known only at macro time gives a form of values no context; the known gap in TODO.md.
 reject case-values-macro-time "'.present' needs a context that names its enum" \
     'macro named: Construct {
-    #target.members.first() = .present(let m) -> { m.value = .present(1) -> {} }
+    #Construct.members.first() = .present(let m) -> { m.value = .present(1) -> {} }
 }
 @named
 construct Holder { let x: Int? }
@@ -1587,9 +1587,9 @@ extension Own { function = { let other: Own;  return true } }
 # macro time, where the application is written; it cannot see its target.
 sized='macro sized: Construct {
     let width: Int
-    #target.members.count != width -> diagnostic(message: "\(#target.name) must have \(width) members")
+    #Construct.members.count != width -> diagnostic(message: "\(#Construct.name) must have \(width) members")
 }'
-reject macro-argument-diagnostic "macro-argument-diagnostic.range:3:39: Point must have 3 members" "$sized
+reject macro-argument-diagnostic "macro-argument-diagnostic.range:3:42: Point must have 3 members" "$sized
 @sized(width: 3)
 construct Point { let x: Int;  let y: Int }
 @main { return 0 }"
@@ -1640,19 +1640,24 @@ construct Point { let x: Int;  let y: Int }
 @main { return 0 }"
 grep -Fq "macro-argument-trap-call.range:5:41: note[macro-validation]: result of '*' does not fit Int<bits: 64, signed: true>" "$work_root/log" \
     || fail "macro-argument-trap-call gave no place: $(cat "$work_root/log")"
-reject macro-argument-target "#target is written only in a macro's body" "$sized
+# What a macro is attached to is named by the type the macro is for.
+reject macro-target-word "'#target' is written '#Construct' here" \
+    'macro named: Construct { let label: #target.name }
+@named construct Box {}
+@main { return 0 }'
+reject macro-argument-target "what a macro is attached to is read only in the macro's body" "$sized
 @sized(width: #target.members.count)
 construct Point { let x: Int;  let y: Int }
 @main { return 0 }"
 # A type written with generic arguments is checked as it is in a type, where
 # the argument is written; a generic declaration's bare name is the
 # declaration, which names no type where it is spliced.
-holding='macro holding: Construct { let type: @nominal; #graph { extension #target.name { let inner: #type } } }'
+holding='macro holding: Construct { let type: @nominal; #graph { extension #Construct.name { let inner: #type } } }'
 reject macro-argument-generic "macro-argument-generic.range:2:26: error[type]: generic bits requires Int<bits: 64, signed: true>; found Bool" "$holding
 @holding(type: Int<bits: true>)
 construct Holder { let tag: Int }
 @main { return 0 }"
-reject macro-argument-unspecialized "macro-argument-unspecialized.range:1:82: error[type]: 'Array' requires generic Element" "$holding
+reject macro-argument-unspecialized "macro-argument-unspecialized.range:1:85: error[type]: 'Array' requires generic Element" "$holding
 @holding(type: Array)
 construct Holder { let tag: Int }
 @main { return 0 }"
@@ -1726,7 +1731,7 @@ construct Other { }
 # application of their own per line.
 run graph-macros 7 "" "$(case_file graph-macros 'macro noted: Function {
     let label: String
-    warning(message: "\(label) \(#target.name)")
+    warning(message: "\(label) \(#Function.name)")
 }
 macro counted: Construct {
     @noted(label: "gives") #graph {
@@ -1754,12 +1759,12 @@ for expected in "22:17: warning[macro]: 'value' is counted" "24:18: warning[macr
     grep -Fq "ParameterMacros.range:$expected" "$work_root/log" || fail "a parameter macro did not report: $expected"
 done
 counted='macro counted: Parameter {
-    #target.type != Int -> diagnostic(message: "'"'"'\(#target.name)'"'"' must be an Int")
+    #Parameter.type != Int -> diagnostic(message: "'"'"'\(#Parameter.name)'"'"' must be an Int")
 }'
-reject parameter-macro-diagnostic "parameter-macro-diagnostic.range:2:28: 'value' must be an Int" "$counted
+reject parameter-macro-diagnostic "parameter-macro-diagnostic.range:2:31: 'value' must be an Int" "$counted
 function keep { @counted let value: String;  return value }
 @main { return 0 }"
-reject parameter-macro-closure "parameter-macro-closure.range:2:28: 'body' must be an Int" "$counted
+reject parameter-macro-closure "parameter-macro-closure.range:2:31: 'body' must be an Int" "$counted
 function apply { @counted let body: (Int) -> Int;  return body(1) }
 @main { return apply { n in n } }"
 reject parameter-macro-target "parameter-macro-target.range:4:1: no macro 'counted' targets Construct" "$counted
@@ -1785,7 +1790,7 @@ function keep { @emitting let value: Int;  return value }
 # closure written there narrows the closure's parameter to.
 run narrows 42 "" Testing/Compiler/Native/Narrows.range
 grep -Fq "warning[C-implementation]: @narrows is checked and applied in C" "$work_root/log" || fail "@narrows is not reported as C's"
-fruit='macro fruit: Construct { #graph { extension #target.name { function weight { return grams } } } }
+fruit='macro fruit: Construct { #graph { extension #Construct.name { function weight { return grams } } } }
 @fruit construct Apple { let grams: Int;  let color: String }
 @fruit construct Banana { let grams: Int;  let length: Int }
 function kept<Kept> { @narrows(to: Kept) let where: (@fruit) -> Bool;  return Array<Kept>() }'
@@ -1816,7 +1821,7 @@ run narrowed-calls 42 "" Testing/Compiler/Native/NarrowedCalls.range
 if command -v leaks > /dev/null; then
     leaks --atExit -- "$work_root/narrowed-calls" 2>&1 | grep -q ": 0 leaks for 0 total leaked bytes" || fail "narrowed-calls leaks heap storage"
 fi
-filtered='macro fruit: Construct { #graph { extension #target.name { function weight { return grams } } } }
+filtered='macro fruit: Construct { #graph { extension #Construct.name { function weight { return grams } } } }
 @fruit construct Apple { let grams: Int;  let color: String }
 @fruit construct Banana { let grams: Int;  let length: Int }
 function all { let fruits: Array<@fruit>;  return fruits.count }'
@@ -1838,9 +1843,9 @@ done
 # #target is the declaration a macro is attached to: an ordinary value, and
 # spliced alone into #graph it names that declaration.
 run target-value 2 "" "$(case_file target-value 'macro sized: Construct {
-    let target: #target
+    let target: #Construct
     target.members.count != 2 -> diagnostic(message: "\(target.name) must have 2 members")
-    #graph { extension #target { function size { return #target.members.count } } }
+    #graph { extension #Construct { function size { return #Construct.members.count } } }
 }
 @sized construct Point { let x: Int;  let y: Int }
 @main { return Point(x: 1, y: 2).size() }')"
@@ -2078,7 +2083,7 @@ reject constraint-foreign "@collection cannot be a constraint: its 'elements' na
     'function size<C: @collection> { let c: C;  return c.count }
 @main { return 0 }'
 reject constraint-splice "@wide cannot be a constraint: a #graph block it always emits splices #w, which depends on the target" \
-    'macro wide: Construct { let w: 8; #graph { extension #target.name { let width: #w } } }
+    'macro wide: Construct { let w: 8; #graph { extension #Construct.name { let width: #w } } }
 function f<T: @wide> { let a: T;  return a }
 @main { return 0 }'
 # A literal is a value of T when every type T admits is written with it.
@@ -2593,8 +2598,8 @@ run outcome-trap 134 "stopped" "$(case_file outcome-trap 'function checked {
 reject outcome-two-types "outcome-two-types.range:1:44: error[type]: 'f' returns String at " \
     'function f { let n: Int;  n > 0 -> "big";  return 0 }
 @main { return 0 }'
-reject outcome-in-macro "outcome-in-macro.range:1:44: error[type]: this function returns no value" \
-    'macro m: Construct { #target.name = "X" -> 5 }
+reject outcome-in-macro "outcome-in-macro.range:1:47: error[type]: this function returns no value" \
+    'macro m: Construct { #Construct.name = "X" -> 5 }
 @m construct X {}
 @main { return 0 }'
 reject outcome-in-main "outcome-in-main.range:1:29: error[type]: return requires Int<bits: 64, signed: true>; found String" \
@@ -2659,8 +2664,8 @@ reject main-applied-twice "@main is already applied to" '@main @main { return 1 
 reject main-on-function "no macro 'main' targets Function" \
     '@main function start { return 0 }'
 # A macro may target Block: #target is the block it is applied to.
-reject block-macro "block-macro.range:1:51: two members" \
-    'macro count: Block { #target.members.count = 2 -> diagnostic(message: "two members") }
+reject block-macro "block-macro.range:1:50: two members" \
+    'macro count: Block { #Block.members.count = 2 -> diagnostic(message: "two members") }
 @count @main { let a: 1; let b: 2; return a + b }'
 reject binding-type "input 'quantity' of Stepper requires Int<bits: 64, signed: true>; found Bool" \
     "$stepper
@@ -2691,7 +2696,7 @@ function make { state amount: 3;  let h: Holder(inner: Stepper(quantity: \$amoun
 @main { return 0 }"
 # A state member holds one as a let member does: what is written to it later
 # binds nothing that ends before its owner, as with any other place.
-actions='macro action: Construct { #graph { extension #target.name { function run { let x: Int; return perform(x: x) } } } }
+actions='macro action: Construct { #graph { extension #Construct.name { function run { let x: Int; return perform(x: x) } } } }
 @action construct Add { binding total: Int; let by: Int; function perform { let x: Int; total: total + by + x; return total } }
 @action construct Twice { let by: Int; function perform { let x: Int; return x * by } }
 construct Button { let pressed: @action }
@@ -3012,7 +3017,7 @@ reject overload-undecided "this call fits the 'pick' at" \
 function pick { let value: Int<bits: 16>; return 2 }
 @main { return pick(3) }'
 # A block is run by @main, or where its macro writes it.
-run block-taken 42 "" "$(case_file block-taken 'macro twice: Block { #graph { function doubled { return #target * 2 } } }
+run block-taken 42 "" "$(case_file block-taken 'macro twice: Block { #graph { function doubled { return #Block * 2 } } }
 @twice { 21 }
 @main { return doubled() }')"
 reject block-untaken "nothing runs this block: @test takes nothing from it, and only @main runs a block as it is" \

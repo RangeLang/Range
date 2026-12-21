@@ -19,16 +19,16 @@ construct Theme { let dark: Int(1) }
 // A bare optional starts absent, and empty parentheses supply a value.
 // Inspecting an initializer must not try to run it at macro time.
 macro inspectDefaults: Construct {
-    #target.members.count != 6 | #target.functions.count != 1 ->
+    #Construct.members.count != 6 | #Construct.functions.count != 1 ->
         diagnostic(message: "members must not include methods or nested declarations")
     // The filtered result must fit Array<Derived>, not Array<@member>.
     state items: Array<Derived>()
-    items: #target.members.filter { member in member = Derived }
+    items: #Construct.members.filter { member in member = Derived }
     let names: items.map { item in item.name }
     names.count != 1 | names.read(at: 0) != "current" -> diagnostic(message: "wrong derived members")
-    let stored: #target.members.first { member in member = State & member.name = "doubled" }
+    let stored: #Construct.members.first { member in member = State & member.name = "doubled" }
     stored = .absent -> diagnostic(message: "missing state")
-    for member in #target.members {
+    for member in #Construct.members {
         (member = Derived) != (member.name = "current") ->
             diagnostic(message: "wrong declaration kind for \(member.name)")
         member.isOptional != (member.name = "override") ->
@@ -78,7 +78,7 @@ construct Card {
 
 macro asking: Construct {
     state asked: ""
-    for member in #target.members {
+    for member in #Construct.members {
         member.environment = .present(let name) -> asked: asked + name + " "
     }
     asked != "spacing camera " -> diagnostic(message: "asking: read '\(asked)'")
@@ -86,7 +86,7 @@ macro asking: Construct {
 
 macro providing: Construct {
     state given: ""
-    for member in #target.members {
+    for member in #Construct.members {
         member.provided = .present(let name) -> given: given + name + " "
     }
     given != "camera spacing " -> diagnostic(message: "providing: read '\(given)'")
@@ -99,7 +99,7 @@ construct Probe { @environment spacing: Spacing;  @environment camera: Camera;  
 // written has none.
 macro typing: Construct {
     state typed: ""
-    for member in #target.members {
+    for member in #Construct.members {
         member.type = .present(let name) -> typed: typed + member.name + ":" + name + " "
         member.type = .absent -> typed: typed + member.name + " "
     }

@@ -1,6 +1,6 @@
 macro example: Construct {
     let ignored: "#graph is only text here"
-    let first: #target.members.first()
+    let first: #Construct.members.first()
     first = .present -> {
         #graph {
             // Keep the emitted declarations, including nested code.

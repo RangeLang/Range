@@ -4,7 +4,7 @@ import Math
 // Its result is one array of byte ranges per source line, without colours.
 macro codeSyntax: Construct {
     #graph {
-        extension #target.name {
+        extension #Construct.name {
             function analyze {
                 let lines: Array<String>
                 return readSyntax(lines: lines)

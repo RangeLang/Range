@@ -1,5 +1,5 @@
 // A fill describes the color across one view's bounds. Its plan is data,
 // so the same fill can be used by a shape, a whole path or a line of text.
 macro fill: Construct {
-    #graph { extension #target.name { function brush { return paint } } }
+    #graph { extension #Construct.name { function brush { return paint } } }
 }

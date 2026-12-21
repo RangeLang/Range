@@ -4,7 +4,7 @@
 // own call then writes.
 macro shape: Construct {
     #graph {
-        extension #target.name {
+        extension #Construct.name {
             function label { let prefix: String;  return prefix + name() }
             function scaled { let by: Int;  let extra: 0;  return area() * by + extra }
             function describe { let times: Int;  print(message: "\(name()) \(area() * times)") }

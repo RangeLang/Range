@@ -2,7 +2,7 @@
 // Array<@fruit>, checked after each against an Array<Int> that holds each
 // element as type * 1000 + grams.
 macro fruit: Construct {
-    #graph { extension #target.name { function weight { return grams } } }
+    #graph { extension #Construct.name { function weight { return grams } } }
 }
 @fruit construct Apple { let grams: Int }
 @fruit construct Banana { let grams: Int;  let peel: Array<Int> }

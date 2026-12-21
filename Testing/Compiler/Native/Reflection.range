@@ -1,16 +1,16 @@
 // The same fixture runs with the bootstrap and the Range compiler.
 macro inspectTree: Construct {
     state fields: ""
-    for member in #target.members { fields: fields + member.name }
+    for member in #Construct.members { fields: fields + member.name }
     fields != "firstsecondtotal" -> diagnostic(message: "fields: \(fields)")
     state reads: ""
-    for name in #target.readNames { reads: reads + name }
+    for name in #Construct.readNames { reads: reads + name }
     reads != "firstsecondfirstfirst" -> diagnostic(message: "reads: \(reads)")
     state nested: ""
-    for type in #target.nested { nested: nested + type.name }
+    for type in #Construct.nested { nested: nested + type.name }
     nested != "InsideChoice" -> diagnostic(message: "nested: \(nested)")
-    #target.functions.count != 1 -> diagnostic(message: "methods")
-    for method in #target.functions {
+    #Construct.functions.count != 1 -> diagnostic(message: "methods")
+    for method in #Construct.functions {
         method.name != "twice" -> diagnostic(message: "method name")
     }
 }
@@ -30,9 +30,9 @@ construct Tree {
 
 macro inspectEnum: Enum {
     state cases: ""
-    for item in #target.cases { cases: cases + item.name }
+    for item in #Enum.cases { cases: cases + item.name }
     cases != "leftRight" -> diagnostic(message: "cases: \(cases)")
-    #target.functions.count != 1 -> diagnostic(message: "enum methods")
+    #Enum.functions.count != 1 -> diagnostic(message: "enum methods")
 }
 
 @inspectEnum
@@ -43,8 +43,8 @@ enum Side {
 }
 
 macro inspectBody: Macro {
-    #target.body = .absent -> diagnostic(message: "missing body")
-    #target.body.graph.count != 2 -> diagnostic(message: "graph blocks")
+    #Macro.body = .absent -> diagnostic(message: "missing body")
+    #Macro.body.graph.count != 2 -> diagnostic(message: "graph blocks")
 }
 
 @inspectBody
@@ -54,7 +54,7 @@ macro example: Construct {
 }
 
 macro inspectEmpty: Construct {
-    !#target.members.isEmpty() | !#target.readNames.isEmpty() -> diagnostic(message: "empty")
+    !#Construct.members.isEmpty() | !#Construct.readNames.isEmpty() -> diagnostic(message: "empty")
 }
 
 @inspectEmpty construct Empty {}

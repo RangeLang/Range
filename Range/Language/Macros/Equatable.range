@@ -17,26 +17,26 @@
 // sees the `=` declared in that extension. That is how @collection checks the
 // `=` it emits for every collection.
 macro equatable: Construct {
-    let written: #target.functions.first { candidate in candidate.name = "=" }
+    let written: #Construct.functions.first { candidate in candidate.name = "=" }
 
     written = .absent ->
-        return warning(message: "\(#target.name) applies @equatable but declares no '='; the built-in structural '=' is used")
+        return warning(message: "\(#Construct.name) applies @equatable but declares no '='; the built-in structural '=' is used")
     let parameter: written.parameters.first()
     parameter = .present & parameter.name != "other" ->
-        diagnostic(message: "the parameter of \(#target.name)'s '=' must be labeled 'other', as in '= { let other: \(#target.name);  return … }'; it is labeled '\(parameter.name)'")
+        diagnostic(message: "the parameter of \(#Construct.name)'s '=' must be labeled 'other', as in '= { let other: \(#Construct.name);  return … }'; it is labeled '\(parameter.name)'")
     parameter = .present & parameter.type != written.receiver ->
-        diagnostic(message: "the parameter of \(#target.name)'s '=' must be of type \(#target.name), the type it compares")
+        diagnostic(message: "the parameter of \(#Construct.name)'s '=' must be of type \(#Construct.name), the type it compares")
 }
 
 // The same for an enum.
 macro equatable: Enum {
-    let written: #target.functions.first { candidate in candidate.name = "=" }
+    let written: #Enum.functions.first { candidate in candidate.name = "=" }
 
     written = .absent ->
-        return warning(message: "\(#target.name) applies @equatable but declares no '='; the built-in structural '=' is used")
+        return warning(message: "\(#Enum.name) applies @equatable but declares no '='; the built-in structural '=' is used")
     let parameter: written.parameters.first()
     parameter = .present & parameter.name != "other" ->
-        diagnostic(message: "the parameter of \(#target.name)'s '=' must be labeled 'other', as in '= { let other: \(#target.name);  return … }'; it is labeled '\(parameter.name)'")
+        diagnostic(message: "the parameter of \(#Enum.name)'s '=' must be labeled 'other', as in '= { let other: \(#Enum.name);  return … }'; it is labeled '\(parameter.name)'")
     parameter = .present & parameter.type != written.receiver ->
-        diagnostic(message: "the parameter of \(#target.name)'s '=' must be of type \(#target.name), the type it compares")
+        diagnostic(message: "the parameter of \(#Enum.name)'s '=' must be of type \(#Enum.name), the type it compares")
 }

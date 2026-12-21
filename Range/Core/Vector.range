@@ -24,57 +24,57 @@ construct Vector<dimensions: 2> {}
 // as `xy`, and of four the last two as `zw` and the first three as `xyz`.
 @specializes
 macro vector: Construct {
-  let dimensions: #target.generics.first(where: { generic in generic.name = "dimensions" })
+  let dimensions: #Construct.generics.first(where: { generic in generic.name = "dimensions" })
   dimensions = .absent -> diagnostic(message: "Vector must declare dimensions")
   dimensions.value < 2 -> diagnostic(message: "a Vector has 2, 3 or 4 dimensions")
   dimensions.value > 4 -> diagnostic(message: "a Vector has 2, 3 or 4 dimensions")
   dimensions.value = 2 -> #graph {
     @metal(name: "float2")
-    extension #target.name {
-      function * { let other: #target.name;  return #target.name(x: x * other.x, y: y * other.y) }
-      function / { let other: #target.name;  return #target.name(x: x / other.x, y: y / other.y) }
-      function - { return #target.name(x: -x, y: -y) }
+    extension #Construct.name {
+      function * { let other: #Construct.name;  return #Construct.name(x: x * other.x, y: y * other.y) }
+      function / { let other: #Construct.name;  return #Construct.name(x: x / other.x, y: y / other.y) }
+      function - { return #Construct.name(x: -x, y: -y) }
       @metal(name: "length")
       function length { return Math.squareRoot(of: x * x + y * y) }
       @metal(name: "abs")
-      function absolute { return #target.name(x: { x < 0.0 -> -x;  x }, y: { y < 0.0 -> -y;  y }) }
+      function absolute { return #Construct.name(x: { x < 0.0 -> -x;  x }, y: { y < 0.0 -> -y;  y }) }
       @metal(name: "max")
-      function larger { let than: #target.name;  return #target.name(x: { than.x > x -> than.x;  x }, y: { than.y > y -> than.y;  y }) }
+      function larger { let than: #Construct.name;  return #Construct.name(x: { than.x > x -> than.x;  x }, y: { than.y > y -> than.y;  y }) }
       @metal(name: "min")
-      function smaller { let than: #target.name;  return #target.name(x: { than.x < x -> than.x;  x }, y: { than.y < y -> than.y;  y }) }
+      function smaller { let than: #Construct.name;  return #Construct.name(x: { than.x < x -> than.x;  x }, y: { than.y < y -> than.y;  y }) }
     }
   }
   dimensions.value = 3 -> #graph {
     @metal(name: "float3")
-    extension #target.name {
-      function * { let other: #target.name;  return #target.name(x: x * other.x, y: y * other.y, z: z * other.z) }
-      function / { let other: #target.name;  return #target.name(x: x / other.x, y: y / other.y, z: z / other.z) }
-      function - { return #target.name(x: -x, y: -y, z: -z) }
+    extension #Construct.name {
+      function * { let other: #Construct.name;  return #Construct.name(x: x * other.x, y: y * other.y, z: z * other.z) }
+      function / { let other: #Construct.name;  return #Construct.name(x: x / other.x, y: y / other.y, z: z / other.z) }
+      function - { return #Construct.name(x: -x, y: -y, z: -z) }
       @metal(name: "length")
       function length { return Math.squareRoot(of: x * x + y * y + z * z) }
       @metal(name: "abs")
-      function absolute { return #target.name(x: { x < 0.0 -> -x;  x }, y: { y < 0.0 -> -y;  y }, z: { z < 0.0 -> -z;  z }) }
+      function absolute { return #Construct.name(x: { x < 0.0 -> -x;  x }, y: { y < 0.0 -> -y;  y }, z: { z < 0.0 -> -z;  z }) }
       @metal(name: "max")
-      function larger { let than: #target.name;  return #target.name(x: { than.x > x -> than.x;  x }, y: { than.y > y -> than.y;  y }, z: { than.z > z -> than.z;  z }) }
+      function larger { let than: #Construct.name;  return #Construct.name(x: { than.x > x -> than.x;  x }, y: { than.y > y -> than.y;  y }, z: { than.z > z -> than.z;  z }) }
       @metal(name: "min")
-      function smaller { let than: #target.name;  return #target.name(x: { than.x < x -> than.x;  x }, y: { than.y < y -> than.y;  y }, z: { than.z < z -> than.z;  z }) }
+      function smaller { let than: #Construct.name;  return #Construct.name(x: { than.x < x -> than.x;  x }, y: { than.y < y -> than.y;  y }, z: { than.z < z -> than.z;  z }) }
       derived xy: Vector<dimensions: 2>(x: x, y: y)
     }
   }
   dimensions.value = 4 -> #graph {
     @metal(name: "float4")
-    extension #target.name {
-      function * { let other: #target.name;  return #target.name(x: x * other.x, y: y * other.y, z: z * other.z, w: w * other.w) }
-      function / { let other: #target.name;  return #target.name(x: x / other.x, y: y / other.y, z: z / other.z, w: w / other.w) }
-      function - { return #target.name(x: -x, y: -y, z: -z, w: -w) }
+    extension #Construct.name {
+      function * { let other: #Construct.name;  return #Construct.name(x: x * other.x, y: y * other.y, z: z * other.z, w: w * other.w) }
+      function / { let other: #Construct.name;  return #Construct.name(x: x / other.x, y: y / other.y, z: z / other.z, w: w / other.w) }
+      function - { return #Construct.name(x: -x, y: -y, z: -z, w: -w) }
       @metal(name: "length")
       function length { return Math.squareRoot(of: x * x + y * y + z * z + w * w) }
       @metal(name: "abs")
-      function absolute { return #target.name(x: { x < 0.0 -> -x;  x }, y: { y < 0.0 -> -y;  y }, z: { z < 0.0 -> -z;  z }, w: { w < 0.0 -> -w;  w }) }
+      function absolute { return #Construct.name(x: { x < 0.0 -> -x;  x }, y: { y < 0.0 -> -y;  y }, z: { z < 0.0 -> -z;  z }, w: { w < 0.0 -> -w;  w }) }
       @metal(name: "max")
-      function larger { let than: #target.name;  return #target.name(x: { than.x > x -> than.x;  x }, y: { than.y > y -> than.y;  y }, z: { than.z > z -> than.z;  z }, w: { than.w > w -> than.w;  w }) }
+      function larger { let than: #Construct.name;  return #Construct.name(x: { than.x > x -> than.x;  x }, y: { than.y > y -> than.y;  y }, z: { than.z > z -> than.z;  z }, w: { than.w > w -> than.w;  w }) }
       @metal(name: "min")
-      function smaller { let than: #target.name;  return #target.name(x: { than.x < x -> than.x;  x }, y: { than.y < y -> than.y;  y }, z: { than.z < z -> than.z;  z }, w: { than.w < w -> than.w;  w }) }
+      function smaller { let than: #Construct.name;  return #Construct.name(x: { than.x < x -> than.x;  x }, y: { than.y < y -> than.y;  y }, z: { than.z < z -> than.z;  z }, w: { than.w < w -> than.w;  w }) }
       derived xy: Vector<dimensions: 2>(x: x, y: y)
       derived zw: Vector<dimensions: 2>(x: z, y: w)
       derived xyz: Vector<dimensions: 3>(x: x, y: y, z: z)

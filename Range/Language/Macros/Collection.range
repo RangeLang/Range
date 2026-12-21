@@ -4,7 +4,7 @@
 macro collection: Construct {
     // A collection names its element type Element: the code emitted below
     // refers to it, and typing reports a target without one, per specialization
-    // of a generic target. This macro cannot inspect #target.generics first: reflection
+    // of a generic target. This macro cannot inspect #Construct.generics first: reflection
     // lists are collections, built with the functions it is emitting.
 
     // The construct itself holds the header; count and capacity are ordinary
@@ -17,7 +17,7 @@ macro collection: Construct {
     // wrote it, so it checks the `=` emitted beside it.
     #graph {
         @equatable
-        extension #target.name {
+        extension #Construct.name {
             state count: 0
             state capacity: 0
             @many
@@ -57,7 +57,7 @@ macro collection: Construct {
             // same order, each pair compared with Element's own `=`; capacity
             // is storage, not value, so it never takes part.
             function = {
-                let other: #target.name
+                let other: #Construct.name
                 count != other.count -> return false
                 for index in 0..<count {
                     read(at: index) != other.read(at: index) -> return false
@@ -95,7 +95,7 @@ macro collection: Construct {
                 let at: Interval
                 at.lower < 0 | at.upper > count | at.lower > at.upper ->
                     diagnostic(message: "slice(at:) names positions outside the collection")
-                state result: #target.name()
+                state result: #Construct.name()
                 for index in at { result.append(value: read(at: index)) }
                 return result
             }

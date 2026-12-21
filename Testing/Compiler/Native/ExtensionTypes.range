@@ -11,9 +11,9 @@ construct Plain { let n: Int }
 
 // Reports whether @equatable is written, through an extension too.
 macro reportsEquatable: Construct {
-    let written: #target.macros.first(where: { applied in applied.name = "equatable" })
-    written = .present -> return warning(message: "\(#target.name) writes @equatable")
-    warning(message: "\(#target.name) does not write @equatable")
+    let written: #Construct.macros.first(where: { applied in applied.name = "equatable" })
+    written = .present -> return warning(message: "\(#Construct.name) writes @equatable")
+    warning(message: "\(#Construct.name) does not write @equatable")
 }
 
 @reportsEquatable
@@ -26,8 +26,8 @@ construct Defaulted { let n: Int }
 macro alwaysEqual: Enum {
     #graph {
         @equatable
-        extension #target.name {
-            function = { let other: #target.name;  return true }
+        extension #Enum.name {
+            function = { let other: #Enum.name;  return true }
         }
     }
 }
