@@ -57,15 +57,18 @@ Refused, and should work:
   applications not yet run; reading the applications instead has to keep the
   order it runs them in. "Which argument fills which parameter"
   (`callInputs`) is worked out again at 11 places.
-- The app's code is 72 MB, and hashing it for the signature is two thirds of
-  its compile time (5.6 s of 8.3 s sampled, 2026-12-21). A call on a `@view`
-  value is compiled where it is written as a switch over every type applying
-  the macro, each arm holding that type's function inline. @view emits
-  `content` for each of 56 types, and each calls `base.inheriting(…)` on a
-  `@view`: 56 copies of 56 bodies, 374 KB each, 21 MB. `fit`, `place` and
-  `resolve` in View/Layout.range are 1.3 to 1.9 MB each and compiled 2 to 4
-  times. The switch should be one subroutine per macro type and function,
-  whose arms call each type's compiled function.
+- The app's code was 72 MB and is 8 MB (2026-12-21): a copy, a retain and a
+  zeroing were each written out in full where they stood, as long as the
+  value, and a `@view` value is 2.3 KB. A value of 128 bytes or more is now
+  copied and zeroed by a loop, a retain reaching more than two blocks is a
+  subroutine per type as release is, and a call on a macro's values is one
+  call to a subroutine per set of functions (`nativeFaceCall` in codegen.c).
+  Still as before: the copy loop moves one word a turn where the code written
+  out moved two instructions a word, unmeasured at run time; a member read on
+  a macro's values (`fruit.name`) is still a switch that copies the value in
+  each arm; `fit`, `place` and `resolve` in View/Layout.range are compiled 2
+  to 4 times, once per set of defaults a call replaces (30 to 95 KB each);
+  `append` is compiled in line at 1,218 places, 1.6 KB on average.
 - `T: @boolean` cannot use `&`, `|`, `!`.
 - `Tagged<on: Bool.false>` is not `Tagged<on: false>`; `Int<signed: Bool.true>`.
 - A float as a value generic.
@@ -125,10 +128,10 @@ Integer bit functions:
   masks, and holds a 32-bit word in an `Int`.
 - Not in GPU code, and the runner in Range does not know them.
 
-Tests failing in check-compiler-native, which stops at the first:
-`return-single-block`, `return-grouped-block` (wrong message),
-`macro-grammar-field` (accepted), `view-children` ("'Stack' takes no
-generic arguments"), `layout environment` (passes alone).
+Test failing in check-compiler-native, which stops at the first:
+`macro-grammar-field` expects `#target.target` on a Macro to be refused, and
+Grammar/Macro.range declares `@builtin let target`. One of the two is out
+of date; which is George's to say.
 
 ## C that Range should say
 
@@ -189,8 +192,19 @@ generic arguments"), `layout environment` (passes alone).
 
 ## View and app
 
-- View forgets types at run time (49 `aView(of:)`), and no view holds a
-  binding or an action: views are known by hand-written ids.
+- No view holds a binding or an action: views are known by hand-written ids.
+- Differing view types meet as `@view` in a block's branches, a function's
+  returns and a list's values. Not yet: a list begun with one type and
+  appended with another (`state columns: [preview]`) must be made as
+  `Array<@view>()`, and `Array<Stack>` is not taken where `Array<@view>` is
+  wanted. `aView(of:)` remains at about ten places in View and its macros,
+  where one concrete type must be read as `@view`: Range has no way to write
+  a value's type beside it.
+- The app passes `style` by hand (150 `style: style`): text does not read
+  its font from the environment. Spacing is `gapOf`, a clear rectangle;
+  there is no padding modifier.
+- About 30 `send…`/`ask…` helpers name one Objective-C message call per
+  argument shape; overloads by argument type can make them one name.
 - `@scene(space: Plane())` does not work. No rotation, no min or max sizes.
 - An alignment line is matched by a String and is a slot of Stack only.
 - 87 `Rectangle(` remain where a stack can be the shape.
@@ -199,8 +213,12 @@ generic arguments"), `layout environment` (passes alone).
 - The app keeps its own cameras (Scroll.range) beside View's lenses, and
   holds `Editable` states.
 - Font edits are kept in a checkpoint file, not saved as a Range source.
-- `movePreferences` has never been seen working in a started app.
-- The introduction's graph layout is JavaScript at build time.
+- The introduction's graph layout is JavaScript at build time, and its code
+  samples are read from `Website/src/lib/code-pieces.ts`. The website's
+  uncommitted edits removed `notes`, `phrase` and `roundTrip`, which
+  `App/Introduction/introduction.ts` still asks for: `build-range-app` fails
+  from the checkout until one side follows the other. The article's prose is
+  written twice, in the app and on the website.
 
 ## Tooling, site and release
 

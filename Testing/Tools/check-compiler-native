@@ -351,6 +351,10 @@ run environment 42 "" Testing/Compiler/Native/Environment.range
 # shows the macro's face, and `=` with a type tests and narrows it.
 run macro-values 42 "" Testing/Compiler/Native/MacroValues.range
 printf '%s\n' "mass 150" "fruits 4" | cmp -s - "$work_root/stdout" || fail "macro values printed: $(cat "$work_root/stdout")"
+# A call on such a value passes its receiver and arguments once, to the
+# function of the type the value holds.
+run macro-value-calls 42 "" Testing/Compiler/Native/MacroValueCalls.range
+printf '%s\n' "square 90" "four 40" | cmp -s - "$work_root/stdout" || fail "macro value calls printed: $(cat "$work_root/stdout")"
 # Array<@fruit> keeps one block per type and an order list; random edits
 # match an Array<Int> model throughout.
 run partitioned 42 "" Testing/Compiler/Native/Partitioned.range
@@ -2956,6 +2960,34 @@ function name { return "hi" }
     // 7 + 20 + 3 + 1 + 3 + 8 = 42
     return show(make()) + show(name()) + show(n + 1) + show(Point(x: 1, y: 1).x) + show(a.x + a.y) + show(8)
 }')"
+# Values of different types that one macro holds are that macro's values:
+# the branches of a block, the returns of a function, the values of a list.
+run macro-values-meet 41 "" "$(case_file macro-values-meet 'macro shape: Construct {}
+@shape
+construct Circle { let r: Int }
+@shape
+construct Square { let s: Int }
+@shape
+construct Dot {}
+function area { let of: @shape; of = Circle -> return of.r * 3; of = Square -> return of.s * of.s; return 1 }
+function pick { let big: Bool; big -> return Circle(r: 2); return Square(s: 5) }
+@main {
+    let flag: true
+    let one: { flag -> Circle(r: 1); !flag -> Dot(); Square(s: 2) }
+    let many: [Circle(r: 1), Square(s: 3), Dot()]
+    state total: area(of: one) + area(of: pick(big: false))
+    for each in many { total: total + area(of: each) }
+    return total
+}')"
+reject macro-values-apart "this one yields Loose, an earlier one Circle" 'macro shape: Construct {}
+@shape
+construct Circle { let r: Int }
+construct Loose { let s: Int }
+@main {
+    let flag: true
+    let one: { flag -> Circle(r: 1); Loose(s: 2) }
+    return 0
+}'
 run overload-literal 42 "" "$(case_file overload-literal 'function pick { let value: Int; return 40 }
 function pick { let value: Float; return 2 }
 @main { return pick(3) + pick(1.5) }')"
@@ -3431,12 +3463,12 @@ printf '%s\n' "state first: Counter" "state second: Counter" "function childView
 # that reads and provides the same type, sizes measured from what is read, a
 # scene providing from its state, and a lens providing how it looks.
 run layout-environment 42 "" Range/{Core,Gpu,View} Testing/Compiler/Native/LayoutEnvironment.range
-run region-drawing 42 "" Range/{Core,Gpu,View} Testing/Compiler/Native/RegionDrawing.range
-run damage 42 "" Range/{Core,Gpu,View} Testing/Compiler/Native/Damage.range
-run glyphs 42 "" Range/{Core,Gpu,View} Testing/Compiler/Native/Glyphs.range
 printf '%s\n' "1:1.0 " "1:5.0 2:9.0 3:3.0 4:9.0 5:5.0 6:10.0 " "0.0 40.0 40.0" "2.0 9.0 6.0" "4.0 3.0 2.0" "10.0 10.0 2.0" "10.0 10.0 2.0" \
     "1:7.0 2:9.0 3:3.0 4:9.0 5:7.0 6:14.0 " "30:40.0 8:4.0 " "30:40.0 8:11.0 " \
     | cmp -s - "$work_root/stdout" || fail "layout environment printed: $(cat "$work_root/stdout")"
+run region-drawing 42 "" Range/{Core,Gpu,View} Testing/Compiler/Native/RegionDrawing.range
+run damage 42 "" Range/{Core,Gpu,View} Testing/Compiler/Native/Damage.range
+run glyphs 42 "" Range/{Core,Gpu,View} Testing/Compiler/Native/Glyphs.range
 reject scene-reads-environment "Board is a @scene: nothing is above it to provide 'gap'" \
     '@environment construct Gap { let points: Length(1.0) }
 @scene

@@ -12,7 +12,7 @@ function words {
     let color: Color
     let size: Length(15.0)
     let face: Face.plain
-    return aView(of: Words(value: value, size: size, color: color, face: face, measures: style.fonts.of(face: face)))
+    return Words(value: value, size: size, color: color, face: face, measures: style.fonts.of(face: face))
 }
 
 // For short display lines, express tracking in em as the gap between
@@ -34,16 +34,16 @@ extension Introduction {
 }
 
 // Room that takes what is left, and room of one height.
-function room { return aView(of: Rectangle(height: Sizing.fixed(points: 1.0), color: Colors.clear())) }
-function gapOf { let height: Length;  return aView(of: Rectangle(width: Sizing.fixed(points: 1.0), height: Sizing.fixed(points: height), color: Colors.clear())) }
+function room { return Rectangle(height: Sizing.fixed(points: 1.0), color: Colors.clear()) }
+function gapOf { let height: Length;  return Rectangle(width: Sizing.fixed(points: 1.0), height: Sizing.fixed(points: height), color: Colors.clear()) }
 
 function row {
     let gap: Length(8.0)
     let children: Array<@view>
-    return aView(of: Stack<axis: Axis.x>(gap: gap, alignment: Alignment.center, width: Sizing.fill(weight: 1.0), children: children))
+    return Stack<axis: Axis.x>(gap: gap, alignment: Alignment.center, width: Sizing.fill(weight: 1.0), children: children)
 }
 
-function dotOf { let color: Color;  return aView(of: Rectangle(width: Sizing.fixed(points: 8.0), height: Sizing.fixed(points: 8.0), color: color, corners: rounded(radius: 4.0))) }
+function dotOf { let color: Color;  return Rectangle(width: Sizing.fixed(points: 8.0), height: Sizing.fixed(points: 8.0), color: color, corners: rounded(radius: 4.0)) }
 
 function closeId { return 1 }
 // The lenses, for a scroll to find them by: their ids are below zero, and
@@ -77,7 +77,7 @@ function codeLine {
         let ink: stretch.ink(shades: shades)
         pieces.append(value: words(value: visible, style: style, color: ink.color, size: 13.0, face: { ink.heavy -> Face.strongCode;  Face.code }))
     }
-    return aView(of: Stack(axis: .x, alignment: .center, height: .fixed(points: codeHeight()), children: pieces))
+    return Stack(axis: .x, alignment: .center, height: .fixed(points: codeHeight()), children: pieces)
 }
 
 // The stretches of a line: the highlighter's, or, for another file or one it
@@ -125,10 +125,10 @@ function sourceLens {
     // Leading space stays with the line numbers. Bottom space scrolls
     // with the last line. The outer edges belong to the scrollbars.
     let margin: Length(16.0)
-    return aView(of: Stack(axis: .x, width: .fill(weight: 1.0), height: .fill(weight: 1.0)) {
+    return Stack(axis: .x, width: .fill(weight: 1.0), height: .fill(weight: 1.0)) {
         Rectangle(width: .fixed(points: margin), color: Colors.clear())
         Scroll(id: codeLens(), axes: Axes(), children: [Rectangle(
             width: Sizing.fixed(points: codeGutter() + Length(file.widest + 4) * style.fonts.code.width(letter: 0, size: 13.0)),
             height: Sizing.fixed(points: Length(file.lines.count) * codeHeight() + margin), color: Colors.clear())])
-    })
+    }
 }

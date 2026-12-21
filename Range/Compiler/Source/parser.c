@@ -2828,8 +2828,12 @@ static int parseDeclaration(RangeParser *parser, RangeNode *owner)
         if (attributes && attributes->itemCount && (parser->failed ||
             (emitted->a->itemCount == 1 && emitted->a->items[0]->kind == RangeNodeWhile))) {
             parserAdvance(&start);
-            RangeNode *value = parseExpression(&start, 0);
-            if (!start.failed && parserAt(&start, "}") && value && value->kind == RangeNodeCall) {
+            // A word that starts a statement names no value: what its statement reported stands.
+            static const char *const words[] = {"return", "for", "break", "continue", "let", "state", "derived", NULL};
+            int statement = 0;
+            for (size_t i = 0; words[i] && !statement; ++i) statement = parserAt(&start, words[i]);
+            RangeNode *value = statement ? NULL : parseExpression(&start, 0);
+            if (!statement && !start.failed && parserAt(&start, "}") && value && value->kind == RangeNodeCall) {
                 emitted->b = value;
                 if (parser->failed) {
                     emitted->a = parserNode(&start, RangeNodeBlock);

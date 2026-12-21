@@ -340,6 +340,6 @@ construct Introduction {
             words(value: "Range   ·   An applied programming language", style: style, color: ink.soft, size: 12.0, face: .geist)
             gapOf(height: 40.0)
         }
-        return aView(of: Scroll(id: sideLens(), children: [column]))
+        return Scroll(id: sideLens(), children: [column])
     }
 }

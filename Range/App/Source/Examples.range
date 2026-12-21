@@ -35,11 +35,11 @@ function exampleArrow {
     let id: Int
     let ink: Color
     let edge: { id = previousExample() -> Length(8.0); Length(3.0) }
-    return aView(of: Stack(axis: .z, id: id, alignment: .center, width: .fixed(points: 26.0), height: .fixed(points: 28.0)) {
+    return Stack(axis: .z, id: id, alignment: .center, width: .fixed(points: 26.0), height: .fixed(points: 28.0)) {
         Path(size: Size(width: 11.0, height: 14.0), points: [
             Position(x: edge, y: 2.0), Position(x: 11.0 - edge, y: 7.0), Position(x: edge, y: 12.0)
         ], stroke: 1.4, color: ink)
-    })
+    }
 }
 
 function exampleToolbar {
@@ -115,7 +115,9 @@ extension Progress {
         let sample: examples().read(at: gallery.index)
         let split: contentWidth() >= 900.0 & sample.kind != .language
         let preview: sample.kind != .language & (split | !gallery.showSource)
-        state tools: [exampleArrow(id: previousExample(), ink: light.ink), exampleArrow(id: nextExample(), ink: light.ink)]
+        state tools: Array<@view>()
+        tools.append(value: exampleArrow(id: previousExample(), ink: light.ink))
+        tools.append(value: exampleArrow(id: nextExample(), ink: light.ink))
         !split & sample.kind != .language -> tools.append(value: toolbarAction(id: exampleSource(),
             label: { preview -> "Source"; "Preview" }, style: style, ink: light.ink))
         let name: nameOf(path: sample.files.read(at: gallery.file))
@@ -131,7 +133,8 @@ extension Progress {
             let empty: Array<@view>()
             tools: empty
         }
-        state content: [gapOf(height: 12.0)]
+        state content: Array<@view>()
+        content.append(value: gapOf(height: 12.0))
         opened = .present(let file) -> {
             file.there -> content.append(value: sourceLens(file: file, style: style))
             !file.there -> content.append(value: words(value: "Could not read \(name)", style: style, color: light.faint))

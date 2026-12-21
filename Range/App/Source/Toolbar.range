@@ -57,7 +57,7 @@ function toolbarAction {
     let style: Style
     let ink: Color
     let ground: Colors.clear()
-    return aView(of: Stack<axis: .z>(id: id, alignment: .center, height: .fixed(points: 28.0), boundary: Capsule(), color: ground,
+    return Stack<axis: .z>(id: id, alignment: .center, height: .fixed(points: 28.0), boundary: Capsule(), color: ground,
         children: [Stack<axis: .x>(gap: 8.0, alignment: .center, children: [
-            gapOf(height: 1.0), words(value: label, style: style, color: ink, size: 13.0), gapOf(height: 1.0)])]))
+            gapOf(height: 1.0), words(value: label, style: style, color: ink, size: 13.0), gapOf(height: 1.0)])])
 }

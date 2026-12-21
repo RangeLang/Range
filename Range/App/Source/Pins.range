@@ -90,7 +90,7 @@ function pinRow {
     let fill: { selected -> light.blue; ground }
     let symbolInk: { selected -> Colors.white(); light.blue }
     let wordsInk: { selected -> Colors.white(); ink }
-    let symbol: { pin.folder -> aView(of: FolderSymbol(ink: symbolInk, ground: fill)); aView(of: PageSymbol(ink: symbolInk, ground: fill)) }
+    let symbol: { pin.folder -> FolderSymbol(ink: symbolInk, ground: fill); PageSymbol(ink: symbolInk, ground: fill) }
     let title: { pin.name = "/" -> "/"; nameOf(path: pin.name) }
     let label: words(value: fitted(text: title, typeface: style.fonts.plain, size: 14.0, width: 130.0), style: style, color: wordsInk,
         size: 14.0, face: { selected -> Face.strong; Face.plain })

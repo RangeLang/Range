@@ -21,7 +21,7 @@ construct NavigationPathView {
             labels.append(value: words(value: name, style: style, color: { index = crumbs.count - 1 -> style.shades.soft; style.shades.faint }, size: 13.0))
             widths.append(value: style.fonts.plain.line(value: name, size: 13.0).width)
         }
-        return aView(of: Stack<axis: .x>(gap: 8.0, alignment: .center,
-            children: pathParts(labels: labels, widths: widths, width: width, chevron: style.shades.faint, firstId: crumbButton())))
+        return Stack<axis: .x>(gap: 8.0, alignment: .center,
+            children: pathParts(labels: labels, widths: widths, width: width, chevron: style.shades.faint, firstId: crumbButton()))
     }
 }

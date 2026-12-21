@@ -280,6 +280,7 @@ RangeNode *rangeNodeCreate(RangeArena *arena, RangeNodeKind kind,
                            const char *path, int line, int column);
 void rangeNodeAppend(RangeArena *arena, RangeNode *node, RangeNode *item);
 extern unsigned long rangeUnitAppends;
+extern unsigned long rangeArenasMade;
 extern unsigned long rangeApplicationsMade;
 const char *rangeNodeKindName(RangeNodeKind kind);
 int rangeNodeDeclaresValue(RangeNodeKind kind);

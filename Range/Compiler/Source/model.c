@@ -12,9 +12,14 @@ struct RangeArenaBlock {
     char data[];
 };
 
+/* How many arenas have begun: a program's nodes live in one, so what is
+ * listed for a program is not read for the next, even at the same addresses. */
+unsigned long rangeArenasMade;
+
 void rangeArenaInit(RangeArena *arena)
 {
     *arena = (RangeArena){0};
+    ++rangeArenasMade;
 }
 
 void rangeArenaDestroy(RangeArena *arena)

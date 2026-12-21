@@ -92,8 +92,8 @@ construct Code {
                     // The face is known here. Measure once instead of
                     // providing a separate font environment for each token.
                     let bounds: style.fonts.of(face: face).line(value: value, size: size)
-                    let word: aView(of: Text(value: value, color: ink.color, onDark: alternate, size: size,
-                        id: faceId(face: face), frameSize: bounds))
+                    let word: Text(value: value, color: ink.color, onDark: alternate, size: size,
+                        id: faceId(face: face), frameSize: bounds)
                     span.depth = 0 & span.role = "function" -> {
                         parts.append(value: FunctionName(content: Stack(children: [word])))
                         continue

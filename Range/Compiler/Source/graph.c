@@ -55,7 +55,7 @@ typedef struct {
 static struct {
     RangeNode **units;
     size_t count, *listed; /* per file, the lines listed so far */
-    unsigned long appends;
+    unsigned long appends, arenas;
     Named *names;
     size_t nameCount, nameCapacity, *slots, slotCount;
 } declarations;
@@ -124,12 +124,13 @@ RangeNodes rangeGraphNamed(RangeNode **units, size_t count, const char *name)
 {
     RangeNodes none = {0};
     if (!name || !units) return none;
-    if (declarations.units != units || declarations.count != count) {
+    if (declarations.units != units || declarations.count != count || declarations.arenas != rangeArenasMade) {
         // Another program: nothing listed for the last one is read again.
         free(declarations.listed); free(declarations.slots); free(declarations.names);
         memset(&declarations,0,sizeof(declarations));
         declarations.units = units;
         declarations.count = count;
+        declarations.arenas = rangeArenasMade;
         declarations.listed = calloc(count ? count : 1,sizeof(*declarations.listed));
         if (!declarations.listed) { perror("range"); exit(70); }
         declarations.appends = rangeUnitAppends - 1;

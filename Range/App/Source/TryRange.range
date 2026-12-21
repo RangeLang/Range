@@ -290,9 +290,9 @@ function framed {
     let fill: Color
     let height: Sizing.fit
     let content: @view
-    return aView(of: Stack<axis: Axis.z>(id: id, width: Sizing.fill(weight: 1.0), height: height, children: [
+    return Stack<axis: Axis.z>(id: id, width: Sizing.fill(weight: 1.0), height: height, children: [
         Rectangle(color: edge, corners: rounded(radius: radius), eased: continuous()),
         Stack(padding: 1.0, width: Sizing.fill(weight: 1.0), height: Sizing.fill(weight: 1.0), children: [Rectangle(color: fill, corners: rounded(radius: radius - 1.0), eased: continuous())]),
         content
-    ]))
+    ])
 }

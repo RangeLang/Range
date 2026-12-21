@@ -11,7 +11,6 @@ construct Range {
         let font: arguments.contains { word in word = "--range-font" }
         arguments.count = 2 & arguments.read(at: 1) = "--mandelbrot-frames" -> return streamMandelbrot()
         environmentAddress(name: "RANGE_PICTURE").value = 0 & activateRange() -> return 0
-        environmentAddress(name: "RANGE_PICTURE").value = 0 -> movePreferences()
         let folder: wordAfter(arguments: arguments, option: "--folder")
         folder != "" & !isFolder(path: folder) -> {
             print(message: "There is no folder at \(folder)")
@@ -55,22 +54,4 @@ function activateRunning {
         return true
     }
     return false
-}
-
-// What the Mac kept for org.rangelang.frontier, such as the window's place,
-// is copied once. The earlier preferences are left as they are.
-function movePreferences {
-    tell(to: tell(to: classNamed(name: "NSBundle"), message: "mainBundle"), message: "bundleIdentifier").value = 0 -> return
-    let defaults: tell(to: classNamed(name: "NSUserDefaults"), message: "standardUserDefaults")
-    let moved: text(value: "RangeMovedFromFrontier")
-    let read: selector(name: "objectForKey:")
-    sendAddress(to: defaults, message: read, value: moved).value != 0 -> return
-    let earlier: sendAddress(to: defaults, message: selector(name: "persistentDomainForName:"), value: text(value: "org.rangelang.frontier"))
-    let keys: tell(to: earlier, message: "allKeys")
-    for index in 0..<askInteger(to: keys, message: selector(name: "count")) {
-        let key: sendInteger(to: keys, message: selector(name: "objectAtIndex:"), value: index)
-        sendAddress(to: defaults, message: read, value: key).value != 0 -> continue
-        sendTwo(to: defaults, message: selector(name: "setObject:forKey:"), first: sendAddress(to: earlier, message: read, value: key), second: key)
-    }
-    sendTwo(to: defaults, message: selector(name: "setObject:forKey:"), first: text(value: "YES"), second: moved)
 }

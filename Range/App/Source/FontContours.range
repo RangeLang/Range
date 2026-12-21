@@ -50,7 +50,7 @@ extension FontPreview {
         tools.append(value: room())
         guides & outline -> tools.append(value: toolbarAction(id: combMode(), label: "Curvature", style: style,
             ink: { comb -> blue; soft }))
-        return aView(of: Stack(axis: .x, width: .fill(weight: 1.0), children: tools))
+        return Stack(axis: .x, width: .fill(weight: 1.0), children: tools)
     }
 
     function boundaries {
@@ -92,7 +92,7 @@ extension FontPreview {
             }
         }
         data.write(at: 0, value: Vector(x: Float<bits: 32>(data.count), y: 0.0))
-        return aView(of: Fragment(shader: "contourPixel", samples: data).frame(width: size.width, height: size.height))
+        return Fragment(shader: "contourPixel", samples: data).frame(width: size.width, height: size.height)
     }
 
     function contourGuides {

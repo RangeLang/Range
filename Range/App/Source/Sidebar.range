@@ -51,7 +51,7 @@ extension Progress {
             let label: words(value: { compactSidebar() -> cut(text: name, from: 0, to: 1); name },
                 style: style, color: { selected -> light.blue; sidebarInk() }, size: 13.0,
                 face: { selected -> Face.strong; Face.plain })
-            let symbol: { compactSidebar() -> label; aView(of: PageSymbol(ink: light.blue, ground: ground)) }
+            let symbol: { compactSidebar() -> label; PageSymbol(ink: light.blue, ground: ground) }
             items.append(value: Button(id: exampleFile() + index, color: ground,
                 icon: sidebarIcon(symbol: symbol), height: 28.0) { label })
         }
@@ -82,16 +82,16 @@ extension Progress {
         !compactSidebar() -> items.append(value: sidebarHeading(title: "Apps", style: style))
         let atExamples: directory.path = exampleFolder()
         items.append(value: destination(style: style, target: .introduction, id: introductionButton(), title: "Introduction", lit: true) { ink, ground in
-            aView(of: PageSymbol(ink: ink, ground: ground))
+            PageSymbol(ink: ink, ground: ground)
         })
         items.append(value: destination(style: style, target: .files, id: filesButton(), title: "File Browser", lit: !onPin & !atExamples) { ink, ground in
-            aView(of: FolderSymbol(ink: ink, ground: ground))
+            FolderSymbol(ink: ink, ground: ground)
         })
         items.append(value: destination(style: style, target: .files, id: examplesFolderButton(), title: "Examples", lit: !onPin & atExamples) { ink, ground in
             words(value: "{ }", style: style, color: ink, size: 14.0, face: Face.strong)
         })
         items.append(value: destination(style: style, target: .font, id: fontButton(), title: "Range Font", lit: true) { ink, ground in
-            aView(of: RangeFont(weight: 0.13).glyph(value: "R").frame(width: 14.0, height: 18.0).fill(color: ink))
+            RangeFont(weight: 0.13).glyph(value: "R").frame(width: 14.0, height: 18.0).fill(color: ink)
         })
         page = .examples -> {
             !compactSidebar() -> items.append(value: sidebarHeading(title: examples().read(at: gallery.index).title, style: style))

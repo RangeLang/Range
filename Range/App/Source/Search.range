@@ -20,7 +20,7 @@ construct Finder {
         let lens: field.view(width: searchWidth() - 22.0, placeholder: "Search...", style: TextStyle(typeface: style.fonts.plain, size: 13.0, high: high,
             ink: light.ink, faint: light.faint, accent: light.blue,
             highlight: { light.dark -> Colors.hex(value: 0x244774); Colors.hex(value: 0xBDD9FF) }), id: searchLens(), scale: scale, focused: active)
-        return aView(of: SearchBox(width: searchWidth(), ink: { active -> light.blue; light.faint }, ground: light.card, id: searchButton()) { lens })
+        return SearchBox(width: searchWidth(), ink: { active -> light.blue; light.faint }, ground: light.card, id: searchButton()) { lens }
     }
 }
 

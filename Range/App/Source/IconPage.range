@@ -117,20 +117,20 @@ function iconPart {
     let heading: row(children: [
         words(value: part.title, style: style, color: light.ink, size: 13.0, face: Face.strong),
         room(), words(value: file.path, style: style, color: light.faint, size: 12.0)])
-    span.to = span.from -> return aView(of: Stack(gap: 8.0, width: .fixed(points: width)) {
+    span.to = span.from -> return Stack(gap: 8.0, width: .fixed(points: width)) {
         heading
         words(value: "Not found in this file", style: style, color: light.bad, size: 13.0)
-    })
+    }
     // Measure the entire card, but leave the rows to the scroll viewport.
     let space: Rectangle(id: iconRowsID() - index, color: Colors.clear(),
         height: .fixed(points: Length(span.to - span.from) * codeHeight()))
     let card: Bordered(radius: 12.0, surface: light.card) {
         Stack(padding: 14.0, width: .fill(weight: 1.0), children: [space])
     }
-    return aView(of: Stack(gap: 8.0, width: .fixed(points: width)) {
+    return Stack(gap: 8.0, width: .fixed(points: width)) {
         heading
         card
-    })
+    }
 }
 
 // All the parts, one under the other.
@@ -146,7 +146,7 @@ function iconSources {
             file: sources.files.read(at: part.file), style: style, width: width))
     }
     cards.append(value: gapOf(height: 4.0))
-    return aView(of: Stack(gap: 20.0, width: .fixed(points: width), children: cards))
+    return Stack(gap: 20.0, width: .fixed(points: width), children: cards)
 }
 
 function iconRowsID { return -1000 }
@@ -255,15 +255,16 @@ extension Progress {
         let beside: { pane > 0.0 -> pane + 56.0; Length(0.0) }
         let roomForIcon: smaller(a: contentWidth() - beside - 96.0, b: height - controls.height - 144.0)
         let side: smaller(a: Length(iconSize), b: larger(a: 1.0, b: roomForIcon))
-        let preview: aView(of: Stack(padding: 24.0, gap: 20.0, alignment: .center, width: .fill(weight: 1.0), height: .fill(weight: 1.0), color: light.card) {
+        let preview: Stack(padding: 24.0, gap: 20.0, alignment: .center, width: .fill(weight: 1.0), height: .fill(weight: 1.0), color: light.card) {
             Stack(axis: .z, alignment: .center, width: .fill(weight: 1.0), height: .fill(weight: 1.0)) {
                 RangeIcon(side: side)
             }
             control
-        })
-        state columns: [preview]
+        }
+        state columns: Array<@view>()
+        columns.append(value: preview)
         pane > 0.0 -> columns.append(value: Stack(padding: 20.0, width: Sizing.fixed(points: pane + 56.0), height: .fill(weight: 1.0), children: [
             Scroll<axis: .y>(id: sideLens()) { iconSources(sources: icons, style: style, width: pane) }]))
-        return aView(of: Stack(axis: .x, width: .fill(weight: 1.0), height: .fill(weight: 1.0), color: light.card, children: columns))
+        return Stack(axis: .x, width: .fill(weight: 1.0), height: .fill(weight: 1.0), color: light.card, children: columns)
     }
 }

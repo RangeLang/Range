@@ -74,6 +74,13 @@ enum { NativeReleaseValue, NativeReleaseBlock, NativeWriteSigned, NativeWriteUns
         * integer and 64 for a float (x0 = the value, x1 = the buffer):
         * x0 = the text's first byte, x1 = its length. */
        NativeTextSigned, NativeTextUnsigned, NativeTextFloat32, NativeTextFloat64, NativeEqual,
+       /* Retain every block the value of `type` at the address in x13 holds.
+        * Only x9, x11 and x13 change, as where a retain is written in line. */
+       NativeRetainValue,
+       /* A call on one of a macro's values (x0 = its address, the arguments
+        * and x8 as the call passes them): the function of the type it holds
+        * is called with that value as its receiver. */
+       NativeFaceCall,
        /* Partitioned @many storage (see its section): x0 = the member's address,
         * or for release and read its block; and a block of one type's values
         * made a block of its own (x0 = its address). */
@@ -84,7 +91,11 @@ enum { NativeReleaseValue, NativeReleaseBlock, NativeWriteSigned, NativeWriteUns
         * The block's own release then goes on with it in a loop, so a chain
         * of any length ends without a call per link. */
        NativeReleaseToward };
-typedef struct { RangeNode *type; int block; size_t offset; int compiled; RangeNode *toward; } NativeHelper;
+/* One type applying the macro: its case in the macro's values, where the
+ * value it holds lies in them, and its own function as a call reaches it. */
+typedef struct { RangeNode *entry, *function, *key, *self; uint64_t shape; size_t at; int boxed; } NativeFaceArm;
+typedef struct { RangeNode *type; int block; size_t offset; int compiled; RangeNode *toward;
+                 NativeFaceArm *arms; size_t armCount; } NativeHelper;
 typedef struct { size_t at; size_t helper; } NativeHelperCall;
 /* What `break` and `continue` leave: a loop (continue branches to top), and
  * the slots and temporaries that were live when it began. */
@@ -658,6 +669,21 @@ static void nativeCopy(Native *native, int destination, int source, size_t size)
     nativeEmit(native,armAddImm(12,destination,0));
     nativeEmit(native,armAddImm(10,source,0));
     size_t offset = 0;
+    // A large value is copied by a loop over its words, from the last to the
+    // first, so the code is as long for any size. x9 counts and is the caller's again after.
+    if (size >= 128) {
+        size_t words = size / 8 * 8;
+        nativeEmit(native,armPush(9));
+        nativeConstant(native,9,words);
+        nativeEmit(native,armSubImm(9,9,8));
+        nativeEmit(native,armLdrIndexed(11,10,9));
+        nativeEmit(native,armStrIndexed(11,12,9));
+        nativeEmit(native,armCbnz(9,-3));
+        nativeEmit(native,armPop(9));
+        if (words == size) return;
+        nativeAddOffset(native,12,12,words); nativeAddOffset(native,10,10,words);
+        size -= words;
+    }
     for (size_t chunk = 8; chunk; chunk /= 2)
         while (size - offset >= chunk) {
             if (offset / chunk > 4095) {
@@ -674,6 +700,19 @@ static void nativeZero(Native *native, int base, size_t size)
 {
     nativeEmit(native,armAddImm(12,base,0));
     size_t offset = 0;
+    // A large value is zeroed by a loop over its words, as it is copied.
+    if (size >= 128) {
+        size_t words = size / 8 * 8;
+        nativeEmit(native,armPush(9));
+        nativeConstant(native,9,words);
+        nativeEmit(native,armSubImm(9,9,8));
+        nativeEmit(native,armStrIndexed(31,12,9));
+        nativeEmit(native,armCbnz(9,-2));
+        nativeEmit(native,armPop(9));
+        if (words == size) return;
+        nativeAddOffset(native,12,12,words);
+        size -= words;
+    }
     for (size_t chunk = 8; chunk; chunk /= 2)
         while (size - offset >= chunk) {
             if (offset / chunk > 4095) { nativeAddOffset(native,12,12,offset); size -= offset; offset = 0; }
@@ -1579,7 +1618,27 @@ static void nativeRetainBlock(Native *native, int base, size_t at)
     nativeEmit(native,armStr(11,9,0));
 }
 
-static void nativeRetain(Native *native, int base, size_t offset, RangeNode *type)
+static void nativeCallHelper(Native *, RangeNode *, int);
+static void nativeRetain(Native *, int, size_t, RangeNode *);
+
+/* How many blocks a retain of `type` written in line would reach, a union
+ * counting as more than is written in line: past two, the retain is the
+ * type's subroutine, compiled once, as its release is. */
+static size_t nativeRetainWeight(const RangeNode *type)
+{
+    if (bytesType(type)) return 1;
+    if (type->variantTag) return 3;
+    size_t weight = 0;
+    const RangeNode *declaration = type->resolvedDeclaration;
+    for (size_t i = 0; type->memberOffsets && i < declaration->itemCount && weight < 3; ++i) {
+        if (type->memberOffsets[i] == SIZE_MAX) continue;
+        if (declaration->items[i]->flags & RangeFlagMany) ++weight;
+        else if (nativeSharesSlots(type->memberTypes[i])) weight += nativeRetainWeight(type->memberTypes[i]);
+    }
+    return weight;
+}
+
+static void nativeRetainHere(Native *native, int base, size_t offset, RangeNode *type)
 {
     RangeNode *declaration = type->resolvedDeclaration;
     if (bytesType(type)) { nativeRetainBlock(native,base,offset + 16); return; }
@@ -1607,6 +1666,13 @@ static void nativeRetain(Native *native, int base, size_t offset, RangeNode *typ
         if (declaration->items[i]->flags & RangeFlagMany) nativeRetainBlock(native,base,at);
         else if (nativeSharesSlots(type->memberTypes[i])) nativeRetain(native,base,at,type->memberTypes[i]);
     }
+}
+
+static void nativeRetain(Native *native, int base, size_t offset, RangeNode *type)
+{
+    if (nativeRetainWeight(type) < 3) { nativeRetainHere(native,base,offset,type); return; }
+    nativeAddOffset(native,13,base,offset);
+    nativeCallHelper(native,type,NativeRetainValue);
 }
 
 /* Retain the elements of the block in x6, x7 slots long. Uses x14-x16. */
@@ -2985,6 +3051,30 @@ static void nativeHelperBody(Native *native, size_t index)
     nativeEmit(native,armPushFrame());
     nativeEmit(native,armAddImm(29,31,0));
     if (helper.block == NativeEqual) nativeEqualBody(native,type);
+    else if (helper.block == NativeFaceCall) {
+        // The case the value holds chooses the function; what it returns is what this returns.
+        NativeJump *ends = NULL;
+        size_t endCount = 0, endCapacity = 0;
+        for (size_t i = 0; i < helper.armCount; ++i) {
+            NativeFaceArm *arm = &helper.arms[i];
+            size_t skip = nativeUnlessCase(native,0,type,arm->entry);
+            nativeAddOffset(native,0,0,arm->at);
+            if (arm->boxed) { nativeEmit(native,armLdr(0,0,0)); nativeEmit(native,armAddImm(0,0,16)); }
+            nativeCallFunction(native,arm->function,arm->key,arm->self,arm->shape);
+            NativeJump end = {.at=nativeEmit(native,armB(0)),.base=armB(0)};
+            NATIVE_PUSH(ends,endCount,endCapacity,end);
+            nativeBranchHere(native,skip,armBcond(RangeNE,0));
+        }
+        for (size_t i = 0; i < endCount; ++i) nativeBranchHere(native,ends[i].at,ends[i].base);
+        free(ends);
+    }
+    else if (helper.block == NativeRetainValue) {
+        // x12 holds the address while the members are retained, and is the caller's again after.
+        nativeEmit(native,armPush(12));
+        nativeEmit(native,armAddImm(12,13,0));
+        nativeRetainHere(native,12,0,type);
+        nativeEmit(native,armLdr(12,31,0));
+    }
     else if (helper.block >= NativePartsRelease && helper.block != NativeReleaseToward) nativePartsBody(native,type,helper.block);
     else if (helper.block == NativeWriteFloat32 || helper.block == NativeWriteFloat64) nativeWriteFloatBody(native,helper.block == NativeWriteFloat64,0);
     else if (helper.block == NativeTextFloat32 || helper.block == NativeTextFloat64) nativeWriteFloatBody(native,helper.block == NativeTextFloat64,1);
@@ -5792,6 +5882,115 @@ static size_t nativeKnownArm(Native *native, RangeNode *node, EvalFrame *arm)
  * Only the chosen arm is evaluated; when the choice is known before run,
  * only that arm is compiled, with nothing tested. Returns the expression's
  * type. */
+/* ---- calls on a macro's values ----
+ * `view.content(within: environment)` on a @view value is lowered to a
+ * switch with one arm per type applying the macro, each calling that type's
+ * own function with the same arguments (typeFaceRead). Where every arm is
+ * such a call and all return what the call gives, it is compiled as one
+ * call: the receiver's address and the arguments are passed once, to a
+ * subroutine per set of functions that reads the case the value holds and
+ * calls its function on the value in place. A receiver an argument's call
+ * could write is held first, as any call's is. */
+
+/* The call an arm of such a switch makes, or NULL when it is another arm. */
+static RangeNode *nativeFaceArmCall(RangeNode *entry)
+{
+    if (entry->itemCount != 1 || !entry->c || entry->c->itemCount != 1) return NULL;
+    RangeNode *pattern = entry->items[0];
+    if (pattern->kind != RangeNodePattern || pattern->integer != RangePatternCase || pattern->b
+        || (pattern->flags & (RangeFlagApplication | RangeFlagImplicit)) != (RangeFlagApplication | RangeFlagImplicit)) return NULL;
+    RangeNode *call = entry->a;
+    if (!call && entry->b && entry->b->itemCount == 1 && entry->b->items[0]->kind == RangeNodeExpressionStatement) call = entry->b->items[0]->a;
+    if (!call || call->kind != RangeNodeCall || !call->a || call->a->kind != RangeNodeMemberAccess) return NULL;
+    RangeNode *receiver = call->a->a, *held = entry->c->items[0];
+    if (!receiver || receiver->kind != RangeNodeName || !held->name || !same(held->name,"face value") || !same(receiver->name,held->name)) return NULL;
+    return call;
+}
+
+/* The arms of `node` as the functions one call reaches, or 0 when it is not
+ * compiled as one call. `output` is what each of them returns. */
+static size_t nativeFaceArms(Native *native, RangeNode *node, RangeNode *valueType, NativeFaceArm **arms, RangeNode **output)
+{
+    int value = (node->flags & RangeFlagValue) != 0;
+    if (node->c || !node->a || !node->itemCount) return 0;
+    for (size_t i = 0; i < node->itemCount; ++i) if (!nativeFaceArmCall(node->items[i])) return 0;
+    NativeFaceArm *found_ = rangeArenaAllocate(native->report->arena,node->itemCount * sizeof(*found_));
+    for (size_t i = 0; i < node->itemCount; ++i) {
+        RangeNode *entry = node->items[i], *call = nativeFaceArmCall(entry);
+        RangeFacts *facts = found(native->key,call->a), *whole = found(native->key,call);
+        RangeNode *target = facts->resolvedDeclaration, *key = facts->specialization;
+        if (callForm(target) != CallFunction || nativeInlined(target) || (target->flags & (RangeFlagBuiltin | RangeFlagExtern))
+            || target == native->liveEntry || whole->lowered || whole->promoted || call->itemCount + 1 > 8) return 0;
+        uint64_t shape;
+        RangeNode **inputs = nativeInputs(native,target,call,&shape);
+        for (size_t j = 0; j < call->itemCount; ++j) if (inputs[j] && (inputs[j]->flags & RangeFlagBinding)) return 0;
+        RangeNode *result = found(key,target)->type, *self = found(native->key,entry->c->items[0])->type;
+        if (i ? result != *output : (value && result != valueType)) return 0;
+        if (!self || nativeKind(native,self,call) != NativeAggregate) return 0;
+        *output = result;
+        found_[i] = (NativeFaceArm){.entry=found(native->key,entry->items[0])->resolvedDeclaration,.function=target,.key=key,.self=self,.shape=shape};
+        if (!found_[i].entry) return 0;
+    }
+    *arms = found_;
+    return node->itemCount;
+}
+
+/* The subroutine for these arms over the values `type`: one for each set. */
+static void nativeCallFace(Native *native, RangeNode *type, NativeFaceArm *arms, size_t count)
+{
+    size_t index = native->helperCount;
+    for (size_t i = 0; i < native->helperCount && index == native->helperCount; ++i) {
+        NativeHelper *helper = &native->helpers[i];
+        if (helper->block != NativeFaceCall || helper->type != type || helper->armCount != count) continue;
+        size_t same_ = 0;
+        while (same_ < count && helper->arms[same_].entry == arms[same_].entry && helper->arms[same_].function == arms[same_].function
+               && helper->arms[same_].key == arms[same_].key && helper->arms[same_].self == arms[same_].self
+               && helper->arms[same_].shape == arms[same_].shape) ++same_;
+        if (same_ == count) index = i;
+    }
+    if (index == native->helperCount) {
+        NativeHelper helper = {.type=type,.block=NativeFaceCall,.arms=arms,.armCount=count};
+        NATIVE_PUSH(native->helpers,native->helperCount,native->helperCapacity,helper);
+    }
+    NativeHelperCall call = {.at=nativeEmit(native,armBl(0)),.helper=index};
+    NATIVE_PUSH(native->helperCalls,native->helperCallCount,native->helperCallCapacity,call);
+}
+
+/* The call itself, the receiver's address in x0 and of `type`. Returns 0
+ * when the values do not hold each type's value in place, and nothing was
+ * emitted; else 1, with `*failed` set when an argument was reported. */
+static int nativeFaceCall(Native *native, RangeNode *node, RangeNode *type, NativeFaceArm *arms, size_t count, RangeNode *output, int *failed)
+{
+    RangeNode *declaration = type->resolvedDeclaration, *call = nativeFaceArmCall(node->items[0]);
+    if (!type->variantTag || !type->memberOffsets || nativeKind(native,type,node) != NativeAggregate) return 0;
+    for (size_t i = 0; i < count; ++i) {
+        size_t field = nativeFirstField(declaration,arms[i].entry);
+        if (arms[i].entry->itemCount != 1 || type->memberOffsets[field] == SIZE_MAX || type->memberTypes[field] != arms[i].self) return 0;
+        arms[i].at = type->memberOffsets[field];
+        arms[i].boxed = type->memberBoxed && type->memberBoxed[field];
+    }
+    *failed = 1;
+    if (nativeLaterCalls(native,call,0)) nativeHold(native,type,node->a);
+    nativeSave(native,0);
+    for (size_t i = 0; i < call->itemCount; ++i) {
+        // An argument is its value where it is written, as in any call.
+        RangeNode *value = call->items[i]->a, *given = nativeExpression(native,value);
+        if (!given) return 1;
+        if (nativeLaterCalls(native,call,i + 1)) nativeHold(native,given,value);
+        nativeSave(native,0);
+    }
+    int outputKind = output ? nativeKind(native,output,call) : NativeNone;
+    int32_t result = 0;
+    if (outputKind == NativeAggregate) result = nativeReserve(native,output->size ? output->size : 1,output->alignment);
+    for (size_t i = call->itemCount + 1; i-- > 0;) nativeRestore(native,(int)i);
+    if (result) nativeFrameAddress(native,8,result);
+    nativeCallFace(native,type,arms,count);
+    native->resultTemp = -1;
+    if (result) { nativeTrackTemp(native,result,output); nativeFrameAddress(native,0,result); }
+    *failed = 0;
+    return 1;
+}
+
 static RangeNode *nativeSwitch(Native *native, RangeNode *node)
 {
     int value = (node->flags & RangeFlagValue) != 0;
@@ -5808,7 +6007,11 @@ static RangeNode *nativeSwitch(Native *native, RangeNode *node)
     // One subject that is a call: its returns may branch straight into the arms.
     NativeDispatch dispatch = {0};
     size_t dispatchBase = native->slotCount;
-    if (known == SIZE_MAX && !value && width == 1 && !node->c && node->a) {
+    // A call on a macro's values: one call, where its arms allow it.
+    NativeFaceArm *faceArms = NULL;
+    RangeNode *faceOutput = NULL;
+    size_t faceCount = known == SIZE_MAX ? nativeFaceArms(native,node,valueType,&faceArms,&faceOutput) : 0;
+    if (known == SIZE_MAX && !faceCount && !value && width == 1 && !node->c && node->a) {
         RangeFacts *facts = found(native->key,node->a);
         RangeNode *runs = facts->lowered ? facts->lowered : node->a, *type = facts->type;
         if (runs->kind == RangeNodeCall && !facts->promoted && type && type->variantTag && !nativeSharesSlots(type)) {
@@ -5830,6 +6033,10 @@ static RangeNode *nativeSwitch(Native *native, RangeNode *node)
         if (!types[k]) { free(dispatch.jumps); native->slotCount = dispatchBase; return NULL; }
         int kind = nativeKind(native,types[k],subject);
         if (kind == NativeNone) return NULL;
+        if (faceCount) {
+            int failed = 0;
+            if (nativeFaceCall(native,node,types[k],faceArms,faceCount,faceOutput,&failed)) return failed ? NULL : valueType;
+        }
         places[k] = (NativePlace){.slot=nativeReserve(native,8,8),.value=kind == NativeScalar};
         nativeStore(native,0,places[k].slot);
     }

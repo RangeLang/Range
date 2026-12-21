@@ -356,6 +356,8 @@ static RangeNode *declaredType(Typer *, SourceScope *, RangeNode *, RangeNode *)
 static RangeNode *signatureType(Typer *, RangeNode *, RangeNode *, RangeNode *);
 static int diverges(RangeNode *, RangeNode *);
 static RangeNode *declaredTypeIn(Typer *, SourceScope *, RangeNode *, RangeNode *);
+static RangeNode *lookupFunction(SourceReport *, SourceScope *, const char *);
+static RangeNode *typeInitializerCall(Typer *, SourceScope *, RangeNode *, RangeNode *);
 static void expectType(Typer *, RangeNode *, RangeNode *, RangeNode *, const char *);
 static int admits(const RangeNode *, const RangeNode *);
 static void coerce(Typer *, RangeNode *, RangeNode *, RangeNode *, const char *);
@@ -843,6 +845,28 @@ RangeNode *wrappingCase(Typer *typer, RangeNode *type, RangeNode *actual)
     return entry && memberTypeIn(typer,type,entry->items[0]) == actual ? entry : NULL;
 }
 
+/* The type holding a value of `a` and one of `b`, two different types: the
+ * one that wraps the other in a case, else the values of the one macro both
+ * apply, as a Stack and a Text are both a @view. NULL when nothing holds
+ * both. */
+static RangeNode *holdingBoth(Typer *typer, RangeNode *a, RangeNode *b, RangeNode *at)
+{
+    if (!a || !b || a == b) return a ? a : b;
+    if (wrappingCase(typer,a,b)) return a;
+    if (wrappingCase(typer,b,a)) return b;
+    if (a->kind != RangeNodeSpecialization || b->kind != RangeNodeSpecialization) return NULL;
+    const RangeNode *first = a->resolvedDeclaration, *second = b->resolvedDeclaration;
+    RangeNode *shared = NULL;
+    for (size_t i = 0; first && first->c && i < first->c->itemCount; ++i) {
+        RangeNode *macro = first->c->items[i]->resolvedDeclaration;
+        if (!macro || macro->kind != RangeNodeMacro || !appliesNamed(second,macro->name) || !ordinaryValues(typer,macro)) continue;
+        if (shared && !same(shared->name,macro->name)) return NULL; /* two macros hold both: neither is chosen */
+        if (!shared) shared = macro;
+    }
+    RangeNode *values = shared ? macroValues(typer,shared,at) : NULL;
+    return values && wrappingCase(typer,values,a) && wrappingCase(typer,values,b) ? values : NULL;
+}
+
 RangeNode *resolveTypeReference(Typer *typer, SourceScope *scope, const char *name,
                                 RangeNode *generics, int flags, RangeNode *context, RangeNode *at)
 {
@@ -932,6 +956,10 @@ static RangeNode *declaredType(Typer *typer, SourceScope *scope, RangeNode *node
     RangeFacts *facts = found(typer->key,node);
     if (facts->lowered && facts->lowered->kind == RangeNodeCall) return found(typer->key,facts->lowered)->type; /* `let r: step(x: 1)` */
     if (node->typeName && (node->flags & RangeFlagApplication) && facts->type) return facts->type; /* construction */
+    // `derived body: Stack<axis: .x>(gap: 8.0)` read before its own line is typed: the call it is there.
+    if (node->kind == RangeNodeDerived && node->typeName && (node->flags & RangeFlagApplication)
+        && (lookupFunction(typer->report,scope,node->typeName) || importedFunction(typer->report,node->path,node->typeName)))
+        return typeInitializerCall(typer,scope,node,context);
     // A bare name's resolved declaration decides its meaning: a value is
     // copied, a construct is a requirement.
     if (node->typeName && node->rhsReference && !node->generics) {
@@ -1609,7 +1637,7 @@ RangeNode *calledFunction(Typer *typer, SourceReport *report, SourceScope *scope
             typeError(typer,at,"this call fits '%s' with '%s' and with '%s': write the label of its first argument",name,
                       first->items[0]->name,other->items[0]->name);
         else typeError(typer,at,"this call fits the '%s' at %s:%d and the one at %s:%d, and nothing written says which: "
-                       "give an argument a type, as in 'let value: Type = …'",name,first->path,first->line,other->path,other->line);
+                       "make an argument by its type, as in 'Length(8.0)'",name,first->path,first->line,other->path,other->line);
     }
     return fit.items[0];
 }
@@ -1640,7 +1668,7 @@ RangeNode *operatorMeant(Typer *typer, SourceScope *scope, RangeNode *left, cons
     }
     if (fit.count > 1 && typer && at)
         typeError(typer,at,"'%s' here fits the one at %s:%d and the one at %s:%d, and nothing written says which: "
-                  "give its right operand a type, as in 'let value: Type = …'",symbol,fit.items[0]->path,fit.items[0]->line,
+                  "make its right operand by its type, as in 'Length(8.0)'",symbol,fit.items[0]->path,fit.items[0]->line,
                   fit.items[1]->path,fit.items[1]->line);
     return fit.count ? fit.items[0] : NULL;
 }
@@ -3904,6 +3932,13 @@ static RangeNode *typeList(Typer *typer, SourceScope *scope, RangeNode *expr, Ra
             char what[64]; snprintf(what,sizeof(what),"value %zu of this list",decided + 1);
             (void)givesNothing(typer,expr->items[decided],NULL,what);
         }
+        // Values of different types that one macro holds make a list of its values.
+        for (size_t i = 0; element && !deferredType(typer,element) && i < expr->itemCount; ++i) {
+            RangeNode *other = i == decided ? NULL : typeUnasked(typer,scope,expr->items[i],context);
+            if (!other || other == element || deferredType(typer,other)) continue;
+            RangeNode *both = holdingBoth(typer,element,other,expr->items[i]);
+            if (both && macroUnion(both) && both != element) { element = both; decided = expr->itemCount; }
+        }
         if (element && !deferredType(typer,element)) {
             list = literalCollection(typer,element,expr,&append);
         }
@@ -5444,6 +5479,17 @@ static RangeNode *armsType(Typer *typer, RangeNode *node, RangeNode *type, Range
         }
         return actual;
     }
+    RangeNode *both = holdingBoth(typer,type,actual,arm);
+    if (both) {
+        // Each branch's value becomes one of the macro's values both are.
+        for (size_t i = 0; i < node->itemCount && node->items[i]->a != arm; ++i) {
+            RangeNode *earlier = node->items[i]->a;
+            if (earlier && !found(typer->key,earlier)->promoted && found(typer->key,earlier)->type
+                && wrappingCase(typer,both,found(typer->key,earlier)->type)) coerce(typer,earlier,both,found(typer->key,earlier)->type,what);
+        }
+        coerce(typer,arm,both,actual,what);
+        return both;
+    }
     char t[160], a[160]; describeType(t,sizeof(t),type); describeType(a,sizeof(a),actual);
     typeError(typer,arm,"the branches of a block given as a value yield one type; this one yields %s, an earlier one %s",a,t);
     return type;
@@ -5902,6 +5948,8 @@ static int decideResult(Typer *typer, RangeNode *function, RangeNode *body, size
             if (!type) { type = actual; from = at; continue; }
             if (optionalWrapped(typer,type,NULL) == actual) continue;
             if (optionalWrapped(typer,actual,NULL) == type) { type = actual; from = at; continue; }
+            RangeNode *both = holdingBoth(typer,type,actual,at);
+            if (both && macroUnion(both)) { if (both != type) { type = both; from = at; } continue; }
             char first[160], second[160];
             describeType(first,sizeof(first),type); describeType(second,sizeof(second),actual);
             typeError(typer,at,"'%s' returns %s at %s and %s at %s; the returns of a function give one type",

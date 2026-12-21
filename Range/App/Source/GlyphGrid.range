@@ -43,7 +43,7 @@ extension FontPreview {
         let size: Size(width: height * face.width, height: height)
         hasRangeOutline(code: code) -> return contourProof(size: size, ink: ink)
         for edit in edits { edit.code = code -> return proof(strokes: edit.strokes, size: size, ink: ink) }
-        return aView(of: FontLetter(letter: code - 32, font: face).frame(width: size.width, height: size.height).fill(color: ink))
+        return FontLetter(letter: code - 32, font: face).frame(width: size.width, height: size.height).fill(color: ink)
     }
 
     // Each letter is its own target: the capital fills the square, and the
