@@ -181,6 +181,7 @@ struct RangeMacroApplication {
     RangeNode *target;
     RangeNode *unit;
     RangeNode *attribute; /* the application site on the target */
+    RangeMacroApplication *another; /* the macro's next application */
     int applied;          /* each application runs once */
     int shaped;           /* its shape-only #graph blocks have landed */
     int splicedBody;      /* the block is typed where the macro used its value */
@@ -226,6 +227,7 @@ struct RangeNode {
     size_t itemCount;
     size_t itemCapacity;
     RangeNode *emittedBy; /* macro application whose #graph block produced this node */
+    RangeMacroApplication *applications; /* macro: every application of it, each made once where its attribute is resolved */
 
     /* What the compiler found: beside the written code, never in it. */
     const char *source;    /* unit owns the text; inspected children borrow it */
@@ -277,6 +279,8 @@ const char *rangeArenaIntern(RangeArena *arena, const char *text, size_t length)
 RangeNode *rangeNodeCreate(RangeArena *arena, RangeNodeKind kind,
                            const char *path, int line, int column);
 void rangeNodeAppend(RangeArena *arena, RangeNode *node, RangeNode *item);
+extern unsigned long rangeUnitAppends;
+extern unsigned long rangeApplicationsMade;
 const char *rangeNodeKindName(RangeNodeKind kind);
 int rangeNodeDeclaresValue(RangeNodeKind kind);
 RangeNode *rangeGraphType(const RangeArena *arena, const char *name);

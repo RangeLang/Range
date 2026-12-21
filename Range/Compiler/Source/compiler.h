@@ -9,6 +9,7 @@
 #include <setjmp.h>
 #include <stddef.h>
 #include <stdint.h>
+#include "graph.h"
 #include <stdio.h>
 
 typedef struct Typer Typer;
@@ -285,6 +286,7 @@ int isBuiltin(const RangeNode *node, RangeBuiltin which);
 RangeBuiltin builtinOf(const RangeNode *node);
 int builtinTrait(const RangeNode *node, int trait);
 RangeNode *builtinApplication(const RangeNode *node, RangeBuiltin which);
+const char *builtinName(RangeBuiltin which);
 int appliesBuiltin(const RangeNode *node, RangeBuiltin which);
 void diagnoseBuiltinMacro(SourceReport *report, RangeNode *macro);
 void diagnoseBuiltinFunctions(SourceReport *report, RangeNode *owner);

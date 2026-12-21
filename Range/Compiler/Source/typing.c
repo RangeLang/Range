@@ -725,9 +725,10 @@ static RangeNode *macroTypeNamed(Typer *typer, const char *name, RangeNode *at)
 {
     RangeNode *macro = NULL;
     size_t found = 0;
-    for (size_t u = 0; u < typer->report->count; ++u) for (size_t i = 0; i < typer->report->units[u]->itemCount; ++i) {
-        RangeNode *candidate = typer->report->units[u]->items[i];
-        if (candidate->kind == RangeNodeMacro && same(candidate->name,name) && !found++) macro = candidate;
+    RangeNodes named = rangeGraphNamed(typer->report->units,typer->report->count,name);
+    for (size_t i = 0; i < named.count; ++i) {
+        RangeNode *candidate = named.items[i];
+        if (candidate->kind == RangeNodeMacro && !found++) macro = candidate;
     }
     if (!found) return NULL; /* undeclared is reported already */
     // Ordinary types apply the macro, declared for each kind of target they are.
@@ -774,8 +775,9 @@ int macroUnion(const RangeNode *type)
 static int ordinaryValues(Typer *typer, const RangeNode *macro)
 {
     int ordinary = 0;
-    for (size_t u = 0; u < typer->report->count; ++u) for (size_t i = 0; i < typer->report->units[u]->itemCount; ++i) {
-        RangeNode *kind = typer->report->units[u]->items[i];
+    RangeNodes applying = rangeGraphApplying(typer->report->units,typer->report->count,macro->name);
+    for (size_t i = 0; i < applying.count; ++i) {
+        RangeNode *kind = applying.items[i];
         if ((kind->kind != RangeNodeConstruct && kind->kind != RangeNodeEnum) || !appliesNamed(kind,macro->name)) continue;
         if (graphConstruct(typer,kind)) return 0;
         ordinary = 1;
@@ -799,8 +801,9 @@ static RangeNode *macroValues(Typer *typer, RangeNode *macro, RangeNode *at)
         values->owner = macro;
         rangeNodeAppend(arena,typer->unions,values);
         long long ordinal = 0;
-        for (size_t u = 0; u < typer->report->count; ++u) for (size_t i = 0; i < typer->report->units[u]->itemCount; ++i) {
-            RangeNode *kind = typer->report->units[u]->items[i];
+        RangeNodes applying = rangeGraphApplying(typer->report->units,typer->report->count,macro->name);
+        for (size_t i = 0; i < applying.count; ++i) {
+            RangeNode *kind = applying.items[i];
             if ((kind->kind != RangeNodeConstruct && kind->kind != RangeNodeEnum) || !appliesNamed(kind,macro->name)) continue;
             // ownSpecialization cannot describe a value generic either.
             if (kind->generics && kind->generics->itemCount) {
@@ -862,8 +865,9 @@ RangeNode *resolveTypeReference(Typer *typer, SourceScope *scope, const char *na
         // `T?` is the construct applying @optional, specialized with T.
         RangeNode *optional = NULL;
         size_t found = 0;
-        for (size_t u = 0; u < typer->report->count; ++u) for (size_t i = 0; i < typer->report->units[u]->itemCount; ++i) {
-            RangeNode *candidate = typer->report->units[u]->items[i];
+        RangeNodes applying = rangeGraphApplying(typer->report->units,typer->report->count,builtinName(BuiltinOptional));
+        for (size_t i = 0; i < applying.count; ++i) {
+            RangeNode *candidate = applying.items[i];
             if ((candidate->kind == RangeNodeConstruct || candidate->kind == RangeNodeEnum)
                 && appliesBuiltin(candidate,BuiltinOptional)) { optional = candidate; ++found; }
         }
@@ -1026,8 +1030,9 @@ RangeNode *memberType(Typer *typer, RangeNode *declaration, RangeNode *member, R
 static size_t macroKinds(Typer *typer, const RangeNode *type, RangeNode **kinds, size_t capacity)
 {
     size_t count = 0;
-    for (size_t u = 0; u < typer->report->count; ++u) for (size_t i = 0; i < typer->report->units[u]->itemCount; ++i) {
-        RangeNode *kind = typer->report->units[u]->items[i];
+    RangeNodes applying = rangeGraphApplying(typer->report->units,typer->report->count,type->resolvedDeclaration->name);
+    for (size_t i = 0; i < applying.count; ++i) {
+        RangeNode *kind = applying.items[i];
         if ((kind->kind == RangeNodeConstruct || kind->kind == RangeNodeEnum)
             && appliesMacro(kind,type->resolvedDeclaration) && count < capacity) kinds[count++] = kind;
     }
@@ -1475,7 +1480,9 @@ static void candidates(Candidates *named, SourceReport *report, SourceScope *sco
     // A function outside every declaration is one of the whole program's.
     if (named->count && (named->items[0]->owner || named->items[0]->typeName)) return;
     named->count = 0;
-    for (size_t u = 0; u < report->count; ++u) candidatesIn(named,report->units[u],name,0,0);
+    RangeNodes top = rangeGraphNamed(report->units,report->count,name);
+    for (size_t i = 0; i < top.count && named->count < 16; ++i)
+        if (top.items[i]->kind == RangeNodeFunction) named->items[named->count++] = top.items[i];
     if (named->count && named->items[0]->typeName) named->count = 1;
 }
 
@@ -2658,9 +2665,10 @@ static RangeNode *faceMembers(Typer *typer, RangeNode *constraint, const char *n
     // A macro declared for several target kinds has what each of them gives.
     RangeNode *members = NULL;
     int first = 1;
-    for (size_t u = 0; u < typer->report->count; ++u) for (size_t i = 0; i < typer->report->units[u]->itemCount; ++i) {
-        RangeNode *macro = typer->report->units[u]->items[i];
-        if (macro->kind != RangeNodeMacro || !same(macro->name,constraint->name)) continue;
+    RangeNodes named = rangeGraphNamed(typer->report->units,typer->report->count,constraint->name);
+    for (size_t i = 0; i < named.count; ++i) {
+        RangeNode *macro = named.items[i];
+        if (macro->kind != RangeNodeMacro) continue;
         RangeNode *face = macroFace(typer,macro,name,at,depth);
         members = first ? face : joinFaces(typer,members,face,1);
         first = 0;
@@ -3680,8 +3688,9 @@ static RangeNode *constructApplying(Typer *typer, RangeBuiltin role, RangeNode *
 {
     RangeNode *selected = NULL;
     size_t found = 0;
-    for (size_t u = 0; u < typer->report->count; ++u) for (size_t i = 0; i < typer->report->units[u]->itemCount; ++i) {
-        RangeNode *candidate = typer->report->units[u]->items[i];
+    RangeNodes applying = rangeGraphApplying(typer->report->units,typer->report->count,builtinName(role));
+    for (size_t i = 0; i < applying.count; ++i) {
+        RangeNode *candidate = applying.items[i];
         if (candidate->kind != RangeNodeConstruct || !appliesBuiltin(candidate,role)) continue;
         if (role == BuiltinLiteral && !literalDefaultMarked(candidate)) continue;
         selected = candidate;
@@ -5829,8 +5838,9 @@ static RangeNode *optionalOf(Typer *typer, RangeNode *type, RangeNode *at)
 {
     RangeNode *optional = NULL;
     size_t count = 0;
-    for (size_t u = 0; u < typer->report->count; ++u) for (size_t i = 0; i < typer->report->units[u]->itemCount; ++i) {
-        RangeNode *candidate = typer->report->units[u]->items[i];
+    RangeNodes applying = rangeGraphApplying(typer->report->units,typer->report->count,builtinName(BuiltinOptional));
+    for (size_t i = 0; i < applying.count; ++i) {
+        RangeNode *candidate = applying.items[i];
         if (candidate->kind == RangeNodeEnum && appliesBuiltin(candidate,BuiltinOptional)) { optional = candidate; ++count; }
     }
     if (count != 1 || !optional->generics || optional->generics->itemCount != 1

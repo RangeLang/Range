@@ -118,9 +118,9 @@ static void mergeExtension(Resolver *vm, RangeNode *extension)
     if (emitter && emitter->target && same(emitter->target->name,subject->name)
         && (emitter->target->kind == RangeNodeConstruct || emitter->target->kind == RangeNodeEnum))
         declaration = emitter->target;
-    for (size_t u = 0; u < vm->count && !declaration; ++u) for (size_t i = 0; i < vm->units[u]->itemCount; ++i) {
-        RangeNode *candidate = vm->units[u]->items[i];
-        if (!same(candidate->name,subject->name)) continue;
+    RangeNodes named = declaration ? (RangeNodes){0} : rangeGraphNamed(vm->units,vm->count,subject->name);
+    for (size_t i = 0; i < named.count; ++i) {
+        RangeNode *candidate = named.items[i];
         if (candidate->kind != RangeNodeConstruct && candidate->kind != RangeNodeEnum) continue;
         if (declaration) fail(vm,subject,"ambiguous extension of '%s'",subject->name);
         declaration = candidate;

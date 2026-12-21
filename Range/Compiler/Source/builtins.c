@@ -140,6 +140,12 @@ int isBuiltin(const RangeNode *node, RangeBuiltin which)
         && (row->place == OnTop) == (!node->owner && !node->typeName);
 }
 
+/* The name a builtin is declared with. */
+const char *builtinName(RangeBuiltin which)
+{
+    return BUILTINS[which].name;
+}
+
 /* The builtin a declaration is, or BuiltinNone. */
 RangeBuiltin builtinOf(const RangeNode *node)
 {

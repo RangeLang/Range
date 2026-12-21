@@ -76,9 +76,10 @@ RangeNode *grammarDeclaration(Resolver *vm, RangeNode *node)
     if (node->grammarDefinition) return node->grammarDefinition;
     if (!node->graphType) return NULL;
     RangeNode *found = NULL;
-    for (size_t u = 0; u < vm->count; ++u) for (size_t i = 0; i < vm->units[u]->itemCount; ++i) {
-        RangeNode *candidate = vm->units[u]->items[i];
-        if (candidate->kind != RangeNodeConstruct || !same(candidate->name,node->graphType->name)) continue;
+    RangeNodes named = rangeGraphNamed(vm->units,vm->count,node->graphType->name);
+    for (size_t i = 0; i < named.count; ++i) {
+        RangeNode *candidate = named.items[i];
+        if (candidate->kind != RangeNodeConstruct) continue;
         if (found) return NULL;
         found = candidate;
     }
@@ -132,6 +133,11 @@ void resolveApplication(Resolver *vm, RangeNode *target, RangeNode *attribute)
     *app = (RangeMacroApplication){.declaration=macro,.target=target,.unit=unit,.attribute=attribute};
     attribute->resolvedDeclaration = macro;
     attribute->macroApplication = app;
+    // The application is the one fact both ends read: the target holds it on
+    // its attribute, and the macro's applications are these.
+    app->another = macro->applications;
+    macro->applications = app;
+    ++rangeApplicationsMade;
 }
 
 /* Where an application was written: its location, and the application
@@ -347,9 +353,10 @@ int bytesDeclaration(const RangeNode *declaration)
 static RangeNode *macroType(Resolver *vm, RangeNode *at, const char *name)
 {
     RangeNode *found = NULL;
-    for (size_t u = 0; u < vm->count; ++u) for (size_t i = 0; i < vm->units[u]->itemCount; ++i) {
-        RangeNode *candidate = vm->units[u]->items[i];
-        if (candidate->kind != RangeNodeMacro || !same(candidate->name,name)) continue;
+    RangeNodes named = rangeGraphNamed(vm->units,vm->count,name);
+    for (size_t i = 0; i < named.count; ++i) {
+        RangeNode *candidate = named.items[i];
+        if (candidate->kind != RangeNodeMacro) continue;
         if (found) fail(vm,at,"ambiguous macro type '@%s'",name);
         found = candidate;
     }
@@ -614,9 +621,10 @@ int matchLiteralRule(RangeArena *arena, RangeNode **units, size_t count,
     int ok = 0;
     if (setjmp(vm->failure) == 0) {
         RangeNode *macro = NULL;
-        for (size_t u = 0; u < count; ++u) for (size_t i = 0; i < units[u]->itemCount; ++i) {
-            RangeNode *node = units[u]->items[i];
-            if (node->kind != RangeNodeMacro || !same(node->name,name) || !node->literalPattern) continue;
+        RangeNodes named = rangeGraphNamed(units,count,name);
+        for (size_t i = 0; i < named.count; ++i) {
+            RangeNode *node = named.items[i];
+            if (node->kind != RangeNodeMacro || !node->literalPattern) continue;
             if (macro) fail(vm,node,"ambiguous literal macro '%s'",name);
             macro = node;
         }
@@ -653,8 +661,9 @@ static RangeNode *namedDeclaration(Resolver *vm, RangeNode *from, const char *na
     if (!name || !*name || (flags & (RangeFlagMacroType | RangeFlagMany))) return NULL;
     RangeNode *found = NULL;
     if (flags & RangeFlagOptional) {
-        for (size_t u = 0; u < vm->count; ++u) for (size_t i = 0; i < vm->units[u]->itemCount; ++i) {
-            RangeNode *candidate = vm->units[u]->items[i];
+        RangeNodes applying = rangeGraphApplying(vm->units,vm->count,builtinName(BuiltinOptional));
+        for (size_t i = 0; i < applying.count; ++i) {
+            RangeNode *candidate = applying.items[i];
             if ((candidate->kind != RangeNodeConstruct && candidate->kind != RangeNodeEnum)
                 || !appliesBuiltin(candidate,BuiltinOptional)) continue;
             if (found) return NULL; /* reported where the type is checked */
@@ -1082,10 +1091,9 @@ RangeNode *sourceLookup(SourceReport *report, SourceScope *scope,
         }
         if (method) return method;
     }
-    for (size_t u = 0; u < report->count; ++u) for (size_t i = 0; i < report->units[u]->itemCount; ++i) {
-        RangeNode *node = report->units[u]->items[i];
-        if (sourceMatches(node,name,kind)) return node;
-    }
+    RangeNodes named = rangeGraphNamed(report->units,report->count,name);
+    for (size_t i = 0; i < named.count; ++i)
+        if (sourceMatches(named.items[i],name,kind)) return named.items[i];
     return NULL;
 }
 

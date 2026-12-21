@@ -50,6 +50,14 @@ Refused, and should work:
   narrowed name and an expected result do not choose yet. Two top-level
   functions with one signature in two files are reported where they are
   called, not where they are declared.
+- The program's top-level declarations are listed once by name
+  (`rangeGraphNamed` in graph.c), and a macro's applications are read from the
+  macro (`rangeGraphApplying`). Still walking every file: macro execution
+  (`applyRounds` in macros.c walks every target each round to find the
+  applications not yet run; reading the applications instead has to keep the
+  order it runs them in), the graph macro chosen for a target
+  (`resolveMacroDeclaration`), a dotted type name (`resolveTypeReference`),
+  and the passes in shapes.c and codegen.c.
 - `T: @boolean` cannot use `&`, `|`, `!`.
 - `Tagged<on: Bool.false>` is not `Tagged<on: false>`; `Int<signed: Bool.true>`.
 - A float as a value generic.

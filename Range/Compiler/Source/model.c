@@ -65,6 +65,11 @@ RangeNode *rangeNodeCreate(RangeArena *arena, RangeNodeKind kind,
     return node;
 }
 
+/* How many lines files have gained: what is listed by name follows it. */
+unsigned long rangeUnitAppends;
+/* How many macro applications have been made: what is listed by macro follows it. */
+unsigned long rangeApplicationsMade;
+
 void rangeNodeAppend(RangeArena *arena, RangeNode *node, RangeNode *item)
 {
     if (node->itemCount == node->itemCapacity) {
@@ -77,6 +82,7 @@ void rangeNodeAppend(RangeArena *arena, RangeNode *node, RangeNode *item)
         node->itemCapacity = capacity;
     }
     node->items[node->itemCount++] = item;
+    if (node->kind == RangeNodeUnit) ++rangeUnitAppends;
 }
 
 static const char *const RANGE_NODE_NAMES[RangeNodeKindCount] = {
