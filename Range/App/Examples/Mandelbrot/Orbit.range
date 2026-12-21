@@ -142,10 +142,6 @@ function perturb {
     return Vector<dimensions: 4>(x: x, y: y, z: d.z, w: d.w)
 }
 
-// The header stores an integral count, exactly representable as a float.
-@metal(name: "int")
-function orbitIndex { let value: Float<bits: 32>; return Int<bits: 32>(lroundf(of: value)) }
-
 @gpu
 function firstDelta {
     let slope: Vector
@@ -164,7 +160,7 @@ function deepPixel {
     let prefix: orbit.read(at: 2)
     let offset: corner.coordinates
     state delta: firstDelta(slope: orbit.read(at: 1), blocks: prefix.x, offset: offset, original: orbit.read(at: 3).x)
-    state i: orbitIndex(value: prefix.y) + 4
+    state i: Math.truncated(of: prefix.y) + 4
     state count: prefix.y
     count < header.y {
         let z: orbit.read(at: Int(i))

@@ -199,46 +199,94 @@ construct Grid {
     }
 }
 
-// Children in lines, each as long as the room lets it be: one that does not
-// fit begins the next line. Each keeps the size it fits; in its line it
-// stands by the stack's alignment. Lines are `lineGap` apart, or the
-// stack's gap when that is negative.
+enum FlowAlignment { case leading, center, trailing, justified }
+
+// Flow across a stack. The stack aligns children vertically within each
+// line; the flow aligns whole lines horizontally. Justification distributes
+// the spare width between children, including on the last line.
 //
 //     Stack(gap: 12.0) { toolbar items }.layout(by: Wrap())
+//     Stack(gap: 4.0, width: .fixed(points: 400.0), children: words)
+//         .layout(by: Wrap(lineGap: 6.0, alignment: .justified))
 @layout
 construct Wrap {
     let lineGap: Length(-1.0)
+    let alignment: FlowAlignment.leading
+
+    // Like the website's textBox, choose breaks for the whole paragraph.
+    // Price a line by how far each gap must open. Work from the end so
+    // every possible next line already knows the cost of its suffix.
+    function breaks {
+        let space: LayoutSpace
+        let width: Length
+        let count: space.children.count
+        state costs: [Length(0.0)]
+        state ends: Array<Int>()
+        let unit: larger(a: space.gap, b: Length(1.0))
+        for offset in 0..<count {
+            let start: count - offset - 1
+            state best: Length(0.0)
+            state chosen: start + 1
+            state used: Length(0.0)
+            for index in start..<count {
+                let gaps: index - start
+                gaps > 0 -> used: used + space.gap
+                used: used + space.children.read(at: index).size.width
+                gaps > 0 & used > width -> break
+                let extra: larger(a: width - used, b: Length(0.0))
+                // A lone child cannot spread: charge all the slack to it.
+                let opened: { gaps = 0 -> extra / unit; extra / (Length(gaps) * unit) }
+                let cost: costs.read(at: count - index - 1) + opened * opened * (opened + 0.25)
+                gaps = 0 | cost < best -> { best: cost; chosen: index + 1 }
+            }
+            costs.append(value: best)
+            ends.append(value: chosen)
+        }
+        return ends
+    }
 
     // The frames from the top left, in a width.
     function lines {
         let space: LayoutSpace
         let width: Length
+        let placing: Bool
         let between: { lineGap < 0.0 -> space.gap; lineGap }
-        state frames: Array<Frame>()
-        state lineOf: Array<Int>()
-        state highs: Array<Length>()
-        state x: Length(0.0)
-        state y: Length(0.0)
-        state high: Length(0.0)
-        for one in space.children {
-            x > 0.0 & x + one.size.width > width -> {
-                highs.append(value: high)
-                y: y + high + between
-                x: 0.0
-                high: 0.0
-            }
-            frames.append(value: Frame(position: Position(x: x, y: y), size: one.size))
-            lineOf.append(value: highs.count)
-            x: x + one.size.width + space.gap
-            high: larger(a: high, b: one.size.height)
-        }
-        highs.append(value: high)
+        let count: space.children.count
+        let justify: alignment = .justified & bounded(length: width)
+        let ends: { justify -> breaks(space: space, width: width); Array<Int>() }
         state result: Array<Frame>()
-        for index in 0..<frames.count {
-            let frame: frames.read(at: index)
-            let line: highs.read(at: lineOf.read(at: index))
-            result.append(value: Frame(position: Position(x: frame.position.x,
-                y: frame.position.y + aligned(alignment: space.alignment, length: line, size: frame.size.height)), size: frame.size))
+        state y: Length(0.0)
+        state start: 0
+        start < count {
+            let limit: { justify -> ends.read(at: count - start - 1); count }
+            state end: start
+            state used: Length(0.0)
+            state high: Length(0.0)
+            end < limit {
+                let size: space.children.read(at: end).size
+                let next: used + { end > start -> space.gap; Length(0.0) } + size.width
+                !justify & end > start & next > width -> break
+                used: next
+                high: larger(a: high, b: size.height)
+                end: end + 1
+            }
+            let free: larger(a: width - used, b: Length(0.0))
+            let gaps: end - start - 1
+            state gap: space.gap
+            state x: Length(0.0)
+            placing -> {
+                alignment = .center | (justify & gaps = 0) -> x: free * 0.5
+                alignment = .trailing -> x: free
+                justify & gaps > 0 -> gap: gap + free / Length(gaps)
+            }
+            for index in start..<end {
+                let size: space.children.read(at: index).size
+                let top: y + aligned(alignment: space.alignment, length: high, size: size.height)
+                result.append(value: Frame(position: Position(x: x, y: top), size: size))
+                x: x + size.width + gap
+            }
+            y: y + high + between
+            start: end
         }
         return result
     }
@@ -247,7 +295,7 @@ construct Wrap {
         let space: LayoutSpace
         state width: Length(0.0)
         state height: Length(0.0)
-        for frame in lines(space: space, width: space.room.width) {
+        for frame in lines(space: space, width: space.room.width, placing: false) {
             width: larger(a: width, b: frame.position.x + frame.size.width)
             height: larger(a: height, b: frame.position.y + frame.size.height)
         }
@@ -258,7 +306,7 @@ construct Wrap {
         let space: LayoutSpace
         let inside: Frame
         state result: Array<Frame>()
-        for frame in lines(space: space, width: inside.size.width) {
+        for frame in lines(space: space, width: inside.size.width, placing: true) {
             result.append(value: Frame(position: inside.position + frame.position, size: frame.size))
         }
         return result

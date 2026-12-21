@@ -70,6 +70,12 @@ trace() {
 
 run arithmetic 42 "" Testing/Compiler/Native/Arithmetic.range
 run aggregates 42 "" Testing/Compiler/Native/Aggregates.range
+run registers 42 "" Range/Embedded Testing/Compiler/Native/Registers.range
+# The read is observable even if nobody uses its result.
+run volatile-unused 134 "misaligned volatile access" Range/Embedded \
+    "$(case_file volatile-unused '@main { let r: Register<Int<bits: 32>>(address: 1); let unused: r.read(); return 0 }')"
+run volatile-store 134 "misaligned volatile access" Range/Embedded \
+    "$(case_file volatile-store '@main { let r: OutputRegister<Int<bits: 16>>(address: 1); r.write(value: 0) }')"
 
 # Array's emitted methods over @many storage.
 run arrays 42 "" Testing/Compiler/Native/Arrays.range
@@ -223,6 +229,13 @@ run conversions 42 "" Testing/Compiler/Native/Conversions.range
 printf '%s\n' "narrow 28 -28 127 -128" "widths 255 256 -2" "unsigned 28 27" "real 28.0 -28.0 0.0 9007199254740992.0" \
     "single 28.0 16777216.0 255.0" "lowest -9.223372036854776e+18" "floats 1.5 1.75 -1.5" "known 1.0 100 2.5" "share 7.0" \
     | cmp -s - "$work_root/stdout" || fail "conversions printed: $(cat "$work_root/stdout")"
+# An integer as its bits: combined, flipped, shifted and rotated, at every
+# width and signedness. No result traps; a negative count does, known or not.
+run bitwise 42 "" Testing/Compiler/Native/Bitwise.range
+run bitwise-negative 134 "'shiftedLeft' by a negative count" "$(case_file bitwise-negative \
+    '@main { state n: 0;  for i in 0..<3 { n: n - 1 };  return 5.shiftedLeft(by: n) }')"
+run bitwise-negative-known 134 "'rotatedRight' by a negative count" "$(case_file bitwise-negative-known \
+    '@main { return 5.rotatedRight(by: -2) }')"
 run conversion-narrow 134 "the value does not fit Int<bits: 8, signed: true>" "$(case_file conversion-narrow \
     '@main { state n: 300; let s: Int<bits: 8>(n); return 0 }')"
 run conversion-negative 134 "the value does not fit Int<bits: 64, signed: false>" "$(case_file conversion-negative \
@@ -341,6 +354,46 @@ printf '%s\n' "mass 150" "fruits 4" | cmp -s - "$work_root/stdout" || fail "macr
 # Array<@fruit> keeps one block per type and an order list; random edits
 # match an Array<Int> model throughout.
 run partitioned 42 "" Testing/Compiler/Native/Partitioned.range
+# Breadth is not recursion: no field here contains another @page.
+{
+    echo 'macro page: Construct { #graph { extension #target.name { function answer { return last.value } } } }'
+    for i in {1..70}; do echo "construct Part$i { let value: 42 }"; done
+    echo '@page construct Article {'
+    for i in {1..69}; do echo "    let part$i: Part$i()"; done
+    echo '    let last: Part70()'
+    echo '}'
+    echo '@main { state pages: Array<@page>(); pages.append(value: Article()); return pages.read(at: 0).answer() }'
+} > "$work_root/wide-page.range"
+run wide-page 42 "" "$work_root/wide-page.range"
+# One function over 2 MB of code. A trap's branch and a text's address reach
+# 1 MB, so both are placed between statements inside it. The first and last
+# statements trap, a text is read late, and a condition guards the whole body.
+# long_function FIRST LAST [guarded]
+long_function() {
+    echo 'function long {'
+    echo '    let a: Array<Int>'
+    echo '    let first: Int'
+    echo '    let last: Int'
+    echo '    state total: a.read(at: first)'
+    [[ "${3:-}" != guarded ]] || echo '    first = 0 -> {'
+    for i in $(seq 3000); do echo "    total: (total * 3 + a.read(at: $((i % 3))) + $((i % 7))) % 1000003"; done
+    [[ "${3:-}" != guarded ]] || echo '    }'
+    echo '    print(message: "late text \(total)")'
+    echo '    total: total + a.read(at: last)'
+    echo '    return total % 200'
+    echo '}'
+    echo "@main { let arguments: Array<String>; let a: [5, 7, 11]; return long(a: a, first: arguments.count - 1 + $1, last: arguments.count + $2) }"
+}
+long_function 0 0 > "$work_root/long-function.range"
+run long-function 144 "" "$work_root/long-function.range"
+[[ "$(cat "$work_root/stdout")" == "late text 568937" ]] || fail "long function printed: $(cat "$work_root/stdout")"
+long_function 0 0 guarded > "$work_root/long-guarded.range"
+run long-guarded 144 "" "$work_root/long-guarded.range"
+long_function 9 0 > "$work_root/long-first-trap.range"
+run long-first-trap 134 "long-first-trap.range:5:24: slot index is outside the @many storage" "$work_root/long-first-trap.range"
+long_function 0 9 > "$work_root/long-last-trap.range"
+run long-last-trap 134 "long-last-trap.range:3007:26: slot index is outside the @many storage" "$work_root/long-last-trap.range"
+[[ "$(cat "$work_root/stdout")" == "late text 568937" ]] || fail "long function printed before its last trap: $(cat "$work_root/stdout")"
 run partitioned-model 42 "" Range/{Core,Gpu} Testing/Compiler/Native/PartitionedModel.range
 [[ "$(cat "$work_root/stdout")" == "count 306" ]] || fail "partitioned model printed: $(cat "$work_root/stdout")"
 run relationship 42 "" Range/Compiler/Range/Relationship.range Testing/Compiler/Native/Relationship.range
@@ -525,6 +578,19 @@ reject() {
     done
     rejections=$((rejections + 1))
 }
+# The bit functions belong to integers, and combine two of one type.
+reject bitwise-float "Float<bits: 64> has no function 'and'" \
+    '@main { let f: 1.5;  let g: f.and(f);  return 0 }'
+reject bitwise-mixed "argument 'other' of 'xor' requires Int<bits: 8, signed: true>; found Int<bits: 64, signed: true>" \
+    '@main { let a: Int<bits: 8>(3);  let b: 7;  let c: a.xor(b);  return 0 }'
+reject register-read-only "has no function 'write'" \
+    '@main { let r: InputRegister<Byte>(address: 0); r.write(value: 1) }' Range/Embedded
+reject register-write-only "has no function 'read'" \
+    '@main { let r: OutputRegister<Byte>(address: 0); return Int(r.read()) }' Range/Embedded
+reject register-width "volatile access requires an 8, 16, 32 or 64 bit integer" \
+    '@main { let r: Register<Int<bits: 12>>(address: 0); return Int(r.read()) }' Range/Embedded
+reject register-derived "cannot call 'read', which reaches 'volatileLoad'" \
+    'construct Bad { let r: Register<Byte>; derived result: r.read() }; @main { return 0 }' Range/Embedded
 # A `///` comment left open refuses the source, at the `///` that opens it.
 reject comment-open "comment-open.range:2:1: this '///' opens a comment, and no '///' closes it" $'@main { return 0 }\n/// never closed\nlet x: 1\n'
 reject import-undeclared "no declaration for 'Nowhere' to import" $'import Nowhere\n@main { return 0 }'
@@ -2316,7 +2382,7 @@ reject dollar-expression "\$ binds to a state; this is an expression" \
     "$stepper
 function three { return 3 }
 @main { let s: Stepper(quantity: \$three()); return 0 }"
-reject dollar-member-default "\$ binds to a state; 'count' is a member here, and only a method passes its receiver's state" \
+reject dollar-member-default "\$ binds to a state; 'count' is a member here, and only a method or a derived member passes its receiver's state" \
     "$stepper
 construct Cart { state count: 0;  let s: Stepper(quantity: \$count) }
 @main { return 0 }"
@@ -2365,9 +2431,9 @@ reject parameter-derived-passes-on "'next' is derived; it cannot write 'amount' 
     "$bump
 function twice { binding value: Int;  bump(value: \$value) }
 @main { state amount: 3; derived next: twice(value: \$amount); return 0 }"
-# A value made with a state given to its binding member may write that state
-# later, so a derived value gives none.
-reject derived-gives-binding "'next' is derived; it cannot give 'count' with \$ to a binding member, which may write it" \
+# Giving a state to a binding member binds it and writes nothing; a derived
+# value calls nothing that writes through the binding.
+reject derived-gives-binding "'next' is derived; it cannot call 'bump', which writes a state through a binding" \
     'construct Stepper { binding quantity: Int;  function bump { quantity: quantity + 1; return quantity } }
 @main { state count: 0; derived next: Stepper(quantity: $count).bump(); return next }'
 # Statements on one line are separated by `;`, and so are declarations; a
@@ -2619,13 +2685,86 @@ reject binding-held-returned "'h' holds a binding to 'amount' and cannot outlive
 construct Holder { let inner: Stepper }
 function make { state amount: 3;  let h: Holder(inner: Stepper(quantity: \$amount));  return h }
 @main { return 0 }"
-reject binding-state-member "'s' holds a binding to 'amount' and cannot outlive it" \
-    "$stepper
-construct Holder { state inner: Stepper }
-@main { state amount: 3; let s: Stepper(quantity: \$amount); let h: Holder(inner: s); return 0 }"
-reject binding-array "Array<Element: Stepper> cannot hold Stepper: it holds a binding, which cannot outlive the state it binds" \
-    "$stepper
-@main { state amount: 3; let s: Stepper(quantity: \$amount); state xs: Array<Stepper>(); xs.append(value: s); return 0 }"
+# A state member holds one as a let member does: what is written to it later
+# binds nothing that ends before its owner, as with any other place.
+actions='macro action: Construct { #graph { extension #target.name { function run { let x: Int; return perform(x: x) } } } }
+@action construct Add { binding total: Int; let by: Int; function perform { let x: Int; total: total + by + x; return total } }
+@action construct Twice { let by: Int; function perform { let x: Int; return x * by } }
+construct Button { let pressed: @action }
+construct Form { state pressed: @action; function set { let to: @action; pressed: to } }
+function keep { binding into: Array<Button>; let b: Button; into.append(value: b) }
+function keepOn { binding into: Array<Button>; let b: Button; keep(into: $into, b: b) }
+function give { binding form: Form; let a: @action; form.pressed: a }'
+run binding-state-member 42 "" "$(case_file binding-state-member "$actions"'
+@main {
+    state t: 30
+    state f: Form(pressed: Twice(by: 2))
+    f.pressed: Add(total: $t, by: 1)
+    f.pressed.run(x: 1)
+    f.set(to: Twice(by: 5))
+    return f.pressed.run(x: 2) + t
+}')"
+reject binding-state-member-deeper "this value holds a binding to 't' and cannot outlive it" \
+    "$actions"'
+@main { state f: Form(pressed: Twice(by: 2)); 1 > 0 -> { state t: 1; f.pressed: Add(total: $t, by: 1) }; return 0 }'
+reject binding-state-member-method "this value holds a binding to 't' and cannot outlive it" \
+    "$actions"'
+@main { state f: Form(pressed: Twice(by: 2)); 1 > 0 -> { state t: 1; f.set(to: Add(total: $t, by: 1)) }; return 0 }'
+reject binding-state-member-nested "this value holds a binding to 't' and cannot outlive it" \
+    "$actions"'
+construct Wrap { state form: Form }
+@main { state w: Wrap(form: Form(pressed: Twice(by: 2))); 1 > 0 -> { state t: 1; w.form.pressed: Add(total: $t, by: 1) }; return 0 }'
+reject binding-state-member-copied "'f' holds a binding to 't' and cannot outlive it" \
+    "$actions"'
+@main { state g: Form(pressed: Twice(by: 2)); 1 > 0 -> { state t: 1; state f: Form(pressed: Add(total: $t, by: 1)); g: f }; return 0 }'
+reject binding-state-member-returned "'f' holds a binding to 't' and cannot outlive it" \
+    "$actions"'
+function make { state t: 1; state f: Form(pressed: Add(total: $t, by: 1)); return f }
+@main { let f: make(); return 0 }'
+reject binding-state-member-own "this value holds a binding to 'mine' and cannot outlive it" \
+    "$actions"'
+construct Own { state mine: 0; state pressed: @action; function own { pressed: Add(total: $mine, by: 1) } }
+@main { state o: Own(pressed: Twice(by: 1)); o.own(); return 0 }'
+# A function keeps what a let parameter holds in the state passed to its
+# binding parameter; each call checks what it passes against that state.
+run binding-given 42 "" "$(case_file binding-given "$actions"'
+@main {
+    state t: 30
+    state xs: Array<Button>()
+    keep(into: $xs, b: Button(pressed: Add(total: $t, by: 1)))
+    keepOn(into: $xs, b: Button(pressed: Add(total: $t, by: 2)))
+    for b in xs { b.pressed.run(x: 2) }
+    state f: Form(pressed: Twice(by: 1))
+    give(form: $f, a: Add(total: $t, by: 0))
+    return f.pressed.run(x: 5)
+}')"
+reject binding-given-deeper "this value holds a binding to 't' and cannot outlive it" \
+    "$actions"'
+@main { state xs: Array<Button>(); 1 > 0 -> { state t: 39; keepOn(into: $xs, b: Button(pressed: Add(total: $t, by: 1))) }; return 0 }'
+reject binding-given-member "this value holds a binding to 't' and cannot outlive it" \
+    "$actions"'
+@main { state f: Form(pressed: Twice(by: 1)); 1 > 0 -> { state t: 39; give(form: $f, a: Add(total: $t, by: 1)) }; return 0 }'
+reject binding-given-local "this value holds a binding to 'mine' and cannot outlive it" \
+    "$actions"'
+function bad { binding form: Form; state mine: 0; form.pressed: Add(total: $mine, by: 1) }
+@main { return 0 }'
+reject binding-given-binding "this value holds a binding to 'n' and cannot outlive it" \
+    "$actions"'
+function bad { binding form: Form; binding n: Int; form.pressed: Add(total: $n, by: 1) }
+@main { return 0 }'
+reject binding-given-receiver "this value holds a binding to 'n' and cannot outlive it" \
+    "$actions"'
+construct Has { state n: 0; function lend { binding form: Form; form.pressed: Add(total: $n, by: 1) } }
+@main { return 0 }'
+reject binding-given-passed-on "this value holds a binding to 't' and cannot outlive it" \
+    "$actions"'
+function outer { binding form: Form; state t: 1; give(form: $form, a: Add(total: $t, by: 1)) }
+@main { return 0 }'
+reject binding-given-returned "this value holds a binding to 't' and cannot outlive it" \
+    "$actions"'
+function make { let a: @action; state f: Form(pressed: Twice(by: 1)); give(form: $f, a: a); return f }
+function leak { state t: 1; return make(a: Add(total: $t, by: 1)) }
+@main { return 0 }'
 reject binding-captured "'t' holds a binding to 'inner' and cannot outlive it" \
     "$stepper
 @main {
@@ -2639,6 +2778,251 @@ reject binding-written-through "'s' holds a binding and cannot outlive the state
     "$stepper
 construct Keeper { binding kept: Stepper;  function keep { let s: Stepper;  kept: s } }
 @main { state amount: 3; state first: Stepper(quantity: \$amount); let k: Keeper(kept: \$first); k.keep(s: Stepper(quantity: \$amount)); return 0 }"
+# A collection holds values that hold bindings, and then holds them itself:
+# what is stored in it binds nothing declared deeper than the collection.
+run binding-array 5 "" "$(case_file binding-array "$stepper
+@main { state amount: 3; state xs: Array<Stepper>(); xs.append(value: Stepper(quantity: \$amount)); xs.append(value: Stepper(quantity: \$amount))
+    for x in xs { x.bump() }
+    return amount }")"
+reject binding-array-deeper "this value holds a binding to 'inner' and cannot outlive it" \
+    "$stepper
+@main { state amount: 3; state xs: Array<Stepper>()
+    amount > 0 -> { state inner: 4; xs.append(value: Stepper(quantity: \$inner)) }
+    return 0 }"
+reject binding-array-loop "'y' holds a binding and cannot outlive the state it binds" \
+    "$stepper
+@main { state amount: 3; state xs: Array<Stepper>()
+    amount > 0 -> { state inner: 4; let ys: [Stepper(quantity: \$inner)]; for y in ys { xs.append(value: y) } }
+    return 0 }"
+reject binding-array-returned "'xs' holds a binding and cannot outlive the state it binds" \
+    "$stepper
+function make { state amount: 3; state xs: Array<Stepper>(); for i in 0..<2 { xs.append(value: Stepper(quantity: \$amount)) }; return xs }
+@main { let s: make(); return 0 }"
+# A macro array holds bound things of different types; a type test narrows
+# each. A method and a derived member bind their receiver's state, which a
+# function returns only while the receiver outlives the result.
+things='macro thing: Construct { }
+@thing construct Toggle { binding on: Bool; function reset { on: false } }
+@thing construct Dial { binding value: Int; function reset { value: 0 } }
+@thing construct Label { let words: String }
+construct Shelf { let things: Array<@thing>() }
+construct Panel {
+    state lit: true
+    state weight: 7
+    function shelf { return Shelf { Toggle(on: $lit); Dial(value: $weight); Label(words: "hi") } }
+    function rows { state xs: Array<@thing>(); xs.append(value: Toggle(on: $lit)); return xs }
+    derived body: Shelf { Toggle(on: $lit); Dial(value: $weight) }
+    derived listed: Shelf(things: rows())
+}
+function toggles { let from: Array<@thing>; state kept: Array<@thing>(); for t in from { t = Toggle -> kept.append(value: t) }; return kept }
+function quiet { let shelf: Shelf; for t in shelf.things { t = Toggle -> t.reset() }; return 1 }'
+run binding-macro-array 42 "" "$(case_file binding-macro-array "$things"'
+@main {
+    state lit: true
+    state weight: 7
+    let shelf: Shelf { Toggle(on: $lit); Dial(value: $weight); Label(words: "hi") }
+    for thing in shelf.things {
+        thing = Toggle -> thing.reset()
+        thing = Dial -> thing.reset()
+    }
+    lit | weight != 0 -> return 1
+    state panel: Panel()
+    for thing in panel.shelf().things { thing = Dial -> thing.reset() }
+    for thing in panel.body.things { thing = Toggle -> thing.reset() }
+    panel.lit | panel.weight != 0 -> return 2
+    state on: true
+    state n: 4
+    let mixed: Shelf { Toggle(on: $on); Dial(value: $n) }
+    for thing in toggles(from: mixed.things) { thing = Toggle -> thing.reset() }
+    on | n != 4 -> return 3
+    panel.lit: true
+    for thing in panel.listed.things { thing = Toggle -> thing.reset() }
+    panel.lit -> return 4
+    return 42
+}')"
+reject binding-shelf-returned "this value holds a binding to 'lit' and cannot outlive it" \
+    "$things"'
+function make { state lit: true; return Shelf { Toggle(on: $lit) } }
+@main { let s: make(); return 0 }'
+reject binding-receiver-returned "this value holds a binding and cannot outlive the state it binds" \
+    "$things"'
+function leak { state p: Panel(); return p.shelf() }
+@main { return 0 }'
+reject binding-derived-returned "this value holds a binding and cannot outlive the state it binds" \
+    "$things"'
+function leak { state p: Panel(); return p.body }
+@main { return 0 }'
+reject binding-derived-let "'body' binds its receiver's state, so the receiver must be declared with state" \
+    "$things"'
+@main { let panel: Panel(); for t in panel.body.things { t = Toggle -> t.reset() }; return 0 }'
+reject binding-derived-writes "'z' is derived; it cannot call 'quiet', which writes a state through a binding" \
+    "$things"'
+@main { state lit: true; derived z: quiet(shelf: Shelf { Toggle(on: $lit) }); return z }'
+reject binding-held-written "'next' is derived; it cannot call 'bump', which writes a state through a binding" \
+    'construct Stepper { binding quantity: Int;  function bump { quantity: quantity + 1; return quantity } }
+@main { state count: 0; let s: Stepper(quantity: $count); derived next: s.bump(); return next }'
+# An operand is a value: a call that gives nothing is none.
+quiet='function quiet { let n: Int }'
+reject operand-nothing "an operand of '+' needs a value; 'print' gives none" '@main { return 1 + print(message: "x") }'
+reject operand-nothing-left "an operand of '+' needs a value; 'quiet' gives none" "$quiet
+@main { let a: quiet(n: 1) + 2; return 0 }"
+reject operand-nothing-compared "an operand of '<' needs a value; 'quiet' gives none" "$quiet
+@main { let a: 1 < quiet(n: 1) & true; return 0 }"
+reject operand-nothing-negated "an operand of '-' needs a value; 'quiet' gives none" "$quiet
+@main { let a: -quiet(n: 1); return 0 }"
+# What is assigned is a place. A call gives a value, which nothing keeps;
+# through a binding it holds, the state the binding names is written.
+reject assign-call-value "'x' is assigned in a value a call gave, which nothing keeps: assign to a state, or to members from one" \
+    'construct P { state x: Int }
+@main { state xs: [P(x: 1)]; xs.read(at: 0).x: 5; return xs.read(at: 0).x }'
+reject assign-method-value "'x' is assigned in a value a call gave, which nothing keeps" \
+    'construct P { state x: Int }
+construct Holder { state p: P; function inner { return p } }
+@main { state h: Holder(p: P(x: 1)); h.inner().x: 5; return 0 }'
+run assign-through-call 42 "" "$(case_file assign-through-call 'construct P { state x: Int }
+construct Holder { state p: P }
+construct Stepper { binding quantity: Int }
+function made { binding n: Int; return Stepper(quantity: $n) }
+@main { state h: Holder(p: P(x: 1)); h.p.x: 41; state n: 0; made(n: $n).quantity: 1; return h.p.x + n }')"
+# A receiver a method only reads is its value where the call is written,
+# whatever an argument then writes: with the receiver written, or inside
+# another method, where the receiver is the running one.
+run receiver-before-arguments 42 "" "$(case_file receiver-before-arguments 'construct Log { state items: [10, 20]
+    function renew { items: [30, 40]; return 1 }
+    function item { let at: Int; return items.read(at: at) }
+    function inside { return item(at: renew()) }
+    function after { return items.read(at: 1) } }
+construct C { state n: 1
+    function bump { n: n + 10; return 1 }
+    function plus { let k: Int; return n + k }
+    function inside { return plus(k: bump()) } }
+@main {
+    state log: Log()
+    log.item(at: log.renew()) != 20 -> return 1
+    state other: Log()
+    other.inside() != 20 -> return 2
+    other.after() != 40 -> return 3
+    state c: C()
+    c.plus(k: c.bump()) != 2 -> return 4
+    state d: C()
+    d.inside() != 2 -> return 5
+    d.n != 11 -> return 6
+    return 42
+}')"
+# A call means one function. Functions outside a construct are chosen by
+# the labels a call writes, as methods are; a first argument without its
+# label that fits two is said.
+picks='function pick { let first: Int; return 1 }
+function pick { let other: Int; return 2 }
+function pick { let first: Int; let more: Int; return 30 }
+construct C { function pick { let first: Int; return 4 }; function pick { let other: Int; return 5 } }'
+run overload-labels 42 "" "$(case_file overload-labels "$picks"'
+@main { let c: C(); return pick(first: 5) + pick(other: 5) + c.pick(first: 1) + c.pick(other: 1) + pick(1, more: 2) }')"
+reject overload-unlabeled "this call fits 'pick' with 'first' and with 'other': write the label of its first argument" \
+    "$picks"'
+@main { return pick(5) }'
+reject overload-unlabeled-method "this call fits 'pick' with 'first' and with 'other': write the label of its first argument" \
+    "$picks"'
+@main { let c: C(); return c.pick(1) }'
+# The types of the arguments choose where the labels leave several: a name's
+# type, a member's, a construction's, and a literal's own type.
+run overload-types 42 "" "$(case_file overload-types 'construct Point { let x: Int; let y: Int }
+function show { let value: Int; return value }
+function show { let value: String; return 20 }
+function show { let value: Point; return value.x + value.y }
+construct Box {
+    let held: Int
+    function take { let value: Int; return value + held }
+    function take { let value: Point; return value.x }
+    function both { let p: Point; return take(p) + take(1) }
+}
+@main {
+    let n: 5
+    let p: Point(x: 3, y: 4)
+    let b: Box(held: 1)
+    // 5 + 20 + 7 + 2 + 6 + 3 + (3 + 2) - 6 = 42
+    return show(n) + show("hi") + show(p) + show(2) + b.take(n) + b.take(p) + b.both(p: p) - 6
+}')"
+run overload-literal 42 "" "$(case_file overload-literal 'function pick { let value: Int; return 40 }
+function pick { let value: Float; return 2 }
+@main { return pick(3) + pick(1.5) }')"
+run overload-operator 42 "" "$(case_file overload-operator 'construct Vector {
+    let x: Float
+    let y: Float
+    function * { let other: Vector; return x * other.x + y * other.y }
+    function * { let scale: Float; return Vector(x: x * scale, y: y * scale) }
+}
+@main {
+    let a: Vector(x: 1.0, y: 2.0)
+    let b: Vector(x: 3.0, y: 4.0)
+    let dot: a * b
+    let half: 0.5
+    let c: a * half
+    let d: a * 2.0
+    dot = 11.0 & c.y = 1.0 & d.x = 2.0 -> return 42
+    return 1
+}')"
+reject overload-undecided "this call fits the 'pick' at" \
+    'function pick { let value: Int<bits: 8>; return 1 }
+function pick { let value: Int<bits: 16>; return 2 }
+@main { return pick(3) }'
+# A block is run by @main, or where its macro writes it.
+run block-taken 42 "" "$(case_file block-taken 'macro twice: Block { #graph { function doubled { return #target * 2 } } }
+@twice { 21 }
+@main { return doubled() }')"
+reject block-untaken "nothing runs this block: @test takes nothing from it, and only @main runs a block as it is" \
+    'macro test: Block { }
+@test { print(message: "ran"); return 0 }
+@main { return 0 }'
+reject graph-macros-nothing "macros written on #graph { } apply to each of its lines, and this one has none" \
+    'macro empty: Construct { @builtin #graph { } }
+@empty construct Box { let w: Int }
+@main { return 0 }'
+# A bare name means one thing: a function two imported spaces both hold is
+# written with its space.
+mkdir -p "$work_root/spaces-twice" "$work_root/spaces-named"
+printf '%s\n' 'construct SpA { function pick { return 1 } }' > "$work_root/spaces-twice/A.range"
+printf '%s\n' 'construct SpB { function pick { return 2 } }' > "$work_root/spaces-twice/B.range"
+cp "$work_root/spaces-twice/A.range" "$work_root/spaces-twice/B.range" "$work_root/spaces-named/"
+printf '%s\n' 'import SpA, SpB' '@main { return pick() + 40 }' > "$work_root/spaces-twice/M.range"
+printf '%s\n' 'import SpA, SpB' '@main { return SpA.pick() + SpB.pick() + 39 }' > "$work_root/spaces-named/M.range"
+if "$compiler" -o "$work_root/twice" "${core[@]}" "$work_root/spaces-twice" > /dev/null 2> "$work_root/log"; then fail "a name in two imported spaces compiled"; fi
+grep -Fq "error[ambiguous]: 'pick' is in SpA and in SpB, which this file both imports: write SpA.pick or SpB.pick" "$work_root/log" \
+    || fail "a name in two imported spaces was not reported: $(grep 'error' "$work_root/log")"
+"$compiler" -o "$work_root/named" "${core[@]}" "$work_root/spaces-named" > /dev/null 2> "$work_root/log" || fail "naming the space did not compile"
+actual=0; "$work_root/named" || actual=$?
+[[ "$actual" == 42 ]] || fail "naming the space exited $actual"
+# A chain of any length ends in a loop: a block goes on with the block its
+# last element would release last, with no call per link.
+run release-chain 42 "" "$(case_file release-chain 'construct Node { let value: Int; let next: Node? }
+enum Tree { case leaf; case fork: { let left: Tree; let right: Tree } }
+function chain { let n: Int; state head: Node?.absent; state i: 0
+    i < n { head: Node(value: i, next: head); i: i + 1 }
+    head = .present(let node) -> return node.value
+    return -1 }
+function lean { let n: Int; state t: Tree.leaf; state i: 0
+    i < n { t: Tree.fork(left: Tree.leaf, right: t); i: i + 1 }
+    return 1 }
+function shared { state a: Node?.absent; state i: 0
+    i < 100000 { a: Node(value: i, next: a); i: i + 1 }
+    let b: a
+    a: Node?.absent
+    b = .present(let node) -> return node.value
+    return -1 }
+@main {
+    chain(n: 200000) != 199999 -> return 1
+    lean(n: 300000) != 1 -> return 2
+    shared() != 99999 -> return 3
+    state xs: Array<Node?>()
+    state i: 0
+    i < 3 { state h: Node?.absent; state j: 0; j < 100000 { h: Node(value: j, next: h); j: j + 1 }; xs.append(value: h); i: i + 1 }
+    return 42
+}')"
+# A type written twice is said alone, the language's own types included.
+printf '%s\n' 'construct Byte { let v: Int }' '@main { return 0 }' > "$work_root/twice.range"
+if "$compiler" -o "$work_root/twice" "${core[@]}" "$work_root/twice.range" > /dev/null 2> "$work_root/log"; then fail "a second Byte compiled"; fi
+grep -Fq "error[duplicate]: 'Byte' is declared more than once in the program" "$work_root/log" || fail "a second Byte was not reported"
+[[ "$(grep -c 'error\[' "$work_root/log")" == 1 ]] || fail "a second Byte brought other errors: $(grep 'error\[' "$work_root/log")"
 reject syntax-deferred "@syntax is deferred; structural syntax is defined in C" '@main { @syntax(value) return 0 }'
 reject trailing-interpolation "trailing tokens in interpolation" '@main { let value: String("\(1 2)") return value.count }'
 reject immutable "cannot assign to let 'value'" '@main { let value: Int(1); value: 2; return value }'
@@ -2837,6 +3221,8 @@ run gpu-on-cpu 42 "" Range/{Gpu,Core} "$(case_file gpu-on-cpu 'import Math
     print(message: "\(c.xy.y) \(c.zw.x) \(c.smaller(than: c.scaled(by: -1.0)).w) \(clamp(value: 1.5, low: 0.0, high: 1.0)) \(saturate(value: -0.5))")
     print(message: "\(sine(of: 0.0)) \(cosine(of: 0.0)) \(squareRoot(of: 2.25)) \(absolute(of: -0.5))")
     log<base: 2>(of: 0.5) != -1.0 | Math.log<base: 3>(of: 9.0) != 2.0 -> return 1
+    truncated(of: 1.75) != 1 | truncated(of: -1.75) != -1 -> return 2
+    floor(of: -0.25) != -1.0 | floor(of: -2.0) != -2.0 | floor(of: 1.75) != 1.0 -> return 3
     return 42
 }')"
 printf '%s\n' "5.0 3.0 1.375 2.75 1.375 -3.0" "-2.0 3.0 -4.0 1.0 0.0" "0.0 1.0 1.5 0.5" \

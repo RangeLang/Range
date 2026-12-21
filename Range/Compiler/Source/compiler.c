@@ -325,15 +325,18 @@ long compilerFinish(void)
     if (!compilation.treeMode && !compilation.lexedMode && !compilation.literalMacro) {
         SourceReport report = {.arena=arena,.units=units,.count=unitCount,.quiet=quiet,.listing=compilation.listing};
         char error[512];
+        // A type written twice is said alone: no name of it means one thing, so nothing after it is sound.
+        diagnoseDuplicates(&report);
+        int twice = report.errors != 0;
         // Constructs a @specializes macro shapes are copied per written value first.
-        shapeDeclarations(arena,units,unitCount);
-        int resolved = unitCount && resolveGraphApplications(arena,units,unitCount,error,sizeof(error));
-        if (unitCount && !resolved) sourceDiagnostic(&report,NULL,0,"resolution","%s",error);
+        if (!twice) shapeDeclarations(arena,units,unitCount);
+        int resolved = !twice && unitCount && resolveGraphApplications(arena,units,unitCount,error,sizeof(error));
+        if (unitCount && !resolved && !twice) sourceDiagnostic(&report,NULL,0,"resolution","%s",error);
         // Build the graph, apply macros and merge their output, then resolve names.
         Typer *typer = resolved ? diagnoseMacroApplications(&report) : NULL;
-        for (size_t u = 0; u < unitCount; ++u) diagnoseSourceNode(&report,NULL,units[u],0);
-        diagnoseDuplicates(&report);
-        for (size_t u = 0; u < unitCount; ++u) diagnoseBuiltinFunctions(&report,units[u]);
+        for (size_t u = 0; !twice && u < unitCount; ++u) diagnoseSourceNode(&report,NULL,units[u],0);
+        if (!twice) diagnoseDuplicates(&report);
+        for (size_t u = 0; !twice && u < unitCount; ++u) diagnoseBuiltinFunctions(&report,units[u]);
         if (typer) typeCheck(typer);
         for (size_t u = 0; report.listing && u < unitCount; ++u) listMembers(&report,units[u]);
         // GPU code is checked and written in Metal's language once every type is known.

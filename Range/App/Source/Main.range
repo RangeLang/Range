@@ -7,7 +7,11 @@ construct Range {
 
     function launch {
         let windows: Array<Window>
+        // A destination chooses the initial page, not a second application.
+        let font: arguments.contains { word in word = "--range-font" }
+        arguments.count = 2 & arguments.read(at: 1) = "--mandelbrot-frames" -> return streamMandelbrot()
         environmentAddress(name: "RANGE_PICTURE").value = 0 & activateRange() -> return 0
+        environmentAddress(name: "RANGE_PICTURE").value = 0 -> movePreferences()
         let folder: wordAfter(arguments: arguments, option: "--folder")
         folder != "" & !isFolder(path: folder) -> {
             print(message: "There is no folder at \(folder)")
@@ -17,8 +21,9 @@ construct Range {
         let icon: arguments.contains { word in word = "--range-icon" }
         let settings: Settings(highlighter: programFolder() + "/../Resources/Toolchain/range",
             look: wordAfter(arguments: arguments, option: "--look"))
-        let initial: BrowserLocation(folder: start, icon: icon, font: arguments.contains { word in word = "--range-font" },
-            example: wordAfter(arguments: arguments, option: "--example"))
+        let example: wordAfter(arguments: arguments, option: "--example")
+        let initial: BrowserLocation(folder: start,
+            page: { example != "" -> Page.examples; font -> Page.font; icon -> Page.icon; Page.files }, example: example)
         return run(windows: windows, renderers: renderers(), settings: settings, initial: initial, resumed: resumedLocations(arguments: arguments, fallback: start),
             showSetup: arguments.contains { word in word = "--setup" })
     }
@@ -31,11 +36,17 @@ function wordAfter {
     return ""
 }
 
-// Keep the existing bundle identity for direct launches and saved preferences.
+// One Range runs at a time. A copy built while the bundle was
+// org.rangelang.frontier counts as Range too.
 function activateRange {
+    return activateRunning(identifier: "org.rangelang.range") | activateRunning(identifier: "org.rangelang.frontier")
+}
+
+function activateRunning {
+    let identifier: String
     let kind: classNamed(name: "NSRunningApplication")
     let current: tell(to: kind, message: "currentApplication")
-    let apps: sendAddress(to: kind, message: selector(name: "runningApplicationsWithBundleIdentifier:"), value: text(value: "org.rangelang.frontier"))
+    let apps: sendAddress(to: kind, message: selector(name: "runningApplicationsWithBundleIdentifier:"), value: text(value: identifier))
     for index in 0..<askInteger(to: apps, message: selector(name: "count")) {
         let other: sendInteger(to: apps, message: selector(name: "objectAtIndex:"), value: index)
         askInteger(to: other, message: selector(name: "processIdentifier")) = askInteger(to: current, message: selector(name: "processIdentifier")) -> continue
@@ -44,4 +55,22 @@ function activateRange {
         return true
     }
     return false
+}
+
+// What the Mac kept for org.rangelang.frontier, such as the window's place,
+// is copied once. The earlier preferences are left as they are.
+function movePreferences {
+    tell(to: tell(to: classNamed(name: "NSBundle"), message: "mainBundle"), message: "bundleIdentifier").value = 0 -> return
+    let defaults: tell(to: classNamed(name: "NSUserDefaults"), message: "standardUserDefaults")
+    let moved: text(value: "RangeMovedFromFrontier")
+    let read: selector(name: "objectForKey:")
+    sendAddress(to: defaults, message: read, value: moved).value != 0 -> return
+    let earlier: sendAddress(to: defaults, message: selector(name: "persistentDomainForName:"), value: text(value: "org.rangelang.frontier"))
+    let keys: tell(to: earlier, message: "allKeys")
+    for index in 0..<askInteger(to: keys, message: selector(name: "count")) {
+        let key: sendInteger(to: keys, message: selector(name: "objectAtIndex:"), value: index)
+        sendAddress(to: defaults, message: read, value: key).value != 0 -> continue
+        sendTwo(to: defaults, message: selector(name: "setObject:forKey:"), first: sendAddress(to: earlier, message: read, value: key), second: key)
+    }
+    sendTwo(to: defaults, message: selector(name: "setObject:forKey:"), first: text(value: "YES"), second: moved)
 }

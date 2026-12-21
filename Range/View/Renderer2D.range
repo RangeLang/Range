@@ -227,8 +227,15 @@ function quadFragment {
             at < end {
                 let edge: { own -> face.read(at: Int(at)); shapes.read(at: Int(at)) }
                 header.z > 0.0 -> {
-                    distance: smaller(a: distance, b: rangeDistance(point: offset, from: edge.xy, to: edge.zw,
-                        size: size, style: style, roundness: roundness))
+                    at: at + 1
+                    let heights: { own -> face.read(at: Int(at)); shapes.read(at: Int(at)) }
+                    header.z = 2.0 -> {
+                        let a: outlinePoint(grid: edge.xy, width: heights.xy, size: size, style: style, roundness: roundness)
+                        let b: outlinePoint(grid: edge.zw, width: heights.zw, size: size, style: style, roundness: roundness)
+                        area: area + edgeArea(from: (a - origin).scaled(by: 1.0 / pixel), to: (b - origin).scaled(by: 1.0 / pixel))
+                    }
+                    header.z = 1.0 -> distance: smaller(a: distance, b: rangeDistance(point: offset, from: edge.xy, to: edge.zw,
+                        heights: heights, size: size, style: style, roundness: roundness))
                 }
                 header.z = 0.0 -> {
                     area: area + edgeArea(from: (edge.xy * size - origin).scaled(by: 1.0 / pixel),
@@ -236,7 +243,7 @@ function quadFragment {
                 }
                 at: at + 1
             }
-            let ink: saturate(value: { header.z > 0.0 -> 0.5 - distance / pixel; absolute(of: area) })
+            let ink: saturate(value: { header.z = 1.0 -> 0.5 - distance / pixel; absolute(of: area) })
             own -> coverage: ink
             !own -> mask: smaller(a: mask, b: ink)
         }
@@ -264,20 +271,27 @@ function quads {
 construct HitTarget {
     let id: 0
     let linkURL: ""
+    let path: ViewPath()
 }
 
 function targetAt {
     let placed: Array<Placed>
     let point: Position
     let positiveOnly: false
+    // A component can be picked by its structural path even without an
+    // action number. Ordinary clicks still ignore decoration.
+    let kind: ""
     state winner: HitTarget()
     state depth: Length(0.0)
+    state found: false
     for each in placed {
-        each.linkURL = "" & (each.id = 0 | (positiveOnly & each.id < 0)) -> continue
-        (winner.id != 0 | winner.linkURL != "") & each.z < depth -> continue
+        kind != "" & each.path.kind != kind -> continue
+        kind = "" & each.linkURL = "" & (each.id = 0 | (positiveOnly & each.id < 0)) -> continue
+        found & each.z < depth -> continue
         each.admits(point: point) -> {
-            winner: HitTarget(id: each.id, linkURL: each.linkURL)
+            winner: HitTarget(id: each.id, linkURL: each.linkURL, path: each.path)
             depth: each.z
+            found: true
         }
     }
     return winner
@@ -393,6 +407,28 @@ construct Renderer2D {
             let start: result.cuts.count
             for edge in each.cuts { result.cuts.append(value: edge) }
             let span: CutSpan(first: Int<bits: 32>(cutBase + start), end: Int<bits: 32>(cutBase + result.cuts.count))
+            !each.glyphs.isEmpty() -> {
+                // One run for the entire path, even when every glyph has a
+                // different size and orientation. A glyph's center is the
+                // middle of its advance and of its line.
+                let first: result.quads.count
+                for glyph in each.glyphs {
+                    let outline: typeface.glyphs.read(at: glyph.letter)
+                    outline.edges.isEmpty() -> continue
+                    let size: Float<bits: 32>(glyph.size)
+                    let ink: (outline.high - outline.low).scaled(by: size)
+                    let middle: (outline.high + outline.low).scaled(by: size * 0.5)
+                    let along: middle.x - Float<bits: 32>(typeface.width(letter: glyph.letter, size: glyph.size)) * 0.5
+                    let down: middle.y + Float<bits: 32>((typeface.ascent - typeface.descent) * glyph.size) * 0.5
+                    let center: each.frame.position + glyph.center +
+                        Position(x: Length(along * glyph.axis.x - down * glyph.axis.y), y: Length(along * glyph.axis.y + down * glyph.axis.x))
+                    result.quads.append(value: Quad(position: center - Position(x: Length(ink.x * 0.5), y: Length(ink.y * 0.5)),
+                        size: Size(width: Length(ink.x), height: Length(ink.y)), contour: Float<bits: 32>(5 + glyph.letter),
+                        angle: Angle(radians: atan2f(y: glyph.axis.y, x: glyph.axis.x)), color: glyph.color, clip: each.clip, span: span))
+                }
+                result.add(run: DrawingRun(sheet: 0, first: first, count: result.quads.count - first))
+                continue
+            }
             each.words = "" -> {
                 let first: result.quads.count
                 result.quads.append(value: each.quad(span: span))

@@ -22,7 +22,9 @@ construct PinSymbol {
     }
 }
 
-function pinsPath { return homeFolder() + "/Library/Application Support/Frontier/pins" }
+function pinsPath { return homeFolder() + "/Library/Application Support/Range/pins" }
+// Where pins were kept while the app was called Frontier: read until the first save.
+function earlierPinsPath { return homeFolder() + "/Library/Application Support/Frontier/pins" }
 
 // Before any are kept, the Range checkout is pinned.
 function startingPins {
@@ -36,9 +38,11 @@ extension Directory {
     function loadPins {
         pinsLoaded: true
         pins: Array<DirectoryEntry>()
-        readFile(path: pinsPath()) = .present(let kept) -> {
-            for line in linesOf(text: kept) { line != "" -> pins.append(value: DirectoryEntry(name: line, folder: isFolder(path: line))) }
-            return
+        for path in [pinsPath(), earlierPinsPath()] {
+            readFile(path: path) = .present(let kept) -> {
+                for line in linesOf(text: kept) { line != "" -> pins.append(value: DirectoryEntry(name: line, folder: isFolder(path: line))) }
+                return
+            }
         }
         pins: startingPins()
     }

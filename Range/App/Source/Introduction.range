@@ -1,0 +1,345 @@
+import Math
+
+extension Progress {
+    function toggleSound {
+        mix: SoundMix(enabled: !mix.enabled)
+        // The chip is projected over the article, not part of its layout.
+        moving: true
+    }
+
+    // Submit the chip's new appearance before doing any audio work.
+    function updatePlayback {
+        mix.enabled = rhythm.playing -> return
+        !mix.enabled -> { rhythm.pause(); return }
+        rhythm.resume() -> return
+        // Two seconds, whole cycles at both ends. The phrase's pitches
+        // are D, F sharp and A. Scroll sets the level; the ball sets pan.
+        let phrase: sound(milliseconds: 2000) { t in
+            let angle: t * 6.2831853
+            let beat: sine(of: angle)
+            let chord: sine(of: angle * 147.0) + sine(of: angle * 185.0) + sine(of: angle * 220.0)
+            return 0.012 * beat * beat * chord
+        }
+        rhythm.start(clip: phrase)
+    }
+
+    function leaveIntroduction {
+        rhythm.stop()
+        mix: SoundMix()
+        terminalZoom.stop()
+        terminalZoom: TerminalPreview()
+    }
+}
+
+// Loaded once when this window first shows the article.
+function introductionSource {
+    let name: String
+    let path: resourceFolder() + "/Introduction/" + name + ".range"
+    readFile(path: path) = .present(let text) -> {
+        readFile(path: path + ".roles") = .present(let roles) -> return CodeSource(text: text, syntax: RangeSyntax(roles: roles))
+        warning(message: "Missing syntax for \(path)")
+        return CodeSource(text: text)
+    }
+    warning(message: "Missing introduction source \(path)")
+    return CodeSource(text: "// Missing \(name).range")
+}
+
+construct IntroductionSamples {
+    let sky: Shades
+    let paper: Shades
+    let graph: MapDrawing
+    let thing: CodeSource
+    let direction: CodeSource
+    let color: CodeSource
+    let clamp: CodeSource
+    let notes: CodeSource
+    let phrase: CodeSource
+    let codable: CodeSource
+    let roundTrip: CodeSource
+    let processor: CodeSource
+    let strips: Array<Array<StripLetter>>
+    let processorStrips: Array<ProcessorStrip>
+    let curve: Array<Length>
+    let program: CodeSource
+
+    function commands {
+        return ["git clone --depth 1 -b development https://github.com/RangeLang/Range\ncd Range",
+            "./Language/Compiler/Tools/build-range ./range",
+            "cat > Mandelbrot.range <<'END'\n" + trimmed(text: program.text) + "\nEND"]
+    }
+}
+
+// SpaceBall.svelte: invert(1) hue-rotate(180deg) brightness(1.3).
+// In sRGB the half-turn reflects each inverted channel about its luma.
+// Combined, that is the original channel plus 1 - 2 * original luma.
+function skyInk {
+    let ink: Ink
+    let c: ink.color
+    let luma: c.red * 0.213 + c.green * 0.715 + c.blue * 0.072
+    let shift: 1.0 - 2.0 * luma
+    let color: Color(red: saturate(value: (c.red + shift) * 1.3),
+        green: saturate(value: (c.green + shift) * 1.3),
+        blue: saturate(value: (c.blue + shift) * 1.3), alpha: c.alpha)
+    return Ink(name: ink.name, color: color, heavy: ink.heavy)
+}
+
+function introductionSky {
+    let paper: Shades
+    state roles: Array<Ink>()
+    state declared: Array<Ink>()
+    for ink in paper.day.roles { roles.append(value: skyInk(ink: ink)) }
+    for ink in paper.day.declared { declared.append(value: skyInk(ink: ink)) }
+    return paletteShades(dark: true, accent: AccentPair().value(dark: true), day: paper.day,
+        night: SyntaxPalette(ink: Colors.white(), faint: Colors.hex(value: 0x9C9C9C), roles: roles, declared: declared))
+}
+
+function introductionSamples {
+    let processor: introductionSource(name: "Processor")
+    let strips: codeStrips(source: processor)
+    strips.count != 3 -> warning(message: "Missing introduction code strips")
+    let paper: windowShades(dark: false)
+    return IntroductionSamples(sky: introductionSky(paper: paper), paper: paper,
+        graph: mapDrawing(), strips: strips, processorStrips: strips.map { letters in processorStrip(letters: letters) },
+        curve: processorCurve(), thing: introductionSource(name: "Thing"), direction: introductionSource(name: "Direction"),
+        color: introductionSource(name: "Color"), clamp: introductionSource(name: "Clamp"),
+        notes: introductionSource(name: "Notes"), phrase: introductionSource(name: "Phrase"),
+        codable: introductionSource(name: "Codable"), roundTrip: introductionSource(name: "RoundTrip"),
+        processor: processor, program: introductionSource(name: "Mandelbrot"))
+}
+
+// Viewport units in the essay are relative to the scrolling pane, not
+// the entire window. The column is laid out once per resize.
+construct Introduction {
+    let style: Style
+    let width: Length
+    let height: Length
+    let samples: IntroductionSamples
+    derived ink: style.shades
+    derived measure: Length(smaller(a: width - { width <= 520.0 -> Length(32.0); Length(48.0) }, b: Length(820.0)))
+    derived gap: Length(clamp(value: width * 0.06, low: Length(40.0), high: Length(64.0)))
+    derived declarationSize: Length(clamp(value: smaller(a: width * 0.033, b: height * 0.045), low: Length(12.0), high: Length(36.0)))
+    derived macroSize: Length(clamp(value: smaller(a: width * 0.0345, b: height * 0.037), low: Length(12.0), high: Length(32.0)))
+
+    function example {
+        let source: CodeSource
+        let size: Length
+        let limit: Length
+        state span: Length(0.0)
+        for line in linesOf(text: source.text) {
+            span: larger(a: span, b: style.fonts.geistMono.line(value: line, size: size).width)
+        }
+        return Code(text: source.text, syntax: source.syntax, style: style, onDark: samples.sky, size: size, padding: 0.0,
+            width: smaller(a: limit, b: span + 1.0), lineGap: size * 0.08).background(.transparent)
+    }
+
+    function tools {
+        return toolbarItems {
+            Stack(axis: .x, gap: 6.0, alignment: .center) {
+                words(value: "Read on rangelang.org", style: style, color: ink.blue, size: 13.0)
+                Path(size: Size(width: 10.0, height: 10.0), points: [
+                    Position(x: 1.0, y: 9.0), Position(x: 9.0, y: 1.0), Position(x: 2.0, y: 1.0),
+                    Position(x: 9.0, y: 1.0), Position(x: 9.0, y: 8.0)
+                ], stroke: 1.5, color: ink.blue)
+            }.link(navigation: "https://rangelang.org/introduction")
+        }
+    }
+
+    // Each word is a view. Flow chooses the breaks and opens the spaces
+    // between them to meet the same two edges throughout the article.
+    function paragraph {
+        let text: String
+        let statement: false
+        let size: { width <= 640.0 -> Length(15.0); Length(17.0) }
+        let leading: { width <= 640.0 -> Length(24.0); Length(28.0) }
+        let font: style.fonts.reading
+        let opening: "Everything is a graph. Code is one look into it."
+        let span: smaller(a: Length(measure), b: { statement -> size * 32.0; font.line(value: opening, size: size).width + size })
+        let single: statement & font.line(value: text, size: size).width <= span
+        let flow: Wrap(lineGap: leading - (font.ascent + font.descent) * size,
+            alignment: { single | width <= 640.0 -> FlowAlignment.center; FlowAlignment.justified })
+        state parts: Array<@view>()
+        for word in split(text: text, by: " ") {
+            let accent: word = "Construct" | word = "enum" | word = "function" |
+                word = "let" | word = "state" | word = "binding" | word = "derived" |
+                word = "macro" | word = "metaprogramming." | word = "@codable." | word = "#fields.map" |
+                word = "Let" | word = "State" | word = "#target.name" | word = "66." |
+                word = "first," | word = "second" | word = "third."
+            parts.append(value: words(value: word, style: style, color: { accent -> ink.blue; ink.ink },
+                size: size, face: .reading))
+        }
+        return Stack(gap: font.width(letter: 0, size: size), width: .fixed(points: span), children: parts).layout(by: flow)
+    }
+
+    function identity {
+        let size: clamp(value: width * 0.024, low: Length(18.0), high: Length(24.0))
+        let accent: Colors.hex(value: 0x0090FF)
+        return Stack(alignment: .center) {
+            gapOf(height: gap * 1.5)
+            Stack(axis: .x, gap: size * 0.34) {
+                words(value: "Identity", style: style, color: accent, size: size, face: .geistMono)
+                words(value: ":", style: style, color: accent, size: size, face: .geistMono)
+                words(value: "Value", style: style, color: accent, size: size, face: .geistMono)
+            }
+            gapOf(height: gap * 1.25)
+            IdentityTrack(span: (measure - 50.0) * 0.85, accent: accent)
+            gapOf(height: gap * 1.5)
+        }
+    }
+
+    function opening {
+        let side: smaller(a: measure, b: Length(420.0))
+        let hero: larger(a: Length(400.0), b: height * 0.97)
+        return Stack(alignment: .center, gap: gap) {
+            Stack(axis: .z, alignment: .center, width: .fixed(points: width), height: .fixed(points: hero)) {
+                Stack(linkURL: "https://rangelang.org/", x: 53.0 - width * 0.5, y: 63.0 - hero * 0.5) {
+                    words(value: "Range", style: style, color: ink.ink, size: 20.0, face: .geist)
+                }
+                Stack(alignment: .center, gap: 13.0) {
+                    tracked(value: "INTRODUCTION · JULY 30, 2026", size: 10.0, spacing: 0.08, face: .geistMono, color: ink.soft)
+                    tracked(value: "Intro to Range",
+                        size: smaller(a: Length(measure) * 0.16, b: clamp(value: width * 0.08, low: Length(44.0), high: Length(82.0))),
+                        spacing: -0.065, face: .geist, color: ink.ink)
+                    tracked(value: "From the graph down to one point",
+                        size: smaller(a: Length(measure) * 0.065, b: clamp(value: width * 0.026, low: Length(19.0), high: Length(25.0))),
+                        spacing: -0.025, face: .geist, color: ink.soft)
+                }
+            }
+            Stack(alignment: .center) {
+                gapOf(height: height * 0.03 + 48.0 + gap * 1.5)
+                GraphTrack(high: width * 0.398)
+            }
+            paragraph(text: "Everything is a graph. Code is one look into it.")
+            paragraph(text: "The world is made of things and the relationships between them. It is a vast space, where context keeps shifting, gradually, in the understanding of whoever is looking. Every program you have ever written was a piece of that space, drawn in a language that kept the lines out of sight.")
+            identity()
+            paragraph(text: "The two ends can be laid out apart, here and there, copied or shared. That is where control comes from. But the meaning never splits.")
+            paragraph(text: "Nodes come in three forms. Construct gathers values, enum chooses between them, function moves between them.")
+            Stack(alignment: .center, gap: 40.0) {
+                words(value: "3 CONCRETE SUBSTRATE FORMS", style: style, color: ink.soft, size: 10.0, face: .geistMono)
+                TriangleStage(span: side)
+            }
+            paragraph(text: "Inside a node, every member is one of four things. let is fixed. state can change. binding is someone else's. derived is worked out when asked.")
+            paragraph(text: "Other languages choose once for the whole type. Range lets each member choose.")
+            MembersStage(span: side)
+        }
+    }
+
+    // EnumFigure uses the same source and roles as the editor, but lays
+    // out a four-space indent as 1.7ch, independently of letter spacing.
+    function directionFigure {
+        let limit: Length
+        let source: samples.direction
+        let lines: linesOf(text: source.text)
+        let tokens: source.syntax.analyze(lines: lines)
+        let ch: style.fonts.geistMono.width(letter: 0, size: 1.0)
+        let advance: ch - 0.07
+        let preferred: clamp(value: smaller(a: width * 0.044, b: height * 0.072),
+            low: Length(24.0), high: Length(68.0)) * 0.75
+        let columns: Length(Letters.places(of: lines.read(at: 0)).count)
+        let size: smaller(a: preferred, b: limit / (advance * columns))
+        let span: advance * columns * size
+        state rows: Array<@view>()
+        for i in 0..<lines.count {
+            let line: lines.read(at: i)
+            let member: i > 0 & i + 1 < lines.count
+            state parts: Array<@view>()
+            member -> parts.append(value: Rectangle(width: .fixed(points: ch * size * 1.7),
+                height: .fixed(points: 1.0), color: Colors.clear()))
+            i < tokens.count -> {
+                for token in tokens.read(at: i) {
+                    let from: { member & token.from < 4 -> 4; token.from }
+                    from >= token.to -> continue
+                    let value: cut(text: line, from: from, to: token.to)
+                    let role: token.ink(shades: ink.own())
+                    let face: { !member & role.heavy -> Face.boldGeistMono; Face.geistMono }
+                    let tint: { member -> Colors.hex(value: 0xB4B8BE); role.color }
+                    let sky: { member -> samples.sky.soft; token.ink(shades: samples.sky.own()).color }
+                    for j in 0..<Letters.places(of: value).count {
+                        let letter: lettersCut(text: value, from: j, to: j + 1)
+                        parts.append(value: Text(value: letter, size: size, color: tint, onDark: Color?.present(sky),
+                            id: faceId(face: face), frameSize: Size(width: advance * size, height: size * 1.15)))
+                    }
+                }
+            }
+            rows.append(value: Stack(axis: .x, width: .fixed(points: span), height: .fixed(points: size * 1.15), children: parts))
+        }
+        return Stack(width: .fixed(points: span), children: rows)
+    }
+
+    function declarations {
+        let limit: width - clamp(value: width * 0.1, low: Length(28.0), high: Length(176.0)) * 2.0
+        let clearance: larger(a: Length(0.0), b: (height - declarationSize * 7.7) * 0.5)
+        return Stack(alignment: .center) {
+            gapOf(height: height * 0.70)
+            CollapsePoint(color: ink.ink)
+            gapOf(height: gap + height * 0.18)
+            Stack(axis: .z, alignment: .center, height: .fixed(points: height)) {
+                Stack(alignment: .center, gap: larger(a: Length(0.0), b: (height - declarationSize * 3.8 - 56.0) / 3.0)) {
+                    ThingExample(content: Stack { example(samples.thing, size: declarationSize, limit: limit) })
+                    paragraph(text: "Everything begins with a name. Braces declare. Angle brackets specialize. Parentheses apply.")
+                }
+            }
+            gapOf(height: gap)
+            Stack(axis: .z, alignment: .center, height: .fixed(points: height)) {
+                directionFigure(limit: limit)
+            }
+            gapOf(height: gap + height * 0.1)
+            ColorExample(content: Stack { example(samples.color, size: declarationSize, limit: limit) })
+            gapOf(height: gap + height * 0.1 + clearance)
+            words(value: "clamp<T: Int>(value: 12, low: 0, high: 10) → 10", style: style, color: ink.soft,
+                size: smaller(a: Length(14.0), b: limit / 30.0), face: .geistMono)
+            example(samples.clamp, size: declarationSize, limit: limit)
+            gapOf(height: gap + height * 0.12)
+            Whirlpool(size: Size(width: width, height: height))
+            gapOf(height: gap + height * 0.45)
+            Understanding(content: paragraph(text: "This is how you understand.", statement: true))
+            gapOf(height: height * 0.45)
+        }
+    }
+
+    function macros {
+        return Stack(alignment: .center, gap: gap) {
+            macroFigure()
+            paragraph(text: "Code can read other code. It can look inside a declaration, ask what it holds and write new declarations of its own. This is metaprogramming.")
+            paragraph(text: "A macro runs when the compiler reads the declaration it’s attached to. Let’s give it a phrase of three notes.")
+            gapOf(height: 0.0)
+            example(samples.notes, size: macroSize, limit: measure)
+            paragraph(text: "Before the program runs, the compiler prints first, second and third. When the program runs, it can ask the phrase for its noteCount. The answer is 3.")
+            gapOf(height: 0.0)
+            paragraph(text: "Here’s Range itself. Each fiber is a declaration, growing out of its file and its module. The arcs behind them are the references between modules.")
+            declarationMap()
+            paragraph(text: "A graph can take any shape. Imagine a universe with one star, a planet and a moon. The planet orbits the star. The star has a luminous material that gives it its color and brightness.")
+            universe()
+            paragraph(text: "Imagine closing a song and opening it again tomorrow. We need to save each note and remember where it belongs. For our three notes, we can keep each pitch beside its name: first, second or third.")
+            paragraph(text: "Turning a phrase into those pairs is called encoding. Building the phrase again is decoding. Instead of writing both functions by hand, we can replace @notes with @codable.")
+            gapOf(height: 0.0)
+            example(samples.phrase, size: macroSize, limit: measure)
+            paragraph(text: "How does the macro know what to save? It looks for Let and State members. Each Field pairs a name with a pitch. The proposed #fields.map syntax would let the compiler insert one statement or argument for each of those members.")
+            gapOf(height: 0.0)
+            example(samples.codable, size: macroSize, limit: measure)
+            paragraph(text: "Here #target.name becomes Phrase. The encoder would save first: 62, second: 66 and third: 69. The decoder would look up each name to rebuild the phrase. Its middle pitch would still be 66.")
+            example(samples.roundTrip, size: macroSize, limit: measure)
+        }
+    }
+
+    function article {
+        let column: Stack(width: .fill(weight: 1.0), alignment: .center, gap: gap) {
+            opening()
+            declarations()
+            macros()
+            processorFigure()
+            Stack(alignment: .center) {
+                gapOf(height: height * 0.2 + gap)
+                paragraph(text: "Code is one look into it. Write yours.", statement: true)
+            }
+            tryRange()
+            gapOf(height: 48.0)
+            Separator(color: ink.line)
+            Stack {
+                words(value: "GitHub", style: style, color: ink.ink, size: 14.0, face: .geist)
+            }.link(navigation: "https://github.com/RangeLang/Range")
+            words(value: "Range   ·   An applied programming language", style: style, color: ink.soft, size: 12.0, face: .geist)
+            gapOf(height: 40.0)
+        }
+        return aView(of: Scroll(id: sideLens(), children: [column]))
+    }
+}

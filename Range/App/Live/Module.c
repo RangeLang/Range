@@ -50,13 +50,13 @@ void rangeLiveDispatch(void *state) {
     pending = NULL;
     tick = replacement;
     ++generation;
-    fprintf(stderr, "Frontier[%d] installed browser generation %u\n", getpid(), generation);
+    fprintf(stderr, "Range[%d] installed browser generation %u\n", getpid(), generation);
 }
 
-long frontierStage(const char *path) {
+long rangeStage(const char *path) {
     void *next = dlopen(path, RTLD_NOW | RTLD_LOCAL | RTLD_FIRST);
     if (!next) {
-        fprintf(stderr, "Frontier: %s\n", dlerror());
+        fprintf(stderr, "Range: %s\n", dlerror());
         return 0;
     }
     Tick candidate = (Tick)dlsym(next, "browserTick");

@@ -1,0 +1,176 @@
+import Math
+
+function skeletonMode { return 950 }
+function outlineMode { return 951 }
+function surfaceMode { return 952 }
+function combMode { return 953 }
+
+// Corrections live in the design space, not the window. Changing the
+// underlying skeleton or the weight therefore keeps an optical adjustment.
+construct ContourEdit {
+    let loop: Int
+    let index: Int
+    let shift: Vector
+}
+
+@fragment
+function contourPixel {
+    let corner: Corner
+    @buffer(index: 1) let data: Array<Vector>
+    let p: corner.point
+    let pixel: larger(a: pixelChange(of: p.x), b: 0.0001)
+    p.x < corner.clip.x | p.y < corner.clip.y | p.x > corner.clip.z | p.y > corner.clip.w ->
+        return Vector<dimensions: 4>(x: 0.0, y: 0.0, z: 0.0, w: 0.0)
+    let origin: corner.local + corner.halfSize - Vector(x: pixel * 0.5, y: pixel * 0.5)
+    state area: Float<bits: 32>(0.0)
+    state i: Int<bits: 32>(3)
+    let end: glyphIndex(value: data.read(at: 0).x)
+    i < end {
+        area: area + edgeArea(from: (data.read(at: Int(i)) - origin).scaled(by: 1.0 / pixel),
+            to: (data.read(at: Int(i + 1)) - origin).scaled(by: 1.0 / pixel))
+        i: i + 2
+    }
+    let alpha: saturate(value: absolute(of: area)) * data.read(at: 2).y
+    return Vector<dimensions: 4>(x: data.read(at: 1).x * alpha, y: data.read(at: 1).y * alpha,
+        z: data.read(at: 2).x * alpha, w: alpha)
+}
+
+extension FontPreview {
+    function contourTools {
+        let style: Style
+        let blue: style.shades.blue
+        let soft: style.shades.soft
+        state tools: Array<@view>()
+        tools.append(value: toolbarAction(id: skeletonMode(), label: "Skeleton", style: style,
+            ink: { guides & !outline -> blue; soft }))
+        tools.append(value: toolbarAction(id: outlineMode(), label: "Outline", style: style,
+            ink: { guides & outline -> blue; soft }))
+        tools.append(value: toolbarAction(id: surfaceMode(), label: "Surface", style: style,
+            ink: { !guides -> blue; soft }))
+        tools.append(value: room())
+        guides & outline -> tools.append(value: toolbarAction(id: combMode(), label: "Curvature", style: style,
+            ink: { comb -> blue; soft }))
+        return aView(of: Stack(axis: .x, width: .fill(weight: 1.0), children: tools))
+    }
+
+    function boundaries {
+        state loops: rangeContours(strokes: strokesFor(code: 82))
+        for edit in corrections {
+            let loop: loops.read(at: edit.loop)
+            state anchors: loop.anchors
+            let a: anchors.read(at: edit.index)
+            anchors.write(at: edit.index, value: ContourAnchor(point: a.point + edit.shift, width: a.width,
+                velocity: a.velocity, widthVelocity: a.widthVelocity, acceleration: a.acceleration, join: a.join))
+            loops.write(at: edit.loop, value: Contour(anchors: anchors))
+        }
+        return loops
+    }
+
+    function projected {
+        let loop: Contour
+        let size: Size
+        let style: parameters()
+        let rounding: font().roundness
+        state points: Array<Position>()
+        for edge in loop.edges() {
+            points.append(value: outlinePosition(grid: edge.from, width: edge.startWidth, size: size,
+                style: style, roundness: rounding))
+        }
+        points.append(value: points.read(at: 0))
+        return points
+    }
+
+    function contourProof {
+        let size: Size
+        let ink: Color
+        state data: [Vector(x: 0.0, y: 0.0), ink.vector.xy, ink.vector.zw]
+        for loop in boundaries() {
+            let points: projected(loop: loop, size: size)
+            for i in 1..<points.count {
+                data.append(value: points.read(at: i - 1).vector)
+                data.append(value: points.read(at: i).vector)
+            }
+        }
+        data.write(at: 0, value: Vector(x: Float<bits: 32>(data.count), y: 0.0))
+        return aView(of: Fragment(shader: "contourPixel", samples: data).frame(width: size.width, height: size.height))
+    }
+
+    function contourGuides {
+        let size: Size
+        let style: Style
+        let loops: boundaries()
+        state layers: Array<@view>()
+        for i in 0..<loops.count {
+            let loop: loops.read(at: i)
+            let points: projected(loop: loop, size: size)
+            let color: style.shades.blue
+            comb -> {
+                // Signed curvature of three successive samples, in inverse
+                // points. Keep the teeth bounded near intentional corners.
+                for j in 1..<points.count - 1 {
+                    let here: points.read(at: j)
+                    let a: (here - points.read(at: j - 1)).vector
+                    let b: (points.read(at: j + 1) - here).vector
+                    let chord: a + b
+                    let span: chord.length()
+                    let divisor: a.length() * b.length() * span
+                    divisor < 0.0001 -> continue
+                    let curvature: 2.0 * (a.x * b.y - a.y * b.x) / divisor
+                    let reach: clamp(value: curvature * 820.0, low: -30.0, high: 30.0)
+                    let tip: here + Position(x: Length(chord.y * reach / span), y: Length(-chord.x * reach / span))
+                    layers.append(value: Path(size: size, points: [here, tip], stroke: 0.9, color: color.with(alpha: 0.55)))
+                }
+            }
+            layers.append(value: Path(size: size, points: points, stroke: 1.35, color: color))
+            for j in 0..<loop.anchors.count {
+                let a: loop.anchors.read(at: j)
+                let at: outlinePosition(grid: a.point, width: a.width, size: size, style: parameters(), roundness: font().roundness)
+                layers.append(value: knob(id: fontNode() + i * 100 + j * 3, at: at, color: color, hollow: i > 0))
+            }
+        }
+        return layers
+    }
+
+    function adjustContour {
+        let point: Position
+        let size: Size
+        let loop: Int
+        let index: Int
+        let base: rangeContours(strokes: strokesFor(code: selected))
+        loop >= base.count -> return false
+        let path: base.read(at: loop)
+        index >= path.anchors.count -> return false
+        let a: path.anchors.read(at: index)
+        let grid: designPoint(point: point, size: size, width: a.width)
+        let edit: ContourEdit(loop: loop, index: index, shift: grid - a.point)
+        for i in 0..<corrections.count {
+            let old: corrections.read(at: i)
+            old.loop = loop & old.index = index -> { corrections.write(at: i, value: edit); return true }
+        }
+        corrections.append(value: edit)
+        return true
+    }
+
+    function designPoint {
+        let point: Position
+        let size: Size
+        let width: Vector
+        let style: parameters()
+        let rounding: font().roundness
+        // Invert the vertical warp first: shear depends on the final y.
+        state low: Vector(x: 0.0, y: 0.0)
+        state high: Vector(x: 6.0, y: 8.0)
+        for step in 0..<30 {
+            let middle: (low + high).scaled(by: 0.5)
+            let at: outlinePosition(grid: middle, width: width, size: size, style: style, roundness: rounding)
+            step < 15 -> {
+                at.y < point.y -> { low: Vector(x: low.x, y: middle.y); continue }
+                high: Vector(x: high.x, y: middle.y)
+                continue
+            }
+            at.x < point.x -> { low: Vector(x: middle.x, y: low.y); continue }
+            high: Vector(x: middle.x, y: high.y)
+        }
+        return (low + high).scaled(by: 0.5)
+    }
+}

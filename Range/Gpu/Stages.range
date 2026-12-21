@@ -3,8 +3,9 @@
 // a GPU runs and writes it in the Metal Shading Language, which the program
 // reads as text with metalSource() and hands to Metal when it starts.
 //
-//     @gpu
-//     brightness { let color: Vector<dimensions: 4>;  return color.x * 0.3 + color.y * 0.6 + color.z * 0.1 }
+// Helpers need no marker. A stage can call, for example:
+//
+//     function brightness { let color: Vector<dimensions: 4>;  return color.x * 0.3 + color.y * 0.6 + color.z * 0.1 }
 //
 // What GPU code may use: Float<bits: 32>, Int<bits: 32> signed or not, Bool,
 // Vector of any size, and constructs of those; `let` and `state` locals,
@@ -70,9 +71,8 @@ macro metal: Function { let name: String }
 @builtin
 macro metal: Construct { let name: String }
 
-// The Metal Shading Language source of every @gpu, @vertex and @fragment
-// function in the program and of the constructs they use, written by C
-// when the program is compiled.
+// The Metal Shading Language source of the stage entries and the functions
+// and constructs they reach, written by C when the program is compiled.
 @builtin
 function metalSource { return String }
 

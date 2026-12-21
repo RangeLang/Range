@@ -276,7 +276,7 @@ static void conditionCoverage(RangeArena *arena, Typer *typer, ConditionShape *s
  * another saves it first and restores it after, so the outer one goes on as
  * it was. */
 typedef struct {
-    RangeNode *function, *output, *macro, *inferred, *closureSite, *key;
+    RangeNode *function, *output, *macro, *inferred, *closureSite, *key, *deriving;
     struct OutcomePath *path;
     int loops, inferring, closures, arguments;
     size_t narrowedFloor, narrowedCount, typingCount;
@@ -285,7 +285,7 @@ typedef struct {
 static TyperContext typerSave(const Typer *typer)
 {
     return (TyperContext){.function=typer->function,.output=typer->output,.macro=typer->macro,.path=typer->path,
-        .inferred=typer->inferred,.closureSite=typer->closureSite,.key=typer->key,.loops=typer->loops,
+        .inferred=typer->inferred,.closureSite=typer->closureSite,.key=typer->key,.deriving=typer->deriving,.loops=typer->loops,
         .inferring=typer->inferring,.closures=typer->closures,.arguments=typer->arguments,.narrowedFloor=typer->narrowedFloor,
         .narrowedCount=typer->narrowedCount,.typingCount=typer->typingCount};
 }
@@ -295,6 +295,7 @@ static void typerRestore(Typer *typer, TyperContext saved)
     typer->function = saved.function; typer->output = saved.output; typer->macro = saved.macro;
     typer->path = saved.path;
     typer->inferred = saved.inferred; typer->closureSite = saved.closureSite; typer->key = saved.key; typer->loops = saved.loops;
+    typer->deriving = saved.deriving;
     typer->inferring = saved.inferring; typer->closures = saved.closures; typer->arguments = saved.arguments;
     typer->narrowedFloor = saved.narrowedFloor; typer->narrowedCount = saved.narrowedCount;
     typer->typingCount = saved.typingCount;
@@ -306,7 +307,7 @@ static TyperContext typerTop(Typer *typer)
 {
     TyperContext saved = typerSave(typer);
     typer->function = NULL; typer->output = NULL; typer->macro = NULL; typer->inferred = NULL; typer->closureSite = NULL;
-    typer->path = NULL;
+    typer->path = NULL; typer->deriving = NULL;
     typer->key = NULL; typer->loops = 0; typer->inferring = 0; typer->closures = 0; typer->arguments = 0;
     typer->narrowedFloor = typer->narrowedCount; typer->typingCount = 0;
     return saved;
@@ -1012,28 +1013,6 @@ static RangeNode *findFunction(RangeNode *owner, const char *name)
     return NULL;
 }
 
-/* Overloads differ in their labels: a call selects the function whose
- * labels it writes, or else the first of that name, which reports why the
- * call does not fit it. */
-RangeNode *findCalledFunction(RangeNode *owner, const char *name, const RangeNode *call)
-{
-    for (size_t i = 0; call && i < owner->itemCount; ++i) {
-        RangeNode *function = owner->items[i];
-        if (function->kind != RangeNodeFunction || !same(function->name,name) || call->itemCount < function->itemCount) continue;
-        // An argument fills the next open slot, or replaces the filled let it names.
-        RangeNode *inputs[64];
-        if (call->itemCount > 64) continue;
-        callInputs(function,call,inputs);
-        size_t slots = 0;
-        int labels = 1;
-        for (size_t j = 0; j < call->itemCount && labels; ++j)
-            if (!inputs[j] || inputs[j]->kind != RangeNodeLet)
-                labels = inputs[j] && inputs[j]->kind == RangeNodeParameter && argumentFits(call->items[j],function,slots++);
-        if (labels && slots == function->itemCount) return function;
-    }
-    return findFunction(owner,name);
-}
-
 /* A member's type in a specialization of its declaration. A grammar kind's
  * builtin member without a type, such as Let's value, is C's reflection of
  * the declaration, known at macro time. */
@@ -1082,19 +1061,6 @@ static RangeNode *macroTypeMember(Typer *typer, RangeNode *type, const char *nam
         return NULL;
     }
     return declaring == count && agree && found ? found : typer->deferred;
-}
-
-static RangeNode *lookupFunction(SourceReport *report, SourceScope *scope, const char *name)
-{
-    for (; scope; scope = scope->parent) {
-        RangeNode *function = findFunction(scope->owner,name);
-        if (function) return function;
-    }
-    for (size_t u = 0; u < report->count; ++u) {
-        RangeNode *function = findFunction(report->units[u],name);
-        if (function) return function;
-    }
-    return NULL;
 }
 
 /* ---- enums ----
@@ -1292,19 +1258,6 @@ int bytesType(const RangeNode *type)
     return type && type->kind == RangeNodeSpecialization && bytesDeclaration(type->resolvedDeclaration);
 }
 
-/* `a + b` calls the function named by the operator, `+`, that a's type
- * declares, with b as its one argument; `-a` calls the `-` that takes none.
- * The symbol and the arity are the key; overloads with the same signature are
- * rejected, so a type has at most one such function. */
-RangeNode *operatorFunction(const RangeNode *declaration, const char *symbol, size_t arity)
-{
-    if (declaration && (declaration->kind == RangeNodeConstruct || declaration->kind == RangeNodeEnum))
-        for (size_t i = 0; i < declaration->itemCount; ++i)
-            if (declaration->items[i]->kind == RangeNodeFunction && same(declaration->items[i]->name,symbol)
-                && declaration->items[i]->itemCount == arity) return declaration->items[i];
-    return NULL;
-}
-
 /* A function named by an operator symbol rather than a name. */
 int operatorName(const char *name)
 {
@@ -1490,6 +1443,201 @@ static int sharesLiteral(const RangeNode *declaration, const RangeNode *rule)
     return 0;
 }
 
+/* ---- what a name means ----
+ * A function's name, where it is used, means one declaration, and one rule
+ * finds it for a function called by name, a method, a function of a space
+ * and an operator:
+ *   1. The candidates are every function of that name in the nearest place
+ *      that declares one: the receiver's type when the use has a receiver,
+ *      else each enclosing declaration from the inside out, then the top
+ *      level of the whole program. Nearer hides farther, and that is the
+ *      only order there is.
+ *   2. Those the use fits stay: its labels and count, then the types of its
+ *      arguments, as far as what is written says them.
+ *   3. One is the answer. When none fits, the first of the name is, and it
+ *      reports why the use does not fit. When several fit, that is said:
+ *      the order of the source never settles it. */
+typedef struct { RangeNode *items[16]; size_t count; } Candidates;
+
+static void candidatesIn(Candidates *named, RangeNode *owner, const char *name, size_t arity, int operator)
+{
+    for (size_t i = 0; owner && i < owner->itemCount; ++i)
+        if (owner->items[i]->kind == RangeNodeFunction && same(owner->items[i]->name,name)
+            && (!operator || owner->items[i]->itemCount == arity) && named->count < 16)
+            named->items[named->count++] = owner->items[i];
+}
+
+static void candidates(Candidates *named, SourceReport *report, SourceScope *scope, RangeNode *owner, const char *name)
+{
+    named->count = 0;
+    if (owner) { candidatesIn(named,owner,name,0,0); return; }
+    for (; scope && !named->count; scope = scope->parent) candidatesIn(named,scope->owner,name,0,0);
+    // A function outside every declaration is one of the whole program's.
+    if (named->count && (named->items[0]->owner || named->items[0]->typeName)) return;
+    named->count = 0;
+    for (size_t u = 0; u < report->count; ++u) candidatesIn(named,report->units[u],name,0,0);
+    if (named->count && named->items[0]->typeName) named->count = 1;
+}
+
+static RangeNode *lookupFunction(SourceReport *report, SourceScope *scope, const char *name)
+{
+    Candidates named;
+    candidates(&named,report,scope,NULL,name);
+    return named.count ? named.items[0] : NULL;
+}
+
+/* The labels and count of a call fit a function: an argument fills the next
+ * open slot, or replaces the filled let it names. */
+static int callFits(RangeNode *function, const RangeNode *call)
+{
+    if (call->itemCount < function->itemCount || call->itemCount > 64) return 0;
+    RangeNode *inputs[64];
+    callInputs(function,call,inputs);
+    size_t slots = 0;
+    int labels = 1;
+    for (size_t j = 0; j < call->itemCount && labels; ++j)
+        if (!inputs[j] || inputs[j]->kind != RangeNodeLet)
+            labels = inputs[j] && inputs[j]->kind == RangeNodeParameter && argumentFits(call->items[j],function,slots++);
+    return labels && slots == function->itemCount;
+}
+
+/* The type of a value that what is written says without context: a declared
+ * name, a member of one, a construction. NULL where only context gives it. */
+static RangeNode *typeAsWritten(Typer *typer, SourceScope *scope, RangeNode *expr)
+{
+    if (!expr) return NULL;
+    if (expr->kind == RangeNodeBindingArgument) return typeAsWritten(typer,scope,expr->a);
+    if (expr->kind == RangeNodeName && expr->name) {
+        RangeNode *value = sourceLookup(typer->report,scope,expr->name,0);
+        return value && (value->kind == RangeNodeParameter || rangeNodeDeclaresValue(value->kind)) ? found(typer->key,value)->type : NULL;
+    }
+    if (expr->kind == RangeNodeMemberAccess && expr->a && expr->name) {
+        RangeNode *type = typeAsWritten(typer,scope,expr->a);
+        if (!type || type->kind != RangeNodeSpecialization || !type->resolvedDeclaration
+            || type->resolvedDeclaration->kind != RangeNodeConstruct || macroUnion(type) || deferredType(typer,type)) return NULL;
+        RangeNode *member = findMember(type->resolvedDeclaration,expr->name);
+        return member && !builtinMember(member) && !(member->flags & RangeFlagMany) ? memberTypeIn(typer,type,member) : NULL;
+    }
+    if (expr->kind == RangeNodeCall && expr->a && expr->a->kind == RangeNodeName && expr->a->name && !expr->a->generics) {
+        if (sourceLookup(typer->report,scope,expr->a->name,0) || lookupFunction(typer->report,scope,expr->a->name)) return NULL;
+        RangeNode *declaration = sourceLookup(typer->report,scope,expr->a->name,2);
+        return declaration && declaration->kind == RangeNodeConstruct && !declaration->generics ? ownSpecialization(typer,declaration) : NULL;
+    }
+    return NULL;
+}
+
+/* Whether an argument can be a `wanted`, as far as what is written says: its
+ * type when that is known, the types that take it when it is a literal. With
+ * `defaults`, a literal is the type it is where nothing gives it one. */
+static int argumentAccepted(Typer *typer, SourceScope *scope, RangeNode *wanted, RangeNode *argument, RangeNode *known, int defaults)
+{
+    if (!wanted || deferredType(typer,wanted) || isMacroType(wanted) || wanted->kind != RangeNodeSpecialization
+        || !wanted->resolvedDeclaration || macroUnion(wanted) || faceDeclaration(wanted->resolvedDeclaration)) return 1;
+    RangeNode *held = optionalWrapped(typer,wanted,NULL);
+    if (held && (macroUnion(held) || isMacroType(held))) return 1;
+    RangeNode *literal = argument && argument->kind == RangeNodeUnary && same(argument->name,"-") && argument->a ? argument->a : argument;
+    if (!known && literal && isLiteral(literal)) {
+        RangeNode *rule = literalWord(literal) ? NULL : literal->resolvedDeclaration;
+        if (!rule || !rule->literalDefault) return 1;
+        for (RangeNode *type = wanted; type; type = type == wanted ? held : NULL) {
+            RangeNode *declaration = type->kind == RangeNodeSpecialization ? type->resolvedDeclaration : NULL;
+            if (!declaration) return 1;
+            if (declaration == rule->literalDefault) return 1;
+            if (!defaults && (sharesLiteral(declaration,rule) || sharedLiteralRule(typer,declaration,literal))) return 1;
+        }
+        return 0;
+    }
+    if (!known) known = scope ? typeAsWritten(typer,scope,argument) : NULL;
+    if (!known || deferredType(typer,known) || known->kind != RangeNodeSpecialization || !known->resolvedDeclaration
+        || faceDeclaration(known->resolvedDeclaration)) return 1;
+    return wanted == known || held == known || wrappingCase(typer,wanted,known) != NULL;
+}
+
+/* The types a call's arguments are written with fit a function's parameters. */
+static int typesFit(Typer *typer, SourceScope *scope, RangeNode *function, RangeNode *receiver, RangeNode *call, int defaults)
+{
+    if (genericTemplate(function)) return 1;
+    RangeNode *inputs[64];
+    callInputs(function,call,inputs);
+    SourceScope ownerScope = {.owner=receiver && receiver->kind == RangeNodeSpecialization ? receiver->resolvedDeclaration : NULL};
+    SourceScope functionScope = {.owner=function,.parent=ownerScope.owner ? &ownerScope : NULL};
+    for (size_t j = 0; j < call->itemCount; ++j) {
+        if (!inputs[j] || inputs[j]->kind != RangeNodeParameter || !inputs[j]->b) continue;
+        if (!argumentAccepted(typer,scope,declaredTypeIn(typer,&functionScope,inputs[j],receiver),call->items[j]->a,NULL,defaults)) return 0;
+    }
+    return 1;
+}
+
+/* Step 2 for types, on the candidates the labels left: those the written
+ * types fit, then, when a literal still leaves several, those that take it
+ * as its own type. Nothing is dropped when that would leave none. */
+static void narrowByTypes(Typer *typer, SourceScope *scope, Candidates *fit, RangeNode *receiver, RangeNode *self, RangeNode *call)
+{
+    for (int defaults = 0; defaults < 2 && fit->count > 1; ++defaults) {
+        Candidates typed = {.count=0};
+        for (size_t i = 0; i < fit->count; ++i) {
+            RangeNode *function = fit->items[i];
+            if (typesFit(typer,scope,function,receiver ? receiver : function->typeName ? self : NULL,call,defaults))
+                typed.items[typed.count++] = function;
+        }
+        if (typed.count) *fit = typed;
+    }
+}
+
+/* The function a call means. `owner` is the receiver's declaration and
+ * `receiver` its type; without one, `scope` is where the call is written and
+ * `self` the type its method runs in. With no `call`, the first of the name.
+ * `at` is where several fitting is reported; a caller that only asks again
+ * what typing decided gives none. */
+RangeNode *calledFunction(Typer *typer, SourceReport *report, SourceScope *scope, RangeNode *owner, RangeNode *receiver,
+                          RangeNode *self, const char *name, RangeNode *call, RangeNode *at)
+{
+    Candidates named, fit = {.count=0};
+    candidates(&named,report,scope,owner,name);
+    if (!named.count || !call) return named.count ? named.items[0] : NULL;
+    for (size_t i = 0; i < named.count; ++i) if (callFits(named.items[i],call)) fit.items[fit.count++] = named.items[i];
+    if (!fit.count) return named.items[0];
+    if (typer && scope) narrowByTypes(typer,scope,&fit,receiver,self,call);
+    if (fit.count > 1 && typer && at) {
+        RangeNode *first = fit.items[0], *other = fit.items[1];
+        if (first->itemCount && other->itemCount && !same(first->items[0]->name,other->items[0]->name))
+            typeError(typer,at,"this call fits '%s' with '%s' and with '%s': write the label of its first argument",name,
+                      first->items[0]->name,other->items[0]->name);
+        else typeError(typer,at,"this call fits the '%s' at %s:%d and the one at %s:%d, and nothing written says which: "
+                       "give an argument a type, as in 'let value: Type = …'",name,first->path,first->line,other->path,other->line);
+    }
+    return fit.items[0];
+}
+
+/* `a + b` calls the function named by the operator, `+`, that a's type
+ * declares, with b as its one argument; `-a` calls the `-` that takes none.
+ * It is found as any function is: the candidates are the type's functions of
+ * that symbol and count, and b's type chooses among several. `right` is b's
+ * type when it is known already, `written` b as it is written. */
+RangeNode *operatorMeant(Typer *typer, SourceScope *scope, RangeNode *left, const char *symbol, size_t arity,
+                         RangeNode *written, RangeNode *right, RangeNode *at)
+{
+    Candidates fit = {.count=0};
+    if (!left || left->kind != RangeNodeSpecialization || !left->resolvedDeclaration
+        || (left->resolvedDeclaration->kind != RangeNodeConstruct && left->resolvedDeclaration->kind != RangeNodeEnum)) return NULL;
+    candidatesIn(&fit,left->resolvedDeclaration,symbol,arity,1);
+    SourceScope ownerScope = {.owner=left->resolvedDeclaration};
+    for (int defaults = 0; typer && arity && defaults < 2 && fit.count > 1; ++defaults) {
+        Candidates typed = {.count=0};
+        for (size_t i = 0; i < fit.count; ++i) {
+            SourceScope functionScope = {.owner=fit.items[i],.parent=&ownerScope};
+            if (argumentAccepted(typer,scope,declaredTypeIn(typer,&functionScope,fit.items[i]->items[0],left),written,right,defaults))
+                typed.items[typed.count++] = fit.items[i];
+        }
+        if (typed.count) fit = typed;
+    }
+    if (fit.count > 1 && typer && at)
+        typeError(typer,at,"'%s' here fits the one at %s:%d and the one at %s:%d, and nothing written says which: "
+                  "give its right operand a type, as in 'let value: Type = …'",symbol,fit.items[0]->path,fit.items[0]->line,
+                  fit.items[1]->path,fit.items[1]->line);
+    return fit.count ? fit.items[0] : NULL;
+}
+
 static RangeNode *typeLiteral(Typer *typer, RangeNode *literal, RangeNode *value, RangeNode *expected)
 {
     RangeNode *rule = literal->resolvedDeclaration;
@@ -1587,9 +1735,8 @@ RangeNode *declarationValue(RangeNode *key, RangeNode *node)
  * member path whose root is a state, or another binding. Natively it holds
  * the address of that cell. A value holding a binding, through its own
  * construct or a stored member or payload field, lives no longer than the
- * block that made it: it is not returned from a function, not stored in a
- * state member or in @many storage, and assigned only to a local of the
- * block the assignment is in, so it never outlives the state it binds. */
+ * states it binds: where it is returned or stored is checked once every body
+ * is typed (see "what a held binding binds"). */
 
 typedef struct { RangeNode *seen[64]; size_t count; } Holding;
 
@@ -1681,8 +1828,8 @@ static void bindingEscape(Typer *typer, RangeNode *at, RangeNode *value)
 }
 
 /* `$amount` as a binding input: the place it names is a state local, a
- * path of state members from a state, or a binding; a member of the running
- * method's receiver only in a method, which then changes its receiver. Its
+ * path of state members from a state, or a binding; a member of the receiver
+ * only in a method or a derived member, whose receiver is then a state. Its
  * type is the binding's own. */
 static RangeNode *typeBindingArgument(Typer *typer, SourceScope *scope, RangeNode *argument, RangeNode *expected,
                                       const char *what, RangeNode *context)
@@ -1708,8 +1855,9 @@ static RangeNode *typeBindingArgument(Typer *typer, SourceScope *scope, RangeNod
             int member = 0;
             for (SourceScope *at = scope; at && !member; at = at->parent)
                 member = at->owner && (at->owner->kind == RangeNodeConstruct) && memberOf(at->owner,declaration);
-            if (member && !(owner && memberOf(owner,declaration)))
-                typeError(typer,argument,"$ binds to a state; '%s' is a member here, and only a method passes its receiver's state",step->name);
+            RangeNode *deriving = typer->deriving ? typer->deriving->owner : NULL;
+            if (member && !(owner && memberOf(owner,declaration)) && !(deriving && memberOf(deriving,declaration)))
+                typeError(typer,argument,"$ binds to a state; '%s' is a member here, and only a method or a derived member passes its receiver's state",step->name);
             break;
         }
     }
@@ -1843,8 +1991,6 @@ static RangeNode *typeConstructionOf(Typer *typer, SourceScope *scope, RangeNode
             continue;
         }
         coerce(typer,value,expected,actual,what);
-        // A state member can be given another value later: it holds no binding.
-        if (member->kind == RangeNodeState && holdsBinding(typer,expected)) bindingEscape(typer,argument,value);
     }
     for (size_t i = 0; i < declaration->itemCount; ++i) {
         RangeNode *member = declaration->items[i];
@@ -3434,8 +3580,7 @@ static RangeNode *typeCall(Typer *typer, SourceScope *scope, RangeNode *call, Ra
         RangeNode *value = sourceLookup(typer->report,scope,callee->name,0);
         if (value && (value->kind == RangeNodeParameter || rangeNodeDeclaresValue(value->kind)) && isFunctionType(found(typer->key,value)->type))
             return typeClosureCall(typer,scope,call,value,context);
-        function = lookupFunction(typer->report,scope,callee->name);
-        if (function && function->owner) function = findCalledFunction(function->owner,callee->name,call);
+        function = calledFunction(typer,typer->report,scope,NULL,NULL,context,callee->name,call,call);
         // An unspecialized call cannot supply a required value generic.
         // Keep the ordinary constructor available beside a generic factory.
         if (function && !function->owner && !callee->generics && function->generics) {
@@ -3504,7 +3649,8 @@ static RangeNode *typeCall(Typer *typer, SourceScope *scope, RangeNode *call, Ra
         }
         if (macroUnion(receiver) && callee->name) return typeFaceRead(typer,scope,callee,call,receiver,context);
         // A member with no name is one `for … in` resolved by its @iteration role.
-        function = callee->name ? findCalledFunction(receiver->resolvedDeclaration,callee->name,call) : found(typer->key,callee)->resolvedDeclaration;
+        function = callee->name ? calledFunction(typer,typer->report,scope,receiver->resolvedDeclaration,receiver,NULL,callee->name,call,call)
+            : found(typer->key,callee)->resolvedDeclaration;
         if (!function && isEnum(receiver) && enumCase(receiver->resolvedDeclaration,callee->name)) { caseOffValue(typer,callee,receiver); return NULL; }
         if (!function) {
             char type[160], why[200]; describeType(type,sizeof(type),receiver); faceReason(why,sizeof(why),receiver);
@@ -3806,8 +3952,7 @@ static RangeNode *typeList(Typer *typer, SourceScope *scope, RangeNode *expr, Ra
 static RangeNode *typeOperator(Typer *typer, SourceScope *scope, RangeNode *expr, RangeNode *operand,
                                RangeNode *right, RangeNode *context)
 {
-    RangeNode *function = operand && operand->kind == RangeNodeSpecialization
-        ? operatorFunction(operand->resolvedDeclaration,expr->name,expr->kind == RangeNodeBinary) : NULL;
+    RangeNode *function = operatorMeant(typer,scope,operand,expr->name,expr->kind == RangeNodeBinary,expr->b,right,expr);
     char t[160];
     describeType(t,sizeof(t),operand);
     if (!function) {
@@ -3953,6 +4098,11 @@ static RangeNode *typeOf(Typer *typer, SourceScope *scope, RangeNode *expr, Rang
         type = typeEither(typer,scope,expr,context);
         finding(typer,expr)->type = type;
     } else type = typeExpression(typer,scope,expr,expected,context);
+    if (!type && (expr->kind == RangeNodeBinary || expr->kind == RangeNodeUnary)) {
+        // An operand is a value: a call that gives nothing is none.
+        char what[64]; snprintf(what,sizeof(what),"an operand of '%s'",expr->name);
+        if (!givesNothing(typer,expr->a,NULL,what) && expr->kind == RangeNodeBinary) (void)givesNothing(typer,expr->b,NULL,what);
+    }
     RangeNode *lowered = found(typer->key,expr)->lowered;
     if (!logic && !(lowered && lowered->kind == RangeNodeCaseTest) && !narrowingCall(typer,expr) && !directTypeTest(typer,expr))
         typer->narrowedCount = mark;
@@ -3997,7 +4147,7 @@ static RangeNode *typeFaceRead(Typer *typer, SourceScope *scope, RangeNode *acce
 {
     RangeNode *values = type->resolvedDeclaration, *face = valuesFace(typer,type,access);
     if (!face) return NULL;
-    RangeNode *member = call ? findCalledFunction(face,access->name,call) : findMember(face,access->name);
+    RangeNode *member = call ? calledFunction(typer,typer->report,scope,face,NULL,NULL,access->name,call,call) : findMember(face,access->name);
     if (!member && !call && findFunction(face,access->name)) {
         typeError(typer,access,"'%s.%s' is a function; call it",values->name,access->name);
         return NULL;
@@ -4018,7 +4168,7 @@ static RangeNode *typeFaceRead(Typer *typer, SourceScope *scope, RangeNode *acce
     int yields = !call || member->b;
     for (size_t i = 0; call && i < values->itemCount; ++i) {
         RangeNode *held = memberTypeIn(typer,type,values->items[i]->items[0]);
-        RangeNode *function = findCalledFunction(held->resolvedDeclaration,access->name,call);
+        RangeNode *function = calledFunction(typer,typer->report,scope,held->resolvedDeclaration,held,NULL,access->name,call,NULL);
         if (function && mutates(typer,function,keyOf(held->resolvedDeclaration,held))) {
             typeError(typer,access,"%s's '%s' changes its receiver; calling it on a %s value is not implemented",
                       held->resolvedDeclaration->name,access->name,values->name);
@@ -4746,19 +4896,6 @@ static void typeStatement(Typer *typer, SourceScope *scope, RangeNode *node, Ran
         finding(typer,node)->found |= RangeFlagTyped;
 }
 
-/* A value holding a binding is assigned only to a local of the block the
- * assignment is in, or a member path of one: the local ends with that block,
- * before any state the value can bind from there. */
-static void assignedBinding(Typer *typer, SourceScope *scope, RangeNode *node, RangeNode *type)
-{
-    if (!holdsBinding(typer,type)) return;
-    RangeNode *root = node->a;
-    while (root && root->kind == RangeNodeMemberAccess) root = root->a;
-    RangeNode *declaration = root && root->kind == RangeNodeName ? found(typer->key,root)->resolvedDeclaration : NULL;
-    int local = declaration && scope && scope->owner && scope->owner->kind == RangeNodeBlock && memberOf(scope->owner,declaration);
-    if (!local) bindingEscape(typer,node,node->b);
-}
-
 /* `let r: step(x: 1)` calls a function: the call, over the written
  * arguments, is the value typing records beside the declaration. */
 static RangeNode *typeInitializerCall(Typer *typer, SourceScope *scope, RangeNode *node, RangeNode *context)
@@ -4855,11 +4992,14 @@ static void typeStatementOnly(Typer *typer, SourceScope *scope, RangeNode *node,
                 if (root->kind != RangeNodeMemberAccess) break;
                 root = root->a;
             }
+            // What is assigned is a place: a state, or members from one. A call gives a value, which is no place.
+            if (root->kind != RangeNodeName && root->kind != RangeNodeMemberAccess && expected)
+                typeError(typer,node,"'%s' is assigned in a value a call gave, which nothing keeps: assign to a state, or to "
+                          "members from one",target->name);
             if (member) {
                 RangeNode *actual = typeOf(typer,scope,node->b,expected,context);
                 char what[160]; snprintf(what,sizeof(what),"assignment to '%s'",member->name);
                 coerce(typer,node->b,expected,actual,what);
-                assignedBinding(typer,scope,node,expected);
             }
             break;
         }
@@ -4878,7 +5018,6 @@ static void typeStatementOnly(Typer *typer, SourceScope *scope, RangeNode *node,
         RangeNode *actual = typeOf(typer,scope,node->b,expected,context);
         char what[160]; snprintf(what,sizeof(what),"assignment to '%s'",target->name);
         coerce(typer,node->b,expected,actual,what);
-        assignedBinding(typer,scope,node,expected);
         break;
     }
     case RangeNodeWhile: {
@@ -4999,8 +5138,6 @@ static void typeStatementOnly(Typer *typer, SourceScope *scope, RangeNode *node,
             if (!node->a && unitType(typer,output)) break; /* a unit result, such as Void, needs no value */
             if (!node->a) { char t[160]; describeType(t,sizeof(t),output); typeError(typer,node,"return requires %s",t); break; }
             coerce(typer,node->a,output,typeOf(typer,scope,node->a,output,context),"return");
-            // A function's result outlives its body; a closure's goes to the call it runs in.
-            if (!typer->closures && holdsBinding(typer,output)) bindingEscape(typer,node,node->a);
         } else if (node->a) {
             // `return print(…)`: a call that gives nothing leaves with nothing.
             size_t errors = typer->report->errors;
@@ -5815,7 +5952,6 @@ static void settleReturns(Typer *typer, RangeNode *function, size_t base, RangeN
             FloatBounds given = possibleBounds(typer->key,value,typer->returns[i].path);
             combineBounds(&bounds,&given,1);
         }
-        if (holdsBinding(typer,output)) bindingEscape(typer,at,value);
     }
     if (floatWidth(output)) keepBounds(typer,function,bounds);
 }
@@ -5919,6 +6055,7 @@ static void typeFunction(Typer *typer, SourceScope *parent, RangeNode *function,
     typer->macro = NULL; /* a function a macro instantiates is not macro code */
     typer->arguments = 0;
     typer->function = function;
+    typer->deriving = NULL;
     typer->path = NULL;
     for (size_t i = 0; i < function->itemCount; ++i)
         finding(typer,function->items[i])->type = declaredType(typer,&scope,function->items[i],context);
@@ -6186,13 +6323,8 @@ static void typeLaws(Typer *typer, RangeNode *declaration, RangeNode *view)
     typerRestore(typer,outer);
 }
 
-/* A member's type in a specialization of its construct, once. */
-static void typeMember(Typer *typer, SourceScope *scope, RangeNode *item, RangeNode *context)
+static void typeMemberIn(Typer *typer, SourceScope *scope, RangeNode *item, RangeNode *context)
 {
-    if (found(typer->key,item)->found & RangeFlagTyped) return;
-    finding(typer,item)->found |= RangeFlagTyped;
-    // A derived member is computed on the instance it is read on, an instance of its owner.
-    if (item->kind == RangeNodeDerived && scope && scope->owner && scope->owner->kind == RangeNodeConstruct) item->owner = scope->owner;
     // A binding names the type of the state it is given; it has no value of its own.
     if (item->kind == RangeNodeBinding) {
         if (item->typeName && !(item->flags & RangeFlagApplication) && !item->a && !item->itemCount) {
@@ -6215,9 +6347,6 @@ static void typeMember(Typer *typer, SourceScope *scope, RangeNode *item, RangeN
     // A derived member is computed from its expression on every read; it is never supplied.
     if (item->kind == RangeNodeDerived && !declarationValue(typer->key,item))
         typeError(typer,item,"derived '%s' needs the expression it is computed from",item->name);
-    // A state member can be given another value later: it holds no binding.
-    RangeNode *value = item->kind == RangeNodeState ? declarationValue(typer->key,item) : NULL;
-    if (value && holdsBinding(typer,found(typer->key,item)->type)) bindingEscape(typer,item,value == item ? NULL : value);
 }
 
 /* A construct's members and methods are typed in its own specialization,
@@ -6275,19 +6404,41 @@ static int graphConstruct(Typer *typer, const RangeNode *declaration)
     return 0;
 }
 
+/* A wide, acyclic value can reach many more types than its nesting depth.
+ * Keep the common case on the stack without treating a full list as a cycle. */
+typedef struct {
+    RangeNode *local[64], **seen;
+    size_t count, capacity;
+} Containment;
+
+static int firstVisit(Containment *visit, RangeNode *type)
+{
+    if (!visit->seen) {
+        visit->seen = visit->local;
+        visit->capacity = sizeof(visit->local)/sizeof(*visit->local);
+    }
+    for (size_t i = 0; i < visit->count; ++i) if (visit->seen[i] == type) return 0;
+    if (visit->count == visit->capacity) {
+        visit->capacity *= 2;
+        RangeNode **more = malloc(visit->capacity * sizeof(*more));
+        if (!more) abort();
+        memcpy(more,visit->seen,visit->count * sizeof(*more));
+        if (visit->seen != visit->local) free(visit->seen);
+        visit->seen = more;
+    }
+    visit->seen[visit->count++] = type;
+    return 1;
+}
+
 /* Whether a value of `type` holds a value of `target` in its own bytes,
  * through construct members and enum payloads stored inline. */
-typedef struct { RangeNode *seen[64]; size_t count; } Containment;
-
 static int containsInline(Typer *typer, RangeNode *type, RangeNode *target, Containment *visit)
 {
     if (type == target) return 1;
     if (!type || type->kind != RangeNodeSpecialization || type->scalarBits) return 0;
     RangeNode *declaration = type->resolvedDeclaration;
     if (graphConstruct(typer,declaration)) return 0;
-    for (size_t i = 0; i < visit->count; ++i) if (visit->seen[i] == type) return 0;
-    if (visit->count == sizeof(visit->seen)/sizeof(*visit->seen)) return 1; /* too deep to tell: store it out of line */
-    visit->seen[visit->count++] = type;
+    if (!firstVisit(visit,type)) return 0;
     size_t field = 0;
     for (size_t i = 0; i < declaration->itemCount; ++i) {
         RangeNode *item = declaration->items[i];
@@ -6340,6 +6491,7 @@ static int layoutVariant(Typer *typer, RangeNode *specialization, RangeNode *at)
             Containment visit = {.count=0};
             specialization->memberBoxed[k] = type && type->kind == RangeNodeSpecialization
                 && containsInline(typer,type,specialization,&visit);
+            if (visit.seen != visit.local) free(visit.seen);
             size_t alignment;
             if (specialization->memberBoxed[k]) { sizes[k] = 8; alignment = 8; }
             else if (!type || type->kind != RangeNodeSpecialization || !layoutOf(typer,type,entry->items[j])) {
@@ -6423,9 +6575,7 @@ static int layoutBusy(Typer *typer, RangeNode *type, Containment *visit)
     if (type->layout == 2) return 0;
     RangeNode *declaration = type->resolvedDeclaration;
     if (graphConstruct(typer,declaration) || declaration->kind == RangeNodeMacro) return 0;
-    for (size_t i = 0; i < visit->count; ++i) if (visit->seen[i] == type) return 0;
-    if (visit->count == sizeof(visit->seen)/sizeof(*visit->seen)) return 1;
-    visit->seen[visit->count++] = type;
+    if (!firstVisit(visit,type)) return 0;
     for (size_t i = 0; i < declaration->itemCount; ++i) {
         RangeNode *item = declaration->items[i];
         if (declaration->kind == RangeNodeEnum) {
@@ -6437,6 +6587,19 @@ static int layoutBusy(Typer *typer, RangeNode *type, Containment *visit)
     return 0;
 }
 
+/* A member's type in a specialization of its construct, once. */
+static void typeMember(Typer *typer, SourceScope *scope, RangeNode *item, RangeNode *context)
+{
+    if (found(typer->key,item)->found & RangeFlagTyped) return;
+    finding(typer,item)->found |= RangeFlagTyped;
+    // A derived member is computed on the instance it is read on, an instance of its owner.
+    if (item->kind == RangeNodeDerived && scope && scope->owner && scope->owner->kind == RangeNodeConstruct) item->owner = scope->owner;
+    RangeNode *outer = typer->deriving;
+    typer->deriving = item->kind == RangeNodeDerived && item->owner && item->owner->kind == RangeNodeConstruct ? item : NULL;
+    typeMemberIn(typer,scope,item,context);
+    typer->deriving = outer;
+}
+
 /* Whether the derived member at `index` keeps its result in `specialization`. */
 static int keeps(Typer *typer, RangeNode *specialization, size_t index)
 {
@@ -6445,8 +6608,10 @@ static int keeps(Typer *typer, RangeNode *specialization, size_t index)
     if (!typer->keeping || !(found(key,derived)->found & RangeFlagTyped)) return 0;
     RangeNode *type = found(key,derived)->type;
     Containment visit = {.count=0};
-    if (!type || type->kind != RangeNodeSpecialization || macroTimeType(typer,type) || abstractType(type) || holdsBinding(typer,type)
-        || layoutBusy(typer,type,&visit)) return 0;
+    if (!type || type->kind != RangeNodeSpecialization || macroTimeType(typer,type) || abstractType(type) || holdsBinding(typer,type)) return 0;
+    int busy = layoutBusy(typer,type,&visit);
+    if (visit.seen != visit.local) free(visit.seen);
+    if (busy) return 0;
     size_t count = declaration->itemCount;
     Reads reads = {.key=key,.owner=declaration,.read=rangeArenaAllocate(typer->report->arena,count ? count : 1)};
     memset(reads.read,0,count);
@@ -6456,7 +6621,8 @@ static int keeps(Typer *typer, RangeNode *specialization, size_t index)
     int kept = reads.calls;
     for (size_t i = 0; kept && i < count; ++i) {
         RangeNode *member = declaration->items[i];
-        if (!reads.read[i] || member->kind == RangeNodeDerived) continue;
+        if (!reads.read[i]) continue;
+        if (member->kind == RangeNodeDerived) { if (holdsBinding(typer,found(key,member)->type)) kept = 0; continue; }
         if (member->kind == RangeNodeBinding || (member->flags & RangeFlagMany) || (member->found & RangeFlagHeld)) kept = 0;
         else if ((member->kind == RangeNodeLet || member->kind == RangeNodeState) && !builtinMember(member)
                  && holdsBinding(typer,memberTypeIn(typer,specialization,member))) kept = 0;
@@ -6587,6 +6753,7 @@ static int memberOf(const RangeNode *owner, const RangeNode *node)
 }
 
 static int mutates(Typer *, RangeNode *, RangeNode *);
+static int derivedBinds(Typer *, RangeNode *, RangeNode *, unsigned);
 
 static int mutatesIn(Typer *typer, RangeNode *owner, RangeNode *node)
 {
@@ -6600,6 +6767,12 @@ static int mutatesIn(Typer *typer, RangeNode *owner, RangeNode *node)
         RangeFacts *call = found(typer->key,node->a);
         RangeNode *callee = call->resolvedDeclaration;
         if (callee && callee->kind == RangeNodeFunction && mutates(typer,callee,call->specialization)) written = node->a->a;
+    }
+    if (node->kind == RangeNodeMemberAccess) {
+        // `row.body`, where body binds row's state, binds the receiver's when row is its member.
+        RangeNode *member = found(typer->key,node)->resolvedDeclaration, *type = found(typer->key,node->a)->type;
+        if (member && member->kind == RangeNodeDerived && type && type->kind == RangeNodeSpecialization
+            && derivedBinds(typer,member,keyOf(type->resolvedDeclaration,type),0)) written = node->a;
     }
     if (written) {
         RangeNode *root = written;
@@ -6616,6 +6789,11 @@ static int mutatesIn(Typer *typer, RangeNode *owner, RangeNode *node)
         RangeFacts *call = found(typer->key,node->a);
         RangeNode *callee = call->resolvedDeclaration;
         if (callee && callee->kind == RangeNodeFunction && memberOf(owner,callee) && mutates(typer,callee,call->specialization)) return 1;
+    }
+    if (node->kind == RangeNodeName) {
+        // Reading a derived member that binds the receiver's state binds it here too.
+        RangeNode *declaration = found(typer->key,node)->resolvedDeclaration;
+        if (declaration && declaration->kind == RangeNodeDerived && memberOf(owner,declaration) && derivedBinds(typer,declaration,typer->key,0)) return 1;
     }
     if (mutatesIn(typer,owner,node->a) || mutatesIn(typer,owner,node->b) || mutatesIn(typer,owner,node->c)
         || mutatesIn(typer,owner,found(typer->key,node)->lowered)) return 1;
@@ -6676,10 +6854,427 @@ static int writesBinding(Typer *typer, RangeNode *parameter, RangeNode *node)
     return 0;
 }
 
+/* ---- what a held binding binds ---------------------------------------------
+ * A value holding a binding lives no longer than the states it binds. Every
+ * body is typed when this is asked, so a value is followed to where its
+ * bindings were made: `$place` names the state; a let leads to the value it
+ * was given; a member read or a call leads to what it was read from or given.
+ *
+ *   returned   it binds only what outlives the call: the receiver's state, a
+ *              binding, or what a parameter's value binds
+ *   stored     into a local, it binds nothing declared deeper than that local;
+ *              into the receiver, only what a parameter's value or the
+ *              receiver's own values bind, never the receiver's own state,
+ *              which a copy of the receiver would leave behind
+ *   given      through a binding parameter, into the state the caller passed
+ *              with $: only what a let parameter's value binds, which the
+ *              caller checks against that state where it calls
+ *   local      it binds only states declared inside one body, so a write
+ *              through it changes nothing outside */
+enum { RootsStored, RootsOwn, RootsGiven, RootsReturned, RootsLocal };
+
+typedef struct {
+    int mode;
+    RangeNode *block; /* stored: where the holder is declared; local: the body */
+    RangeNode *body;  /* the function or derived member the value is in */
+    RangeNode *owner; /* the receiver's construct, or NULL */
+    RangeNode *seen[32]; size_t count; unsigned depth;
+} Roots;
+
+static RangeNode *rooted(Typer *, Roots *, RangeNode *, int);
+static RangeNode *storedInto(Typer *, Roots *, RangeNode *, RangeNode *);
+static int derivedBinds(Typer *, RangeNode *, RangeNode *, unsigned);
+
+/* The name a place starts at, and whether the path goes through a binding. */
+static RangeNode *placeRoot(Typer *typer, RangeNode *place, int *through)
+{
+    RangeNode *root = place;
+    for (; root && root->kind == RangeNodeMemberAccess; root = root->a) {
+        RangeNode *step = found(typer->key,root)->resolvedDeclaration;
+        if (through && step && step->kind == RangeNodeBinding) *through = 1;
+    }
+    RangeNode *declaration = root && root->kind == RangeNodeName ? found(typer->key,root)->resolvedDeclaration : NULL;
+    if (through && bindingInput(declaration)) *through = 1;
+    return declaration;
+}
+
+/* The value a case's `let` takes its payload from, under `node`: the subject
+ * of the switch or case test that binds it. A loop variable is one. */
+static RangeNode *boundFrom(Typer *typer, RangeNode *node, const RangeNode *declaration)
+{
+    if (!node) return NULL;
+    if (node->kind == RangeNodeSwitch)
+        for (size_t i = 0; i < node->itemCount; ++i) if (node->items[i]->c && memberOf(node->items[i]->c,declaration)) return node->a;
+    if (node->kind == RangeNodeCaseTest && node->b && node->b->c && memberOf(node->b->c,declaration)) return node->a;
+    RangeNode *from = boundFrom(typer,node->a,declaration);
+    if (!from) from = boundFrom(typer,node->b,declaration);
+    if (!from) from = boundFrom(typer,node->c,declaration);
+    if (!from) from = boundFrom(typer,found(typer->key,node)->lowered,declaration);
+    for (size_t i = 0; !from && i < node->itemCount; ++i) from = boundFrom(typer,node->items[i],declaration);
+    return from;
+}
+
+/* The value a local was given, followed for what it binds. */
+static RangeNode *rootedValue(Typer *typer, Roots *roots, RangeNode *at, RangeNode *declaration)
+{
+    for (size_t i = 0; i < roots->count; ++i) if (roots->seen[i] == declaration) return NULL;
+    if (roots->count == sizeof(roots->seen)/sizeof(*roots->seen)) return at;
+    roots->seen[roots->count++] = declaration;
+    RangeNode *value = declarationValue(typer->key,declaration), *bad = NULL;
+    if (!value) value = boundFrom(typer,roots->body,declaration);
+    if (!value) return at;
+    if (value != declaration) return rooted(typer,roots,value,0);
+    for (size_t i = 0; !bad && i < declaration->itemCount; ++i) bad = rooted(typer,roots,declaration->items[i],0);
+    return bad;
+}
+
+/* `declaration` is what a value was read from, or with `bound` the state a
+ * `$` names or a member's own state is bound in. Gives `at` when the mode
+ * does not allow it. */
+static RangeNode *rootedIn(Typer *typer, Roots *roots, RangeNode *at, RangeNode *declaration, int bound)
+{
+    if (!rangeNodeDeclaresValue(declaration->kind) && declaration->kind != RangeNodeParameter && declaration->kind != RangeNodeBinding)
+        return NULL;
+    if (ownCollection(declaration)) return NULL; /* a list being built: its values are followed where they are written */
+    int local = roots->mode == RootsLocal;
+    int given = roots->mode == RootsGiven;
+    if (bindingInput(declaration)) return roots->mode == RootsOwn || given || local ? at : NULL;
+    if (declaration->kind == RangeNodeParameter) return local ? at : NULL;
+    if (roots->owner && memberOf(roots->owner,declaration)) return local || given || (bound && roots->mode == RootsOwn) ? at : NULL;
+    int let = declaration->kind == RangeNodeLet || declaration->kind == RangeNodeDerived;
+    switch (roots->mode) {
+    case RootsStored:
+        if (memberOf(roots->block,declaration) || !inside(roots->block,declaration)) return NULL;
+        return let && !bound ? rootedValue(typer,roots,at,declaration) : at;
+    case RootsOwn: case RootsGiven:
+        return let && !bound ? rootedValue(typer,roots,at,declaration) : at;
+    case RootsReturned: {
+        if (bound || (!let && declaration->kind != RangeNodeState)) return at;
+        RangeNode *bad = rootedValue(typer,roots,at,declaration);
+        if (!bad && !let) bad = storedInto(typer,roots,roots->body,declaration);
+        return bad ? at : NULL;
+    }
+    default:
+        if (!inside(roots->block,declaration)) return at;
+        if (bound) return declaration->kind == RangeNodeState ? NULL : at;
+        return let ? rootedValue(typer,roots,at,declaration) : at;
+    }
+}
+
+/* The first part of `node` that binds what the mode does not allow, or NULL.
+ * With `place`, node is read as the place whose own state is bound. */
+static RangeNode *rooted(Typer *typer, Roots *roots, RangeNode *node, int place)
+{
+    if (!node || node->kind == RangeNodeFunction || node->kind == RangeNodeConstruct) return NULL;
+    if (roots->depth > 64) return node;
+    RangeNode *bad = NULL, *type = found(typer->key,node)->type;
+    roots->depth++;
+    switch (node->kind) {
+    case RangeNodeBindingArgument: {
+        int through = 0;
+        RangeNode *declaration = placeRoot(typer,node->a,&through);
+        if (through) bad = roots->mode == RootsOwn || roots->mode == RootsGiven || roots->mode == RootsLocal ? node : NULL;
+        else if (declaration) bad = rootedIn(typer,roots,node,declaration,1);
+        break;
+    }
+    case RangeNodeName: {
+        RangeNode *declaration = found(typer->key,node)->resolvedDeclaration;
+        if (declaration && (place || holdsBinding(typer,type))) bad = rootedIn(typer,roots,node,declaration,place);
+        break;
+    }
+    case RangeNodeMemberAccess:
+        // A member that holds a binding where its owner holds none binds the owner's own state.
+        if (place || holdsBinding(typer,type)) bad = rooted(typer,roots,node->a,place || !holdsBinding(typer,found(typer->key,node->a)->type));
+        break;
+    case RangeNodeList:
+        for (size_t i = 0; !bad && i < node->itemCount; ++i) bad = rooted(typer,roots,node->items[i],0);
+        break;
+    case RangeNodeCall: {
+        if (place) { bad = node; break; } /* what a call gives is not a place */
+        if (type && !holdsBinding(typer,type)) break;
+        RangeFacts *call = node->a ? found(typer->key,node->a) : NULL;
+        RangeNode *callee = call ? call->resolvedDeclaration : NULL;
+        if (callee && callee->kind == RangeNodeFunction && node->a->kind == RangeNodeMemberAccess) {
+            RangeNode *receiver = node->a->a;
+            if (holdsBinding(typer,found(typer->key,receiver)->type)) bad = rooted(typer,roots,receiver,0);
+            else if (mutates(typer,callee,call->specialization)) bad = rooted(typer,roots,receiver,1);
+        } else if (callee && callee->kind == RangeNodeFunction && callee->typeName && node->a->kind == RangeNodeName) {
+            // A sibling method gives what the receiver holds, or binds the receiver's state.
+            int binds = mutates(typer,callee,call->specialization);
+            if (roots->mode == RootsLocal || roots->mode == RootsGiven || (roots->mode == RootsOwn && binds)) bad = node;
+        }
+        for (size_t i = 0; !bad && i < node->itemCount; ++i) bad = rooted(typer,roots,node->items[i],0);
+        if (!bad) bad = rooted(typer,roots,found(typer->key,node)->lowered,0);
+        break;
+    }
+    default:
+        bad = rooted(typer,roots,node->a,0);
+        if (!bad) bad = rooted(typer,roots,node->b,0);
+        if (!bad) bad = rooted(typer,roots,node->c,0);
+        if (!bad) bad = rooted(typer,roots,found(typer->key,node)->lowered,0);
+        for (size_t i = 0; !bad && i < node->itemCount; ++i) bad = rooted(typer,roots,node->items[i],0);
+        break;
+    }
+    roots->depth--;
+    return bad;
+}
+
+/* What `node`, in a function's body, stores into the state local `holder`:
+ * what it assigns it, and what it gives a call that may change it. */
+static RangeNode *storedInto(Typer *typer, Roots *roots, RangeNode *node, RangeNode *holder)
+{
+    if (!node || node->kind == RangeNodeFunction || node->kind == RangeNodeConstruct) return NULL;
+    RangeNode *bad = NULL;
+    if (node->kind == RangeNodeAssign && placeRoot(typer,node->a,NULL) == holder) bad = rooted(typer,roots,node->b,0);
+    if (node->kind == RangeNodeCall && node->a) {
+        RangeFacts *call = found(typer->key,node->a);
+        RangeNode *callee = call->resolvedDeclaration;
+        int stores = callee && callee->kind == RangeNodeFunction && node->a->kind == RangeNodeMemberAccess
+            && placeRoot(typer,node->a->a,NULL) == holder && mutates(typer,callee,call->specialization);
+        for (size_t i = 0; !stores && i < node->itemCount; ++i) {
+            RangeNode *passed = node->items[i] ? node->items[i]->a : NULL;
+            stores = passed && passed->kind == RangeNodeBindingArgument && placeRoot(typer,passed->a,NULL) == holder;
+        }
+        for (size_t i = 0; stores && !bad && i < node->itemCount; ++i) {
+            RangeNode *passed = node->items[i] ? node->items[i]->a : NULL;
+            if (passed && passed->kind == RangeNodeBindingArgument && placeRoot(typer,passed->a,NULL) == holder) continue;
+            bad = rooted(typer,roots,node->items[i],0);
+        }
+    }
+    if (!bad) bad = storedInto(typer,roots,node->a,holder);
+    if (!bad) bad = storedInto(typer,roots,node->b,holder);
+    if (!bad) bad = storedInto(typer,roots,node->c,holder);
+    if (!bad) bad = storedInto(typer,roots,found(typer->key,node)->lowered,holder);
+    for (size_t i = 0; !bad && i < node->itemCount; ++i) bad = storedInto(typer,roots,node->items[i],holder);
+    return bad;
+}
+
+/* The node `declaration` is declared in, under `node`. */
+static RangeNode *declaredIn(RangeNode *node, const RangeNode *declaration)
+{
+    if (!node) return NULL;
+    if (memberOf(node,declaration)) return node;
+    RangeNode *in = declaredIn(node->a,declaration);
+    if (!in) in = declaredIn(node->b,declaration);
+    if (!in) in = declaredIn(node->c,declaration);
+    for (size_t i = 0; !in && i < node->itemCount; ++i) in = declaredIn(node->items[i],declaration);
+    return in;
+}
+
+static RangeNode *receiverOf(const RangeNode *within)
+{
+    return within && within->owner && within->owner->kind == RangeNodeConstruct ? within->owner : NULL;
+}
+
+/* A value holding a binding is stored in the place `target`, or with no
+ * target in the receiver: `value` binds nothing that ends before the place. */
+static void storedBinding(Typer *typer, RangeNode *at, RangeNode *target, RangeNode *value)
+{
+    Roots roots = {.mode=RootsOwn,.body=typer->within,.owner=receiverOf(typer->within)};
+    int through = 0;
+    RangeNode *declaration = target ? placeRoot(typer,target,&through) : NULL;
+    if (target && !declaration) return; /* a value a call gave: what is stored in it goes no further */
+    if (through) {
+        // Through the function's own binding parameter the place is the caller's, who checks what
+        // each let parameter's value binds against it. Through a binding member it is its owner's.
+        int member = 0;
+        for (RangeNode *step = target; step && step->kind == RangeNodeMemberAccess; step = step->a) {
+            RangeNode *read = found(typer->key,step)->resolvedDeclaration;
+            if (read && read->kind == RangeNodeBinding) member = 1;
+        }
+        roots.mode = RootsGiven;
+        if (member || declaration->kind != RangeNodeParameter || rooted(typer,&roots,value,0)) bindingEscape(typer,at,value);
+        return;
+    }
+    if (declaration && !(roots.owner && memberOf(roots.owner,declaration))) {
+        roots.mode = RootsStored;
+        roots.block = declaredIn(typer->within,declaration);
+        if (!roots.block) roots.block = typer->within;
+    }
+    if (rooted(typer,&roots,value,0)) bindingEscape(typer,at,value);
+}
+
+/* ---- writes through a binding ---------------------------------------------
+ * A function writes through a binding when it assigns one it was given or
+ * holds, or gives a function that does a value binding more than its own
+ * locals. Binding a state writes nothing. */
+
+static int throughBinding(Typer *, RangeNode *, RangeNode *);
+
+/* Whether the call `node` writes, through a binding, a state declared
+ * outside `body`. */
+static int callWritesThrough(Typer *typer, RangeNode *body, RangeNode *owner, RangeNode *node)
+{
+    RangeFacts *call = found(typer->key,node->a);
+    RangeNode *callee = call->resolvedDeclaration;
+    if (!callee || callee->kind != RangeNodeFunction) return 0;
+    Roots roots = {.mode=RootsLocal,.block=body,.body=body,.owner=owner};
+    if (mutates(typer,callee,call->specialization) && node->a->kind == RangeNodeMemberAccess) {
+        // `list.append(…)` where list is a binding changes the state it names.
+        int through = 0;
+        (void)placeRoot(typer,node->a->a,&through);
+        if (through) return 1;
+    }
+    RangeNode **inputs = rangeArenaAllocate(typer->report->arena,(node->itemCount ? node->itemCount : 1) * sizeof(*inputs));
+    callInputs(callee,node,inputs);
+    for (size_t i = 0; i < node->itemCount; ++i) {
+        RangeNode *parameter = inputs[i], *passed = node->items[i] ? node->items[i]->a : NULL;
+        if (!parameter || !(parameter->flags & RangeFlagBinding) || !passed || passed->kind != RangeNodeBindingArgument) continue;
+        int through = 0;
+        (void)placeRoot(typer,passed->a,&through);
+        if (!through) continue;
+        RangeNode *outer = typer->key;
+        typer->key = call->specialization;
+        int writes = writesBinding(typer,parameter,callee->a);
+        typer->key = outer;
+        if (writes) return 1;
+    }
+    if (!throughBinding(typer,callee,call->specialization)) return 0;
+    if (node->a->kind == RangeNodeName && callee->typeName) return 1; /* a sibling writes through what the receiver holds */
+    if (node->a->kind == RangeNodeMemberAccess && holdsBinding(typer,found(typer->key,node->a->a)->type)
+        && rooted(typer,&roots,node->a->a,0)) return 1;
+    for (size_t i = 0; i < node->itemCount; ++i) {
+        RangeNode *passed = node->items[i] ? node->items[i]->a : NULL;
+        if (!passed || (passed->kind != RangeNodeBindingArgument && !holdsBinding(typer,found(typer->key,passed)->type))) continue;
+        roots.count = 0; roots.depth = 0;
+        if (rooted(typer,&roots,passed,0)) return 1;
+    }
+    return 0;
+}
+
+static int throughBindingIn(Typer *typer, RangeNode *function, RangeNode *node)
+{
+    if (!node || node->kind == RangeNodeFunction || node->kind == RangeNodeConstruct) return 0;
+    if (node->kind == RangeNodeAssign) {
+        int through = 0;
+        (void)placeRoot(typer,node->a,&through);
+        if (through) return 1;
+    }
+    if (node->kind == RangeNodeCall && node->a && callWritesThrough(typer,function->a,receiverOf(function),node)) return 1;
+    if (throughBindingIn(typer,function,node->a) || throughBindingIn(typer,function,node->b) || throughBindingIn(typer,function,node->c)
+        || throughBindingIn(typer,function,found(typer->key,node)->lowered)) return 1;
+    for (size_t i = 0; i < node->itemCount; ++i) if (throughBindingIn(typer,function,node->items[i])) return 1;
+    return 0;
+}
+
+/* Whether `function`, as typed under `key`, writes through a binding. */
+static int throughBinding(Typer *typer, RangeNode *function, RangeNode *key)
+{
+    RangeFacts *facts = found(key,function);
+    if (facts->found & RangeFlagThroughKnown) return (facts->found & RangeFlagThrough) != 0;
+    if (function->flags & RangeFlagBuiltin) return 0;
+    RangeNode *outer = typer->key;
+    typer->key = key;
+    finding(typer,function)->found |= RangeFlagThroughKnown; /* recursion assumes none until shown */
+    int result = throughBindingIn(typer,function,function->a);
+    if (result) finding(typer,function)->found |= RangeFlagThrough;
+    typer->key = outer;
+    return result;
+}
+
+/* ---- writing the receiver --------------------------------------------------
+ * A method that changes its receiver either writes it or only binds its
+ * state with $. A derived value may call the second kind. */
+
+static int writes(Typer *, RangeNode *, RangeNode *);
+
+static int writesIn(Typer *typer, RangeNode *owner, RangeNode *node)
+{
+    if (!node || node->kind == RangeNodeFunction || node->kind == RangeNodeConstruct) return 0;
+    RangeNode *written = node->kind == RangeNodeAssign ? node->a : NULL;
+    if (node->kind == RangeNodeCall && node->a) {
+        RangeFacts *call = found(typer->key,node->a);
+        RangeNode *callee = call->resolvedDeclaration;
+        if (callee && callee->kind == RangeNodeFunction) {
+            if (node->a->kind == RangeNodeMemberAccess && writes(typer,callee,call->specialization)) written = node->a->a;
+            if (node->a->kind == RangeNodeName && memberOf(owner,callee) && writes(typer,callee,call->specialization)) return 1;
+            RangeNode **inputs = rangeArenaAllocate(typer->report->arena,(node->itemCount ? node->itemCount : 1) * sizeof(*inputs));
+            callInputs(callee,node,inputs);
+            for (size_t i = 0; i < node->itemCount; ++i) {
+                RangeNode *parameter = inputs[i], *passed = node->items[i] ? node->items[i]->a : NULL;
+                if (!parameter || !(parameter->flags & RangeFlagBinding) || !passed || passed->kind != RangeNodeBindingArgument) continue;
+                int through = 0;
+                RangeNode *declaration = placeRoot(typer,passed->a,&through);
+                if (through || !memberOf(owner,declaration)) continue;
+                RangeNode *outer = typer->key;
+                typer->key = call->specialization;
+                int wrote = writesBinding(typer,parameter,callee->a);
+                typer->key = outer;
+                if (wrote) return 1;
+            }
+        }
+    }
+    if (written) {
+        int through = 0;
+        RangeNode *declaration = placeRoot(typer,written,&through);
+        if (!through && memberOf(owner,declaration)) return 1;
+    }
+    if (writesIn(typer,owner,node->a) || writesIn(typer,owner,node->b) || writesIn(typer,owner,node->c)
+        || writesIn(typer,owner,found(typer->key,node)->lowered)) return 1;
+    for (size_t i = 0; i < node->itemCount; ++i) if (writesIn(typer,owner,node->items[i])) return 1;
+    return 0;
+}
+
+/* Whether `function`, as typed under `key`, writes its receiver's state. */
+static int writes(Typer *typer, RangeNode *function, RangeNode *key)
+{
+    RangeFacts *facts = found(key,function);
+    if (facts->found & RangeFlagWritingKnown) return (facts->found & RangeFlagWriting) != 0;
+    if (function->flags & RangeFlagBuiltin) return mutates(typer,function,key);
+    RangeNode *outer = typer->key;
+    typer->key = key;
+    finding(typer,function)->found |= RangeFlagWritingKnown; /* recursion assumes none until shown */
+    int result = writesIn(typer,ownerOf(typer,function),function->a);
+    if (result) finding(typer,function)->found |= RangeFlagWriting;
+    typer->key = outer;
+    return result;
+}
+
+/* Whether a derived member binds its receiver's state: its expression gives
+ * one with $, reads a derived member that does, or calls a method that does.
+ * Reading it then needs a receiver declared with state, as that method does. */
+static int bindsIn(Typer *typer, RangeNode *owner, RangeNode *self, RangeNode *node, unsigned depth)
+{
+    if (!node || node->kind == RangeNodeFunction || node->kind == RangeNodeConstruct) return 0;
+    if (node->kind == RangeNodeBindingArgument) {
+        int through = 0;
+        RangeNode *declaration = placeRoot(typer,node->a,&through);
+        if (!through && memberOf(owner,declaration)) return 1;
+    }
+    if (node->kind == RangeNodeName) {
+        RangeNode *declaration = found(typer->key,node)->resolvedDeclaration;
+        if (declaration && declaration != self && declaration->kind == RangeNodeDerived && memberOf(owner,declaration)
+            && derivedBinds(typer,declaration,typer->key,depth + 1)) return 1;
+    }
+    if (node->kind == RangeNodeCall && node->a && node->a->kind == RangeNodeName) {
+        RangeFacts *call = found(typer->key,node->a);
+        RangeNode *callee = call->resolvedDeclaration;
+        if (callee && callee->kind == RangeNodeFunction && memberOf(owner,callee) && mutates(typer,callee,call->specialization)) return 1;
+    }
+    if (bindsIn(typer,owner,self,node->a,depth) || bindsIn(typer,owner,self,node->b,depth) || bindsIn(typer,owner,self,node->c,depth)
+        || bindsIn(typer,owner,self,found(typer->key,node)->lowered,depth)) return 1;
+    for (size_t i = 0; i < node->itemCount; ++i) if (bindsIn(typer,owner,self,node->items[i],depth)) return 1;
+    return 0;
+}
+
+static int derivedBinds(Typer *typer, RangeNode *derived, RangeNode *key, unsigned depth)
+{
+    RangeNode *owner = receiverOf(derived);
+    if (!owner || depth > 16 || !(found(key,derived)->found & RangeFlagTyped)) return 0;
+    RangeNode *outer = typer->key;
+    typer->key = key;
+    RangeNode *value = declarationValue(key,derived);
+    int result = value && value != derived ? bindsIn(typer,owner,derived,value,depth) : 0;
+    for (size_t i = 0; value == derived && !result && i < derived->itemCount; ++i) result = bindsIn(typer,owner,derived,derived->items[i],depth);
+    typer->key = outer;
+    return result;
+}
+
 /* A derived value is computed from others and changes nothing: its
  * expression writes no value declared outside it, directly, by calling a
- * method that changes its receiver, or by passing it with $ to a function
- * that writes it. The first such write is reported. */
+ * method that writes its receiver, by passing it with $ to a function that
+ * writes it, or through a binding. Giving a state with $ to a binding member
+ * binds it and writes nothing. The first such write is reported. */
 static int derivedWrites(Typer *typer, RangeNode *derived, RangeNode *node)
 {
     if (!node || node->kind == RangeNodeFunction || node->kind == RangeNodeConstruct) return 0;
@@ -6705,19 +7300,11 @@ static int derivedWrites(Typer *typer, RangeNode *derived, RangeNode *node)
             return 1;
         }
     }
-    if (node->kind == RangeNodeCall && node->a) {
-        // `Stepper(quantity: $count)`: the value made holds the state and may write it later.
-        RangeNode *made = found(typer->key,node->a)->resolvedDeclaration;
-        for (size_t i = 0; (!made || made->kind != RangeNodeFunction) && i < node->itemCount; ++i) {
-            RangeNode *passed = node->items[i] ? node->items[i]->a : NULL;
-            if (!passed || passed->kind != RangeNodeBindingArgument) continue;
-            RangeNode *root = passed->a;
-            while (root && root->kind == RangeNodeMemberAccess) root = root->a;
-            RangeNode *declaration = root && root->kind == RangeNodeName ? found(typer->key,root)->resolvedDeclaration : NULL;
-            if (!declaration || inside(derived,declaration)) continue;
-            typeError(typer,node,"'%s' is derived; it cannot give '%s' with $ to a binding member, which may write it",derived->name,root->name);
-            return 1;
-        }
+    if (node->kind == RangeNodeCall && node->a && callWritesThrough(typer,derived,receiverOf(derived),node)) {
+        // `Stepper(quantity: $count).bump()`: binding a state writes nothing; this call writes it.
+        typeError(typer,node,"'%s' is derived; it cannot call '%s', which writes a state through a binding",
+                  derived->name,found(typer->key,node->a)->resolvedDeclaration->name);
+        return 1;
     }
     if (node->kind == RangeNodeAssign) {
         RangeNode *root = node->a;
@@ -6727,11 +7314,18 @@ static int derivedWrites(Typer *typer, RangeNode *derived, RangeNode *node)
             typeError(typer,node,"'%s' is derived; it cannot write '%s'",derived->name,root->name);
             return 1;
         }
+        int through = 0;
+        (void)placeRoot(typer,node->a,&through);
+        Roots roots = {.mode=RootsLocal,.block=derived,.body=derived,.owner=receiverOf(derived)};
+        if (declaration && through && rooted(typer,&roots,root,0)) {
+            typeError(typer,node,"'%s' is derived; it cannot write through the binding '%s' holds",derived->name,root->name);
+            return 1;
+        }
     }
     if (node->kind == RangeNodeCall && node->a && (node->a->kind == RangeNodeMemberAccess || node->a->kind == RangeNodeName)) {
         RangeFacts *call = found(typer->key,node->a);
         RangeNode *function = call->resolvedDeclaration;
-        if (function && function->kind == RangeNodeFunction && function->typeName && mutates(typer,function,call->specialization)) {
+        if (function && function->kind == RangeNodeFunction && function->typeName && writes(typer,function,call->specialization)) {
             RangeNode *root = node->a->kind == RangeNodeMemberAccess ? node->a->a : NULL;
             while (root && root->kind == RangeNodeMemberAccess) root = root->a;
             RangeNode *declaration = root && root->kind == RangeNodeName ? found(typer->key,root)->resolvedDeclaration : NULL;
@@ -6889,6 +7483,66 @@ static int acts(Typer *typer, RangeNode *node, RangeNode *within, EffectSearch *
 static void checkMutations(Typer *typer, RangeNode *node)
 {
     if (!node) return;
+    RangeNode *within = typer->within;
+    int closures = typer->closures;
+    if (node->kind == RangeNodeFunction || !within || (node->kind == RangeNodeDerived && receiverOf(node))) typer->within = node;
+    if (node->kind == RangeNodeClosure) typer->closures++;
+    // A function's result outlives its body; a closure's goes to the call it runs in.
+    if (node->kind == RangeNodeReturn && node->a && !typer->closures && typer->within->kind == RangeNodeFunction
+        && holdsBinding(typer,found(typer->key,typer->within)->type)) {
+        Roots roots = {.mode=RootsReturned,.body=typer->within->a,.owner=receiverOf(typer->within)};
+        if (rooted(typer,&roots,node->a,0)) bindingEscape(typer,node,node->a);
+    }
+    if (node->kind == RangeNodeAssign && node->a && node->b
+        && (holdsBinding(typer,found(typer->key,node->a)->type) || holdsBinding(typer,found(typer->key,node->b)->type)))
+        storedBinding(typer,node,node->a,node->b);
+    if (node->kind == RangeNodeCall && node->a && (node->a->kind == RangeNodeMemberAccess || node->a->kind == RangeNodeName)) {
+        // A method that changes its receiver may keep what it is given there.
+        RangeFacts *call = found(typer->key,node->a);
+        RangeNode *function = call->resolvedDeclaration;
+        int method = function && function->kind == RangeNodeFunction && function->typeName
+            && !(node->a->kind == RangeNodeMemberAccess && ownCollection(placeRoot(typer,node->a->a,NULL)));
+        if (method && mutates(typer,function,call->specialization))
+            for (size_t i = 0; i < node->itemCount; ++i) {
+                RangeNode *passed = node->items[i] ? node->items[i]->a : NULL;
+                if (!passed || passed->kind == RangeNodeBindingArgument || !holdsBinding(typer,found(typer->key,passed)->type)) continue;
+                storedBinding(typer,passed,node->a->kind == RangeNodeMemberAccess ? node->a->a : NULL,passed);
+            }
+    }
+    if (node->kind == RangeNodeCall && node->a) {
+        // A function that writes a binding parameter may keep there what its other parameters hold.
+        RangeFacts *call = found(typer->key,node->a);
+        RangeNode *function = call->resolvedDeclaration;
+        RangeNode **inputs = function && function->kind == RangeNodeFunction && node->itemCount
+            ? rangeArenaAllocate(typer->report->arena,node->itemCount * sizeof(*inputs)) : NULL;
+        if (inputs) callInputs(function,node,inputs);
+        for (size_t i = 0; inputs && i < node->itemCount; ++i) {
+            RangeNode *into = node->items[i] ? node->items[i]->a : NULL;
+            if (!inputs[i] || !(inputs[i]->flags & RangeFlagBinding) || !into || into->kind != RangeNodeBindingArgument
+                || !holdsBinding(typer,found(typer->key,into->a)->type)) continue;
+            RangeNode *outer = typer->key;
+            typer->key = call->specialization;
+            int writes = writesBinding(typer,inputs[i],function->a);
+            typer->key = outer;
+            for (size_t j = 0; writes && j < node->itemCount; ++j) {
+                RangeNode *passed = node->items[j] ? node->items[j]->a : NULL;
+                if (j == i || !passed || passed->kind == RangeNodeBindingArgument || !holdsBinding(typer,found(typer->key,passed)->type)) continue;
+                storedBinding(typer,passed,into->a,passed);
+            }
+        }
+    }
+    if (node->kind == RangeNodeMemberAccess) {
+        // A derived member that binds its receiver's state is read on a state, as a method that does is called on one.
+        RangeFacts *access = found(typer->key,node);
+        RangeNode *member = access->resolvedDeclaration, *type = found(typer->key,node->a)->type;
+        if (member && member->kind == RangeNodeDerived && receiverOf(member) && type && type->kind == RangeNodeSpecialization
+            && derivedBinds(typer,member,keyOf(type->resolvedDeclaration,type),0)) {
+            int through = 0;
+            RangeNode *declaration = placeRoot(typer,node->a,&through);
+            if (!through && (!declaration || declaration->kind != RangeNodeState))
+                typeError(typer,node,"'%s' binds its receiver's state, so the receiver must be declared with state",member->name);
+        }
+    }
     if (node->kind == RangeNodeExpressionStatement && node->integer >= 2 && node->a && node->a->kind == RangeNodeCall && node->a->a) {
         // `double(n: 2)` or `Book(author: "x")` on a line of its own: nothing is kept and nothing is done.
         EffectSearch search = {0};
@@ -6934,6 +7588,8 @@ static void checkMutations(Typer *typer, RangeNode *node)
     checkMutations(typer,node->a); checkMutations(typer,node->b); checkMutations(typer,node->c);
     checkMutations(typer,found(typer->key,node)->lowered);
     for (size_t i = 0; i < node->itemCount; ++i) checkMutations(typer,node->items[i]);
+    typer->within = within;
+    typer->closures = closures;
 }
 
 /* The function `=` calls on values of a type: the `=` with a body the type
@@ -6941,7 +7597,7 @@ static void checkMutations(Typer *typer, RangeNode *node)
  * comparison. */
 RangeNode *equalityFunction(const RangeNode *type)
 {
-    RangeNode *function = type && type->kind == RangeNodeSpecialization ? operatorFunction(type->resolvedDeclaration,"=",1) : NULL;
+    RangeNode *function = operatorMeant(NULL,NULL,(RangeNode *)type,"=",1,NULL,NULL,NULL);
     return function && !(function->flags & RangeFlagBuiltin) ? function : NULL;
 }
 
@@ -7262,6 +7918,10 @@ void typeCheck(Typer *typer)
                     if (app && app->splicedBody) spliced = 1;
                 }
                 if (spliced && !appliesBuiltin(item,BuiltinMain)) continue;
+                // A block is run by @main, or where its macro writes it: one taken by nothing never runs.
+                if (!spliced && !appliesBuiltin(item,BuiltinMain) && item->c && item->c->itemCount)
+                    typeError(typer,item,"nothing runs this block: @%s takes nothing from it, and only @main runs a block as it is",
+                              item->c->items[0]->name);
                 typer->output = status;
                 typer->entryBlock = appliesBuiltin(item,BuiltinMain) ? item->a : NULL;
                 typer->entrySlot = NULL;
@@ -7282,14 +7942,6 @@ void typeCheck(Typer *typer)
         RangeNode *specialization = typer->specializations->items[i], *declaration = specialization->resolvedDeclaration;
         if (keyOf(declaration,specialization)) typeLaws(typer,declaration,specialization);
         if (abstractType(specialization)) continue; /* a body checked once: each use has its own layout */
-        // @many storage outlives any block: its elements hold no binding.
-        for (size_t j = 0; declaration->kind == RangeNodeConstruct && j < declaration->itemCount; ++j) {
-            RangeNode *member = declaration->items[j], *element;
-            if (!rangeNodeDeclaresValue(member->kind) || !(member->flags & RangeFlagMany) || graphConstruct(typer,declaration)) continue;
-            if (!(element = manyElement(typer,specialization,member)) || !holdsBinding(typer,element)) continue;
-            char name[160], held[160]; describeType(name,sizeof(name),specialization); describeType(held,sizeof(held),element);
-            sourceDiagnostic(report,specialization,0,"type","%s cannot hold %s: it holds a binding, which cannot outlive the state it binds",name,held);
-        }
         if (specialization->layout == 2 || layoutOf(typer,specialization,declaration) || specialization->integer) continue;
         char name[160]; describeType(name,sizeof(name),specialization);
         sourceDiagnostic(report,declaration,0,"layout","%s has no layout",name);

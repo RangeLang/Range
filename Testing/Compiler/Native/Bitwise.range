@@ -1,0 +1,107 @@
+// An integer as its bits: `and`, `or` and `xor` combine two values place by
+// place, `inverted` flips every place, a shift drops what passes either end
+// and a rotation brings it back at the other. Nothing here traps on its
+// result. Each line is checked on values known only at run and on written
+// ones, which the compiler works out itself.
+function expect {
+    let got: Int
+    let wanted: Int
+    let line: String
+    got = wanted -> return 0
+    print(message: "\(line): \(got), not \(wanted)")
+    return 1
+}
+
+construct Flags {
+    let held: Int
+    derived low: held.and(15)
+}
+
+// `z` is 0, known only at run when `known` is false.
+function wide {
+    let z: Int
+    state wrong: 0
+    let a: z + 202
+    let b: z + 102
+    wrong: wrong + expect(got: a.and(b), wanted: 66, line: "and")
+    wrong: wrong + expect(got: a.or(b), wanted: 238, line: "or")
+    wrong: wrong + expect(got: a.xor(b), wanted: 172, line: "xor")
+    wrong: wrong + expect(got: a.xor(b).xor(b), wanted: 202, line: "xor twice")
+    wrong: wrong + expect(got: a.inverted(), wanted: -203, line: "inverted")
+    wrong: wrong + expect(got: (z + 5).shiftedLeft(by: z + 2), wanted: 20, line: "left")
+    wrong: wrong + expect(got: (z + 1).shiftedLeft(by: 63), wanted: -9223372036854775807 - 1, line: "left to the sign")
+    wrong: wrong + expect(got: (z + 1).shiftedLeft(by: z + 64), wanted: 0, line: "left past the width")
+    wrong: wrong + expect(got: (z + 3).shiftedLeft(by: z + 62), wanted: -4611686018427387904, line: "left drops the top")
+    wrong: wrong + expect(got: (z - 16).shiftedRight(by: 2), wanted: -4, line: "right keeps the sign")
+    wrong: wrong + expect(got: (z - 16).shiftedRight(by: z + 200), wanted: -1, line: "right past the width, negative")
+    wrong: wrong + expect(got: (z + 16).shiftedRight(by: z + 200), wanted: 0, line: "right past the width")
+    wrong: wrong + expect(got: (z + 1).rotatedRight(by: 1), wanted: -9223372036854775807 - 1, line: "rotated right")
+    wrong: wrong + expect(got: (z + 1).rotatedRight(by: 1).rotatedLeft(by: z + 1), wanted: 1, line: "rotated back")
+    wrong: wrong + expect(got: (z + 1).rotatedRight(by: z + 64), wanted: 1, line: "rotated a whole turn")
+    wrong: wrong + expect(got: (z + 1).rotatedLeft(by: z + 65), wanted: 2, line: "rotated a turn and one")
+    wrong: wrong + expect(got: (z + 7).rotatedLeft(by: z), wanted: 7, line: "rotated by nothing")
+    wrong: wrong + expect(got: Flags(held: z + 202).low, wanted: 10, line: "derived")
+    // Packing: two fields in one value, and back out.
+    let packed: (z + 9).shiftedLeft(by: 8).or(z + 5)
+    wrong: wrong + expect(got: packed.shiftedRight(by: 8).and(255) * 100 + packed.and(255), wanted: 905, line: "packed")
+    return wrong
+}
+
+function unsignedByte {
+    let z: Int
+    state wrong: 0
+    let a: Int<bits: 8, signed: false>(z + 202)
+    let b: Int<bits: 8, signed: false>(z + 102)
+    wrong: wrong + expect(got: Int(a.xor(b)), wanted: 172, line: "byte xor")
+    wrong: wrong + expect(got: Int(a.inverted()), wanted: 53, line: "byte inverted")
+    wrong: wrong + expect(got: Int(a.shiftedLeft(by: z + 3)), wanted: 80, line: "byte left")
+    wrong: wrong + expect(got: Int(a.shiftedLeft(by: z + 8)), wanted: 0, line: "byte left past the width")
+    wrong: wrong + expect(got: Int(a.shiftedRight(by: 3)), wanted: 25, line: "byte right")
+    wrong: wrong + expect(got: Int(a.shiftedRight(by: z + 8)), wanted: 0, line: "byte right past the width")
+    wrong: wrong + expect(got: Int(a.rotatedRight(by: z + 3)), wanted: 89, line: "byte rotated right")
+    wrong: wrong + expect(got: Int(a.rotatedLeft(by: 3)), wanted: 86, line: "byte rotated left")
+    wrong: wrong + expect(got: Int(a.rotatedLeft(by: z + 19)), wanted: 86, line: "byte rotated two turns and three")
+    return wrong
+}
+
+function signedByte {
+    let z: Int
+    state wrong: 0
+    let a: Int<bits: 8>(z - 54)
+    wrong: wrong + expect(got: Int(a.and(Int<bits: 8>(z + 15))), wanted: 10, line: "small and")
+    wrong: wrong + expect(got: Int(a.or(Int<bits: 8>(z + 1))), wanted: -53, line: "small or")
+    wrong: wrong + expect(got: Int(a.xor(Int<bits: 8>(z - 1))), wanted: 53, line: "small xor")
+    wrong: wrong + expect(got: Int(a.inverted()), wanted: 53, line: "small inverted")
+    wrong: wrong + expect(got: Int(a.shiftedLeft(by: z + 1)), wanted: -108, line: "small left")
+    wrong: wrong + expect(got: Int(Int<bits: 8>(z + 100).shiftedLeft(by: 1)), wanted: -56, line: "small left into the sign")
+    wrong: wrong + expect(got: Int(a.shiftedRight(by: z + 1)), wanted: -27, line: "small right")
+    wrong: wrong + expect(got: Int(a.shiftedRight(by: z + 9)), wanted: -1, line: "small right past the width")
+    wrong: wrong + expect(got: Int(a.rotatedRight(by: z + 3)), wanted: 89, line: "small rotated right")
+    wrong: wrong + expect(got: Int(a.rotatedLeft(by: z + 1)), wanted: -107, line: "small rotated left")
+    return wrong
+}
+
+function word {
+    let z: Int
+    state wrong: 0
+    let a: Int<bits: 32, signed: false>(z + 2147483649)
+    wrong: wrong + expect(got: Int(a.rotatedRight(by: z + 1)), wanted: 3221225472, line: "word rotated right")
+    wrong: wrong + expect(got: Int(a.rotatedLeft(by: z + 1)), wanted: 3, line: "word rotated left")
+    wrong: wrong + expect(got: Int(a.xor(a).inverted()), wanted: 4294967295, line: "word inverted")
+    wrong: wrong + expect(got: Int(a.shiftedLeft(by: z + 1)), wanted: 2, line: "word left")
+    let top: Int<bits: 64, signed: false>(z + 1).shiftedLeft(by: z + 63)
+    wrong: wrong + expect(got: Int(top.shiftedRight(by: z + 63)), wanted: 1, line: "unsigned right fills with zeros")
+    wrong: wrong + expect(got: Int(top.shiftedRight(by: z + 64)), wanted: 0, line: "unsigned right past the width")
+    return wrong
+}
+
+function all {
+    let z: Int
+    return wide(z: z) + unsignedByte(z: z) + signedByte(z: z) + word(z: z)
+}
+
+@main {
+    state z: 0
+    for i in 0..<3 { z: z + i - 1 }
+    return 42 + all(z: z) + all(z: 0)
+}

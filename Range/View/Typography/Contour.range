@@ -1,0 +1,108 @@
+import Math
+
+// Closed outlines in design units. A width vector says how the boundary
+// moves with the pen radius. Opposite winding cuts a counter out of the ink.
+enum Continuity { case corner, tangent, curvature }
+
+construct ContourAnchor {
+    let point: Vector
+    let width: Vector
+    let velocity: Vector(x: 0.0, y: 0.0)
+    let widthVelocity: Vector(x: 0.0, y: 0.0)
+    let acceleration: Vector(x: 0.0, y: 0.0)
+    let join: Continuity.corner
+}
+
+construct ContourEdge {
+    let from: Vector
+    let to: Vector
+    let startWidth: Vector
+    let endWidth: Vector
+}
+
+construct Contour {
+    let anchors: Array<ContourAnchor>
+
+    // Quintic Hermite interpolation shares the first two derivatives at
+    // smooth joints. A corner takes its direction from each chord instead.
+    // Differentiate the width too, so the outside of a bend can travel
+    // farther than the counter without bunching up at the extrema.
+    function edges {
+        state result: Array<ContourEdge>()
+        anchors.count < 2 -> return result
+        for i in 0..<anchors.count {
+            let a: anchors.read(at: i)
+            let b: anchors.read(at: (i + 1) % anchors.count)
+            let chord: b.point - a.point
+            // A corner may supply an incoming tangent and still leave
+            // along a straight edge (the notch where a leg starts).
+            let straight: (a.join = .corner & b.join = .corner & b.velocity.length() = 0.0)
+                | (chord.y = 0.0 & a.width.y = b.width.y & a.velocity.y = 0.0 & b.velocity.y = 0.0
+                    & a.acceleration.y = 0.0 & b.acceleration.y = 0.0
+                    & a.widthVelocity.y = 0.0 & b.widthVelocity.y = 0.0)
+            let steps: { straight -> 1; 24 }
+            let v: { a.join = .corner -> chord; a.velocity }
+            let w: { b.join = .corner & b.velocity.length() = 0.0 -> chord; b.velocity }
+            let zero: Vector(x: 0.0, y: 0.0)
+            let first: { a.join = .curvature -> a.acceleration; zero }
+            let last: { b.join = .curvature -> b.acceleration; zero }
+            state previous: a.point
+            state width: a.width
+            for j in 1..<steps + 1 {
+                let t: Float<bits: 32>(j) / Float<bits: 32>(steps)
+                let u: 1.0 - t
+                let cube: t * t * t
+                let back: u * u * u
+                let blend: cube * (10.0 - t * (15.0 - 6.0 * t))
+                let leaving: t * back * (1.0 + 3.0 * t)
+                let arriving: u * cube * (1.0 + 3.0 * u)
+                let point: a.point.scaled(by: 1.0 - blend) + b.point.scaled(by: blend)
+                    + v.scaled(by: leaving) - w.scaled(by: arriving)
+                    + first.scaled(by: 0.5 * t * t * back) + last.scaled(by: 0.5 * u * u * cube)
+                let next: a.width.scaled(by: 1.0 - blend) + b.width.scaled(by: blend)
+                    + a.widthVelocity.scaled(by: leaving) - b.widthVelocity.scaled(by: arriving)
+                result.append(value: ContourEdge(from: previous, to: point, startWidth: width, endWidth: next))
+                previous: point
+                width: next
+            }
+        }
+        return result
+    }
+}
+
+// Apply the same width, stress and shear in the type sheet, the editor
+// and hit testing. Bound expansion so a narrow heavy face keeps its hole.
+@gpu
+function outlinePoint {
+    let grid: Vector
+    let width: Vector
+    let size: Vector
+    let style: Vector<dimensions: 4>
+    let roundness: Float<bits: 32>
+    let lean: clamp(value: style.y, low: -0.5, high: 0.5)
+    let weight: clamp(value: style.x, low: 0.005, high: 0.24)
+    let radius: smaller(a: size.y * weight * 0.5, b: size.x * 0.132)
+    let inset: Vector(x: radius, y: radius)
+    let span: size - inset.scaled(by: 2.0)
+    let t: grid.y / 8.0
+    let middle: clamp(value: style.z, low: 0.25, high: 0.75)
+    let height: t + (middle - 0.5) * 4.0 * t * (1.0 - t)
+    let thickness: smaller(a: radius * (1.0 - clamp(value: style.w, low: -0.8, high: 0.8)),
+        b: span.y * smaller(a: middle, b: 1.0 - middle) * 0.38)
+    let y: radius + height * span.y * 0.87 + width.y * thickness
+    let x: grid.x / 6.0
+    let curve: x + (1.0 - saturate(value: roundness)) * x * (1.0 - x) * (2.0 * x - 1.0)
+    let across: (curve - 0.5) * span.x + width.x * radius
+    return Vector(x: size.x * 0.5 + across * (1.0 - absolute(of: lean))
+        + (0.5 - y / size.y) * size.x * lean, y: y)
+}
+
+function outlinePosition {
+    let grid: Vector
+    let width: Vector
+    let size: Size
+    let style: Vector<dimensions: 4>
+    let roundness: Float<bits: 32>
+    let p: outlinePoint(grid: grid, width: width, size: size.vector, style: style, roundness: roundness)
+    return Position(x: Length(p.x), y: Length(p.y))
+}

@@ -3,7 +3,7 @@
 set -euo pipefail
 if [[ $# != 0 && "$1" != /* ]]; then set -- "$PWD/$1"; fi
 cd "$(dirname "$0")/../.."
-work="$(mktemp -d "${TMPDIR:-/tmp}/frontier-live.XXXXXXXX")"
+work="$(mktemp -d "${TMPDIR:-/tmp}/range-live.XXXXXXXX")"
 trap 'rm -rf "$work"' EXIT
 compiler="${1:-$work/compiler}"
 if [[ $# == 0 ]]; then Compiler/Tools/build-range-compiler "$compiler"; fi
@@ -20,8 +20,8 @@ for file in App/Source/*.range; do
 done
 "$compiler" --quiet --object --live-entry browserTick -o "$work/check.o" Core Gpu Language/{Functions,Grammar,Macros,Types} View "${sources[@]}" App/Examples/*.range App/Examples/Mandelbrot/{Mandelbrot,Orbit,ASCII}.range App/Live/Reload.range App/Testing/Reload.range
 clang -Wall -Wextra -Werror "$work/check.o" App/Live/Module.c -o "$work/check" \
-    -framework Foundation -framework CoreGraphics -framework ImageIO -framework Metal
-perl -e 'alarm 25; exec @ARGV' "$work/check" "$work" "$compiler"
+    -framework Foundation -framework CoreGraphics -framework CoreText -framework ImageIO -framework Metal
+RANGE_FONT_CHECKPOINT="$work/font-checkpoint.txt" perl -e 'alarm 25; exec @ARGV' "$work/check" "$work" "$compiler"
 
 # Drive the same dispatch used by the browser. The last edit changes a
 # nested array element without changing the size of the root state.

@@ -1,10 +1,16 @@
 @main {
     let arguments: Array<String>
     loadSystem()
+    arguments.count = 2 & arguments.read(at: 1) = "--mandelbrot-frames" -> return streamMandelbrot()
     let root: arguments.read(at: 1)
+    let files: resumedLocations(arguments: ["Range", "--resume-file", root + "/with spaces/repo/sub/sample"], fallback: "/")
+    files.count != 1 | files.read(at: 0).page != .files | files.read(at: 0).folder != parentOf(path: root + "/with spaces/repo/sub/sample") |
+        files.read(at: 0).file != "sample" -> return 127
     let restored: resumedLocations(arguments: ["Range", "--resume-page", "icon", "--resume-folder", root,
-        "--resume-page", "files", "--resume-folder", root + "/with spaces"], fallback: "/")
-    restored.count != 2 | !restored.read(at: 0).icon | restored.read(at: 1).icon -> return 11
+        "--resume-page", "files", "--resume-folder", root + "/with spaces",
+        "--resume-page", "introduction", "--resume-folder", root], fallback: "/")
+    restored.count != 3 | restored.read(at: 0).page != .icon | restored.read(at: 1).page != .files -> return 11
+    restored.read(at: 2).page != .introduction | restored.read(at: 2).example != "" -> return 63
     restored.read(at: 0).folder != root | restored.read(at: 1).folder != root + "/with spaces" -> return 12
     let drawn: renderers()
     // Both palettes are available in one window. The lens, not the window
@@ -31,6 +37,11 @@
         tell(to: item, message: "image").value = 0 -> return 57
     }
     tell(to: menu, message: "release")
+    !checkFontAxes() -> return 110
+    let code: checkCode(fonts: drawn.fonts())
+    code != 0 -> return code
+    let introduction: checkIntroduction(drawn: drawn, waiting: $watching)
+    introduction != 0 -> return introduction
     let gallery: checkExamples(drawn: drawn, waiting: $watching)
     gallery != 0 -> return gallery
     let directory: checkDirectory(drawn: drawn, folder: root + "/with spaces", waiting: $watching)
@@ -54,9 +65,580 @@ function checkFontPreview {
     stage.scene.specimen.values.read(at: 0) != 10 -> return 104
     stage.scene.click(id: resetFont())
     stage.scene.specimen.values.read(at: 0) != 85 -> return 105
-    stage.scene.specimen.press(key: Key.text(typed: "Ab"))
-    stage.scene.specimen.press(key: Key.delete)
-    stage.scene.specimen.sample != "A" -> return 106
+    stage.scene.click(id: glyphTile() + 79)
+    settle(stage: $stage)
+    let handle: targetCenter(shown: stage.scene.viewport.shown, id: fontNode() + 1)
+    handle.x < 0.0 | !click(stage: $stage, at: handle, waiting: $waiting) -> return 107
+    stage.scene.specimen.node != 1 -> return 108
+    let bounds: stage.scene.specimen.boardFrame
+    stage.scene.specimen.moveNode(at: handle + Position(x: 0.0, y: 8.0), bounds: bounds)
+    let changed: stage.scene.specimen.strokesFor(code: 79).read(at: 0).knots.read(at: 0)
+    changed.inside <= 1.0 | changed.outside != 0.84 -> return 109
+    stage.scene.click(id: fontTangents())
+    settle(stage: $stage)
+    let tangent: targetCenter(shown: stage.scene.viewport.shown, id: fontNode() + 1)
+    !click(stage: $stage, at: tangent, waiting: $waiting) -> return 110
+    stage.scene.specimen.moveNode(at: tangent - Position(x: 15.0, y: 0.0), bounds: bounds)
+    let bent: stage.scene.specimen.strokesFor(code: 79).read(at: 0).knots.read(at: 0)
+    bent.dx >= changed.dx | bent.inside != changed.inside -> return 111
+    stage.scene.click(id: resetFont())
+    !stage.scene.specimen.edits.isEmpty() -> return 112
+    stage.scene.click(id: glyphTile() + 82)
+    stage.scene.click(id: outlineMode())
+    stage.scene.click(id: combMode())
+    settle(stage: $stage)
+    let inner: targetCenter(shown: stage.scene.viewport.shown, id: fontNode() + 109)
+    inner.x < 0.0 | !click(stage: $stage, at: inner, waiting: $waiting) -> return 113
+    stage.scene.specimen.node != 109 -> return 114
+    let before: stage.scene.specimen.boundaries()
+    let board: stage.scene.specimen.boardFrame
+    stage.scene.specimen.moveNode(at: inner - Position(x: 8.0, y: 0.0), bounds: board)
+    let after: stage.scene.specimen.boundaries()
+    after.read(at: 1).anchors.read(at: 3).point.x >= before.read(at: 1).anchors.read(at: 3).point.x -> return 115
+    after.read(at: 0).anchors.read(at: 2).point != before.read(at: 0).anchors.read(at: 2).point -> return 116
+    stage.scene.click(id: surfaceMode())
+    settle(stage: $stage)
+    targetCenter(shown: stage.scene.viewport.shown, id: fontNode() + 109).x >= 0.0 -> return 117
+    stage.scene.specimen.corrections.count != 1 -> return 118
+    stage.scene.click(id: resetFont())
+    !stage.scene.specimen.corrections.isEmpty() -> return 119
+    stage.scene.click(id: glyphTile() + 97)
+    stage.scene.click(id: fontGuides())
+    stage.scene.click(id: faceFont() + 2)
+    let serif: stage.scene.specimen.strokesFor(code: 97).read(at: 0)
+    serif.startFace != .serif | serif.endFace != .round -> return 120
+    stage.scene.click(id: splitFont())
+    settle(stage: $stage)
+    let split: stage.scene.specimen.strokesFor(code: 97).read(at: 0)
+    split.knots.count != serif.knots.count + 1 | split.startFace != .serif -> return 121
+    let inserted: targetCenter(shown: stage.scene.viewport.shown, id: fontNode() + 3)
+    !click(stage: $stage, at: inserted, waiting: $waiting) -> return 122
+    stage.scene.specimen.moveNode(at: inserted - Position(x: 0.0, y: 4.0), bounds: board)
+    stage.scene.specimen.moveNode(at: inserted - Position(x: 0.0, y: 8.0), bounds: board)
+    stage.scene.click(id: undoFont())
+    stage.scene.specimen.strokesFor(code: 97).read(at: 0).knots.read(at: 1).point != split.knots.read(at: 1).point -> return 123
+    stage.scene.click(id: undoFont())
+    stage.scene.specimen.strokesFor(code: 97).read(at: 0).knots.count != serif.knots.count -> return 124
+    stage.scene.click(id: undoFont())
+    !stage.scene.specimen.edits.isEmpty() -> return 125
+    settle(stage: $stage)
+    for code in 33..<127 {
+        let tile: targetCenter(shown: stage.scene.viewport.shown, id: glyphTile() + code)
+        tile.x < 0.0 | targetAt(placed: stage.scene.viewport.shown, point: tile, positiveOnly: true).id != glyphTile() + code -> return 126
+        let strokes: stage.scene.specimen.strokesFor(code: code)
+        strokes.isEmpty() | strokes.count > 20 -> return 127
+    }
+    let symbol: targetCenter(shown: stage.scene.viewport.shown, id: glyphTile() + 35)
+    !click(stage: $stage, at: symbol, waiting: $waiting) | stage.scene.specimen.selected != 35 -> return 128
+    stage.scene.click(id: addPen())
+    stage.scene.specimen.strokesFor(code: 35).count != 5 -> return 129
+    stage.scene.click(id: dropPen())
+    stage.scene.specimen.strokesFor(code: 35).count != 4 -> return 130
+    stage.scene.click(id: glyphTile() + 79)
+    settle(stage: $stage)
+    let canvas: targetCenter(shown: stage.scene.viewport.shown, id: glyphCanvas())
+    let fixed: canvas + Position(x: 30.0, y: 10.0)
+    // The wheel moves the drawing. A pinch zooms about the pointer.
+    !scroll(stage: $stage, at: fixed, by: Position(x: 12.0, y: -8.0)) -> return 131
+    stage.scene.specimen.camera.pan != Position(x: 12.0, y: -8.0) | stage.scene.specimen.camera.scale != 1.0 -> return 131
+    settle(stage: $stage)
+    let moved: targetCenter(shown: stage.scene.viewport.shown, id: fontNode() + 3)
+    stage.scene.click(id: fitFont())
+    settle(stage: $stage)
+    moved != targetCenter(shown: stage.scene.viewport.shown, id: fontNode() + 3) + Position(x: 12.0, y: -8.0) -> return 131
+    !stage.scene.specimen.zoomAt(at: fixed, factor: 1.5, shown: stage.scene.viewport.shown) -> return 132
+    stage.scene.specimen.camera.scale != 1.5 | stage.scene.specimen.camera.pan.x != -15.0 -> return 132
+    settle(stage: $stage)
+    let right: targetCenter(shown: stage.scene.viewport.shown, id: fontNode() + 3)
+    !click(stage: $stage, at: right, waiting: $waiting) | stage.scene.specimen.node != 3 -> return 133
+    let zoomed: stage.scene.specimen.boardFrame
+    stage.scene.specimen.moveNode(at: right, bounds: zoomed)
+    let knot: stage.scene.specimen.strokesFor(code: 79).read(at: 0).knots.read(at: 1)
+    knot.x < 5.799 | knot.x > 5.801 -> return 134
+    stage.scene.click(id: fitFont())
+    stage.scene.click(id: orbitFont())
+    settle(stage: $stage)
+    let pivot: targetCenter(shown: stage.scene.viewport.shown, id: glyphCanvas())
+    !click(stage: $stage, at: pivot, waiting: $waiting) | !stage.scene.specimen.navigating -> return 135
+    stage.scene.specimen.navigateCanvas(at: pivot + Position(x: 40.0, y: 0.0))
+    stage.scene.specimen.camera.yaw < -0.13 | stage.scene.specimen.camera.scale != 1.0 -> return 136
+    stage.scene.click(id: orbitFont())
+    stage.scene.click(id: fitFont())
+    stage.scene.specimen.camera.orbit | stage.scene.specimen.camera.pan.x != 0.0 -> return 137
+    return 0
+}
+
+@extern(library: "/System/Library/Frameworks/CoreText.framework/CoreText")
+function CTFontCopyVariation { let font: Address; return Address }
+
+// Read the actual instance back: setting opsz must not discard wght.
+function checkFontAxes {
+    let axes: [FontAxes.weight(value: 650.0), FontAxes.opticalSize(value: 17.0)]
+    let font: articleFont(file: "SourceSerif4-latin-opsz-normal.woff2", axes: axes)
+    let values: CTFontCopyVariation(font: font)
+    CFRelease(object: font)
+    values.value = 0 -> return false
+    state matches: true
+    for axis in axes {
+        let key: sendInteger(to: classNamed(name: "NSNumber"), message: selector(name: "numberWithInteger:"), value: axis.tag)
+        let number: sendAddress(to: values, message: selector(name: "objectForKey:"), value: key)
+        Float(askInteger(to: number, message: selector(name: "integerValue"))) != axis.value -> matches: false
+    }
+    CFRelease(object: values)
+    return matches
+}
+
+// A reader other than Range's can supply roles without a compiler file.
+@codeSyntax
+construct StringSyntax {
+    function readSyntax {
+        let lines: Array<String>
+        return [[Stretch(from: 0, to: lines.read(at: 0).count, role: "string", depth: -1)]]
+    }
+}
+
+function checkCode {
+    let fonts: Fonts
+    let source: introductionSource(name: "Clamp")
+    let lines: linesOf(text: source.text)
+    source.syntax.analyze(lines: lines).count != lines.count -> return 69
+    for dark in [false, true] {
+        let ink: windowShades(dark: dark)
+        let style: Style(fonts: fonts, shades: ink)
+        let size: Size(width: 360.0, height: 360.0)
+        let block: Code(text: source.text, syntax: source.syntax, style: style, width: size.width)
+        let card: layout(root: block, size: size, looks: Array<Look>(), within: nothingProvided())
+        let clear: layout(root: block.background(.transparent), size: size, looks: Array<Look>(), within: nothingProvided())
+        card.read(at: 0).color != ink.page | clear.read(at: 0).color.alpha != 0.0 -> return 70
+        !clear.contains { item in item.words = "function" & item.color = ink.own().role(name: "keyword").color &
+            item.id = faceId(face: .strongGeistMono) } -> return 71
+        !clear.contains { item in item.words = "clamp" & item.color = ink.own().declaration(depth: 0).color } -> return 72
+        !clear.contains { item in item.words = "Int" & item.color = ink.own().role(name: "type").color } -> return 73
+        !clear.contains { item in item.words = "<" & item.color = ink.own().role(name: "operator").color } -> return 74
+        !clear.contains { item in item.words = "value" & item.color = ink.own().role(name: "variable").color } -> return 75
+
+        // A single token split across rows must keep all its bytes and ink.
+        let literal: "\"abcdefghij\""
+        let narrow: Code(text: literal, syntax: StringSyntax(), style: style, width: 84.0)
+        let wrapped: layout(root: narrow, size: size, looks: Array<Look>(), within: nothingProvided())
+        state recovered: ""
+        state rows: 0
+        for item in wrapped {
+            item.words = "" -> continue
+            item.color != ink.own().role(name: "string").color -> return 76
+            recovered: recovered + item.words
+            rows: rows + 1
+        }
+        recovered != literal | rows < 2 -> return 77
+    }
+    return 0
+}
+
+// Reference coordinates from black-hole/path.ts and SpaceBall.svelte,
+// with the name centred at (322, 6610) and the hole at 7574.
+function checkBallMotion {
+    let size: Size(width: 983.0, height: 783.0)
+    let name: Frame(position: Position(x: 272.0, y: 6590.0), size: Size(width: 100.0, height: 40.0))
+    let fall: ballFall(size: size, hole: 7574.0, anchor: name)
+    let view: Viewport(fall: fall, hole: 7574.0, understanding: 8400.0, collapse: 3900.0, colorCenter: 5500.0)
+    let frame: Frame(position: Position(x: 0.0, y: 0.0), size: size)
+    state area: ScrollCamera(id: sideLens(), frame: frame, extent: Size(width: size.width, height: 10000.0))
+    state motion: BallMotion(live: true)
+    area.navigate(to: Position(x: 0.0, y: 6200.0))
+    let first: motion.ball(view: view, trace: area.trace(), elapsed: 0, still: false)
+    Math.absolute(of: first.center.x - 322.0) > 0.1 -> return false
+    area.navigate(to: Position(x: 0.0, y: 6250.0))
+    let moved: motion.ball(view: view, trace: area.trace(), elapsed: 16, still: false)
+    Math.absolute(of: moved.center.y - 360.0) > 0.1 -> return false
+    area.navigate(to: Position(x: 0.0, y: 6734.26))
+    let trace: area.trace(scale: 100.0)
+    let entering: motion.ball(view: view, trace: trace, elapsed: 32, still: false)
+    Math.absolute(of: entering.center.x - 115.475) < 1.0 -> return false
+    for i in 3..<130 { motion.ball(view: view, trace: trace, elapsed: i * 16, still: false) }
+    let settled: motion.ball(view: view, trace: trace, elapsed: 2080, still: false)
+    return Math.absolute(of: settled.center.x - 115.475) < 0.1 & Math.absolute(of: settled.center.y - 625.642) < 0.1
+}
+
+function checkCollapse {
+    binding stage: Stage<Progress>
+    let clip: stage.scene.scrolls.files.frame
+    let half: clip.size.height * 0.5
+    let x: clip.position.x + clip.size.width * 0.5
+    let distance: Math.smaller(a: Length(300.0), b: Math.smaller(a: clip.size.width, b: clip.size.height) * 0.4)
+    let down: stage.scene.viewport.collapse - half
+    stage.scene.scrolls.files.navigate(to: Position(x: 0.0, y: down))
+    stage.scene.moving: true
+    settle(stage: $stage)
+    state left: false
+    state middle: false
+    state right: false
+    for item in stage.scene.viewport.shown {
+        Math.absolute(of: item.frame.size.width - 14.0) > 0.1 -> continue
+        Math.absolute(of: item.frame.position.y + 7.0 - clip.position.y - half) > 0.6 -> continue
+        let offset: item.frame.position.x + 7.0 - x
+        Math.absolute(of: offset + distance) < 0.1 & item.shader = "spacePixel" -> left: true
+        Math.absolute(of: offset) < 0.1 -> middle: true
+        Math.absolute(of: offset - distance) < 0.1 -> right: true
+    }
+    !left | !middle | !right -> return false
+    stage.scene.viewport.thing = .present(let box) -> {
+        let level: box.position.y + box.size.height * 0.5
+        stage.scene.scrolls.files.navigate(to: Position(x: 0.0, y: level - half))
+        stage.scene.moving: true
+        settle(stage: $stage)
+        let diameter: Length(box.size.vector.length()) * 1.3
+        // Scrub from Thing to the leading margin. A brief detour to the
+        // right can be missed by checking only the two endpoints.
+        let room: ballRoom(pane: clip.size)
+        state previous: box.position.x + box.size.width * 0.5
+        for i in 1..<13 {
+            let scroll: level - half + Length(i) * half * 0.1
+            let target: ballTarget(view: stage.scene.viewport, room: room, seconds: 0.0, down: scroll, fallen: 0.0)
+            target.x > previous + 0.1 -> return false
+            previous: target.x
+        }
+        Math.absolute(of: previous - room.margin) > 0.1 -> return false
+        return stage.scene.viewport.shown.contains { item in item.shader = "spacePixel" &
+            Math.absolute(of: item.frame.size.width - diameter) < 0.1 &
+            Math.absolute(of: item.frame.position.y + diameter * 0.5 - clip.position.y - half) < 0.6 }
+    }
+    return false
+}
+
+function checkWhirlpool {
+    binding stage: Stage<Progress>
+    let drawn: Renderers
+    let hole: stage.scene.viewport.hole
+    stage.scene.scrolls.files.navigate(to: Position(x: 0.0, y: hole - stage.scene.scrolls.files.frame.size.height * 0.5))
+    stage.scene.moving: true
+    settle(stage: $stage)
+    state batches: 0
+    state skyDrawn: false
+    for item in stage.scene.viewport.shown {
+        item.shader = "spacePixel" -> skyDrawn: true
+        item.glyphs.isEmpty() -> continue
+        !skyDrawn -> return false
+        batches: batches + 1
+        item.glyphs.count < 100 | !item.glyphs.contains { glyph in glyph.axis.y > 0.8 } |
+            !item.glyphs.contains { glyph in glyph.axis.y < -0.8 } -> return false
+        state renderer: drawn
+        let run: renderer.drawing(placed: [item], scale: 2.0)
+        run.runs.count != 1 | run.quads.count = 0 | run.quads.count > item.glyphs.count -> return false
+    }
+    return batches = 1
+}
+
+// Cut the same heading in both appearances. No extra brightening when
+// the article is already dark, and no change to the original glyphs.
+function checkHeadingMask {
+    let shown: Array<Placed>
+    let clip: Frame
+    let samples: IntroductionSamples
+    for item in shown {
+        item.owner != sideLens() | item.letters <= 36.0 -> continue
+        let ball: SpaceBall(center: item.frame.position, radius: 24.0, viewport: clip,
+            time: 0.0, drift: Vector(x: 0.0, y: 0.0))
+        for palette in [samples.paper, samples.sky] {
+            let glyph: Placed(id: item.id, frame: item.frame, color: palette.ink, corners: item.corners,
+                z: item.z, clip: clip, lens: Looking?.absent, owner: sideLens(), words: item.words, letters: item.letters)
+            state layers: [glyph]
+            ball.paint(clip: clip, paper: palette, sky: samples.sky, result: $layers)
+            layers.count != 3 | layers.read(at: 0).color != palette.ink -> return false
+            let masked: layers.read(at: 2)
+            masked.color != samples.sky.ink | masked.words != glyph.words | masked.cuts.count != 1 -> return false
+        }
+        return true
+    }
+    return false
+}
+
+function checkArticleInk {
+    let article: Array<Placed>
+    let middle: Array<Placed>
+    let palette: Shades
+    let sky: introductionSky(paper: windowShades(dark: false))
+    // Reference sRGB filter values for a declaration and a keyword.
+    let sample: Ink(name: "keyword", color: Colors.hex(value: 0x1E65EF), heavy: true)
+    let filtered: skyInk(ink: sample)
+    !filtered.heavy | filtered.name != sample.name |
+        Math.absolute(of: filtered.color.red * 255.0 - 121.0) > 0.5 |
+        Math.absolute(of: filtered.color.green * 255.0 - 214.0) > 0.5 | filtered.color.blue != 1.0 -> return false
+    state phrases: 0
+    for item in article {
+        item.words != "Phrase" -> continue
+        item.onDark = .present(let color) & color = sky.own().declaration(depth: 0).color -> phrases: phrases + 1
+    }
+    phrases < 2 -> return false
+    !middle.contains { item in item.words = "clamp" & !item.cuts.isEmpty() &
+        item.color = sky.own().declaration(depth: 0).color } -> return false
+    !middle.contains { item in item.words = "clamp" & item.cuts.isEmpty() &
+        item.color = palette.own().declaration(depth: 0).color } -> return false
+    // The shell wrapper stays plain, while the Range source within it
+    // keeps roles right through the final entry point.
+    !article.contains { item in item.words = "END" & item.color = palette.ink } -> return false
+    !article.contains { item in item.words = "Picture" & item.color = palette.own().declaration(depth: 0).color } -> return false
+    return article.contains { item in item.words = "20000" & item.color = palette.own().role(name: "number").color }
+}
+
+function checkIntroduction {
+    let drawn: Renderers
+    binding waiting: Waiting
+    !checkBallMotion() -> return 100
+    let triangle: [Position(x: 0.0, y: 0.0), Position(x: 220.0, y: 0.0), Position(x: 110.0, y: 65.0)]
+    for i in 0..<3 {
+        let sweep: FigureSweep(elapsed: i * 600, count: 3)
+        sweep.reflection(points: triangle, corner: i, scale: 1.0, height: 0.0) != 1.0 |
+            sweep.reflection(points: triangle, corner: i, scale: 1.0, height: 80.0) != 0.0 |
+            sweep.reflection(points: triangle, corner: (i + 1) % 3, scale: 1.0, height: 0.0) != 0.0 -> return 128
+    }
+    mapFade(y: 80.0, top: 80.0, height: 500.0) != 0.0 |
+        Math.absolute(of: mapFade(y: 125.0, top: 80.0, height: 500.0) - 0.5) > 0.001 |
+        mapFade(y: 330.0, top: 80.0, height: 500.0) != 1.0 |
+        mapFade(y: 580.0, top: 80.0, height: 500.0) != 0.0 -> return 124
+    // Past the fully flexible radius, the same gust reaches a fiber
+    // 38 units further out one second later.
+    let inner: MapNode(parent: 0, level: 3, x: 440.0, y: 0.0, z: 0.0, name: "", color: Colors.white())
+    let outer: MapNode(parent: 0, level: 3, x: 478.0, y: 0.0, z: 0.0, name: "", color: Colors.white())
+    let gust: inner.wind(seconds: 2.0)
+    gust.x <= 0.0 | (outer.wind(seconds: 3.0) - gust).length() > 0.001 |
+        (outer.wind(seconds: 2.0) - gust).length() < 0.001 -> return 123
+    identityPosition(elapsed: 0) != 0.0 | identityPosition(elapsed: 450) != 0.5 |
+        identityPosition(elapsed: 900) != 1.0 | identityPosition(elapsed: 1350) != 0.5 |
+        identityPosition(elapsed: 1800) != 0.0 -> return 101
+    let fonts: drawn.fonts()
+    let arrows: Letters.places(of: "←↑→↓")
+    for index in 0..<4 {
+        Letters.character(at: arrows.read(at: index)) != 8592 + index -> return 92
+    }
+    // The bundled mono must not silently fall back to the system face.
+    let slim: fonts.geistMono.line(value: "iii", size: 17.0)
+    let broad: fonts.geistMono.line(value: "WWW", size: 17.0)
+    slim.width != broad.width -> return 64
+    fonts.reading.line(value: "Range", size: 17.0).width = fonts.plain.line(value: "Range", size: 17.0).width -> return 65
+    fonts.geist.line(value: "Range", size: 17.0).width = fonts.plain.line(value: "Range", size: 17.0).width -> return 66
+    for width in [Length(480.0), Length(1180.0)] {
+        let scene: sceneOf(original: browser(), settings: Settings(), fonts: drawn.fonts(), width: width, height: 680.0)
+        state stage: Stage<Progress>(scene: scene, size: Size(width: width, height: scene.height), typeface: drawn.plain.typeface)
+        stage.scene.browse(folder: exampleFolder())
+        settle(stage: $stage)
+        let first: targetCenter(shown: stage.scene.viewport.shown, id: introductionButton())
+        first.x < 0.0 | first.y >= targetCenter(shown: stage.scene.viewport.shown, id: filesButton()).y -> return 56
+        !click(stage: $stage, at: first, waiting: $waiting) | stage.scene.page != .introduction -> return 61
+        settle(stage: $stage)
+        let shown: stage.scene.viewport.shown
+        state heading: ""
+        for item in shown {
+            item.owner = sideLens() & item.letters > 36.0 -> heading: heading + item.words
+        }
+        heading != "Intro to Range" -> return 57
+        stage.scene.samples = .present(let samples) &
+            !checkHeadingMask(shown: shown, clip: stage.scene.scrolls.files.frame, samples: samples) -> return 109
+        !shown.contains { item in item.shader = "spacePixel" } -> return 79
+        shown.contains { item in item.words = "Sound: off" | item.words = "Sound: on" } -> return 95
+        !stage.scene.viewport.sliding.contains { item in item.words = "clamp" & item.id = faceId(face: .strongGeistMono) } -> return 78
+        let article: stage.scene.viewport.sliding
+        state cases: 0
+        state enumX: Length(0.0)
+        for item in article {
+            item.id = faceId(face: .boldGeistMono) & item.words = "e" & enumX = 0.0 -> enumX: item.frame.position.x
+            item.words != "c" | item.color != Colors.hex(value: 0xB4B8BE) -> continue
+            let indent: fonts.geistMono.width(letter: 0, size: item.letters) * 1.7
+            Math.absolute(of: item.frame.position.x - enumX - indent) > 0.1 | item.id != faceId(face: .geistMono) -> return 111
+            cases: cases + 1
+        }
+        cases != 4 -> return 112
+        let opening: titleOrigin(shown: article, name: "Everything")
+        let second: titleOrigin(shown: article, name: "The")
+        opening.y < scene.height | second.y <= opening.y -> return 67
+        width > 640.0 & opening.x != second.x -> return 86
+        let right: width - (opening.x - scene.sidebarWidth() - 1.0)
+        width > 640.0 & !article.contains { item in
+            let edge: item.frame.position.x + item.frame.size.width
+            return item.words = "it." & item.frame.position.y = opening.y & edge > right - 0.01 & edge < right + 0.01
+        } -> return 68
+        stage.scene.viewport.understanding <= opening.y | stage.scene.viewport.horizon <= stage.scene.viewport.understanding -> return 87
+        stage.scene.viewport.map = .absent | stage.scene.viewport.processorLines.isEmpty() -> return 88
+        !article.contains { item in item.words = "Universe" } | !article.contains { item in item.words = "Write a program" } -> return 89
+        for item in article {
+            item.words = "" -> continue
+            item.frame.position.x < scene.sidebarWidth() | item.frame.position.x + item.frame.size.width > width -> {
+                print(message: "Outside the article: \(item.words) at \(item.frame.position.x) with width \(item.frame.size.width) in \(width)")
+                return 58
+            }
+        }
+        stage.scene.viewport.functionName != .present -> return 81
+        stage.scene.reducedMotion: false
+        stage.scene.viewport.identityTrack = .present(let track) -> {
+            track.size.height != rhythmStroke() -> return 102
+        }
+        stage.scene.viewport.identityTrack = .absent -> return 102
+        stage.scene.viewport.figures.count != 2 -> return 105
+        for stageItem in stage.scene.viewport.figures {
+            let clip: stage.scene.scrolls.files.frame
+            let top: stageItem.frame.position.y - clip.position.y
+            let middle: top + (stageItem.frame.size.height - clip.size.height) * 0.5
+            let count: { stageItem.path.kind = "MembersStage" -> 4; 3 }
+            for i in 0..<count {
+                let elapsed: i * (1800 / count)
+                state parts: Array<Placed>()
+                stage.scene.projectFigures(shift: Position(x: 0.0, y: -middle), clip: clip, elapsed: elapsed, result: $parts)
+                state edges: 0
+                for part in parts {
+                    part.ramp.radial != 1.0 -> continue
+                    part.corners.topLeft * 2.0 != rhythmStroke() -> return 108
+                    edges: edges + 1
+                }
+                edges != count | !parts.contains { part in part.words != "" & part.color = Colors.hex(value: 0x0090FF) } -> return 106
+            }
+        }
+        let halfHeight: stage.scene.scrolls.files.frame.size.height * 0.5
+        stage.scene.viewport.slots.contains { slot in slot.at.y < -halfHeight & slot.alpha > 0.101 } -> return 107
+        stage.scene.viewport.macroStage = .present(let figure) -> {
+            let clip: stage.scene.scrolls.files.frame
+            let end: figure.position.y + figure.size.height - clip.position.y - clip.size.height
+            for step in [1, 2, 3, 4] {
+                let scroll: end - (figure.size.height - clip.size.height) * Length(4 - step) / 4.0
+                state parts: Array<Placed>()
+                stage.scene.projectMacro(shift: Position(x: 0.0, y: -scroll), clip: clip, elapsed: 300, result: $parts)
+                state dashes: 0
+                for part in parts {
+                    part.color.alpha > 0.0 & part.color.alpha < 1.0 & part.words = "" &
+                        part.corners.topLeft * 2.0 = rhythmStroke() -> dashes: dashes + 1
+                }
+                dashes != 42 -> return 129
+            }
+            stage.scene.scrolls.files.navigate(to: Position(x: 0.0, y: end))
+            stage.scene.moving: true
+            settle(stage: $stage)
+            let macro: titleOrigin(shown: stage.scene.viewport.shown, name: "MACRO")
+            macro.x < 0.0 | !stage.scene.viewport.shown.contains { item in
+                item.color = Colors.hex(value: 0x11CBFF) & item.frame.size.width = item.frame.size.height &
+                    item.frame.size.width = rhythmStroke() & item.frame.position.y > macro.y
+            } -> return 103
+        }
+        !checkCollapse(stage: $stage) -> return 99
+        !checkWhirlpool(stage: $stage, drawn: drawn) -> return 96
+        stage.scene.viewport.functionName = .present(let name) -> {
+            let clip: stage.scene.scrolls.files.frame
+            let center: name.position.y + name.size.height * 0.5
+            stage.scene.scrolls.files.navigate(to: Position(x: 0.0, y: center - clip.size.height * 0.5))
+            stage.scene.moving: true
+            settle(stage: $stage)
+            let middle: stage.scene.viewport.shown
+            let graph: titleOrigin(shown: middle, name: "#graph")
+            let button: targetAt(placed: middle, point: graph + Position(x: 4.0, y: 4.0), kind: "GraphChip")
+            button.path.kind != "GraphChip" | button.path.slots.isEmpty() -> return 91
+            // Both changes reuse the measured essay. Audio starts only
+            // after a window presents the chip, never during projection.
+            for enabled in [true, false] {
+                !click(stage: $stage, at: graph + Position(x: 4.0, y: 4.0), waiting: $waiting) -> return 84
+                stage.scene.mix.enabled != enabled | !stage.scene.moving -> return 97
+                settle(stage: $stage)
+                stage.scene.rhythm.player.value != 0 -> return 98
+            }
+            let label: titleOrigin(shown: middle, name: "clamp")
+            !middle.contains { item in item.shader = "spacePixel" &
+                item.frame.holds(point: label + Position(x: name.size.width * 0.5, y: name.size.height * 0.5)) } -> return 82
+            !checkArticleInk(article: article, middle: middle, palette: scene.light) -> return 83
+        }
+        stage.scene.viewport.map = .present(let map) -> {
+            let pane: stage.scene.scrolls.files.frame
+            let entry: map.position.y - pane.position.y
+            let center: pane.position.x + pane.size.width * 0.5
+            stage.scene.scrolls.files.navigate(to: Position(x: 0.0, y: entry))
+            stage.scene.moving: true
+            settle(stage: $stage)
+            !stage.scene.viewport.shown.contains { item in item.words = "View" &
+                Math.absolute(of: item.frame.position.x + item.frame.size.width * 0.5 - center) < 0.1 } -> return 120
+            let offset: entry + map.size.height * 0.5
+            stage.scene.scrolls.files.navigate(to: Position(x: 0.0, y: offset))
+            stage.scene.moving: true
+            settle(stage: $stage)
+            let overview: stage.scene.viewport.shown
+            !overview.contains { item in item.words = "Range" & item.id = faceId(face: .strongGeistMono) &
+                Math.absolute(of: item.frame.position.x + item.frame.size.width * 0.5 - center) < 0.1 } -> return 121
+            !overview.contains { item in item.words = "Compiler" } | !overview.contains { item in item.words = "View" } -> return 93
+            stage.scene.samples = .present(let source) -> {
+                let graph: source.graph
+                graph.nodes.isEmpty() | graph.links.isEmpty() -> return 113
+                state fibers: Array<Placed>()
+                for item in overview {
+                    item.shader = "fiberPixel" -> fibers.append(value: item)
+                }
+                fibers.count < 1000 -> return 117
+                !fibers.contains { item in
+                    let curve: item.ramp
+                    return Math.absolute(of: curve.u * curve.blend - curve.v * curve.radial) > 1.0
+                } -> return 122
+                state renderer: drawn
+                let batch: renderer.drawing(placed: fibers, scale: 2.0)
+                batch.runs.count != 1 | batch.quads.count != fibers.count -> return 118
+                state labels: Array<Frame>()
+                for i in 0..<graph.nodes.count {
+                    let node: graph.nodes.read(at: i)
+                    i > 0 & (node.parent >= i | graph.nodes.read(at: node.parent).level + 1 != node.level) -> return 114
+                    node.level > 1 -> {
+                        let parent: graph.nodes.read(at: node.parent)
+                        let outward: (node.x - parent.x) * parent.x + (node.y - parent.y) * parent.y
+                        outward <= 0.0 -> return 119
+                    }
+                    node.name = "" -> continue
+                    for item in overview {
+                        item.words != node.name | item.id != faceId(face: .strongGeistMono) -> continue
+                        for label in labels {
+                            let overlap: label.overlap(with: item.frame)
+                            overlap.size.width > 0.0 & overlap.size.height > 0.0 -> return 115
+                        }
+                        labels.append(value: item.frame)
+                    }
+                }
+                labels.count < 3 -> return 116
+            }
+        }
+        stage.scene.samples = .present(let source) -> {
+            let commands: source.commands()
+            state index: 0
+            for item in article {
+                item.path.kind != "CopyCommand" -> continue
+                stage.scene.scrolls.files.navigate(to: Position(x: 0.0, y: item.frame.position.y - 200.0))
+                stage.scene.moving: true
+                settle(stage: $stage)
+                let button: stage.scene.scrolls.files.trace().screen(at: item.frame.position - stage.scene.scrolls.files.frame.position)
+                let copied: stage.scene.commandAt(point: button + Position(x: 6.0, y: 6.0))
+                copied != .present | copied != commands.read(at: index) -> return 90
+                index: index + 1
+            }
+            index != 3 -> return 94
+        }
+        !scroll(stage: $stage, at: Position(x: width * 0.6, y: 300.0), by: Position(x: 0.0, y: -stage.scene.scrolls.files.extent.height)) -> return 59
+        settle(stage: $stage)
+        !stage.scene.viewport.shown.contains { item in item.words = "GitHub" } -> return 60
+        !stage.scene.viewport.terminalVisible -> return 120
+        let initial: stage.scene.terminalZoom.rows
+        initial.count != 28 -> return 122
+        for line in initial { line.count != 72 -> return 123 }
+        // Crossing the old 240-frame loop must retain the current orbit.
+        state solver: TerminalZoom()
+        for frame in 1..<242 {
+            solver.update(now: frame * 50)
+        }
+        solver.camera.orbit.isEmpty() -> return 124
+        !stage.scene.reducedMotion -> {
+            let deadline: milliseconds() + 3000
+            stage.scene.terminalZoom.rows = initial & milliseconds() < deadline {
+                waitForFrame(microseconds: 10000)
+                stage.scene.terminalZoom.update(still: false)
+            }
+            stage.scene.terminalZoom.rows = initial -> return 125
+        }
+        !stage.scene.viewport.shown.contains { item in item.path.kind = "RunInTerminal" } -> return 121
+        stage.scene.mix: SoundMix(enabled: true)
+        let examples: targetCenter(shown: stage.scene.viewport.shown, id: filesButton())
+        !click(stage: $stage, at: examples, waiting: $waiting) | stage.scene.page != .files -> return 62
+        stage.scene.terminalZoom.worker != .absent -> return 126
+        stage.scene.mix.enabled -> return 85
+        stage.scene.end()
+    }
     return 0
 }
 

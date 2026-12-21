@@ -1,0 +1,321 @@
+import Math
+
+// The two Range sheets share an ASCII repertoire and a fallback question
+// mark. The atlas writer and CPU picking decode the same slot.
+construct RangeSheet {
+    function count { return 95 }
+    function slot {
+        let letter: Int
+        let serifs: Bool
+        let index: { letter >= 0 & letter < count() -> letter; 31 }
+        serifs -> return count() + index
+        return index
+    }
+    function code { let slot: Int; return slot % count() + 32 }
+    function segments {
+        let slot: Int
+        let value: code(slot: slot)
+        slot >= count() -> return serifSegments(code: value)
+        return rangeSegments(code: value)
+    }
+    function contours {
+        let slot: Int
+        return fontContours(code: code(slot: slot), serifs: slot >= count())
+    }
+}
+
+// Fallbacks for letters not yet drawn as curves. Pairs are (x,y) on a six by eight grid;
+// 9 is below the baseline. A space lifts the pen. No sizes or weights
+// are baked into these coordinates.
+function rangeSkeleton {
+    let code: Int
+    code = 32 -> return ""
+    code = 33 -> return "3035 3738"
+    code = 34 -> return "2022 4042"
+    code = 35 -> return "2018 5048 0262 0666"
+    code = 36 -> return "611102132453645717 3038"
+    code = 37 -> return "0860 0010110100 5767685857"
+    code = 38 -> return "68563412204041230417284865"
+    code = 39 -> return "3032"
+    code = 40 -> return "50121658"
+    code = 41 -> return "10525618"
+    code = 42 -> return "3036 1155 1551"
+    code = 43 -> return "3137 0464"
+    code = 44 -> return "374728"
+    code = 45 -> return "0464"
+    code = 46 -> return "3738"
+    code = 47 -> return "0860"
+    code = 48 -> return "021050616758180702 0761"
+    code = 49 -> return "123038 1858"
+    code = 50 -> return "0210506163240868"
+    code = 51 -> return "006034546567581807"
+    code = 52 -> return "5058 500565"
+    code = 53 -> return "600004546567581807"
+    code = 54 -> return "5120020718586765541405"
+    code = 55 -> return "006018"
+    code = 56 -> return "14546361501001031405071858676554"
+    code = 57 -> return "17586761100103145463"
+    code = 58 -> return "3233 3637"
+    code = 59 -> return "3233 364728"
+    code = 60 -> return "601468"
+    code = 61 -> return "0262 0666"
+    code = 62 -> return "005408"
+    code = 64 -> return "581807021050616655534324253545"
+    code = 65 -> return "083068 1555"
+    code = 66 -> return "08005061635465675808 0454"
+    code = 67 -> return "6250100107185866"
+    code = 68 -> return "08004062664808"
+    code = 69 -> return "60000868 0454"
+    code = 70 -> return "600008 0454"
+    code = 71 -> return "62501001071858676434"
+    code = 72 -> return "0008 6068 0464"
+    code = 73 -> return "1050 3038 1858"
+    code = 74 -> return "1060 5057381806"
+    code = 75 -> return "0008 6005 2368"
+    code = 76 -> return "000868"
+    code = 77 -> return "0800346068"
+    code = 78 -> return "08006860"
+    code = 80 -> return "08005061635404"
+    code = 81 -> return "021050626658180602 4569"
+    code = 84 -> return "0060 3038"
+    code = 85 -> return "000618586660"
+    code = 86 -> return "003860"
+    code = 87 -> return "0018345860"
+    code = 88 -> return "0068 0860"
+    code = 89 -> return "003460 3438"
+    code = 90 -> return "00600868"
+    code = 91 -> return "50101858"
+    code = 92 -> return "0068"
+    code = 93 -> return "10505818"
+    code = 94 -> return "033063"
+    code = 95 -> return "0868"
+    code = 96 -> return "2032"
+    code = 98 -> return "0008 0412526367581807"
+    code = 99 -> return "6352120307185867"
+    code = 100 -> return "6068 6452120307185867"
+    code = 102 -> return "28213060 0353"
+    code = 104 -> return "0008 0412526368"
+    code = 105 -> return "3031 133338 1858"
+    code = 106 -> return "4041 1343483919"
+    code = 107 -> return "0008 6206 2468"
+    code = 108 -> return "10303858"
+    code = 109 -> return "0802122338 33526368"
+    code = 112 -> return "0902 0312526366571706"
+    code = 113 -> return "6269 6352120306175766"
+    code = 114 -> return "0802 04225263"
+    code = 115 -> return "635212030415556667581807"
+    code = 116 -> return "20273858 0252"
+    code = 117 -> return "0207185866 6268"
+    code = 118 -> return "023862"
+    code = 119 -> return "0218345862"
+    code = 120 -> return "0268 0862"
+    code = 121 -> return "023762 3719"
+    code = 122 -> return "02620868"
+    code = 123 -> return "60302304353868"
+    code = 124 -> return "3038"
+    code = 125 -> return "00304364253808"
+    code = 126 -> return "0513345563"
+    return "02105061633435 3738"
+}
+
+// Clockwise bowls: the positive normal points into the counter.
+function rangeBowl {
+    let top: Float<bits: 32>
+    let bottom: Float<bits: 32>
+    let right: Float<bits: 32>(5.8)
+    let half: (bottom - top) * 0.5
+    let middle: (right + 0.2) * 0.5
+    return ProfileStroke(closed: true, knots: [
+        StrokeKnot(x: middle, y: top, dx: (middle - 0.2) * 0.575, inside: 0.76, outside: 0.84),
+        StrokeKnot(x: right, y: top + half, dy: half * 0.60, inside: 1.08),
+        StrokeKnot(x: middle, y: bottom, dx: (0.2 - middle) * 0.575, inside: 0.78, outside: 0.88),
+        StrokeKnot(x: 0.2, y: top + half, dy: -half * 0.60, inside: 1.08)])
+}
+
+function rangeCurves {
+    let code: Int
+    code = 79 -> return [rangeBowl(top: 0.04, bottom: 8.06)]
+    code = 111 -> return [rangeBowl(top: 2.26, bottom: 8.06)]
+    code = 82 -> return [
+        ProfileStroke(knots: [StrokeKnot(x: 0.46, y: 0.14), StrokeKnot(x: 0.46, y: 7.94)]),
+        ProfileStroke(knots: [
+            StrokeKnot(x: 0.46, y: 0.14, dx: 2.7, inside: 0.80, outside: 0.8),
+            StrokeKnot(x: 5.46, y: 2.15, dy: 1.97, inside: 1.12),
+            StrokeKnot(x: 0.46, y: 4.23, dx: -2.8, inside: 0.82, outside: 0.84)]),
+        ProfileStroke(knots: [StrokeKnot(x: 3.04, y: 4.23, inside: 0.82),
+            StrokeKnot(x: 5.42, y: 7.94, outside: 1.08)])]
+    code = 83 -> return [ProfileStroke(knots: [
+        StrokeKnot(x: 5.42, y: 1.01, dx: -0.54, dy: -0.69, inside: 0.87),
+        StrokeKnot(x: 3.05, y: 0.04, dx: -1.54, inside: 0.78, outside: 0.8),
+        StrokeKnot(x: 0.53, y: 1.94, dy: 1.28, outside: 1.05),
+        StrokeKnot(x: 3.0, y: 3.94, dx: 1.53, dy: 0.41, inside: 1.06, outside: 1.07),
+        StrokeKnot(x: 5.57, y: 5.99, dy: 1.28, inside: 1.08),
+        StrokeKnot(x: 2.91, y: 8.06, dx: -1.51, inside: 0.86, outside: 0.8),
+        StrokeKnot(x: 0.22, y: 6.84, dx: -0.55, dy: -0.78, outside: 0.90)])]
+    code = 97 -> return [
+        ProfileStroke(knots: [
+            StrokeKnot(x: 0.89, y: 3.04, dx: 0.62, dy: -0.55, inside: 0.76),
+            StrokeKnot(x: 3.05, y: 2.25, dx: 1.41, inside: 0.78, outside: 0.82),
+            StrokeKnot(x: 5.32, y: 4.42, dy: 1.25),
+            StrokeKnot(x: 5.32, y: 7.94, dy: 0.72)]),
+        ProfileStroke(knots: [
+            StrokeKnot(x: 5.32, y: 4.65, dx: -2.2, inside: 0.75, outside: 0.74),
+            StrokeKnot(x: 0.42, y: 6.48, dy: 1.06),
+            StrokeKnot(x: 2.34, y: 8.06, dx: 1.25, inside: 0.8, outside: 0.85),
+            StrokeKnot(x: 5.32, y: 6.03, dy: -1.1, inside: 0.7)])]
+    code = 101 -> return [
+        ProfileStroke(knots: [
+            StrokeKnot(x: 0.24, y: 4.92, inside: 0.72, outside: 0.72),
+            StrokeKnot(x: 5.65, y: 4.92, inside: 0.76, outside: 0.76)], endFace: .flat),
+        ProfileStroke(knots: [
+        StrokeKnot(x: 5.65, y: 4.92, dy: -1.62, inside: 0.76, outside: 0.76),
+        StrokeKnot(x: 3.05, y: 2.24, dx: -1.65, inside: 0.8, outside: 0.8),
+        StrokeKnot(x: 0.24, y: 5.13, dy: 1.74),
+        StrokeKnot(x: 3.22, y: 8.06, dx: 1.33, inside: 0.8, outside: 0.8),
+        StrokeKnot(x: 5.45, y: 7.15, dx: 0.49, dy: -0.54, inside: 0.85)])]
+    code = 110 -> return [
+        ProfileStroke(knots: [StrokeKnot(x: 0.49, y: 2.34), StrokeKnot(x: 0.49, y: 7.94)]),
+        ProfileStroke(knots: [StrokeKnot(x: 0.49, y: 4.96, dy: -1.48),
+            StrokeKnot(x: 3.20, y: 2.25, dx: 1.58, inside: 0.84, outside: 0.8),
+            StrokeKnot(x: 5.54, y: 4.72, dy: 1.14), StrokeKnot(x: 5.54, y: 7.94)])]
+    code = 103 -> return [rangeBowl(top: 2.23, bottom: 6.82, right: 5.46),
+        ProfileStroke(knots: [StrokeKnot(x: 5.46, y: 2.3), StrokeKnot(x: 5.46, y: 6.7, dy: 1.6),
+            StrokeKnot(x: 2.82, y: 9.0, dx: -1.25, inside: 0.8, outside: 0.8),
+            StrokeKnot(x: 0.64, y: 8.34, dx: -0.49, dy: -0.36)])]
+    return Array<ProfileStroke>()
+}
+
+function hasRangeOutline { let code: Int; return code = 82 }
+
+function fontContours {
+    let code: Int
+    let serifs: Bool
+    let strokes: rangeCurves(code: code)
+    state loops: rangeContours(strokes: strokes)
+    serifs -> {
+        loops.append(value: serifFoot(at: strokes.read(at: 0).knots.read(at: 1).point))
+        loops.append(value: serifFoot(at: strokes.read(at: 2).knots.read(at: 1).point))
+    }
+    return loops
+}
+
+// The R's three construction strokes control two actual boundaries. The
+// leg leaves the bowl at a notch, not a cap laid over another stroke.
+function rangeContours {
+    let strokes: Array<ProfileStroke>
+    let stem: strokes.read(at: 0).knots
+    let bowl: strokes.read(at: 1).knots
+    let leg: strokes.read(at: 2).knots
+    let top: bowl.read(at: 0)
+    let side: bowl.read(at: 1)
+    let bar: bowl.read(at: 2)
+    let foot: stem.read(at: 1)
+    let hip: leg.read(at: 0)
+    let toe: leg.read(at: 1)
+    let shoulder: Vector(x: hip.x - 0.34, y: top.y)
+    let lower: Vector(x: hip.x - 0.34, y: bar.y)
+    let bend: side.handle.scaled(by: 1.85)
+    let curve: Vector(x: -7.2, y: 0.0)
+    let outer: Contour(anchors: [
+        ContourAnchor(point: top.point, width: Vector(x: -stem.read(at: 0).inside, y: -top.outside)),
+        ContourAnchor(point: shoulder, width: Vector(x: 0.0, y: -top.outside),
+            velocity: top.handle.scaled(by: 1.70), widthVelocity: Vector(x: 1.65, y: 0.0), join: .curvature),
+        ContourAnchor(point: side.point, width: Vector(x: side.outside, y: 0.0),
+            velocity: bend, widthVelocity: Vector(x: 0.0, y: 1.25), acceleration: curve, join: .curvature),
+        ContourAnchor(point: hip.point, width: Vector(x: hip.outside * 1.12, y: bar.outside * 0.64),
+            velocity: bar.handle.scaled(by: 1.36)),
+        ContourAnchor(point: toe.point, width: Vector(x: toe.outside * 1.1, y: 0.84)),
+        ContourAnchor(point: toe.point, width: Vector(x: -toe.inside * 1.18, y: 0.84)),
+        ContourAnchor(point: hip.point, width: Vector(x: -hip.inside * 1.25, y: bar.outside)),
+        ContourAnchor(point: bar.point, width: Vector(x: foot.outside, y: bar.outside)),
+        ContourAnchor(point: foot.point, width: Vector(x: foot.outside, y: 0.84)),
+        ContourAnchor(point: foot.point, width: Vector(x: -foot.inside, y: 0.84))])
+    let counter: Contour(anchors: [
+        ContourAnchor(point: top.point, width: Vector(x: stem.read(at: 0).outside, y: top.inside)),
+        ContourAnchor(point: bar.point, width: Vector(x: foot.outside, y: -bar.inside)),
+        ContourAnchor(point: lower, width: Vector(x: 0.0, y: -bar.inside),
+            velocity: bar.handle.scaled(by: -1.65), widthVelocity: Vector(x: -1.85, y: 0.0), join: .curvature),
+        ContourAnchor(point: side.point, width: Vector(x: -side.inside, y: 0.0),
+            velocity: -bend, widthVelocity: Vector(x: 0.0, y: 1.36), acceleration: curve, join: .curvature),
+        ContourAnchor(point: shoulder, width: Vector(x: 0.0, y: top.inside),
+            velocity: top.handle.scaled(by: -1.70), widthVelocity: Vector(x: 1.85, y: 0.0), join: .curvature)])
+    return [outer, counter]
+}
+
+function rangeSegments {
+    let code: Int
+    state edges: Array<ProfileEdge>()
+    for stroke in rangeCurves(code: code) {
+        for edge in stroke.segments() { edges.append(value: edge) }
+    }
+    !edges.isEmpty() -> return edges
+    let pen: rangeSkeleton(code: code)
+    state at: 0
+    at + 3 < pen.count {
+        pen.byte(at: at) = " " -> { at: at + 1; continue }
+        pen.byte(at: at + 2) != " " -> edges.append(value: ProfileEdge(
+            from: Vector(x: Float<bits: 32>(Int(pen.byte(at: at)) - 48), y: Float<bits: 32>(Int(pen.byte(at: at + 1)) - 48)),
+            to: Vector(x: Float<bits: 32>(Int(pen.byte(at: at + 2)) - 48), y: Float<bits: 32>(Int(pen.byte(at: at + 3)) - 48))))
+        at: at + 2
+    }
+    return edges
+}
+
+@gpu
+function rangePoint {
+    let grid: Vector
+    let size: Vector
+    let style: Vector<dimensions: 4>
+    let y: grid.y / 8.0
+    let middle: clamp(value: style.z, low: 0.25, high: 0.75)
+    let height: { y > 1.0 -> y; y + (middle - 0.5) * 4.0 * y * (1.0 - y) }
+    let lean: clamp(value: style.y, low: -0.5, high: 0.5)
+    let x: grid.x / 6.0
+    let pad: smaller(a: 0.12, b: larger(a: 0.0, b: style.x) * 0.5) * size.y
+    let shift: (0.5 - height) * lean
+    return Vector(x: pad + (x + (0.5 - x) * absolute(of: lean) + shift) * (size.x - 2.0 * pad),
+        y: pad + height * (size.y - 2.0 * pad) * 0.87)
+}
+
+// Signed distance to the stroke. A square nib and a round nib share
+// exactly the same skeleton and interpolate continuously.
+@gpu
+function rangeDistance {
+    let point: Vector
+    let from: Vector
+    let to: Vector
+    let heights: Vector<dimensions: 4>
+    let size: Vector
+    let style: Vector<dimensions: 4>
+    let roundness: Float<bits: 32>
+    let a: rangePoint(grid: from, size: size, style: style)
+    let delta: rangePoint(grid: to, size: size, style: style) - a
+    let span: larger(a: delta.length(), b: 0.00001)
+    let radius: clamp(value: style.x, low: 0.005, high: 0.24) * size.y * 0.5
+    let weight: radius * (1.0 - clamp(value: style.w, low: -0.8, high: 0.8) * absolute(of: delta.x) / span)
+    return profileDistance(point: point, a: a, b: a + delta, heights: heights, radius: weight, roundness: roundness)
+}
+
+// Width, weight and tracking are proportions of the em. The crossbar
+// moves the middle grid line without moving the cap line or baseline.
+construct RangeFont {
+    let width: Length(0.72)
+    let tracking: Length(0.08)
+    let weight: Length(0.085)
+    let slant: Length(0.0)
+    let crossbar: Length(0.5)
+    let contrast: Length(0.0)
+    let roundness: Float<bits: 32>(1.0)
+
+    function specification {
+        return Font(width: width, tracking: tracking, weight: weight, slant: slant, crossbar: crossbar,
+            contrast: contrast, roundness: roundness)
+    }
+    function glyph { let value: String; return specification().glyph(value: value) }
+    function text {
+        let value: String
+        let size: Length
+        let color: Colors.white()
+        return specification().text(value: value, size: size, color: color)
+    }
+}

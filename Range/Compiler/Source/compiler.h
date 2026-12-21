@@ -108,6 +108,8 @@ struct Typer {
      * are typed again once that one is decided. reads is the outermost one. */
     struct { RangeNode *function, *key; size_t reads; } *provisional; size_t provisionalCount, provisionalCapacity;
     int closures; /* closure bodies being typed in the function being typed */
+    RangeNode *deriving; /* the derived member whose expression is being typed: it may bind its receiver's state */
+    RangeNode *within;   /* the function or derived member whose body is checked, once every body is typed */
     /* Values narrowed to their optional's payload where they are read now;
      * the function being typed sees those from narrowedFloor on. */
     struct { RangeNode *path, *entry, *type; } *narrowed;
@@ -259,7 +261,11 @@ void diagnoseDuplicates(SourceReport *report);
 typedef enum {
     BuiltinNone,
     BuiltinPrint, BuiltinDiagnostic, BuiltinWarning, BuiltinArgumentCount, BuiltinArgument, BuiltinMetalSource,
+    BuiltinVolatileLoad, BuiltinVolatileStore,
     BuiltinResize, BuiltinRead, BuiltinWrite, BuiltinByte, BuiltinCount, BuiltinByteStorage, BuiltinByteRegion,
+    /* On an integer scalar, in this order: its bits combined, flipped and moved. */
+    BuiltinAnd, BuiltinOr, BuiltinXor, BuiltinInverted,
+    BuiltinShiftedLeft, BuiltinShiftedRight, BuiltinRotatedLeft, BuiltinRotatedRight,
     BuiltinLiteral, BuiltinMany, BuiltinOptional, BuiltinIteration, BuiltinInsertion, BuiltinInterval, BuiltinMain,
     BuiltinDefault, BuiltinEnvironment, BuiltinSpecializes, BuiltinNarrows, BuiltinPure,
     BuiltinGpu, BuiltinVertex, BuiltinFragment, BuiltinVertexIndex, BuiltinInstanceIndex, BuiltinBuffer,
@@ -308,7 +314,6 @@ RangeNode *resolveTypeReference(Typer *typer, SourceScope *scope, const char *na
 RangeNode *keyOf(const RangeNode *declaration, RangeNode *type);
 RangeNode *memberTypeIn(Typer *typer, RangeNode *type, RangeNode *member);
 RangeNode *findMember(RangeNode *declaration, const char *name);
-RangeNode *findCalledFunction(RangeNode *owner, const char *name, const RangeNode *call);
 RangeNode *memberType(Typer *typer, RangeNode *declaration, RangeNode *member, RangeNode *receiver);
 int isEnum(const RangeNode *type);
 RangeNode *enumCase(const RangeNode *declaration, const char *name);
@@ -319,7 +324,10 @@ int floatLiteralBits(const char *spelling, int bits, long long *raw);
 double floatValue(long long raw, int bits);
 double floatArithmetic(char op, double left, double right, int bits);
 int bytesType(const RangeNode *type);
-RangeNode *operatorFunction(const RangeNode *declaration, const char *symbol, size_t arity);
+RangeNode *operatorMeant(Typer *typer, SourceScope *scope, RangeNode *left, const char *symbol, size_t arity,
+                         RangeNode *written, RangeNode *right, RangeNode *at);
+RangeNode *calledFunction(Typer *typer, SourceReport *report, SourceScope *scope, RangeNode *owner, RangeNode *receiver,
+                          RangeNode *self, const char *name, RangeNode *call, RangeNode *at);
 int operatorName(const char *name);
 int shortCircuit(const RangeNode *function);
 RangeNode *optionalWrapped(Typer *typer, RangeNode *type, RangeNode **present);

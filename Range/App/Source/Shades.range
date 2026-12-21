@@ -22,6 +22,12 @@ construct Shades {
     let day: SyntaxPalette
     let night: SyntaxPalette
 
+    // The palette for code on this appearance's own page.
+    function own {
+        dark -> return night
+        return day
+    }
+
     function syntax {
         let background: Color
         let paper: background.over(under: card)

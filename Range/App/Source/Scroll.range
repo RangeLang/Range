@@ -34,6 +34,30 @@ construct BrowserScrolls {
 }
 
 construct Viewport {
+    state functionName: Frame?.absent
+    state graphCenter: Length(0.0)
+    state hole: Length(0.0)
+    state slots: Array<StripSlot>()
+    state whirlpoolPath: ViewPath()
+    state stripInk: Array<Array<Color>>()
+    state stripSky: Array<Array<Color>>()
+    state chipPath: ViewPath()
+    state collapse: Length(0.0)
+    state thing: Frame?.absent
+    state colorCenter: Length(0.0)
+    state fall: BallFall()
+    state understanding: Length(0.0)
+    state horizon: Length(0.0)
+    state terminal: Frame?.absent
+    state terminalVisible: false
+    state mapVisible: false
+    state map: Frame?.absent
+    state macroStage: Frame?.absent
+    state identityTrack: Frame?.absent
+    state figures: Array<Placed>()
+    state macroPath: ViewPath()
+    state fileWindow: Frame?.absent
+    state processorLines: Array<Placed>()
     state bars: Array<ScrollBar>()
     state areas: Array<Int>()
     state fixed: Array<Placed>()
@@ -54,20 +78,28 @@ function translated {
     let item: Placed
     let by: Position
     let clip: Frame
+    let opacity: Float<bits: 32>(1.0)
     state edges: Array<Cut>()
+    state visible: clip
     for edge in item.cuts {
-        edges.append(value: Cut(frame: Frame(position: edge.frame.position + by, size: edge.frame.size),
+        let moved: Frame(position: edge.frame.position + by, size: edge.frame.size)
+        // Custom fragments read the rectangular clip, not the quad mask
+        // buffer. Keep their nested viewport when the page scrolls.
+        visible: visible.overlap(with: moved)
+        edges.append(value: Cut(frame: moved,
             corners: edge.corners, eased: edge.eased, contour: edge.contour))
     }
-    return Placed(id: item.id, backdrop: item.backdrop, linkURL: item.linkURL, frame: Frame(position: item.frame.position + by, size: item.frame.size),
-        color: item.color, ramp: item.ramp, shader: item.shader, samples: item.samples, corners: item.corners, eased: item.eased, contour: item.contour, z: item.z, clip: clip, cuts: edges,
-        lens: item.lens, owner: item.owner, words: item.words, letters: item.letters)
+    return Placed(path: item.path, id: item.id, backdrop: item.backdrop, linkURL: item.linkURL, frame: Frame(position: item.frame.position + by, size: item.frame.size),
+        color: item.color.with(alpha: item.color.alpha * opacity), ramp: item.ramp, shader: item.shader, samples: item.samples, corners: item.corners, eased: item.eased, contour: item.contour, z: item.z, clip: visible, cuts: edges,
+        lens: item.lens, owner: item.owner, words: item.words, letters: item.letters, onDark: item.onDark, glyphs: item.glyphs)
 }
 
 extension Progress {
     function measure {
         let placed: Array<Placed>
         state view: Viewport()
+        state fileDepth: 0
+        state thingDepth: 0
         for item in placed {
             item.lens = .present -> {
                 item.visible -> view.fixed.append(value: item)
@@ -77,7 +109,8 @@ extension Progress {
                 item.id = codeLens() -> view.syntax: light.syntax(background: item.backdrop)
                 state area: scrolls.get(id: item.id)
                 let bounds: item.frame.overlap(with: item.clip)
-                area.fitWithBars(bounds: bounds, content: item.extent, gutter: scrolls.inset(id: item.id))
+                let inset: { page = .introduction & item.id = sideLens() -> Length(0.0); scrolls.inset(id: item.id) }
+                area.fitWithBars(bounds: bounds, content: item.extent, gutter: inset)
                 scrolls.keep(view: area)
                 view.areas.append(value: area.id)
                 continue
@@ -87,10 +120,63 @@ extension Progress {
                     syntax: light.syntax(background: item.backdrop)))
                 continue
             }
+            page = .introduction & item.owner = sideLens() -> {
+                // Placed frames already include the window origin of the
+                // lens. Keep the anchor in the same space as ScrollTrace.
+                let local: item.frame.position - scrolls.files.frame.position
+                let kind: item.path.kind
+                kind = "GraphTrack" -> {
+                    view.graphCenter: local.y + item.frame.size.height * 0.5
+                    view.chipPath: item.path.child(index: 0, name: "GraphChip")
+                }
+                kind = "CollapsePoint" -> view.collapse: local.y + item.frame.size.height * 0.5
+                kind = "ColorExample" -> view.colorCenter: local.y + item.frame.size.height * 0.5
+                item.path.slots.count <= thingDepth -> thingDepth: 0
+                kind = "ThingExample" -> thingDepth: item.path.slots.count
+                thingDepth > 0 & item.words != "" & trimmed(text: item.words) != "" ->
+                    view.includeThing(frame: Frame(position: local, size: item.frame.size))
+                kind = "Whirlpool" -> {
+                    view.hole: local.y + item.frame.size.height * 0.5
+                    view.slots: whirlpoolSlots(size: item.frame.size)
+                    view.whirlpoolPath: item.path
+                    samples = .present(let source) -> {
+                        for strip in source.strips {
+                            state colors: Array<Color>()
+                            state onSky: Array<Color>()
+                            for letter in strip {
+                                colors.append(value: letter.syntax.ink(shades: light.own()).color)
+                                onSky.append(value: letter.syntax.ink(shades: source.sky.own()).color)
+                            }
+                            view.stripInk.append(value: colors)
+                            view.stripSky.append(value: onSky)
+                        }
+                    }
+                }
+                kind = "ProcessorFile" -> {
+                    view.fileWindow: Frame?.present(item.frame)
+                    fileDepth: item.path.slots.count
+                    continue
+                }
+                item.path.slots.count <= fileDepth -> fileDepth: 0
+                fileDepth > 0 -> {
+                    item.visible -> view.processorLines.append(value: item)
+                    continue
+                }
+                kind = "FunctionName" & view.functionName = .absent ->
+                    view.functionName: Frame?.present(Frame(position: local, size: item.frame.size))
+                kind = "Understanding" -> view.understanding: local.y + item.frame.size.height * 0.5
+                kind = "Processor" -> view.horizon: local.y + item.frame.size.height
+                kind = "TerminalPicture" -> view.terminal: Frame?.present(item.frame)
+                kind = "DeclarationMap" -> view.map: Frame?.present(item.frame)
+                kind = "IdentityTrack" -> view.identityTrack: Frame?.present(item.frame)
+                kind = "TriangleStage" | kind = "MembersStage" -> view.figures.append(value: item)
+                kind = "MacroStage" -> { view.macroStage: Frame?.present(item.frame); view.macroPath: item.path }
+            }
             !item.visible & item.id <= 0 & item.linkURL = "" -> continue
             item.owner = 0 | item.owner = -1 | item.owner = pathLens() | item.owner = searchLens() -> { view.fixed.append(value: item); continue }
             view.sliding.append(value: item)
         }
+        page = .introduction -> view.fall: ballFall(size: scrolls.files.frame.size, hole: view.hole, anchor: view.functionName)
         viewport: view
     }
 
@@ -107,7 +193,9 @@ extension Progress {
             // to the line before the inspector: a bar is centred in its margin,
             // so 34 puts it 4 points from that line.
             let margin: { reserved > 0.0 -> reserved; id = directoryLens() -> Length(34.0); width - clip.position.x - clip.size.width }
-            for bar in area.bars(gutter: margin) { viewport.bars.append(value: bar) }
+            page != .introduction | id != sideLens() -> {
+                for bar in area.bars(gutter: margin) { viewport.bars.append(value: bar) }
+            }
             area.id = directoryLens() -> {
                 let width: clip.size.width
                 let rows: Grid(columns: directory.columns(width: width)).rows(count: directory.entries.count)
@@ -136,6 +224,39 @@ extension Progress {
                     top > clip.position.y + clip.size.height + item.letters -> continue
                     top + item.frame.size.height + item.letters < clip.position.y -> continue
                     result.append(value: translated(item: item, by: shift, clip: clip))
+                }
+                page = .introduction -> {
+                    let elapsed: { reducedMotion -> 0; milliseconds() - orbitStart }
+                    let ball: orbit.ball(view: viewport, trace: trace, elapsed: elapsed, still: reducedMotion)
+                    ballRoom(pane: clip.size).paintThird(ball: ball, focus: viewport.collapse - trace.lens.focus.y, still: reducedMotion,
+                        ink: light.ink, result: $result)
+                    let sky: Frame(position: clip.position, size: Size(width: clip.size.width,
+                        height: clamp(value: viewport.horizon + shift.y, low: Length(0.0), high: clip.size.height)))
+                    !reducedMotion -> projectIdentity(shift: shift, clip: clip, elapsed: elapsed, result: $result)
+                    projectFigures(shift: shift, clip: clip, elapsed: elapsed, result: $result)
+                    samples = .present(let source) -> {
+                        ball.paint(clip: sky, paper: light, sky: source.sky, result: $result)
+                        source.projectStrips(view: viewport, trace: trace, ball: ball, elapsed: elapsed, result: $result)
+                        source.projectStrands(trace: trace, horizon: viewport.horizon, ball: ball, result: $result)
+                    }
+                    projectMacro(shift: shift, clip: clip, elapsed: elapsed, result: $result)
+                    projectTerminal(shift: shift, clip: clip, result: $result)
+                    viewport.mapVisible: false
+                    viewport.map = .present(let map) & samples = .present(let source) -> {
+                        let frame: Frame(position: map.position + shift, size: map.size)
+                        frame.overlap(with: clip).size.height > 0.0 -> {
+                            viewport.mapVisible: true
+                            source.graph.paint(frame: frame, clip: clip, style: Style(fonts: fonts, shades: light),
+                                still: reducedMotion, elapsed: elapsed, result: $result)
+                        }
+                    }
+                    viewport.projectProcessor(shift: shift, clip: clip, result: $result)
+                    projectChip(trace: trace, result: $result)
+                    mix.enabled & clip.size.width > 0.0 -> {
+                        let across: (ball.center.x - clip.position.x) / clip.size.width
+                        let unit: larger(a: Length(1.0), b: smaller(a: clip.size.width, b: clip.size.height))
+                        rhythm.place(pan: Float<bits: 32>(across * 2.0 - 1.0), volume: Float<bits: 32>(0.25 + ball.radius / unit * 2.0))
+                    }
                 }
                 page = .icon & id = sideLens() -> {
                     let style: Style(fonts: fonts, shades: light)

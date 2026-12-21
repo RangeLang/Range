@@ -1794,6 +1794,10 @@ static RangeNode *parseStatement(RangeParser *parser)
             parser->graphLead = start;
             RangeNode *statement = parseStatement(parser);
             parser->graphLead = outer;
+            // The macros stand on the block's lines: with no line they stand on nothing.
+            RangeNode *emission = statement && statement->kind == RangeNodeExpressionStatement ? statement->a : statement;
+            if (!parser->failed && emission && emission->kind == RangeNodeEmission && emission->b && !emission->b->itemCount)
+                parserFail(parser, &start->current, "macros written on #graph { } apply to each of its lines, and this one has none");
             return statement;
         }
     }

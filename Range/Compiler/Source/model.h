@@ -92,6 +92,10 @@ enum {
     RangeFlagChecked = 1 << 10,    /* specialization: its laws have run */
     RangeFlagMutating = 1 << 11,   /* function: changes its receiver's state */
     RangeFlagMutationKnown = 1 << 12,
+    RangeFlagWriting = 1 << 13,    /* function: writes its receiver's state, more than binding it with $ */
+    RangeFlagWritingKnown = 1 << 14,
+    RangeFlagThrough = 1 << 15,    /* function: writes a state through a binding it was given or holds */
+    RangeFlagThroughKnown = 1 << 16,
     RangeFlagTyped = 1 << 18,      /* function, macro, entry block, member: typed already, so typing on
                                     * demand at macro time and typing in order meet once; local: its
                                     * declaration was typed, so later statements may read it */

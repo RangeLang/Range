@@ -1042,6 +1042,24 @@ RangeNode *importedFunction(SourceReport *report, const char *path, const char *
     return NULL;
 }
 
+/* A bare name means one thing: the space another import of the file has
+ * the function `first` in too, or NULL. Overloads within one space are one. */
+static RangeNode *importedAgain(SourceReport *report, const char *path, const RangeNode *first)
+{
+    for (size_t u = 0; path && u < report->count; ++u) {
+        RangeNode *unit = report->units[u], *imports = unit->annotations;
+        if (!imports || !same(unit->path,path)) continue;
+        for (size_t i = 0; i < imports->itemCount; ++i)
+            for (size_t v = 0; v < report->count; ++v) for (size_t d = 0; d < report->units[v]->itemCount; ++d) {
+                RangeNode *space = report->units[v]->items[d];
+                if (space->kind != RangeNodeConstruct || space == first->owner || !same(space->name,imports->items[i]->name)) continue;
+                for (size_t f = 0; f < space->itemCount; ++f)
+                    if (space->items[f]->kind == RangeNodeFunction && same(space->items[f]->name,first->name)) return space;
+            }
+    }
+    return NULL;
+}
+
 RangeNode *sourceLookup(SourceReport *report, SourceScope *scope,
                         const char *name, int kind)
 {
@@ -1180,6 +1198,12 @@ static RangeNode *sourceReference(SourceReport *report, SourceScope *scope,
     }
     RangeNode *declaration = sourceLookup(report,scope,name,kind);
     if (!declaration && !kind) declaration = importedFunction(report,at->path,name);
+    if (declaration && !kind && declaration->owner && declaration->owner->kind == RangeNodeConstruct
+        && !sourceLookup(report,scope,name,kind)) {
+        RangeNode *again = importedAgain(report,at->path,declaration);
+        if (again) sourceDiagnostic(report,at,0,"ambiguous","'%s' is in %s and in %s, which this file both imports: write %s.%s or %s.%s",
+                                    name,declaration->owner->name,again->name,declaration->owner->name,name,again->name,name);
+    }
     if (!declaration) {
         if (kind != 1 && rangeGraphType(report->arena,name))
             sourceDiagnostic(report,at,0,"undeclared","'%s' has a C graph shape but no Range declaration",name);

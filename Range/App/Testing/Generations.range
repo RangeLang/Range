@@ -1,5 +1,5 @@
 // check-live compiles this host and two edits to the same event handler.
-@extern function frontierStage { let path: String; return Int }
+@extern function rangeStage { let path: String; return Int }
 
 construct RowState {
     state selected: 42
@@ -25,7 +25,7 @@ function browserTick {
     session.previous: session.title
     session.title: "first"
     session.shown: session.label
-    session.installed: frontierStage(path: session.next)
+    session.installed: rangeStage(path: session.next)
 }
 
 @main {

@@ -886,6 +886,36 @@ static int evalEffect(Eval *eval, RangeNode *function, RangeValue message, Range
     return EvalNormal;
 }
 
+/* The integer builtins on a scalar's bits, as compiled code does them (see
+ * nativeBits): nothing traps but a negative count. */
+static int evalBits(Eval *eval, RangeNode *function, RangeBuiltin which, RangeValue *self, RangeValue *arguments, RangeNode *at, RangeValue *out)
+{
+    int bits, isSigned;
+    if (!self || self->kind != ValueScalar || !scalarShape(eval->typer,self->type,&bits,&isSigned) || floatDeclaration(self->type->resolvedDeclaration))
+        return evalFail(eval,at,"no C primitive is implemented for builtin function '%s'",function->name);
+    unsigned long long mask = bits == 64 ? ~0ull : (1ull << bits) - 1, u = (unsigned long long)self->integer & mask, r = 0;
+    long long n = which == BuiltinInverted ? 0 : arguments[0].integer;
+    if (which == BuiltinAnd) r = u & (unsigned long long)n;
+    else if (which == BuiltinOr) r = u | ((unsigned long long)n & mask);
+    else if (which == BuiltinXor) r = u ^ ((unsigned long long)n & mask);
+    else if (which == BuiltinInverted) r = ~u;
+    else if (n < 0) return evalTrap(eval,at,"'%s' by a negative count",function->name);
+    else if (which == BuiltinShiftedLeft) r = n < bits ? u << n : 0;
+    else if (which == BuiltinShiftedRight && isSigned) {
+        long long value = self->integer;
+        r = (unsigned long long)(value < 0 ? ~(~value >> (n < 63 ? n : 63)) : value >> (n < 63 ? n : 63));
+    } else if (which == BuiltinShiftedRight) r = n < 64 ? u >> n : 0;
+    else {
+        n %= bits;
+        if (which == BuiltinRotatedLeft) n = (bits - n) % bits;
+        r = n ? u >> n | u << (bits - n) : u;
+    }
+    r &= mask;
+    if (isSigned && bits < 64 && (r >> (bits - 1) & 1)) r |= ~mask;
+    *out = (RangeValue){.kind=ValueScalar,.type=self->type,.integer=(long long)r};
+    return EvalNormal;
+}
+
 /* A C primitive a function declares with @builtin: on its receiver, one
  * byte of a bytes value, or the slot primitives on the receiver's one
  * @many member, whose new slots hold zero values, each new slot a step; at
@@ -895,8 +925,9 @@ static int evalBuiltin(Eval *eval, RangeNode *function, RangeValue *self, RangeV
     RangeBuiltin which = builtinOf(function);
     if (builtinTrait(function,BuiltinEffect))
         return evalEffect(eval,function,arguments[0],at);
-    // What the program is started with is known only when it runs.
-    if (which == BuiltinArgumentCount || which == BuiltinArgument) return EvalUnknown;
+    // Neither startup arguments nor volatile memory belong to the compiler.
+    if (which == BuiltinArgumentCount || which == BuiltinArgument ||
+        which == BuiltinVolatileLoad || which == BuiltinVolatileStore) return EvalUnknown;
     // The GPU code's text is written once typing ends; Metal's own functions run only on the GPU.
     if (which == BuiltinMetalSource) {
         if (!eval->typer->metal) return eval->outside ? EvalUnknown : evalFail(eval,at,"the program's GPU code is written once it is typed, after macro time");
@@ -904,6 +935,7 @@ static int evalBuiltin(Eval *eval, RangeNode *function, RangeValue *self, RangeV
         return EvalNormal;
     }
     if (appliesBuiltin(function,BuiltinMetal)) return evalFail(eval,at,"'%s' has a value only in GPU code",function->name);
+    if (which >= BuiltinAnd && which <= BuiltinRotatedRight) return evalBits(eval,function,which,self,arguments,at,out);
     if (which == BuiltinByteRegion || which == BuiltinByteStorage) {
         RangeValue source = arguments[0];
         int array = which == BuiltinByteStorage;
@@ -1192,7 +1224,7 @@ static int evalCall(Eval *eval, EvalFrame *frame, RangeNode *call, RangeValue *o
     if (!target && callee->kind == RangeNodeMemberAccess) {
         char type[160]; describeType(type,sizeof(type),self->type);
         target = self->type && self->type->kind == RangeNodeSpecialization
-            ? findCalledFunction(self->type->resolvedDeclaration,callee->name,call) : NULL;
+            ? calledFunction(eval->typer,NULL,NULL,self->type->resolvedDeclaration,self->type,NULL,callee->name,call,NULL) : NULL;
         if (!target) return evalFail(eval,call,"%s has no function '%s'",type,callee->name);
         if (genericTemplate(target))
             return evalFail(eval,call,"'%s' of %s is generic; calling it on a value known only at macro time is not implemented",target->name,type);
@@ -1359,7 +1391,7 @@ static int evalOperator(Eval *eval, EvalFrame *frame, RangeNode *expr, RangeValu
             status = evalAdopt(eval,&left,right.kind != ValueLiteral && right.type ? right.type : literalType(eval->typer,left.node),expr);
         if (!status && right.kind == ValueLiteral) status = evalAdopt(eval,&right,left.type,expr);
         if (status) return status;
-        function = left.type && left.type->kind == RangeNodeSpecialization ? operatorFunction(left.type->resolvedDeclaration,op,binary) : NULL;
+        function = operatorMeant(eval->typer,NULL,left.type,op,binary,NULL,binary ? right.type : NULL,NULL);
         char name[160]; describeType(name,sizeof(name),left.type);
         if (!function) return evalFail(eval,expr,"'%s' is not declared on %s",op,name);
     }

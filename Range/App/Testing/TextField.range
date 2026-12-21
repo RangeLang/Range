@@ -1,4 +1,4 @@
-// No Frontier state, system font, window or clipboard needed.
+// No Range app state, system font, window or clipboard needed.
 function checkTextField {
     state field: Editable(axis: Axis.y)
     let initial: field.view(width: 90.0, placeholder: "Write")

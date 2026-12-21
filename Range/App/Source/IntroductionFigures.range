@@ -1,0 +1,669 @@
+import Math
+
+@view
+construct GraphTrack {
+    let high: Length
+    derived body: Stack(width: .fixed(points: 1.0), height: .fixed(points: high))
+}
+
+@view
+construct CollapsePoint {
+    let color: Color
+    derived body: Stack(width: .fixed(points: 14.0), height: .fixed(points: 14.0), boundary: Capsule(), color: color)
+}
+
+@view
+construct ThingExample {
+    let content: Stack
+    derived body: content
+}
+
+@view
+construct ColorExample {
+    let content: Stack
+    derived body: content
+}
+
+@view
+construct GraphChip {
+    let style: Style
+    let playing: Bool
+    let size: Length
+    let edge: Float<bits: 32>
+    derived tint: { playing -> Colors.hex(value: 0x9566DD); style.shades.soft }
+    derived body: Stack(axis: .z, alignment: .center, boundary: Capsule(), color: style.shades.page.with(alpha: edge)) {
+        Stack(axis: .x, alignment: .center, gap: 8.0) {
+            Path(size: Size(width: 10.0, height: 10.0), stroke: 2.0, color: tint, points: symbol())
+            words(value: "#graph", style: style, color: tint, size: size, face: .strongGeistMono)
+        }
+    }
+
+    function symbol {
+        playing -> return [Position(x: 1.0, y: 1.0), Position(x: 9.0, y: 1.0), Position(x: 9.0, y: 9.0),
+            Position(x: 1.0, y: 9.0), Position(x: 1.0, y: 1.0)]
+        return [Position(x: 1.0, y: 1.0), Position(x: 9.0, y: 5.0), Position(x: 1.0, y: 9.0), Position(x: 1.0, y: 1.0)]
+    }
+}
+
+extension Progress {
+    function projectChip {
+        let trace: ScrollTrace
+        binding result: Array<Placed>
+        let clip: trace.frame
+        let y: viewport.graphCenter - trace.lens.focus.y
+        y > clip.size.height + 30.0 -> return
+        let reach: larger(a: Length(1.0), b: clip.size.height * 0.85)
+        let along: clamp(value: 1.0 - (y - 32.0) / reach, low: Length(0.0), high: Length(1.0))
+        let p: along * along * (2.0 - along)
+        let size: 24.0 - 10.0 * p
+        let chip: GraphChip(style: Style(fonts: fonts, shades: light), playing: mix.enabled, size: size,
+            edge: saturate(value: Float<bits: 32>(p * 2.0 - 1.0)))
+        let bounds: Size(width: size * 3.6 + 48.0, height: 36.0)
+        let start: Position(x: (clip.size.width - bounds.width) * 0.5, y: larger(a: Length(14.0), b: y - 18.0))
+        let fitted: fit(view: chip, within: nothingProvided(), path: viewport.chipPath, room: bounds)
+        result: place(fitted: fitted, given: Frame(position: clip.position + start, size: bounds), outer: Transform(),
+            depth: 1.0, clip: Clip(frame: clip), placed: result)
+    }
+}
+
+@view
+construct Understanding {
+    let content: Stack
+    derived body: content
+}
+
+@view
+construct MacroStage {
+    let size: Size
+    derived body: Stack(width: .fixed(points: size.width), height: .fixed(points: size.height))
+}
+
+// The rhythm paths keep the same weight as their geometry scales and tilts.
+function rhythmStroke { return Length(4.0) }
+
+@view
+construct IdentityTrack {
+    let span: Length
+    let accent: Color
+    derived body: Stack(width: .fixed(points: span), height: .fixed(points: rhythmStroke()), boundary: Capsule(), color: accent)
+}
+
+// The opening bass alternates ends every six 150 ms subdivisions.
+function identityPosition {
+    let elapsed: Int
+    return 1.0 - Math.absolute(of: Length(elapsed % 1800 - 900) / 900.0)
+}
+
+extension Progress {
+    function projectIdentity {
+        let shift: Position
+        let clip: Frame
+        let elapsed: Int
+        binding result: Array<Placed>
+        viewport.identityTrack = .present(let track) -> {
+            let frame: Frame(position: track.position + shift, size: track.size)
+            frame.overlap(with: clip).size.height <= 0.0 -> return
+            let t: identityPosition(elapsed: elapsed)
+            let near: 1.0 - easedProgress(of: Float<bits: 32>(smaller(a: t, b: 1.0 - t)) / 0.42)
+            let bloom: 0.52 + 1.18 * easedProgress(of: near)
+            let span: frame.size.width
+            let head: rhythmStroke() + (span - 2.0 * rhythmStroke()) * t
+            let inverse: 1.0 / (Float<bits: 32>(span) * 0.24 * bloom)
+            let ramp: Ramp(end: Colors.white().with(alpha: 0.0), x: inverse,
+                u: -Float<bits: 32>(head) * inverse, radial: 1.0, blend: 2.0)
+            result.append(value: Placed(id: 0, frame: frame, color: Colors.white(), ramp: ramp,
+                corners: rounded(radius: frame.size.height * 0.5), z: 0.0, clip: clip, lens: Looking?.absent, owner: sideLens()))
+        }
+    }
+}
+
+@view
+construct TriangleStage {
+    let span: Length
+    derived body: Stack(width: .fixed(points: span), height: .fixed(points: span * 255.0 / 320.0))
+}
+
+@view
+construct MembersStage {
+    let span: Length
+    derived body: Stack(width: .fixed(points: span), height: .fixed(points: span * 260.0 / 320.0))
+}
+
+// A lap lasts 1.8 seconds. Measure the light in edges, not screen
+// distance, so the returning triangle stays in time as it tilts.
+construct FigureSweep {
+    let elapsed: Int
+    let count: Int
+    derived beat: 1800 / count
+    function sweepPhase { return easedProgress(of: Float<bits: 32>(elapsed % beat) / Float<bits: 32>(beat)) }
+    function proximity {
+        let phase: sweepPhase()
+        return 1.0 - easedProgress(of: smaller(a: phase, b: 1.0 - phase) / 0.42)
+    }
+    function macroReach { return 40.0 + 39.0 * proximity() }
+
+    // Reflect the perimeter sweep up the spoke attached to this vertex.
+    // Measure the distance along the incident edge, so crossing another
+    // spoke in projection never lights it.
+    function reflection {
+        let points: Array<Position>
+        let corner: Int
+        let scale: Length
+        let height: Length
+        let edge: (elapsed / beat) % count
+        let next: (edge + 1) % count
+        corner != edge & corner != next -> return Float<bits: 32>(0.0)
+        let length: (points.read(at: next) - points.read(at: edge)).vector.length()
+        let phase: sweepPhase()
+        let fraction: { corner = edge -> phase; 1.0 - phase }
+        let away: length * fraction
+        return 1.0 - easedProgress(of: (away + Float<bits: 32>(height)) / (macroReach() * Float<bits: 32>(scale)))
+    }
+
+    function light {
+        let corner: Int
+        let since: (elapsed + 1800 - corner * beat) % 1800
+        return saturate(value: Float<bits: 32>(252 - since) / 90.0)
+    }
+
+    function draw {
+        let points: Array<Position>
+        let size: Size
+        let accent: Color
+        let still: Bool
+        let macroScale: Length(0.0)
+        binding parts: Array<@view>
+        let head: Float<bits: 32>((elapsed / beat) % count) + sweepPhase()
+        let bloom: 0.52 + 1.18 * easedProgress(of: proximity())
+        for i in 0..<count {
+            let a: points.read(at: i)
+            let b: points.read(at: (i + 1) % count)
+            let path: Path(size: size, points: [a, b], stroke: rhythmStroke(), color: accent)
+            still -> { parts.append(value: path); continue }
+            // Unroll the perimeter onto this edge, continuing the light
+            // through the vertex instead of across the polygon's interior.
+            let offset: head - Float<bits: 32>(i)
+            let lap: Float<bits: 32>(count)
+            let t: { offset < -1.0 -> offset + lap; offset > 2.0 -> offset - lap; offset }
+            let at: a + (b - a).scaled(by: Length(t))
+            let origin: Position(x: at.x / size.width, y: at.y / size.height)
+            let reach: {
+                macroScale > 0.0 -> macroScale * Length(macroReach())
+                Length((b - a).vector.length() * smaller(a: Float<bits: 32>(1.0), b: lap * 0.18 * bloom))
+            }
+            let radius: reach / smaller(a: size.width, b: size.height)
+            parts.append(value: path.fill(with: Gradient(from: Colors.white(), to: accent,
+                axis: .radial, center: origin, radius: radius)))
+        }
+    }
+}
+
+extension Progress {
+    function projectFigures {
+        let shift: Position
+        let clip: Frame
+        let elapsed: Int
+        binding result: Array<Placed>
+        for stage in viewport.figures {
+            let frame: Frame(position: stage.frame.position + shift, size: stage.frame.size)
+            frame.overlap(with: clip).size.height <= 0.0 -> continue
+            let members: stage.path.kind = "MembersStage"
+            let labels: { members -> ["LET", "STATE", "BINDING", "DERIVED"]; ["CONSTRUCT", "FUNCTION", "ENUM"] }
+            let corners: {
+                members -> [Position(x: 60.0, y: 30.0), Position(x: 260.0, y: 30.0),
+                    Position(x: 260.0, y: 230.0), Position(x: 60.0, y: 230.0)]
+                [Position(x: 160.0, y: 35.0), Position(x: 270.0, y: 225.52559), Position(x: 50.0, y: 225.52559)]
+            }
+            let anchors: {
+                members -> [Position(x: 42.0, y: 18.0), Position(x: 278.0, y: 18.0),
+                    Position(x: 278.0, y: 254.0), Position(x: 42.0, y: 254.0)]
+                [Position(x: 160.0, y: 17.0), Position(x: 292.0, y: 247.0), Position(x: 28.0, y: 247.0)]
+            }
+            let scale: frame.size.width / 320.0
+            let sweep: FigureSweep(elapsed: elapsed, count: labels.count)
+            let accent: Colors.hex(value: 0x0090FF)
+            let style: Style(fonts: fonts, shades: light)
+            state parts: Array<@view>()
+            state points: Array<Position>()
+            for i in 0..<labels.count {
+                points.append(value: corners.read(at: i).scaled(by: scale))
+                let anchor: anchors.read(at: i)
+                let at: anchor.scaled(by: scale)
+                let name: labels.read(at: i)
+                let size: scale * 10.0
+                let span: fonts.geistMono.line(value: name, size: size).width
+                let inset: { anchor.x > 160.0 -> span; anchor.x = 160.0 -> span * 0.5; Length(0.0) }
+                let lit: { reducedMotion -> Float<bits: 32>(0.0); sweep.light(corner: i) }
+                let tint: between(from: light.ink.with(alpha: 0.52), to: accent, at: lit)
+                parts.append(value: Stack(x: at.x - inset, y: at.y - size) {
+                    words(value: name, style: style, color: tint, size: size, face: .geistMono)
+                })
+            }
+            sweep.draw(points: points, size: frame.size, accent: accent, still: reducedMotion, parts: $parts)
+            let drawing: Stack(axis: .z, children: parts)
+            let fitted: fit(view: drawing, within: nothingProvided(), path: stage.path, room: frame.size)
+            result: place(fitted: fitted, given: frame, outer: Transform(), depth: 0.0,
+                clip: Clip(frame: clip), placed: result, owner: sideLens())
+        }
+    }
+}
+
+// A sixth turn brings Enum to the front as Macro rises above the
+// original triangle. As in MacroFigure.svelte, the edges are 220 units.
+extension Progress {
+    function projectMacro {
+        let shift: Position
+        let clip: Frame
+        let elapsed: Int
+        binding result: Array<Placed>
+        viewport.macroStage = .present(let stage) -> {
+            let top: stage.position.y + shift.y
+            let high: clip.size.height
+            top > clip.position.y + high | top + stage.size.height < clip.position.y -> return
+            let travel: larger(a: Length(1.0), b: stage.size.height - high)
+            let offset: clamp(value: clip.position.y - top, low: Length(0.0), high: travel)
+            let progress: { reducedMotion -> Float<bits: 32>(0.9); Float<bits: 32>(offset / travel) * 0.9 }
+            let turn: easedProgress(of: (progress - 0.12) / 0.76)
+            let rise: easedProgress(of: (progress - 0.19) / 0.71)
+            let pitch: turn * 1.22173
+            let scale: smaller(a: stage.size.width * 0.94, b: smaller(a: Length(420.0), b: high * 0.78)) / 320.0
+            let center: Position(x: stage.position.x + stage.size.width * 0.5,
+                y: top + offset + high * 0.5 + scale * Length(26.0 + 37.0 * rise))
+            let tip: center - Position(x: 0.0, y: scale * Length(179.629 * rise * sine(of: pitch)))
+            let labels: ["CONSTRUCT", "FUNCTION", "ENUM", "MACRO"]
+            state points: Array<Position>()
+            for i in 0..<3 {
+                let angle: Float<bits: 32>(i) * 2.094395 - turn * 1.047198
+                points.append(value: center + Position(x: scale * Length(127.017 * sine(of: angle)),
+                    y: -scale * Length(cosine(of: angle) * cosine(of: pitch) * 127.017)))
+            }
+            let style: Style(fonts: fonts, shades: light)
+            // MacroFigure is drawn after the sky here. Use the site's --range
+            // and 65% ink mix after invert, hue-rotate(180deg), brightness(1.3).
+            let accent: Colors.hex(value: 0x11CBFF)
+            let caption: Colors.hex(value: 0xCAD0D9)
+            let stroke: rhythmStroke()
+            let macroOpacity: easedProgress(of: (progress - 0.02) / 0.17)
+            state parts: Array<@view>()
+            let edges: easedProgress(of: (progress - 0.14) / 0.34)
+            // Each dash keeps its place along the projected edge. Only
+            // opacity changes during the reveal, never the dash count.
+            let gaps: [23, 20, 17, 14, 11, 9, 7]
+            let sweep: FigureSweep(elapsed: elapsed, count: 3)
+            for corner in 0..<points.count {
+                let point: points.read(at: corner)
+                let delta: point - tip
+                let distance: Length(delta.vector.length())
+                distance <= 0.0 | edges <= 0.0 -> continue
+                state start: Length(10.0)
+                for i in 0..<14 {
+                    let from: start / 220.0
+                    let to: (start + 5.0) / 220.0
+                    let mid: (from + to) * 0.5
+                    let base: easedProgress(of: Float<bits: 32>(mid))
+                    let shine: { reducedMotion -> Float<bits: 32>(0.0)
+                        sweep.reflection(points: points, corner: corner, scale: scale, height: distance * (1.0 - mid)) }
+                    let alpha: edges * (0.08 + 0.92 * base)
+                    let ink: between(from: accent, to: Colors.white(), at: shine)
+                    parts.append(value: Path(size: clip.size, points: [tip + delta.scaled(by: from),
+                        tip + delta.scaled(by: to)], stroke: stroke, color: ink.with(alpha: alpha)))
+                    let gap: { i < gaps.count -> gaps.read(at: i); 6 }
+                    start: start + Length(5 + gap)
+                }
+            }
+            sweep.draw(points: points, size: clip.size,
+                accent: accent, still: reducedMotion, macroScale: scale, parts: $parts)
+            macroOpacity > 0.0 -> {
+                points.append(value: tip)
+                parts.append(value: Stack(x: tip.x - stroke * 0.5, y: tip.y - stroke * 0.5,
+                    width: .fixed(points: stroke), height: .fixed(points: stroke),
+                    boundary: Capsule(), color: accent.with(alpha: macroOpacity)))
+            }
+            let slide: easedProgress(of: (turn - 0.12) / 0.71)
+            let offsets: [Position(x: Length(slide * -21.0), y: Length(slide * -5.0 - 17.0)),
+                Position(x: Length(21.0 * slide + 11.0 * sine(of: 3.141593 * slide)), y: Length(23.0 - 45.0 * slide)),
+                Position(x: 0.0, y: 23.0), Position(x: 0.0, y: -17.0)]
+            for i in 0..<points.count {
+                let at: points.read(at: i) + offsets.read(at: i).scaled(by: scale)
+                let name: labels.read(at: i)
+                let size: scale * 10.0
+                let span: fonts.geistMono.line(value: name, size: size).width
+                let tint: { i = 3 -> accent.with(alpha: macroOpacity); caption }
+                parts.append(value: Stack(x: at.x - span * 0.5, y: at.y - size) {
+                    words(value: name, style: style, color: tint, size: size, face: .geistMono)
+                })
+            }
+            let drawing: Stack(axis: .z, children: parts)
+            let fitted: fit(view: drawing, within: nothingProvided(), path: viewport.macroPath, room: clip.size)
+            result: place(fitted: fitted, given: Frame(position: Position(x: 0.0, y: 0.0), size: clip.size),
+                outer: Transform(), depth: 0.0, clip: Clip(frame: clip), placed: result)
+        }
+    }
+}
+
+@view
+construct Processor {
+    let content: Stack
+    derived body: content
+}
+
+@view
+construct ProcessorFile {
+    let content: Stack
+    derived body: content
+}
+
+extension Viewport {
+    function projectProcessor {
+        let shift: Position
+        let clip: Frame
+        binding result: Array<Placed>
+        fileWindow = .present(let file) & !processorLines.isEmpty() -> {
+            let window: Frame(position: file.position + shift, size: file.size)
+            let visible: window.overlap(with: clip)
+            visible.size.height <= 0.0 -> return
+            // Keep both ends readable while the window enters and exits.
+            let last: processorLines.read(at: processorLines.count - 1).frame
+            let excess: larger(a: Length(0.0), b: last.position.y + last.size.height - file.position.y - file.size.height)
+            let progress: clamp(value: (clip.position.y - window.position.y) / (file.size.height - clip.size.height),
+                low: Length(0.0), high: Length(1.0))
+            let by: shift - Position(x: 0.0, y: excess * Length(easedProgress(of: Float<bits: 32>(progress))))
+            for line in processorLines {
+                let top: line.frame.position.y + by.y
+                top + line.frame.size.height < visible.position.y | top > visible.position.y + visible.size.height -> continue
+                // Fade against the file itself, not the moving viewport edges.
+                let y: top - window.position.y
+                let enter: skyEase(value: Float<bits: 32>(y / (clip.size.height * 0.09)))
+                let leave: skyEase(value: Float<bits: 32>((window.size.height - y) / (clip.size.height * 0.5)))
+                result.append(value: translated(item: line, by: by, clip: visible, opacity: enter * leave))
+            }
+        }
+    }
+}
+
+@view
+construct DeclarationMap {
+    let size: Size
+    derived body: Stack(width: .fixed(points: size.width), height: .fixed(points: size.height))
+}
+
+construct MapNode {
+    let parent: Int
+    let level: Int
+    let x: Float<bits: 32>
+    let y: Float<bits: 32>
+    let z: Float<bits: 32>
+    let name: String
+    let color: Color
+
+    // A constant phase travels outward from Range at 38 units per second.
+    // Sample by direction so the noise stays continuous across the circle.
+    function wind {
+        let seconds: Float<bits: 32>
+        let radial: Vector(x: x, y: y)
+        let radius: radial.length()
+        level <= 1 | radius < 0.001 -> return Vector<dimensions: 3>(x: 0.0, y: 0.0, z: 0.0)
+        let direction: radial.scaled(by: 1.0 / radius)
+        let phase: (radius - seconds * 38.0) / 95.0
+        let gust: skyGrain(point: Vector(x: phase, y: direction.x * 3.5 + 8.0))
+        let eddy: skyGrain(point: Vector(x: phase * 1.37 + 17.0, y: direction.y * 4.0)) - 0.5
+        let flex: skyEase(value: (radius - 195.0) / 235.0)
+        let push: flex * gust * 8.0
+        let sway: flex * eddy * 7.0
+        return Vector<dimensions: 3>(x: direction.x * push - direction.y * sway,
+            y: direction.y * push + direction.x * sway, z: flex * (gust - 0.5 + eddy) * 5.0)
+    }
+}
+
+construct MapLink {
+    let a: Int
+    let b: Int
+    let count: Int
+}
+
+construct MapDrawing {
+    let caption: ""
+    let nodes: Array<MapNode>()
+    let childCounts: Array<Int>()
+    let links: Array<MapLink>()
+    let viewIndex: 0
+
+    // One view for the graph. Project only while it is on screen, not
+    // thousands of individual marks on every frame of the opening orbit.
+    function paint {
+        let frame: Frame
+        let clip: Frame
+        let style: Style
+        let still: Bool
+        let elapsed: Int
+        binding result: Array<Placed>
+        let h: frame.size.height * 0.5
+        h <= 0.0 | nodes.isEmpty() -> return
+        let distance: clamp(value: clip.position.y - frame.position.y, low: Length(0.0), high: h)
+        let stage: Frame(position: frame.position + Position(x: 0.0, y: distance), size: Size(width: frame.size.width, height: h))
+        let visible: stage.overlap(with: clip)
+        visible.size.height <= 0.0 -> return
+        let reveal: { still -> Float<bits: 32>(1.0); easedProgress(of: Float<bits: 32>(distance / h)) }
+        // Translate the target to the camera axis before rotating. The
+        // screen's y points down, so a negative roll is counterclockwise.
+        let view: nodes.read(at: viewIndex)
+        let close: 1.0 - reveal
+        let roll: Float<bits: 32>(-0.43633231)
+        let cr: cosine(of: roll)
+        let sr: sine(of: roll)
+        // Keep a 55° tilt throughout the pullback. Only the
+        // camera's target and distance change with scroll.
+        let pitch: Float<bits: 32>(0.96)
+        let cp: cosine(of: pitch)
+        let sp: sine(of: pitch)
+        let side: smaller(a: frame.size.width, b: h)
+        // The tilted tree is wider than it is tall. Keep the original
+        // close-up scale, but let the overview fill the available width.
+        let magnification: power(of: 4.5, exponent: close)
+        let overview: smaller(a: frame.size.width, b: h * 1.8)
+        let scale: (side + (overview - side) * Length(reveal)) * Length(magnification) / 1120.0
+        let origin: stage.position + Position(x: stage.size.width * 0.5, y: h * 0.47)
+        state points: Array<Position>()
+        state depths: Array<Float<bits: 32>>()
+        let seconds: Float<bits: 32>(elapsed) / 1000.0
+        for node in nodes {
+            let drift: { still -> Vector<dimensions: 3>(x: 0.0, y: 0.0, z: 0.0); node.wind(seconds: seconds) }
+            let dx: node.x + drift.x - view.x * close
+            let dy: node.y + drift.y - view.y * close
+            let dz: node.z + drift.z - view.z * close
+            let x: dx * cr - dy * sr
+            let radial: dx * sr + dy * cr
+            let y: radial * cp - dz * sp
+            let depth: (radial * sp + dz * cp) / 600.0
+            let perspective: 1.0 / (1.0 - depth * magnification * 0.18)
+            points.append(value: origin + Position(x: scale * Length(x * perspective), y: scale * Length(y * perspective)))
+            depths.append(value: depth)
+        }
+        // References run between the modules themselves. Range is the
+        // title in the middle, not a junction.
+        let root: points.read(at: 0)
+        let thickness: Length(magnification) * clamp(value: side / 740.0, low: Length(0.6), high: Length(1.25))
+        for link in links {
+            let a: points.read(at: link.a)
+            let b: points.read(at: link.b)
+            let strength: smaller(a: Float<bits: 32>(1.0), b: squareRoot(of: Float<bits: 32>(link.count)) / 16.0)
+            let axis: (b - a).vector
+            let away: (a - root).vector.scaled(by: 0.5) + (b - root).vector.scaled(by: 0.5)
+            let ring: ((a - root).vector.length() + (b - root).vector.length()) * 0.5
+            let reach: away.length()
+            // Opposite modules have no outward side. Pass beside Range.
+            let outward: { reach > ring * 0.08 -> away.scaled(by: 1.0 / reach)
+                Vector(x: -axis.y, y: axis.x).scaled(by: 1.0 / larger(a: axis.length(), b: 0.001)) }
+            // Pull each arc inward, towards the title but never through it,
+            // so the arcs together draw a curved star. The middle of a
+            // quadratic sits half way to its control point.
+            let inner: larger(a: reach * 0.42, b: ring * 0.2)
+            let bow: (outward.scaled(by: inner) - away).scaled(by: 2.0)
+            let handle: axis.scaled(by: 1.0 / 3.0) + bow.scaled(by: 2.0 / 3.0)
+            let exit: axis.scaled(by: 1.0 / 3.0) - bow.scaled(by: 2.0 / 3.0)
+            let r: thickness * Length(1.6 + strength * 2.2)
+            let pad: r * 2.8 + Length(bow.length() * 0.5)
+            let start: Position(x: smaller(a: a.x, b: b.x) - pad, y: smaller(a: a.y, b: b.y) - pad)
+            let bounds: Frame(position: start, size: Size(width: absolute(of: b.x - a.x) + pad * 2.0,
+                height: absolute(of: b.y - a.y) + pad * 2.0))
+            let overlap: bounds.overlap(with: visible)
+            overlap.size.width <= 0.0 | overlap.size.height <= 0.0 -> continue
+            let light: (0.3 + strength * 0.6) * reveal
+            result.append(value: Placed(id: 0, shader: "fiberPixel", frame: bounds,
+                color: Colors.hex(value: 0x83BFFF).with(alpha: light),
+                ramp: Ramp(end: Color(red: exit.x, green: exit.y, blue: 0.0, alpha: 0.0),
+                    u: axis.x, v: axis.y, radial: handle.x, blend: handle.y,
+                    plateau: Float<bits: 32>(stage.position.y), adds: Float<bits: 32>(stage.size.height)),
+                corners: Corners(topLeft: r, topRight: Length(1.0), bottomRight: Length(0.0), bottomLeft: Length(light)),
+                eased: Float<bits: 32>(r), z: 0.0, clip: visible, lens: Looking?.absent))
+        }
+        paintFibers(points: points, depths: depths, scale: thickness, stage: stage, clip: visible, result: $result)
+        state labels: Array<Frame>()
+        for i in 0..<nodes.count {
+            let node: nodes.read(at: i)
+            node.name = "" -> continue
+            let visibility: { i = viewIndex -> Float<bits: 32>(1.0); i = 0 -> easedProgress(of: reveal / 0.45)
+                easedProgress(of: (reveal - 0.35) / 0.35) }
+            let at: points.read(at: i)
+            let opacity: visibility * stage.mapOpacity(y: at.y)
+            opacity <= 0.0 -> continue
+            let size: clamp(value: side * 0.019, low: Length(9.0), high: Length(15.0))
+            let bounds: style.fonts.strongGeistMono.line(value: node.name, size: size)
+            state start: at - Position(x: bounds.width * 0.5, y: bounds.height + 8.0)
+            // Foreshortening can stack several modules. Try successively
+            // wider pairs of rows, checking every previously placed label.
+            for row in 0..<(2 * labels.count + 1) {
+                let gap: 8.0 + Length(row / 2) * (bounds.height + 5.0)
+                let y: { row % 2 = 0 -> at.y - bounds.height - gap; at.y + gap }
+                start: Position(x: start.x, y: y)
+                state occupied: false
+                for label in labels {
+                    let overlap: label.overlap(with: Frame(position: start, size: bounds))
+                    overlap.size.width > 0.0 & overlap.size.height > 0.0 -> { occupied: true; break }
+                }
+                !occupied -> break
+            }
+            labels.append(value: Frame(position: start - Position(x: 8.0, y: 2.0),
+                size: Size(width: bounds.width + 16.0, height: bounds.height + 4.0)))
+            result.append(value: Placed(id: 0, frame: Frame(position: start - Position(x: 4.0, y: 1.0),
+                size: Size(width: bounds.width + 8.0, height: bounds.height + 2.0)),
+                color: Colors.hex(value: 0x080B16).with(alpha: 0.9 * opacity), corners: rounded(radius: 4.0), z: 0.0,
+                clip: visible, lens: Looking?.absent))
+            result.append(value: Placed(id: faceId(face: .strongGeistMono), frame: Frame(position: start, size: bounds),
+                color: Colors.white().with(alpha: opacity), corners: rounded(radius: 0.0), z: 0.0, clip: visible,
+                words: node.name, letters: size, lens: Looking?.absent))
+        }
+        let size: smaller(a: Length(12.0), b: stage.size.width / 32.0)
+        let bounds: style.fonts.geistMono.line(value: caption, size: size)
+        let start: stage.position + Position(x: (stage.size.width - bounds.width) * 0.5, y: h * 0.92)
+        result.append(value: Placed(id: faceId(face: .geistMono), frame: Frame(position: start, size: bounds),
+            color: Colors.white().with(alpha: easedProgress(of: (reveal - 0.92) / 0.08)), corners: rounded(radius: 0.0), z: 0.0,
+            clip: visible, words: caption, letters: size, lens: Looking?.absent))
+    }
+}
+
+function mapDrawing {
+    readFile(path: resourceFolder() + "/Introduction/Graph.txt") = .present(let text) -> {
+        let lines: linesOf(text: text)
+        lines.isEmpty() -> return MapDrawing()
+        state nodes: Array<MapNode>()
+        state childCounts: Array<Int>()
+        state links: Array<MapLink>()
+        let colors: [0x59DAFF, 0xAA9AFF, 0xFFB675, 0xF888B7, 0x68ECC4, 0xFFDA80, 0x70ABFF, 0x79E4EF, 0xBDA2FF]
+        state module: 0
+        state viewIndex: 0
+        for i in 1..<lines.count {
+            let fields: split(text: lines.read(at: i), by: " ")
+            fields.count < 3 -> continue
+            let parent: numberAt(text: fields.read(at: 0), from: 0, to: 18)
+            let level: numberAt(text: fields.read(at: 1), from: 0, to: 18)
+            fields.count = 3 -> {
+                parent >= 0 & parent < nodes.count & level >= 0 & level < nodes.count ->
+                    links.append(value: MapLink(a: parent, b: level, count: numberAt(text: fields.read(at: 2), from: 0, to: 18)))
+                continue
+            }
+            fields.count < 5 | parent < 0 | (level != 0 & parent >= nodes.count) -> return MapDrawing()
+            let color: { level = 0 -> Colors.white(); level = 1 -> Colors.hex(value: colors.read(at: module % colors.count))
+                nodes.read(at: parent).color }
+            level = 1 -> module: module + 1
+            fields.count = 6 & fields.read(at: 5) = "View" -> viewIndex: nodes.count
+            childCounts.append(value: 0)
+            level > 0 -> childCounts.write(at: parent, value: childCounts.read(at: parent) + 1)
+            nodes.append(value: MapNode(parent: parent, level: level, color: color,
+                x: Float<bits: 32>(numberAt(text: fields.read(at: 2), from: 0, to: 18) - 500),
+                y: Float<bits: 32>(numberAt(text: fields.read(at: 3), from: 0, to: 18) - 500),
+                z: Float<bits: 32>(numberAt(text: fields.read(at: 4), from: 0, to: 18) - 500),
+                name: { fields.count = 6 -> fields.read(at: 5); "" }))
+        }
+        return MapDrawing(caption: lines.read(at: 0), nodes: nodes, childCounts: childCounts, links: links, viewIndex: viewIndex)
+    }
+    warning(message: "Missing introduction graph")
+    return MapDrawing()
+}
+
+extension Introduction {
+    function declarationMap {
+        return DeclarationMap(size: Size(width: width, height: height * 2.0))
+    }
+
+    function macroFigure {
+        return MacroStage(size: Size(width: measure, height: height * 2.08))
+    }
+
+    function processorFigure {
+        let size: smaller(a: Length(15.0), b: Length(measure) / 38.0)
+        return Stack(alignment: .center) {
+            Processor(content: Stack(width: .fixed(points: width), height: .fixed(points: height * 0.57)))
+            ProcessorFile(content: Stack(width: .fixed(points: measure), height: .fixed(points: height * 2.1)) {
+                example(samples.processor, size: size, limit: measure)
+            })
+        }
+    }
+
+    // UniverseGraph's 460 by 434 coordinate system. Rotate both orbits
+    // around the star, including the centre of the moon's orbit.
+    function universe {
+        let scale: smaller(a: width * 0.96, b: smaller(a: height * 0.82, b: Length(660.0))) / 460.0
+        let size: Size(width: scale * 460.0, height: scale * 434.0)
+        state layers: Array<@view>()
+        for orbit in 0..<2 {
+            let rx: { orbit = 0 -> Length(168.0); Length(53.0) }
+            let ry: { orbit = 0 -> Length(60.0); Length(22.0) }
+            state points: Array<Position>()
+            for i in 0..<97 {
+                let angle: Float<bits: 32>(i) * 6.2831853 / 96.0
+                let x: Length(orbit) * 168.0 + rx * Length(cosine(of: angle))
+                let y: ry * Length(sine(of: angle))
+                points.append(value: Position(x: (197.0 + x * 0.96126 + y * 0.27564) * scale,
+                    y: (170.0 - x * 0.27564 + y * 0.96126) * scale))
+            }
+            layers.append(value: Path(size: size, points: points, stroke: scale, color: ink.blue))
+        }
+        let names: ["Universe", "Star", "Planet", "Moon", "mass", "radius", "LuminousMaterial", "color", "brightness"]
+        let xs: [230, 197, 359, 410, 73, 170, 322, 254, 386]
+        let ys: [42, 170, 124, 109, 292, 308, 279, 378, 378]
+        let labels: [21, 130, 164, 80, 311, 327, 256, 397, 397]
+        let parents: [0, 0, 0, 3, 1, 1, 1, 6, 6]
+        let radii: [4, 64, 10, 4, 3, 3, 22, 3, 3]
+        for i in 0..<names.count {
+            let x: Length(xs.read(at: i)) * scale
+            let y: Length(ys.read(at: i)) * scale
+            let parent: parents.read(at: i)
+            parent != i -> layers.append(value: Path(size: size, points: [Position(x: x, y: y),
+                Position(x: Length(xs.read(at: parent)) * scale, y: Length(ys.read(at: parent)) * scale)],
+                stroke: scale, color: ink.blue.with(alpha: 0.45)))
+            let radius: Length(radii.read(at: i)) * scale
+            let point: Stack(axis: .z, x: x - radius, y: y - radius, width: .fixed(points: radius * 2.0),
+                height: .fixed(points: radius * 2.0), boundary: Capsule(), color: ink.blue)
+            i = 1 | i = 6 -> layers.append(value: point.fill(with: RadialLight(color: Colors.hex(value: 0xFFAC62))))
+            i != 1 & i != 6 -> layers.append(value: point)
+            let label: names.read(at: i)
+            let letterSize: 14.0 * scale
+            let length: style.fonts.geistMono.line(value: label, size: letterSize).width
+            layers.append(value: Stack(x: x - length * 0.5, y: (Length(labels.read(at: i)) - 8.0) * scale) {
+                words(value: label, style: style, color: ink.ink, size: letterSize, face: .geistMono)
+            })
+        }
+        return Stack(axis: .z, width: .fixed(points: size.width), height: .fixed(points: size.height), children: layers)
+    }
+}

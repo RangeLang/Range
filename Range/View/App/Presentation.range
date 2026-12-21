@@ -11,8 +11,9 @@ construct Presentation {
         state depth: Length(0.0)
         for item in placed { depth: larger(a: depth, b: item.z) }
         let window: Frame(position: Position(x: 0.0, y: 0.0), size: size)
-        for content in overlays {
-            let fitted: fit(view: content, within: within)
+        for index in 0..<overlays.count {
+            let content: overlays.read(at: index)
+            let fitted: fit(view: content, within: within, path: ViewPath(slots: [-index - 1], kind: content.viewKind()))
             result: place(fitted: fitted, given: window, outer: Transform(), depth: depth + 1.0, clip: Clip(frame: window), placed: result)
             depth: depth + 1.0
         }

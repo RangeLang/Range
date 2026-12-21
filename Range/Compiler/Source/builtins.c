@@ -8,7 +8,7 @@
 #include <string.h>
 
 /* Where a builtin is declared. */
-enum { OnTop = 1, OnMacro, OnSlots, OnBytes, OnBytesMember };
+enum { OnTop = 1, OnMacro, OnSlots, OnBytes, OnBytesMember, OnInteger };
 
 typedef struct {
     const char *name;
@@ -21,6 +21,8 @@ typedef struct {
 
 #define GPU_SAYS "@%s is read by C's pass that checks GPU code and writes it in the Metal Shading Language"
 #define SLOTS_SAYS "builtin function '%s' is implemented in C on @many storage"
+#define BITS_SAYS "builtin function '%s' is one operation on the scalar's bits in C; it never traps on its result"
+#define MOVE_SAYS "builtin function '%s' moves the scalar's bits in C, trapping on a negative count"
 #define START_SAYS "builtin function '%s' reads what the program was started with from libSystem in C; it has no value at macro time"
 
 static const Builtin BUILTINS[BuiltinCount_] = {
@@ -35,6 +37,10 @@ static const Builtin BUILTINS[BuiltinCount_] = {
         "it writes its located message, marked a warning, to standard error in C and continues",NULL},
     [BuiltinArgumentCount] = {"argumentCount",OnTop,0,0,START_SAYS,NULL},
     [BuiltinArgument] = {"argument",OnTop,1,0,START_SAYS,NULL},
+    [BuiltinVolatileLoad] = {"volatileLoad",OnTop,1,0,
+        "builtin function '%s' emits one native integer load in C; it never runs at macro time",NULL},
+    [BuiltinVolatileStore] = {"volatileStore",OnTop,2,0,
+        "builtin function '%s' emits one native integer store in C; it never runs at macro time",NULL},
     [BuiltinMetalSource] = {"metalSource",OnTop,0,0,
         "builtin function 'metalSource' is the Metal Shading Language text C writes for the program's GPU code, held in the "
         "executable",NULL},
@@ -49,6 +55,15 @@ static const Builtin BUILTINS[BuiltinCount_] = {
     [BuiltinCount] = {"count",OnBytesMember,0,0,"builtin member 'count' is the byte count C holds, read in C",NULL},
     [BuiltinByteStorage] = {"byteStorage",OnTop,2,0,"builtin function 'byteStorage' shares counted @many byte storage in C",NULL},
     [BuiltinByteRegion] = {"byteRegion",OnTop,3,0,"builtin function 'byteRegion' shares a checked range of bytes in C",NULL},
+    // On an integer scalar.
+    [BuiltinAnd] = {"and",OnInteger,1,0,BITS_SAYS,NULL},
+    [BuiltinOr] = {"or",OnInteger,1,0,BITS_SAYS,NULL},
+    [BuiltinXor] = {"xor",OnInteger,1,0,BITS_SAYS,NULL},
+    [BuiltinInverted] = {"inverted",OnInteger,0,0,BITS_SAYS,NULL},
+    [BuiltinShiftedLeft] = {"shiftedLeft",OnInteger,1,0,MOVE_SAYS,NULL},
+    [BuiltinShiftedRight] = {"shiftedRight",OnInteger,1,0,MOVE_SAYS,NULL},
+    [BuiltinRotatedLeft] = {"rotatedLeft",OnInteger,1,0,MOVE_SAYS,NULL},
+    [BuiltinRotatedRight] = {"rotatedRight",OnInteger,1,0,MOVE_SAYS,NULL},
     [BuiltinPure] = {"pure",OnMacro,0,BuiltinInert,
         "C trusts the language's @pure primitive declarations when checking derived values",NULL},
 
@@ -272,7 +287,8 @@ static void diagnoseBuiltinFunction(SourceReport *report, RangeNode *owner, Rang
                 item->name,owner->name,slots);
             return;
         }
-    } else if (row->place != OnTop && !(row->place == OnBytes && owner->kind == RangeNodeConstruct && bytesDeclaration(owner))) {
+    } else if (row->place != OnTop && !(row->place == OnBytes && owner->kind == RangeNodeConstruct && bytesDeclaration(owner))
+               && !(row->place == OnInteger && operatorLayout(owner) == LayoutInteger)) {
         sourceDiagnostic(report,item,0,"not-implemented","no C primitive is implemented for builtin function '%s'",item->name);
         return;
     }

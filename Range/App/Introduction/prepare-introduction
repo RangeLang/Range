@@ -1,0 +1,14 @@
+#!/bin/bash
+# These are independent examples, not one compilation unit. Package each
+# source with the roles of those exact bytes, not pre-coloured pixels.
+set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd -P)"
+out="$2/Introduction"
+mkdir -p "$out"
+bun "$here/introduction.ts" "$out"
+cp "$here"/../../../Website/src/lib/try/Mandelbrot.range "$out/"
+# The button launches this standalone example. The article renders live.
+"$1" --quiet -o "$out/Mandelbrot" "$here"/../../Language/{Functions,Grammar,Macros,Types} "$out/Mandelbrot.range"
+for file in "$out"/*.range; do
+    "$1" --roles "$file" > "$file.roles"
+done

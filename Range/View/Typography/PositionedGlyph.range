@@ -1,0 +1,10 @@
+// A glyph placed by itself: where its middle is, along which direction it
+// reads, how large it is and in which color. A Placed holds many, drawn in
+// one run with its face.
+construct PositionedGlyph {
+    let letter: Int
+    let center: Position
+    let axis: Vector
+    let size: Length
+    let color: Color
+}

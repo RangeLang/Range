@@ -1,0 +1,350 @@
+import Math
+
+// Measure the entire ink surface before drawing its border. A slightly
+// wider filter picks out the silhouette, not the internal stroke joins.
+@fragment
+function proofPixel {
+    let corner: Corner
+    @buffer(index: 1) let data: Array<Vector>
+    let p: corner.point
+    p.x < corner.clip.x | p.y < corner.clip.y | p.x > corner.clip.z | p.y > corner.clip.w ->
+        return Vector<dimensions: 4>(x: 0.0, y: 0.0, z: 0.0, w: 0.0)
+    let header: data.read(at: 0)
+    let point: corner.local + corner.halfSize
+    let pixel: larger(a: pixelChange(of: p.x), b: 0.0001)
+    let middle: Vector(x: 0.5, y: 0.5)
+    let opacity: data.read(at: 2).y
+    state area: Float<bits: 32>(0.0)
+    state wide: Float<bits: 32>(0.0)
+    state i: Int<bits: 32>(3)
+    let end: glyphIndex(value: header.x)
+    i < end {
+        let a: data.read(at: Int(i)) - point
+        let b: data.read(at: Int(i + 1)) - point
+        i: i + 2
+        smaller(a: a.y, b: b.y) <= 1.0 & larger(a: a.y, b: b.y) >= -1.0 -> {
+            area: area + edgeArea(from: a.scaled(by: 1.0 / pixel) + middle, to: b.scaled(by: 1.0 / pixel) + middle)
+            opacity < 1.0 -> wide: wide + edgeArea(from: a.scaled(by: 0.5) + middle, to: b.scaled(by: 0.5) + middle)
+        }
+    }
+    let coverage: saturate(value: absolute(of: wide))
+    let alpha: larger(a: saturate(value: absolute(of: area)) * opacity, b: 4.0 * coverage * (1.0 - coverage))
+    return Vector<dimensions: 4>(x: data.read(at: 1).x * alpha, y: data.read(at: 1).y * alpha,
+        z: data.read(at: 2).x * alpha, w: alpha)
+}
+
+function fontGuides { return 945 }
+function fontTangents { return 947 }
+function fontBoard { return 946 }
+function fontNode { return 1000 }
+
+construct LetterEdit {
+    let code: Int
+    let strokes: Array<ProfileStroke>
+}
+
+extension FontPreview {
+    function strokesFor {
+        let code: Int
+        for edit in edits { edit.code = code -> return edit.strokes }
+        let curves: rangeCurves(code: code)
+        !curves.isEmpty() -> return curves
+        // Grid designs have straight runs. Shared endpoints move together,
+        // and splitting any run gives it a new, editable cubic handle.
+        state runs: Array<ProfileStroke>()
+        for edge in rangeSegments(code: code) {
+            runs.append(value: ProfileStroke(knots: [StrokeKnot(x: edge.from.x, y: edge.from.y),
+                StrokeKnot(x: edge.to.x, y: edge.to.y)]))
+        }
+        return runs
+    }
+
+    function proof {
+        let strokes: Array<ProfileStroke>
+        let size: Size
+        let ink: Color
+        state data: [Vector(x: 0.0, y: 0.0), ink.vector.xy, ink.vector.zw]
+        for stroke in strokes {
+            let path: stroke.ribbon(size: size.vector, style: parameters(), roundness: font().roundness)
+            for i in 1..<path.count {
+                data.append(value: path.read(at: i - 1))
+                data.append(value: path.read(at: i))
+            }
+        }
+        data.write(at: 0, value: Vector(x: Float<bits: 32>(data.count), y: font().roundness))
+        return aView(of: Fragment(shader: "proofPixel", samples: data).frame(width: size.width, height: size.height))
+    }
+
+    function parameters {
+        let face: font()
+        return Vector<dimensions: 4>(x: Float<bits: 32>(face.weight), y: Float<bits: 32>(face.slant),
+            z: Float<bits: 32>(face.crossbar), w: Float<bits: 32>(face.contrast))
+    }
+
+    function toolsForType {
+        let style: Style
+        let compact: Bool
+        state items: Array<@view>()
+        items.append(value: words(value: "Inspector", style: style, color: style.shades.ink, size: 14.0, face: .strong))
+        items.append(value: room())
+        items.append(value: toolbarAction(id: zoomOutFont(), label: "-", style: style, ink: style.shades.blue))
+        items.append(value: toolbarAction(id: fitFont(), label: "\(lroundf(of: camera.scale * 100.0))%", style: style, ink: style.shades.ink))
+        items.append(value: toolbarAction(id: zoomInFont(), label: "+", style: style, ink: style.shades.blue))
+        items.append(value: toolbarAction(id: orbitFont(), label: { camera.orbit -> "Edit"; "3D" }, style: style, ink: style.shades.blue))
+        camera.orbit -> return aView(of: Stack(axis: .x, alignment: .center, width: .fill(weight: 1.0), children: items))
+        !hasRangeOutline(code: selected) | (guides & !outline) ->
+            items.append(value: toolbarAction(id: fontTangents(), label: { tangents -> "Thickness"; "Bézier" },
+                style: style, ink: style.shades.blue))
+        !hasRangeOutline(code: selected) -> items.append(value: toolbarAction(id: fontGuides(),
+            label: { guides -> "Hide guides"; "Show guides" }, style: style, ink: style.shades.blue))
+        let rule: { compact -> aLayout(of: Wrap()); aLayout(of: AlongAxis(axis: .x)) }
+        let letters: Stack(axis: .x, alignment: .center, width: .fill(weight: 1.0), gap: 2.0, placement: rule, children: items)
+        !hasRangeOutline(code: selected) -> {
+            !guides -> return aView(of: letters)
+            return aView(of: Stack(width: .fill(weight: 1.0), gap: 6.0, children: [letters, strokeTools(style: style, rule: rule)]))
+        }
+        return aView(of: Stack(width: .fill(weight: 1.0), gap: 6.0, children: [letters, contourTools(style: style)]))
+    }
+
+    function action {
+        let id: Int
+        id = resetFont() -> reset()
+        id = undoFont() -> restore()
+        id = addPen() | id = dropPen() -> editStroke(id: id)
+        id >= splitFont() & id <= faceFont() + 2 -> editStroke(id: id)
+        id = fontGuides() -> guides: !guides
+        id = fontTangents() -> { tangents: !tangents; guides: true }
+        id = skeletonMode() -> { outline: false; guides: true }
+        id = outlineMode() -> { outline: true; guides: true }
+        id = surfaceMode() -> guides: false
+        id = combMode() -> comb: !comb
+        id = fitFont() -> camera.fit()
+        id = zoomInFont() -> camera.zoom(factor: 1.25, anchor: Position(x: 0.0, y: 0.0))
+        id = zoomOutFont() -> camera.zoom(factor: 0.8, anchor: Position(x: 0.0, y: 0.0))
+        id = orbitFont() -> camera.orbit: !camera.orbit
+        id > glyphTile() + 32 & id < glyphTile() + 127 -> {
+            selected: id - glyphTile()
+            node: -1
+            focusKnot: 0
+            camera.fit()
+        }
+    }
+
+    function hint {
+        camera.orbit -> return "Drag to rotate · Shift-drag to pan · Click the percentage to fit"
+        !guides -> return "Filled glyph."
+        outline & hasRangeOutline(code: selected) -> return "Drag the boundary or counter. Rings show the inner contour."
+        tangents -> return "Drag a ring to change the curve’s direction and tension."
+        !hasRangeOutline(code: selected) -> return "Drag points to edit, rings to adjust width. Scroll or drag empty space to move, pinch to zoom."
+        return "Drag solid points to bend the letter. Drag rings to shape each side."
+    }
+
+    function board {
+        let style: Style
+        let width: Length
+        let height: smaller(a: Length(380.0), b: width / font().width)
+        let side: height * Length(camera.scale)
+        let size: Size(width: side * font().width, height: side)
+        let viewport: Size(width: width, height: height + 48.0)
+        camera.orbit -> return solidBoard(style: style, size: size, viewport: viewport)
+        let strokes: strokesFor(code: selected)
+        let blue: style.shades.blue
+        let ink: { guides -> style.shades.ink.with(alpha: 0.10); style.shades.ink }
+        state layers: Array<@view>()
+        let outlined: hasRangeOutline(code: selected)
+        outlined -> layers.append(value: contourProof(size: size, ink: ink))
+        !outlined -> layers.append(value: proof(strokes: strokes, size: size, ink: ink))
+        guides & outline & outlined -> {
+            for layer in contourGuides(size: size, style: style) { layers.append(value: layer) }
+        }
+        guides -> {
+            for line in metricLines() {
+                let at: rangePoint(grid: Vector(x: 0.0, y: line.y), size: size.vector, style: parameters())
+                layers.append(value: Path(size: size, stroke: 1.0, color: style.shades.line,
+                    points: [Position(x: -4000.0, y: Length(at.y)), Position(x: size.width + 4000.0, y: Length(at.y))]))
+                layers.append(value: Stack(axis: .z, x: size.width + 20.0, y: Length(at.y) - 15.0,
+                    children: [words(value: line.name, style: style, color: style.shades.soft, size: 11.0)]))
+            }
+            for i in 0..<strokes.count {
+                outlined & outline -> break
+                let stroke: strokes.read(at: i)
+                state points: Array<Position>()
+                let edges: stroke.segments()
+                for n in 0..<edges.count {
+                    let edge: edges.read(at: n)
+                    points.isEmpty() -> points.append(value: boardPoint(grid: edge.from, size: size))
+                    points.append(value: boardPoint(grid: edge.to, size: size))
+                }
+                layers.append(value: Path(size: size, points: points, stroke: 1.3, color: blue))
+                for j in 0..<stroke.knots.count {
+                    let knot: stroke.knots.read(at: j)
+                    let center: boardPoint(grid: knot.point, size: size)
+                    let id: fontNode() + i * 100 + j * 3
+                    !outlined & focusKnot / 100 = i & focusKnot % 100 / 3 = j ->
+                        layers.append(value: aView(of: Rectangle(width: .fixed(points: 20.0), height: .fixed(points: 20.0),
+                            boundary: Circle(), color: blue.with(alpha: 0.24)).position(x: center.x - 10.0, y: center.y - 10.0)))
+                    tangents -> {
+                        let last: !stroke.closed & j + 1 = stroke.knots.count
+                        let control: { last -> knot.point - knot.approach; knot.point + knot.departure }
+                        let tip: boardPoint(grid: control, size: size)
+                        knot.handle.length() > 0.0 -> {
+                            layers.append(value: Path(size: size, points: [center, tip], stroke: 1.0, color: blue))
+                            layers.append(value: knob(id: id + 1, at: tip, color: blue, hollow: true))
+                        }
+                        layers.append(value: knob(id: id, at: center, color: blue))
+                        continue
+                    }
+                    let arm: normalArm(stroke: stroke, index: j, size: size)
+                    let unit: arm.scaled(by: Length(1.0 / larger(a: 0.0001, b: arm.vector.length())))
+                    let inner: center + arm.scaled(by: Length(knot.inside)) + unit.scaled(by: 10.0)
+                    let outer: center - arm.scaled(by: Length(knot.outside)) - unit.scaled(by: 10.0)
+                    layers.append(value: Path(size: size, points: [inner, outer], stroke: 1.0, color: blue))
+                    layers.append(value: knob(id: id + 1, at: inner, color: blue, hollow: true))
+                    layers.append(value: knob(id: id + 2, at: outer, color: blue, hollow: true))
+                    layers.append(value: knob(id: id, at: center, color: blue))
+                }
+            }
+        }
+        // Layers in a stack that the camera positions. Zoom is the drawing's
+        // own size, so handles and hairlines stay as they are.
+        let drawing: Stack(axis: .z, id: fontBoard(), alignment: .start, width: .fixed(points: size.width),
+            height: .fixed(points: size.height), x: camera.pan.x, y: camera.pan.y, children: layers)
+        return Stack(axis: .z, alignment: .center, id: glyphCanvas(), width: .fixed(points: width), height: .fixed(points: viewport.height),
+            clips: true, color: style.shades.page, boundary: ContinuousRectangle(radius: 12.0),
+            children: [drawing])
+    }
+
+    function boardPoint {
+        let grid: Vector
+        let size: Size
+        hasRangeOutline(code: selected) -> return outlinePosition(grid: grid, width: Vector(x: 0.0, y: 0.0),
+            size: size, style: parameters(), roundness: font().roundness)
+        let p: rangePoint(grid: grid, size: size.vector, style: parameters())
+        return Position(x: Length(p.x), y: Length(p.y))
+    }
+
+    function normalArm {
+        let stroke: ProfileStroke
+        let index: Int
+        let size: Size
+        let knot: stroke.knots.read(at: index)
+        let nearby: { index = 0 -> 1; index - 1 }
+        let direction: { index = 0 -> Float<bits: 32>(1.0); Float<bits: 32>(-1.0) }
+        let chord: (stroke.knots.read(at: nearby).point - knot.point).scaled(by: direction)
+        let tangent: { knot.handle.length() > 0.0 -> knot.handle; chord }
+        let a: boardPoint(grid: knot.point, size: size)
+        let b: boardPoint(grid: knot.point + tangent.scaled(by: 0.01), size: size)
+        let d: (b - a).vector
+        let span: larger(a: d.length(), b: 0.00001)
+        let radius: size.height * font().weight * 0.5 * (1.0 - font().contrast * Length(absolute(of: d.x) / span))
+        return Position(x: Length(-d.y / span) * radius, y: Length(d.x / span) * radius)
+    }
+
+    function unproject {
+        let point: Position
+        let size: Size
+        hasRangeOutline(code: selected) -> return designPoint(point: point, size: size, width: Vector(x: 0.0, y: 0.0))
+        state low: Float<bits: 32>(0.0)
+        state high: Float<bits: 32>(9.0)
+        for step in 0..<16 {
+            let middle: (low + high) * 0.5
+            let projected: boardPoint(grid: Vector(x: 0.0, y: middle), size: size)
+            projected.y < point.y -> { low: middle; continue }
+            high: middle
+        }
+        let start: boardPoint(grid: Vector(x: 0.0, y: low), size: size)
+        let end: boardPoint(grid: Vector(x: 6.0, y: low), size: size)
+        let fraction: (point.x - start.x) / (end.x - start.x)
+        return Vector(x: Float<bits: 32>(saturate(value: fraction)) * 6.0, y: low)
+    }
+
+    function moveNode {
+        let at: Position
+        let bounds: Frame
+        node < 0 | bounds.size.width <= 0.0 | bounds.size.height <= 0.0 -> return false
+        let i: node / 100
+        let j: node % 100 / 3
+        let side: node % 100 % 3
+        let size: bounds.size
+        let point: at - bounds.position
+        !recorded -> { remember(); recorded: true }
+        outline & hasRangeOutline(code: selected) -> return adjustContour(point: point, size: size, loop: i, index: j)
+        state strokes: strokesFor(code: selected)
+        i >= strokes.count -> return false
+        let stroke: strokes.read(at: i)
+        state knots: stroke.knots
+        j >= knots.count -> return false
+        let old: knots.read(at: j)
+        state grid: old.point
+        state handle: old.handle
+        state inside: old.inside
+        state outside: old.outside
+        side = 0 -> grid: unproject(point: point, size: size)
+        side != 0 & tangents -> {
+            let control: unproject(point: point, size: size)
+            handle: (control - old.point).scaled(by: 1.0 / old.outgoing)
+            !stroke.closed & j + 1 = knots.count -> handle: (old.point - control).scaled(by: 1.0 / old.incoming)
+        }
+        side != 0 & !tangents -> {
+            let arm: normalArm(stroke: stroke, index: j, size: size).vector
+            let delta: (point - boardPoint(grid: old.point, size: size)).vector
+            let span: larger(a: 0.0001, b: arm.length())
+            let distance: (arm.x * delta.x + arm.y * delta.y) / span
+            side = 1 -> inside: clamp(value: (distance - 10.0) / span, low: 0.1, high: 3.0)
+            side = 2 -> outside: clamp(value: (-distance - 10.0) / span, low: 0.1, high: 3.0)
+        }
+        knots.write(at: j, value: StrokeKnot(x: grid.x, y: grid.y, dx: handle.x, dy: handle.y, inside: inside, outside: outside,
+            incoming: old.incoming, outgoing: old.outgoing, slope: old.slope))
+        strokes.write(at: i, value: ProfileStroke(knots: knots, closed: stroke.closed, startFace: stroke.startFace, endFace: stroke.endFace))
+        // Coincident endpoints form one joint, not two loose ends.
+        side = 0 -> {
+            for k in 0..<strokes.count {
+                k = i -> continue
+                let other: strokes.read(at: k)
+                state joined: other.knots
+                for n in 0..<joined.count {
+                    let end: joined.read(at: n)
+                    end.point != old.point -> continue
+                    joined.write(at: n, value: StrokeKnot(x: grid.x, y: grid.y, dx: end.dx, dy: end.dy,
+                        inside: end.inside, outside: end.outside, incoming: end.incoming, outgoing: end.outgoing, slope: end.slope))
+                }
+                strokes.write(at: k, value: ProfileStroke(knots: joined, closed: other.closed, startFace: other.startFace, endFace: other.endFace))
+            }
+        }
+        return storeLetter(strokes: strokes)
+    }
+
+    function storeLetter {
+        let strokes: Array<ProfileStroke>
+        let edit: LetterEdit(code: selected, strokes: strokes)
+        for k in 0..<edits.count {
+            edits.read(at: k).code = selected -> { edits.write(at: k, value: edit); return true }
+        }
+        edits.append(value: edit)
+        return true
+    }
+}
+
+// The heights every glyph is drawn against, in design units down from
+// the cap line.
+construct MetricLine {
+    let name: String
+    let y: Float<bits: 32>
+}
+
+function metricLines {
+    return [MetricLine(name: "Cap height", y: 0.0), MetricLine(name: "x-height", y: 2.25),
+        MetricLine(name: "Baseline", y: 8.0), MetricLine(name: "Descender", y: 9.0)]
+}
+
+function knob {
+    let id: Int
+    let at: Position
+    let color: Color
+    let hollow: false
+    let dot: Stack(axis: .z, alignment: .center, id: id, width: .fixed(points: 10.0), height: .fixed(points: 10.0),
+        color: color, boundary: Circle(), children: [
+            Rectangle(width: .fixed(points: 6.0), height: .fixed(points: 6.0), boundary: Circle(),
+                color: { hollow -> Colors.white(); color })])
+    return aView(of: dot.position(x: at.x - 5.0, y: at.y - 5.0))
+}

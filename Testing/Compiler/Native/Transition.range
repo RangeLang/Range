@@ -49,5 +49,17 @@ function found { let placed: Array<Placed>; let id: Int; for item in placed { it
     // A plain layout tracks nothing: the view is where it is written.
     let plain: layout(root: Stack { card() }, size: Size(width: 200.0, height: 200.0), looks: Array<Look>(), within: nothingProvided())
     found(placed: plain, id: 2).frame.position.y != 0.0 | found(placed: plain, id: 2).color.alpha != 1.0 -> return 13
+    // Two unnumbered siblings start together but finish independently.
+    let fast: Stack(color: Colors.white()).transition(duration: 0.25) { view in view.opacity(to: 0.0) }
+    let slow: Stack(color: Colors.white()).transition(duration: 0.5) { view in view.opacity(to: 0.0) }
+    let pair: Stack { fast; slow }
+    let tracking: Motions(tracked: true)
+    let first: layout(root: pair, size: stage.size, looks: Array<Look>(), within: nothingProvided(), motions: tracking)
+    first.read(at: 1).color.alpha != 0.0 | first.read(at: 2).color.alpha != 0.0 -> return 14
+    let started: tracking.advanced(placed: first, to: 0).motions
+    started.arriving.count != 2 -> return 15
+    let later: started.advanced(placed: first, to: 250).motions
+    let second: layout(root: pair, size: stage.size, looks: Array<Look>(), within: nothingProvided(), motions: later)
+    second.read(at: 1).color.alpha != 1.0 | second.read(at: 2).color.alpha != 0.5 -> return 16
     return 42
 }

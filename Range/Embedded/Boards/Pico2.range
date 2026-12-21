@@ -1,0 +1,10 @@
+// Non-wireless Pico 2: the onboard LED is on GPIO 25. These writes
+// require the pin mux and pad to have already been configured for SIO.
+construct Pico2 {
+    let sio: RP2350SIO()
+    let ledMask: Int<bits: 32, signed: false>(0x02000000)
+
+    function toggleLED {
+        sio.toggleOutput.write(value: ledMask)
+    }
+}

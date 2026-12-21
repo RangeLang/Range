@@ -6,6 +6,13 @@ construct Stretch {
     // in, or -1.
     let role: String
     let depth: Int
+
+    function ink {
+        let shades: SyntaxPalette
+        depth >= 0 -> return shades.declaration(depth: depth)
+        role = "" -> return shades.role(name: "plain")
+        return shades.role(name: role)
+    }
 }
 
 construct OpenedFile {
@@ -20,7 +27,7 @@ construct OpenedFile {
     function follow {
         roles = .present(let run) -> {
             run.running() -> return false
-            stretches: stretched(roles: run.all(), lines: lines)
+            stretches: RangeSyntax(roles: run.all()).analyze(lines: lines)
             run.finish()
             roles: Program?.absent
         }

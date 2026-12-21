@@ -1,6 +1,5 @@
 // AppKit supplies the installed face, character-to-glyph mapping, metrics
 // and control points. Range lays out and samples the contours itself.
-@extern function lroundf { let of: Float<bits: 32>; return Int }
 @extern function roundf { let of: Float<bits: 32>; return Float<bits: 32> }
 
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")

@@ -5,21 +5,21 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd -P)"
 root="$(cd "$here/../.." && pwd -P)"
-work="$(mktemp -d "${TMPDIR:-/tmp}/frontier-app.XXXXXXXX")"
+work="$(mktemp -d "${TMPDIR:-/tmp}/range-app.XXXXXXXX")"
 trap 'rm -rf "$work"' EXIT
 sources=()
 for file in "$here"/../Source/*.range; do
     [[ "$file" == */Static.range ]] || sources+=("$file")
 done
-"$1" --quiet --object --live-entry browserTick -o "$work/frontier.o" "$root"/{Core,Gpu} "$root"/Language/{Functions,Grammar,Macros,Types} "$root/View" \
+"$1" --quiet --object --live-entry browserTick -o "$work/range.o" "$root"/{Core,Gpu} "$root"/Language/{Functions,Grammar,Macros,Types} "$root/View" \
     "${sources[@]}" "$here"/../Examples/*.range "$here"/../Examples/Mandelbrot/{Mandelbrot,Orbit,ASCII}.range "$here/Reload.range"
 if [[ $# == 3 ]]; then
     # Resolve the dispatch and literal pool in the host.
-    /usr/bin/clang -bundle -undefined dynamic_lookup "$work/frontier.o" -o "$work/generation.bundle" \
-        -framework Foundation -framework CoreGraphics -framework ImageIO -framework Metal
+    /usr/bin/clang -bundle -undefined dynamic_lookup "$work/range.o" -o "$work/generation.bundle" \
+        -framework Foundation -framework CoreGraphics -framework CoreText -framework ImageIO -framework Metal
 fi
-/usr/bin/clang -Wall -Wextra -Werror -Wl,-export_dynamic "$work/frontier.o" "$here/Module.c" -o "$work/Range" \
-    -framework Foundation -framework CoreGraphics -framework ImageIO -framework Metal
+/usr/bin/clang -Wall -Wextra -Werror -Wl,-export_dynamic "$work/range.o" "$here/Module.c" -o "$work/Range" \
+    -framework Foundation -framework CoreGraphics -framework CoreText -framework ImageIO -framework Metal
 mv -f "$work/Range" "$2/Contents/MacOS/Range"
 /usr/bin/codesign --force --sign - "$2" 2>/dev/null
 if [[ $# == 3 ]]; then mv "$work/generation.bundle" "$3"; fi

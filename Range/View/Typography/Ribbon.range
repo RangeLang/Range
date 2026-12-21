@@ -1,0 +1,117 @@
+import Math
+
+// A tight bend can turn an offset rail back on itself. Splice out a
+// short loop only if the rail actually reversed against its spine.
+// A crossing between two forward runs (a drawn loop) stays intact.
+function trimFold {
+    binding rail: Array<Vector>
+    let point: Vector
+    let spine: Vector
+    binding reversal: Int
+    let n: rail.count
+    n = 0 -> { rail.append(value: point); return }
+    let start: rail.read(at: n - 1)
+    let d: point - start
+    d.x * spine.x + d.y * spine.y < 0.0 & reversal < 0 -> reversal: n
+    reversal >= 0 & n - reversal <= 16 -> {
+        state j: smaller(a: reversal - 1, b: n - 2)
+        j > 0 & j + 16 >= reversal {
+            let a: rail.read(at: j - 1)
+            let e: rail.read(at: j) - a
+            let det: d.x * e.y - d.y * e.x
+            absolute(of: det) > 0.000001 -> {
+                let r: a - start
+                let t: (r.x * e.y - r.y * e.x) / det
+                let u: (r.x * d.y - r.y * d.x) / det
+                t >= 0.0 & t <= 1.0 & u >= 0.0 & u <= 1.0 -> {
+                    rail.count > j { rail.remove(at: rail.count - 1) }
+                    rail.append(value: start + d.scaled(by: t))
+                    reversal: -1
+                    break
+                }
+            }
+            j: j - 1
+        }
+    }
+    n - reversal > 16 -> reversal: -1
+    rail.append(value: point)
+}
+
+// One shared cross-section at every sample, rather than a new pen cap
+// for every short chord. The two rails wind in opposite directions.
+extension ProfileStroke {
+    function ribbon {
+        let size: Vector
+        let style: Vector<dimensions: 4>
+        let roundness: Float<bits: 32>
+        let edges: segments()
+        state path: Array<Vector>()
+        edges.isEmpty() -> return path
+        state points: Array<Vector>()
+        for edge in edges {
+            points.append(value: rangePoint(grid: edge.from, size: size, style: style))
+        }
+        let last: edges.count - 1
+        !closed -> points.append(value: rangePoint(grid: edges.read(at: last).to, size: size, style: style))
+        state other: Array<Vector>()
+        state leftFold: -1
+        state rightFold: -1
+        for i in 0..<points.count {
+            let p: points.read(at: i)
+            let prior: points.read(at: (i + points.count - 1) % points.count)
+            let next: points.read(at: (i + 1) % points.count)
+            let a: p - prior
+            let b: next - p
+            let before: a.scaled(by: 1.0 / larger(a: a.length(), b: 0.000001))
+            let after: b.scaled(by: 1.0 / larger(a: b.length(), b: 0.000001))
+            let tangent: { !closed & i = 0 -> after; i > last -> before; before + after }
+            let normal: Vector(x: -tangent.y, y: tangent.x).scaled(by: 1.0 / larger(a: tangent.length(), b: 0.000001))
+            let h: { i > last -> edges.read(at: last).heights.zw; edges.read(at: i).heights.xy }
+            let radius: size.y * style.x * 0.5 * (1.0 - style.w * absolute(of: normal.y))
+            trimFold(rail: $path, point: p + normal.scaled(by: radius * h.x), spine: a, reversal: $leftFold)
+            trimFold(rail: $other, point: p - normal.scaled(by: radius * h.y), spine: a, reversal: $rightFold)
+        }
+        let end: other.count - 1
+        closed -> path.append(value: path.read(at: 0))
+        !closed -> {
+            for p in terminalFace(from: path.read(at: path.count - 1), to: other.read(at: end), face: endFace, roundness: roundness) {
+                path.append(value: p)
+            }
+        }
+        for i in 0..<other.count { path.append(value: other.read(at: end - i)) }
+        // On a ring the return bridge exactly cancels the outward bridge.
+        closed -> path.append(value: other.read(at: end))
+        !closed -> {
+            for p in terminalFace(from: other.read(at: 0), to: path.read(at: 0), face: startFace, roundness: roundness) {
+                path.append(value: p)
+            }
+        }
+        path.append(value: path.read(at: 0))
+        return path
+    }
+}
+
+function terminalFace {
+    let from: Vector
+    let to: Vector
+    let face: StrokeFace
+    let roundness: Float<bits: 32>
+    state points: Array<Vector>()
+    face = .flat -> return points
+    let center: (from + to).scaled(by: 0.5)
+    let arm: from - center
+    let forward: Vector(x: arm.y, y: -arm.x)
+    face = .serif -> {
+        let shoulder: arm.scaled(by: 1.85)
+        let lip: forward.scaled(by: 0.65)
+        return [center + shoulder, center + shoulder + lip, center - shoulder + lip, center - shoulder]
+    }
+    for j in 1..<24 {
+        let angle: Float<bits: 32>(j) * 0.130899694
+        let x: cosine(of: angle)
+        let y: sine(of: angle)
+        let scale: roundness + (1.0 - roundness) / larger(a: absolute(of: x), b: y)
+        points.append(value: center + (arm.scaled(by: x) + forward.scaled(by: y)).scaled(by: scale))
+    }
+    return points
+}

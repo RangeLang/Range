@@ -40,6 +40,23 @@ macro integer: Construct {
     function > { let other: #target.name;  return Bool }
     function <= { let other: #target.name;  return Bool }
     function >= { let other: #target.name;  return Bool }
+    // The value as its bits, `bits` of them. `and`, `or` and `xor` combine
+    // two values place by place; `inverted` flips every place. A shift
+    // moves the bits and drops those that pass either end: left fills with
+    // zeros, right with zeros, or with the sign of a signed value. A shift
+    // by `bits` or more leaves only that filling. A rotation brings back at
+    // one end what leaves at the other, its count taken modulo `bits`.
+    // None of these traps on its result; a negative count traps. Each is
+    // one C primitive. A count is written with its generics: inside a
+    // specialization the bare name is that specialization.
+    function and { let other: #target.name;  return #target.name }
+    function or { let other: #target.name;  return #target.name }
+    function xor { let other: #target.name;  return #target.name }
+    function inverted { return #target.name }
+    function shiftedLeft { let by: Int<bits: 64, signed: true>;  return #target.name }
+    function shiftedRight { let by: Int<bits: 64, signed: true>;  return #target.name }
+    function rotatedLeft { let by: Int<bits: 64, signed: true>;  return #target.name }
+    function rotatedRight { let by: Int<bits: 64, signed: true>;  return #target.name }
   }
 }
 

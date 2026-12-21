@@ -1,5 +1,5 @@
 // Development builds use the browser's event queue for live reload.
-@extern function frontierStage { let path: String; return Int }
+@extern function rangeStage { let path: String; return Int }
 @extern function getpid { return Int<bits: 32> }
 @extern function unlink { let path: String; return Int<bits: 32> }
 
@@ -9,7 +9,7 @@ function generationPath {
     let suffix: String
     let temporary: { environmentAddress(name: "TMPDIR").value != 0 -> environmentText(name: "TMPDIR"); "/tmp" }
     let separator: { ends(text: temporary, with: "/") -> ""; "/" }
-    return temporary + separator + "frontier-" + newId() + suffix
+    return temporary + separator + "range-" + newId() + suffix
 }
 
 construct Reload {
@@ -44,7 +44,7 @@ construct Reload {
         compiler = "" -> compiler: programFolder() + "/range-compiler"
         root = "" -> { report(status: " · Missing source"); return }
         directory: opened(path: root + "/Source")
-        directory < 0 -> { report(status: " · Watch failed"); print(message: "Frontier could not watch " + root); return }
+        directory < 0 -> { report(status: " · Watch failed"); print(message: "Range could not watch " + root); return }
         waiting.watch(file: directory)
         watchSources(waiting: $waiting)
         stamp: signature()
@@ -87,12 +87,12 @@ construct Reload {
             job.running() -> return false
             let failed: job.failed()
             let output: job.all()
-            failed -> print(message: "Frontier kept the previous appearance.\n" + output)
+            failed -> print(message: "Range kept the previous appearance.\n" + output)
             job.finish()
             child: Program?.absent
             let current: latest = building
             let loaded: current & !failed & accept(output: output)
-            current & !failed & !loaded -> print(message: "Frontier kept the previous appearance. Check both color values.")
+            current & !failed & !loaded -> print(message: "Range kept the previous appearance. Check both color values.")
             current -> {
                 loaded -> generation: generation + 1
                 report(status: { loaded -> ""; " · Reload failed" })
@@ -102,9 +102,9 @@ construct Reload {
         latest = "" | latest = building -> return false
         building: latest
         let job: start(path: root + "/Live/build-module", words: [compiler], folder: root, input: building)
-        job.task.value = 0 -> { job.finish(); report(status: " · Build failed"); print(message: "Frontier could not start the module build."); return false }
+        job.task.value = 0 -> { job.finish(); report(status: " · Build failed"); print(message: "Range could not start the module build."); return false }
         child: Program?.present(job)
-        print(message: "Frontier[\(getpid())] building with process \(askInteger(to: job.task, message: selector(name: "processIdentifier")))")
+        print(message: "Range[\(getpid())] building with process \(askInteger(to: job.task, message: selector(name: "processIdentifier")))")
         return false
     }
 
@@ -178,14 +178,14 @@ construct Reload {
         rebuilding = .present(let job) -> {
             job.running() -> return false
             let bad: job.failed()
-            bad -> print(message: "Frontier kept running: the build failed.\n" + job.all())
+            bad -> print(message: "Range kept running: the build failed.\n" + job.all())
             job.finish()
             rebuilding: Program?.absent
             let current: signature() = stamp
             let installed: {
                 bad | !current -> 0
                 hostSignature() != host -> -1
-                frontierStage(path: bundle)
+                rangeStage(path: bundle)
             }
             unlink(path: bundle)
             bundle: ""
@@ -202,7 +202,7 @@ construct Reload {
         rebuilding: Program?.present(job)
         details: "Live \(generation) · PID \(getpid()) · Building"
         failed: false
-        print(message: "Frontier[\(getpid())] building browser generation")
+        print(message: "Range[\(getpid())] building browser generation")
         return false
     }
 
@@ -220,7 +220,13 @@ construct Reload {
             words.append(value: given.read(at: index))
         }
         for location in locations {
-            let page: { location.example != "" -> location.example; location.icon -> "icon"; location.font -> "font"; "files" }
+            let page: {
+                location.page = .examples -> location.example
+                location.page = .icon -> "icon"
+                location.page = .font -> "font"
+                location.page = .introduction -> "introduction"
+                "files"
+            }
             for word in ["--resume-page", page, "--resume-folder", location.folder] { words.append(value: word) }
         }
         start(path: root + "/Live/relaunch", words: words, folder: "/", input: "")

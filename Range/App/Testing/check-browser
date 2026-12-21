@@ -6,12 +6,15 @@ work="$(mktemp -d "${TMPDIR:-/tmp}/range-browser.XXXXXXXX")"
 trap 'rm -rf "$work"' EXIT
 compiler="${1:-$work/compiler}"
 if [[ $# == 0 ]]; then Compiler/Tools/build-range-compiler "$compiler"; fi
+bash App/Introduction/prepare-introduction "$compiler" "$work"
 sources=()
 for file in App/Source/*.range; do
     if [[ "$file" != App/Source/Main.range ]]; then sources+=("$file"); fi
 done
 "$compiler" --quiet -o "$work/check" Core Gpu Language/{Functions,Grammar,Macros,Types} View "${sources[@]}" App/Examples/*.range App/Examples/Mandelbrot/{Mandelbrot,Orbit,ASCII}.range App/Testing/{Directory,TextField,Scroll,Browser}.range
 cp -R App/Examples "$work/"
+cp -R App/Fonts "$work/"
+cp -R ../Website/public/fonts/geist "$work/Fonts/"
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 mkdir -p "$work/with spaces"
 repo="$work/with spaces/repo"
@@ -24,6 +27,6 @@ git -C "$repo" branch second
 Compiler/Tools/build-range "$work/range"
 "$work/range" colors "#FFFFFF" > "$work/light.json"
 "$work/range" colors "#191919" > "$work/dark.json"
-PATH=/usr/bin:/bin:/usr/sbin:/sbin "$work/check" "$work"
+RANGE_FONT_CHECKPOINT="$work/font-checkpoint.txt" PATH=/usr/bin:/bin:/usr/sbin:/sbin "$work/check" "$work"
 [[ $(git -C "$repo" branch --show-current) == second ]]
 echo "Range browser checks passed"

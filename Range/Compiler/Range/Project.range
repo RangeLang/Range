@@ -13,13 +13,10 @@
 // <language>/../View. The compilation then parses Project.range with the rest
 // of the program, where @project checks it.
 
-// From libSystem: whether a path can be reached (mode 0), and writing bytes to
-// a file descriptor, its count of bytes written left unread. print writes to
-// standard output only, and a project's errors go to standard error, as the
-// compiler's do.
-@extern
-function access { let path: String;  let mode: Int<bits: 32>;  return Int<bits: 32> }
-
+// From libSystem: writing bytes to a file descriptor, its count of bytes
+// written left unread. print writes to standard output only, and a project's
+// errors go to standard error, as the compiler's do. Whether a path can be
+// reached is libSystem's access (mode 0), declared in MachO.range.
 @extern(symbol: "write")
 function writeBytes { let descriptor: Int<bits: 32>;  let text: String;  let count: Int }
 

@@ -1,0 +1,34 @@
+// Capabilities supply only the operations the peripheral permits.
+macro readable: Construct {
+    #graph {
+        extension #target.name {
+            function read { return volatileLoad<Element>(address: address) }
+        }
+    }
+}
+
+macro writable: Construct {
+    #graph {
+        extension #target.name {
+            function write {
+                let value: Element
+                volatileStore(address: address, value: value)
+            }
+        }
+    }
+}
+
+@readable
+construct InputRegister<Element: @integer> {
+    let address: Int<bits: 64, signed: false>
+}
+
+@writable
+construct OutputRegister<Element: @integer> {
+    let address: Int<bits: 64, signed: false>
+}
+
+@readable @writable
+construct Register<Element: @integer> {
+    let address: Int<bits: 64, signed: false>
+}

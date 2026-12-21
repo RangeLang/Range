@@ -1,0 +1,13 @@
+// Raw runtime access. The caller must provide a valid mapped address with
+// the required permissions. Volatile does not imply atomicity or a barrier.
+@builtin
+function volatileLoad<T: @integer> {
+    let address: Int<bits: 64, signed: false>
+    return T
+}
+
+@builtin
+function volatileStore<T: @integer> {
+    let address: Int<bits: 64, signed: false>
+    let value: T
+}

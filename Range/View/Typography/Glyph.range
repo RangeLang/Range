@@ -3,10 +3,12 @@
 @shape
 construct Glyph {
     let value: String
+    let font: Font?
     function geometry {
         let inside: ShapeSpace
         let letters: Letters.places(of: value)
         letters.count != 1 -> diagnostic(message: "Glyph needs one character")
+        font = .present(let face) -> return face.cut(letter: letters.read(at: 0), inside: inside)
         return Cut(frame: inside.frame, contour: Float<bits: 32>(5 + letters.read(at: 0)))
     }
 }

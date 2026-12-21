@@ -1,0 +1,173 @@
+import Math
+
+function glyphCanvas { return 960 }
+function fitFont { return 961 }
+function zoomInFont { return 962 }
+function zoomOutFont { return 963 }
+function orbitFont { return 964 }
+
+construct GlyphCamera {
+    state scale: Float<bits: 32>(1.0)
+    state pan: Position(x: 0.0, y: 0.0)
+    state orbit: false
+    state yaw: Float<bits: 32>(-0.52)
+    state pitch: Float<bits: 32>(0.32)
+
+    function fit {
+        scale: 1.0
+        pan: Position(x: 0.0, y: 0.0)
+        yaw: -0.52
+        pitch: 0.32
+    }
+
+    function zoom {
+        let factor: Float<bits: 32>
+        let anchor: Position
+        let next: clamp(value: scale * factor, low: 0.5, high: 8.0)
+        pan: anchor + (pan - anchor).scaled(by: Length(next / scale))
+        scale: next
+    }
+
+    function move {
+        let by: Position
+        !orbit -> { pan: pan + by; return }
+        yaw: yaw + Float<bits: 32>(by.x) * 0.01
+        pitch: clamp(value: pitch - Float<bits: 32>(by.y) * 0.01, low: -1.5, high: 1.5)
+    }
+}
+
+// Orthographic projection of a solid with two parallel faces. Every wall
+// shares the same projected depth vector, including the counter walls.
+construct GlyphProjection {
+    let center: Vector
+    let origin: Vector
+    let horizontal: Vector
+    let vertical: Vector
+    let depth: Vector
+
+    function front {
+        let point: Vector
+        let d: point - center
+        return origin + horizontal.scaled(by: d.x) + vertical.scaled(by: d.y) - depth.scaled(by: 0.5)
+    }
+}
+
+extension GlyphCamera {
+    function projection {
+        let size: Size
+        let viewport: Size
+        let c: cosine(of: yaw)
+        let s: sine(of: yaw)
+        let v: cosine(of: pitch)
+        let u: sine(of: pitch)
+        let thickness: size.vector.y * 0.095
+        let direction: { c >= 0.0 -> -thickness; thickness }
+        return GlyphProjection(center: size.vector.scaled(by: 0.5), origin: viewport.vector.scaled(by: 0.5) + pan.vector,
+            horizontal: Vector(x: c, y: s * u), vertical: Vector(x: 0.0, y: v),
+            depth: Vector(x: s * direction, y: -c * u * direction))
+    }
+}
+
+@fragment
+function solidGlyphPixel {
+    let corner: Corner
+    @buffer(index: 1) let data: Array<Vector>
+    let p: corner.point
+    let pixel: larger(a: pixelChange(of: p.x), b: 0.0001)
+    p.x < corner.clip.x | p.y < corner.clip.y | p.x > corner.clip.z | p.y > corner.clip.w ->
+        return Vector<dimensions: 4>(x: 0.0, y: 0.0, z: 0.0, w: 0.0)
+    let origin: corner.local + corner.halfSize - Vector(x: pixel * 0.5, y: pixel * 0.5)
+    let depth: data.read(at: 1).scaled(by: 1.0 / pixel)
+    let end: glyphIndex(value: data.read(at: 0).x)
+    state area: Float<bits: 32>(0.0)
+    state wall: Float<bits: 32>(0.0)
+    state i: Int<bits: 32>(4)
+    i < end {
+        let a: (data.read(at: Int(i)) - origin).scaled(by: 1.0 / pixel)
+        let b: (data.read(at: Int(i + 1)) - origin).scaled(by: 1.0 / pixel)
+        i: i + 2
+        let near: edgeArea(from: a, to: b)
+        area: area + near
+        smaller(a: a.y, b: b.y) + smaller(a: depth.y, b: 0.0) < 1.0 &
+            larger(a: a.y, b: b.y) + larger(a: depth.y, b: 0.0) > 0.0 -> {
+            let side: near + edgeArea(from: b, to: b + depth) + edgeArea(from: b + depth, to: a + depth)
+                + edgeArea(from: a + depth, to: a)
+            wall: wall + absolute(of: side)
+        }
+    }
+    let face: saturate(value: absolute(of: area))
+    let side: saturate(value: wall) * (1.0 - face)
+    let ink: data.read(at: 2)
+    return Vector<dimensions: 4>(x: ink.x * face + 0.13 * side, y: ink.y * face + 0.32 * side,
+        z: data.read(at: 3).x * face + 0.63 * side, w: face + side)
+}
+
+extension FontPreview {
+    function solidBoard {
+        let style: Style
+        let size: Size
+        let viewport: Size
+        let view: camera.projection(size: size, viewport: viewport)
+        let ink: style.shades.ink.vector
+        state data: [Vector(x: 0.0, y: 0.0), view.depth, ink.xy, ink.zw]
+        hasRangeOutline(code: selected) -> {
+            for loop in boundaries() {
+                let points: projected(loop: loop, size: size)
+                for i in 1..<points.count {
+                    data.append(value: view.front(point: points.read(at: i - 1).vector))
+                    data.append(value: view.front(point: points.read(at: i).vector))
+                }
+            }
+        }
+        !hasRangeOutline(code: selected) -> {
+            for stroke in strokesFor(code: selected) {
+                let path: stroke.ribbon(size: size.vector, style: parameters(), roundness: font().roundness)
+                for i in 1..<path.count {
+                    // The return bridges cancel in a fill but are not walls.
+                    stroke.closed & (i = path.count - 1 | (i > 1 & path.read(at: i - 1) = path.read(at: 0))) -> continue
+                    data.append(value: view.front(point: path.read(at: i - 1)))
+                    data.append(value: view.front(point: path.read(at: i)))
+                }
+            }
+        }
+        data.write(at: 0, value: Vector(x: Float<bits: 32>(data.count), y: 0.0))
+        return Stack(axis: .z, alignment: .center, id: glyphCanvas(), width: .fixed(points: viewport.width),
+            height: .fixed(points: viewport.height), clips: true, color: style.shades.page, boundary: ContinuousRectangle(radius: 12.0),
+            children: [Fragment(shader: "solidGlyphPixel", samples: data).frame(width: viewport.width, height: viewport.height)])
+    }
+
+    function zoomAt {
+        let at: Position
+        let factor: Float<bits: 32>
+        let shown: Array<Placed>
+        for item in shown {
+            item.id != glyphCanvas() | !item.frame.holds(point: at) | !item.clip.holds(point: at) -> continue
+            let center: item.frame.position + Position(x: item.frame.size.width * 0.5, y: item.frame.size.height * 0.5)
+            camera.zoom(factor: factor, anchor: at - center)
+            return true
+        }
+        return false
+    }
+
+    // Wheel motion moves the drawing under the pointer.
+    function panAt {
+        let at: Position
+        let by: Position
+        let shown: Array<Placed>
+        camera.orbit -> return false
+        for item in shown {
+            item.id != glyphCanvas() | !item.frame.holds(point: at) | !item.clip.holds(point: at) -> continue
+            camera.pan: camera.pan + by
+            return true
+        }
+        return false
+    }
+
+    function navigateCanvas {
+        let at: Position
+        panning -> camera.pan: camera.pan + (at - previous)
+        !panning -> camera.move(by: at - previous)
+        previous: at
+        return true
+    }
+}

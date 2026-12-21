@@ -76,7 +76,8 @@ macro view: Construct {
     local -> inputs: inputs + { inputs = "" -> ""; ", " } + "layout: geometry"
     let again: { reading | local -> "\(#target.name)(" + inputs + ").body";  "body" }
     let copy: "function restyled { let newSurface: @fill?; let newRule: @layout?; let newEdge: @shape?; let newClip: Bool; let newPlace: Position<points: 3>; let newSize: Size?; return \(#target.name)(" + stored + ") }"
-    let code: providedCode(values: values) + "\nfunction filledBody { let within: Array<@environment>; let geometry: LocalLayout; return " + again + " }\n" + copy
+    let kind: "function declaredKind { return \"\(#target.name)\" }\n"
+    let code: kind + providedCode(values: values) + "\nfunction filledBody { let within: Array<@environment>; let geometry: LocalLayout; return " + again + " }\n" + copy
     local -> #graph { extension #target.name { function usesBox { return true } } }
     !local -> #graph { extension #target.name { function usesBox { return false } } }
     bodies.count = 1 -> #graph { extension #target.name { #code } }
@@ -152,6 +153,7 @@ macro view: Construct {
                 return base.inheriting(rule: placement, edge: boundary, cut: clips, requested: frameSize)
             }
             function viewPaint { return fillPaint(value: coating) }
+            function viewKind { return declaredKind() }
             function providing { let into: Array<@environment>;  return provided(over: into) }
         }
     }

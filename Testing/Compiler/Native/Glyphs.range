@@ -26,5 +26,72 @@
     let a: Vector(x: 0.5, y: -1.0)
     let b: Vector(x: 0.5, y: 2.0)
     edgeArea(from: a, to: b) != 0.5 | edgeArea(from: b, to: a) != -0.5 -> return 10
+    let oval: rangeSegments(code: 79)
+    oval.count < 32 | oval.read(at: 0).from != oval.read(at: oval.count - 1).to -> return 11
+    for i in 1..<oval.count {
+        let before: oval.read(at: i - 1)
+        let after: oval.read(at: i)
+        before.to != after.from | before.heights.zw != after.heights.xy -> return 12
+    }
+    let asymmetric: Vector<dimensions: 4>(x: 2.0, y: 0.5, z: 2.0, w: 0.5)
+    let start: Vector(x: 0.0, y: 0.0)
+    let end: Vector(x: 10.0, y: 0.0)
+    profileDistance(point: Vector(x: 5.0, y: 1.0), a: start, b: end, heights: asymmetric, radius: 1.0, roundness: 1.0) >= 0.0 -> return 13
+    profileDistance(point: Vector(x: 5.0, y: -1.0), a: start, b: end, heights: asymmetric, radius: 1.0, roundness: 1.0) <= 0.0 -> return 14
+    let loops: rangeContours(strokes: rangeCurves(code: 82))
+    loops.count != 2 -> return 15
+    for loop in loops {
+        let edges: loop.edges()
+        edges.isEmpty() -> return 16
+        for i in 0..<edges.count {
+            let here: edges.read(at: i)
+            let next: edges.read(at: (i + 1) % edges.count)
+            here.to != next.from | here.endWidth != next.startWidth -> return 17
+        }
+    }
+    let letterR: RangeFont().glyph(value: "R").geometry(inside: space)
+    !letterR.holds(point: Position(x: 11.0, y: 60.0)) -> return 18
+    !letterR.holds(point: Position(x: 45.0, y: 6.0)) -> return 19
+    letterR.holds(point: Position(x: 45.0, y: 25.0)) -> return 20
+    !letterR.holds(point: Position(x: 45.0, y: 46.0)) -> return 21
+    letterR.holds(point: Position(x: 32.0, y: 65.0)) -> return 22
+    let stroke: rangeCurves(code: 97).read(at: 0)
+    let original: stroke.segments()
+    let divided: stroke.split(at: 0).segments()
+    for i in 0..<original.count {
+        let old: original.read(at: i)
+        let at: { i < 32 -> 2 * i; i + 32 }
+        let fresh: divided.read(at: at)
+        let drift: old.from - fresh.from
+        let thickness: old.heights.xy - fresh.heights.xy
+        drift.length() > 0.00001 -> return 23
+        thickness.length() > 0.00001 -> return 24
+    }
+    let style: Vector<dimensions: 4>(x: 0.085, y: 0.0, z: 0.5, w: 0.0)
+    for path in [stroke, rangeCurves(code: 79).read(at: 0), ProfileStroke(knots: stroke.knots, startFace: .serif, endFace: .flat)] {
+        let rail: path.ribbon(size: size.vector, style: style, roundness: 1.0)
+        rail.isEmpty() | rail.read(at: 0) != rail.read(at: rail.count - 1) -> return 25
+    }
+    let sans: RangeSans()
+    let serif: RangeSerif()
+    let mono: RangeMono()
+    let narrow: Letters.places(of: "i").read(at: 0)
+    let wide: Letters.places(of: "W").read(at: 0)
+    sans.advance(letter: narrow) >= sans.advance(letter: wide) -> return 26
+    mono.advance(letter: narrow) != mono.advance(letter: wide) -> return 27
+    let serifR: serif.glyph(value: "R").geometry(inside: space)
+    let sansR: sans.glyph(value: "R").geometry(inside: space)
+    let foot: Position(x: 17.0, y: 84.0)
+    !serifR.holds(point: foot) | sansR.holds(point: foot) -> return 28
+    serifR.holds(point: Position(x: 45.0, y: 25.0)) -> return 29
+    let clipped: Stack { Rectangle(id: 12) }.frame(side: 100.0).shape(as: serif.glyph(value: "R"))
+    let drawing: layout(root: clipped, size: size, looks: Array<Look>(), within: nothingProvided())
+    hit(placed: drawing, point: foot) != 12 | hit(placed: drawing, point: Position(x: 45.0, y: 25.0)) != 0 -> return 30
+    // A local fold meets its incoming edge at (1, 0).
+    state rail: [Vector(x: 0.0, y: 0.0), Vector(x: 2.0, y: 0.0)]
+    state reversal: -1
+    trimFold(rail: $rail, point: Vector(x: 1.0, y: 1.0), spine: Vector(x: 1.0, y: 0.0), reversal: $reversal)
+    trimFold(rail: $rail, point: Vector(x: 1.0, y: -1.0), spine: Vector(x: 0.0, y: -1.0), reversal: $reversal)
+    rail.count != 3 | rail.read(at: 1) != Vector(x: 1.0, y: 0.0) -> return 31
     return 42
 }

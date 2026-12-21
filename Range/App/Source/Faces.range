@@ -8,13 +8,18 @@
 // takes no clicks has an id nothing else has, below zero, and `ids` are left
 // out where a click is looked up (Stage of Main.range).
 
-enum Face { case plain, strong, code, strongCode }
+enum Face { case plain, strong, code, strongCode, reading, geist, geistMono, strongGeistMono, boldGeistMono }
 
 function faceId {
     let face: Face
     face = .strong -> return -11
     face = .code -> return -12
     face = .strongCode -> return -13
+    face = .reading -> return -14
+    face = .geist -> return -15
+    face = .geistMono -> return -16
+    face = .strongGeistMono -> return -17
+    face = .boldGeistMono -> return -18
     return 0
 }
 
@@ -24,12 +29,22 @@ construct Fonts {
     let strong: Typeface()
     let code: Typeface()
     let strongCode: Typeface()
+    let reading: Typeface()
+    let geist: Typeface()
+    let geistMono: Typeface()
+    let strongGeistMono: Typeface()
+    let boldGeistMono: Typeface()
 
     function of {
         let face: Face
         face = .strong -> return strong
         face = .code -> return code
         face = .strongCode -> return strongCode
+        face = .reading -> return reading
+        face = .geist -> return geist
+        face = .geistMono -> return geistMono
+        face = .strongGeistMono -> return strongGeistMono
+        face = .boldGeistMono -> return boldGeistMono
         return plain
     }
 }
@@ -58,11 +73,26 @@ function fontOf {
 
 construct Renderers {
     state plain: Renderer2D
-    state strong: Renderer2D
-    state code: Renderer2D
-    state strongCode: Renderer2D
+    // In faceId order, starting at -11. The window uses plain directly.
+    state others: Array<Renderer2D>
 
-    function fonts { return Fonts(plain: plain.typeface, strong: strong.typeface, code: code.typeface, strongCode: strongCode.typeface) }
+    function measures {
+        let face: Face
+        return others.read(at: -faceId(face: face) - 11).typeface
+    }
+
+    function fonts {
+        return Fonts(plain: plain.typeface, strong: measures(face: .strong), code: measures(face: .code),
+            strongCode: measures(face: .strongCode), reading: measures(face: .reading),
+            geist: measures(face: .geist), geistMono: measures(face: .geistMono),
+            strongGeistMono: measures(face: .strongGeistMono), boldGeistMono: measures(face: .boldGeistMono))
+    }
+
+    function kindOf {
+        let id: Int
+        id <= -11 & id >= -10 - others.count -> return -id - 10
+        return 0
+    }
 
     // What is placed as one drawing: each stretch of views in one face is
     // drawn by that face's renderer, and goes after the one before it. The
@@ -74,13 +104,11 @@ construct Renderers {
         state from: 0
         let ordered: byDepth(placed: placed)
         from < ordered.count {
-            let face: ordered.read(at: from).id
-            let kind: { face <= -11 & face >= -13 -> -face - 10;  0 }
+            let kind: kindOf(id: ordered.read(at: from).id)
             state stretch: Array<Placed>()
             from < ordered.count {
                 let each: ordered.read(at: from)
-                let other: { each.id <= -11 & each.id >= -13 -> -each.id - 10;  0 }
-                other != kind -> break
+                kindOf(id: each.id) != kind -> break
                 stretch.append(value: each)
                 from: from + 1
             }
@@ -100,18 +128,28 @@ construct Renderers {
         let placed: Array<Placed>
         let scale: Float<bits: 32>
         let cutBase: Int
-        kind = 1 -> return strong.drawing(placed: placed, scale: scale, cutBase: cutBase)
-        kind = 2 -> return code.drawing(placed: placed, scale: scale, cutBase: cutBase)
-        kind = 3 -> return strongCode.drawing(placed: placed, scale: scale, cutBase: cutBase)
-        return plain.drawing(placed: placed, scale: scale, cutBase: cutBase)
+        kind = 0 -> return plain.drawing(placed: placed, scale: scale, cutBase: cutBase)
+        state renderer: others.read(at: kind - 1)
+        let result: renderer.drawing(placed: placed, scale: scale, cutBase: cutBase)
+        others.write(at: kind - 1, value: renderer)
+        return result
+    }
+
+    // How many sheets come before a face's first.
+    function before {
+        let kind: Int
+        kind = 0 -> return 0
+        state count: plain.sheets.count
+        for index in 0..<kind - 1 { count: count + others.read(at: index).sheets.count }
+        return count
     }
 
     // One renderer that knows every sheet, to draw a drawing with.
     function whole {
         state all: plain
-        for sheet in strong.sheets { all.sheets.append(value: sheet) }
-        for sheet in code.sheets { all.sheets.append(value: sheet) }
-        for sheet in strongCode.sheets { all.sheets.append(value: sheet) }
+        for renderer in others {
+            for sheet in renderer.sheets { all.sheets.append(value: sheet) }
+        }
         return all
     }
 }
@@ -126,13 +164,30 @@ function rendererWith {
         typeface: face, sheets: [face.upload(device: of.device)])
 }
 
+function articleFont {
+    let file: String
+    let axes: Array<FontAxis>()
+    let path: resourceFolder() + "/Fonts/" + file
+    let font: fontFromFile(path: path, axes: axes)
+    font.value != 0 -> return font
+    warning(message: "Could not load \(path); using the system font")
+    return SystemFont.made()
+}
+
 function renderers {
     let plain: renderer2D()
     let pool: objc_autoreleasePoolPush()
-    let made: Renderers(plain: plain,
-        strong: rendererWith(of: plain, font: fontOf(message: "systemFontOfSize:weight:", weight: 0.3)),
-        code: rendererWith(of: plain, font: fontOf(message: "monospacedSystemFontOfSize:weight:", weight: 0.0)),
-        strongCode: rendererWith(of: plain, font: fontOf(message: "monospacedSystemFontOfSize:weight:", weight: 0.3)))
+    let made: Renderers(plain: plain, others: [
+        rendererWith(of: plain, font: fontOf(message: "systemFontOfSize:weight:", weight: 0.3)),
+        rendererWith(of: plain, font: fontOf(message: "monospacedSystemFontOfSize:weight:", weight: 0.0)),
+        rendererWith(of: plain, font: fontOf(message: "monospacedSystemFontOfSize:weight:", weight: 0.3)),
+        rendererWith(of: plain, font: articleFont(file: "SourceSerif4-latin-opsz-normal.woff2",
+            axes: [FontAxes.weight(value: 400.0), FontAxes.opticalSize(value: 17.0)])),
+        rendererWith(of: plain, font: articleFont(file: "geist/Geist-Variable.woff2", axes: [FontAxes.weight(value: 520.0)])),
+        rendererWith(of: plain, font: articleFont(file: "geist/GeistMono-Variable.woff2")),
+        rendererWith(of: plain, font: articleFont(file: "geist/GeistMono-Variable.woff2", axes: [FontAxes.weight(value: 600.0)])),
+        rendererWith(of: plain, font: articleFont(file: "geist/GeistMono-Variable.woff2", axes: [FontAxes.weight(value: 700.0)]))
+    ])
     objc_autoreleasePoolPop(pool: pool)
     return made
 }

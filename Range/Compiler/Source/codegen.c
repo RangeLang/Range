@@ -78,8 +78,13 @@ enum { NativeReleaseValue, NativeReleaseBlock, NativeWriteSigned, NativeWriteUns
         * or for release and read its block; and a block of one type's values
         * made a block of its own (x0 = its address). */
        NativePartsRelease, NativePartsUnique, NativePartsResize, NativePartsRead, NativePartsWrite,
-       NativePartsTake, NativeUniqueBlock };
-typedef struct { RangeNode *type; int block; size_t offset; int compiled; } NativeHelper;
+       NativePartsTake, NativeUniqueBlock,
+       /* Release a value of `type` (x0 = its address) but for the block of
+        * `toward` elements it would release last: x0 = that block, or zero.
+        * The block's own release then goes on with it in a loop, so a chain
+        * of any length ends without a call per link. */
+       NativeReleaseToward };
+typedef struct { RangeNode *type; int block; size_t offset; int compiled; RangeNode *toward; } NativeHelper;
 typedef struct { size_t at; size_t helper; } NativeHelperCall;
 /* What `break` and `continue` leave: a loop (continue branches to top), and
  * the slots and temporaries that were live when it began. */
@@ -191,6 +196,8 @@ typedef struct Native {
     NativeHelperCall *helperCalls; size_t helperCallCount, helperCallCapacity;
     /* Traps and texts placed so far, and where data sits among the code. */
     size_t trapsPlaced, textsPlaced;
+    /* The traps and texts counted so far toward the next island, and their bytes. */
+    size_t islandTraps, islandTexts, islandBulk;
     NativeData *data; size_t dataCount, dataCapacity;
 } Native;
 
@@ -210,6 +217,7 @@ static void nativeMissing(Native *native, RangeNode *at, const char *format, ...
 }
 
 static size_t nativeEmit(Native *native, uint32_t instruction) { return rangeEmit(&native->machine,instruction); }
+static void nativeBranchHere(Native *native, size_t at, uint32_t base);
 
 /* The operand stack. A value held while another expression runs stays in a
  * register from x19 up, which no other code here uses and every function that
@@ -1435,6 +1443,19 @@ static size_t nativeHelper(Native *native, RangeNode *type, int block)
     NativeHelper helper = {.type=type,.block=block};
     NATIVE_PUSH(native->helpers,native->helperCount,native->helperCapacity,helper);
     return native->helperCount - 1;
+}
+
+static void nativeCallToward(Native *native, RangeNode *type, RangeNode *toward)
+{
+    size_t index = native->helperCount;
+    for (size_t i = 0; i < native->helperCount && index == native->helperCount; ++i)
+        if (native->helpers[i].type == type && native->helpers[i].block == NativeReleaseToward && native->helpers[i].toward == toward) index = i;
+    if (index == native->helperCount) {
+        NativeHelper helper = {.type=type,.block=NativeReleaseToward,.toward=toward};
+        NATIVE_PUSH(native->helpers,native->helperCount,native->helperCapacity,helper);
+    }
+    NativeHelperCall call = {.at=nativeEmit(native,armBl(0)),.helper=index};
+    NATIVE_PUSH(native->helperCalls,native->helperCallCount,native->helperCallCapacity,call);
 }
 
 static void nativeCallHelper(Native *native, RangeNode *type, int block)
@@ -2964,7 +2985,7 @@ static void nativeHelperBody(Native *native, size_t index)
     nativeEmit(native,armPushFrame());
     nativeEmit(native,armAddImm(29,31,0));
     if (helper.block == NativeEqual) nativeEqualBody(native,type);
-    else if (helper.block >= NativePartsRelease) nativePartsBody(native,type,helper.block);
+    else if (helper.block >= NativePartsRelease && helper.block != NativeReleaseToward) nativePartsBody(native,type,helper.block);
     else if (helper.block == NativeWriteFloat32 || helper.block == NativeWriteFloat64) nativeWriteFloatBody(native,helper.block == NativeWriteFloat64,0);
     else if (helper.block == NativeTextFloat32 || helper.block == NativeTextFloat64) nativeWriteFloatBody(native,helper.block == NativeTextFloat64,1);
     else if (helper.block == NativeWriteSigned || helper.block == NativeWriteUnsigned
@@ -3001,8 +3022,11 @@ static void nativeHelperBody(Native *native, size_t index)
         nativeEmit(native,armMov(1,text ? 2 : 3));
         nativeEmit(native,armMov(0,text ? 3 : 10));
         if (!text) rangeCallImport(&native->machine,"_write");
-    } else if (!helper.block) {
+    } else if (!helper.block || helper.block == NativeReleaseToward) {
         // A value: release each block it holds, directly or in members.
+        // Toward a block type, the last of them is given back in place of being released.
+        RangeNode *toward = helper.toward;
+        if (toward) { nativeEmit(native,armMovz(1,0,0)); nativeEmit(native,armPush(1)); } /* the block given back: [sp + 16] */
         nativeEmit(native,armPush(0));
         RangeNode *declaration = type->resolvedDeclaration;
         if (bytesType(type)) {
@@ -3017,17 +3041,27 @@ static void nativeHelperBody(Native *native, size_t index)
             k += entry->itemCount;
             if (!nativeCaseShares(type,first,entry->itemCount)) continue;
             nativeEmit(native,armLdr(0,31,0));
-            size_t skip = nativeUnlessCase(native,0,type,entry);
+            size_t skip = nativeUnlessCase(native,0,type,entry), last = SIZE_MAX;
+            for (size_t f = first; toward && f < k; ++f) if (type->memberBoxed[f] || nativeSharesSlots(type->memberTypes[f])) last = f;
             for (size_t f = first; f < k; ++f) {
                 if (!type->memberBoxed[f] && !nativeSharesSlots(type->memberTypes[f])) continue;
                 nativeEmit(native,armLdr(0,31,0));
                 nativeAddOffset(native,0,0,type->memberOffsets[f]);
-                if (type->memberBoxed[f]) { nativeEmit(native,armLdr(0,0,0)); nativeCallHelper(native,type->memberTypes[f],1); }
-                else nativeCallHelper(native,type->memberTypes[f],0);
+                if (type->memberBoxed[f]) {
+                    nativeEmit(native,armLdr(0,0,0));
+                    if (f == last && type->memberTypes[f] == toward) nativeEmit(native,armStr(0,31,16));
+                    else nativeCallHelper(native,type->memberTypes[f],1);
+                } else if (f == last) {
+                    nativeCallToward(native,type->memberTypes[f],toward);
+                    nativeEmit(native,armStr(0,31,16));
+                } else nativeCallHelper(native,type->memberTypes[f],0);
             }
             nativeBranchHere(native,skip,armBcond(RangeNE,0));
         }
-        else for (size_t i = 0; i < declaration->itemCount; ++i) {
+        else for (size_t i = 0, last = SIZE_MAX; i < declaration->itemCount; ++i) {
+            for (size_t j = 0; toward && !i && type->memberOffsets && j < declaration->itemCount; ++j)
+                if (type->memberOffsets[j] != SIZE_MAX && ((declaration->items[j]->flags & RangeFlagMany) || nativeSharesSlots(type->memberTypes[j])))
+                    last = declaration->items[j]->flags & RangeFlagMany ? SIZE_MAX : j;
             if (!type->memberOffsets || type->memberOffsets[i] == SIZE_MAX) continue;
             RangeNode *member = declaration->items[i];
             if (member->flags & RangeFlagMany) {
@@ -3040,41 +3074,58 @@ static void nativeHelperBody(Native *native, size_t index)
             } else if (nativeSharesSlots(type->memberTypes[i])) {
                 nativeEmit(native,armLdr(0,31,0));
                 nativeAddOffset(native,0,0,type->memberOffsets[i]);
-                nativeCallHelper(native,type->memberTypes[i],0);
+                if (i == last) { nativeCallToward(native,type->memberTypes[i],toward); nativeEmit(native,armStr(0,31,16)); }
+                else nativeCallHelper(native,type->memberTypes[i],0);
             }
         }
+        if (toward) nativeEmit(native,armLdr(0,31,16));
     } else {
         // A block: drop one reference; at zero release its elements and free it.
+        // What its last element would release last, a block of this type, is
+        // given back and released here in turn: a chain ends in a loop.
+        size_t again = native->machine.size;
         size_t empty = nativeEmit(native,armCbz(0,0));
         nativeEmit(native,armLdr(1,0,0));
         nativeEmit(native,armSubImm(1,1,1));
         nativeEmit(native,armStr(1,0,0));
         size_t shared = nativeEmit(native,armCbnz(1,0));
         if (nativeSharesSlots(type)) {
-            nativeEmit(native,armPush(0));            /* block: [sp + 32] */
+            nativeEmit(native,armPush(0));            /* block: [sp + 48] */
             nativeEmit(native,armLdr(1,0,8));
-            nativeEmit(native,armPush(1));            /* count: [sp + 16] */
+            nativeEmit(native,armPush(1));            /* count: [sp + 32] */
             nativeEmit(native,armMovz(1,0,0));
-            nativeEmit(native,armPush(1));            /* index: [sp] */
+            nativeEmit(native,armPush(1));            /* index: [sp + 16] */
+            nativeEmit(native,armPush(1));            /* the block given back: [sp] */
             size_t top = native->machine.size;
-            nativeEmit(native,armLdr(1,31,0));
-            nativeEmit(native,armLdr(2,31,16));
+            nativeEmit(native,armLdr(1,31,16));
+            nativeEmit(native,armLdr(2,31,32));
             nativeEmit(native,armCmp(1,2));
             size_t done = nativeEmit(native,armBcond(RangeHS,0));
-            nativeEmit(native,armLdr(0,31,32));
+            nativeEmit(native,armLdr(0,31,48));
             nativeConstant(native,3,type->size);
-            nativeEmit(native,armMul(1,1,3));
-            nativeEmit(native,armAdd(0,0,1));
+            nativeEmit(native,armMul(3,1,3));
+            nativeEmit(native,armAdd(0,0,3));
             nativeEmit(native,armAddImm(0,0,16));
-            nativeCallHelper(native,type,0);
-            nativeEmit(native,armLdr(1,31,0));
             nativeEmit(native,armAddImm(1,1,1));
-            nativeEmit(native,armStr(1,31,0));
+            nativeEmit(native,armCmp(1,2));
+            size_t final = nativeEmit(native,armBcond(RangeEQ,0));
+            nativeCallHelper(native,type,0);
+            size_t next = nativeEmit(native,armB(0));
+            nativeBranchHere(native,final,armBcond(RangeEQ,0));
+            nativeCallToward(native,type,type);
+            nativeEmit(native,armStr(0,31,0));
+            nativeBranchHere(native,next,armB(0));
+            nativeEmit(native,armLdr(1,31,16));
+            nativeEmit(native,armAddImm(1,1,1));
+            nativeEmit(native,armStr(1,31,16));
             nativeEmit(native,armB(-(int32_t)((native->machine.size - top) / 4)));
             nativeBranchHere(native,done,armBcond(RangeHS,0));
-            nativeEmit(native,armLdr(0,31,32));
-        }
-        rangeCallImport(&native->machine,"_free");
+            nativeEmit(native,armLdr(0,31,48));
+            rangeCallImport(&native->machine,"_free");
+            nativeEmit(native,armLdr(0,31,0));
+            nativeEmit(native,armAddImm(31,29,0));
+            nativeEmit(native,armB(-(int32_t)((native->machine.size - again) / 4)));
+        } else rangeCallImport(&native->machine,"_free");
         nativeBranchHere(native,empty,armCbz(0,0));
         nativeBranchHere(native,shared,armCbnz(1,0));
     }
@@ -3390,7 +3441,7 @@ static RangeNode *nativeInline(Native *native, RangeNode *call, RangeNode *targe
     }
     int32_t selfSlot = 0;
     size_t unpacked = 0;
-    int changes = 0;
+    int changes = 0, held = 0;
     if (callee->kind == RangeNodeMemberAccess) {
         int frameSlot = 0;
         unpacked = nativeUnpackedName(native,callee->a);
@@ -3410,6 +3461,14 @@ static RangeNode *nativeInline(Native *native, RangeNode *call, RangeNode *targe
         if (!native->owner) { nativeMissing(native,call,"method '%s' called without a receiver",target->name); return NULL; }
         self = native->self;
         selfSlot = native->selfSlot;
+        // As with a receiver that is written: one the method only reads is its value now.
+        if (!changesReceiver(native->typer,target,key) && nativeLaterCalls(native,call,0)) {
+            nativeSelfAddress(native);
+            nativeHold(native,self,call);
+            selfSlot = nativeReserve(native,8,8);
+            nativeStore(native,0,selfSlot);
+            held = 1;
+        }
     }
     NativeContext caller = {.owner=native->owner,.self=native->self,.function=native->function,.key=native->key,
                             .selfSlot=native->selfSlot,.selfUnpacked=native->selfUnpacked};
@@ -3466,7 +3525,8 @@ static RangeNode *nativeInline(Native *native, RangeNode *call, RangeNode *targe
     // A receiver the body only reads is read from its registers when it is an unpacked local.
     NativeContext context = {.owner=self ? self->resolvedDeclaration : NULL,.self=self,.function=target,.key=key,
                              .selfSlot=selfSlot,.selfUnpacked=unpacked && !changes ? (int)unpacked : 0};
-    if (callee->kind != RangeNodeMemberAccess && target->typeName) context.selfUnpacked = changesReceiver(native->typer,target,key) ? 0 : native->selfUnpacked;
+    if (callee->kind != RangeNodeMemberAccess && target->typeName)
+        context.selfUnpacked = held || changesReceiver(native->typer,target,key) ? 0 : native->selfUnpacked;
     RangeNode *output = found(key,target)->type;
     RangeNode *result = nativeRegion(native,call,target,output,&context,target->a,NULL,slots);
     if (changes) nativeUnpackAgain(native,unpacked);
@@ -3618,6 +3678,107 @@ static RangeNode *nativeByteRegion(Native *native, RangeNode *call, int array)
     return type;
 }
 
+/* Each access is one instruction of the declared width, never a padded or
+ * split access. The address is the first argument of both primitives. */
+static RangeNode *nativeVolatile(Native *native, RangeNode *call, int store)
+{
+    RangeNode *pointer = found(native->key,call->items[0]->a)->type;
+    RangeNode *value = found(native->key,store ? call->items[1]->a : call)->type;
+    if (!pointer || nativeKind(native,pointer,call) != NativeScalar || pointer->scalarBits != 64 ||
+        pointer->scalarSigned || pointer->scalarFloat) {
+        nativeMissing(native,call,"volatile access requires an unsigned native address");
+        return NULL;
+    }
+    if (!value || nativeKind(native,value,call) != NativeScalar || !scalarDeclaration(value->resolvedDeclaration) ||
+        value->scalarFloat || value->scalarBits != (int)value->size * 8) {
+        nativeMissing(native,call,"volatile access requires an 8, 16, 32 or 64 bit integer");
+        return NULL;
+    }
+    if (!nativeExpression(native,call->items[0]->a)) return NULL;
+    if (store) {
+        nativeSave(native,0);
+        if (!nativeExpression(native,call->items[1]->a)) return NULL;
+        nativeRestore(native,1);
+    }
+    int base = store ? 1 : 0;
+    if (value->size > 1) {
+        int bits = value->size == 8 ? 3 : value->size == 4 ? 2 : 1;
+        nativeEmit(native,armUbfx(9,base,bits));
+        nativeTrap(native,armCbnz(9,0),call,"misaligned volatile access");
+    }
+    native->resultTemp = -1;
+    if (store) {
+        nativeStoreScalar(native,0,base,0,value);
+        return NULL;
+    }
+    nativeLoadScalar(native,0,base,0,value);
+    return value;
+}
+
+/* `word.xor(other)`, `word.shiftedRight(by: 8)`: the integer builtins on
+ * a scalar's bits. The receiver is in x0 and the argument in x1, each as
+ * its type holds it: sign- or zero-extended from its width. No result
+ * traps: bits moved past either end are dropped, and a shift by the width
+ * or more leaves zero, or the sign in every bit of a signed value moved
+ * right. A rotation's count is taken modulo the width. A negative count
+ * traps. */
+static RangeNode *nativeBits(Native *native, RangeNode *call, RangeNode *target, RangeBuiltin which)
+{
+    RangeNode *callee = call->a;
+    if (callee->kind != RangeNodeMemberAccess) { nativeMissing(native,call,"'%s' called without a receiver",target->name); return NULL; }
+    RangeNode *type = nativeExpression(native,callee->a);
+    if (!type) return NULL;
+    if (nativeKind(native,type,call) != NativeScalar || type->scalarFloat || !type->scalarBits) {
+        nativeMissing(native,call,"native calls to builtin function '%s' are not implemented on this receiver",target->name);
+        return NULL;
+    }
+    int bits = (int)type->scalarBits, isSigned = type->scalarSigned;
+    if (call->itemCount) {
+        nativeSave(native,0);
+        if (!nativeExpression(native,call->items[0]->a)) return NULL;
+        nativeEmit(native,armMov(1,0));
+        nativeRestore(native,0);
+    }
+    native->resultTemp = -1;
+    if (which == BuiltinAnd) { nativeEmit(native,armAnd(0,0,1)); return type; }
+    if (which == BuiltinOr) { nativeEmit(native,armOrr(0,0,1)); return type; }
+    if (which == BuiltinXor) { nativeEmit(native,armEor(0,0,1)); return type; }
+    if (which == BuiltinInverted) nativeEmit(native,armMvn(0,0));
+    else {
+        nativeEmit(native,armCmpImm(1,0));
+        nativeTrap(native,armBcond(RangeLT,0),call,"'%s' by a negative count",target->name);
+        if (which == BuiltinShiftedLeft) {
+            nativeEmit(native,armLslv(2,0,1));
+            nativeEmit(native,armCmpImm(1,(uint32_t)bits));
+            nativeEmit(native,armCsel(0,2,31,RangeLO));
+        } else if (which == BuiltinShiftedRight && isSigned) {
+            // The value fills the register with its sign, so 63 places is every place.
+            nativeConstant(native,3,63);
+            nativeEmit(native,armCmp(1,3));
+            nativeEmit(native,armCsel(1,1,3,RangeLO));
+            nativeEmit(native,armAsrv(0,0,1));
+        } else if (which == BuiltinShiftedRight) {
+            nativeEmit(native,armLsrv(2,0,1));
+            nativeEmit(native,armCmpImm(1,64));
+            nativeEmit(native,armCsel(0,2,31,RangeLO));
+        } else {
+            // Right by n is (z >> n) | (z << (bits - n)) on the zero-extended bits; left by n is right by bits - n.
+            if (bits < 64 && isSigned) nativeEmit(native,armUbfx(0,0,bits));
+            nativeConstant(native,3,(uint64_t)bits);
+            nativeEmit(native,armUdiv(9,1,3));
+            nativeEmit(native,armMsub(1,9,3,1));
+            if (which == BuiltinRotatedLeft) nativeEmit(native,armSub(1,3,1));
+            nativeEmit(native,armLsrv(2,0,1));
+            nativeEmit(native,armSub(9,3,1));
+            nativeEmit(native,armLslv(9,0,9));
+            nativeEmit(native,armOrr(0,2,9));
+        }
+    }
+    // Back to the width: what lies past it is dropped.
+    if (bits < 64 && !(which == BuiltinShiftedRight)) nativeEmit(native,isSigned ? armSbfx(0,0,bits) : armUbfx(0,0,bits));
+    return type;
+}
+
 static RangeNode *nativeCallOf(Native *native, RangeNode *call)
 {
     RangeNode *callee = call->a;
@@ -3634,6 +3795,9 @@ static RangeNode *nativeCallOf(Native *native, RangeNode *call)
         nativeMissing(native,call,"native calls to builtin function '%s' with a filled slot are not implemented",target->name);
         return NULL;
     }
+    if (which >= BuiltinAnd && which <= BuiltinRotatedRight) return nativeBits(native,call,target,which);
+    if (which == BuiltinVolatileLoad || which == BuiltinVolatileStore)
+        return nativeVolatile(native,call,which == BuiltinVolatileStore);
     if (which == BuiltinPrint || which == BuiltinWarning || which == BuiltinDiagnostic) {
         nativeEffect(native,call,target);
         return NULL;
@@ -3669,6 +3833,8 @@ static RangeNode *nativeCallOf(Native *native, RangeNode *call)
         // A sibling call inside a method acts on the same receiver.
         if (!native->owner) { nativeMissing(native,call,"method '%s' called without a receiver",target->name); return NULL; }
         nativeSelfAddress(native);
+        // As with a receiver that is written: one the method only reads is its value now.
+        if (!changesReceiver(native->typer,target,key) && nativeLaterCalls(native,call,0)) nativeHold(native,native->self,call);
         nativeSave(native,0);
         self = native->self;
         hasSelf = 1;
@@ -4669,7 +4835,7 @@ static RangeNode *nativeExpressionValue(Native *native, RangeNode *expr)
                 nativeReleaseTemps(native,temps);
                 nativeRestore(native,0);
             }
-            rangePatch(&native->machine,skip,base | (uint32_t)(((native->machine.size - skip) / 4) & 0x7FFFF) << 5);
+            nativeBranchHere(native,skip,base);
             return type;
         }
         // A left operand in a register is read where it is: its move to x0 is
@@ -4776,11 +4942,39 @@ static void nativeStatement(Native *, RangeNode *);
 
 static void nativeReleaseSlots(Native *, size_t);
 
+static void nativeTraps(Native *native);
+
+/* A conditional branch or an adr reaches 1 MB. Inside a longer function the
+ * traps and texts waiting to be placed go between two statements, with a
+ * branch over them. The last of them reaches over the code since the oldest
+ * and over all that is placed with it, so both count, to half that reach. */
+static void nativeIsland(Native *native)
+{
+    if (native->islandTraps < native->trapsPlaced || native->islandTexts < native->textsPlaced) {
+        native->islandTraps = native->trapsPlaced;
+        native->islandTexts = native->textsPlaced;
+        native->islandBulk = 0;
+    }
+    /* A stub is seven instructions; its message follows the stubs. */
+    for (; native->islandTraps < native->trapCount; ++native->islandTraps) native->islandBulk += 28 + strlen(native->traps[native->islandTraps].message);
+    for (; native->islandTexts < native->textCount; ++native->islandTexts) native->islandBulk += native->texts[native->islandTexts].length;
+    size_t oldest = native->machine.size;
+    if (native->trapsPlaced < native->trapCount && native->traps[native->trapsPlaced].at < oldest) oldest = native->traps[native->trapsPlaced].at;
+    if (native->textsPlaced < native->textCount && native->texts[native->textsPlaced].at < oldest) oldest = native->texts[native->textsPlaced].at;
+    if (native->machine.size - oldest + native->islandBulk < (size_t)1 << 19) return;
+    size_t over = nativeEmit(native,armB(0));
+    nativeTraps(native);
+    rangePatch(&native->machine,over,armB((int32_t)((native->machine.size - over) / 4)));
+}
+
 /* A block's locals end with it. */
 static void nativeBlock(Native *native, RangeNode *block)
 {
     size_t scope = native->slotCount;
-    for (size_t i = 0; block && i < block->itemCount; ++i) nativeStatement(native,block->items[i]);
+    for (size_t i = 0; block && i < block->itemCount; ++i) {
+        nativeIsland(native);
+        nativeStatement(native,block->items[i]);
+    }
     nativeReleaseSlots(native,scope);
     native->slotCount = scope;
 }
@@ -4788,6 +4982,7 @@ static void nativeBlock(Native *native, RangeNode *block)
 static void nativeBranchHere(Native *native, size_t at, uint32_t base)
 {
     int32_t words = (int32_t)((native->machine.size - at) / 4);
+    if ((base & 0xFC000000u) != 0x14000000u && words >= 1 << 18) nativeMissing(native,native->function,"a conditional branch over more than 1 MB of code is not implemented");
     uint32_t patched = (base & 0xFC000000u) == 0x14000000u ? armB(words) : base | ((uint32_t)words & 0x7FFFFu) << 5;
     rangePatch(&native->machine,at,patched);
 }
@@ -5751,7 +5946,10 @@ static RangeNode *nativeGiven(Native *native, RangeNode *block)
     int32_t result = nativeReserve(native,type->size ? type->size : 1,type->alignment);
     size_t scope = native->slotCount, temps = native->tempCount;
     ++native->valueDepth;
-    for (size_t i = 0; i < block->itemCount; ++i) nativeStatement(native,block->items[i]);
+    for (size_t i = 0; i < block->itemCount; ++i) {
+        nativeIsland(native);
+        nativeStatement(native,block->items[i]);
+    }
     if (nativeExpression(native,block->a)) {
         int moved = nativeTakeTemp(native);
         nativeFrameAddress(native,1,result);
@@ -5909,6 +6107,7 @@ static void nativeTraps(Native *native)
         NativeTrap *trap = &native->traps[i];
         int32_t words = (int32_t)((native->machine.size - trap->at) / 4);
         if (native->machine.size - trap->at > far) far = native->machine.size - trap->at;
+        if (words >= 1 << 18) nativeMissing(native,native->function,"a trap more than 1 MB after its test is not implemented");
         rangePatch(&native->machine,trap->at,trap->branch | ((uint32_t)words & 0x7FFFFu) << 5);
         messages[i] = nativeEmit(native,armAdr(1,0));
         nativeEmit(native,armMovz(0,2,0));
@@ -5920,6 +6119,7 @@ static void nativeTraps(Native *native)
     size_t data = native->machine.size;
     for (size_t i = firstTrap; i < native->trapCount; ++i) {
         size_t text = rangeEmitBytes(&native->machine,native->traps[i].message,strlen(native->traps[i].message));
+        if (text - messages[i] >= (size_t)1 << 20) nativeMissing(native,native->function,"a trap message more than 1 MB after its trap is not implemented");
         rangePatch(&native->machine,messages[i],armAdr(1,(int32_t)(text - messages[i])));
     }
     for (size_t i = firstText; i < native->textCount; ++i) {
@@ -5933,7 +6133,10 @@ static void nativeTraps(Native *native)
     }
     native->trapsPlaced = native->trapCount;
     native->textsPlaced = native->textCount;
-    if (far >= (size_t)1 << 20) nativeMissing(native,NULL,"a function whose code reaches a trap or its data more than 1 MB away is not implemented");
+    native->islandTraps = native->trapCount;
+    native->islandTexts = native->textCount;
+    native->islandBulk = 0;
+    if (far >= (size_t)1 << 20) nativeMissing(native,native->function,"a function whose code reaches a trap or its data more than 1 MB away is not implemented");
     free(messages);
 }
 

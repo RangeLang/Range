@@ -1,0 +1,115 @@
+import Math
+
+// A cubic spine. The handle points along the stroke; the preceding span
+// approaches from its opposite. Heights are multiples of the pen radius.
+construct StrokeKnot {
+    let x: Float<bits: 32>
+    let y: Float<bits: 32>
+    let dx: Float<bits: 32>(0.0)
+    let dy: Float<bits: 32>(0.0)
+    let inside: Float<bits: 32>(1.0)
+    let outside: Float<bits: 32>(1.0)
+    let incoming: Float<bits: 32>(1.0)
+    let outgoing: Float<bits: 32>(1.0)
+    let slope: Vector(x: 0.0, y: 0.0)
+    derived approach: handle.scaled(by: incoming)
+    derived departure: handle.scaled(by: outgoing)
+    derived point: Vector(x: x, y: y)
+    derived handle: Vector(x: dx, y: dy)
+    derived profile: Vector(x: inside, y: outside)
+}
+
+enum StrokeFace { case round, flat, serif }
+
+construct ProfileStroke {
+    let knots: Array<StrokeKnot>
+    let closed: false
+    let startFace: StrokeFace.round
+    let endFace: StrokeFace.round
+
+    // Split the cubic in (x, y, inside, outside) together. The adjacent
+    // handles shorten only on the split side, leaving other spans alone.
+    function split {
+        let at: Int
+        let spans: { closed -> knots.count; knots.count - 1 }
+        at < 0 | at >= spans | knots.count < 2 -> return ProfileStroke(knots: knots, closed: closed,
+            startFace: startFace, endFace: endFace)
+        let next: (at + 1) % knots.count
+        let a: knots.read(at: at)
+        let b: knots.read(at: next)
+        let mid: (a.point + b.point).scaled(by: 0.5) + (a.departure - b.approach).scaled(by: 0.375)
+        let tangent: (b.point - a.point).scaled(by: 0.25) - (a.departure + b.approach).scaled(by: 0.125)
+        let left: a.slope.scaled(by: a.outgoing)
+        let right: b.slope.scaled(by: b.incoming)
+        let widths: (a.profile + b.profile).scaled(by: 0.5) + (left - right).scaled(by: 0.375)
+        let slope: (b.profile - a.profile).scaled(by: 0.25) - (left + right).scaled(by: 0.125)
+        state result: Array<StrokeKnot>()
+        for i in 0..<knots.count {
+            let k: knots.read(at: i)
+            result.append(value: StrokeKnot(x: k.x, y: k.y, dx: k.dx, dy: k.dy, inside: k.inside, outside: k.outside,
+                incoming: { i = next -> k.incoming * 0.5; k.incoming },
+                outgoing: { i = at -> k.outgoing * 0.5; k.outgoing }, slope: k.slope))
+            i = at -> result.append(value: StrokeKnot(x: mid.x, y: mid.y, dx: tangent.x, dy: tangent.y,
+                inside: widths.x, outside: widths.y, slope: slope))
+        }
+        return ProfileStroke(knots: result, closed: closed, startFace: startFace, endFace: endFace)
+    }
+
+    function segments {
+        let steps: 32
+        state result: Array<ProfileEdge>()
+        knots.count < 2 | steps < 1 -> return result
+        let spans: { closed -> knots.count; knots.count - 1 }
+        for i in 0..<spans {
+            let a: knots.read(at: i)
+            let b: knots.read(at: (i + 1) % knots.count)
+            let count: { a.handle.length() + b.handle.length() = 0.0 & a.profile = b.profile -> 1; steps }
+            let left: a.slope.scaled(by: a.outgoing)
+            let right: b.slope.scaled(by: b.incoming)
+            state previous: a.point
+            state height: a.profile
+            for j in 1..<count + 1 {
+                let t: Float<bits: 32>(j) / Float<bits: 32>(count)
+                let u: 1.0 - t
+                let blend: t * t * (3.0 - 2.0 * t)
+                let next: a.point.scaled(by: 1.0 - blend) + b.point.scaled(by: blend)
+                    + (a.departure.scaled(by: u) - b.approach.scaled(by: t)).scaled(by: 3.0 * u * t)
+                let depth: a.profile.scaled(by: 1.0 - blend) + b.profile.scaled(by: blend)
+                    + (left.scaled(by: u) - right.scaled(by: t)).scaled(by: 3.0 * u * t)
+                previous != next -> result.append(value: ProfileEdge(from: previous, to: next,
+                    heights: Vector<dimensions: 4>(x: height.x, y: height.y, z: depth.x, w: depth.y)))
+                previous: next
+                height: depth
+            }
+        }
+        return result
+    }
+}
+
+construct ProfileEdge {
+    let from: Vector
+    let to: Vector
+    let heights: Vector<dimensions: 4>(x: 1.0, y: 1.0, z: 1.0, w: 1.0)
+}
+
+// The asymmetric section is a nib shifted along the normal. This keeps
+// the two sides independently editable even on a nearly vertical stem.
+@gpu
+function profileDistance {
+    let point: Vector
+    let a: Vector
+    let b: Vector
+    let heights: Vector<dimensions: 4>
+    let radius: Float<bits: 32>
+    let roundness: Float<bits: 32>
+    let delta: b - a
+    let span: larger(a: delta.length(), b: 0.00001)
+    let normal: Vector(x: -delta.y, y: delta.x).scaled(by: 1.0 / span)
+    let q: point - a
+    let t: saturate(value: (q.x * delta.x + q.y * delta.y) / (span * span))
+    let h: heights.xy + (heights.zw - heights.xy).scaled(by: t)
+    let shift: normal.scaled(by: radius * (h.x - h.y) * 0.5)
+    let d: (q - delta.scaled(by: t) - shift).absolute()
+    let square: larger(a: d.x, b: d.y)
+    return square + (d.length() - square) * saturate(value: roundness) - radius * (h.x + h.y) * 0.5
+}

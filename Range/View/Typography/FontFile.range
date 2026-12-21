@@ -1,0 +1,44 @@
+// A font read from a file, without installing or registering it on the Mac.
+// AppKit takes the CoreText font as an NSFont, so SystemFont reads its
+// outlines and measures as it reads the system's.
+
+@extern(library: "/System/Library/Frameworks/CoreText.framework/CoreText")
+function CTFontManagerCreateFontDescriptorFromData { let data: Address; return Address }
+
+@extern(library: "/System/Library/Frameworks/CoreText.framework/CoreText")
+function CTFontDescriptorCreateCopyWithVariation { let descriptor: Address; let axis: Address; let value: Float; return Address }
+
+@extern(library: "/System/Library/Frameworks/CoreText.framework/CoreText")
+function CTFontCreateWithFontDescriptor { let descriptor: Address; let size: Float; let matrix: Address; return Address }
+
+// An OpenType four-byte axis tag and a coordinate in the font's own units.
+construct FontAxis {
+    let tag: Int
+    let value: Float
+}
+
+construct FontAxes {
+    function weight { let value: Float; return FontAxis(tag: 0x77676874, value: value) } // wght
+    function opticalSize { let value: Float; return FontAxis(tag: 0x6F70737A, value: value) } // opsz
+}
+
+// A private font, not installed or registered on the Mac. Both layout and
+// the outlines use this same instance. The caller owns the returned font.
+function fontFromFile {
+    let path: String
+    let axes: Array<FontAxis>()
+    let data: sendAddress(to: classNamed(name: "NSData"), message: selector(name: "dataWithContentsOfFile:"), value: text(value: path))
+    data.value = 0 -> return Address(value: 0)
+    state descriptor: CTFontManagerCreateFontDescriptorFromData(data: data)
+    descriptor.value = 0 -> return descriptor
+    for setting in axes {
+        let axis: sendInteger(to: classNamed(name: "NSNumber"), message: selector(name: "numberWithInteger:"), value: setting.tag)
+        let varied: CTFontDescriptorCreateCopyWithVariation(descriptor: descriptor, axis: axis, value: setting.value)
+        CFRelease(object: descriptor)
+        varied.value = 0 -> return varied
+        descriptor: varied
+    }
+    let font: CTFontCreateWithFontDescriptor(descriptor: descriptor, size: Float(SystemFont.points()), matrix: Address(value: 0))
+    CFRelease(object: descriptor)
+    return font
+}

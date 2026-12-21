@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Range/App/build-frontier .build/release
+# Range/App/build-range-app .build/release
 # Range/App/package-macos .build/release/Range.app
 # Then build Website to include the preview download.
 set -euo pipefail

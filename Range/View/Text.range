@@ -1,7 +1,7 @@
 // Text: one line of it, as a view. Layout asks how wide a line is while it
 // works out where everything goes, so a Typeface, the widths of a font's
 // characters, is data handed down the tree as any @environment value is.
-// present reads one from the system's font when it starts (Font.range).
+// present reads one from the system's font when it starts (SystemFont.range).
 // Where nothing provides one, its defaults stand, so a test lays text out
 // without a font.
 //
@@ -16,9 +16,11 @@ construct Text {
     let value: String
     let size: Length(15.0)
     let color: Colors.white()
+    // Optional alternate ink when a dark surface crosses this line.
+    let onDark: Color?.absent
     // What a click on it reports; 0 for text that takes no clicks.
     let id: 0
-    derived body: Stack { Text(value: value, size: size, color: color, coating: coating, id: id, translation: translation, magnification: magnification) }
+    derived body: Stack { Text(value: value, size: size, color: color, onDark: onDark, coating: coating, id: id, translation: translation, magnification: magnification) }
 
     // The text as something to edit: its lines in a lens as wide as `width`
     // and up to `most` lines high, with the selection and, when `focused`,
@@ -100,9 +102,14 @@ construct Typeface {
 // The characters View draws, each known by its place among them.
 construct Letters {
     // 32 to 383 of Unicode, Latin with its accents, and then 8192 to 8223,
-    // its dashes and quotes; 384 in all.
-    function count { return 384 }
-    function character { let at: Int;  at < 352 -> at + 32;  return at - 352 + 8192 }
+    // its dashes and quotes, followed by the four directional arrows.
+    function count { return 388 }
+    function character {
+        let at: Int
+        at < 352 -> return at + 32
+        at < 384 -> return at - 352 + 8192
+        return at - 384 + 8592
+    }
 
     // The places of the characters of `of`. Text is bytes, a character from
     // one to four of them in UTF-8. The first says how many, by how large it
@@ -120,6 +127,7 @@ construct Letters {
             state place: 31
             code >= 32 & code < 384 -> place: code - 32
             code >= 8192 & code < 8224 -> place: code - 8192 + 352
+            code >= 8592 & code < 8596 -> place: code - 8592 + 384
             result.append(value: place)
             at: at + more + 1
         }

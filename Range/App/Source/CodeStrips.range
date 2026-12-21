@@ -1,0 +1,302 @@
+import Math
+
+@view
+construct Whirlpool {
+    let size: Size
+    derived body: Stack(width: .fixed(points: size.width), height: .fixed(points: size.height))
+}
+
+// The whirlpool and processor share three loops of source: Math, ML, View.
+construct StripLetter {
+    let place: Int
+    let syntax: Stretch
+    let first: false
+}
+
+function codeStrips {
+    let source: CodeSource
+    state strips: Array<Array<StripLetter>>()
+    let lines: linesOf(text: source.text)
+    let syntax: source.syntax.analyze(lines: lines)
+    readFile(path: resourceFolder() + "/Introduction/Strips.txt") = .present(let counts) -> {
+        state first: 0
+        for count in linesOf(text: counts) {
+            let end: first + numberAt(text: count, from: 0, to: count.count)
+            end > lines.count | end > syntax.count -> return strips
+            state arm: Array<StripLetter>()
+            for index in first..<end {
+                let line: lines.read(at: index)
+                state space: true
+                for span in syntax.read(at: index) {
+                    let value: cut(text: line, from: span.from, to: span.to)
+                    state firstLetter: true
+                    for place in Letters.places(of: value) {
+                        place = 0 & space -> continue
+                        arm.append(value: StripLetter(place: place, syntax: span, first: firstLetter))
+                        firstLetter: false
+                        space: place = 0
+                    }
+                }
+                !space -> arm.append(value: StripLetter(place: 0, syntax: Stretch(from: 0, to: 0, role: "", depth: -1)))
+            }
+            !arm.isEmpty() -> strips.append(value: arm)
+            first: end + 1
+        }
+    }
+    return strips
+}
+
+construct ProcessorStrip {
+    let raw: Array<StripLetter>
+    let words: Array<StripLetter>
+}
+
+function processorStrip {
+    let letters: Array<StripLetter>
+    state raw: Array<StripLetter>()
+    state words: Array<StripLetter>()
+    for letter in letters {
+        letter.place = 0 & letter.syntax.role != "string" -> continue
+        letter.first & !words.isEmpty() -> words.append(value: StripLetter(place: 0, syntax: letter.syntax))
+        raw.append(value: letter)
+        words.append(value: letter)
+    }
+    !words.isEmpty() -> words.append(value: StripLetter(place: 0, syntax: words.read(at: 0).syntax))
+    return ProcessorStrip(raw: raw, words: words)
+}
+
+// Invert the surface's text length once, as in Processor.svelte. Glyph
+// spacing, height and slope then follow the same smooth curve.
+function processorCurve {
+    state table: Array<Length>()
+    for i in 0..<513 {
+        let distance: Float<bits: 32>(i) / 128.0
+        state low: Float<bits: 32>(0.09)
+        state high: Float<bits: 32>(1.0)
+        for _ in 0..<18 {
+            let t: (low + high) * 0.5
+            let arc: 1.0 / (3.0 * t) - 0.15403271 * log<base: 2>(of: t / (3.0 - 2.0 * t)) - 1.0 / 3.0
+            arc > distance -> { low: t; continue }
+            high: t
+        }
+        table.append(value: Length(high))
+    }
+    return table
+}
+
+// Compute the logarithmic spiral once per layout. Its angle advances by
+// one monospaced glyph along the curve (Website/src/lib/black-hole/path.ts).
+construct StripSlot {
+    let at: Position
+    let axis: Vector
+    let size: Length
+    let alpha: Float<bits: 32>
+    let arm: Int
+    let index: Int
+}
+
+// Both the falling ball and the letters follow black-hole/path.ts.
+function spiralPlane {
+    let size: Size
+    return Float<bits: 32>(smaller(a: size.width * 0.5, b: size.height * 0.8))
+}
+
+construct SpiralPoint {
+    let x: Float<bits: 32>
+    let y: Float<bits: 32>
+    derived scale: Float<bits: 32>(3.0) / (3.0 + y * 0.207912)
+
+    function projected {
+        let plane: Float<bits: 32>
+        return Position(x: Length(x * scale * plane), y: Length(y * 0.978148 * scale * plane))
+    }
+}
+
+function spiralPoint {
+    let arm: Int
+    let angle: Float<bits: 32>
+    let turn: 3.4906585 + Float<bits: 32>(arm) * 2.094395 - angle
+    let r: power(of: 2.7182818, exponent: angle * -0.38) / (1.0 + cosine(of: angle) * 0.25)
+    return SpiralPoint(x: r * cosine(of: turn), y: r * sine(of: turn))
+}
+
+function whirlpoolSlots {
+    let size: Size
+    let plane: spiralPlane(size: size)
+    let glyph: Float<bits: 32>(clamp(value: size.width * 0.02, low: Length(11.0), high: Length(22.0)))
+    state slots: Array<StripSlot>()
+    plane <= 0.0 -> return slots
+    let far: Float<bits: 32>(size.height) * 1.85 / plane
+    state angle: -log<base: 2>(of: far * 1.25) * 0.69314718 / 0.38
+    for i in 0..<2048 {
+        let r: power(of: 2.7182818, exponent: angle * -0.38)
+        let lift: Float<bits: 32>(1.0) / (1.0 + cosine(of: angle) * 0.25)
+        let high: glyph * r / (r + 0.12) * lift
+        high < 2.0 -> break
+        let inward: sine(of: angle) * 0.25 * lift - 0.38
+        for arm in 0..<3 {
+            let point: spiralPoint(arm: arm, angle: angle)
+            let x: point.x
+            let y: point.y
+            let scale: point.scale
+            let at: point.projected(plane: plane)
+            // Text reads outwards, opposite the direction of travel. Apply
+            // the perspective derivative before normalising the baseline.
+            let dx: -x * inward - y
+            let dy: x - y * inward
+            let tangent: Vector(x: dx - x * scale * dy * 0.207912 / 3.0, y: dy * 0.978148 * scale)
+            let axis: tangent.scaled(by: 1.0 / tangent.length())
+            let distance: at.vector.length() / Float<bits: 32>(size.height)
+            let fade: saturate(value: (1.85 - distance) / 1.1)
+            let haze: 1.0 - 0.65 * (0.5 + 0.5 * cosine(of: angle))
+            // Keep the arms behind clamp at a tenth of their usual opacity.
+            // Restore them smoothly inside the whirlpool's own frame.
+            let depth: Float<bits: 32>(at.y / size.height)
+            let veil: 0.1 + 0.9 * easedProgress(of: (depth + 0.5) / 0.2)
+            // BlackHole.range fades by projected size and depth. Passing
+            // over the stars changes the ink, not the opacity of the arm.
+            let alpha: fade * veil * haze * saturate(value: high * scale / 16.0)
+            slots.append(value: StripSlot(at: at, axis: axis, size: Length(high * scale),
+                alpha: alpha, arm: arm, index: i))
+        }
+        angle: angle + high * 0.6 / (plane * r * lift * squareRoot(of: 1.0 + inward * inward))
+    }
+    return slots
+}
+
+extension IntroductionSamples {
+    function projectStrips {
+        let view: Viewport
+        let trace: ScrollTrace
+        let ball: SpaceBall
+        let elapsed: Int
+        binding result: Array<Placed>
+        strips.count != 3 -> return
+        let clip: trace.frame
+        let h: clip.size.height
+        h <= 0.0 -> return
+        let down: trace.lens.focus.y
+        let y: view.hole - down
+        y > -h * 1.85 & y < h * 2.85 & view.slots.count > 3 -> {
+            let center: Position(x: clip.size.width * 0.5, y: y)
+            let skyCenter: ball.center - clip.position
+            let step: elapsed / 200
+            let fraction: Length(elapsed % 200) / 200.0
+            state glyphs: Array<PositionedGlyph>()
+            for i in 0..<(view.slots.count - 3) {
+                let slot: view.slots.read(at: i)
+                let start: center + slot.at
+                start.x < -48.0 | start.x > clip.size.width + 48.0 | start.y < -48.0 | start.y > h + 48.0 -> continue
+                let arm: strips.read(at: slot.arm)
+                let index: (2048 + step - slot.index) % arm.count
+                let letter: arm.read(at: index)
+                letter.place = 0 -> continue
+                let next: view.slots.read(at: i + 3)
+                let at: start + (next.at - slot.at).scaled(by: fraction)
+                let axis: slot.axis + (next.axis - slot.axis).scaled(by: Float<bits: 32>(fraction))
+                let size: slot.size + (next.size - slot.size) * fraction
+                let alpha: slot.alpha + (next.alpha - slot.alpha) * Float<bits: 32>(fraction)
+                // Keep one foreground batch. Ease each glyph into its sky
+                // palette over one letter height as the ball passes behind.
+                let inside: Float<bits: 32>(ball.radius) - (at - skyCenter).vector.length()
+                let amount: easedProgress(of: 0.5 + inside / Float<bits: 32>(size))
+                let tint: between(from: view.stripInk.read(at: slot.arm).read(at: index),
+                    to: view.stripSky.read(at: slot.arm).read(at: index), at: amount)
+                glyphs.append(value: PositionedGlyph(letter: letter.place, center: at, axis: axis,
+                    size: size, color: tint.with(alpha: alpha)))
+            }
+            !glyphs.isEmpty() -> result.append(value: Placed(path: view.whirlpoolPath, id: faceId(face: .geistMono),
+                frame: clip, color: Colors.white(), corners: rounded(radius: 0.0), z: 0.0,
+                clip: clip, lens: Looking?.absent, glyphs: glyphs))
+        }
+    }
+
+    function projectStrands {
+        let trace: ScrollTrace
+        let horizon: Length
+        let ball: SpaceBall
+        binding result: Array<Placed>
+        processorStrips.count != 3 -> return
+        let clip: trace.frame
+        let w: clip.size.width
+        let h: clip.size.height
+        let top: horizon - trace.lens.focus.y - h * 0.57
+        w <= 72.0 | h <= 0.0 | top > h | top < -h * 0.57 -> return
+        let size: { w < 640.0 -> Length(12.0); Length(18.0) }
+        // The white opening is centred on the ink, 0.33 em above the
+        // middle baseline, and never extends beyond the sky or horizon.
+        let center: clip.position + Position(x: w * 0.5, y: top + h * 0.22 + size * (3.4 - 0.33))
+        let inside: smaller(a: ball.radius - Length((center - ball.center).vector.length()),
+            b: clip.position.y + horizon - trace.lens.focus.y - center.y)
+        let radius: Math.clamp(value: inside, low: Length(0.0), high: size * 5.4)
+        let circle: Frame(position: center - Position(x: radius, y: radius), size: Size(width: radius * 2.0, height: radius * 2.0))
+        radius > 0.0 -> result.append(value: Placed(id: 0, frame: circle, color: Colors.white(), corners: rounded(radius: radius),
+            contour: 1.0, z: 0.0, clip: clip, lens: Looking?.absent))
+        let names: ["Math →", "ML →", "View →"]
+        let edge: { w <= 640.0 -> Length(28.0); Length(64.0) }
+        let advance: size * 0.6
+        let half: w * 0.5 - edge
+        let phase: half / advance + top / h * 26.0
+        let arc: size * 5.4 * { w < 640.0 -> Length(1.15); Length(1.6) }
+        let gap: size * 3.4
+        let outer: larger(a: size * 2.0, b: smaller(a: w * 0.4, b: half - Length(squareRoot(of: Float<bits: 32>(arc * arc - gap * gap)))))
+        state low: Length(0.0)
+        state high: Length(1.0)
+        for _ in 0..<12 {
+            let mid: (low + high) * 0.5
+            easedProgress(of: Float<bits: 32>(mid)) * Float<bits: 32>(gap) >= 16.0 -> { high: mid; continue }
+            low: mid
+        }
+        let labelT: high
+        let labelsEnd: edge + labelT * outer
+        state glyphs: Array<PositionedGlyph>()
+        for i in 0..<3 {
+            let line: processorStrips.read(at: i)
+            line.raw.isEmpty() -> continue
+            let dy: Length(i - 1) * gap
+            let closing: { i != 1 -> outer; larger(a: size * 2.0, b: smaller(a: w * 0.4, b: half - arc)) }
+            let origin: Position(x: clip.position.x + labelsEnd - 54.0, y: center.y + Length(i - 1) * 16.0 - 7.0)
+            result.append(value: Placed(id: faceId(face: .geistMono), frame: Frame(position: origin,
+                size: Size(width: edge, height: size)), color: Colors.hex(value: 0xA1A1A1), corners: rounded(radius: 0.0),
+                z: 0.0, clip: clip, lens: Looking?.absent, words: names.read(at: i), letters: smaller(a: Length(12.0), b: edge / 4.0)))
+            for side in [-1, 1] {
+                let raw: side = -1
+                let run: { raw & i = 1 -> (closing - labelT * outer) / (1.0 - labelT); closing }
+                let letters: { raw -> line.raw; line.words }
+                let cursor: phase * Length(letters.count) / Length(line.raw.count)
+                let start: rowBelow(value: cursor + 0.5)
+                let count: rowBelow(value: (half - closing + run * 3.74) / advance) + 2
+                for n in 0..<count {
+                    let column: { raw -> start - n - 1; start + n }
+                    let index: (column % letters.count + letters.count) % letters.count
+                    let letter: letters.read(at: index)
+                    letter.place = 0 -> continue
+                    let distance: (Length(column) + 0.5 - cursor) * advance * Length(side)
+                    let back: (distance - half + closing) / run
+                    back >= 3.74 -> break
+                    let lookup: larger(a: Length(0.0), b: back * 128.0)
+                    let k: rowBelow(value: lookup)
+                    let t: curve.read(at: k) + (curve.read(at: k + 1) - curve.read(at: k)) * (lookup - Length(k))
+                    let grown: Length(easedProgress(of: Float<bits: 32>(t)))
+                    let x: Length(side) * { back <= 0.0 -> distance; half - closing + run * (1.0 - t) }
+                    let slope: Float<bits: 32>(-Length(side) * dy * 6.0 * t * (1.0 - t) / run)
+                    let axis: Vector(x: 1.0, y: slope)
+                    let offset: Position(x: x, y: dy * grown)
+                    let cover: easedProgress(of: 0.5 + (Float<bits: 32>(radius) - offset.vector.length()) / Float<bits: 32>(size))
+                    let rawFade: larger(a: easedProgress(of: Float<bits: 32>(radius / (size * 3.0))),
+                        b: easedProgress(of: Float<bits: 32>(-x / (w * 0.12))))
+                    let appear: { raw -> 0.85 * (1.0 - cover) * rawFade * easedProgress(of: Float<bits: 32>((w * 0.5 + x - labelsEnd) / size))
+                        easedProgress(of: Float<bits: 32>(x / (size * 4.5))) }
+                    let alpha: appear * easedProgress(of: Float<bits: 32>(grown * 1.6))
+                    alpha < 0.005 -> continue
+                    let tint: { raw -> sky.soft; between(from: letter.syntax.ink(shades: sky.own()).color,
+                        to: letter.syntax.ink(shades: paper.own()).color, at: cover) }
+                    glyphs.append(value: PositionedGlyph(letter: letter.place, center: center + offset - clip.position,
+                        axis: axis.scaled(by: 1.0 / axis.length()), color: tint.with(alpha: alpha), size: size * grown))
+                }
+            }
+        }
+        !glyphs.isEmpty() -> result.append(value: Placed(id: faceId(face: .geistMono), frame: clip,
+            color: Colors.white(), corners: rounded(radius: 0.0), z: 0.0, clip: clip, lens: Looking?.absent, glyphs: glyphs))
+    }
+}

@@ -1,0 +1,69 @@
+import Math
+
+// A design selects an outline sheet and metrics. Only the glyph is a shape;
+// tracking belongs to the line, never to the clipping boundary.
+construct Font {
+    let width: Length(0.628)
+    let tracking: Length(0.08)
+    let weight: Length(0.085)
+    let slant: Length(0.0)
+    let crossbar: Length(0.5)
+    let contrast: Length(0.0)
+    let roundness: Float<bits: 32>(1.0)
+    let proportional: false
+    let serifs: false
+
+    function advance {
+        let letter: Int
+        let em: larger(a: width, b: 0.1)
+        !proportional -> return em
+        let code: Letters.character(at: letter)
+        code = 32 -> return em * 0.55
+        code = 105 | code = 108 | code = 33 | code = 46 | code = 44 -> return em * 0.45
+        code = 73 | code = 106 | code = 116 | code = 102 | code = 114 -> return em * 0.7
+        code = 77 | code = 87 | code = 109 | code = 119 -> return em * 1.25
+        return em
+    }
+
+    function cut {
+        let letter: Int
+        let inside: ShapeSpace
+        let slot: RangeSheet.slot(letter: letter, serifs: serifs)
+        return Cut(frame: inside.frame, contour: Float<bits: 32>(5 + Letters.count() + slot),
+            corners: Corners(topLeft: weight, topRight: slant, bottomRight: crossbar, bottomLeft: contrast),
+            eased: roundness)
+    }
+
+    function instance {
+        return Font(width: width, tracking: tracking, weight: weight, slant: slant, crossbar: crossbar,
+            contrast: contrast, roundness: roundness, proportional: proportional, serifs: serifs)
+    }
+
+    function glyph {
+        let value: String
+        return Glyph(value: value, font: instance())
+    }
+
+    function text {
+        let value: String
+        let size: Length
+        let color: Colors.white()
+        state children: Array<@view>()
+        let style: instance()
+        for letter in Letters.places(of: value) {
+            children.append(value: FontLetter(letter: letter, font: style).frame(
+                width: size * advance(letter: letter), height: size).fill(color: color))
+        }
+        return Stack(axis: .x, gap: size * tracking, children: children)
+    }
+}
+
+@shape
+construct FontLetter {
+    let letter: Int
+    let font: Font
+    function geometry {
+        let inside: ShapeSpace
+        return font.cut(letter: letter, inside: inside)
+    }
+}

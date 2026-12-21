@@ -81,6 +81,16 @@ static inline uint32_t armNegs(int rd, int rm) { return armSubs(rd,31,rm); }
 /* sbfx/ubfx rd, rn, #0, #bits: the low `bits` bits, sign- or zero-extended. */
 static inline uint32_t armSbfx(int rd, int rn, int bits) { return 0x93400000u | (uint32_t)(bits - 1) << 10 | (uint32_t)rn << 5 | (uint32_t)rd; }
 static inline uint32_t armUbfx(int rd, int rn, int bits) { return 0xD3400000u | (uint32_t)(bits - 1) << 10 | (uint32_t)rn << 5 | (uint32_t)rd; }
+/* and/orr/eor rd, rn, rm; mvn rd, rm; lslv/lsrv/asrv rd, rn, rm (the count taken modulo 64);
+ * csel rd, rn, rm, cond: rn when the condition holds, else rm (31 is xzr). */
+static inline uint32_t armAnd(int rd, int rn, int rm) { return 0x8A000000u | (uint32_t)rm << 16 | (uint32_t)rn << 5 | (uint32_t)rd; }
+static inline uint32_t armOrr(int rd, int rn, int rm) { return 0xAA000000u | (uint32_t)rm << 16 | (uint32_t)rn << 5 | (uint32_t)rd; }
+static inline uint32_t armEor(int rd, int rn, int rm) { return 0xCA000000u | (uint32_t)rm << 16 | (uint32_t)rn << 5 | (uint32_t)rd; }
+static inline uint32_t armMvn(int rd, int rm) { return 0xAA2003E0u | (uint32_t)rm << 16 | (uint32_t)rd; }
+static inline uint32_t armLslv(int rd, int rn, int rm) { return 0x9AC02000u | (uint32_t)rm << 16 | (uint32_t)rn << 5 | (uint32_t)rd; }
+static inline uint32_t armLsrv(int rd, int rn, int rm) { return 0x9AC02400u | (uint32_t)rm << 16 | (uint32_t)rn << 5 | (uint32_t)rd; }
+static inline uint32_t armAsrv(int rd, int rn, int rm) { return 0x9AC02800u | (uint32_t)rm << 16 | (uint32_t)rn << 5 | (uint32_t)rd; }
+static inline uint32_t armCsel(int rd, int rn, int rm, int cond) { return 0x9A800000u | (uint32_t)rm << 16 | (uint32_t)cond << 12 | (uint32_t)rn << 5 | (uint32_t)rd; }
 static inline uint32_t armCset(int rd, int cond) { return 0x9A9F07E0u | (uint32_t)(cond ^ 1) << 12 | (uint32_t)rd; }
 static inline uint32_t armB(int32_t words) { return 0x14000000u | ((uint32_t)words & 0x3FFFFFFu); }
 static inline uint32_t armBl(int32_t words) { return 0x94000000u | ((uint32_t)words & 0x3FFFFFFu); }

@@ -19,6 +19,7 @@ function takePicture {
         scroll(stage: $stage, at: Position(x: app.width * 0.5, y: app.height * 0.6), by: Position(x: 0.0, y: -down))
         rest(stage: $stage, waiting: $waiting)
     }
+    environmentAddress(name: "RANGE_FRAMES").value != 0 -> return timeFrames(stage: $stage, renderers: $drawn)
     saveDrawing(renderers: $drawn, placed: stage.scene.viewport.shown, size: stage.size, path: path) -> return 0
     print(message: "The picture could not be written at \(path)")
     return 1
@@ -51,4 +52,72 @@ function saveDrawing {
     let written: savePNG(renderer: $whole, drawing: drawing, size: size, scale: 2.0, path: path)
     objc_autoreleasePoolPop(pool: pool)
     return written
+}
+
+// With RANGE_FRAMES set, the scene is projected and drawn 120 times with no
+// window, and the average time of each step is printed in microseconds:
+// projecting, batching for the GPU, and the GPU finishing the frame. The
+// last two are also given for the graph's fibers alone.
+function timeFrames {
+    binding stage: Stage<Progress>
+    binding renderers: Renderers
+    let scale: Float<bits: 32>(2.0)
+    let size: stage.size
+    let width: lroundf(of: Float<bits: 32>(size.width) * scale)
+    let height: lroundf(of: Float<bits: 32>(size.height) * scale)
+    let device: renderers.whole().device
+    let described: sendFourIntegers(to: classNamed(name: "MTLTextureDescriptor"), message: selector(name: "texture2DDescriptorWithPixelFormat:width:height:mipmapped:"),
+        first: 80, second: width, third: height, fourth: 0)
+    sendInteger(to: described, message: selector(name: "setUsage:"), value: 4)
+    sendInteger(to: described, message: selector(name: "setStorageMode:"), value: 2)
+    let texture: sendAddress(to: device, message: selector(name: "newTextureWithDescriptor:"), value: described)
+    texture.value = 0 -> return 1
+    let surface: Surface(texture: texture, size: size, scale: scale, transparent: false)
+    let frames: 120
+    state project: 0
+    state batch: 0
+    state gpu: 0
+    state fiberBatch: 0
+    state fiberGpu: 0
+    state marks: 0
+    state fibers: 0
+    for frame in 0..<frames {
+        let pool: objc_autoreleasePoolPush()
+        let a: clock_gettime_nsec_np(clock: 8)
+        stage.scene.moving: true
+        settle(stage: $stage)
+        let b: clock_gettime_nsec_np(clock: 8)
+        let drawing: renderers.drawing(placed: stage.scene.viewport.shown, scale: scale)
+        // The sheets a drawing names exist once it has been made.
+        state whole: renderers.whole()
+        let c: clock_gettime_nsec_np(clock: 8)
+        let commands: whole.draw(drawing: drawing, surface: surface)
+        tell(to: commands, message: "commit")
+        tell(to: commands, message: "waitUntilCompleted")
+        let d: clock_gettime_nsec_np(clock: 8)
+        state only: Array<Placed>()
+        for item in stage.scene.viewport.shown { item.shader = "fiberPixel" -> only.append(value: item) }
+        let e: clock_gettime_nsec_np(clock: 8)
+        let alone: renderers.drawing(placed: only, scale: scale)
+        whole: renderers.whole()
+        let f: clock_gettime_nsec_np(clock: 8)
+        let again: whole.draw(drawing: alone, surface: surface)
+        tell(to: again, message: "commit")
+        tell(to: again, message: "waitUntilCompleted")
+        let g: clock_gettime_nsec_np(clock: 8)
+        project: project + b - a
+        batch: batch + c - b
+        gpu: gpu + d - c
+        fiberBatch: fiberBatch + f - e
+        fiberGpu: fiberGpu + g - f
+        marks: stage.scene.viewport.shown.count
+        fibers: only.count
+        objc_autoreleasePoolPop(pool: pool)
+    }
+    tell(to: texture, message: "release")
+    let unit: frames * 1000
+    print(message: "\(marks) marks, \(fibers) fibers, \(width)x\(height) pixels\n")
+    print(message: "project \(project / unit) us, batch \(batch / unit) us, gpu \(gpu / unit) us\n")
+    print(message: "fibers alone: batch \(fiberBatch / unit) us, gpu \(fiberGpu / unit) us\n")
+    return 0
 }

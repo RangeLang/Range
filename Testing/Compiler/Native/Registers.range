@@ -1,0 +1,36 @@
+// Use mapped host memory, never a physical device address.
+@extern function malloc { let size: Int; return Address }
+@extern function free { let block: Address }
+
+function sample<T: @readable> {
+    let source: T
+    return source.read()
+}
+
+@main {
+    let block: malloc(size: 72)
+    block.value = 0 -> return 1
+    let word: Register<Int<bits: 64, signed: false>>(address: block.value)
+    let low: OutputRegister<Int<bits: 32, signed: false>>(address: block.value)
+    let half: InputRegister<Int<bits: 16>>(address: block.value)
+    let byte: Register<Byte>(address: block.value)
+    word.write(value: 0x100000000)
+    low.write(value: 0xFFFF)
+    half.read() != -1 -> return 2
+    let before: sample(source: word)
+    byte.write(value: 42)
+    let after: word.read()
+    before != 0x10000FFFF -> return 3
+    after != 0x10000FF2A -> return 4
+    byte.read() != 42 -> return 5
+    // Redirect the peripheral to the allocation. Host memory records the
+    // bus write; it does not implement the hardware's XOR operation.
+    let pico: Pico2(sio: RP2350SIO(base: block.value))
+    let written: Register<Int<bits: 32, signed: false>>(address: block.value + 0x28)
+    written.write(value: 0)
+    pico.toggleLED()
+    written.read() != 0x02000000 -> return 6
+    Pico2().sio.toggleOutput.address != 0xD0000028 -> return 7
+    free(block: block)
+    return 42
+}
