@@ -40,26 +40,24 @@ static int labelsFit(const RangeNode *attribute, const RangeNode *macro)
 static RangeNode *resolveMacroDeclaration(Resolver *vm, RangeNode *attribute,
                                           RangeNode *target, RangeNode **owner)
 {
-    RangeNode *macro = NULL, *first = NULL, *firstUnit = NULL;
+    RangeNode *macro = NULL, *first = NULL;
     RangeNode *type = graphTypeIdentity(target);
     int named = 0;
-    for (size_t u = 0; u < vm->count; ++u) for (size_t m = 0; m < vm->units[u]->itemCount; ++m) {
-        RangeNode *candidate = vm->units[u]->items[m];
-        if (candidate->kind != RangeNodeMacro || !same(candidate->name,attribute->name)) continue;
+    RangeNodes macros = rangeGraphNamed(vm->units,vm->count,attribute->name);
+    for (size_t m = 0; m < macros.count; ++m) {
+        RangeNode *candidate = macros.items[m];
+        if (candidate->kind != RangeNodeMacro) continue;
         named = 1;
         if (!candidate->b || !type) continue;
         RangeNode *wanted = candidate->b->resolvedDeclaration;
         if (wanted != type && !((candidate->b->flags & RangeFlagMacroType) && appliesMacro(type,wanted))) continue;
-        if (!first) { first = candidate; firstUnit = vm->units[u]; }
+        if (!first) first = candidate;
         if (!labelsFit(attribute,candidate)) continue;
         if (macro) fail(vm,attribute,"ambiguous graph macro '%s' for target %s",attribute->name,type->name);
         macro = candidate;
-        if (owner) *owner = vm->units[u];
     }
-    if (!macro && first) {
-        macro = first;
-        if (owner) *owner = firstUnit;
-    }
+    if (!macro) macro = first;
+    if (macro && owner) *owner = rangeGraphUnit(vm->units,vm->count,macro);
     if (!macro) {
         if (named) fail(vm,attribute,"no macro '%s' targets %s",attribute->name,
             type ? type->name : rangeNodeKindName(target->kind));
@@ -690,18 +688,12 @@ static RangeNode *namedDeclaration(Resolver *vm, RangeNode *from, const char *na
         }
         found = nestedDeclaration(scope,name,length);
     }
-    for (size_t u = 0; u < vm->count && !found; ++u) for (size_t i = 0; i < vm->units[u]->itemCount; ++i) {
-        RangeNode *candidate = vm->units[u]->items[i];
-        if ((candidate->kind != RangeNodeConstruct && candidate->kind != RangeNodeEnum) || !candidate->name
-            || strncmp(candidate->name,name,length) || candidate->name[length]) continue;
-        for (size_t v = u, k = i + 1; v < vm->count; ++v, k = 0) for (; k < vm->units[v]->itemCount; ++k) {
-            RangeNode *other = vm->units[v]->items[k];
-            if ((other->kind == RangeNodeConstruct || other->kind == RangeNodeEnum) && other->name
-                && !strncmp(other->name,name,length) && !other->name[length])
-                fail(vm,at,"ambiguous %s '%s'",what,name);
-        }
-        found = candidate;
-        break;
+    RangeNodes named = {0};
+    if (!found) named = rangeGraphNamed(vm->units,vm->count,dot ? rangeArenaIntern(vm->arena,name,length) : name);
+    for (size_t i = 0; i < named.count; ++i) {
+        if (named.items[i]->kind != RangeNodeConstruct && named.items[i]->kind != RangeNodeEnum) continue;
+        if (found) fail(vm,at,"ambiguous %s '%s'",what,name);
+        found = named.items[i];
     }
     while (found && dot) {
         const char *next = strchr(dot + 1,'.');
@@ -984,6 +976,7 @@ RangeNode *insertionFunction(const RangeNode *declaration, size_t *count)
 void sourceDiagnostic(SourceReport *report, RangeNode *at, int warning,
                       const char *category, const char *format, ...)
 {
+    if (report->muted) return;
     char text[768]; va_list args; va_start(args,format);
     vsnprintf(text,sizeof(text),format,args); va_end(args);
     /* Keep every distinct issue and its first location in each source file. */
@@ -1032,40 +1025,46 @@ RangeNode *methodReceiver(SourceReport *report, RangeNode *function)
     return function->receiver;
 }
 
-/* What a file's `import Math` brings in: a function of Math, found by its
- * own name when nothing declared in scope or at the top level has it. The
- * file is the one the name is written in. */
-RangeNode *importedFunction(SourceReport *report, const char *path, const char *name)
+/* What a file's `import Math` brings in under a bare name: for each space
+ * the file imports, in the order it imports them, that space's first
+ * function of the name. The file is the one the name is written in. */
+static size_t importedFunctions(SourceReport *report, const char *path, const char *name, RangeNode **found, size_t capacity)
 {
+    size_t count = 0;
     for (size_t u = 0; path && u < report->count; ++u) {
         RangeNode *unit = report->units[u], *imports = unit->annotations;
         if (!imports || !same(unit->path,path)) continue;
-        for (size_t i = 0; i < imports->itemCount; ++i)
-            for (size_t v = 0; v < report->count; ++v) for (size_t d = 0; d < report->units[v]->itemCount; ++d) {
-                RangeNode *space = report->units[v]->items[d];
-                if (space->kind != RangeNodeConstruct || !same(space->name,imports->items[i]->name)) continue;
+        for (size_t i = 0; i < imports->itemCount; ++i) {
+            RangeNodes spaces = rangeGraphNamed(report->units,report->count,imports->items[i]->name);
+            for (size_t d = 0; d < spaces.count; ++d) {
+                RangeNode *space = spaces.items[d];
+                if (space->kind != RangeNodeConstruct) continue;
                 for (size_t f = 0; f < space->itemCount; ++f)
-                    if (space->items[f]->kind == RangeNodeFunction && same(space->items[f]->name,name)) return space->items[f];
+                    if (space->items[f]->kind == RangeNodeFunction && same(space->items[f]->name,name)) {
+                        if (count < capacity) found[count++] = space->items[f];
+                        break;
+                    }
             }
+        }
     }
-    return NULL;
+    return count;
 }
 
-/* A bare name means one thing: the space another import of the file has
- * the function `first` in too, or NULL. Overloads within one space are one. */
+/* The function a bare name means through the file's imports, found when
+ * nothing declared in scope or at the top level has the name. */
+RangeNode *importedFunction(SourceReport *report, const char *path, const char *name)
+{
+    RangeNode *first = NULL;
+    return importedFunctions(report,path,name,&first,1) ? first : NULL;
+}
+
+/* A bare name means one thing: another space the file imports that has the
+ * function too, or NULL. Overloads within one space are one. */
 static RangeNode *importedAgain(SourceReport *report, const char *path, const RangeNode *first)
 {
-    for (size_t u = 0; path && u < report->count; ++u) {
-        RangeNode *unit = report->units[u], *imports = unit->annotations;
-        if (!imports || !same(unit->path,path)) continue;
-        for (size_t i = 0; i < imports->itemCount; ++i)
-            for (size_t v = 0; v < report->count; ++v) for (size_t d = 0; d < report->units[v]->itemCount; ++d) {
-                RangeNode *space = report->units[v]->items[d];
-                if (space->kind != RangeNodeConstruct || space == first->owner || !same(space->name,imports->items[i]->name)) continue;
-                for (size_t f = 0; f < space->itemCount; ++f)
-                    if (space->items[f]->kind == RangeNodeFunction && same(space->items[f]->name,first->name)) return space;
-            }
-    }
+    RangeNode *found[16];
+    size_t count = importedFunctions(report,path,first->name,found,16);
+    for (size_t i = 0; i < count; ++i) if (found[i]->owner != first->owner) return found[i]->owner;
     return NULL;
 }
 

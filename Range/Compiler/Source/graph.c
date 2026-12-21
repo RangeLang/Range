@@ -201,3 +201,10 @@ RangeNodes rangeGraphApplying(RangeNode **units, size_t count, const char *name)
     named->applying = applying; named->applyingCount = kept; named->applyingAt = at;
     return (RangeNodes){applying,kept};
 }
+
+RangeNode *rangeGraphUnit(RangeNode **units, size_t count, const RangeNode *node)
+{
+    (void)rangeGraphNamed(units,count,node->name);
+    unsigned long long place = placeOf(node);
+    return place ? units[(place - 1) >> 32] : NULL;
+}

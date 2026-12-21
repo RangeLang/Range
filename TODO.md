@@ -43,21 +43,29 @@ Refused, and should work:
 - In a block given as a value: `let`, `state`, `for` and assignments, and a
   function calling itself.
 - One rule finds the function a call or operator means (`calledFunction`,
-  `operatorMeant` in typing.c). Not yet under it: a type's name, a macro's
-  declaration and an imported space's function are still found by their own
-  lookups in resolution.c. An argument's type chooses only when it is a
-  declared name, a member, a construction or a literal: a call's result, a
-  narrowed name and an expected result do not choose yet. Two top-level
-  functions with one signature in two files are reported where they are
-  called, not where they are declared.
-- The program's top-level declarations are listed once by name
-  (`rangeGraphNamed` in graph.c), and a macro's applications are read from the
-  macro (`rangeGraphApplying`). Still walking every file: macro execution
-  (`applyRounds` in macros.c walks every target each round to find the
+  `operatorMeant` in typing.c), and it asks the rule every value is taken by
+  (`accepts`). A literal's own rule is still written twice (`typeLiteral`,
+  and `argumentAccepted` for choosing). The expected result does not choose
+  among functions. Two top-level functions with one signature in two files
+  are reported where they are called, not where they are declared.
+- Names: the top-level declarations are listed once by name
+  (`rangeGraphNamed` in graph.c) and a macro's applications are read from the
+  macro (`rangeGraphApplying`). `sourceLookup` (typing) and `namedDeclaration`
+  (resolution) still walk the enclosing scopes each in its own way, with
+  their own words for undeclared and ambiguous. Macro execution
+  (`applyRounds` in macros.c) walks every target each round to find the
   applications not yet run; reading the applications instead has to keep the
-  order it runs them in), the graph macro chosen for a target
-  (`resolveMacroDeclaration`), a dotted type name (`resolveTypeReference`),
-  and the passes in shapes.c and codegen.c.
+  order it runs them in. "Which argument fills which parameter"
+  (`callInputs`) is worked out again at 11 places.
+- The app's code is 72 MB, and hashing it for the signature is two thirds of
+  its compile time (5.6 s of 8.3 s sampled, 2026-12-21). A call on a `@view`
+  value is compiled where it is written as a switch over every type applying
+  the macro, each arm holding that type's function inline. @view emits
+  `content` for each of 56 types, and each calls `base.inheriting(…)` on a
+  `@view`: 56 copies of 56 bodies, 374 KB each, 21 MB. `fit`, `place` and
+  `resolve` in View/Layout.range are 1.3 to 1.9 MB each and compiled 2 to 4
+  times. The switch should be one subroutine per macro type and function,
+  whose arms call each type's compiled function.
 - `T: @boolean` cannot use `&`, `|`, `!`.
 - `Tagged<on: Bool.false>` is not `Tagged<on: false>`; `Int<signed: Bool.true>`.
 - A float as a value generic.

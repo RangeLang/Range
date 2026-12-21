@@ -47,6 +47,7 @@ typedef struct SourceReport {
     SourceDiagnostic *first, *last;
     size_t errors, warnings;
     int quiet; /* leave out the compiler's notes on its own C implementation */
+    int muted; /* a question is being asked whose answer is typed again, and reports then */
     int listing; /* --resolved: write the declaration each name resolves to */
 } SourceReport;
 
@@ -327,7 +328,7 @@ double floatValue(long long raw, int bits);
 double floatArithmetic(char op, double left, double right, int bits);
 int bytesType(const RangeNode *type);
 RangeNode *operatorMeant(Typer *typer, SourceScope *scope, RangeNode *left, const char *symbol, size_t arity,
-                         RangeNode *written, RangeNode *right, RangeNode *at);
+                         RangeNode *written, RangeNode *right, RangeNode *context, RangeNode *at);
 RangeNode *calledFunction(Typer *typer, SourceReport *report, SourceScope *scope, RangeNode *owner, RangeNode *receiver,
                           RangeNode *self, const char *name, RangeNode *call, RangeNode *at);
 int operatorName(const char *name);

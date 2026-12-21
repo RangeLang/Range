@@ -1391,7 +1391,7 @@ static int evalOperator(Eval *eval, EvalFrame *frame, RangeNode *expr, RangeValu
             status = evalAdopt(eval,&left,right.kind != ValueLiteral && right.type ? right.type : literalType(eval->typer,left.node),expr);
         if (!status && right.kind == ValueLiteral) status = evalAdopt(eval,&right,left.type,expr);
         if (status) return status;
-        function = operatorMeant(eval->typer,NULL,left.type,op,binary,NULL,binary ? right.type : NULL,NULL);
+        function = operatorMeant(eval->typer,NULL,left.type,op,binary,NULL,binary ? right.type : NULL,NULL,NULL);
         char name[160]; describeType(name,sizeof(name),left.type);
         if (!function) return evalFail(eval,expr,"'%s' is not declared on %s",op,name);
     }

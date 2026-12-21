@@ -1355,25 +1355,34 @@ static int givesNothing(Typer *typer, RangeNode *value, RangeNode *expected, con
     return 1;
 }
 
-static void coerce(Typer *typer, RangeNode *expr, RangeNode *expected, RangeNode *actual, const char *what)
+/* Whether a value of type `actual` is taken where `expected` is wanted: the
+ * one rule, asked by what reports a mismatch and by what chooses among
+ * functions. 0: it is not. 1: as it is. 2: wrapped in the case of
+ * `expected` that holds it, as a T is where `T?` is wanted. */
+static int accepts(Typer *typer, RangeNode *expected, RangeNode *actual)
 {
-    if (expr) finding(typer,expr)->promoted = NULL; /* typing records it afresh */
-    if (!actual && givesNothing(typer,expr,expected,what)) return;
-    if (deferredType(typer,expected) || deferredType(typer,actual) || converts(expected,actual)) return;
+    if (!expected || !actual || expected == actual || deferredType(typer,expected) || deferredType(typer,actual)
+        || converts(expected,actual)) return 1;
     // While checking a generic body its constraint proves membership.
     // The specialization records the concrete case once the type is known.
-    if (expected && actual && actual->kind == RangeNodeSpecialization && faceDeclaration(actual->resolvedDeclaration)) {
+    if (actual->kind == RangeNodeSpecialization && faceDeclaration(actual->resolvedDeclaration)) {
         RangeNode *held = optionalWrapped(typer,expected,NULL);
         if (!held) held = expected;
         if (macroUnion(held)) {
             RangeNode constraint = {.kind = RangeNodeName, .flags = RangeFlagMacroType, .name = held->resolvedDeclaration->owner->name};
-            if (admits(&constraint,actual)) return;
+            if (admits(&constraint,actual)) return 1;
         }
     }
-    if (expr && expected && actual && expected != actual && wrappingCase(typer,expected,actual)) {
-        finding(typer,expr)->promoted = expected;
-        return;
-    }
+    return wrappingCase(typer,expected,actual) ? 2 : 0;
+}
+
+static void coerce(Typer *typer, RangeNode *expr, RangeNode *expected, RangeNode *actual, const char *what)
+{
+    if (expr) finding(typer,expr)->promoted = NULL; /* typing records it afresh */
+    if (!actual && givesNothing(typer,expr,expected,what)) return;
+    int taken = accepts(typer,expected,actual);
+    if (taken == 2 && expr) finding(typer,expr)->promoted = expected;
+    if (taken == 1 || (taken == 2 && expr)) return;
     expectType(typer,expr,expected,actual,what);
 }
 
@@ -1508,60 +1517,44 @@ static int callFits(RangeNode *function, const RangeNode *call)
     return labels && slots == function->itemCount;
 }
 
-/* The type of a value that what is written says without context: a declared
- * name, a member of one, a construction. NULL where only context gives it. */
-static RangeNode *typeAsWritten(Typer *typer, SourceScope *scope, RangeNode *expr)
+/* An argument's type where nothing is expected of it, asked without a word:
+ * it is typed again with its parameter known, and that typing is what
+ * reports. NULL where only what is expected of it gives it a type. */
+static RangeNode *typeUnasked(Typer *typer, SourceScope *scope, RangeNode *expr, RangeNode *context)
 {
-    if (!expr) return NULL;
-    if (expr->kind == RangeNodeBindingArgument) return typeAsWritten(typer,scope,expr->a);
-    if (expr->kind == RangeNodeName && expr->name) {
-        RangeNode *value = sourceLookup(typer->report,scope,expr->name,0);
-        return value && (value->kind == RangeNodeParameter || rangeNodeDeclaresValue(value->kind)) ? found(typer->key,value)->type : NULL;
-    }
-    if (expr->kind == RangeNodeMemberAccess && expr->a && expr->name) {
-        RangeNode *type = typeAsWritten(typer,scope,expr->a);
-        if (!type || type->kind != RangeNodeSpecialization || !type->resolvedDeclaration
-            || type->resolvedDeclaration->kind != RangeNodeConstruct || macroUnion(type) || deferredType(typer,type)) return NULL;
-        RangeNode *member = findMember(type->resolvedDeclaration,expr->name);
-        return member && !builtinMember(member) && !(member->flags & RangeFlagMany) ? memberTypeIn(typer,type,member) : NULL;
-    }
-    if (expr->kind == RangeNodeCall && expr->a && expr->a->kind == RangeNodeName && expr->a->name && !expr->a->generics) {
-        if (sourceLookup(typer->report,scope,expr->a->name,0) || lookupFunction(typer->report,scope,expr->a->name)) return NULL;
-        RangeNode *declaration = sourceLookup(typer->report,scope,expr->a->name,2);
-        return declaration && declaration->kind == RangeNodeConstruct && !declaration->generics ? ownSpecialization(typer,declaration) : NULL;
-    }
-    return NULL;
+    if (expr && expr->kind == RangeNodeBindingArgument) expr = expr->a;
+    RangeNode *plain = expr && expr->kind == RangeNodeUnary && same(expr->name,"-") && expr->a ? expr->a : expr;
+    if (!expr || !scope || contextual(plain) || expr->kind == RangeNodeClosure || expr->kind == RangeNodeList
+        || expr->kind == RangeNodeBlock) return NULL;
+    typer->report->muted += 1;
+    RangeNode *type = typeOf(typer,scope,expr,NULL,context);
+    typer->report->muted -= 1;
+    return type;
 }
 
-/* Whether an argument can be a `wanted`, as far as what is written says: its
- * type when that is known, the types that take it when it is a literal. With
- * `defaults`, a literal is the type it is where nothing gives it one. */
-static int argumentAccepted(Typer *typer, SourceScope *scope, RangeNode *wanted, RangeNode *argument, RangeNode *known, int defaults)
+/* Whether an argument can be a `wanted`: its type, `known`, when it has one
+ * of its own, by the rule every value is taken by; the types that take it
+ * when it is a literal. With `defaults`, a literal is the type it is where
+ * nothing gives it one. */
+static int argumentAccepted(Typer *typer, RangeNode *wanted, RangeNode *argument, RangeNode *known, int defaults)
 {
-    if (!wanted || deferredType(typer,wanted) || isMacroType(wanted) || wanted->kind != RangeNodeSpecialization
-        || !wanted->resolvedDeclaration || macroUnion(wanted) || faceDeclaration(wanted->resolvedDeclaration)) return 1;
-    RangeNode *held = optionalWrapped(typer,wanted,NULL);
-    if (held && (macroUnion(held) || isMacroType(held))) return 1;
+    if (!wanted || wanted->kind != RangeNodeSpecialization || !wanted->resolvedDeclaration
+        || faceDeclaration(wanted->resolvedDeclaration)) return 1;
+    if (known) return accepts(typer,wanted,known) != 0;
     RangeNode *literal = argument && argument->kind == RangeNodeUnary && same(argument->name,"-") && argument->a ? argument->a : argument;
-    if (!known && literal && isLiteral(literal)) {
-        RangeNode *rule = literalWord(literal) ? NULL : literal->resolvedDeclaration;
-        if (!rule || !rule->literalDefault) return 1;
-        for (RangeNode *type = wanted; type; type = type == wanted ? held : NULL) {
-            RangeNode *declaration = type->kind == RangeNodeSpecialization ? type->resolvedDeclaration : NULL;
-            if (!declaration) return 1;
-            if (declaration == rule->literalDefault) return 1;
-            if (!defaults && (sharesLiteral(declaration,rule) || sharedLiteralRule(typer,declaration,literal))) return 1;
-        }
-        return 0;
+    RangeNode *rule = literal && isLiteral(literal) && !literalWord(literal) ? literal->resolvedDeclaration : NULL;
+    if (!rule || !rule->literalDefault) return 1;
+    RangeNode *held = optionalWrapped(typer,wanted,NULL);
+    for (RangeNode *type = wanted; type; type = type == wanted ? held : NULL) {
+        RangeNode *declaration = type->kind == RangeNodeSpecialization ? type->resolvedDeclaration : NULL;
+        if (!declaration || macroUnion(type) || declaration == rule->literalDefault) return 1;
+        if (!defaults && (sharesLiteral(declaration,rule) || sharedLiteralRule(typer,declaration,literal))) return 1;
     }
-    if (!known) known = scope ? typeAsWritten(typer,scope,argument) : NULL;
-    if (!known || deferredType(typer,known) || known->kind != RangeNodeSpecialization || !known->resolvedDeclaration
-        || faceDeclaration(known->resolvedDeclaration)) return 1;
-    return wanted == known || held == known || wrappingCase(typer,wanted,known) != NULL;
+    return 0;
 }
 
 /* The types a call's arguments are written with fit a function's parameters. */
-static int typesFit(Typer *typer, SourceScope *scope, RangeNode *function, RangeNode *receiver, RangeNode *call, int defaults)
+static int typesFit(Typer *typer, RangeNode *function, RangeNode *receiver, RangeNode *call, RangeNode **known, int defaults)
 {
     if (genericTemplate(function)) return 1;
     RangeNode *inputs[64];
@@ -1570,21 +1563,25 @@ static int typesFit(Typer *typer, SourceScope *scope, RangeNode *function, Range
     SourceScope functionScope = {.owner=function,.parent=ownerScope.owner ? &ownerScope : NULL};
     for (size_t j = 0; j < call->itemCount; ++j) {
         if (!inputs[j] || inputs[j]->kind != RangeNodeParameter || !inputs[j]->b) continue;
-        if (!argumentAccepted(typer,scope,declaredTypeIn(typer,&functionScope,inputs[j],receiver),call->items[j]->a,NULL,defaults)) return 0;
+        if (!argumentAccepted(typer,declaredTypeIn(typer,&functionScope,inputs[j],receiver),call->items[j]->a,known[j],defaults)) return 0;
     }
     return 1;
 }
 
-/* Step 2 for types, on the candidates the labels left: those the written
- * types fit, then, when a literal still leaves several, those that take it
- * as its own type. Nothing is dropped when that would leave none. */
-static void narrowByTypes(Typer *typer, SourceScope *scope, Candidates *fit, RangeNode *receiver, RangeNode *self, RangeNode *call)
+/* Step 2 for types, on the candidates the labels left: those that take the
+ * arguments' types, then, when a literal still leaves several, those that
+ * take it as its own type. Nothing is dropped when that would leave none. */
+static void narrowByTypes(Typer *typer, SourceScope *scope, Candidates *fit, RangeNode *receiver, RangeNode *self,
+                          RangeNode *context, RangeNode *call)
 {
+    RangeNode *known[64];
+    if (fit->count < 2) return;
+    for (size_t j = 0; j < call->itemCount; ++j) known[j] = typeUnasked(typer,scope,call->items[j]->a,context);
     for (int defaults = 0; defaults < 2 && fit->count > 1; ++defaults) {
         Candidates typed = {.count=0};
         for (size_t i = 0; i < fit->count; ++i) {
             RangeNode *function = fit->items[i];
-            if (typesFit(typer,scope,function,receiver ? receiver : function->typeName ? self : NULL,call,defaults))
+            if (typesFit(typer,function,receiver ? receiver : function->typeName ? self : NULL,call,known,defaults))
                 typed.items[typed.count++] = function;
         }
         if (typed.count) *fit = typed;
@@ -1593,9 +1590,10 @@ static void narrowByTypes(Typer *typer, SourceScope *scope, Candidates *fit, Ran
 
 /* The function a call means. `owner` is the receiver's declaration and
  * `receiver` its type; without one, `scope` is where the call is written and
- * `self` the type its method runs in. With no `call`, the first of the name.
- * `at` is where several fitting is reported; a caller that only asks again
- * what typing decided gives none. */
+ * `self` the type its method runs in, which is also what its arguments are
+ * typed in. With no `call`, the first of the name. `at` is where several
+ * fitting is reported; a caller that only asks again what typing decided
+ * gives none. */
 RangeNode *calledFunction(Typer *typer, SourceReport *report, SourceScope *scope, RangeNode *owner, RangeNode *receiver,
                           RangeNode *self, const char *name, RangeNode *call, RangeNode *at)
 {
@@ -1604,7 +1602,7 @@ RangeNode *calledFunction(Typer *typer, SourceReport *report, SourceScope *scope
     if (!named.count || !call) return named.count ? named.items[0] : NULL;
     for (size_t i = 0; i < named.count; ++i) if (callFits(named.items[i],call)) fit.items[fit.count++] = named.items[i];
     if (!fit.count) return named.items[0];
-    if (typer && scope) narrowByTypes(typer,scope,&fit,receiver,self,call);
+    if (typer && scope) narrowByTypes(typer,scope,&fit,receiver,self,self,call);
     if (fit.count > 1 && typer && at) {
         RangeNode *first = fit.items[0], *other = fit.items[1];
         if (first->itemCount && other->itemCount && !same(first->items[0]->name,other->items[0]->name))
@@ -1620,20 +1618,22 @@ RangeNode *calledFunction(Typer *typer, SourceReport *report, SourceScope *scope
  * declares, with b as its one argument; `-a` calls the `-` that takes none.
  * It is found as any function is: the candidates are the type's functions of
  * that symbol and count, and b's type chooses among several. `right` is b's
- * type when it is known already, `written` b as it is written. */
+ * type when it is known already, `written` b as it is written, typed in
+ * `context` when its type has to be asked. */
 RangeNode *operatorMeant(Typer *typer, SourceScope *scope, RangeNode *left, const char *symbol, size_t arity,
-                         RangeNode *written, RangeNode *right, RangeNode *at)
+                         RangeNode *written, RangeNode *right, RangeNode *context, RangeNode *at)
 {
     Candidates fit = {.count=0};
     if (!left || left->kind != RangeNodeSpecialization || !left->resolvedDeclaration
         || (left->resolvedDeclaration->kind != RangeNodeConstruct && left->resolvedDeclaration->kind != RangeNodeEnum)) return NULL;
     candidatesIn(&fit,left->resolvedDeclaration,symbol,arity,1);
     SourceScope ownerScope = {.owner=left->resolvedDeclaration};
+    if (typer && arity && fit.count > 1 && !right) right = typeUnasked(typer,scope,written,context);
     for (int defaults = 0; typer && arity && defaults < 2 && fit.count > 1; ++defaults) {
         Candidates typed = {.count=0};
         for (size_t i = 0; i < fit.count; ++i) {
             SourceScope functionScope = {.owner=fit.items[i],.parent=&ownerScope};
-            if (argumentAccepted(typer,scope,declaredTypeIn(typer,&functionScope,fit.items[i]->items[0],left),written,right,defaults))
+            if (argumentAccepted(typer,declaredTypeIn(typer,&functionScope,fit.items[i]->items[0],left),written,right,defaults))
                 typed.items[typed.count++] = fit.items[i];
         }
         if (typed.count) fit = typed;
@@ -3657,7 +3657,7 @@ static RangeNode *typeCall(Typer *typer, SourceScope *scope, RangeNode *call, Ra
         }
         if (macroUnion(receiver) && callee->name) return typeFaceRead(typer,scope,callee,call,receiver,context);
         // A member with no name is one `for … in` resolved by its @iteration role.
-        function = callee->name ? calledFunction(typer,typer->report,scope,receiver->resolvedDeclaration,receiver,NULL,callee->name,call,call)
+        function = callee->name ? calledFunction(typer,typer->report,scope,receiver->resolvedDeclaration,receiver,context,callee->name,call,call)
             : found(typer->key,callee)->resolvedDeclaration;
         if (!function && isEnum(receiver) && enumCase(receiver->resolvedDeclaration,callee->name)) { caseOffValue(typer,callee,receiver); return NULL; }
         if (!function) {
@@ -3961,7 +3961,7 @@ static RangeNode *typeList(Typer *typer, SourceScope *scope, RangeNode *expr, Ra
 static RangeNode *typeOperator(Typer *typer, SourceScope *scope, RangeNode *expr, RangeNode *operand,
                                RangeNode *right, RangeNode *context)
 {
-    RangeNode *function = operatorMeant(typer,scope,operand,expr->name,expr->kind == RangeNodeBinary,expr->b,right,expr);
+    RangeNode *function = operatorMeant(typer,scope,operand,expr->name,expr->kind == RangeNodeBinary,expr->b,right,context,expr);
     char t[160];
     describeType(t,sizeof(t),operand);
     if (!function) {
@@ -7607,7 +7607,7 @@ static void checkMutations(Typer *typer, RangeNode *node)
  * comparison. */
 RangeNode *equalityFunction(const RangeNode *type)
 {
-    RangeNode *function = operatorMeant(NULL,NULL,(RangeNode *)type,"=",1,NULL,NULL,NULL);
+    RangeNode *function = operatorMeant(NULL,NULL,(RangeNode *)type,"=",1,NULL,NULL,NULL,NULL);
     return function && !(function->flags & RangeFlagBuiltin) ? function : NULL;
 }
 

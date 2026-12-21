@@ -2943,6 +2943,19 @@ construct Box {
     // 5 + 20 + 7 + 2 + 6 + 3 + (3 + 2) - 6 = 42
     return show(n) + show("hi") + show(p) + show(2) + b.take(n) + b.take(p) + b.both(p: p) - 6
 }')"
+# A call's result and an expression choose as a name does.
+run overload-results 42 "" "$(case_file overload-results 'construct Point { let x: Int; let y: Int }
+function show { let value: Int; return value }
+function show { let value: String; return 20 }
+function show { let value: Point; return value.x + value.y }
+function make { return Point(x: 3, y: 4) }
+function name { return "hi" }
+@main {
+    let n: 2
+    let a: Point(x: 1, y: 2)
+    // 7 + 20 + 3 + 1 + 3 + 8 = 42
+    return show(make()) + show(name()) + show(n + 1) + show(Point(x: 1, y: 1).x) + show(a.x + a.y) + show(8)
+}')"
 run overload-literal 42 "" "$(case_file overload-literal 'function pick { let value: Int; return 40 }
 function pick { let value: Float; return 2 }
 @main { return pick(3) + pick(1.5) }')"
