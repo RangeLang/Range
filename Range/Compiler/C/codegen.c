@@ -3622,9 +3622,15 @@ static RangeNode *nativeInline(Native *native, RangeNode *call, RangeNode *targe
     if (callee->kind == RangeNodeMemberAccess && selfSlot) nativeMirrorSlot(native,selfSlot,0);
     uint64_t shape;
     RangeNode **inputs = nativeInputs(native,target,call,&shape);
+    // In `swap(a: b, b: a)` within swap, inlined in itself, each argument
+    // reads the inputs of the call around it, not those filled here so far.
+    NativeHidden filled = {.slotFrom=slots,.closureFrom=closures};
+    NATIVE_PUSH(native->hidden,native->hiddenCount,native->hiddenCapacity,filled);
     for (size_t i = 0; i < call->itemCount; ++i) {
         RangeNode *parameter = inputs[i], *value = call->items[i]->a;
         if (!parameter) continue;
+        native->hidden[native->hiddenCount - 1].slotTo = native->slotCount;
+        native->hidden[native->hiddenCount - 1].closureTo = native->closureCount;
         if (parameter->flags & RangeFlagFunction) {
             NativeClosure bound = {.parameter=parameter,.closure=value,.site=call,.context=&caller,.slots=slots,.closures=closures};
             if (value->kind != RangeNodeClosure) {
@@ -3667,6 +3673,7 @@ static RangeNode *nativeInline(Native *native, RangeNode *call, RangeNode *targe
         if (kind == NativeAggregate && !argument) nativeUnpackIn(native,parameter,target,key);
         if (argument) nativeKnownStorage(native,parameter,&known);
     }
+    native->hiddenCount -= 1;
     // A receiver the method changes is as its arguments left it.
     if (changes && unpacked && nativeLaterWrites(native,callee->a,call,0)) nativeMaterialize(native,&native->slots[unpacked - 1]);
     // A receiver the body only reads is read from its registers when it is an unpacked local.
@@ -3936,7 +3943,12 @@ static RangeNode *nativeCallOf(Native *native, RangeNode *call)
     if (form == CallConstruct) return nativeConstruct(native,call,found(native->key,call)->type,call->items,call->itemCount,0);
     if (form == CallCase) return nativeVariant(native,call,found(native->key,call)->type,target,call->items,call->itemCount,0);
     if (form != CallFunction) { nativeMissing(native,call,"native call target is not implemented"); return NULL; }
-    if (nativeInlined(target) || nativeSmall(native,target,key)) return nativeInline(native,call,target,key);
+    if (nativeInlined(target) || nativeSmall(native,target,key)) {
+        size_t hidden = native->hiddenCount;
+        RangeNode *type = nativeInline(native,call,target,key);
+        native->hiddenCount = hidden; /* an input that failed left its own */
+        return type;
+    }
     RangeBuiltin which = target->flags & RangeFlagBuiltin ? builtinOf(target) : BuiltinNone;
     if (which != BuiltinNone && call->itemCount != target->itemCount) {
         nativeMissing(native,call,"native calls to builtin function '%s' with a filled slot are not implemented",target->name);
@@ -5505,7 +5517,9 @@ static void nativeStatementBody(Native *native, RangeNode *node)
     case RangeNodeBlock: nativeBlock(native,node); break;
     case RangeNodeLet: case RangeNodeState: {
         // A filled let the call replaced holds the argument already; its value is not computed.
-        if (filledLet(native->function,node) && nativeSlotOf(native,node)) break;
+        // Inlined in itself, a function has the slot of the call around it too, which is another's.
+        NativeSlot *replaced = filledLet(native->function,node) ? nativeSlotOf(native,node) : NULL;
+        if (replaced && (!native->region || (size_t)(replaced - native->slots) >= native->region->slots)) break;
         RangeNode *type = found(native->key,node)->type;
         int kind = nativeKind(native,type,node);
         if (kind == NativeNone) break;

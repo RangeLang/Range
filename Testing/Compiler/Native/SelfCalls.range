@@ -1,0 +1,175 @@
+// A function that calls itself: each round has its own inputs and its own
+// lets. A small function is compiled into the one that calls it, so into
+// itself once, where the lets of the two rounds have the same names. Each
+// is compared with the same work written as a loop.
+construct Step { let number: Int;  let next: Array<Int> }
+construct Named { let name: String;  let next: Int }
+construct Whole { let name: String;  let number: Int;  let next: Array<Int> }
+construct Only { let next: Array<Int> }
+
+construct Walk {
+    let steps: Array<Step>
+    let names: Array<Named>
+    let wholes: Array<Whole>
+    let onlys: Array<Only>
+
+    // A let read from a list by the input, holding a number and a list.
+    function trace {
+        let of: Int
+        let it: steps.read(at: of)
+        it.number = 1 -> return 0
+        let next: it.next.read(at: 0)
+        return trace(of: next) + 10
+    }
+    function traced {
+        let of: Int
+        state at: of
+        state sum: 0
+        steps.read(at: at).number != 1 { at: steps.read(at: at).next.read(at: 0);  sum: sum + 10 }
+        return sum
+    }
+    // Without anything after the call, and with the round's own value in it.
+    function last {
+        let of: Int
+        let it: steps.read(at: of)
+        it.next.count = 0 -> return it.number
+        return last(of: it.next.read(at: 0))
+    }
+    function sum {
+        let of: Int
+        let it: steps.read(at: of)
+        it.next.count = 0 -> return it.number
+        return sum(of: it.next.read(at: 0)) * 10 + it.number + it.next.count
+    }
+    function summed {
+        let of: Int
+        state at: of
+        state sum: 0
+        state scale: 1
+        steps.read(at: at).next.count > 0 {
+            sum: sum + scale * (steps.read(at: at).number + steps.read(at: at).next.count)
+            scale: scale * 10
+            at: steps.read(at: at).next.read(at: 0)
+        }
+        return sum + scale * steps.read(at: at).number
+    }
+    // A text, a text and a list, and a list alone.
+    function spell {
+        let of: Int
+        let it: names.read(at: of)
+        it.next < 0 -> return it.name
+        return it.name + spell(of: it.next) + it.name
+    }
+    function whole {
+        let of: Int
+        let it: wholes.read(at: of)
+        let name: it.name + "\(it.number)"
+        it.next.count = 0 -> return name
+        return name + whole(of: it.next.read(at: 0))
+    }
+    function only {
+        let of: Int
+        let it: onlys.read(at: of)
+        it.next.count = 0 -> return 0
+        return only(of: it.next.read(at: 0)) + 1
+    }
+    // Several values handed on, one of them a list that grows.
+    function gather {
+        let of: Int
+        let seen: Array<Int>
+        let before: Int
+        let it: steps.read(at: of)
+        state all: seen
+        all.append(value: it.number + before)
+        it.next.count = 0 -> return all
+        return gather(of: it.next.read(at: 0), seen: all, before: of)
+    }
+    function gathered {
+        let of: Int
+        state at: of
+        state before: 0
+        state all: Array<Int>()
+        steps.read(at: at).next.count > 0 {
+            all.append(value: steps.read(at: at).number + before)
+            before: at
+            at: steps.read(at: at).next.read(at: 0)
+        }
+        all.append(value: steps.read(at: at).number + before)
+        return all
+    }
+}
+
+// Each argument reads this round's inputs, not the ones given so far.
+function swap { let n: Int;  let a: Int;  let b: Int;  n = 0 -> return a * 100 + b;  return swap(n: n - 1, a: b, b: a) }
+function swapped {
+    let n: Int
+    let a: Int
+    let b: Int
+    state x: a
+    state y: b
+    for i in 0..<n { let held: x;  x: y;  y: held }
+    return x * 100 + y
+}
+function weave {
+    let n: Int
+    let a: String
+    let b: String
+    n = 0 -> return a + b
+    return weave(n: n - 1, a: b + "x", b: a)
+}
+function woven {
+    let n: Int
+    let a: String
+    let b: String
+    state x: a
+    state y: b
+    for i in 0..<n { let held: x;  x: y + "x";  y: held }
+    return x + y
+}
+function fibonacci { let n: Int;  let a: Int;  let b: Int;  n = 0 -> return a;  return fibonacci(n: n - 1, a: b, b: a + b) }
+// A let a call may replace, given in some rounds and not in others.
+function given {
+    let n: Int
+    let by: n * 2
+    n = 0 -> return by
+    n % 2 = 0 -> return given(n: n - 1) + by
+    return given(n: n - 1, by: 100) + by
+}
+// Two that call each other, and one for another type inside itself.
+function even { let n: Int;  let half: n / 2;  n = 0 -> return 0;  return odd(n: n - 1) + half }
+function odd { let n: Int;  let half: n / 2;  n = 0 -> return 1000;  return even(n: n - 1) + half * 10 }
+function deep<T> {
+    let value: T
+    let n: Int
+    let kept: [value]
+    n = 0 -> return kept.count
+    return deep(value: "\(n)", n: n - 1) * 10 + kept.count + n
+}
+
+@main {
+    let one: arguments().count
+    let walk: Walk(
+        steps: [Step(number: 1, next: Array<Int>()), Step(number: 9, next: [0]), Step(number: 9, next: [1]), Step(number: 7, next: [2, 5]), Step(number: 3, next: [3])],
+        names: [Named(name: "a\(one)", next: -1), Named(name: "b", next: 0), Named(name: "c\(one)", next: 1), Named(name: "d", next: 2)],
+        wholes: [Whole(name: "p", number: one, next: Array<Int>()), Whole(name: "q\(one)", number: 2, next: [0]), Whole(name: "r", number: 3, next: [1]), Whole(name: "s", number: 4, next: [2])],
+        onlys: [Only(next: Array<Int>()), Only(next: [0]), Only(next: [1]), Only(next: [2])])
+    for at in 0..<5 {
+        let of: at * one
+        walk.trace(of: of) != walk.traced(of: of) | walk.trace(of: of) != of * 10 -> return 1
+        walk.last(of: of) != 1 -> return 2
+        walk.sum(of: of) != walk.summed(of: of) -> return 3
+        walk.gather(of: of, seen: Array<Int>(), before: 0) != walk.gathered(of: of) -> return 4
+    }
+    walk.spell(of: one + 2) != "dc1ba1bc1d" | walk.spell(of: one) != "ba1b" -> return 5
+    walk.whole(of: one + 2) != "s4r3q12p1" | walk.whole(of: one) != "q12p1" -> return 6
+    walk.only(of: one + 2) != 3 -> return 7
+    for n in 0..<6 {
+        swap(n: n * one, a: one, b: 7) != swapped(n: n, a: one, b: 7) -> return 8
+        weave(n: n * one, a: "p\(one)", b: "q") != woven(n: n, a: "p\(one)", b: "q") -> return 9
+    }
+    fibonacci(n: one + 9, a: 0, b: 1) != 55 -> return 10
+    given(n: one + 3) != 8 + 6 + 100 + 2 + 100 -> return 11
+    even(n: one + 5) != 3 + 20 + 2 + 10 + 1 + 0 + 0 -> return 12
+    deep(value: one, n: one + 1) != ((1 * 10) + 1 + 1) * 10 + 1 + 2 -> return 13
+    return 42
+}
