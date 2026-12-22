@@ -434,10 +434,15 @@ construct Outliner {
     // its `>` the value goes on as no comparison could, or ends.
     function listed {
         let at: Int
-        let labeled: isName(at: at + 1) & is(at: at + 2, spelled: ":")
+        // After a label any value can stand, `width: -1`: after the first
+        // item's, and after each where only a type is written.
+        let typed: at - 1 = declared | is(at: at - 2, spelled: "->") | within = .parameterTypes
+                 | within = .genericMembers | within = .genericArguments
+        state labeled: false
         state depth: 0
         state p: at
         p < to {
+            (p = at + 1 | typed & (is(at: p - 1, spelled: "<") | is(at: p - 1, spelled: ","))) & isName(at: p) & is(at: p + 1, spelled: ":") -> labeled: true
             is(at: p, spelled: "<") -> depth: depth + 1
             is(at: p, spelled: ">") -> depth: depth - 1
             !generic(at: p) & (!labeled | is(at: p, spelled: "{") | is(at: p, spelled: "}")) -> return false
