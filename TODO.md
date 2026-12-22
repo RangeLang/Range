@@ -72,10 +72,8 @@ Wrong results or silence:
   give the same bytes everywhere.
 
 Refused, and should work:
-- A method that calls itself and keeps a member in a `let` fails with
-  "error[internal]: C changed function 'go' after reading it"; `state` works,
-  and `Follow.range` uses it for that:
-  `construct Walk { state deep: 0;  function go { let n: Int;  n > 3 -> return deep;  let depth: deep;  let found: go(n: n + 1);  return found + depth } }`
+- `state depth: deep`, "Not `let`", in Follow.range and Uses.range can be a
+  `let` once the kept copy of range is newer than KeptMembers.range.
 - `Pair(first: 1, second: "two")`: a construct's generics are not found
   from its values.
 - A function for one type a generic is given, `extension File<Folder> { … }`:
@@ -151,9 +149,6 @@ Messages:
 - A trap inside an interpolation reports the wrong column.
 - An unnarrowed `state` optional reports the operator, not why it is not
   narrowed. `let v: Int | Bool` says "names a type, not a value".
-- An extension function with an input filled by `true` or an enum case
-  reports "C changed function … after reading it". Stack.configured works
-  around it.
 - The unused-call warning misses calls that take a closure.
 
 Macros:

@@ -67,16 +67,17 @@ RangeNode *runMacroApplication(Resolver *vm, RangeNode *attribute)
 }
 
 /* Emitted and written declarations join the graph through the same path as
- * parsed source: kept as written, then shape, grammar identity, macro
- * targets, and literal defaults. */
+ * parsed source: shape, grammar identity, macro targets, and literal
+ * defaults, then kept as written. Only here, where the members are known, is
+ * `let from: lists.count` at a function's top a copy and not an open slot. */
 static void resolveMergedNode(Resolver *vm, RangeNode *node)
 {
-    if (vm->typer) noteWritten(vm->typer,node);
     validateGraphShape(vm,node,node->source);
     linkGrammarNodes(vm,node);
     resolveSignatureTypes(vm,node,node->kind == RangeNodeFunction ? node->owner : NULL);
     resolveGraphTarget(vm,node);
     resolveLiteralDefaults(vm,node);
+    if (vm->typer) noteWritten(vm->typer,node);
 }
 
 /* A macro application written on an extension applies to the extended

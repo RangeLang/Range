@@ -1,0 +1,49 @@
+// `let from: lists.count` among a function's first lines keeps what a member
+// is there. It is written as an input is, `let step: Int`, and is one only
+// when it names a type: in a construct, an extension and what a macro gives.
+construct Maker {
+    state lists: Array<Array<Int>>()
+    state deep: 0
+    function walk {
+        let n: Int
+        n > 3 -> return deep
+        let depth: deep
+        let found: walk(n: n + 1)
+        return found + depth + 1
+    }
+}
+
+enum Way { case west, east }
+
+extension Maker {
+    function calls { let step: Int;  let from: lists.count;  lists.append(value: [step]);  return from }
+    function bare { let by: Int;  let was: deep;  deep: deep + by;  return was }
+    function word { let on: true;  let way: Way.west;  let by: Int;  on & way = .west -> return by;  return 0 }
+    function again {
+        let n: Int
+        n > 3 -> return deep
+        let depth: deep
+        let found: again(n: n + 1)
+        return found + depth + 1
+    }
+}
+
+macro counted: Construct {
+    #graph {
+        extension #Construct.name {
+            function grown { let by: Int;  let was: total;  let from: kept.count;  total: total + by;  return was * 10 + from }
+        }
+    }
+}
+@counted construct Sum { state total: 4;  state kept: [1, 2] }
+
+@main {
+    state maker: Maker()
+    maker.calls(step: 7) != 0 | maker.calls(step: 8) != 1 | maker.lists.count != 2 -> return 1
+    maker.bare(by: 5) != 0 | maker.bare(by: 1) != 5 | maker.deep != 6 -> return 2
+    maker.walk(n: 1) != 27 | maker.again(n: 1) != 27 -> return 3
+    maker.word(by: 3) != 3 | maker.word(on: false, by: 3) != 0 | maker.word(way: .east, by: 3) != 0 -> return 4
+    state sum: Sum()
+    sum.grown(by: 3) != 42 | sum.total != 7 -> return 5
+    return 42
+}

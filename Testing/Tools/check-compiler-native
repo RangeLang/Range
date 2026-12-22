@@ -124,6 +124,7 @@ run read-values 134 "no element at 1: count is 1" "$(case_file read-values 'macr
     list.remove(at: 0);  list.read(at: 1) = Apple -> return 1
     return 0 }')"
 run self-calls 42 "" Testing/Compiler/Native/SelfCalls.range
+run kept-members 42 "" Testing/Compiler/Native/KeptMembers.range
 run lifetimes 42 "" Testing/Compiler/Native/Lifetimes.range
 run output 134 "Output.range:22:21: count is 5, expected at most 3" Testing/Compiler/Native/Output.range
 printf '%s\n' "Hello from Range!" "hello, world" "count: 5, last: 25, empty: false, capacity: 8" \
