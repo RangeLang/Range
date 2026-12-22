@@ -101,9 +101,6 @@ function glyphIndex { let value: Float<bits: 32>; return Int<bits: 32>(lroundf(o
 
 // One header per character followed by the directed edges of every glyph.
 // A face is uploaded once, not once per point size.
-@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function uploadEdges { let to: Address; let message: Address; let edges: Array<Vector<dimensions: 4>>; let length: Int; let options: Int; return Address }
-
 extension Typeface {
     function upload {
         let device: Address

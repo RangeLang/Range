@@ -18,7 +18,7 @@ sources=()
 for file in App/Source/*.range; do
     [[ "$file" == */Main.range || "$file" == */Static.range ]] || sources+=("$file")
 done
-"$compiler" --quiet --object --live-entry browserTick -o "$work/check.o" Core Gpu Language/{Functions,Grammar,Macros,Types} View "${sources[@]}" App/Examples/*.range App/Examples/Mandelbrot/{Mandelbrot,Orbit,ASCII}.range App/Live/Reload.range App/Testing/Reload.range
+"$compiler" --quiet --object --live-entry browserTick -o "$work/check.o" Core Gpu Language/{Functions,Grammar,Macros,Types} View "${sources[@]}" App/Examples/*.range App/Examples/Mandelbrot/{Mandelbrot,Orbit,ASCII}.range App/Live/{Reload,Extern}.range App/Testing/Reload.range
 clang -Wall -Wextra -Werror "$work/check.o" App/Live/Module.c -o "$work/check" \
     -framework Foundation -framework CoreGraphics -framework CoreText -framework ImageIO -framework Metal
 RANGE_FONT_CHECKPOINT="$work/font-checkpoint.txt" perl -e 'alarm 25; exec @ARGV' "$work/check" "$work" "$compiler"

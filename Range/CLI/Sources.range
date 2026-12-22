@@ -1,14 +1,5 @@
 // The filesystem supplies facts about one path or directory entry. Range
 // decides which paths make up a compilation, including its source order.
-// A kind is a regular file (1), directory (2), directory link (3), other
-// (0) or an error (-1). Empty names mark the end of a directory.
-@extern function compilerFileKind { let path: String; return Int }
-@extern function compilerDirectory { let path: String; return Address }
-@extern function compilerEntry { let directory: Address; return String }
-@extern function compilerRealPath { let path: String; return String }
-@extern function compilerFileError { return String }
-@extern function closedir { let directory: Address; return Int<bits: 32> }
-@extern function strcmp { let left: String; let right: String; return Int<bits: 32> }
 
 construct Sources {
     state paths: Array<String>()

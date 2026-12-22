@@ -1,56 +1,5 @@
-// What the server needs from the system, declared in Range: sockets, waiting
-// for them, and the time. All of it is libSystem's. A descriptor is the
-// number the system knows an open socket by; -1 is none.
-//
-// C reads a collection it is given in place, and recv, poll and getsockname
-// write in it too. That is sound only while nothing else holds the same
-// storage, so each call here writes in a collection made for it just before.
-
-@extern(symbol: "socket")
-function openSocket { let domain: Int<bits: 32>;  let kind: Int<bits: 32>;  let protocol: Int<bits: 32>;  return Int<bits: 32> }
-
-@extern(symbol: "setsockopt")
-function setOption { let descriptor: Int<bits: 32>;  let level: Int<bits: 32>;  let option: Int<bits: 32>;  let value: Array<Int<bits: 32>>;  let size: Int<bits: 32>;  return Int<bits: 32> }
-
-@extern(symbol: "bind")
-function bindSocket { let descriptor: Int<bits: 32>;  let address: Array<Byte>;  let size: Int<bits: 32>;  return Int<bits: 32> }
-
-@extern(symbol: "listen")
-function listenSocket { let descriptor: Int<bits: 32>;  let waiting: Int<bits: 32>;  return Int<bits: 32> }
-
-@extern(symbol: "getsockname")
-function socketAddress { let descriptor: Int<bits: 32>;  let address: Array<Byte>;  let size: Array<Int<bits: 32>>;  return Int<bits: 32> }
-
-@extern(symbol: "accept")
-function acceptSocket { let descriptor: Int<bits: 32>;  let address: Address;  let size: Address;  return Int<bits: 32> }
-
-@extern(symbol: "recv")
-function receiveBytes { let descriptor: Int<bits: 32>;  let bytes: Array<Byte>;  let count: Int;  let flags: Int<bits: 32>;  return Int }
-
-@extern(symbol: "recv")
-function receiveNumber { let descriptor: Int<bits: 32>;  let number: Array<Int<bits: 32>>;  let count: Int;  let flags: Int<bits: 32>;  return Int }
-
-@extern(symbol: "send")
-function sendBytes { let descriptor: Int<bits: 32>;  let bytes: Array<Byte>;  let count: Int;  let flags: Int<bits: 32>;  return Int }
-
-@extern(symbol: "shutdown")
-function shutSocket { let descriptor: Int<bits: 32>;  let way: Int<bits: 32>;  return Int<bits: 32> }
-
-@extern(symbol: "close")
-function closeSocket { let descriptor: Int<bits: 32>;  return Int<bits: 32> }
-
-@extern(symbol: "poll")
-function pollSockets { let watched: Array<Watched>;  let count: Int;  let wait: Int<bits: 32>;  return Int<bits: 32> }
-
-// Action 1 ignores the signal.
-@extern(symbol: "signal")
-function setSignal { let number: Int<bits: 32>;  let action: Address;  return Address }
-
-@extern(symbol: "clock_gettime_nsec_np")
-function clockNanoseconds { let clock: Int<bits: 32>;  return Int }
-
-@extern(symbol: "write")
-function writeText { let descriptor: Int<bits: 32>;  let text: String;  let count: Int;  return Int }
+// Sockets, through the system's own functions. A descriptor is the number
+// the system knows an open socket by; -1 is none.
 
 // C's struct pollfd: what is asked of a descriptor, and what poll found.
 construct Watched {

@@ -1,0 +1,116 @@
+// What View needs from the system, declared in Range. AppKit and Metal are
+// Objective-C: a class is found by its name, a message by its selector, and
+// every message goes through objc_msgSend, which C calls with the shape that
+// message has. C knows one function; Range declares one shape per use, each
+// naming the symbol and the library it lives in.
+//
+// What only the window needs is in App/Extern.range, and what only text
+// needs in Typography/Extern.range.
+
+// libSystem: loads a library, as the dynamic loader does at start: AppKit's
+// classes exist once it is loaded. Mode 2 resolves every symbol now.
+@extern function dlopen { let path: String;  let mode: Int<bits: 32>;  return Address }
+
+// libSystem: a float rounded to a whole number.
+@extern function roundf { let of: Float<bits: 32>; return Float<bits: 32> }
+
+// The Objective-C runtime: a message's selector by its name.
+@extern(library: "/usr/lib/libobjc.A.dylib")
+function sel_registerName { let name: String;  return Address }
+
+// Objects AppKit gives back for a while are released when the pool they were
+// made in is.
+@extern(library: "/usr/lib/libobjc.A.dylib")
+function objc_autoreleasePoolPush { return Address }
+
+@extern(library: "/usr/lib/libobjc.A.dylib")
+function objc_autoreleasePoolPop { let pool: Address }
+
+// Core Foundation: gives back an object that Core Graphics, ImageIO or
+// CoreText made.
+@extern(library: "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")
+function CFRelease { let object: Address }
+
+// The common shapes of objc_msgSend: a message alone, and one with an object,
+// an integer, a float, a size, two objects or three.
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function send { let to: Address;  let message: Address;  return Address }
+
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function sendAddress { let to: Address;  let message: Address;  let value: Address;  return Address }
+
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function sendInteger { let to: Address;  let message: Address;  let value: Int;  return Address }
+
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function sendFloat { let to: Address;  let message: Address;  let value: Float;  return Address }
+
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function sendSize { let to: Address;  let message: Address;  let size: Extent;  return Address }
+
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function sendTwo { let to: Address;  let message: Address;  let first: Address;  let second: Address;  return Address }
+
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function sendThree { let to: Address;  let message: Address;  let first: Address;  let second: Address;  let third: Address;  return Address }
+
+// A BOOL comes back in the low byte.
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function ask { let to: Address;  let message: Address;  return Int<bits: 8, signed: false> }
+
+// A message whose answer is an integer, such as an event's type, and one
+// whose answer is a float, such as a sound's duration.
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function askInteger { let to: Address;  let message: Address;  return Int }
+
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function askFloat { let to: Address;  let message: Address;  return Float }
+
+// Metal: the GPU. Only the device comes from a plain C function; what drawing
+// asks of it are messages.
+@extern(library: "/System/Library/Frameworks/Metal.framework/Metal")
+function MTLCreateSystemDefaultDevice { return Address }
+
+// setClearColor:, whose four doubles are a colour.
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function sendColor { let to: Address;  let message: Address;  let red: Float;  let green: Float;  let blue: Float;  let alpha: Float;  return Address }
+
+// Darwin arm64 passes the 32-byte MTLScissorRect indirectly.
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function sendScissor { let to: Address; let message: Address; let rect: Array<Scissor> }
+
+// Each cut is a frame, four radii, easing and contour: ten 32-bit floats.
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function sendCuts { let to: Address; let message: Address; let cuts: Array<Cut>; let length: Int; let options: Int; return Address }
+
+// newBufferWithBytes:length:options: with the quads, and
+// setVertexBytes:length:atIndex: with the viewport. Metal
+// copies the bytes while the call runs.
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function sendQuads { let to: Address;  let message: Address;  let quads: Array<Quad>;  let length: Int;  let options: Int;  return Address }
+
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function sendVectors { let to: Address;  let message: Address;  let vectors: Array<Vector>;  let length: Int;  let index: Int;  return Address }
+
+// setVertexBuffer:offset:atIndex: and newTextureWithDescriptor:offset:bytesPerRow:,
+// two integers after an object.
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function sendWithIntegers { let to: Address;  let message: Address;  let object: Address;  let first: Int;  let second: Int;  return Address }
+
+// drawPrimitives:vertexStart:vertexCount:instanceCount:baseInstance:
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function sendDraw { let to: Address;  let message: Address;  let primitive: Int;  let start: Int;  let vertices: Int;  let instances: Int;  let first: Int;  return Address }
+
+// Sound: dataWithBytes:length:, and setPan: and setVolume:.
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function copySoundBytes { let to: Address;  let message: Address;  let bytes: Array<Byte>;  let size: Int;  return Address }
+
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function setSoundLevel { let to: Address; let message: Address; let value: Float<bits: 32> }
+
+// libSystem: a sample as a whole number, and a wait while a sound plays.
+@extern(symbol: "lrintf")
+function roundedSample { let value: Float<bits: 32>;  return Int }
+
+@extern(symbol: "usleep")
+function waitForSound { let microseconds: Int<bits: 32, signed: false>;  return Int<bits: 32> }

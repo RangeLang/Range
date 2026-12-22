@@ -1,10 +1,8 @@
-// LibSystem supplies the bits. Convert before dividing so the maximum
-// 32-bit word still lands strictly below 1 in a 64-bit Float.
-@extern function arc4random { return Int<bits: 32, signed: false> }
-
 extension Math {
     // Fresh on every call. For a sequence that can be replayed, keep
     // a Random(seed: ...) and pass it by binding to its consumers.
+    // Convert before dividing so the maximum 32-bit word still lands
+    // strictly below 1 in a 64-bit Float.
     function random {
         return Float(Int(arc4random())) / 4294967296.0
     }

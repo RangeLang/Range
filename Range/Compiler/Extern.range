@@ -1,0 +1,159 @@
+// What the compiler asks of C. First its own C half (Compiler/C), grouped by
+// what it does and named with the file that does it; libSystem comes last.
+
+// The steps of a compile (compiler.c). C holds the arena from compilerBegin
+// to compilerEnd, and the current source until it is parsed or forgotten.
+// compilerRead gives the reader, or zero on a read error.
+@extern function compilerBegin { let count: Int; let quiet: Int; let listing: Int; let checkOnly: Int; return Int }
+@extern function compilerEnd { return Int }
+@extern function compilerRead { let path: String; return Int }
+@extern function compilerParse { let reader: Int; let tree: Int; let show: Int }
+@extern function compilerMatch { let name: String; let input: String; return Int }
+@extern function compilerWrite {
+    let output: String; let liveEntry: String
+    let asWritten: Int; let checking: Int; let tracing: Int; let object: Int
+    return Int
+}
+
+// The source just read: its text, its size in bytes, and one of its bytes.
+@extern function compilerText { return String }
+@extern function compilerSize { return Int }
+@extern function compilerByte { let at: Int; return Int }
+
+// Forgets the source just listed, counting its lex failures for the status.
+@extern function compilerForget { let source: Int }
+
+// Lets go of the source just read, which a check refused: it is not parsed.
+@extern function compilerRefuse { let source: Int }
+
+// Writes `path:line:column: error[category]: message` to standard error and
+// counts it: an error of a check that refuses the source itself.
+@extern function compilerTokenError { let source: Int;  let line: Int;  let column: Int;  let category: String;  let message: String }
+
+// The folder of the language's own sources: the one beside the running
+// program, or else the one fixed when the compiler was built.
+@extern function compilerLanguage { return String }
+
+// The tokens, handed to C (lexer.c). Only the parser needs the C span table.
+// Finish a parent row before publishing its interpolation spans: each
+// compilerSpan changes the sink.
+@extern function compilerSpan { let start: Int; let end: Int; let line: Int }
+@extern function compilerToken { let kind: Int; let offset: Int; let length: Int; let line: Int; let column: Int; let bodyStart: Int; let bodyEnd: Int }
+@extern function compilerLexFailure { let message: String; let offset: Int; let length: Int; let line: Int; let column: Int }
+
+// Read back what the lexer handed over (lexer.c): the spans in the order
+// they start, the whole source's first, and each token by its position.
+@extern function compilerSpans { return Int }
+@extern function compilerSpanStart { let span: Int;  return Int }
+@extern function compilerSpanEnd { let span: Int;  return Int }
+@extern function compilerSpanFirst { let span: Int;  return Int }
+@extern function compilerSpanTokens { let span: Int;  return Int }
+@extern function compilerTokenKind { let index: Int;  return Int }
+@extern function compilerTokenOffset { let index: Int;  return Int }
+@extern function compilerTokenLength { let index: Int;  return Int }
+@extern function compilerTokenLine { let index: Int;  return Int }
+@extern function compilerTokenColumn { let index: Int;  return Int }
+@extern function compilerTokenBodyStart { let index: Int;  return Int }
+@extern function compilerTokenBodyEnd { let index: Int;  return Int }
+
+// Whether this is a failure marker, and its message.
+@extern function compilerTokenFailure { let index: Int;  return Int }
+@extern function compilerTokenMessage { let index: Int;  return String }
+
+// Writing the parser's nodes (materialize.c, parser.c). Only the bridge
+// knows the layout of a node or its flags.
+@extern function compilerNode { let reader: Int; let kind: String; let line: Int; let column: Int; let name: String; return Int }
+@extern function compilerLink { let reader: Int; let node: Int; let slot: String; let child: Int }
+@extern function compilerMark { let node: Int; let mark: String }
+@extern function compilerOrdinal { let node: Int; let position: Int }
+@extern function compilerType { let reader: Int; let node: Int; let name: String }
+@extern function compilerExtent { let node: Int; let start: Int; let end: Int; let rhs: Int }
+@extern function compilerInteger { let node: Int; return Int }
+@extern function compilerLiteralPart { let reader: Int; let part: Int; let from: Int; let length: Int; return Int }
+@extern function compilerReject { let reader: Int; let line: Int; let column: Int; let message: String }
+
+// Lowerings shared with the seed, operating on complete nodes (parser.c).
+@extern function compilerFor { let reader: Int; let node: Int; let name: String; let sequence: Int; let body: Int }
+@extern function compilerCondition { let reader: Int; let row: Int }
+@extern function compilerFixedValues { let reader: Int; let node: Int }
+@extern function compilerStatement { let reader: Int; let node: Int; let implicit: Int; let outcome: Int; let macro: Int }
+@extern function compilerEndBody { let reader: Int; let owner: Int; let body: Int }
+
+// List literals (parser.c). C lends us its cursor and arena for the duration
+// of one expression.
+@extern function compilerOpenList { let parser: Int; let glyph: Byte; return Int }
+@extern function compilerAtGlyph { let parser: Int; let glyph: Byte; return Int }
+@extern function compilerTakeGlyph { let parser: Int; let glyph: Byte; return Int }
+@extern function compilerAppendExpression { let parser: Int; let list: Int; return Int }
+@extern function compilerListError { let parser: Int; let message: String; let showToken: Int }
+
+// The parts of a list pattern (typing.c): its marks, its captures, and an
+// error at one of them.
+@extern function compilerMatchesMark { let pattern: Int; let at: Int; let mark: String; return Int }
+@extern function compilerCapture { let pattern: Int; let at: Int; let separator: String; return Int }
+@extern function compilerPatternError { let pattern: Int; let at: Int; let message: String }
+
+// Reflection (model.c). The parser lends node handles for one projection.
+// Only written children are exposed, not back edges such as a declaration's
+// owner or its type.
+@extern function compilerSyntaxKind { let node: Int; return String }
+@extern function compilerSyntaxName { let node: Int; return String }
+@extern function compilerSyntaxRead { let node: Int; return Int }
+@extern function compilerSyntaxEmitter { let node: Int; return Int }
+@extern function compilerSyntaxCount { let node: Int; return Int }
+
+// -5 is the generic list. Projections walk from -4: the parser's a, b
+// and c, the separate written RHS reference, then the indexed children.
+@extern function compilerSyntaxChild { let node: Int; let at: Int; return Int }
+@extern function compilerKeepSyntax { let result: Int; let node: Int }
+
+// The field a projection is asked for.
+@extern function compilerProjectionField { let result: Int; return String }
+
+// The collection a projection is read into, made by the evaluator
+// (evaluator.c).
+@extern function compilerBeginCollection { let frame: Int; return Int }
+@extern function compilerInsertElement { let frame: Int; let at: Int; return Int }
+
+// The machine C generated (native.c): code and read-only data, the adrp/ldr
+// pairs that load an import's GOT slot, and the imports with the libraries
+// that provide them.
+@extern function machineSize { return Int }
+@extern function machineByte { let at: Int;  return Int }
+@extern function machineUseCount { return Int }
+
+// Where a use's adrp is in the code, and which import it loads.
+@extern function machineUseAt { let index: Int;  return Int }
+@extern function machineUseSymbol { let index: Int;  return Int }
+
+// An import's symbol, as in "_write".
+@extern function machineSymbolCount { return Int }
+@extern function machineSymbol { let index: Int;  return String }
+
+// 1 when another library than libSystem provides the import, and its path.
+@extern function machineHasLibrary { let index: Int;  return Int }
+@extern function machineLibrary { let index: Int;  return String }
+
+// An object's exports: each symbol, and its offset in the code.
+@extern function machineExportCount { return Int }
+@extern function machineExportSymbol { let index: Int;  return String }
+@extern function machineExportOffset { let index: Int;  return Int }
+
+// The file to write.
+@extern function machinePath { return String }
+
+// libSystem: whether a path can be reached, and reading and writing a file.
+@extern function access { let path: String;  let mode: Int<bits: 32>;  return Int<bits: 32> }
+@extern function unlink { let path: String;  return Int<bits: 32> }
+@extern function fopen { let path: String;  let mode: String;  return Address }
+@extern function fputc { let byte: Int<bits: 32>;  let file: Address;  return Int<bits: 32> }
+@extern function fclose { let file: Address;  return Int<bits: 32> }
+@extern function chmod { let path: String;  let mode: Int<bits: 32>;  return Int<bits: 32> }
+
+// libSystem: the float next to `from`, toward another.
+@extern function nextafter { let from: Float; let toward: Float; return Float }
+@extern function nextafterf {
+    let from: Float<bits: 32>
+    let toward: Float<bits: 32>
+    return Float<bits: 32>
+}

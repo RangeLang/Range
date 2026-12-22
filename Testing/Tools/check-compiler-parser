@@ -266,6 +266,11 @@ warns joined "" '@flat construct Box { let n: Int }\n@main { state n: 1;  for i 
     || fail "the compiler needs something outside its folder: $(cat "$work_root/compiled")"
 ! grep -Eq '(warning|error)\[(pairs|separators|names)\]' "$work_root/compiled" \
     || fail "a token check warned in the language's own sources"
+# What Range asks of C is declared in its folders' Extern.range files alone.
+# Tests and example programs declare their own.
+strays="$(cd "$REPO_ROOT" && find Range -name '.*' -prune -o \( -path Range/App/Testing -o -path Range/App/Examples \) -prune \
+    -o -name '*.range' ! -name Extern.range -exec grep -nHE '^([^/]|/[^/])*@extern' {} +)" || true
+[[ -z "$strays" ]] || fail "an @extern stands outside an Extern.range: $strays"
 
 # Comments are no tokens: a source with `//` and `/// … ///` comments lexes
 # to the tokens of the same source without them, at the same places.

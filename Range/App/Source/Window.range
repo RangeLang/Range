@@ -41,9 +41,6 @@ function prepareToolbar {
     sendAddress(to: window, message: selector(name: "setFrameAutosaveName:"), value: text(value: name))
 }
 
-@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function popUpMenu { let to: Address; let message: Address; let item: Address; let point: Point; let view: Address; return Int<bits: 8> }
-
 construct WindowAction {
     let title: String
     let action: String
@@ -698,9 +695,6 @@ function pasted {
     let board: tell(to: classNamed(name: "NSPasteboard"), message: "generalPasteboard")
     return joined(pieces: split(text: textFrom(string: sendAddress(to: board, message: selector(name: "stringForType:"), value: text(value: "public.utf8-plain-text"))), by: 13), between: "")
 }
-
-@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function writeString { let to: Address; let message: Address; let value: Address; let format: Address; return Int<bits: 8> }
 
 function copyText {
     let value: String

@@ -114,9 +114,6 @@ function gitNotice {
     askInteger(to: alert, message: selector(name: "runModal"))
 }
 
-@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function initBranchPicker { let to: Address; let message: Address; let frame: Rect; let pullsDown: Int; return Address }
-
 function chooseBranch {
     let root: String
     let current: String

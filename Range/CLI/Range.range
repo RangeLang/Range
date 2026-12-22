@@ -12,12 +12,6 @@
 // Each command is a function in Commands/, given the whole command line. It
 // checks its own words, and its status is the command's.
 
-// From libSystem: writing bytes to a file descriptor, its count of bytes
-// written left unread. print writes to standard output only, and the
-// command's errors go to standard error, as the compiler's do.
-@extern(symbol: "write")
-function writeBytes { let descriptor: Int<bits: 32>;  let text: String;  let count: Int }
-
 function reportError {
     let message: String
     let line: "\(message)\n"

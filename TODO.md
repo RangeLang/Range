@@ -221,6 +221,9 @@ of date; which is George's to say.
   (`Space<axes: x, y>`), so spaces spell dimensions as text.
 - `@extern` cannot return `String?` or take a construct over 16 bytes. A
   provided function missing from libSystem fails when the program starts.
+- A program cannot declare an `@extern` that Core or View declares too, such
+  as `arc4random` or `dlopen`: a call then fits two functions, though both
+  are the same one in C.
 - `range run` needs TMPDIR.
 
 ## GPU

@@ -1,21 +1,4 @@
-// AppKit supplies the installed face, character-to-glyph mapping, metrics
-// and control points. Range lays out and samples the contours itself.
-@extern function roundf { let of: Float<bits: 32>; return Float<bits: 32> }
-
-@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function sendCharacters { let to: Address; let message: Address; let characters: Array<Int<bits: 16, signed: false>>; let length: Int; return Address }
-
-@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function glyphAt { let to: Address; let message: Address; let index: Int; let valid: Address; return Int<bits: 16, signed: false> }
-
-@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function glyphAdvance { let to: Address; let message: Address; let glyph: Int<bits: 16, signed: false>; return Extent }
-
-@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function appendGlyph { let to: Address; let message: Address; let glyph: Int<bits: 16, signed: false>; let font: Address }
-
-@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function pathElement { let to: Address; let message: Address; let at: Int; let points: Array<Point>; return Int }
+// The system's font. Range lays out and samples the contours itself.
 
 construct SystemFont {
     function points { return 16 }

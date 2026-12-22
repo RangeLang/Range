@@ -11,8 +11,6 @@
 // object, and Range has no functions C can call, so the object is an
 // NSInvocation, a call kept as a value: here, "post this event to the app".
 
-@extern function kqueue { return Int<bits: 32> }
-
 // One line of what the kernel is told, as it lies in memory: which file, what
 // about it (-4: the file itself), to add it and tell each change once (33),
 // and which changes: deleted 1, written 2, longer 4, renamed 32.
@@ -24,21 +22,6 @@ construct Watch {
     let data: Int(0)
     let mark: Int(0)
 }
-
-@extern function kevent { let queue: Int<bits: 32>;  let tell: Array<Watch>;  let count: Int<bits: 32>;  let into: Address;  let room: Int<bits: 32>;  let until: Address;  return Int<bits: 32> }
-
-@extern(library: "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
-function CGEventCreate { let source: Address;  return Address }
-@extern(library: "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
-function CGEventSetType { let event: Address;  let type: Int<bits: 32> }
-
-// setArgument:atIndex:, whose argument is read from memory;
-// addObserver:selector:name:object:; and
-// scheduledTimerWithTimeInterval:invocation:repeats:.
-@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function sendArgument { let to: Address;  let message: Address;  let value: Array<Address>;  let index: Int;  return Address }
-@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function sendObserver { let to: Address;  let message: Address;  let observer: Address;  let call: Address;  let name: Address;  let object: Address;  return Address }
 
 construct Waiting {
     let app: Address

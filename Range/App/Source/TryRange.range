@@ -19,15 +19,6 @@ construct RunInTerminal {
     }
 }
 
-@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function openWithApplication {
-    let to: Address
-    let message: Address
-    let file: Address
-    let application: Address
-    return Int<bits: 8>
-}
-
 function runInTerminal {
     let path: resourceFolder() + "/../MacOS/Mandelbrot"
     let workspace: tell(to: classNamed(name: "NSWorkspace"), message: "sharedWorkspace")
@@ -89,9 +80,6 @@ construct TerminalZoom {
     }
 }
 
-@extern(symbol: "usleep")
-function waitForFrame { let microseconds: Int<bits: 32, signed: false>; return Int<bits: 32> }
-
 // A pipe bounds the backlog even if the window stops drawing. Each write
 // contains exactly 72 x 28 ASCII bytes, with no line separators.
 function streamMandelbrot {
@@ -114,11 +102,6 @@ construct FramePoll {
     let readable: Int<bits: 16>(1)
     let returned: Int<bits: 16>(0)
 }
-
-@extern(symbol: "poll")
-function pollFrame { let files: Array<FramePoll>; let count: Int<bits: 32>; let timeout: Int<bits: 32>; return Int<bits: 32> }
-@extern(symbol: "read")
-function readFrames { let file: Int<bits: 32>; let into: Address; let count: Int; return Int }
 
 construct TerminalPreview {
     state worker: Program?.absent

@@ -1,17 +1,6 @@
 // `range run` builds a file or folder as `range build` does, into the
 // temporary folder, and becomes the program: the program gets the words after
 // the source, and its exit status is the command's.
-@extern function execv { let path: String; let words: Array<Address>; return Int<bits: 32> }
-@extern function perror { let path: String }
-@extern function strdup { let text: String; return Address }
-@extern function free { let memory: Address }
-
-@extern(symbol: "getenv")
-function environmentAddress { let name: String; return Address }
-
-@extern
-function getenv { let name: String;  return String }
-
 function run {
     let arguments: Array<String>
     arguments.count < 3 -> { usage();  return 64 }

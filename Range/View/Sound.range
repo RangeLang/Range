@@ -7,17 +7,6 @@
 //     note.play()
 //
 // Use clip.loop() { duration in ... } while a window runs.
-@extern(symbol: "lrintf")
-function roundedSample { let value: Float<bits: 32>;  return Int }
-
-@extern(symbol: "usleep")
-function waitForSound { let microseconds: Int<bits: 32, signed: false>;  return Int<bits: 32> }
-
-@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function copySoundBytes { let to: Address;  let message: Address;  let bytes: Array<Byte>;  let size: Int;  return Address }
-
-@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function setSoundLevel { let to: Address; let message: Address; let value: Float<bits: 32> }
 
 // The scene can expose the setting without handing a native player to
 // views. Playback belongs outside the layout pass.

@@ -1,12 +1,6 @@
 // Inclusive bounds for a float at a particular point in the program.
 // Single precision endpoints are exact in a Float. Arithmetic still
 // happens at the program's width, including rounding and overflow.
-@extern function nextafter { let from: Float; let toward: Float; return Float }
-@extern function nextafterf {
-    let from: Float<bits: 32>
-    let toward: Float<bits: 32>
-    return Float<bits: 32>
-}
 
 // The typer supplies the representation once, not through a callback
 // for every endpoint.

@@ -61,10 +61,6 @@ construct Words {
     derived body: Stack { Text(value: value, size: size, color: color, id: faceId(face: face)) }
 }
 
-// systemFontOfSize:weight: and monospacedSystemFontOfSize:weight:.
-@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function sendTwoFloats { let to: Address;  let message: Address;  let first: Float;  let second: Float;  return Address }
-
 function fontOf {
     let message: String
     let weight: Float

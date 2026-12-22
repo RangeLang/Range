@@ -15,9 +15,6 @@ construct SecureStart {
     let port: Int<bits: 32>
 }
 
-@extern(library: "@executable_path/libRangeSecureListener.dylib")
-function rangeListenSecurely { let certificate: String;  let key: String;  let port: Int;  let clients: Int;  let handshake: Int;  return SecureStart }
-
 // Answers over HTTPS, to this machine alone, until the program is stopped.
 // `certificate` and `key` are paths of PEM files: the certificate, followed
 // by those that vouch for it if there are any, and its private key, not

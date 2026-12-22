@@ -1,7 +1,5 @@
 // `range highlight <file>` uses the compiler's lexer and role writer but
 // doesn't reject an unfinished source while the editor is typing.
-@extern function fgetc { let file: Address; return Int<bits: 32> }
-@extern function ferror { let file: Address; return Int<bits: 32> }
 
 // Keep byte offsets even in incomplete UTF-8 and across embedded zeros.
 function readSource {

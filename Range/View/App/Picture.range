@@ -2,39 +2,6 @@
 // renderer, with no window: into a texture whose pixels lie in a buffer,
 // which Core Graphics then writes as a PNG.
 
-@extern(library: "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
-function CGBitmapContextCreate {
-    let bytes: Address
-    let width: Int
-    let height: Int
-    let bits: Int
-    let rowBytes: Int
-    let space: Address
-    let info: Int<bits: 32>
-    return Address
-}
-
-@extern(library: "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
-function CGContextRelease { let context: Address }
-
-@extern(library: "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")
-function CFRelease { let object: Address }
-
-@extern(library: "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
-function CGColorSpaceCreateDeviceRGB { return Address }
-
-@extern(library: "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
-function CGBitmapContextCreateImage { let context: Address;  return Address }
-
-@extern(library: "/System/Library/Frameworks/ImageIO.framework/ImageIO")
-function CGImageDestinationCreateWithURL { let url: Address;  let kind: Address;  let count: Int;  let options: Address;  return Address }
-
-@extern(library: "/System/Library/Frameworks/ImageIO.framework/ImageIO")
-function CGImageDestinationAddImage { let to: Address;  let image: Address;  let properties: Address }
-
-@extern(library: "/System/Library/Frameworks/ImageIO.framework/ImageIO")
-function CGImageDestinationFinalize { let destination: Address;  return Int<bits: 8, signed: false> }
-
 // Draws `placed` as a window of `size` would show it, by default two pixels a point,
 // and writes it at `path`; gives whether it was written.
 function savePicture {

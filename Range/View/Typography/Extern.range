@@ -1,0 +1,34 @@
+// What text needs from the system: AppKit supplies the installed face,
+// character-to-glyph mapping, metrics and control points, and CoreText a
+// font read from a file.
+
+// CoreText: a font from a file's bytes, with its axes set.
+@extern(library: "/System/Library/Frameworks/CoreText.framework/CoreText")
+function CTFontManagerCreateFontDescriptorFromData { let data: Address; return Address }
+
+@extern(library: "/System/Library/Frameworks/CoreText.framework/CoreText")
+function CTFontDescriptorCreateCopyWithVariation { let descriptor: Address; let axis: Address; let value: Float; return Address }
+
+@extern(library: "/System/Library/Frameworks/CoreText.framework/CoreText")
+function CTFontCreateWithFontDescriptor { let descriptor: Address; let size: Float; let matrix: Address; return Address }
+
+// The shapes of objc_msgSend that ask AppKit for characters, their glyphs,
+// and each glyph's advance and outline.
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function sendCharacters { let to: Address; let message: Address; let characters: Array<Int<bits: 16, signed: false>>; let length: Int; return Address }
+
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function glyphAt { let to: Address; let message: Address; let index: Int; let valid: Address; return Int<bits: 16, signed: false> }
+
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function glyphAdvance { let to: Address; let message: Address; let glyph: Int<bits: 16, signed: false>; return Extent }
+
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function appendGlyph { let to: Address; let message: Address; let glyph: Int<bits: 16, signed: false>; let font: Address }
+
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function pathElement { let to: Address; let message: Address; let at: Int; let points: Array<Point>; return Int }
+
+// Metal's newBufferWithBytes:length:options: with a face's edges.
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function uploadEdges { let to: Address; let message: Address; let edges: Array<Vector<dimensions: 4>>; let length: Int; let options: Int; return Address }

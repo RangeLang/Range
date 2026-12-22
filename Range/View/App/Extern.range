@@ -1,0 +1,108 @@
+// What the window needs from the system beyond what all of View declares
+// (View/Extern.range), which says how a message is sent.
+
+// libSystem: the environment variable `name`, as its address, which is 0 when
+// it is not set, and as text, which it must be to be read.
+@extern(symbol: "getenv")
+function environmentAddress { let name: String;  return Address }
+
+@extern(symbol: "getenv")
+function environmentText { let name: String;  return String }
+
+// The time since the computer started, in nanoseconds; 8 is the clock that
+// only runs forward.
+@extern function clock_gettime_nsec_np { let clock: Int<bits: 32>;  return Int }
+
+// The Objective-C runtime: a class by its name.
+@extern(library: "/usr/lib/libobjc.A.dylib")
+function objc_getClass { let name: String;  return Address }
+
+// A value kept with an object, under a key, for as long as the object lives.
+@extern(library: "/usr/lib/libobjc.A.dylib")
+function objc_setAssociatedObject { let object: Address; let key: Address; let value: Address; let policy: Int }
+
+@extern(library: "/usr/lib/libobjc.A.dylib")
+function objc_getAssociatedObject { let object: Address; let key: Address; return Address }
+
+// More shapes of objc_msgSend, which the window sends.
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function sendText { let to: Address;  let message: Address;  let text: String;  return Address }
+
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function sendRect { let to: Address;  let message: Address;  let rect: Rect;  return Address }
+
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function askOf { let to: Address;  let message: Address;  let value: Address;  return Int<bits: 8, signed: false> }
+
+// A message whose answer is text, such as an NSString's UTF8String: its
+// bytes are copied into a value of Range's own. And one whose answer is 16
+// bits, such as a key's number.
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function askText { let to: Address;  let message: Address;  return String }
+
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function askShort { let to: Address;  let message: Address;  return Int<bits: 16, signed: false> }
+
+// A message whose answer is a 32-bit float.
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function askSingle { let to: Address;  let message: Address;  return Float<bits: 32> }
+
+// A message whose answer is a point, such as an event's locationInWindow,
+// and one whose answer is a rectangle, such as a view's bounds.
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function askPoint { let to: Address;  let message: Address;  return Point }
+
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function askRect { let to: Address;  let message: Address;  return Rect }
+
+// convertRect:toView:
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function convertedRect { let to: Address; let message: Address; let bounds: Rect; let view: Address; return Rect }
+
+// initWithContentRect:styleMask:backing:defer:
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function sendWindow { let to: Address;  let message: Address;  let rect: Rect;  let style: Int;  let backing: Int;  let defer: Int;  return Address }
+
+// nextEventMatchingMask:untilDate:inMode:dequeue:
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function sendNextEvent { let to: Address;  let message: Address;  let mask: Int;  let until: Address;  let mode: Address;  let dequeue: Int;  return Address }
+
+// Metal's messages with integers: newBufferWithLength:options:, and
+// texture2DDescriptorWithPixelFormat:width:height:mipmapped:.
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function sendTwoIntegers { let to: Address;  let message: Address;  let first: Int;  let second: Int;  return Address }
+
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function sendFourIntegers { let to: Address;  let message: Address;  let first: Int;  let second: Int;  let third: Int;  let fourth: Int;  return Address }
+
+// Core Graphics: a picture's pixels as an image.
+@extern(library: "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
+function CGColorSpaceCreateDeviceRGB { return Address }
+
+@extern(library: "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
+function CGBitmapContextCreate {
+    let bytes: Address
+    let width: Int
+    let height: Int
+    let bits: Int
+    let rowBytes: Int
+    let space: Address
+    let info: Int<bits: 32>
+    return Address
+}
+
+@extern(library: "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
+function CGBitmapContextCreateImage { let context: Address;  return Address }
+
+@extern(library: "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
+function CGContextRelease { let context: Address }
+
+// ImageIO: an image written as a file.
+@extern(library: "/System/Library/Frameworks/ImageIO.framework/ImageIO")
+function CGImageDestinationCreateWithURL { let url: Address;  let kind: Address;  let count: Int;  let options: Address;  return Address }
+
+@extern(library: "/System/Library/Frameworks/ImageIO.framework/ImageIO")
+function CGImageDestinationAddImage { let to: Address;  let image: Address;  let properties: Address }
+
+@extern(library: "/System/Library/Frameworks/ImageIO.framework/ImageIO")
+function CGImageDestinationFinalize { let destination: Address;  return Int<bits: 8, signed: false> }

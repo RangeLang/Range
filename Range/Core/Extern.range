@@ -1,0 +1,14 @@
+// What Range's core asks of C, all of it libSystem's.
+
+// The functions Math's call on the CPU. A function another language
+// provides takes no receiver, so these are not Math's own members.
+@pure @extern function sinf { let of: Float<bits: 32>;  return Float<bits: 32> }
+@pure @extern function lroundf { let of: Float<bits: 32>;  return Int }
+@pure @extern function cosf { let of: Float<bits: 32>;  return Float<bits: 32> }
+@pure @extern function sqrtf { let of: Float<bits: 32>;  return Float<bits: 32> }
+@pure @extern function powf { let of: Float<bits: 32>;  let exponent: Float<bits: 32>;  return Float<bits: 32> }
+@pure @extern function cbrtf { let of: Float<bits: 32>;  return Float<bits: 32> }
+@pure @extern function atan2f { let y: Float<bits: 32>;  let x: Float<bits: 32>;  return Float<bits: 32> }
+
+// Random bits.
+@extern function arc4random { return Int<bits: 32, signed: false> }

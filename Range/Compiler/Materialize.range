@@ -1,22 +1,6 @@
 // Write the outline into the arena that resolution and typing still use.
 // A thing is an index (-1 for none); a node is a borrowed handle (0 for
-// none). Only the bridge knows the layout of a node or its flags.
-@extern function compilerNode { let reader: Int; let kind: String; let line: Int; let column: Int; let name: String; return Int }
-@extern function compilerLink { let reader: Int; let node: Int; let slot: String; let child: Int }
-@extern function compilerMark { let node: Int; let mark: String }
-@extern function compilerOrdinal { let node: Int; let position: Int }
-@extern function compilerType { let reader: Int; let node: Int; let name: String }
-@extern function compilerExtent { let node: Int; let start: Int; let end: Int; let rhs: Int }
-@extern function compilerInteger { let node: Int; return Int }
-@extern function compilerLiteralPart { let reader: Int; let part: Int; let from: Int; let length: Int; return Int }
-@extern function compilerReject { let reader: Int; let line: Int; let column: Int; let message: String }
-
-// Lowerings shared with the seed, operating on complete nodes.
-@extern function compilerFor { let reader: Int; let node: Int; let name: String; let sequence: Int; let body: Int }
-@extern function compilerCondition { let reader: Int; let row: Int }
-@extern function compilerFixedValues { let reader: Int; let node: Int }
-@extern function compilerStatement { let reader: Int; let node: Int; let implicit: Int; let outcome: Int; let macro: Int }
-@extern function compilerEndBody { let reader: Int; let owner: Int; let body: Int }
+// none).
 
 // Reads a source into the graph and writes its nodes from the things read.
 // Gives its unit, or 0 when C has to say what is wrong with it.

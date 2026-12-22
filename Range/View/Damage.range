@@ -40,12 +40,6 @@ construct Damage {
 
 // A drawable can change on every presentation. Keep one render target
 // alive with the layer, not with copies of the Range window state.
-@extern(library: "/usr/lib/libobjc.A.dylib")
-function objc_setAssociatedObject { let object: Address; let key: Address; let value: Address; let policy: Int }
-
-@extern(library: "/usr/lib/libobjc.A.dylib")
-function objc_getAssociatedObject { let object: Address; let key: Address; return Address }
-
 construct WindowImage {
     state texture: Address(value: 0)
     state previous: Drawing()

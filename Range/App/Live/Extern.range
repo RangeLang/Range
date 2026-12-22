@@ -1,0 +1,11 @@
+// What live reload asks of C, beyond what the app and View declare.
+
+// The loader (Module.c): loads the bundle at `path`, whose tick takes over
+// once this one ends. Gives 1, or 0 when it cannot be loaded, or -1 when the
+// app has to start again.
+@extern function rangeStage { let path: String; return Int }
+
+// libSystem: this process, a file taken away, and a time as a whole number.
+@extern function getpid { return Int<bits: 32> }
+@extern function unlink { let path: String; return Int<bits: 32> }
+@extern function lround { let of: Float;  return Int }

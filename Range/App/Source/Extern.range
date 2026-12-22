@@ -1,0 +1,94 @@
+// What the app asks of the system beyond what View declares
+// (View/Extern.range, View/App/Extern.range).
+
+// libSystem: files.
+@extern function open { let path: String;  let mode: Int<bits: 32>;  return Int<bits: 32> }
+@extern function close { let file: Int<bits: 32>;  return Int<bits: 32> }
+@extern function lseek { let file: Int<bits: 32>;  let by: Int;  let from: Int<bits: 32>;  return Int }
+@extern function pread { let file: Int<bits: 32>;  let into: Address;  let count: Int;  let at: Int;  return Int }
+@extern(symbol: "write") function writeText { let file: Int<bits: 32>;  let text: String;  let count: Int;  return Int }
+
+// libSystem: memory the system gives, and bytes copied from it into text.
+@extern function calloc { let count: Int;  let size: Int;  return Address }
+@extern function free { let memory: Address }
+@extern(symbol: "memmove") function textIn { let memory: Address;  let from: Address;  let count: Int;  return String }
+
+// libSystem: a link. symlink never replaces an existing file, even if the
+// destination is a dangling link.
+@extern function symlink { let target: String; let path: String; return Int<bits: 32> }
+
+// libSystem: a file with no name, for what a program writes.
+@extern function tmpfile { return Address }
+@extern function fileno { let of: Address;  return Int<bits: 32> }
+@extern function dup { let file: Int<bits: 32>;  return Int<bits: 32> }
+@extern function fclose { let file: Address;  return Int<bits: 32> }
+
+// libSystem: the kernel's queue, which tells of changes to files.
+@extern function kqueue { return Int<bits: 32> }
+@extern function kevent { let queue: Int<bits: 32>;  let tell: Array<Watch>;  let count: Int<bits: 32>;  let into: Address;  let room: Int<bits: 32>;  let until: Address;  return Int<bits: 32> }
+
+// libSystem: the terminal preview's frames. One side waits between two of
+// them, the other waits for them and reads them from a pipe.
+@extern(symbol: "usleep")
+function waitForFrame { let microseconds: Int<bits: 32, signed: false>; return Int<bits: 32> }
+
+@extern(symbol: "poll")
+function pollFrame { let files: Array<FramePoll>; let count: Int<bits: 32>; let timeout: Int<bits: 32>; return Int<bits: 32> }
+
+@extern(symbol: "read")
+function readFrames { let file: Int<bits: 32>; let into: Address; let count: Int; return Int }
+
+// Core Graphics: an event of the app's own.
+@extern(library: "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
+function CGEventCreate { let source: Address;  return Address }
+
+@extern(library: "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
+function CGEventSetType { let event: Address;  let type: Int<bits: 32> }
+
+// Foundation: the user's home folder.
+@extern(symbol: "NSHomeDirectory", library: "/System/Library/Frameworks/Foundation.framework/Foundation")
+function homeString { return Address }
+
+// The shapes of objc_msgSend the app sends, beyond View's.
+//
+// systemFontOfSize:weight: and monospacedSystemFontOfSize:weight:.
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function sendTwoFloats { let to: Address;  let message: Address;  let first: Float;  let second: Float;  return Address }
+
+// writeToFile:atomically:encoding:error:
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function askWritten { let to: Address;  let message: Address;  let path: Address;  let whole: Int;  let encoding: Int;  let error: Address;  return Int<bits: 8, signed: false> }
+
+// createDirectoryAtPath:withIntermediateDirectories:attributes:error:
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function sendFolder { let to: Address;  let message: Address;  let path: Address;  let between: Int;  let attributes: Address;  let error: Address;  return Address }
+
+// setArgument:atIndex:, whose argument is read from memory, and
+// addObserver:selector:name:object:.
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function sendArgument { let to: Address;  let message: Address;  let value: Array<Address>;  let index: Int;  return Address }
+
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function sendObserver { let to: Address;  let message: Address;  let observer: Address;  let call: Address;  let name: Address;  let object: Address;  return Address }
+
+// openFile:withApplication:
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function openWithApplication {
+    let to: Address
+    let message: Address
+    let file: Address
+    let application: Address
+    return Int<bits: 8>
+}
+
+// initWithFrame:pullsDown:
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function initBranchPicker { let to: Address; let message: Address; let frame: Rect; let pullsDown: Int; return Address }
+
+// popUpMenuPositioningItem:atLocation:inView:
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function popUpMenu { let to: Address; let message: Address; let item: Address; let point: Point; let view: Address; return Int<bits: 8> }
+
+// setString:forType:
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function writeString { let to: Address; let message: Address; let value: Address; let format: Address; return Int<bits: 8> }

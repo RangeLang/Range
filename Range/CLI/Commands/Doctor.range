@@ -1,5 +1,3 @@
-@extern function compilerProgram { return String }
-
 // `range doctor` checks the sources `range build` uses, without writing or
 // executing a program. A directory check alone misses mismatched macros.
 function doctor {

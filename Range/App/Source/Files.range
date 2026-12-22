@@ -2,14 +2,6 @@
 // whole into memory the system gives, and copied from there into text. What
 // cannot be read is absent: a file may go away at any moment.
 
-@extern function open { let path: String;  let mode: Int<bits: 32>;  return Int<bits: 32> }
-@extern function close { let file: Int<bits: 32>;  return Int<bits: 32> }
-@extern function lseek { let file: Int<bits: 32>;  let by: Int;  let from: Int<bits: 32>;  return Int }
-@extern function pread { let file: Int<bits: 32>;  let into: Address;  let count: Int;  let at: Int;  return Int }
-@extern(symbol: "write") function writeText { let file: Int<bits: 32>;  let text: String;  let count: Int;  return Int }
-@extern(symbol: "memmove") function textIn { let memory: Address;  let from: Address;  let count: Int;  return String }
-@extern function lround { let of: Float;  return Int }
-
 // Opens a file to read it (0), to be closed in any program started later
 // (0x1000000), so none of them holds it; -1 when it cannot be.
 function opened { let path: String;  return open(path: path, mode: 16777216) }
@@ -51,9 +43,6 @@ function saveFile {
         whole: 1, encoding: 4, error: Address(value: 0)) != 0
 }
 
-@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function askWritten { let to: Address;  let message: Address;  let path: Address;  let whole: Int;  let encoding: Int;  let error: Address;  return Int<bits: 8, signed: false> }
-
 // The system's object for files and folders.
 function fileManager { return tell(to: classNamed(name: "NSFileManager"), message: "defaultManager") }
 
@@ -67,9 +56,6 @@ function makeFolder {
     sendFolder(to: fileManager(), message: selector(name: "createDirectoryAtPath:withIntermediateDirectories:attributes:error:"), path: text(value: path),
         between: 1, attributes: Address(value: 0), error: Address(value: 0))
 }
-
-@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function sendFolder { let to: Address;  let message: Address;  let path: Address;  let between: Int;  let attributes: Address;  let error: Address;  return Address }
 
 // The names of what a folder holds; none when it is not there.
 function folderNames {
@@ -97,6 +83,3 @@ function textFrom {
 }
 
 function homeFolder { return textFrom(string: homeString()) }
-
-@extern(symbol: "NSHomeDirectory", library: "/System/Library/Frameworks/Foundation.framework/Foundation")
-function homeString { return Address }

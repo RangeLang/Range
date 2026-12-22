@@ -1,15 +1,3 @@
-// The parser lends node handles for one projection. Only written children
-// are exposed, not back edges such as a declaration's owner or its type.
-@extern function compilerSyntaxKind { let node: Int; return String }
-@extern function compilerSyntaxName { let node: Int; return String }
-@extern function compilerSyntaxRead { let node: Int; return Int }
-@extern function compilerSyntaxEmitter { let node: Int; return Int }
-@extern function compilerSyntaxCount { let node: Int; return Int }
-// -5 is the generic list. Projections walk from -4: the parser's a, b
-// and c, the separate written RHS reference, then the indexed children.
-@extern function compilerSyntaxChild { let node: Int; let at: Int; return Int }
-@extern function compilerKeepSyntax { let result: Int; let node: Int }
-
 enum SyntaxProjection {
     case members, nested, methods, cases, reads, blocks
 
@@ -65,7 +53,6 @@ function projectionFor {
 
 // Storage result for the bridge: unsupported (0), node links (1) or
 // names (2). An empty projection still reports its element storage.
-@extern function compilerProjectionField { let result: Int; return String }
 function projectSyntax {
     let result: Int
     let node: Int
@@ -92,8 +79,6 @@ function projectSyntax {
 
 // Each invocation has its own evaluator frame. Construct even an empty
 // collection, then stop at the first failed insertion, preserving its status.
-@extern function compilerBeginCollection { let frame: Int; return Int }
-@extern function compilerInsertElement { let frame: Int; let at: Int; return Int }
 function buildReflection {
     let frame: Int
     let count: Int

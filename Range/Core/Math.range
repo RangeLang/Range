@@ -141,13 +141,3 @@ construct Math {
     @metal(name: "atan2")
     function arcTangent { let y: Float<bits: 32>;  let x: Float<bits: 32>;  return atan2f(y: y, x: x) }
 }
-
-// libSystem's functions Math's call on the CPU. A function another language
-// provides takes no receiver, so these are not Math's own members.
-@pure @extern function sinf { let of: Float<bits: 32>;  return Float<bits: 32> }
-@pure @extern function lroundf { let of: Float<bits: 32>;  return Int }
-@pure @extern function cosf { let of: Float<bits: 32>;  return Float<bits: 32> }
-@pure @extern function sqrtf { let of: Float<bits: 32>;  return Float<bits: 32> }
-@pure @extern function powf { let of: Float<bits: 32>;  let exponent: Float<bits: 32>;  return Float<bits: 32> }
-@pure @extern function cbrtf { let of: Float<bits: 32>;  return Float<bits: 32> }
-@pure @extern function atan2f { let y: Float<bits: 32>;  let x: Float<bits: 32>;  return Float<bits: 32> }

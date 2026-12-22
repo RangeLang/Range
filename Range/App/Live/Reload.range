@@ -1,7 +1,4 @@
 // Development builds use the browser's event queue for live reload.
-@extern function rangeStage { let path: String; return Int }
-@extern function getpid { return Int<bits: 32> }
-@extern function unlink { let path: String; return Int<bits: 32> }
 
 function newId { return textFrom(string: tell(to: tell(to: tell(to: classNamed(name: "NSUUID"), message: "UUID"), message: "UUIDString"), message: "lowercaseString")) }
 
@@ -115,6 +112,7 @@ construct Reload {
             ends(text: name, with: ".range") & name != "Appearance.range" & name != "Static.range" -> paths.append(value: root + "/Source/" + name)
         }
         paths.append(value: root + "/Live/Reload.range")
+        paths.append(value: root + "/Live/Extern.range")
         paths.append(value: root + "/Live/Module.c")
         for folder in [root + "/Examples", root + "/Examples/Mandelbrot"] {
             for name in folderNames(path: folder) {
@@ -130,7 +128,7 @@ construct Reload {
 
     // Startup and the loader themselves aren't part of a replaceable tick.
     function hostSignature {
-        return signatureOf(paths: [root + "/Source/Main.range", root + "/Live/Module.c", root + "/Live/Reload.range"])
+        return signatureOf(paths: [root + "/Source/Main.range", root + "/Live/Module.c", root + "/Live/Reload.range", root + "/Live/Extern.range"])
     }
 
     function signature {

@@ -1,9 +1,3 @@
-// What the window needs from the system, declared in Range. AppKit is
-// Objective-C: a class is found by its name, a message by its selector, and
-// every message goes through objc_msgSend, which C calls with the shape that
-// message has. C knows one function; Range declares one shape per use, each
-// naming the symbol and the library it lives in.
-
 // A rectangle as AppKit and Core Graphics hold it: four doubles, which C
 // passes in four float registers.
 construct Rect {
@@ -20,68 +14,6 @@ construct Point {
     let y: Float
 }
 
-// Loads a library, as the dynamic loader does at start: AppKit's classes
-// exist once it is loaded. Mode 2 resolves every symbol now.
-@extern
-function dlopen { let path: String;  let mode: Int<bits: 32>;  return Address }
-
-@extern(library: "/usr/lib/libobjc.A.dylib")
-function objc_getClass { let name: String;  return Address }
-
-@extern(library: "/usr/lib/libobjc.A.dylib")
-function sel_registerName { let name: String;  return Address }
-
-// Objects AppKit gives back for a while are released when the pool they were
-// made in is.
-@extern(library: "/usr/lib/libobjc.A.dylib")
-function objc_autoreleasePoolPush { return Address }
-
-@extern(library: "/usr/lib/libobjc.A.dylib")
-function objc_autoreleasePoolPop { let pool: Address }
-
-// The shapes of objc_msgSend the window sends.
-@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function send { let to: Address;  let message: Address;  return Address }
-
-@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function sendAddress { let to: Address;  let message: Address;  let value: Address;  return Address }
-
-@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function sendInteger { let to: Address;  let message: Address;  let value: Int;  return Address }
-
-@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function sendText { let to: Address;  let message: Address;  let text: String;  return Address }
-
-@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function sendRect { let to: Address;  let message: Address;  let rect: Rect;  return Address }
-
-@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function sendColor { let to: Address;  let message: Address;  let red: Float;  let green: Float;  let blue: Float;  let alpha: Float;  return Address }
-
-// A BOOL comes back in the low byte.
-@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function ask { let to: Address;  let message: Address;  return Int<bits: 8, signed: false> }
-
-@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function askOf { let to: Address;  let message: Address;  let value: Address;  return Int<bits: 8, signed: false> }
-
-// A message whose answer is an integer, such as an event's type.
-@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function askInteger { let to: Address;  let message: Address;  return Int }
-
-// A message whose answer is text, such as an NSString's UTF8String: its
-// bytes are copied into a value of Range's own. And one whose answer is 16
-// bits, such as a key's number.
-@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function askText { let to: Address;  let message: Address;  return String }
-
-@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function askShort { let to: Address;  let message: Address;  return Int<bits: 16, signed: false> }
-
-// A message whose answer is a 32-bit float.
-@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function askSingle { let to: Address;  let message: Address;  return Float<bits: 32> }
-
 // The 32-bit float nearest `of`. Range's own conversion traps when a value
 // does not fit exactly, and the system measures in doubles that need not,
 // so an NSNumber rounds it.
@@ -90,26 +22,6 @@ function nearestSingle {
     return askSingle(to: sendFloat(to: classNamed(name: "NSNumber"), message: sel_registerName(name: "numberWithDouble:"), value: of),
         message: sel_registerName(name: "floatValue"))
 }
-
-// A message whose answer is a point, such as an event's locationInWindow.
-@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function askPoint { let to: Address;  let message: Address;  return Point }
-
-// initWithContentRect:styleMask:backing:defer:
-@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function sendWindow { let to: Address;  let message: Address;  let rect: Rect;  let style: Int;  let backing: Int;  let defer: Int;  return Address }
-
-// nextEventMatchingMask:untilDate:inMode:dequeue:
-@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function sendNextEvent { let to: Address;  let message: Address;  let mask: Int;  let until: Address;  let mode: Address;  let dequeue: Int;  return Address }
-
-// The environment variable `name`, as its address, which is 0 when it is
-// not set, and as text, which it must be to be read.
-@extern(symbol: "getenv")
-function environmentAddress { let name: String;  return Address }
-
-@extern(symbol: "getenv")
-function environmentText { let name: String;  return String }
 
 // Whether the program was started with RANGE_BACKGROUND set: then its
 // windows open behind whatever is in front, and the app never comes
@@ -216,12 +128,8 @@ function windowEvent {
         mask: -1, until: until, mode: text(value: "kCFRunLoopDefaultMode"), dequeue: { take -> 1; 0 })
 }
 
-// The time since the computer started, in nanoseconds; 8 is the clock that
-// only runs forward.
-@extern
-function clock_gettime_nsec_np { let clock: Int<bits: 32>;  return Int }
-
-// That time in whole milliseconds: what a stage's motions are counted in.
+// The time since the computer started, in whole milliseconds: what a stage's
+// motions are counted in.
 function milliseconds { return clock_gettime_nsec_np(clock: 8) / 1000000 }
 
 // What an event means to a scene, where it happened in the window: a
@@ -301,9 +209,6 @@ function text { let value: String;  return sendText(to: classNamed(name: "NSStri
 
 // AppKit's close, minimize and zoom buttons in the content view's points.
 // A window can move them when its style, title bar or screen changes.
-@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function convertedRect { let to: Address; let message: Address; let bounds: Rect; let view: Address; return Rect }
-
 extension NativeWindow {
     function trafficLights {
         let content: tell(to: window, message: "contentView")

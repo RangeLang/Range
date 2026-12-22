@@ -1,7 +1,4 @@
-// A link follows in-place updates of Range.app. symlink never replaces an
-// existing file, even if the destination is a dangling link.
-@extern function symlink { let target: String; let path: String; return Int<bits: 32> }
-
+// A link follows in-place updates of Range.app.
 construct RangeTools {
     let home: String
     let folder: String

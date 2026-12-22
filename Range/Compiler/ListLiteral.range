@@ -1,17 +1,5 @@
-// C lends us its cursor and arena for the duration of one expression.
 // Reading an element re-enters the ordinary expression parser: commas in
 // calls, strings and nested lists belong to those expressions.
-@extern
-function compilerOpenList { let parser: Int; let glyph: Byte; return Int }
-@extern
-function compilerAtGlyph { let parser: Int; let glyph: Byte; return Int }
-@extern
-function compilerTakeGlyph { let parser: Int; let glyph: Byte; return Int }
-@extern
-function compilerAppendExpression { let parser: Int; let list: Int; return Int }
-@extern
-function compilerListError { let parser: Int; let message: String; let showToken: Int }
-
 function readListLiteral {
     let parser: Int
     let syntax: ListSyntax()
@@ -35,13 +23,6 @@ function readListLiteral {
 
 // A pattern is a quoted expression, not a list of values to evaluate.
 // The graph supplies its exact strings and links captures to real members.
-@extern
-function compilerMatchesMark { let pattern: Int; let at: Int; let mark: String; return Int }
-@extern
-function compilerCapture { let pattern: Int; let at: Int; let separator: String; return Int }
-@extern
-function compilerPatternError { let pattern: Int; let at: Int; let message: String }
-
 function checkBracketPattern {
     let pattern: Int
     let count: Int

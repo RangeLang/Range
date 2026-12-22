@@ -2,15 +2,6 @@
 // AppKit takes the CoreText font as an NSFont, so SystemFont reads its
 // outlines and measures as it reads the system's.
 
-@extern(library: "/System/Library/Frameworks/CoreText.framework/CoreText")
-function CTFontManagerCreateFontDescriptorFromData { let data: Address; return Address }
-
-@extern(library: "/System/Library/Frameworks/CoreText.framework/CoreText")
-function CTFontDescriptorCreateCopyWithVariation { let descriptor: Address; let axis: Address; let value: Float; return Address }
-
-@extern(library: "/System/Library/Frameworks/CoreText.framework/CoreText")
-function CTFontCreateWithFontDescriptor { let descriptor: Address; let size: Float; let matrix: Address; return Address }
-
 // An OpenType four-byte axis tag and a coordinate in the font's own units.
 construct FontAxis {
     let tag: Int

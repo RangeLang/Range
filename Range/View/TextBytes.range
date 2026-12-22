@@ -1,6 +1,3 @@
-@extern function calloc { let count: Int;  let size: Int;  return Address }
-@extern function free { let memory: Address }
-
 // Editing preserves every byte, including embedded zeros.
 function textOf {
     let bytes: Array<Byte>

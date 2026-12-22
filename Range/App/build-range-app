@@ -79,7 +79,7 @@ if $live; then
     for file in "$SCRIPT_DIR"/Source/*.range; do
         [[ "$file" == */Static.range ]] || sources+=("$file")
     done
-    "$compiler" --quiet --object --live-entry browserTick -o "$work/range.o" "${VIEW[@]}" "${sources[@]}" "${examples[@]}" "$SCRIPT_DIR/Live/Reload.range"
+    "$compiler" --quiet --object --live-entry browserTick -o "$work/range.o" "${VIEW[@]}" "${sources[@]}" "${examples[@]}" "$SCRIPT_DIR"/Live/{Reload,Extern}.range
     clang -Wall -Wextra -Werror -Wl,-export_dynamic "$work/range.o" "$SCRIPT_DIR/Live/Module.c" -o "$app/MacOS/$NAME" \
         -framework Foundation -framework CoreGraphics -framework CoreText -framework ImageIO -framework Metal
     cp "$compiler" "$app/MacOS/range-compiler"
