@@ -1,0 +1,105 @@
+// What asking for something gives, Result (Range/Language/Types/Result.range):
+// both its cases, in an Array, as a field, one inside another, with Void,
+// given on from one function to the next, and with both types left open.
+enum Trouble {
+    case none
+    case tooBig: Int
+}
+
+function half {
+    let of: Int
+    of % 2 != 0 -> return Result<Int, String>.failed("\(of) is odd")
+    return Result<Int, String>.done(of / 2)
+}
+
+// Given on: with another value, and as it came.
+function shown {
+    let of: Int
+    let found: half(of: of)
+    found = .failed(let problem) -> return Result<String, String>.failed(problem)
+    found = .done(let value) -> return Result<String, String>.done("half is \(value)")
+}
+
+function again {
+    let of: Int
+    let found: half(of: of)
+    found = .done(let value) -> return half(of: value)
+    return found
+}
+
+// Nothing to give but that it went well.
+function check {
+    let size: Int
+    size = 0 -> return Result<Void, Trouble>.failed(Trouble.none)
+    size > 9 -> return Result<Void, Trouble>.failed(Trouble.tooBig(size))
+    return Result<Void, Trouble>.done(Void())
+}
+
+construct Attempt {
+    let name: String
+    state outcome: Result<Int, String>.failed("not tried")
+    function worked { return outcome = .done }
+}
+
+// Both types are the caller's.
+function swapped<Value, Problem> {
+    let of: Result<Value, Problem>
+    of = .done(let value) -> return Result<Problem, Value>.failed(value)
+    of = .failed(let problem) -> return Result<Problem, Value>.done(problem)
+}
+
+function kept<Value, Problem> {
+    let of: Result<Value, Problem>
+    of = .done(let value) -> return Value?.present(value)
+    return Value?.absent
+}
+
+// One inside another: the asking failed, or the answer is itself a failure.
+function nested {
+    let step: Int
+    step = 0 -> return Result<Result<Int, String>, Trouble>.failed(Trouble.none)
+    return Result<Result<Int, String>, Trouble>.done(half(of: step))
+}
+
+function code {
+    let of: Result<Result<Int, String>, Trouble>
+    of = .done(.done(let value)) -> return value
+    of = .done(.failed(let problem)) -> return 100 + problem.count
+    return 200
+}
+
+@main {
+    half(of: 8) != .done(4) | half(of: 7) != .failed("7 is odd") -> return 1
+    half(of: 8) = .failed | half(of: 7) = .done -> return 2
+    half(of: 8) = half(of: 7) | half(of: 8) != half(of: 8) -> return 3
+
+    shown(of: 8) != .done("half is 4") | shown(of: 7) != .failed("7 is odd") -> return 4
+    again(of: 12) != .done(3) | again(of: 6) != .failed("3 is odd") | again(of: 5) != .failed("5 is odd") -> return 5
+
+    check(size: 3) = .failed | check(size: 0) != .failed(Trouble.none) -> return 6
+    check(size: 12) = .failed(.tooBig(let size)) & size = 12 -> print(message: "too big: \(size)")
+
+    state all: Array<Result<Int, String>>()
+    for size in 1..<7 { all.append(value: half(of: size)) }
+    state sum: 0
+    state said: ""
+    for one in all {
+        one = .done(let value) -> sum: sum + value
+        one = .failed(let problem) -> said: "\(said)\(problem); "
+    }
+    sum != 6 -> return 7
+    print(message: said)
+    all.write(at: 0, value: Result<Int, String>.done(36))
+    all.read(at: 0) != .done(36) -> return 8
+
+    state attempt: Attempt(name: "first")
+    attempt.worked() | attempt.outcome != .failed("not tried") -> return 9
+    attempt.outcome: half(of: 10)
+    !attempt.worked() | attempt.outcome != .done(5) -> return 10
+
+    swapped(of: half(of: 8)) != .failed(4) | swapped(of: half(of: 7)) != .done("7 is odd") -> return 11
+    kept(of: half(of: 8)) != .present(4) | kept(of: half(of: 7)) != .absent -> return 12
+
+    code(of: nested(step: 0)) != 200 | code(of: nested(step: 4)) != 2 | code(of: nested(step: 5)) != 108 -> return 13
+    return 42
+}

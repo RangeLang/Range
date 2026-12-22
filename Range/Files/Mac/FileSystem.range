@@ -9,10 +9,10 @@ construct FileSystem {
     // where it ends: the file may grow meanwhile, and a device has none.
     function bytes {
         let at: String
-        !spelled(path: at) -> return Answer<String>.failed(FileProblem.missing)
+        !spelled(path: at) -> return Result<String, FileProblem>.failed(FileProblem.missing)
         // 0x1000000: a program started later does not hold the file.
         let file: systemOpen(path: at, flags: 16777216)
-        file < 0 -> return Answer<String>.failed(lastProblem())
+        file < 0 -> return Result<String, FileProblem>.failed(lastProblem())
         state facts: noFacts()
         state room: 4096
         systemOpenFacts(file: file, into: facts) = 0 & facts.read(at: 12) >= room -> room: facts.read(at: 12) + 1
@@ -27,13 +27,13 @@ construct FileSystem {
             part < 0 -> {
                 let problem: lastProblem()
                 systemClose(file: file)
-                return Answer<String>.failed(problem)
+                return Result<String, FileProblem>.failed(problem)
             }
             part = 0 -> break
             count: count + part
         }
         systemClose(file: file)
-        return Answer<String>.done(byteStorage(bytes: bytes, length: count))
+        return Result<String, FileProblem>.done(byteStorage(bytes: bytes, length: count))
     }
 
     // Writes a file whole. It is written beside its place under a name of
@@ -41,16 +41,16 @@ construct FileSystem {
     function write {
         let text: String
         let at: String
-        !spelled(path: at) -> return Answer<Void>.failed(FileProblem.missing)
+        !spelled(path: at) -> return Result<Void, FileProblem>.failed(FileProblem.missing)
         state place: at
         state mode: -1
         let there: facts(at: at)
-        there = .failed(let problem) & problem != .missing -> return Answer<Void>.failed(problem)
+        there = .failed(let problem) & problem != .missing -> return Result<Void, FileProblem>.failed(problem)
         // A link that leads nowhere is not taken for a free place.
-        there = .failed & systemLinkFacts(path: at, into: noFacts()) = 0 -> return Answer<Void>.failed(FileProblem.missing)
+        there = .failed & systemLinkFacts(path: at, into: noFacts()) = 0 -> return Result<Void, FileProblem>.failed(FileProblem.missing)
         there = .done(let found) -> {
-            found.kind = .folder -> return Answer<Void>.failed(FileProblem.isFolder)
-            systemAllows(path: at, use: 2) != 0 -> return Answer<Void>.failed(lastProblem())
+            found.kind = .folder -> return Result<Void, FileProblem>.failed(FileProblem.isFolder)
+            systemAllows(path: at, use: 2) != 0 -> return Result<Void, FileProblem>.failed(lastProblem())
             // Nothing can stand beside a device.
             found.kind = .other -> return fill(place: at, mode: "we", text: text)
             // The file a link leads to is written, and the link stays.
@@ -71,7 +71,7 @@ construct FileSystem {
             (mode < 0 | systemAllow(path: beside, mode: Int<bits: 32>(mode)) = 0) & systemRename(from: beside, to: place) = 0 -> return filled
             let problem: lastProblem()
             systemRemove(path: beside)
-            return Answer<Void>.failed(problem)
+            return Result<Void, FileProblem>.failed(problem)
         }
     }
 
@@ -81,7 +81,7 @@ construct FileSystem {
         let mode: String
         let text: String
         let file: systemStart(path: place, mode: mode)
-        file.value = 0 -> return Answer<Void>.failed(lastProblem())
+        file.value = 0 -> return Result<Void, FileProblem>.failed(lastProblem())
         state at: 0
         at < text.count {
             // C is lent a copy, so a big text goes a part at a time.
@@ -90,28 +90,28 @@ construct FileSystem {
                 let problem: lastProblem()
                 systemFinish(file: file)
                 mode = "wxe" -> systemRemove(path: place)
-                return Answer<Void>.failed(problem)
+                return Result<Void, FileProblem>.failed(problem)
             }
             at: end
         }
         systemFinish(file: file) != 0 -> {
             let problem: lastProblem()
             mode = "wxe" -> systemRemove(path: place)
-            return Answer<Void>.failed(problem)
+            return Result<Void, FileProblem>.failed(problem)
         }
-        return Answer<Void>.done(Void())
+        return Result<Void, FileProblem>.done(Void())
     }
 
     // What is at a path.
     function facts {
         let at: String
-        !spelled(path: at) -> return Answer<FileFacts>.failed(FileProblem.missing)
+        !spelled(path: at) -> return Result<FileFacts, FileProblem>.failed(FileProblem.missing)
         state facts: noFacts()
-        systemLinkFacts(path: at, into: facts) != 0 -> return Answer<FileFacts>.failed(lastProblem())
+        systemLinkFacts(path: at, into: facts) != 0 -> return Result<FileFacts, FileProblem>.failed(lastProblem())
         let link: kind(facts: facts) = 40960
-        link & systemFacts(path: at, into: facts) != 0 -> return Answer<FileFacts>.failed(lastProblem())
+        link & systemFacts(path: at, into: facts) != 0 -> return Result<FileFacts, FileProblem>.failed(lastProblem())
         let kind: kind(facts: facts)
-        return Answer<FileFacts>.done(FileFacts(
+        return Result<FileFacts, FileProblem>.done(FileFacts(
             kind: { kind = 32768 -> FileKind.file;  kind = 16384 -> FileKind.folder;  FileKind.other },
             size: facts.read(at: 12),
             changed: Float(facts.read(at: 6)) + Float(facts.read(at: 7)) / 1000000000.0,
@@ -131,9 +131,9 @@ construct FileSystem {
     // kind at byte 20 and its name from byte 21 on.
     function folder {
         let at: String
-        !spelled(path: at) -> return Answer<Folder>.failed(FileProblem.missing)
+        !spelled(path: at) -> return Result<Folder, FileProblem>.failed(FileProblem.missing)
         let folder: systemFolder(path: at)
-        folder.value = 0 -> return Answer<Folder>.failed(lastProblem())
+        folder.value = 0 -> return Result<Folder, FileProblem>.failed(lastProblem())
         state files: Array<String>()
         state folders: Array<String>()
         state others: Array<String>()
@@ -144,7 +144,7 @@ construct FileSystem {
                 let problem: lastProblem()
                 systemCloseFolder(folder: folder)
                 problem = .other(0) -> break
-                return Answer<Folder>.failed(problem)
+                return Result<Folder, FileProblem>.failed(problem)
             }
             let name: systemText(at: Address(value: entry.value + 21), from: entry, count: 0)
             name = "." | name = ".." -> continue
@@ -158,7 +158,7 @@ construct FileSystem {
             there = .done(let found) & found.kind = .folder & !found.link -> { folders.append(value: path);  continue }
             others.append(value: path)
         }
-        return Answer<Folder>.done(Folder(
+        return Result<Folder, FileProblem>.done(Folder(
             files: Files.sorted(names: files).map { path in File<String>(path: path) },
             folders: Files.sorted(names: folders).map { path in File<Folder>(path: path) },
             others: Files.sorted(names: others).map { path in File<String>(path: path) }))
@@ -167,7 +167,7 @@ construct FileSystem {
     // Makes one folder in one that is there.
     function addFolder {
         let at: String
-        !spelled(path: at) -> return Answer<Void>.failed(FileProblem.missing)
+        !spelled(path: at) -> return Result<Void, FileProblem>.failed(FileProblem.missing)
         // Everyone may use it whom the user's own settings let.
         return asked(status: systemMakeFolder(path: at, mode: 511))
     }
@@ -177,7 +177,7 @@ construct FileSystem {
     function move {
         let from: String
         let to: String
-        !spelled(path: from) | !spelled(path: to) -> return Answer<Void>.failed(FileProblem.missing)
+        !spelled(path: from) | !spelled(path: to) -> return Result<Void, FileProblem>.failed(FileProblem.missing)
         return asked(status: systemMove(from: from, to: to, flags: 4))
     }
 
@@ -186,10 +186,10 @@ construct FileSystem {
     function copy {
         let from: String
         let to: String
-        !spelled(path: from) | !spelled(path: to) -> return Answer<Void>.failed(FileProblem.missing)
-        systemLinkFacts(path: to, into: noFacts()) = 0 -> return Answer<Void>.failed(FileProblem.alreadyThere)
+        !spelled(path: from) | !spelled(path: to) -> return Result<Void, FileProblem>.failed(FileProblem.missing)
+        systemLinkFacts(path: to, into: noFacts()) = 0 -> return Result<Void, FileProblem>.failed(FileProblem.alreadyThere)
         // A folder copied into itself would never end.
-        around(folder: from, path: Files.folder(of: to)) = .done(let itself) & itself -> return Answer<Void>.failed(FileProblem.other(22))
+        around(folder: from, path: Files.folder(of: to)) = .done(let itself) & itself -> return Result<Void, FileProblem>.failed(FileProblem.other(22))
         // 15: with its dates and who may use it; 0x8000: all a folder holds;
         // 0x20000: replace nothing; 0x40000: the link, not what it leads to;
         // 0x1000000: share the bytes until one of the two changes.
@@ -200,7 +200,7 @@ construct FileSystem {
     function remove {
         let at: String
         let whole: Bool
-        !spelled(path: at) -> return Answer<Void>.failed(FileProblem.missing)
+        !spelled(path: at) -> return Result<Void, FileProblem>.failed(FileProblem.missing)
         !whole -> return asked(status: systemRemove(path: at))
         let may: mayGo(at: at)
         may = .failed -> return may
@@ -210,10 +210,10 @@ construct FileSystem {
     // The path from "/" on, every link in it followed.
     function resolved {
         let at: String
-        !spelled(path: at) -> return Answer<String>.failed(FileProblem.missing)
+        !spelled(path: at) -> return Result<String, FileProblem>.failed(FileProblem.missing)
         state room: noText()
-        systemResolved(path: at, into: room).value = 0 -> return Answer<String>.failed(lastProblem())
-        return Answer<String>.done(textIn(room: room))
+        systemResolved(path: at, into: room).value = 0 -> return Result<String, FileProblem>.failed(lastProblem())
+        return Result<String, FileProblem>.done(textIn(room: room))
     }
 
     // Whether what is at a path may go with all it holds. Never a whole disk,
@@ -224,18 +224,18 @@ construct FileSystem {
     function mayGo {
         let at: String
         state facts: noFacts()
-        systemLinkFacts(path: at, into: facts) != 0 -> return Answer<Void>.failed(lastProblem())
+        systemLinkFacts(path: at, into: facts) != 0 -> return Result<Void, FileProblem>.failed(lastProblem())
         // Of a link only the link goes.
-        kind(facts: facts) != 16384 -> return Answer<Void>.done(Void())
+        kind(facts: facts) != 16384 -> return Result<Void, FileProblem>.done(Void())
         let top: around(folder: at, path: diskTop(of: at))
-        top != .done(false) -> return Answer<Void>.failed(FileProblem.notAllowed)
+        top != .done(false) -> return Result<Void, FileProblem>.failed(FileProblem.notAllowed)
         for kept in [home(), recordedHome(), "."] {
             // The disk it is on can hold it by another path as well: the
             // user's folder is in /Users and in /System/Volumes/Data/Users.
             around(folder: at, path: kept) != .done(false) | around(folder: at, path: diskTop(of: kept)) != .done(false) ->
-                return Answer<Void>.failed(FileProblem.notAllowed)
+                return Result<Void, FileProblem>.failed(FileProblem.notAllowed)
         }
-        return Answer<Void>.done(Void())
+        return Result<Void, FileProblem>.done(Void())
     }
 
     // Whether a folder is the one at a path, or one that is in, asked of
@@ -245,15 +245,15 @@ construct FileSystem {
         let folder: String
         let path: String
         state facts: noFacts()
-        systemFacts(path: folder, into: facts) != 0 -> return Answer<Bool>.failed(lastProblem())
+        systemFacts(path: folder, into: facts) != 0 -> return Result<Bool, FileProblem>.failed(lastProblem())
         state place: path
         state below: noFacts()
         true {
             state here: noFacts()
-            systemFacts(path: place, into: here) != 0 -> return Answer<Bool>.failed(lastProblem())
-            disk(facts: here) = disk(facts: facts) & number(facts: here) = number(facts: facts) -> return Answer<Bool>.done(true)
+            systemFacts(path: place, into: here) != 0 -> return Result<Bool, FileProblem>.failed(lastProblem())
+            disk(facts: here) = disk(facts: facts) & number(facts: here) = number(facts: facts) -> return Result<Bool, FileProblem>.done(true)
             // Only "/" is in itself.
-            disk(facts: here) = disk(facts: below) & number(facts: here) = number(facts: below) -> return Answer<Bool>.done(false)
+            disk(facts: here) = disk(facts: below) & number(facts: here) = number(facts: below) -> return Result<Bool, FileProblem>.done(false)
             below: here
             place: place + "/.."
         }
@@ -314,7 +314,7 @@ construct FileSystem {
     function spelled { let path: String;  return systemLength(of: path) = path.count }
 
     // What a call of the system says went wrong, asked right after it.
-    function asked { let status: Int<bits: 32>;  status = 0 -> return Answer<Void>.done(Void());  return Answer<Void>.failed(lastProblem()) }
+    function asked { let status: Int<bits: 32>;  status = 0 -> return Result<Void, FileProblem>.done(Void());  return Result<Void, FileProblem>.failed(lastProblem()) }
 
     function lastProblem { return problem(number: whole(at: systemProblem(), from: 0, size: 4)) }
 

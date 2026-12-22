@@ -138,6 +138,8 @@ run recursion 42 "" Testing/Compiler/Native/Recursion.range
 run forever 42 "" Testing/Compiler/Native/Forever.range
 run nested-enums 42 "" Testing/Compiler/Native/NestedEnums.range
 run optionals 42 "" Testing/Compiler/Native/Optionals.range
+run result-cases 42 "" Testing/Compiler/Native/ResultCases.range
+printf '%s\n' "too big: 12" "1 is odd; 3 is odd; 5 is odd; " | cmp -s - "$work_root/stdout" || fail "result-cases printed: $(cat "$work_root/stdout")"
 run loops 42 "" Testing/Compiler/Native/Loops.range
 # Checks a loop's shape proves, and look-alikes that keep them.
 run proven-checks 42 "" Testing/Compiler/Native/ProvenChecks.range

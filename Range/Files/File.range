@@ -50,15 +50,15 @@ construct File<Holds: @document> {
     // Its path from "/" on, with every link followed.
     function resolved {
         let found: FileSystem.resolved(at: path)
-        found = .failed(let problem) -> return Answer<File<Holds>>.failed(problem)
-        found = .done(let place) -> return Answer<File<Holds>>.done(File<Holds>(path: place))
+        found = .failed(let problem) -> return Result<File<Holds>, FileProblem>.failed(problem)
+        found = .done(let place) -> return Result<File<Holds>, FileProblem>.done(File<Holds>(path: place))
     }
 
     function placed {
         let at: String
-        let after: Answer<Void>
-        after = .failed(let problem) -> return Answer<File<Holds>>.failed(problem)
-        return Answer<File<Holds>>.done(File<Holds>(path: at))
+        let after: Result<Void, FileProblem>
+        after = .failed(let problem) -> return Result<File<Holds>, FileProblem>.failed(problem)
+        return Result<File<Holds>, FileProblem>.done(File<Holds>(path: at))
     }
 }
 

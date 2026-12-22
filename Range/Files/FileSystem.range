@@ -22,8 +22,8 @@ extension FileSystem {
                 return addFolder(at: at)
             }
             problem = .alreadyThere & facts(at: at) = .done(let there) -> {
-                there.kind = .folder -> return Answer<Void>.done(Void())
-                return Answer<Void>.failed(FileProblem.isFile)
+                there.kind = .folder -> return Result<Void, FileProblem>.done(Void())
+                return Result<Void, FileProblem>.failed(FileProblem.isFile)
             }
         }
         return made
@@ -34,8 +34,8 @@ extension FileSystem {
         let at: String
         let made: (String) -> Holds?
         let found: bytes(at: at)
-        found = .failed(let problem) -> return Answer<Holds>.failed(problem)
-        found = .done(let bytes) & made(bytes) = .present(let value) -> return Answer<Holds>.done(value)
-        return Answer<Holds>.failed(FileProblem.malformed)
+        found = .failed(let problem) -> return Result<Holds, FileProblem>.failed(problem)
+        found = .done(let bytes) & made(bytes) = .present(let value) -> return Result<Holds, FileProblem>.done(value)
+        return Result<Holds, FileProblem>.failed(FileProblem.malformed)
     }
 }

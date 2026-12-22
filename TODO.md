@@ -82,7 +82,8 @@ Refused, and should work:
   "extension requires a declaration name". So `write(value: Folder())` on a
   File<Folder> compiles, and answers `.isFolder` when it runs.
 - A case named by its dot in a payload without a name,
-  `Answer<Void>.failed(.missing)`; it is written `FileProblem.missing`.
+  `Result<Void, FileProblem>.failed(.missing)`; it is written
+  `FileProblem.missing`.
 - `"\(problem)"` for a case without a payload, where another case has one.
 - A generic argument is not found from the expected result (`nothing()`
   where `Int?` is wanted).
@@ -165,7 +166,8 @@ Macros:
   `saved` through `fromFile` and `toFile` for this alone.
 - In what a macro gives, `#Construct.name` is not taken as a generic argument
   or an optional in an expression: `Array<#Construct.name>()`,
-  `Answer<#Construct.name>.failed(problem)`, `#Construct.name?.absent`.
+  `Result<#Construct.name, FileProblem>.failed(problem)`,
+  `#Construct.name?.absent`.
 - `equatable` is written twice, for Construct and Enum: a macro cannot name
   two targets. A macro's slot has no default.
 - `#Function.output` is absent for a function with a body.
