@@ -373,7 +373,8 @@ static int nativeUnpackable(const RangeNode *type)
         RangeNode *item = declaration->items[i];
         if (item->kind == RangeNodeDerived || item->kind == RangeNodeBinding || (item->flags & RangeFlagMany)) return 0;
         if (type->memberOffsets[i] == SIZE_MAX) continue;
-        if (!type->memberTypes[i] || !type->memberTypes[i]->scalarBits) return 0;
+        // A value a method gives, `Dial(value: $n)`, may write the member later.
+        if (!type->memberTypes[i] || !type->memberTypes[i]->scalarBits || (item->found & RangeFlagHeld)) return 0;
         ++stored;
     }
     return stored && stored <= 4;
@@ -4455,6 +4456,7 @@ static RangeNode *nativePlainAddress(Native *native, RangeNode *expr, int *frame
  * check. */
 static RangeNode *nativeAddress(Native *native, RangeNode *expr, int *frameSlot)
 {
+    native->resultTemp = -1; /* a name is a place, whatever was made before it */
     RangeNode *optional = nativePlainAddress(native,expr,frameSlot);
     RangeNode *present = found(native->key,expr)->narrowed;
     if (!optional || !present) return optional;

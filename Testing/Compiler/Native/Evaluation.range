@@ -47,7 +47,31 @@ function early {
     return 9
 }
 
+// The left `v`, and the one `map` is asked of, are the list before the closure
+// adds to it.
+function sameBefore {
+    state v: [0, 7]
+    state same: 0
+    for turn in 0..<5 {
+        v = v.map { c in
+            v.count < 30 -> v.append(value: c)
+            return c
+        } -> same: same + 1
+    }
+    return same = 5 & v.count = 30
+}
+
+// What `tail` runs on is the bag before `rename` changes it, under `+` too.
+construct Bag {
+    state name: "bag"
+    function rename { name: name + "b";  return name }
+    function tail { let with: String;  return name + "," + with }
+}
+
 @main {
+    !sameBefore() -> return 17
+    state bag: Bag()
+    "" + bag.tail(with: bag.rename()) != "bag,bagb" -> return 18
     state original: 7
     let copied: original
     original: 8
