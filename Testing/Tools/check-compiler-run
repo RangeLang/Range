@@ -21,6 +21,16 @@ status=0
 "$compiler" --now "${language_sources[@]}" "$work_root/return-block.range" > "$work_root/result" || status=$?
 [[ "$status" = 65 ]] || fail "--now accepted a returned value block: $status"
 
+# The type of an enum's fixed values, and of the T(0) of a T.
+cat > "$work_root/fixed.range" <<'PROGRAM'
+enum Weight { case light: 1, heavy: 11 }
+function twice<T: @integer> { let a: T;  return T(0) + a + a }
+@main { let w: Weight.heavy;  Weight.heavy.value() != 11 -> return 1;  return w.value() + 1 + twice(a: 4) }
+PROGRAM
+status=0
+"$compiler" --now "${language_sources[@]}" "$work_root/fixed.range" > "$work_root/out" 2>&1 || status=$?
+[[ "$status" = 20 ]] || fail "--now of an enum's fixed values gave $status: $(cat "$work_root/out")"
+
 # What a T is may be known only by the numbers in a list.
 cat > "$work_root/listed.range" <<'PROGRAM'
 function first<T> { let of: Array<T>;  return of.read(at: 0) }

@@ -1212,6 +1212,69 @@ perhaps.range:14:62 height means perhaps.range:2:18
 perhaps.range:17:35 height means perhaps.range:2:18
 MEANT
 
+# What value() gives is what the fixed values of the cases are, the T(0) of a T
+# made of a number is a T, and a Point? for which a closure that narrows to
+# Kept holds is a Kept.
+cat > "$work_root/fixed.range" <<'PROGRAM'
+// What `value()` gives is what the cases' fixed values are, a T made of a
+// number is that T, and an element for which a closure holds that narrows
+// to Kept is a Kept.
+construct Point { let x: Int }
+extension Int { function half { return Point(x: 2) } }
+enum Weight { case light: 1, heavy: 11 }
+enum Named { case north: "N", south: "S";  function letter { return Named.north.value() } }
+enum Own { case one: Int;  function value { return Point(x: 1) } }
+enum Bare { case one, two }
+macro number: Construct {}
+@number construct Meter { let raw: 0;  let point: Point(x: 1) }
+function zero<T: @number> { let like: T;  return T(0) }
+construct Box<Item> { let item: Item }
+function firstOf<Kept> {
+    let all: Array<Point?>
+    @narrows(to: Kept) let where: (Point?) -> Bool
+    for one in all { where(one) -> return Box<Kept>(item: one) }
+    return Box<Kept>(item: firstOf(all: all, where: where).item)
+}
+@main {
+    let weight: Weight.heavy
+    weight.value().half().x
+    Named.south.value().count
+    Named.north.letter().count
+    Own.one(1).value().x
+    Bare.one.value().half()
+    zero(like: Meter()).point.x
+    firstOf(all: [Point(x: 1), Point?.absent]) { one in one = .present }.item.x
+}
+PROGRAM
+dotted "$work_root/fixed.range" > "$work_root/out"
+cmp -s - "$work_root/out" <<'MEANT' || fail "after a dot, --means says: $(cat "$work_root/out")"
+fixed.range:7:75 north means fixed.range:7:19
+fixed.range:7:81 value waits
+fixed.range:18:60 item means fixed.range:13:23
+fixed.range:21:24 heavy means fixed.range:6:30
+fixed.range:22:12 value waits
+fixed.range:22:20 half means fixed.range:5:17
+fixed.range:22:27 x means fixed.range:4:19
+fixed.range:23:11 south means fixed.range:7:31
+fixed.range:23:17 value waits
+fixed.range:23:25 count means String.range:19:5
+fixed.range:24:11 north means fixed.range:7:19
+fixed.range:24:17 letter means fixed.range:7:44
+fixed.range:24:26 count means String.range:19:5
+fixed.range:25:9 one means fixed.range:8:17
+fixed.range:25:16 value means fixed.range:8:28
+fixed.range:25:24 x means fixed.range:4:19
+fixed.range:26:10 one means fixed.range:9:18
+fixed.range:26:14 value waits
+fixed.range:26:22 half waits
+fixed.range:27:25 point means fixed.range:11:40
+fixed.range:27:31 x means fixed.range:4:19
+fixed.range:28:39 absent means Optional.range:9:10
+fixed.range:28:64 present means Optional.range:10:10
+fixed.range:28:74 item means fixed.range:13:23
+fixed.range:28:79 x means fixed.range:4:19
+MEANT
+
 # The pattern of a literal rule is read in Range (Pattern.range): the whole
 # literal or nothing, and what it cannot read is refused by name.
 cat > "$work_root/patterns.range" <<'PATTERNS'

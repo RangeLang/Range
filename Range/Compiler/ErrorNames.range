@@ -528,7 +528,7 @@ extension Errors {
             }
         }
         // What an enum's fixed values are read by.
-        return word(of: declaration) = .enum & graph.index.spellings.read(at: spelled) = "value"
+        return graph.readsFixed(declaration: declaration, spelled: spelled)
     }
 
     function mayGive {

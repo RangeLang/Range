@@ -271,6 +271,9 @@ extension Graph {
             let type: typeFound(path: thing)
             type >= 0 -> return follow(thing: type)
         }
+        // So is a String? that `where(name)` holds for.
+        let kept: keptAs(path: thing)
+        kept >= 0 -> return follow(thing: kept)
         is_ != optional() -> return plain
         isThere(path: thing) -> return unwrapped(reach: plain)
         return plain
@@ -311,9 +314,7 @@ extension Graph {
         word = .arrow -> { held(holder: thing, fact: .gives) >= 0 -> return reach(thing: thing, written: thing) }
         word = .dollar -> return follow(thing: held(holder: thing, fact: .of))
         word = .openBracket -> {
-            let list: listed()
-            list < 0 -> return -1
-            return reach(thing: list, written: thing)
+            return listThere(thing: thing)
         }
         word = .at -> {
             let macro_: named(thing: held(holder: thing, fact: .name))
@@ -358,12 +359,44 @@ extension Graph {
             readsLiteral(type: reaches.read(at: asked).thing, value: thing) -> return asked
             asked: unwrapped(reach: asked)
         }
+        // The 1 of `[1, small]` is what small is.
+        let around: things.read(at: thing).holder
+        word(of: around) = .openBracket & things.read(at: thing).fact = .with -> {
+            let beside: element(list: around)
+            beside >= 0 -> { readsLiteral(type: reaches.read(at: beside).thing, value: thing) -> return beside }
+        }
         return literal(thing: thing)
     }
 
-    // What a literal is on its own, whatever is asked for where it stands.
+    // What the [97, 98] of `decode(bytes: [97, 98])` is: the Array<Byte> that
+    // is asked for there, and else the list that its values make.
+    function listThere {
+        let thing: Int
+        state before: waiting
+        waiting: false
+        state asked: wanted(at: thing)
+        let open: asked < 0 & waiting
+        waiting: before
+        open & !late -> { waiting: true;  return -1 }
+        asked >= 0 {
+            reaches.read(at: asked).thing = listed() -> return asked
+            asked: unwrapped(reach: asked)
+        }
+        return plain(value: thing)
+    }
+
+    // Whether what `value` is depends on what is asked for: 97, "a", [97].
+    function isGiven { let value: Int;  return isLiteral(value: value) | word(of: value) = .openBracket }
+
+    // What a literal, or a list, is on its own, whatever is asked for where
+    // it stands.
     function plain {
         let value: Int
+        word(of: value) = .openBracket -> {
+            let list: listed()
+            list < 0 -> return -1
+            return reach(thing: list, written: value)
+        }
         let negative: word(of: value) = .minus
         let digits: { negative -> held(holder: value, fact: .right);  value }
         let word: word(of: digits)
@@ -441,7 +474,13 @@ extension Graph {
         // `#Construct.name()`, where a macro writes it.
         isTarget(thing: of) -> return follow(thing: of)
         let run: called(call: call)
-        run < 0 -> return -1
+        run < 0 -> {
+            // `weight.value()`, of an enum whose cases have fixed values.
+            word(of: of) != .dot -> return -1
+            return fixed(enum_: fixedEnum(left: held(holder: of, fact: .of), name: held(holder: of, fact: .name)))
+        }
+        // The `T(0)` of `function sum<T: @integer>` is a T.
+        isParameter(thing: run) -> return follow(thing: run)
         let word: word(of: run)
         // `Array()` in the lines of Array<Element> is that Array.
         word = .construct -> return reach(thing: run, written: { isOwnName(name: of, declaration: run) -> -1;  call })
@@ -461,6 +500,50 @@ extension Graph {
         word(of: type) != .arrow -> return -1
         let gives_: follow(thing: held(holder: type, fact: .gives))
         return seen(one: gives_, outer: closure)
+    }
+
+    // The enum `left` is of when `left.value()` reads the fixed value of its
+    // case, `case north: "N"`, or -1.
+    function fixedEnum {
+        let left: Int
+        let name: Int
+        let reach: follow(thing: left)
+        reach < 0 -> return -1
+        let enum_: reaches.read(at: reach).thing
+        readsFixed(declaration: enum_, spelled: spells(of: name)) -> return enum_
+        return -1
+    }
+
+    // Whether `spelled` is the function that reads the fixed values of
+    // `declaration`. C writes it and no source declares it: this is the one
+    // place that knows its name.
+    function readsFixed {
+        let declaration: Int
+        let spelled: Int
+        !ledBy(thing: declaration, word: .enum) | spelled < 0 -> return false
+        index.spellings.read(at: spelled) != "value" -> return false
+        return functionOf(type: declaration, spelled: spelled) < 0 & fixedValues(enum_: declaration).count > 0
+    }
+
+    // What the cases of `enum_` say that is a value, `10` in `heavy: 10`,
+    // and not a type, `square: Int`.
+    function fixedValues {
+        let enum_: Int
+        state all: Array<Int>()
+        state line: held(holder: enum_, fact: .line)
+        line >= 0 {
+            let says: { word(of: line) = .case -> held(holder: line, fact: .value);  -1 }
+            says >= 0 -> { isLiteral(value: says) -> all.append(value: says) }
+            line: things.read(at: line).next
+        }
+        return all
+    }
+
+    // The one type of the fixed values of `enum_`, or -1 when it has none.
+    function fixed {
+        let enum_: Int
+        enum_ < 0 -> return -1
+        return agreed(values: fixedValues(enum_: enum_))
     }
 
     // Where a call reaches the function it runs.
@@ -491,7 +574,7 @@ extension Graph {
         state nothing: -1
         state waits: false
         for value in values {
-            isLiteral(value: value) | casesName(value: value) >= 0 -> continue
+            isGiven(value: value) | casesName(value: value) >= 0 -> continue
             let before: waiting
             waiting: false
             let one: follow(thing: value)
@@ -509,7 +592,7 @@ extension Graph {
         waits & !late & found < 0 -> { waiting: true;  return -1 }
         let typed: found >= 0 & !late
         for value in values {
-            typed | !isLiteral(value: value) -> continue
+            typed | !isGiven(value: value) -> continue
             let one: plain(value: value)
             found < 0 -> found: one
             !same(a: found, b: one) -> return unsaid()
@@ -864,6 +947,48 @@ extension Graph {
 
     // The type a test has found the value written at `path` to be: Banana in
     // `fruit = Banana & fruit.length > 10`. -1 where none has.
+    // The Kept that a test before `path` says it is, by a closure the function
+    // is given with @narrows(to: Kept), or -1.
+    function keptAs {
+        let path: Int
+        !narrows(path: path) -> return -1
+        for one in findings(path: path) {
+            let type: keptBy(test: one.test, holds: one.holds, path: path)
+            type >= 0 -> return type
+        }
+        return -1
+    }
+
+    function keptBy {
+        let test: Int
+        let holds: Bool
+        let path: Int
+        !holds -> return -1
+        word(of: test) = .and -> {
+            let first: keptBy(test: held(holder: test, fact: .left), holds: true, path: path)
+            first >= 0 -> return first
+            return keptBy(test: held(holder: test, fact: .right), holds: true, path: path)
+        }
+        word(of: test) != .openParen -> return -1
+        !writtenAlike(a: held(holder: test, fact: .with), b: path) -> return -1
+        return kept(line: called(call: test))
+    }
+
+    // Whether the function around `path` is given a closure that narrows.
+    function narrows {
+        let path: Int
+        state around: things.read(at: path).holder
+        around >= 0 & word(of: around) != .function { around: things.read(at: around).holder }
+        around < 0 -> return false
+        state line: held(holder: around, fact: .line)
+        line >= 0 {
+            word(of: line) != .let & word(of: line) != .binding -> return false
+            kept(line: line) >= 0 -> return true
+            line: things.read(at: line).next
+        }
+        return false
+    }
+
     function typeFound {
         let path: Int
         for one in findings(path: path) {
@@ -1470,8 +1595,8 @@ extension Graph {
         let inner: unwrapped(reach: wanted)
         inner >= 0 -> { fitsIn(wanted: inner, value: value) = 2 -> return 2 }
         state given: -1
-        isLiteral(value: value) -> given: plain(value: value)
-        !isLiteral(value: value) -> given: follow(thing: value)
+        isGiven(value: value) -> given: plain(value: value)
+        !isGiven(value: value) -> given: follow(thing: value)
         given < 0 -> return 1
         let is_: reaches.read(at: given).thing
         // A literal can be any type that reads it: 4 an Int or a Byte.
@@ -1652,7 +1777,10 @@ extension Graph {
             let result: closed(closure: value)
             return matched(name: name, type: gives_, reach: result)
         }
-        let reach: follow(thing: value)
+        // What is asked for there is what T is, which is being asked.
+        state reach: -1
+        isGiven(value: value) -> reach: plain(value: value)
+        !isGiven(value: value) -> reach: follow(thing: value)
         return matched(name: name, type: type, reach: reach)
     }
 
