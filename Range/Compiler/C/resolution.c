@@ -866,15 +866,6 @@ void spliceDeclarationType(RangeNode *copy, const RangeNode *original)
     if (!copy->flags) copy->rhsReference = reference;
 }
 
-/* The parameter a trailing closure fills: the function's last function-typed
- * parameter, SIZE_MAX when it has none. */
-static size_t trailingParameter(const RangeNode *function)
-{
-    for (size_t i = function->itemCount; i-- > 0;)
-        if (function->items[i]->flags & RangeFlagFunction) return i;
-    return SIZE_MAX;
-}
-
 /* What an input is called to who writes the call: its label, or its name where it hides it. */
 const char *calledName(const RangeNode *input) { return inputLabel(input) ? inputLabel(input) : input->name; }
 int sameInputLabel(const RangeNode *a, const RangeNode *b)
@@ -898,8 +889,6 @@ static RangeNode *nextHidden(const RangeNode *function, size_t *slot, size_t *li
     return open ? open : let;
 }
 
-static int hidesLabels(const RangeNode *function) { return nextHidden(function,&(size_t){0},&(size_t){0}) != NULL; }
-
 /* Whether an input can hold a list, as `[1, 2]` makes one: a slot by the type
  * it names, a line with a value of its own by how that is written. */
 static int takesList(const RangeNode *input)
@@ -909,10 +898,9 @@ static int takesList(const RangeNode *input)
     return input->b && input->b->resolvedDeclaration && insertionFunction(input->b->resolvedDeclaration,&count);
 }
 
-/* The line the argument at `index` of a call fills, written without a label,
- * in a function that hides labels: each the next that hides its own, a
- * closure after the call the last that takes one, and a list after it the
- * last a list can fill. */
+/* The line the argument at `index` of a call fills, written without a label:
+ * each the next that hides its own, a closure after the call the last that
+ * takes one, and a list after it the last a list can fill; NULL for none. */
 static RangeNode *hiddenInput(const RangeNode *function, const RangeNode *call, size_t index)
 {
     const RangeNode *argument = call->items[index];
@@ -929,18 +917,10 @@ static RangeNode *hiddenInput(const RangeNode *function, const RangeNode *call, 
 }
 
 /* An argument fits a parameter by its label, or by having none where the
- * parameter hides its own. In a function that hides none, a trailing
- * closure, `xs.filter { m in … }`, fits the last function-typed one, and the
- * first parameter may also be given without its label: `grow(2)`. */
+ * parameter hides its own. */
 int argumentFits(const RangeNode *argument, const RangeNode *function, size_t index)
 {
-    if (argument->name) return same(argument->name,inputLabel(function->items[index]));
-    if (hidesLabel(function->items[index])) return 1;
-    if (hidesLabels(function)) return 0;
-    if (!index && !argument->name && !(argument->flags & RangeFlagImplicit)) return 1;
-    if (argument->name || !(argument->flags & RangeFlagImplicit)) return 0;
-    if (argument->a && argument->a->kind == RangeNodeList) return index + 1 == function->itemCount;
-    return trailingParameter(function) == index;
+    return argument->name ? same(argument->name,inputLabel(function->items[index])) : hidesLabel(function->items[index]);
 }
 
 /* The top line of a function's body that declares `name`: a let, state or
@@ -999,17 +979,6 @@ void callInputs(const RangeNode *function, const RangeNode *call, RangeNode **in
     for (size_t i = 0; i < call->itemCount; ++i) {
         const RangeNode *argument = call->items[i];
         RangeNode *line = argument->name ? labelledInput(function,argument->name) : hiddenInput(function,call,i);
-        // The last input of a function may be a filled let. Resolve the
-        // trailing list here so typing and both execution paths agree.
-        if (!line && !hidesLabels(function) && (argument->flags & RangeFlagImplicit) && argument->a && argument->a->kind == RangeNodeList
-            && function->a && !(function->flags & (RangeFlagBuiltin | RangeFlagExtern))) {
-            for (size_t j = function->a->itemCount; j-- > 0;) {
-                RangeNode *let = function->a->items[j];
-                if (!filledLet(function,let)) continue;
-                if (!function->itemCount || lineBefore(function->items[function->itemCount-1],let)) line = let;
-                break;
-            }
-        }
         if (line && line->kind == RangeNodeParameter) line = NULL; /* the next open slot, which has to be that one */
         if (filledLet(function,line) || (line && line->kind != RangeNodeLet)) inputs[i] = line; /* a state or derived line: refused */
         else inputs[i] = k < function->itemCount ? function->items[k++] : NULL;

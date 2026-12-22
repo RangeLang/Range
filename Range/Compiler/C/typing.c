@@ -1262,7 +1262,7 @@ static void typePayload(Typer *typer, SourceScope *scope, RangeNode *at, RangeNo
         typeError(typer,at,"case '%s' of %s takes %zu payload fields; %zu supplied",entry->name,t,entry->itemCount,count);
     for (size_t i = 0; i < count && i < entry->itemCount; ++i) {
         RangeNode *argument = arguments[i], *field = entry->items[i];
-        if (labeledField(field) && !same(argument->name,field->name) && (i || argument->name))
+        if (labeledField(field) && !same(argument->name,field->name))
             typeError(typer,argument,"payload field %zu of '%s' requires label '%s'",i + 1,entry->name,field->name);
         else if (!labeledField(field) && argument->name)
             typeError(typer,argument,"payload field %zu of '%s' takes no label",i + 1,entry->name);
@@ -1545,6 +1545,28 @@ static int callFits(RangeNode *function, const RangeNode *call)
     return labels && slots == function->itemCount;
 }
 
+/* Of several functions of one name that a call does not fit, the one that
+ * comes nearest, of which is said what is wrong: one with an input called as
+ * a label that is written, by its label or by its name inside, then one that
+ * takes as many values, then the first. */
+static RangeNode *nearestFunction(const Candidates *named, const RangeNode *call)
+{
+    size_t best = 0, chosen = 0;
+    for (size_t i = 0; i < named->count; ++i) {
+        RangeNode *function = named->items[i];
+        size_t called = 0;
+        for (size_t j = 0; j < call->itemCount; ++j) {
+            const char *label = call->items[j]->name;
+            int has = label && (labelledInput(function,label) || functionLine(function,label));
+            for (size_t k = 0; label && !has && k < function->itemCount; ++k) has = same(function->items[k]->name,label);
+            called += (size_t)has;
+        }
+        size_t score = 2 * called + (function->itemCount == call->itemCount);
+        if (score > best) { best = score; chosen = i; }
+    }
+    return named->items[chosen];
+}
+
 /* An argument's type where nothing is expected of it, asked without a word:
  * it is typed again with its parameter known, and that typing is what
  * reports. NULL where only what is expected of it gives it a type. */
@@ -1629,16 +1651,12 @@ RangeNode *calledFunction(Typer *typer, SourceReport *report, SourceScope *scope
     candidates(&named,report,scope,owner,name);
     if (!named.count || !call) return named.count ? named.items[0] : NULL;
     for (size_t i = 0; i < named.count; ++i) if (callFits(named.items[i],call)) fit.items[fit.count++] = named.items[i];
-    if (!fit.count) return named.items[0];
+    if (!fit.count) return nearestFunction(&named,call);
     if (typer && scope) narrowByTypes(typer,scope,&fit,receiver,self,self,call);
     if (fit.count > 1 && typer && at) {
         RangeNode *first = fit.items[0], *other = fit.items[1];
-        if (first->itemCount && other->itemCount && inputLabel(first->items[0]) && inputLabel(other->items[0])
-            && !sameInputLabel(first->items[0],other->items[0]))
-            typeError(typer,at,"this call fits '%s' with '%s' and with '%s': write the label of its first argument",name,
-                      inputLabel(first->items[0]),inputLabel(other->items[0]));
-        else typeError(typer,at,"this call fits the '%s' at %s:%d and the one at %s:%d, and nothing written says which: "
-                       "make an argument by its type, as in 'Length(8.0)'",name,first->path,first->line,other->path,other->line);
+        typeError(typer,at,"this call fits the '%s' at %s:%d and the one at %s:%d, and nothing written says which: "
+                  "make an argument by its type, as in 'Length(8.0)'",name,first->path,first->line,other->path,other->line);
     }
     return fit.items[0];
 }
@@ -1961,48 +1979,38 @@ static RangeNode *typeConstructionOf(Typer *typer, SourceScope *scope, RangeNode
         return type;
     }
     char typeName[160]; describeType(typeName,sizeof(typeName),type);
-    int hides = 0;
-    for (size_t j = 0; j < declaration->itemCount; ++j) hides |= constructionInput(declaration->items[j]) && hidesLabel(declaration->items[j]);
     for (size_t i = 0; i < count; ++i) {
         RangeNode *argument = arguments[i], *member = NULL;
-        if (hides && !argument->name) {
+        if (!argument->name) {
             // It fills the next input that hides its label; a trailing list the last a list can fill.
+            // `open` is one that would take it with its label.
+            RangeNode *open = NULL;
             int list = (argument->flags & RangeFlagImplicit) && argument->a && argument->a->kind == RangeNodeList;
             size_t place = 0, insertions = 0;
             for (size_t j = 0; j < i; ++j) place += !arguments[j]->name;
             for (size_t j = 0; j < declaration->itemCount && (list || !member); ++j) {
                 RangeNode *candidate = declaration->items[j];
-                if (!constructionInput(candidate) || !hidesLabel(candidate)) continue;
-                RangeNode *held = list ? memberTypeIn(typer,type,candidate) : NULL;
-                if (list ? held && held->kind == RangeNodeSpecialization && insertionFunction(held->resolvedDeclaration,&insertions) != NULL : !place--) member = candidate;
+                if (!constructionInput(candidate)) continue;
+                if (list) {
+                    RangeNode *held = memberTypeIn(typer,type,candidate);
+                    int given = 0;
+                    for (size_t k = 0; k < i; ++k) given |= found(typer->key,arguments[k])->resolvedDeclaration == candidate;
+                    if (held && held->kind == RangeNodeSpecialization && insertionFunction(held->resolvedDeclaration,&insertions)
+                        && (hidesLabel(candidate) || !given)) *(hidesLabel(candidate) ? &member : &open) = candidate;
+                } else if (hidesLabel(candidate)) { if (!place--) member = candidate; }
+                else if (!open) {
+                    open = candidate;
+                    for (size_t k = 0; k < i; ++k) if (found(typer->key,arguments[k])->resolvedDeclaration == candidate) open = NULL;
+                }
             }
+            if (!member && open) { refuseLabel(typer,argument,i,typeName,open); finding(typer,argument)->resolvedDeclaration = open; continue; }
             if (!member) { typeError(typer,argument,"%s has no other input without a label",typeName); continue; }
-        } else if ((argument->flags & RangeFlagImplicit) && argument->a && argument->a->kind == RangeNodeList) {
-            // A trailing list fills the unique collection input, including
-            // when macros have added other inputs after it.
-            for (size_t j = 0; j < declaration->itemCount; ++j) {
-                RangeNode *candidate = declaration->items[j];
-                if (!constructionInput(candidate) || candidate->kind == RangeNodeBinding) continue;
-                RangeNode *held = memberTypeIn(typer,type,candidate);
-                size_t insertions = 0;
-                if (!held || held->kind != RangeNodeSpecialization || !insertionFunction(held->resolvedDeclaration,&insertions)) continue;
-                if (member) { member = NULL; break; }
-                member = candidate;
-            }
-            if (!member) { typeError(typer,argument,"%s needs exactly one collection input for a trailing list",typeName); continue; }
-        } else if (!argument->name) {
-            // Only the first argument may leave out its label, and it
-            // fills the first input: `Text("Add one", size: 15.0)`.
-            if (i) { typeError(typer,argument,"only the first argument of %s may be written without its label",typeName); continue; }
-            for (size_t j = 0; j < declaration->itemCount && !member; ++j)
-                if (constructionInput(declaration->items[j])) member = declaration->items[j];
-            if (!member) { typeError(typer,argument,"%s has no input",typeName); continue; }
         } else for (size_t j = 0; j < declaration->itemCount; ++j)
             if (constructionInput(declaration->items[j]) && same(inputLabel(declaration->items[j]),argument->name)) member = declaration->items[j];
         if (!member) {
             RangeNode *named = findMember(declaration,argument->name);
             if (named && named->kind == RangeNodeDerived) typeError(typer,argument,"%s has no input '%s': it is derived",typeName,argument->name);
-            else if (named && constructionInput(named)) refuseLabel(typer,argument,i,typeName,named);
+            else if (named && constructionInput(named)) { refuseLabel(typer,argument,i,typeName,named); finding(typer,argument)->resolvedDeclaration = named; }
             else typeError(typer,argument,"%s has no input '%s'",typeName,argument->name);
             continue;
         }

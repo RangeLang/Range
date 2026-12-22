@@ -40,7 +40,7 @@ function gapOf { let height: Length;  return Rectangle(width: Sizing.fixed(point
 function row {
     let gap: Length(8.0)
     let _ children: Array<@view>
-    return Stack<axis: Axis.x>(gap: gap, alignment: Alignment.center, width: Sizing.fill(weight: 1.0), children: children)
+    return Stack<axis: Axis.x>(gap: gap, alignment: Alignment.center, width: Sizing.fill(weight: 1.0), children)
 }
 
 function dotOf { let color: Color;  return Rectangle(width: Sizing.fixed(points: 8.0), height: Sizing.fixed(points: 8.0), color: color, corners: rounded(radius: 4.0)) }
@@ -64,7 +64,7 @@ function codeLine {
     let shown: Int
     let line: file.lines.read(at: index)
     state pieces: Array<@view>()
-    pieces.append(value: Stack<axis: Axis.x>(width: Sizing.fixed(points: 28.0), children: [room(), words(value: "\(index + 1)", style: style, color: shades.faint, size: 11.0, face: Face.code)]))
+    pieces.append(value: Stack<axis: Axis.x>(width: Sizing.fixed(points: 28.0), [room(), words(value: "\(index + 1)", style: style, color: shades.faint, size: 11.0, face: Face.code)]))
     pieces.append(value: Rectangle(width: .fixed(points: codeGutter() - 28.0), color: Colors.clear()))
     // Which letters of the line are in sight, counted from its start.
     state letters: 0
@@ -127,7 +127,7 @@ function sourceLens {
     let margin: Length(16.0)
     return Stack(axis: .x, width: .fill(weight: 1.0), height: .fill(weight: 1.0)) {
         Rectangle(width: .fixed(points: margin), color: Colors.clear())
-        Scroll(id: codeLens(), axes: Axes(), children: [Rectangle(
+        Scroll(id: codeLens(), axes: Axes(), [Rectangle(
             width: Sizing.fixed(points: codeGutter() + Length(file.widest + 4) * style.fonts.code.width(letter: 0, size: 13.0)),
             height: Sizing.fixed(points: Length(file.lines.count) * codeHeight() + margin), color: Colors.clear())])
     }

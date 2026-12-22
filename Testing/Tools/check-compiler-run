@@ -100,6 +100,12 @@ ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Range/Core" "$REPO
 status=0
 ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/Native/Labels.range")" || status=$?
 [[ "$status" = 42 && "$ran" = $'home by 2\n3 of 4\nnone 2 new 3 14' ]] || fail "--now of labels gave $status: $ran"
+# A value without a label fills the first line that hides its own and has
+# nothing yet, beside a line with a value of its own and in a case.
+printf 'enum Phase { case failed: { let _: Int;  let at: Int } }\nfunction sum { let a: 1;  let _ b: Int;  return a * 10 + b }\nconstruct Trip { let to place: 1;  let _ days: Int }\nextension Trip { let _ legs: Array<Int>() }\n@main { let t: Trip(4) { 1; 2 };  Phase.failed(5, at: 6) = .failed(let n, at: let m) -> return sum(a: 2, 3) + sum(3) + t.days + t.legs.count - n + m;  return 0 }\n' > "$work_root/unlabelled.range"
+status=0
+ran="$("$compiler" --now "${language_sources[@]}" "$work_root/unlabelled.range" 2>&1)" || status=$?
+[[ "$status" = 43 ]] || fail "--now of values without labels gave $status: $ran"
 # A macro that is missing is one error, and what goes wrong without it is none;
 # what is wrong beside it is said too, and by a compile as by --now.
 printf '@documnt construct Settings { let theme: "light" }\n@main { let s: Settings(theme: "a");  s.save();  return missing }\n' > "$work_root/typo.range"
@@ -684,12 +690,12 @@ PYTHON
 # A block that stands for one expression, where that is a call given a list:
 # `Nest { … }` runs nothing while Nest is true.
 cat > "$work_root/call.range" <<'CALL'
-construct Row { let gap: 1;  let of: Array<Int>();  function sum { state all: gap;  for one in of { all: all + one };  return all } }
-construct Nest { let of: Array<Row>();  function sum { state all: 0;  for one in of { all: all + one.sum() };  return all } }
+construct Row { let gap: 1;  let _ of: Array<Int>();  function sum { state all: gap;  for one in of { all: all + one };  return all } }
+construct Nest { let _ of: Array<Row>();  function sum { state all: 0;  for one in of { all: all + one.sum() };  return all } }
 macro given: Block { #graph { construct Made { derived more: #Block } } }
 @given { Nest { Row { 3; 4 }
     Row(gap: 5) { 6 }
-    Row(gap: 1, of: [2]) } }
+    Row(gap: 1, [2]) } }
 @main { print(message: "\(Made().more.sum()) \(Made().more.of.count)");  return 0 }
 CALL
 both="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root/call.range")" || fail "a block given as a value runs in another way: $both"
@@ -896,7 +902,7 @@ both="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root"/{lists,r
 # called on and running it.
 cat > "$work_root/closures.range" <<'CLOSURES'
 construct Bag { state items: Array<Int>();  state total: 0
-    function each { let body: (Int) -> Void;  for x in items { body(x) } }
+    function each { let _ body: (Int) -> Void;  for x in items { body(x) } }
     function sum { state s: 0;  each { x in s: s + x };  return s }
     function keep { each { x in total: total + x };  return total }
     function add { let n: Int;  items.append(value: n);  return items.count }
@@ -909,8 +915,8 @@ construct Bag { state items: Array<Int>();  state total: 0
 function grow { binding by: Int;  by: by + 7 }
 construct Holder { binding at: Int;  derived twice: at * 2;  function up { at: at + 1;  return at } }
 construct Outer { state bag: Bag();  state n: 0;  function run { bag.each { x in n: n + x };  bag.add(n: 1);  return n } }
-function apply { let n: Int;  let f: (Int) -> Int;  return f(n) + f(n + 1) }
-function deeper { let n: Int;  let f: (Int) -> Int;  n = 0 -> return f(0);  let part: apply(n: n) { x in f(x) * 2 };  return part }
+function apply { let n: Int;  let _ f: (Int) -> Int;  return f(n) + f(n + 1) }
+function deeper { let n: Int;  let _ f: (Int) -> Int;  n = 0 -> return f(0);  let part: apply(n: n) { x in f(x) * 2 };  return part }
 function down { let n: Int;  n = 0 -> return 0;  state seen: 0;  apply(n: n) { x in
         seen: seen + down(n: n - 1) + x
         return seen };  return seen }
@@ -971,7 +977,7 @@ construct C { state n: 1;  state names: ["a"]
     function mixed { return read(k: up()) }
     function add { let to: Int;  n: n + to;  return n }
     function both { return add(to: up()) }
-    function some { let f: (Int) -> Int;  state four: 4;  return f(four) * 2 }
+    function some { let _ f: (Int) -> Int;  state four: 4;  return f(four) * 2 }
     function own { return some { x in n: n + x;  return n } }
     derived twice: n * 2 }
 construct D { state c: C();  binding out: Int
@@ -1131,7 +1137,7 @@ widths="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root"/width*
 pieces open <<'OPEN'
 @main { let xs: [1, 2, 3];  print(message: "\(xs.slice(at: 1..<3) = [2, 3])");  return 0 }
 ---
-function apply { let f: (Byte) -> Byte;  return f(200) }
+function apply { let _ f: (Byte) -> Byte;  return f(200) }
 @main { print(message: "\(apply { x in x + x })");  return 0 }
 ---
 @main { state xs: Array<Byte>();  xs.append(value: 3);  state ys: xs.filter { x in x > 7 };  ys.append(value: 200);  print(message: "\(ys.read(at: 0) + ys.read(at: 0))");  return 0 }
@@ -1148,16 +1154,16 @@ widths="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root"/open*.
 reach='construct P {
   state a: 1;  state b: 2
   function mix { binding other: Int;  other: 9;  return b }
-  function look { let f: (Int) -> Int;  return f(b) * 10 + b }
+  function look { let _ f: (Int) -> Int;  return f(b) * 10 + b }
   function bump { b: b + 5;  return b }
   function add { let by: Int;  b: b + by;  return b }
-  function take { let f: (Int) -> Int;  b: f(b);  return b }
+  function take { let _ f: (Int) -> Int;  b: f(b);  return b }
   function plus { let by: Int;  return b + by }
   function own { return look { n in return bump() } + plus(by: bump()) }
 }
 construct H { binding x: Int }
 construct S { state p: P() }
-function on { binding p: P;  let f: (Int) -> Int;  return p.look(f: f) }
+function on { binding p: P;  let _ f: (Int) -> Int;  return p.look(f) }
 @main { state p: P();  state s: S();  '
 turn=0
 while IFS= read -r text; do
@@ -1382,13 +1388,13 @@ construct Bag { state count: 3;  state notes: Array<Int>()
     function bump { count: count + 5;  return count }
     function five { return 5 }
     function more { let by: Int;  return count + by }
-    function add { let change: (Int) -> Int;  count: count + change(count);  return count }
-    function after { let change: (Int) -> Int;  state gave: 0;  gave: change(count);  return count }
+    function add { let _ change: (Int) -> Int;  count: count + change(count);  return count }
+    function after { let _ change: (Int) -> Int;  state gave: 0;  gave: change(count);  return count }
     function with { binding other: Int;  other: 9;  return count }
     function both { binding other: Int;  other: 9;  count: 1;  return count }
     function note { let n: Int;  notes.append(value: n) }
     function inner { return add { n in bump() } }
-    function outer { let f: (Int) -> Int;  count: 1;  return add(change: f) }
+    function outer { let _ f: (Int) -> Int;  count: 1;  return add(f) }
     function even { let n: Int;  n = 0 -> return true;  return odd(n: n - 1) }
     function odd { let n: Int;  n = 0 -> return false;  return even(n: n - 1) }
     function ping { let n: Int;  n = 0 -> return bump();  return pong(n: n - 1) }
@@ -1396,8 +1402,8 @@ construct Bag { state count: 3;  state notes: Array<Int>()
     function told { return many }
 }
 construct Pair { state left: Bag();  state right: Bag();  derived sum: left.count
-    function go { let f: () -> Int;  left.count: f();  return 1 } }
-function up { binding x: Int;  let f: () -> Int;  x: f();  return x }
+    function go { let _ f: () -> Int;  left.count: f();  return 1 } }
+function up { binding x: Int;  let _ f: () -> Int;  x: f();  return x }
 function two { binding x: Int;  binding y: Int;  x: 1;  y: 2;  return x }
 function wide { binding x: Bag;  binding y: Int;  y: x.count }
 function read { binding x: Int;  return x }

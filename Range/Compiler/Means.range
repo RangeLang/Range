@@ -486,26 +486,65 @@ extension Graph {
     }
 
     // The lines of `declaration` that a call fills without a label, in their
-    // order.
+    // order: for a construct those of its extensions too, and for a case what
+    // it holds, the `String` of `case failed: String` or a `let _: Int`.
     function unlabelled {
         let declaration: Int
         state lines: Array<Int>()
-        state at: held(holder: declaration, fact: .line)
-        at >= 0 {
-            held(holder: at, fact: .label) >= 0 -> { labelOf(line: at) < 0 & isInput(line: at, declaration: declaration) -> lines.append(value: at) }
-            at: things.read(at: at).next
+        ledBy(thing: declaration, word: .case) -> {
+            let holds: held(holder: declaration, fact: .value)
+            holds >= 0 & word(of: holds) != .openBrace -> lines.append(value: holds)
+            state slot: { word(of: holds) = .openBrace -> held(holder: holds, fact: .line);  -1 }
+            slot >= 0 {
+                text(of: held(holder: slot, fact: .name)) = "_" -> lines.append(value: slot)
+                slot: things.read(at: slot).next
+            }
+            return lines
+        }
+        addUnlabelled(holder: declaration, declaration: declaration, to: $lines)
+        ledBy(thing: declaration, word: .construct) -> {
+            state at: extending(declaration: declaration)
+            at >= 0 {
+                addUnlabelled(holder: extensions.read(at: at), declaration: declaration, to: $lines)
+                at: extendedNext.read(at: at)
+            }
         }
         return lines
     }
 
+    function addUnlabelled {
+        let holder: Int
+        let declaration: Int
+        binding to: Array<Int>
+        state at: held(holder: holder, fact: .line)
+        at >= 0 {
+            held(holder: at, fact: .label) >= 0 -> { labelOf(line: at) < 0 & isInput(line: at, declaration: declaration) -> to.append(value: at) }
+            at: things.read(at: at).next
+        }
+    }
+
     // The line of `declaration` that a call fills by the label `spelled`; for
-    // a case a line of its block.
+    // a case a line of its block, and for a construct one of its extensions too.
     function lineNamed {
         let declaration: Int
         let spelled: Int
         declaration < 0 -> return -1
         let payload: { ledBy(thing: declaration, word: .case) -> held(holder: declaration, fact: .value);  -1 }
-        let holder: { payload >= 0 -> payload;  declaration }
+        let own: lineIn(holder: { payload >= 0 -> payload;  declaration }, declaration: declaration, spelled: spelled)
+        own >= 0 | !ledBy(thing: declaration, word: .construct) -> return own
+        state at: extending(declaration: declaration)
+        at >= 0 {
+            let added: lineIn(holder: extensions.read(at: at), declaration: declaration, spelled: spelled)
+            added >= 0 -> return added
+            at: extendedNext.read(at: at)
+        }
+        return -1
+    }
+
+    function lineIn {
+        let holder: Int
+        let declaration: Int
+        let spelled: Int
         state at: firstGiving(holder: holder, spelled: spelled)
         at >= 0 {
             isInput(line: at, declaration: declaration) & labelOf(line: at) = spelled -> return at
@@ -671,17 +710,19 @@ extension Graph {
     }
 
     // Functions of one name differ in their labels: the one `call` runs, or
-    // `first` when its labels fit none.
+    // the nearest when its labels fit none.
     function chosen {
         let first: Int
         let call: Int
         ledBy(thing: first, word: .macro) -> {
             // The one for what it is applied to, or any the labels fit.
             state other: first
+            state aimed: -1
             for whole in wholes {
                 state at: firstGiving(holder: whole, spelled: gives.read(at: first))
                 at >= 0 {
                     ledBy(thing: at, word: .macro) -> {
+                        aimed < 0 & targets(macro_: at, word: word(of: things.read(at: call).holder)) -> aimed: at
                         fits(function_: at, call: call) -> {
                             targets(macro_: at, word: word(of: things.read(at: call).holder)) -> return at
                             other = first & !fits(function_: first, call: call) -> other: at
@@ -690,14 +731,61 @@ extension Graph {
                     at: nextGiving(thing: at)
                 }
             }
+            // Where the labels fit none, the one for what it is applied to.
+            aimed >= 0 & !fits(function_: other, call: call) -> return aimed
             return other
         }
         !ledBy(thing: first, word: .function) -> return first
         namesakes.read(at: gives.read(at: first)) = 1 -> return first
         state choice: Choice()
         weigh(first: first, call: call, to: $choice)
-        choice.fits = 0 -> return first
+        choice.fits = 0 -> return nearest(first: first, call: call)
         return choice.one()
+    }
+
+    // Of the functions of that name, none of which `call` fits, the one that
+    // comes nearest, of which is said what is wrong: one with a line called as
+    // a label that is written, by its label or by its name inside, then one
+    // that takes as many values, then `first`.
+    function nearest {
+        let first: Int
+        let call: Int
+        word(of: call) != .openParen & word(of: call) != .openBrace -> return first
+        state choice: Choice(lists: true, any: true)
+        weigh(first: first, call: call, to: $choice)
+        state near: first
+        state best: 0
+        for function_ in choice.all {
+            state score: 0
+            state open: 0
+            state item: held(holder: call, fact: .with)
+            item >= 0 {
+                things.read(at: item).fact != .with -> break
+                open: open - 1
+                word(of: item) = .colon -> { isCalled(function_: function_, spelled: spells(of: held(holder: item, fact: .place))) -> score: score + 2 }
+                item: things.read(at: item).next
+            }
+            state line: held(holder: function_, fact: .line)
+            line >= 0 {
+                (word(of: line) = .let | word(of: line) = .binding) & isType(value: held(holder: line, fact: .value)) -> open: open + 1
+                line: things.read(at: line).next
+            }
+            open = 0 -> score: score + 1
+            score > best -> { best: score;  near: function_ }
+        }
+        return near
+    }
+
+    // Whether an input of `function_` has the label `spelled`, or that name inside.
+    function isCalled {
+        let function_: Int
+        let spelled: Int
+        state line: held(holder: function_, fact: .line)
+        line >= 0 {
+            isInput(line: line, declaration: function_) & (labelOf(line: line) = spelled | gives.read(at: line) = spelled) -> return true
+            line: things.read(at: line).next
+        }
+        return false
     }
 
     // The functions of the name `first` has, held where it is held, that ask
@@ -748,7 +836,7 @@ extension Graph {
         state line: firstGiving(holder: holder, spelled: spelled)
         line >= 0 {
             word(of: line) = .function & things.read(at: line).fact = .line -> {
-                !labelled | fits(function_: line, call: call) -> weigh(function_: line, call: call, to: $to)
+                !labelled | to.any | fits(function_: line, call: call) -> weigh(function_: line, call: call, to: $to)
             }
             line: nextGiving(thing: line)
         }

@@ -12,7 +12,7 @@ construct Counter {
 @view
 construct Pair {
     state reversed: false
-    derived body: Stack<axis: Axis.x>(gap: 8.0, children: ordered())
+    derived body: Stack<axis: Axis.x>(gap: 8.0, ordered())
 
     function ordered {
         reversed -> return [aView(of: second), aView(of: first)]

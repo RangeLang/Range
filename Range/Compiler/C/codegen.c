@@ -3581,7 +3581,7 @@ static int nativeLaterWrites(Native *native, RangeNode *place, RangeNode *call, 
     return 0;
 }
 
-/* `xs.filter(where: { m in m.unread })`: the callee's body inline, its
+/* `xs.filter { m in m.unread }`: the callee's body inline, its
  * receiver's address and its parameters in slots, each closure bound to its
  * parameter. A function-typed argument that is itself a parameter passes on
  * the closure it holds. */

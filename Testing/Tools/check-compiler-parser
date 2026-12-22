@@ -867,7 +867,7 @@ enum Shade { case green, red, other: Point }
 construct Point { let x: Int }
 construct Lamp { let shade: Shade;  let spare: Shade?;  derived end: Point(x: 1) }
 function lit { let shade: Shade;  return shade }
-function each { let points: Array<Point>;  let run: (Point) -> Int
+function each { let points: Array<Point>;  let _ run: (Point) -> Int
     for point in points { run(point);  point.x }
 }
 function find { let at: Int;  at = 0 -> return .absent;  return Point(x: at) }
@@ -919,7 +919,7 @@ MEANT
 cat > "$work_root/asked.range" <<'PROGRAM'
 enum Shade { case green, red }
 construct Point { let x: Int;  let shade: Shade;  let all: Array<Shade> }
-function run { let made: (Int) -> Shade;  return made(1) }
+function run { let _ made: (Int) -> Shade;  return made(1) }
 function none<T> { let of: Array<T>;  return of.first() }
 function say { let at: Int;  at = 1 -> return .green;  at = 2 -> run() { n in .red };  return Shade.red }
 function take { let shades: Array<Shade>;  return shades.count }
@@ -995,7 +995,7 @@ function heard<T: Cat | Bird> { let of: T;  return of.name.count + of.legs.half(
 function absolute<T: @integer | @float> { let of: T;  return -of }
 function stop { let why: String;  return diagnostic(message: why) }
 function sure { let one: Int?;  one = .absent -> stop(why: "none");  return one.half() }
-function apply { let run: (Byte) -> Byte;  return run(200).low() }
+function apply { let _ run: (Byte) -> Byte;  return run(200).low() }
 function tells { let fruit: @fruit;  return fruit.said().count }
 @main {
     let fruits: Array<@fruit>()
@@ -1023,7 +1023,7 @@ has.range:12:88 says waits
 has.range:12:95 count waits
 has.range:15:40 absent means Optional.range:9:10
 has.range:15:81 half means has.range:9:17
-has.range:16:60 low means has.range:10:18
+has.range:16:62 low means has.range:10:18
 has.range:17:51 said means has.range:1:98
 has.range:17:58 count means String.range:19:5
 has.range:20:12 filter means Collection.range:119:13
@@ -1320,9 +1320,9 @@ function zero<T: @number> { let like: T;  return T(0) }
 construct Box<Item> { let item: Item }
 function firstOf<Kept> {
     let all: Array<Point?>
-    @narrows(to: Kept) let where: (Point?) -> Bool
+    @narrows(to: Kept) let _ where: (Point?) -> Bool
     for one in all { where(one) -> return Box<Kept>(item: one) }
-    return Box<Kept>(item: firstOf(all: all, where: where).item)
+    return Box<Kept>(item: firstOf(all: all, where).item)
 }
 @main {
     let weight: Weight.heavy
@@ -1339,7 +1339,7 @@ dotted "$work_root/fixed.range" > "$work_root/out"
 cmp -s - "$work_root/out" <<'MEANT' || fail "after a dot, --means says: $(cat "$work_root/out")"
 fixed.range:7:75 north means fixed.range:7:19
 fixed.range:7:81 value waits
-fixed.range:18:60 item means fixed.range:13:23
+fixed.range:18:53 item means fixed.range:13:23
 fixed.range:21:24 heavy means fixed.range:6:30
 fixed.range:22:12 value waits
 fixed.range:22:20 half means fixed.range:5:17

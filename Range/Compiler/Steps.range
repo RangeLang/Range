@@ -707,15 +707,6 @@ construct Plan {
         return -1
     }
 
-    // Where among the fields of `shape` the one a call writes `spelled` for
-    // is, or -1.
-    function fieldLabelled {
-        let shape: Shape
-        let spelled: Int
-        for place in 0..<shape.lines.count { graph.labelOf(line: shape.lines.read(at: place)) = spelled -> return place }
-        return -1
-    }
-
     // Where among the fields of `shape` the one that `line` declares is, or -1.
     function placeOf {
         let line: Int
@@ -2110,11 +2101,8 @@ construct Plan {
         return count
     }
 
-    // The lines of `function_` that `call` fills, in the order written. The
-    // first value may stand without its label, `grow(2)`; a closure after the
-    // call fills the last line that takes one, and a list after it the last
-    // line. Refused, and nothing, when a label names no line or an open line
-    // is left.
+    // The lines of `function_` that `call` fills, in the order written.
+    // Refused, and nothing, when a value fills no line or an open line is left.
     function linesFor {
         let function_: Int
         let call: Int
@@ -2817,20 +2805,12 @@ construct Plan {
         let count: shape.lines.count
         let first: take(count: count)
         // What the call gives, in the order it is written.
-        let labelless: graph.unlabelled(declaration: declaration)
         state filled: Array<Int>()
         state with: held(holder: call, fact: .with)
         with >= 0 {
             let written: written(with: with)
             isClosure(thing: written) -> return refuse(at: written, what: "a closure a construct holds")
-            let trailing: graph.things.read(at: with).trailing
-            let place: {
-                word(of: with) = .colon -> fieldLabelled(shape: shape, spelled: spells(of: held(holder: with, fact: .place)))
-                labelless.count > 0 -> placeOf(line: graph.lineFilled(declaration: declaration, item: with), shape: shape)
-                trailing -> collectionOf(shape: shape)
-                filled.count = 0 & count > 0 -> 0
-                -> -1
-            }
+            let place: placeOf(line: graph.lineFilled(declaration: declaration, item: with), shape: shape)
             place < 0 -> return refuse(at: with, what: "this value, whose line is not found")
             given(written: written, into: first + place)
             filled.append(value: place)
@@ -2920,22 +2900,6 @@ construct Plan {
             return
         }
         fill(line: line, place: place)
-    }
-
-    // The one field a list after the call fills, or -1.
-    function collectionOf {
-        let shape: Shape
-        state found: -1
-        for place in 0..<shape.lines.count {
-            let reach: graph.follow(thing: shape.lines.read(at: place))
-            reach >= 0 -> {
-                graph.reaches.read(at: reach).thing = graph.listed() -> {
-                    found >= 0 -> return -1
-                    found: place
-                }
-            }
-        }
-        return found
     }
 
     // `Byte(n)`, `Float<bits: 32>(x)` and `Int()`: a number of another is its

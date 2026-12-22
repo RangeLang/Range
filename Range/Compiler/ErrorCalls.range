@@ -42,18 +42,6 @@ extension Errors {
         all.count < 2 -> return
         let one: all.read(at: 0)
         let other: all.read(at: 1)
-        state unknown: false
-        let ones: slots(function_: one, unknown: $unknown)
-        let others: slots(function_: other, unknown: $unknown)
-        unknown -> return
-        ones.count > 0 & others.count > 0 -> {
-            let label: graph.labelOf(line: ones.read(at: 0))
-            let another: graph.labelOf(line: others.read(at: 0))
-            label >= 0 & another >= 0 & label != another -> {
-                say(at: call, message: "this call fits '\(name(of: one))' with '\(graph.index.spellings.read(at: label))' and with '\(graph.index.spellings.read(at: another))': write the label of its first argument")
-                return
-            }
-        }
         say(at: call, message: "this call fits the '\(name(of: one))' at \(standsAt(declaration: one)) and the one at \(standsAt(declaration: other)), and nothing written says which: make an argument by its type, as in 'Length(8.0)'")
     }
 
@@ -237,10 +225,10 @@ extension Errors {
             at >= open.count -> break
             let one: filled.read(at: at)
             let line: open.read(at: at)
-            // `f(a: 2, 3)`, where `a` has a value of its own: C takes the 3 as
-            // the first, and the graph does not say what it fills.
-            let first: at = 0 & written(item: one) < 0 & one != held(holder: call, fact: .with)
-            !first & graph.lineFilled(declaration: run, item: one) != line -> sayLabel(item: one, place: at + 1, callee: name(of: run), line: line)
+            // A value without a label, where this line hides its own, is told
+            // of at the one before it that lacks a label.
+            let told: written(item: one) < 0 & graph.labelOf(line: line) < 0
+            !told & graph.lineFilled(declaration: run, item: one) != line -> sayLabel(item: one, place: at + 1, callee: name(of: run), line: line)
             passes(item: one, line: line, generic: generic)
         }
     }
@@ -365,20 +353,19 @@ extension Errors {
         return block >= 0 & graph.applies(declaration: holder(of: block), name: "builtin")
     }
 
-    // The one input a `{ 1; 2 }` after the call fills: the one whose type
-    // adds values. `unknown` when a type is not known.
-    function listInput {
+    // The one of `inputs` that would take `item`, a value without a label, if
+    // its label were written: for a `{ 1; 2 }` after the call the last a list
+    // can fill, for another the first; none that is `given`. -1 for none.
+    function labelMissing {
+        let item: Int
         let inputs: Array<Int>
-        binding unknown: Bool
+        let given: Array<Int>
+        let list: isTrailingList(item: item)
         state found: -1
         for line in inputs {
-            word(of: line) != .binding -> {
-                let reach: graph.follow(thing: line)
-                reach < 0 -> unknown: true
-                reach >= 0 -> {
-                    graph.roleWithin(declaration: graph.reaches.read(at: reach).thing, name: "insertion") >= 0 -> found: { found = -1 -> line;  -2 }
-                }
-            }
+            graph.labelOf(line: line) < 0 | given.contains { one in one = line } -> continue
+            list -> { graph.isList(line: line) -> found: line }
+            !list & found < 0 -> found: line
         }
         return found
     }
@@ -390,7 +377,6 @@ extension Errors {
         let said: typeText(reach: graph.follow(thing: held(holder: call, fact: .of)))
         said = "" -> return
         let inputs: inputLines(type: type)
-        let hides: graph.unlabelled(declaration: type).count > 0
         state given: Array<Int>()
         state unsure: false
         state item: held(holder: call, fact: .with)
@@ -408,6 +394,7 @@ extension Errors {
                 }
                 line < 0 & inside >= 0 -> {
                     sayLabel(item: item, place: place + 1, callee: said, line: inside)
+                    given.append(value: inside)
                     place: place + 1
                     item: next(of: item)
                     continue
@@ -418,20 +405,21 @@ extension Errors {
                     mayHave(declaration: type, spelled: graph.spells(of: label)) -> return
                 }
             }
-            label < 0 & hides -> {
+            label < 0 -> {
                 line: graph.lineFilled(declaration: type, item: item)
-                line < 0 -> refused: "\(said) has no other input without a label"
-            }
-            label < 0 & !hides & isTrailingList(item: item) -> {
-                state unknown: false
-                line: listInput(inputs: inputs, unknown: $unknown)
-                unknown -> return
-                line < 0 -> refused: "\(said) needs exactly one collection input for a trailing list"
-            }
-            label < 0 & !hides & !isTrailingList(item: item) -> {
-                place > 0 -> refused: "only the first argument of \(said) may be written without its label"
-                place = 0 & inputs.count > 0 -> line: inputs.read(at: 0)
-                place = 0 & inputs.count = 0 -> refused: "\(said) has no input"
+                let missing: { line < 0 -> labelMissing(item: item, inputs: inputs, given: given);  -1 }
+                missing >= 0 -> {
+                    sayLabel(item: item, place: place + 1, callee: said, line: missing)
+                    given.append(value: missing)
+                    place: place + 1
+                    item: next(of: item)
+                    continue
+                }
+                line < 0 -> {
+                    // A list for a type that is not known.
+                    isTrailingList(item: item) -> { for one in inputs { graph.follow(thing: one) < 0 -> return } }
+                    refused: "\(said) has no other input without a label"
+                }
             }
             refused != "" -> sayItem(item: item, message: refused)
             refused = "" -> {
@@ -467,7 +455,10 @@ extension Errors {
     function fieldsOf {
         let call: Int
         let case_: Int
-        isAsked(thing: call) -> return
+        // `e = .failed(let reason)`: a test may leave a label out, and one it
+        // writes is the field's.
+        let asked: isAsked(thing: call)
+        asked & count(of: call, fact: .with) != holds(case_: case_) -> return
         let holds: held(holder: case_, fact: .value)
         let labelled: word(of: holds) = .openBrace
         state field: { labelled -> held(holder: holds, fact: .line);  holds }
@@ -478,9 +469,12 @@ extension Errors {
             let label: written(item: item)
             // `let _: Int` is given without a label.
             let named: labelled & name(of: field) != "_"
-            let differs: { label >= 0 & named -> graph.spells(of: label) != graph.gives.read(at: field);  label < 0 & named & place > 1 }
-            differs -> sayItem(item: item, message: "payload field \(place) of '\(name(of: case_))' requires label '\(name(of: field))'")
-            label >= 0 & !named -> sayItem(item: item, message: "payload field \(place) of '\(name(of: case_))' takes no label")
+            let differs: { label >= 0 & named -> graph.spells(of: label) != graph.gives.read(at: field);  label < 0 & named }
+            asked & label >= 0 & (differs | !named) -> {
+                sayItem(item: item, message: "payload field \(place) of '\(name(of: case_))' is \({ named -> name(of: field);  "unlabeled" })")
+            }
+            !asked & differs -> sayItem(item: item, message: "payload field \(place) of '\(name(of: case_))' requires label '\(name(of: field))'")
+            !asked & label >= 0 & !named -> sayItem(item: item, message: "payload field \(place) of '\(name(of: case_))' takes no label")
             place: place + 1
             item: next(of: item)
             field: { labelled -> next(of: field);  -1 }

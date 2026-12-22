@@ -537,7 +537,7 @@ run collections 42 "" Testing/Compiler/Native/Collections.range
 # holds one, which sees and changes the macro's own values.
 run compile-time-closures 0 "" "$(case_file compile-time-closures 'function count {
     let cases: Array<EnumCase>
-    let where: (EnumCase) -> Bool
+    let _ where: (EnumCase) -> Bool
     state found: 0
     state index: 0
     index < cases.count {
@@ -701,7 +701,7 @@ reject() {
 # The bit functions belong to integers, and combine two of one type.
 reject assigned-early "'n' is assigned before its declaration" '@main { n: 1; state n: 0;  return n }'
 reject assigned-within "'n' is assigned before its declaration" \
-    'function run { let body: (Int) -> Int }
+    'function run { let _ body: (Int) -> Int }
 @main { state n: run { i in n: 1 };  return 0 }'
 # A function changes the value it is called on through any it calls, also one that calls it back.
 reject changes-in-a-circle "'up' changes its receiver, which must be declared with state" \
@@ -721,7 +721,7 @@ folder='construct Folder {
     function copied { let kept: path;  return kept }
     function shown { return name }
     function open { opened: opened + 1 }
-    function run { let work: (Int) -> Int;  return work(1) }
+    function run { let _ work: (Int) -> Int;  return work(1) }
     function counted { return Folder.run { n in path.count + n } }
 }
 construct Pair<A> { let a: A;  function one { return 1 };  function first { return a } }
@@ -768,8 +768,8 @@ reject macro-enum "'Side' is an enum, not a macro" \
 counter='construct Counter {
     state count: 3
     derived twice: count * 2
-    function grow { let change: (Int) -> Int;  count: count + change(count);  return count }
-    function after { let change: (Int) -> Int;  return count + change(count) }
+    function grow { let _ change: (Int) -> Int;  count: count + change(count);  return count }
+    function after { let _ change: (Int) -> Int;  return count + change(count) }
     function bump { count: count + 5;  return count }
     function both { binding other: Int;  count: count + 1;  other: 2;  return count }
     function add { let by: Int;  count: count + by;  return count }
@@ -778,10 +778,10 @@ construct Pair {
     state left: Counter()
     state right: Counter()
     derived sum: left.count
-    function go { let change: (Int) -> Int;  left.add(by: change(1));  return 1 }
+    function go { let _ change: (Int) -> Int;  left.add(by: change(1));  return 1 }
 }
 function two { binding x: Int;  binding y: Int;  x: 1;  y: 2;  return 1 }
-function up { binding x: Int;  let change: (Int) -> Int;  x: change(x);  return x }
+function up { binding x: Int;  let _ change: (Int) -> Int;  x: change(x);  return x }
 '
 reject alone-reads "alone-reads.range:18:57: error[type]: 'grow' is still changing 'fifth' here, so 'fifth.count' cannot be used; read it before the call" \
     "$counter"'@main { state fifth: Counter();  fifth.grow { n in fifth.count };  return 0 }'
@@ -814,7 +814,7 @@ reject alone-two-parts "'mix' changes 'a', so it cannot be given '\$a.count' as 
 reject alone-given "'up' is still changing 'n' here, so it cannot be used; read it before the call" \
     "$counter"'@main { state n: 1;  return up(x: $n) { v in n } }'
 # Another value, another part, what is worked out before the call, and a call that only reads are all fine.
-run alone-fine 42 "" "$(case_file alone-fine "$counter"'function outer { let change: (Int) -> Int;  state a: Counter();  return a.grow(change: change) }
+run alone-fine 42 "" "$(case_file alone-fine "$counter"'function outer { let _ change: (Int) -> Int;  state a: Counter();  return a.grow(change) }
 function one { binding x: Int;  let y: Int;  x: x + y;  return x }
 @main {
     state a: Counter()
@@ -1155,10 +1155,13 @@ function f { let l: Light;  return 1 }
 reject non-enum-argument "names an enum case, but the context expects Int" \
     'function f { let n: Int; return n }
 @main { return f(n: .red) }'
-reject ambiguous-list "needs exactly one collection input for a trailing list" \
+reject list-unlabelled "argument 1 of 'Pair' requires label 'second'" \
     'construct Pair { let first: Array<Int>(); let second: Array<Int>() }
 @main { let pair: Pair { 1; 2 }; return 0 }'
 reject duplicate-list "is supplied twice" \
+    'construct Row { let _ items: Array<Int>() }
+@main { let row: Row([1]) { 2 }; return 0 }'
+reject duplicate-list-label "Row has no other input without a label" \
     'construct Row { let items: Array<Int>() }
 @main { let row: Row(items: [1]) { 2 }; return 0 }'
 reject result-only-itself "result-only-itself.range:1:10: error[type]: 'loop' has no result to take: each of its returns reads what 'loop' itself returns" \
@@ -2038,7 +2041,7 @@ reject parameter-macro-diagnostic "parameter-macro-diagnostic.range:4:17: 'value
 function keep { @counted let value: String;  return value }
 @main { return 0 }"
 reject parameter-macro-closure "parameter-macro-closure.range:4:18: 'body' must be an Int" "$counted
-function apply { @counted let body: (Int) -> Int;  return body(1) }
+function apply { @counted let _ body: (Int) -> Int;  return body(1) }
 @main { return apply { n in n } }"
 reject parameter-macro-target "parameter-macro-target.range:4:2: error[resolution]: no macro 'counted' targets Construct" "$counted
 @counted
@@ -2066,12 +2069,12 @@ grep -Fq "warning[C-implementation]: @narrows is checked and applied in C" "$wor
 fruit='macro fruit: Construct { #graph { extension #Construct.name { function weight { return grams } } } }
 @fruit construct Apple { let grams: Int;  let color: String }
 @fruit construct Banana { let grams: Int;  let length: Int }
-function kept<Kept> { @narrows(to: Kept) let where: (@fruit) -> Bool;  return Array<Kept>() }'
+function kept<Kept> { @narrows(to: Kept) let _ where: (@fruit) -> Bool;  return Array<Kept>() }'
 reject narrows-filled "argument 'xs' of 'names' requires Array<Element: String>; found Array<Element: Apple>" "$fruit
 function names { let xs: Array<String>;  return xs.count }
 @main { return names(xs: kept { fruit in fruit = Apple }) }"
 reject narrows-written "type parameter Kept of 'kept' is Apple, what a true result of 'where' narrows its argument to; it cannot also be Banana" "$fruit
-@main { return kept<Banana>(where: { fruit in fruit = Apple }).count }"
+@main { return kept<Banana>({ fruit in fruit = Apple }).count }"
 reject narrows-either "@fruit has no member 'length'" "$fruit
 function long { let fruit: @fruit;  fruit = Apple | fruit = Banana -> return fruit.length;  return 0 }
 @main { return 0 }"
@@ -2424,7 +2427,7 @@ reject constraint-undeclared "no declaration for macro 'intger' in the loaded so
 @main { return larger(a: 1) }'
 # A closure runs only while the call it is passed to runs: it is an argument
 # for a function-typed parameter, and nothing else holds it.
-take='function count { let xs: Array<Int>;  let where: (Int) -> Bool;  return 0 }'
+take='function count { let xs: Array<Int>;  let _ where: (Int) -> Bool;  return 0 }'
 escape="it runs only while the call it was passed to runs, so it is not stored, returned, or held in a value"
 reject closure-let "a closure is an argument for a function-typed parameter, as in xs.filter { x in … }" \
     "$take
@@ -2484,7 +2487,7 @@ reject function-without-result "'Int' names a type, not a value" \
 @main { return 0 }'
 reject closure-parameters "this closure takes 2 parameters; (Int<bits: 64, signed: true>) -> Bool takes 1" \
     "$take
-@main { state xs: Array<Int>(); return count(xs: xs, where: { a, b in a > b }) }"
+@main { state xs: Array<Int>(); return count(xs: xs, { a, b in a > b }) }"
 reject closure-result "the result of this closure requires Bool; found Int<bits: 64, signed: true>" \
     "$take
 @main { state xs: Array<Int>(); return count(xs: xs) { x in x + 1 } }"
@@ -2501,16 +2504,16 @@ reject closure-argument-count "'where' is (Int<bits: 64, signed: true>) -> Bool:
     'function f { let where: (Int) -> Bool;  return where(1, 2) }
 @main { return 0 }'
 reject closure-parameter-twice "'x' names two parameters of this closure" \
-    'function f { let with: (Int, Int) -> Int;  return with(1, 2) }
+    'function f { let _ with: (Int, Int) -> Int;  return with(1, 2) }
 @main { return f { x, x in x } }'
 reject closure-break "'break' is only allowed inside a loop; a closure's body does not leave a loop around the closure" \
-    'function each { let body: (Int) -> Void;  body(1) }
+    'function each { let _ body: (Int) -> Void;  body(1) }
 @main { state xs: Array<Int>(); for x in xs { each { y in break } }; return 0 }'
 reject closure-to-value "a closure is an argument for a function-typed parameter" \
     'function f { let value: Int;  return value }
 @main { return f(value: { x in x }) }'
 reject closure-recursion "'again' takes a closure, so it is compiled inline where it is called; it cannot reach itself" \
-    'function again { let body: (Int) -> Void;  again(body: body) }
+    'function again { let _ body: (Int) -> Void;  again(body) }
 @main { again { x in }; return 0 }'
 # Declarations and calls the parser and type checker refuse.
 reject slot-unfilled "'ask' takes 1 arguments; 0 supplied" \
@@ -2565,7 +2568,7 @@ reject default-cycle "the type of 'a' depends on itself" \
 # A derived value is computed, never written: its expression changes nothing
 # outside it, and nothing assigns or supplies it.
 reject derived-writes "'double' is derived; it cannot write 'count'" \
-    'function count { let xs: Array<Int>;  let where: (Int) -> Bool;  return 0 }
+    'function count { let xs: Array<Int>;  let _ where: (Int) -> Bool;  return 0 }
 construct Cart {
     state count: 0
     state xs: Array<Int>()
@@ -2581,13 +2584,13 @@ reject derived-calls-changing "'double' is derived; it cannot call 'bump', which
 @main { state c: Cart(); return c.double }'
 reject derived-changes-value "'size' is derived; it cannot write 'xs' by calling 'append'" \
     '@main { state xs: Array<Int>(); derived size: xs.append(value: 1); return 0 }'
-run derived-local-writes 0 "" "$(case_file derived-local-writes 'function count { let xs: Array<Int>;  let where: (Int) -> Bool;  return 0 }
+run derived-local-writes 0 "" "$(case_file derived-local-writes 'function count { let xs: Array<Int>;  let _ where: (Int) -> Bool;  return 0 }
 @main { state xs: Array<Int>(); derived seen: count(xs: xs) { x in state n: 0;  n: n + 1;  return x > n }; return seen }')"
 # Nor does it perform an effect: it calls no top-level @builtin or @extern
 # construct, directly or through what it calls. One that never returns, as
 # diagnostic, ends the program as a trap does, and may be called.
 reject derived-prints "'shown' is derived; it cannot call 'print', which writes outside the program" \
-    'function apply { let n: Int;  let step: (Int) -> Int;  return step(n) }
+    'function apply { let n: Int;  let _ step: (Int) -> Int;  return step(n) }
 construct Cart {
     state count: 0
     derived shown: apply(n: count) { x in
@@ -2597,7 +2600,7 @@ construct Cart {
 }
 @main { state c: Cart(); return c.shown }'
 reject derived-local-warns "'d' is derived; it cannot call 'warning', which writes outside the program" \
-    'function apply { let n: Int;  let step: (Int) -> Int;  return step(n) }
+    'function apply { let n: Int;  let _ step: (Int) -> Int;  return step(n) }
 @main {
     state a: 1
     derived d: apply(n: a) { x in
@@ -3089,14 +3092,14 @@ things='macro thing: Construct { }
 @thing construct Toggle { binding on: Bool; function reset { on: false } }
 @thing construct Dial { binding value: Int; function reset { value: 0 } }
 @thing construct Label { let words: String }
-construct Shelf { let things: Array<@thing>() }
+construct Shelf { let _ things: Array<@thing>() }
 construct Panel {
     state lit: true
     state weight: 7
     function shelf { return Shelf { Toggle(on: $lit); Dial(value: $weight); Label(words: "hi") } }
     function rows { state xs: Array<@thing>(); xs.append(value: Toggle(on: $lit)); return xs }
     derived body: Shelf { Toggle(on: $lit); Dial(value: $weight) }
-    derived listed: Shelf(things: rows())
+    derived listed: Shelf(rows())
 }
 function toggles { let from: Array<@thing>; state kept: Array<@thing>(); for t in from { t = Toggle -> kept.append(value: t) }; return kept }
 function quiet { let shelf: Shelf; for t in shelf.things { t = Toggle -> t.reset() }; return 1 }'
@@ -3194,30 +3197,35 @@ construct C { state n: 1
     return 42
 }')"
 # A call means one function. Functions outside a construct are chosen by
-# the labels a call writes, as methods are; a first argument without its
-# label that fits two is said.
+# the labels a call writes, as methods are; where none fits, what is wrong is
+# said of the one that comes nearest.
 picks='function pick { let first: Int; return 1 }
 function pick { let other: Int; return 2 }
 function pick { let first: Int; let more: Int; return 30 }
 construct C { function pick { let first: Int; return 4 }; function pick { let other: Int; return 5 } }'
 run overload-labels 42 "" "$(case_file overload-labels "$picks"'
-@main { let c: C(); return pick(first: 5) + pick(other: 5) + c.pick(first: 1) + c.pick(other: 1) + pick(1, more: 2) }')"
-reject overload-unlabeled "this call fits 'pick' with 'first' and with 'other': write the label of its first argument" \
+@main { let c: C(); return pick(first: 5) + pick(other: 5) + c.pick(first: 1) + c.pick(other: 1) + pick(first: 1, more: 2) }')"
+reject overload-unlabeled "argument 1 of 'pick' requires label 'first'" \
     "$picks"'
 @main { return pick(5) }'
-reject overload-unlabeled-method "this call fits 'pick' with 'first' and with 'other': write the label of its first argument" \
+reject overload-unlabeled-method "argument 1 of 'pick' requires label 'first'" \
     "$picks"'
 @main { let c: C(); return c.pick(1) }'
+reject overload-nearest-label "argument 1 of 'first' takes no label: 'where' is declared with '_' before it" \
+    '@main { let numbers: [1, 2];  let n: numbers.first(where: { one in one > 1 });  return 0 }'
+reject overload-nearest-count "argument 2 of 'pick' requires label 'more'" \
+    "$picks"'
+@main { return pick(first: 1, 2) }'
 # The types of the arguments choose where the labels leave several: a name's
 # type, a member's, a construction's, and a literal's own type.
 run overload-types 42 "" "$(case_file overload-types 'construct Point { let x: Int; let y: Int }
-function show { let value: Int; return value }
-function show { let value: String; return 20 }
-function show { let value: Point; return value.x + value.y }
+function show { let _ value: Int; return value }
+function show { let _ value: String; return 20 }
+function show { let _ value: Point; return value.x + value.y }
 construct Box {
     let held: Int
-    function take { let value: Int; return value + held }
-    function take { let value: Point; return value.x }
+    function take { let _ value: Int; return value + held }
+    function take { let _ value: Point; return value.x }
     function both { let p: Point; return take(p) + take(1) }
 }
 @main {
@@ -3229,9 +3237,9 @@ construct Box {
 }')"
 # A call's result and an expression choose as a name does.
 run overload-results 42 "" "$(case_file overload-results 'construct Point { let x: Int; let y: Int }
-function show { let value: Int; return value }
-function show { let value: String; return 20 }
-function show { let value: Point; return value.x + value.y }
+function show { let _ value: Int; return value }
+function show { let _ value: String; return 20 }
+function show { let _ value: Point; return value.x + value.y }
 function make { return Point(x: 3, y: 4) }
 function name { return "hi" }
 @main {
@@ -3268,8 +3276,8 @@ construct Loose { let s: Int }
     let one: { flag -> Circle(r: 1); Loose(s: 2) }
     return 0
 }'
-run overload-literal 42 "" "$(case_file overload-literal 'function pick { let value: Int; return 40 }
-function pick { let value: Float; return 2 }
+run overload-literal 42 "" "$(case_file overload-literal 'function pick { let _ value: Int; return 40 }
+function pick { let _ value: Float; return 2 }
 @main { return pick(3) + pick(1.5) }')"
 run overload-operator 42 "" "$(case_file overload-operator 'construct Vector {
     let x: Float
@@ -3288,8 +3296,8 @@ run overload-operator 42 "" "$(case_file overload-operator 'construct Vector {
     return 1
 }')"
 reject overload-undecided "this call fits the 'pick' at" \
-    'function pick { let value: Int<bits: 8>; return 1 }
-function pick { let value: Int<bits: 16>; return 2 }
+    'function pick { let _ value: Int<bits: 8>; return 1 }
+function pick { let _ value: Int<bits: 16>; return 2 }
 @main { return pick(3) }'
 # A block is run by @main, or where its macro writes it.
 run block-taken 42 "" "$(case_file block-taken 'macro twice: Block { #graph { function doubled { return #Block * 2 } } }
@@ -3377,9 +3385,60 @@ reject label-hidden-input "argument 1 of 'Length' takes no label: 'value' is dec
 reject label-hidden-beside "argument 2 of 'mix' requires label 'by'" \
     'function mix { let _ a: Int;  let by share: Int;  return a * share }
 @main { return mix(1, 2) }'
-reject label-hidden-more "Pair has no other input without a label" \
+reject label-hidden-more "argument 3 of 'Pair' requires label 'c'" \
     'construct Pair { let _ a: 0;  let _ b: 0;  let c: 0 }
 @main { let p: Pair(1, 2, 3);  return p.a }'
+reject label-hidden-most "Pair has no other input without a label" \
+    'construct Pair { let _ a: 0;  let _ b: 0 }
+@main { let p: Pair(1, 2, 3);  return p.a }'
+# A label is written wherever there is one: for the first value too, for a
+# closure and a list after the call, beside a line with a value of its own,
+# and for what a case holds.
+reject label-first "argument 1 of 'grow' requires label 'by'" \
+    'function grow { let by: Int;  return by + 1 }
+@main { return grow(2) }'
+reject label-first-input "argument 1 of 'Point' requires label 'x'" \
+    'construct Point { let x: Int;  let y: 0 }
+@main { let p: Point(1);  return p.x }'
+reject label-print "argument 1 of 'print' requires label 'message'" '@main { print("hi"); return 0 }'
+reject label-closure "argument 2 of 'apply' requires label 'by'" \
+    'function apply { let to: Int;  let by: (Int) -> Int;  return by(to) }
+@main { return apply(to: 1) { n in n } }'
+reject label-list "argument 1 of 'total' requires label 'of'" \
+    'function total { let of: Array<Int>;  return of.count }
+@main { return total { 1; 2 } }'
+reject label-list-input "argument 1 of 'Bag' requires label 'items'" \
+    'construct Bag { let items: Array<Int> }
+@main { let b: Bag { 1; 2 };  return b.items.count }'
+reject label-list-face "argument 1 of 'Shelf' requires label 'things'" \
+    'macro thing: Construct { }
+@thing construct Dial { let value: Int }
+construct Shelf { let things: Array<@thing>();  let more: 0 }
+@main { let s: Shelf { Dial(value: 1);  Dial(value: 2) };  return s.things.count }'
+reject label-beside-filled "argument 1 of 'sum' requires label 'b'" \
+    'function sum { let a: 2;  let b: Int;  return a + b }
+@main { return sum(a: 2, 3) }'
+reject label-extension "argument 2 of 'Trip' requires label 'to'" \
+    'construct Trip { let _ days: Int }
+extension Trip { let to place: 3 }
+@main { let t: Trip(1, 2);  return t.place }'
+phase='enum Phase { case failed: { let reason: String;  let at: Int };  case ready: Int }'
+reject label-case "payload field 1 of 'failed' requires label 'reason'" \
+    "$phase"'
+@main { let p: Phase.failed("x", at: 1);  p = .failed(let r, let n) -> return n;  return 0 }'
+# A test may leave a label out; one that is written is the case'"'"'s.
+run label-case-asked 42 "" "$(case_file label-case-asked "$phase"'
+function at { let of: Phase;  of = .failed(let r, let n) -> return n;  return 0 }
+function count { let of: Phase;  of = .failed(reason: let r, at: let n) -> return r.count;  of = .ready(let n) -> return n }
+@main { return at(of: Phase.failed(reason: "abc", at: 9)) + count(of: Phase.failed(reason: "abc", at: 9)) + count(of: Phase.ready(30)) }')"
+reject label-case-other "payload field 1 of 'failed' is reason" \
+    "$phase"'
+function at { let of: Phase;  of = .failed(why: let r, at: let n) -> return n;  return 0 }
+@main { return at(of: Phase.ready(1)) }'
+reject label-case-none "payload field 1 of 'ready' is unlabeled" \
+    "$phase"'
+function at { let of: Phase;  of = .ready(count: let n) -> return n;  return 0 }
+@main { return at(of: Phase.ready(1)) }'
 # What a call is told names an input as the call does.
 reject label-missing "Trip requires input 'to'" \
     'construct Trip { let to place: String }
@@ -3437,7 +3496,7 @@ grep -Fq "interval-undeclared.range:1:17: error" "$work_root/log" || fail "inter
 core=("${full[@]}")
 # A macro reads a reflection element's name as its own field; compiled code
 # has no declarations, and Array has no name lookup of its own.
-reject named-removed "'first' takes 0 arguments; 1 supplied" \
+reject named-removed "argument 1 of 'first' takes no label: 'where' is declared with '_' before it" \
     '@main { state xs: Array<Int>(); xs.append(value: 3); xs.first(named: "a") = .present(let v) -> return v;  return 0 }'
 # A function another language provides is called by its name: integers go
 # and come back as C passes them, and a narrower result is read at its width.

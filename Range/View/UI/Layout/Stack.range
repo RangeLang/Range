@@ -89,7 +89,7 @@ function Stack<axis: Axis> {
     let coating: noFill()
     let translation: Position<points: 3>(x: 0.0, y: 0.0, z: 0.0)
     let magnification: Magnification()
-    let children: Array<@view>()
+    let _ children: Array<@view>()
     return Stack(axis: axis, id: id, padding: padding, gap: gap, alignment: alignment,
         width: width, height: height, x: x, y: y, z: z, flatten: flatten, line: line, boundary: boundary, inset: inset, clips: clips, color: color, coating: coating, children, translation: translation, magnification: magnification)
 }

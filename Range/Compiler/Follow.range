@@ -886,7 +886,7 @@ extension Graph {
         let run: called(call: call)
         run < 0 -> return -1
         word(of: run) = .case -> {
-            let line: carries(case_: run, item: item)
+            let line: lineFilled(declaration: run, item: item)
             let own: follow(thing: line)
             let enum_: follow(thing: of)
             return seen(one: own, outer: enum_)
@@ -902,23 +902,6 @@ extension Graph {
         let own: follow(thing: line)
         let from: asking(function_: run, call: call)
         return seen(one: own, outer: from)
-    }
-
-    // The line of what `case_` holds that `item` stands for: `case on: Int`,
-    // or `case failed: { let reason: String;  let at: Int }`.
-    function carries {
-        let case_: Int
-        let item: Int
-        let holds: held(holder: case_, fact: .value)
-        word(of: holds) != .openBrace -> return holds
-        word(of: item) = .colon -> return lineNamed(declaration: case_, spelled: spells(of: held(holder: item, fact: .place)))
-        state line: held(holder: holds, fact: .line)
-        state at: held(holder: things.read(at: item).holder, fact: .with)
-        at != item & line >= 0 {
-            at: things.read(at: at).next
-            line: things.read(at: line).next
-        }
-        return line
     }
 
     // The enum that `.red` or `.on(3)` is a case of, by what is asked for
@@ -2095,55 +2078,60 @@ extension Graph {
         return result(function_: closure)
     }
 
-    // The line of what a call runs that `item`, one of the values it is
-    // given, fills: the one whose label it is written with. Those without one
-    // fill the lines that hide theirs, `let _ where: …`, each the next; a
-    // closure after the call the last that takes one, and a list the last a
-    // list can fill.
-    // Where no line hides its label the first may stand without it,
-    // `grow(2)`, and fills the first that is open. A closure after the call
-    // fills the last that takes one, and a list after it the last line. -1
-    // for a value that fills none.
+    // The line of what a call runs, makes or is a case of that `item`, one of
+    // the values it is given, fills: the one whose label it is written with.
+    // Those without one fill the lines that hide theirs, `let _ where: …`,
+    // each the next; a closure after the call the last that takes one, and a
+    // list the last a list can fill. A test may leave the labels of a case out,
+    // `e = .failed(let reason, let at)`: each stands at its place. -1 for a
+    // value that fills none.
     function lineFilled {
         let declaration: Int
         let item: Int
         word(of: item) = .colon & held(holder: item, fact: .place) >= 0 ->
             return lineNamed(declaration: declaration, spelled: spells(of: held(holder: item, fact: .place)))
+        ledBy(thing: declaration, word: .case) & isTested(call: things.read(at: item).holder) -> {
+            let holds: held(holder: declaration, fact: .value)
+            word(of: holds) != .openBrace -> return holds
+            state slot: held(holder: holds, fact: .line)
+            for one in 0..<placeOf(thing: item, fact: .with) { slot >= 0 -> slot: things.read(at: slot).next }
+            return slot
+        }
         let trailing: things.read(at: item).trailing
         let closure: held(holder: item, fact: .takes) >= 0
         let hidden: unlabelled(declaration: declaration)
-        hidden.count > 0 -> {
-            state place: hidden.count - 1
-            !trailing -> place: unlabelledBefore(item: item)
-            trailing & place >= 0 {
-                let line: hidden.read(at: place)
-                let takes: { closure -> word(of: held(holder: line, fact: .value)) = .arrow;  isList(line: line) }
-                takes -> break
-                place: place - 1
-            }
-            place < 0 | place >= hidden.count -> return -1
-            return hidden.read(at: place)
+        state place: { trailing -> hidden.count - 1;  unlabelledBefore(item: item) }
+        trailing & place >= 0 {
+            let line: hidden.read(at: place)
+            let takes: { closure -> word(of: held(holder: line, fact: .value)) = .arrow;  isList(line: line) }
+            takes -> break
+            place: place - 1
         }
-        !trailing & item != held(holder: things.read(at: item).holder, fact: .with) -> return -1
-        state found: -1
-        state at: held(holder: declaration, fact: .line)
-        at >= 0 {
-            word(of: at) = .let | word(of: at) = .binding -> {
-                let type: held(holder: at, fact: .value)
-                !trailing -> { isType(value: type) -> return at }
-                !closure | word(of: type) = .arrow -> found: at
-            }
-            at: things.read(at: at).next
-        }
-        return found
+        place < 0 | place >= hidden.count -> return -1
+        return hidden.read(at: place)
     }
 
-    // Whether `line` holds a list, as `[1, 2]` makes one.
+    // Whether `call`, `.failed(let reason)`, is what a test asks for, `e = …`,
+    // itself or as part of it.
+    function isTested {
+        let call: Int
+        state at: call
+        true {
+            let one: things.read(at: at)
+            one.fact = .right -> return word(of: one.holder) = .equal | word(of: one.holder) = .unequal
+            let item: { one.fact = .value & word(of: one.holder) = .colon -> one.holder;  at }
+            things.read(at: item).fact != .with -> return false
+            at: things.read(at: item).holder
+        }
+        return false
+    }
+
+    // Whether `line` holds what `{ 1; 2 }` can make: a type that adds values.
     function isList {
         let line: Int
         let reach: follow(thing: line)
         reach < 0 -> return false
-        return reaches.read(at: reach).thing = listed()
+        return roleWithin(declaration: reaches.read(at: reach).thing, name: "insertion") >= 0
     }
 
     // How many values the call of `item` is given before it without a label.
@@ -2533,6 +2521,8 @@ extension Graph {
 construct Choice {
     // Whether they are to be listed, and not weighed.
     let lists: false
+    // Whether those that do not ask for the labels of the call are too.
+    let any: false
     state all: Array<Int>()
     state fits: 0
     state first: -1

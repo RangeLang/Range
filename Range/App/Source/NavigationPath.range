@@ -22,6 +22,6 @@ construct NavigationPathView {
             widths.append(value: style.fonts.plain.line(value: name, size: 13.0).width)
         }
         return Stack<axis: .x>(gap: 8.0, alignment: .center,
-            children: pathParts(labels: labels, widths: widths, width: width, chevron: style.shades.faint, firstId: crumbButton()))
+            pathParts(labels: labels, widths: widths, width: width, chevron: style.shades.faint, firstId: crumbButton()))
     }
 }
