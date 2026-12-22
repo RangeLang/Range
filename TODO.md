@@ -76,6 +76,24 @@ before that date is in git history.
   leave with nothing (640 places). A bare `list.count = 0 ->` was George's
   first idea, which he doubts; at the end of a line `->` says today that the
   action is on the next one. Claude proposed to keep the word for that alone.
+- Whose type is meant where a program and a library both have one. Today
+  `construct Point` in a program is refused, "declared more than once in the
+  program", because View has a Point. Proposed by Claude: as in Swift, the
+  program's own is meant in the program and the library's in the library; a
+  message that speaks of both says whose each is.
+- Where a text ends. Today an open `"` runs on over the lines to the next
+  `"`: the error stands lines further down, and in an editor what follows
+  turns over while a text is being typed. Proposed by Claude: as in Swift, a
+  text ends on the line it begins on, and a new line in it is written `\n`.
+  No source has a text over several lines.
+- Whether `print(message:)` and `append(value:)` hide their label, as in
+  Swift: `print("hi")`, `list.append(3)`. About 1,500 calls.
+- Where a leading dot is enough. Today it needs a named slot or a case test,
+  so `return .absent` is refused beside `return Notes?.present(…)`. Proposed
+  by Claude: it is enough wherever the type is known.
+- What an enum says of its cases: `Way.cases`, `way.name` and `way.value`,
+  for `enum Way { case west = "w", … }`, in place of the `value()` that C
+  makes and the `every()` a macro writes. Proposed by Claude, not answered.
 - How UI is written: a discussion of its own, says George (2026-12-22). Until
   then View and the app change only where the language does.
 - `&`, `|`, `!` and `^` on integers beside the named bit functions. On a
