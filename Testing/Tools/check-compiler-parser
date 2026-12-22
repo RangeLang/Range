@@ -573,8 +573,8 @@ words=Testing/Compiler/Native/WordCases.range
 meant="$(cd "$REPO_ROOT" && Testing/Tools/measure-means "$compiler" "${language_sources[@]}" "$words")" \
     || fail "a name does not mean what C says it means: $meant"
 "$compiler" --means "${language_sources[@]}" "$REPO_ROOT/$words" | sed 's|[^ ]*/||g' | grep -E ' (return|for|in|break) means' > "$work_root/out"
-[[ "$(cut -d' ' -f1,2 "$work_root/out" | tr '\n' ' ')" == 'WordCases.range:9:27 return WordCases.range:10:27 for WordCases.range:11:27 in WordCases.range:13:17 break ' ]] \
-    || fail "more than Word.return and the like means a case: $(cat "$work_root/out")"
+[[ "$(cut -d' ' -f1,2 "$work_root/out" | tr '\n' ' ')" == 'WordCases.range:9:27 return WordCases.range:10:27 for WordCases.range:11:27 in WordCases.range:13:17 break WordCases.range:18:13 return WordCases.range:19:13 for WordCases.range:20:13 in ' ]] \
+    || fail "more than Word.return, and .return beside a Word, means a case: $(cat "$work_root/out")"
 
 # Lists what each name after a dot means in a program beside the language's
 # sources.
@@ -722,6 +722,122 @@ echo '@main { return 0 }' > "$work_root/sound.range"
 status=0
 ran="$("$compiler" --now "$work_root/refused.range" "$work_root/sound.range" 2>&1)" || status=$?
 [[ "$status" = 65 && "$ran" = *"refused.range:2:26: values on one line are separated by ';'" ]] || fail "--now beside a refused source gave $status: $ran"
+
+# The names `for`, a test and a closure bind, and `.red` by what it is given
+# to. Two cases alone say no enum, and an optional has no x.
+cat > "$work_root/names.range" <<'PROGRAM'
+enum Shade { case green, red, other: Point }
+construct Point { let x: Int }
+construct Lamp { let shade: Shade;  let spare: Shade?;  derived end: Point(x: 1) }
+function lit { let shade: Shade;  return shade }
+function each { let points: Array<Point>;  let run: (Point) -> Int
+    for point in points { run(point);  point.x }
+}
+function find { let at: Int;  at = 0 -> return .absent;  return Point(x: at) }
+function lost { let at: Int;  at = 0 -> return .absent;  return .present(at) }
+@main {
+    let lamp: Lamp(shade: .green, spare: .red)
+    lamp.end.x
+    lamp.shade = .red -> lit(shade: .green)
+    lamp.shade = .other(let point) -> point.x
+    lamp.spare = .present(let spare) & spare = .green -> 1
+    each(points: [Point(x: 1)]) { one in one.x }
+    find(at: 1) = .present(let found) -> found.x
+    let shade: .green
+    lit(shade: .blue)
+    lamp.spare.x
+}
+PROGRAM
+dotted "$work_root/names.range" > "$work_root/out"
+cmp -s - "$work_root/out" <<'MEANT' || fail "after a dot, --means says: $(cat "$work_root/out")"
+names.range:6:46 x means names.range:2:19
+names.range:8:49 absent means Optional.range:9:10
+names.range:9:49 absent waits
+names.range:9:66 present waits
+names.range:11:28 green means names.range:1:19
+names.range:11:43 red means names.range:1:26
+names.range:12:10 end means names.range:3:57
+names.range:12:14 x means names.range:2:19
+names.range:13:10 shade means names.range:3:18
+names.range:13:19 red means names.range:1:26
+names.range:13:38 green means names.range:1:19
+names.range:14:10 shade means names.range:3:18
+names.range:14:19 other means names.range:1:31
+names.range:14:45 x means names.range:2:19
+names.range:15:10 spare means names.range:3:37
+names.range:15:19 present means Optional.range:10:10
+names.range:15:49 green means names.range:1:19
+names.range:16:46 x means names.range:2:19
+names.range:17:20 present means Optional.range:10:10
+names.range:17:48 x means names.range:2:19
+names.range:18:17 green waits
+names.range:19:17 blue waits
+names.range:20:10 spare means names.range:3:37
+names.range:20:16 x waits
+MEANT
+
+# What is asked for where a value stands: by a return, a value a call is
+# given, a list, a closure and the other side of a comparison. A test that
+# leaves where there is nothing says that there is something after it.
+cat > "$work_root/asked.range" <<'PROGRAM'
+enum Shade { case green, red }
+construct Point { let x: Int;  let shade: Shade;  let all: Array<Shade> }
+function run { let made: (Int) -> Shade;  return made(1) }
+function none<T> { let of: Array<T>;  return of.first() }
+function say { let at: Int;  at = 1 -> return .green;  at = 2 -> run() { n in .red };  return Shade.red }
+function take { let shades: Array<Shade>;  return shades.count }
+@main {
+    let points: [Point(x: 1, shade: .red, all: [.green, .red])]
+    let first: points.first()
+    first = .present & first.x = 1 -> first.shade = .green
+    let found: none(of: points)
+    first.x
+    found = .absent -> return 0
+    found.x
+    found.shade = .red & found.all.count = 2 -> return 1
+    run() { n in  n > 1 -> return .red;  { n = 0 -> .green;  .red } }
+    let closure: { n in .red }
+    let shade: { found.x = 1 -> .red;  found.shade }
+    let list: [.red, .green]
+    points.first() != .present | points.first().x = 1 -> 1
+}
+PROGRAM
+dotted "$work_root/asked.range" > "$work_root/out"
+cmp -s - "$work_root/out" <<'MEANT' || fail "after a dot, --means says: $(cat "$work_root/out")"
+asked.range:4:49 first means Collection.range:105:13
+asked.range:5:48 green means asked.range:1:19
+asked.range:5:80 red means asked.range:1:26
+asked.range:5:101 red means asked.range:1:26
+asked.range:6:58 count means Collection.range:21:13
+asked.range:8:38 red means asked.range:1:26
+asked.range:8:50 green means asked.range:1:19
+asked.range:8:58 red means asked.range:1:26
+asked.range:9:23 first means Collection.range:105:13
+asked.range:10:14 present means Optional.range:10:10
+asked.range:10:30 x means asked.range:2:19
+asked.range:10:45 shade means asked.range:2:32
+asked.range:10:54 green means asked.range:1:19
+asked.range:12:11 x waits
+asked.range:13:14 absent means Optional.range:9:10
+asked.range:14:11 x means asked.range:2:19
+asked.range:15:11 shade means asked.range:2:32
+asked.range:15:20 red means asked.range:1:26
+asked.range:15:32 all means asked.range:2:51
+asked.range:15:36 count means Collection.range:21:13
+asked.range:16:36 red means asked.range:1:26
+asked.range:16:54 green means asked.range:1:19
+asked.range:16:63 red means asked.range:1:26
+asked.range:17:26 red waits
+asked.range:18:24 x means asked.range:2:19
+asked.range:18:34 red waits
+asked.range:18:46 shade means asked.range:2:32
+asked.range:19:17 red waits
+asked.range:19:23 green waits
+asked.range:20:12 first means Collection.range:105:13
+asked.range:20:24 present means Optional.range:10:10
+asked.range:20:41 first means Collection.range:105:13
+asked.range:20:49 x waits
+MEANT
 
 # The pattern of a literal rule is read in Range (Pattern.range): the whole
 # literal or nothing, and what it cannot read is refused by name.

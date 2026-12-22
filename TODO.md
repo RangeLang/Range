@@ -211,8 +211,7 @@ of date; which is George's to say.
   bindings and builds fixed enum values.
 - C still resolves for compilation. Let `Means.range` take over, asking the
   graph every compile now keeps. `Follow.range` follows what stands before
-  a dot. Names that still wait: members of names
-  `for`, a test or a closure binds, a leading `.red`, members a macro or
+  a dot. Names that still wait: members a macro or
   `@view` gives, labels of an extern's slots, and names in `#graph`.
   Functions that call each other and give what holds itself,
   `function d { let n: Int;  return Box(item: d(n: n) + b(n: n)) }`, may be

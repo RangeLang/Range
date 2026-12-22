@@ -7,8 +7,8 @@ Means.range, --means) against what C resolves it to (--resolved).
 The sources are read as one program. A name is compared where it stands with
 the line of the declaration it means. Put aside, and counted:
 
-    - waiting: after a value, p.x, its type has to say, and so it does for
-      the labels of a call to it, p.grow(by: 2);
+    - waiting: after a value, p.x, where the program does not say what p is,
+      and the labels of a call to it, p.grow(by: 2);
     - given: labels for lines a macro gives, Vector(x: 1), which are
       written nowhere;
     - quoted: names in a #graph block, which mean what they mean where the
@@ -70,9 +70,7 @@ for line in run("--means"):
         continue
     path, at, column, name, says, where, place = match.groups()
     key = (path, int(at), int(column), name)
-    # Two names of one string can stand at one column: \( ) starts at 1.
-    ours.setdefault(key, set())
-    says == "means" and ours[key].add((where, int(place)))
+    ours[key] = {(where, int(place))} if says == "means" else set()
     if says in ("quoted", "waits", "given"):
         {"quoted": quoted, "waits": waiting, "given": given}[says].add(key)
 with tempfile.TemporaryDirectory() as folder:

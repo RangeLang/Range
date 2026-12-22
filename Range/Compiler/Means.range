@@ -27,30 +27,14 @@
 // for in what corner is, found by following what its line holds
 // (Follow.range). Where the program does not say, the name waits.
 
-// A piece of a string as it is written, with \n as a new line and so on.
-function unescaped {
-    let raw: String
-    state said: ""
-    state from: 0
-    state at: 0
-    at < raw.count {
-        raw.byte(at: at) != "\\" -> {
-            at: at + 1
-            continue
-        }
-        let mark: raw.byte(at: at + 1)
-        let read: { mark = "n" -> "\n";  mark = "t" -> "\t";  mark = "0" -> "\0";  mark = "\"" -> "\"";  "\\" }
-        said: said + byteRegion(text: raw, from: from, to: at) + read
-        at: at + 2
-        from: at
-    }
-    from = 0 -> return raw
-    return said + byteRegion(text: raw, from: from, to: raw.count)
-}
-
 extension Graph {
-    // What a piece of a string says, its escapes read.
-    function said { let of: Int;  return unescaped(raw: spelling(at: things.read(at: of).token)) }
+    // What a piece of a string says.
+    function said {
+        let of: Int
+        let value: value(of: of)
+        value = .text(let said) -> return said
+        return ""
+    }
 
     // Finds what the things of the source read last give names for. Asked
     // after each source, before what any name means is.

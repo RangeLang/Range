@@ -238,7 +238,13 @@ extension Graph {
             optional < 0 -> return -1
             return reach(thing: optional, written: held(holder: thing, fact: .optional))
         }
-        return bare(thing: thing)
+        let plain: bare(thing: thing)
+        plain < 0 -> return -1
+        // An Int? that a test has found to be there is an Int from then on.
+        let word: word(of: thing)
+        word != .name & word != .dot | reaches.read(at: plain).thing != optional() -> return plain
+        isThere(path: thing) -> return unwrapped(reach: plain)
+        return plain
     }
 
     // What a declaration's name is: what stands after its `:`.
@@ -249,7 +255,12 @@ extension Graph {
         word = .case -> return follow(thing: things.read(at: thing).holder)
         isParameter(thing: thing) -> return reach(thing: thing, written: -1)
         things.read(at: thing).fact = .takes & word(of: things.read(at: thing).holder) = .openBrace -> return closureName(name: thing)
-        word.holdsValue() | word = .colon -> return follow(thing: held(holder: thing, fact: .value))
+        things.read(at: thing).fact = .element -> return each(sequence: held(holder: things.read(at: thing).holder, fact: .sequence))
+        word.holdsValue() | word = .colon -> {
+            let value: held(holder: thing, fact: .value)
+            value < 0 & word = .let -> return carried(let_: thing)
+            return follow(thing: value)
+        }
         word = .function -> return result(function_: thing)
         return -1
     }
@@ -300,6 +311,8 @@ extension Graph {
         let name: held(holder: dot, fact: .name)
         name < 0 -> return -1
         isTarget(thing: dot) -> return reach(thing: dot, written: -1)
+        // `.red` is one of what is asked for where it stands.
+        held(holder: dot, fact: .of) < 0 -> return asked(case_: dot)
         let line: named(thing: name)
         line < 0 -> return -1
         let word: word(of: line)
@@ -361,7 +374,7 @@ extension Graph {
         state found: -1
         state waits: false
         for value in values {
-            isLiteral(value: value) -> continue
+            isLiteral(value: value) | casesName(value: value) >= 0 -> continue
             let before: waiting
             waiting: false
             let one: follow(thing: value)
@@ -377,15 +390,43 @@ extension Graph {
             found: both
         }
         waits & !late & found < 0 -> { waiting: true;  return -1 }
-        found >= 0 & !late -> return found
+        let typed: found >= 0 & !late
         for value in values {
-            !isLiteral(value: value) -> continue
+            typed | !isLiteral(value: value) -> continue
             let one: follow(thing: value)
             found < 0 -> found: one
             !same(a: found, b: one) -> return unsaid()
         }
-        found < 0 & waits -> waiting: true
+        found < 0 -> { waiting: waits;  return -1 }
+        // `.absent` beside an Int: the whole is an Int?.
+        for value in values {
+            let name: casesName(value: value)
+            name < 0 -> continue
+            let known: enumOf(reach: found, case_: spells(of: name))
+            known >= 0 -> continue
+            let first: written(values: values)
+            optional() < 0 | first < 0 -> return unsaid()
+            !ledBy(thing: within(declaration: optional(), spelled: spells(of: name)), word: .case) -> return unsaid()
+            found: reach(thing: optional(), written: first)
+        }
         return found
+    }
+
+    // The name of the case `.red` or `.on(3)` gives, -1 for any other value.
+    function casesName {
+        let value: Int
+        let call: word(of: value) = .openParen | word(of: value) = .openBrace
+        let dot: { call -> held(holder: value, fact: .of);  value }
+        word(of: dot) != .dot -> return -1
+        held(holder: dot, fact: .of) >= 0 -> return -1
+        return held(holder: dot, fact: .name)
+    }
+
+    // The first of `values` that is no `.red`.
+    function written {
+        let values: Array<Int>
+        for value in values { casesName(value: value) < 0 -> return value }
+        return -1
     }
 
     // Says that what is asked cannot be said, whatever is known later.
@@ -478,6 +519,296 @@ extension Graph {
         return filled(name: held(holder: optional, fact: .takes), by: reach)
     }
 
+    // ---- cases, tests and loops
+
+    // What `for` gives the name before `in` each time: what the function
+    // with @iteration gives of what it goes over.
+    function each {
+        let sequence: Int
+        let over: follow(thing: sequence)
+        over < 0 -> return -1
+        let function_: roleWithin(declaration: reaches.read(at: over).thing, name: "iteration")
+        function_ < 0 -> return -1
+        let own: follow(thing: function_)
+        let from: seen(one: own, outer: over)
+        from < 0 -> return -1
+        return unwrapped(reach: from)
+    }
+
+    // What `reason` is in `phase = .failed(let reason)`: what the case holds.
+    function carried {
+        let let_: Int
+        let up: things.read(at: let_)
+        let item: { up.fact = .value & word(of: up.holder) = .colon -> up.holder;  let_ }
+        things.read(at: item).fact != .with -> return -1
+        return slot(item: item)
+    }
+
+    // What is asked of `item`, one of the values a call is given: the line
+    // it fills, seen from the call.
+    function slot {
+        let item: Int
+        let call: things.read(at: item).holder
+        let of: held(holder: call, fact: .of)
+        of < 0 -> return -1
+        let run: called(call: call)
+        run < 0 -> return -1
+        word(of: run) = .case -> {
+            let line: carries(case_: run, item: item)
+            let own: follow(thing: line)
+            let enum_: follow(thing: of)
+            return seen(one: own, outer: enum_)
+        }
+        word(of: run) != .construct & word(of: run) != .function -> return -1
+        let line: lineFilled(declaration: run, item: item)
+        let own: follow(thing: line)
+        let from: asking(function_: run, call: call)
+        return seen(one: own, outer: from)
+    }
+
+    // The line of what `case_` holds that `item` stands for: `case on: Int`,
+    // or `case failed: { let reason: String;  let at: Int }`.
+    function carries {
+        let case_: Int
+        let item: Int
+        let holds: held(holder: case_, fact: .value)
+        word(of: holds) != .openBrace -> return holds
+        word(of: item) = .colon -> return lineNamed(declaration: case_, spelled: spells(of: held(holder: item, fact: .place)))
+        state line: held(holder: holds, fact: .line)
+        state at: held(holder: things.read(at: item).holder, fact: .with)
+        at != item & line >= 0 {
+            at: things.read(at: at).next
+            line: things.read(at: line).next
+        }
+        return line
+    }
+
+    // The enum that `.red` or `.on(3)` is a case of, by what is asked for
+    // where it stands.
+    function asked {
+        let case_: Int
+        let up: things.read(at: case_)
+        let whole: { up.fact = .of & (word(of: up.holder) = .openParen | word(of: up.holder) = .openBrace) -> up.holder;  case_ }
+        let wanted: wanted(at: whole)
+        wanted < 0 -> return -1
+        return enumOf(reach: wanted, case_: spells(of: held(holder: case_, fact: .name)))
+    }
+
+    // What is asked for where `at` stands, a value: an Int? for the 5 of
+    // `return 5` in a function that gives one, a Byte for that of
+    // `Pixel(red: 5)`, and what the other side is for a compared one. -1
+    // where nothing is, as in `let x: 5`, or where the program does not say.
+    function wanted {
+        let at: Int
+        let up: things.read(at: at)
+        let holder: up.holder
+        holder < 0 -> return -1
+        let word: word(of: holder)
+        up.fact = .left -> return follow(thing: held(holder: holder, fact: .right))
+        up.fact = .right -> {
+            let left: held(holder: holder, fact: .left)
+            // `-5` is what 5 is.
+            left < 0 -> return wanted(at: holder)
+            return follow(thing: left)
+        }
+        up.fact = .with & word = .openBracket -> return wantedOf(list: holder)
+        up.fact = .with -> return slot(item: at)
+        up.fact = .value & word = .return -> return wantedOf(return_: holder)
+        up.fact = .value & word = .colon -> {
+            let pair: things.read(at: holder)
+            pair.fact = .with -> return slot(item: holder)
+            pair.fact = .fills -> return follow(thing: labelled(thing: held(holder: holder, fact: .place)))
+            return follow(thing: held(holder: holder, fact: .place))
+        }
+        up.fact = .outcome -> {
+            let runs: isRun(value: at) & (things.read(at: holder).next >= 0 | held(holder: holder, fact: .condition) >= 0)
+            runs & isStep(thing: holder) -> return -1
+            return wanted(at: holder)
+        }
+        up.fact != .line -> return -1
+        let branch: word(of: at) = .arrow
+        word = .function -> { branch -> return follow(thing: holder);  return -1 }
+        word != .openBrace -> return -1
+        let around: things.read(at: holder)
+        around.trailing & held(holder: holder, fact: .takes) < 0 -> return wantedOf(list: holder)
+        !branch & up.next >= 0 -> return -1
+        held(holder: holder, fact: .takes) >= 0 -> return wantedOf(return_: at)
+        around.fact = .block -> { branch -> return wantedOf(return_: holder);  return -1 }
+        return wanted(at: holder)
+    }
+
+    // What the items of `[1, 2]`, or of the list after a call, are asked to
+    // be: what the list asked for there holds.
+    function wantedOf {
+        let list: Int
+        let type: wanted(at: list)
+        type < 0 -> return -1
+        let inner: unwrapped(reach: type)
+        let one: { inner >= 0 -> inner;  type }
+        let name: held(holder: reaches.read(at: one).thing, fact: .takes)
+        reaches.read(at: one).thing != listed() | name < 0 -> return -1
+        return filled(name: name, by: one)
+    }
+
+    // What a `return` is asked to give: what its function does, or what the
+    // closure it stands in is asked to.
+    function wantedOf {
+        let return_: Int
+        state around: things.read(at: return_).holder
+        around >= 0 {
+            word(of: around) = .function -> return follow(thing: around)
+            word(of: around) = .openBrace & held(holder: around, fact: .takes) >= 0 -> {
+                let type: wanted(at: around)
+                type < 0 -> return -1
+                let thing: reaches.read(at: type).thing
+                word(of: thing) != .arrow -> return -1
+                let gives_: follow(thing: held(holder: thing, fact: .gives))
+                return seen(one: gives_, outer: type)
+            }
+            around: things.read(at: around).holder
+        }
+        return -1
+    }
+
+    // Whether a branch is one of the steps a function runs, not of a block
+    // that is a value.
+    function isStep {
+        let thing: Int
+        let up: things.read(at: thing)
+        up.holder < 0 | up.fact = .block -> return true
+        up.fact != .line & up.fact != .outcome -> return false
+        let block: up.fact = .line & word(of: up.holder) = .openBrace
+        block -> { held(holder: up.holder, fact: .takes) >= 0 -> return true }
+        word(of: up.holder) = .function -> return true
+        return isStep(thing: up.holder)
+    }
+
+    // `reach` where it has the case, or what it holds where that does:
+    // `.red` is a Light where a Light? is asked for.
+    function enumOf {
+        let reach: Int
+        let case_: Int
+        let thing: reaches.read(at: reach).thing
+        word(of: thing) != .enum -> return -1
+        let own: within(declaration: thing, spelled: case_)
+        word(of: own) = .case -> return reach
+        let inner: unwrapped(reach: reach)
+        inner < 0 -> return -1
+        return enumOf(reach: inner, case_: case_)
+    }
+
+    // Whether a test has found the optional written at `path` to be there:
+    // `size = .present & size > 3`, or `size = .absent -> return` before it.
+    // A state may change after a test, so none is asked of one.
+    function isThere {
+        let path: Int
+        !stays(path: path) -> return false
+        state inner: path
+        state holder: things.read(at: path).holder
+        holder >= 0 {
+            let fact: things.read(at: inner).fact
+            let word: word(of: holder)
+            fact = .right & (word = .and | word = .or) -> {
+                shows(test: held(holder: holder, fact: .left), holds: word = .and, path: path) -> return true
+            }
+            let condition: held(holder: holder, fact: .condition)
+            condition >= 0 & condition != inner -> { shows(test: condition, holds: true, path: path) -> return true }
+            // The branches before a line that leave where they hold.
+            fact = .line -> {
+                state before: held(holder: holder, fact: .line)
+                before >= 0 & before != inner {
+                    word(of: before) = .arrow & leaves(outcome: held(holder: before, fact: .outcome)) -> {
+                        shows(test: held(holder: before, fact: .condition), holds: false, path: path) -> return true
+                    }
+                    before: things.read(at: before).next
+                }
+            }
+            word = .function | word = .macro | word = .construct | word = .enum -> return false
+            inner: holder
+            holder: things.read(at: holder).holder
+        }
+        return false
+    }
+
+    // Whether what is written at `path` is the same each time it is read:
+    // `corner` and `corner.x`, but no state.
+    function stays {
+        let path: Int
+        let word: word(of: path)
+        word = .dot -> {
+            let of: held(holder: path, fact: .of)
+            of < 0 -> return false
+            let line: named(thing: held(holder: path, fact: .name))
+            return line >= 0 & word(of: line) != .state & stays(path: of)
+        }
+        word != .name -> return false
+        let line: named(thing: path)
+        return line >= 0 & word(of: line) != .state
+    }
+
+    // Whether `test`, where it holds, or where it does not, says that the
+    // optional at `path` is there.
+    function shows {
+        let test: Int
+        let holds: Bool
+        let path: Int
+        test < 0 -> return false
+        let word: word(of: test)
+        let left: held(holder: test, fact: .left)
+        let right: held(holder: test, fact: .right)
+        word = .not -> return shows(test: right, holds: !holds, path: path)
+        word = .and | word = .or -> {
+            let first: shows(test: left, holds: holds, path: path)
+            let either: (word = .and) = holds
+            either & first -> return true
+            !either & !first -> return false
+            return shows(test: right, holds: holds, path: path)
+        }
+        word != .equal & word != .unequal -> return false
+        !writtenAlike(a: left, b: path) -> return false
+        let name: casesName(value: right)
+        name < 0 -> return false
+        let case_: within(declaration: optional(), spelled: spells(of: name))
+        word(of: case_) != .case -> return false
+        let carries_: held(holder: case_, fact: .value) >= 0
+        return carries_ = ((word = .equal) = holds)
+    }
+
+    // Whether two are one name, or one member of one name.
+    function writtenAlike {
+        let a: Int
+        let b: Int
+        a < 0 | b < 0 -> return false
+        spells(of: a) != spells(of: b) -> return false
+        word(of: a) = .dot -> {
+            spells(of: held(holder: a, fact: .name)) != spells(of: held(holder: b, fact: .name)) -> return false
+            return writtenAlike(a: held(holder: a, fact: .of), b: held(holder: b, fact: .of))
+        }
+        return word(of: a) = .name & named(thing: a) = named(thing: b)
+    }
+
+    // Whether a branch's outcome leaves its block, so that the lines after
+    // it run only where its condition does not hold.
+    function leaves {
+        let outcome: Int
+        let word: word(of: outcome)
+        word = .return | word = .break | word = .continue -> return true
+        word = .openBrace & held(holder: outcome, fact: .of) < 0 -> {
+            state last: held(holder: outcome, fact: .line)
+            last < 0 -> return false
+            things.read(at: last).next >= 0 { last: things.read(at: last).next }
+            word(of: last) = .arrow -> return held(holder: last, fact: .condition) < 0 & leaves(outcome: held(holder: last, fact: .outcome))
+            return leaves(outcome: last)
+        }
+        !isValue(outcome: outcome) -> return false
+        // A value ends the function, or this turn of a block that is one; a
+        // call that is run does only where it never returns.
+        !isRun(value: outcome) -> return true
+        let given: follow(thing: outcome)
+        given < 0 -> return false
+        return isNothing(reach: given)
+    }
+
     // ---- operators
 
     // What `a + b` is: what the function `+` that a has gives.
@@ -514,7 +845,10 @@ extension Graph {
     function reached {
         let dot: Int
         let spelled: Int
-        let left: follow(thing: held(holder: dot, fact: .of))
+        let of: held(holder: dot, fact: .of)
+        state left: -1
+        of < 0 -> left: asked(case_: dot)
+        of >= 0 -> left: follow(thing: of)
         left < 0 -> return -1
         let thing: reaches.read(at: left).thing
         let word: word(of: thing)
@@ -642,8 +976,11 @@ extension Graph {
             closure -> return 0
             return 1
         }
-        // `.red` is of any enum that has it.
-        word(of: value) = .dot & held(holder: value, fact: .of) < 0 -> return 1
+        let case_: casesName(value: value)
+        case_ >= 0 -> {
+            enumOf(reach: wanted, case_: spells(of: case_)) >= 0 -> return 2
+            return 0
+        }
         let inner: unwrapped(reach: wanted)
         inner >= 0 -> { fitsIn(wanted: inner, value: value) = 2 -> return 2 }
         let given: follow(thing: value)
@@ -721,8 +1058,10 @@ extension Graph {
         }
         it.written < 0 -> return reach(thing: name, written: -1)
         let word: word(of: it.written)
-        // The Int of `Int?` is what its `?` stands after.
+        // The Int of `Int?` is what its `?` stands after, and that of an Int
+        // given where an Int? is asked is what is given.
         word = .question -> return bare(thing: things.read(at: it.written).holder)
+        it.thing = optional() -> return follow(thing: it.written)
         word = .openBracket -> return element(list: it.written)
         let given: argument(name: name, of: it.written)
         given >= 0 -> return follow(thing: given)
@@ -961,6 +1300,52 @@ extension Graph {
             at: things.read(at: at).next
         }
         return false
+    }
+
+    // The function with the macro `name` that `declaration` holds, or is
+    // given by an extension or a macro: Array's with @iteration.
+    function roleWithin {
+        let declaration: Int
+        let name: String
+        word(of: declaration) != .construct & word(of: declaration) != .enum -> return -1
+        let own: roleAmong(holder: declaration, name: name)
+        own >= 0 -> return own
+        for extension_ in extensions {
+            spells(of: held(holder: extension_, fact: .of)) = gives.read(at: declaration) -> {
+                let added: roleAmong(holder: extension_, name: name)
+                added >= 0 -> return added
+            }
+        }
+        state at: held(holder: declaration, fact: .applies)
+        at >= 0 {
+            let macro_: { things.read(at: at).fact = .applies -> macroAt(applied: at);  -1 }
+            state block: held(holder: macro_, fact: .line)
+            block >= 0 {
+                let lines: { word(of: block) = .hash -> held(holder: block, fact: .block);  -1 }
+                let direct: roleAmong(holder: lines, name: name)
+                direct >= 0 -> return direct
+                state line: held(holder: lines, fact: .line)
+                line >= 0 {
+                    let added: { word(of: line) = .extension -> roleAmong(holder: line, name: name);  -1 }
+                    added >= 0 -> return added
+                    line: things.read(at: line).next
+                }
+                block: things.read(at: block).next
+            }
+            at: things.read(at: at).next
+        }
+        return -1
+    }
+
+    function roleAmong {
+        let holder: Int
+        let name: String
+        state line: held(holder: holder, fact: .line)
+        line >= 0 {
+            word(of: line) = .function & applies(declaration: line, name: name) -> return line
+            line: things.read(at: line).next
+        }
+        return -1
     }
 
     // The enum that `T?` is.
