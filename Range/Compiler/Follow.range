@@ -299,10 +299,26 @@ extension Graph {
         }
         !word.isName() -> return operated(at: thing)
         let meant: named(thing: thing)
-        ledBy(thing: meant, word: .construct) | ledBy(thing: meant, word: .enum) -> return reach(thing: meant, written: thing)
+        ledBy(thing: meant, word: .construct) | ledBy(thing: meant, word: .enum) ->
+            return reach(thing: meant, written: { isOwnName(name: thing, declaration: meant) -> -1;  thing })
         // `Element`, where a macro writes it, is the name of what it lands in.
         meant < 0 -> { quoted(thing: thing) -> return reach(thing: thing, written: -1);  return -1 }
         return follow(thing: meant)
+    }
+
+    // Whether `name` is written alone in the lines of what it names: `Stack`
+    // in Stack<T> is that Stack, whatever T is.
+    function isOwnName {
+        let name: Int
+        let declaration: Int
+        held(holder: declaration, fact: .takes) < 0 | held(holder: name, fact: .fills) >= 0 -> return false
+        state around: things.read(at: name).holder
+        around >= 0 {
+            around = declaration -> return true
+            word(of: around) = .extension -> return spells(of: held(holder: around, fact: .of)) = gives.read(at: declaration)
+            around: things.read(at: around).holder
+        }
+        return false
     }
 
     // What `corner.x` is: x in its own terms, seen from corner.

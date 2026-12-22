@@ -97,6 +97,13 @@ construct Graph {
     state literals: Array<Int>()
     // What `[1, 2]` makes, -2 before it is asked.
     state list: -2
+
+    // What macros gave (Landing.range): the first thing past those the
+    // sources write, -1 before anything lands, what landed after it, and the
+    // constructs that have lines of their own for each value.
+    state pastWritten: -1
+    state landings: Array<Landed>()
+    state fillings: Array<Filled>()
     // The enum `T?` is, -2 before it is asked.
     state optional_: -2
     // Things that lean on each other (follow). `opened` is how deep one still

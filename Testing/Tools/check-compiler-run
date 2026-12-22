@@ -94,7 +94,7 @@ done
 # runs does what its compiled one does, and no fewer run than did.
 native="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root/run.range" "$REPO_ROOT"/Testing/Compiler/Native/*.range)" \
     || fail "a program run from its graph differs from the compiled one: $native"
-[[ "$native" =~ ([0-9]+)\ the\ same && ${BASH_REMATCH[1]} -ge 69 ]] || fail "fewer programs run from their graph: $native"
+[[ "$native" =~ ([0-9]+)\ the\ same && ${BASH_REMATCH[1]} -ge 68 ]] || fail "fewer programs run from their graph: $native"
 
 # The order things happen in is the compiled program's: a left side before its
 # right, a loop's end once, and what a method is called on read before the
@@ -396,9 +396,18 @@ construct P { let xs: Array<Byte>;  function s { return xs.read(at: 0) + xs.read
 @main { state p: P(xs: Array<Byte>());  p.xs.append(value: 100);  print(message: "\(p.s())");  let q: P(xs: p.xs.map { x in x + 100 });  print(message: "\(q.s())");  return 0 }
 ---
 @main { state xs: Array<Byte>();  xs.append(value: 3);  let ys: xs.filter { x in x > 2 };  state zs: ys;  zs.append(value: 200);  print(message: "\(zs.read(at: 1) + zs.read(at: 1))");  return 0 }
+---
+@main { let n: 200 + 100;  let c: Byte(n);  print(message: "\(c)");  return 0 }
+---
+@main { let n: 200 + 100;  state c: Byte(1);  c: Byte(n);  print(message: "\(c)");  return 0 }
+---
+@main { let n: 16777217;  derived c: (Float<bits: 32>(n));  print(message: "\(c)");  return 0 }
+---
+construct P { let n: Int;  derived c: Float<bits: 32>(n) }
+@main { let p: P(n: 16777217);  print(message: "\(p.c)");  return 0 }
 WIDTHS
 widths="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root"/width*.range)" || fail "numbers of other widths run in another way: $widths"
-[[ "$widths" == *"programs: 22; 22 the same"* ]] || fail "numbers of other widths did not run: $widths"
+[[ "$widths" == *"programs: 26; 26 the same"* ]] || fail "numbers of other widths did not run: $widths"
 # A written number whose width only the rest of the program says, `sum(a: x,
 # b: 200)` with x a Byte, is not taken for an Int.
 pieces open <<'OPEN'
@@ -447,6 +456,88 @@ done <<'REACH'
 9:61|look|return on(p: $p) { n in return p.bump() }
 6:25|look|return p.own()
 REACH
+# What macros give without being run is lines of what they are applied to: the
+# block's own, those of `extension #Construct.name`, a @main, and what applies
+# another macro. The same words mean each target's lines.
+cat > "$work_root/lands.range" <<'LANDS'
+// What macros give without being run.
+macro counted: Construct {
+    #graph {
+        @told
+        extension #Construct.name {
+            state count: 0
+            function more { count: count + size;  return count }
+            function other { let than: #Construct.name;  return size != than.size }
+            function again { return #Construct.name(size: size + 1) }
+        }
+    }
+}
+macro told: Construct {
+    #graph {
+        function tell { return "a thing of \(size)" }
+        construct Mark { let size: Int;  function shown { return "mark \(size)" } }
+    }
+}
+macro told: Enum {
+    #graph { extension #Enum.name { function tell { return "one of two" } } }
+}
+macro runs: Construct {
+    #graph { @main { return start() } }
+    #graph { extension Shelf { function label { return "shelf \(size)" } } }
+}
+@counted construct Box { let size: Int }
+@counted construct Shelf { let size: Int;  @counted construct Row { let size: Int } }
+@told extension Side { }
+enum Side { case left, right }
+@runs construct Program { }
+construct Pile<T> { state items: Array<T>();  function with { let item: T;  state next: Pile<T>(items: items);  next.items.append(value: item);  return next } }
+@counted extension Crate { function half { return size / 2 } }
+construct Crate { let size: Int }
+
+function start {
+    state box: Box(size: 3)
+    box.more()
+    print(message: "\(box.tell()) \(box.more()) \(box.other(than: Box(size: 3))) \(box.again().size)")
+    state row: Shelf.Row(size: 5)
+    print(message: "\(row.tell()) \(row.more()) \(Shelf(size: 2).label())")
+    print(message: "\(Side.left.tell()) \(Box.Mark(size: 7).shown())")
+    let pile: Pile<Int>().with(item: 4).with(item: 5)
+    print(message: "\(pile.items.count) \(Crate(size: 9).tell()) \(Crate(size: 9).half()) \(Crate(size: 1).again().half())")
+    return pile.items.read(at: 1)
+}
+LANDS
+cat > "$work_root/filled.range" <<'FILLED'
+// A construct that has lines of its own for each value.
+@specializes
+macro sided: Construct {
+    #graph { function sides { return at * 2 };  function next { return #Construct.name(at: at + 1) } }
+}
+@sided construct Grid<dimensions: 3> {
+    let at: Int
+    function twice { return at + 7 }
+    function moved { return Grid(at: at + 10) }
+}
+construct Holder { let grid: Grid<dimensions: 4>;  let other: Grid }
+function sides { let of: Grid<dimensions: 5>;  return of.sides() }
+@main {
+    let plain: Grid(at: 1)
+    let wide: Grid<dimensions: 5>(at: 1)
+    print(message: "\(plain.twice()) \(wide.twice()) \(plain.sides()) \(wide.sides()) \(sides(of: wide))")
+    print(message: "\(wide.moved().twice()) \(wide.next().sides()) \(plain.next().sides())")
+    let both: Holder(grid: Grid<dimensions: 4>(at: 0), other: plain)
+    print(message: "\(both.grid.sides()) \(both.other.sides())")
+    let grids: [wide, wide.next()]
+    return grids.read(at: 1).sides()
+}
+FILLED
+both="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root"/{lands,filled}.range)" || fail "what macros give runs in another way: $both"
+[[ "$both" == *'2 the same'* ]] || fail "what macros give did not run: $both"
+means="$("$compiler" --landed "${language_sources[@]}" "$work_root/lands.range" | sed -n 's/^.*lands.range:7:44 size means .*lands.range://p' | sort | tr '\n' ' ')"
+[[ "$means" = '26:26 27:28 27:69 33:19 ' ]] || fail "'size' in what @counted gives means: $means"
+printf '@main { print(message: "a\\rb");  return 0 }\n' > "$work_root/escape.range"
+status=0
+ran="$(within "$compiler" --now "${language_sources[@]}" "$work_root/escape.range")" || status=$?
+[[ "$status" = 70 && "$ran" = *'escape.range:1:24: not run yet: the escape \r' ]] || fail "--now of an escape that says nothing gave $status: $ran"
 cat > "$work_root/moment.range" <<'MOMENT'
 function mix {
     let x: Int

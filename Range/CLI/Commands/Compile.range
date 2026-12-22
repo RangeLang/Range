@@ -28,6 +28,7 @@ extension Compilation {
             word = "--index" -> { mode: CompilerMode.index; break }
             word = "--means" -> { mode: CompilerMode.means; break }
             word = "--now" -> { mode: CompilerMode.now; break }
+            word = "--landed" -> { mode: CompilerMode.landed; break }
             word = "--record" -> { mode: CompilerMode.record; break }
             word = "--steps" -> { mode: CompilerMode.steps; break }
             word = "--match-literal" -> {

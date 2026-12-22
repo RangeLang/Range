@@ -236,8 +236,10 @@ of date; which is George's to say.
   which wants a decision. Changed and changed back meanwhile, it is not
   noticed. A list literal is an Array wherever a line does not ask by name
   for another type.
-- `--now` runs sources C has not checked: `"a\rb"`, whose escape a compile
-  refuses, runs as if `\r` were a backslash.
+- What macros give lands in the graph for `--now`, `--steps`, `--record` and
+  `--landed` where it needs no body to run; `--means` still looks into the
+  macros. A stored line given to an enum, and a macro applied twice, are
+  refused by a compile only.
 - A `)` in a comment inside `\( )` closes the interpolation.
 - Sources containing NUL are read from C a byte at a time; `nextafter` can
   go. The reserved spellings are rebuilt for each macro text.

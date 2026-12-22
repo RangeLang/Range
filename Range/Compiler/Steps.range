@@ -296,7 +296,7 @@ construct Plan {
         for place in 0..<at.count { hasAt(text: at, part: "/Types/", from: place, count: 7) -> language: place }
         for number in 0..<graph.wholes.count {
             let from: graph.wholes.read(at: number)
-            let to: { number + 1 < graph.wholes.count -> graph.wholes.read(at: number + 1);  graph.things.count }
+            let to: { number + 1 < graph.wholes.count -> graph.wholes.read(at: number + 1);  graph.pastWritten }
             let here: { graph.things.read(at: from).first >= 0 -> graph.place(of: graph.things.read(at: from).first);  "" }
             let own: language > 0 & here.count > language & hasAt(text: here, part: at, from: 0, count: language)
             !own -> { for thing in from..<to { word(of: thing).isName() -> { isNarrow(name: thing) -> return true } } }
@@ -343,22 +343,12 @@ construct Plan {
     function word { let of: Int;  return graph.word(of: of) }
     function spells { let of: Int;  return graph.spells(of: of) }
 
-    // What the name at `of` means. A name a macro writes, `grams` in its
-    // `extension #Construct.name { … }`, may be one of what it lands in.
+    // What the name at `of` means.
     function meaning {
         let of: Int
         of < 0 -> return -1
         known.read(at: of) = -2 -> known.write(at: of, value: graph.means(thing: of))
-        let meant: known.read(at: of)
-        meant < 0 & owns >= 0 & !graph.labels(thing: of) -> {
-            graph.quoted(thing: of) & word(of: graph.things.read(at: of).holder) != .dot -> {
-                let line: lineOf(declaration: owns, spelled: spells(of: of))
-                let call: graph.callOf(thing: of)
-                call >= 0 -> return graph.chosen(first: line, call: call)
-                return line
-            }
-        }
-        return meant
+        return known.read(at: of)
     }
 
     // ---- places
@@ -463,42 +453,24 @@ construct Plan {
         return graph.ledBy(thing: line, word: .let) | graph.ledBy(thing: line, word: .state) | graph.ledBy(thing: line, word: .binding)
     }
 
-    // What `declaration` declares by the name `spelled`: a line it writes, or
-    // one a macro it applies gives it, `@builtin #graph { function byte … }`
-    // among them; -1 for none.
+    // What `declaration` declares by the name `spelled`, or -1.
     function lineOf {
         let declaration: Int
         let spelled: Int
         declaration < 0 | spelled < 0 -> return -1
-        let found: graph.within(declaration: declaration, spelled: spelled)
-        found >= 0 -> return found
-        state at: graph.things.read(at: declaration).first
-        at >= 0 {
-            let macro_: { graph.things.read(at: at).fact = .applies -> graph.macroAt(applied: at);  -1 }
-            state line: { macro_ >= 0 -> graph.things.read(at: macro_).first;  -1 }
-            line >= 0 {
-                let block: { word(of: line) = .hash -> held(holder: line, fact: .block);  -1 }
-                block >= 0 -> {
-                    let given: graph.among(holder: block, spelled: spelled)
-                    given >= 0 -> return given
-                }
-                line: next(of: line)
-            }
-            at: next(of: at)
-        }
-        return -1
+        return graph.within(declaration: declaration, spelled: spelled)
     }
 
     // Whether a macro of `declaration` gives it something only running the
-    // macro tells: `#graph` under a condition, or text put in one.
+    // macro tells: a `#graph` that did not land without it.
     function isHidden {
         let declaration: Int
         state at: graph.things.read(at: declaration).first
         at >= 0 {
             graph.things.read(at: at).fact = .applies -> {
-                let macro_: graph.macroAt(applied: at)
+                let macro_: graph.called(call: at)
                 macro_ < 0 -> return true
-                hides(macro_: macro_) -> return true
+                hides(macro_: macro_, application: at) -> return true
             }
             at: next(of: at)
         }
@@ -507,30 +479,18 @@ construct Plan {
 
     function hides {
         let macro_: Int
+        let application: Int
         state line: graph.things.read(at: macro_).first
         line >= 0 {
-            let block: { word(of: line) = .hash -> held(holder: line, fact: .block);  -1 }
-            block < 0 & graph.emits(thing: line) -> return true
-            state inner: { block >= 0 -> graph.things.read(at: block).first;  -1 }
-            inner >= 0 {
-                putsText(at: inner) -> return true
-                state deeper: { word(of: inner) = .extension -> graph.things.read(at: inner).first;  -1 }
-                deeper >= 0 {
-                    graph.things.read(at: deeper).fact = .line & putsText(at: deeper) -> return true
-                    deeper: next(of: deeper)
-                }
-                inner: next(of: inner)
+            graph.emits(thing: line) -> {
+                let block: held(holder: line, fact: .block)
+                state lands: false
+                for one in graph.landings { one.application = application & one.block = block -> lands: true }
+                !lands -> return true
             }
             line: next(of: line)
         }
         return false
-    }
-
-    // `#code` as a line, or `let #name: 4`.
-    function putsText {
-        let at: Int
-        word(of: at) = .hash -> return true
-        return word(of: held(holder: at, fact: .name)) = .hash
     }
 
     // The place in `shapes` of what a value of `declaration` is made of.
@@ -545,29 +505,9 @@ construct Plan {
         // `by` of `construct Moved<by: Int>` is a value its functions read.
         !whole -> { for name in valueNames(of: declaration) { lines_.append(value: name) } }
         line >= 0 {
-            isField(line: line) -> lines_.append(value: line)
+            // The `count` of a text is asked, not held.
+            isField(line: line) & !isBuiltin(line: line) -> lines_.append(value: line)
             line: next(of: line)
-        }
-        state at: { whole -> -1;  graph.things.read(at: declaration).first }
-        at >= 0 {
-            let macro_: { graph.things.read(at: at).fact = .applies -> graph.macroAt(applied: at);  -1 }
-            state block: { macro_ >= 0 -> graph.things.read(at: macro_).first;  -1 }
-            block >= 0 {
-                let given: { word(of: block) = .hash -> held(holder: block, fact: .block);  -1 }
-                state inner: { given >= 0 -> graph.things.read(at: given).first;  -1 }
-                inner >= 0 {
-                    word(of: inner) = .extension & isLanding(type: held(holder: inner, fact: .of)) -> {
-                        state field: graph.things.read(at: inner).first
-                        field >= 0 {
-                            isField(line: field) -> lines_.append(value: field)
-                            field: next(of: field)
-                        }
-                    }
-                    inner: next(of: inner)
-                }
-                block: next(of: block)
-            }
-            at: next(of: at)
         }
         state many: -1
         for place in 0..<lines_.count { applies(declaration: lines_.read(at: place), name: "many") -> many: place }
@@ -614,13 +554,6 @@ construct Plan {
 
     function fieldsOf { let declaration: Int;  declaration < 0 -> return 0;  return shape(of: declaration).lines.count }
 
-    // `#Construct.name`, what a macro's code lands in.
-    function isLanding {
-        let type: Int
-        word(of: type) != .dot -> return false
-        return word(of: held(holder: type, fact: .of)) = .hash & text(of: held(holder: type, fact: .name)) = "name"
-    }
-
     // Puts the fields of `declaration` at the places from `first`.
     function putFields {
         let declaration: Int
@@ -640,12 +573,14 @@ construct Plan {
 
     // ---- what the language leaves to be done
 
-    // Whether `line` is declared @builtin, on it or on the #graph it is in.
+    // Whether `line` is declared @builtin, on it or on the #graph it came by.
     function isBuiltin {
         let line: Int
         applies(declaration: line, name: "builtin") -> return true
-        let around: graph.things.read(at: graph.things.read(at: line).holder).holder
-        return word(of: around) = .hash & applies(declaration: around, name: "builtin")
+        let from: graph.landing(of: line)
+        from < 0 -> return false
+        let block: graph.landings.read(at: from).block
+        return block >= 0 & applies(declaration: graph.things.read(at: block).holder, name: "builtin")
     }
 
     // The step that does what `line` declares @builtin: the one place where
@@ -689,18 +624,8 @@ construct Plan {
     // The number written there, or -1 when it is past the largest Int.
     function number {
         let of: Int
-        let digits: text(of: of)
-        state total: 0
-        state from: 0
-        state base: 10
-        digits.count > 2 -> { digits.byte(at: 1) = "x" -> { from: 2;  base: 16 } }
-        for at in from..<digits.count {
-            let byte: Int(digits.byte(at: at))
-            let digit: { byte >= 97 -> byte - 87;  byte >= 65 -> byte - 55;  byte - 48 }
-            total > (9223372036854775807 - digit) / base -> return -1
-            total: total * base + digit
-        }
-        return total
+        graph.value(of: of) = .number(let n) -> return n
+        return -1
     }
 
     // Which of `sizes` a type is, `Byte` or `Int<bits: 8>`: -1 for one that is
@@ -890,13 +815,7 @@ construct Plan {
         let type: Int
         type < 0 -> return -1
         held(holder: type, fact: .optional) >= 0 -> return optional
-        isLanding(type: type) -> return owns
-        let name: { word(of: type) = .dot -> held(holder: type, fact: .name);  type }
-        name < 0 -> return -1
-        !word(of: name).isName() -> return -1
-        let declaration: graph.named(thing: name)
-        graph.ledBy(thing: declaration, word: .construct) | graph.ledBy(thing: declaration, word: .enum) -> return declaration
-        return -1
+        return graph.declarationOf(type: type)
     }
 
     // The case `Light.red` names, or -1.
@@ -933,33 +852,23 @@ construct Plan {
         return false
     }
 
-    // The declaration whose fields `function_` reads by name, or -1. What a
-    // macro writes in `extension #Construct.name` is of where it lands.
+    // The declaration whose fields `function_` reads by name, or -1.
     function ownerOf {
         let function_: Int
         state owner: graph.things.read(at: function_).holder
         word(of: owner) = .extension -> {
             let of: held(holder: owner, fact: .of)
-            isLanding(type: of) -> return owns
             owner: { of >= 0 -> graph.tops.read(at: spells(of: of));  -1 }
         }
         graph.ledBy(thing: owner, word: .construct) | graph.ledBy(thing: owner, word: .enum) -> return owner
         return -1
     }
 
-    // Whether `line` waits for a call to fill it: `let by: Int`. In what a
-    // macro writes, `let value: Element` is, when `of` has an Element.
+    // Whether `line` waits for a call to fill it: `let by: Int`.
     function isOpen {
         let line: Int
-        let of: Int
         !graph.ledBy(thing: line, word: .let) & !graph.ledBy(thing: line, word: .binding) -> return false
-        let written: held(holder: line, fact: .value)
-        graph.isType(value: written) | isLanding(type: written) -> return true
-        written < 0 | of < 0 -> return false
-        !word(of: written).isName() | !graph.quoted(thing: written) -> return false
-        let given: graph.among(holder: of, spelled: spells(of: written))
-        given < 0 -> return false
-        return graph.things.read(at: given).fact = .takes
+        return graph.isType(value: held(holder: line, fact: .value))
     }
 
     // ---- what a function changes
@@ -1106,7 +1015,6 @@ construct Plan {
         word = .openParen -> {
             let written: held(holder: of, fact: .of)
             caseOf(written: written) >= 0 -> return isOptional(of: held(holder: written, fact: .of))
-            isLanding(type: written) -> return 0
             state run: graph.called(call: of)
             run < 0 & word(of: written) = .dot -> {
                 let left: graph.follow(thing: held(holder: written, fact: .of))
@@ -1121,7 +1029,7 @@ construct Plan {
         }
         // `element` of `let element: read(at: index)`.
         let line: { word.isName() -> meaning(of: of);  -1 }
-        graph.ledBy(thing: line, word: .let) & !isOpen(line: line, of: owns) -> {
+        graph.ledBy(thing: line, word: .let) & !isOpen(line: line) -> {
             let given: held(holder: line, fact: .value)
             given >= 0 & given != of -> return isOptional(of: given)
         }
@@ -1388,8 +1296,10 @@ construct Plan {
         piece >= 0 {
             let written: graph.things.read(at: piece)
             let last: written.next < 0
+            graph.value(of: piece) = .unknownEscape(let mark) -> return refuse(at: of, what: "the escape \\\(mark)")
+            let said: { graph.value(of: piece) = .text(let text) -> text;  "" }
             let from: {
-                written.fact = .text -> constant(held: Held.text(graph.said(of: piece)))
+                written.fact = .text -> constant(held: Held.text(said))
                 written.fact = .part -> shown(of: piece)
                 -> blank
             }
@@ -1800,7 +1710,10 @@ construct Plan {
         type < 0 -> return false
         !word(of: type).isName() -> return false
         let meant: graph.named(thing: type)
-        return meant >= 0 & graph.isParameter(thing: meant)
+        meant < 0 -> return false
+        // Of the function called or the construct made: the Element that
+        // `append` takes is of the list it is called on.
+        return graph.isParameter(thing: meant) & graph.things.read(at: meant).holder = graph.things.read(at: line).holder
     }
 
     function hasSize { let line: Int;  line < 0 -> return false;  return sizeOfLine(line: line, of: -1) >= 0 }
@@ -1850,14 +1763,11 @@ construct Plan {
     // is left.
     function linesFor {
         let function_: Int
-        let of: Int
         let call: Int
         state open: Array<Int>()
-        state last: -1
         state line: graph.things.read(at: function_).first
         line >= 0 {
-            graph.ledBy(thing: line, word: .let) | graph.ledBy(thing: line, word: .binding) -> last: line
-            isOpen(line: line, of: of) -> open.append(value: line)
+            isOpen(line: line) -> open.append(value: line)
             line: next(of: line)
         }
         state lines_: Array<Int>()
@@ -1865,14 +1775,7 @@ construct Plan {
         state with: held(holder: call, fact: .with)
         with >= 0 {
             let written: written(with: with)
-            state found: -1
-            word(of: with) = .colon -> found: graph.lineNamed(declaration: function_, spelled: spells(of: held(holder: with, fact: .place)))
-            word(of: with) != .colon -> {
-                let trailing: graph.things.read(at: with).trailing
-                trailing & isList(thing: written) -> found: last
-                trailing & !isList(thing: written) -> { for one in open { takesClosure(line: one) -> found: one } }
-                !trailing & lines_.count = 0 & open.count > 0 -> found: open.read(at: 0)
-            }
+            let found: graph.lineFilled(declaration: function_, item: with)
             found < 0 -> {
                 refuse(at: with, what: "this value, whose line is not found")
                 return Array<Int>()
@@ -1881,7 +1784,7 @@ construct Plan {
                 refuse(at: with, what: "a list where another type is asked for")
                 return Array<Int>()
             }
-            isOpen(line: found, of: of) -> filled: filled + 1
+            isOpen(line: found) -> filled: filled + 1
             lines_.append(value: found)
             with: next(of: with)
         }
@@ -1965,7 +1868,6 @@ construct Plan {
             step(does: Does.builds, a: first, b: givenCount(call: call), makes: makes, thing: case_)
             return makes
         }
-        isLanding(type: of) & owns >= 0 -> return made(declaration: owns, call: call, at: call, into: into)
         let name: { word(of: of) = .dot -> held(holder: of, fact: .name);  of }
         name < 0 -> return refuse(at: of, what: "calling this")
         !word(of: name).isName() -> return refuse(at: of, what: "calling this")
@@ -1975,7 +1877,7 @@ construct Plan {
         left >= 0 & typeNamed(type: left) < 0 -> return asked(call: call, left: left, name: name, into: into)
         let meant: meaning(of: name)
         graph.ledBy(thing: meant, word: .construct) | graph.ledBy(thing: meant, word: .enum) ->
-            return made(declaration: meant, call: call, at: call, into: into)
+            return made(declaration: graph.filling(declaration: meant, by: name), call: call, at: call, into: into)
         left < 0 & graph.ledBy(thing: meant, word: .let) & isPlaced(thing: meant) -> {
             let makes: space(into: into)
             let all: closures(call: call)
@@ -1986,7 +1888,7 @@ construct Plan {
         !graph.ledBy(thing: meant, word: .function) -> return refuse(at: name, what: "calling '\(text(of: name))'")
         !isPlain(size: narrow(of: call)) -> return refuse(at: name, what: "a number of another width between < >")
         let owner: ownerOf(function_: meant)
-        state lines_: linesFor(function_: meant, of: owner, call: call)
+        state lines_: linesFor(function_: meant, call: call)
         lines_.count != givenCount(call: call) -> return nothing
         let names: valueNames(of: meant)
         for name in names { lines_.append(value: name) }
@@ -2105,7 +2007,7 @@ construct Plan {
         word(of: of) != .construct & word(of: of) != .enum -> return Array<Int>()
         let first: lineOf(declaration: of, spelled: spells(of: name))
         !graph.ledBy(thing: first, word: .function) -> return Array<Int>()
-        return linesFor(function_: graph.chosen(first: first, call: call), of: of, call: call)
+        return linesFor(function_: graph.chosen(first: first, call: call), call: call)
     }
 
     // Whether the name a place begins with has a place here.
@@ -2275,7 +2177,11 @@ construct Plan {
         let from: value(of: given)
         let bare: { word(of: given) = .minus & held(holder: given, fact: .left) < 0 -> held(holder: given, fact: .right);  given }
         let same: word(of: bare) = { float -> Word.float;  Word.integer } | word(of: given) = .string
-        step(does: { same -> Does.fits;  Does.converts }, a: from, b: size, makes: makes, thing: at)
+        // `let c: Byte(n)` stops at its line, as the compiled program says it.
+        let whole: graph.things.read(at: at).fact = .value & word(of: graph.things.read(at: at).holder).holdsValue()
+            & graph.word(at: graph.things.read(at: held(holder: at, fact: .of)).token - 1) = .colon
+        let thing: { !same & whole -> graph.things.read(at: at).holder;  at }
+        step(does: { same -> Does.fits;  Does.converts }, a: from, b: size, makes: makes, thing: thing)
         return makes
     }
 
@@ -2338,7 +2244,7 @@ construct Plan {
     function tell {
         let place: Int
         let thing: Int
-        records & !graph.quoted(thing: thing) -> step(does: Does.tells, a: place, thing: thing)
+        records & !graph.isGivenBy(thing: thing) -> step(does: Does.tells, a: place, thing: thing)
     }
 
     // Lays out a branch's condition, and gives the step that goes past the
@@ -2623,7 +2529,7 @@ construct Plan {
         state at: graph.things.read(at: graph.things.read(at: first).holder).first
         at >= 0 {
             graph.ledBy(thing: at, word: .function) & graph.gives.read(at: at) = graph.gives.read(at: first) -> {
-                openLines(function_: at, of: declaration).count = count -> {
+                openLines(function_: at).count = count -> {
                     found >= 0 -> return -1
                     found: at
                 }
@@ -2648,24 +2554,6 @@ construct Plan {
                 }
             }
         }
-        state at: graph.things.read(at: declaration).first
-        at >= 0 {
-            let macro_: { graph.things.read(at: at).fact = .applies -> graph.macroAt(applied: at);  -1 }
-            state line: { macro_ >= 0 -> graph.things.read(at: macro_).first;  -1 }
-            line >= 0 {
-                let block: { word(of: line) = .hash -> held(holder: line, fact: .block);  -1 }
-                state inner: { block >= 0 -> graph.things.read(at: block).first;  -1 }
-                inner >= 0 {
-                    word(of: inner) = .extension & isLanding(type: held(holder: inner, fact: .of)) -> {
-                        let given: applying(of: inner, name: name)
-                        given >= 0 -> return given
-                    }
-                    inner: next(of: inner)
-                }
-                line: next(of: line)
-            }
-            at: next(of: at)
-        }
         return -1
     }
 
@@ -2683,11 +2571,10 @@ construct Plan {
     // The lines of `function_` a call fills, in their order.
     function openLines {
         let function_: Int
-        let of: Int
         state open: Array<Int>()
         state line: graph.things.read(at: function_).first
         line >= 0 {
-            isOpen(line: line, of: of) -> open.append(value: line)
+            isOpen(line: line) -> open.append(value: line)
             line: next(of: line)
         }
         return open
@@ -2940,8 +2827,9 @@ construct Plan {
             startsWith(text: path, start: language) -> continue
             let main: word(of: thing) = .openBrace & applies(declaration: thing, name: "main")
             !main & !graph.ledBy(thing: thing, word: .function) -> continue
-            applies(declaration: thing, name: "extern") | applies(declaration: thing, name: "builtin") | graph.quoted(thing: thing) -> continue
-            let given: openLines(function_: thing, of: -1)
+            applies(declaration: thing, name: "extern") | applies(declaration: thing, name: "builtin") | graph.isGivenBy(thing: thing)
+                | graph.quoted(thing: thing) -> continue
+            let given: openLines(function_: thing)
             // lay adds to this plan. Read the plan only after that write.
             let layout: lay(function_: thing, given: given, declaration: { main -> -1;  ownerOf(function_: thing) })
             list(layout: layout)

@@ -186,7 +186,7 @@ construct Runner {
             }
             a = .made(_, let p) & b = .made(_, let q) & equals = -1 -> return comparesAll(at: at, step: step, of: of, a: p, b: q)
             equals >= 0 -> {
-                plan.openLines(function_: equals, of: of).count = 1 ->
+                plan.openLines(function_: equals).count = 1 ->
                     return works(at: at, step: step, function_: equals, of: of, held: a, other: b)
             }
             refuse(at: step.thing, what: "a type's own '='")
@@ -207,7 +207,7 @@ construct Runner {
         let of: Int
         let held: Held
         let other: Held
-        let to: lay(function_: function_, given: plan.openLines(function_: function_, of: of), declaration: of)
+        let to: lay(function_: function_, given: plan.openLines(function_: function_), declaration: of)
         let laid: plan.laid.read(at: to)
         let from: end
         isTooDeep(to: to, from: from, at: step.thing) -> return at
@@ -1025,7 +1025,7 @@ construct Runner {
             return false
         }
         let function_: { named -> plan.graph.chosen(first: first, call: step.thing);  first }
-        let given: { named -> plan.linesFor(function_: function_, of: declaration, call: step.thing);  plan.openLines(function_: function_, of: declaration) }
+        let given: { named -> plan.linesFor(function_: function_, call: step.thing);  plan.openLines(function_: function_) }
         plan.valueNames(of: function_).count > 0 -> { refuse(at: name, what: "a value between < > of this function");  return false }
         given.count != { named -> plan.givenCount(call: step.thing);  1 } -> {
             refuse(at: name, what: { plan.refusals.count > 0 -> plan.refusals.read(at: plan.refusals.count - 1);  "this call" })
@@ -1365,7 +1365,7 @@ construct Runner {
     function noteCall {
         let step: Step
         let laid: Laid
-        !plan.records | plan.graph.quoted(thing: step.thing) | step.does = .inserts | step.does = .elements -> return
+        !plan.records | plan.graph.isGivenBy(thing: step.thing) | step.does = .inserts | step.does = .elements -> return
         state all: ""
         for at in 0..<laid.given.count {
             all: all + { at > 0 -> ", ";  "" } + "\(plan.nameOf(declaration: laid.given.read(at: at))): \(plan.written(held: read(place: step.b + at)))"
@@ -1376,7 +1376,7 @@ construct Runner {
     function noteRun {
         let step: Step
         let count: Int
-        !plan.records | plan.graph.quoted(thing: step.thing) -> return
+        !plan.records | plan.graph.isGivenBy(thing: step.thing) -> return
         state all: ""
         for at in 0..<count { all: all + { at > 0 -> ", ";  "" } + plan.written(held: read(place: step.b + at)) }
         note(what: "\(plan.calledBy(call: step.thing))(\(all))", thing: step.thing)
@@ -1402,7 +1402,7 @@ construct Runner {
         does = .calls | does = .callsOn -> return calls_(at: at, step: step)
         does = .leaves -> {
             let gives: read(place: step.a)
-            plan.records & depth > 1 & !plan.graph.quoted(thing: step.thing) -> { gives != .nothing -> note(what: "gives \(plan.written(held: gives))", thing: step.thing) }
+            plan.records & depth > 1 & !plan.graph.isGivenBy(thing: step.thing) -> { gives != .nothing -> note(what: "gives \(plan.written(held: gives))", thing: step.thing) }
             return leave(gives: gives)
         }
         does = .negates | does = .turns -> {
@@ -1413,7 +1413,7 @@ construct Runner {
         does = .runs -> return runs(at: at, step: step)
         does = .yields -> {
             let gives: read(place: step.a)
-            plan.records & !plan.graph.quoted(thing: step.thing) -> { gives != .nothing -> note(what: "gives \(plan.written(held: gives))", thing: step.thing) }
+            plan.records & !plan.graph.isGivenBy(thing: step.thing) -> { gives != .nothing -> note(what: "gives \(plan.written(held: gives))", thing: step.thing) }
             return yields(gives: gives)
         }
         does = .follows | does = .borrows | does = .stores | does = .restores -> { bound(step: step);  return at + 1 }
