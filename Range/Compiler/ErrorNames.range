@@ -196,7 +196,7 @@ extension Errors {
     // Whether C or a library does what `function_` does.
     function isProvided {
         let function_: Int
-        return word(of: function_) = .function & (graph.applies(declaration: function_, name: "builtin") | graph.applies(declaration: function_, name: "extern"))
+        return word(of: function_) = .function & (graph.isBuiltinLine(line: function_) | graph.applies(declaration: function_, name: "extern"))
     }
 
     // Whether `thing` is part of what a type parameter is limited to:
@@ -237,7 +237,8 @@ extension Errors {
             said != "" -> say(at: name, message: "'\(text(of: name))' names a type; '=' tests which type a value holds only on a value of a macro type, and this one is \(said)")
             return
         }
-        let grouped: graph.things.read(at: name).from != graph.things.read(at: name).token
+        // `(Int)`. What `#Construct.name` became begins at its `#`.
+        let grouped: graph.isWritten(thing: name) & graph.things.read(at: name).from != graph.things.read(at: name).token
         let returned: as = .value & word = .return & !isProvided(function_: holder(of: around))
         let given: as = .with & !isMacro(call: around) | as = .value & word = .colon & fact(of: around) = .with & !isMacro(call: holder(of: around))
         let held_: as = .value & word.holdsValue() & grouped & word(of: name) != .openParen

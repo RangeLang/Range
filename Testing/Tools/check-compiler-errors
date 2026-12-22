@@ -28,7 +28,7 @@ import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-SAME = 423
+SAME = 426
 
 root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 os.chdir(root)
@@ -192,6 +192,32 @@ for mode in "--now", "--means", "--check-only":
     said = [error for error in errors(text) if "/built.range:" in error[0]]
     if status != 65 or [error[2] for error in said] != ["no macro '%s' in the loaded sources" % name for name in ("nothere", "neither")]:
         wrong.append("%s over a text with macros that are missing ended with %s:\n%s" % (mode, status, text[:1000]))
+# What a macro gives, as a block and as a text: Range says of it what C says,
+# for each type it is applied to where the type matters, once where not.
+given_ = work.name + "/given.range"
+with open(given_, "w") as program:
+    program.write("""function takes { let of: Int;  return of }
+macro block: Construct {
+    #graph { extension #Construct.name {
+        function name { return notThere }
+        function sum { let n: Int;  return n + "a" }
+        function call { return takes(of: "a") }
+        function twice { let n: 1;  let n: 2;  return n }
+    } }
+}
+macro text: Construct {
+    let code: "function word { return nothingHere }\\nfunction total { let n: Int;  return n + \\"a\\" }"
+    #graph { extension #Construct.name { #code } }
+}
+@block construct A { let n: 1 }
+@block construct B { let n: 1 }
+@text construct C { let n: 1 }
+@text construct D { let n: 1 }
+@main { return 0 }
+""")
+range_, c = (errors(run([compiler, mode] + language + [given_])[1]) for mode in ("--means", "--check-only"))
+if len(c) != 10 or sorted(range_) != sorted(c):
+    wrong.append("of what a macro gives, Range says\n  %s\nand C\n  %s" % ("\n  ".join(map(str, range_)), "\n  ".join(map(str, c))))
 counts = collections.Counter(kind for _, kind, _ in given)
 for name, kind, why in given:
     if kind == listed:

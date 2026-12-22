@@ -70,7 +70,7 @@ extension Errors {
     function sayValue {
         let token: Int
         let message: String
-        sayAt(token: token, category: "type", message: message)
+        sayAt(token: token, category: "type", message: message + generic(at: asking) + emitted(at: asking))
     }
 
     // ---- what a case holds

@@ -70,7 +70,7 @@ extension Errors {
     function sayItem {
         let item: Int
         let message: String
-        let where: generic(at: item)
+        let where: generic(at: item) + emitted(at: item)
         let label: written(item: item)
         let one: graph.things.read(at: { label >= 0 -> label;  item })
         sayAt(token: { label >= 0 -> one.token;  one.from }, category: "type", message: message + where)
@@ -433,7 +433,7 @@ extension Errors {
         for line in inputs {
             state found: false
             for one in given { one = line -> found: true }
-            !found & isRequired(line: line) -> sayAt(token: made(call: call), category: "type", message: "\(said) requires input '\(calledName(line: line))'\(generic(at: call))")
+            !found & isRequired(line: line) -> sayAt(token: made(call: call), category: "type", message: "\(said) requires input '\(calledName(line: line))'\(generic(at: call))\(emitted(at: call))")
         }
     }
 
