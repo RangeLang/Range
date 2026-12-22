@@ -137,12 +137,12 @@ construct Scanner {
     }
 
     // Passes a comment, up to its line's end or past the `///` that closes
-    // it. Gives false when that is missing, after handing over the failure.
+    // it, or gives the failure when that is missing.
     function comment {
         let word: Word
         word = .lineComment -> {
             cursor < end & here() != "\n" { advance() }
-            return true
+            return Result<Void, LexFailure>.done(Void())
         }
         let mark: word.value()
         let opener: cursor
@@ -151,17 +151,16 @@ construct Scanner {
         for step in 0..<mark.count { advance() }
         cursor < end & !repeats(opener: opener, width: mark.count) { advance() }
         cursor >= end -> {
-            failure: LexFailure?.present(LexFailure(message: "this '\(mark)' opens a comment, and no '\(mark)' closes it",
+            return Result<Void, LexFailure>.failed(LexFailure(message: "this '\(mark)' opens a comment, and no '\(mark)' closes it",
                 offset: opener, length: mark.count, line: openLine, column: openColumn))
-            return false
         }
         for step in 0..<mark.count { advance() }
-        return true
+        return Result<Void, LexFailure>.done(Void())
     }
 
     // A string from its opening quote to its closing one, past escapes and
-    // past \( ) with strings of its own inside. Gives false when it is left
-    // open, after handing over the failure.
+    // past \( ) with strings of its own inside, or gives the failure when it
+    // is left open.
     function string {
         let offset: Int
         let startLine: Int
@@ -180,13 +179,12 @@ construct Scanner {
                     spans.append(value: Span(start: span.start, end: span.end, line: span.line, column: span.column,
                         next: { at + 1 < nested.count -> first + at + 1;  -1 }))
                 }
-                return true
+                return Result<Void, LexFailure>.done(Void())
             }
             c = "\\" -> {
                 cursor + 1 >= end -> {
-                    failure: LexFailure?.present(LexFailure(message: "unterminated escape in string literal",
+                    return Result<Void, LexFailure>.failed(LexFailure(message: "unterminated escape in string literal",
                         offset: offset, length: 0, line: startLine, column: startColumn))
-                    return false
                 }
                 source.byte(at: cursor + 1) = "(" -> {
                     advance()
@@ -210,9 +208,8 @@ construct Scanner {
                         advance()
                     }
                     cursor >= end -> {
-                        failure: LexFailure?.present(LexFailure(message: "unterminated string interpolation",
+                        return Result<Void, LexFailure>.failed(LexFailure(message: "unterminated string interpolation",
                             offset: offset, length: 0, line: startLine, column: startColumn))
-                        return false
                     }
                     nested.append(value: Span(start: start, end: cursor, line: innerLine, column: innerColumn))
                     advance()
@@ -224,9 +221,8 @@ construct Scanner {
             }
             advance()
         }
-        failure: LexFailure?.present(LexFailure(message: "unterminated string literal",
+        return Result<Void, LexFailure>.failed(LexFailure(message: "unterminated string literal",
             offset: offset, length: 0, line: startLine, column: startColumn))
-        return false
     }
 
     // Every token of the span, then its end. A failure ends the span.
@@ -243,7 +239,7 @@ construct Scanner {
             let startLine: line
             let startColumn: column
             c = "\"" -> {
-                !string(offset: offset, startLine: startLine, startColumn: startColumn) -> return
+                string(offset: offset, startLine: startLine, startColumn: startColumn) = .failed(let problem) -> { failure: LexFailure?.present(problem);  return }
                 continue
             }
             // 0x then hexadecimal digits: an integer written in base 16, as in
@@ -284,7 +280,7 @@ construct Scanner {
             }
             let word: index.symbol(of: source, start: offset, end: end)
             word = .lineComment | word = .blockComment -> {
-                !comment(word: word) -> return
+                comment(word: word) = .failed(let problem) -> { failure: LexFailure?.present(problem);  return }
                 continue
             }
             word = .name -> {
