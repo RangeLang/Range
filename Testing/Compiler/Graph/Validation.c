@@ -299,7 +299,7 @@ int main(void)
     // found by that role: renamed, it still builds them, under its own label.
     languageEdits = (const char *const[]){"append {\n                let value: Element","add {\n                let element: Element",
                                           "result.append(value:","result.add(element:",
-                                          "write(at: count, value: value)","write(at: count, value: element)",NULL};
+                                          "write(at: count - 1, value: value)","write(at: count - 1, value: element)",NULL};
     validateLanguage(LIGHT "macro probe: Enum { "
                      "#Enum.cases.count != 3 -> diagnostic(message: \"count\"); "
                      "#Enum.cases.first(where: { c in c.name = \"green\" }) != .present -> diagnostic(message: \"missing green\") }; "

@@ -1,0 +1,43 @@
+// The end of a list is its count, not the slots it has room for: what was
+// removed is gone. The slots stay: a list that lost elements takes new
+// ones in the same place. That read and write stop past the end is in
+// check-compiler-native, one program each.
+macro fruit: Construct {}
+@fruit construct Apple { let mass: 100 }
+@fruit construct Banana { let mass: 50 }
+
+function emptied {
+    let of: Int
+    state list: [7, 8, 9]
+    list.remove(at: of)
+    list.remove(at: 0)
+    list.append(value: 4)
+    return list
+}
+
+@main {
+    // Known before the program runs, and only while it does.
+    let some: { arguments().count > 50 -> 0;  2 }
+    emptied(of: 2) != [8, 4] | emptied(of: some) != [8, 4] -> return 1
+    state list: [1, 2, 3]
+    state sum: 0
+    list.drop(at: 1)
+    list.count: 2
+    for x in list { sum: sum * 10 + x }
+    sum != 13 -> return 2
+    list.slice(at: 0..<2) != [1, 3] | list.slice(at: 2..<2) != Array<Int>() -> return 3
+    list.write(at: 1, value: 5)
+    list.read(at: 1) != 5 | list != [1, 5] -> return 4
+    // Elements that hold storage of their own, and a macro's values.
+    state words: ["a", "b", "c"]
+    words.remove(at: 1) != "b" | words != ["a", "c"] -> return 5
+    words.append(value: "d\(some)")
+    words.read(at: 2) != "d2" -> return 6
+    state fruits: Array<@fruit>()
+    fruits.append(value: Apple())
+    fruits.append(value: Banana())
+    fruits.remove(at: 0)
+    fruits.append(value: Apple())
+    fruits.count != 2 | fruits.read(at: 1) != Apple -> return 7
+    return 42
+}

@@ -8,7 +8,9 @@ macro collection: Construct {
     // lists are collections, built with the functions it is emitting.
 
     // The construct itself holds the header; count and capacity are ordinary
-    // members, and only the element slots use the @many primitive. The slot
+    // members, and only the element slots use the @many primitive. @filled
+    // says count is how many of them hold an element, so read and write stop
+    // at any other position: "no element at 2: count is 2". The slot
     // operations belong to the construct too: C implements them on its single
     // @many member. Bare names such as Element resolve in the target once this
     // code lands there.
@@ -18,7 +20,7 @@ macro collection: Construct {
     #graph {
         @equatable
         extension #Construct.name {
-            state count: 0
+            @filled state count: 0
             state capacity: 0
             @many
             state elements: Element
@@ -33,7 +35,7 @@ macro collection: Construct {
             // is left to the caller, as remove does.
             function drop {
                 let at: Int
-                at < 0 | at >= count -> diagnostic(message: "drop(at:) names a position outside the collection")
+                at < 0 | at >= count -> diagnostic(message: "no element at \(at): count is \(count)")
                 for index in at..<count - 1 { write(at: index, value: read(at: index + 1)) }
                 resize(to: count - 1)
                 resize(to: capacity)
@@ -74,15 +76,15 @@ macro collection: Construct {
                     capacity: { capacity = 0 -> 1;  capacity * 2 }
                     resize(to: capacity)
                 }
-                write(at: count, value: value)
                 count: count + 1
+                write(at: count - 1, value: value)
             }
 
             // Removes the element at `at` and returns it; the elements after
             // it move down one position.
             function remove {
                 let at: Int
-                at < 0 | at >= count -> diagnostic(message: "remove(at:) names a position outside the collection")
+                at < 0 | at >= count -> diagnostic(message: "no element at \(at): count is \(count)")
                 let removed: read(at: at)
                 drop(at: at)
                 count: count - 1
@@ -93,8 +95,9 @@ macro collection: Construct {
             // collection.
             function slice {
                 let at: Interval
-                at.lower < 0 | at.upper > count | at.lower > at.upper ->
-                    diagnostic(message: "slice(at:) names positions outside the collection")
+                at.lower > at.upper -> diagnostic(message: "slice(at:) begins at \(at.lower), past its end \(at.upper)")
+                at.lower < 0 -> diagnostic(message: "no element at \(at.lower): count is \(count)")
+                at.upper > count -> diagnostic(message: "no element at \(at.upper - 1): count is \(count)")
                 state result: #Construct.name()
                 for index in at { result.append(value: read(at: index)) }
                 return result

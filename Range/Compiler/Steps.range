@@ -1067,7 +1067,9 @@ construct Plan {
         declaration < 0 -> return refuse(at: of, what: "a list, which no construct is written as")
         let reach: asked(at: of)
         reach >= 0 -> {
-            let one: graph.reaches.read(at: innermost(reach: reach)).thing
+            // Finding the innermost may add it to the reaches, so that comes first.
+            let inner: innermost(reach: reach)
+            let one: graph.reaches.read(at: inner).thing
             one != declaration & !graph.isParameter(thing: one) -> return refuse(at: of, what: "a list where another type is asked for")
         }
         let makes: space(into: into)

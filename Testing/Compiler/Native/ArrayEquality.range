@@ -36,8 +36,8 @@ function points {
     state c: Array<Int>()
     c.resize(to: 3)
     c.capacity: 3
-    c.write(at: 0, value: 1); c.write(at: 1, value: 2); c.write(at: 2, value: 3)
     c.count: 3
+    c.write(at: 0, value: 1); c.write(at: 1, value: 2); c.write(at: 2, value: 3)
     a.capacity = c.capacity | a != c -> return 5
     state d: Array<Int>()
     d.append(value: 1); d.append(value: 2); d.append(value: 9)

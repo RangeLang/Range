@@ -6,6 +6,16 @@
 @builtin
 macro many: State
 
+// The state that says how many of the @many slots beside it hold an element:
+//
+//   @filled state count: 0
+//
+// read and write stop the program at a position that is not below it, and
+// never reach past the slots there are, whatever it says. Without it they
+// stop past the slots only.
+@builtin
+macro filled: State
+
 // @many has no operations of its own. The construct that owns the member
 // declares the slot primitives as builtin functions, and C implements them on
 // that construct's single @many member:
@@ -21,7 +31,8 @@ macro many: State
 // below it and back.
 //
 // @many does not track count, capacity, or growth policy; the owning macro
-// declares those as ordinary members. The member is not a standalone value.
+// declares those as ordinary members, and says with @filled which one is the
+// count. The member is not a standalone value.
 //
 // When the element type is a macro type, as in Array<@fruit>, C partitions
 // the slots by type: one block per type applying the macro, holding its
@@ -31,5 +42,5 @@ macro many: State
 // later slot, is O(n²) when the types differ. Each type's block grows by
 // doubling, a policy C holds.
 //
-// Open: behavior for out-of-range slots; layout computation for Element;
+// Open: layout computation for Element;
 // the allocator behind resize.

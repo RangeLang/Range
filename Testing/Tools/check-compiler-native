@@ -96,12 +96,33 @@ run copy-on-write 42 "" Testing/Compiler/Native/CopyOnWrite.range
 # remove(at:) and slice(at:) on every collection; remove over drop, which
 # Range writes over read, write and resize.
 run array-editing 42 "" Testing/Compiler/Native/ArrayEditing.range
-run remove-outside 134 "remove(at:) names a position outside the collection" \
+run remove-outside 134 "no element at 1: count is 1" \
     "$(case_file remove-outside '@main { state xs: Array<Int>(); xs.append(value: 1); xs.remove(at: 1); return 0 }')"
-run drop-outside 134 "drop(at:) names a position outside the collection" \
+run drop-outside 134 "no element at 1: count is 1" \
     "$(case_file drop-outside '@main { state xs: Array<Int>(); xs.append(value: 1); xs.drop(at: 1); return 0 }')"
-run slice-outside 134 "slice(at:) names positions outside the collection" \
+run slice-outside 134 "no element at 1: count is 1" \
     "$(case_file slice-outside '@main { state xs: Array<Int>(); xs.append(value: 1); let s: xs.slice(at: 0..<2); return s.count }')"
+run slice-backwards 134 "slice(at:) begins at 1, past its end 0" \
+    "$(case_file slice-backwards '@main { let xs: [1, 2];  return xs.slice(at: 1..<0).count }')"
+# read and write stop past the last element, not past the last slot, at the
+# line that asks; a count written by hand reaches no further than the slots.
+run list-ends 42 "" Testing/Compiler/Native/ListEnds.range
+run read-removed 134 ".range:1:70: no element at 2: count is 2" \
+    "$(case_file read-removed '@main { state list: [7, 8, 9];  list.remove(at: 2);  return list.read(at: 2) }')"
+run write-removed 134 ".range:1:64: no element at 2: count is 2" \
+    "$(case_file write-removed '@main { state list: [7, 8, 9];  list.remove(at: 2);  list.write(at: 2, value: 5);  return 0 }')"
+run read-before 134 "no element at -1: count is 3" \
+    "$(case_file read-before '@main { let list: [7, 8, 9];  let at: 2 - 3;  return list.read(at: at) }')"
+run read-counted 134 "no element at 60: count is " \
+    "$(case_file read-counted '@main { state list: [7, 8, 9];  list.count: 100;  return list.read(at: 60) }')"
+run read-text 134 "no element at 1: count is 1" \
+    "$(case_file read-text '@main { state list: ["a", "b"];  list.remove(at: 0);  return list.read(at: 1).count }')"
+run read-values 134 "no element at 1: count is 1" "$(case_file read-values 'macro fruit: Construct {}
+@fruit construct Apple { let mass: 1 }
+@fruit construct Banana { let mass: 2 }
+@main { state list: Array<@fruit>();  list.append(value: Apple());  list.append(value: Banana())
+    list.remove(at: 0);  list.read(at: 1) = Apple -> return 1
+    return 0 }')"
 run lifetimes 42 "" Testing/Compiler/Native/Lifetimes.range
 run output 134 "Output.range:22:21: count is 5, expected at most 3" Testing/Compiler/Native/Output.range
 printf '%s\n' "Hello from Range!" "hello, world" "count: 5, last: 25, empty: false, capacity: 8" \
@@ -447,9 +468,9 @@ run long-function 144 "" "$work_root/long-function.range"
 long_function 0 0 guarded > "$work_root/long-guarded.range"
 run long-guarded 144 "" "$work_root/long-guarded.range"
 long_function 9 0 > "$work_root/long-first-trap.range"
-run long-first-trap 134 "long-first-trap.range:5:24: slot index is outside the @many storage" "$work_root/long-first-trap.range"
+run long-first-trap 134 "long-first-trap.range:5:24: no element at 9: count is 3" "$work_root/long-first-trap.range"
 long_function 0 9 > "$work_root/long-last-trap.range"
-run long-last-trap 134 "long-last-trap.range:3007:26: slot index is outside the @many storage" "$work_root/long-last-trap.range"
+run long-last-trap 134 "long-last-trap.range:3007:26: no element at 10: count is 3" "$work_root/long-last-trap.range"
 [[ "$(cat "$work_root/stdout")" == "late text 568937" ]] || fail "long function printed before its last trap: $(cat "$work_root/stdout")"
 run partitioned-model 42 "" Range/{Core,Gpu} Testing/Compiler/Native/PartitionedModel.range
 [[ "$(cat "$work_root/stdout")" == "count 306" ]] || fail "partitioned model printed: $(cat "$work_root/stdout")"
@@ -579,7 +600,7 @@ if command -v leaks > /dev/null; then
             || fail "$program leaks heap storage"
     done
 fi
-run slot-bounds 134 "slot index is outside the @many storage" "$(case_file slot-bounds \
+run slot-bounds 134 "no element at 1: count is 1" "$(case_file slot-bounds \
     '@main { state xs: Array<Int>(); xs.append(value: 1); return xs.read(at: 1) }')"
 run strings 7 "" "$(case_file strings '@main { let greeting: "hello"; return 7 }')"
 run byte-bounds 134 "byte index is outside the bytes" "$(case_file byte-bounds \

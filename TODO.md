@@ -144,8 +144,8 @@ Refused, and should work:
 - Not run at macro time: passing a state to a binding.
 
 Messages:
-- Reading past the end says "slot index is outside the @many storage"; it
-  should name the position and the count.
+- `let last: read(at: 9)`, a call without anything before it, stops compiled
+  code at the `let`'s column and `--now` at the call's.
 - A trap known before run (`15 / zero`) is reported only at run.
 - A trap inside an interpolation reports the wrong column.
 - An unnarrowed `state` optional reports the operator, not why it is not

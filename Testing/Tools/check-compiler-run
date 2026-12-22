@@ -76,10 +76,11 @@ stops 134 "40: result of '+' does not fit Int<bits: 64, signed: true>" '@main { 
 stops 134 "40: result of '*' does not fit Int<bits: 64, signed: true>" '@main { let n: 9223372036854775807;  n * -2 > 0 -> return 1;  return 2 }'
 stops 134 "29: division by zero in '/'" '@main { let n: 0;  return 1 / n }'
 stops 134 '35: byte index is outside the bytes' '@main { let t: "a";  return t.byte(at: 1) = 0 }'
-stops 134 '35: slot index is outside the @many storage' '@main { let t: [1];  return t.read(at: 1) }'
+stops 134 '35: no element at 1: count is 1' '@main { let t: [1];  return t.read(at: 1) }'
 stops 134 "32: resize to a negative slot count" '@main { state t: [1];  t.resize(to: -1);  return 2 }'
 stops 134 '9: no 3' '@main { diagnostic(message: "no \(3)");  return 2 }'
-stops 70 "43: not run yet: reading a slot that nothing filled" '@main { state t: [1, 2, 3];  return t.read(at: 3) }'
+stops 134 '43: no element at 3: count is 3' '@main { state t: [1, 2, 3];  return t.read(at: 3) }'
+stops 70 "56: not run yet: reading a slot that nothing filled" '@main { state t: [1, 2, 3];  t.count: 4;  return t.read(at: 3) }'
 stops 65 "16: numeric literal exceeds C's signed 64-bit storage; Range literal materialization is not implemented" '@main { return 9223372036854775808 }'
 # Without the language's sources nothing says what `true` is: said once, and
 # nothing runs.
