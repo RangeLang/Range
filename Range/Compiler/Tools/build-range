@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Build the command and compiler together. A `range` compiles all the Range
 # sources in one invocation, with CLI/Range.range as their entry point: the
-# kept copy beside this script (keep-range), or without one a C seed. With
-# no output path, write .build/range in this repo.
+# kept copy beside this script, range.tar.xz, which keep-range makes. With no
+# output path, write .build/range in this repo.
 #
 # --language <folder> fixes another folder as the language's sources, the
 # folder C reads as the language's own; the Range half is compiled with
@@ -42,22 +42,14 @@ trap 'rm -rf "$work"' EXIT
 mkdir "$work/kept" "$work/objects"
 ln -s "$LANGUAGE" "$work/kept/Language"
 kept="$SCRIPT_DIR/range.tar.xz"
-compile=(--quiet --object -o)
-if [[ -n "$with" ]]; then
-    cp "$with" "$work/kept/range"
-elif [[ -e "$kept" ]]; then
-    tar -xJf "$kept" -C "$work/kept"
-else
-    clang -std=c17 -Wall -Wextra -Werror -O1 -DRANGE_SEED "$SOURCE_DIR"/*.c -o "$work/kept/range"
-    compile=(--object)
-fi
+if [[ -n "$with" ]]; then cp "$with" "$work/kept/range"; else tar -xJf "$kept" -C "$work/kept"; fi
 find "$LANGUAGE"/{Functions,Grammar,Macros,Types} "$PLATFORM"/{Core,Gpu,Highlighting,Compiler,CLI} \
     -type f -name '*.range' -print0 > "$work/sources"
 files=()
 while IFS= read -r -d '' file; do files+=("$file"); done < "$work/sources"
 
 # The Range half and each C file, side by side.
-"$work/kept/range" "${compile[@]}" "$work/range.o" "${files[@]}" & range=$!
+"$work/kept/range" --quiet --object -o "$work/range.o" "${files[@]}" & range=$!
 objects=()
 compiles=()
 for file in "$SOURCE_DIR"/*.c; do
@@ -70,12 +62,12 @@ failed=0
 for one in "${compiles[@]}"; do wait "$one" || failed=1; done
 if ! wait "$range"; then
     failed=1
-    if [[ -z "$with" && -e "$kept" ]]; then
+    if [[ -z "$with" ]]; then
         cat >&2 <<END
 build-range: the kept range, built from commit $(cat "$work/kept/commit"), does not compile these sources.
 If the errors above are mistakes in them, correct those. If the sources use
 something the kept range does not know yet: commit what makes range know it,
-without using it in the compiler's own sources; run
+with the sources range is built from not using it; run
 Range/Compiler/Tools/keep-range and commit the new copy; then use it.
 END
     fi
