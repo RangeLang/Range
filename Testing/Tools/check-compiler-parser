@@ -134,6 +134,11 @@ range_refuses 'extension A<Int> { }' '18: extension requires a declaration name'
 range_refuses 'enum E { let x: Int }' '10: an enum holds its names'
 range_refuses 'enum E { @flat case a }' "21: a declaration's names do not take macro applications"
 range_refuses 'enum E { case 3 }' '15: expected a name after case in E'
+# What is written in a \( ) is refused at its own place, and at its end what
+# is missing is said.
+range_refuses 'function f { return "a \(1 +) b" }' '29: expected a value'
+range_refuses 'function f { return "a \(1 2) b" }' '28: trailing tokens in interpolation'
+range_refuses 'function f { return "a \([1, 2) b" }' "31: expected ',' between values or ']'"
 # Text a macro builds is read and refused as a file is. The token checks do
 # not see it, so its pairs and commas are refused where it is read.
 text_refuses() {
@@ -145,8 +150,8 @@ text_refuses() {
 }
 text_refuses 'let a: (1' "3:1: expected '\)', found '}'"
 text_refuses 'let a: 1)' "2:9: declarations on one line are separated by ';'"
-text_refuses 'function f { return 1' "4:1: expected a member declaration in construct Spliced, found ''"
-text_refuses 'function f { g { h {' "4:1: expected '}', found ''"
+text_refuses 'function f { return 1' "4:1: expected '}'\$"
+text_refuses 'function f { g { h {' "4:1: expected '}'\$"
 text_refuses 'function f { return 1 } }' "3:1: unexpected '}' at top level"
 text_refuses 'let a: [1,]' "2:11: no ',' after the last of the values"
 printf 'construct Broken<bits: > {}\n' > "$probe"
@@ -201,16 +206,16 @@ Lexed.range:1:19 name 18 6
 Lexed.range:2:3 name 27 6
 Lexed.range:2:10 string 34 31
   span 40 54
-  Lexed.range:2:1 name 40 4
-  Lexed.range:2:6 symbol 45 1
-  Lexed.range:2:8 string 47 7
+  Lexed.range:2:16 name 40 4
+  Lexed.range:2:21 symbol 45 1
+  Lexed.range:2:23 string 47 7
     span 51 52
-    Lexed.range:2:1 integer 51 1
-    Lexed.range:2:2 end 52 0
-  Lexed.range:2:15 end 54 0
+    Lexed.range:2:27 integer 51 1
+    Lexed.range:2:28 end 52 0
+  Lexed.range:2:30 end 54 0
   span 62 63
-  Lexed.range:2:1 integer 62 1
-  Lexed.range:2:2 end 63 0
+  Lexed.range:2:38 integer 62 1
+  Lexed.range:2:39 end 63 0
 Lexed.range:2:42 symbol 66 1
 Lexed.range:3:1 name 68 1
 Lexed.range:3:3 failure 70 unexpected character '`'
@@ -285,7 +290,7 @@ refuses comma-first "1:15: error[separators]: this ',' separates two items; none
 refuses comma-twice "1:30: error[separators]: this ',' separates two items; none comes before it" 'enum Side { case left, right,, up }\n'
 # Interpolation spans bypass the source-wide separator check, so reading a
 # list refuses a dangling separator there too.
-refuses list-in-string "1:4: no ',' after the last of the values" '@main { print(message: "\\([1,])") }\n'
+refuses list-in-string "1:30: no ',' after the last of the values" '@main { print(message: "\\([1,])") }\n'
 refuses semicolon-last "1:17: error[separators]: this ';' separates two things on one line; none follows it" '@main { let n: 1;\n  print(message: "a") }\n'
 refuses semicolon-first "1:8: error[separators]: this ';' separates two things on one line; none comes before it" '@main {; let n: 1 }\n'
 warns separated "" 'enum Side { case left, right }\n@main { let n: 1;  print(message: ", ; \\(n)") }\n'
@@ -368,7 +373,7 @@ cmp -s - "$work_root/outline" <<'LISTED' || fail "--outline listed: $(cat "$work
 2:30               place by
 2:34               value "
 2:34                 text "
-2:1                 part n
+2:38                 part n
 2:1   applies @
 2:2     name main
 LISTED

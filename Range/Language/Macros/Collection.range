@@ -9,7 +9,7 @@ macro collection: Construct {
 
     // The construct itself holds the header; count and capacity are ordinary
     // members, and only the element slots use the @many primitive. The slot
-    // operations belong to the too { return C implements them on its single }
+    // operations belong to the construct too: C implements them on its single
     // @many member. Bare names such as Element resolve in the target once this
     // code lands there.
     //

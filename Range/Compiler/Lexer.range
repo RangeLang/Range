@@ -41,6 +41,7 @@ construct Span {
     let start: Int
     let end: Int
     let line: Int
+    let column: Int
     let next: -1
     state tokens: Array<Token>()
     state failure: LexFailure?.absent
@@ -72,11 +73,11 @@ function lexSource {
     let index: GraphIndex
     let source: Source
     let end: Int
-    state lexed: Lexed(spans: [Span(start: 0, end: end, line: 1)])
+    state lexed: Lexed(spans: [Span(start: 0, end: end, line: 1, column: 1)])
     state at: 0
     at < lexed.spans.count {
         state span: lexed.spans.read(at: at)
-        state scanner: Scanner(source: source, end: span.end, cursor: span.start, line: span.line, known: lexed.spans.count)
+        state scanner: Scanner(source: source, end: span.end, cursor: span.start, line: span.line, column: span.column, known: lexed.spans.count)
         scanner.tokens(index: index)
         span.tokens: scanner.row
         span.failure: scanner.failure
@@ -176,7 +177,8 @@ construct Scanner {
                      inside: { nested.count > 0 -> first;  -1 })
                 for at in 0..<nested.count {
                     let span: nested.read(at: at)
-                    spans.append(value: Span(start: span.start, end: span.end, line: span.line, next: { at + 1 < nested.count -> first + at + 1;  -1 }))
+                    spans.append(value: Span(start: span.start, end: span.end, line: span.line, column: span.column,
+                        next: { at + 1 < nested.count -> first + at + 1;  -1 }))
                 }
                 return true
             }
@@ -190,6 +192,8 @@ construct Scanner {
                     advance()
                     advance()
                     let start: cursor
+                    let innerLine: line
+                    let innerColumn: column
                     state depth: 0
                     cursor < end {
                         let inner: here()
@@ -210,7 +214,7 @@ construct Scanner {
                             offset: offset, length: 0, line: startLine, column: startColumn))
                         return false
                     }
-                    nested.append(value: Span(start: start, end: cursor, line: startLine))
+                    nested.append(value: Span(start: start, end: cursor, line: innerLine, column: innerColumn))
                     advance()
                     continue
                 }

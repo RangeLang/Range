@@ -67,7 +67,7 @@ construct NodeWriter {
         let within: !incomplete & (shows >= read | graph.occurrences.read(at: shows).offset <= end)
         let place: graph.occurrences.read(at: { position < read -> position;  read - 1 })
         within -> compilerReject(reader: reader, line: place.line, column: place.column,
-            message: { found -> "\(message), found '\(graph.spelling(at: position))'";  message })
+            message: { found -> "\(message)\(instead(found: graph.spelling(at: position)))";  message })
         incomplete: true
         return 0
     }
@@ -367,7 +367,7 @@ construct NodeWriter {
             message: apart(within: Within.genericArguments, word: .openParen, found: "("))
         !graph.word(at: token - 3).holdsValue() -> return follows(position: position, at: at)
         after.line = graph.occurrences.read(at: position).line -> return follows(position: position + 1, at: at)
-        return refuse(position: position + 1, message: "unexpected '\(graph.spelling(at: position + 1))' in expression")
+        return refuse(position: position + 1, message: unexpected(found: graph.spelling(at: position + 1)))
     }
     function expression {
         let at: Int
@@ -1198,6 +1198,7 @@ construct NodeWriter {
         let found: graph.spelling(at: position)
         graph.word(at: position) = .at -> return nameless(position: position + 1)
         graph.wordless(at: position, only: top) -> return refuse(position: position, message: wordlessMessage())
+        graph.word(at: position) = .end -> return refuse(position: position, message: { kind = "unit" -> "expected a declaration";  "expected '}'" })
         kind = "unit" -> return refuse(position: position, message: "unexpected '\(found)' at top level")
         kind = "enum" -> return refuse(position: position, message: misplacedMessage(word: .enum, name: "", found: found))
         graph.word(at: position) = .case & graph.isName(at: position + 1) ->

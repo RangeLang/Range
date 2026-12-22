@@ -64,16 +64,31 @@ enum Within {
     }
 }
 
+// How a message that says what it expected ends: with what is written there
+// instead, which is nothing at an end.
+function instead {
+    let found: String
+    found = "" -> return ""
+    return ", found '\(found)'"
+}
+
+// What is said of `found` where a value starts.
+function unexpected {
+    let found: String
+    found = "" -> return "expected a value"
+    return "unexpected '\(found)' in expression"
+}
+
 // What is said where `word`, written `found`, follows an item or a line that
 // ended.
 function apart {
     let within: Within
     let word: Word
     let found: String
-    within = .parentheses -> return "expected ')', found '\(found)'"
+    within = .parentheses -> return "expected ')'\(instead(found: found))"
     within = .interpolation -> return "trailing tokens in interpolation"
     let closer: within.closer()
-    closer != .end -> return "expected ',' between \(within.value()) or '\(closer.value())', found '\(found)'"
+    closer != .end -> return "expected ',' between \(within.value()) or '\(closer.value())'\(instead(found: found))"
     word = .arrow -> return "a branch is a statement and its condition starts it; found '->' after a value"
     return "\(within.value()) on one line are separated by ';'"
 }
@@ -286,9 +301,10 @@ construct Outliner {
         let typed: angled & (word(at: at - 1) = .less | word(at: at - 1) = .comma)
                  | within = .parameterTypes | within = .payloadSlots & word(at: at - 1) = .colon
         !named & word(at: at) = .more & word(at: at - 1) = .less -> return stop(message: "generic arguments cannot be empty")
-        named | typed -> return stop(message: "expected a name, found '\(found)'")
+        word(at: at) = .end & word(at: at - 1) = .extension -> return stop(message: "extension requires a declaration name")
+        named | typed -> return stop(message: "expected a name\(instead(found: found))")
         within = .genericMembers & (word(at: at) = .or | word(at: at) = .and) -> return stop(message: constraintMessage())
-        return stop(message: "unexpected '\(found)' in expression")
+        return stop(message: unexpected(found: found))
     }
     // What was read ended, and neither a separator nor a closer follows.
     function left { return stop(message: apart(within: within, word: word(at: at), found: graph.spelling(at: at))) }
@@ -297,7 +313,7 @@ construct Outliner {
         let opener: Int
         let close: graph.closing(at: opener)
         let closer: word(at: opener).closer()
-        return stop(message: "expected '\(closer.value())', found '\(graph.spelling(at: close))'", place: close)
+        return stop(message: "expected '\(closer.value())'\(instead(found: graph.spelling(at: close)))", place: close)
     }
 
     // ---- values
@@ -456,7 +472,7 @@ construct Outliner {
         !angled & (close >= to | word(at: close) != within.closer()) -> {
             let end: graph.closing(at: at)
             let found: graph.spelling(at: end)
-            stop(message: { end = at + 1 -> "unexpected '\(found)' in expression";  apart(within: within, word: word(at: end), found: found) }, place: end)
+            stop(message: { end = at + 1 -> unexpected(found: found);  apart(within: within, word: word(at: end), found: found) }, place: end)
             within: around
             return
         }
@@ -506,7 +522,7 @@ construct Outliner {
             before = .comma & found = .more -> return stop(message: "no ',' after the last of the \(list.value())", place: p)
             !isName(at: p) & before = .at -> return stop(message: "expected a name, found '@'", place: p - 1)
             !starts & (before = .less | before = .comma) | !isName(at: p) & before = .dot ->
-                return stop(message: "expected a name, found '\(graph.spelling(at: p))'", place: p)
+                return stop(message: "expected a name\(instead(found: graph.spelling(at: p)))", place: p)
             before = .colon | before = .or | before = .and | before = .equal -> {
                 !starts & found != .dot & found != .integer & found != .float -> return stop(message: "unexpected '\(graph.spelling(at: p))' in expression", place: p)
             }
@@ -673,7 +689,7 @@ construct Outliner {
         let of: Within.branches
         let whole: thing(token: at)
         let close: graph.closing(at: at)
-        word(at: at) != .openBrace -> return stop(message: "expected '{', found '\(graph.spelling(at: at))'")
+        word(at: at) != .openBrace -> return stop(message: "expected '{'\(instead(found: graph.spelling(at: at)))")
         close >= to -> return unclosed(opener: at)
         let closes: graph.closure(at: at)
         at: at + 1
@@ -751,7 +767,7 @@ construct Outliner {
             at: close
             !fresh(at: at) & word(at: at - 1) != .openBrace & word(at: at - 1) != .semicolon -> left()
             of = .declarations -> stop(message: undeclared(holder: holder, at: at))
-            word(at: at) = .end -> stop(message: "expected '}', found ''")
+            word(at: at) = .end -> stop(message: "expected '}'")
             valueless()
         }
         at: close + 1
@@ -775,6 +791,8 @@ construct Outliner {
         let word: graph.word(of: holder)
         let found: graph.spelling(at: at)
         graph.wordless(at: at, only: word = .end | word = .hash) -> return wordlessMessage()
+        word(at: at) = .end & word != .end -> return "expected '}'"
+        word(at: at) = .end -> return "expected a declaration"
         word = .end | word = .hash & word(at: at) = .closeBrace -> return "unexpected '\(found)' at top level"
         let named: { word = .extension -> graph.held(holder: holder, fact: .of);  graph.held(holder: holder, fact: .name) }
         return misplacedMessage(word: word, name: { word = .hash -> "";  graph.text(of: named) }, found: found)
@@ -867,7 +885,7 @@ construct Outliner {
             let end: to
             hold(holder: whole, fact: .element, held: take())
             word(at: at) != .in -> return stop(
-                message: { isName(at: at - 1) -> "expected 'in', found '\(graph.spelling(at: at))'";  "expected a name, found '\(graph.spelling(at: at - 1))'" },
+                message: { isName(at: at - 1) -> "expected 'in'\(instead(found: graph.spelling(at: at)))";  "expected a name\(instead(found: graph.spelling(at: at - 1)))" },
                 place: { isName(at: at - 1) -> at;  at - 1 })
             at: at + 1
             to: turn(from: at, to: end)
