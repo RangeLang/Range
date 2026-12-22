@@ -30,6 +30,19 @@ PROGRAM
 ran="$("$compiler" --now "${language_sources[@]}" "$work_root/together.range" 2>&1)" || fail "--now of written numbers together gave: $ran"
 [[ "$ran" = $'2\n3\ntrue true 21 0.675 4.0' ]] || fail "--now of written numbers together gave: $ran"
 
+# A Length is made of a Float: the 1.0 is what stands beside it, no Length.
+cat > "$work_root/made.range" <<'PROGRAM'
+function bigger { let a: Float<bits: 32>;  let b: Float<bits: 32>;  a > b -> return a;  return b }
+@main {
+    let a: Length(1.0 / bigger(a: 2.0, b: 4.0))
+    let b: Length(1.0 - bigger(a: 0.25, b: 0.125) * 2.0)
+    print(message: "\(Float<bits: 32>(a)) \(Float<bits: 32>(b)) \(Float<bits: 32>(Length(2.0 * 0.25 - a)))")
+    return 0
+}
+PROGRAM
+ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT"/Range/{Core,Gpu} "$work_root/made.range" 2>&1)" || fail "--now of a Length made of a sum gave: $ran"
+[[ "$ran" = '0.25 0.5 0.25' ]] || fail "--now of a Length made of a sum gave: $ran"
+
 # --now runs a program from its graph: the same lines and status as
 # the compiled program, and a refusal, by name, of what it does not run.
 printf '@main { return ({ true -> 42;  0 }) }\n' > "$work_root/return-block.range"

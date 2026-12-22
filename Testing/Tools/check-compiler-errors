@@ -155,7 +155,8 @@ def repeats(error, expected):
 def silent(program):
     name, sources = program
     status, text = run([compiler, "--means"] + sources, seconds=60)
-    if status == 0 or status == 65 and run([compiler, "--quiet", "--check-only"] + sources, seconds=60)[0] == 65:
+    # One of the native suite may be there to be refused; the three programs are not.
+    if status == 0 or status == 65 and name.endswith(".range") and run([compiler, "--quiet", "--check-only"] + sources, seconds=60)[0] == 65:
         return ""
     return "%s compiles, and Range ended with %s:\n%s" % (name, status, "\n".join(text.split("\n")[:12]))
 
@@ -169,7 +170,8 @@ with ThreadPoolExecutor(workers) as pool:
     base = language + ["Range/Core", "Range/Gpu"]
     compile_ = {
         "the compiler": base + ["Range/Files", "Range/JSON", "Range/Highlighting", "Range/Compiler", "Range/CLI"],
-        "the app": base + ["Range/View", "Range/JSON", "Range/App/Source"] + sorted(glob.glob("Range/App/Examples/*.range")),
+        "the app": base + ["Range/View", "Range/JSON", "Range/App/Source"] + sorted(glob.glob("Range/App/Examples/*.range"))
+            + ["Range/App/Examples/Mandelbrot/%s.range" % part for part in ("Mandelbrot", "Orbit", "ASCII")],
         "the server": base + ["Range/View", "Range/Server", "Range/App/Examples/Server"],
     }
     for path in sorted(glob.glob("Testing/Compiler/Native/*.range")):

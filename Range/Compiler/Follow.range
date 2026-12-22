@@ -966,8 +966,11 @@ extension Graph {
             let left: held(holder: holder, fact: .left)
             // `-5` is what 5 is.
             left < 0 -> return wanted(at: holder)
-            // The `n * 2` of `1 + n * 2` too.
-            word.binds() >= 4 & isWritten(value: left) & !isWritten(value: at) -> return wantedOf(sum: holder, part: left)
+            // The `n * 2` of `1 + n * 2` too, but not that of
+            // `Length(1.0 + n * 2.0)`, a Length made of what n is: there the
+            // 1.0 is what n is.
+            let lone: { word(of: left) = .integer | word(of: left) = .float -> madeOf(value: holder) >= 0;  false }
+            word.binds() >= 4 & isWritten(value: left) & !isWritten(value: at) & !lone -> return wantedOf(sum: holder, part: left)
             return beside(operator: holder, left: left)
         }
         up.fact = .with & (word = .openBracket | word = .openBrace & held(holder: holder, fact: .of) < 0) -> return wantedOf(list: holder, item: at)
