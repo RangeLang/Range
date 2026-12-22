@@ -413,10 +413,10 @@ of date; which is George's to say.
   The compiler has no `--names-all`; the site keeps its previous graph.
 - `range highlight` gives a `///` comment no role, and names inside a
   string's `\( )` none either.
-- `range highlight` reads the language and the project a file is part of: 60
-  milliseconds for a small file alone, 47 of them the language, 125 for one
-  with View and 300 for one of 3,600 lines. Nothing read is kept from one run to the
-  next.
+- `range highlight` reads the language and the project a file is part of: 39
+  milliseconds for a file of one line, 30 of them View, 86 for one that shows
+  something and 227 for one of 3,600 lines. Nothing read is kept from one run to
+  the next.
 - `range lsp` answers colours and declarations, and says what is wrong with the
   file being written, as far as Range's own errors know it: not what only C
   refuses, and not what a change does wrong to another open file. A folder that

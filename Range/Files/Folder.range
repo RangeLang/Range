@@ -10,6 +10,8 @@
 construct Folder {
     // Files, and links to files.
     let files: Array<File<String>>()
+    // Those of the files that are links.
+    let links: Array<File<String>>()
     let folders: Array<File<Folder>>()
     // The rest: links to folders, which may lead back to where they are,
     // links that lead nowhere, and devices.

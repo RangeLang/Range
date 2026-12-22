@@ -138,6 +138,7 @@ construct FileSystem {
         let folder: systemFolder(path: at)
         folder.value = 0 -> return Result<Folder, FileProblem>.failed(lastProblem())
         state files: Array<String>()
+        state links: Array<String>()
         state folders: Array<String>()
         state others: Array<String>()
         true {
@@ -157,12 +158,17 @@ construct FileSystem {
             kind = 4 -> { folders.append(value: path);  continue }
             // A link, a device, or a disk that does not say.
             let there: facts(at: path)
-            there = .done(let found) & found.kind = .file -> { files.append(value: path);  continue }
+            there = .done(let found) & found.kind = .file -> {
+                files.append(value: path)
+                found.link -> links.append(value: path)
+                continue
+            }
             there = .done(let found) & found.kind = .folder & !found.link -> { folders.append(value: path);  continue }
             others.append(value: path)
         }
         return Result<Folder, FileProblem>.done(Folder(
             files: Files.sorted(names: files).map { path in File<String>(path: path) },
+            links: Files.sorted(names: links).map { path in File<String>(path: path) },
             folders: Files.sorted(names: folders).map { path in File<Folder>(path: path) },
             others: Files.sorted(names: others).map { path in File<String>(path: path) }))
     }
