@@ -162,8 +162,9 @@ construct Runner {
         return line
     }
 
-    // Where the `diagnostic` a macro calls is of: there, or what a macro is
-    // applied to, when it looks at what others made of that.
+    // Where the `diagnostic` a macro calls is of: where the macro is applied,
+    // which is what is wrong, as a warning is; or the use that wrote the
+    // numbers it looks at.
     function saidAt {
         let thing: Int
         checks -> return applied
@@ -175,7 +176,7 @@ construct Runner {
             }
             one.thing = target | one.of = target -> return plan.held(holder: target, fact: .name)
         }
-        return calledAt(thing: thing)
+        return applied
     }
 
     function holds {

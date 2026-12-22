@@ -865,10 +865,11 @@ static int evalEffect(Eval *eval, RangeNode *function, RangeValue message, Range
             sourceDiagnostic(eval->vm->report,application,1,"macro","%.*s",(int)length,text);
         return EvalNormal;
     }
-    // A macro shaping a copy reports at the use that wrote its values, or at
-    // the declaration it shapes.
+    // What a macro refuses is wrong where it is applied. One shaping a copy
+    // reports at the use that wrote its values, or at the declaration.
     RangeNode *target = eval->application ? eval->application->target : NULL;
-    if (eval->application && builtinTrait(eval->application->declaration,BuiltinValidation))
+    if (eval->application && eval->application->attribute
+        && (!eval->application->specialization || builtinTrait(eval->application->declaration,BuiltinValidation)))
         site = eval->application->attribute;
     if (target && (target->shapedAt || target->shapedFrom || target->shapes)) site = target->shapedAt ? target->shapedAt : target;
     if (isBuiltin(function,BuiltinDiagnostic)) return evalFail(eval,site,"%.*s",(int)length,text);

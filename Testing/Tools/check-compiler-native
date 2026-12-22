@@ -1862,7 +1862,7 @@ sized='macro sized: Construct {
     let width: Int
     #Construct.members.count != width -> diagnostic(message: "\(#Construct.name) must have \(width) members")
 }'
-reject macro-argument-diagnostic "macro-argument-diagnostic.range:3:42: Point must have 3 members" "$sized
+reject macro-argument-diagnostic "macro-argument-diagnostic.range:5:1: Point must have 3 members" "$sized
 @sized(width: 3)
 construct Point { let x: Int;  let y: Int }
 @main { return 0 }"
@@ -2034,10 +2034,10 @@ done
 counted='macro counted: Parameter {
     #Parameter.type != Int -> diagnostic(message: "'"'"'\(#Parameter.name)'"'"' must be an Int")
 }'
-reject parameter-macro-diagnostic "parameter-macro-diagnostic.range:2:31: 'value' must be an Int" "$counted
+reject parameter-macro-diagnostic "parameter-macro-diagnostic.range:4:17: 'value' must be an Int" "$counted
 function keep { @counted let value: String;  return value }
 @main { return 0 }"
-reject parameter-macro-closure "parameter-macro-closure.range:2:31: 'body' must be an Int" "$counted
+reject parameter-macro-closure "parameter-macro-closure.range:4:18: 'body' must be an Int" "$counted
 function apply { @counted let body: (Int) -> Int;  return body(1) }
 @main { return apply { n in n } }"
 reject parameter-macro-target "parameter-macro-target.range:4:1: no macro 'counted' targets Construct" "$counted
@@ -2939,7 +2939,7 @@ reject main-applied-twice "@main is already applied to" '@main @main { return 1 
 reject main-on-function "no macro 'main' targets Function" \
     '@main function start { return 0 }'
 # A macro may target Block: #target is the block it is applied to.
-reject block-macro "block-macro.range:1:50: two members" \
+reject block-macro "block-macro.range:2:1: two members" \
     'macro count: Block { #Block.members.count = 2 -> diagnostic(message: "two members") }
 @count @main { let a: 1; let b: 2; return a + b }'
 reject binding-type "input 'quantity' of Stepper requires Int<bits: 64, signed: true>; found Bool" \
