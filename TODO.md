@@ -112,6 +112,8 @@ Refused, and should work:
 - A value that holds a binding, `let s: Stepper(quantity: $a.count)`, reads
   and writes `a` wherever it is used, so a call on `a` that is given `s`
   while it changes `a` is not refused.
+- GPU code calls a function through its type's name, `Folder.home()`, only
+  when the type holds nothing, as Math does.
 - `T: @boolean` cannot use `&`, `|`, `!`.
 - `Tagged<on: Bool.false>` is not `Tagged<on: false>`; `Int<signed: Bool.true>`.
 - A float as a value generic.

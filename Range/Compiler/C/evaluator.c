@@ -1209,7 +1209,9 @@ static int evalCall(Eval *eval, EvalFrame *frame, RangeNode *call, RangeValue *o
     RangeValue receiver = {0}, *self = NULL, *place = NULL, *arguments = evalValues(eval,call->itemCount);
     int status;
     if (callee->kind == RangeNodeMemberAccess) {
-        if ((status = evalExpression(eval,frame,callee->a,&receiver))) return status;
+        // `Folder.home()` runs with a type and no value of it.
+        if (found(frame->key,callee->a)->found & RangeFlagTypeName) receiver.type = found(frame->key,callee->a)->type;
+        else if ((status = evalExpression(eval,frame,callee->a,&receiver))) return status;
         self = &receiver;
     } else if (form == CallFunction && target->typeName && frame->self) {
         receiver = *frame->self;

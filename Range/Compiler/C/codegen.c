@@ -4271,6 +4271,12 @@ static RangeNode *nativePlainAddress(Native *native, RangeNode *expr, int *frame
     native->marking = 0;
     // A form that runs as what typing lowered it to is no place: it is materialized below.
     RangeFacts *facts = found(native->key,expr);
+    if (facts->found & RangeFlagTypeName) {
+        // The type in Folder.home(): the function runs with no value, and reads none.
+        nativeEmit(native,armMovz(0,0,0));
+        native->resultTemp = -1;
+        return facts->type;
+    }
     RangeNodeKind kind = facts->lowered ? facts->lowered->kind : expr->kind;
     if (kind == RangeNodeName && facts->resolvedDeclaration && facts->resolvedDeclaration->kind == RangeNodeDerived)
         return nativeDerivedPlace(native,expr,nativeDerived(native,expr,facts->resolvedDeclaration,NULL),frameSlot);
@@ -5411,7 +5417,7 @@ static void nativeLocalReads(NativeReads *reads, RangeNode *node)
     case RangeNodeFunction:
         if (declaration->typeName) reads->refused = 1; /* a sibling method reads the receiver */
         break;
-    case RangeNodeConstruct: case RangeNodeEnum: case RangeNodeEnumCase: break;
+    case RangeNodeConstruct: case RangeNodeEnum: case RangeNodeEnumCase: case RangeNodeTypeParameter: break;
     default: reads->refused = 1; break;
     }
     nativeLocalReads(reads,node->a); nativeLocalReads(reads,node->b); nativeLocalReads(reads,node->c);

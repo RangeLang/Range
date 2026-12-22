@@ -3542,8 +3542,7 @@ static void caseOffValue(Typer *typer, RangeNode *access, RangeNode *type)
 }
 
 /* A space: a construct with no stored members and no generics, such as
- * Math, whose functions are called through its name. Since it holds
- * nothing it has one value, so no call can tell one receiver from another. */
+ * Math, whose functions a file that imports it calls by their own names. */
 static int spaceMember(Typer *typer, RangeNode *owner, const char *name)
 {
     if (owner->kind != RangeNodeConstruct || owner->generics || graphConstruct(typer,owner)) return 0;
@@ -3571,6 +3570,13 @@ static RangeNode *typeCall(Typer *typer, SourceScope *scope, RangeNode *call, Ra
         return type;
     }
     if (callee->kind == RangeNodeMemberAccess && callee->name) {
+        RangeNode *type = callee->a, *parameter = type && type->kind == RangeNodeName && !typer->macro && !typer->arguments
+            ? sourceLookup(typer->report,scope,type->name,0) : NULL;
+        // `T.made()`: the function of the type T stands for.
+        if (parameter && parameter->kind == RangeNodeTypeParameter) {
+            if (!(space = resolveTypeReference(typer,scope,type->name,type->generics,type->flags,context,type))) return NULL;
+            finding(typer,type)->resolvedDeclaration = parameter;
+        }
         RangeNode *optional = optionalPath(typer,scope,callee->a,context);
         RangeNode *owner = optional ? optional->resolvedDeclaration : typePath(typer->report,scope,callee->a);
         if (owner) {
@@ -3581,22 +3587,14 @@ static RangeNode *typeCall(Typer *typer, SourceScope *scope, RangeNode *call, Ra
                 return typeConstructionOf(typer,scope,call,specialize(typer,scope,nested,callee->generics,context,call),
                                           call->items,call->itemCount,context);
             }
-            if (owner->kind != RangeNodeEnum && spaceMember(typer,owner,callee->name)) {
-                // `Math.clamp(…)` calls a function of a declaration that
-                // holds nothing through its name: it has one value, so the
-                // call is `Math().clamp(…)`, written for the reader.
-                RangeNode *name = callee->a, *value = rangeNodeCreate(typer->report->arena,RangeNodeCall,name->path,name->line,name->column);
-                value->a = rangeNodeCreate(typer->report->arena,RangeNodeName,name->path,name->line,name->column);
-                value->a->name = owner->name;
-                finding(typer,value->a)->resolvedDeclaration = owner;
-                space = specialize(typer,scope,owner,NULL,context,name);
+            if (findFunction(owner,callee->name) && !enumCase(owner,callee->name) && !graphConstruct(typer,owner)) {
+                // `Folder.home()`: a function that uses no value of its type, called through the type's name.
+                space = optional ? optional : pathEnum(typer,scope,owner,callee->a,expected,context,callee);
                 if (!space) return NULL;
-                finding(typer,value)->type = typeConstructionOf(typer,scope,value,space,NULL,0,context);
-                finding(typer,name)->lowered = value;
-                finding(typer,name)->type = space;
+                finding(typer,callee->a)->resolvedDeclaration = owner;
                 owner = NULL;
             } else if (owner->kind != RangeNodeEnum) {
-                typeError(typer,callee,"'%s' has no case or nested type '%s'",owner->name,callee->name);
+                typeError(typer,callee,"'%s' has no nested type or function '%s'",owner->name,callee->name);
                 return NULL;
             }
         }
@@ -3609,6 +3607,10 @@ static RangeNode *typeCall(Typer *typer, SourceScope *scope, RangeNode *call, Ra
             typePayload(typer,scope,call,type,entry,call->items,call->itemCount,context);
             return type;
         }
+    }
+    if (space) {
+        finding(typer,callee->a)->type = space;
+        finding(typer,callee->a)->found |= RangeFlagTypeName;
     }
     if (callee->kind == RangeNodeName) {
         // `where(element)` calls the closure a function-typed parameter holds.
@@ -7239,6 +7241,67 @@ static int writes(Typer *typer, RangeNode *function, RangeNode *key)
     return answer(typer,function,key,RangeFlagWritingKnown,RangeFlagWriting,writesBody);
 }
 
+/* ---- using the receiver -----------------------------------------------------
+ * A function uses the value it is called on when it names a member that holds
+ * a value, its enum for its value, or calls on itself a function that does.
+ * One that does not may be called through its type's name: Folder.home(). */
+
+static int uses(Typer *, RangeNode *, RangeNode *);
+
+/* What `node`, in the body of `function`, uses of the value it is called on:
+ * a member, the receiver, or a sibling that uses one; or NULL. */
+static RangeNode *usedIn(Typer *typer, RangeNode *function, RangeNode *node)
+{
+    if (!node) return NULL;
+    RangeFacts *facts = found(typer->key,node);
+    RangeNode *named = node->kind == RangeNodeName ? facts->resolvedDeclaration : NULL, *used = NULL;
+    if (named && (named == function->receiver
+                  || (memberOf(function->owner,named) && (rangeNodeDeclaresValue(named->kind) || named->kind == RangeNodeBinding)))) return named;
+    if (named && named->kind == RangeNodeFunction && memberOf(function->owner,named) && uses(typer,named,facts->specialization)) return named;
+    if (!used) used = usedIn(typer,function,node->a);
+    if (!used) used = usedIn(typer,function,node->b);
+    if (!used) used = usedIn(typer,function,node->c);
+    if (!used) used = usedIn(typer,function,facts->lowered);
+    if (!used) used = usedIn(typer,function,node->rhsReference); /* `let kept: path`, a copy */
+    for (size_t i = 0; !used && i < node->itemCount; ++i) used = usedIn(typer,function,node->items[i]);
+    return used;
+}
+
+static int usesBody(Typer *typer, RangeNode *function) { return usedIn(typer,function,function->a) != NULL; }
+
+/* Whether `function`, as typed under `key`, uses the value it is called on. */
+static int uses(Typer *typer, RangeNode *function, RangeNode *key)
+{
+    // A primitive works on what its type holds, if it holds anything.
+    if (function->flags & RangeFlagBuiltin) {
+        for (size_t i = 0; function->owner && i < function->owner->itemCount; ++i)
+            if (rangeNodeDeclaresValue(function->owner->items[i]->kind)) return 1;
+        return 0;
+    }
+    return answer(typer,function,key,RangeFlagUsingKnown,RangeFlagUsing,usesBody);
+}
+
+/* `Folder.size()`, where size uses path, is refused, and says so. */
+static int checkCalledType(Typer *typer, RangeNode *call)
+{
+    RangeFacts *facts = found(typer->key,call->a);
+    RangeNode *function = facts->resolvedDeclaration, *type = found(typer->key,call->a->a)->type;
+    if (!function || function->kind != RangeNodeFunction || !type || abstractType(type) || !uses(typer,function,facts->specialization)) return 1;
+    RangeNode *used = function, *key = facts->specialization, *outer = typer->key;
+    for (int i = 0; used && used->kind == RangeNodeFunction && i < 64; ++i) {
+        // A sibling is typed under the key of the function that calls it.
+        typer->key = key;
+        used = usedIn(typer,used,used->a);
+    }
+    typer->key = outer;
+    const char *name = type->resolvedDeclaration->name;
+    const char *article = strchr("AEIOU",name[0]) ? "an" : "a";
+    if (used && used->kind != RangeNodeFunction)
+        typeError(typer,call->a,"'%s' uses '%s', so it is called on %s %s, not on '%s' itself",function->name,used->name,article,name,name);
+    else typeError(typer,call->a,"'%s' uses the value it is called on, so it is called on %s %s, not on '%s' itself",function->name,article,name,name);
+    return 0;
+}
+
 /* Whether a derived member binds its receiver's state: its expression gives
  * one with $, reads a derived member that does, or calls a method that does.
  * Reading it then needs a receiver declared with state, as that method does. */
@@ -7574,7 +7637,8 @@ static void checkMutations(Typer *typer, RangeNode *node)
     if (node->kind == RangeNodeCall && node->a && node->a->kind == RangeNodeMemberAccess) {
         RangeFacts *call = found(typer->key,node->a);
         RangeNode *function = call->resolvedDeclaration;
-        if (function && function->kind == RangeNodeFunction && mutates(typer,function,call->specialization)) {
+        int refused = (found(typer->key,node->a->a)->found & RangeFlagTypeName) && !checkCalledType(typer,node);
+        if (!refused && function && function->kind == RangeNodeFunction && mutates(typer,function,call->specialization)) {
             // A derived value along the way is computed, not a place to change.
             // A binding along the way changes its owner's state, which the binding's owner passed with $.
             RangeNode *root = node->a->a, *derived = NULL;
@@ -8016,6 +8080,7 @@ typedef struct {
 static Place placeOf(Typer *typer, RangeNode *owner, RangeNode *node)
 {
     Place place = {0};
+    if (node && found(typer->key,node)->found & RangeFlagTypeName) { place.path[place.count++] = node; return place; } /* a type, never written */
     RangeNode *steps[16];
     for (; node && node->kind == RangeNodeMemberAccess; node = node->a) {
         RangeFacts *facts = found(typer->key,node);

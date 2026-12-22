@@ -89,6 +89,8 @@ enum {
 
 /* What the compiler finds about a node, the bits of its `found`. */
 enum {
+    RangeFlagUsing = 1 << 8,       /* function: uses the value it is called on, so it is not called through its type's name */
+    RangeFlagUsingKnown = 1 << 9,
     RangeFlagChecked = 1 << 10,    /* specialization: its laws have run */
     RangeFlagMutating = 1 << 11,   /* function: changes its receiver's state */
     RangeFlagMutationKnown = 1 << 12,
@@ -96,6 +98,7 @@ enum {
     RangeFlagWritingKnown = 1 << 14,
     RangeFlagThrough = 1 << 15,    /* function: writes a state through a binding it was given or holds */
     RangeFlagThroughKnown = 1 << 16,
+    RangeFlagTypeName = 1 << 17,   /* name: Folder in Folder.home(), the type a function is called through, of no value */
     RangeFlagTyped = 1 << 18,      /* function, macro, entry block, member: typed already, so typing on
                                     * demand at macro time and typing in order meet once; local: its
                                     * declaration was typed, so later statements may read it */

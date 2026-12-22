@@ -356,6 +356,7 @@ run generic-methods 42 "" Testing/Compiler/Native/GenericMethods.range
 run generic-bodies 42 "" Testing/Compiler/Native/GenericBodies.range
 run constraints 42 "" Testing/Compiler/Native/Constraints.range
 run spaces 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Spaces.range
+run type-calls 42 "" Testing/Compiler/Native/TypeCalls.range
 run imports 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Imports.range
 # Core's colors, and integers written in hexadecimal.
 run colors 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Colors.range
@@ -611,6 +612,39 @@ reject changes-in-a-circle "'up' changes its receiver, which must be declared wi
     function down { let n: Int;  n > 0 -> up(n: n - 1);  count: count + 1;  return 0 }
 }
 @main { let w: Walk();  return w.up(n: 2) }'
+# A function called through its type's name uses nothing of a value of that type.
+folder='construct Folder {
+    let path: String
+    derived name: path
+    state opened: 0
+    function size { return path.count }
+    function large { return size() > 3 }
+    function copied { let kept: path;  return kept }
+    function shown { return name }
+    function open { opened: opened + 1 }
+    function run { let work: (Int) -> Int;  return work(1) }
+    function counted { return Folder.run { n in path.count + n } }
+}
+construct Pair<A> { let a: A;  function one { return 1 };  function first { return a } }
+enum Word { case let;  case var;  function isLet { Word = .let -> return true;  return false } }
+function sized<T: Folder | Tree> { let of: T;  return T.size() }
+construct Tree { function size { return 1 } }
+'
+of_folder="so it is called on a Folder, not on 'Folder' itself"
+reject type-call-member "'size' uses 'path', $of_folder" "$folder@main { return Folder.size() }"
+reject type-call-sibling "'large' uses 'path', $of_folder" "$folder@main { let l: Folder.large();  return 0 }"
+reject type-call-copy "'copied' uses 'path', $of_folder" "$folder@main { return Folder.copied().count }"
+reject type-call-derived "'shown' uses 'name', $of_folder" "$folder@main { return Folder.shown().count }"
+reject type-call-state "'open' uses 'opened', $of_folder" "$folder@main { Folder.open();  return 0 }"
+reject type-call-closure "'counted' uses 'path', $of_folder" "$folder@main { return Folder.counted() }"
+reject type-call-parameter "'size' uses 'path', $of_folder" "$folder@main { return sized(of: Folder(path: \"a\")) }"
+reject type-call-generic "'first' uses 'a', so it is called on a Pair, not on 'Pair' itself" "$folder@main { return Pair<Int>.first() }"
+reject type-call-unspecialized "'Pair' needs its generic arguments here" "$folder@main { return Pair.one() }"
+reject type-call-enum "'isLet' uses 'Word', so it is called on a Word, not on 'Word' itself" \
+    "$folder@main { let l: Word.isLet();  return 0 }"
+reject type-call-primitive "'and' uses the value it is called on, so it is called on an Int, not on 'Int' itself" \
+    '@main { return Int.and(3) }'
+reject type-call-unknown "'Folder' has no nested type or function 'none'" "$folder@main { return Folder.none() }"
 reject bitwise-float "Float<bits: 64> has no function 'and'" \
     '@main { let f: 1.5;  let g: f.and(f);  return 0 }'
 reject bitwise-mixed "argument 'other' of 'xor' requires Int<bits: 8, signed: true>; found Int<bits: 64, signed: true>" \

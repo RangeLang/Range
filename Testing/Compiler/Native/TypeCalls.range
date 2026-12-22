@@ -1,0 +1,108 @@
+// A function that uses nothing of the value it is called on is called
+// through its type's name: Folder.home(). It has no value of the type then.
+construct Folder {
+    let path: String
+    derived name: path + "!"
+    function home { return Folder(path: "/home") }
+    function under {
+        let name: String
+        // Another function that uses nothing, on itself and through the name.
+        return Folder(path: home().path + "/" + Folder.named(name: name).path)
+    }
+    function named { let name: String;  return Folder(path: name) }
+    // It calls itself, and uses nothing.
+    function deep { let levels: Int;  levels = 0 -> return home();  return deep(levels: levels - 1) }
+    function size { return path.count }
+    // The same name for a value of the type and for the type.
+    function size { let of: String;  return of.count }
+}
+
+extension Folder {
+    function root { return Folder(path: "/") }
+}
+
+// With its types given, or taken from where the value goes.
+construct Box<Element> {
+    state held: Array<Element>()
+    state extra: 0
+    function empty { return Box<Element>() }
+    function of {
+        let first: Element
+        state box: Box<Element>.empty()
+        box.put(value: first)
+        return box
+    }
+    function put { let value: Element;  held.append(value: value);  return held.count }
+}
+
+construct Grid<width: Int> {
+    state cells: 0
+    function columns { return width * 2 }
+}
+
+// A case comes first, then a nested type, then a function.
+enum Way {
+    case north
+    case turn: Int
+    construct Mark { let at: Int }
+    function start { return Way.north }
+    function turned { let by: Int;  return Way.turn(by) }
+    function isStart { Way = .north -> return true;  return false }
+}
+
+construct Outer {
+    let kept: 1
+    construct Inner { let n: Int;  function five { return Inner(n: 5) } }
+}
+
+// The function of the type T stands for: what a value read from a file
+// needs, to be made before there is one.
+macro document: Construct {
+    #graph { extension #Construct.name { function made { return #Construct.name() } } }
+}
+@document construct Page { let text: "page" }
+@document construct Total { let text: 9 }
+construct Kept<Holds: @document> { function read { return Holds.made() } }
+construct Note { let text: String;  function made { return Note(text: "note") } }
+construct Count { let text: Int;  function made { return Count(text: 7) } }
+construct File<Holds: Note | Count> {
+    let path: String
+    function read { return Holds.made() }
+}
+function fresh<T: Note | Count> { let like: T;  return T.made() }
+
+// The closure a function through a name is given, and `$`.
+construct Tool {
+    let used: 0
+    function twice { let work: (Int) -> Int;  return work(1) + work(2) }
+    function raise { binding n: Int;  n: n + 1;  return n }
+}
+
+@main {
+    Folder.home().name != "/home!" -> return 1
+    Folder.under(name: "a").path != "/home/a" -> return 2
+    Folder.deep(levels: arguments().count + 2).path != "/home" -> return 3
+    Folder.root().path != "/" -> return 4
+    Folder.size(of: "abc") != 3 -> return 5
+    // On a value it stays what it was.
+    let folder: Folder.home()
+    folder.home().path != "/home" | folder.size() != 5 -> return 6
+    state box: Box<Int>.empty()
+    box.put(value: 4) != 1 -> return 7
+    let typed: Box<String>.of(first: "x")
+    typed.held.read(at: 0) != "x" -> return 8
+    Grid<width: 4>.columns() != 8 -> return 9
+    Way.start().isStart() != true -> return 10
+    Way.turned(by: 3) != Way.turn(3) -> return 11
+    Way.Mark(at: 2).at != 2 -> return 12
+    Outer.Inner.five().n != 5 -> return 13
+    File<Note>(path: "a").read().text != "note" -> return 14
+    File<Count>(path: "a").read().text != 7 -> return 15
+    fresh(like: Count(text: 1)).text != 7 -> return 16
+    Kept<Page>().read().text != "page" | Kept<Total>.read().text != 9 -> return 19
+    state n: 1
+    let given: Tool.twice { i in n: n + i;  return n }
+    given != 6 | n != 4 -> return 17
+    Tool.raise(n: $n) != 5 | n != 5 -> return 18
+    return 42
+}

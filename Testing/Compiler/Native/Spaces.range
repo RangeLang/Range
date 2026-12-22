@@ -1,5 +1,5 @@
-// A declaration that holds nothing has one value, so its functions are
-// called through its name: Math.clamp(…) is Math().clamp(…).
+// The functions of a declaration that holds nothing are called through its
+// name, as any function is that uses no value of its type (TypeCalls.range).
 construct Shelf {
     function capacity { return 12 }
 }

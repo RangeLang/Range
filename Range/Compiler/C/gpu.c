@@ -346,6 +346,8 @@ static int gpuCall(Gpu *gpu, GpuText *out, RangeNode *call)
     // Metal's own functions are generic over its types already.
     const char *metal = gpuMetalName(gpu,target);
     int method = (callee->kind == RangeNodeMemberAccess || target->owner) && !gpuSpace(target->owner);
+    if (method && callee->kind == RangeNodeMemberAccess && found(gpu->key,callee->a)->found & RangeFlagTypeName)
+        return gpuRefuse(gpu,call,"GPU code calls a function through a type's name only when the type holds nothing, as Math does");
     if (metal) {
         gpuAppend(out,"%s(",metal);
         if (method && !gpuReceiver(gpu,out,callee)) return 0;
