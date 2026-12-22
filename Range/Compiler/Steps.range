@@ -1153,6 +1153,15 @@ construct Plan {
         return makes
     }
 
+    // Whether the last line of `block` is a value: `{ x > best -> x;  best }`.
+    function givesLast {
+        let block: Int
+        state line: graph.things.read(at: block).first
+        line >= 0 & next(of: line) >= 0 { line: next(of: line) }
+        line < 0 -> return false
+        return word(of: line) != .arrow & graph.things.read(at: line).fact = .line & givesValue(thing: line)
+    }
+
     // A block given as a value: the first branch that holds gives it, or
     // its last line.
     function blockValue {
@@ -1469,7 +1478,7 @@ construct Plan {
         }
         // One expression is what it gives.
         let word: word(of: only)
-        lines_ = 1 & word != .arrow & givesValue(thing: only) & (word != .openBrace | held(holder: only, fact: .of) >= 0) ->
+        lines_ = 1 & word != .arrow & givesValue(thing: only) & (word != .openBrace | held(holder: only, fact: .of) >= 0 | givesLast(block: only)) ->
             leave(from: value(of: only), thing: only)
         lines(of: of)
         leave(from: nothing, thing: of)
@@ -1696,6 +1705,8 @@ construct Plan {
         let name: Int
         let into: Int
         !hasAlone(call: call) -> return nothing
+        let enum_: enumFixed(left: left, name: name)
+        enum_ >= 0 -> return fixedValue(enum_: enum_, left: left, at: call, into: into)
         let makes: space(into: into)
         let use: graph.use(call: call)
         let place: isPlace(thing: left)
@@ -1720,6 +1731,80 @@ construct Plan {
         step(does: Does.asks, a: owner, b: first, makes: makes, thing: call)
         changes -> putBack(place: left, from: owner)
         return makes
+    }
+
+    // The enum `left` is of when `left.value()` reads the fixed value of its
+    // case, `case north: "N"`, or -1. C writes that function; no Range source
+    // declares it.
+    function enumFixed {
+        let left: Int
+        let name: Int
+        text(of: name) != "value" -> return -1
+        let reach: graph.follow(thing: left)
+        reach < 0 -> return -1
+        let enum_: graph.reaches.read(at: reach).thing
+        !graph.ledBy(thing: enum_, word: .enum) | lineOf(declaration: enum_, spelled: spells(of: name)) >= 0 -> return -1
+        state line: graph.things.read(at: enum_).first
+        line >= 0 {
+            word(of: line) = .case -> { isFixed(case_: line) -> return enum_ }
+            line: next(of: line)
+        }
+        return -1
+    }
+
+    // Whether what `case_` says is a value: `heavy: 10`, not `square: Int`.
+    function isFixed {
+        let case_: Int
+        let says: held(holder: case_, fact: .value)
+        return says >= 0 & graph.isLiteral(value: says)
+    }
+
+    // The value of the case of `left`, each asked in turn.
+    function fixedValue {
+        let enum_: Int
+        let left: Int
+        let at: Int
+        let into: Int
+        let makes: space(into: into)
+        let of: value(of: left)
+        let is_: take(count: 1)
+        state ends: Array<Int>()
+        state line: graph.things.read(at: enum_).first
+        line >= 0 {
+            word(of: line) = .case -> {
+                step(does: Does.isThat, a: of, b: line, makes: is_, thing: line)
+                let past: step(does: Does.unless, a: is_, thing: line)
+                let says: held(holder: line, fact: .value)
+                let held: { says >= 0 -> writtenHeld(of: says);  Held.nothing }
+                held = .nothing -> return refuse(at: line, what: "the fixed value of '\(nameOf(declaration: line))'")
+                bring(from: constant(held: held), into: makes, thing: line)
+                ends.append(value: step(does: Does.goes, thing: line))
+                land(from: past)
+            }
+            line: next(of: line)
+        }
+        for end in ends { land(from: end) }
+        return makes
+    }
+
+    // What is written at `of`, a number, a text without parts, or `true`, or
+    // nothing where it is something else.
+    function writtenHeld {
+        let of: Int
+        let word: word(of: of)
+        let less: word = .minus
+        let one: { less -> held(holder: of, fact: .right);  of }
+        word = .true | word = .false -> return truth(of: word = .true)
+        word(of: one) = .integer & number(of: one) >= 0 -> return Held.number({ less -> -number(of: one);  number(of: one) })
+        word(of: one) = .float -> {
+            let real: strtod(text: text(of: one), end: Address(value: 0))
+            return Held.real({ less -> -real;  real })
+        }
+        let piece: graph.things.read(at: one).first
+        word = .string & piece >= 0 -> {
+            next(of: piece) < 0 & graph.value(of: piece) = .text(let whole) -> return Held.text(whole)
+        }
+        return Held.nothing
     }
 
     // Whether the name a place begins with has a place here.

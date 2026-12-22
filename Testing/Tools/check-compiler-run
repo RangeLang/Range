@@ -94,7 +94,7 @@ done
 # runs does what its compiled one does, and no fewer run than did.
 native="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root/run.range" "$REPO_ROOT"/Testing/Compiler/Native/*.range)" \
     || fail "a program run from its graph differs from the compiled one: $native"
-[[ "$native" =~ ([0-9]+)\ the\ same && ${BASH_REMATCH[1]} -ge 86 ]] || fail "fewer programs run from their graph: $native"
+[[ "$native" =~ ([0-9]+)\ the\ same && ${BASH_REMATCH[1]} -ge 88 ]] || fail "fewer programs run from their graph: $native"
 
 # The order things happen in is the compiled program's: a left side before its
 # right, a loop's end once, and what a method is called on read before the
@@ -528,8 +528,8 @@ while IFS='|' read -r at text; do
     turn=$((turn+1))
     printf '%s%s;  return 0 }\n' "$reach" "$text" > "$work_root/alone$turn.range"
     status=0
-    ran="$(within "$compiler" --now "${language_sources[@]}" "$work_root/alone$turn.range")" || status=$?
-    [[ "$status" = 70 && "$ran" = *"alone$turn.range:$at: not run yet: touching what the call it is given to changes" ]] || fail "--now of a place two things have gave $status: $ran"
+    ran="$(within "$compiler" --now "${language_sources[@]}" "$work_root/alone$turn.range" 2>&1)" || status=$?
+    [[ "$status" = 65 && "$ran" = *"alone$turn.range:$at: error[type]: 'take' is still changing "* ]] || fail "--now of a place two things have gave $status: $ran"
 done <<'REACH'
 14:54|p.take { n in p.b }
 14:59|p.take { n in p.bump() }

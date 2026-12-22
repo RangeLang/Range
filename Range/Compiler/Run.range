@@ -259,15 +259,15 @@ construct Runner {
         return false
     }
 
-    // Whether an optional is held: anything else is no optional.
+    // Whether what is held is the case the step says, of the enum it is of.
     function isThat {
         let held: Held
         let step: Step
         held = .choice(let case_, _) -> {
             case_ = step.b -> return true
-            plan.graph.things.read(at: case_).holder = plan.optional -> return false
+            plan.graph.things.read(at: case_).holder = plan.graph.things.read(at: step.b).holder -> return false
         }
-        refuse(at: step.thing, what: "what this gives, which is no optional")
+        refuse(at: step.thing, what: "what this gives, which is no \(plan.nameOf(declaration: plan.graph.things.read(at: step.b).holder))")
         return false
     }
 
@@ -1440,7 +1440,11 @@ construct Runner {
             a = .real(let x) -> return Held.real(-x)
             a = .short(let x, let size) -> return Held.short(value: -x, size: size)
         }
-        does = .isOf -> { a = .made(let declaration, _) -> return truth(of: declaration = step.b) }
+        does = .isOf -> {
+            a = .made(let declaration, _) -> return truth(of: declaration = step.b)
+            // A @fruit that is an enum; what an optional holds is not asked so.
+            a = .choice(let case_, _) & madeOf(held: a) != plan.optional -> return truth(of: madeOf(held: a) = step.b)
+        }
         does = .converts -> return converted(held: a, size: step.b, at: step.thing)
         does = .likes -> return adapted(held: a, like: read(place: step.b))
         does = .fits -> {
