@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { directionOnset, linePosition, openingLine, returningLine } from "../src/lib/intro/line";
+import { directionOnset, linePosition, lineRestart, openingLine, returningLine } from "../src/lib/intro/line";
 
 test("the opening line crosses both silent beats without stopping or snapping", () => {
   expect(openingLine).toEqual([1, 0, 2, 0]);
@@ -35,4 +35,14 @@ test("Direction stays in the rests after Value across reentry and late arrivals"
     }
   }
   expect(ticks.slice(37).filter(tick => directionOnset(tick, lineTicks))).toEqual([60, 84, 108, 132]);
+});
+
+test("the phrase comes back on the triangle's cycle wherever it is struck", () => {
+  for (let tick = 0; tick < 48; tick++) {
+    const start = lineRestart(tick, 12);
+    expect(start % 12).toBe(0);
+    // Value, half a cycle in, never crowds the strike or leaves it hanging.
+    expect(start + 6 - tick).toBeGreaterThanOrEqual(3);
+    expect(start + 6 - tick).toBeLessThanOrEqual(14);
+  }
 });

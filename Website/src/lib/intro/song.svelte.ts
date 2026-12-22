@@ -34,7 +34,7 @@ import {
 } from "$lib/layout/layout-tracker";
 import type { PlaceName, Places } from "./places";
 import { clampEntrance, clampFrame } from "./clamp";
-import { directionOnset, directionTicks, linePosition, openingLine, returningLine } from "./line";
+import { directionOnset, directionTicks, linePosition, lineRestart, openingLine, returningLine } from "./line";
 
 // The members figure: a pentagon with five kinds of member (let, state,
 // binding, derived, case), or the earlier square of four.
@@ -1058,7 +1058,7 @@ export function createSong({ places, members }: { places: Places; members: Membe
     const destination = voiceOutput(channel);
     if (!destination) return;
 
-    const now = audioContext.currentTime;
+    const now = soundClock();
     const oscillator = audioContext.createOscillator();
     const filter = audioContext.createBiquadFilter();
     const gain = audioContext.createGain();
@@ -1324,7 +1324,7 @@ export function createSong({ places, members }: { places: Places; members: Membe
     if (!audioEnabled || !audioContext) return;
     const destination = voiceOutput("properties");
     if (!destination) return;
-    const now = audioContext.currentTime;
+    const now = soundClock();
     const pitchRatio = pitchRatioFor("properties");
     triangleBuffer ??= (() => {
       const duration = 0.22;
@@ -1410,7 +1410,7 @@ export function createSong({ places, members }: { places: Places; members: Membe
     }
     enumPulse = enumPulse === 0 ? 1 : 0;
     enumCaseBeat = nextEnumCase();
-    const startAt = sweepClock() + (audioEnabled ? 0.024 : 0);
+    const startAt = soundClock();
     enumLitAt[enumCaseBeat] = startAt;
     if (!audioEnabled || !audioContext) return false;
     if (bellsLeft === 0) {
@@ -1487,7 +1487,7 @@ export function createSong({ places, members }: { places: Places; members: Membe
     if (!destination) return;
     const voice = microbeatVoices[kind];
     const pitchRatio = pitchRatioFor("forms");
-    const at = audioContext.currentTime + 0.005;
+    const at = soundClock();
     const pan = audioContext.createStereoPanner();
     const soften = audioContext.createBiquadFilter();
     pan.pan.value = functionSwayPan(at, kind === "resolve" ? 0.2 : 0.6);
@@ -1531,7 +1531,7 @@ export function createSong({ places, members }: { places: Places; members: Membe
       functionStartTick = start;
     }
     const elapsed = lineTick - functionStartTick;
-    functionClockAt = sweepClock();
+    functionClockAt = soundClock();
     functionView = clampFrame(elapsed, lineTicks);
     const strike = functionView.strike;
     if (!strike) return;
@@ -1575,7 +1575,7 @@ export function createSong({ places, members }: { places: Places; members: Membe
     const destination = voiceOutput("forms");
     if (!destination) return;
     const context = audioContext;
-    const at = context.currentTime + 0.005;
+    const at = soundClock();
     const gain = context.createGain();
     const pan = context.createStereoPanner();
     pan.pan.value = panAt;
@@ -1631,7 +1631,7 @@ export function createSong({ places, members }: { places: Places; members: Membe
     const destination = voiceOutput("forms");
     if (!destination) return;
     const context = audioContext;
-    const at = context.currentTime + 0.005 + delaySeconds;
+    const at = soundClock() + delaySeconds;
     const gain = context.createGain();
     gain.gain.setValueAtTime(0, at);
     gain.gain.linearRampToValueAtTime(level, at + 0.012);
@@ -1798,6 +1798,27 @@ export function createSong({ places, members }: { places: Places; members: Membe
     return audioContext?.currentTime ?? performance.now() / 1_000;
   }
 
+  // A step's timer comes when the page has time for it, a busy page tens of
+  // milliseconds late. So its sounds are not started when it comes, but a
+  // little after the step was due, by the audio's own clock, all at one time.
+  const SOUND_AHEAD = 0.06; // seconds; the lights on the paths wait as long
+  let stepSoundAt = -Infinity;
+  let stepping = false;
+  function placeStep(now: number) {
+    if (!audioContext) return;
+    const due = audioContext.currentTime + (nextStepAt - now) / 1_000 + SOUND_AHEAD;
+    // From the last step exactly one on. The two clocks drift apart slowly,
+    // and one jumps ahead of the other after a stall or a pause.
+    const next = stepSoundAt + subdivisionMilliseconds / 1_000;
+    const off = due - next;
+    stepSoundAt = Math.abs(off) > 0.03 ? due : next + off * 0.1;
+  }
+  // When a sound struck now starts: with its step, or at once outside one.
+  function soundClock() {
+    const now = sweepClock();
+    return stepping ? Math.max(now, stepSoundAt) : now;
+  }
+
   // Keep upper partials audible between swells without raising the peak.
   const FLUID_REST = 1200; // Hz
   function colorFlash(since: number, attacks = colorAttacks) {
@@ -1818,7 +1839,7 @@ export function createSong({ places, members }: { places: Places; members: Membe
 
   function startConstructSweep() {
     colorAttacks = colorPhrase();
-    constructSweepAt = sweepClock() + 0.01;
+    constructSweepAt = soundClock() + 0.01;
     singConstructSweep();
   }
 
@@ -1937,7 +1958,7 @@ export function createSong({ places, members }: { places: Places; members: Membe
     const destination = voiceOutput("triangle");
     if (!destination) return;
 
-    const now = audioContext.currentTime;
+    const now = soundClock();
     blockBuffer ??= (() => {
       const length = Math.max(
         1,
@@ -2024,6 +2045,7 @@ export function createSong({ places, members }: { places: Places; members: Membe
   }
 
   let returningLineStart: number | undefined;
+  let reentryTick = 0; // where the scroll out of Thing struck the line's first note
   const currentLine = () => thingLayerPresence < 1 ? openingLine : returningLine;
   const lineStart = () => thingLayerPresence < 1 ? undefined : returningLineStart;
   const lineSeconds = subdivisionMilliseconds * lineTicks / 1_000;
@@ -2031,8 +2053,9 @@ export function createSong({ places, members }: { places: Places; members: Membe
   function triangleTurns(now: number) {
     if (!rhythmTick) return 0;
     // Interpolate the same transport ticks that trigger the notes.
-    const fraction = Math.max(0, Math.min(1, 1 - (nextStepAt - now) / subdivisionMilliseconds));
-    return (rhythmTick - 1 + fraction) / triangleLoopTicks;
+    const fraction = Math.min(1, 1 - (nextStepAt - now) / subdivisionMilliseconds);
+    // Heard a little after they are due, they are seen then too.
+    return Math.max(0, rhythmTick - 1 + fraction - SOUND_AHEAD * 1_000 / subdivisionMilliseconds) / triangleLoopTicks;
   }
 
   const LINE_OCTAVE = 0.22; // the octave's level, of the note's
@@ -2072,6 +2095,8 @@ export function createSong({ places, members }: { places: Places; members: Membe
     if (nextStepAt < now - subdivisionMilliseconds) {
       nextStepAt = now;
     }
+    placeStep(now);
+    stepping = true;
 
     step = (step + 1) % triangleLoopTicks;
     rhythmTick += 1;
@@ -2081,7 +2106,7 @@ export function createSong({ places, members }: { places: Places; members: Membe
     soundManager?.publishRhythmBeat?.({
       step,
       tick: rhythmTick,
-      audioTime: audioContext?.currentTime,
+      audioTime: audioContext && soundClock(),
     });
 
     // Three accents divide the shared 12-step cycle into groups of four.
@@ -2101,8 +2126,8 @@ export function createSong({ places, members }: { places: Places; members: Membe
 
     const start = lineStart();
     const lineTick = rhythmTick - 1 - (start ?? 0);
-    // Reentry already played tick zero, even if it rounded to the next tick.
-    const onClock = start === undefined || lineTick > 0;
+    // Reentry struck Identity itself: the phrase's own, so soon after, is it.
+    const onClock = start === undefined || lineTick > 0 || lineTick === 0 && rhythmTick - 1 - reentryTick > 3;
     if (lineTick % lineTicks === 0 && onClock && returnLevel("identity") > 0) {
       pulseLine(lineTick / lineTicks);
     }
@@ -2113,7 +2138,10 @@ export function createSong({ places, members }: { places: Places; members: Membe
     // The construct: one member per triangle beat, then rest. It hums once
     // per cycle, on the downbeat where its first member lights.
     if (humStartsOn(rhythmTick)) startConstructSweep();
-    stepMacroTracks(rhythmTick);
+    // Macro keeps to the line's phrase, so its notes and the line's always
+    // fall the same way round.
+    if (lineTick >= 0) stepMacroTracks(lineTick + 1);
+    stepping = false;
 
     nextStepAt += subdivisionMilliseconds;
     loopTimer = window.setTimeout(
@@ -2331,11 +2359,12 @@ export function createSong({ places, members }: { places: Places; members: Membe
       reentryLayerPresence = presence;
       updateBusLevels(0.4);
       if (exitingThing && playing && audioEnabled) {
-        // Strike now, then count from the nearest subdivision on the shared
-        // clock. If that tick is still ahead, don't strike it a second time.
+        // Strike now, then count on from the triangle's own cycle: counted
+        // from the strike, the line stayed off the beat for the whole visit.
         clearEnumVisuals();
         functionStartTick = undefined;
-        returningLineStart = rhythmTick - 1 + Number(nextStepAt - performance.now() < subdivisionMilliseconds / 2);
+        reentryTick = rhythmTick - 1 + Number(nextStepAt - performance.now() < subdivisionMilliseconds / 2);
+        returningLineStart = lineRestart(reentryTick, triangleLoopTicks);
         pulseLine(0);
         stepFunction(0);
       }
