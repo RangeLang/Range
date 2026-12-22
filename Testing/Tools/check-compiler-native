@@ -226,7 +226,7 @@ printf '%s\n' "${doubled}" "0 0 first" "${doubled}" "2 2 next 2 added" "2 touche
 run kept-derived-paths 42 "" Testing/Compiler/Native/KeptDerivedPaths.range
 grep -Fxq "take top 15 sum 14 twice 0 spare 14 all 106 kind 1" "$work_root/stdout" && grep -Fxq "total 7790" "$work_root/stdout" \
     || fail "kept derived paths printed: $(cat "$work_root/stdout")"
-grep -Fxq "fed 13 27" "$work_root/stdout" || fail "kept derived paths printed: $(cat "$work_root/stdout")"
+grep -Fxq "fed 3 7" "$work_root/stdout" || fail "kept derived paths printed: $(cat "$work_root/stdout")"
 # Growing the leaf computes again what reads it, and not spare's twice or all.
 trace kept-derived-paths Testing/Compiler/Native/KeptDerivedPaths.range
 twice="KeptDerivedPaths.range:36:5: computed twice" word="KeptDerivedPaths.range:37:5: computed word" sum="KeptDerivedPaths.range:44:5: computed sum"
@@ -240,10 +240,10 @@ printf '%s\n' "grow top ${twice}" "${sum}" "${top}" "3 sum 2 twice 2 spare 0 all
 # is computed on each read and writes no line.
 run kept-locals 42 "" Testing/Compiler/Native/KeptLocals.range
 trace kept-locals Testing/Compiler/Native/KeptLocals.range
-total="KeptLocals.range:70:5: computed total" further="KeptLocals.range:72:5: computed further" doubled="KeptLocals.range:46:5: computed doubled" shown="KeptLocals.range:92:5: computed shown" product="KeptLocals.range:57:9: computed product" label="KeptLocals.range:107:5: computed label" evens="KeptLocals.range:108:5: computed evens" stepped="KeptLocals.range:124:9: computed stepped"
+total="KeptLocals.range:70:5: computed total" further="KeptLocals.range:72:5: computed further" doubled="KeptLocals.range:46:5: computed doubled" shown="KeptLocals.range:93:5: computed shown" product="KeptLocals.range:57:9: computed product" label="KeptLocals.range:108:5: computed label" evens="KeptLocals.range:109:5: computed evens" stepped="KeptLocals.range:125:9: computed stepped"
 printf '%s\n' "${total}" "2 2 ${further}" "6 6 first" "${total}" "10 ${further}" "22 assigned" "${total}" \
-    "12 ${further}" "26 bumped" "6 12 read" "${total}" "${total}" "14 14 closure" "${total}" "${total}" \
-    "63 ${total}" "126 each" "${doubled}" "${shown}" "200 200 cart" "${doubled}" "${shown}" "204 add" \
+    "12 ${further}" "26 bumped" "6 12 read" "${total}" "${total}" "14 14 closure" \
+    "35 ${total}" "70 each" "${doubled}" "${shown}" "200 200 cart" "${doubled}" "${shown}" "204 add" \
     "${doubled}" "${shown}" "228 count" "${doubled}" "${shown}" "232 through" "${doubled}" "${shown}" \
     "200 replaced" "0 ${product}" "${product}" "20 methods" "${label}" "a!" "a!" "${label}" "b!" "${evens}" \
     "1 1 evens" "${evens}" "2 evens" "${stepped}" "${stepped}" "${stepped}" "${stepped}" "${stepped}" \
@@ -703,6 +703,72 @@ reject type-call-enum "'isLet' uses 'Word', so it is called on a Word, not on 'W
     "$folder@main { let l: Word.isLet();  return 0 }"
 reject type-call-primitive "'and' uses the value it is called on, so it is called on an Int, not on 'Int' itself" \
     '@main { return Int.and(3) }'
+# A call that changes a value has it alone until it ends. Range says it, and C
+# does not know it.
+counter='construct Counter {
+    state count: 3
+    derived twice: count * 2
+    function grow { let change: (Int) -> Int;  count: count + change(count);  return count }
+    function after { let change: (Int) -> Int;  return count + change(count) }
+    function bump { count: count + 5;  return count }
+    function both { binding other: Int;  count: count + 1;  other: 2;  return count }
+    function add { let by: Int;  count: count + by;  return count }
+}
+construct Pair {
+    state left: Counter()
+    state right: Counter()
+    derived sum: left.count
+    function go { let change: (Int) -> Int;  left.add(by: change(1));  return 1 }
+}
+function two { binding x: Int;  binding y: Int;  x: 1;  y: 2;  return 1 }
+function up { binding x: Int;  let change: (Int) -> Int;  x: change(x);  return x }
+'
+reject alone-reads "alone-reads.range:18:57: error[type]: 'grow' is still changing 'fifth' here, so 'fifth.count' cannot be used; read it before the call" \
+    "$counter"'@main { state fifth: Counter();  fifth.grow { n in fifth.count };  return 0 }'
+reject alone-calls "'grow' is still changing 'fifth' here, so 'fifth.bump' cannot be used: it changes 'fifth.count'" \
+    "$counter"'@main { state fifth: Counter();  fifth.grow { n in fifth.bump() };  return 0 }'
+reject alone-writes "'grow' is still changing 'a' here, so 'a.count' cannot be used" \
+    "$counter"'@main { state a: Counter();  a.grow { n in a.count: a.count + 5;  return n };  return 0 }'
+reject alone-binding "'both' changes 'a', so it cannot be given '\$a.count' as well" \
+    "$counter"'@main { state a: Counter();  return a.both(other: $a.count) }'
+reject alone-part "'grow' is still changing 'p.left' here, so 'p.sum' cannot be used: it reads 'p.left.count'" \
+    "$counter"'@main { state p: Pair();  return p.left.grow { n in p.sum } }'
+reject alone-holder "'go' is still changing 'p' here, so 'p.left.count' cannot be used" \
+    "$counter"'@main { state p: Pair();  return p.go { n in p.left.count: 1;  return n } }'
+reject alone-own "'grow' is still changing this Counter here, so 'bump' cannot be used: it changes 'count'" \
+    "$counter"'extension Counter { function inner { return grow { n in bump() } } }
+@main { return 0 }'
+reject alone-derived "'grow' is still changing 'a' here, so 'a.twice' cannot be used: it reads 'a.count'" \
+    "$counter"'@main { state a: Counter();  return a.grow { n in a.twice } }'
+reject alone-derived-local "'grow' is still changing 'a' here, so 'd' cannot be used: it reads 'a.count'" \
+    "$counter"'@main { state a: Counter();  derived d: a.count;  return a.grow { n in d } }'
+reject alone-beside "'grow' is still changing 'a' here, so 'peek' cannot be used: it changes 'a.count'" \
+    "$counter"'@main { state a: Counter();  function peek { return a.bump() };  return a.grow { n in peek() } }'
+reject alone-nested "'grow' is still changing 'a' here, so 'a.count' cannot be used; read it before the call" \
+    "$counter"'@main { state a: Counter();  state b: Counter();  return a.grow { n in b.grow { m in a.count } } }'
+reject alone-two "alone-two.range:18:36: error[type]: 'two' changes 'n', so it cannot be given '\$n' twice" \
+    "$counter"'@main { state n: 1;  two(x: $n, y: $n);  return n }'
+reject alone-two-parts "'mix' changes 'a', so it cannot be given '\$a.count' as well" \
+    "$counter"'function mix { binding x: Counter;  binding y: Int;  x.count: 1;  y: 2;  return 1 }
+@main { state a: Counter();  return mix(x: $a, y: $a.count) }'
+reject alone-given "'up' is still changing 'n' here, so it cannot be used; read it before the call" \
+    "$counter"'@main { state n: 1;  return up(x: $n) { v in n } }'
+# Another value, another part, what is worked out before the call, and a call that only reads are all fine.
+run alone-fine 42 "" "$(case_file alone-fine "$counter"'function outer { let change: (Int) -> Int;  state a: Counter();  return a.grow(change: change) }
+function one { binding x: Int;  let y: Int;  x: x + y;  return x }
+@main {
+    state a: Counter()
+    state b: Counter()
+    a.grow { n in b.count: b.count + 1;  return n } != 6 | b.count != 4 -> return 1
+    state p: Pair()
+    p.left.grow { n in p.right.count: 1;  return n } != 6 | p.right.count != 1 -> return 2
+    a.add(by: a.count) != 12 | a.add(by: a.bump()) != 34 -> return 3
+    a.after { n in a.count: 1;  return n } != 68 | a.count != 1 -> return 4
+    state n: 2
+    one(x: $n, y: n) != 4 | two(x: $n, y: $a.count) != 1 -> return 5
+    outer { v in v } != 6 -> return 6
+    return 42
+}')"
 reject type-call-unknown "'Folder' has no nested type or function 'none'" "$folder@main { return Folder.none() }"
 reject bitwise-float "Float<bits: 64> has no function 'and'" \
     '@main { let f: 1.5;  let g: f.and(f);  return 0 }'

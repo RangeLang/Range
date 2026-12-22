@@ -98,10 +98,10 @@ function each {
     }
 }
 function both {
-    binding cart: Cart
+    binding other: Int
     binding n: Int
     n: n + 1
-    cart.other: 5
+    other: 5
 }
 
 @main {
@@ -123,7 +123,7 @@ function both {
     print(message: "\(reads(value: $cart.count)) \(cart.doubled) read")
     each(total: $cart.count, times: 3) { i in i }
     print(message: "\(cart.doubled) each")
-    both(cart: $cart, n: $cart.count)
+    both(other: $cart.other, n: $cart.count)
     print(message: "\(cart.doubled) both")
 
     print(message: cart.label)

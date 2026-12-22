@@ -165,11 +165,12 @@ function check {
     print(message: "branch top \(tree.top) sum \(tree.branch.sum) twice \(tree.branch.leaf.twice) spare \(tree.branch.spare.twice) all \(tree.all) kind \(tree.kind)")
     print(message: tree.branch.leaf.word)
 
-    // A closure reads a result while the call it was written at is still
-    // writing the state: the result is marked before the closure runs.
+    // A closure reads a result of one tree while the call it is given to
+    // writes what another's is computed from.
     tree: Tree()
+    let other: tree
     print(message: "before \(tree.top)")
-    feed(total: $tree.branch.leaf.n, times: 3) { i in tree.top }
+    feed(total: $tree.branch.leaf.n, times: 3) { i in other.top }
     print(message: "fed \(tree.branch.leaf.n) \(tree.top)")
 
     state leaf: Leaf?.present(Leaf(n: 3))

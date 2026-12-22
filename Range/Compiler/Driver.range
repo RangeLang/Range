@@ -121,6 +121,8 @@ function compilePaths {
     let mode: request.mode
     let runs: mode = .now | mode = .record | mode = .steps | mode = .kinds
     state broken: false
+    // Whether a compile read every source: what stands is then known.
+    state known: true
     state graph: Graph()
     graph.index.holdReserved()
     for source in 0..<paths.count {
@@ -188,11 +190,14 @@ function compilePaths {
         }
         // A source that is refused here is not read.
         !tokensStand(graph: $graph, source: source, text: text, tokens: tokens) -> {
+            known: false
             compilerForget()
             continue
         }
-        compilerParse(reader: reader, tree: readUnit(reader: reader, graph: $graph, path: path, text: text, lexed: lexed),
-                      show: { mode = .tree -> 1; 0 })
+        let tree: readUnit(reader: reader, graph: $graph, path: path, text: text, lexed: lexed)
+        compilerParse(reader: reader, tree: tree, show: { mode = .tree -> 1; 0 })
+        tree = 0 -> known: false
+        mode = .native & known -> graph.indexNames()
     }
     broken & mode != .means -> return 65
     runs | mode = .means | mode = .uses -> { !landMacros(graph: $graph) -> return 65 }
@@ -201,10 +206,18 @@ function compilePaths {
         graph.listMeanings()
         return 65
     }
+    // C does not know that a call which changes a value has it alone, so a
+    // compile asks it here.
+    mode = .native & known -> {
+        landMacros(graph: $graph) -> {
+            state errors: Errors(graph: $graph)
+            errors.places() > 0 -> return 65
+        }
+    }
     // What is wrong with a program is said before any of it runs.
     runs | mode = .means -> {
         state errors: Errors(graph: $graph)
-        errors.ask() > 0 -> {
+        errors.ask() > 0 | errors.places() > 0 -> {
             // The names still mean what they do.
             mode = .means -> graph.listMeanings()
             return 65

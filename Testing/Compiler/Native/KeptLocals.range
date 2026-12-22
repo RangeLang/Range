@@ -77,14 +77,15 @@ construct Stepper {
     print(message: "\(total) \(further) bumped")
     print(message: "\(reads(value: $base)) \(total) read")
 
-    // A closure that writes a local, and one that reads a result while the
-    // call it was written at is writing the state.
+    // A closure that writes a local, and a call that writes one between runs
+    // of the closure it is given.
     state last: repeat(times: 2) { i in
         base: base + i
         return total
     }
     print(message: "\(last) \(total) closure")
-    each(total: $base, times: 2) { i in total }
+    let before: total
+    each(total: $base, times: 2) { i in before }
     print(message: "\(base) \(total) each")
 
     // A value of a construct: any write along its path marks the local.
