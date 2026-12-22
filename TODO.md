@@ -224,18 +224,16 @@ of date; which is George's to say.
 - `--seen` and the index are listings only; the three token checks still
   read tokens. Project.range and Highlighting/Roles.range read Names.range's
   index, which should go.
-- A written number the runner cannot place, 200 in `sum(a: byte, b: 200)`
-  or `return 200` beside `return byte`, is refused once it is calculated
-  with (`Held.bare`). It takes the type of what it meets as the program runs;
-  that goes when the graph says what is asked for there.
-- The runner (`--now`) refuses promotion to an
-  optional, what a macro gives under a condition or as text, a function given
-  by its name, a closure held in a construct or a case, and a call that found
-  the value it only reads changed when it was over, by a closure or a `$x` it
-  was given: a compiled program sometimes sees that change and sometimes not,
-  which wants a decision. Changed and changed back meanwhile, it is not
-  noticed. A list literal is an Array wherever a line does not ask by name
-  for another type.
+- A written number whose type `graph.wanted` does not say is refused by the
+  runner: the 200 of `f(200)` with f a closure, one beside what `filter`
+  keeps, and one beside another in a list, `[byte, 200]`.
+- The runner (`--now`) refuses what a macro gives under a condition or as text,
+  a function given by its name, a closure held in a construct or a case, and a
+  call that found the value it only reads changed when it was over, by a closure
+  or a `$x` it was given: a compiled program sometimes sees that change and
+  sometimes not, which wants a decision. Changed and changed back meanwhile, it
+  is not noticed. A list literal is an Array wherever a line does not ask by
+  name for another type.
 - What macros give lands in the graph for `--now`, `--steps`, `--record` and
   `--landed` where it needs no body to run; `--means` still looks into the
   macros. A stored line a macro gives an enum, and a macro another macro

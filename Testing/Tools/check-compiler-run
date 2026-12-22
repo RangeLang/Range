@@ -94,7 +94,7 @@ done
 # runs does what its compiled one does, and no fewer run than did.
 native="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root/run.range" "$REPO_ROOT"/Testing/Compiler/Native/*.range)" \
     || fail "a program run from its graph differs from the compiled one: $native"
-[[ "$native" =~ ([0-9]+)\ the\ same && ${BASH_REMATCH[1]} -ge 68 ]] || fail "fewer programs run from their graph: $native"
+[[ "$native" =~ ([0-9]+)\ the\ same && ${BASH_REMATCH[1]} -ge 79 ]] || fail "fewer programs run from their graph: $native"
 
 # The order things happen in is the compiled program's: a left side before its
 # right, a loop's end once, and what a method is called on read before the
@@ -193,7 +193,7 @@ function countAll { let of: Array<Array<Int>>;  state n: 0;  for a in of { for b
     print(message: "\("a\nb\n\nc".lines.count) \("aé".scalars.read(at: 1)) \("hello".bytes.slice(at: 1..<3).count)")
     let part: "hello".slice(at: 1..<4)
     part = .present(let text) -> print(message: text)
-    print(message: "\("é".slice(at: 0..<1) = .absent) \(xs.slice(at: 1..<3) = [2, 3]) \(xs.first() = .present(1))")
+    print(message: "\("é".slice(at: 0..<1) = .absent) \(xs.slice(at: 1..<3).read(at: 1)) \(xs.first() = .present(1))")
     xs.remove(at: 0) + xs.remove(at: 0) != 3 -> return 1
     let r: 2..<5
     r.element(at: 1) = .present(let third) -> print(message: "\(third) \(r.lower) \(r = 2..<5) \(r = 2..<6)")
@@ -286,7 +286,7 @@ construct C { state n: 1;  state names: ["a"]
     function mixed { return read(k: up()) }
     function add { let to: Int;  n: n + to;  return n }
     function both { return add(to: up()) }
-    function some { let f: (Int) -> Int;  return f(4) * 2 }
+    function some { let f: (Int) -> Int;  state four: 4;  return f(four) * 2 }
     function own { return some { x in n: n + x;  return n } }
     derived twice: n * 2 }
 construct D { state c: C();  binding out: Int
@@ -395,8 +395,6 @@ construct W { let x: Byte;  derived twice: x + x;  function half { let by: Byte;
 construct P { let xs: Array<Byte>;  function s { return xs.read(at: 0) + xs.read(at: 0) } }
 @main { state p: P(xs: Array<Byte>());  p.xs.append(value: 100);  print(message: "\(p.s())");  let q: P(xs: p.xs.map { x in x + 100 });  print(message: "\(q.s())");  return 0 }
 ---
-@main { state xs: Array<Byte>();  xs.append(value: 3);  let ys: xs.filter { x in x > 2 };  state zs: ys;  zs.append(value: 200);  print(message: "\(zs.read(at: 1) + zs.read(at: 1))");  return 0 }
----
 @main { let n: 200 + 100;  let c: Byte(n);  print(message: "\(c)");  return 0 }
 ---
 @main { let n: 200 + 100;  state c: Byte(1);  c: Byte(n);  print(message: "\(c)");  return 0 }
@@ -405,30 +403,59 @@ construct P { let xs: Array<Byte>;  function s { return xs.read(at: 0) + xs.read
 ---
 construct P { let n: Int;  derived c: Float<bits: 32>(n) }
 @main { let p: P(n: 16777217);  print(message: "\(p.c)");  return 0 }
-WIDTHS
-widths="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root"/width*.range)" || fail "numbers of other widths run in another way: $widths"
-[[ "$widths" == *"programs: 26; 26 the same"* ]] || fail "numbers of other widths did not run: $widths"
-# A written number whose width only the rest of the program says, `sum(a: x,
-# b: 200)` with x a Byte, is not taken for an Int.
-pieces open <<'OPEN'
+---
 function sum<T: @integer> { let a: T;  let b: T;  return b + b }
 @main { let x: "a".byte(at: 0);  print(message: "\(sum(a: x, b: 200))");  return 0 }
 ---
 function f { let z: Bool;  z -> return Byte(3);  return 200 }
 @main { print(message: "\(f(z: false) + f(z: false))");  return 0 }
 ---
+@main { state xs: Array<Array<Byte>>();  xs.append(value: [200]);  let y: xs.read(at: 0);  print(message: "\(y.read(at: 0) + y.read(at: 0))");  return 0 }
+---
+construct B { state n: Byte(1);  state m: 5;  function s { return n + n } }
+@main { let b: B(n: 200, m: 400);  print(message: "\(b.m)");  print(message: "\(b.s())");  return 0 }
+---
+enum Light { case on;  case off: Int }
+construct Person { let age: Int;  state manager: Int?;  state light: Light? }
+function maybe { let n: Int;  n > 2 -> return n;  return Int?.absent }
+function first<T> { let xs: Array<T>;  xs.count > 0 -> return xs.read(at: 0);  return T?.absent }
+@main {
+    state p: Person(age: 3, manager: 4)
+    p.manager != 4 | p.light != .absent -> return 1
+    p.light: Light.on
+    !(p.light = .on) | p.light = .off(2) -> return 2
+    p.light: Light.off(5)
+    p.light = .off(5) -> print(message: "off")
+    p.manager: maybe(n: 9)
+    let two: { maybe(n: 1) = .present(let n) -> n;  -> 7 }
+    state list: Array<Int?>();  list.append(value: 1);  list.append(value: Int?.absent);  list.append(value: two)
+    let some: { two > 5 -> 5;  Int?.absent }
+    print(message: "\(p.manager = 9) \(two) \(list.count) \(list.read(at: 2) = 7) \(some = 5)")
+    state xs: Array<Byte>();  xs.append(value: 1);  xs.append(value: 200)
+    print(message: "\(xs.read(at: 1) - 200) \(first(xs: xs) = 1)")
+    state z: String?
+    z: "a"
+    z != "a" -> return 3
+    return 4
+}
+WIDTHS
+widths="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root"/width*.range)" || fail "numbers of other widths run in another way: $widths"
+[[ "$widths" == *"programs: 30; 30 the same"* ]] || fail "numbers of other widths did not run: $widths"
+# A written number is what is asked for where it stands. Where the graph does
+# not say that yet, for what a closure is given and what `filter` and `slice` give, it is
+# not taken for an Int.
+pieces open <<'OPEN'
+@main { let xs: [1, 2, 3];  print(message: "\(xs.slice(at: 1..<3) = [2, 3])");  return 0 }
+---
 function apply { let f: (Byte) -> Byte;  return f(200) }
 @main { print(message: "\(apply { x in x + x })");  return 0 }
 ---
 @main { state xs: Array<Byte>();  xs.append(value: 3);  state ys: xs.filter { x in x > 7 };  ys.append(value: 200);  print(message: "\(ys.read(at: 0) + ys.read(at: 0))");  return 0 }
 ---
-@main { state xs: Array<Array<Byte>>();  xs.append(value: [200]);  let y: xs.read(at: 0);  print(message: "\(y.read(at: 0) + y.read(at: 0))");  return 0 }
----
-construct B { state n: Byte(1);  state m: 5;  function s { return n + n } }
-@main { let b: B(n: 200, m: 400);  print(message: "\(b.m)");  print(message: "\(b.s())");  return 0 }
+@main { state xs: Array<Byte>();  xs.append(value: 3);  let ys: xs.filter { x in x > 2 };  state zs: ys;  zs.append(value: 200);  print(message: "\(zs.read(at: 1) + zs.read(at: 1))");  return 0 }
 OPEN
 widths="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root"/open*.range)" || fail "a width was guessed: $widths"
-[[ "$widths" == *"6 x '+' of numbers whose width is not known here"* ]] || fail "a width was guessed: $widths"
+[[ "$widths" == *"4 x a number whose width is not known here"* ]] || fail "a width was guessed: $widths"
 # A function that only reads the value it is called on, while what it is given
 # changes that value: a compiled program sees the change or does not, and
 # --now refuses. In turn: by a `$`, by a binding a construct holds, by a
@@ -436,7 +463,7 @@ widths="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root"/open*.
 reach='construct P {
   state a: 1;  state b: 2
   function mix { binding other: Int;  other: 9;  return b }
-  function look { let f: (Int) -> Int;  return f(1) * 10 + b }
+  function look { let f: (Int) -> Int;  return f(b) * 10 + b }
   function bump { b: b + 5;  return 1 }
   function own { return look { n in return bump() } }
 }

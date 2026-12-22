@@ -35,16 +35,10 @@ enum Held {
     case sized: { let value: Int;  let size: Int }
     case real: Float
     case short: { let value: Float<bits: 32>;  let size: Int }
-    // A written `200` or `0.5` where nothing says yet of which width it is, as
-    // one given to `let a: T`. It becomes what it meets, a number of a known
-    // width; only in a program that has more than one (`narrows`).
-    case bare: Int
-    case loose: Float
     case text: String
     case choice: { let case_: Int;  let payload: Array<Held> }
     case made: { let of: Int;  let fields: Array<Held> }
-    // `size` is that of their numbers where `Array<Byte>()` says it, or -1.
-    case slots: { let count: Int;  let held: Array<Held>;  let size: Int }
+    case slots: { let count: Int;  let held: Array<Held> }
     // Where a state is, for a binding: a place, and which field of what is
     // there, field after field.
     case at: { let place: Int;  let path: Array<Int> }
@@ -73,8 +67,9 @@ enum Does {
     case isCase, isThat, isOf, part
     case shows, becomes
     // The number `a` as the size `b`: worked out as the program runs, where
-    // it may not fit; or only a written one, which takes the size of where it
-    // goes. `likes` gives a written one the size of what is in `b`.
+    // it may not fit; or a written one, which is of the size asked for there.
+    // `likes` gives a written one the size of what is in `b`, where that is
+    // asked for by a `T` that each call fills.
     case converts, fits, likes
     // Of the `b` places from `a`; `thing` is the case or the construct.
     case builds, makes
@@ -181,15 +176,6 @@ construct Plan {
     // What a byte of a text is, a place in `sizes`.
     state bytes: -1
     state sizes: Array<Width>()
-    // Whether the program has numbers of another width than Int and Float,
-    // and whether what is laid out now is known to be of those two.
-    state narrows: false
-    state definite: false
-    // Whether the function laid out now returns nothing else.
-    state givesLiterals_: false
-    // The lists whose lines were looked at, and the sizes of their numbers.
-    state lists: Array<Int>()
-    state listSizes: Array<Int>()
     state interval: -1
     state optional: -1
     state absent: -1
@@ -202,11 +188,6 @@ construct Plan {
     state owns: -1
     state fields: 0
     state inClosure: false
-    // Whether what it gives is held in an optional: `return 5` beside
-    // `return Int?.absent`. In a function with @iteration it has to be known.
-    state promotes: false
-    state settles: false
-    state asking: Array<Int>()
     // Functions already looked at for what they change.
     state seen: Array<Int>()
     state top: 0
@@ -246,7 +227,6 @@ construct Plan {
             graph.ledBy(thing: thing, word: .binding) -> { graph.ledBy(thing: graph.things.read(at: thing).holder, word: .construct) -> bindings: true }
         }
         for whole in graph.wholes { findRoles(of: whole) }
-        narrows: hasNarrow()
         true_: graph.words.read(at: graph.index.spelling(of: Word.true))
         constants.append(value: Held.nothing)
         constants.append(value: truth(of: true))
@@ -286,43 +266,6 @@ construct Plan {
             }
             line: next(of: line)
         }
-    }
-
-    // Whether a source that is not the language's own names another number
-    // than Int and Float, or a width, or reads a byte.
-    function hasNarrow {
-        let at: graph.place(of: numbers)
-        state language: 0
-        for place in 0..<at.count { hasAt(text: at, part: "/Types/", from: place, count: 7) -> language: place }
-        for number in 0..<graph.wholes.count {
-            let from: graph.wholes.read(at: number)
-            let to: { number + 1 < graph.wholes.count -> graph.wholes.read(at: number + 1);  graph.pastWritten }
-            let here: { graph.things.read(at: from).first >= 0 -> graph.place(of: graph.things.read(at: from).first);  "" }
-            let own: language > 0 & here.count > language & hasAt(text: here, part: at, from: 0, count: language)
-            !own -> { for thing in from..<to { word(of: thing).isName() -> { isNarrow(name: thing) -> return true } } }
-        }
-        return false
-    }
-
-    // Whether the first `count` bytes of `part` stand in `text` at `from`.
-    function hasAt {
-        let text: String
-        let part: String
-        let from: Int
-        let count: Int
-        from + count > text.count -> return false
-        for place in 0..<count { text.byte(at: from + place) != part.byte(at: place) -> return false }
-        return true
-    }
-
-    function isNarrow {
-        let name: Int
-        let said: text(of: name)
-        said = "bits" | said = "byte" -> return true
-        let top: graph.tops.read(at: spells(of: name))
-        top < 0 | top = numbers | top = floats -> return false
-        !graph.ledBy(thing: top, word: .construct) -> return false
-        return applies(declaration: top, name: "integer") | applies(declaration: top, name: "float")
     }
 
     function hasCase { let word: Word;  return graph.words.read(at: graph.index.spelling(of: word)) >= 0 }
@@ -685,78 +628,6 @@ construct Plan {
         return one.bits = 64 & one.signed & (one.of = numbers | one.of = floats)
     }
 
-    // The size of what a line holds, `let x: Byte`. `T` is what the call
-    // `of` writes for it.
-    function sizeOfLine {
-        let line: Int
-        let of: Int
-        let said: held(holder: line, fact: .value)
-        said < 0 -> return -1
-        let type: { word(of: said) = .equal -> held(holder: said, fact: .left);  said }
-        type < 0 | graph.ledBy(thing: line, word: .binding) -> return -1
-        let found: size(type: type)
-        found != -1 | of < 0 | !word(of: type).isName() -> return found
-        let meant: graph.named(thing: type)
-        meant < 0 -> return -1
-        !graph.isParameter(thing: meant) -> return -1
-        return size(type: graph.argument(name: meant, of: of))
-    }
-
-    // Gives a written number at `place` the size its line asks for.
-    function fit {
-        let line: Int
-        let of: Int
-        let place: Int
-        let size: sizeOfLine(line: line, of: of)
-        // `state n: 0` holds an Int, whatever number it is given.
-        size = -1 & narrows & isLiteral(of: held(holder: line, fact: .value)) -> {
-            let float: word(of: ending(of: held(holder: line, fact: .value))) = .float
-            step(does: Does.fits, a: place, b: sizeOf(declaration: { float -> floats;  numbers }, type: -1), makes: place, thing: line)
-            return
-        }
-        size = -1 | !narrows & isPlain(size: size) -> return
-        size < 0 -> { refuse(at: line, what: "a number whose width is not written here");  return }
-        step(does: Does.fits, a: place, b: size, makes: place, thing: line)
-    }
-
-    // The size between the < > of `of`, `Array<Byte>()`, that is not Int's or
-    // Float's own: -1 for none.
-    function narrow {
-        let of: Int
-        let word: word(of: of)
-        let whole: { word = .openParen | word = .openBrace -> held(holder: of, fact: .of);  of }
-        let written: { word(of: whole) = .dot -> held(holder: whole, fact: .name);  whole }
-        state at: held(holder: written, fact: .fills)
-        at >= 0 {
-            graph.things.read(at: at).fact = .fills -> {
-                let type: { held(holder: at, fact: .place) >= 0 -> held(holder: at, fact: .value);  at }
-                let size: size(type: type)
-                narrows & size >= 0 | !isPlain(size: size) -> return size
-                size = -1 & word(of: type).isName() -> {
-                    let inner: narrow(of: type)
-                    !isPlain(size: inner) -> return -2
-                }
-            }
-            at: next(of: at)
-        }
-        return -1
-    }
-
-    // Whether what is written there may be a number no one gave a type, `200`,
-    // which takes the one of where it goes.
-    function isBare {
-        let of: Int
-        let word: word(of: of)
-        word = .integer | word = .float | word = .string -> return true
-        word = .openBrace -> return held(holder: of, fact: .of) < 0
-        word.isName() | word = .dot | word = .openParen -> return false
-        let right: held(holder: of, fact: .right)
-        let left: held(holder: of, fact: .left)
-        right < 0 -> return false
-        left < 0 -> return isBare(of: right)
-        return isBare(of: left) & isBare(of: right)
-    }
-
     // Whether it is `5`, `-0.5` or `2 * 3`: written numbers alone.
     function isLiteral {
         let of: Int
@@ -769,47 +640,6 @@ construct Plan {
         return isLiteral(of: held(holder: of, fact: .right))
     }
 
-    // The same of every value of a list.
-    function areLiterals {
-        let of: Int
-        state each: graph.things.read(at: of).first
-        each >= 0 {
-            !isLiteral(of: each) -> return false
-            each: next(of: each)
-        }
-        return true
-    }
-
-    // Whether all that `of` returns is written numbers, `return 0`.
-    function givesLiterals {
-        let of: Int
-        state at: graph.things.read(at: of).first
-        at >= 0 {
-            let word: word(of: at)
-            let apart: word = .function | word = .construct | word = .enum | word = .openBrace & held(holder: at, fact: .takes) >= 0
-            word = .return -> { !isLiteral(of: held(holder: at, fact: .value)) -> return false }
-            word = .arrow -> { leaves(line: at) -> { !isLiteral(of: held(holder: at, fact: .outcome)) -> return false } }
-            !apart & word != .return -> { !givesLiterals(of: at) -> return false }
-            at: next(of: at)
-        }
-        return true
-    }
-
-    function ending { let of: Int;  held(holder: of, fact: .right) >= 0 -> return ending(of: held(holder: of, fact: .right));  return of }
-
-    // Lays out what is written at `of`, of which it is known whether its
-    // numbers are Ints and Floats.
-    function settled {
-        let of: Int
-        let into: Int
-        let definite_: Bool
-        let around: definite
-        definite: definite_
-        let from: value(of: of, into: into)
-        definite: around
-        return from
-    }
-
     // The construct or enum a type is written as, or -1.
     function typeNamed {
         let type: Int
@@ -818,10 +648,16 @@ construct Plan {
         return graph.declarationOf(type: type)
     }
 
-    // The case `Light.red` names, or -1.
+    // The case `Light.red` names, or `.red` by what is asked for there, or
+    // -1.
     function caseOf {
         let written: Int
         word(of: written) != .dot -> return -1
+        held(holder: written, fact: .of) < 0 -> {
+            let meant: meaning(of: held(holder: written, fact: .name))
+            graph.ledBy(thing: meant, word: .case) -> return meant
+            return -1
+        }
         let enum_: typeNamed(type: held(holder: written, fact: .of))
         !graph.ledBy(thing: enum_, word: .enum) -> return -1
         let found: graph.within(declaration: enum_, spelled: spells(of: held(holder: written, fact: .name)))
@@ -1000,100 +836,205 @@ construct Plan {
         return false
     }
 
-    // ---- what is held in an optional
+    // ---- what is asked for
 
-    // Whether what is written at `of` is a `T?`: 1 or 0, or -1 when the
-    // program does not say.
-    function isOptional {
-        let of: Int
-        of < 0 -> return -1
-        held(holder: of, fact: .optional) >= 0 -> return 1
-        let word: word(of: of)
-        word = .integer | word = .float | word = .string | word = .openBracket | word = .not -> return 0
-        word = .and | word = .or | word = .equal | word = .unequal | word = .upTo | operation(word: word) != .refuses -> return 0
-        word = .dot -> { caseOf(written: of) >= 0 -> return isOptional(of: held(holder: of, fact: .of)) }
-        word = .openParen -> {
-            let written: held(holder: of, fact: .of)
-            caseOf(written: written) >= 0 -> return isOptional(of: held(holder: written, fact: .of))
-            state run: graph.called(call: of)
-            run < 0 & word(of: written) = .dot -> {
-                let left: graph.follow(thing: held(holder: written, fact: .of))
-                left >= 0 -> run: lineOf(declaration: graph.reaches.read(at: left).thing, spelled: spells(of: held(holder: written, fact: .name)))
+    // What the value at `at` is asked to be, as a place in graph.reaches: -1
+    // where the program does not say, and -2 where nothing is asked, as in
+    // `let x: 5`. Beside others, `[1, n]`, `{ a -> 1;  n }` or `2 * 3 + n`, it
+    // is what they are.
+    function asked {
+        let at: Int
+        let up: graph.things.read(at: at)
+        let word: word(of: up.holder)
+        // `[1, 2].count`, `for n in [1, 2]` and "\(5)".
+        up.fact = .part | up.fact = .of | up.fact = .sequence -> return -2
+        up.fact = .value & word.holdsValue() -> return -2
+        up.fact = .left | up.fact = .right -> {
+            let other: held(holder: up.holder, fact: { up.fact = .left -> Fact.right;  Fact.left })
+            other < 0 -> return asked(at: up.holder)
+            isLiteral(of: other) -> {
+                word = .plus | word = .minus | word = .times | word = .over | word = .percent -> return asked(at: up.holder)
+                return -2
             }
-            graph.ledBy(thing: run, word: .function) -> return givesOptional(function_: run)
         }
-        let reach: graph.follow(thing: of)
-        reach >= 0 -> {
-            graph.reaches.read(at: reach).thing = optional -> return 1
-            return 0
-        }
-        // `element` of `let element: read(at: index)`.
-        let line: { word.isName() -> meaning(of: of);  -1 }
-        graph.ledBy(thing: line, word: .let) & !isOpen(line: line) -> {
-            let given: held(holder: line, fact: .value)
-            given >= 0 & given != of -> return isOptional(of: given)
+        converts(value: at) -> return -2
+        let wanted: graph.wanted(at: at)
+        wanted >= 0 -> return wanted
+        up.fact = .with & isList(thing: up.holder) -> return askedBeside(at: at, block: up.holder)
+        // `skipped -> rest.append(value: x)` is run, whatever it gives.
+        up.fact = .outcome & graph.isRun(value: at) & graph.isStep(thing: up.holder) -> return -1
+        up.fact = .outcome -> return asked(at: up.holder)
+        // What @main gives is the program's status, an Int.
+        up.fact = .value & word = .return & isMain(line: up.holder) -> return -2
+        up.fact = .line & word = .openBrace & held(holder: up.holder, fact: .takes) < 0 -> {
+            let whole: asked(at: up.holder)
+            whole = -2 -> return graph.follow(thing: up.holder)
+            return whole
         }
         return -1
     }
 
-    // The same of what `function_` gives: one of its returns says it for all.
-    function givesOptional {
-        let function_: Int
-        // What is done outside of Range says it by a type: `return Element`.
-        isBuiltin(line: function_) | applies(declaration: function_, name: "extern") -> {
-            state line: graph.things.read(at: function_).first
-            line >= 0 {
-                word(of: line) = .return -> { held(holder: held(holder: line, fact: .value), fact: .optional) >= 0 -> return 1 }
-                line: next(of: line)
+    // Whether `value` is what a number is made of: the 2 of `Float(2)`.
+    function converts {
+        let value: Int
+        let up: graph.things.read(at: value)
+        let item: { up.fact = .value & word(of: up.holder) = .colon -> up.holder;  value }
+        let with: graph.things.read(at: item)
+        with.fact != .with | held(holder: with.holder, fact: .of) < 0 -> return false
+        let run: graph.called(call: with.holder)
+        !graph.ledBy(thing: run, word: .construct) -> return false
+        return sizeOf(declaration: run, type: -1) != -1
+    }
+
+    // Whether a line is one of @main's own, in no function or closure.
+    function isMain {
+        let line: Int
+        state around: graph.things.read(at: line).holder
+        around >= 0 {
+            word(of: around) = .function | isClosure(thing: around) -> return false
+            word(of: around) = .openBrace & applies(declaration: around, name: "main") -> return true
+            around: graph.things.read(at: around).holder
+        }
+        return false
+    }
+
+    // What the others of a list are, where nothing asks for a kind of list.
+    function askedBeside {
+        let at: Int
+        let block: Int
+        asked(at: block) != -2 -> return -1
+        state other: graph.things.read(at: block).first
+        state only: true
+        other >= 0 {
+            !isLiteral(of: other) & word(of: other) != .string & other != at -> {
+                only: false
+                let one: graph.follow(thing: other)
+                one >= 0 -> return one
             }
-            return 0
+            other: next(of: other)
         }
-        for one in asking { one = function_ -> return -1 }
-        asking.append(value: function_)
-        let found: returned(of: function_, within: false)
-        asking: kept(all: asking, count: asking.count - 1)
-        // Without a return it gives nothing.
-        found = -2 -> return 0
-        return found
+        only -> return -2
+        return -1
     }
 
-    // What the returns under `of` say: -2 when there is none. `within` a
-    // block given as a value, `n > 3 -> n` gives that block its value.
-    function returned {
-        let of: Int
-        let within: Bool
-        state found: -2
-        state at: graph.things.read(at: of).first
-        at >= 0 {
-            let fact: graph.things.read(at: at).fact
-            let word: word(of: at)
-            let apart: word = .function | word = .construct | word = .enum | word = .openBrace & held(holder: at, fact: .takes) >= 0
-            state written: { word = .return -> held(holder: at, fact: .value);  -1 }
-            word = .arrow & !within -> { leaves(line: at) -> written: held(holder: at, fact: .outcome) }
-            state one: -2
-            written >= 0 -> one: isOptional(of: written)
-            written < 0 & !apart -> one: returned(of: at, within: within | fact != .line & fact != .outcome & fact != .block)
-            one = 1 -> return 1
-            one = -1 | found = -2 -> found: one
-            at: next(of: at)
-        }
-        return found
+    // How many optionals a reach is, one in the other, and what is in them.
+    function depth {
+        let reach: Int
+        let inner: graph.unwrapped(reach: reach)
+        inner < 0 -> { graph.reaches.read(at: reach).thing = optional -> return 1;  return 0 }
+        return depth(reach: inner) + 1
     }
 
-    // What a return of `of` gives, held as the function's others are.
-    function returning {
-        let of: Int
-        let from: settled(of: of, into: -1, definite_: givesLiterals_ & !inClosure & isLiteral(of: of))
-        !promotes -> return from
-        let holds: isOptional(of: of)
-        holds = 1 -> return from
-        holds = -1 -> {
-            !settles -> return from
-            return refuse(at: of, what: "a value that may have to be held in an optional")
+    function innermost {
+        let reach: Int
+        let inner: graph.unwrapped(reach: reach)
+        inner < 0 -> return reach
+        return innermost(reach: inner)
+    }
+
+    // Which of `sizes` a reach is, -1 for no number and -2 when its width is
+    // not said.
+    function sizeOf {
+        let reach: Int
+        let it: graph.reaches.read(at: reach)
+        it.inner >= 0 -> {
+            let own: sizeOf(reach: it.inner)
+            own = -2 -> return sizeOf(reach: it.outer)
+            return own
         }
-        let makes: take(count: 1)
-        let inner: bring(from: from, into: take(count: 1), thing: of)
-        step(does: Does.builds, a: inner, b: 1, makes: makes, thing: present)
+        // The Int an operator of Int takes is the one it is asked of.
+        it.asked >= 0 -> return sizeOf(reach: it.asked)
+        !graph.ledBy(thing: it.thing, word: .construct) -> return -1
+        let open: it.written < 0 & held(holder: it.thing, fact: .takes) >= 0
+        let size: sizeOf(declaration: it.thing, type: it.written)
+        open & size != -1 -> return -2
+        return size
+    }
+
+    // A place that holds a value of the `T` between the < > of what is laid
+    // out, or -1.
+    function sampleOf {
+        let name: Int
+        state line: graph.things.read(at: graph.things.read(at: name).holder).first
+        line >= 0 {
+            isPlaced(thing: line) -> {
+                let type: held(holder: line, fact: .value)
+                word(of: type).isName() & held(holder: type, fact: .optional) < 0 -> { graph.named(thing: type) = name -> return placed.read(at: line) }
+            }
+            line: next(of: line)
+        }
+        return -1
+    }
+
+    // Lays out the written number or text at `of`, whose own kind is `held`,
+    // as what is asked for there.
+    function literal {
+        let of: Int
+        let held: Held
+        let into: Int
+        let reach: asked(at: of)
+        let text: held = .text(_)
+        let from: constant(held: held)
+        reach = -1 & !text -> return refuse(at: of, what: "a number whose width is not known here")
+        reach < 0 -> return bring(from: from, into: into, thing: of)
+        let base: innermost(reach: reach)
+        let thing: graph.reaches.read(at: base).thing
+        graph.isParameter(thing: thing) -> {
+            let like: sampleOf(name: thing)
+            like < 0 & text -> return bring(from: from, into: into, thing: of)
+            like < 0 -> return refuse(at: of, what: "a number of a type only the call says")
+            let makes: space(into: into)
+            step(does: Does.likes, a: from, b: like, makes: makes, thing: of)
+            return makes
+        }
+        let size: sizeOf(reach: base)
+        size = -2 -> return refuse(at: of, what: "a number whose width is not known here")
+        text & size != bytes | size >= 0 & isPlain(size: size) & sizes.read(at: size).float = (held = .real(_)) ->
+            return bring(from: from, into: into, thing: of)
+        size < 0 -> return refuse(at: of, what: "a number where another type is asked for")
+        let makes: space(into: into)
+        step(does: Does.fits, a: from, b: size, makes: makes, thing: of)
+        return makes
+    }
+
+    // Holds what is at `from`, the value written at `of`, in as many
+    // optionals as are asked for there and it has not.
+    function promoted {
+        let of: Int
+        let from: Int
+        let into: Int
+        let reach: asked(at: of)
+        reach < 0 -> return from
+        let to: depth(reach: reach)
+        to = 0 -> return from
+        let known: { isLiteral(of: of) | word(of: of) = .string -> 0;  followed(of: of) }
+        known = -1 -> return refuse(at: of, what: "a value that may have to be held in an optional")
+        state is: from
+        for turn in known..<to {
+            let inner: bring(from: is, into: take(count: 1), thing: of)
+            let makes: { turn = to - 1 -> space(into: into);  take(count: 1) }
+            step(does: Does.builds, a: inner, b: 1, makes: makes, thing: present)
+            is: makes
+        }
+        return is
+    }
+
+    // How many optionals the value at `of` is in, or -1.
+    function followed {
+        let of: Int
+        let reach: graph.follow(thing: of)
+        reach < 0 -> return -1
+        return depth(reach: reach)
+    }
+
+    // What an optional at `from` holds, where a test before `of` found it to.
+    function found {
+        let of: Int
+        let from: Int
+        let into: Int
+        !graph.isThere(path: of) -> return bring(from: from, into: into, thing: of)
+        let makes: space(into: into)
+        step(does: Does.part, a: from, b: 0, makes: makes, thing: of)
         return makes
     }
 
@@ -1170,15 +1111,29 @@ construct Plan {
         let of: Int
         let into: -1
         of < 0 -> return refuse(at: of, what: "a value that is not written")
+        let reach: asked(at: of)
+        reach >= 0 -> {
+            depth(reach: reach) > 0 -> {
+                let from: promoted(of: of, from: plain(of: of), into: into)
+                return bring(from: from, into: into, thing: of)
+            }
+        }
+        return plain(of: of, into: into)
+    }
+
+    // The same, before it is held in the optional that is asked for.
+    function plain {
+        let of: Int
+        let into: -1
         let word: word(of: of)
         word = .integer -> {
             let value: number(of: of)
             value < 0 -> return refuse(at: of, what: "a number past the largest Int")
-            return bring(from: constant(held: { narrows & !definite -> Held.bare(value);  Held.number(value) }), into: into, thing: of)
+            return literal(of: of, held: Held.number(value), into: into)
         }
         word = .float -> {
             let value: strtod(text: text(of: of), end: Address(value: 0))
-            return bring(from: constant(held: { narrows & !definite -> Held.loose(value);  Held.real(value) }), into: into, thing: of)
+            return literal(of: of, held: Held.real(value), into: into)
         }
         word = .string -> return string(of: of, into: into)
         word.isName() -> return nameValue(of: of, into: into)
@@ -1208,19 +1163,15 @@ construct Plan {
         let into: Int
         let declaration: graph.listed()
         declaration < 0 -> return refuse(at: of, what: "a list, which no construct is written as")
+        let reach: asked(at: of)
+        reach >= 0 -> {
+            let one: graph.reaches.read(at: innermost(reach: reach)).thing
+            one != declaration & !graph.isParameter(thing: one) -> return refuse(at: of, what: "a list where another type is asked for")
+        }
         let makes: space(into: into)
         // What holds the list is written once the list is whole.
         let all: take(count: 1)
         made(declaration: declaration, call: -1, at: of, into: all)
-        isListOf(written: of, size: -1)
-        state size: -1
-        for at in 0..<lists.count { lists.read(at: at) = of -> size: listSizes.read(at: at) }
-        let many: shape(of: declaration).many
-        size != -1 & many >= 0 -> {
-            // Its slots say it, as those of `Array<Byte>()` do.
-            let slots: constant(held: Held.slots(count: 0, held: Array<Held>(), size: size))
-            step(does: Does.changes, a: all, b: slots, thing: held(holder: shape(of: declaration).lines.read(at: many), fact: .name))
-        }
         state each: graph.things.read(at: of).first
         each >= 0 {
             let mark: top
@@ -1246,8 +1197,8 @@ construct Plan {
         let turned: nameOf(declaration: lines_.read(at: 0)) = "upper"
         let makes: space(into: into)
         let first: take(count: 2)
-        settled(of: left, into: { turned -> first + 1;  first }, definite_: isLiteral(of: left))
-        settled(of: right, into: { turned -> first;  first + 1 }, definite_: isLiteral(of: right))
+        value(of: left, into: { turned -> first + 1;  first })
+        value(of: right, into: { turned -> first;  first + 1 })
         step(does: Does.makes, a: first, b: 2, makes: makes, thing: interval)
         return makes
     }
@@ -1271,7 +1222,7 @@ construct Plan {
             step(does: Does.follows, a: placed.read(at: meant), makes: makes, thing: of)
             return makes
         }
-        return bring(from: placed.read(at: meant), into: into, thing: of)
+        return found(of: of, from: placed.read(at: meant), into: into)
     }
 
     // A derived value is what its lines give, each time it is read.
@@ -1283,7 +1234,7 @@ construct Plan {
         for one in inside { one = line -> return refuse(at: line, what: "a value that needs itself") }
         let makes: space(into: into)
         inside.append(value: line)
-        settled(of: written, into: makes, definite_: isLiteral(of: written))
+        value(of: written, into: makes)
         inside: kept(all: inside, count: inside.count - 1)
         return makes
     }
@@ -1292,6 +1243,9 @@ construct Plan {
         let of: Int
         let into: Int
         state piece: graph.things.read(at: of).first
+        // "(" is a Byte where one is asked for.
+        graph.value(of: piece) = .text(let whole) & next(of: piece) < 0 & graph.things.read(at: piece).fact = .text ->
+            return literal(of: of, held: Held.text(whole), into: into)
         state so: blank
         piece >= 0 {
             let written: graph.things.read(at: piece)
@@ -1316,7 +1270,7 @@ construct Plan {
 
     function shown {
         let of: Int
-        let from: settled(of: of, into: -1, definite_: isLiteral(of: of))
+        let from: value(of: of, into: -1)
         let makes: take(count: 1)
         step(does: Does.shows, a: from, makes: makes, thing: of)
         return makes
@@ -1332,8 +1286,10 @@ construct Plan {
         left < 0 -> return refuse(at: of, what: "'.\(text(of: name))', whose enum is not said here")
         typeNamed(type: left) >= 0 -> return refuse(at: name, what: "'\(text(of: name))' of a type")
         let owner: value(of: left)
-        let makes: space(into: into)
+        let there: graph.isThere(path: of)
+        let makes: { there -> take(count: 1);  space(into: into) }
         step(does: Does.member, a: owner, b: top, makes: makes, thing: name)
+        there -> return found(of: of, from: makes, into: into)
         return makes
     }
 
@@ -1402,6 +1358,9 @@ construct Plan {
         let left: held(holder: of, fact: .left)
         let right: held(holder: of, fact: .right)
         right < 0 -> return refuse(at: of, what: "'\(text(of: of))'")
+        // `-128` is one written number: a Byte's width has no 128.
+        left < 0 & word = .minus & word(of: right) = .integer -> { number(of: right) >= 0 -> return literal(of: of, held: Held.number(-number(of: right)), into: into) }
+        left < 0 & word = .minus & word(of: right) = .float -> return literal(of: of, held: Held.real(-strtod(text: text(of: right), end: Address(value: 0))), into: into)
         left < 0 -> {
             let only: value(of: right)
             let makes: space(into: into)
@@ -1420,20 +1379,16 @@ construct Plan {
             land(from: end)
             return makes
         }
-        let around: definite
-        isLiteral(of: left) & isLiteral(of: right) & (word = .equal | word = .unequal | word = .less | word = .more | word = .atMost | word = .atLeast) -> definite: true
         let a: leftOf(left: left, right: right)
         word = .equal | word = .unequal -> {
             let makes: space(into: into)
             tests(of: a, form: right, makes: makes)
-            definite: around
             word = .unequal -> step(does: Does.turns, a: makes, makes: makes, thing: of)
             return makes
         }
         let does: operation(word: word)
         does = .refuses -> return refuse(at: of, what: "'\(text(of: of))'")
         let b: value(of: right)
-        definite: around
         let makes: space(into: into)
         step(does: does, a: a, b: b, makes: makes, thing: of)
         return makes
@@ -1456,11 +1411,15 @@ construct Plan {
             graph.ledBy(thing: case_, word: .case) -> { equality(declaration: enum_) >= 0 -> {
                 let built: take(count: 1)
                 let first: arguments_(call: form, closures: closures(call: form))
-                fitPayload(case_: case_, first: first, count: givenCount(call: form))
                 step(does: Does.builds, a: first, b: givenCount(call: form), makes: built, thing: case_)
                 step(does: Does.isSame, a: of, b: built, makes: makes, thing: form)
                 return
             } }
+        }
+        // `lit = .on` of a Light? asks whether it is `.present(.on)`.
+        asksCase(form: form) & isValue(form: form) & isHeldCase(form: form) -> {
+            step(does: Does.isSame, a: of, b: value(of: form), makes: makes, thing: form)
+            return
         }
         asksCase(form: form) -> {
             let call: word(of: form) = .openParen
@@ -1494,6 +1453,16 @@ construct Plan {
             return
         }
         step(does: Does.isSame, a: of, b: value(of: form), makes: makes, thing: form)
+    }
+
+    // Whether the case `form` names is one of what an optional holds.
+    function isHeldCase {
+        let form: Int
+        let reach: asked(at: form)
+        reach < 0 -> return false
+        let written: { word(of: form) = .openParen -> held(holder: form, fact: .of);  form }
+        let enum_: graph.enumOf(reach: reach, case_: spells(of: held(holder: written, fact: .name)))
+        return enum_ >= 0 & depth(reach: enum_) < depth(reach: reach)
     }
 
     // Whether nothing in `form` is a `let` or `_`, which only a test has.
@@ -1533,9 +1502,7 @@ construct Plan {
         let call: Int
         let closures: Array<Int>
         let names: Array<Int>()
-        let lines_: Array<Int>()
         let count: givenCount(call: call)
-        let alone: narrows & onlyLiterals(call: call, lines_: lines_)
         let first: take(count: count + names.count)
         state place: first
         state with: held(holder: call, fact: .with)
@@ -1543,11 +1510,7 @@ construct Plan {
             let written: written(with: with)
             let closure: closures.read(at: place - first)
             closure >= 0 -> bring(from: closure, into: place, thing: written)
-            closure < 0 & narrows & isLiteral(of: written) -> {
-                let line: { place - first < lines_.count -> lines_.read(at: place - first);  -1 }
-                settled(of: written, into: place, definite_: { isOfParameter(line: line) -> alone;  isIntOrFloat(line: line) })
-            }
-            closure < 0 & !(narrows & isLiteral(of: written)) -> given(written: written, into: place)
+            closure < 0 -> given(written: written, into: place)
             place: place + 1
             with: next(of: with)
         }
@@ -1631,11 +1594,9 @@ construct Plan {
         settle()
         let was: inClosure
         let around: loops
-        let holds: promotes
         let reached: most
         inClosure: true
         loops: 0
-        promotes: false
         most: top
         state place: takes
         name: graph.things.read(at: of).first
@@ -1654,7 +1615,6 @@ construct Plan {
         leave(from: nothing, thing: of)
         inClosure: was
         loops: around
-        promotes: holds
         // What its lines take stays its own while the call runs.
         top: most
         reached > most -> most: reached
@@ -1703,41 +1663,6 @@ construct Plan {
         return false
     }
 
-    // Whether a line writes a type a call fills in: `let a: T`.
-    function isOfParameter {
-        let line: Int
-        let type: held(holder: line, fact: .value)
-        type < 0 -> return false
-        !word(of: type).isName() -> return false
-        let meant: graph.named(thing: type)
-        meant < 0 -> return false
-        // Of the function called or the construct made: the Element that
-        // `append` takes is of the list it is called on.
-        return graph.isParameter(thing: meant) & graph.things.read(at: meant).holder = graph.things.read(at: line).holder
-    }
-
-    function hasSize { let line: Int;  line < 0 -> return false;  return sizeOfLine(line: line, of: -1) >= 0 }
-
-    function isIntOrFloat { let line: Int;  !hasSize(line: line) -> return false;  return isPlain(size: sizeOfLine(line: line, of: -1)) }
-
-    // Whether all that `call` gives for its `T`s are written numbers:
-    // `largest(a: 1, b: 2)` is of Ints.
-    function onlyLiterals {
-        let call: Int
-        let lines_: Array<Int>
-        lines_.count = 0 -> return false
-        held(holder: held(holder: call, fact: .of), fact: .fills) >= 0 -> return false
-        state place: 0
-        state with: held(holder: call, fact: .with)
-        with >= 0 {
-            place >= lines_.count -> return false
-            !isLiteral(of: written(with: with)) & !hasSize(line: lines_.read(at: place)) -> return false
-            place: place + 1
-            with: next(of: with)
-        }
-        return true
-    }
-
     // The value of `by: 2`, or of what is given without a label.
     function written {
         let with: Int
@@ -1780,10 +1705,6 @@ construct Plan {
                 refuse(at: with, what: "this value, whose line is not found")
                 return Array<Int>()
             }
-            isAnotherList(written: written, line: found) -> {
-                refuse(at: with, what: "a list where another type is asked for")
-                return Array<Int>()
-            }
             isOpen(line: found) -> filled: filled + 1
             lines_.append(value: found)
             with: next(of: with)
@@ -1801,31 +1722,6 @@ construct Plan {
         return word(of: type) = .arrow & held(holder: type, fact: .gives) >= 0
     }
 
-    // Whether `[1, 2]` fills a line of another type than the one it makes on
-    // its own.
-    function isAnotherList {
-        let written: Int
-        let line: Int
-        !isList(thing: written) -> return false
-        let type: held(holder: line, fact: .value)
-        type < 0 -> return false
-        !graph.isType(value: type) | held(holder: type, fact: .optional) >= 0 -> return false
-        let named: typeNamed(type: type)
-        named = graph.listed() -> return !isListOf(written: written, size: narrow(of: type))
-        return named >= 0
-    }
-
-    // Notes that `[1, 2]` is for an `Array<Byte>`, which it does not say:
-    // false when its steps were laid out for something else.
-    function isListOf {
-        let written: Int
-        let size: Int
-        for at in 0..<lists.count { lists.read(at: at) = written -> return listSizes.read(at: at) = size }
-        lists.append(value: written)
-        listSizes.append(value: size)
-        return size != -2
-    }
-
     // The step that runs `function_` with the lines `given`, by its place in
     // `wanted`: it is laid out when it is first run.
     function want {
@@ -1840,21 +1736,6 @@ construct Plan {
         return wanted.count - 1
     }
 
-    // `case known: Byte`, or a line for each value it holds.
-    function fitPayload {
-        let case_: Int
-        let first: Int
-        let count: Int
-        let held: held(holder: case_, fact: .value)
-        word(of: held) != .openBrace -> { count = 1 -> fit(line: case_, of: -1, place: first);  return }
-        state place: first
-        state line: graph.things.read(at: held).first
-        line >= 0 {
-            graph.ledBy(thing: line, word: .let) & place < first + count -> { fit(line: line, of: -1, place: place);  place: place + 1 }
-            line: next(of: line)
-        }
-    }
-
     function callValue {
         let call: Int
         let into: Int
@@ -1864,7 +1745,6 @@ construct Plan {
             let makes: space(into: into)
             givesClosure(call: call) -> return refuse(at: call, what: "a closure a case holds")
             let first: arguments_(call: call, closures: closures(call: call))
-            fitPayload(case_: case_, first: first, count: givenCount(call: call))
             step(does: Does.builds, a: first, b: givenCount(call: call), makes: makes, thing: case_)
             return makes
         }
@@ -1886,7 +1766,6 @@ construct Plan {
             return makes
         }
         !graph.ledBy(thing: meant, word: .function) -> return refuse(at: name, what: "calling '\(text(of: name))'")
-        !isPlain(size: narrow(of: call)) -> return refuse(at: name, what: "a number of another width between < >")
         let owner: ownerOf(function_: meant)
         state lines_: linesFor(function_: meant, call: call)
         lines_.count != givenCount(call: call) -> return nothing
@@ -1918,7 +1797,7 @@ construct Plan {
         let all: closures(call: call)
         let was: { stays -> take(count: 1);  nothing }
         before -> itself(at: call, into: take(count: 1))
-        let first: arguments_(call: call, closures: all, names: names, lines_: lines_)
+        let first: arguments_(call: call, closures: all, names: names)
         stays -> itself(at: call, into: was)
         step(does: { before -> Does.callsOn;  Does.calls }, a: wanted_, b: first, makes: makes, thing: call)
         stays -> {
@@ -1987,27 +1866,13 @@ construct Plan {
             owner: before
             top: before + 1
         }
-        let first: arguments_(call: call, closures: all, lines_: linesOf(call: call, left: left, name: name))
+        let first: arguments_(call: call, closures: all)
         changes -> owner: lifted(place: left, into: lifts)
         stays -> value(of: left, into: was)
         step(does: { changes & !quiet -> Does.asksAfter;  !changes & isPlace(thing: left) -> Does.asksOnly;  Does.asks }, a: owner, b: first, makes: makes, thing: call)
         changes -> putBack(place: left, from: owner)
         stays -> step(does: Does.stays, a: was, b: value(of: left), thing: name)
         return makes
-    }
-
-    // The lines `left.name(…)` fills, when what `left` is made of is known.
-    function linesOf {
-        let call: Int
-        let left: Int
-        let name: Int
-        !narrows -> return Array<Int>()
-        let reach: graph.follow(thing: left)
-        let of: { reach >= 0 -> graph.reaches.read(at: reach).thing;  -1 }
-        word(of: of) != .construct & word(of: of) != .enum -> return Array<Int>()
-        let first: lineOf(declaration: of, spelled: spells(of: name))
-        !graph.ledBy(thing: first, word: .function) -> return Array<Int>()
-        return linesFor(function_: graph.chosen(first: first, call: call), call: call)
     }
 
     // Whether the name a place begins with has a place here.
@@ -2067,7 +1932,7 @@ construct Plan {
         let name: nameOf(declaration: declaration)
         let plain: applies(declaration: declaration, name: "default") & held(holder: held(holder: call, fact: .of), fact: .fills) < 0
         applies(declaration: declaration, name: "integer") | applies(declaration: declaration, name: "float") -> return sized(declaration: declaration, call: call, at: at, into: into)
-        plain & applies(declaration: declaration, name: "string") -> return literal(call: call, empty: blank, into: into)
+        plain & applies(declaration: declaration, name: "string") -> return textMade(call: call, empty: blank, into: into)
         let shape: shape(of: declaration)
         shape.whole | isHidden(declaration: declaration) -> return refuse(at: at, what: "making \(name)")
         for one in inside { one = declaration -> return refuse(at: at, what: "a value that needs itself") }
@@ -2088,11 +1953,7 @@ construct Plan {
                 -> -1
             }
             place < 0 -> return refuse(at: with, what: "this value, whose line is not found")
-            isAnotherList(written: written, line: shape.lines.read(at: place)) -> return refuse(at: with, what: "a list where another type is asked for")
-            let line: shape.lines.read(at: place)
-            let known: isLiteral(of: written) & (isIntOrFloat(line: line) | isLiteral(of: held(holder: line, fact: .value)))
-            known -> settled(of: written, into: first + place, definite_: true)
-            !known -> given(written: written, into: first + place)
+            given(written: written, into: first + place)
             filled.append(value: place)
             with: next(of: with)
         }
@@ -2112,12 +1973,11 @@ construct Plan {
             let between: graph.things.read(at: line).fact = .takes
             between -> named(name: line, written: call, into: first + place)
             !given & !between -> {
-                place = shape.many -> bring(from: constant(held: Held.slots(count: 0, held: Array<Held>(), size: narrow(of: call))), into: first + place, thing: at)
+                place = shape.many -> bring(from: constant(held: Held.slots(count: 0, held: Array<Held>())), into: first + place, thing: at)
                 place != shape.many -> leftOut(line: shape.lines.read(at: place), place: first + place)
             }
         }
         inside: kept(all: inside, count: inside.count - 1)
-        for place in 0..<count { fit(line: shape.lines.read(at: place), of: call, place: first + place) }
         for place in 0..<count {
             placed.write(at: shape.lines.read(at: place), value: places.read(at: place))
             placedIn.write(at: shape.lines.read(at: place), value: layouts_.read(at: place))
@@ -2131,7 +1991,7 @@ construct Plan {
         let line: Int
         let place: Int
         let written: held(holder: line, fact: .value)
-        held(holder: written, fact: .optional) >= 0 & absent >= 0 & word(of: written) != .dot & word(of: written) != .openParen -> {
+        startsAbsent(type: written) -> {
             bring(from: constant(held: Held.choice(case_: absent, payload: Array<Held>())), into: place, thing: line)
             return
         }
@@ -2186,7 +2046,7 @@ construct Plan {
     }
 
     // `String()` and `String(text)`: the value given is the value made.
-    function literal {
+    function textMade {
         let call: Int
         let empty: Int
         let into: Int
@@ -2206,12 +2066,25 @@ construct Plan {
         let place: Int
         let written: held(holder: line, fact: .value)
         written < 0 -> { refuse(at: line, what: "this line, with no value");  return }
+        // A `state z: Int?` is absent until it is written.
+        graph.ledBy(thing: line, word: .state) & startsAbsent(type: written) -> {
+            listed -> title(place: place, name: text(of: held(holder: line, fact: .name)))
+            bring(from: constant(held: Held.choice(case_: absent, payload: Array<Held>())), into: place, thing: line)
+            return
+        }
         graph.isType(value: written) -> {
             refuse(at: line, what: "'\(text(of: held(holder: line, fact: .name)))', which nothing filled")
             return
         }
         listed -> title(place: place, name: text(of: held(holder: line, fact: .name)))
-        settled(of: written, into: place, definite_: isLiteral(of: written) | isList(thing: written) & areLiterals(of: written))
+        value(of: written, into: place)
+    }
+
+    // Whether what is written at a line is a `T?`, which is absent where
+    // nothing fills it.
+    function startsAbsent {
+        let type: Int
+        return held(holder: type, fact: .optional) >= 0 & absent >= 0 & word(of: type) != .dot & word(of: type) != .openParen
     }
 
     // Writes what is at `from` to a name, or to a field of it.
@@ -2297,8 +2170,7 @@ construct Plan {
             word(of: place).isName() & isPlace(thing: place) -> {
                 isPlaced(thing: meaning(of: place)) & !isBound(name: place) -> {
                     let into: placed.read(at: meaning(of: place))
-                    isBare(of: written) -> step(does: Does.likes, a: value(of: written), b: into, makes: into, thing: place)
-                    !isBare(of: written) -> value(of: written, into: into)
+                    value(of: written, into: into)
                     tell(place: into, thing: place)
                     return
                 }
@@ -2308,7 +2180,7 @@ construct Plan {
         }
         word = .return -> {
             let given: held(holder: line, fact: .value)
-            given >= 0 -> leave(from: returning(of: given), thing: line)
+            given >= 0 -> leave(from: value(of: given), thing: line)
             given < 0 -> leave(from: nothing, thing: line)
             return
         }
@@ -2356,7 +2228,7 @@ construct Plan {
         let line: Int
         let of: held(holder: line, fact: .outcome)
         leaves(line: line) -> {
-            leave(from: returning(of: of), thing: of)
+            leave(from: value(of: of), thing: of)
             return
         }
         statement(line: of)
@@ -2454,12 +2326,7 @@ construct Plan {
         earliest: 1
         latest: 0
         inClosure: false
-        definite: false
-        givesLiterals_: narrows & word(of: function_) = .function & givesLiterals(of: function_)
         loops: 0
-        settles: applies(declaration: function_, name: "iteration")
-        promotes: settles
-        !settles & word(of: function_) = .function -> promotes: givesOptional(function_: function_) = 1
         let start: steps.count
         // Room for the fields of what it is called on, where they are its own.
         take(count: given.count + fields)
@@ -2468,7 +2335,6 @@ construct Plan {
             for place in field..<field + fields { title(place: place, name: "") }
             putFields(declaration: declaration, first: field)
         }
-        word(of: function_) = .function -> { for place in 0..<given.count { given.read(at: place) >= 0 -> fit(line: given.read(at: place), of: -1, place: place) } }
         word(of: function_) = .derived -> leave(from: derived(line: function_, into: -1), thing: function_)
         let compares: graph.ledBy(thing: function_, word: .construct) | graph.ledBy(thing: function_, word: .case)
         compares -> comparison(of: function_, count: given.count)
@@ -2597,11 +2463,11 @@ construct Plan {
     // A value as it would be written.
     function written {
         let held: Held
-        held = .number(_) | held = .sized(_, _) | held = .real(_) | held = .short(_, _) | held = .bare(_) | held = .loose(_) -> return digits(held: held)
+        held = .number(_) | held = .sized(_, _) | held = .real(_) | held = .short(_, _) -> return digits(held: held)
         held = .text(let text) -> return "\"\(text)\""
         held = .at -> return "a binding"
         held = .closure -> return "a closure"
-        held = .slots(_, let all, _) -> return "[\(writtenAll(all: all, of: -1))]"
+        held = .slots(_, let all) -> return "[\(writtenAll(all: all, of: -1))]"
         // A list is written as its source writes one.
         held = .made(let declaration, let all) & all.count > 0 -> {
             let many: shape(of: declaration).many
@@ -2623,8 +2489,7 @@ construct Plan {
             n < 0 & !sizes.read(at: size).signed -> return "\(unsigned(of: n))"
             return "\(n)"
         }
-        held = .real(let x) | held = .loose(let x) -> return "\(x)"
-        held = .bare(let n) -> return "\(n)"
+        held = .real(let x) -> return "\(x)"
         held = .short(let x, _) -> return "\(x)"
         return ""
     }
