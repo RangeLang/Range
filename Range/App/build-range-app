@@ -62,7 +62,7 @@ codesign --force --sign - "$tools/range"
 VERSION="$("$tools/range" version)"
 VERSION="${VERSION#Range }"
 cp -R "${CORE[@]}" "$tools/Language/"
-cp -R "$PLATFORM"/{Core,Gpu,View,Server} "$tools/"
+cp -R "$PLATFORM"/{Core,Files,Gpu,View,Server} "$tools/"
 ln -s ../Examples/Mandelbrot "$tools/Mandelbrot"
 library="$PLATFORM"
 if [[ "$compiler" == "$tools/range" ]]; then library="$tools"; fi
