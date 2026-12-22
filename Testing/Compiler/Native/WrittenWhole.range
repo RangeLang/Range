@@ -1,0 +1,23 @@
+// A message is there whole before any of it is written: what `said` prints
+// comes before the line it is part of, and a value is what it was when it
+// was read.
+function said { let n: Int;  print(message: "said \(n)");  return n }
+function text { let of: Int;  print(message: "text \(of)");  return "<\(of)>" }
+enum Side { case left, right }
+function side { let n: Int;  print(message: "side");  n > 1 -> return Side.right;  return Side.left }
+function change { binding value: String;  value: value + "!";  return value.count }
+construct Named { state name: "n\(arguments().count)" }
+
+@main {
+    print(message: "\(said(n: 1)) \(said(n: 2))")
+    print(message: "a \(text(of: 3)) \(said(n: 4)) \(side(n: 2)) \(1.5 * 2.0)")
+    state word: "ab\(arguments().count)"
+    print(message: "\(word) \(change(value: $word)) \(word) \(change(value: $word))")
+    state named: Named()
+    print(message: "\(named.name) \(change(value: $named.name)) \(named.name)")
+    print(message: text(of: 5))
+    print(message: "\("in \(said(n: 6))") \(said(n: 7) + said(n: 8))")
+    // Nothing of a line that stops is written.
+    let list: [1]
+    print(message: "never \(list.read(at: said(n: 9)))")
+}

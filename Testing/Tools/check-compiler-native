@@ -124,6 +124,14 @@ run read-values 134 "no element at 1: count is 1" "$(case_file read-values 'macr
     list.remove(at: 0);  list.read(at: 1) = Apple -> return 1
     return 0 }')"
 run self-calls 42 "" Testing/Compiler/Native/SelfCalls.range
+run built-place 42 "" Testing/Compiler/Native/BuiltPlace.range
+run written-whole 134 "WrittenWhole.range:22:38: no element at 9: count is 1" Testing/Compiler/Native/WrittenWhole.range
+[[ "$(cat "$work_root/stdout")" == $'said 1\nsaid 2\n1 2\ntext 3\nsaid 4\nside\na <3> 4 right 3.0\nab1 4 ab1! 5\nn1 3 n1!\ntext 5\n<5>\nsaid 6\nsaid 7\nsaid 8\nin 6 15\nsaid 9' ]] \
+    || fail "a message whose parts print gave: $(cat "$work_root/stdout")"
+run let-call-place 134 ".range:3:28: no element at 9: count is 1" "$(case_file let-call-place 'extension Array {
+function last {
+let n: Int;  let gave: read(at: n);  return gave } }
+@main { let xs: [arguments().count];  return xs.last(n: 9) }')"
 run kept-members 42 "" Testing/Compiler/Native/KeptMembers.range
 run lifetimes 42 "" Testing/Compiler/Native/Lifetimes.range
 run output 134 "Output.range:22:21: count is 5, expected at most 3" Testing/Compiler/Native/Output.range
@@ -215,15 +223,14 @@ printf '%s\n' "count 2 double 4" "area 12 double 24 report 36 twice 24 initial 7
 run kept-derived 42 "" Testing/Compiler/Native/KeptDerived.range
 trace kept-derived Testing/Compiler/Native/KeptDerived.range
 doubled="KeptDerived.range:27:5: computed doubled" fourfold="KeptDerived.range:31:5: computed fourfold" label="KeptDerived.range:32:5: computed label" half="KeptDerived.range:42:5: computed half" total="KeptDerived.range:48:5: computed total" size="KeptDerived.range:68:5: computed size" evens="KeptDerived.range:77:5: computed evens" double="KeptDerived.range:85:5: computed double"
-printf '%s\n' "${doubled}" "0 0 first" "${doubled}" "2 2 next 2 added" "2 touched" "${doubled}" \
-    "20 fourfold ${fourfold}" "40 40 assigned" "${doubled}" "22 own" "${doubled}" "24 bumped" "${doubled}" \
-    "28 twice" "14 28 read" "${doubled}" "34 each" "${doubled}" "36 both" "${label}" "cart!" "cart!" \
-    "${label}" "basket!" "36 cart ${doubled}" "38 copy" "${doubled}" "0 warm" "equal" "${doubled}" \
-    "0 replaced" "${half}" "${total}" "2 2 half 0 outer" "${half}" "${total}" "18 half 8 written" "${half}" \
-    "${total}" "22 bumped" "${half}" "${total}" "26 stepped" "${half}" "${total}" "66 moved" "${half}" \
-    "${total}" "70 through" "${total}" "72 half 34 titled" "${half}" "${total}" "4 reset" "0 0 held" "2 held" \
-    "${size}" "0 0 box" "${size}" "2 2 box" "${evens}" "1 1 evens" "${evens}" "2 evens" "${double}" \
-    "2 ${double}" "2 2 early" "36 sum" \
+printf '%s\n' "${doubled}" "0 0 first" "${doubled}" "2 2 next 2 added" "2 touched" "${doubled}" "${fourfold}" \
+    "20 fourfold 40 40 assigned" "${doubled}" "22 own" "${doubled}" "24 bumped" "${doubled}" "28 twice" \
+    "14 28 read" "${doubled}" "34 each" "${doubled}" "36 both" "${label}" "cart!" "cart!" "${label}" "basket!" \
+    "${doubled}" "36 cart 38 copy" "${doubled}" "0 warm" "equal" "${doubled}" "0 replaced" "${half}" "${total}" \
+    "2 2 half 0 outer" "${half}" "${total}" "18 half 8 written" "${half}" "${total}" "22 bumped" "${half}" \
+    "${total}" "26 stepped" "${half}" "${total}" "66 moved" "${half}" "${total}" "70 through" "${total}" \
+    "72 half 34 titled" "${half}" "${total}" "4 reset" "0 0 held" "2 held" "${size}" "0 0 box" "${size}" \
+    "2 2 box" "${evens}" "1 1 evens" "${evens}" "2 evens" "${double}" "${double}" "2 2 2 early" "36 sum" \
     | cmp -s - "$work_root/traced" || fail "kept derived traced: $(cat "$work_root/traced")"
 run kept-derived-paths 42 "" Testing/Compiler/Native/KeptDerivedPaths.range
 grep -Fxq "take top 15 sum 14 twice 0 spare 14 all 106 kind 1" "$work_root/stdout" && grep -Fxq "total 7790" "$work_root/stdout" \
@@ -233,8 +240,8 @@ grep -Fxq "fed 3 7" "$work_root/stdout" || fail "kept derived paths printed: $(c
 trace kept-derived-paths Testing/Compiler/Native/KeptDerivedPaths.range
 twice="KeptDerivedPaths.range:36:5: computed twice" word="KeptDerivedPaths.range:37:5: computed word" sum="KeptDerivedPaths.range:44:5: computed sum"
 top="KeptDerivedPaths.range:54:5: computed top" kind="KeptDerivedPaths.range:56:5: computed kind"
-printf '%s\n' "grow top ${twice}" "${sum}" "${top}" "3 sum 2 twice 2 spare 0 all 0 kind ${kind}" "0" "${word}" "small" \
-    | cmp -s - <(sed -n '/^grow top /,/^branch\.grow top /p' "$work_root/traced" | sed '$d') \
+printf '%s\n' "${word}" "small" "${twice}" "${sum}" "${top}" "${kind}" "grow top 3 sum 2 twice 2 spare 0 all 0 kind 0" \
+    | cmp -s - <(sed -n '/^start top /,/^grow top /p' "$work_root/traced" | sed 1d) \
     || fail "kept derived paths traced: $(cat "$work_root/traced")"
 # A local derived value that calls a function keeps its result in the frame
 # when every write to what it reads is seen in the body that declares it.
@@ -243,13 +250,12 @@ printf '%s\n' "grow top ${twice}" "${sum}" "${top}" "3 sum 2 twice 2 spare 0 all
 run kept-locals 42 "" Testing/Compiler/Native/KeptLocals.range
 trace kept-locals Testing/Compiler/Native/KeptLocals.range
 total="KeptLocals.range:70:5: computed total" further="KeptLocals.range:72:5: computed further" doubled="KeptLocals.range:46:5: computed doubled" shown="KeptLocals.range:93:5: computed shown" product="KeptLocals.range:57:9: computed product" label="KeptLocals.range:108:5: computed label" evens="KeptLocals.range:109:5: computed evens" stepped="KeptLocals.range:125:9: computed stepped"
-printf '%s\n' "${total}" "2 2 ${further}" "6 6 first" "${total}" "10 ${further}" "22 assigned" "${total}" \
-    "12 ${further}" "26 bumped" "6 12 read" "${total}" "${total}" "14 14 closure" \
-    "35 ${total}" "70 each" "${doubled}" "${shown}" "200 200 cart" "${doubled}" "${shown}" "204 add" \
-    "${doubled}" "${shown}" "228 count" "${doubled}" "${shown}" "232 through" "${doubled}" "${shown}" \
-    "200 replaced" "0 ${product}" "${product}" "20 methods" "${label}" "a!" "a!" "${label}" "b!" "${evens}" \
-    "1 1 evens" "${evens}" "2 evens" "${stepped}" "${stepped}" "${stepped}" "${stepped}" "${stepped}" \
-    "164 loop" "0 0 held" "2 held" \
+printf '%s\n' "${total}" "${further}" "2 2 6 6 first" "${total}" "${further}" "10 22 assigned" "${total}" \
+    "${further}" "12 26 bumped" "6 12 read" "${total}" "${total}" "14 14 closure" "${total}" "35 70 each" \
+    "${doubled}" "${shown}" "200 200 cart" "${doubled}" "${shown}" "204 add" "${doubled}" "${shown}" "228 count" \
+    "${doubled}" "${shown}" "232 through" "${doubled}" "${shown}" "200 replaced" "${product}" "${product}" \
+    "0 20 methods" "${label}" "a!" "a!" "${label}" "b!" "${evens}" "1 1 evens" "${evens}" "2 evens" "${stepped}" \
+    "${stepped}" "${stepped}" "${stepped}" "${stepped}" "164 loop" "0 0 held" "2 held" \
     | cmp -s - "$work_root/traced" || fail "kept locals traced: $(cat "$work_root/traced")"
 # An argument, a left operand and a read-only receiver are their values
 # where they are written, whatever a later argument writes.
@@ -3478,7 +3484,7 @@ HOME=/tmp/home run provided-text 42 "" "$(case_file provided-text '@extern funct
 }')"
 leaks --atExit -- "$work_root/provided-text" > "$work_root/leaks" 2>&1 || true
 grep -q ' 0 leaks for 0 total leaked bytes' "$work_root/leaks" || fail "text passed to C leaked: $(grep -i 'leak' "$work_root/leaks" | head -3)"
-run provided-text-none 134 "provided-text-none.range:2:9: 'getenv' gave no text" "$(case_file provided-text-none '@extern function getenv { let name: String;  return String }
+run provided-text-none 134 "provided-text-none.range:2:26: 'getenv' gave no text" "$(case_file provided-text-none '@extern function getenv { let name: String;  return String }
 @main { let value: getenv(name: "RANGE_NOT_SET_ANYWHERE");  return value.count }')"
 # A collection of plain elements, scalars or constructs of scalars, goes to
 # C as the address of its first element, laid out as a C array of them, or
@@ -3790,7 +3796,7 @@ construct Board { state space: Plane();  @environment gap: Gap;  function click 
 # from the system, and arguments, written in Range, gives every word in
 # order. A position outside them stops the program.
 run arguments-own 1 "" "$(case_file arguments-own '@main { return argumentCount() }')"
-run arguments-outside 134 "arguments-outside.range:1:9: argument position is outside the arguments" \
+run arguments-outside 134 "arguments-outside.range:1:27: argument position is outside the arguments" \
     "$(case_file arguments-outside '@main { let word: argument(at: 5);  return word.count }')"
 printf '%s\n' '@main {' '    let all: arguments()' '    all.count < 3 -> { print(message: "usage");  return 1 }' \
     '    let command: argument(at: 1)' '    command = "build" -> { print(message: "building \(argument(at: 2)) of \(all.count)");  return 0 }' \

@@ -1,0 +1,36 @@
+// `Point(x: 2, y: other.move(by: 1))`: the x that move sets is other's, not
+// the one of the Point being built. Only a member's own default sees the
+// members before it by name.
+construct Point {
+    state x: 1
+    state y: x * 2
+    state z: 0
+    function move { let by: Int;  x: x + by;  y: 50;  return x }
+    function far { return x * 100 + y * 10 + z }
+}
+function moved { state p: Point(x: 20, y: 30);  return p.move(by: 3) }
+function pick { let a: Int;  let with: (Int) -> Int;  return with(a) }
+construct Pair {
+    let a: Int
+    let b: moved() + a
+    let c: Point(x: a, z: b)
+    let d: [a, b].map { one in one + a }
+}
+construct Kept<T> { let of: T;  let count: 3;  let more: count + 1 }
+
+@main {
+    let one: arguments().count
+    state other: Point(x: 4 + one, y: 6)
+    let p: Point(x: 2, y: other.move(by: 1), z: other.x)
+    p.far() != 266 | other.far() != 1100 -> return 1
+    // What a default reads is the value being built, also where another is made.
+    let q: Pair(a: 3 + one)
+    q.b != 27 | q.c.far() != 507 | q.d.read(at: 1) != 31 -> return 2
+    let r: Point(x: one, y: Point(x: 8, y: other.move(by: 1)).far(), z: other.far())
+    r.x != 1 | r.y != 870 | r.z != 1200 -> return 3
+    let s: Point(x: pick(a: one) { n in n }, y: [1, 2].map { n in other.move(by: n) }.count)
+    s.x != 1 | s.y != 2 | other.x != 10 -> return 4
+    let k: Kept<Kept<Int>>(of: Kept<Int>(of: 2, count: other.x))
+    k.of.more != 11 | k.count != 3 | k.more != 4 -> return 5
+    return 42
+}
