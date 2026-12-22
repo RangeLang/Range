@@ -26,7 +26,6 @@ extension Compilation {
             at: at + 1
             word = "--tree" -> { mode: CompilerMode.tree; break }
             word = "--lexed" -> { mode: CompilerMode.lexed; break }
-            word = "--roles" -> { mode: CompilerMode.roles; break }
             word = "--outline" -> { mode: CompilerMode.outline; break }
             word = "--means" -> { mode: CompilerMode.means; break }
             word = "--uses" -> { mode: CompilerMode.uses; break }

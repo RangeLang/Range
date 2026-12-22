@@ -37,6 +37,8 @@ construct Rule {
 construct Laws {
     binding runner: Runner
     let applied: Array<Applied>
+    // The first thing that is asked: an editor asks of one file alone.
+    let from: Int
     state ruled: Array<Ruled>()
     // Of each spelling, the declaration it was last written for, where nothing
     // was wrong with it.
@@ -45,7 +47,7 @@ construct Laws {
 
     function ask {
         for spelling in runner.plan.graph.index.spellings { fitting.append(value: -1) }
-        for thing in 0..<runner.plan.graph.things.count {
+        for thing in from..<runner.plan.graph.things.count {
             let word: runner.plan.word(of: thing)
             word = .integer | word = .float | word = .string | word = .minus -> literal(at: thing)
             word.isName() & runner.plan.held(holder: thing, fact: .fills) >= 0 -> type(at: thing)

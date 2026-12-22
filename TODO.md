@@ -297,8 +297,7 @@ of date; which is George's to say.
 - As a value, a call's block that names no input cannot `return`:
   `p.go { return 1 }` is read, `let r: p.go { return 1 }` is refused with
   "values on one line are separated by ';'".
-- The three token checks still read tokens. Highlighting/Roles.range reads
-  Names.range's index, which should go.
+- The three token checks still read tokens.
 - `fitsIn` says "does not fit" where `Float(n)`, `Byte("\n")` and
   `String("hi")` convert.
 - The runner (`--now`) refuses a function given by its name, and a closure held
@@ -395,16 +394,22 @@ of date; which is George's to say.
 
 - `generate-code-roles.ts --view-only` asks for `--tree --names-all`.
   The compiler has no `--names-all`; the site keeps its previous graph.
-- `--roles` marks a function's parameter as a variable, decides a name's
-  use by its spelling, and gives a `///` comment no role.
+- `range highlight` gives a `///` comment no role, and names inside a
+  string's `\( )` none either.
+- `range highlight` reads the language and the project a file is part of: 60
+  milliseconds for a small file alone, 47 of them the language, 125 for one
+  with View and 300 for one of 3,600 lines. Nothing read is kept from one run to the
+  next.
 - `range lsp` answers colours and declarations, and says what is wrong with the
   file being written, as far as Range's own errors know it: not what only C
   refuses, and not what a change does wrong to another open file. A folder that
   an `import` brought stays until another file is written in. It does not
-  say what a name is under the pointer, and its colours are still those of
-  `range highlight`. Zed starts the Python server until its
-  extension names `range lsp`. Which folders make up Range's own sources is
-  written in build-range and again in LanguageServer/OpenProgram.range.
+  say what a name is under the pointer. After a change it lands the macros of
+  the whole program anew where a name needs one, as every `.count` of an Array
+  does: 35 of the 155 milliseconds until 3,600 lines have their colours. Zed
+  starts the Python server until its extension names `range lsp`. Which folders
+  make up Range's own sources is written in build-range and again in
+  LanguageServer/OpenProgram.range.
   Zed's theme is made by Ruby.
 - Two samples in the website's `code-pieces.ts`, lines 69 and 90, still say
   `Float<bits: 32>(value: 1.0)`: write `Float<bits: 32>(1.0)`, the value has

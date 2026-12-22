@@ -112,6 +112,7 @@ construct OpenProgram {
     state version: -1
 
     // Reads what changed since it was last asked, for a question about `file`.
+    // What macros give lands when it is asked for: `whole.finish()`.
     function read {
         let file: OpenText
         let open: Array<OpenText>
@@ -139,7 +140,13 @@ construct OpenProgram {
         }
         // A compile asks for no folder once a source is refused.
         made.known & whole.problems.count = 0 -> { for one in imports.problems { whole.problems.append(value: one) } }
-        let _: whole.finish()
+        whole.graph.rests()
+    }
+
+    // Reads the program of a file that no editor has open.
+    function look {
+        let text: Source
+        read(file: OpenText(address: "", source: text, version: -2, counted: JSON.nothing), open: Array<OpenText>())
     }
 
     // The sources as they stand now, without `file`. One that did not change
@@ -202,7 +209,16 @@ construct OpenProgram {
     }
 
     // The name that declares what the name at `offset` means, or absence.
+    // One that means nothing yet may be what a macro gives.
     function declaration {
+        let offset: Int
+        declared(offset: offset) = .present(let found) -> return Occurrence?.present(found)
+        whole.landed -> return Occurrence?.absent
+        whole.finish()
+        return declared(offset: offset)
+    }
+
+    function declared {
         let offset: Int
         let name: nameAt(offset: offset)
         name < 0 -> return Occurrence?.absent

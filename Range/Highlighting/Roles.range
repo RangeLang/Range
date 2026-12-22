@@ -1,4 +1,4 @@
-// What each name in a source is, for an editor to colour. `compiler --roles
+// What each token of a source is, for an editor to colour. `range highlight
 // file` writes one line per token:
 //
 //     line column length role [declaration depth]
@@ -6,19 +6,19 @@
 // where depth, after a declaration, counts the blocks around it: 0 at the
 // top level.
 // with the roles in the Language Server Protocol's words: type, function,
-// method, property, variable, parameter, enumMember, decorator for a macro
-// application such as `@flat`, macro for a macro's declaration and a splice
-// such as `#Construct`, and label for an argument's label; and for the other
-// tokens keyword, boolean, number, string, operator and punctuation. The
-// roles and their colours are Range/Highlighting/Colors.range.
+// method, property, variable, parameter, typeParameter, enumMember,
+// decorator for a macro application such as `@flat`, macro for a macro's
+// declaration and a splice such as `#Construct`, and label for an
+// argument's label; and for the other tokens keyword, boolean, number,
+// string, operator and punctuation. The roles and their colours are
+// Range/Highlighting/Colors.range.
 //
-// The name index (Names.range) says what each name does: declares, uses,
-// is a member, an attribute, a label or a keyword. The tokens around a name
-// say what kind of thing it is: a block a capitalized name opens is a type,
-// one a lowercase name opens a function, or a method inside a type; a name
-// before `(` is called. The tokens inside a string's \( ) are not indexed
-// yet, so they are left out.
-
+// The graph says it (Graph.range): a name that declares is what holds it, and
+// any other what it means (Means.range), in the program the source is a part
+// of. Only where the graph has nothing to say, of a line half written or a
+// name nobody declares, does the spelling: a capital letter begins a type,
+// and `(` follows a function. The tokens inside a string's \( ) are left
+// out.
 
 // One token with its role; `depth` is asked of a declaration only.
 construct Coloured {
@@ -28,270 +28,190 @@ construct Coloured {
     let depth: Int
 }
 
+// What a name is: its role, and whether it is declared there.
+construct Named { let role: String;  let declares: false }
+
 construct Roles {
     let text: Source
     let tokens: Array<Token>
+    binding graph: Graph
     // How many blocks are open where the token being written stands: 0 at
     // the top level. A declaration is written with it, so an editor can
     // show how deep in the structure it is.
     state depth: 0
+    // Whether a name was met that means nothing.
+    state asks: false
     // What was found, in the order it is written.
     state coloured: Array<Coloured>()
 
-    function word { let at: Int;  return wordOf(tokens: tokens, at: at) }
+    // ---- the graph
 
-    // The line of the token at index, or 0 past either end.
-    function lineOf {
-        let at: Int
-        at < 0 | at >= tokens.count -> return 0
-        return tokens.read(at: at).line
-    }
-
-    // Whether the name at index is `case`, or a name it declares, as in
-    // `case north, east`: `case` first on its line, then names and commas,
-    // each name straight after `case` or a comma.
-    function caseLine {
-        let at: Int
-        state first: at
-        first > 0 & lineOf(at: first - 1) = lineOf(at: at) { first: first - 1 }
-        word(at: first) != .case -> return false
-        at = first -> return true
-        let before: word(at: at - 1)
-        return before = .case | before = .comma
-    }
-
-    // Whether the token at index is the first of its line.
-    function startsLineAt {
-        let at: Int
-        return at = 0 | lineOf(at: at - 1) != lineOf(at: at)
-    }
-
-    function isName { let at: Int;  return word(at: at).isName() }
-
-    function capitalized {
-        let at: Int
-        at < 0 | at >= tokens.count -> return false
-        let first: text.byte(at: tokens.read(at: at).offset)
-        return first >= "A" & first <= "Z"
-    }
-
-    // The token after a generic list that opens at index, or index itself.
-    function pastGenerics {
-        let at: Int
-        word(at: at) != .less -> return at
-        state step: at
-        state depth: 0
-        // A generic list closes on its own line, before a branch. `&` and
-        // `|` join constraints inside one, as in `<T: @integer | @float>`.
-        step < tokens.count & lineOf(at: step) = lineOf(at: at) {
-            let word: word(at: step)
-            word = .arrow | word = .openBrace | word = .closeBrace -> return at
-            word = .less -> depth: depth + 1
-            word = .more -> depth: depth - 1
-            step: step + 1
-            depth = 0 -> return step
+    // What the name `thing` is, by what holds it; "" where the graph does
+    // not say.
+    function named {
+        let thing: Int
+        let one: graph.things.read(at: thing)
+        let holder: one.holder
+        let around: { holder < 0 -> Word.end;  graph.word(of: holder) }
+        let fact: one.fact
+        fact = .label | graph.labels(thing: thing) -> return Named(role: "label")
+        fact = .element -> return Named(role: "variable", declares: true)
+        fact = .takes & around = .openBrace -> return Named(role: "parameter", declares: true)
+        fact = .takes & graph.givenBy(thing: thing) = thing -> return Named(role: "typeParameter", declares: true)
+        fact = .place & graph.givenBy(thing: holder) = thing -> {
+            graph.things.read(at: holder).fact = .takes -> return Named(role: "typeParameter", declares: true)
+            return Named(role: roleOf(line: holder), declares: true)
         }
-        return at
-    }
-
-    // Whether the block that a `{` at index opens belongs to a type:
-    // `construct Quad {` or `construct Box<T> {`.
-    function opensType {
-        let at: Int
-        state owner: at - 1
-        word(at: owner) = .more -> {
-            state depth: 0
-            owner >= 0 {
-                let word: word(at: owner)
-                word = .more -> depth: depth + 1
-                word = .less -> depth: depth - 1
-                owner: owner - 1
-                depth = 0 -> break
-            }
+        fact = .name -> {
+            around = .at -> return Named(role: "decorator")
+            around = .hash -> return Named(role: "macro")
+            around = .extension -> return Named(role: "type")
+            around != .dot & around != .import -> return Named(role: declared(by: holder), declares: true)
         }
-        // `construct Quad {` and `enum Direction {` open a type's block.
-        let before: word(at: owner - 1)
-        return isName(at: owner) & (before = .construct | before = .enum)
+        let meant: graph.meansLanded(thing: thing)
+        meant < 0 -> return Named(role: "")
+        return Named(role: declared(by: meant))
     }
 
-    // Whether the name at index sits in a generic list on its line, as `T`
-    // in `add<T: @integer> {` does, rather than in a case's list.
-    function inAngles {
-        let at: Int
-        state back: at - 1
-        // The lists that closed before it: `Array<Int>` in `<T: Array<Int> | Int, n: 2>`.
-        state closed: 0
-        back >= 0 & lineOf(at: back) = lineOf(at: at) {
-            let word: word(at: back)
-            word = .less & closed = 0 -> return true
-            word = .case -> return false
-            word = .less -> closed: closed - 1
-            word = .more -> closed: closed + 1
-            back: back - 1
-        }
-        return false
-    }
-
-    // What a declared name is, from the word before it and the block after.
+    // What a declaration gives its name to.
     function declared {
-        let at: Int
-        let inType: Bool
-        // Past the label in `let to place: String`.
-        let labelled: word(at: at - 1) = .name & word(at: at - 2).holdsValue()
-        let before: { labelled -> word(at: at - 2);  word(at: at - 1) }
-        before = .macro -> return "macro"
-        before = .construct | before = .enum -> return "type"
-        before = .function -> {
-            inType -> return "method"
+        let by: Int
+        let one: graph.things.read(at: by)
+        let word: graph.word(of: by)
+        word = .construct | word = .enum -> return "type"
+        word = .macro -> return "macro"
+        word = .case -> return "enumMember"
+        word = .function -> {
+            graph.word(of: one.holder).holdsMembers() -> return "method"
             return "function"
         }
-        // In `< >` a comma goes on with the head's slots, not a case's names.
-        before = .comma & inAngles(at: at) -> return "typeParameter"
-        before = .case | before = .comma -> return "enumMember"
-        before.holdsValue() -> {
-            inType -> return "property"
-            return "variable"
+        word.holdsValue() -> return roleOf(line: by)
+        one.fact = .element -> return "variable"
+        one.fact = .takes -> {
+            graph.word(of: one.holder) = .openBrace -> return "parameter"
+            return "typeParameter"
         }
-        before = .for -> return "variable"
-        inAngles(at: at) -> return "typeParameter"
-        word(at: at + 1) = .in -> return "parameter"
-        return "enumMember"
+        word = .colon & one.fact = .line -> return roleOf(line: by)
+        return ""
     }
 
-    // What a name read through `.` or `#` is.
-    function member {
-        let at: Int
-        word(at: at - 1) = .hash -> return "macro"
-        // `.present` with nothing before the dot is a case.
-        let owner: word(at: at - 2)
-        !owner.isName() & owner != .closeParen & owner != .more & owner != .question -> return "enumMember"
-        let after: word(at: at + 1)
-        after = .openParen -> return "method"
-        // `xs.first { x in … }` passes a closure.
-        after = .openBrace & word(at: at + 3) = .in -> return "method"
-        return "property"
-    }
-
-    // What a name used by its bare name is.
-    function used {
-        let at: Int
-        capitalized(at: at) -> return "type"
-        word(at: pastGenerics(at: at + 1)) = .openParen -> return "function"
+    // What a line that holds a value is: a member of a type, what a call
+    // gives, or a name of the lines around it.
+    function roleOf {
+        let line: Int
+        let around: graph.word(of: graph.things.read(at: line).holder)
+        around.holdsMembers() -> return "property"
+        (around = .function | around = .macro) & graph.isGiven(line: line) -> return "parameter"
         return "variable"
     }
+
+    // ---- the spelling
+
+    function word { let at: Int;  return wordOf(tokens: tokens, at: at) }
+
+    // What a name the graph does not know is, by how it is written.
+    function spelled {
+        let at: Int
+        let calls: Bool
+        let before: word(at: at - 1)
+        before = .at -> return Named(role: "decorator")
+        before = .hash | before = .macro -> return Named(role: "macro", declares: before = .macro)
+        before = .construct | before = .enum -> return Named(role: "type", declares: true)
+        before = .function -> return Named(role: "function", declares: true)
+        before.holdsValue() -> return Named(role: "variable", declares: true)
+        before = .dot -> {
+            // `.present` with nothing before the dot is a case.
+            let owner: word(at: at - 2)
+            !owner.isName() & !owner.closes() & owner != .more & owner != .question & owner != .string -> return Named(role: "enumMember")
+            return Named(role: { calls -> "method";  "property" })
+        }
+        let first: text.byte(at: tokens.read(at: at).offset)
+        first >= "A" & first <= "Z" -> return Named(role: "type")
+        return Named(role: { calls -> "function";  "variable" })
+    }
+
+    // ---- writing
 
     function write {
         let at: Int
         let role: String
-        let declaration: Bool
+        let declaration: false
         coloured.append(value: Coloured(token: tokens.read(at: at), role: role, declaration: declaration, depth: depth))
     }
 
     // What a symbol is: `->` leads a branch, as a keyword does; brackets and
-    // separators are punctuation; the rest are operators. `@` and `#` go
-    // with the name after them.
+    // separators are punctuation, and so are the `<` and `>` of a list; the
+    // rest are operators.
     function symbol {
-        let at: Int
-        let word: word(at: at)
+        let word: Word
+        let lists: Bool
         word = .arrow -> return "keyword"
-        word.opens() | word.closes() | word = .comma | word = .semicolon | word = .colon | word = .dot -> return "punctuation"
-        // The `<` and `>` around generics, as in `Float<bits: 32>`.
-        word = .less & isName(at: at - 1) & pastGenerics(at: at) != at -> return "punctuation"
-        word = .more & closesGenerics(at: at) -> return "punctuation"
+        word.opens() | word.closes() | word = .comma | word = .semicolon | word = .colon | word = .dot | lists -> return "punctuation"
         return "operator"
     }
 
-    // Whether a `>` closes the generic list a `<` on its line opened.
-    function closesGenerics {
+    // A name, with the `@` or `#` before it. A word of the language is one
+    // unless it is given as a name: `.let`, `let for person: Person`.
+    function name {
         let at: Int
-        state back: at - 1
-        state depth: 0
-        back >= 0 & lineOf(at: back) = lineOf(at: at) {
-            let word: word(at: back)
-            word = .more -> depth: depth + 1
-            word = .less & depth > 0 -> depth: depth - 1
-            word = .less & depth = 0 -> return isName(at: back - 1) & pastGenerics(at: back) = at + 1
-            back: back - 1
-        }
-        return false
+        let thing: Int
+        let word: word(at: at)
+        let fact: { thing < 0 -> Fact.none;  graph.things.read(at: thing).fact }
+        let given: word = .name | fact = .name | fact = .label | fact = .place
+        !given & (word = .true | word = .false) -> { write(at: at, role: "boolean");  return }
+        !given | text.slice(start: tokens.read(at: at).offset, length: tokens.read(at: at).length) = "_" -> { write(at: at, role: "keyword");  return }
+        let known: { thing < 0 -> Named(role: "");  named(thing: thing) }
+        thing >= 0 & known.role = "" -> asks: true
+        // `<...>` may stand between a function and its `(`.
+        let past: { thing < 0 -> -1;  graph.things.read(at: thing).pastAngles }
+        let next: { past < 0 -> word(at: at + 1);  graph.word(at: past) }
+        let said: { known.role = "" -> spelled(at: at, calls: next = .openParen);  known }
+        let before: word(at: at - 1)
+        before = .at | before = .hash -> write(at: at - 1, role: said.role)
+        write(at: at, role: said.role, declaration: said.declares)
     }
 
-    // Writes every token in order: each name as the index found it, with
-    // the `@` or `#` before a macro's name, and every literal and symbol.
-    // Comments are not tokens, so whatever lies between tokens and starts
-    // with `//` is a comment.
+    // Writes every token in order. Comments are not tokens, so whatever lies
+    // between tokens and starts with `//` is a comment. `source` is the
+    // text's own in the graph, whose things hold what stands at a token.
     function writeAll {
-        let names: SourceNames
-        // Whether each open block belongs to a type, walked with the tokens.
-        state owners: Array<Bool>()
-        state found: 0
+        let source: Int
+        let whole: graph.wholes.read(at: source)
+        let last: graph.things.read(at: whole).token
+        state first: last
+        first > 0 & graph.occurrences.read(at: first - 1).source = source { first: first - 1 }
+        // The thing at each token, and whether it is a list's `<` or `>`. A
+        // token read twice is what it was the second time (Outline.range).
+        state thingAt: Array<Int>()
+        state lists: Array<Bool>()
+        for _ in first..<last + 1 { thingAt.append(value: -1);  lists.append(value: false) }
+        for thing in whole..<graph.things.count {
+            !graph.isWritten(thing: thing) -> break
+            let one: graph.things.read(at: thing)
+            one.token >= first & one.token <= last -> thingAt.write(at: one.token - first, value: thing)
+            one.angles >= first & one.pastAngles <= last + 1 -> {
+                lists.write(at: one.angles - first, value: true)
+                lists.write(at: one.pastAngles - 1 - first, value: true)
+            }
+        }
+        state read: 0
         for at in 0..<tokens.count {
-            let word: word(at: at)
-            word = .openBrace -> owners.append(value: opensType(at: at))
-            word = .closeBrace & owners.count > 0 -> owners.remove(at: owners.count - 1)
-            found < names.names.count -> { at > names.names.read(at: found).token -> found: found + 1 }
-            state named: false
-            found < names.names.count -> { names.names.read(at: found).token = at -> named: true }
-            depth: owners.count
-            state inType: false
-            owners.count > 0 -> inType: owners.read(at: owners.count - 1)
-            word.isName() -> {
-                let listed: caseLine(at: at)
-                listed & word = .case -> write(at: at, role: "keyword", declaration: false)
-                listed & word != .case -> write(at: at, role: "enumMember", declaration: true)
-                !listed & named -> writeName(at: at, role: names.names.read(at: found).role, inType: inType)
-                !listed & !named -> write(at: at, role: used(at: at), declaration: false)
-                continue
-            }
-            word = .integer | word = .float -> write(at: at, role: "number", declaration: false)
-            word = .string -> write(at: at, role: "string", declaration: false)
-            word.isThing() | word = .end | (word = .at | word = .hash) & isName(at: at + 1) -> continue
-            write(at: at, role: symbol(at: at), declaration: false)
+            let token: tokens.read(at: at)
+            let word: token.word
+            read < thingAt.count & graph.occurrences.read(at: first + read).offset < token.offset { read: read + 1 }
+            // A closer put where one is missing stands nowhere (Mending.range).
+            read < thingAt.count & graph.occurrences.read(at: first + read).length = 0 & graph.occurrences.read(at: first + read).word != .end { read: read + 1 }
+            let known: read < thingAt.count & graph.occurrences.read(at: first + read).offset = token.offset
+            let thing: { known -> thingAt.read(at: read);  -1 }
+            word = .openBrace -> depth: depth + 1
+            word = .closeBrace & depth > 0 -> depth: depth - 1
+            word.isName() -> { name(at: at, thing: thing);  continue }
+            word = .integer | word = .float -> { write(at: at, role: "number");  continue }
+            word = .string -> { write(at: at, role: "string");  continue }
+            word = .end | (word = .at | word = .hash) & word(at: at + 1).isName() -> continue
+            write(at: at, role: symbol(word: word, lists: { known -> lists.read(at: read);  false }))
         }
     }
-
-    function writeName {
-        let at: Int
-        let role: Role
-        let inType: Bool
-        role = .keyword -> {
-            word(at: at) = .true | word(at: at) = .false -> {
-                write(at: at, role: "boolean", declaration: false)
-                return
-            }
-            write(at: at, role: "keyword", declaration: false)
-            return
-        }
-        role = .attribute -> {
-            word(at: at - 1) = .at -> write(at: at - 1, role: "decorator", declaration: false)
-            write(at: at, role: "decorator", declaration: false)
-            return
-        }
-        role = .label -> {
-            write(at: at, role: "label", declaration: false)
-            return
-        }
-        role = .member -> {
-            word(at: at - 1) = .hash -> write(at: at - 1, role: "macro", declaration: false)
-            write(at: at, role: member(at: at), declaration: false)
-            return
-        }
-        role = .declaration -> {
-            write(at: at, role: declared(at: at, inType: inType), declaration: true)
-            return
-        }
-        write(at: at, role: used(at: at), declaration: false)
-    }
-}
-
-// Writes the roles of the names of one source.
-function writeRoles {
-    let text: Source
-    let tokens: Array<Token>
-    let names: SourceNames
-    state roles: Roles(text: text, tokens: tokens)
-    roles.writeAll(names: names)
-    listRoles(roles: roles.coloured)
 }
 
 function listRoles {
@@ -303,14 +223,13 @@ function listRoles {
     }
 }
 
-// The roles of a text as it is being written. What cannot be read, such as
+// The tokens of a text as it is being written. What cannot be read, such as
 // an é in a name, is passed over; after a quote that nothing closes yet,
 // reading goes on with the next line.
-function rolesOf {
+function tokensOf {
     let text: Source
+    let index: GraphIndex
     let end: text.text.count
-    state index: GraphIndex()
-    index.holdReserved()
     state scanner: Scanner(source: text, end: end, cursor: 0, line: 1)
     scanner.tokens(index: index)
     true {
@@ -328,7 +247,20 @@ function rolesOf {
         scanner: Scanner(source: text, end: end, cursor: next + 1, line: line + 1, row: scanner.row)
         scanner.tokens(index: index)
     }
-    state roles: Roles(text: text, tokens: scanner.row)
-    roles.writeAll(names: indexSource(index: index, source: 0, text: text, tokens: scanner.row))
-    return roles.coloured
+    return scanner.row
+}
+
+// The roles of the source added last to `program`, whose text it is. What
+// macros give is not waited for unless a name means nothing without it.
+function rolesOf {
+    let text: Source
+    binding program: Program
+    let tokens: tokensOf(text: text, index: program.graph.index)
+    state roles: Roles(text: text, tokens: tokens, graph: $program.graph)
+    roles.writeAll(source: program.last)
+    !roles.asks | program.landed -> return roles.coloured
+    program.finish()
+    state again: Roles(text: text, tokens: tokens, graph: $program.graph)
+    again.writeAll(source: program.last)
+    return again.coloured
 }

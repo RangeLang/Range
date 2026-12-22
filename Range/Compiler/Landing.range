@@ -1255,6 +1255,7 @@ construct Macros {
 
 function landMacros {
     binding graph: Graph
+    let from: 0
     graph.changes()
     state lander: Lander(graph: $graph)
     let unsettled: lander.land()
@@ -1273,7 +1274,7 @@ function landMacros {
             bodies.run(runner: $runner)
             runner.plan.graph.rests()
             runner.checks: false
-            state laws: Laws(runner: $runner, applied: bodies.applied)
+            state laws: Laws(runner: $runner, applied: bodies.applied, from: from)
             laws.ask()
             for one in laws.problems { !bodies.isSaid(problem: one, in: runner.problems) -> runner.problems.append(value: one) }
         }

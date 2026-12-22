@@ -28,24 +28,60 @@ construct LanguageServer {
     // which is done while nothing else is asked.
     state ahead: ""
     state stopping: false
+    // What came in and is not answered; absent for what is no JSON.
+    state waiting: Array<JSON?>()
 
-    // Answers until the editor says it is done, and gives the status.
+    // Answers until the editor says it is done, and gives the status. All
+    // that came in is taken before the first of it is worked on, so what a
+    // later message makes needless is not done.
     function run {
         true {
-            ahead != "" -> {
+            waiting.count = 0 & ahead != "" -> {
                 messages.rests(milliseconds: 150) -> {
                     rest()
                     continue
                 }
             }
-            let came: messages.next()
-            messages.ended -> break
-            came = .absent -> { fail(id: JSON.nothing, code: -32700, message: "this is no JSON");  continue }
-            came.at(name: "method").words() = "exit" -> break
-            answer(message: came)
+            !messages.ended & (waiting.count = 0 | !messages.rests(milliseconds: 0)) {
+                let one: messages.next()
+                !messages.ended -> waiting.append(value: one)
+            }
+            waiting.count = 0 -> break
+            let came: waiting.remove(at: 0)
+            came = .absent -> fail(id: JSON.nothing, code: -32700, message: "this is no JSON")
+            came = .present(let message) -> {
+                message.at(name: "method").words() = "exit" -> break
+                answer(message: message)
+            }
         }
         stopping -> return 0
         return 1
+    }
+
+    // Answers a question that is not asked any more without work: one the
+    // editor took back, or about a text that has changed since. Says whether
+    // it did.
+    function past {
+        let id: JSON
+        let address: String
+        let asked: writeJSON(value: id)
+        for one in waiting {
+            one = .present(let message) -> {
+                message.at(name: "method").words() = "$/cancelRequest" & writeJSON(value: message.at(name: "params").at(name: "id")) = asked -> {
+                    fail(id: id, code: -32800, message: "cancelled")
+                    return true
+                }
+            }
+        }
+        for one in waiting {
+            one = .present(let message) -> {
+                message.at(name: "method").words() = "textDocument/didChange" & message.at(name: "params").at(name: "textDocument").at(name: "uri").words() = address -> {
+                    fail(id: id, code: -32801, message: "the text has changed")
+                    return true
+                }
+            }
+        }
+        return false
     }
 
     // Nothing was asked for a moment: the program is read, and if still
@@ -54,6 +90,7 @@ construct LanguageServer {
         let at: opened(address: ahead)
         at < 0 -> { ahead: "";  return }
         program.read(file: open.read(at: at), open: open)
+        program.whole.finish()
         !messages.rests(milliseconds: 0) -> return
         ahead: ""
         tell(at: at, problems: program.whole.ofLast(whole: program.made.known))
@@ -75,6 +112,7 @@ construct LanguageServer {
         method = "textDocument/didClose" -> { close(address: address);  return }
         // What asks for nothing back has no `id`.
         id = .nothing -> return
+        past(id: id, address: address) -> return
         method = "initialize" -> { reply(id: id, result: abilities());  return }
         method = "shutdown" -> { stopping: true;  reply(id: id, result: JSON.nothing);  return }
         method = "textDocument/semanticTokens/full" -> { reply(id: id, result: colours(address: address));  return }
@@ -190,7 +228,10 @@ construct LanguageServer {
     // line, how many units it has, its kind and its marks.
     function colours {
         let address: String
+        let at: opened(address: address)
         let text: text(address: address)
+        at < 0 -> program.look(text: text)
+        at >= 0 -> program.read(file: open.read(at: at), open: open)
         let types: tokenTypes()
         state data: Array<JSON>()
         // Where the last one was, and a byte of its line with its unit.
@@ -198,7 +239,7 @@ construct LanguageServer {
         state previous: 0
         state byte: 0
         state unit: 0
-        for one in rolesOf(text: text) {
+        for one in rolesOf(text: text, program: $program.whole) {
             state type: -1
             for at in 0..<types.count { types.read(at: at) = one.role -> { type: at;  break } }
             type < 0 -> continue

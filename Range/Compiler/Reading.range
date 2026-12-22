@@ -91,6 +91,9 @@ construct Program {
     // The source added last. Text a macro gives as code is read as one more
     // when it lands, so this is not the last of the graph's.
     state last: -1
+    // Whether what macros give is there, and whether they settled.
+    state landed: false
+    state settled: false
 
     function add {
         let source: Source
@@ -98,9 +101,11 @@ construct Program {
         for one in readSource(graph: $graph, source: source) { problems.append(value: one) }
     }
 
-    // Lands what macros give, and says whether they settled.
+    // Lands what macros give, once, and says whether they settled.
     function finish {
-        let macros: landMacros(graph: $graph)
+        landed -> return settled
+        landed: true
+        let macros: landMacros(graph: $graph, from: graph.wholes.read(at: last))
         for one in macros.problems {
             // One of a number that does not fit its type leaves the rest of
             // the program to be asked.
@@ -108,7 +113,8 @@ construct Program {
             whole -> problems.append(value: one)
             !whole & one.severity != .printed & one.severity != .notRun -> warnings.append(value: one)
         }
-        return macros.settled
+        settled: macros.settled
+        return settled
     }
 
     // What is wrong with the source added last, as a compile says it: what it

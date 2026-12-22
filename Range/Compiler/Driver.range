@@ -46,7 +46,7 @@ function listSpan {
 // Each invocation asks for one result. Only native compilation has
 // output options.
 enum CompilerMode {
-    case native, tree, lexed, roles, outline, means, uses, now, record, steps, kinds
+    case native, tree, lexed, outline, means, uses, now, record, steps, kinds
     case literal: { let name: String; let input: String }
 
     // Whether it asks for a run, by Range's own runner, or what it is made of.
@@ -124,11 +124,10 @@ function compilePaths {
         read = .done(let held) -> text: held
         let reader: { read = .done -> compilerReader(path: path);  0 }
         reader = 0 -> { reportError(message: "cannot read \(path)");  return 66 }
-        mode = .roles | mode = .lexed | mode = .outline -> {
+        mode = .lexed | mode = .outline -> {
             let lexed: lexSource(index: graph.index, source: text, end: text.text.count)
             let tokens: lexed.tokens()
             lexed.failure() != .absent -> failed: true
-            mode = .roles -> writeRoles(text: text, tokens: tokens, names: indexSource(index: graph.index, source: source, text: text, tokens: tokens))
             mode = .lexed -> listSpan(path: path, lexed: lexed, at: 0, indent: "")
             mode = .outline & isLexed(tokens: tokens) -> {
                 let unread: readOutline(graph: $graph, path: path, text: text, lexed: lexed)

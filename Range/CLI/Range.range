@@ -35,7 +35,7 @@ function usage {
     command = "doctor" -> return doctor(arguments: arguments)
     command = "install" -> return install(arguments: arguments)
     command = "colors" -> return colors(arguments: arguments)
-    command = "highlight" -> return highlight(arguments: arguments)
+    command = "highlight" | command = "--roles" -> return highlight(arguments: arguments)
     command = "lsp" -> return lsp(arguments: arguments)
     return compileArguments(arguments: arguments)
 }

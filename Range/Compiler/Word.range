@@ -21,6 +21,9 @@ enum Word {
     // Whether the word declares a name that holds a value: `let n: 4`.
     function holdsValue { return Word = .let | Word = .state | Word = .derived | Word = .binding }
 
+    // Whether what the word leads holds the members of a type.
+    function holdsMembers { return Word = .construct | Word = .enum | Word = .extension }
+
     // Whether the word is seen with the name after it (`let n`, `return n`),
     // not on its own (`true`, a symbol).
     function leads {

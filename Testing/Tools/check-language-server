@@ -64,6 +64,10 @@ jump() {
     else expected+=("{\"jsonrpc\":\"2.0\",\"id\":$asked,\"result\":{\"uri\":\"$2\",\"range\":{\"start\":{\"line\":$3,\"character\":$4},\"end\":{\"line\":$3,\"character\":$5}}}}"); fi
 }
 answers() { expected+=("$1"); }
+refused() { answers "{\"jsonrpc\":\"2.0\",\"id\":$1,\"error\":{\"code\":$2,\"message\":\"$3\"}}"; }
+# What was sent so far is answered before the rest is.
+parts=0 upto=()
+answered() { mv "$work/said" "$work/part$parts"; : > "$work/said"; upto+=("${#expected[@]}"); parts=$((parts + 1)); }
 
 main="$project/Main.range"
 box="$project/Box.range"
@@ -91,19 +95,35 @@ open "$box" "$(cat "$work/My Notes/Box.range")"
 jump 0:88 "$box" 4 8 13                   # in a macro's block, what it means where that lands
 in="$main"
 # What is typed counts, not what the disk has; half a text too.
+answered
 change "$box" $'\nconstruct Crate {}'
 jump 1:13 "$box" 1 10 15
+answered
 change "$main" $'@main { let word: "a\n    word: word }'
 jump 1:11
 tell textDocument/didClose "{\"textDocument\":{\"uri\":\"$box\"}}"
 jump 1:11
 # Lines being written, a call and a block left open among them, leave the
 # others what they mean.
+answered
 change "$main" $'@main {\n    let far: 1\n    print(message: far\n    let\n    let near: far +\n    near > 1 -> {\n        print(message: "a"\n    return near\n}\nfunction later { return near() }\nfunction near { return 1 }'
 jump 2:19 "$main" 1 8 11
 jump 4:14 "$main" 1 8 11
 jump 7:11 "$main" 4 8 12
 jump 9:24 "$main" 10 9 13
+answered
+# What came in while the server worked: a question taken back, and one about a
+# text that has changed since, are answered without work.
+change "$main" '@main { let one: 1 }'
+colours "$main"
+refused "$asked" -32800 cancelled
+tell '$/cancelRequest' "{\"id\":$asked}"
+change "$main" '@main { let two: 2 }'
+colours "$main"
+refused "$asked" -32801 'the text has changed'
+change "$main" '@main { 3 }'
+colours "$main"
+answers "{\"jsonrpc\":\"2.0\",\"id\":$asked,\"result\":{\"data\":[0,0,1,6,0,0,1,4,6,0,0,5,1,16,0,0,2,1,13,0,0,2,1,16,0]}}"
 open "file://$work/New/Project.range" '@project construct New {'
 in="file://$work/New/Main.range"
 open "$in" '@main { let one: Apple() }'
@@ -126,7 +146,11 @@ answers "{\"jsonrpc\":\"2.0\",\"id\":$asked,\"result\":null}"
 tell exit null
 
 status=0
-perl -e 'alarm 60; exec @ARGV' "$range" lsp < "$work/said" > "$work/answers" 2> "$work/errors" || status=$?
+answered
+for part in $(seq 0 $((parts - 1))); do
+    cat "$work/part$part"
+    for _ in {1..2000}; do [[ "$(grep -c Content-Length "$work/answers")" -ge "${upto[$part]}" ]] && break; sleep 0.02; done
+done 2> /dev/null | perl -e 'alarm 60; exec @ARGV' "$range" lsp > "$work/answers" 2> "$work/errors" || status=$?
 [[ $status == 0 && ! -s "$work/errors" ]] || fail "it ended with $status: $(tail -3 "$work/errors")"
 tr -d '\r' < "$work/answers" | sed -E 's/Content-Length: [0-9]+$//' | grep . > "$work/lines"
 number=0
