@@ -558,7 +558,7 @@ construct Errors {
         for at in 0..<ones.count {
             let one: ones.read(at: at)
             let other: others.read(at: at)
-            graph.gives.read(at: one) != graph.gives.read(at: other) -> return false
+            graph.labelOf(line: one) != graph.labelOf(line: other) -> return false
             let is_: graph.follow(thing: one)
             let of: graph.follow(thing: other)
             is_ < 0 | of < 0 | !graph.same(a: is_, b: of) -> return false

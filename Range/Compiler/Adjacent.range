@@ -2,8 +2,8 @@
 // a name, a number or a string, have a symbol between them, unless the first
 // is a word that leads one (Word.range), seen with it (`let n`,
 // `return n`), or a macro's name after its `@`, which is seen with what it
-// applies to (`@flat Box`), or the second is `in` (`for n in`). It reads the lexer's
-// tokens and nothing else, and it decides: a source with two things side by
+// applies to (`@flat Box`), or the second is `in` (`for n in`), or the first
+// is an input's label (`let to place`). It reads the lexer's tokens and nothing else, and it decides: a source with two things side by
 // side is refused here and read no further.
 //
 // Left out: what follows a closer (`f() g`, `{ } n`), which the tokens alone
@@ -23,7 +23,8 @@ function checkAdjacent {
         let before: tokens.read(at: at - 1)
         let token: tokens.read(at: at)
         before.line != token.line | !before.word.isThing() | !token.word.isThing() -> continue
-        before.word.leads() | token.word = .in | wordOf(tokens: tokens, at: at - 2) = .at -> continue
+        let led: wordOf(tokens: tokens, at: at - 2)
+        before.word.leads() | token.word = .in | led = .at | led.holdsValue() & before.word = .name & token.word = .name -> continue
         let first: text.slice(start: before.offset, length: before.length)
         let second: text.slice(start: token.offset, length: token.length)
         compilerTokenError(source: source, line: token.line, column: token.column, category: "names",

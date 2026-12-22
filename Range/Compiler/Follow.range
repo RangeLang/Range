@@ -1822,7 +1822,11 @@ extension Graph {
     }
 
     // The line of what a call runs that `item`, one of the values it is
-    // given, fills: the one it names. The first may stand without its label,
+    // given, fills: the one whose label it is written with. Those without one
+    // fill the lines that hide theirs, `let _ where: …`, each the next; a
+    // closure after the call the last that takes one, and a list the last a
+    // list can fill.
+    // Where no line hides its label the first may stand without it,
     // `grow(2)`, and fills the first that is open. A closure after the call
     // fills the last that takes one, and a list after it the last line. -1
     // for a value that fills none.
@@ -1832,8 +1836,21 @@ extension Graph {
         word(of: item) = .colon & held(holder: item, fact: .place) >= 0 ->
             return lineNamed(declaration: declaration, spelled: spells(of: held(holder: item, fact: .place)))
         let trailing: things.read(at: item).trailing
-        !trailing & item != held(holder: things.read(at: item).holder, fact: .with) -> return -1
         let closure: held(holder: item, fact: .takes) >= 0
+        let hidden: unlabelled(declaration: declaration)
+        hidden.count > 0 -> {
+            state place: hidden.count - 1
+            !trailing -> place: unlabelledBefore(item: item)
+            trailing & place >= 0 {
+                let line: hidden.read(at: place)
+                let takes: { closure -> word(of: held(holder: line, fact: .value)) = .arrow;  isList(line: line) }
+                takes -> break
+                place: place - 1
+            }
+            place < 0 | place >= hidden.count -> return -1
+            return hidden.read(at: place)
+        }
+        !trailing & item != held(holder: things.read(at: item).holder, fact: .with) -> return -1
         state found: -1
         state at: held(holder: declaration, fact: .line)
         at >= 0 {
@@ -1845,6 +1862,39 @@ extension Graph {
             at: things.read(at: at).next
         }
         return found
+    }
+
+    // Whether `line` holds a list, as `[1, 2]` makes one.
+    function isList {
+        let line: Int
+        let reach: follow(thing: line)
+        reach < 0 -> return false
+        return reaches.read(at: reach).thing = listed()
+    }
+
+    // How many values the call of `item` is given before it without a label.
+    function unlabelledBefore {
+        let item: Int
+        state count: 0
+        state before: held(holder: things.read(at: item).holder, fact: .with)
+        before != item {
+            word(of: before) != .colon -> count: count + 1
+            before: things.read(at: before).next
+        }
+        return count
+    }
+
+    // The line of `declaration` that a call fills as it does `line`, one of
+    // another function: by the same label, or at the same place without one.
+    function lineAs {
+        let declaration: Int
+        let line: Int
+        let label: labelOf(line: line)
+        label >= 0 -> return lineNamed(declaration: declaration, spelled: label)
+        let hidden: unlabelled(declaration: things.read(at: line).holder)
+        let own: unlabelled(declaration: declaration)
+        for place in 0..<hidden.count { hidden.read(at: place) = line & place < own.count -> return own.read(at: place) }
+        return -1
     }
 
     // What the name `x` of a closure `{ x in x.y }` is: what the function

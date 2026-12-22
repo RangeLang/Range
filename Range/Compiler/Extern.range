@@ -38,6 +38,7 @@
 @extern function compilerMark { let node: Int; let mark: String }
 @extern function compilerNumber { let node: Int; let value: Int }
 @extern function compilerType { let reader: Int; let node: Int; let name: String }
+@extern function compilerLabel { let reader: Int; let node: Int; let label: String }
 @extern function compilerExtent { let node: Int; let start: Int; let end: Int; let rhs: Int }
 @extern function compilerLiteralPart { let reader: Int; let part: Int; let text: String; let count: Int }
 @extern function compilerReject { let reader: Int; let line: Int; let column: Int; let message: String }

@@ -47,10 +47,10 @@ extension Errors {
         let others: slots(function_: other, unknown: $unknown)
         unknown -> return
         ones.count > 0 & others.count > 0 -> {
-            let label: name(of: ones.read(at: 0))
-            let another: name(of: others.read(at: 0))
-            label != another -> {
-                say(at: call, message: "this call fits '\(name(of: one))' with '\(label)' and with '\(another)': write the label of its first argument")
+            let label: graph.labelOf(line: ones.read(at: 0))
+            let another: graph.labelOf(line: others.read(at: 0))
+            label >= 0 & another >= 0 & label != another -> {
+                say(at: call, message: "this call fits '\(name(of: one))' with '\(graph.index.spellings.read(at: label))' and with '\(graph.index.spellings.read(at: another))': write the label of its first argument")
                 return
             }
         }
@@ -86,6 +86,20 @@ extension Errors {
         let label: written(item: item)
         let one: graph.things.read(at: { label >= 0 -> label;  item })
         sayAt(token: { label >= 0 -> one.token;  one.from }, category: "type", message: message + where)
+    }
+
+    // `half(number: 4)` for `let _ number`, and `copy(place: 1)` for `let to place`.
+    function sayLabel {
+        let item: Int
+        let place: Int
+        let callee: String
+        let line: Int
+        let label: graph.labelOf(line: line)
+        label < 0 -> {
+            sayItem(item: item, message: "argument \(place) of '\(callee)' takes no label: '\(name(of: line))' is declared with '_' before it")
+            return
+        }
+        sayItem(item: item, message: "argument \(place) of '\(callee)' requires label '\(graph.index.spellings.read(at: label))'")
     }
 
     // Whether `item` is the `{ 1; 2 }` after a call: a closure there names
@@ -136,13 +150,15 @@ extension Errors {
 
     // ---- a function
 
-    // The line at the top of `run` that gives `spelled` a value, or -1.
+    // The line at the top of `run` with the label `spelled`, or with that name
+    // inside, or -1.
     function topLine {
         let run: Int
         let spelled: Int
+        let inside: Bool
         state line: held(holder: run, fact: .line)
         line >= 0 {
-            word(of: line).holdsValue() & graph.gives.read(at: line) = spelled -> return line
+            word(of: line).holdsValue() & { inside -> graph.gives.read(at: line);  graph.labelOf(line: line) } = spelled -> return line
             line: next(of: line)
         }
         return -1
@@ -168,13 +184,19 @@ extension Errors {
         state last: -1
         state ordered: true
         state item: held(holder: call, fact: .with)
+        state place: 0
         item >= 0 {
             fact(of: item) != .with -> break
+            place: place + 1
             let label: written(item: item)
-            state top: { label >= 0 -> topLine(run: run, spelled: graph.spells(of: label));  graph.lineFilled(declaration: run, item: item) }
+            state top: { label >= 0 -> topLine(run: run, spelled: graph.spells(of: label), inside: false);  graph.lineFilled(declaration: run, item: item) }
             top >= 0 & provided -> { !isSlot(thing: top) -> top: -1 }
             let refused: label >= 0 & (top < 0 & replaceable | top >= 0 & (word(of: top) = .state | word(of: top) = .derived))
-            refused & top < 0 -> sayItem(item: item, message: "'\(name(of: run))' has no open slot or let named '\(text(of: label))'")
+            refused & top < 0 -> {
+                let inside: topLine(run: run, spelled: graph.spells(of: label), inside: true)
+                inside >= 0 -> sayLabel(item: item, place: place, callee: name(of: run), line: inside)
+                inside < 0 -> sayItem(item: item, message: "'\(name(of: run))' has no open slot or let named '\(text(of: label))'")
+            }
             refused & top >= 0 -> {
                 let kind: { word(of: top) = .state -> "state";  "derived value" }
                 sayItem(item: item, message: "'\(name(of: top))' is a \(kind) of '\(name(of: run))'; a call fills an open slot or replaces a let")
@@ -209,7 +231,7 @@ extension Errors {
             // `f(a: 2, 3)`, where `a` has a value of its own: C takes the 3 as
             // the first, and the graph does not say what it fills.
             let first: at = 0 & written(item: one) < 0 & one != held(holder: call, fact: .with)
-            !first & graph.lineFilled(declaration: run, item: one) != line -> sayItem(item: one, message: "argument \(at + 1) of '\(name(of: run))' requires label '\(name(of: line))'")
+            !first & graph.lineFilled(declaration: run, item: one) != line -> sayLabel(item: one, place: at + 1, callee: name(of: run), line: line)
             passes(item: one, line: line, generic: generic)
         }
     }
@@ -359,6 +381,7 @@ extension Errors {
         let said: typeText(reach: graph.follow(thing: held(holder: call, fact: .of)))
         said = "" -> return
         let inputs: inputLines(type: type)
+        let hides: graph.unlabelled(declaration: type).count > 0
         state given: Array<Int>()
         state unsure: false
         state item: held(holder: call, fact: .with)
@@ -369,20 +392,34 @@ extension Errors {
             state line: -1
             state refused: ""
             label >= 0 -> {
-                for one in inputs { graph.gives.read(at: one) = graph.spells(of: label) -> line: one }
+                state inside: -1
+                for one in inputs {
+                    graph.labelOf(line: one) = graph.spells(of: label) -> line: one
+                    graph.gives.read(at: one) = graph.spells(of: label) -> inside: one
+                }
+                line < 0 & inside >= 0 -> {
+                    sayLabel(item: item, place: place + 1, callee: said, line: inside)
+                    place: place + 1
+                    item: next(of: item)
+                    continue
+                }
                 line < 0 -> {
                     let other: graph.within(declaration: type, spelled: graph.spells(of: label))
                     refused: "\(said) has no input '\(text(of: label))'\({ word(of: other) = .derived -> ": it is derived";  "" })"
                     mayHave(declaration: type, spelled: graph.spells(of: label)) -> return
                 }
             }
-            label < 0 & isTrailingList(item: item) -> {
+            label < 0 & hides -> {
+                line: graph.lineFilled(declaration: type, item: item)
+                line < 0 -> refused: "\(said) has no other input without a label"
+            }
+            label < 0 & !hides & isTrailingList(item: item) -> {
                 state unknown: false
                 line: listInput(inputs: inputs, unknown: $unknown)
                 unknown -> return
                 line < 0 -> refused: "\(said) needs exactly one collection input for a trailing list"
             }
-            label < 0 & !isTrailingList(item: item) -> {
+            label < 0 & !hides & !isTrailingList(item: item) -> {
                 place > 0 -> refused: "only the first argument of \(said) may be written without its label"
                 place = 0 & inputs.count > 0 -> line: inputs.read(at: 0)
                 place = 0 & inputs.count = 0 -> refused: "\(said) has no input"

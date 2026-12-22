@@ -212,6 +212,8 @@ struct RangeNode {
     int line;
     int column;
     const char *name;      /* interned, NUL terminated */
+    const char *label;     /* an input's `to` in `let to place: String`, what a call writes; "_" where it writes
+                            * none; NULL where the name is both */
     const char *typeName;  /* interned, NUL terminated */
     int flags;             /* written flags */
     long long integer;

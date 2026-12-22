@@ -515,6 +515,14 @@ construct NodeWriter {
         return node(kind: word.value(), at: place, name: text(at: name))
     }
 
+    // The `to` of `let to place: String`.
+    function labelled {
+        let node: Int
+        let at: Int
+        let label: held(by: at, fact: .label)
+        label >= 0 -> compilerLabel(reader: reader, node: node, label: text(at: label))
+    }
+
     // A slot and a copy can both be written `let width: Width`. Preserve
     // the open reference until resolution, unless a previous line supplies
     // it. A macro's own slots are type names, not its local values.
@@ -543,6 +551,7 @@ construct NodeWriter {
             has(list: owner, name: root) | has(list: body, name: root) -> return 0
         }
         let result: node(kind: "parameter", at: name, name: text(at: name))
+        labelled(node: result, at: at)
         compilerNumber(node: result, value: { macro -> 0; compilerSyntaxCount(node: body) })
         bound -> compilerMark(node: result, mark: "binding")
         open & !macro -> compilerMark(node: result, mark: "open")
@@ -569,6 +578,7 @@ construct NodeWriter {
         let local: false
         let word: word(at: at)
         let result: named(word: word, at: at, local: local)
+        labelled(node: result, at: at)
         link(node: result, slot: { local -> "annotations"; "c" }, child: attrs)
         let many: has(list: attrs, name: "many")
         many -> compilerMark(node: result, mark: "many")

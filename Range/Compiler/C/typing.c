@@ -1633,9 +1633,10 @@ RangeNode *calledFunction(Typer *typer, SourceReport *report, SourceScope *scope
     if (typer && scope) narrowByTypes(typer,scope,&fit,receiver,self,self,call);
     if (fit.count > 1 && typer && at) {
         RangeNode *first = fit.items[0], *other = fit.items[1];
-        if (first->itemCount && other->itemCount && !same(first->items[0]->name,other->items[0]->name))
+        if (first->itemCount && other->itemCount && inputLabel(first->items[0]) && inputLabel(other->items[0])
+            && !sameInputLabel(first->items[0],other->items[0]))
             typeError(typer,at,"this call fits '%s' with '%s' and with '%s': write the label of its first argument",name,
-                      first->items[0]->name,other->items[0]->name);
+                      inputLabel(first->items[0]),inputLabel(other->items[0]));
         else typeError(typer,at,"this call fits the '%s' at %s:%d and the one at %s:%d, and nothing written says which: "
                        "make an argument by its type, as in 'Length(8.0)'",name,first->path,first->line,other->path,other->line);
     }
@@ -1900,6 +1901,14 @@ static RangeNode *typeBindingArgument(Typer *typer, SourceScope *scope, RangeNod
     return actual;
 }
 
+/* An argument that is not written as the input it stands for asks: with its
+ * label, or with none where the input hides it. */
+static void refuseLabel(Typer *typer, RangeNode *argument, size_t index, const char *callee, const RangeNode *input)
+{
+    if (inputLabel(input)) typeError(typer,argument,"argument %zu of '%s' requires label '%s'",index + 1,callee,inputLabel(input));
+    else typeError(typer,argument,"argument %zu of '%s' takes no label: '%s' is declared with '_' before it",index + 1,callee,input->name);
+}
+
 /* `Point(x: 1, y: 2)`: each argument names the member it populates, and is
  * typed with that member's type in this specialization. */
 static RangeNode *typeConstructionOf(Typer *typer, SourceScope *scope, RangeNode *at, RangeNode *type,
@@ -1952,9 +1961,23 @@ static RangeNode *typeConstructionOf(Typer *typer, SourceScope *scope, RangeNode
         return type;
     }
     char typeName[160]; describeType(typeName,sizeof(typeName),type);
+    int hides = 0;
+    for (size_t j = 0; j < declaration->itemCount; ++j) hides |= constructionInput(declaration->items[j]) && hidesLabel(declaration->items[j]);
     for (size_t i = 0; i < count; ++i) {
         RangeNode *argument = arguments[i], *member = NULL;
-        if ((argument->flags & RangeFlagImplicit) && argument->a && argument->a->kind == RangeNodeList) {
+        if (hides && !argument->name) {
+            // It fills the next input that hides its label; a trailing list the last a list can fill.
+            int list = (argument->flags & RangeFlagImplicit) && argument->a && argument->a->kind == RangeNodeList;
+            size_t place = 0, insertions = 0;
+            for (size_t j = 0; j < i; ++j) place += !arguments[j]->name;
+            for (size_t j = 0; j < declaration->itemCount && (list || !member); ++j) {
+                RangeNode *candidate = declaration->items[j];
+                if (!constructionInput(candidate) || !hidesLabel(candidate)) continue;
+                RangeNode *held = list ? memberTypeIn(typer,type,candidate) : NULL;
+                if (list ? held && held->kind == RangeNodeSpecialization && insertionFunction(held->resolvedDeclaration,&insertions) != NULL : !place--) member = candidate;
+            }
+            if (!member) { typeError(typer,argument,"%s has no other input without a label",typeName); continue; }
+        } else if ((argument->flags & RangeFlagImplicit) && argument->a && argument->a->kind == RangeNodeList) {
             // A trailing list fills the unique collection input, including
             // when macros have added other inputs after it.
             for (size_t j = 0; j < declaration->itemCount; ++j) {
@@ -1975,10 +1998,11 @@ static RangeNode *typeConstructionOf(Typer *typer, SourceScope *scope, RangeNode
                 if (constructionInput(declaration->items[j])) member = declaration->items[j];
             if (!member) { typeError(typer,argument,"%s has no input",typeName); continue; }
         } else for (size_t j = 0; j < declaration->itemCount; ++j)
-            if (constructionInput(declaration->items[j]) && same(declaration->items[j]->name,argument->name)) member = declaration->items[j];
+            if (constructionInput(declaration->items[j]) && same(inputLabel(declaration->items[j]),argument->name)) member = declaration->items[j];
         if (!member) {
             RangeNode *named = findMember(declaration,argument->name);
             if (named && named->kind == RangeNodeDerived) typeError(typer,argument,"%s has no input '%s': it is derived",typeName,argument->name);
+            else if (named && constructionInput(named)) refuseLabel(typer,argument,i,typeName,named);
             else typeError(typer,argument,"%s has no input '%s'",typeName,argument->name);
             continue;
         }
@@ -2484,7 +2508,7 @@ static int sameSignature(RangeNode *x, RangeNode *y)
     if (x->itemCount != y->itemCount || !sameTypeSyntax(x->b,y->b)
         || (x->generics ? x->generics->itemCount : 0) != (y->generics ? y->generics->itemCount : 0)) return 0;
     for (size_t i = 0; i < x->itemCount; ++i)
-        if (!same(x->items[i]->name,y->items[i]->name) || x->items[i]->flags != y->items[i]->flags
+        if (!same(x->items[i]->name,y->items[i]->name) || !sameInputLabel(x->items[i],y->items[i]) || x->items[i]->flags != y->items[i]->flags
             || !sameTypeSyntax(x->items[i]->b,y->items[i]->b)) return 0;
     return 1;
 }
@@ -2641,6 +2665,7 @@ static RangeNode *typeFaceFunction(Typer *typer, RangeNode *type, RangeNode *fun
         RangeNode *from = function->items[i];
         RangeNode *parameter = rangeNodeCreate(arena,from->kind,from->path,from->line,from->column);
         parameter->name = from->name;
+        parameter->label = from->label;
         parameter->b = from->b ? writtenType(typer,resolveTypeReference(typer,&scope,from->b->name,from->b->generics,from->flags,type,from->b),
                                              type,name,at) : NULL;
         if (!parameter->b) { held = 0; break; }
@@ -2671,6 +2696,7 @@ static RangeNode *typeFace(Typer *typer, RangeNode *type, const char *name, Rang
             if (!written) continue;
             member = rangeNodeCreate(arena,item->kind == RangeNodeState ? RangeNodeState : RangeNodeLet,item->path,item->line,item->column);
             member->name = item->name;
+            member->label = item->label;
             member->typeName = written->name;
             member->generics = written->generics;
             member->flags = written->flags;
@@ -2969,10 +2995,13 @@ static size_t slotArguments(Typer *typer, RangeNode *call, RangeNode *callable, 
     for (size_t i = 0; callable->a && i < callable->a->itemCount && !lets; ++i) lets = filledLet(callable,callable->a->items[i]);
     for (size_t i = 0; i < call->itemCount; ++i) {
         RangeNode *argument = call->items[i], *input = inputs[i];
-        int named = !argument->name || functionLine(callable,argument->name);
-        for (size_t j = 0; !named && j < callable->itemCount; ++j) named = same(callable->items[j]->name,argument->name);
+        int named = !argument->name || labelledInput(callable,argument->name);
         if (lets && !named) {
-            typeError(typer,argument,"'%s' has no open slot or let named '%s'",callable->name,argument->name);
+            RangeNode *inside = functionLine(callable,argument->name);
+            for (size_t j = 0; !inside && j < callable->itemCount; ++j)
+                if (same(callable->items[j]->name,argument->name)) inside = callable->items[j];
+            if (inside) refuseLabel(typer,argument,i,callable->name,inside);
+            else typeError(typer,argument,"'%s' has no open slot or let named '%s'",callable->name,argument->name);
             continue;
         }
         if (input && input->kind != RangeNodeParameter && input->kind != RangeNodeLet) {
@@ -3042,7 +3071,7 @@ static RangeNode *typeGenericCall(Typer *typer, SourceScope *scope, RangeNode *c
     size_t n = supplied < function->itemCount ? supplied : function->itemCount;
     for (size_t i = 0; i < n; ++i)
         if (callee->name && !argumentFits(arguments[i],function,i))
-            typeError(typer,arguments[i],"argument %zu of '%s' requires label '%s'",i + 1,function->name,function->items[i]->name);
+            refuseLabel(typer,arguments[i],i,function->name,function->items[i]);
     // Value generics: written by label, or their defaults.
     size_t valueCount = valueGenericCount(function);
     RangeNode **values = rangeArenaAllocate(typer->report->arena,(valueCount ? valueCount : 1) * sizeof(*values));
@@ -3501,7 +3530,7 @@ static void typeArguments(Typer *typer, SourceScope *scope, RangeNode *site, Ran
     for (size_t i = 0; i < supplied && i < callable->itemCount; ++i) {
         RangeNode *argument = arguments[i], *parameter = callable->items[i];
         if (labeled && !argumentFits(argument,callable,i))
-            typeError(typer,argument,"argument %zu of '%s' requires label '%s'",i + 1,name,parameter->name);
+            refuseLabel(typer,argument,i,name,parameter);
         RangeNode *expected = declaredTypeIn(typer,signature,parameter,receiver);
         if ((parameter->flags & RangeFlagBinding) && callable->kind == RangeNodeFunction) {
             // A binding parameter is given a state with $, never a value, as a binding member is.
@@ -4030,7 +4059,7 @@ static RangeNode *typeOperator(Typer *typer, SourceScope *scope, RangeNode *expr
         call->type = type;
         if (expr->kind == RangeNodeBinary) {
             RangeNode *argument = rangeNodeCreate(arena,RangeNodeArgument,expr->path,expr->line,expr->column);
-            argument->name = function->items[0]->name;
+            argument->name = inputLabel(function->items[0]);
             argument->a = expr->b;
             rangeNodeAppend(arena,call,argument);
         }
@@ -6186,7 +6215,7 @@ static void checkOverloads(Typer *typer, RangeNode *owner)
             int differ = 0;
             for (size_t k = 0; k < first->itemCount && !differ; ++k) {
                 RangeNode *x = first->items[k], *y = second->items[k];
-                if (!same(x->name,y->name)) differ = 1;
+                if (!sameInputLabel(x,y)) differ = 1;
                 else if (found(typer->key,x)->type && found(typer->key,y)->type) differ = found(typer->key,x)->type != found(typer->key,y)->type;
                 else differ = (x->flags & ~RangeFlagBinding) != (y->flags & ~RangeFlagBinding) || !sameTypeSyntax(x->b,y->b);
             }

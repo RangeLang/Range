@@ -365,7 +365,12 @@ construct Indexer {
             word(at: at) = .extension -> declaringNext: true
             return
         }
-        before.holdsValue() -> {
+        // `let to place: String`: what a call writes, then the name.
+        before.holdsValue() & after = .name & !startsLine(at: at + 1) -> {
+            add(at: at, scope: current(), role: Role.label, overloads: false, pattern: false)
+            return
+        }
+        before.holdsValue() | before = .name & word(at: at - 2).holdsValue() & !startsLine(at: at) -> {
             let _: declare(at: at, overloads: false, pattern: parens > 0 & !header)
             return
         }

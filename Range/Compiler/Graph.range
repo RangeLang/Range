@@ -18,6 +18,7 @@ enum Fact {
     case none                          // by nothing: a source's whole
     case line, applies                 // of a block; and the macros on its line
     case name, takes, target, gives    // of a declaration, or a closure's type
+    case label                         // of `let to place: String`: the `to`
     case place, value                  // of `total: n`
     case condition, outcome            // of `n > 3 -> return n`
     case element, sequence, block      // of `for at in 0..<n { … }`

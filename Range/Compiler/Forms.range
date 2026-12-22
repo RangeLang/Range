@@ -799,6 +799,41 @@ construct Forms {
         !word(at: name).isName() & word != .function -> nameless(position: start)
     }
 
+    // `to` in `let to place: String` is what a call writes: only what a call
+    // fills has one, and of what one call fills each has its own.
+    function labelled {
+        let at: Int
+        // Whether a call fills the line.
+        let input: Bool
+        let label: held(by: at, fact: .label)
+        label < 0 | stopped -> return
+        let name: held(by: at, fact: .name)
+        let place: thing(at: label).token
+        !input -> {
+            refuse(position: place, message: "no call fills '\(text(at: name))', so it has no label: write \(word(at: at).value()) \(text(at: name))")
+            return
+        }
+        word(at: label) != .name -> {
+            refuse(position: place, message: "'\(text(at: label))' is a word of Range's, which cannot be a label")
+            return
+        }
+        text(at: label) = "_" -> return
+        let owner: thing(at: at).holder
+        state other: held(by: owner, fact: .line)
+        other >= 0 & thing(at: other).fact = .line {
+            let word: word(at: other)
+            let fills: word = .let | word = .binding | word = .state & word(at: owner) != .function & word(at: owner) != .macro
+            let own: held(by: other, fact: .label)
+            let called: { own >= 0 -> own;  held(by: other, fact: .name) }
+            other != at & fills & text(at: called) = text(at: label) -> {
+                refuse(position: { thing(at: called).token > place -> thing(at: called).token;  place },
+                    message: "two inputs have the label '\(text(at: label))'; a call names each by its own")
+                return
+            }
+            other: thing(at: other).next
+        }
+    }
+
     // Whether the line `at` is a slot of the function or the macro `owner`,
     // which a call fills, and no line that holds a value of its own.
     function slot {
@@ -904,7 +939,11 @@ construct Forms {
             }
             word.holdsValue() -> {
                 applied(at: at)
-                owner >= 0 & (word = .let | word = .binding) -> { slot(at: at, owner: owner) -> continue }
+                let input: owner >= 0 & (word = .let | word = .binding)
+                input -> { slot(at: at, owner: owner) -> { labelled(at: at, input: true);  continue } }
+                // One with a value of its own is filled in a function.
+                labelled(at: at, input: input & !provided & word(at: owner) = .function)
+                stopped -> return
                 word = .binding & owner >= 0 -> {
                     let after: graph.pastName(declaration: at)
                     graph.word(at: after) = .colon & graph.word(at: after + 1) = .openParen -> { resultless(position: after + 1);  return }
@@ -1129,6 +1168,11 @@ construct Forms {
             word(at: slot) != .let -> { refuse(position: thing(at: slot).from, message: "a payload's slot is declared as let name: Type");  return }
             let label: held(by: slot, fact: .name)
             let type: held(by: slot, fact: .value)
+            let outer: held(by: slot, fact: .label)
+            outer >= 0 -> {
+                refuse(position: thing(at: outer).token, message: "a case's slot has one name, which is its label: write let \(text(at: { text(at: outer) = "_" -> outer;  label }))")
+                return
+            }
             label >= 0 & type < 0 -> { graph.word(at: thing(at: label).token + 1) != .colon -> { expected(symbol: ":", position: thing(at: label).token + 1);  return } }
             label < 0 | type < 0 -> { missing();  return }
             carried(type: type)
@@ -1250,7 +1294,11 @@ construct Forms {
             }
             graph.word(at: from) = .macro & top & !graph.isName(at: from + 1) -> { nameless(position: from + 1);  return }
             kind = .end | kind = .enum -> { misplaced(position: from, owner: of, top: top);  return }
-            word.holdsValue() -> { member(at: at);  continue }
+            word.holdsValue() -> {
+                labelled(at: at, input: word != .derived & !applies(at: at, name: "builtin") & !applies(at: at, name: "many"))
+                member(at: at)
+                continue
+            }
             graph.word(at: from) = .hash & macro < 0 & led < 0 -> {
                 // Only `#name` stands for lines: what follows it is another.
                 word != .hash | held(by: at, fact: .block) >= 0 -> { follows(position: from + 2, at: at);  return }

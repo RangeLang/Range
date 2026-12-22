@@ -731,6 +731,7 @@ static void settleOpenSlots(Resolver *vm, RangeNode *function)
         }
         RangeNode *copy = rangeNodeCreate(vm->arena,RangeNodeLet,slot->path,slot->line,slot->column);
         copy->name = slot->name;
+        copy->label = slot->label;
         if (dot) {
             RangeNode *read = NULL;
             for (const char *part = written; part; ) {
@@ -874,12 +875,74 @@ static size_t trailingParameter(const RangeNode *function)
     return SIZE_MAX;
 }
 
-/* An argument fits a parameter by its label, or, written as a trailing
- * closure, `xs.filter { m in … }`, by being the last function-typed one.
- * The first parameter may also be given without its label: `grow(2)`. */
+/* What a call writes before the value of an input: `to` for `let to place:
+ * String`, its name where that is both, and NULL for one that hides its
+ * label, `let _ where: …`. */
+int hidesLabel(const RangeNode *input) { return input->label && !strcmp(input->label,"_"); }
+const char *inputLabel(const RangeNode *input)
+{
+    return hidesLabel(input) ? NULL : input->label ? input->label : input->name;
+}
+int sameInputLabel(const RangeNode *a, const RangeNode *b)
+{
+    return (!inputLabel(a) && !inputLabel(b)) || same(inputLabel(a),inputLabel(b));
+}
+
+/* The next line of a function that hides its label, open slots and lets with
+ * a value of their own in the order they are written; NULL past the last. */
+static RangeNode *nextHidden(const RangeNode *function, size_t *slot, size_t *line)
+{
+    const RangeNode *body = function->kind == RangeNodeFunction && !(function->flags & (RangeFlagBuiltin | RangeFlagExtern))
+        ? function->a : NULL;
+    while (*slot < function->itemCount && !hidesLabel(function->items[*slot])) ++*slot;
+    while (body && *line < body->itemCount && !(body->items[*line]->kind == RangeNodeLet && hidesLabel(body->items[*line]))) ++*line;
+    RangeNode *open = *slot < function->itemCount ? function->items[*slot] : NULL;
+    RangeNode *let = body && *line < body->itemCount ? body->items[*line] : NULL;
+    if (open && let && lineBefore(let,open)) open = NULL;
+    if (open) ++*slot;
+    else if (let) ++*line;
+    return open ? open : let;
+}
+
+static int hidesLabels(const RangeNode *function) { return nextHidden(function,&(size_t){0},&(size_t){0}) != NULL; }
+
+/* Whether an input can hold a list, as `[1, 2]` makes one: a slot by the type
+ * it names, a line with a value of its own by how that is written. */
+static int takesList(const RangeNode *input)
+{
+    size_t count = 0;
+    if (input->kind != RangeNodeParameter) return input->typeName || (input->itemCount && input->items[0]->a && input->items[0]->a->kind == RangeNodeList);
+    return input->b && input->b->resolvedDeclaration && insertionFunction(input->b->resolvedDeclaration,&count);
+}
+
+/* The line the argument at `index` of a call fills, written without a label,
+ * in a function that hides labels: each the next that hides its own, a
+ * closure after the call the last that takes one, and a list after it the
+ * last a list can fill. */
+static RangeNode *hiddenInput(const RangeNode *function, const RangeNode *call, size_t index)
+{
+    const RangeNode *argument = call->items[index];
+    int trailing = (argument->flags & RangeFlagImplicit) != 0;
+    int list = argument->a && argument->a->kind == RangeNodeList;
+    size_t slot = 0, line = 0, place = 0;
+    for (size_t i = 0; i < index; ++i) place += !call->items[i]->name;
+    RangeNode *found = NULL;
+    for (RangeNode *input; (input = nextHidden(function,&slot,&line));) {
+        if (trailing) { if (list ? takesList(input) : input->flags & RangeFlagFunction) found = input; }
+        else if (!place--) return input;
+    }
+    return found;
+}
+
+/* An argument fits a parameter by its label, or by having none where the
+ * parameter hides its own. In a function that hides none, a trailing
+ * closure, `xs.filter { m in … }`, fits the last function-typed one, and the
+ * first parameter may also be given without its label: `grow(2)`. */
 int argumentFits(const RangeNode *argument, const RangeNode *function, size_t index)
 {
-    if (same(argument->name,function->items[index]->name)) return 1;
+    if (argument->name) return same(argument->name,inputLabel(function->items[index]));
+    if (hidesLabel(function->items[index])) return 1;
+    if (hidesLabels(function)) return 0;
     if (!index && !argument->name && !(argument->flags & RangeFlagImplicit)) return 1;
     if (argument->name || !(argument->flags & RangeFlagImplicit)) return 0;
     if (argument->a && argument->a->kind == RangeNodeList) return index + 1 == function->itemCount;
@@ -895,6 +958,19 @@ RangeNode *functionLine(const RangeNode *function, const char *name)
     for (size_t i = 0; body && name && i < body->itemCount; ++i)
         if (rangeNodeDeclaresValue(body->items[i]->kind) && body->items[i]->name && !strcmp(body->items[i]->name,name))
             return body->items[i];
+    return NULL;
+}
+
+/* The line of a function that a call names by `label`: an open slot, or a top
+ * line of its body with a value; NULL when none is called so. */
+RangeNode *labelledInput(const RangeNode *function, const char *label)
+{
+    for (size_t i = 0; label && i < function->itemCount; ++i)
+        if (same(inputLabel(function->items[i]),label)) return function->items[i];
+    const RangeNode *body = function->kind == RangeNodeFunction && !(function->flags & (RangeFlagBuiltin | RangeFlagExtern))
+        ? function->a : NULL;
+    for (size_t i = 0; label && body && i < body->itemCount; ++i)
+        if (rangeNodeDeclaresValue(body->items[i]->kind) && same(inputLabel(body->items[i]),label)) return body->items[i];
     return NULL;
 }
 
@@ -928,21 +1004,19 @@ void callInputs(const RangeNode *function, const RangeNode *call, RangeNode **in
     size_t k = 0;
     for (size_t i = 0; i < call->itemCount; ++i) {
         const RangeNode *argument = call->items[i];
-        const char *label = argument->name;
+        RangeNode *line = argument->name ? labelledInput(function,argument->name) : hiddenInput(function,call,i);
         // The last input of a function may be a filled let. Resolve the
         // trailing list here so typing and both execution paths agree.
-        if ((argument->flags & RangeFlagImplicit) && argument->a && argument->a->kind == RangeNodeList
+        if (!line && !hidesLabels(function) && (argument->flags & RangeFlagImplicit) && argument->a && argument->a->kind == RangeNodeList
             && function->a && !(function->flags & (RangeFlagBuiltin | RangeFlagExtern))) {
             for (size_t j = function->a->itemCount; j-- > 0;) {
-                RangeNode *line = function->a->items[j];
-                if (!filledLet(function,line)) continue;
-                if (!function->itemCount || lineBefore(function->items[function->itemCount-1],line)) label = line->name;
+                RangeNode *let = function->a->items[j];
+                if (!filledLet(function,let)) continue;
+                if (!function->itemCount || lineBefore(function->items[function->itemCount-1],let)) line = let;
                 break;
             }
         }
-        int slot = 0;
-        for (size_t j = 0; label && j < function->itemCount && !slot; ++j) slot = function->items[j]->name && !strcmp(function->items[j]->name,label);
-        RangeNode *line = label && !slot ? functionLine(function,label) : NULL;
+        if (line && line->kind == RangeNodeParameter) line = NULL; /* the next open slot, which has to be that one */
         if (filledLet(function,line) || (line && line->kind != RangeNodeLet)) inputs[i] = line; /* a state or derived line: refused */
         else inputs[i] = k < function->itemCount ? function->items[k++] : NULL;
     }

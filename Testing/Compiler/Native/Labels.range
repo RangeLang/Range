@@ -1,0 +1,64 @@
+// An input has a label, which a call writes, and a name, which is used
+// inside: `let to place: String`. One word is both, and `_` as the label
+// means that a call writes none.
+construct Length {
+    let _ value: 0
+    function plus { let _ other: Length;  return Length(value + other.value) }
+}
+
+construct Trip {
+    let to place: String
+    state by speed: 1
+    let stops: 0
+    function told { return "\(place) by \(speed)" }
+    function faster { let by speed: Int;  return Trip(to: place, by: this(speed) + speed) }
+    function this { let _ added: Int;  return speed * 0 + 1 }
+}
+
+construct Counter {
+    state count: 0
+    // The closure after a call fills the one that hides its label.
+    function held { let from start: Int;  let _ change: (Int) -> Int;  return change(count + start) }
+    function add { let _ amount: Int;  count: count + amount }
+}
+
+// The list after a call fills the last that a list can.
+construct Shelf {
+    let _ title: "none"
+    let gap: 2
+    let _ books: Array<Int>()
+    let _ wide: 1
+}
+function counted { let _ from: Int;  let _ all: Array<Int>;  let _ by: Int;  return from + all.count * by }
+
+// Those without a label fill the inputs that hide theirs, in their order.
+function mix { let _ a: Int;  let _ b: Int;  let by share: 1;  return (a + b) * share }
+
+// A line with a value of its own can hide its label, too.
+function shown { let _ part: Int;  let of whole: Int;  let _ word: " of ";  return "\(part)\(word)\(whole)" }
+
+// Functions of one name are told apart by their labels.
+function area { let of side: Int;  return side * side }
+function area { let round side: Int;  return side * side * 3 }
+
+function raise { let _ level: Int;  binding on total: Int;  total: total + level }
+
+function first<T> { let _ of: Array<T>;  let or other: T;  of.count = 0 -> return other;  return of.read(at: 0) }
+
+@main {
+    let trip: Trip(to: "home").faster(by: 1)
+    print(message: trip.told())
+    print(message: shown(3, of: 4))
+    let plain: Shelf(gap: 5) { 4;  5 }
+    let named: Shelf("new", [1, 2, 3], gap: 1)
+    print(message: "\(plain.title) \(plain.books.count) \(named.title) \(named.books.count) \(counted(10, [7, 8], 2))")
+    let length: Length(4).plus(Length(1))
+    state counter: Counter()
+    counter.add(2)
+    let held: counter.held(from: 1) { n in n * 2 }
+    state total: 0
+    raise(3, on: $total)
+    // 5 + 6 + 3 + 3 + 6 + 4 + 12 + 1 + 2
+    return length.value + held + total + mix(1, 2) + mix(1, 2, by: 2) + area(of: 2) + area(round: 2)
+         + first([1, 5], or: 2) + first(Array<Int>(), or: 2)
+}

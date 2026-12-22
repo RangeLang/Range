@@ -241,6 +241,17 @@ for expected in '1 1 1 decorator' '1 2 4 decorator' '2 1 9 keyword' '2 11 3 type
     grep -qx "$expected" "$work_root/roles" || fail "--roles lacks '$expected'"
 done
 
+# An input's label, and the name after it, which is what is declared.
+printf 'function copy { let to place: String;  let _ mode: Int }\n' > "$probe"
+"$compiler" --roles "$probe" > "$work_root/roles"
+for expected in '1 21 2 label' '1 24 5 variable declaration 1' '1 44 1 keyword' '1 46 4 variable declaration 1'; do
+    grep -qx "$expected" "$work_root/roles" || fail "--roles of a label lacks '$expected'"
+done
+"$compiler" --outline "$probe" 2> /dev/null | sed -E 's|^.*/malformed\.range:||' > "$work_root/outline"
+for expected in '1:21     label to' '1:24     name place' '1:44     label _' '1:46     name mode'; do
+    grep -qx "$expected" "$work_root/outline" || fail "--outline of a label lacks '$expected': $(cat "$work_root/outline")"
+done
+
 # The editor command uses counted bytes and accepts unfinished sources.
 if [[ "$(uname -sm)" == "Darwin arm64" ]]; then
     printf 'let title: "é\000x"\nlet after: 42\nlet unfinished: "' > "$work_root/raw.range"

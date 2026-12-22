@@ -10,6 +10,7 @@ void rangeGraphWriteTree(FILE *output, const RangeNode *node, int depth)
     for (int step = 0; step < depth; ++step) fputs("  ", output);
     fputs(rangeNodeKindName(node->kind), output);
     if (node->name) fprintf(output, " name=%s", node->name);
+    if (node->label) fprintf(output, " label=%s", node->label);
     if (node->typeName) fprintf(output, " type=%s", node->typeName);
     if (node->flags) fprintf(output, " flags=%d", node->flags);
     if (node->rhsEnd > node->rhsStart) {

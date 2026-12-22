@@ -17,6 +17,7 @@
 //     @main { … }               {           line, applies
 //     import Math, Text         import      name, name
 //     let width: Int            let         name, value
+//     let to place: String      let         label, name, value
 //     case on: Int, off         case        name, value; case: name
 //     total: n                  :           place, value
 //     n > 3 -> return n         ->          condition, outcome
@@ -134,6 +135,10 @@ construct Outliner {
         return graph.occurrences.read(at: at).line != graph.occurrences.read(at: at - 1).line
     }
 
+    // Whether the word at `at`, after a `let`, is the label a call writes and
+    // the name is the one beside it: `let to place: String`.
+    function labels { let at: Int;  return isName(at: at) & (word(at: at + 1) = .name | word(at: at + 1) = .hash) & !fresh(at: at + 1) }
+
     // Whether a value goes on with the token at `at`, first on its line.
     function joins { let at: Int;  return word(at: at).goesOn() | word(at: at) = .openParen & fillsSlots(at: at) }
 
@@ -170,8 +175,10 @@ construct Outliner {
     // `( )`, or -1.
     function pastMade {
         let from: Int
-        !word(at: from).holdsValue() | word(at: from + 2) != .colon | !isName(at: from + 3) -> return -1
-        let open: { word(at: from + 4) = .less -> graph.pastAngles(at: from + 4);  from + 4 }
+        !word(at: from).holdsValue() -> return -1
+        let name: { labels(at: from + 1) -> from + 2;  from + 1 }
+        word(at: name + 1) != .colon | !isName(at: name + 2) -> return -1
+        let open: { word(at: name + 3) = .less -> graph.pastAngles(at: name + 3);  name + 3 }
         word(at: open) != .openParen -> return -1
         return graph.past(at: open)
     }
@@ -833,6 +840,7 @@ construct Outliner {
                 outcome -> return whole
                 return -1
             }
+            at + 1 < to & labels(at: at) -> hold(holder: whole, fact: .label, held: take())
             // Spliced names can include a member: `let #Construct.fileStem: T`.
             let name: { word(at: at) = .hash -> followed(value: first());  take() }
             hold(holder: whole, fact: .name, held: name)

@@ -319,6 +319,17 @@ printf '%s\n' "zero negative positive" "7 3 0" "2 1 -1 0" "5 0" "none one many" 
 # A bare name that is a member's, a literal word, or a member read is a copy.
 run function-slots 42 "" Testing/Compiler/Native/FunctionSlots.range
 printf '%s\n' "hi George" "0 6 5 8 10 1 7 9" | cmp -s - "$work_root/stdout" || fail "function slots printed: $(cat "$work_root/stdout")"
+# An input's label is what a call writes, its name what is used inside.
+run labels 42 "" Testing/Compiler/Native/Labels.range
+printf '%s\n' "home by 2" "3 of 4" "none 2 new 3 14" | cmp -s - "$work_root/stdout" || fail "labels printed: $(cat "$work_root/stdout")"
+run macro-labels 12 "" "$(case_file macro-labels 'macro sized: Construct {
+    let _ width: Int
+    let by times: Int
+    let all: width * times
+    #graph { extension #Construct.name { function size { return #all } } }
+}
+@sized(4, by: 3) construct Plate {}
+@main { return Plate().size() }')"
 # A filled let at a function's top is a default the call may replace.
 run filled-lets 42 "" Testing/Compiler/Native/FilledLets.range
 printf '%s\n' "hi George" "yo George" "hello Range" "hey Range" "3 4 b" "8 1" "7" "computed 5" "5" "12 15" \
@@ -2510,10 +2521,6 @@ reject function-parameter-list "a function has no parameter list: its open slots
 reject macro-parameter-list "macro-parameter-list.range:1:13: a macro has no parameter list: its open slots are lines of its block, as in macro sample: Construct { let value: Int }" \
     'macro sample(value: Int): Construct {}
 @main { return 0 }'
-for alias in external _; do
-    reject "macro-parameter-alias-$alias" "error[names]: this 'value' follows '$alias' with no symbol between them" "macro sample: Construct { let $alias value: Int }
-@main { return 0 }"
-done
 # A local states its value; only construct members leave it to construction.
 # A local names a value; at the top of the entry block a let that states a
 # type alone is its open slot instead (see entry-slot-type).
@@ -3326,6 +3333,47 @@ reject missing-label "argument 2 of 'pair' requires label 'second'" \
 reject wrong-label "argument 1 of 'f' requires label 'value'" \
     'function f { let value: Int;  return value }
 @main { return f(other: 1) }'
+# `let to place: String` is `to` at a call and `place` inside; `_` hides it.
+reject label-inner "argument 1 of 'copy' requires label 'to'" \
+    'function copy { let to place: Int;  return place }
+@main { return copy(place: 1) }'
+reject label-inner-filled "argument 2 of 'copy' requires label 'by'" \
+    'function copy { let to place: Int;  let by step: 2;  return place + step }
+@main { return copy(to: 1, step: 3) }'
+reject label-inner-input "argument 1 of 'Point' requires label 'at'" \
+    'construct Point { let at x: Int }
+@main { let p: Point(x: 1);  return p.x }'
+reject label-hidden "argument 1 of 'half' takes no label: 'number' is declared with '_' before it" \
+    'function half { let _ number: Int;  return number / 2 }
+@main { return half(number: 4) }'
+reject label-hidden-input "argument 1 of 'Length' takes no label: 'value' is declared with '_' before it" \
+    'construct Length { let _ value: Int }
+@main { let l: Length(value: 4);  return l.value }'
+reject label-hidden-beside "argument 2 of 'mix' requires label 'by'" \
+    'function mix { let _ a: Int;  let by share: Int;  return a * share }
+@main { return mix(1, 2) }'
+reject label-hidden-more "Pair has no other input without a label" \
+    'construct Pair { let _ a: 0;  let _ b: 0;  let c: 0 }
+@main { let p: Pair(1, 2, 3);  return p.a }'
+reject label-outside "no declaration for 'to' in the loaded sources" \
+    'function copy { let to place: Int;  return to }
+@main { return copy(to: 1) }'
+reject label-twice "label-twice.range:1:41: two inputs have the label 'to'; a call names each by its own" \
+    'function copy { let to place: Int;  let to: Int;  return place }
+@main { return copy(to: 1, to: 2) }'
+reject label-state "label-state.range:1:24: no call fills 'total', so it has no label: write state total" \
+    'function count { state in_ total: 1;  return total }
+@main { return count() }'
+reject label-derived "no call fills 'area', so it has no label: write derived area" \
+    'construct Box { let width: Int;  derived of area: width * width }
+@main { return Box(width: 2).area }'
+reject label-local "no call fills 'n', so it has no label: write let n" '@main { let _ n: 3;  return n }'
+reject label-case "a case's slot has one name, which is its label: write let reason" \
+    'enum Outcome { case failed: { let why reason: String;  let at: Int } }
+@main { return 0 }'
+reject label-word "'for' is a word of Range's, which cannot be a label" \
+    'function greet { let for person: Int;  return person }
+@main { return greet(for: 1) }'
 reject type-mismatch "argument 'value' of 'f' requires Bool; found Int<bits: 64, signed: true>" \
     'function f { let value: Bool;  return 1 }
 @main { return f(value: 3) }'

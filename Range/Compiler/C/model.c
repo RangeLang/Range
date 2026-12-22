@@ -352,6 +352,7 @@ static uint64_t writtenNode(uint64_t hash, const RangeNode *node)
     hash = writtenBytes(hash,&node->flags,sizeof(node->flags));
     hash = writtenBytes(hash,&node->integer,sizeof(node->integer));
     hash = writtenText(hash,node->name);
+    hash = writtenText(hash,node->label);
     hash = writtenText(hash,node->typeName);
     hash = writtenText(hash,node->path);
     hash = writtenBytes(hash,&node->line,sizeof(node->line));

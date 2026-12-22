@@ -136,7 +136,9 @@ construct Roles {
     function declared {
         let at: Int
         let inType: Bool
-        let before: word(at: at - 1)
+        // Past the label in `let to place: String`.
+        let labelled: word(at: at - 1) = .name & word(at: at - 2).holdsValue()
+        let before: { labelled -> word(at: at - 2);  word(at: at - 1) }
         before = .macro -> return "macro"
         before = .construct | before = .enum -> return "type"
         before = .function -> {

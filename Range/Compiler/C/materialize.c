@@ -62,6 +62,11 @@ void compilerType(RangeReader *reader, RangeNode *node, const char *name)
     node->typeName = rangeArenaIntern(reader->arena, name, strlen(name));
 }
 
+void compilerLabel(RangeReader *reader, RangeNode *node, const char *label)
+{
+    node->label = rangeArenaIntern(reader->arena, label, strlen(label));
+}
+
 void compilerExtent(RangeNode *node, long start, long end, long rhs)
 {
     if (rhs) { node->rhsStart = start; node->rhsEnd = end; }

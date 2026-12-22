@@ -624,6 +624,23 @@ construct Plan {
         return -1
     }
 
+    // Where among the fields of `shape` the one a call writes `spelled` for
+    // is, or -1.
+    function fieldLabelled {
+        let shape: Shape
+        let spelled: Int
+        for place in 0..<shape.lines.count { graph.labelOf(line: shape.lines.read(at: place)) = spelled -> return place }
+        return -1
+    }
+
+    // Where among the fields of `shape` the one that `line` declares is, or -1.
+    function placeOf {
+        let line: Int
+        let shape: Shape
+        for place in 0..<shape.lines.count { shape.lines.read(at: place) = line -> return place }
+        return -1
+    }
+
     // ---- what the language leaves to be done
 
     // The step that does what `line` declares @builtin: the one place where
@@ -2002,12 +2019,8 @@ construct Plan {
         let given: Array<Int>
         state all: Array<Int>()
         for line in given {
-            state own: graph.things.read(at: function_).first
-            own >= 0 {
-                let named: graph.ledBy(thing: own, word: .let) | graph.ledBy(thing: own, word: .binding)
-                named & graph.gives.read(at: own) = graph.gives.read(at: line) -> all.append(value: own)
-                own: next(of: own)
-            }
+            let own: graph.lineAs(declaration: function_, line: line)
+            own >= 0 -> all.append(value: own)
         }
         return all
     }
@@ -2406,6 +2419,7 @@ construct Plan {
         let count: shape.lines.count
         let first: take(count: count)
         // What the call gives, in the order it is written.
+        let labelless: graph.unlabelled(declaration: declaration)
         state filled: Array<Int>()
         state with: held(holder: call, fact: .with)
         with >= 0 {
@@ -2413,7 +2427,8 @@ construct Plan {
             isClosure(thing: written) -> return refuse(at: written, what: "a closure a construct holds")
             let trailing: graph.things.read(at: with).trailing
             let place: {
-                word(of: with) = .colon -> fieldOf(declaration: declaration, spelled: spells(of: held(holder: with, fact: .place)))
+                word(of: with) = .colon -> fieldLabelled(shape: shape, spelled: spells(of: held(holder: with, fact: .place)))
+                labelless.count > 0 -> placeOf(line: graph.lineFilled(declaration: declaration, item: with), shape: shape)
                 trailing -> collectionOf(shape: shape)
                 filled.count = 0 & count > 0 -> 0
                 -> -1

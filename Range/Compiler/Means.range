@@ -424,14 +424,47 @@ extension Graph {
         gives.read(at: thing) >= 0 -> return false
         let holder: things.read(at: written.holder)
         written.fact = .place & (holder.fact = .takes | gives.read(at: written.holder) >= 0) -> return false
-        written.fact = .name & gives.read(at: written.holder) >= 0 -> return false
+        (written.fact = .name | written.fact = .label) & gives.read(at: written.holder) >= 0 -> return false
         return true
     }
 
     // ---- labels
 
-    // The line of `declaration` that a call fills by `spelled`: a `let` or
-    // `binding`, a construct's `state`, and for a case a line of its block.
+    // What a call writes before the value of `line`: the `to` of
+    // `let to place: String`, its name where that is both, and -1 where it
+    // writes none, `let _ where: …`.
+    function labelOf {
+        let line: Int
+        let own: held(holder: line, fact: .label)
+        own < 0 -> return gives.read(at: line)
+        text(of: own) = "_" -> return -1
+        return spells(of: own)
+    }
+
+    // Whether a call can fill `line`, one that `declaration` holds: a `let` or
+    // `binding`, and a construct's `state`.
+    function isInput {
+        let line: Int
+        let declaration: Int
+        return ledBy(thing: line, word: .let) | ledBy(thing: line, word: .binding) | ledBy(thing: line, word: .colon)
+             | ledBy(thing: line, word: .state) & ledBy(thing: declaration, word: .construct)
+    }
+
+    // The lines of `declaration` that a call fills without a label, in their
+    // order.
+    function unlabelled {
+        let declaration: Int
+        state lines: Array<Int>()
+        state at: held(holder: declaration, fact: .line)
+        at >= 0 {
+            held(holder: at, fact: .label) >= 0 -> { labelOf(line: at) < 0 & isInput(line: at, declaration: declaration) -> lines.append(value: at) }
+            at: things.read(at: at).next
+        }
+        return lines
+    }
+
+    // The line of `declaration` that a call fills by the label `spelled`; for
+    // a case a line of its block.
     function lineNamed {
         let declaration: Int
         let spelled: Int
@@ -440,9 +473,14 @@ extension Graph {
         let holder: { payload >= 0 -> payload;  declaration }
         state at: firstGiving(holder: holder, spelled: spelled)
         at >= 0 {
-            ledBy(thing: at, word: .let) | ledBy(thing: at, word: .binding) | ledBy(thing: at, word: .colon)
-                | ledBy(thing: at, word: .state) & ledBy(thing: declaration, word: .construct) -> return at
+            isInput(line: at, declaration: declaration) & labelOf(line: at) = spelled -> return at
             at: nextGiving(thing: at)
+        }
+        // One whose label is not its name.
+        at: held(holder: holder, fact: .line)
+        at >= 0 {
+            held(holder: at, fact: .label) >= 0 -> { labelOf(line: at) = spelled & isInput(line: at, declaration: declaration) -> return at }
+            at: things.read(at: at).next
         }
         return -1
     }
@@ -774,6 +812,8 @@ extension Graph {
     function meaning {
         let thing: Int
         labels(thing: thing) -> return labelled(thing: thing)
+        // The `to` of `let to place: String` is of that line.
+        things.read(at: thing).fact = .label -> return things.read(at: thing).holder
         let first: named(thing: thing)
         first < 0 -> return -1
         let call: callOf(thing: thing)

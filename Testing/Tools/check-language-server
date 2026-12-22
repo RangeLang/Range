@@ -39,7 +39,8 @@ typed='@main {
     side = .left -> return box.held
     FileSystem.home()
     return far
-}'
+}
+function reach { let to place: Int;  return reach(to: place) }'
 
 asked=0
 # Sends one message; ask counts its number up.
@@ -77,6 +78,8 @@ jump 4:12 "$box" 1 17 21
 jump 4:31 "$box" 3 8 12                   # what a value has
 jump 6:11 "$main" 2 20 23                 # a line of a block
 jump 5:5 FILES 0 0 0                      # what an import brings in
+jump 8:50 "$main" 8 24 29                 # a label that is not the name inside, in a call
+jump 8:21 "$main" 8 24 29                 # and where it is declared
 jump 1:12                                 # nothing is declared between two names
 jump 90:0                                 # nor past the end
 in="$box"
