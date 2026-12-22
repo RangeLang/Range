@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks source loading and the current C parser surface.
+# Checks source loading, the Range parser and materialization.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -31,6 +31,14 @@ if "$compiler" "$probe" > /dev/null 2> "$work_root/error"; then
 fi
 grep -Eq ':[0-9]+:[0-9]+:' "$work_root/error" || fail "diagnostic lacks a source location"
 
+# A partial outline must never turn malformed syntax into a valid node.
+for line in 'let 1: Int' 'let x: T??' 'return 1?' 'return 1 { 2 }' 'return "\([1)"' 'case name'; do
+    printf 'function broken { %s }\n' "$line" > "$probe"
+    result=0
+    "$compiler" --tree "$probe" > /dev/null 2> "$work_root/error" || result=$?
+    [[ $result == 65 && -s "$work_root/error" ]] || fail "malformed line exited $result: $line"
+done
+
 # A type parameter is a bare name, or has a constraint that starts with a
 # macro type; after ':' anything else is a value generic's default or type.
 printf 'construct Pair<First, size: 2, Second> { let first: First }\n' > "$probe"
@@ -60,17 +68,23 @@ if "$compiler" "$probe" > /dev/null 2> "$work_root/error"; then
 fi
 grep -q 'a type parameter takes one constraint; combine macros with & (both faces) or | (what both share)' "$work_root/error" \
     || fail "constraint list diagnostic changed"
-printf '@builtin("literal") macro spelling: Macro { let pattern: String }\n' > "$probe"
-if "$compiler" "$probe" > /dev/null 2> "$work_root/error"; then
-    fail "builtin selector argument was accepted"
-fi
-grep -q '@builtin takes no arguments' "$work_root/error" || fail "builtin argument diagnostic changed"
-printf 'macro m: Construct { #environment {} }\n' > "$probe"
-"$compiler" "$probe" > /dev/null 2> "$work_root/error" && fail "non-graph emission block was accepted"
-grep -q 'only #graph opens emitted code' "$work_root/error" || fail "emission block diagnostic changed"
-printf 'function f { extension Box {} }\n' > "$probe"
-"$compiler" "$probe" > /dev/null 2> "$work_root/error" && fail "statement extension was accepted"
-grep -q 'extension is a top-level declaration' "$work_root/error" || fail "extension placement diagnostic changed"
+# Known refusals must not reparse the file just to diagnose it.
+range_refuses() {
+    local status=0
+    printf '%s\n' "$1" > "$probe"
+    RANGE_TRACE_PARSE=1 "$compiler" --tree "$probe" > "$work_root/out" 2> "$work_root/error" || status=$?
+    [[ $status == 65 && ! -s "$work_root/out" ]] && grep -Fq "malformed.range:1:$2" "$work_root/error" \
+        && ! grep -q 'bootstrap parse:' "$work_root/error" || fail "$1 exited $status: $(cat "$work_root/error")"
+}
+range_refuses '@builtin("literal") macro spelling: Macro { let pattern: String }' '9: @builtin takes no arguments'
+range_refuses 'macro m: Construct { #environment {} }' '35: only #graph opens emitted code'
+range_refuses 'macro m: Construct { return #target }' "30: '#target' is written '#Construct' here"
+range_refuses 'function f { extension Box {} }' '14: extension is a top-level declaration'
+range_refuses 'function f { import Test }' "14: 'import' is written at a file's top level"
+range_refuses 'function f { enum Bad {} }' '14: a block that runs declares functions'
+range_refuses 'function f { return .loaded(let x) }' "21: a leading '.' needs a named slot"
+range_refuses 'function f { let o: Int?;  !(o = .present(let x)) -> return 1;  return 0 }' '43: a negated test binds nothing'
+range_refuses 'function f { let o: Int?; let b: o = .present(let x); return b }' "47: 'let x' binds a name only in the condition"
 printf 'construct Broken<bits: > {}\n' > "$probe"
 
 directory="$work_root/source directory"
@@ -277,8 +291,7 @@ cmp -s - "$work_root/outline" <<'LISTED' || fail "--outline listed: $(cat "$work
 2:1   applies @
 2:2     name main
 LISTED
-# It is the tree C's parser builds, thing by thing, for the forms below and
-# for the language's, the compiler's and View's own sources.
+# The arena representation must preserve the facts in the outline.
 cat > "$work_root/outlined.range" <<'OUTLINED'
 import Math
 @flat construct Box<T> { let width: Int;  function grow { return width } }
@@ -292,6 +305,15 @@ function + { let other: Box;  return other }
 @builtin
 macro gpu: Function
 macro twice: Construct -> Construct { let times: Int }
+macro label: Construct { let title: "\(#Construct.name)" }
+@holding(type: Array<@nominal>) construct Container {}
+function tools { return toolbarItems { Button() } }
+function example {
+    let macro: point()
+    macro.x < 0 -> return 0
+    let contents: { ready -> Scroll<axis: .y>(id: 1) { Rectangle() }; Empty() }
+    return Array<@component> { Header() }
+}
 extension Box { let height: Int }
 enum Shape { case circle, square;  function area { return 1 } }
 function walk { let list: Array<Int>
@@ -311,7 +333,25 @@ enum Round { case circle: { let radius: Float }, none }
 OUTLINED
 outlined="$("$REPO_ROOT/Testing/Tools/measure-outline" "$compiler" "$work_root/outlined.range" "$REPO_ROOT"/Range/{Language,Core,Gpu,Compiler,Command,View})"
 grep -q '^the same tree in [1-9][0-9]*, not in 0$' <<<"$outlined" && grep -q 'C refuses 0$' <<<"$outlined" \
-    || fail "Range's tree is not C's: $outlined"
+    || fail "materialization changed the outline: $outlined"
+
+# Compare against an independent reader, not two listings of the same
+# tree. Include the app, editor examples and test programs, excluding
+# build caches. A successful bootstrap fallback would hide a missing form.
+(
+    cd "$REPO_ROOT"
+    clang -std=c17 -Wall -Wextra -Werror -O1 -DRANGE_SEED "-DRANGE_LANGUAGE_DIR=\"$REPO_ROOT/Range/Language\"" \
+        Range/Compiler/Source/*.c -o "$work_root/seed"
+    files=("$work_root/outlined.range")
+    while IFS= read -r -d '' file; do files+=("$file"); done < <(
+        find Range Testing -type d \( -name .range -o -name .build \) -prune -o -name '*.range' -type f -print0
+    )
+    "$work_root/seed" --tree "${files[@]}" > "$work_root/seed-tree"
+    RANGE_TRACE_PARSE=1 "$compiler" --tree "${files[@]}" > "$work_root/range-tree" 2> "$work_root/parse-log" \
+        || fail "Range could not read the sources: $(cat "$work_root/parse-log")"
+    [[ ! -s "$work_root/parse-log" ]] || fail "not read by Range: $(cat "$work_root/parse-log")"
+    cmp "$work_root/seed-tree" "$work_root/range-tree" || fail "the materialized tree differs from the seed"
+)
 
 # --index lists the graph index (GraphIndex.range): the reserved names and
 # symbols first, then what opens a comment, each spelling once, and

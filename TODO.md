@@ -101,7 +101,6 @@ Refused, and should work:
   (`xs.map` on `T: Array<Int> | Array<Float>`).
 - `let s: make(1)` with a closure parameter has no native code; nor has a
   function declared inside a block that runs.
-- `@holding(type: Array<@nominal>)` does not parse.
 - `first(named:)` on `#Construct.members`.
 - A parenthesized condition at a line's start continues the line before.
 - `1e-9`; a `"\r"` escape; `list[0]`; arrays joined with `+`; changing one
@@ -171,10 +170,15 @@ of date; which is George's to say.
 
 ## The compiler in Range
 
-- C still parses and resolves. The outline tree and the means graph decide
-  nothing: build C's nodes from the tree with positions, port the parser's
-  refusals, then let means resolve names (left aside: names after a value,
-  names a macro gives, names in `#graph`).
+- `Materialize.range` now writes the arena nodes from `Outline.range` for
+  files and macro-built text. Port the remaining refusals: an incomplete
+  tree still goes to the bootstrap parser for diagnostics or a fallback
+  parse (`RANGE_TRACE_PARSE=1` reports every fallback). The seed still
+  needs its own parser. C also lowers loops, checks bindings and builds
+  fixed enum values.
+- C still resolves for compilation. Let `Means.range` take over; remaining
+  gaps include receivers whose types must be inferred, names a macro gives
+  and names in `#graph`.
 - The pair and separator checks skip `<` `>`, what follows a closer, and
   tokens inside `\( )`, so C keeps its own errors for those.
 - `--seen` and the index are listings only; the three token checks still

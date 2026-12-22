@@ -144,6 +144,7 @@ typedef struct {
 RangeNode *compilerSyntaxChild(RangeNode *node, long at)
 {
     switch (at) {
+        case -5: return node->generics;
         case -4: return node->a;
         case -3: return node->b;
         case -2: return node->c;

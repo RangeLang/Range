@@ -1,7 +1,7 @@
 // The compiler's driver: the compiler as a command, in Range. It hands C
 // the command's words, then for each source C finds, has C read it, lexes
-// it, and has C parse it; C does everything after the parse. Each step's
-// messages are C's, and the status is the command's.
+// it, and writes C's nodes from its tree; C does everything after that. The
+// status is the command's.
 
 // One word of the command, the program's own name first.
 @extern
@@ -12,8 +12,8 @@ function compilerArgument { let text: String }
 @extern
 function compilerBegin { return Int }
 
-// Reads the source at a position in C's sorted list. Gives 0 when it cannot
-// be read, and the compilation ends.
+// Reads the source at a position in C's sorted list. Gives its reader, or 0
+// when it cannot be read, and the compilation ends.
 @extern
 function compilerRead { let source: Int;  return Int }
 
@@ -24,9 +24,11 @@ function compilerText { return String }
 @extern
 function compilerSize { return Int }
 
-// Parses the source just read, from the tokens the lexer handed over.
+// Takes the nodes Range wrote for the source just read (Materialize.range).
+// With 0 for them, C parses the tokens the lexer handed over and says what
+// is wrong with it.
 @extern
-function compilerParse { let source: Int }
+function compilerParse { let source: Int;  let tree: Int }
 
 // Everything after the parse; gives the status and ends the compilation.
 @extern
@@ -208,7 +210,8 @@ function compileArguments {
     count < 0 -> return -count
     state graph: Meanings()
     for source in 0..<count {
-        compilerRead(source: source) = 0 -> return compilerFinish()
+        let reader: compilerRead(source: source)
+        reader = 0 -> return compilerFinish()
         let text: compilerSource(path: compilerSourcePath(source: source))
         let tokens: lexSource(index: index, source: text, end: compilerSize())
         compilerListsTokens() = 2 -> {
@@ -268,7 +271,7 @@ function compileArguments {
             compilerRefuse(source: source)
             continue
         }
-        compilerParse(source: source)
+        compilerParse(source: source, tree: readUnit(reader: reader, index: index, text: text, tokens: tokens))
     }
     runs -> {
         state plan: Plan(index: index, graph: graph, records: records, listed: lists)

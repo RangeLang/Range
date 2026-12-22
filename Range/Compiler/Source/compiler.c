@@ -103,9 +103,11 @@ static char *readFile(const char *path, size_t *size)
 
 /* The compiler as a command, driven one step at a time by its Range driver
  * (Range/Compiler/Range/Driver.range): Range takes the command's words,
- * lexes each source, and C does the rest. The steps share one compilation. */
+ * lexes each source and writes its nodes, and C does the rest. The steps
+ * share one compilation. */
 static struct {
     RangeArena arena;
+    RangeParser reader;
     char **words;
     int count, capacity;
     int treeMode, lexedMode, asWritten, checking, tracing, object, quiet, listing, checkOnly;
@@ -208,9 +210,9 @@ stop:
     return -status;
 }
 
-/* Reads the source at a position in the sorted list. Returns 0 when it
- * cannot be read: the compilation then ends with status 66. */
-long compilerRead(long index)
+/* Reads the source at a position in the sorted list and gives its reader,
+ * or none when it cannot be read: the compilation then ends with status 66. */
+RangeParser *compilerRead(long index)
 {
     const char *path = compilation.sources.paths[index];
     compilation.source = readFile(path, &compilation.size);
@@ -218,9 +220,10 @@ long compilerRead(long index)
         fprintf(stderr, "cannot read %s\n", path);
         compilation.stopped = 1;
         compilation.status = 66;
-        return 0;
+        return NULL;
     }
-    return 1;
+    compilation.reader = (RangeParser){.arena = &compilation.arena, .source = compilation.source, .path = path};
+    return &compilation.reader;
 }
 
 /* The source just read, for Range to lex: its text, which ends for Range at
@@ -240,14 +243,30 @@ long compilerByte(long at)
     return at >= 0 && (size_t)at < compilation.size ? (unsigned char)compilation.source[at] : 0;
 }
 
-/* Parses the source just read and lexed; its tokens are what Range handed
- * the lexer (lexer.c). A source that does not parse is reported now. */
-void compilerParse(long index)
+/* The seed starts with no tree. For syntax the outline cannot represent
+ * yet, keep the bootstrap parser's detailed diagnostic. */
+static RangeNode *finishTree(RangeParser *reader, RangeNode *unit, size_t size, char *error, size_t capacity)
 {
-    const char *path = compilation.sources.paths[index];
+    if (reader->failed) {
+        snprintf(error, capacity, "%s", reader->error);
+        return NULL;
+    }
+    if (!unit) {
+#ifndef RANGE_SEED
+        if (getenv("RANGE_TRACE_PARSE")) fprintf(stderr, "bootstrap parse: %s\n", reader->path);
+#endif
+        return rangeParseUnit(reader->arena, reader->path, reader->source, size, error, capacity);
+    }
+    error[0] = '\0';
+    unit->source = rangeArenaIntern(reader->arena, reader->source, size);
+    return unit;
+}
+
+void compilerParse(long index, RangeNode *tree)
+{
+    (void)index;
     char error[512];
-    RangeNode *unit = rangeParseUnit(&compilation.arena, path, compilation.source, compilation.size,
-                                     error, sizeof(error));
+    RangeNode *unit = finishTree(&compilation.reader, tree, compilation.size, error, sizeof(error));
     free(compilation.source);
     compilation.source = NULL;
     rangeLexerRelease();
@@ -413,13 +432,9 @@ const char *compilerLanguage(void)
     return found;
 }
 
-/* Parses text a macro built, as the declarations a person would have
- * written there. The Range lexer lexes it first, as it lexes every source:
- * C calls lexText (Lexer.range), which reads the text through compilerText
- * and compilerByte, then parses its tokens and forgets them. The seed has
- * the C scanner and parses at once. */
+/* Macro-built declarations use the same reader as files. */
 #ifndef RANGE_SEED
-long lexText(void);
+RangeNode *parseText(RangeParser *reader);
 #endif
 RangeNode *compilerParseText(RangeArena *arena, const char *path, const char *text, size_t length,
                              char *error, size_t errorSize)
@@ -431,8 +446,8 @@ RangeNode *compilerParseText(RangeArena *arena, const char *path, const char *te
     size_t heldSize = compilation.size;
     compilation.source = (char *)text;
     compilation.size = length;
-    lexText();
-    RangeNode *unit = rangeParseUnit(arena, path, text, length, error, errorSize);
+    RangeParser reader = {.arena = arena, .path = path, .source = text};
+    RangeNode *unit = finishTree(&reader, parseText(&reader), length, error, errorSize);
     rangeLexerRelease();
     compilation.source = held;
     compilation.size = heldSize;
@@ -451,7 +466,7 @@ int main(int argc, char **argv)
     if (count < 0) return (int)-count;
     for (long index = 0; index < count; ++index) {
         if (!compilerRead(index)) break;
-        compilerParse(index);
+        compilerParse(index, NULL);
     }
     return (int)compilerFinish();
 }

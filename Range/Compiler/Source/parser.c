@@ -480,6 +480,28 @@ static int valueDeclarationKind(RangeParser *parser, RangeNodeKind *kind)
     return 1;
 }
 
+/* Both readers use the same literal storage and escape alphabet. */
+long compilerInteger(RangeNode *node)
+{
+    const char *text = node->name;
+    int hex = text[0] == '0' && text[1] == 'x';
+    errno = 0;
+    node->integer = strtoll(text + (hex ? 2 : 0), NULL, hex ? 16 : 10);
+    return errno != ERANGE && strlen(text) < 64;
+}
+
+static int decodeEscape(char escaped, char *decoded)
+{
+    switch (escaped) {
+    case 'n': *decoded = '\n'; break;
+    case 't': *decoded = '\t'; break;
+    case '0': *decoded = '\0'; break;
+    case '\\': case '"': *decoded = escaped; break;
+    default: return 0;
+    }
+    return 1;
+}
+
 static RangeNode *parseString(RangeParser *parser)
 {
     RangeNode *node = parserNode(parser, RangeNodeString);
@@ -549,15 +571,9 @@ static RangeNode *parseString(RangeParser *parser)
                 continue;
             }
             char decoded;
-            switch (escaped) {
-                case 'n': decoded = '\n'; break;
-                case 't': decoded = '\t'; break;
-                case '0': decoded = '\0'; break;
-                case '\\': decoded = '\\'; break;
-                case '"': decoded = '"'; break;
-                default:
-                    parserFail(parser, &token, "unknown string escape '\\%c'", escaped);
-                    return node;
+            if (!decodeEscape(escaped, &decoded)) {
+                parserFail(parser, &token, "unknown string escape '\\%c'", escaped);
+                return node;
             }
             literal[literalLength++] = decoded;
             cursor += 2;
@@ -702,7 +718,7 @@ static int startsGenericArguments(RangeParser *parser)
         else if (!(probe.current.kind == RangeTokenName || probe.current.kind == RangeTokenInteger
                    || probe.current.kind == RangeTokenFloat
                    || parserAt(&probe, ",") || parserAt(&probe, ".") || parserAt(&probe, "?")
-                   || parserAt(&probe, ":"))) return 0;
+                   || parserAt(&probe, ":") || parserAt(&probe, "@"))) return 0;
         parserAdvance(&probe);
         if (probe.failed) return 0;
     }
@@ -835,15 +851,8 @@ static RangeNode *parsePrimary(RangeParser *parser)
 
     if (token.kind == RangeTokenInteger) {
         RangeNode *node = parserNode(parser, RangeNodeInteger);
-        char buffer[64];
-        size_t width = token.length < sizeof(buffer) - 1 ? token.length : sizeof(buffer) - 1;
-        memcpy(buffer, token.text, width);
-        buffer[width] = '\0';
         node->name = rangeArenaIntern(parser->arena, token.text, token.length);
-        errno = 0;
-        int hexadecimal = width > 2 && buffer[0] == '0' && buffer[1] == 'x';
-        node->integer = strtoll(hexadecimal ? buffer + 2 : buffer, NULL, hexadecimal ? 16 : 10);
-        if (errno == ERANGE || token.length >= sizeof(buffer)) {
+        if (!compilerInteger(node)) {
             parserFail(parser, &token, "numeric literal exceeds the C parser's signed 64-bit storage; Range literal materialization is not implemented");
         }
         parserAdvance(parser);
@@ -1643,6 +1652,9 @@ static RangeNode *forSwitch(RangeParser *parser, RangeNode *at, RangeNode *subje
  * one argument, and the payload case of the optional it returns. The element
  * binding is a let, so a loop variable cannot be assigned; the position
  * advances before the body, so `continue` advances it too. */
+static RangeNode *lowerFor(RangeParser *parser, RangeNode *node, const char *element,
+                           RangeNode *sequence, RangeNode *body);
+
 static RangeNode *parseFor(RangeParser *parser)
 {
     RangeNode *node = parserNode(parser, RangeNodeFor);
@@ -1662,7 +1674,12 @@ static RangeNode *parseFor(RangeParser *parser)
     parser->conditionDepth -= 1;
     RangeNode *body = parseBlock(parser);
     if (parser->failed) return node;
+    return lowerFor(parser, node, element, sequence, body);
+}
 
+static RangeNode *lowerFor(RangeParser *parser, RangeNode *node, const char *element,
+                           RangeNode *sequence, RangeNode *body)
+{
     RangeNode *loop = forNode(parser, node, RangeNodeBlock, NULL);
     RangeNode *copy = forNode(parser, node, RangeNodeLet, "for sequence");
     rangeNodeAppend(parser->arena, copy, forArgument(parser, node, NULL, sequence));
@@ -2905,3 +2922,70 @@ RangeNode *rangeParseUnit(RangeArena *arena, const char *path,
     unit->source = rangeArenaIntern(arena, source, length);
     return unit;
 }
+
+#ifndef RANGE_SEED
+/* The parts of lowering shared with the bootstrap parser. None of these
+ * operations moves a lexer or requires a token stream. */
+void compilerReject(RangeParser *p, long line, long column, const char *message)
+{
+    RangeToken at = {.line = (int)line, .column = (int)column};
+    parserFail(p, &at, "%s", message);
+}
+
+long compilerLiteralPart(RangeParser *p, RangeNode *part, long from, long length)
+{
+    /* Copy counted bytes, including embedded zeroes. A String passed to
+     * an extern would stop at the first NUL. */
+    char *bytes = rangeArenaAllocate(p->arena, length + 1);
+    long count = 0;
+    for (long i = 0; i < length; ++i) {
+        char c = p->source[from + i];
+        if (c == '\\' && (++i == length || !decodeEscape(p->source[from + i], &c))) return 0;
+        bytes[count++] = c;
+    }
+    bytes[count] = 0;
+    part->flags = RangeFlagLiteral;
+    part->integer = count;
+    part->name = bytes;
+    return 1;
+}
+
+void compilerFor(RangeParser *p, RangeNode *node, const char *name, RangeNode *sequence, RangeNode *body)
+{
+    lowerFor(p, node, !strcmp(name, "_") ? "for element" : rangeArenaIntern(p->arena, name, strlen(name)), sequence, body);
+}
+
+void compilerCondition(RangeParser *p, RangeNode *row)
+{
+    checkCondition(p, row->b, row->c, 0);
+}
+
+void compilerFixedValues(RangeParser *p, RangeNode *node) { fixedValues(p, node); }
+
+void compilerStatement(RangeParser *p, RangeNode *node, long implicit, long outcome, long macro)
+{
+    RangeNode *value = node->a;
+    if (outcome && !actionExpression(value)) {
+        node->kind = RangeNodeReturn;
+        node->line = value->line;
+        node->column = value->column;
+    } else if (outcome == 2) node->integer = 2;
+    else {
+        if (!implicit && !outcome) rejectComparisonStatement(p, value);
+        if (!macro && !implicit && value)
+            node->integer = plainValue(value) ? 1 : value->kind == RangeNodeCall ? 3 : 0;
+    }
+}
+
+void compilerEndBody(RangeParser *p, RangeNode *owner, RangeNode *body)
+{
+    if (owner->kind == RangeNodeClosure) {
+        for (size_t i = 0; body->itemCount > 1 && i < body->itemCount; ++i)
+            if (body->items[i]->kind == RangeNodeExpressionStatement)
+                rejectComparisonStatement(p, body->items[i]->a);
+    } else if (owner->kind != RangeNodeMacro) outcomeAtEnd(p, body);
+    int provided = owner->kind == RangeNodeMacro ? attributesContain(owner->c, "builtin")
+                                               : owner->flags & (RangeFlagExtern | RangeFlagBuiltin);
+    owner->a = body->itemCount || !provided ? body : NULL;
+}
+#endif

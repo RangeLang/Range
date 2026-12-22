@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Measures the tree Range reads (Range/Compiler/Range/Outline.range,
---outline) against C's parser (--tree): every thing in a source, what holds
+--outline) against the materialized nodes (--tree): every thing in a source, what holds
 it, and in what order.
 
     measure-outline <compiler> <file-or-folder-or-list.txt>... [--show N]
@@ -202,7 +202,7 @@ def applies(node):
 def declared_name(node):
     if not node.name.startswith("#"):
         return Thing(node.name)
-    # --tree abbreviates #target.fileStem to #fileStem in the header.
+    # --tree abbreviates #Construct.fileStem to #fileStem in the header.
     # The attached expression retains the receiver.
     return value(node.of("environment", "memberAccess")[0])
 
@@ -294,6 +294,16 @@ def line(node):
         other = [item for item in node.items if item.kind not in ("attribute", "parameter", "block")]
         if kind == "macro" and other:
             target = other[0]
+            # The evaluator calls the declared target "target" internally.
+            # Restore its spelling only inside this macro's body.
+            def restore(node):
+                if node.kind == "environment" and node.name == "target":
+                    node.name = target.name
+                for child in node.items:
+                    if child.kind != "macro":
+                        restore(child)
+            for block in body:
+                restore(block)
             gives = [item for item in target.items if item.kind == "name"]
             held.append(("target", value(target)))
             if gives:

@@ -5,8 +5,8 @@
 @extern function compilerSyntaxRead { let node: Int; return Int }
 @extern function compilerSyntaxEmitter { let node: Int; return Int }
 @extern function compilerSyntaxCount { let node: Int; return Int }
-// The fixed slots precede the indexed children. The first three are the
-// parser's a, b and c, followed by the separate written RHS reference.
+// -5 is the generic list. Projections walk from -4: the parser's a, b
+// and c, the separate written RHS reference, then the indexed children.
 @extern function compilerSyntaxChild { let node: Int; let at: Int; return Int }
 @extern function compilerKeepSyntax { let result: Int; let node: Int }
 

@@ -41,8 +41,11 @@ function lexSource {
 }
 
 // Entry used by compilerParseText for text built by a macro.
-function lexText {
+function parseText {
+    let reader: Int
     state index: GraphIndex()
     index.holdReserved()
-    return lexSource(index: index, source: compilerSource(), end: compilerSize()).count
+    let text: compilerSource()
+    let tokens: lexSource(index: index, source: text, end: compilerSize())
+    return readUnit(reader: reader, index: index, text: text, tokens: tokens)
 }
