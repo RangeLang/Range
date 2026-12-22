@@ -38,6 +38,8 @@ construct Box<Element> {
 construct Grid<width: Int> {
     state cells: 0
     function columns { return width * 2 }
+    // Itself with another value, in its own function.
+    function other { return Grid<width: 9>.columns() + width }
 }
 
 // A case comes first, then a nested type, then a function.
@@ -91,7 +93,7 @@ construct Tool {
     box.put(value: 4) != 1 -> return 7
     let typed: Box<String>.of(first: "x")
     typed.held.read(at: 0) != "x" -> return 8
-    Grid<width: 4>.columns() != 8 -> return 9
+    Grid<width: 4>.columns() != 8 | Grid<width: 5>.other() != 23 -> return 9
     Way.start().isStart() != true -> return 10
     Way.turned(by: 3) != Way.turn(3) -> return 11
     Way.Mark(at: 2).at != 2 -> return 12

@@ -1476,7 +1476,9 @@ static int evalName(Eval *eval, EvalFrame *frame, RangeNode *expr, RangeValue *o
     if (constant) {
         EvalFrame none = {0};
         int status = evalExpression(eval,&none,constant,out);
-        return status ? status : evalAdopt(eval,out,found(frame->key,declaration)->type,expr);
+        // The 9 of a Grid<width: 9> written in a generic body has its type there only: the name's use has it too.
+        RangeNode *type = found(frame->key,declaration)->type;
+        return status ? status : evalAdopt(eval,out,type ? type : found(frame->key,expr)->type,expr);
     }
     if (declaration && declaration->kind == RangeNodeTypeParameter && !expr->generics) {
         *out = (RangeValue){.kind=ValueDeclaration,.node=declaration}; /* a type parameter is its declaration */
