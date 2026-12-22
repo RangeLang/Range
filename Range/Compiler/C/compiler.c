@@ -94,11 +94,11 @@ void compilerParse(RangeReader *reader, RangeNode *tree, const char *text, long 
 /* An error in the source at `index`, of a check that reads its tokens
  * (Pairs.range, Separators.range, Adjacent.range) or asks the graph
  * (Errors.range): it has no node to hang on, so it is written at once, and
- * counted with the reader's. */
-void compilerTokenError(long index, long line, long column, const char *category, const char *message)
+ * an error is counted with the reader's. */
+void compilerTokenError(long index, long line, long column, const char *severity, const char *category, const char *message)
 {
-    fprintf(stderr, "%s:%ld:%ld: error[%s]: %s\n", compilation.paths[index], line, column, category, message);
-    compilation.failures += 1;
+    fprintf(stderr, "%s:%ld:%ld: %s[%s]: %s\n", compilation.paths[index], line, column, severity, category, message);
+    if (!strcmp(severity, "error")) compilation.failures += 1;
 }
 
 long compilerMatch(const char *name, const char *input)

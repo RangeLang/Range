@@ -1,7 +1,28 @@
 // What is wrong with a program, and where: what a check gives for each thing
 // it refuses. A compile writes them to standard error (Driver.range), the
 // language server sends them to the editor.
+enum Severity {
+    case error, warning
+    // Says more of the one before it.
+    case note
+    // What a macro prints as it runs.
+    case printed
+    // Not wrong: what Range cannot run yet in a macro. Then it says where in
+    // the message.
+    case notRun
+
+    function word {
+        Severity = .warning -> return "warning"
+        Severity = .note -> return "note"
+        return "error"
+    }
+}
+
 construct Problem {
+    let severity: Severity.error
+    // The application whose macro printed or warned of it, a thing of the
+    // graph, or -1.
+    let application: -1
     // Which source, a position in graph.paths.
     let source: Int
     // Both from 1, the column in bytes, as is the length of what it is at: 0
@@ -15,10 +36,20 @@ construct Problem {
 }
 
 // Writes each as `path:line:column: error[category]: message` to standard
-// error, and counts it.
+// error, and counts the errors.
 function say {
     let problems: Array<Problem>
     for one in problems {
-        compilerTokenError(source: one.source, line: one.line, column: one.column, category: one.category, message: one.message)
+        one.severity = .printed | one.severity = .notRun -> {
+            print(message: one.message)
+            continue
+        }
+        compilerTokenError(source: one.source, line: one.line, column: one.column, severity: one.severity.word(), category: one.category, message: one.message)
     }
+}
+
+function hasErrors {
+    let problems: Array<Problem>
+    for one in problems { one.severity = .error -> return true }
+    return false
 }

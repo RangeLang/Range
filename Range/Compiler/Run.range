@@ -20,9 +20,11 @@
 //     4  | gives 9  5:5
 
 // A `#graph { … }` a macro's body came to, and what its splices stood for.
+// `said` is how much the body had said by then.
 construct Emitted {
     let block: Int
     let values: Array<Held>
+    let said: Int
 }
 
 // A run of a function that called another: where it goes on, the place that
@@ -67,11 +69,20 @@ construct Runner {
     // For the record: how many lines it has, and the source of the last.
     state noted: 0
     state source: -1
-    // For the bodies of macros: whether what goes wrong is left to C to say,
-    // the blocks one came to, and the list a macro walks over.
+    // For the bodies of macros: whether one runs, and where it is applied; the
+    // blocks it came to, what it says, and the list it walks over.
     let quiet: false
+    state applied: -1
+    // Whether the macro is one that checks a finished declaration.
+    state checks: false
     state emitted: Array<Emitted>()
+    state problems: Array<Problem>()
     state listed: Array<Int>()
+    // Where such a body stopped, and why; `lacks` when it is only that
+    // something in it is not run yet.
+    state failed: -1
+    state reason: ""
+    state lacks: false
 
     function read {
         let place: Int
@@ -88,7 +99,12 @@ construct Runner {
         let what: String
         stopped -> return
         stopped: true
-        quiet -> return
+        quiet -> {
+            failed: at
+            reason: what
+            lacks: true
+            return
+        }
         print(message: "\(plan.graph.place(of: at)): not run yet: \(what)")
     }
 
@@ -99,7 +115,11 @@ construct Runner {
         stopped -> return
         stopped: true
         ends: 134
-        quiet -> return
+        quiet -> {
+            failed: at
+            reason: what
+            return
+        }
         let line: "\(plan.graph.place(of: at)): \(what)\n"
         writeBytes(descriptor: 2, text: line, count: line.count)
     }
@@ -112,6 +132,29 @@ construct Runner {
         let of: plan.held(holder: thing, fact: .of)
         plan.word(of: of).isName() -> return of
         return thing
+    }
+
+    // Where the `diagnostic` a macro calls is of: there, or what a macro is
+    // applied to, when it looks at what others made of that.
+    function saidAt {
+        let thing: Int
+        checks -> return applied
+        let target: plan.graph.things.read(at: applied).holder
+        for one in plan.graph.fillings {
+            one.thing = target & one.by >= 0 -> {
+                // For `let low: Low<count: 3>` and `let low: Low<count: 3>()`
+                // it is said of the line, or of what a call gives by its name.
+                state value: one.by
+                let call: plan.graph.things.read(at: value).holder
+                plan.graph.things.read(at: value).fact = .of & plan.word(of: call) = .openParen -> value: call
+                let line: plan.graph.things.read(at: value).holder
+                plan.graph.things.read(at: value).fact != .value | plan.graph.gives.read(at: line) < 0 -> return one.by
+                plan.graph.standsAs(thing: line) = .parameter -> return plan.held(holder: line, fact: .name)
+                return line
+            }
+            one.thing = target | one.of = target -> return plan.held(holder: target, fact: .name)
+        }
+        return calledAt(thing: thing)
     }
 
     function holds {
@@ -156,7 +199,14 @@ construct Runner {
         let makes: at(of: step.makes)
         a = .number(let x) & b = .number(let y) -> { now.write(at: makes, value: truth(of: x = y));  return at + 1 }
         a = .text(let x) & b = .text(let y) -> { now.write(at: makes, value: truth(of: x = y));  return at + 1 }
-        a = .thing(let x) & b = .thing(let y) -> { now.write(at: makes, value: truth(of: x = y));  return at + 1 }
+        a = .body(let x) & b = .body(let y) -> { now.write(at: makes, value: truth(of: x = y));  return at + 1 }
+        a = .thing(let x) & b = .thing(let y) -> {
+            let one: { x = y -> "";  plan.typeWritten(at: x) }
+            let other: { one = "" -> "";  plan.typeWritten(at: y) }
+            one = "?" | other = "?" -> { refuse(at: step.thing, what: "comparing these types");  return at }
+            now.write(at: makes, value: truth(of: x = y | one != "" & one = other))
+            return at + 1
+        }
         isNumber(held: a) | isNumber(held: b) -> {
             isSameKind(a: a, b: b) -> { now.write(at: makes, value: truth(of: a = b));  return at + 1 }
             refuse(at: step.thing, what: "comparing these")
@@ -245,7 +295,11 @@ construct Runner {
         isNumber(held: held) -> return plan.digits(held: held)
         held = .text(let text) -> return text
         held = .choice(let case_, let payload) & payload.count = 0 -> return plan.nameOf(declaration: case_)
-        held = .thing(let thing) -> return plan.graph.nameOf(thing: thing)
+        held = .thing(let thing) -> {
+            let type: { plan.graph.gives.read(at: thing) < 0 -> plan.graph.described(type: thing);  "" }
+            type != "" -> return type
+            return plan.graph.nameOf(thing: thing)
+        }
         refuse(at: at, what: "writing this value in a string")
         return ""
     }
@@ -658,6 +712,11 @@ construct Runner {
         let from: Int
         let at: Int
         let laid: plan.laid.read(at: to)
+        // As deep as a macro's body goes where C runs it.
+        quiet & depth > 64 -> {
+            trap(at: at, what: "compile-time call depth exceeded")
+            return true
+        }
         depth + from + laid.places <= 2000000 -> return false
         trap(at: at, what: "calls go too deep: \(depth) are open")
         return true
@@ -1006,8 +1065,12 @@ construct Runner {
         does = .warns | does = .stops | does = .prints -> {
             let text: shown(held: read(place: on), at: thing)
             stopped -> return Held.nothing
-            does = .stops -> { trap(at: calledAt(thing: thing), what: text);  return Held.nothing }
-            quiet -> return Held.nothing
+            does = .stops -> { trap(at: { quiet -> saidAt(thing: thing);  calledAt(thing: thing) }, what: text);  return Held.nothing }
+            quiet -> {
+                does = .prints -> problems.append(value: plan.graph.problem(at: plan.graph.things.read(at: thing).token, severity: .printed, application: applied, message: text))
+                does = .warns -> problems.append(value: plan.graph.problem(at: plan.graph.sign(application: applied), severity: .warning, application: applied, category: "macro", message: text))
+                return Held.nothing
+            }
             does = .prints -> {
                 plan.records -> note(what: "prints \"\(text)\"", thing: thing)
                 !plan.records -> print(message: text)
@@ -1268,7 +1331,7 @@ construct Runner {
             return at + 1
         }
         does = .emits -> {
-            emitted.append(value: Emitted(block: plan.held(holder: step.thing, fact: .block), values: some(first: step.a, count: step.b)))
+            emitted.append(value: Emitted(block: plan.held(holder: step.thing, fact: .block), values: some(first: step.a, count: step.b), said: problems.count))
             return at + 1
         }
         does = .fills -> {
@@ -1349,8 +1412,19 @@ construct Runner {
     // The answer of the graph to what `step` asks of the thing in `a`.
     function reflects {
         let step: Step
-        read(place: step.a) = .thing(let thing) -> {
+        let on: read(place: step.a)
+        let body: on = .body(_)
+        let thing: {
+            on = .thing(let thing) -> thing
+            on = .body(let of) -> of
+            -> -1
+        }
+        thing >= 0 -> {
             let question: questionCalled(field: plan.graph.nameOf(thing: step.to))
+            body & question != .fileStem & question != .members & question != .graph -> {
+                refuse(at: step.thing, what: "'\(plan.text(of: step.thing))' of a body")
+                return Held.nothing
+            }
             step.does = .counts_ -> {
                 listed: plan.graph.answers(question: question, of: thing)
                 return Held.number(listed.count)
@@ -1389,6 +1463,11 @@ construct Runner {
                 let receiver: plan.graph.receiverOf(of: thing)
                 return perhaps(held: Held.thing(receiver), there: receiver >= 0)
             }
+            question = .output -> {
+                let output: plan.graph.declarationOf(type: plan.held(holder: thing, fact: .gives))
+                return perhaps(held: Held.thing(output), there: output >= 0)
+            }
+            question = .body -> return perhaps(held: Held.body(thing), there: plan.graph.hasBody(of: thing))
             return Held.text(name)
         }
         refuse(at: step.thing, what: "'\(plan.text(of: step.thing))' of this value")
@@ -1424,23 +1503,60 @@ construct Runner {
         let macro_: Int
         let target: Int
         let application: Int
+        applied: application
         emitted: Array<Emitted>()
         state given: [macro_]
         state values: [Held.thing(target)]
         let filled: plan.inputs(application: application, macro_: macro_)
         state open: 0
         for line in filled {
-            line < 0 -> return false
+            line < 0 -> return misfits(application: application)
             plan.isOpen(line: line) -> open: open + 1
             given.append(value: line)
         }
-        plan.openLines(function_: macro_).count != open -> return false
+        plan.openLines(function_: macro_).count != open -> return misfits(application: application)
         filled.count > 0 -> {
             plan.applying: macro_
-            !ends(of: lay(function_: application, given: Array<Int>(), declaration: -1), given: Array<Held>()) -> return false
+            !ends(of: lay(function_: application, given: Array<Int>(), declaration: -1), given: Array<Held>()) -> {
+                isUnknown(application: application, macro_: macro_)
+                return false
+            }
             now.read(at: 0) = .made(_, let all) -> { for one in all { values.append(value: one) } }
         }
         return ends(of: lay(function_: macro_, given: given, declaration: -1), given: values)
+    }
+
+    // What is given where a macro is applied does not fit: the types say so.
+    function misfits {
+        let application: Int
+        failed: application
+        reason: "what @\(plan.text(of: plan.graph.applied(at: application))) is given here"
+        lacks: true
+        return false
+    }
+
+    // What is given at `application` was not worked out: says for which input
+    // of `macro_`, and why, where it is written.
+    function isUnknown {
+        let application: Int
+        let macro_: Int
+        // The value itself, or the call in it that is open.
+        state item: { depth > 1 -> plan.steps.read(at: calls.read(at: 1).at - 1).thing;  failed }
+        item >= 0 & { item >= 0 -> plan.graph.things.read(at: item).holder;  application } != application { item: plan.graph.things.read(at: item).holder }
+        item < 0 -> return
+        let label: { plan.word(of: item) = .colon -> plan.held(holder: item, fact: .place);  -1 }
+        let value: { label >= 0 -> plan.held(holder: item, fact: .value);  item }
+        let input: plan.graph.lineFilled(declaration: macro_, item: item)
+        let name: plan.word(of: failed).isName()
+        input < 0 | lacks & !name -> return
+        let at: { label >= 0 -> plan.graph.things.read(at: label).token;  plan.graph.things.read(at: value).from }
+        let what: "the argument '\(plan.graph.nameOf(thing: input))' of @\(plan.graph.nameOf(thing: macro_))"
+        problems.append(value: plan.graph.problem(at: at, message: { lacks -> what + " is not known at macro time";  what + " traps at macro time: " + reason }))
+        failed != value -> {
+            problems.append(value: plan.graph.problem(at: plan.graph.things.read(at: failed).token, severity: .note,
+                message: { lacks -> "the value of '\(plan.text(of: failed))' is not known at macro time";  reason }))
+        }
+        failed: -1
     }
 
     // Runs the layout `of`, given `given`, from its beginning, and says whether it
@@ -1452,6 +1568,8 @@ construct Runner {
         now.append(value: Held.nothing)
         for one in given { now.append(value: one) }
         stopped: false
+        failed: -1
+        lacks: false
         depth: 0
         base: 0
         own: 0
@@ -1465,6 +1583,7 @@ construct Runner {
             at: step(at: at)
             left_: left_ - 1
         }
+        at >= 0 & left_ = 0 -> trap(at: plan.steps.read(at: { at >= 0 -> at;  0 }).thing, what: "compile-time evaluation step limit exceeded")
         return at < 0 & !stopped
     }
 

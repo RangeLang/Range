@@ -77,6 +77,8 @@ construct Program {
     state graph: Graph()
     // What the sources cannot be read by, and macros that do not settle.
     state problems: Array<Problem>()
+    // What macros warn of, and what says more of one of those.
+    state warnings: Array<Problem>()
     // The source added last. Text a macro gives as code is read as one more
     // when it lands, so this is not the last of the graph's.
     state last: -1
@@ -89,9 +91,12 @@ construct Program {
 
     // Lands what macros give, and says whether they settled.
     function finish {
-        let unsettled: landMacros(graph: $graph)
-        for one in unsettled { problems.append(value: one) }
-        return unsettled.count = 0
+        let macros: landMacros(graph: $graph)
+        for one in macros.problems {
+            one.severity = .error -> problems.append(value: one)
+            one.severity = .warning | one.severity = .note -> warnings.append(value: one)
+        }
+        return macros.settled
     }
 
     // What is wrong with the source added last, as a compile says it: what it
@@ -104,6 +109,7 @@ construct Program {
             state errors: Errors(graph: $graph, from: graph.wholes.read(at: last))
             all: errors.ask()
         }
+        for one in warnings { all.append(value: one) }
         return all.filter { one in one.source = last }
     }
 }

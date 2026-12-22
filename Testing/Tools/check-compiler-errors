@@ -136,6 +136,11 @@ def ask(program):
                 # C knows no place for this one, and Range does.
                 and "compiler: %s: %s" % error[1:] not in written]
         if said and not more:
+            # Where a macro stops, C goes on to say what then is not there,
+            # often in files that are right; Range says why the macro stopped.
+            stopped = any(error[1] == "error[macro-validation]" for error in said)
+            if stopped and any(error not in said and not repeats(error, said) for error in expected):
+                stops.append(name)
             return name, "same", said[0][2]
         return name, "other", "Range: %s\n  C: %s" % ((more or [text])[0], (expected or [""])[0])
     first = expected[0][2] if expected else ""
@@ -158,7 +163,7 @@ def silent(program):
 compiler = os.path.abspath(words[0]) if words else work.name + "/range"
 if not words:
     subprocess.run(["Range/Compiler/Tools/build-range", compiler], check=True)
-wrong = []
+wrong, stops = [], []
 with ThreadPoolExecutor(workers) as pool:
     given = list(pool.map(ask, programs().items()))
     base = language + ["Range/Core", "Range/Gpu"]
@@ -180,6 +185,6 @@ if counts["same"] < SAME:
     wrong.append("%d programs are refused as C refuses them; it was %d" % (counts["same"], SAME))
 for said in wrong:
     print("compiler errors: " + said, file=sys.stderr)
-print("compiler errors: %d programs: %d refused as C refuses them, %d run though wrong, %d wait for something not run yet; %d compile and nothing is said of them"
-      % (len(given), counts["same"], counts["silent"], counts["waiting"], len(compile_) - sum("compiles" in said for said in wrong)))
+print("compiler errors: %d programs: %d refused as C refuses them, %d of these with more from C that follows from a macro that stopped, %d run though wrong, %d wait for something not run yet; %d compile and nothing is said of them"
+      % (len(given), counts["same"], len(stops), counts["silent"], counts["waiting"], len(compile_) - sum("compiles" in said for said in wrong)))
 sys.exit(1 if wrong else 0)

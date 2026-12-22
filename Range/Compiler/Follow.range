@@ -1153,6 +1153,8 @@ extension Graph {
             let line: named(thing: held(holder: path, fact: .name))
             return line >= 0 & word(of: line) != .state & stays(path: of)
         }
+        // `#Macro`, what a macro is applied to, is one thing.
+        word = .hash -> return targeted(hash: path) >= 0
         word != .name -> return false
         let line: named(thing: path)
         return line >= 0 & word(of: line) != .state
@@ -1229,6 +1231,7 @@ extension Graph {
             spells(of: held(holder: a, fact: .name)) != spells(of: held(holder: b, fact: .name)) -> return false
             return writtenAlike(a: held(holder: a, fact: .of), b: held(holder: b, fact: .of))
         }
+        word(of: a) = .hash -> return targeted(hash: a) >= 0 & targeted(hash: a) = targeted(hash: b)
         word(of: a) != .name -> return false
         // `b` may be the name a closure takes, itself.
         let meant: named(thing: a)
@@ -2201,6 +2204,70 @@ extension Graph {
             name: things.read(at: name).next
         }
         return true
+    }
+
+    // The type written at `type` with all that stands between its < >, said
+    // or not: `Array<Element: String>`. One that holds only what its
+    // declaration says without, `Int<bits: 64, signed: true>`, is the one its
+    // name alone names, `Int`; within another it is written in full, as C
+    // does. `exact` puts the number of a declaration for its name, so that two
+    // are one type when they are written alike. "" is not known.
+    function described {
+        let type: Int
+        let exact: false
+        gives.read(at: type) >= 0 -> return called(declaration: type, exact: exact)
+        return described(reach: follow(thing: type), exact: exact, within: 0)
+    }
+
+    function called {
+        let declaration: Int
+        let exact: Bool
+        for one in fillings {
+            one.thing = declaration -> return called(declaration: one.of, exact: exact) + valuesWritten(of: one)
+        }
+        exact -> return "#\(declaration)"
+        return index.spellings.read(at: gives.read(at: declaration))
+    }
+
+    function described {
+        let reach: Int
+        let exact: Bool
+        let within: Int
+        reach < 0 | within = 8 -> return ""
+        let thing: reaches.read(at: reach).thing
+        gives.read(at: thing) < 0 -> return ""
+        state so: ""
+        state own: false
+        state name: held(holder: thing, fact: .takes)
+        name >= 0 & things.read(at: name).fact = .takes {
+            let type: isParameter(thing: name)
+            let written: reaches.read(at: reach).written
+            let given: { !type & written >= 0 -> argument(name: name, of: written);  -1 }
+            let without: headValue(name: name)
+            state value: ""
+            type -> value: described(reach: filled(name: name, by: reach), exact: exact, within: within + 1)
+            !type -> value: literal(at: { given >= 0 -> given;  without })
+            value = "" -> return ""
+            type | within > 0 | value != literal(at: without) -> own: true
+            so: so + { so = "" -> "<";  ", " } + index.spellings.read(at: gives.read(at: name)) + ": " + value
+            name: things.read(at: name).next
+        }
+        let head: called(declaration: thing, exact: exact)
+        !own -> return head
+        return head + so + ">"
+    }
+
+    // What is written at `at` where it is one word: a number, a string, a
+    // case.
+    function literal {
+        let at: Int
+        at < 0 -> return ""
+        let word: word(of: at)
+        numberAt(thing: at) = .present(let number) -> return "\(number)"
+        word = .dot -> { held(holder: at, fact: .of) < 0 -> return text(of: held(holder: at, fact: .name));  return "" }
+        word = .float | word = .true | word = .false -> return text(of: at)
+        things.read(at: at).first < 0 & word = .string -> return text(of: at)
+        return ""
     }
 
     // ---- what the language's own files say

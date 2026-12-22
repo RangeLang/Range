@@ -463,6 +463,166 @@ construct Wide {  derived body: layout + 1 }
 SHARED
 both="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root"/{face,shared}.range)" || fail "names shared by a field and a function run in another way: $both"
 [[ "$both" == *'2 the same'* ]] || fail "names shared by a field and a function did not run: $both"
+# What a macro prints, warns of and refuses, and where it stops: a run from the
+# graph says what a compile does, of the same place. The compile says once what
+# it says twice of one line, and puts the kind of an error first.
+mkdir "$work_root/says"
+awk -v to="$work_root/says/" '/^---$/ { n++;  next } { print > (to (n + 0) ".range") }' <<'SAYS'
+macro a: Construct { let n: Int;  #graph { extension #Construct.name { function x { return #n } } } }
+@a(n: 3 / 0) construct T { let y: 1 }
+@main { return 0 }
+---
+function down { let n: Int;  n = 0 -> return 0;  return down(n: n - 1) + 1 }
+macro a: Construct { let m: down(n: 100);  #graph { extension #Construct.name { function x { return #m } } } }
+@a construct T { function y { return 1 } }
+@main { return 0 }
+---
+macro a: Construct { let n: #Construct.members.count;  let m: 6 / n;  #graph { extension #Construct.name { function x { return #m } } } }
+@a construct T { function y { return 1 } }
+@main { return 0 }
+---
+function last { let of: Array<Int>;  return of.read(at: 5) }
+macro a: Construct { let m: last(of: [1, 2]);  #graph { extension #Construct.name { function x { return #m } } } }
+@a construct T { function y { return 1 } }
+@a construct U { function y { return 1 } }
+@main { return 0 }
+---
+function check { let n: Int;  n = 0 -> diagnostic(message: "no fields here") }
+macro a: Construct { check(n: #Construct.members.count);  #graph { extension #Construct.name { function x { return 1 } } } }
+macro b: Construct { diagnostic(message: "b is \(#Construct.name)") }
+@a construct T { function y { return 1 } }
+@a construct U { function y { return 1 } }
+@b construct V { function y { return 1 } }
+@b construct W { construct In { let of: 1 };  @b construct Deep { let one: 1 } }
+@main { return 0 }
+---
+macro a: Construct { warning(message: "small");  print(message: "at \(#Construct.name)");  warning(message: "last") }
+@a construct T { function y { return 1 } }
+@main { return 0 }
+---
+macro a: Construct { let n: "a b";  #graph { extension #Construct.name { function x { return 1 }; let #n: 1 } } }
+macro b: Construct { let n: 3;  #graph { construct #n { let b: 1 } } }
+macro c: Construct { let n: "";  #graph { construct #n { let b: 1 } } }
+@a construct T { function y { return 1 } }
+@b construct U { function y { return 1 } }
+@c construct V { function y { return 1 } }
+@main { return 0 }
+---
+macro says: Construct { print(message: "\(#Construct.name) \(#Construct.members.count)");  #Construct.members.count > 2 -> diagnostic(message: "many") }
+construct A { let x: 1 }
+construct B { let x: 1;  let y: 1 }
+@says extension A { let z: 1 }
+@says extension B { let z: 1 }
+macro gives: Construct { #graph { @says extension #Construct.name { let w: 2 } } }
+@gives construct C { let x: 1 }
+@main { return A().z - 1 }
+---
+macro asks: Construct {
+    for one in #Construct.functions {
+        state all: "\(one.name): "
+        one.body = .present(let body) -> {
+            all: all + "\(body.fileStem) "
+            for inner in body.members { all: all + inner.name + " " }
+            all: all + "\(body.graph.count)"
+        }
+        one.body = .absent -> all: all + "none"
+        one.output = .present(let output) -> all: all + " gives \(output.name)"
+        print(message: all)
+    }
+}
+macro shape: Macro {
+    #Macro.body = .absent -> diagnostic(message: "missing")
+    state all: ""
+    for inner in #Macro.body.members { all: all + inner.name + " " }
+    print(message: "\(#Macro.name): \(#Macro.body.fileStem) \(#Macro.body.graph.count) \(#Macro.parameters.count) \(all)")
+}
+@shape macro one: Construct { let a: Int;  let b: 3;  state c: 1
+    b = 3 -> { #graph { construct Extra { let x: 1 } } }
+    for x in 0..<2 { let y: x;  #graph { construct More { let x: 1 } } }
+    for x in 0..<2 { let y: x;  #graph { construct More { let x: 1 } } }
+}
+@asks construct A { let n: 1
+    function f { let a: Int;  let b: 2;  state c: 1;  c > 0 -> { let d: 1;  c: c + d };  return a + b + c }
+    function g { return 1 }
+}
+@main { return A().g() - 1 }
+---
+macro matching: Construct {
+    let left: @nominal
+    let right: @nominal
+    print(message: "\(left) \(right) \({ left = right -> "same";  "other" })")
+}
+@matching(left: Array<Int>, right: Array<Int>) construct A { let x: 1 }
+@matching(left: Array<Int>, right: Array<String>) construct B { let x: 1 }
+@matching(left: Int<bits: 64, signed: true>, right: Int) construct C { let x: 1 }
+@matching(left: Int<bits: 8>, right: Int) construct D { let x: 1 }
+@matching(left: Array<Array<Int<bits: 8, signed: true>>>, right: Array<Array<Int<bits: 8>>>) construct F { let x: 1 }
+@matching(left: Kind, right: Kind) construct G { let x: 1 }
+@matching(left: Kind, right: Int) construct H { let x: 1 }
+@matching(left: Byte, right: Byte) construct I { let x: 1 }
+enum Kind { case one }
+@main { return 0 }
+---
+@specializes
+macro rows: Construct { for one in #Construct.generics { one.value > 3 -> diagnostic(message: "too many \(one.value)") } }
+@rows construct Low<count: 2> { let x: 1;  function f { return 1 } }
+construct Box<T> { let held: T }
+construct Has { let one: Low<count: 10>;  derived two: Low<count: 11>().x }
+function takes { let a: Low<count: 12>;  return a.x }
+function gives { return Low<count: 13>() }
+@main {
+    let a: [Low<count: 14>()]
+    let b: Box<Low<count: 15>>(held: Low<count: 15>())
+    Low<count: 16>().f() > 3 -> return 1
+    state c: Array<Low<count: 17>>()
+    let d: 1 + Low<count: 18>().x
+    let e: Low<count: 19>().x
+    let f: Low<count: 20>?.absent
+    let g: a.map { x in x.x + Low<count: 21>().x }
+    let h: takes(a: Low<count: 12>())
+    return 0
+}
+---
+macro reads: Construct { state all: "";  for name in #Construct.readNames { all: all + name + " " };  print(message: "\(#Construct.name): \(all)") }
+@reads construct A { let l: true;  state k: false;  derived d: true }
+@reads construct B { let l: { true };  state k: !false;  derived e: l = true;  function f { let x: true;  return false } }
+@reads construct C { state k: false;  function f { k: true;  k -> k: false;  g(of: true);  let z: { k -> true;  false };  return k };  function g { let of: Bool } }
+@main { return 0 }
+SAYS
+python3 - "$compiler" "$work_root/says" "${language_sources[@]}" <<'PYTHON' || fail "a macro says something else from the graph"
+import glob, re, subprocess, sys
+compiler, folder, language = sys.argv[1], sys.argv[2], sys.argv[3:]
+def said(arguments, program):
+    ran = subprocess.run([compiler, *arguments, *language, program], capture_output=True, text=True, timeout=60)
+    lines = set()
+    for line in (ran.stdout + ran.stderr).splitlines():
+        line = re.sub(r" \(\d+ uses in this source\)$", "", line.removeprefix("compiler: "))
+        line = re.sub(r"^(error\[[\w-]+\]): (\S+:\d+:\d+): ", r"\2: \1: ", line)
+        if line and "[unused]" not in line and not line.startswith("compilation failed"):
+            lines.add(line)
+    return ran.returncode, lines
+programs = sorted(glob.glob(folder + "/*.range"))
+wrong = len(programs) != 12
+for program in programs:
+    graph, compiled = said(["--now"], program), said(["--quiet", "-o", folder + "/made"], program)
+    if graph != compiled or not graph[1]:
+        wrong = True
+        print(program, "graph", graph[0], sorted(graph[1] - compiled[1]), "compiled", compiled[0], sorted(compiled[1] - graph[1]), file=sys.stderr)
+sys.exit(wrong)
+PYTHON
+# A block that stands for one expression, where that is a call given a list:
+# `Nest { … }` runs nothing while Nest is true.
+cat > "$work_root/call.range" <<'CALL'
+construct Row { let gap: 1;  let of: Array<Int>();  function sum { state all: gap;  for one in of { all: all + one };  return all } }
+construct Nest { let of: Array<Row>();  function sum { state all: 0;  for one in of { all: all + one.sum() };  return all } }
+macro given: Block { #graph { construct Made { derived more: #Block } } }
+@given { Nest { Row { 3; 4 }
+    Row(gap: 5) { 6 }
+    Row(gap: 1, of: [2]) } }
+@main { print(message: "\(Made().more.sum()) \(Made().more.of.count)");  return 0 }
+CALL
+both="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root/call.range")" || fail "a block given as a value runs in another way: $both"
+[[ "$both" == *'1 the same'* ]] || fail "a block given as a value did not run: $both"
 # A program that is half written is refused, and never stops the compiler: a
 # construct and an extension whose names are still to come.
 turn=0
@@ -482,7 +642,7 @@ HALF
 # runs does what its compiled one does, and no fewer run than did.
 native="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root/run.range" "$REPO_ROOT"/Testing/Compiler/Native/*.range)" \
     || fail "a program run from its graph differs from the compiled one: $native"
-[[ "$native" =~ ([0-9]+)\ the\ same && ${BASH_REMATCH[1]} -ge 105 ]] || fail "fewer programs run from their graph: $native"
+[[ "$native" =~ ([0-9]+)\ the\ same && ${BASH_REMATCH[1]} -ge 107 ]] || fail "fewer programs run from their graph: $native"
 
 # The order things happen in is the compiled program's: a left side before its
 # right, a loop's end once, and what a method is called on read before the

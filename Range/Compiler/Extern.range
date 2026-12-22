@@ -25,7 +25,7 @@
 
 // Writes `path:line:column: error[category]: message` to standard error and
 // counts it: an error of a check that refuses the source itself.
-@extern function compilerTokenError { let source: Int;  let line: Int;  let column: Int;  let category: String;  let message: String }
+@extern function compilerTokenError { let source: Int;  let line: Int;  let column: Int;  let severity: String;  let category: String;  let message: String }
 
 // The folder of the language's own sources: the one beside the running
 // program, or else the one fixed when the compiler was built.

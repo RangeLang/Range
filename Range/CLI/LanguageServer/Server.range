@@ -172,7 +172,7 @@ construct LanguageServer {
         open.write(at: at, value: OpenText(address: file.address, source: file.source, version: file.version, counted: file.counted, marked: problems.count > 0))
     }
 
-    // One error, at what it is said of: to the line's end where that is not
+    // One problem, at what it is said of: to the line's end where that is not
     // known to be read, as after a quote that nothing closes.
     function marked {
         let problem: Problem
@@ -183,8 +183,9 @@ construct LanguageServer {
         to < text.text.count & text.byte(at: to) != "\n" & (problem.length = 0 | to < from + problem.length) { to: to + 1 }
         let unit: unitsIn(text: text, from: start, to: from)
         let range: rangeJSON(line: problem.line - 1, from: unit, to: unit + unitsIn(text: text, from: from, to: to))
-        // 1 is an error.
-        state slots: [JSONSlot(name: "range", value: range), JSONSlot(name: "severity", value: JSON.number("1")), JSONSlot(name: "source", value: JSON.text("range"))]
+        // 1 is an error, 2 a warning, and 3 what says more of another.
+        let severity: { problem.severity = .warning -> "2";  problem.severity = .note -> "3";  "1" }
+        state slots: [JSONSlot(name: "range", value: range), JSONSlot(name: "severity", value: JSON.number(severity)), JSONSlot(name: "source", value: JSON.text("range"))]
         problem.category != "" -> slots.append(value: JSONSlot(name: "code", value: JSON.text(problem.category)))
         slots.append(value: JSONSlot(name: "message", value: JSON.text(problem.message)))
         return JSON.object(slots)

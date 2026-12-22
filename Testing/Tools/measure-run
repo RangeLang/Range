@@ -106,10 +106,12 @@ def both(program):
         return program, "not run yet", "a @main that a macro writes  " + os.path.basename(program)
     with tempfile.TemporaryDirectory() as folder:
         made = os.path.join(folder, "program")
-        status, _, _ = run([compiler, "--quiet", "-o", made, *language, *sources], 60, 3000)
+        status, said, _ = run([compiler, "--quiet", "-o", made, *language, *sources], 60, 3000)
         if status != 0 or not os.path.exists(made):
             return program, "refused by the compiler", ""
+        # What its macros print is printed as it is compiled.
         compiled = run([made])
+        compiled = (compiled[0], said + compiled[1], *compiled[2:])
     if ran[:2] == compiled[:2] and (ran[0] != 134 or ran[2] == compiled[2]):
         return program, "the same", "stops on a trap" if ran[0] == 134 else ""
     return program, "differs", "compiled %s %r %r, run %s %r %r" % (compiled[0], compiled[1][-80:], compiled[2][-120:], ran[0], ran[1][-80:], ran[2][-120:])

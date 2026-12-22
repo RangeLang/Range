@@ -155,7 +155,9 @@ for text in '@main { return 0' '@main { return 1 ] }' '@main { return (1 } )' '@
     '@main { return { 1 } }' '@main { return "\(1 }" }' 'enum Side { left }' '/// open' \
     '@main { return missing }' $'construct Crate { let width: Wide }\n@main { return 0 }' \
     '@main { let n: 1;  n: 2;  return n }' '@main { break;  return 0 }' '@pretty construct Crate { let width: 1 }' $'construct Crate {}\nconstruct Crate {}' \
-    $'@main {\n    let a: missing\n    return other\n}'; do
+    $'@main {\n    let a: missing\n    return other\n}' \
+    $'macro small: Construct { #Construct.members.count < 2 -> warning(message: "low") }\n@small construct Crate { let width: 1 }\n@main { return 0 }' \
+    $'macro small: Construct { diagnostic(message: "no \\(#Construct.name)") }\n@small construct Crate { let width: 1 }\n@main { return 0 }'; do
     change "$wrong" "$text"
     cat "$work/said" >&3
     : > "$work/said"
@@ -163,14 +165,15 @@ for text in '@main { return 0' '@main { return 1 ] }' '@main { return (1 } )' '@
     printf '%s' "$text" > "$work/Wrong.range"
     status=0
     "$range" --quiet --check-only -o "$work/none" "${language[@]}" "$work/Wrong.range" 2>&1 > /dev/null \
-        | grep "^$work/Wrong.range:" | sed "s|^$work/Wrong.range:||" > "$work/compiled" || true
+        | sed -E 's/^compiler: (error\[[a-z-]+\]): ([^ ]+:[0-9]+:[0-9]+): /\2: \1: /' | grep "^$work/Wrong.range:" | sed "s|^$work/Wrong.range:||" > "$work/compiled" || true
     [[ -s "$work/compiled" ]] || fail "a compile finds nothing wrong with $text"
     # {"range":{"start":{"line":0,"character":6},…},…,"code":"pairs","message":"…"} as 1:7: error[pairs]: …
     while IFS= read -r one; do
-        [[ "$one" =~ ^\"start\":\{\"line\":([0-9]+),\"character\":([0-9]+)\}.*\"severity\":1,\"source\":\"range\",(\"code\":\"([a-z]+)\",)?\"message\":\"(.*)\"\}+ ]] || fail "told $heard"
-        said="${BASH_REMATCH[5]}" kind="${BASH_REMATCH[4]}"
+        [[ "$one" =~ ^\"start\":\{\"line\":([0-9]+),\"character\":([0-9]+)\}.*\"severity\":([12]),\"source\":\"range\",(\"code\":\"([a-z-]+)\",)?\"message\":\"(.*)\"\}+ ]] || fail "told $heard"
+        said="${BASH_REMATCH[6]}" kind="${BASH_REMATCH[5]}" severity=error
+        [[ "${BASH_REMATCH[3]}" == 1 ]] || severity=warning
         said="${said//\\\"/\"}"
-        echo "$((BASH_REMATCH[1]+1)):$((BASH_REMATCH[2]+1)): ${kind:+error[$kind]: }$said"
+        echo "$((BASH_REMATCH[1]+1)):$((BASH_REMATCH[2]+1)): ${kind:+$severity[$kind]: }$said"
     done < <(sed -e 's/^.*"diagnostics":\[//' -e 's/\]}}$//' -e $'s/{"range":{/\\\n/g' <<< "$heard" | grep '"start"' | sed 's/,$//') > "$work/told"
     cmp -s "$work/compiled" "$work/told" || fail "of $text an editor is told: $(cat "$work/told"); a compile says: $(cat "$work/compiled")"
     errors=$((errors + 1))

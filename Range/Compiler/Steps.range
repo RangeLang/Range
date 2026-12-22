@@ -41,6 +41,8 @@ enum Held {
     case slots: { let count: Int;  let held: Array<Held> }
     // A thing of the graph, as a macro has it: `#Construct`, one of its lines.
     case thing: Int
+    // The body of the function or macro at a thing.
+    case body: Int
     // Where a state is, for a binding: a place, and which field of what is
     // there, field after field.
     case at: { let place: Int;  let path: Array<Int> }
@@ -1330,6 +1332,19 @@ construct Plan {
         step(does: Does.emits, a: first, b: splices.count, thing: line)
     }
 
+    // The type `at` is, where one is written there or it declares one, as two
+    // that are one type are written alike; "" for any other thing, and "?"
+    // for a type that is not known.
+    function typeWritten {
+        let at: Int
+        let word: word(of: at)
+        word = .construct | word = .enum -> return graph.described(type: at, exact: true)
+        graph.gives.read(at: at) >= 0 | typeNamed(type: at) < 0 -> return ""
+        let type: graph.described(type: at, exact: true)
+        type = "" -> return "?"
+        return type
+    }
+
     // What the macro applied at `application` is given, each a field of one
     // value: the lines of `applying` it fills, in the order it writes them.
     function layInputs {
@@ -1353,7 +1368,11 @@ construct Plan {
             // `of: Float<bits: 32>` for `let of: @nominal` is that type.
             let type: word(of: held(holder: line, fact: .value)) = .at & typeNamed(type: given) >= 0
             type -> bring(from: constant(held: Held.thing(given)), into: first + place, thing: given)
+            // The 3 of `by: 3` is one as the line says it is.
+            let asked: { type -> -1;  kindAsWritten(thing: line) }
+            beside: { asked >= 0 -> { kinds.read(at: asked).size >= 0 -> asked;  -1 };  -1 }
             !type -> value(of: given, into: first + place)
+            beside: -1
         }
         let makes: take(count: 1)
         step(does: Does.makes, a: first, b: lines_.count, makes: makes, thing: applying)

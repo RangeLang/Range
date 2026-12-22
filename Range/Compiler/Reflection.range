@@ -15,14 +15,16 @@ enum Question {
     case hasInitializer, isOptional
     // Of a line, and absent where it has none: Grammar says what each is.
     case environment, provided, type, label
-    case receiver
+    case receiver, output, body
     case fileStem
+    // Of a body: the #graph blocks in it.
+    case graph
     // One that is not answered yet.
     case none
 
     function isList {
         return Question = .functions | Question = .members | Question = .nested | Question = .cases | Question = .generics
-             | Question = .macros | Question = .parameters | Question = .readNames
+             | Question = .macros | Question = .parameters | Question = .readNames | Question = .graph
     }
 }
 
@@ -45,6 +47,9 @@ function questionCalled {
     field = "type" -> return Question.type
     field = "label" -> return Question.label
     field = "receiver" -> return Question.receiver
+    field = "output" -> return Question.output
+    field = "body" -> return Question.body
+    field = "graph" -> return Question.graph
     field = "fileStem" -> return Question.fileStem
     return Question.none
 }
@@ -163,18 +168,46 @@ extension Graph {
             for line in linesOf(declaration: of) { isWritten(thing: line) -> addReads(at: line, to: $all) }
             return all
         }
+        question = .graph -> {
+            addQuotes(at: of, to: $all)
+            return all
+        }
         for line in linesOf(declaration: of) {
             let word: word(of: line)
             let asked: {
                 gives.read(at: line) < 0 -> false
                 question = .functions -> word = .function
-                question = .members -> word.holdsValue() | word = .colon
+                // What a call gives a function is no member of its body.
+                question = .members -> (word.holdsValue() | word = .colon) & standsAs(thing: line) != .parameter
                 question = .nested -> word = .construct | word = .enum
                 -> word = .case
             }
             asked -> all.append(value: line)
         }
         return all
+    }
+
+    // Adds the #graph blocks written in what stands at `at`, but for those
+    // of a macro or function in it, and of what is written for the program.
+    function addQuotes {
+        let at: Int
+        binding to: Array<Int>
+        state inner: things.read(at: at).first
+        inner >= 0 {
+            let block: word(of: inner) = .hash & held(holder: inner, fact: .block) >= 0
+            block -> to.append(value: inner)
+            let own: ledBy(thing: inner, word: .macro) | ledBy(thing: inner, word: .function)
+                | ledBy(thing: inner, word: .construct) | ledBy(thing: inner, word: .enum)
+            !block & !own -> addQuotes(at: inner, to: $to)
+            inner: things.read(at: inner).next
+        }
+    }
+
+    // Whether a function or macro has a body of Range's own.
+    function hasBody {
+        let of: Int
+        !ledBy(thing: of, word: .macro) & !ledBy(thing: of, word: .function) -> return false
+        return !applies(declaration: of, name: "builtin") & !applies(declaration: of, name: "extern")
     }
 
     // Adds the names that what is written at `at` reads as values, `first` and
@@ -218,8 +251,9 @@ extension Graph {
             -> fact = .line | fact = .sequence | fact = .part
         }
         let led: word(of: of)
-        // `return n`, `state n: 2` and the `let n` of `.on(let n)`.
-        let leads: led = .let | (fact = .line | fact = .outcome) & led != .name & led != .true & led != .false
+        // `return n`, `state n: 2` and the `let n` of `.on(let n)`; `true`
+        // is no name of anything.
+        let leads: led = .let | led = .true | led = .false | (fact = .line | fact = .outcome) & led != .name
         led.isName() & !leads & value & text(of: of) != "_" -> to.append(value: of)
         addReads(at: of, to: $to)
     }
@@ -233,17 +267,20 @@ extension Graph {
         value < 0 -> return -1
         let called: word(of: value) = .openParen & held(holder: value, fact: .of) >= 0
         let head: { called -> held(holder: value, fact: .of);  value }
-        !word(of: head).isName() & word(of: head) != .at -> return -1
+        !word(of: head).isName() & word(of: head) != .at | word(of: head) = .true | word(of: head) = .false -> return -1
         called -> { things.read(at: things.read(at: value).last).trailing -> return -1 }
         return head
     }
 
-    // The name of a line's written type: `Spacing`, or `@view`.
+    // The name of a line's written type: `Spacing`, or `@view`. The `b` of
+    // `let a: b` is none where it is a value.
     function typeNameOf {
         let line: Int
         let type: typeOfLine(line: line)
         type < 0 -> return String?.absent
         word(of: type) = .at -> return String?.present("@" + text(of: applied(at: type)))
+        let meant: named(thing: type)
+        meant >= 0 & !ledBy(thing: meant, word: .construct) & !ledBy(thing: meant, word: .enum) & !isParameter(thing: meant) -> return String?.absent
         return String?.present(text(of: type))
     }
 
@@ -342,6 +379,24 @@ extension Graph {
             own: things.read(at: own).next
         }
         return all
+    }
+
+    // What is said of `at`, at the place of its first word.
+    function problem {
+        let at: Int
+        let severity: Severity.error
+        let application: -1
+        let category: "macro-validation"
+        let message: String
+        let one: occurrences.read(at: at)
+        return Problem(severity: severity, application: application, source: one.source, line: one.line, column: one.column, length: one.length, category: category, message: message)
+    }
+
+    // The `@` of the `@fill` or `@sized(by: 2)` at `application`.
+    function sign {
+        let application: Int
+        word(of: application) = .openParen -> return things.read(at: held(holder: application, fact: .of)).token
+        return things.read(at: application).token
     }
 
     // What `thing` is called: `=` for `function = { … }`, and

@@ -183,10 +183,11 @@ function compilePaths {
     say(problems: imports.problems)
     imports.failure = .present(let why) -> { reportError(message: why);  return 66 }
     broken & mode != .means -> return 65
+    state macros: Macros(settled: true, problems: Array<Problem>())
     runs | mode = .means | mode = .uses -> {
-        let unsettled: landMacros(graph: $graph)
-        say(problems: unsettled)
-        unsettled.count > 0 -> return 65
+        macros: landMacros(graph: $graph)
+        say(problems: macros.problems.filter { one in one.severity != .notRun })
+        !macros.settled -> return 65
     }
     broken -> {
         // The names of what stands still mean what they do.
@@ -198,7 +199,7 @@ function compilePaths {
     // which changes a value has it alone.
     mode = .native & known -> {
         // C says itself that they do not settle.
-        landMacros(graph: $graph).count = 0 -> {
+        landMacros(graph: $graph).settled -> {
             state errors: Errors(graph: $graph)
             say(problems: errors.askBeforeC())
         }
@@ -208,11 +209,14 @@ function compilePaths {
         state errors: Errors(graph: $graph)
         let problems: errors.ask()
         say(problems: problems)
-        problems.count > 0 -> {
+        problems.count > 0 | hasErrors(problems: macros.problems) -> {
             // The names still mean what they do.
             mode = .means -> graph.listMeanings()
             return 65
         }
+        let left_: macros.problems.filter { one in one.severity = .notRun }
+        say(problems: left_)
+        runs & left_.count > 0 -> return 70
     }
     runs -> {
         state plan: Plan(graph: graph, records: mode = .record, listed: mode = .steps)

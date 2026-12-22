@@ -19,7 +19,9 @@ before that date is in git history.
   Between two files it depends on which is read first. If all that a round of
   macros gives landed together at its end, no order would matter: C and D
   would both see none, and A and B, given two functions of one name, would be
-  errors. To decide: whether that is the better rule.
+  errors. No program of ours depends on the order: with it reversed, every
+  name in the compiler, the app and the tests means the same. To decide:
+  whether that is the better rule.
 - How a macro takes a list of names. Today `@children(of: Counter, names: x, y)`
   is written for `let names: Names`, a type no source declares: C knows it by
   its name and glues the names into the one String "x y", which
@@ -301,19 +303,19 @@ of date; which is George's to say.
   and the 8 of `[[4, 8], [7, 2]]` given as a Route stay unsaid (`isCaptured`
   in Follow.range). `fitsIn` says "does not fit" where `Float(n)`,
   `Byte("\n")` and `String("hi")` convert.
-- The runner (`--now`) refuses what a macro gives under a condition or as text,
-  a function given by its name, and a closure held in a construct or a case. A
-  list literal is an Array wherever a line does not ask by name for another
-  type. What touches the place a call changes (`graph.overlap`) is not seen
+- The runner (`--now`) refuses a function given by its name, and a closure held
+  in a construct or a case. A list literal is an Array wherever a line does not
+  ask by name for another type. What touches the place a call changes (`graph.overlap`) is not seen
   where a value holds the binding: `Stepper(quantity: $a.count)` given to
   `a.grow`; a compiled program goes on, and the runner stops where it is read.
 - `value()` of an enum whose cases have fixed values, `case north: "N"`, is
   written by C and declared nowhere; the steps write it again. The graph says
   what it gives (`fixedEnum`, `fixed`), and `--means` that `value` waits, for
   there is no line it could mean.
-- What macros give lands in the graph where it needs no body to run. A stored
-  line a macro gives an enum, and a macro another macro applies again, are
-  refused by a compile only.
+- What macros give lands in the graph, and the runner runs their bodies
+  (`landMacros`); a compile still runs them in C as well. A stored line a macro
+  gives an enum, and a macro another macro applies again, are refused by a
+  compile only.
 - `Errors.range` says what is wrong with a program, asked of the graph before
   it runs (`--now`, `--means`), in C's words. Of the programs a compile
   refuses, `check-compiler-errors` counts how many Range does; next are
