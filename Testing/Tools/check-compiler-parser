@@ -954,6 +954,41 @@ has.range:27:30 half means has.range:9:17
 has.range:28:21 half means has.range:9:17
 MEANT
 
+# A function may have the name of a case: Power.on is the case, power.on() the
+# function.
+cat > "$work_root/power.range" <<'PROGRAM'
+enum Power {
+    case on, off
+    case level: Int
+    function on { return 5 }
+    function level { let by: Int;  return "a" }
+    function flip { let power: Power;  power = .on -> return power.on();  return on() }
+}
+@main {
+    let power: Power.on
+    power.on()
+    power.off
+    power.level(by: 1).count
+    Power.level(3)
+    power = .level(3) -> return 1
+    return power.flip(power: Power.on)
+}
+PROGRAM
+dotted "$work_root/power.range" > "$work_root/out"
+cmp -s - "$work_root/out" <<'MEANT' || fail "after a dot, --means says: $(cat "$work_root/out")"
+power.range:6:49 on means power.range:2:10
+power.range:6:68 on means power.range:4:5
+power.range:9:22 on means power.range:2:10
+power.range:10:11 on means power.range:4:5
+power.range:11:11 off waits
+power.range:12:11 level means power.range:5:5
+power.range:12:24 count means String.range:19:5
+power.range:13:11 level means power.range:3:10
+power.range:14:14 level means power.range:3:10
+power.range:15:18 flip means power.range:6:5
+power.range:15:36 on means power.range:2:10
+MEANT
+
 # The pattern of a literal rule is read in Range (Pattern.range): the whole
 # literal or nothing, and what it cannot read is refused by name.
 cat > "$work_root/patterns.range" <<'PATTERNS'

@@ -192,6 +192,28 @@ extension Graph {
         return -1
     }
 
+    // The case of `enum_` called `spelled`, or -1.
+    function caseNamed {
+        let enum_: Int
+        let spelled: Int
+        state at: things.read(at: enum_).first
+        at >= 0 {
+            word(of: at) = .case & gives.read(at: at) = spelled -> return at
+            at: things.read(at: at).next
+        }
+        return -1
+    }
+
+    // What a value of `declaration` has by `spelled`: no case. `power.on()`
+    // is the function of `case on, off;  function on { … }`.
+    function memberNamed {
+        let declaration: Int
+        let spelled: Int
+        let first: within(declaration: declaration, spelled: spelled)
+        first < 0 | word(of: first) != .case -> return first
+        return functionOf(type: declaration, spelled: spelled)
+    }
+
     // The same, and what any extension of it adds.
     function within {
         let declaration: Int
@@ -314,14 +336,14 @@ extension Graph {
                 let extended: { of >= 0 -> tops.read(at: spells(of: of));  -1 }
                 extended >= 0 -> {
                     gives.read(at: extended) = spelled -> return extended
-                    let member: within(declaration: extended, spelled: spelled)
-                    member >= 0 & !ledBy(thing: member, word: .case) -> return member
+                    let member: memberNamed(declaration: extended, spelled: spelled)
+                    member >= 0 -> return member
                 }
             }
-            let found: { declares -> within(declaration: holder, spelled: spelled);  among(holder: holder, spelled: spelled) }
+            let found: { declares -> memberNamed(declaration: holder, spelled: spelled);  among(holder: holder, spelled: spelled) }
             // A case is only named after a `.`: inside an enum that lists
             // `return`, a `return n` does not mean it.
-            found >= 0 & !ledBy(thing: found, word: .case) -> return found
+            found >= 0 -> return found
             declares & fact != .applies -> { writesToMacro(declaration: holder, spelled: spelled) -> return -1 }
             let element: held(holder: holder, fact: .element)
             element >= 0 & fact = .block -> { gives.read(at: element) = spelled -> return element }
@@ -434,7 +456,7 @@ extension Graph {
         !word(of: name).isName() -> return false
         let meant: named(thing: name)
         meant < 0 -> return isTarget(thing: value)
-        return ledBy(thing: meant, word: .construct) | ledBy(thing: meant, word: .enum) | things.read(at: meant).fact = .takes
+        return ledBy(thing: meant, word: .construct) | ledBy(thing: meant, word: .enum) | isParameter(thing: meant)
     }
 
     // Whether every value `call` gives fills a line of `function_`, and every

@@ -459,7 +459,7 @@ extension Graph {
             known >= 0 -> continue
             let first: written(values: values)
             optional() < 0 | first < 0 -> return unsaid()
-            !ledBy(thing: within(declaration: optional(), spelled: spells(of: name)), word: .case) -> return unsaid()
+            caseNamed(enum_: optional(), spelled: spells(of: name)) < 0 -> return unsaid()
             found: reach(thing: optional(), written: first)
         }
         return found
@@ -768,8 +768,8 @@ extension Graph {
         let case_: Int
         let thing: reaches.read(at: reach).thing
         word(of: thing) != .enum -> return -1
-        let own: within(declaration: thing, spelled: case_)
-        word(of: own) = .case -> return reach
+        let own: caseNamed(enum_: thing, spelled: case_)
+        own >= 0 -> return reach
         let inner: unwrapped(reach: reach)
         inner < 0 -> return -1
         return enumOf(reach: inner, case_: case_)
@@ -864,8 +864,8 @@ extension Graph {
         !writtenAlike(a: left, b: path) -> return false
         let name: casesName(value: right)
         name < 0 -> return false
-        let case_: within(declaration: optional(), spelled: spells(of: name))
-        word(of: case_) != .case -> return false
+        let case_: caseNamed(enum_: optional(), spelled: spells(of: name))
+        case_ < 0 -> return false
         let carries_: held(holder: case_, fact: .value) >= 0
         return carries_ = ((word = .equal) = holds)
     }
@@ -1205,7 +1205,12 @@ extension Graph {
             return lines.read(at: 0)
         }
         word != .construct & word != .enum -> return -1
-        return within(declaration: thing, spelled: spelled)
+        // `Power.on` is the case, `power.on()` a function of its name.
+        word = .enum & (of < 0 | isType(value: of)) -> {
+            let case_: caseNamed(enum_: thing, spelled: spelled)
+            case_ >= 0 -> return case_
+        }
+        return memberNamed(declaration: thing, spelled: spelled)
     }
 
     // The function called `spelled` that what stands before `dot` has, where
