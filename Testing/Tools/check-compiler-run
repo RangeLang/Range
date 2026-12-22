@@ -128,8 +128,7 @@ function half { let n: Int;  n % 2 = 0 -> return n / 2;  return Int?.absent }
     let corner: Point(x: 3, y: 4)
     state box: Box<Point>(item: corner)
     box.put(value: corner.moved(by: 2))
-    let halves: [1.5, 2.5]
-    let text: "\(corner.sum) \(box.item.x) \(first(of: halves).item)"
+    let text: "\(corner.sum) \(box.item.x) \(first(of: [1.5, 2.5]).item)"
     let ways: [Way.up, Way.far(at: corner, name: text), Way.down(3)]
     state total: 0
     for way in ways {
@@ -144,9 +143,10 @@ function half { let n: Int;  n % 2 = 0 -> return n / 2;  return Int?.absent }
 }
 KINDS
 kinds="$("$compiler" --kinds "${language_sources[@]}" "$work_root/kinds.range")" || fail "--kinds gave: $kinds"
-[[ "$kinds" = *"0 steps wait for the value, and 0 places hold two kinds"*"places as the graph says but for 0, 0 it does not say,"* ]] || fail "--kinds gave: $kinds"
+[[ "$kinds" = *"0 steps are not run yet, and 0 places hold two kinds"*"places as the graph says but for 0, 0 it does not say,"* ]] || fail "--kinds gave: $kinds"
 # A function is laid out once for each set of types it is used with, and what
 # it calls is settled there: a method of its own for each type of a face too.
+# The one step not run yet is for a value of no type that applies the macro.
 cat > "$work_root/settled.range" <<'SETTLED'
 macro fruit: Construct { #graph { extension #Construct.name { function heavier { let than: Int;  return grams > than } } } }
 @fruit construct Apple { let grams: Int }
@@ -156,16 +156,17 @@ function first<T> { let of: Array<T>;  return of.read(at: 0) }
 function heavy { let of: @fruit;  return of.heavier(than: 5) }
 @main {
     state words: Stack<String>();  words.push(item: "a")
-    state counts: Stack<Int>();  counts.push(item: 7);  first(of: counts.all)
+    state counts: Stack<Int>();  counts.push(item: first(of: [7, 8]))
     let apple: first(of: [Apple(grams: 9), Apple(grams: 3)])
-    print(message: "\(words.all.read(at: 0)) \(counts.all.read(at: 0)) \(heavy(of: apple)) \(heavy(of: Melon(grams: 2)))")
+    let some: [1, 2];  let lists: [some, [-3]]
+    print(message: "\(words.all.read(at: 0)) \(counts.all.read(at: 0)) \(heavy(of: apple)) \(heavy(of: Melon(grams: 2))) \(lists.read(at: 1).read(at: 0))")
     return 0
 }
 SETTLED
 settled="$("$compiler" --now "${language_sources[@]}" "$work_root/settled.range")" || fail "types settled when laid out gave: $settled"
-[[ "$settled" = "a 7 true false" ]] || fail "types settled when laid out gave: $settled"
+[[ "$settled" = "a 7 true false -3" ]] || fail "types settled when laid out gave: $settled"
 kinds="$("$compiler" --kinds "${language_sources[@]}" "$work_root/settled.range")" || fail "--kinds gave: $kinds"
-[[ "$kinds" = *"0 steps wait for the value, and 0 places hold two kinds"*"places as the graph says but for 0,"* ]] || fail "--kinds gave: $kinds"
+[[ "$kinds" = *"1 steps are not run yet, and 0 places hold two kinds"*"places as the graph says but for 0,"* ]] || fail "--kinds gave: $kinds"
 steps="$("$compiler" --steps "${language_sources[@]}" "$work_root/settled.range" | sed 's/^.*settled.range://')"
 for title in "push of Stack<String>" "push of Stack<Int" "first<Int" "first<Apple>" "heavier of @fruit"; do
     [[ "$steps" = *" $title"* ]] || fail "no steps of '$title': $steps"

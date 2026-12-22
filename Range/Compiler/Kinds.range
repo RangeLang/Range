@@ -340,7 +340,8 @@ extension Plan {
         for place in 0..<lines_.count {
             lines_.read(at: place) >= 0 -> {
                 let type: kindReached(reach: graph.follow(thing: lines_.read(at: place)))
-                let one: kindMatched(name: name, type: type, is: kindOf(place: first + place))
+                let is_: kindOf(place: first + place)
+                let one: kindMatched(name: name, type: type, is: is_)
                 one >= 0 -> return one
             }
         }
@@ -531,7 +532,7 @@ extension Plan {
             is >= 0 -> { kinds.read(at: is).size >= 0 | kinds.read(at: is).of = texts & word(of: thing) != .plus -> return is }
             return kindAsWritten(thing: thing)
         }
-        does = .isLess | does = .isMore | does = .isAtMost | does = .isAtLeast | does = .isSame | does = .isThat | does = .isCase | does = .isOf -> return kindOfTruths()
+        does = .isLess | does = .isMore | does = .isAtMost | does = .isAtLeast | does = .isSame | does = .isThat | does = .isOf -> return kindOfTruths()
         does = .shows | does = .joins | does = .cuts | does = .tellsWord -> return kindPlain(of: texts)
         does = .counts | does = .length -> return kindOf(place: zero)
         does = .byteAt -> { bytes < 0 -> return -1;  return kindSized(size: bytes) }
@@ -617,7 +618,7 @@ extension Plan {
         let word: word(of: step.thing)
         step.thing < 0 -> return
         // The thing of these is the test, or the type, and not what is made.
-        does = .isSame | does = .isThat | does = .isCase | does = .isOf | does = .shows | does = .closes | does = .turns -> return
+        does = .isSame | does = .isThat | does = .isOf | does = .shows | does = .closes | does = .turns -> return
         // `a = b` stands at b, and is of neither.
         does = .asks & step.to >= 0 -> { graph.gives.read(at: wanted.read(at: step.to).function_) = graph.index.spelling(of: Word.equal) -> return }
         does = .refers | does = .narrows | does = .borrows | does = .follows | does = .lifts -> return
@@ -650,12 +651,12 @@ extension Plan {
         apart: true
         layAll()
         for step in steps {
-            (step.does = .asks | step.does = .inserts | step.does = .elements | step.does = .member | step.does = .isCase) & step.to < 0 -> {
+            step.does = .refuses -> {
                 loose: loose + 1
-                print(message: "\(graph.place(of: step.thing)): '\(text(of: step.thing))' waits for the value")
+                print(message: "\(graph.place(of: step.thing)): not run yet: \(refusals.read(at: step.a))")
             }
         }
-        print(message: "\(loose) steps wait for the value, and \(mixed) places hold two kinds")
+        print(message: "\(loose) steps are not run yet, and \(mixed) places hold two kinds")
         print(message: "\(laid.count) functions, \(steps.count) steps, \(kinds.count) kinds; \(compared) places as the graph says but for \(differing), \(silent) it does not say, \(unsaid) not known")
     }
 }
