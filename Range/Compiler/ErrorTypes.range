@@ -361,7 +361,9 @@ extension Errors {
         let one: typeOf(value: left)
         let other: typeOf(value: right)
         one < 0 | other < 0 -> return
-        let wanted: { compares -> one;  graph.wanted(at: right) }
+        // What the sum is asked to be, `Length(1.0 + n * 2.0)`, is not what
+        // its right side has to.
+        let wanted: { compares -> one;  graph.beside(operator: at, left: left) }
         wanted < 0 -> return
         fits(wanted: wanted, value: right) -> return
         lacksOne(reach: one) | lacksOne(reach: other) -> return

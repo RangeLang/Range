@@ -205,6 +205,8 @@ macro block: Construct {
         function sum { let n: Int;  return n + "a" }
         function call { return takes(of: "a") }
         function twice { let n: 1;  let n: 2;  return n }
+        function both { let n: Int;  n > 0 -> return 1;  return "a" }
+        derived half: missingToo
     } }
 }
 macro text: Construct {
@@ -218,8 +220,26 @@ macro text: Construct {
 @main { return 0 }
 """)
 range_, c = (errors(run([compiler, mode] + language + [given_])[1]) for mode in ("--means", "--check-only"))
-if len(c) != 10 or sorted(range_) != sorted(c):
+# C goes on after two of these to say what follows from them, which tells
+# nobody anything.
+follows = re.compile("values of @default are not implemented|derived '[a-z]+' needs the expression it is computed from")
+wrongs = {re.sub(r":\d+$", "", error[0]) for error in range_}
+c = [error for error in c if not (follows.match(error[2]) and re.sub(r":\d+$", "", error[0]) in wrongs)]
+if len(c) != 13 or sorted(range_) != sorted(c):
     wrong.append("of what a macro gives, Range says\n  %s\nand C\n  %s" % ("\n  ".join(map(str, range_)), "\n  ".join(map(str, c))))
+# The name of a type is no value of it, in its own functions neither.
+named = work.name + "/named.range"
+with open(named, "w") as program:
+    program.write("""construct A {
+    let n: 1
+    function own { return A.n }
+    function run { return A.n + 1 }
+}
+@main { return A.n }
+""")
+range_ = [error[0].split(".range:")[1] for error in errors(run([compiler, "--means"] + language + [named])[1])]
+if range_ != ["3:28", "4:28", "6:17"]:
+    wrong.append("of the name of a type where a value stands, Range says %s" % range_)
 counts = collections.Counter(kind for _, kind, _ in given)
 for name, kind, why in given:
     if kind == listed:

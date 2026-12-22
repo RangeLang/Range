@@ -13,8 +13,13 @@
 
 construct Errors {
     binding graph: Graph
-    // The source to begin with, by its whole: an editor asks the last alone.
-    let from: 0
+    // The source open in an editor, which is the last and is asked alone, or
+    // -1, and the folders whose files are named from there.
+    let opened: -1
+    let folders: Array<String>()
+    // What is wrong in what macros gave, by their applications, for an editor
+    // (ErrorGiven.range).
+    state given: Array<GivenWrong>()
     // The thing that is asked, for the words after a message.
     state asking: 0
     // What is wrong, in the order it is found.
@@ -39,8 +44,8 @@ construct Errors {
         let at: Int
         let category: "type"
         let message: String
-        let where: { category = "type" -> generic(at: at) + emitted(at: at);  "" }
-        sayAt(token: graph.things.read(at: at).token, category: category, message: message + where)
+        let type: category = "type"
+        sayAt(token: graph.things.read(at: at).token, thing: at, category: category, message: { type -> message + generic(at: at);  message }, types: type)
     }
 
     // Whose code `at` is in, where a macro gave the function around it:
@@ -68,19 +73,25 @@ construct Errors {
         return -1
     }
 
+    // Says `message` at `token`, of `thing`. After what C's types say comes
+    // whose code it is in.
     function sayAt {
         let token: Int
+        let thing: Int
         let category: String
         let message: String
+        let types: false
         let one: graph.occurrences.read(at: token)
+        opened >= 0 -> keepGiven(thing: thing, one: one, category: category, message: message)
+        let whole: { types -> message + emitted(at: thing);  message }
         // What a macro gives is written once, wherever it lands.
         for before in problems {
-            before.line = one.line & before.column = one.column & before.message = message -> {
+            before.line = one.line & before.column = one.column & before.message = whole -> {
                 graph.paths.read(at: before.source) = graph.paths.read(at: one.source) -> return
             }
         }
         problems.append(value: Problem(source: one.source, line: one.line, column: one.column, length: one.length,
-            category: category, message: message))
+            category: category, message: whole))
     }
 
     // Where a declaration is seen: a function, a type or a case at its name,
@@ -273,6 +284,12 @@ construct Errors {
 
     // ---- the walk
 
+    // The first thing that is asked.
+    function first {
+        opened < 0 -> return 0
+        return graph.wholes.read(at: opened)
+    }
+
     // What is wrong with a program whose sources all stand, once their names
     // are indexed and what macros give has landed. What a call is given of
     // what it is changing is asked where nothing else is wrong.
@@ -292,7 +309,7 @@ construct Errors {
         return problems
     }
 
-    // Asks every thing of the sources, and of those before `from` only
+    // Asks every thing of the sources, and of those before the open one only
     // whether the program starts there.
     function things {
         for at in 0..<graph.index.spellings.count { local.append(value: false) }
@@ -304,6 +321,7 @@ construct Errors {
             word(of: at) = .extension & fact(of: holder(of: at)) = .block -> { word(of: holder(of: holder(of: at))) = .hash -> quotedExtensions.append(value: at) }
         }
         findNevers()
+        let from: first()
         for whole in graph.wholes {
             whole < from -> { starts(in_: whole);  continue }
             lines(of: whole)
@@ -311,6 +329,7 @@ construct Errors {
             addLines(holder: whole, to: $all)
             sameSignatures(functions: all)
         }
+        opened >= 0 -> givenElsewhere()
         entries > 1 -> say(at: entry, category: "entry", message: "@main is applied to \(entries) blocks; a program has one")
     }
 
@@ -660,7 +679,7 @@ construct Errors {
                 let first: functions.read(at: before)
                 word(of: first) = .function & graph.gives.read(at: first) = graph.gives.read(at: second) -> {
                     takeTheSame(first: first, second: second) -> {
-                        sayAt(token: graph.things.read(at: broughtAt(declaration: second)).token, category: "type", message: "ambiguous: \(name(of: second)) is declared twice with the same signature; \(origin(declaration: first))")
+                        sayAt(token: graph.things.read(at: broughtAt(declaration: second)).token, thing: broughtAt(declaration: second), category: "type", message: "ambiguous: \(name(of: second)) is declared twice with the same signature; \(origin(declaration: first))")
                         break
                     }
                 }
@@ -769,7 +788,7 @@ construct Errors {
         let meant: bareName(thing: limit)
         meant >= 0 -> {
             graph.isParameter(thing: meant) -> {
-                sayAt(token: graph.things.read(at: limit).token, category: "type", message: "a constraint names macro types and declared types; \(text(of: limit)) is a type parameter")
+                sayAt(token: graph.things.read(at: limit).token, thing: limit, category: "type", message: "a constraint names macro types and declared types; \(text(of: limit)) is a type parameter")
                 return
             }
         }
@@ -1048,7 +1067,7 @@ construct Errors {
                     fact(of: before) = .applies & graph.spells(of: graph.applied(at: before)) = graph.spells(of: name)
                         & text(of: name) != "builtin" & text(of: name) != "extern" -> {
                         let of: { graph.gives.read(at: to) < 0 -> "main";  name(of: to) }
-                        sayAt(token: mark(of: at), category: "resolution",
+                        sayAt(token: mark(of: at), thing: at, category: "resolution",
                             message: "@\(text(of: name)) is already applied to '\(of)' at \(graph.place(at: mark(of: before))); a macro applies once per declaration")
                         return
                     }

@@ -1,0 +1,88 @@
+// What is wrong in what a macro gave, as an editor is told of it where the
+// macro is applied:
+//
+//     @asks construct Tom { let age: 4 }
+//      ~~~~  the code @asks gives Tom is wrong: …, at Macros.range:3:40
+//
+// The error stands in the macro's file, which need not be the one that is
+// open; the one who applies it sees it here.
+
+// The errors in what one application gave, each once, with its place.
+construct GivenWrong {
+    let application: Int
+    let category: String
+    state messages: Array<String>()
+}
+
+extension Errors {
+    // Keeps what is said of `thing`, at `one`, for the application that gave
+    // it: the one the sources write, where a macro applies another.
+    function keepGiven {
+        let thing: Int
+        let one: Occurrence
+        let category: String
+        let message: String
+        state application: giver(of: thing)
+        application >= 0 & !graph.isWritten(thing: application) { application: giver(of: application) }
+        application < 0 -> return
+        let path: shortPath(path: graph.paths.read(at: one.source))
+        let text: !graph.isWritten(thing: graph.wholes.read(at: one.source))
+        // Lines are counted within a text a macro builds, not in its file.
+        let where: { text -> "in a text \(path) builds";  "at \(path):\(one.line):\(one.column)" }
+        let said: "\(message), \(where)"
+        for at in 0..<given.count {
+            state before: given.read(at: at)
+            before.application != application -> continue
+            before.messages.contains { other in other = said } -> return
+            before.messages.append(value: said)
+            given.write(at: at, value: before)
+            return
+        }
+        given.append(value: GivenWrong(application: application, category: category, messages: [said]))
+    }
+
+    // One for each application, at the macro's name: the first error, and how
+    // many more there are.
+    function atApplications {
+        state all: Array<Problem>()
+        for each in given {
+            let mark: graph.applied(at: each.application)
+            let target: holder(of: each.application)
+            let whose: { isType(thing: target) | word(of: target) = .function -> name(of: target);  "this block" }
+            let more: { each.messages.count > 1 -> ", and \(each.messages.count - 1) more";  "" }
+            let one: graph.occurrence(of: mark)
+            all.append(value: Problem(source: one.source, line: one.line, column: one.column, length: one.length, category: each.category,
+                message: "the code @\(text(of: mark)) gives \(whose) is wrong: \(each.messages.read(at: 0))\(more)"))
+        }
+        return all
+    }
+
+    // A path as it is written from the folder it is known in.
+    function shortPath {
+        let path: String
+        for folder in folders {
+            path.count > folder.count + 1 -> {
+                byteRegion(text: path, from: 0, to: folder.count + 1) = "\(folder)/" -> return byteRegion(text: path, from: folder.count + 1, to: path.count)
+            }
+        }
+        return path
+    }
+
+    // Asks what the macros of the open file give in the files before it: an
+    // error in that stands in the open one.
+    function givenElsewhere {
+        for landing in graph.landings {
+            landing.application < 0 | landing.block < 0 -> continue
+            graph.occurrence(of: landing.block).source != opened -> continue
+            state application: landing.application
+            application >= 0 & !graph.isWritten(thing: application) { application: giver(of: application) }
+            application < 0 -> continue
+            graph.occurrence(of: application).source = opened -> continue
+            for thing in landing.first..<landing.past {
+                let around: holder(of: thing)
+                around < 0 | around >= landing.first -> continue
+                fact(of: thing) = .line & (isType(thing: around) | isWhole(thing: around)) -> check(thing: thing)
+            }
+        }
+    }
+}

@@ -14,6 +14,8 @@ function isThere { let path: String;  return FileSystem.facts(at: path) = .done 
 // The files and folders the program of a file is made of.
 construct Made {
     state roots: Array<String>()
+    // The project the file is in, or else the folder.
+    state folder: ""
     // Where the folders stand that an `import` brings in.
     state beside: ""
     // Whether what the file is compiled with is known: of some files of
@@ -29,7 +31,8 @@ construct Made {
         state language: compilerLanguage()
         state own: Array<String>()
         state ranges: false
-        state folder: folderOf(path: path)
+        folder: folderOf(path: path)
+        let near: folder
         folder != "" {
             projectName(folder: folder, sources: sources) != .absent -> { own.append(value: folder);  break }
             isThere(path: "\(folder)/Language/Grammar") -> {
@@ -40,6 +43,7 @@ construct Made {
             }
             folder: folderOf(path: folder)
         }
+        folder = "" -> folder: near
         beside: platformFolder(language: language)
         // The command and its compiler are made without View.
         let bare: own.contains { one in one = "\(beside)/CLI" }

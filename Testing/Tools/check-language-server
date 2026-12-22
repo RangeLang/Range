@@ -216,6 +216,50 @@ change "$wrong" '@main { return 0 }'
 cat "$work/said" >&3
 hear
 [[ "$heard" == *'"diagnostics":[]}}' ]] || fail "of a file that is right again an editor is told: $heard"
+# What is wrong in what a macro gives is told where it is applied, once for
+# each application, with the macro's file as the project has it; and at its
+# own place, too, when that file is the open one.
+mkdir -p "$work/Given/Macros"
+echo '@project construct Given {}' > "$work/Given/Project.range"
+macros='macro asks: Construct {
+    #graph { extension #Construct.name { function f { return age + "a" };  function g { return notThere } } }
+}
+macro text: Construct {
+    let code: "function k { return nope }"
+    #graph { extension #Construct.name { #code } }
+}'
+applied='@asks construct Tom { let age: 4 }
+@asks construct Ann { let age: 4 }
+@text construct Kim { let age: 4 }'
+echo "$macros" > "$work/Given/Macros/Asks.range"
+echo "$applied" > "$work/Given/Main.range"
+hears() {
+    : > "$work/said"
+    open "file://$work/Given/$1" "$2"
+    cat "$work/said" >&3
+    text="$1"
+    hear
+    grep -oE '"line":[0-9]+,"character":[0-9]+\},"end":\{"line":[0-9]+,"character":[0-9]+|"message":"([^"\\]|\\.)*"' <<< "$heard" \
+        | sed -E -e 's/^"line":([0-9]+),"character":([0-9]+)\},"end":\{"line":[0-9]+,"character":([0-9]+)/\1:\2-\3/' -e 's/^"message":"(.*)"$/\1/' -e "s|$work/||g" > "$work/told"
+    cmp -s - "$work/told" || fail "of $1 in a project an editor is told: $(cat "$work/told")"
+}
+type="Int<bits: 64, signed: true>"
+hears Main.range "$applied" <<END
+0:1-5
+the code @asks gives Tom is wrong: operator '+' requires matching types; found $type and String, at Macros/Asks.range:2:66, and 1 more
+1:1-5
+the code @asks gives Ann is wrong: operator '+' requires matching types; found $type and String, at Macros/Asks.range:2:66, and 1 more
+2:1-5
+the code @text gives Kim is wrong: no declaration for 'nope' in the loaded sources, in a text Macros/Asks.range builds
+END
+hears Macros/Asks.range "$macros" <<END
+1:65-66
+operator '+' requires matching types; found $type and String; in the code @asks emits for Tom at Given/Main.range:1
+1:95-103
+no declaration for 'notThere' in the loaded sources
+1:65-66
+operator '+' requires matching types; found $type and String; in the code @asks emits for Ann at Given/Main.range:2
+END
 exec 3>&-
 wait "$server" || true
 

@@ -93,7 +93,7 @@ construct LanguageServer {
         program.whole.finish()
         !messages.rests(milliseconds: 0) -> return
         ahead: ""
-        tell(at: at, problems: program.whole.ofLast(whole: program.made.known))
+        tell(at: at, problems: program.whole.ofLast(whole: program.made.known, folders: [program.made.folder, program.made.beside]))
     }
 
     function answer {

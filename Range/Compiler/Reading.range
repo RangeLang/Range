@@ -119,13 +119,17 @@ construct Program {
 
     // What is wrong with the source added last, as a compile says it: what it
     // cannot be read by, or what its names and types say once all are read,
-    // if the program is `whole`.
+    // if the program is `whole`. What is wrong in what a macro gave is said
+    // where it is applied. A file is named from the first of `folders` that
+    // it is in.
     function ofLast {
         let whole: true
+        let folders: Array<String>()
         state all: problems
         whole & all.count = 0 -> {
-            state errors: Errors(graph: $graph, from: graph.wholes.read(at: last))
+            state errors: Errors(graph: $graph, opened: last, folders: folders)
             all: errors.ask()
+            for one in errors.atApplications() { all.append(value: one) }
         }
         for one in warnings { all.append(value: one) }
         return all.filter { one in one.source = last }
