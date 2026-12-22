@@ -27,7 +27,8 @@ construct Errors {
         let at: Int
         let category: "type"
         let message: String
-        sayAt(token: graph.things.read(at: at).token, category: category, message: message)
+        let where: { category = "type" -> generic(at: at);  "" }
+        sayAt(token: graph.things.read(at: at).token, category: category, message: message + where)
     }
 
     function sayAt {
@@ -214,8 +215,26 @@ construct Errors {
         }
         word = .openBrace -> block(at: thing)
         runs(thing: thing) -> reached(in_: thing)
-        word = .equal | word = .unequal -> mixed(test: thing)
-        word.isName() -> read(name: thing)
+        word = .equal | word = .unequal -> {
+            mixed(test: thing)
+            word = .equal -> bindsAgain(test: thing)
+            asksOther(form: held(holder: thing, fact: .right), subject: followed(value: held(holder: thing, fact: .left)), deep: false)
+        }
+        (word = .openParen | word = .openBrace) & held(holder: thing, fact: .of) >= 0 -> {
+            making(call: thing)
+            needed(call: thing)
+        }
+        word = .extension -> {
+            let of: held(holder: thing, fact: .of)
+            // `extension true`: a word names no type.
+            of >= 0 & (word(of: of) = .true | word(of: of) = .false) -> say(at: of, category: "resolution", message: "extension of undeclared '\(text(of: of))'")
+        }
+        word.isName() -> {
+            read(name: thing)
+            names(name: thing)
+        }
+        word = .dot -> dotted(dot: thing)
+        word = .not | word.binds() >= 0 & word != .equal & word != .unequal & word != .upTo -> operator(at: thing)
         lines(of: thing)
     }
 
@@ -388,6 +407,7 @@ construct Errors {
         let declaration: Int
         let around: holder(of: declaration)
         isWhole(thing: around) -> {
+            graph.gives.read(at: declaration) < 0 -> return
             let first: graph.tops.read(at: graph.gives.read(at: declaration))
             first != declaration & isType(thing: first) -> {
                 say(at: seenAt(declaration: declaration), category: "duplicate",
@@ -401,6 +421,7 @@ construct Errors {
             word(of: declaration) = .enum & holder(of: member) != declaration & word(of: member).holdsValue() ->
                 say(at: member, category: "resolution", message: "an extension of enum '\(name(of: declaration))' cannot add stored member '\(name(of: member))'")
             givesOnce(member: member) -> repeated(member: member, among: members, before: at, of: declaration)
+            word(of: declaration) = .construct & word(of: member).holdsValue() -> neverMade(member: member)
             (word(of: member) = .let | word(of: member) = .state) & word(of: declaration) = .construct ->
                 early(member: member, among: members, at: at)
         }
@@ -478,13 +499,13 @@ construct Errors {
         let functions: Array<Int>
         for at in 0..<functions.count {
             let second: functions.read(at: at)
-            word(of: second) != .function -> continue
+            word(of: second) != .function | graph.gives.read(at: second) < 0 -> continue
             graph.namesakes.read(at: graph.gives.read(at: second)) < 2 -> continue
             for before in 0..<at {
                 let first: functions.read(at: before)
                 word(of: first) = .function & graph.gives.read(at: first) = graph.gives.read(at: second) -> {
                     takeTheSame(first: first, second: second) -> {
-                        say(at: seenAt(declaration: second), message: "ambiguous: \(name(of: second)) is declared twice with the same signature; \(origin(declaration: first))")
+                        sayAt(token: graph.things.read(at: seenAt(declaration: second)).token, category: "type", message: "ambiguous: \(name(of: second)) is declared twice with the same signature; \(origin(declaration: first))")
                         break
                     }
                 }
@@ -593,7 +614,7 @@ construct Errors {
         let meant: bareName(thing: limit)
         meant >= 0 -> {
             graph.isParameter(thing: meant) -> {
-                say(at: limit, message: "a constraint names macro types and declared types; \(text(of: limit)) is a type parameter")
+                sayAt(token: graph.things.read(at: limit).token, category: "type", message: "a constraint names macro types and declared types; \(text(of: limit)) is a type parameter")
                 return
             }
         }
@@ -756,16 +777,19 @@ construct Errors {
     // not known whole.
     function typeText {
         let reach: Int
-        reach < 0 -> return ""
+        let deep: 0
+        // `Box<Box<…>>` of a function that calls itself has no end.
+        reach < 0 | deep > 8 -> return ""
         let thing: graph.reaches.read(at: reach).thing
         graph.isParameter(thing: thing) -> return name(of: thing)
+        word(of: thing) = .macro -> return "@\(name(of: thing))"
         !isType(thing: thing) -> return ""
         state inside: ""
         state taken: held(holder: thing, fact: .takes)
         taken >= 0 {
             fact(of: taken) != .takes -> break
             state said: ""
-            graph.isParameter(thing: taken) -> said: typeText(reach: graph.filled(name: taken, by: reach))
+            graph.isParameter(thing: taken) -> said: typeText(reach: graph.filled(name: taken, by: reach), deep: deep + 1)
             !graph.isParameter(thing: taken) -> said: valueText(at: valueOf(name: taken, by: reach))
             said = "" -> return ""
             inside: inside + { inside = "" -> "";  ", " } + "\(name(of: taken)): \(said)"

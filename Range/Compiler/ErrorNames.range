@@ -1,0 +1,608 @@
+// Names that name nothing, and names that stand where they cannot:
+//
+//     return missing                  no declaration for 'missing' in the loaded sources
+//     light = .gone                   Light has no case 'gone'
+//     point.z                         Point has no member 'z'
+//     point < other                   '<' is not declared on Point
+//     let size: 1 + Int               'Int' names a type, not a value
+//
+// What a name means is asked of Means.range and what a value is of
+// Follow.range. A type can be given lines by the macros it applies: where one
+// of them might give the name, nothing is said.
+
+extension Errors {
+    // ---- a name alone
+
+    function names {
+        let name: Int
+        let as: fact(of: name)
+        let around: holder(of: name)
+        !graph.reads(thing: name) | graph.labels(thing: name) | text(of: name) = "_" -> return
+        // How C or a library does what a function does is no macro's to say.
+        as = .name & (text(of: name) = "builtin" | text(of: name) = "extern") -> return
+        as = .name -> {
+            word(of: around) = .at & graph.macros.read(at: graph.spells(of: name)) < 0 -> undeclared(name: name, called: "macro '\(text(of: name))'")
+            return
+        }
+        // `1<T>` gives nothing a type, and C takes it as 1.
+        as = .fills & !word(of: around).isName() & word(of: around) != .dot -> return
+        let meant: graph.named(thing: name)
+        meant >= 0 -> {
+            isType(thing: meant) | graph.isParameter(thing: meant) -> typeRead(name: name, type: meant)
+            return
+        }
+        word(of: around) = .extension -> {
+            say(at: name, category: "resolution", message: "extension of undeclared '\(text(of: name))'")
+            return
+        }
+        // A word of the language, or a name a macro around it makes.
+        graph.index.isReservedName(spells: graph.spells(of: name)) | graph.waits(thing: name) -> return
+        // `x > 0 & size = .present(let x)`: that x is there after its test.
+        state inner: name
+        state up: around
+        up >= 0 {
+            fact(of: inner) = .condition -> {
+                graph.tested(condition: inner, spelled: graph.spells(of: name), until: graph.things.count) >= 0 -> {
+                    say(at: name, category: "undeclared", message: "no declaration for '\(text(of: name))' here; the case test that binds it is to its right")
+                    return
+                }
+            }
+            inner: up
+            up: holder(of: up)
+        }
+        !isMade(name: name) -> undeclared(name: name, called: "'\(text(of: name))'")
+    }
+
+    // Whether a macro may give what `name` names: one applied by the types
+    // or functions around it, or by a block beside them, `@twice { 21 }`.
+    function isMade {
+        let name: Int
+        let spelled: graph.spells(of: name)
+        state around: holder(of: name)
+        around >= 0 {
+            isType(thing: around) -> { mayHave(declaration: around, spelled: spelled) -> return true }
+            word(of: around) = .extension -> {
+                let extended: graph.tops.read(at: graph.spells(of: held(holder: around, fact: .of)))
+                mayGive(applied: around, spelled: spelled) -> return true
+                extended >= 0 -> { mayHave(declaration: extended, spelled: spelled) -> return true }
+            }
+            around: holder(of: around)
+        }
+        for whole in graph.wholes { linesGive(holder: whole, spelled: spelled) -> return true }
+        return false
+    }
+
+    // Whether a macro that a line of `holder` applies may give `spelled`.
+    function linesGive {
+        let holder: Int
+        let spelled: Int
+        state line: held(holder: holder, fact: .line)
+        line >= 0 {
+            // What has no lines to run, @builtin function, is no place for more.
+            let gives: !isType(thing: line) & word(of: line) != .extension & word(of: line) != .macro & !isProvided(function_: line)
+            gives -> { mayGive(applied: line, spelled: spelled) -> return true }
+            line: next(of: line)
+        }
+        return false
+    }
+
+    function undeclared {
+        let name: Int
+        let called: String
+        sayAt(token: asked(name: name), category: "undeclared", message: "no declaration for \(called) in the loaded sources")
+    }
+
+    // Where a name a line asks for is seen: at the line, `let user: User`,
+    // and for one a call fills at the name it gives.
+    function asked {
+        let name: Int
+        let first: { fact(of: name) = .name -> holder(of: name);  name }
+        let start: graph.things.read(at: first).token
+        state at: first
+        let call: holder(of: at)
+        fact(of: at) = .of & word(of: call) = .openParen -> at: call
+        let line: holder(of: at)
+        let word: word(of: line)
+        fact(of: at) != .value | graph.things.read(at: at).from != graph.things.read(at: first).from -> return start
+        word = .return & isProvided(function_: holder(of: line)) -> return graph.things.read(at: line).token
+        !word.holdsValue() -> return start
+        word(of: holder(of: line)) = .function & at = name -> return graph.things.read(at: held(holder: line, fact: .name)).token
+        return graph.things.read(at: line).token
+    }
+
+    // Whether C or a library does what `function_` does.
+    function isProvided {
+        let function_: Int
+        return word(of: function_) = .function & (graph.applies(declaration: function_, name: "builtin") | graph.applies(declaration: function_, name: "extern"))
+    }
+
+    // Whether `thing` is part of what a type parameter is limited to:
+    // `<T: Int | Float>`.
+    function isLimit {
+        let thing: Int
+        state at: thing
+        fact(of: at) = .left | fact(of: at) = .right | fact(of: at) = .value { at: holder(of: at) }
+        return fact(of: at) = .takes
+    }
+
+    // The type `name` names stands where a value does, or it does not.
+    function typeRead {
+        let name: Int
+        let type: Int
+        isLimit(thing: name) -> return
+        let as: fact(of: name)
+        let around: holder(of: name)
+        let word: word(of: around)
+        // An enum's own functions read their value by its name.
+        let own: word(of: type) = .enum & isWithin(thing: name, type: type)
+        as = .left & (word = .equal | word = .unequal) -> {
+            !own & word(of: type) = .enum -> say(at: name, message: "'\(text(of: name))' names a type; its receiver is available only in its own functions")
+            return
+        }
+        own -> return
+        as = .right & (word = .equal | word = .unequal) -> {
+            // `fruit = Banana` asks what a @fruit is.
+            let left: held(holder: around, fact: .left)
+            let of: graph.follow(thing: left)
+            of < 0 | isType(thing: graph.named(thing: left)) -> return
+            let is_: graph.reaches.read(at: of).thing
+            word(of: is_) = .macro -> {
+                isType(thing: type) & !applies(type: type, macro_: is_) -> say(at: name, message: "\(text(of: name)) does not apply @\(name(of: is_)), so a @\(name(of: is_)) value never holds one")
+                return
+            }
+            let said: { isType(thing: is_) -> typeText(reach: of);  "" }
+            said != "" -> say(at: name, message: "'\(text(of: name))' names a type; '=' tests which type a value holds only on a value of a macro type, and this one is \(said)")
+            return
+        }
+        let grouped: graph.things.read(at: name).from != graph.things.read(at: name).token
+        let returned: as = .value & word = .return & !isProvided(function_: holder(of: around))
+        let given: as = .with & !isMacro(call: around) | as = .value & word = .colon & fact(of: around) = .with & !isMacro(call: holder(of: around))
+        let held_: as = .value & word.holdsValue() & grouped & word(of: name) != .openParen
+        returned | given | held_ | as = .left | as = .right -> say(at: name, message: "'\(text(of: name))' names a type, not a value")
+    }
+
+    // Whether what is given at `call` is given to a macro.
+    function isMacro { let call: Int;  return word(of: call) = .at | word(of: held(holder: call, fact: .of)) = .at }
+
+    // Whether `thing` stands in `type` or in what extends it.
+    function isWithin {
+        let thing: Int
+        let type: Int
+        state around: holder(of: thing)
+        around >= 0 {
+            around = type -> return true
+            isType(thing: around) -> return false
+            word(of: around) = .extension -> return graph.spells(of: held(holder: around, fact: .of)) = graph.gives.read(at: type)
+            around: holder(of: around)
+        }
+        return false
+    }
+
+    // ---- a name after a dot
+
+    function dotted {
+        let dot: Int
+        let name: held(holder: dot, fact: .name)
+        name < 0 -> return
+        !word(of: name).isName() -> return
+        let of: held(holder: dot, fact: .of)
+        let around: holder(of: dot)
+        let called: fact(of: dot) = .of & (word(of: around) = .openParen | word(of: around) = .openBrace)
+        let whole: { called -> around;  dot }
+        of < 0 -> {
+            caseMeant(dot: dot, name: name, whole: whole)
+            let case_: graph.named(thing: name)
+            word(of: case_) = .case -> caseHolds(case_: case_, named: dot, whole: whole)
+            return
+        }
+        // Most names are found, and stand as they can.
+        let meant: word(of: graph.named(thing: name))
+        meant.holdsValue() | meant = .construct | meant = .enum | meant = .function & called -> return
+        let left: followed(value: of)
+        left < 0 -> return
+        let thing: graph.reaches.read(at: left).thing
+        statesType(value: of) & !(called & graph.isParameter(thing: thing)) -> { ofType(dot: dot, name: name, type: thing, reach: left, called: called, whole: whole);  return }
+        let spelled: graph.spells(of: name)
+        graph.isParameter(thing: thing) -> {
+            offers(limit: held(holder: thing, fact: .value), spelled: spelled) = Going.leaves ->
+                say(at: dot, message: "\(name(of: thing)) has no \({ called -> "function";  "member" }) '\(text(of: name))'\(limits(parameter: thing))")
+            return
+        }
+        word(of: thing) = .macro -> {
+            let type: typeText(reach: left)
+            let lines: graph.linesOf(macro_: thing, spelled: spelled)
+            lines.count = 0 & writes(at: thing, spelled: spelled) -> return
+            lines.count = 0 -> say(at: dot, message: "\(type) has no \({ called -> "function";  "member" }) '\(text(of: name))'\(givenBy(macro_: thing))")
+            lines.count > 0 & !called -> { word(of: lines.read(at: 0)) = .function -> say(at: dot, message: "'\(type).\(text(of: name))' is a function; call it") }
+            return
+        }
+        !isType(thing: thing) -> return
+        let found: graph.within(declaration: thing, spelled: spelled)
+        found >= 0 & word(of: found) != .case & (called | word(of: found) != .function) -> return
+        let type: typeText(reach: left)
+        type = "" -> return
+        word(of: found) = .case -> {
+            // An enum can have a function `on` beside its case `on`.
+            graph.functionsOf(declaration: thing, spelled: spelled).count > 0 -> return
+            say(at: dot, message: "\(type) has no member '\(text(of: name))'; '\(text(of: name))' is a case, tested with =")
+            return
+        }
+        found >= 0 -> { say(at: dot, message: "'\(name(of: thing)).\(text(of: name))' is a function; call it");  return }
+        mayHave(declaration: thing, spelled: spelled) -> return
+        say(at: dot, message: "\(type) has no \({ called -> "function";  "member" }) '\(text(of: name))'")
+    }
+
+    // What `value` is, where that is sure.
+    function followed {
+        let value: Int
+        let reach: graph.follow(thing: value)
+        reach < 0 -> return -1
+        isNarrowed(value: value, reach: reach) -> return -1
+        let dot: { word(of: value) = .openParen -> held(holder: value, fact: .of);  -1 }
+        word(of: dot) = .dot & held(holder: dot, fact: .of) >= 0 -> {
+            // `light.on()` is not the case `on` where a function has the name.
+            let left: graph.follow(thing: held(holder: dot, fact: .of))
+            let thing: { left >= 0 -> graph.reaches.read(at: left).thing;  -1 }
+            let spelled: graph.spells(of: held(holder: dot, fact: .name))
+            thing >= 0 & !statesType(value: held(holder: dot, fact: .of)) -> {
+                word(of: graph.within(declaration: thing, spelled: spelled)) = .case -> return -1
+            }
+        }
+        graph.unwrapped(reach: reach) >= 0 -> { isMissed(value: value) -> return -1 }
+        return reach
+    }
+
+    // Whether tests found the optional line `value` names to be there in a
+    // way that C does not follow. It does for `size = .present ->` and after
+    // `size = .absent -> return`; `size = .present(let x)` leaves size an
+    // optional, which can be asked again.
+    function isNarrowed {
+        let value: Int
+        let reach: Int
+        let word: word(of: value)
+        word != .name & word != .dot -> return false
+        let line: graph.named(thing: { word = .dot -> held(holder: value, fact: .name);  value })
+        line < 0 -> return false
+        let own: graph.follow(thing: line)
+        own < 0 -> return false
+        graph.unwrapped(reach: own) < 0 | graph.unwrapped(reach: reach) >= 0 -> return false
+        for one in graph.findings(path: value) {
+            let asked: held(holder: one.test, fact: .right)
+            word(of: one.test) = .equal & word(of: asked) = .dot & graph.shows(test: one.test, holds: one.holds, path: value) -> return false
+        }
+        return true
+    }
+
+    // Whether a branch before `value` leaves where graph.follow does not see
+    // it, so that an optional it asked may be known to be there.
+    function isMissed {
+        let value: Int
+        state coverage: Coverage(graph: $graph)
+        state inner: value
+        state around: holder(of: value)
+        around >= 0 {
+            fact(of: inner) = .line -> {
+                state before: held(holder: around, fact: .line)
+                before >= 0 & before != inner {
+                    let going: coverage.leaving(line: before, breaking: true)
+                    going != .on -> { !graph.leaves(outcome: held(holder: before, fact: .outcome)) -> return true }
+                    before: next(of: before)
+                }
+            }
+            word(of: around) = .function -> return false
+            inner: around
+            around: holder(of: around)
+        }
+        return false
+    }
+
+    // `Light.gone`, `Point.x`.
+    function ofType {
+        let dot: Int
+        let name: Int
+        let type: Int
+        let reach: Int
+        let called: Bool
+        let whole: Int
+        !isType(thing: type) -> return
+        let found: graph.within(declaration: type, spelled: graph.spells(of: name))
+        word(of: found) = .case -> caseHolds(case_: found, named: dot, whole: whole)
+        isType(thing: found) | word(of: found) = .case -> return
+        // One a value is not needed for is called through the type's name.
+        word(of: found) = .function & called -> return
+        found < 0 & mayHave(declaration: type, spelled: graph.spells(of: name)) -> return
+        word(of: type) = .enum -> {
+            let said: typeText(reach: reach)
+            text(of: name) = "names" -> { onlyNames(dot: dot, type: type);  return }
+            said != "" -> say(at: dot, message: "\(said) has no case '\(text(of: name))'")
+            return
+        }
+        !called & fact(of: dot) != .fills & fact(of: dot) != .takes -> { say(at: dot, message: "'\(name(of: type))' names a type, not a value");  return }
+        called -> say(at: dot, message: "'\(name(of: type))' has no nested type or function '\(text(of: name))'")
+    }
+
+    // `Light.names`, every case by its name, is for cases that hold nothing.
+    function onlyNames {
+        let dot: Int
+        let type: Int
+        state case_: held(holder: type, fact: .line)
+        case_ >= 0 {
+            word(of: case_) = .case -> {
+                holds(case_: case_) > 0 -> {
+                    let of: held(holder: dot, fact: .of)
+                    let said: { held(holder: of, fact: .optional) >= 0 -> text(of: of) + "?";  name(of: type) }
+                    say(at: dot, message: "\(said).names lists a declaration's names, and '\(name(of: case_))' carries a value")
+                    return
+                }
+            }
+            case_: next(of: case_)
+        }
+    }
+
+    // Whether `type`, or an extension of it, applies `macro_`.
+    function applies {
+        let type: Int
+        let macro_: Int
+        let spelled: graph.gives.read(at: macro_)
+        appliesBy(declaration: type, spelled: spelled) -> return true
+        for extension_ in graph.extensions {
+            graph.spells(of: held(holder: extension_, fact: .of)) = graph.gives.read(at: type) -> {
+                appliesBy(declaration: extension_, spelled: spelled) -> return true
+            }
+        }
+        return false
+    }
+
+    function appliesBy {
+        let declaration: Int
+        let spelled: Int
+        state at: held(holder: declaration, fact: .applies)
+        at >= 0 {
+            fact(of: at) = .applies -> { graph.spells(of: graph.applied(at: at)) = spelled -> return true }
+            at: next(of: at)
+        }
+        return false
+    }
+
+    // The first type that applies `macro_`, or -1.
+    function applying {
+        let macro_: Int
+        for whole in graph.wholes {
+            state line: held(holder: whole, fact: .line)
+            line >= 0 {
+                isType(thing: line) -> { applies(type: line, macro_: macro_) -> return line }
+                line: next(of: line)
+            }
+        }
+        return -1
+    }
+
+    // Why a @fruit has no such line, and what would tell which one it is.
+    function givenBy {
+        let macro_: Int
+        let name: name(of: macro_)
+        let type: applying(macro_: macro_)
+        let told: { type >= 0 -> "; related: 'value = \(text(of: held(holder: type, fact: .name)))' narrows a value to the type it holds";  "" }
+        return ": a @\(name) value has what @\(name) gives every type applying it\(told)"
+    }
+
+    // `.gone`, a case of what is asked for where it stands.
+    function caseMeant {
+        let dot: Int
+        let name: Int
+        let whole: Int
+        let wanted: graph.wanted(at: whole)
+        wanted < 0 -> return
+        let spelled: graph.spells(of: name)
+        let thing: graph.reaches.read(at: wanted).thing
+        let around: holder(of: whole)
+        let tests: fact(of: whole) = .right & (word(of: around) = .equal | word(of: around) = .unequal)
+        word(of: thing) = .macro & tests -> {
+            let one: applying(macro_: thing)
+            one >= 0 -> {
+                say(at: dot, message: "@\(name(of: thing)) has no cases; related: 'value = \(name(of: one))' tests whether a @\(name(of: thing)) value holds \(name(of: one))")
+                return
+            }
+        }
+        !isType(thing: thing) & word(of: thing) != .macro | graph.enumOf(reach: wanted, case_: spelled) >= 0 -> return
+        tests -> { followed(value: held(holder: around, fact: .left)) < 0 -> return }
+        let type: typeText(reach: wanted)
+        type = "" -> return
+        word(of: thing) = .enum -> {
+            !mayHave(declaration: thing, spelled: spelled) -> say(at: { tests -> around;  dot }, message: "\(type) has no case '\(text(of: name))'")
+            return
+        }
+        tests | isPart(form: whole) -> say(at: { tests -> around;  dot }, message: "'.\(text(of: name))' matches an enum case, but the subject is \(type)")
+    }
+
+    // Whether `form` is one of the values a case test asks for.
+    function isPart {
+        let form: Int
+        state at: form
+        true {
+            let item: { word(of: holder(of: at)) = .colon -> holder(of: at);  at }
+            fact(of: item) != .with -> return false
+            let call: holder(of: item)
+            word(of: held(holder: call, fact: .of)) != .dot -> return false
+            fact(of: call) = .right -> return word(of: holder(of: call)) = .equal | word(of: holder(of: call)) = .unequal
+            at: call
+        }
+        return false
+    }
+
+    // Whether a macro applied to `declaration` might give it `spelled`: one
+    // nobody declares, one that gives names it makes or lines it was given,
+    // or one that gives the name where a condition holds.
+    function mayHave {
+        let declaration: Int
+        let spelled: Int
+        mayGive(applied: declaration, spelled: spelled) -> return true
+        for extension_ in graph.extensions {
+            graph.spells(of: held(holder: extension_, fact: .of)) = graph.gives.read(at: declaration) -> {
+                mayGive(applied: extension_, spelled: spelled) -> return true
+            }
+        }
+        linesGive(holder: declaration, spelled: spelled) -> return true
+        // Another macro may extend it by its name: `extension Other { … }`.
+        for at in 0..<graph.things.count {
+            word(of: at) = .extension -> {
+                graph.spells(of: held(holder: at, fact: .of)) = graph.gives.read(at: declaration) & fact(of: holder(of: at)) = .block -> {
+                    word(of: holder(of: holder(of: at))) = .hash & declares(block: at, spelled: spelled) -> return true
+                }
+            }
+        }
+        // What an enum's fixed values are read by.
+        return word(of: declaration) = .enum & graph.index.spellings.read(at: spelled) = "value"
+    }
+
+    function mayGive {
+        let applied: Int
+        let spelled: Int
+        state at: held(holder: applied, fact: .applies)
+        at >= 0 {
+            let macro_: { fact(of: at) = .applies -> graph.macroAt(applied: at);  -1 }
+            fact(of: at) = .applies & macro_ < 0 -> return true
+            macro_ >= 0 -> { writes(at: macro_, spelled: spelled) -> return true }
+            at: next(of: at)
+        }
+        return false
+    }
+
+    // Whether the code `at` writes declares `spelled`, or a name it makes.
+    function writes {
+        let at: Int
+        let spelled: Int
+        word(of: at) = .hash -> {
+            let block: held(holder: at, fact: .block)
+            block >= 0 -> return declares(block: block, spelled: spelled)
+        }
+        state inner: graph.things.read(at: at).first
+        inner >= 0 {
+            writes(at: inner, spelled: spelled) -> return true
+            inner: next(of: inner)
+        }
+        return false
+    }
+
+    function declares {
+        let block: Int
+        let spelled: Int
+        state line: held(holder: block, fact: .line)
+        line >= 0 {
+            let word: word(of: line)
+            // `#lines`, and what a line's own macros give.
+            word = .hash | word = .dot | held(holder: line, fact: .applies) >= 0 & word != .function & !word.holdsValue() -> return true
+            word = .extension -> { declares(block: line, spelled: spelled) -> return true }
+            word != .extension -> {
+                let name: held(holder: line, fact: .name)
+                graph.isSpliced(of: name) | graph.gives.read(at: line) = spelled -> return true
+            }
+            line: next(of: line)
+        }
+        return false
+    }
+
+    // ---- operators
+
+    // `a + b` asks what a is for a function `+`.
+    function operator {
+        let at: Int
+        let left: held(holder: at, fact: .left)
+        let right: held(holder: at, fact: .right)
+        right < 0 | graph.follow(thing: at) >= 0 -> return
+        isLimit(thing: at) -> return
+        // `2 * width` asks what a width is.
+        let turned: { left >= 0 -> graph.isLiteral(value: left) & !graph.isLiteral(value: right);  true }
+        let of: followed(value: { turned -> right;  left })
+        of < 0 -> return
+        let thing: graph.reaches.read(at: of).thing
+        let spelled: graph.spells(of: at)
+        graph.isParameter(thing: thing) -> {
+            offers(limit: held(holder: thing, fact: .value), spelled: spelled) = Going.leaves ->
+                say(at: at, message: "'\(text(of: at))' is not declared on \(name(of: thing))\(limits(parameter: thing))")
+            return
+        }
+        word(of: thing) = .macro -> {
+            graph.linesOf(macro_: thing, spelled: spelled).count = 0 & !writes(at: thing, spelled: spelled) -> say(at: at, message: "'\(text(of: at))' is not declared on @\(name(of: thing))")
+            return
+        }
+        !isType(thing: thing) -> return
+        graph.isNothing(reach: of) | graph.within(declaration: thing, spelled: spelled) >= 0 | mayHave(declaration: thing, spelled: spelled) -> return
+        let type: typeText(reach: of)
+        type != "" -> say(at: at, message: "'\(text(of: at))' is not declared on \(type)")
+    }
+
+    // ---- what a type parameter is limited to
+
+    // Whether what a T may be all has a function or a line `spelled`: `on`
+    // where it does, `leaves` where it does not.
+    function offers {
+        let limit: Int
+        let spelled: Int
+        limit < 0 -> return Going.leaves
+        let word: word(of: limit)
+        word = .equal -> return offers(limit: held(holder: limit, fact: .left), spelled: spelled)
+        word = .and | word = .or -> {
+            let one: offers(limit: held(holder: limit, fact: .left), spelled: spelled)
+            let other: offers(limit: held(holder: limit, fact: .right), spelled: spelled)
+            one = other -> return one
+            let sure: { word = .and -> Going.on;  Going.leaves }
+            one = sure | other = sure -> return sure
+            return Going.unsure
+        }
+        word = .at -> {
+            let macro_: graph.macroAt(applied: limit)
+            macro_ < 0 -> return Going.unsure
+            graph.linesOf(macro_: macro_, spelled: spelled).count > 0 -> return Going.on
+            writes(at: macro_, spelled: spelled) -> return Going.unsure
+            return Going.leaves
+        }
+        let type: { word.isName() -> graph.named(thing: limit);  -1 }
+        !isType(thing: type) -> return Going.unsure
+        graph.within(declaration: type, spelled: spelled) >= 0 -> return Going.on
+        mayHave(declaration: type, spelled: spelled) -> return Going.unsure
+        return Going.leaves
+    }
+
+    // Why a T has no such line.
+    function limits {
+        let parameter: Int
+        let name: name(of: parameter)
+        let limit: held(holder: parameter, fact: .value)
+        limit < 0 -> return ": \(name) has no constraint, so it has only the built-in '='"
+        return ": its constraint \(limitText(limit: limit)) does not give it"
+    }
+
+    function limitText {
+        let limit: Int
+        let word: word(of: limit)
+        word = .equal -> return limitText(limit: held(holder: limit, fact: .left))
+        word = .and | word = .or -> return "\(limitText(limit: held(holder: limit, fact: .left))) \(text(of: limit)) \(limitText(limit: held(holder: limit, fact: .right)))"
+        word = .at -> return "@\(text(of: held(holder: limit, fact: .name)))"
+        return text(of: limit)
+    }
+
+    // The declaration with names between `< >` around `at`, whose code is
+    // said for all it stands for: `; in Box<T>`.
+    function generic {
+        let at: Int
+        state around: at
+        around >= 0 {
+            let word: word(of: around)
+            state of: -1
+            word = .function | isType(thing: around) -> of: around
+            word = .extension -> of: graph.tops.read(at: graph.spells(of: held(holder: around, fact: .of)))
+            state taken: { of >= 0 -> held(holder: of, fact: .takes);  -1 }
+            taken >= 0 -> {
+                state inside: ""
+                taken >= 0 {
+                    fact(of: taken) = .takes -> inside: inside + { inside = "" -> "";  ", " } + name(of: taken)
+                    taken: next(of: taken)
+                }
+                return "; in \(name(of: of))<\(inside)>"
+            }
+            around: holder(of: around)
+        }
+        return ""
+    }
+}

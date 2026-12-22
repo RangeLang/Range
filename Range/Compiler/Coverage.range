@@ -59,6 +59,8 @@ construct Coverage {
         let thing: Int
         let breaking: Bool
         let deep: 0
+        // `n = 0 ->` with nothing after it.
+        thing < 0 -> return Going.unsure
         let word: word(of: thing)
         word = .return -> return Going.leaves
         word = .break | word = .continue -> { breaking -> return Going.leaves;  return Going.on }
