@@ -152,7 +152,8 @@
     const to = (start + 5) / 220;
     const mid = (from + to) / 2;
     start += 5 + (gaps[i] ?? 6);
-    return { from, to, mid, opacity: 0.08 + 0.92 * ease(mid, 0, 1) };
+    // The last one goes on to the corner, and joins the base there.
+    return { from, to: i === 13 ? 1 : to, mid, opacity: 0.08 + 0.92 * ease(mid, 0, 1) };
   });
   const radius = 220 / Math.sqrt(3);
   const macro = $derived(ease(progress, 0.02, 0.19));
@@ -197,8 +198,12 @@
   // Light travels via the connected corner, never across a projected crossing.
   function reflection(corner: number, height: number) {
     if (!animate) return 0;
-    const edge = Math.floor(phase) % 3;
-    const along = head % 1;
+    // How far along is told from the same beat as the edge: just before the
+    // next beat the head is already on the corner, and alone it would read 0,
+    // the start of this edge, whose far line then flashed white for a frame.
+    const beat = Math.floor(phase);
+    const edge = beat % 3;
+    const along = head - beat;
     const fraction = corner === edge ? along : corner === (edge + 1) % 3 ? 1 - along : Infinity;
     return 1 - ease(segments[edge].length * fraction + height, 0, reach);
   }

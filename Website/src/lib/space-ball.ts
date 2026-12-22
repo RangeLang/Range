@@ -21,3 +21,13 @@ export function onSpacePan(listener: (side: number) => void) {
   listener(side);
   return () => void listeners.delete(listener);
 }
+
+// A circle as an SVG path, in four quarters. Not in two halves: a half's ends
+// are a whole diameter apart, and where rounding brings them 0.01px nearer
+// than that, the arc must move its middle to fit: by 2px for a circle of 400,
+// back and forth as the digits fall while the circle slowly grows.
+export function circlePath(x: number, y: number, radius: number) {
+  const r = radius.toFixed(2);
+  const arc = `a${r} ${r} 0 0 1`;
+  return `M${(x - Number(r)).toFixed(2)} ${y.toFixed(2)}${arc} ${r} -${r}${arc} ${r} ${r}${arc} -${r} ${r}${arc} -${r} -${r}Z`;
+}

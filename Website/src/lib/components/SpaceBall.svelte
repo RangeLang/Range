@@ -34,7 +34,7 @@
   import { frame as perfFrame } from "$lib/local-perf";
   import { pageScroll } from "sveltely";
   import { armPoint } from "$lib/black-hole/path";
-  import { setSpacePan, spaceBall, spaceCircle } from "$lib/space-ball";
+  import { circlePath, setSpacePan, spaceBall, spaceCircle } from "$lib/space-ball";
   import SkyShader from "$lib/components/SkyShader.svelte";
   import { getIntroduction } from "$lib/intro/introduction";
 
@@ -419,7 +419,7 @@
         Object.assign(seen, { left: 0, top: -BLEED, right: width, bottom: Math.min(horizon, height + BLEED) });
       } else if (down >= radius) {
         round = true;
-        outline = `M${n(ball.x - radius)} ${h(ball.y)}a${n(radius)} ${n(radius)} 0 1 1 ${n(2 * radius)} 0a${n(radius)} ${n(radius)} 0 1 1 ${n(-2 * radius)} 0Z`;
+        outline = circlePath(ball.x, ball.y + pageShift, radius);
         Object.assign(seen, { left: ball.x - radius - SEEN_ROOM, top: ball.y - radius - SEEN_ROOM, right: ball.x + radius + SEEN_ROOM, bottom: ball.y + radius + SEEN_ROOM });
       } else if (down > -radius && horizon > -BLEED) {
         const half = Math.sqrt(radius * radius - down * down);
@@ -432,10 +432,10 @@
       const inside = Math.min(radius - Math.hypot(width / 2 - ball.x, level - ball.y), horizon - level);
       const white = Math.max(0, Math.min(strips.font * STRIPS_BALL, inside)) || 0;
       if (white > 0) {
-        outline += `M${n(width / 2 - white)} ${h(level)}a${n(white)} ${n(white)} 0 1 1 ${n(2 * white)} 0a${n(white)} ${n(white)} 0 1 1 ${n(-2 * white)} 0Z`;
+        outline += circlePath(width / 2, level + pageShift, white);
       }
       if (hole > 0) {
-        outline += `M${n(width / 2 - hole)} ${h(height / 2)}a${n(hole)} ${n(hole)} 0 1 1 ${n(2 * hole)} 0a${n(hole)} ${n(hole)} 0 1 1 ${n(-2 * hole)} 0Z`;
+        outline += circlePath(width / 2, height / 2 + pageShift, hole);
       }
       // A plain circle is cut as a circle: the browser cuts that exactly. A
       // free outline it draws from a picture of it, which came out a pixel

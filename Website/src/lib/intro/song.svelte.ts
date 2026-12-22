@@ -946,8 +946,8 @@ export function createSong({ places, members }: { places: Places; members: Membe
     updateRoom(true);
   }
 
-  // Crossing the hole retires clamp. Only the distance effect reverses
-  // when Macro rises, so the computation never starts up again below it.
+  // Crossing the hole sends the song into the distance; Macro rising brings
+  // it back. The clamp's own notes end at the statement between them.
   let macroRise = 0;
   let colorBend = 0;
   let graphZoom = 0;
@@ -1470,7 +1470,9 @@ export function createSong({ places, members }: { places: Places; members: Membe
     const entry = layerEntry("functionToday");
     if (!entry) return;
     const level = figurePeakLevel * (opening ? Math.max(0.5, entry) : entry);
-    const volume = level * (1 - holeCrossing());
+    // The computation goes on through the whirlpool, until "This is how you
+    // understand." comes in under it, and is over once that is in the middle.
+    const volume = level * (1 - layerEntry("understand", 1));
     if (!audioEnabled || !audioContext || volume <= 0.01) return;
     const destination = voiceOutput("forms");
     if (!destination) return;
