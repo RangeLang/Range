@@ -94,7 +94,7 @@ done
 # runs does what its compiled one does, and no fewer run than did.
 native="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root/run.range" "$REPO_ROOT"/Testing/Compiler/Native/*.range)" \
     || fail "a program run from its graph differs from the compiled one: $native"
-[[ "$native" =~ ([0-9]+)\ the\ same && ${BASH_REMATCH[1]} -ge 79 ]] || fail "fewer programs run from their graph: $native"
+[[ "$native" =~ ([0-9]+)\ the\ same && ${BASH_REMATCH[1]} -ge 84 ]] || fail "fewer programs run from their graph: $native"
 
 # The order things happen in is the compiled program's: a left side before its
 # right, a loop's end once, and what a method is called on read before the
@@ -455,32 +455,51 @@ function apply { let f: (Byte) -> Byte;  return f(200) }
 OPEN
 widths="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root"/open*.range)" || fail "a width was guessed: $widths"
 [[ "$widths" == *"4 the same"* ]] || fail "a width was guessed: $widths"
-# A function that only reads the value it is called on, while what it is given
-# changes that value: a compiled program sees the change or does not, and
-# --now refuses. In turn: by a `$`, by a binding a construct holds, by a
-# closure given on, and by a call on the same value.
+# What a call sees of the value it is called on when what it is given changes
+# that value: one that only reads it has it as it was when the call began, one
+# that changes it has it after what it is given. In turn: by a `$`, by a
+# binding a construct holds, by a closure given on, by a call on the same
+# value, through a place inside another, and in what is given.
 reach='construct P {
   state a: 1;  state b: 2
   function mix { binding other: Int;  other: 9;  return b }
   function look { let f: (Int) -> Int;  return f(b) * 10 + b }
-  function bump { b: b + 5;  return 1 }
-  function own { return look { n in return bump() } }
+  function bump { b: b + 5;  return b }
+  function add { let by: Int;  b: b + by;  return b }
+  function take { let f: (Int) -> Int;  b: f(b);  return b }
+  function plus { let by: Int;  return b + by }
+  function own { return look { n in return bump() } + plus(by: bump()) }
 }
 construct H { binding x: Int }
+construct S { state p: P() }
 function on { binding p: P;  let f: (Int) -> Int;  return p.look(f: f) }
-@main { state p: P();  '
+@main { state p: P();  state s: S();  '
 turn=0
-while IFS='|' read -r at name text; do
+while IFS= read -r text; do
     turn=$((turn+1))
-    printf '%s%s }\n' "$reach" "$text" > "$work_root/reach$turn.range"
-    status=0
-    ran="$(within "$compiler" --now "${language_sources[@]}" "$work_root/reach$turn.range")" || status=$?
-    [[ "$status" = 70 && "$ran" = *"reach$turn.range:$at: not run yet: giving '$name' what changes the value it is called on" ]] || fail "--now of a value changed meanwhile gave $status: $ran"
+    printf '%s%s;  return 0 }\n' "$reach" "$text" > "$work_root/reach$turn.range"
 done <<'REACH'
-10:33|mix|return p.mix(other: $p.b)
-10:55|mix|state h: H(x: $p.b);  return p.mix(other: $h.x)
-9:61|look|return on(p: $p) { n in return p.bump() }
-6:25|look|return p.own()
+print(message: "\(p.mix(other: $p.b)) \(p.b)")
+state h: H(x: $p.b);  print(message: "\(p.mix(other: $h.x)) \(p.b)")
+print(message: "\(on(p: $p) { n in return p.bump() }) \(p.b)")
+print(message: "\(p.own()) \(p.b)")
+print(message: "\(s.p.look { n in return s.p.bump() }) \(s.p.b)")
+print(message: "\(p.plus(by: p.bump())) \(p.add(by: p.bump())) \(p.b)")
+REACH
+seen="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root"/reach*.range)" || fail "a call sees its value otherwise than a compiled program: $seen"
+[[ "$seen" == *"6 the same"* ]] || fail "a call sees its value otherwise than a compiled program: $seen"
+# What touches the place a call changes while the call has it is refused.
+turn=0
+while IFS='|' read -r at text; do
+    turn=$((turn+1))
+    printf '%s%s;  return 0 }\n' "$reach" "$text" > "$work_root/alone$turn.range"
+    status=0
+    ran="$(within "$compiler" --now "${language_sources[@]}" "$work_root/alone$turn.range")" || status=$?
+    [[ "$status" = 70 && "$ran" = *"alone$turn.range:$at: not run yet: touching what the call it is given to changes" ]] || fail "--now of a place two things have gave $status: $ran"
+done <<'REACH'
+14:54|p.take { n in p.b }
+14:59|p.take { n in p.bump() }
+14:58|s.p.take { n in s.p.a }
 REACH
 # What macros give without being run is lines of what they are applied to: the
 # block's own, those of `extension #Construct.name`, a @main, and what applies

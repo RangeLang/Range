@@ -229,12 +229,11 @@ of date; which is George's to say.
   runner: the 200 of `f(200)` with f a closure, one beside what `filter`
   keeps, and one beside another in a list, `[byte, 200]`.
 - The runner (`--now`) refuses what a macro gives under a condition or as text,
-  a function given by its name, a closure held in a construct or a case, and a
-  call that found the value it only reads changed when it was over, by a closure
-  or a `$x` it was given: a compiled program sometimes sees that change and
-  sometimes not, which wants a decision. Changed and changed back meanwhile, it
-  is not noticed. A list literal is an Array wherever a line does not ask by
-  name for another type.
+  a function given by its name, and a closure held in a construct or a case. A
+  list literal is an Array wherever a line does not ask by name for another
+  type. What touches the place a call changes (`graph.overlap`) is not seen
+  where a value holds the binding: `Stepper(quantity: $a.count)` given to
+  `a.grow`.
 - What macros give lands in the graph for `--now`, `--steps`, `--record` and
   `--landed` where it needs no body to run; `--means` still looks into the
   macros. A stored line a macro gives an enum, and a macro another macro

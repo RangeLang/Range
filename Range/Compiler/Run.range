@@ -120,21 +120,6 @@ construct Runner {
         return false
     }
 
-    // Whether the fields the last call read are the same in both.
-    function stays {
-        let before: Held
-        let after: Held
-        before = after -> return true
-        left >= 0 & before = .made(let of, let was) & after = .made(let now_, let is) & of = now_ -> {
-            let laid: plan.laid.read(at: left)
-            laid.of != of -> return false
-            let read: plan.fieldsRead(function_: laid.function_, of: of)
-            for place in 0..<read.count { read.read(at: place) & was.read(at: place) != is.read(at: place) -> return false }
-            return true
-        }
-        return false
-    }
-
     function truth { let of: Bool;  return plan.constants.read(at: { of -> 1;  2 }) }
 
     // The declaration a value is of, or -1.
@@ -981,7 +966,7 @@ construct Runner {
         let at: Int
         let step: Step
         let declaration: Int
-        let named: step.does = .asks | step.does = .asksAfter | step.does = .asksOnly
+        let named: step.does = .asks
         let name: { named -> nameIn(call: step.thing);  step.thing }
         let first: {
             declaration < 0 -> -1
@@ -1004,7 +989,7 @@ construct Runner {
             refuse(at: name, what: { plan.refusals.count > 0 -> plan.refusals.read(at: plan.refusals.count - 1);  "this call" })
             return false
         }
-        plan.isBuiltin(line: function_) -> {
+        plan.graph.isBuiltinLine(line: function_) -> {
             let does: plan.primitive(line: function_)
             does = .refuses -> { refuse(at: name, what: "'\(plan.text(of: name))', which C does");  return false }
             met.write(at: at, value: Met(of: declaration, does: does, at: -1))
@@ -1017,37 +1002,19 @@ construct Runner {
     function asks {
         let at: Int
         let step: Step
-        let after: step.does = .asksAfter
-        // It is called on what it was; a function that changes it is then
-        // given what it became, which is made of the same.
-        let declaration: madeOf(held: read(place: { after -> step.b - 1;  step.a }))
+        let declaration: madeOf(held: read(place: step.a))
         met.read(at: at).of != declaration | declaration < 0 -> { !meets(at: at, step: step, declaration: declaration) -> return at }
         let found: met.read(at: at)
         found.does != .calls -> {
-            // What only reads it reads it as it was.
-            let reads: found.does != .resizes & found.does != .slotWrites
-            left: -1
-            let gives: primitive(does: found.does, on: { after & reads -> step.b - 1;  step.a }, from: step.b, thing: step.thing)
+            let gives: primitive(does: found.does, on: step.a, from: step.b, thing: step.thing)
             now.write(at: at(of: step.makes), value: gives)
             return at + 1
         }
         let laid: plan.laid.read(at: found.at)
         let writes: laid.writes & step.a >= 0
-        writes & step.does = .asksOnly -> {
-            refuse(at: nameIn(call: step.thing), what: "'\(plan.text(of: nameIn(call: step.thing)))', which may change what it is called on")
-            return at
-        }
-        after & writes -> {
-            madeOf(held: read(place: step.a)) != declaration | !laid.surely & read(place: step.a) != read(place: step.b - 1) -> {
-                refuse(at: nameIn(call: step.thing), what: "a call that may change what its own values changed")
-                return at
-            }
-        }
-        let before: base + step.b - 1
         let from: begins(from: step.b, count: laid.given.count)
         isTooDeep(to: found.at, from: from, at: step.thing) -> return at
         noteCall(step: step, laid: laid)
-        after & writes -> now.write(at: before, value: Held.nothing)
         let owner: { writes -> at(of: step.a);  -1 }
         // Its places are the run's: what is taken out of them comes first.
         writes & !plan.shape(of: declaration).whole -> {
@@ -1056,7 +1023,7 @@ construct Runner {
             for field in 0..<laid.fields { now.write(at: own + field, value: taken.read(at: field)) }
             return laid.first
         }
-        let held: read(place: { after & !writes -> step.b - 1;  step.a })
+        let held: read(place: step.a)
         enter(to: found.at, from: from, next: at + 1, into: at(of: step.makes), owner: owner)
         fillFrom(held: held, at: own, count: laid.fields)
         return laid.first
@@ -1214,7 +1181,7 @@ construct Runner {
             place < 0 -> {
                 let works: plan.graph.ledBy(thing: line, word: .derived)
                 let given: plan.graph.ledBy(thing: line, word: .let)
-                let lent: { given -> plan.isBuiltin(line: line);  false }
+                let lent: { given -> plan.graph.isBuiltinLine(line: line);  false }
                 let does: { works -> Does.calls;  lent -> plan.primitive(line: line);  Does.refuses }
                 does != .calls & does != .length -> {
                     refuse(at: step.thing, what: "'\(plan.text(of: step.thing))' of this value")
@@ -1362,7 +1329,7 @@ construct Runner {
             return yields(gives: gives)
         }
         does = .follows | does = .borrows | does = .stores | does = .restores -> { bound(step: step);  return at + 1 }
-        does = .asks | does = .asksAfter | does = .asksOnly | does = .elements | does = .inserts -> return asks(at: at, step: step)
+        does = .asks | does = .elements | does = .inserts -> return asks(at: at, step: step)
         does = .member -> return member(at: at, step: step)
         does = .whenever -> {
             holds(held: read(place: step.a), at: step.thing) -> return step.b
@@ -1376,10 +1343,6 @@ construct Runner {
             return at + 1
         }
         does = .refuses -> { refuse(at: step.thing, what: plan.refusals.read(at: step.a));  return at }
-        does = .stays -> {
-            !stays(before: read(place: step.a), after: read(place: step.b)) -> refuse(at: step.thing, what: "giving '\(plan.text(of: step.thing))' what changes the value it is called on")
-            return at + 1
-        }
         does = .tells -> {
             note(what: "\(plan.nameOf(declaration: told(thing: step.thing))) = \(plan.written(held: read(place: step.a)))", thing: step.thing)
             return at + 1

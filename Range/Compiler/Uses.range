@@ -34,6 +34,8 @@ construct Touch {
     let maybe: Bool
     // Where that is written.
     let at: Int
+    // Whether another place is written, through a binding that stands there.
+    state beyond: false
 }
 
 // A place as it is written, `a.left.sum`.
@@ -163,6 +165,72 @@ extension Graph {
         let all: Array<Callee>
         for one in all { use(function_: one.function_, type: one.type) != .changes -> return false }
         return true
+    }
+
+    // Whether every function `call` may run changes the value it is called on.
+    function changesSurely {
+        let call: Int
+        let all: callees(call: call, type: typeAround(thing: call))
+        return all.count > 0 & isChanged(all: all)
+    }
+
+    // Whether working out what `call` is given may change the value it is
+    // called on, before the call begins.
+    function isChanged {
+        let before: Int
+        return isGivenChange(call: before, during: false)
+    }
+
+    // Whether a closure or a `$` that `call` is given may change that value
+    // while the call runs.
+    function isChanged {
+        let during: Int
+        return isGivenChange(call: during, during: true)
+    }
+
+    function isGivenChange {
+        let call: Int
+        let during: Bool
+        let type: typeAround(thing: call)
+        let on: receiver(call: call, type: type)
+        on.root = -2 -> return false
+        // A binding may be another name of what is changed.
+        let elsewhere: on.through | on.root >= 0 & word(of: { on.root >= 0 -> on.root;  0 }) = .binding
+        state item: held(holder: call, fact: .with)
+        item >= 0 {
+            things.read(at: item).fact != .with -> return false
+            let value: givenValue(item: item)
+            let later: word(of: value) = .dollar | isGivenClosure(call: call, item: item)
+            state all: Array<Touch>()
+            useFrames: useFrames + 1
+            useFrame: useFrames
+            later = during & word(of: value) != .dollar -> touch(in: value, type: type, into: $all)
+            during & word(of: value) = .dollar -> {
+                let place: spot(at: held(holder: value, fact: .of), type: type)
+                all.append(value: Touch(root: place.root, path: place.path, writes: true, whole: false, maybe: true, at: value))
+            }
+            for one in all {
+                one.beyond -> return true
+                !one.writes & !one.maybe -> continue
+                elsewhere | meets(spot: on, touch: Touch(root: one.root, path: one.path, writes: true, whole: true, maybe: true, at: one.at)) -> return true
+            }
+            // What a closure that is only given on does is not known here.
+            elsewhere & !during & !later -> { calls(in: value) -> return true }
+            item: things.read(at: item).next
+        }
+        return false
+    }
+
+    // Whether working out `in` runs anything.
+    function calls {
+        let in: Int
+        (word(of: in) = .openParen | word(of: in) = .openBrace) & held(holder: in, fact: .of) >= 0 -> return true
+        state at: things.read(at: in).first
+        at >= 0 {
+            calls(in: at) -> return true
+            at: things.read(at: at).next
+        }
+        return false
     }
 
     // Whether `call` is given a closure or a `$`, the only things that lead
@@ -442,6 +510,7 @@ extension Graph {
         word = .dot -> {
             let of: held(holder: at, fact: .of)
             of < 0 -> return nowhere()
+            isTypeName(at: of) -> return nowhere()
             let left: spot(at: of, type: type)
             left.root = -2 | left.derived_ >= 0 | left.through | !left.known -> return left
             let name: held(holder: at, fact: .name)
@@ -473,6 +542,16 @@ extension Graph {
         let value: { led = .binding -> held(holder: line, fact: .value);  -1 }
         value >= 0 -> { word(of: value) = .dollar -> return spot(at: held(holder: value, fact: .of), type: type) }
         return Spot(root: line, path: Array<Int>(), known: true, derived_: derived_, within: type, through: false)
+    }
+
+    // Whether what stands before a dot is a type, as in `Way.north`: there an
+    // enum's name is not its value.
+    function isTypeName {
+        let at: Int
+        at < 0 -> return false
+        word(of: at) != .name -> return false
+        let meant: named(thing: at)
+        return ledBy(thing: meant, word: .construct) | ledBy(thing: meant, word: .enum)
     }
 
     function nowhere { return Spot(root: -2, path: Array<Int>(), known: false, derived_: -1, within: -1, through: false) }
@@ -525,7 +604,7 @@ extension Graph {
         binding into: Array<Touch>
         let place: spot(at: at, type: type)
         place.root = -2 -> {
-            word(of: at) = .dot -> touch(in: held(holder: at, fact: .of), type: type, into: $into)
+            word(of: at) = .dot & !isTypeName(at: held(holder: at, fact: .of)) -> touch(in: held(holder: at, fact: .of), type: type, into: $into)
             // What a macro names, and nothing here gives, is a line of what
             // it lands in.
             quoted(thing: at) & word(of: at) = .name & line(of: at, type: type) < 0 ->
@@ -533,7 +612,7 @@ extension Graph {
             return
         }
         add(touch: Touch(root: place.root, path: place.path, writes: writes & !place.through & place.derived_ < 0,
-                         whole: place.known, maybe: false, at: at), to: $into)
+                         whole: place.known, maybe: false, at: at, beyond: writes & place.through), to: $into)
         place.derived_ >= 0 -> {
             let within_: { place.within >= 0 -> place.within;  type }
             state before: Array<Int>()
@@ -542,7 +621,7 @@ extension Graph {
             let member: isMember(line: place.derived_)
             for one in touched(by: place.derived_, type: within_) {
                 member & one.root = -1 -> add(spot: on, touch: one, at: at, to: $into)
-                !(member & one.root = -1) -> add(touch: Touch(root: one.root, path: one.path, writes: one.writes, whole: one.whole, maybe: one.maybe, at: at), to: $into)
+                !(member & one.root = -1) -> add(touch: Touch(root: one.root, path: one.path, writes: one.writes, whole: one.whole, maybe: one.maybe, at: at, beyond: one.beyond), to: $into)
             }
         }
     }
@@ -556,14 +635,15 @@ extension Graph {
         spot.root = -2 -> return
         // Of the same value: as it is.
         spot.root = -1 & spot.path.count = 0 & spot.known -> {
-            add(touch: Touch(root: -1, path: touch.path, writes: touch.writes, whole: touch.whole, maybe: touch.maybe, at: at), to: $to)
+            add(touch: Touch(root: -1, path: touch.path, writes: touch.writes, whole: touch.whole, maybe: touch.maybe, at: at, beyond: touch.beyond), to: $to)
             return
         }
         let stops: spot.through | spot.derived_ >= 0 | !spot.known
         state path: spot.path
         !stops -> { for line in touch.path { path.append(value: line) } }
         add(touch: Touch(root: spot.root, path: path, writes: touch.writes & !spot.through & spot.derived_ < 0,
-                         whole: touch.whole & spot.known, maybe: touch.maybe & !spot.through, at: at), to: $to)
+                         whole: touch.whole & spot.known, maybe: touch.maybe & !spot.through, at: at,
+                         beyond: touch.beyond | spot.through & (touch.writes | touch.maybe)), to: $to)
     }
 
     // Adds a touch, unless one there says as much. A place is
@@ -575,7 +655,7 @@ extension Graph {
         touch.path.count > 3 -> {
             state path: Array<Int>()
             for at in 0..<3 { path.append(value: touch.path.read(at: at)) }
-            one: Touch(root: touch.root, path: path, writes: touch.writes, whole: false, maybe: touch.maybe, at: touch.at)
+            one: Touch(root: touch.root, path: path, writes: touch.writes, whole: false, maybe: touch.maybe, at: touch.at, beyond: touch.beyond)
         }
         for other in to { covers(touch: other, other: one) -> return }
         to.append(value: one)
@@ -586,7 +666,7 @@ extension Graph {
     function covers {
         let touch: Touch
         let other: Touch
-        touch.root != other.root | other.writes & !touch.writes | other.maybe & !touch.maybe & !touch.writes -> return false
+        touch.root != other.root | other.beyond & !touch.beyond | other.writes & !touch.writes | other.maybe & !touch.maybe & !touch.writes -> return false
         let count: touch.path.count
         count > other.path.count | !touch.whole & (other.whole | count < other.path.count) -> return false
         for at in 0..<count { touch.path.read(at: at) != other.path.read(at: at) -> return false }
@@ -604,7 +684,7 @@ extension Graph {
         let all: callees(call: call, type: type)
         let on: receiver(call: call, type: type)
         let of: held(holder: call, fact: .of)
-        word(of: of) = .dot & on.root = -2 -> touch(in: held(holder: of, fact: .of), type: type, into: $into)
+        word(of: of) = .dot & on.root = -2 & !isTypeName(at: held(holder: of, fact: .of)) -> touch(in: held(holder: of, fact: .of), type: type, into: $into)
         on.root != -2 & on.derived_ >= 0 -> touchPlace(at: held(holder: of, fact: .of), type: type, writes: false, into: $into)
         // What is called may be a closure a line holds.
         word(of: of) = .name & all.count = 0 -> touchPlace(at: of, type: type, writes: false, into: $into)
@@ -612,14 +692,14 @@ extension Graph {
         let made_: { all.count = 0 -> called(call: call);  -1 }
         let holds: ledBy(thing: made_, word: .construct) | ledBy(thing: made_, word: .case)
         all.count = 0 & word(of: of) = .dot & on.root != -2 ->
-            add(touch: Touch(root: on.root, path: on.path, writes: false, whole: false, maybe: !on.through, at: call), to: $into)
+            add(touch: Touch(root: on.root, path: on.path, writes: false, whole: false, maybe: !on.through, at: call, beyond: on.through), to: $into)
         state item: held(holder: call, fact: .with)
         item >= 0 {
             things.read(at: item).fact != .with -> break
             let value: givenValue(item: item)
             word(of: value) = .dollar & all.count = 0 -> {
                 let place: spot(at: held(holder: value, fact: .of), type: type)
-                place.root != -2 -> add(touch: Touch(root: place.root, path: place.path, writes: holds & !place.through, whole: place.known, maybe: !place.through, at: value), to: $into)
+                place.root != -2 -> add(touch: Touch(root: place.root, path: place.path, writes: holds & !place.through, whole: place.known, maybe: !place.through, at: value, beyond: place.through), to: $into)
             }
             word(of: value) != .dollar -> touch(in: value, type: type, into: $into)
             item: things.read(at: item).next
@@ -637,7 +717,7 @@ extension Graph {
             for its in usings.read(at: at).touches {
                 its.root = -1 -> { !said -> add(spot: on, touch: its, at: call, to: $into);  continue }
                 !isInside(thing: its.root, holder: one.function_) -> {
-                    add(touch: Touch(root: its.root, path: its.path, writes: its.writes, whole: its.whole, maybe: its.maybe, at: call), to: $into)
+                    add(touch: Touch(root: its.root, path: its.path, writes: its.writes, whole: its.whole, maybe: its.maybe, at: call, beyond: its.beyond), to: $into)
                     continue
                 }
                 let given: filling(line: its.root, function_: one.function_, call: call)
@@ -691,7 +771,10 @@ extension Graph {
         let type: Int
         let of: held(holder: call, fact: .of)
         of < 0 -> return nowhere()
-        word(of: of) = .dot -> return spot(at: held(holder: of, fact: .of), type: type)
+        word(of: of) = .dot -> {
+            isTypeName(at: held(holder: of, fact: .of)) -> return nowhere()
+            return spot(at: held(holder: of, fact: .of), type: type)
+        }
         !word(of: of).isName() -> return nowhere()
         let run: functionOwn(call: call, type: type)
         !ledBy(thing: run, word: .function) -> return nowhere()
