@@ -21,13 +21,17 @@ name=range-macos-arm64
 
 work="$(mktemp -d "${TMPDIR:-/tmp}/range-release.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
-git -C "$REPO_ROOT" archive HEAD Range/{Compiler,CLI,Language,Core,Gpu,Highlighting,View,Server} LICENSE NOTICE | tar -x -C "$work"
+# The sources get a folder of their own: on a Mac, a program named range
+# cannot lie beside the folder Range.
+source="$work/source"
+mkdir "$source"
+git -C "$REPO_ROOT" archive HEAD Range/{Compiler,CLI,Language,Core,Gpu,Highlighting,View,Server} LICENSE NOTICE | tar -x -C "$source"
 
-"$work/Range/Compiler/Tools/build-range" "$work/range" --language Language > /dev/null
+"$source/Range/Compiler/Tools/build-range" "$work/range" --language Language > /dev/null
 mkdir -p "$output/$name/Language"
-cp "$work/range" "$work/LICENSE" "$work/NOTICE" "$output/$name/"
-cp -R "$work/Range/Language"/{Functions,Grammar,Macros,Types} "$output/$name/Language/"
-cp -R "$work/Range"/{Core,Gpu,View,Server} "$output/$name/"
+cp "$work/range" "$source/LICENSE" "$source/NOTICE" "$output/$name/"
+cp -R "$source/Range/Language"/{Functions,Grammar,Macros,Types} "$output/$name/Language/"
+cp -R "$source/Range"/{Core,Gpu,View,Server} "$output/$name/"
 if strings "$output/$name/range" | grep -qF "$REPO_ROOT"; then
     echo "range holds a path of this machine" >&2
     exit 70
