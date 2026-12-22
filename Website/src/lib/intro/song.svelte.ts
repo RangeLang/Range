@@ -1465,14 +1465,23 @@ export function createSong({ places, members }: { places: Places; members: Membe
     return Math.sin((2 * Math.PI * at) / callSeconds) * amount;
   }
 
+  // The computation fades from the whirlpool's middle on, and is over once
+  // "This is how you understand." is in the middle of the window.
+  function understood() {
+    const middle = (name: PlaceName) => {
+      const rect = places.get(name)?.getBoundingClientRect();
+      return rect ? rect.top + rect.height / 2 - window.innerHeight / 2 : 0;
+    };
+    const hole = middle("hole");
+    return smoothRange(0, middle("understand") - hole, -hole);
+  }
+
   function playMicrobeat(kind: MicrobeatKind, opening: boolean) {
     if (mandelbrotPresence >= 1) return;
     const entry = layerEntry("functionToday");
     if (!entry) return;
     const level = figurePeakLevel * (opening ? Math.max(0.5, entry) : entry);
-    // The computation goes on through the whirlpool, until "This is how you
-    // understand." comes in under it, and is over once that is in the middle.
-    const volume = level * (1 - layerEntry("understand", 1));
+    const volume = level * (1 - understood());
     if (!audioEnabled || !audioContext || volume <= 0.01) return;
     const destination = voiceOutput("forms");
     if (!destination) return;
