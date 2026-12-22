@@ -621,13 +621,25 @@ extension Graph {
         }
         !ledBy(thing: first, word: .function) -> return first
         namesakes.read(at: gives.read(at: first)) = 1 -> return first
+        let fitting: fitting(first: first, call: call)
+        fitting.count = 0 -> return first
+        return ofValues(functions: fitting, call: call)
+    }
+
+    // The functions of the name `first` has, held where it is held, that ask
+    // for the labels `call` gives. `takers` says which of them take its
+    // values: none, one, or several between which the call does not decide.
+    function fitting {
+        let first: Int
+        let call: Int
+        state fitting: Array<Int>()
         state owner: things.read(at: first).holder
         word(of: owner) = .extension -> {
             let of: held(holder: owner, fact: .of)
             of >= 0 -> { tops.read(at: spells(of: of)) >= 0 -> owner: tops.read(at: spells(of: of)) }
         }
         // A function no thing holds is a source's line, beside the others.
-        owner < 0 -> return first
+        owner < 0 -> return fitting
         let spelled: gives.read(at: first)
         state all: Array<Int>()
         things.read(at: owner).holder >= 0 -> {
@@ -635,10 +647,8 @@ extension Graph {
             all.count = 0 -> addFunctions(holder: owner, spelled: spelled, to: $all)
         }
         things.read(at: owner).holder < 0 -> { for whole in wholes { addFunctions(holder: whole, spelled: spelled, to: $all) } }
-        state fitting: Array<Int>()
         for one in all { fits(function_: one, call: call) -> fitting.append(value: one) }
-        fitting.count = 0 -> return first
-        return ofValues(functions: fitting, call: call)
+        return fitting
     }
 
     // Whether `thing` is a label: the `by` of `by: 2`, in a call or in < >.

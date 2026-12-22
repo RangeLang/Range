@@ -327,6 +327,10 @@ extension Graph {
             return yielded(block: thing)
         }
         !word.isName() -> return operated(at: thing)
+        // The `topLeft` of `children.topLeft` is what the dot is, which knows
+        // what children holds.
+        let around: things.read(at: thing).holder
+        things.read(at: thing).fact = .name & word(of: around) = .dot -> return follow(thing: around)
         // The same, and `means` keeps what it finds.
         let alone: callOf(thing: thing) < 0 & !labels(thing: thing)
         state meant: -1
@@ -719,6 +723,7 @@ extension Graph {
     // where nothing is, as in `let x: 5`, or where the program does not say.
     function wanted {
         let at: Int
+        at < 0 -> return -1
         !still -> return wish(at: at)
         wished.count < things.count { wished.append(value: -2) }
         let known: wished.read(at: at)
@@ -1371,25 +1376,32 @@ extension Graph {
         }
     }
 
-    // The one of `functions` that takes the values `call` gives, all of
-    // them written with the labels it asks for: of `show { let n: Int }` and
-    // `show { let text: String }`, show("a") is the second. -1 when the
-    // values do not say which.
+    // The one that takes them, or -1.
     function ofValues {
         let functions: Array<Int>
         let call: Int
-        functions.count = 1 -> return functions.read(at: 0)
-        state sure: -1
-        state maybe: -1
+        let taking: takers(functions: functions, call: call)
+        taking.count = 1 -> return taking.read(at: 0)
+        return -1
+    }
+
+    // Those of `functions` that take the values `call` gives, all of them
+    // written with the labels it asks for: of `show { let n: Int }` and
+    // `show { let text: String }`, show("a") is the second. Several when the
+    // values do not say which.
+    function takers {
+        let functions: Array<Int>
+        let call: Int
+        functions.count = 1 -> return functions
+        state sure: Array<Int>()
+        state maybe: Array<Int>()
         for function_ in functions {
             let takes: taking(function_: function_, call: call)
-            takes = 2 -> sure: { sure = -1 -> function_;  -2 }
-            takes = 1 -> maybe: { maybe = -1 -> function_;  -2 }
+            takes = 2 -> sure.append(value: function_)
+            takes = 1 -> maybe.append(value: function_)
         }
-        // -2 is several, which is no answer either.
-        let one: { sure != -1 -> sure;  maybe }
-        one < 0 -> return -1
-        return one
+        sure.count > 0 -> return sure
+        return maybe
     }
 
     // Whether `function_` takes the values of `call`: 2 when it does, 0 when
