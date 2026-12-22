@@ -769,6 +769,21 @@ for order in "a b c d" "b d a c" "d c b a"; do
     [[ "$listed" = "waits waits waits waits " ]] || fail "$order asked of what holds itself: $listed"
 done
 
+# What c gives was worked out while a was still taken for a B. Once b shows
+# that a is none, c is not one either, though b is asked first.
+for order in "a b c" "b a c" "c b a"; do
+    {
+        echo 'construct P { let x: Int }'
+        echo 'construct B<T> { let item: T }'
+        echo 'function a { let n: Int;  n = 0 -> return B(item: unknown(n: n));  n = 1 -> return B(item: c(n: n)).item;  return b(n: n); }'
+        echo 'function b { let n: Int;  n = 0 -> return a(n: n);  return P(x: 1); }'
+        echo 'function c { let n: Int;  return [a(n: n)].read(at: 0); }'
+        for name in $order; do echo "function ask_$name { return $name(n: 1).item }"; done
+    } > "$work_root/taken.range"
+    listed="$(dotted "$work_root/taken.range" | tail -3 | cut -d' ' -f3 | tr '\n' ' ')"
+    [[ "$listed" = "waits waits waits " ]] || fail "$order asked of a circle that gives no one thing: $listed"
+done
+
 # Where one source is refused, no other is asked what its names mean.
 printf 'construct P {\nfunction a { return b { x: 5;  return 1 } }\n}\n' > "$work_root/refused.range"
 echo '@main { return 0 }' > "$work_root/sound.range"

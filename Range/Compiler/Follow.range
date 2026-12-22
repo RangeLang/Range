@@ -87,7 +87,6 @@ extension Graph {
         let waited: waiting
         let lateAround: late
         let changedAround: changed
-        let since: leaning.count
         known = -3 -> followed.write(at: thing, value: -2)
         opened.write(at: thing, value: depth)
         stale.write(at: thing, value: false)
@@ -96,11 +95,11 @@ extension Graph {
         late: known != -3 & lateAround
         changed: false
         state found: once(thing: thing)
-        leaned = depth -> found: settled(thing: thing, first: found, since: since)
+        leaned = depth -> found: settled(thing: thing, first: found)
         late: lateAround
         deep: depth
         leaned >= depth -> {
-            keep(since: since)
+            keep()
             found = -2 -> found: -1
             followed.write(at: thing, value: found)
             opened.write(at: thing, value: -1)
@@ -142,7 +141,6 @@ extension Graph {
     function settled {
         let thing: Int
         let first: Int
-        let since: Int
         state one: first
         for round in 0..<64 {
             let other: differs(a: one, b: followed.read(at: thing))
@@ -152,7 +150,8 @@ extension Graph {
             over -> late: true
             other -> followed.write(at: thing, value: one)
             changed: false
-            for at in since..<leaning.count { stale.write(at: leaning.read(at: at), value: true) }
+            // One found in an earlier round of what is around leans on it too.
+            for on in leaning { leans.read(at: on) >= opened.read(at: thing) -> stale.write(at: on, value: true) }
             one: once(thing: thing)
         }
         return -1
@@ -169,15 +168,18 @@ extension Graph {
     // Keeps what the last round gave for those that leaned on one now known,
     // and lets go of what that round did not ask.
     function keep {
-        let since: Int
-        leaning.count > since {
-            let one: leaning.remove(at: leaning.count - 1)
+        state others: Array<Int>()
+        for one in leaning {
+            leans.read(at: one) < deep -> {
+                others.append(value: one)
+                continue
+            }
             let known: { stale.read(at: one) -> -3;  followed.read(at: one) = -2 -> -1;  followed.read(at: one) }
             followed.write(at: one, value: known)
             stale.write(at: one, value: false)
             leans.write(at: one, value: notLeaned)
         }
-        for one in leaning { leans.read(at: one) >= deep -> leans.write(at: one, value: notLeaned) }
+        others.count < leaning.count -> leaning: others
     }
 
     function reach {
