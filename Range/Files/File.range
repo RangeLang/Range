@@ -1,0 +1,80 @@
+// A file: where it is, and what it holds. A File<String> holds text, a
+// File<Folder> is a folder, and a type of one's own can be held too
+// (Document.range). Making one asks nothing of the system, since a file can
+// come and go at any moment; only its functions do, and what they give says
+// what went wrong when something did.
+//
+//     let notes: disk.file<String>(at: "notes.txt")
+//     notes.write(value: "hello") = .failed(let problem) -> …
+//     notes.read() = .done(let text) -> …
+construct File<Holds: @document> {
+    let path: String
+
+    // "notes.txt", and ".txt" at its end.
+    derived name: Files.name(of: path)
+    derived ending: Files.ending(of: path)
+
+    // The folder it is in.
+    function folder { return File<Folder>(path: Files.folder(of: path)) }
+
+    // What is in this folder under a name: `pictures.file<String>(at: "a.txt")`.
+    function file<Inner: @document> {
+        let at: String
+        return File<Inner>(path: Files.joined(folder: path, name: at))
+    }
+
+    // All of what it holds.
+    function read { return Holds.fromFile(at: path) }
+
+    // Makes the file, or puts `value` in place of all it held. The file is
+    // never half written: until the new one is whole, the old one is there.
+    function write { let value: Holds;  return value.toFile(at: path) }
+
+    // What is there, how big it is and when it changed; and whether
+    // anything is there at all.
+    function facts { return FileSystem.facts(at: path) }
+    function exists { return facts() = .done }
+
+    // Moves it, or gives it another name, and gives it where it is now.
+    // Nothing is replaced: what is there already is .alreadyThere.
+    function move { let to: String;  return placed(at: to, after: FileSystem.move(from: path, to: to)) }
+
+    // Copies it, a folder with all it holds.
+    function copy { let to: String;  return placed(at: to, after: FileSystem.copy(from: path, to: to)) }
+
+    // Takes it away for good: a file, a link but not what it leads to, or
+    // an empty folder. A folder that holds something is .notEmpty, unless
+    // `whole: true` says that all it holds goes too.
+    function remove { let whole: false;  return FileSystem.remove(at: path, whole: whole) }
+
+    // Its path from "/" on, with every link followed.
+    function resolved {
+        let found: FileSystem.resolved(at: path)
+        found = .failed(let problem) -> return Answer<File<Holds>>.failed(problem)
+        found = .done(let place) -> return Answer<File<Holds>>.done(File<Holds>(path: place))
+    }
+
+    function placed {
+        let at: String
+        let after: Answer<Void>
+        after = .failed(let problem) -> return Answer<File<Holds>>.failed(problem)
+        return Answer<File<Holds>>.done(File<Holds>(path: at))
+    }
+}
+
+// What the system says of a file.
+construct FileFacts {
+    let kind: FileKind
+    // In bytes.
+    let size: Int
+    // When what it holds last changed, in seconds since 1970 began.
+    let changed: Float
+    // The path names a link, and the rest is of what it leads to.
+    let link: Bool
+}
+
+enum FileKind {
+    case file, folder
+    // Neither: a device, or a pipe between two programs.
+    case other
+}

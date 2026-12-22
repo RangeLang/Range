@@ -1,0 +1,45 @@
+// Marks a type that can live in a file. The type says how it is made from
+// what a file holds, absent when that is not one, and what it is written as:
+//
+//     @document
+//     construct Score {
+//         let points: 0
+//         function made { let from: String;  return Score?.present(Score(points: from.lines.count)) }
+//         function written { return "…" }
+//     }
+//
+//     disk.file<Score>(at: "score").read() = .done(let score) -> …
+//
+// A type that is not made from bytes says instead how it is opened and saved
+// where it is, `opened(at:)` and `saved(at:)`, as Folder does.
+macro document: Construct {
+    let opens: #Construct.functions.first { one in one.name = "opened" }
+    let makes: #Construct.functions.first { one in one.name = "made" }
+    let writes: #Construct.functions.first { one in one.name = "written" }
+    opens = .absent & (makes = .absent | writes = .absent) ->
+        diagnostic(message: "\(#Construct.name) applies @document and does not say how it is made and written: made { let from: String;  … } and written { … }")
+    opens = .absent -> {
+        #graph {
+            extension #Construct.name {
+                function opened { let at: String;  return FileSystem.document(at: at) { bytes in made(from: bytes) } }
+                function saved { let at: String;  return FileSystem.write(text: written(), at: at) }
+            }
+        }
+    }
+    // What File calls. It finds in a @document only what every one is given,
+    // so `opened` and `saved`, given to some and written by others, are
+    // reached through these two.
+    #graph {
+        extension #Construct.name {
+            function fromFile { let at: String;  return opened(at: at) }
+            function toFile { let at: String;  return saved(at: at) }
+        }
+    }
+}
+
+// Text is a file as it is, whatever bytes are in it.
+@document
+extension String {
+    function made { let from: String;  return String?.present(from) }
+    function written { return value }
+}

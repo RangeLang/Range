@@ -1,0 +1,159 @@
+// Files and folders, all in one scratch folder the check makes and names
+// (`scratch()`, a whole path), and outside which the system lets this program
+// write nothing: written, read, listed, moved, copied and removed, and each
+// problem met.
+@document
+construct Settings {
+    let theme: "light"
+    let size: 12
+    function made {
+        let from: String
+        let words: from.words
+        words.count != 2 -> return Settings?.absent
+        return Settings(theme: words.read(at: 0), size: words.read(at: 1).count)
+    }
+    function written {
+        state marks: ""
+        for _ in 0..<size { marks: marks + "|" }
+        return "\(theme) \(marks)"
+    }
+}
+
+function names { let of: Array<File<String>>;  state all: "";  for one in of { all: "\(all)\(one.name) " };  return all }
+
+@extern(symbol: "setenv") function setHome { let name: String;  let value: String;  let replaces: Int<bits: 32>;  return Int<bits: 32> }
+
+function wrong { let what: String;  print(message: "wrong: \(what)");  return 1 }
+
+// Whether a path is written as one below the scratch folder.
+function ours {
+    let path: String
+    let begin: scratch() + "/"
+    state rest: path
+    rest.count > 1 { Files.name(of: rest) = ".." -> return false;  rest: Files.folder(of: rest) }
+    return scratch().count > 20 & path.count > begin.count & byteRegion(text: path, from: 0, to: begin.count) = begin
+}
+
+// Bytes that are no text, a zero byte among them.
+function raw {
+    state bytes: Array<Byte>()
+    for at in 0..<300000 { bytes.append(value: Byte(at % 256)) }
+    return byteStorage(bytes: bytes, length: bytes.count)
+}
+
+@main {
+    Files.name(of: "a/b.txt") != "b.txt" | Files.name(of: "a/b/") != "b" | Files.name(of: "/") != "/" | Files.name(of: "") != "" -> return wrong(what: "name")
+    Files.folder(of: "a/b.txt") != "a" | Files.folder(of: "b") != "." | Files.folder(of: "/b") != "/" | Files.folder(of: "a//b/") != "a" | Files.folder(of: "/") != "/" -> return wrong(what: "folder")
+    Files.ending(of: "a.b/c") != "" | Files.ending(of: "a.tar.gz") != ".gz" | Files.ending(of: "x/.git") != "" | Files.title(of: "x/One.range") != "One" -> return wrong(what: "ending")
+    Files.joined(folder: "a", name: "b") != "a/b" | Files.joined(folder: "a/", name: "b") != "a/b" | Files.joined(folder: "a", name: "/b") != "/b" | Files.joined(folder: "", name: "b") != "b" -> return wrong(what: "joined")
+
+    let disk: FileSystem()
+    let place: disk.file<Folder>(at: "\(scratch())/place")
+    !ours(path: place.path) -> return wrong(what: "\(place.path) is not in the scratch folder")
+    place.exists() -> return wrong(what: "\(place.path) is there already")
+
+    // A folder, with the one it is in.
+    let deep: place.file<Folder>(at: "one/two")
+    disk.makeFolder(at: deep.path) = .failed(let problem) -> return wrong(what: "make: \(problem.message())")
+    disk.makeFolder(at: deep.path) = .failed -> return wrong(what: "make again")
+    deep.folder().name != "one" -> return wrong(what: "folder of a file")
+
+    // Text, and what is there of it.
+    let notes: place.file<String>(at: "notes.txt")
+    notes.read() != .failed(FileProblem.missing) | notes.exists() -> return wrong(what: "missing")
+    notes.write(value: "hello") = .failed(let problem) -> return wrong(what: "write: \(problem.message())")
+    notes.read() != .done("hello") | notes.ending != ".txt" -> return wrong(what: "read")
+    notes.write(value: "") = .failed -> return wrong(what: "write again")
+    notes.read() != .done("") -> return wrong(what: "empty")
+    let bytes: place.file<String>(at: "bytes")
+    bytes.write(value: raw()) = .failed -> return wrong(what: "write bytes")
+    bytes.read() != .done(raw()) -> return wrong(what: "read bytes")
+    bytes.facts() = .done(let facts) & facts.size = 300000 & facts.kind = .file & !facts.link & facts.changed > 1700000000.0 -> print(message: "facts")
+
+    // A type of one's own.
+    let settings: place.file<Settings>(at: "settings")
+    settings.write(value: Settings(theme: "dark", size: 3)) = .failed -> return wrong(what: "write settings")
+    settings.read() = .done(let found) -> print(message: "\(found.theme) \(found.size)")
+    place.file<Settings>(at: "notes.txt").read() = .failed(let problem) -> print(message: problem.message())
+
+    // A folder is a file that holds files.
+    place.read() = .done(let folder) -> {
+        print(message: names(of: folder.files))
+        for inner in folder.folders {
+            inner.read() = .done(let more) -> print(message: "\(inner.name): \(more.folders.count) \(more.files.count)")
+        }
+    }
+
+    // Each problem. `given` holds what the check made: files and folders
+    // nobody may read or write, and links.
+    let given: disk.file<Folder>(at: "\(scratch())/given")
+    place.file<String>(at: "one").read() = .failed(let problem) -> print(message: problem.message())
+    place.file<Folder>(at: "bytes").read() = .failed(let problem) -> print(message: problem.message())
+    place.file<String>(at: "one").write(value: "x") = .failed(let problem) -> print(message: problem.message())
+    disk.makeFolder(at: bytes.path) = .failed(let problem) -> print(message: problem.message())
+    place.file<Folder>(at: "one").remove() = .failed(let problem) -> print(message: problem.message())
+    notes.move(to: bytes.path) = .failed(let problem) -> print(message: problem.message())
+    notes.copy(to: bytes.path) = .failed(let problem) -> print(message: problem.message())
+    given.file<String>(at: "sealed").read() = .failed(let problem) -> print(message: problem.message())
+    place.file<Folder>(at: "one").copy(to: "\(deep.path)/three") = .failed(let problem) -> print(message: problem.message())
+
+    given.file<String>(at: "fixed").write(value: "x") = .failed(let problem) -> print(message: problem.message())
+    given.file<String>(at: "shut/new").write(value: "x") = .failed(let problem) -> print(message: problem.message())
+    given.file<String>(at: "none/new").write(value: "x") = .failed(let problem) -> print(message: problem.message())
+    disk.file<Folder>(at: "\(place.path)/new").write(value: Folder()) = .failed(let problem) -> print(message: problem.message())
+
+    // Links: written through, and never followed out of a folder.
+    given.read() = .done(let folder) -> print(message: "\(names(of: folder.files))and \(names(of: folder.others))")
+    let link: given.file<String>(at: "link")
+    link.write(value: "through") = .failed(let problem) -> return wrong(what: "write a link: \(problem.message())")
+    given.file<String>(at: "real").read() != .done("through") -> return wrong(what: "through a link")
+    link.facts() = .done(let facts) & facts.link & facts.size = 7 -> print(message: "still a link")
+    given.file<String>(at: "nowhere").write(value: "x") = .failed(let problem) -> print(message: problem.message())
+
+    // Taking away a folder takes a link in it, not what the link leads to.
+    let held: place.file<Folder>(at: "held")
+    given.file<Folder>(at: "held").copy(to: held.path) = .failed(let problem) -> return wrong(what: "copy a link: \(problem.message())")
+    held.file<String>(at: "out/real").read() != .done("through") | !ours(path: held.path) -> return wrong(what: "copied link")
+    held.remove(whole: true) = .failed | held.exists() -> return wrong(what: "remove held")
+    given.file<String>(at: "real").read() != .done("through") -> return wrong(what: "removed through a link")
+
+    // The user's own folder never goes whole, whatever HOME says: HOME
+    // names a scratch one here, and the one on record is only asked about.
+    let home: Folder.home()
+    !ours(path: home.path) -> return wrong(what: "home is not in the scratch folder")
+    home.remove(whole: true) = .failed(let problem) -> print(message: problem.message())
+    home.exists() = false -> return wrong(what: "home")
+    for one in [FileSystem.recordedHome(), Files.folder(of: FileSystem.recordedHome()), "/System/Volumes/Data", "/", "."] {
+        FileSystem.mayGo(at: one) != .failed(FileProblem.notAllowed) -> return wrong(what: "\(one) may go")
+    }
+    // While HOME names a folder that is not there, no folder goes. Once it
+    // names another, the first is nobody's.
+    let other: place.file<Folder>(at: "other")
+    disk.makeFolder(at: other.path) = .failed -> return wrong(what: "make other")
+    setHome(name: "HOME", value: "\(place.path)/none", replaces: 1)
+    home.remove(whole: true) != .failed(FileProblem.notAllowed) | !home.exists() -> return wrong(what: "home without HOME")
+    setHome(name: "HOME", value: other.path, replaces: 1)
+    let old: place.file<Folder>(at: "old")
+    disk.makeFolder(at: "\(old.path)/inner") = .failed | !ours(path: old.path) -> return wrong(what: "make old")
+    old.remove(whole: true) = .failed | old.exists() -> return wrong(what: "old")
+    other.remove(whole: true) != .failed(FileProblem.notAllowed) -> return wrong(what: "other")
+    setHome(name: "HOME", value: home.path, replaces: 1)
+
+    // Moved, copied, removed.
+    notes.write(value: "moved") = .failed -> return wrong(what: "write to move")
+    notes.move(to: "\(deep.path)/notes.txt") = .done(let moved) -> {
+        notes.exists() | moved.read() != .done("moved") -> return wrong(what: "move")
+    }
+    place.file<Folder>(at: "one").copy(to: "\(place.path)/copy") = .failed(let problem) -> return wrong(what: "copy: \(problem.message())")
+    place.file<String>(at: "copy/two/notes.txt").read() != .done("moved") -> return wrong(what: "copied")
+    !ours(path: bytes.path) -> return wrong(what: "bytes")
+    bytes.remove() = .failed | bytes.exists() -> return wrong(what: "remove")
+    bytes.remove() != .failed(FileProblem.missing) -> return wrong(what: "remove again")
+    place.resolved() = .done(let real) -> print(message: real.name)
+
+    // All of it goes, once it is sure that it is ours.
+    !ours(path: place.path) | place.name != "place" -> return wrong(what: "place")
+    place.remove(whole: true) = .failed(let problem) -> return wrong(what: "remove whole: \(problem.message())")
+    place.exists() -> return wrong(what: "still there")
+    return 42
+}

@@ -1,0 +1,56 @@
+// What Files asks of macOS, all of it libSystem's.
+
+// The number of the last problem, where the system leaves it, and its words.
+@extern(symbol: "__error") function systemProblem { return Address }
+@extern(symbol: "strerror") function systemWords { let number: Int<bits: 32>;  return String }
+
+// Reading. `open` is given no mode for a new file, so it makes none.
+@extern(symbol: "open") function systemOpen { let path: String;  let flags: Int<bits: 32>;  return Int<bits: 32> }
+@extern(symbol: "read") function systemRead { let file: Int<bits: 32>;  let into: Address;  let count: Int;  return Int }
+@extern(symbol: "close") function systemClose { let file: Int<bits: 32>;  return Int<bits: 32> }
+@extern(symbol: "fstat") function systemOpenFacts { let file: Int<bits: 32>;  let into: Array<Int>;  return Int<bits: 32> }
+
+// Writing.
+@extern(symbol: "fopen") function systemStart { let path: String;  let mode: String;  return Address }
+@extern(symbol: "fwrite") function systemWrite { let text: String;  let size: Int;  let count: Int;  let file: Address;  return Int }
+@extern(symbol: "fclose") function systemFinish { let file: Address;  return Int<bits: 32> }
+@extern(symbol: "getpid") function systemProgram { return Int<bits: 32> }
+
+// What is at a path: `lstat` says it of a link, `stat` of what it leads to.
+@extern(symbol: "stat") function systemFacts { let path: String;  let into: Array<Int>;  return Int<bits: 32> }
+@extern(symbol: "lstat") function systemLinkFacts { let path: String;  let into: Array<Int>;  return Int<bits: 32> }
+@extern(symbol: "access") function systemAllows { let path: String;  let use: Int<bits: 32>;  return Int<bits: 32> }
+@extern(symbol: "chmod") function systemAllow { let path: String;  let mode: Int<bits: 32>;  return Int<bits: 32> }
+@extern(symbol: "statfs") function systemDisk { let path: String;  let into: Array<Byte>;  return Int<bits: 32> }
+@extern(symbol: "realpath") function systemResolved { let path: String;  let into: Array<Byte>;  return Address }
+
+// Folders.
+@extern(symbol: "opendir") function systemFolder { let path: String;  return Address }
+@extern(symbol: "readdir") function systemEntry { let folder: Address;  return Address }
+@extern(symbol: "closedir") function systemCloseFolder { let folder: Address;  return Int<bits: 32> }
+@extern(symbol: "mkdir") function systemMakeFolder { let path: String;  let mode: Int<bits: 32>;  return Int<bits: 32> }
+
+// Moving, copying and removing.
+@extern(symbol: "rename") function systemRename { let from: String;  let to: String;  return Int<bits: 32> }
+@extern(symbol: "renamex_np") function systemMove { let from: String;  let to: String;  let flags: Int<bits: 32>;  return Int<bits: 32> }
+@extern(symbol: "copyfile") function systemCopy { let from: String;  let to: String;  let progress: Address;  let flags: Int<bits: 32>;  return Int<bits: 32> }
+@extern(symbol: "remove") function systemRemove { let path: String;  return Int<bits: 32> }
+@extern(symbol: "removefile") function systemRemoveAll { let path: String;  let progress: Address;  let flags: Int<bits: 32>;  return Int<bits: 32> }
+
+// The folders every program can ask for.
+@extern(symbol: "getenv") function systemSettingPlace { let name: String;  return Address }
+@extern(symbol: "getenv") function systemSetting { let name: String;  return String }
+@extern(symbol: "getuid") function systemUser { return Int<bits: 32> }
+@extern(symbol: "getpwuid") function systemUserRecord { let user: Int<bits: 32>;  return Address }
+@extern(symbol: "confstr") function systemPath { let name: Int<bits: 32>;  let into: Array<Byte>;  let room: Int;  return Int }
+@extern(symbol: "getcwd") function systemCurrent { let into: Array<Byte>;  let room: Int;  return Address }
+
+// Memory: bytes copied from a place the system gave or to it, the text at
+// one up to its zero byte, and the place an array keeps its elements at.
+// memmove of no bytes gives back the place it is given.
+@extern(symbol: "memcpy") function systemCopyOut { let into: Array<Byte>;  let from: Address;  let count: Int }
+@extern(symbol: "memcpy") function systemCopyIn { let into: Address;  let from: Array<Byte>;  let count: Int }
+@extern(symbol: "memmove") function systemText { let at: Address;  let from: Address;  let count: Int;  return String }
+@extern(symbol: "memmove") function systemPlace { let of: Array<Byte>;  let from: Address;  let count: Int;  return Address }
+@extern(symbol: "strlen") function systemLength { let of: String;  return Int }
+@extern(symbol: "strlen") function systemLengthIn { let of: Array<Byte>;  return Int }

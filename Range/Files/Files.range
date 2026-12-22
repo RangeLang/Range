@@ -1,0 +1,113 @@
+// What a path says. Paths are text, and nothing here asks the system.
+// The functions are called through the name, `Files.name(of: path)`.
+construct Files {
+    // Where `name` is, seen from `folder`: "Pictures" and "a.png" make
+    // "Pictures/a.png". A name that begins with "/" says it all by itself.
+    function joined {
+        let folder: String
+        let name: String
+        folder = "" | (name != "" & name.byte(at: 0) = "/") -> return name
+        name = "" -> return folder
+        folder.byte(at: folder.count - 1) = "/" -> return folder + name
+        return "\(folder)/\(name)"
+    }
+
+    // The last part: "notes.txt" of "Documents/notes.txt".
+    function name {
+        let of: String
+        let end: lastEnd(of: of)
+        end = 0 & of != "" -> return "/"
+        return byteRegion(text: of, from: lastStart(of: of), to: end)
+    }
+
+    // The folder it is in: "Documents" of "Documents/notes.txt". A name
+    // alone is in the current folder, ".", and "/" is in itself.
+    function folder {
+        let of: String
+        state end: lastStart(of: of)
+        end = 0 -> {
+            of != "" & of.byte(at: 0) = "/" -> return "/"
+            return "."
+        }
+        end > 1 & of.byte(at: end - 1) = "/" { end: end - 1 }
+        return byteRegion(text: of, from: 0, to: end)
+    }
+
+    // What the name ends in, from its last dot on: ".txt" of "notes.txt".
+    // ".gitignore" is a name with no ending.
+    function ending {
+        let of: String
+        let last: name(of: of)
+        state at: last.count - 1
+        at > 0 {
+            last.byte(at: at) = "." -> return byteRegion(text: last, from: at, to: last.count)
+            at: at - 1
+        }
+        return ""
+    }
+
+    // The name without its ending: "notes" of "Documents/notes.txt".
+    function title {
+        let of: String
+        let last: name(of: of)
+        return byteRegion(text: last, from: 0, to: last.count - ending(of: last).count)
+    }
+
+    // Where the last part begins and ends, the "/" after it left out.
+    function lastEnd {
+        let of: String
+        state end: of.count
+        end > 0 & of.byte(at: end - 1) = "/" { end: end - 1 }
+        return end
+    }
+
+    function lastStart {
+        let of: String
+        state start: lastEnd(of: of)
+        start > 0 & of.byte(at: start - 1) != "/" { start: start - 1 }
+        return start
+    }
+
+    // Paths or names, in the order of their bytes: sorted runs are merged
+    // until there is one.
+    function sorted {
+        let names: Array<String>
+        state row: names
+        state width: 1
+        width < row.count {
+            state next: Array<String>()
+            state start: 0
+            start < row.count {
+                let middle: { start + width < row.count -> start + width;  row.count }
+                let end: { middle + width < row.count -> middle + width;  row.count }
+                state left: start
+                state right: middle
+                left < middle | right < end {
+                    right = end | (left < middle & !before(row.read(at: right), b: row.read(at: left))) -> {
+                        next.append(value: row.read(at: left))
+                        left: left + 1
+                        continue
+                    }
+                    next.append(value: row.read(at: right))
+                    right: right + 1
+                }
+                start: end
+            }
+            row: next
+            width: width * 2
+        }
+        return row
+    }
+
+    // Whether `a` stands before `b`: at the first byte they differ in, or
+    // because it is the beginning of it.
+    function before {
+        let a: String
+        let b: String
+        for at in 0..<a.count {
+            at = b.count -> return false
+            a.byte(at: at) != b.byte(at: at) -> return a.byte(at: at) < b.byte(at: at)
+        }
+        return a.count < b.count
+    }
+}

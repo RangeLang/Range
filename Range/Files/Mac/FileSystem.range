@@ -1,0 +1,368 @@
+// How macOS does the few things a system does with files and folders. A
+// program does not call these: it asks a FileSystem for a file and makes
+// folders with it (`file(at:)` and `makeFolder(at:)`, ../FileSystem.range),
+// and everything else is asked of the File (File.range) or of Folder, as in
+// `notes.read()`, `notes.move(to: "old.txt")` and `Folder.home()`. Those are
+// written over what is here, so another system needs only this folder again.
+construct FileSystem {
+    // All the bytes of a file. Its size is where reading starts from, not
+    // where it ends: the file may grow meanwhile, and a device has none.
+    function bytes {
+        let at: String
+        !spelled(path: at) -> return Answer<String>.failed(FileProblem.missing)
+        // 0x1000000: a program started later does not hold the file.
+        let file: systemOpen(path: at, flags: 16777216)
+        file < 0 -> return Answer<String>.failed(lastProblem())
+        state facts: noFacts()
+        state room: 4096
+        systemOpenFacts(file: file, into: facts) = 0 & facts.read(at: 12) >= room -> room: facts.read(at: 12) + 1
+        state bytes: Array<Byte>()
+        bytes.resize(to: room)
+        state count: 0
+        true {
+            count = room -> { room: room * 2;  bytes.resize(to: room) }
+            let place: systemPlace(of: bytes, from: Address(value: 0), count: 0)
+            // One reading takes at most 1 GB.
+            let part: systemRead(file: file, into: Address(value: place.value + Int<bits: 64, signed: false>(count)), count: { room - count > 1073741824 -> 1073741824;  room - count })
+            part < 0 -> {
+                let problem: lastProblem()
+                systemClose(file: file)
+                return Answer<String>.failed(problem)
+            }
+            part = 0 -> break
+            count: count + part
+        }
+        systemClose(file: file)
+        return Answer<String>.done(byteStorage(bytes: bytes, length: count))
+    }
+
+    // Writes a file whole. It is written beside its place under a name of
+    // its own, then put there in one step.
+    function write {
+        let text: String
+        let at: String
+        !spelled(path: at) -> return Answer<Void>.failed(FileProblem.missing)
+        state place: at
+        state mode: -1
+        let there: facts(at: at)
+        there = .failed(let problem) & problem != .missing -> return Answer<Void>.failed(problem)
+        // A link that leads nowhere is not taken for a free place.
+        there = .failed & systemLinkFacts(path: at, into: noFacts()) = 0 -> return Answer<Void>.failed(FileProblem.missing)
+        there = .done(let found) -> {
+            found.kind = .folder -> return Answer<Void>.failed(FileProblem.isFolder)
+            systemAllows(path: at, use: 2) != 0 -> return Answer<Void>.failed(lastProblem())
+            // Nothing can stand beside a device.
+            found.kind = .other -> return fill(place: at, mode: "we", text: text)
+            // The file a link leads to is written, and the link stays.
+            resolved(at: at) = .done(let real) -> place: real
+            state facts: noFacts()
+            systemFacts(path: at, into: facts) = 0 -> mode: facts.read(at: 0).shiftedRight(by: 32).and(other: 4095)
+        }
+        state number: 0
+        true {
+            let beside: Files.joined(folder: Files.folder(of: place), name: ".range-\(systemProgram())-\(number)")
+            // x: only when nothing is there.
+            let filled: fill(place: beside, mode: "wxe", text: text)
+            filled = .failed(let problem) -> {
+                problem = .alreadyThere -> { number: number + 1;  continue }
+                return filled
+            }
+            // Who may read and run the file stays as it was.
+            (mode < 0 | systemAllow(path: beside, mode: Int<bits: 32>(mode)) = 0) & systemRename(from: beside, to: place) = 0 -> return filled
+            let problem: lastProblem()
+            systemRemove(path: beside)
+            return Answer<Void>.failed(problem)
+        }
+    }
+
+    // A new file, filled; taken away again when it does not fit.
+    function fill {
+        let place: String
+        let mode: String
+        let text: String
+        let file: systemStart(path: place, mode: mode)
+        file.value = 0 -> return Answer<Void>.failed(lastProblem())
+        state at: 0
+        at < text.count {
+            // C is lent a copy, so a big text goes a part at a time.
+            let end: { text.count - at > 1048576 -> at + 1048576;  text.count }
+            systemWrite(text: byteRegion(text: text, from: at, to: end), size: 1, count: end - at, file: file) != end - at -> {
+                let problem: lastProblem()
+                systemFinish(file: file)
+                mode = "wxe" -> systemRemove(path: place)
+                return Answer<Void>.failed(problem)
+            }
+            at: end
+        }
+        systemFinish(file: file) != 0 -> {
+            let problem: lastProblem()
+            mode = "wxe" -> systemRemove(path: place)
+            return Answer<Void>.failed(problem)
+        }
+        return Answer<Void>.done(Void())
+    }
+
+    // What is at a path.
+    function facts {
+        let at: String
+        !spelled(path: at) -> return Answer<FileFacts>.failed(FileProblem.missing)
+        state facts: noFacts()
+        systemLinkFacts(path: at, into: facts) != 0 -> return Answer<FileFacts>.failed(lastProblem())
+        let link: kind(facts: facts) = 40960
+        link & systemFacts(path: at, into: facts) != 0 -> return Answer<FileFacts>.failed(lastProblem())
+        let kind: kind(facts: facts)
+        return Answer<FileFacts>.done(FileFacts(
+            kind: { kind = 32768 -> FileKind.file;  kind = 16384 -> FileKind.folder;  FileKind.other },
+            size: facts.read(at: 12),
+            changed: Float(facts.read(at: 6)) + Float(facts.read(at: 7)) / 1000000000.0,
+            link: link))
+    }
+
+    // C's struct stat as whole numbers of 8 bytes. The first holds the disk,
+    // in its lower half, then the kind and who may use it; the second is the
+    // number of the file on that disk. The time of the last change, seconds
+    // and billionths, are the 7th and 8th, the size is the 13th.
+    function noFacts { return [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
+    function kind { let facts: Array<Int>;  return facts.read(at: 0).shiftedRight(by: 32).and(other: 61440) }
+    function disk { let facts: Array<Int>;  return facts.read(at: 0).and(other: 4294967295) }
+    function number { let facts: Array<Int>;  return facts.read(at: 1) }
+
+    // What a folder holds, by name. The system lists each entry with its
+    // kind at byte 20 and its name from byte 21 on.
+    function folder {
+        let at: String
+        !spelled(path: at) -> return Answer<Folder>.failed(FileProblem.missing)
+        let folder: systemFolder(path: at)
+        folder.value = 0 -> return Answer<Folder>.failed(lastProblem())
+        state files: Array<String>()
+        state folders: Array<String>()
+        state others: Array<String>()
+        true {
+            clearProblem()
+            let entry: systemEntry(folder: folder)
+            entry.value = 0 -> {
+                let problem: lastProblem()
+                systemCloseFolder(folder: folder)
+                problem = .other(0) -> break
+                return Answer<Folder>.failed(problem)
+            }
+            let name: systemText(at: Address(value: entry.value + 21), from: entry, count: 0)
+            name = "." | name = ".." -> continue
+            let kind: whole(at: entry, from: 20, size: 1)
+            let path: Files.joined(folder: at, name: name)
+            kind = 8 -> { files.append(value: path);  continue }
+            kind = 4 -> { folders.append(value: path);  continue }
+            // A link, a device, or a disk that does not say.
+            let there: facts(at: path)
+            there = .done(let found) & found.kind = .file -> { files.append(value: path);  continue }
+            there = .done(let found) & found.kind = .folder & !found.link -> { folders.append(value: path);  continue }
+            others.append(value: path)
+        }
+        return Answer<Folder>.done(Folder(
+            files: Files.sorted(names: files).map { path in File<String>(path: path) },
+            folders: Files.sorted(names: folders).map { path in File<Folder>(path: path) },
+            others: Files.sorted(names: others).map { path in File<String>(path: path) }))
+    }
+
+    // Makes one folder in one that is there.
+    function addFolder {
+        let at: String
+        !spelled(path: at) -> return Answer<Void>.failed(FileProblem.missing)
+        // Everyone may use it whom the user's own settings let.
+        return asked(status: systemMakeFolder(path: at, mode: 511))
+    }
+
+    // Gives a file or a folder another place, on the same disk, where
+    // nothing is yet (4). To another disk is .other(18).
+    function move {
+        let from: String
+        let to: String
+        !spelled(path: from) | !spelled(path: to) -> return Answer<Void>.failed(FileProblem.missing)
+        return asked(status: systemMove(from: from, to: to, flags: 4))
+    }
+
+    // Copies a file or a folder with all it holds, where nothing is yet. A
+    // link is copied as a link.
+    function copy {
+        let from: String
+        let to: String
+        !spelled(path: from) | !spelled(path: to) -> return Answer<Void>.failed(FileProblem.missing)
+        systemLinkFacts(path: to, into: noFacts()) = 0 -> return Answer<Void>.failed(FileProblem.alreadyThere)
+        // A folder copied into itself would never end.
+        around(folder: from, path: Files.folder(of: to)) = .done(let itself) & itself -> return Answer<Void>.failed(FileProblem.other(22))
+        // 15: with its dates and who may use it; 0x8000: all a folder holds;
+        // 0x20000: replace nothing; 0x40000: the link, not what it leads to;
+        // 0x1000000: share the bytes until one of the two changes.
+        return asked(status: systemCopy(from: from, to: to, progress: Address(value: 0), flags: 15 + 32768 + 131072 + 262144 + 16777216))
+    }
+
+    // Takes away a file, a link or an empty folder; 1: all a folder holds.
+    function remove {
+        let at: String
+        let whole: Bool
+        !spelled(path: at) -> return Answer<Void>.failed(FileProblem.missing)
+        !whole -> return asked(status: systemRemove(path: at))
+        let may: mayGo(at: at)
+        may = .failed -> return may
+        return asked(status: systemRemoveAll(path: at, progress: Address(value: 0), flags: 1))
+    }
+
+    // The path from "/" on, every link in it followed.
+    function resolved {
+        let at: String
+        !spelled(path: at) -> return Answer<String>.failed(FileProblem.missing)
+        state room: noText()
+        systemResolved(path: at, into: room).value = 0 -> return Answer<String>.failed(lastProblem())
+        return Answer<String>.done(textIn(room: room))
+    }
+
+    // Whether what is at a path may go with all it holds. Never a whole disk,
+    // the user's own folder or the current one, or a folder one of these is
+    // in; nor any folder while it cannot be found out where they are. The
+    // user's own folder is the one HOME names and the one the system has on
+    // record, so a HOME that says something else puts neither in danger.
+    function mayGo {
+        let at: String
+        state facts: noFacts()
+        systemLinkFacts(path: at, into: facts) != 0 -> return Answer<Void>.failed(lastProblem())
+        // Of a link only the link goes.
+        kind(facts: facts) != 16384 -> return Answer<Void>.done(Void())
+        let top: around(folder: at, path: diskTop(of: at))
+        top != .done(false) -> return Answer<Void>.failed(FileProblem.notAllowed)
+        for kept in [home(), recordedHome(), "."] {
+            // The disk it is on can hold it by another path as well: the
+            // user's folder is in /Users and in /System/Volumes/Data/Users.
+            around(folder: at, path: kept) != .done(false) | around(folder: at, path: diskTop(of: kept)) != .done(false) ->
+                return Answer<Void>.failed(FileProblem.notAllowed)
+        }
+        return Answer<Void>.done(Void())
+    }
+
+    // Whether a folder is the one at a path, or one that is in, asked of
+    // every folder on the way up to "/". They are compared by disk and
+    // number: one folder can have two paths.
+    function around {
+        let folder: String
+        let path: String
+        state facts: noFacts()
+        systemFacts(path: folder, into: facts) != 0 -> return Answer<Bool>.failed(lastProblem())
+        state place: path
+        state below: noFacts()
+        true {
+            state here: noFacts()
+            systemFacts(path: place, into: here) != 0 -> return Answer<Bool>.failed(lastProblem())
+            disk(facts: here) = disk(facts: facts) & number(facts: here) = number(facts: facts) -> return Answer<Bool>.done(true)
+            // Only "/" is in itself.
+            disk(facts: here) = disk(facts: below) & number(facts: here) = number(facts: below) -> return Answer<Bool>.done(false)
+            below: here
+            place: place + "/.."
+        }
+    }
+
+    // The folder a disk is seen at, for the disk a path is on: "" when that
+    // cannot be found out. macOS writes it at byte 88 of 2168.
+    function diskTop {
+        let of: String
+        state room: Array<Byte>()
+        room.resize(to: 2168)
+        systemDisk(path: of, into: room) != 0 -> return ""
+        let name: byteRegion(text: byteStorage(bytes: room, length: 2168), from: 88, to: 88 + 1024)
+        return byteRegion(text: name, from: 0, to: systemLength(of: name))
+    }
+
+    // The user's own folder: what HOME says, or else the system's record.
+    function home {
+        let set: setting(name: "HOME")
+        set != "" -> return set
+        let recorded: recordedHome()
+        recorded != "" -> return recorded
+        return "/"
+    }
+
+    // The folder the system has on record for the user, whose address is at
+    // byte 48 of the record; "" without one.
+    function recordedHome {
+        let record: systemUserRecord(user: systemUser())
+        record.value = 0 -> return ""
+        let folder: Address(value: Int<bits: 64, signed: false>(whole(at: record, from: 48, size: 8)))
+        folder.value = 0 -> return ""
+        return systemText(at: folder, from: folder, count: 0)
+    }
+
+    // 65537: the folder macOS gives each user for this.
+    function temporary {
+        let set: setting(name: "TMPDIR")
+        set != "" -> return set
+        state room: noText()
+        systemPath(name: 65537, into: room, room: 1024) = 0 -> return "/tmp"
+        return textIn(room: room)
+    }
+
+    function current {
+        state room: noText()
+        systemCurrent(into: room, room: 1024).value = 0 -> return "."
+        return textIn(room: room)
+    }
+
+    function setting { let name: String;  systemSettingPlace(name: name).value = 0 -> return "";  return systemSetting(name: name) }
+
+    // Room for the longest path macOS takes, 1024 bytes, and the text in it.
+    function noText { state room: Array<Byte>();  room.resize(to: 1024);  return room }
+    function textIn { let room: Array<Byte>;  return byteStorage(bytes: room, length: systemLengthIn(of: room)) }
+
+    // C ends a path at its first zero byte, which would be another path.
+    function spelled { let path: String;  return systemLength(of: path) = path.count }
+
+    // What a call of the system says went wrong, asked right after it.
+    function asked { let status: Int<bits: 32>;  status = 0 -> return Answer<Void>.done(Void());  return Answer<Void>.failed(lastProblem()) }
+
+    function lastProblem { return problem(number: whole(at: systemProblem(), from: 0, size: 4)) }
+
+    // A whole number the system keeps in memory, its lowest byte first.
+    function whole {
+        let at: Address
+        let from: Int
+        let size: Int
+        state bytes: Array<Byte>()
+        for _ in 0..<size { bytes.append(value: 0) }
+        systemCopyOut(into: bytes, from: Address(value: at.value + Int<bits: 64, signed: false>(from)), count: size)
+        state number: 0
+        for back in 0..<size { number: number * 256 + Int(bytes.read(at: size - 1 - back)) }
+        return number
+    }
+
+    function clearProblem { systemCopyIn(into: systemProblem(), from: [0, 0, 0, 0], count: 4) }
+
+    function problem {
+        let number: Int
+        number = 2 -> return FileProblem.missing
+        number = 1 | number = 13 -> return FileProblem.notAllowed
+        number = 17 -> return FileProblem.alreadyThere
+        number = 20 -> return FileProblem.isFile
+        number = 21 -> return FileProblem.isFolder
+        number = 28 -> return FileProblem.full
+        number = 66 -> return FileProblem.notEmpty
+        return FileProblem.other(number)
+    }
+}
+
+extension FileProblem {
+    // The number macOS gives the problem, 0 for one that is not the system's.
+    function number {
+        FileProblem = .missing -> return 2
+        FileProblem = .notAllowed -> return 13
+        FileProblem = .alreadyThere -> return 17
+        FileProblem = .isFile -> return 20
+        FileProblem = .isFolder -> return 21
+        FileProblem = .full -> return 28
+        FileProblem = .notEmpty -> return 66
+        FileProblem = .other(let number) -> return number
+        return 0
+    }
+
+    // In the system's own words: "No such file or directory".
+    function message {
+        FileProblem = .malformed -> return "It does not hold what was asked for"
+        return systemWords(number: Int<bits: 32>(number()))
+    }
+}

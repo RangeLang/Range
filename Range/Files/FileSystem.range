@@ -1,0 +1,41 @@
+// The files and folders of the computer the program runs on:
+//
+//     let disk: FileSystem()
+//     disk.file<String>(at: "notes.txt").read() = .done(let text) -> …
+//
+// A program needs `file(at:)` and `makeFolder(at:)`. The few things a system
+// does itself are in the folder of that system (Mac/FileSystem.range).
+extension FileSystem {
+    // The file at a path. A path that does not begin with "/" is seen from
+    // the folder the program was started in.
+    function file<Holds: @document> { let at: String;  return File<Holds>(path: at) }
+
+    // Makes a folder, and the ones it is in where they are missing. One that
+    // is there already is fine.
+    function makeFolder {
+        let at: String
+        let made: addFolder(at: at)
+        made = .failed(let problem) -> {
+            problem = .missing & Files.folder(of: at) != at & at != "" -> {
+                let outer: makeFolder(at: Files.folder(of: at))
+                outer = .failed -> return outer
+                return addFolder(at: at)
+            }
+            problem = .alreadyThere & facts(at: at) = .done(let there) -> {
+                there.kind = .folder -> return Answer<Void>.done(Void())
+                return Answer<Void>.failed(FileProblem.isFile)
+            }
+        }
+        return made
+    }
+
+    // A document made from the bytes of a file (Document.range).
+    function document<Holds> {
+        let at: String
+        let made: (String) -> Holds?
+        let found: bytes(at: at)
+        found = .failed(let problem) -> return Answer<Holds>.failed(problem)
+        found = .done(let bytes) & made(bytes) = .present(let value) -> return Answer<Holds>.done(value)
+        return Answer<Holds>.failed(FileProblem.malformed)
+    }
+}

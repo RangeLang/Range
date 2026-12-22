@@ -1,0 +1,26 @@
+// What asking the system for something gives: it, or why not.
+//
+//     notes.read() = .done(let text) -> print(message: text)
+//     notes.read() = .failed(let problem) -> print(message: problem.message())
+enum Answer<Value> {
+    case done: Value
+    case failed: FileProblem
+}
+
+// Why the system would not do something with a file or a folder. A problem
+// without a name of its own is `other`, with the number the system gives it.
+// `message()` says it in the system's own words, "No such file or directory".
+enum FileProblem {
+    // Nothing is at the path, or a folder on the way to it is not there.
+    case missing
+    case notAllowed
+    case alreadyThere
+    // A folder is where a file was asked for, and the other way around.
+    case isFolder, isFile
+    case notEmpty
+    // The disk has no room left.
+    case full
+    // The file is there, and what it holds is not what was asked for.
+    case malformed
+    case other: Int
+}

@@ -78,6 +78,12 @@ Refused, and should work:
   `construct Walk { state deep: 0;  function go { let n: Int;  n > 3 -> return deep;  let depth: deep;  let found: go(n: n + 1);  return found + depth } }`
 - `Pair(first: 1, second: "two")`: a construct's generics are not found
   from its values.
+- A function for one type a generic is given, `extension File<Folder> { … }`:
+  "extension requires a declaration name". So `write(value: Folder())` on a
+  File<Folder> compiles, and answers `.isFolder` when it runs.
+- A case named by its dot in a payload without a name,
+  `Answer<Void>.failed(.missing)`; it is written `FileProblem.missing`.
+- `"\(problem)"` for a case without a payload, where another case has one.
 - A generic argument is not found from the expected result (`nothing()`
   where `Int?` is wanted).
 - In a block given as a value: `let`, `state`, `for` and assignments, and a
@@ -154,6 +160,12 @@ Macros:
   target; applied to a parameter it is refused.
 - A macro applying another to its target needs the wrapper
   `extension #Construct.name { … }`.
+- What a macro gives under a condition is not found through `T: @document`,
+  also when every type has it, given or written. File reaches `opened` and
+  `saved` through `fromFile` and `toFile` for this alone.
+- In what a macro gives, `#Construct.name` is not taken as a generic argument
+  or an optional in an expression: `Array<#Construct.name>()`,
+  `Answer<#Construct.name>.failed(problem)`, `#Construct.name?.absent`.
 - `equatable` is written twice, for Construct and Enum: a macro cannot name
   two targets. A macro's slot has no default.
 - `#Function.output` is absent for a function with a body.
@@ -250,11 +262,16 @@ of date; which is George's to say.
 - A `)` in a comment inside `\( )` closes the interpolation.
 - Sources containing NUL are read from C a byte at a time; `nextafter` can
   go. The reserved spellings are rebuilt for each macro text.
-- Range cannot read `errno`.
 
 ## Library
 
-- No file or input reading without one's own `@extern`. No dictionary.
+- No dictionary.
+- Files (`Range/Files`): `import Files` brings the folder in for a project
+  only, not for a file compiled alone. `move(to:)` to another disk answers
+  `.other(18)`, "Cross-device link", where it should copy and then remove.
+  `changed` is seconds since 1970: Range has no date. No FileSystem in memory
+  for tests, and none for Linux. `@document` does not yet write `made` and
+  `written` from a type's fields.
 - Color: conversions as derived members (the externs are `@pure` now); hex
   with alpha and from text; Display P3; `sendColor` takes four floats.
 - OKLCH hue, `sine` and `cosine` take floats, not an Angle. Length × Length

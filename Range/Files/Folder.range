@@ -1,0 +1,28 @@
+// What a folder holds, each in the order of their names. A folder is a file
+// too, one that holds files:
+//
+//     let pictures: disk.file<Folder>(at: "Pictures")
+//     pictures.read() = .done(let folder) -> {
+//         for one in folder.files { print(message: one.name) }
+//         for inner in folder.folders { … }
+//     }
+@document
+construct Folder {
+    // Files, and links to files.
+    let files: Array<File<String>>()
+    let folders: Array<File<Folder>>()
+    // The rest: links to folders, which may lead back to where they are,
+    // links that lead nowhere, and devices.
+    let others: Array<File<String>>()
+
+    // The user's own folder, the one for files that need not last, and the
+    // one paths that do not begin with "/" are seen from.
+    function home { return File<Folder>(path: FileSystem.home()) }
+    function temporary { return File<Folder>(path: FileSystem.temporary()) }
+    function current { return File<Folder>(path: FileSystem.current()) }
+
+    function opened { let at: String;  return FileSystem.folder(at: at) }
+
+    // A folder is made (makeFolder) or copied, not written as text is.
+    function saved { let at: String;  return Answer<Void>.failed(FileProblem.isFolder) }
+}

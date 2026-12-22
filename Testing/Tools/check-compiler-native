@@ -18,6 +18,17 @@ core=(Range/Language/Functions Range/Language/Grammar Range/Language/Macros Rang
 programs=0
 rejections=0
 
+# box PROGRAM sets the words that run it: itself, or while `boxed` names a
+# folder, itself with every write, move and removal outside that folder
+# refused by macOS, whatever it does. Its home and temporary folders are there.
+boxed=""
+box() {
+    words=("$1")
+    [[ -n "$boxed" ]] || return 0
+    local says="(version 1)(allow default)(deny file-write*)(allow file-write* (subpath \"$boxed\") (literal \"/dev/null\") (literal \"/dev/dtracehelper\"))"
+    words=(/usr/bin/env "HOME=$boxed/home" "TMPDIR=$boxed/" /usr/bin/sandbox-exec -p "$says" "$1")
+}
+
 # run NAME EXPECTED-STATUS EXPECTED-STDERR SOURCE-FILE...
 # Each program is compiled as written, then with every value known before
 # run filled in; both executables must report, write, and exit the same.
@@ -29,8 +40,9 @@ run() {
             || fail "$name $mode did not compile: $(grep -v 'warning\[' "$work_root/log")"
         grep -q "^wrote $program" "$work_root/log" || fail "$name $mode claimed no executable"
         codesign -v "$program" 2> /dev/null || fail "$name $mode signature does not verify"
+        box "$program"
         actual=0
-        perl -e 'alarm 10; exec @ARGV' "$program" > "$work_root/stdout" 2> "$work_root/stderr" || actual=$?
+        perl -e 'alarm 10; exec @ARGV' "${words[@]}" > "$work_root/stdout" 2> "$work_root/stderr" || actual=$?
         [[ "$actual" == "$status" ]] || fail "$name $mode exited $actual, expected $status: $(cat "$work_root/stderr")"
         if [[ -n "$message" ]]; then grep -Fq "$message" "$work_root/stderr" || fail "$name $mode wrong message: $(cat "$work_root/stderr")"
         else [[ ! -s "$work_root/stderr" ]] || fail "$name $mode wrote to stderr: $(cat "$work_root/stderr")"; fi
@@ -43,8 +55,9 @@ run() {
     # keeps its result computes it again and compares: one out of date traps.
     "$compiler" --check-derived -o "$program-checked" "${core[@]}" "$@" > /dev/null 2> "$work_root/checked-log" \
         || fail "$name --check-derived did not compile: $(grep -v 'warning\[' "$work_root/checked-log")"
+    box "$program-checked"
     actual=0
-    perl -e 'alarm 10; exec @ARGV' "$program-checked" > /dev/null 2> "$work_root/checked-stderr" || actual=$?
+    perl -e 'alarm 10; exec @ARGV' "${words[@]}" > /dev/null 2> "$work_root/checked-stderr" || actual=$?
     [[ "$actual" == "$status" ]] || fail "$name --check-derived exited $actual, expected $status: $(cat "$work_root/checked-stderr")"
     cmp -s "$work_root/stderr" "$work_root/checked-stderr" || fail "$name --check-derived wrote: $(cat "$work_root/checked-stderr")"
     programs=$((programs + 1))
@@ -358,6 +371,29 @@ run constraints 42 "" Testing/Compiler/Native/Constraints.range
 run spaces 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Spaces.range
 run type-calls 42 "" Testing/Compiler/Native/TypeCalls.range
 run imports 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Imports.range
+# Files and folders. The program writes and removes, so macOS itself refuses
+# it everything outside a folder of its own: a mistake costs nobody a file.
+{
+    files="$(cd "$work_root" && pwd -P)/boxed"
+    mkdir -p "$files"/{home,given/{held,shut}}
+    printf 'function scratch { return "%s" }\n' "$files" > "$work_root/files-scratch.range"
+    for name in sealed fixed real; do printf 'old' > "$files/given/$name"; done
+    ln -s real "$files/given/link"
+    ln -s .. "$files/given/up"
+    ln -s "$files/given" "$files/given/held/out"
+    ln -s gone "$files/given/nowhere"
+    chmod 000 "$files/given/sealed"
+    chmod 444 "$files/given/fixed"
+    chmod 555 "$files/given/shut"
+    boxed="$files"
+    run files 42 "" Range/Files Testing/Compiler/Native/Files.range "$work_root/files-scratch.range"
+    boxed=""
+    printf '%s\n' "facts" "dark 3" "It does not hold what was asked for" "bytes notes.txt settings " "one: 1 0" \
+        "Is a directory" "Not a directory" "Is a directory" "Not a directory" "Directory not empty" "File exists" "File exists" \
+        "Permission denied" "Invalid argument" "Permission denied" "Permission denied" "No such file or directory" "Is a directory" \
+        "fixed link real sealed and nowhere up " "still a link" "No such file or directory" "Permission denied" "place" \
+        | cmp -s - "$work_root/stdout" || fail "files printed: $(cat "$work_root/stdout")"
+}
 # Core's colors, and integers written in hexadecimal.
 run colors 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Colors.range
 # Members that depend on a value generic: @list, and Vector of 2, 3 and 4.
