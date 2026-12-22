@@ -85,11 +85,17 @@ before that date is in git history.
   leave with nothing (640 places). A bare `list.count = 0 ->` was George's
   first idea, which he doubts; at the end of a line `->` says today that the
   action is on the next one. Claude proposed to keep the word for that alone.
-- Whose type is meant where a program and a library both have one. Today
+- Whose name is meant where a program and a library both have one. Today
   `construct Point` in a program is refused, "declared more than once in the
-  program", because View has a Point. Proposed by Claude: as in Swift, the
-  program's own is meant in the program and the library's in the library; a
-  message that speaks of both says whose each is.
+  program", because View has a Point. A function of one's own changes what the
+  library's code means: with
+
+      function larger { let a: Int;  let b: Int;  a > b -> return a;  return b }
+
+  View's calls of Math's `larger` run this one, and a program of these two
+  lines is refused with 124 errors in 17 files of View. Proposed by Claude: as
+  in Swift, a program's names are the program's alone. In it its own is meant,
+  in a library the library's; a message that speaks of both says whose each is.
 - Whether a program that shows something imports View, as it does JSON and
   Files. Today View comes with every program, also one that only prints: of
   the 8,596 lines read for a program of one line 6,655 are View's, and its
