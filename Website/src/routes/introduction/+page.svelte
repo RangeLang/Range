@@ -16,9 +16,7 @@
   import { pageScroll, Text, TextBoxGroup } from "sveltely";
   import { MediaQuery } from "svelte/reactivity";
   import BlackHole from "$lib/components/BlackHole.svelte";
-  import Processor from "$lib/components/Processor.svelte";
   import TryRange from "$lib/components/TryRange.svelte";
-  import { onMount } from "svelte";
   import { createIntroduction } from "$lib/intro/introduction";
   import type { Snapshot } from "./$types";
 
@@ -26,7 +24,9 @@
   // a scroll view, which the browser does not restore by itself.
   export const snapshot: Snapshot<number> = {
     capture: () => pageScroll.y,
-    restore: (top) => pageScroll.scrollTo(top),
+    restore: (top) => {
+      if (location.hash !== "#download") pageScroll.scrollTo(top);
+    },
   };
 
   // The statement in the empty space after the whirlpool.
@@ -34,9 +34,11 @@
   import LineFigure from "$lib/intro/LineFigure.svelte";
   import TriangleFigure from "$lib/intro/TriangleFigure.svelte";
   import MacroFigure from "$lib/intro/MacroFigure.svelte";
-  import ViewGraph from "$lib/intro/ViewGraph.svelte";
-  import UniverseGraph from "$lib/intro/UniverseGraph.svelte";
   import SquareFigure from "$lib/intro/SquareFigure.svelte";
+
+  // The one macro the page shows, whole, with the construct it is attached
+  // to. Its own comments say what each part does; the page's texts do not.
+  const counted = highlightPiece("counted");
 
   // The members figure: "pentacle" (a pentagon of five kinds of member,
   // with case) or "square" (the earlier four). One line switches both
@@ -101,24 +103,34 @@
   // Preview the disconnected drafts without taking over the reader's scroll.
   const figure = $derived(page.url.hash.slice(1));
 
-  // Thing and the text after it share one screen, spread evenly (as they
-  // did when the text was inside Thing's point): the page measures the two,
-  // and --thing-gap is the space above Thing, between them and below the
-  // text. Thing's point keeps the screen, the text's place included.
   let body: HTMLElement;
-  onMount(() => {
-    const code = places.get("thing");
-    const text = places.get("shapes");
-    if (!code || !text) return;
-    const measure = () => {
-      body.style.setProperty("--thing-code", `${code.getBoundingClientRect().height}px`);
-      body.style.setProperty("--thing-text", `${text.getBoundingClientRect().height}px`);
+
+  // The scroll view first follows the hash before the essay has its final
+  // height. Keep the linked figure in view until the reader takes over.
+  $effect(() => {
+    const hash = page.url.hash;
+    if (hash !== "#download") return;
+    const target = body.querySelector(hash);
+    if (!target) return;
+    let frame: number;
+    const sizes = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const top = pageScroll.y + target.getBoundingClientRect().top;
+        pageScroll.scrollTo(Math.max(0, top - window.innerHeight * 0.15));
+      });
+    });
+    sizes.observe(body);
+    const input = new AbortController();
+    const stop = () => {
+      sizes.disconnect();
+      cancelAnimationFrame(frame);
+      input.abort();
     };
-    const sizes = new ResizeObserver(measure);
-    sizes.observe(code);
-    sizes.observe(text);
-    measure();
-    return () => sizes.disconnect();
+    for (const type of ["wheel", "pointerdown", "keydown", "touchstart"]) {
+      window.addEventListener(type, stop, { passive: true, signal: input.signal });
+    }
+    return stop;
   });
 
 </script>
@@ -218,13 +230,14 @@
 
     <HeldPoint />
 
-    <!-- On Thing's screen, below it, in the room it keeps for this text
-         (see --thing-gap): drawn up over the list's gap and into that room. -->
+    <!-- On Thing's screen: drawn up over the list's gap to below the ball of
+         space round the name (which is in the middle of that screen), and
+         boxed to the page's one width like every other text. -->
     <Text
       {...paragraph}
       {...places.text("shapes")}
-      marginTop="calc(-1 * (var(--gap-thing) + var(--thing-text, 0px) + var(--thing-gap)))"
-      marginBottom="var(--thing-gap)"
+      marginTop="calc(-1 * (var(--gap-thing) + 50vh - var(--thing-text-below)))"
+      marginBottom="max(0px, 50vh - var(--thing-text-below) - 3 * var(--text-leading))"
     >
       Everything begins with a name. Braces declare. Angle brackets specialize. Parentheses apply.
     </Text>
@@ -267,86 +280,9 @@
       <span class="accentTerm">metaprogramming</span>.
     </Text>
 
-    <Text {...paragraph} {...places.text("macros")} zIndex={3}>
-      A <span class="accentTerm">macro</span> runs when the compiler reads
-      the declaration it’s attached to. Let’s give it a phrase of three notes.
-    </Text>
-
     <Point layer={3} spaceAbove={1}>
-      <div class="macroExample" id="notes" {@attach places.at("requirement")}>
-        <CodePiece lines={highlightPiece("notes")} label="Inspect a phrase at compile time and give it a note count" />
-      </div>
-    </Point>
-
-    <Text {...paragraph} {...places.text("requirementText")} zIndex={3}>
-      Before the program runs, the compiler prints
-      <span class="accentTerm">first</span>, <span class="accentTerm">second</span>
-      and <span class="accentTerm">third</span>. When the program runs,
-      it can ask the phrase for its noteCount. The answer is 3.
-    </Text>
-
-    <Text {...paragraph} {...places.text("graphQuestion")} zIndex={3} marginTop="var(--gap-thing)">
-      Here’s a map of Range itself, from its types and macros to the compiler,
-      command-line tools and View framework. Each dot is a declaration.
-      The upper paths show what it holds. The lower paths show what it uses.
-    </Text>
-
-    <Point layer={2}>
-      <ViewGraph />
-    </Point>
-
-    <Text {...paragraph} {...places.text()} zIndex={3}>
-      A graph can take any shape. Imagine a universe with one star,
-      a planet and a moon. The planet orbits the star. The star has a
-      luminous material that gives it its color and brightness.
-    </Text>
-
-    <Point layer={3}>
-      <UniverseGraph />
-    </Point>
-
-    <Text {...paragraph} {...places.text("graphIntro")} zIndex={3}>
-      Imagine closing a song and opening it again tomorrow. We need to
-      save each note and remember where it belongs. For our three notes,
-      we can keep each pitch beside its name: first, second or third.
-    </Text>
-
-    <Text {...paragraph} {...places.text()} zIndex={3}>
-      Turning a phrase into those pairs is called encoding. Building
-      the phrase again is decoding. Instead of writing both functions
-      by hand, we can replace @notes with <span class="accentTerm">@codable</span>.
-    </Text>
-
-    <Point layer={3} spaceAbove={1}>
-      <div class="macroExample" id="phrase" {@attach places.at("phrase")}>
-        <CodePiece lines={highlightPiece("phrase")} label="Apply codable to Phrase" />
-      </div>
-    </Point>
-
-    <Text {...paragraph} {...places.text()} zIndex={3}>
-      How does the macro know what to save? It looks for
-      <span class="accentTerm">Let</span> and <span class="accentTerm">State</span>
-      members. Each Field pairs a name with a pitch. The proposed
-      <span class="accentTerm">#fields.map</span> syntax would let the compiler
-      insert one statement or argument for each of those members.
-    </Text>
-
-    <Point layer={3} spaceAbove={1}>
-      <div class="macroExample" id="codable" {@attach places.at("macroExample")}>
-        <CodePiece lines={highlightPiece("codable")} label="Proposed codable macro for encoding and decoding a phrase" />
-      </div>
-    </Point>
-
-    <Text {...paragraph} {...places.text("macroResult")} zIndex={3}>
-      Here <span class="accentTerm">#target.name</span> becomes Phrase.
-      The encoder would save first: 62, second: 66 and third: 69.
-      The decoder would look up each name to rebuild the phrase.
-      Its middle pitch would still be <span class="accentTerm">66</span>.
-    </Text>
-
-    <Point layer={3}>
-      <div class="macroExample">
-        <CodePiece lines={highlightPiece("roundTrip")} label="Encode and decode a phrase" />
+      <div class="macroExample counted" id="counted" {@attach places.at("requirement")} {@attach places.at("macroExample")}>
+        <CodePiece lines={counted} label="The counted macro reads a construct's members and adds a function that gives their number" />
       </div>
     </Point>
 
@@ -427,11 +363,8 @@
 
     {/if}
 
-    <Point spaceBelow={1}>
-      <Processor />
-    </Point>
-
-    <Text {...statement} {...places.text()} marginTop="20vh">Write yours.</Text>
+    <!-- Get Range is held in the middle of the window, and space opens
+         from there like a mask (SpaceBall.svelte, TryRange.svelte). -->
     <Point>
       <TryRange />
     </Point>
@@ -472,7 +405,7 @@
     --text-room: 37em;
     --text-size: 17px;
     --text-leading: 28px; /* whole pixels: the drawn text lands exactly on the real one */
-    --thing-gap: max(0px, (100vh - var(--thing-code, 0px) - var(--thing-text, 0px)) / 3);
+    --thing-text-below: max(195px, 25vh); /* from Thing's middle down to its text, clear of the ball round it */
   }
 
   /* Over the figures, under nothing that they hold (they sit at 1). */
@@ -495,11 +428,6 @@
     }
   }
 
-  /* Full width like the code figures above; each piece is centred as a
-     block, its lines left-aligned inside. */
-  /* The whirlpool's arms run on over the page (a fixed layer, z-index 1).
-     What they would cross sits above them on a soft, nearly opaque backing
-     (the statement after the whirlpool is a backed Text). */
   .macroExample {
     display: grid;
     justify-items: center;
@@ -509,6 +437,11 @@
   .macroExample :global(.codeDeclaration) {
     font-size: clamp(12px, min(3.45vw, 3.7svh), 32px);
     line-height: 1.32;
+  }
+
+  /* Twenty-two lines: all of it fits one window. */
+  .macroExample.counted :global(.codeDeclaration) {
+    font-size: clamp(11px, min(3.2vw, 2.7svh), 26px);
   }
 
   .macroExample :global(.codeLine:empty) {

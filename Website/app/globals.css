@@ -57,29 +57,6 @@ range-route-view {
   min-height: 100vh;
 }
 
-/* The home page fits the window with its footer: the title takes whatever
-   room the window has left, down to its least. */
-range-site-content:has([data-range-home-page]) {
-  display: flex;
-  flex-direction: column;
-}
-
-range-site-content:has([data-range-home-page]) > range-route-view {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-height: 0;
-}
-
-[data-range-home-page] {
-  flex: 1;
-}
-
-[data-range-home-page] .landingHero {
-  flex: 1;
-  min-height: 360px;
-}
-
 range-site-content:has([data-range-home-page]) footer {
   margin-top: 0;
 }
@@ -208,17 +185,8 @@ range-typed-text[data-collapsing] > [data-collapse-content] {
 }
 
 [data-range-home-page] {
-  min-height: 100vh;
-  padding-top: 48px;
-  position: relative;
+  padding-top: 0;
   --range-index-gap: 10px;
-}
-
-[data-range-home-page] > range-scale {
-  position: absolute;
-  z-index: 4;
-  pointer-events: auto;
-  touch-action: none;
 }
 
 .landingNav {
@@ -282,8 +250,6 @@ range-spline-nav a:focus-visible {
   display: grid;
   align-content: center;
   justify-items: start;
-  min-height: 520px;
-  padding: 80px 0;
   /* The R's side bearing: puts its stem on the page's left line. */
   --range-title-ink-shift: calc(-0.085em - 0.6px);
 }
@@ -1348,35 +1314,6 @@ footer {
   font-size: 12px;
 }
 
-.footerLink {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  padding: 8px 4px;
-  border-radius: 6px;
-  color: var(--ink);
-  font-family: var(--font-range-sans);
-  font-size: 14px;
-  font-weight: 550;
-  line-height: 1;
-  text-decoration: none;
-  transition: opacity 140ms ease;
-}
-
-.footerLink:hover {
-  opacity: 0.62;
-}
-
-.footerLink:focus-visible {
-  outline: 3px solid var(--range);
-  outline-offset: 3px;
-}
-
-.footerMeta {
-  display: flex;
-  gap: 16px;
-}
-
 @media (max-width: 760px) {
   .latestPostsHeader {
     display: flex;
@@ -1483,10 +1420,6 @@ footer {
 
   .latestPost {
     scroll-snap-align: start;
-  }
-
-  .landingHero {
-    min-height: 440px;
   }
 
   .benchmarkIndex {

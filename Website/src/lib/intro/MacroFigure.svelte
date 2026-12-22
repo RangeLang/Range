@@ -1,12 +1,14 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { pageScroll } from "sveltely";
+  import { cornerLight } from "$lib/intro/corner-light";
   import { getIntroduction } from "$lib/intro/introduction";
 
   const { places, song } = getIntroduction()!;
   let figure: HTMLElement;
   let drawing: SVGSVGElement;
   let phase = $state(0);
+  let scale = $state(1);
   type Stop = { y: number; opacity: number };
   let fades = $state.raw<Stop[][]>([[], [], []]);
   let lineEnd = $state(0);
@@ -21,10 +23,10 @@
 
   let animate = $state(false);
   $effect(() => {
-    if (!animate || !song.playing) return;
+    if (!animate) return;
     let frame = requestAnimationFrame(sweep);
     function sweep(now: number) {
-      phase = song.trianglePhase(now);
+      phase = song.playing ? song.trianglePhase(now) : (now % 1800) / 600;
       frame = requestAnimationFrame(sweep);
     }
     return () => cancelAnimationFrame(frame);
@@ -32,13 +34,9 @@
 
   onMount(() => {
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-    const sections = [
-      "metaprogramming", "macros", "requirement", "requirementText",
-      "graphQuestion",
-    ] as const;
+    const sections = ["metaprogramming", "requirement"] as const;
     // Measure the ink in each column on layout changes only. Merge nearby
     // rows so that consecutive lines of prose share one quiet stretch.
-    let scale = 0;
     let figureTop = 0;
     let statementCenter = 0;
     let viewport = 0;
@@ -49,13 +47,14 @@
       const statement = places.get("understand")?.getBoundingClientRect();
       statementCenter = statement ? statement.top + pageScroll.y + statement.height / 2 : figureTop;
       const box = drawing.getBoundingClientRect();
-      scale = box.width / 320;
-      const graph = places.get("viewGraph");
-      if (!scale || !graph) return;
+      scale = box.width / 320 || 1;
+      const last = places.get("requirement");
+      if (!scale || !last) return;
       // At release the SVG is centered in the final viewport of the figure.
       const center = bounds.bottom - viewport / 2;
       const y = (screen: number) => (screen - center) / scale;
-      lineEnd = y(graph.getBoundingClientRect().top);
+      // The trails end under the macro's code.
+      lineEnd = y(last.getBoundingClientRect().bottom + 28);
       const ranges = document.createRange();
       const ink = sections.flatMap(name => {
         const element = places.get(name);
@@ -122,7 +121,7 @@
     if (page) resize.observe(page);
     resize.observe(figure);
     resize.observe(drawing);
-    for (const name of [...sections, "understand", "viewGraph"] as const) {
+    for (const name of [...sections, "understand"] as const) {
       const element = places.get(name);
       if (element) resize.observe(element);
     }
@@ -144,9 +143,17 @@
 
   // The triangle's original edge is 220. Its circumradius and the height
   // of a regular tetrahedron with that same edge follow from it.
-  const stroke = 2.6;
-  // Open up the gaps near Macro, then keep the original rhythm to the base.
-  const macroDashes = "5 23 5 20 5 17 5 14 5 11 5 9 5 7" + " 5 6".repeat(20);
+  // IntroductionFigures.range uses four points regardless of projection.
+  const stroke = $derived(4 / scale);
+  const gaps = [23, 20, 17, 14, 11, 9, 7];
+  let start = 10;
+  const dashes = Array.from({ length: 14 }, (_, i) => {
+    const from = start / 220;
+    const to = (start + 5) / 220;
+    const mid = (from + to) / 2;
+    start += 5 + (gaps[i] ?? 6);
+    return { from, to, mid, opacity: 0.08 + 0.92 * ease(mid, 0, 1) };
+  });
   const radius = 220 / Math.sqrt(3);
   const macro = $derived(ease(progress, 0.02, 0.19));
   const edges = $derived(ease(progress, 0.14, 0.48));
@@ -174,19 +181,27 @@
   // Travel one edge per beat, easing into each corner like the first triangle.
   const head = $derived(Math.floor(phase) + ease(phase % 1, 0, 1));
   const reach = $derived(40 + 39 * ease(Math.abs(head % 1 - 0.5), 0.08, 0.5));
-  // Unroll each edge around the nearest copy of the beat on the closed
-  // perimeter. A gradient can continue around a corner without crossing space.
+  // Unroll the sweep onto the neighbouring edges at a corner.
   const segments = $derived(base.map((a, i) => {
     const b = base[(i + 1) % base.length];
-    const dx = b.x - a.x, dy = b.y - a.y;
-    const t = head - i - base.length * Math.round((head - i - 0.5) / base.length);
-    const radius = reach / Math.hypot(dx, dy);
+    const offset = head - i;
+    const t = offset < -1 ? offset + 3 : offset > 2 ? offset - 3 : offset;
     return {
       a, b,
-      x1: a.x + dx * (t - radius), y1: a.y + dy * (t - radius),
-      x2: a.x + dx * (t + radius), y2: a.y + dy * (t + radius),
+      x: a.x + (b.x - a.x) * t,
+      y: a.y + (b.y - a.y) * t,
+      length: Math.hypot(b.x - a.x, b.y - a.y),
     };
   }));
+
+  // Light travels via the connected corner, never across a projected crossing.
+  function reflection(corner: number, height: number) {
+    if (!animate) return 0;
+    const edge = Math.floor(phase) % 3;
+    const along = head % 1;
+    const fraction = corner === edge ? along : corner === (edge + 1) % 3 ? 1 - along : Infinity;
+    return 1 - ease(segments[edge].length * fraction + height, 0, reach);
+  }
 </script>
 
 <figure bind:this={figure} style:--travel={travel} aria-label="Macro rises above Construct, Function and Enum to form a tetrahedron">
@@ -195,19 +210,13 @@
       <defs>
         <!-- SpaceBall inverts the page here, so black becomes white. -->
         {#each segments as edge, i}
-          <linearGradient id={`macro-sweep-${i}`} gradientUnits="userSpaceOnUse"
-            x1={edge.x1} y1={edge.y1} x2={edge.x2} y2={edge.y2}>
-            <stop stop-color="currentColor" />
-            <stop offset=".5" stop-color="black" />
+          <radialGradient id={`macro-sweep-${i}`} gradientUnits="userSpaceOnUse"
+            cx={edge.x} cy={edge.y} r={reach}>
+            <stop stop-color="black" />
             <stop offset="1" stop-color="currentColor" />
-          </linearGradient>
+          </radialGradient>
         {/each}
         {#each base as p, i}
-          <linearGradient id={`macro-edge-${i}`} gradientUnits="userSpaceOnUse"
-            x1={p.x} y1={p.y} x2={tip.x} y2={tip.y}>
-            <stop stop-color="currentColor" />
-            <stop offset="1" stop-color="currentColor" stop-opacity=".75" />
-          </linearGradient>
           <linearGradient id={`macro-fade-${i}`} gradientUnits="userSpaceOnUse"
             x1="0" x2="0" y1={p.y} y2={lineEnd}>
             <stop stop-color="currentColor" stop-opacity=".24" />
@@ -223,11 +232,17 @@
         {#each base as p, i}
           {@const dx = p.x - tip.x}
           {@const dy = p.y - tip.y}
-          {@const inset = 10 / Math.hypot(dx, dy)}
-          {#if edges > inset}
-            <line x1={tip.x + dx * inset} y1={tip.y + dy * inset}
-              x2={tip.x + dx * edges} y2={tip.y + dy * edges}
-              stroke={`url(#macro-edge-${i})`} stroke-dasharray={macroDashes} opacity={edges * 0.5} />
+          {@const distance = Math.hypot(dx, dy)}
+          {#if edges > 0 && distance > 0}
+            <!-- stroke-opacity, not opacity: Safari draws each line with an opacity
+                 of its own on a separate layer, and all 42 of them at every frame. -->
+            {#each dashes as dash}
+              {@const shine = reflection(i, distance * (1 - dash.mid))}
+              <line x1={tip.x + dx * dash.from} y1={tip.y + dy * dash.from}
+                x2={tip.x + dx * dash.to} y2={tip.y + dy * dash.to}
+                stroke={shine ? `color-mix(in srgb, currentColor, black ${shine * 100}%)` : "currentColor"}
+                stroke-opacity={edges * dash.opacity} />
+            {/each}
           {/if}
         {/each}
         {#if trailLength > 0}
@@ -246,12 +261,13 @@
         {/if}
         {#each segments as edge, i}
           <line x1={edge.a.x} y1={edge.a.y} x2={edge.b.x} y2={edge.b.y}
-            stroke={animate && song.playing ? `url(#macro-sweep-${i})` : "currentColor"} />
+            stroke={animate ? `url(#macro-sweep-${i})` : "currentColor"} />
         {/each}
       </g>
       {#each base as p, i}
         <text x={p.x + [-21 * labelShift, 21 * labelShift + 11 * Math.sin(Math.PI * labelShift), 0][i]}
           y={p.y + [-17 - 5 * labelShift, 23 - 45 * labelShift, 23][i]}
+          fill={`color-mix(in oklab, currentColor ${animate ? cornerLight(phase, i, 3) * 100 : 0}%, #5b6067)`}
           text-anchor="middle">{p.name}</text>
       {/each}
       <g opacity={macro} transform={`translate(${tip.x} ${tip.y})`}>
@@ -266,7 +282,9 @@
   figure {
     height: calc((1 + var(--travel)) * var(--intro-height, 100dvh));
     margin: 0;
-    color: var(--range);
+    /* SpaceBall’s inversion and brightness turn these into the native
+       accent #11cbff and caption #cad0d9. */
+    color: #0b9ac2;
   }
 
   .stage {
@@ -291,9 +309,8 @@
   text {
     font-family: var(--font-geist-mono), monospace;
     font-size: 10px;
-    letter-spacing: 0.06em;
+    letter-spacing: normal;
     text-transform: uppercase;
-    fill: color-mix(in oklch, var(--ink), white 35%);
     paint-order: stroke;
     stroke: white;
     stroke-width: 3;

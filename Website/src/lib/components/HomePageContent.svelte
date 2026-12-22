@@ -2,86 +2,80 @@
   import { Link, VStack } from "sveltely";
   import SiteHeader from "$lib/components/SiteHeader.svelte";
   import RangeTitle from "$lib/components/RangeTitle.svelte";
-  const macDownload = __RANGE_MAC_DOWNLOAD__;
+  import DownloadRangeApp from "$lib/components/DownloadRangeApp.svelte";
 </script>
 
-<VStack as="main" spacing={0} data-range-home-page>
-  <SiteHeader indexed />
-  <range-scale
-    aria-hidden="true"
-    endpoint-gap="8"
-    endpoint-gap-end="0"
-    division-base="3"
-    division-levels="3"
-    mark-length="5"
-    mark-thickness="0.25"
-  ></range-scale>
-  <section class="landingHero" aria-labelledby="range-title">
-    <VStack spacing={20} alignment="end">
-      <!-- The title and its line, with the page's rulers ending above and below. -->
-      <div class="heroPad">
-        <span class="scaleAnchorEnd" data-scale-end aria-hidden="true"></span>
-        <VStack spacing={56} alignment="start">
-          <h1 id="range-title"><RangeTitle /><span class="rangePerformanceAnchor" aria-hidden="true"></span></h1>
-          <p>a love letter to electrons, logic and abstraction</p>
-        </VStack>
-        <div class="landingLowerScale" aria-hidden="true">
-          <span class="landingLowerScaleStart" data-scale-zero></span>
-          <range-scale
-            reversed
-            endpoint-gap="0"
-            endpoint-gap-end="0"
-            division-base="3"
-            division-levels="3"
-            mark-length="5"
-            mark-thickness="0.25"
-          ></range-scale>
-          <span class="landingLowerScaleEnd" data-scale-end></span>
+<main data-range-home-page="true">
+  <div class="firstScreen">
+    <SiteHeader indexed />
+    <range-scale
+      aria-hidden="true"
+      endpoint-gap="8"
+      endpoint-gap-end="0"
+      division-base="3"
+      division-levels="3"
+      mark-length="5"
+      mark-thickness="0.25"
+    ></range-scale>
+    <section class="landingHero" aria-labelledby="range-title">
+      <VStack spacing={20} alignment="end">
+        <!-- The title and its line, with the page's rulers ending above and below. -->
+        <div class="heroPad">
+          <span class="scaleAnchorEnd" data-scale-end aria-hidden="true"></span>
+          <VStack spacing={56} alignment="start">
+            <h1 id="range-title"><RangeTitle /><span class="rangePerformanceAnchor" aria-hidden="true"></span></h1>
+            <p>a love letter to electrons, logic and abstraction</p>
+          </VStack>
+          <div class="landingLowerScale" aria-hidden="true">
+            <span class="landingLowerScaleStart" data-scale-zero></span>
+            <range-scale
+              reversed
+              endpoint-gap="0"
+              endpoint-gap-end="0"
+              division-base="3"
+              division-levels="3"
+              mark-length="5"
+              mark-thickness="0.25"
+            ></range-scale>
+            <span class="landingLowerScaleEnd" data-scale-end></span>
+          </div>
         </div>
-      </div>
-    </VStack>
-  </section>
-  <!-- The way in: the introduction, in its own type. -->
-  <div class="introLink">
-    <Link href="/introduction" padding={0} color="inherit" fontFamily="inherit" hoverOpacity={0.6}>Introduction&nbsp;→</Link>
-  </div>
-  {#if macDownload}
-    <section class="download" aria-label="Range for Mac">
-      <a href={macDownload} download>Download Range for macOS ↓</a>
-      <p>Developer preview · Apple silicon · macOS 14 or later</p>
-      <p>This preview is not notarized by Apple. macOS may block it.</p>
-      <p>Unzip, move Range to Applications, then open it to set up Terminal.</p>
+      </VStack>
     </section>
-  {/if}
-</VStack>
+    <!-- The way in: the introduction, in its own type. -->
+    <div class="introLink">
+      <Link href="/introduction" padding={0} color="inherit" fontFamily="inherit" hoverOpacity={0.6}>Introduction&nbsp;→</Link>
+    </div>
+  </div>
+  <DownloadRangeApp />
+</main>
 
 <style>
-  .download {
-    align-self: center;
-    max-width: 100%;
-    margin-bottom: 32px;
-    text-align: center;
-    font: 15px/1.5 var(--font-range-serif);
-    color: oklch(0.4 0.004 255);
+  /* Let the header and title take their natural height. Only the last
+     row grows, so the link stays midway between the lower ruler and fold. */
+  .firstScreen {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    min-height: 100vh;
+    /* Keep both rows still as Safari collapses its toolbar. */
+    min-height: 100svh;
+    padding-top: clamp(24px, 6vh, 48px);
+    padding-top: clamp(24px, 6svh, 48px);
   }
 
-  .download a {
-    display: inline-block;
-    padding: 10px 18px;
-    margin-bottom: 10px;
-    border-radius: 24px;
-    background: var(--ink);
-    color: var(--paper);
-    text-decoration: none;
+  .firstScreen > range-scale {
+    position: absolute;
+    z-index: 4;
+    pointer-events: auto;
+    touch-action: none;
   }
-
-  .download a:hover { opacity: 0.8; }
-  .download p { margin: 0; }
 
   /* Set as the introduction's text is: its serif, size, leading and grey. */
   .introLink {
-    align-self: center;
-    margin-block: 8px 24px;
+    place-self: center;
+    margin-block: 24px;
     color: oklch(0.4 0.004 255);
     font-family: var(--font-range-serif);
     font-size: 17px;
@@ -107,6 +101,8 @@
       48px
     );
     margin-inline: calc(-1 * var(--hero-pad-inline));
+    padding-block: clamp(24px, 10vh, 80px) 64px;
+    padding-block-start: clamp(24px, 10svh, 80px);
   }
 
   /* The space around the title and its line; the rulers end on its edges. */
@@ -137,6 +133,11 @@
   .heroPad p {
     margin-block: -0.26em;
     margin-left: -0.177em;
+  }
+
+  @media (max-height: 520px) {
+    .heroPad { padding-block: 16px; }
+    .introLink { margin-block: 10px; }
   }
 
   @media (max-width: 720px) {

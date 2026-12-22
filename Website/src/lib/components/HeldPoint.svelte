@@ -5,6 +5,7 @@
   import { getContext, onMount } from "svelte";
   import CodePiece from "$lib/components/CodePiece.svelte";
   import { highlightPiece } from "$lib/range-highlight";
+  import { thingWindow } from "$lib/intro/color-drift";
   import { getIntroduction } from "$lib/intro/introduction";
   import {
     RANGE_SOUND_MANAGER_CONTEXT,
@@ -24,7 +25,9 @@
   }: { dot?: PointSpace; thing?: PointSpace } = $props();
 
   // In the introduction the dot and Thing's code are in its places.
-  const places = getIntroduction()?.places;
+  const introduction = getIntroduction();
+  const places = introduction?.places;
+  const song = introduction?.song;
 
   const soundManager = getContext<RangeSoundManager | undefined>(
     RANGE_SOUND_MANAGER_CONTEXT,
@@ -33,9 +36,33 @@
   let element: HTMLElement;
   let pointElement: HTMLElement | undefined = $state();
   let thingElement: HTMLElement | undefined = $state();
-  // The newest shape, in current Range: a bare name with braces declares it.
-  const thingLines = highlightPiece("thing");
+  // Everything begins with a name: in the silence only the name is shown.
+  const nameLine = [{ indent: 0, tokens: highlightPiece("thing")[0].tokens.filter((token) => token.text.trim() === "Thing") }];
+  // What follows a name. When the line returns after Thing, its two notes
+  // are a pair's two ends: Identity opens it and Value closes it, one pair
+  // after another. The name and the room for its pair are centred together
+  // from the beginning, so nothing moves when a pair arrives. Braces stand a
+  // space after the name; the others are written against it.
+  const PAIRS = [
+    { open: "{", close: "}", apart: true },
+    { open: "<", close: ">", apart: false },
+    { open: "(", close: ")", apart: false },
+  ];
+  let reduced = $state(false);
+  // Without the song, or without motion, the name stands alone.
+  const cycling = $derived(!!song?.playing && !reduced);
+  const pair = $derived(song?.linePair.pair ?? -1);
+  const active = $derived(pair < 0 ? -1 : pair % PAIRS.length);
+  const closed = $derived(song?.linePair.closed ?? false);
   let visible = $state(false);
+
+  onMount(() => {
+    const motion = matchMedia("(prefers-reduced-motion: reduce)");
+    const followMotion = () => { reduced = motion.matches; };
+    followMotion();
+    motion.addEventListener("change", followMotion);
+    return () => motion.removeEventListener("change", followMotion);
+  });
 
   onMount(() => {
     let route: RangeSoundRoute | undefined;
@@ -153,6 +180,9 @@
         lastCollapse = presence;
         soundManager?.setLayerPresence?.("collapse", presence);
       }
+      const bounds = thingElement?.getBoundingClientRect();
+      soundManager?.setLayerPresence?.("thingWindow",
+        bounds ? thingWindow(bounds.top, bounds.bottom, window.innerHeight) : 0);
       const thing = thingPresence();
       followDrone(proximity(), thing);
       if (thing !== lastThing && (Math.abs(thing - lastThing) > 0.004 || thing === 0 || thing === 1)) {
@@ -207,6 +237,7 @@
       volume?.disconnect();
       window.removeEventListener("resize", schedule);
       soundManager?.setLayerPresence?.("collapse", 0);
+      soundManager?.setLayerPresence?.("thingWindow", 0);
       soundManager?.setLayerPresence?.("thing", 0);
       soundManager?.setLayerPresence?.("reentry", 0);
       observer.disconnect();
@@ -225,8 +256,18 @@
 </Point>
 <Point {...thing}>
   <div class="thing">
-    <div bind:this={thingElement} {@attach places?.at("thing")}>
-      <CodePiece lines={thingLines} plain label="Thing, the newest shape" />
+    <div class="named">
+      <div bind:this={thingElement} {@attach places?.at("thing")}>
+        <CodePiece lines={nameLine} plain label="Thing, a name" />
+      </div>
+      <!-- Always there, so the ball of space can make room for them. -->
+      <span class="pairs" aria-hidden="true" {@attach places?.at("thingPairs")}>
+        {#each PAIRS as each, index}
+          <span class="pair" class:apart={each.apart} class:on={cycling && active === index} class:closed>
+            <span class="open">{each.open}</span><span class="close">{each.close}</span>
+          </span>
+        {/each}
+      </span>
     </div>
   </div>
 </Point>
@@ -311,16 +352,46 @@
     transform: scale(1);
   }
 
-  /* One screen, shared with the text after it, spread evenly: the same
-     space (--thing-gap, the page's) above Thing, between the two, and below
-     the text, which lies in the room kept for it at the end of this one
-     (--thing-code and --thing-text are the two heights, the page's). */
+  /* One screen, the name and the room for its pair in the middle of it. The page draws its sentence about them up into the lower half
+     (--thing-text-below, the page's). */
   .thing {
-    box-sizing: border-box;
+    display: grid;
+    place-items: center;
+    min-height: 100vh;
+  }
+
+  .named {
     display: flex;
-    flex-direction: column;
     align-items: center;
-    min-height: max(100vh, var(--thing-code, 0px) + var(--thing-text, 0px));
-    padding-top: var(--thing-gap, 0px);
+  }
+
+  /* The code piece's own face and size (CodePiece.svelte, at its default size). */
+  .pairs {
+    display: grid;
+    font-family: var(--font-geist-mono), monospace;
+    font-size: max(13px, calc(clamp(24px, min(4.4vw, 7.2svh), 68px) * 0.75));
+    font-weight: 500;
+    line-height: 1.15;
+    color: var(--ink);
+  }
+
+  .pair {
+    grid-area: 1 / 1;
+    display: flex;
+    gap: 0.45em;
+  }
+
+  .pair.apart {
+    padding-left: 0.5em;
+  }
+
+  /* Struck, a mark is there at once, and gone at once on the next pair. */
+  .pair span {
+    visibility: hidden;
+  }
+
+  .pair.on .open,
+  .pair.on.closed .close {
+    visibility: visible;
   }
 </style>

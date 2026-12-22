@@ -15,6 +15,27 @@ function flight(x: number, y: number, most: number) {
   return most;
 }
 
+// Keep the opening in the editor palette, then blend in the moving
+// colours. Reach full strength while the last lines are still on screen.
+export function hueMix(progress: number) {
+  const t = Math.max(0, Math.min(1, (progress - 0.12) / 0.75));
+  return t * t * (3 - 2 * t);
+}
+
+// Let the choir's pitch lift the pace without changing the palette's range.
+// Even at the highest pitch a full rotation takes at least eight seconds.
+export function advanceHue(angle: number, seconds: number, progress: number, pitch: number) {
+  // On the way back, settle on the original hues by the shortest arc.
+  // Mixing opposite colours directly would turn the whole palette grey.
+  if (progress <= 0.12) {
+    const remaining = (angle + 540) % 360 - 180;
+    const next = remaining * Math.exp(-14 * seconds);
+    return Math.abs(next) < 0.1 ? 0 : next;
+  }
+  const degreesPerSecond = (12 + 33 * pitch) * (0.5 + 0.5 * hueMix(progress));
+  return (angle + seconds * degreesPerSecond) % 360;
+}
+
 function shade(steps: number, of: number) {
   if (steps === of) return " ";
   if (steps > 20) return "@";

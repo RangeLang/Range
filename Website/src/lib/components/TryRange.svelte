@@ -1,114 +1,201 @@
 <script lang="ts">
-  // Only point at a release that includes the app. The older CLI-only
-  // installer on GitHub does not understand `range install app`.
-  import { env } from "$env/dynamic/public";
+  import CodePiece from "$lib/components/CodePiece.svelte";
+  import DownloadRangeApp from "$lib/components/DownloadRangeApp.svelte";
+  import { highlightPiece } from "$lib/range-highlight";
   import { getContext, onMount } from "svelte";
   import { RANGE_SOUND_MANAGER_CONTEXT, type RangeSoundManager } from "$lib/audio/sound-manager";
   import { pageScroll } from "sveltely";
   import { getIntroduction } from "$lib/intro/introduction";
-  import { githubUrl } from "$lib/benchmarks";
-  import program from "$lib/try/Mandelbrot.range?raw";
+  import { createMandelbrotGlide } from "$lib/audio/mandelbrot";
+  import { advanceHue, hueMix } from "$lib/try/mandelbrot";
   import printed from "$lib/try/Mandelbrot.txt?raw";
-  import {
-    createDeepView,
-    float,
-    formatDeepCoord,
-    formatDeepZoom,
-    renderDeep,
-    stepLocalSolver,
-    type SolverMomentum,
-  } from "$lib/try/mandelbrot";
+  import MandelbrotWorker from "$lib/try/mandelbrot.worker?worker";
 
-  // Procedural infinite Mandelbrot zoom: a constant-cost local information
-  // solver inspects the current 72x28 frame and steers smoothly along the
-  // fractal boundary while BigInt perturbation + rebasing keeps full detail
-  // far past Float precision.
-  const START = { width: 72, height: 28, centerX: -0.6, centerY: 0, zoom: 1.3, detail: 60, limit: 20000 };
-
-  let shownCenterX = $state(float(START.centerX));
-  let shownCenterY = $state(float(START.centerY));
-  let shownZoom = $state(float(START.zoom));
-  let shownPicture = $state(printed.trimEnd());
-  let playing = $state(true);
-  let picture: HTMLElement | undefined = $state();
-  let source: HTMLElement | undefined = $state();
-  let visible = $state(false);
   const sound = getContext<RangeSoundManager | undefined>(RANGE_SOUND_MANAGER_CONTEXT);
-  const song = getIntroduction()?.song;
+  const introduction = getIntroduction();
+  const song = introduction?.song;
+  const places = introduction?.places;
+  // Get Range stands in the middle of the window from the last text's being
+  // there until space has gone from round it (SpaceBall.svelte), then goes
+  // on with the page.
+  const HOLD = 0.6; // window heights it stays after its own screen is the window
+  let pin: HTMLElement;
+  let stage: HTMLElement;
+  // Its icon, not its whole block, is what stands in the exact middle: the
+  // hole in space opens round that point.
+  let block: HTMLElement;
+  let lift = 0;
+  let source: HTMLElement;
+  let picture: HTMLElement;
+  let shownPicture = $state(printed.trimEnd());
+  let reduced = $state(false);
+  let visible = $state(false);
+  let solver: Worker | undefined;
+  let pending = false;
 
-  const view = createDeepView(START);
-  const momentum: SolverMomentum = { nx: 0, ny: 0, biasX: -0.6, biasY: 0.8 };
+  const glide = createMandelbrotGlide();
+  let pitch = 0;
+  let pictureVisible = false;
+  let progress = 0;
+  const nearby = new Set<HTMLElement>();
+  // While the page is moving, the colours stand still: each of their changes
+  // restyles every token in view, and the scroll comes first.
+  const SETTLE = 120; // ms after the last scroll
+  let scrolledAt = -Infinity;
+  let mix = "0";
+
+  // Only animate nearby lines.
+  $effect(() => {
+    if (reduced || !CSS.supports("color", "oklch(from red l c h)")) return;
+    let frame = 0;
+    let angle = 0;
+    let last = 0;
+    const tick = (now: number) => {
+      frame = requestAnimationFrame(tick);
+      const elapsed = now - last;
+      // Twenty times a second: each turn restyles every token in view.
+      if (elapsed < 1000 / 20 - 1 || now - scrolledAt < SETTLE) return;
+      last = now;
+      if (progress <= 0.12 && angle === 0) return;
+      angle = advanceHue(angle, Math.min(elapsed, 100) / 1000, progress, pitch);
+      for (const line of nearby) line.style.setProperty("--turn", angle.toFixed(2));
+    };
+    const observer = new IntersectionObserver(entries => {
+      for (const { target, isIntersecting } of entries) {
+        const element = target as HTMLElement;
+        if (isIntersecting) {
+          nearby.add(element);
+          element.style.setProperty("--hue-mix", mix);
+          element.style.setProperty("--turn", String(angle));
+        } else {
+          nearby.delete(element);
+          element.style.removeProperty("--hue-mix");
+          element.style.removeProperty("--turn");
+        }
+        element.toggleAttribute("data-drift", isIntersecting);
+      }
+      if (nearby.size && !frame) {
+        last = performance.now();
+        frame = requestAnimationFrame(tick);
+      } else if (!nearby.size) {
+        cancelAnimationFrame(frame);
+        frame = 0;
+      }
+    }, { rootMargin: "80px 0px" });
+    source.querySelectorAll(".codeLine").forEach(line => observer.observe(line));
+    return () => {
+      observer.disconnect();
+      nearby.clear();
+      cancelAnimationFrame(frame);
+    };
+  });
 
   onMount(() => {
-    const angle = Math.random() * Math.PI * 2;
-    momentum.biasX = Math.cos(angle);
-    momentum.biasY = Math.sin(angle);
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      playing = false;
-    }
-  });
-  $effect(() => {
-    const element = picture;
-    if (!element) return;
-    const observer = new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting;
-    });
-    observer.observe(element);
-    return () => observer.disconnect();
-  });
-  $effect(() => {
-    const code = source;
-    const graph = picture;
-    if (!code || !graph || !sound) return;
-    // A long code block can fill the screen without its visible fraction
-    // changing. Follow the distance read, independently of the animation.
+    const motion = matchMedia("(prefers-reduced-motion: reduce)");
+    const syncMotion = () => { reduced = motion.matches; };
+    syncMotion();
+    motion.addEventListener("change", syncMotion);
+    let held = "";
     const update = () => {
-      const start = code.getBoundingClientRect().top;
-      const end = graph.getBoundingClientRect();
-      const span = end.top - start + window.innerHeight / 2;
+      // Read every place first, then write: a read after a write makes the
+      // browser lay the page out again in the middle of a scroll.
+      const text = places?.get("macroExample")?.getBoundingClientRect();
+      const pinTop = pin.getBoundingClientRect().top;
+      const moved = parseFloat(source.style.translate.split(" ")[1] ?? "0") || 0;
+      const sourceRect = source.getBoundingClientRect();
+      // Where the program lies in the page, not where it is held.
+      const start = sourceRect.top - moved;
+      const sourceEnd = sourceRect.bottom - moved;
+      const { top, bottom, height } = picture.getBoundingClientRect();
+      let hold = "";
+      let under = "";
+      if (pageScroll.inView && !motion.matches) {
+        // Held in the window before its own place comes up, and after.
+        const early = text ? Math.min(0, text.top + text.height / 2 - window.innerHeight / 2 - pinTop) : 0;
+        const by = Math.max(early, Math.min(HOLD * window.innerHeight, -pinTop));
+        hold = `0 ${by.toFixed(2)}px`;
+        // The program's first lines are held with it, under it, until then.
+        under = `0 ${(by - HOLD * window.innerHeight).toFixed(2)}px`;
+      }
+      if (hold !== held) {
+        held = hold;
+        stage.style.translate = hold;
+        source.style.translate = under;
+      }
+      // Crossfade over the whole program, reaching full level at the centred image.
+      const span = top - start + (window.innerHeight + height) / 2;
       const enter = (window.innerHeight - start) / Math.max(1, span);
-      const leave = end.bottom / Math.max(1, end.height);
-      // Crossfade through the code, finishing at the picture's peak.
-      // Use entry alone so scrolling past the peak doesn't reopen the room.
       song?.setGraphRelease(enter);
-      sound.setLayerPresence("mandelbrot", Math.min(enter, leave));
+      const presence = Math.max(0, Math.min(1, enter, bottom / Math.max(1, height)));
+      sound?.setLayerPresence("mandelbrot", presence);
+      progress = presence;
+      // In fiftieths: every change restyles each token of the lines in view.
+      const nextMix = (Math.round(hueMix(progress) * 50) / 50).toFixed(2);
+      if (nextMix !== mix) {
+        mix = nextMix;
+        for (const line of nearby) line.style.setProperty("--hue-mix", mix);
+      }
+      pictureVisible = top < window.innerHeight && bottom > 0;
+      visible = pictureVisible || (presence > 0.12 && sourceEnd > 0);
     };
-    const unsubscribe = pageScroll.subscribe(update);
+    const centre = () => {
+      const icon = block.querySelector("img")?.getBoundingClientRect();
+      const room = stage.getBoundingClientRect();
+      if (!icon || !icon.height) return;
+      lift += room.top + room.height / 2 - (icon.top + icon.height / 2);
+      block.style.translate = `0 ${lift.toFixed(2)}px`;
+    };
+    const centring = new ResizeObserver(centre);
+    centring.observe(stage);
+    centring.observe(block);
+    const unsubscribe = pageScroll.subscribe(() => {
+      scrolledAt = performance.now();
+      update();
+    });
     const resize = new ResizeObserver(update);
-    resize.observe(code);
-    resize.observe(graph);
+    resize.observe(source);
+    resize.observe(picture);
     window.addEventListener("resize", update);
     update();
     return () => {
       unsubscribe();
+      motion.removeEventListener("change", syncMotion);
+      solver?.terminate();
       resize.disconnect();
+      centring.disconnect();
       window.removeEventListener("resize", update);
       song?.setGraphRelease(0);
-      sound.setLayerPresence("mandelbrot", 0);
+      sound?.setLayerPresence("mandelbrot", 0);
     };
   });
+
   $effect(() => {
-    if (!playing || !visible) return;
+    if (!visible || reduced) return;
+    // Don't queue frames if a deep orbit takes longer than one frame.
+    solver ??= new MandelbrotWorker();
+    const worker = solver;
+    worker.onmessage = ({ data }) => {
+      pending = false;
+      if (!visible || reduced || document.hidden) return;
+      if (pictureVisible && data.shown) shownPicture = data.text;
+      const next = glide(data.saliency, data.seconds);
+      pitch = next.pitch;
+      song?.followMandelbrot(next.target);
+    };
     let raf = 0;
     let last = performance.now();
     let sinceFrame = 0;
-    const FRAME_MS = 1000 / 30;
 
     const tick = (now: number) => {
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
       if (document.visibilityState === "visible") {
         sinceFrame += dt * 1000;
-        if (sinceFrame >= FRAME_MS) {
-          const stepDt = sinceFrame / 1000;
+        // The slow pitch envelope needs fewer samples than the terminal image.
+        if (!pending && sinceFrame >= 1000 / (pictureVisible ? 30 : 12)) {
+          pending = true;
+          worker.postMessage({ seconds: Math.min(0.1, sinceFrame / 1000), shown: pictureVisible });
           sinceFrame = 0;
-          const frame = renderDeep(view);
-          shownPicture = frame.text;
-          shownCenterX = formatDeepCoord(view.cx, view.shift, view.log2Zoom);
-          shownCenterY = formatDeepCoord(view.cy, view.shift, view.log2Zoom);
-          shownZoom = formatDeepZoom(view.log2Zoom);
-          const saliency = stepLocalSolver(view, frame, stepDt, momentum);
-          song?.followMandelbrot(saliency, stepDt);
         }
       }
       raf = requestAnimationFrame(tick);
@@ -116,240 +203,160 @@
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   });
-
-  const shownProgram = $derived(
-    program
-      .trim()
-      .replace(/(let centerX: )\S+/, `$1${shownCenterX}`)
-      .replace(/(let centerY: )\S+/, `$1${shownCenterY}`)
-      .replace(/(let zoom: )\S+/, `$1${shownZoom}`),
-  );
-
-  const release = env.PUBLIC_RANGE_MACOS_RELEASE;
-  const preview = __RANGE_MAC_DOWNLOAD__;
-  const installer = release && /^v\d+\.\d+\.\d+$/.test(release)
-    ? `${githubUrl}/releases/download/${release}/Range-macOS-arm64.pkg`
-    : undefined;
-  const steps = $derived([
-    ...(installer ? [{ does: "Install the app", command: "range install app" }] : [
-      { does: "Get Range", command: `git clone --depth 1 -b development ${githubUrl}\ncd Range` },
-      { does: "Build the command", command: "./Range/Compiler/Tools/build-range .build/range" },
-    ]),
-    { does: "Write a program", program: true, command: `cat > Mandelbrot.range <<'END'\n${shownProgram}\nEND` },
-    { command: installer ? "range run Mandelbrot.range" : ".build/range run Mandelbrot.range" },
-  ]);
-
-  let copied = $state(-1);
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  async function copy(index: number) {
-    try {
-      await navigator.clipboard.writeText(`${steps[index]!.command}\n`);
-    } catch {
-      return;
-    }
-    copied = index;
-    clearTimeout(timer);
-    timer = setTimeout(() => (copied = -1), 1600);
-  }
 </script>
 
-<section class="tryRange" aria-label="Run a Range program yourself">
-  <div class="download">
-    <img src="/range-app.png" width="128" height="128" alt="" />
-    <h2>Range</h2>
-    {#if installer}
-      <p>Install the language first. Then use Range to install the app built with it.</p>
-      <a class="installer" href={installer}>Download for macOS</a>
-    {:else if preview}
-      <a class="installer" href={preview} download>Download Range for macOS</a>
-      <p class="needs">Developer preview, not notarized by Apple. macOS may block it. Unzip, move Range to Applications and open it, or build from source below.</p>
-    {:else}
-      <p>Build Range from source with Apple’s command line tools.</p>
-    {/if}
-    <p class="needs">macOS 14 or later · Apple silicon</p>
+<div class="revealed" style:--hold={HOLD} {@attach places?.at("downloadPin")}>
+  <div class="pin" bind:this={pin}>
+    <div class="stage" data-space-cut bind:this={stage}>
+      <div bind:this={block}>
+        <DownloadRangeApp />
+      </div>
+    </div>
   </div>
-  {#if installer}
-    <p class="needs">Open the package, then run this in a new Terminal window. The app goes in <code>~/Applications</code>.</p>
-  {/if}
-  <ol>
-    {#each steps as step, index}
-      <li>
-        <div class="does" class:run={!step.does}>
-          {#if step.does}<span>{step.does}</span>{:else}<code>{step.command}</code>{/if}
-          <button onclick={() => copy(index)} aria-label={`Copy: ${step.does ?? step.command}`}>{copied === index ? "Copied" : "Copy"}</button>
-        </div>
-        {#if step.program}
-          <pre bind:this={source}><code>{step.command}</code></pre>
-        {:else if step.does}
-          <pre><code>{step.command}</code></pre>
-        {:else}
-          <div class="pictureStage">
-            <pre id="mandelbrot" class="printed" bind:this={picture}><code>{shownPicture}</code></pre>
-          </div>
-        {/if}
-      </li>
-    {/each}
-  </ol>
-</section>
+  <div class="under">
+    <div id="mandelbrot-source" data-space-cut bind:this={source}>
+      <CodePiece lines={highlightPiece("mandelbrot")} label="Terminal Mandelbrot in Range" />
+    </div>
+  </div>
+</div>
+
+<div class="pictureStage">
+  <pre id="mandelbrot" bind:this={picture} aria-label="Mandelbrot set in the terminal"><code>{shownPicture}</code></pre>
+</div>
 
 <style>
-  p {
-    text-wrap: balance;
+  /* One screen, Get Range in the middle of it, kept in the window a while.
+     Until space has gone it is seen only through the hole that opens there
+     (--space-reveal, SpaceBall's: unset when there is no space left). */
+  /* The pin ends short of its held screen, so the program below is already
+     in the window's last tenth while Get Range stands in the middle (less
+     the program's own margin above, #mandelbrot-source's). The program is
+     held there with it and seen through the same hole. */
+  .revealed {
+    --peek: 10vh;
   }
 
-  .tryRange {
-    width: 100%;
-    max-width: 660px;
-    margin-inline: auto;
-    text-align: left;
+  .pin {
+    height: calc((1 + var(--hold)) * var(--intro-height, 100dvh) - var(--peek) - clamp(72px, 14svh, 160px));
   }
 
-  .download {
+  /* Its empty lower part lies over the program's first lines: let them through. */
+  .stage {
+    pointer-events: none;
+  }
+
+  .stage > div {
+    pointer-events: auto;
+  }
+
+  .stage {
     display: grid;
-    justify-items: center;
-    text-align: center;
-    font-family: var(--font-range-sans);
-    color: var(--ink);
-    margin-bottom: 36px;
+    place-items: center;
+    height: var(--intro-height, 100dvh);
   }
 
-  .download h2 {
-    margin: 0;
-    font-size: 32px;
-    letter-spacing: -.04em;
+  /* Not inherited: set on the two cut elements (data-space-cut) at each
+     scroll, it must not restyle the program's thousands of tokens. */
+  @property --space-reveal {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
   }
 
-  .download p {
-    max-width: 36ch;
-    margin: 12px 0;
-    line-height: 1.5;
+  /* Cut only while the hole is opening (data-revealing, SpaceBall's): a cut
+     left on would end the program a few screens down. */
+  .revealed:global([data-revealing]) .stage {
+    clip-path: circle(var(--space-reveal) at 50% 50%);
   }
 
-  .installer {
-    margin-top: 12px;
-    padding: 13px 24px;
-    border-radius: 999px;
-    background: var(--ink);
-    color: var(--paper, white);
-    font-weight: 550;
-    text-decoration: none;
+  /* The hole's middle is the window's, which is this far above the program's top. */
+  .revealed:global([data-revealing]) #mandelbrot-source {
+    clip-path: circle(var(--space-reveal) at 50% calc(var(--peek) - var(--intro-height, 100dvh) / 2));
   }
 
-  .installer:hover { opacity: .85; }
-
-  .tryRange .needs.needs {
-    margin: 10px 0 0;
-    color: var(--muted);
-    font-family: var(--font-range-sans);
-    font-size: 13px;
-    line-height: 1.6;
-    text-align: center;
+  :global(.nativeIntro) .stage {
+    position: sticky;
+    top: 0;
   }
 
-  .needs code {
-    font-size: 12px;
-    white-space: nowrap;
-  }
+  /* On native scroll both are held by sticking, for the same length: the
+     program's box is pulled up under Get Range's screen and is longer than
+     the program by the hold. */
+  @media (prefers-reduced-motion: no-preference) {
+    :global(.nativeIntro) .pin {
+      height: calc((1 + var(--hold)) * var(--intro-height, 100dvh));
+    }
 
-  ol {
-    display: grid;
-    gap: 26px;
-    margin: 44px 0 0;
-    padding: 0;
-    list-style: none;
-  }
+    :global(.nativeIntro) .under {
+      margin-top: calc(-1 * (var(--hold) * var(--intro-height, 100dvh) + var(--peek)));
+    }
 
-  li {
-    min-width: 0;
-  }
+    :global(.nativeIntro) .under::after {
+      content: "";
+      display: block;
+      height: calc(var(--hold) * var(--intro-height, 100dvh));
+    }
 
-  .does {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    color: var(--ink);
-    font-family: var(--font-range-sans);
-    font-size: 14px;
-    font-weight: 550;
-  }
-
-  button {
-    padding: 6px 0 6px 12px;
-    border: 0;
-    background: none;
-    color: var(--muted);
-    font-family: var(--font-geist-mono), monospace;
-    font-size: 12px;
-    cursor: pointer;
-  }
-
-  button:hover,
-  button:focus-visible {
-    color: var(--ink);
-  }
-
-  .run,
-  pre {
-    margin: 6px 0 0;
-    padding: 14px 16px;
-    overflow-x: auto;
-    border: 0;
-    border-radius: 10px;
-    background: oklch(0.972 0.003 255);
-    color: var(--ink);
-    font-family: var(--font-geist-mono), monospace;
-    font-size: 13px;
-    line-height: 1.65;
-    white-space: pre;
-  }
-
-  .run {
-    margin-top: 0;
-    padding-block: 8px;
-    font-weight: 400;
-    flex-wrap: wrap;
-  }
-
-  .run button {
-    margin-left: auto;
-  }
-
-  /* On a touch device a code block does not scroll sideways: its long lines
-     wrap. A sideways scroller inside the page's own scroll could take the
-     finger's gesture from it, and the page stopped dead under the finger. */
-  @media (hover: none) and (pointer: coarse) {
-    pre:not(.printed) {
-      overflow-x: hidden;
-      white-space: pre-wrap;
-      overflow-wrap: anywhere;
+    :global(.nativeIntro) #mandelbrot-source {
+      position: sticky;
+      top: calc(var(--intro-height, 100dvh) - var(--peek));
+      margin-top: 0;
     }
   }
 
-  /* Keep the command and footer outside the frame at the picture's centre. */
+  @media (prefers-reduced-motion: reduce) {
+    .pin { height: auto; }
+    .stage { height: auto; }
+    .revealed:global([data-revealing]) .stage,
+    .revealed:global([data-revealing]) #mandelbrot-source { clip-path: none; }
+  }
+
+  #mandelbrot-source {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    margin-block: clamp(72px, 14svh, 160px);
+  }
+
+  #mandelbrot-source :global(.codeDeclaration) {
+    font-size: clamp(12px, 3.4vw, 16px);
+    line-height: 1.32;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    #mandelbrot-source :global([data-drift] .roleToken) {
+      /* Rotate the palette as one. Muted roles stop at 0.06 chroma;
+         even the quietest declaration starts at 0.08. */
+      color: oklch(from var(--token-color) l
+        calc(c + var(--hue-mix) * clamp(0, (c - 0.07) * 2, 0.035))
+        calc(h + var(--turn) * clamp(0, (c - 0.07) * 100, 1)));
+    }
+  }
+
   .pictureStage {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     place-items: center;
-    min-height: var(--intro-height, 100dvh);
+    min-height: var(--intro-height, 100svh);
     padding-block: 26px;
   }
 
-  /* What it printed: all of it in view, however narrow the window. */
-  pre.printed {
+  #mandelbrot {
     width: fit-content;
     max-width: 100%;
     margin: 0;
     padding: 6px 8px;
-    overflow: hidden;
     border: 1px solid var(--line);
     border-radius: 4px;
     background: none;
-    font-size: min(13px, calc((100vw - 80px) / 44));
-    line-height: 1.25;
+    font: min(13px, calc((100vw - 80px) / 44)) / 1.25 var(--font-geist-mono), monospace;
+    letter-spacing: 0;
     text-align: left;
+    white-space: pre;
   }
 
-  pre.printed code {
+  #mandelbrot code {
     display: block;
+    font: inherit;
   }
 </style>

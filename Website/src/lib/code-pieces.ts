@@ -7,6 +7,7 @@
 // (today's clamp lives in `Math { … }`): the generator compiles it wrapped
 // and shifts the positions back.
 
+import terminal from "./try/Mandelbrot.range?raw";
 import { holeViewSource } from "./black-hole-view-source";
 import { holeMlNewSource } from "./black-hole-ml-new";
 
@@ -33,14 +34,9 @@ function label {
     return item.name
 }`,
   },
-  phrase: {
+  mandelbrot: {
     compiled: true,
-    source: `@codable
-construct Phrase {
-    let first: Int
-    let second: Int
-    let third: Int
-}`,
+    source: terminal.trimEnd(),
   },
   nextPitch: {
     compiled: true,
@@ -49,94 +45,33 @@ construct Phrase {
     return pitch + 1
 }`,
   },
-  notes: {
+  // Compiles and runs today: Color(...).size() prints 4.
+  counted: {
     compiled: true,
-    source: `// This macro attaches to a construct.
-macro notes: Construct {
-    // The caller supplies the count.
-    let count: Int
+    source: `// A macro named counted, for constructs.
+macro counted: Construct {
+    // Ask the construct what it holds.
+    let count: #Construct.members.count
 
-    // #target is the declaration below.
-    let fields: #target.members
-
-    // Reject a phrase of the wrong length.
-    fields.count != count ->
-        diagnostic(message: "Expected \\(count) notes")
-
-    // Read each name at compile time.
-    for field in fields {
-        print(message: field.name)
-    }
-
-    // Give the program a function to call.
-    // #count becomes the number 3.
+    // Add a function to it in the graph.
     #graph {
-        function noteCount { return #count }
+        extension #Construct.name {
+            function size { return #count }
+        }
     }
 }
 
-@notes(count: 3)
-construct Phrase {
-    let first: Int
-    let second: Int
-    let third: Int
-}`,
+@counted
+construct Color {
+    let red: Float<bits: 32>
+    let green: Float<bits: 32>
+    let blue: Float<bits: 32>
+    let alpha: Float<bits: 32>(value: 1.0)
+}
+
+// Every Color now answers size() with 4.`,
   },
-  codable: {
-    compiled: true,
-    // Feed the proposal to --roles for highlighting, not native execution.
-    source: `// Like @notes, this macro reads a construct.
-macro codable: Construct {
-    // Keep the values the phrase stores.
-    // Skip bindings and computed values.
-    let fields: #target.members.filter { member in
-        member = Let | member = State
-    }
-
-    // Give Phrase two functions.
-    #graph {
-        extension #target.name {
-            function encoded {
-                state pairs: Array<Field>()
-
-                // Write one pair per note.
-                // For example: second → 66.
-                #fields.map { field in
-                    pairs.append(value: Field(
-                        key: #field.name,
-                        value: #field))
-                }
-                return pairs
-            }
-
-            function decoded {
-                let pairs: Array<Field>
-
-                // Look up each pitch by name.
-                // Use it to build a new Phrase.
-                return #target.name(
-                    #fields.map { field in
-                        #field.name: lookup(
-                            fields: pairs,
-                            key: #field.name)
-                    }
-                )
-            }
-        }
-    }
-}`,
-  },
-  roundTrip: {
-    compiled: true,
-    source: `@main {
-    let tune: Phrase(
-        first: 62, second: 66, third: 69)
-    let pairs: tune.encoded()
-    let copy: tune.decoded(pairs: pairs)
-    print(message: "\\(copy.second)")
-}`,
-  },
-  // The animated declarations and the processor show the same source.
+  // The animated declarations show the same source.
   directionToday: {
     compiled: true,
     source: `enum Direction {

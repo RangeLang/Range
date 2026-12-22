@@ -220,6 +220,19 @@ describe("search discovery contract", () => {
     expect(links).toEqual([]);
   });
 
+  test("the Introduction ends with the full terminal Mandelbrot program and its output", async () => {
+    const html = await (await request("/introduction")).text();
+    const source = await readFile("src/lib/try/Mandelbrot.range", "utf8");
+    const ending = html.split('id="download"')[1]!;
+    expect(ending).not.toMatch(/git clone|build-range|commands below|Copy:|range run/);
+    const [example, picture] = ending.split('id="mandelbrot-source"')[1]!.split('id="mandelbrot"');
+    const text = (raw: string) => raw.replace(/<[^>]+>/g, "").replaceAll("&lt;", "<")
+      .replaceAll("&gt;", ">").replaceAll("&quot;", '"').replaceAll("&#39;", "'").replaceAll("&amp;", "&");
+    expect(text(example!).replace(/\s/g, "")).toContain(source.replace(/\s/g, ""));
+    const printed = await readFile("src/lib/try/Mandelbrot.txt", "utf8");
+    expect(text(picture!.split("</pre>")[0]!)).toContain(printed.trimEnd());
+  });
+
   test("the Mac preview is offered only with a downloadable archive", async () => {
     const path = "/downloads/Range-macOS-arm64.zip";
     const html = await (await request("/")).text();
@@ -227,7 +240,21 @@ describe("search discovery contract", () => {
     const packaged = await archive.exists();
     expect(html.includes(`href="${path}"`)).toBe(packaged);
     if (!packaged) return;
-    expect(html).toContain("not notarized by Apple");
+    const introduction = await (await request("/introduction")).text();
+    for (const page of [html, introduction]) {
+      expect(page.match(/id="download"/g)).toHaveLength(1);
+      expect(page).toContain('src="/range-app.png"');
+      expect(page).toMatch(/aria-label="Download Range for macOS"[^>]*>\s*<img [^>]*width="14" height="17"/);
+      expect(page).toMatch(/<h2[^>]*>Get Range<\/h2>[^]*?range-app\.png[^]*?>GitHub<\/span>[^]*?aria-orientation="vertical"[^]*?aria-label="Download Range for macOS"[^]*?>macOS<\/span>/);
+      expect(page.match(/<footer[^>]*>[^]*?<\/footer>/)?.[0]).not.toContain("GitHub");
+      expect(page).not.toContain("not notarized by Apple");
+      if (page.includes(`href="${path}"`)) {
+        const section = page.split('id="download"')[1]!.split("</section>")[0]!;
+        expect(section).not.toMatch(/<(details|summary)\b/);
+        expect(section).toContain("Developer preview");
+        expect(section).toContain("move Range to Applications");
+      }
+    }
     const response = await request(path);
     expect(response.status).toBe(200);
     expect(await response.arrayBuffer()).toEqual(await archive.arrayBuffer());

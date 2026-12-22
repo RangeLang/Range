@@ -1,0 +1,619 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Range · Declaration map</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #070b14;
+      color: #e9eefb;
+      font: 14px system-ui;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      height: 100dvh;
+    }
+    header,
+    footer {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 14px 21px;
+      background: #0c121f;
+    }
+    header {
+      border-bottom: 1px solid #202a3d;
+    }
+    strong {
+      font: 600 20px Georgia;
+    }
+    small,
+    footer {
+      font:
+        12px ui-monospace,
+        monospace;
+      color: #99abc5;
+    }
+    form {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-left: auto;
+    }
+    button,
+    input {
+      font: inherit;
+      color: inherit;
+      background: none;
+      border: 1px solid #32405a;
+      padding: 8px 12px;
+      border-radius: 6px;
+    }
+    button {
+      cursor: pointer;
+    }
+    button:hover {
+      background: #24324d;
+    }
+    input {
+      width: 185px;
+      background: #080e19;
+    }
+    main {
+      position: relative;
+      min-height: 0;
+    }
+    canvas {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+      touch-action: none;
+    }
+    #lights {
+      pointer-events: none;
+    }
+    footer {
+      border-top: 1px solid #202a3d;
+      min-height: 46px;
+    }
+    #status {
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+    #pct {
+      margin-left: auto;
+    }
+    #info {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      max-height: 55%;
+      overflow: auto;
+      width: min(340px, 88%);
+      background: #0c1424f7;
+      border: 1px solid #374562;
+      border-radius: 9px;
+      padding: 15px;
+      box-shadow: 0 6px 25px #0005;
+    }
+    #info small {
+      display: block;
+      overflow-wrap: anywhere;
+      margin: 6px 0 12px;
+    }
+    #info button {
+      border: none;
+      text-align: left;
+      width: 100%;
+      font:
+        12px ui-monospace,
+        monospace;
+      overflow-wrap: anywhere;
+    }
+    #info button:first-child {
+      float: right;
+      width: auto;
+    }
+    @media (max-width: 940px) {
+      header {
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 10px;
+      }
+      form {
+        width: 100%;
+      }
+      input {
+        flex: 1;
+        width: 60px;
+      }
+      footer {
+        padding: 10px;
+        gap: 6px;
+      }
+      button {
+        padding: 8px 6px;
+      }
+      strong {
+        font-size: 17px;
+      }
+      small {
+        font-size: 11px;
+      }
+      #info {
+        top: auto;
+        bottom: 8px;
+        max-height: 38%;
+      }
+    }
+  </style>
+  <header>
+    <strong>Range</strong><small id="counts"></small>
+    <form>
+      <input aria-label="Find a declaration" placeholder="Find a declaration" type="search" /><button>
+        Find</button
+      ><button type="button" id="math">Math</button><button type="button" id="fit">Fit</button
+      ><button type="button" id="minus" aria-label="Zoom out">−</button
+      ><button type="button" id="plus" aria-label="Zoom in">+</button>
+    </form>
+  </header>
+  <main>
+    <canvas
+      aria-label="Declaration map. Drag to move, scroll to zoom and select a name to trace its relationships."
+    ></canvas>
+    <canvas id="lights" aria-hidden="true"></canvas>
+    <aside id="info" hidden></aside>
+  </main>
+  <footer><span id="status"></span><span id="pct"></span></footer>
+  <script type="module">
+    /* GRAPH_INK */
+    const graph = GRAPH_DATA;
+    const { nodes, edges, width, height, paths } = graph;
+    const $ = (s) => document.querySelector(s),
+      canvas = $("canvas"),
+      c = canvas.getContext("2d"),
+      lights = $("#lights"),
+      ink = lights.getContext("2d"),
+      info = $("#info"),
+      input = $("input");
+    const fmt = (n) => n.toLocaleString("en-US");
+    $("#counts").textContent =
+      fmt(nodes.length) +
+      " declarations · " +
+      fmt(edges.length) +
+      " links · " +
+      new Set(nodes.map((n) => n.group)).size +
+      " groups";
+    $("#counts").title =
+      graph.files +
+      " files in " +
+      graph.targets +
+      " compiled targets. Local variables and argument labels are grouped under their declaration. Line brightness reflects connection length and how many relationships share a route. Open and waiting names are excluded.";
+    const home =
+      "Scroll to explore   ·   Select a name to trace links   ·   Double-click a function to see its bindings";
+    const status = (t) => ($("#status").textContent = t);
+    status(home);
+    const label = (n) => (n.parent < 0 ? n.name : nodes[n.parent].name + "." + n.name);
+    const around = nodes.map(() => []);
+    const allPaths = edges.map((edge, index) => {
+      const { a, b } = edge,
+        points = paths[index];
+      points[0] = nodes[a].x;
+      points[points.length - 2] = nodes[b].x;
+      const path = trace(points);
+      around[a].push({ id: b, path, edge });
+      around[b].push({ id: a, path, edge });
+      return path;
+    });
+    const routes = graphRoutes(nodes, edges).map(({ index, weight, local }) => ({
+      ...edges[index],
+      path: allPaths[index],
+      points: paths[index],
+      weight,
+      local,
+    }));
+    const renderer = createGraphInk(nodes, routes, width, height, c, ink);
+    const { clusters, colors, fontSize, halfWidth, wires, wireColor } = renderer;
+    for (const [i, cluster] of clusters.entries()) {
+      cluster.internal = cluster.members.reduce(
+        (sum, m) => sum + around[m.id].filter((a) => a.edge.a === m.id && nodes[a.id].group === i).length,
+        0,
+      );
+    }
+    const groupView = () => k < 0.58 && chosen === null;
+    let W,
+      H,
+      x,
+      y,
+      k,
+      base,
+      chosen = null,
+      hover = null,
+      drag,
+      queued = false;
+    const math = nodes.find((n) => n.name === "Math" && n.kind === "construct");
+    // Interpolate the projection in log scale. A click on a distant
+    // group tracks the same name all the way down to declaration scale.
+    let flight = 0;
+    function stopFlight() {
+      cancelAnimationFrame(flight);
+      flight = 0;
+    }
+    function approach(n, scale) {
+      stopFlight();
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        center(n, scale);
+        return;
+      }
+      const start = performance.now(),
+        from = k,
+        ox = (x - n.x) * k,
+        oy = (y - n.y) * k;
+      function tick(now) {
+        const t = Math.min(1, Math.max(0, (now - start) / 570)),
+          f = t * t * (3 - 2 * t);
+        k = from * Math.pow(scale / from, f);
+        x = n.x + (ox * (1 - f)) / k;
+        y = n.y + (oy * (1 - f)) / k;
+        paint();
+        flight = t < 1 ? requestAnimationFrame(tick) : 0;
+      }
+      flight = requestAnimationFrame(tick);
+    }
+    function center(n, scale = 1) {
+      stopFlight();
+      x = n.x;
+      y = n.y;
+      k = scale;
+      draw();
+    }
+    function resize() {
+      W = canvas.clientWidth;
+      H = canvas.clientHeight;
+      canvas.width = W * devicePixelRatio;
+      canvas.height = H * devicePixelRatio;
+      lights.width = canvas.width;
+      lights.height = canvas.height;
+      base = Math.min((W - 30) / width, (H - 24) / height);
+      const target = !k && new URLSearchParams(location.search).get("focus");
+      const match = target && nodes.find((n) => label(n) === target || n.name === target);
+      if (match) center(match, match.locals?.length ? 5 : 0.55);
+      else if (!k && location.hash === "#fit") center({ x: width / 2, y: height / 2 }, base);
+      else if (!k) center(entryMacro(nodes) ?? math, Math.min(1, Math.max(0.88, W / 490)));
+      else draw();
+    }
+    function draw() {
+      if (!queued) {
+        queued = true;
+        requestAnimationFrame(paint);
+      }
+    }
+    // Lay out direct bindings in rows within the declaration's own
+    // clearance. The row breaks are stable during zoom.
+    const maxBindingSize = 3.2;
+    function bindings(n, size, dim) {
+      if (!n.locals?.length || maxBindingSize * k <= 4) return;
+      const span = 2 * n.half + 7;
+      if (!n.rows) {
+        let best = 0;
+        for (let columns = n.locals.length; columns >= 1; columns--) {
+          const rows = [];
+          let widest = 0;
+          for (let i = 0; i < n.locals.length; i += columns) {
+            const names = n.locals.slice(i, i + columns);
+            const units = names.reduce((sum, name) => sum + 0.61 * name.length + 1.5, 0);
+            widest = Math.max(widest, units);
+            rows.push({ names, units });
+          }
+          const room = Math.min(span / widest, maxBindingSize / Math.ceil(rows.length / 2));
+          if (room > best) {
+            best = room;
+            n.rows = rows;
+            n.localSize = room;
+          }
+          if (room === maxBindingSize) break;
+        }
+      }
+      const font = n.localSize;
+      const alpha = Math.min(1, Math.max(0, (font * k - 4) / 6));
+      if (!alpha) return;
+      c.save();
+      c.globalAlpha = alpha * (dim ? 0.35 : 1);
+      c.font = font + "px Menlo,monospace";
+
+      c.strokeStyle = "#497c9c";
+      for (const [index, row] of n.rows.entries()) {
+        const side = index % 2 ? -1 : 1;
+        const y = n.y + side * (size * 0.54 + (1 + Math.floor(index / 2)) * 1.4 * font);
+        let left = n.x - (row.units * font) / 2;
+        for (const name of row.names) {
+          const w = (0.61 * name.length + 1.5) * font,
+            cx = left + w / 2;
+          if (index < 2) {
+            const mid = n.y + side * (size * 0.54 + 0.46 * font);
+            c.beginPath();
+            c.moveTo(n.x, n.y + side * size * 0.43);
+            const radius = Math.min(Math.abs(n.x - cx) / 2, font * 0.24);
+            c.arcTo(n.x, mid, cx, mid, radius);
+            c.arcTo(cx, mid, cx, y - side * 0.57 * font, radius);
+            c.lineTo(cx, y - side * 0.57 * font);
+            c.stroke();
+          }
+          c.fillStyle = "#91d9dc";
+          c.fillText(name, cx, y);
+          left += w;
+        }
+      }
+      c.restore();
+    }
+    function paint() {
+      queued = false;
+      c.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+      c.clearRect(0, 0, W, H);
+      c.translate(W / 2, H / 2);
+      c.scale(k, k);
+      c.translate(-x, -y);
+      const selected = chosen,
+        active = selected !== null;
+      const linked = new Set(active ? around[selected].map((a) => a.id) : []);
+      c.lineJoin = c.lineCap = "round";
+      c.lineWidth = 1 / k;
+      c.strokeStyle = wireColor;
+      c.globalAlpha = active ? 0.35 : 1;
+      c.stroke(wires);
+      if (active) {
+        // Batch shared branches so coincident strokes do not accumulate
+        // opacity. A declaration keeps the same palette throughout zoom.
+        const highlights = Array.from({ length: 6 }, () => new Path2D());
+        for (const { id, path, edge } of around[selected]) {
+          const local = nodes[id].group === nodes[selected].group;
+          const role = edge.owns ? 0 : edge.a === selected ? 1 : 2;
+          highlights[(local ? 3 : 0) + role].addPath(path);
+        }
+        highlights.forEach((path, i) => {
+          c.globalAlpha = i >= 3 ? 0.86 : 0.46;
+          c.strokeStyle = ["#fbb877", "#62e4f7", "#c492ff"][i % 3];
+          c.stroke(path);
+        });
+      }
+      c.globalAlpha = 1;
+      c.textBaseline = "middle";
+      c.textAlign = "center";
+      c.textRendering = "geometricPrecision";
+      for (const n of nodes) {
+        const size = fontSize(n),
+          half = halfWidth(n, size);
+        if (
+          Math.abs(n.x - x) > W / (2 * k) + Math.max(half + 3, n.half + 5) ||
+          Math.abs(n.y - y) > H / (2 * k) + Math.max(14, size)
+        )
+          continue;
+        const focus = n.id === selected,
+          dim = active && !focus && !linked.has(n.id);
+        c.globalAlpha = 1;
+        c.font = (n.hub || n.degree >= 24 || focus ? "bold " : "") + size + "px Menlo,monospace";
+        const pad = 3;
+        c.fillStyle = focus ? "#b5f4fd" : "#070b14";
+        c.fillRect(n.x - half - pad, n.y - size * 0.5 - pad * 0.6, 2 * (half + pad), size + pad * 1.2);
+        c.fillStyle = focus ? "#071528" : dim ? "#42526a" : n.hub ? "#e1f2ff" : colors[n.kind] || "#acbfd7";
+        c.fillText(n.name, n.x, n.y);
+        bindings(n, size, dim);
+      }
+      c.globalAlpha = 1;
+      $("#pct").textContent = Math.round(k * 100) + "%";
+    }
+    function clear() {
+      chosen = hover = null;
+      syncLights();
+      info.hidden = true;
+      status(home);
+      draw();
+    }
+    function select(n) {
+      if (!n) {
+        clear();
+        return;
+      }
+      chosen = n.id;
+      syncLights();
+      hover = null;
+      info.replaceChildren();
+      info.hidden = false;
+      const make = (tag, text) => {
+        const el = document.createElement(tag);
+        el.textContent = text;
+        info.append(el);
+        return el;
+      };
+      make("button", "Close").onclick = clear;
+      make("b", label(n));
+      make("small", n.kind + " · " + n.location);
+      status(around[n.id].length + " links   ·   Cyan uses   ·   Violet used by   ·   Amber membership");
+      for (const { id, edge } of [...around[n.id]].sort((p, q) => q.edge.count - p.edge.count)) {
+        const out = edge.a === n.id;
+        const el = make(
+          "button",
+          (edge.owns ? (out ? "holds " : "in ") : out ? "→ " : "← ") +
+            label(nodes[id]) +
+            (edge.count > 1 ? " ×" + edge.count : ""),
+        );
+        el.style.color = edge.owns ? "#fbb877" : out ? "#62e4f7" : "#c492ff";
+        el.title = nodes[id].location + (edge.owns ? "" : " · " + edge.count + " reference sites");
+        el.onclick = () => {
+          center(nodes[id], Math.max(1, k));
+          select(nodes[id]);
+        };
+      }
+      info.scrollTop = 0;
+      if (W > 940 && (n.x - x) * k + W / 2 > W - 390) x = n.x + 170 / k;
+      draw();
+    }
+    function zoom(by, r = 0, s = 0, previousR = r, previousS = s) {
+      const old = k;
+      stopFlight();
+
+      k = Math.max(base, Math.min(12, k * by));
+      // Keep the same graph point under the cursor or moving pinch midpoint.
+      x += previousR / old - r / k;
+      y += previousS / old - s / k;
+      draw();
+    }
+    function hit(e) {
+      const a = x + (e.offsetX - W / 2) / k,
+        b = y + (e.offsetY - H / 2) / k;
+      // A hit on a word always targets that word. At overview scale
+      // clicks in the gaps around tiny labels can still enter the group.
+      const member = nodes.find((n) => {
+        const size = fontSize(n);
+        return Math.abs(n.x - a) <= halfWidth(n, size) + 3 && Math.abs(n.y - b) <= size / 2 + 1.8;
+      });
+      if (member || !groupView()) return member;
+      const nearby = nodes.find((n) => Math.abs(n.x - a) < n.half + 14 && Math.abs(n.y - b) < 18);
+      return nearby ? clusters[nearby.group].anchor : null;
+    }
+    canvas.ondblclick = (e) => {
+      const n = hit(e);
+      if (n?.locals?.length) {
+        clear();
+        approach(n, Math.max(k, 5));
+      }
+    };
+    function updateHover(e) {
+      if (chosen !== null) return;
+      const n = hit(e);
+      if (hover === (n?.id ?? null) && e.type !== "wheel") return;
+      hover = n?.id ?? null;
+      canvas.style.cursor = n ? "pointer" : "grab";
+      if (groupView() && n) {
+        const g = clusters[n.group];
+        status(
+          n.name +
+            " · " +
+            n.degree +
+            " links   ·   " +
+            g.members.length +
+            " declarations   ·   " +
+            fmt(g.internal) +
+            " internal links   ·   Click to explore",
+        );
+      } else status(n ? label(n) + "   ·   " + n.location + "   ·   " + n.degree + " links" : home);
+    }
+    canvas.onwheel = (e) => {
+      e.preventDefault();
+      zoom(Math.exp(-e.deltaY * 0.003), e.offsetX - W / 2, e.offsetY - H / 2);
+      updateHover(e);
+    };
+    const pointers = new Map();
+    canvas.onpointerdown = (e) => {
+      stopFlight();
+      canvas.setPointerCapture(e.pointerId);
+      pointers.set(e.pointerId, e);
+      hover = null;
+      drag = { x: e.clientX, y: e.clientY, moved: pointers.size > 1 };
+    };
+    canvas.onpointermove = (e) => {
+      if (pointers.has(e.pointerId)) {
+        const old = pointers.get(e.pointerId);
+        pointers.set(e.pointerId, e);
+        if (pointers.size === 2) {
+          const other = [...pointers.values()].find((p) => p.pointerId !== e.pointerId);
+          const distance = (p) => Math.hypot(p.clientX - other.clientX, p.clientY - other.clientY);
+          zoom(
+            distance(e) / Math.max(1, distance(old)),
+            (e.offsetX + other.offsetX - W) / 2,
+            (e.offsetY + other.offsetY - H) / 2,
+            (old.offsetX + other.offsetX - W) / 2,
+            (old.offsetY + other.offsetY - H) / 2,
+          );
+        } else {
+          x -= (e.clientX - old.clientX) / k;
+          y -= (e.clientY - old.clientY) / k;
+          if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 3) drag.moved = true;
+          draw();
+        }
+      } else updateHover(e);
+    };
+    canvas.onpointerup = (e) => {
+      pointers.delete(e.pointerId);
+      if (drag && !drag.moved) {
+        const n = hit(e);
+        if (groupView() && n) {
+          clear();
+          approach(n, 1);
+        } else select(n);
+      }
+    };
+    canvas.onpointercancel = (e) => pointers.delete(e.pointerId);
+    canvas.onpointerleave = () => {
+      if (chosen === null && !pointers.size) clear();
+    };
+    $("#plus").onclick = () => zoom(1.35);
+    $("#minus").onclick = () => zoom(1 / 1.35);
+    $("#fit").onclick = () => {
+      clear();
+      approach({ x: width / 2, y: height / 2 }, base);
+    };
+    $("#math").onclick = () => {
+      clear();
+      input.value = "";
+      center(math);
+    };
+    let last = "",
+      index = 0;
+    $("form").onsubmit = (e) => {
+      e.preventDefault();
+      const q = input.value.trim().toLowerCase();
+      if (!q) {
+        clear();
+        return;
+      }
+      const rank = (n) => (n.name.toLowerCase() === q ? 0 : label(n).toLowerCase() === q ? 1 : 2);
+      const matches = nodes
+        .filter((n) => [label(n), n.location].some((s) => s.toLowerCase().includes(q)))
+        .sort((a, b) => rank(a) - rank(b));
+      if (!matches.length) {
+        clear();
+        status("No match for " + q);
+        return;
+      }
+      index = q === last ? (index + 1) % matches.length : 0;
+      last = q;
+      const n = matches[index];
+      center(n, 1.15);
+      select(n);
+      status(index + 1 + " of " + matches.length + "   ·   " + n.location);
+    };
+    window.onkeydown = (e) => {
+      if (e.key === "Escape") clear();
+    };
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    let frame = 0,
+      lastFrame = 0;
+    function animate(now) {
+      const elapsed = Math.max(0, Math.min(50, now - lastFrame));
+      lastFrame = now;
+      const speed = Math.max(0.15, Math.min(1.5, 0.19 / k));
+      renderer.setView(x, y, k, W, H, devicePixelRatio);
+      renderer.tick(elapsed, speed);
+      frame = requestAnimationFrame(animate);
+    }
+    function syncLights() {
+      cancelAnimationFrame(frame);
+      lights.hidden = reduced.matches || document.hidden || chosen !== null;
+      if (lights.hidden) return;
+      lastFrame = performance.now();
+      frame = requestAnimationFrame(animate);
+    }
+    reduced.addEventListener("change", syncLights);
+    document.addEventListener("visibilitychange", syncLights);
+    new ResizeObserver(resize).observe(canvas);
+    resize();
+    syncLights();
+  </script>
+</html>

@@ -1,12 +1,10 @@
 <script lang="ts">
-  import { githubUrl } from "$lib/benchmarks";
-  import GithubIcon from "./GithubIcon.svelte";
+  import { HStack } from "sveltely";
 </script>
 
 <range-site-footer>
   <footer>
-    <a class="footerLink" href={githubUrl} target="_blank" rel="noreferrer" aria-label="Open the Range repository on GitHub"><GithubIcon /><span>GitHub</span></a>
-    <a class="footerMeta" href="/" aria-label="Range homepage">
+    <HStack as="a" href="/" aria-label="Range homepage" spacing={8} alignment="center" maxWidth="100%" lineHeight={1.35} balance>
       <span>Range</span>
       <range-scale
         class="footerScale"
@@ -22,24 +20,14 @@
         aria-label="Interactive Range scale separator"
       ></range-scale>
       <span>An applied programming language</span>
-    </a>
+    </HStack>
   </footer>
 </range-site-footer>
 
 <style>
-  .footerMeta {
+  span {
     display: inline-flex;
-    justify-self: end;
-    align-items: center;
-    gap: 8px;
-    line-height: 1;
-    color: inherit;
-    text-decoration: none;
-  }
-
-  .footerMeta > span {
-    display: inline-flex;
-    height: 20px;
+    min-height: 20px;
     align-items: center;
   }
 

@@ -99,7 +99,9 @@
     sizes.observe(word);
     void document.fonts?.ready.then(measure);
     const unfollowScroll = pageScroll.subscribe(draw);
-    window.addEventListener("resize", measure);
+    // Native scrolling already observes both the essay and label. Safari's
+    // moving toolbar does not change either one's layout.
+    if (pageScroll.inView) window.addEventListener("resize", measure);
     const unsubscribe = soundManager?.subscribe((enabled) => (songOn = enabled));
     return () => {
       unsubscribe?.();

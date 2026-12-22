@@ -24,6 +24,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { readNumericGraph } from "./numeric-graph";
 import { codePieces } from "../src/lib/code-pieces";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -379,8 +380,11 @@ if (process.argv.includes("--view-only")) {
 } else {
   copyColors();
   const compiler = generateRoles();
-  // The diagram has hand-sized islands. Refresh it explicitly with --view-only
-  // so a compiler change cannot silently break the introduction during a deploy.
+  // Standalone Website builds use the checked-in relationship snapshot.
+  if (existsSync(join(source, "Range/Core/Math.range"))) {
+    const numbers = readNumericGraph(join(source, "Range"));
+    writeFileSync(join(generated, "numeric-graph.json"), JSON.stringify(numbers, null, 2) + "\n");
+  }
   generateSnippetRoles(compiler);
   generateLexed(compiler);
 }

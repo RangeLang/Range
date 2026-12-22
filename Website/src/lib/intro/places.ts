@@ -26,6 +26,7 @@ export type PlaceName =
   // and the text after it.
   | "dot"
   | "thing"
+  | "thingPairs"
   | "shapes"
   // The same code figures as Range writes them today.
   | "enumToday"
@@ -43,6 +44,9 @@ export type PlaceName =
   | "viewGraph"
   | "graphIntro"
   | "processor"
+  // Get Range, after the macro: space closes as it comes to the middle.
+  | "download"
+  | "downloadPin"
   // #graph, the song's switch, in the graph at the top.
   | "graph"
   // The named texts: the opening sentence, and the statement after the

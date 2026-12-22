@@ -19,12 +19,27 @@
 
     // The same window-tall mask for all of them, kept still in the window:
     // each text is told its own, or none away from the ends.
+    // Where each text is in the page, measured when the page's layout
+    // changes and not on every scroll: reading it there made the browser lay
+    // the page out again each time something else had just changed a style.
+    let spans: { top: number; bottom: number }[] = [];
+    const measure = () => {
+      const scroll = pageScroll.y;
+      spans = texts.map(({ element }) => {
+        const { top, bottom } = element.getBoundingClientRect();
+        return { top: top + scroll, bottom: bottom + scroll };
+      });
+      flow();
+    };
     const flow = () => {
       const view = window.innerHeight;
       const edge = view * EDGE;
-      const places = texts.map(({ element }) => element.getBoundingClientRect());
+      const scroll = pageScroll.y;
       texts.forEach(({ soften }, index) => {
-        const { top, bottom } = places[index]!;
+        const span = spans[index];
+        if (!span) return;
+        const top = span.top - scroll;
+        const bottom = span.bottom - scroll;
         const atEdge = bottom > 0 && top < view && (top < view * EDGE || bottom > view * (1 - EDGE));
         soften(
           atEdge
@@ -33,16 +48,19 @@
         );
       });
     };
-    // A text that is boxed again changes its height, and so its place.
-    const sizes = new ResizeObserver(flow);
+    // A text that is boxed again changes its height, and so its place; so
+    // does anything above it in the page that changes size.
+    const sizes = new ResizeObserver(measure);
     for (const { element } of texts) sizes.observe(element);
-    flow();
+    const page = texts[0]?.element.closest("range-essay-page");
+    if (page) sizes.observe(page);
+    measure();
     const unfollowScroll = pageScroll.subscribe(flow);
-    window.addEventListener("resize", flow);
+    window.addEventListener("resize", measure);
     return () => {
       sizes.disconnect();
       unfollowScroll();
-      window.removeEventListener("resize", flow);
+      window.removeEventListener("resize", measure);
     };
   });
 </script>

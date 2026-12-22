@@ -9,7 +9,7 @@ construct Picture {
     let zoom: 1.3
     let detail: 60
     let limit: 20000
-    let frames: 24
+    let previewFrames: 240
 }
 
 construct Focus {
@@ -61,6 +61,8 @@ function focus {
     let height: Int
     let fewest: Int
     let detail: Int
+    let biasX: Float
+    let biasY: Float
     let limit: fewest + detail
     state bestScore: 0.0
     state bestColumn: width / 2
@@ -104,7 +106,7 @@ function focus {
                 let nx: (Float(column) / Float(width) - 0.5) * 2.0
                 let ny: (Float(row) / Float(height) - 0.5) * 2.0
                 let centerWeight: 1.0 / (1.0 + 2.4 * (nx * nx + ny * ny))
-                let align: 1.0 + 0.14 * (nx * -0.6 + ny * 0.8)
+                let align: 1.0 + 0.14 * (nx * biasX + ny * biasY)
                 let score: info * centerWeight * align
                 score > bestScore -> {
                     bestScore: score
@@ -117,14 +119,28 @@ function focus {
     return Focus(column: bestColumn, row: bestRow, found: bestScore > 0.0)
 }
 
+@extern function isatty { let file: Int<bits: 32>; return Int<bits: 32> }
+@extern function usleep { let microseconds: Int<bits: 32>; return Int<bits: 32> }
+
+// A terminal plays until Control-C. A file gets one plain-text tour.
 @main {
+    let live: isatty(file: 1) != 0
+    state control: Array<Byte>()
+    control.append(value: 27)
+    let escape: byteStorage(bytes: control, length: 1)
+    live -> print(message: escape + "[2J")
     let picture: Picture()
     state centerX: picture.centerX
     state centerY: picture.centerY
     state zoom: picture.zoom
     state smoothX: 0.0
     state smoothY: 0.0
-    for frame in 0..<picture.frames {
+    state biasX: -0.6
+    state biasY: 0.8
+    state retreat: false
+    state frame: 0
+    live | frame < picture.previewFrames {
+        frame: frame + 1
         let wide: 3.2 / zoom
         let tall: 2.4 / zoom
         state fewest: picture.limit
@@ -139,6 +155,7 @@ function focus {
             }
         }
         state grid: Array<Int>()
+        state image: { live -> escape + "[HMandelbrot   ·   Control-C to stop\n"; "" }
         for row in 0..<picture.height {
             let y: centerY + (Float(row) / Float(picture.height) - 0.5) * tall
             state line: ""
@@ -148,21 +165,34 @@ function focus {
                 grid.append(value: steps)
                 line: line + shade(steps: steps - fewest, of: picture.detail)
             }
-            print(message: line)
+            // Leave room for the heading and final newline in 80x24.
+            live & (row < 3 | row >= picture.height - 3) -> continue
+            row > 0 & (!live | row > 3) -> image: image + "\n"
+            image: image + line
         }
-        print(message: "")
-        let target: focus(steps: grid, width: picture.width, height: picture.height, fewest: fewest, detail: picture.detail)
+        print(message: image)
+        live -> usleep(microseconds: 50000)
+        !live -> print(message: "")
+        let target: focus(steps: grid, width: picture.width, height: picture.height,
+            fewest: fewest, detail: picture.detail, biasX: biasX, biasY: biasY)
+        // Before adjacent pixels round to the same Float, widen the view
+        // around this point and favor a different branch on the next dive.
+        zoom >= 100000000000.0 -> retreat: true
+        retreat & zoom <= 8.0 -> {
+            retreat: false
+            let nextX: 0.6 * biasX - 0.8 * biasY
+            biasY: 0.8 * biasX + 0.6 * biasY
+            biasX: nextX
+        }
         target.found -> {
             let targetNx: Float(target.column) / Float(picture.width) - 0.5
             let targetNy: Float(target.row) / Float(picture.height) - 0.5
-            smoothX: smoothX + (targetNx - smoothX) * 0.35
-            smoothY: smoothY + (targetNy - smoothY) * 0.35
-            centerX: centerX + smoothX * wide * 0.35
-            centerY: centerY + smoothY * tall * 0.35
-            zoom: zoom * 1.35
+            smoothX: smoothX + (targetNx - smoothX) * 0.16
+            smoothY: smoothY + (targetNy - smoothY) * 0.16
+            centerX: centerX + smoothX * wide * 0.11
+            centerY: centerY + smoothY * tall * 0.11
         }
-        !target.found -> {
-            zoom: zoom / 1.5
-        }
+        zoom: { retreat | !target.found -> zoom / 1.085; zoom * 1.045 }
+        zoom < picture.zoom -> zoom: picture.zoom
     }
 }

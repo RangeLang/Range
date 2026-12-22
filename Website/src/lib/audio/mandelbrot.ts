@@ -1,11 +1,30 @@
 import { degree, keyed, onSongKeyChange, songKey } from "./song-key";
 
+// Two doublings of amplitude, normalized to silence at the first line
+// and full intensity at the centred picture.
+export function mandelbrotRise(presence: number) {
+  return (2 ** (2 * presence) - 1) / 3;
+}
+
 // The singers take different breaths but meet again after 40 beats.
 const period = 24;
 
 // Map the navigator's typical range onto the full musical range.
 function detailLevel(saliency: number) {
   return Math.max(0, Math.min(1, (saliency - 0.1) / 0.25));
+}
+
+// One destination for the choir and the palette. Track the normalized
+// glide between retunes even when the visitor has muted the song.
+const pitchGlideSeconds = 1.4;
+export function createMandelbrotGlide() {
+  let target = 0;
+  let pitch = 0;
+  return (saliency: number, seconds: number) => {
+    pitch += (target - pitch) * -Math.expm1(-seconds / pitchGlideSeconds);
+    target += (detailLevel(saliency) - target) * -Math.expm1(-seconds / 0.65);
+    return { target, pitch };
+  };
 }
 
 // Project the current mode's just intervals onto 31 equal steps per octave.
@@ -209,12 +228,9 @@ export function playMandelbrot(context: AudioContext, output: AudioNode, transpo
     tones.forEach(retune => retune(0.18));
   });
   return {
-    saliency(value: number, seconds: number) {
-      // Ease the destination as well as the pitch. Together these two
-      // stages let the glide build speed and reverse without a sharp turn.
-      const target = detailLevel(value);
-      amount += (target - amount) * -Math.expm1(-seconds / 0.65);
-      tones.forEach(retune => retune(1.4));
+    setPitchTarget(target: number) {
+      amount = target;
+      tones.forEach(retune => retune(pitchGlideSeconds));
     },
     mix(gain: number, timeConstant: number, identityLevel = 1) {
       drift.mix(0.026 * gain * identityLevel, timeConstant);

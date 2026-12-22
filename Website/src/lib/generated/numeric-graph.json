@@ -1,0 +1,59 @@
+{
+  "types": [
+    {
+      "name": "Int",
+      "macro": "@integer"
+    },
+    {
+      "name": "Byte",
+      "macro": "@integer"
+    },
+    {
+      "name": "Float",
+      "macro": "@float"
+    }
+  ],
+  "operators": [
+    "+",
+    "-",
+    "<",
+    ">"
+  ],
+  "uses": [
+    {
+      "op": "+",
+      "name": "Math.add",
+      "count": 1
+    },
+    {
+      "op": "<",
+      "name": "Math.clamp",
+      "count": 1
+    },
+    {
+      "op": ">",
+      "name": "Math.clamp",
+      "count": 2
+    },
+    {
+      "op": "-",
+      "name": "Math.absolute",
+      "count": 2
+    },
+    {
+      "op": "<",
+      "name": "Math.absolute",
+      "count": 1
+    },
+    {
+      "op": "<",
+      "name": "Math.smaller",
+      "count": 1
+    },
+    {
+      "op": ">",
+      "name": "Math.larger",
+      "count": 1
+    }
+  ]
+}

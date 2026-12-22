@@ -5,6 +5,7 @@
 // manager and layout tracker from there) and gives it to its figures, which
 // draw from what it says is playing. The figures and the canvas are found
 // in Introduction's places (see places.ts), where each put itself.
+import { colorDriftCents, colorPresence } from "./color-drift";
 import { cornerLight } from "./corner-light";
 import { spaceCircle } from "$lib/space-ball";
 import { frame as perfFrame, perfOff } from "$lib/local-perf";
@@ -13,7 +14,7 @@ import { createSpacePan } from "$lib/audio/space-pan";
 import { keyed, onSongKeyChange, rootRatio } from "$lib/audio/song-key";
 import { walkOnsetAllowed, walkTick } from "$lib/audio/song-walk";
 import { getContext, onDestroy, onMount } from "svelte";
-import { choirPitch, choirWave, playMandelbrot } from "$lib/audio/mandelbrot";
+import { choirPitch, choirWave, mandelbrotRise, playMandelbrot } from "$lib/audio/mandelbrot";
 import type { CodeToken } from "$lib/components/CodePiece.svelte";
 import { clampLineParts, highlightPiece, steppedLine, tagParts, triggerFade } from "$lib/range-highlight";
 import {
@@ -32,6 +33,8 @@ import {
   type RangeLayoutTracker,
 } from "$lib/layout/layout-tracker";
 import type { PlaceName, Places } from "./places";
+import { clampEntrance, clampFrame } from "./clamp";
+import { directionOnset, directionTicks, linePosition, openingLine, returningLine } from "./line";
 
 // The members figure: a pentagon with five kinds of member (let, state,
 // binding, derived, case), or the earlier square of four.
@@ -86,100 +89,20 @@ export function createSong({ places, members }: { places: Places; members: Membe
   const pentacleStroke = [0, 1, 2, 3, 4] as const;
   const enumCases = ["north", "east", "south", "west"] as const;
 
-  // The figure runs the real Math.clamp from Language/Functions/Math.range:
-  //   low > high -> diagnostic(message: "clamp: low is above high")
-  //   value < low -> return low
-  //   value > high -> return high
-  //   return value
-  // Each loop calls it with the next example; the steps and the result are
-  // worked out from these inputs, not written by hand.
-  const functionExamples = [
-    { value: 12, low: 0, high: 10 },
-    { value: -3, low: 0, high: 10 },
-    { value: 7, low: 0, high: 10 },
-  ] as const;
-  type FunctionExample = (typeof functionExamples)[number];
-  type FunctionParameterName = "value" | "low" | "high";
-  // One step of a call, in the order it really runs: a condition being
-  // evaluated, the outcome of a condition that held, or the final return.
-  type FunctionStep = {
-    line: number; // 0 to 3: which body line
-    part: "condition" | "outcome" | "whole";
-    holds?: boolean;
-    returns?: number;
-  };
-
-  function runClamp(example: FunctionExample) {
-    const { value, low, high } = example;
-    const path: FunctionStep[] = [];
-    const checks = [
-      { holds: low > high, returns: undefined },
-      { holds: value < low, returns: low },
-      { holds: value > high, returns: high },
-    ];
-    for (const [line, check] of checks.entries()) {
-      path.push({ line, part: "condition", holds: check.holds });
-      if (check.holds) {
-        path.push({ line, part: "outcome", returns: check.returns });
-        return { steps: path, result: check.returns };
-      }
-    }
-    path.push({ line: 3, part: "whole", returns: value });
-    return { steps: path, result: value };
-  }
-
-  // Function starts on its own entrance, then repeats every two bell periods.
-  const enumTicks = 24;
-  const enumSplitSeconds = enumTicks * subdivisionMilliseconds / 1_000;
-  const callTicks = 2 * enumTicks;
   const triangleEdgeTicks = 4;
-  const stepTicks = triangleEdgeTicks / 2;
+  const triangleLoopTicks = 3 * triangleEdgeTicks;
+  const lineTicks = triangleLoopTicks / 2;
+  const enumSplitSeconds = directionTicks(lineTicks) * subdivisionMilliseconds / 1_000;
+  const callTicks = returningLine.length * lineTicks;
   const callSeconds = callTicks * subdivisionMilliseconds / 1_000;
   const beatSeconds = triangleEdgeTicks * subdivisionMilliseconds / 1_000;
-  const functionTiming = {
-    parameterGap: beatSeconds,
-    travelStart: 0,
-    travelSeconds: beatSeconds,
-    stepsStart: 0,
-    // One level up: each step of the call takes half a beat (2 ticks).
-    stepSeconds: beatSeconds / 2,
-    returnSeconds: beatSeconds,
-    fadeSeconds: beatSeconds,
-  };
 
-  function functionFrame(example: FunctionExample, ticks: number) {
-    const time = ticks * subdivisionMilliseconds / 1_000;
-    const run = runClamp(example);
-    const t = functionTiming;
-    const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
-    const ease = (x: number) => 1 - Math.pow(1 - clamp01(x), 3);
-    const stepsEnd = t.stepsStart + run.steps.length * t.stepSeconds;
-    const length = callSeconds;
-    const step = Math.floor(ticks / stepTicks);
-    const activeStep = step < run.steps.length ? step : -1;
-    const fade = 1 - clamp01((time - (length - t.fadeSeconds)) / t.fadeSeconds);
-    return {
-      example,
-      steps: run.steps,
-      result: run.result,
-      litParameters: 3,
-      travel: ease((time - t.travelStart) / t.travelSeconds),
-      activeStep,
-      doneSteps: activeStep < 0 ? (time >= stepsEnd ? run.steps.length : 0) : activeStep,
-      returning: ease((time - stepsEnd) / t.returnSeconds),
-      // After the return the lit path only eases out, full at the landing
-      // and fully grey by 75% of the rest of the call (or after 3 s),
-      // well before the next call flushes it.
-      pathFade: time < stepsEnd ? 1 : triggerFade(time - stepsEnd, Math.max(0.001, length - stepsEnd), 0.75),
-      landed: time >= stepsEnd - t.stepSeconds && run.steps.length > 0
-        && activeStep === run.steps.length - 1 || time >= stepsEnd,
-      fade,
-    };
-  }
   let playing = $state(false);
   let audioEnabled = $state(false);
   let transportState = $state<TransportState>("stopped");
   let step = $state(-1);
+  // The returning line, as pairs: each new Identity opens one, Value closes it.
+  let linePair = $state.raw({ pair: -1, closed: false });
   let rhythmTick = 0;
   let triangleBeat = $state(-1);
   let trianglePanPhase = -Math.PI / 2;
@@ -189,9 +112,7 @@ export function createSong({ places, members }: { places: Places; members: Membe
   // 0 = the chord open, 1 = collapsed onto the root.
   let functionSwim = $state(0);
   // A static, finished example until the loop starts (and for reduced motion).
-  // Raw: each tick replaces it whole, and its example is compared by identity
-  // (a $state proxy is never the same object, so every tick was a new call).
-  let functionView = $state.raw(functionFrame(functionExamples[0], callTicks));
+  let functionView = $state.raw(clampFrame(-lineTicks, lineTicks));
   // The four steps of runClamp follow the declaration and three inputs.
   const functionStepLines = [4, 5, 6, 7] as const;
   const functionSourceTokens = highlightPiece("clampToday");
@@ -277,10 +198,9 @@ export function createSong({ places, members }: { places: Places; members: Membe
         ? steppedLine(line, propertyGlow(lineIndex - 1, colorTime))
         : line),
   );
-  // Count from the first audible call, not from the start of the page.
+  // The first audible call, measured from the returning line’s downbeat.
   let functionStartTick: number | undefined;
-  let functionClock = callTicks;
-  // When the transport last set functionClock (audio clock), so the path's
+  // When the transport last set the frame (audio clock), so the path's
   // fade can run smoothly between ticks.
   let functionClockAt = -Infinity;
   let functionPathFade = $state(1);
@@ -661,7 +581,7 @@ export function createSong({ places, members }: { places: Places; members: Membe
       // Crossfade after the score's dry and wet paths meet. The choir has
       // its own diffusion.
       scoreReturn = audioContext.createGain();
-      scoreReturn.gain.value = 1 - mandelbrotRise();
+      scoreReturn.gain.value = 1 - mandelbrotRise(mandelbrotPresence);
       scoreReturn.connect(masterLimiter);
       mandelbrotOutput = audioContext.createGain();
       mandelbrotOutput.gain.value = introMix.master;
@@ -801,6 +721,7 @@ export function createSong({ places, members }: { places: Places; members: Membe
   }
 
   let thingLayerPresence = 0;
+  let thingWindow = 0;
   // Start darkening the percussion before the shorter volume fade at the dots.
   // After Thing the rhythm returns, but the EQ stays in the deep register.
   function percussionDepth() {
@@ -831,9 +752,10 @@ export function createSong({ places, members }: { places: Places; members: Membe
     // Leave the ellipsis to its own low note. Close Color a little before
     // the dots align and finish opening only when Color is centred.
     if (bus === "hum") {
-      return thingLayerPresence < 1
+      const normal = thingLayerPresence < 1
         ? smoothRange(0.2, 1, collapseLevel())
         : smoothRange(0.2, 1, reentryLayerPresence);
+      return colorPresence(normal, thingWindow);
     }
     const channel = channelOf(bus);
     const thinned = (1 - (HOLE_THINNING[channel] ?? 0) * holeLayerPresence)
@@ -935,13 +857,12 @@ export function createSong({ places, members }: { places: Places; members: Membe
   // Two halvings for the outer bands, with another 48 dB cut at 950 Hz.
   // Linear progress in dB gives an exponential fade in amplitude.
   const fade = (progress: number) => 2 ** (-2 * progress);
-  const mandelbrotRise = () => (fade(1 - mandelbrotPresence) - fade(1)) / (1 - fade(1));
   const midCutDb = () => -48 * mandelbrotPresence;
   function mixMandelbrot() {
     if (audioContext && scoreMidCut) {
       scoreMidCut.gain.setTargetAtTime(midCutDb(), audioContext.currentTime, crossfadeSeconds);
     }
-    const rise = mandelbrotRise();
+    const rise = mandelbrotRise(mandelbrotPresence);
     if (audioContext && scoreReturn) {
       const now = audioContext.currentTime;
       const gain = scoreReturn.gain;
@@ -949,7 +870,7 @@ export function createSong({ places, members }: { places: Places; members: Membe
       const current = gain.value;
       gain.cancelScheduledValues(now);
       gain.setValueAtTime(current, now);
-      gain.linearRampToValueAtTime(1 - rise, now + 0.12);
+      gain.linearRampToValueAtTime(1 - rise, now + crossfadeSeconds);
     }
     mandelbrot?.mix(0.25 * rise, crossfadeSeconds, mixLevel("identity"));
   }
@@ -1489,23 +1410,23 @@ export function createSong({ places, members }: { places: Places; members: Membe
     }
     enumPulse = enumPulse === 0 ? 1 : 0;
     enumCaseBeat = nextEnumCase();
-    enumLitAt[enumCaseBeat] = sweepClock();
+    const startAt = sweepClock() + (audioEnabled ? 0.024 : 0);
+    enumLitAt[enumCaseBeat] = startAt;
     if (!audioEnabled || !audioContext) return false;
     if (bellsLeft === 0) {
       bellIndex = (bellIndex + 1) % directionBells.length;
       bellsLeft = 3 + Math.floor(Math.random() * 3);
     }
-    playDirectionBell(directionBells[bellIndex], volume, Math.random() * 1.7 - 0.85);
+    playDirectionBell(directionBells[bellIndex], volume, Math.random() * 1.7 - 0.85, startAt);
     bellsLeft -= 1;
     return true;
   }
 
-  function playDirectionBell(caseNote: number, volumeScale: number, pan: number) {
+  function playDirectionBell(caseNote: number, volumeScale: number, pan: number, startAt: number) {
     if (!audioEnabled || !audioContext || volumeScale <= 0.01) return;
     const destination = voiceOutput("enums");
     if (!destination) return;
 
-    const startAt = audioContext.currentTime + 0.024;
     const pitchRatio = pitchRatioFor("enums");
     const oscillator = audioContext.createOscillator();
     const filter = audioContext.createBiquadFilter();
@@ -1545,7 +1466,7 @@ export function createSong({ places, members }: { places: Places; members: Membe
   }
 
   function playMicrobeat(kind: MicrobeatKind, opening: boolean) {
-    if (mandelbrotPresence > 0) return;
+    if (mandelbrotPresence >= 1) return;
     const entry = layerEntry("functionToday");
     if (!entry) return;
     const level = figurePeakLevel * (opening ? Math.max(0.5, entry) : entry);
@@ -1590,177 +1511,21 @@ export function createSong({ places, members }: { places: Places; members: Membe
     }, (voice.seconds * 2.6 + 0.3) * 1_000);
   }
 
-  function stepFunction() {
-    if (!audioEnabled) return;
+  function stepFunction(lineTick: number) {
+    if (!audioEnabled || currentLine() !== returningLine) return;
     if (functionStartTick === undefined) {
-      // Wait for a downbeat with an open channel, including when sound is
-      // enabled while the reader is already looking at the function.
-      if (step % triangleEdgeTicks !== 0 || !busLevel("forms") || !layerEntry("functionToday")) return;
-      functionStartTick = rhythmTick;
+      // Each call starts on the phrase's Identity, with its first check.
+      const start = clampEntrance(lineTick, lineTicks);
+      if (start === undefined || !busLevel("forms") || !layerEntry("functionToday")) return;
+      functionStartTick = start;
     }
-    const elapsed = rhythmTick - functionStartTick;
-    const call = Math.floor(elapsed / callTicks);
-    // The low clamp returns early: two checks and the result one beat later.
-    const example = functionExamples[(call + 1) % functionExamples.length];
-    functionClock = elapsed % callTicks;
+    const elapsed = lineTick - functionStartTick;
     functionClockAt = sweepClock();
-    functionView = functionFrame(example, functionClock);
-    const index = functionView.activeStep;
-    if (index < 0 || functionClock % stepTicks !== 0) return;
-    const current = functionView.steps[index];
-    if (functionView.result !== undefined && functionView.landed) {
-      functionShownResult = functionView.result;
-    }
-    // Keep both checks visible but phrase them as a single opening note.
-    if (call !== 0 || index === 0 || current.part !== "condition") {
-      playMicrobeat(current.part === "condition" ? "wait" : "resolve", call === 0);
-    }
-  }
-
-  const phraseNotes = [495, 586.67, 660, 880] as const;
-
-  let stoneNoise: AudioBuffer | undefined;
-
-  // One stone impact, optionally with a pitched tone: a tight cluster of
-  // very short filtered-noise hits (frames of a collision) through fixed
-  // resonances near 1.8, 3.2 and 5 kHz, and a thin, slightly inharmonic,
-  // high-passed tone gated to a few dozen milliseconds. No reverb, no tail.
-  function playStone(
-    frequency: number | undefined,
-    level: number,
-    delaySeconds = 0,
-    hits = 3,
-    impactAmount = 1,
-  ) {
-    if (!audioEnabled || !audioContext || level <= 0.0005) return;
-    const destination = voiceOutput("forms");
-    if (!destination) return;
-    const context = audioContext;
-    const at = context.currentTime + 0.005 + delaySeconds;
-    stoneNoise ??= functionNoiseBuffer(context);
-
-    // The stone rings on three scale notes (about 1.8, 3.2 and 5.3 kHz).
-    const resonances = [1_800, 3_200, 5_000].map((center) => {
-      const band = context.createBiquadFilter();
-      band.type = "bandpass";
-      band.frequency.value = keyed(center);
-      band.Q.value = 9;
-      return band;
-    });
-    const impact = context.createGain();
-    impact.gain.value = 0;
-    impact.connect(destination);
-    for (const band of resonances) band.connect(impact);
-    // The flurry: 2 to 4 hits within about 60 ms, each quieter.
-    const spacings = [0, 0.017, 0.031, 0.052];
-    const sources: AudioScheduledSourceNode[] = [];
-    for (let hit = 0; hit < hits; hit += 1) {
-      const start = at + spacings[hit];
-      const source = context.createBufferSource();
-      const burst = context.createGain();
-      source.buffer = stoneNoise;
-      burst.gain.value = 0;
-      burst.gain.setValueAtTime(0, start);
-      burst.gain.linearRampToValueAtTime(1 - hit * 0.22, start + 0.001);
-      burst.gain.exponentialRampToValueAtTime(0.001, start + 0.009);
-      source.connect(burst);
-      for (const band of resonances) burst.connect(band);
-      source.start(start, Math.random() * 1.5, 0.012);
-      sources.push(source);
-    }
-    impact.gain.setValueAtTime(level * 2.2 * impactAmount, at);
-    impact.gain.setValueAtTime(level * 2.2 * impactAmount, at + 0.07);
-    impact.gain.linearRampToValueAtTime(0, at + 0.075);
-
-    let partials: OscillatorNode[] = [];
-    let toneNodes: AudioNode[] = [];
-    if (frequency !== undefined) {
-      const pitchRatio = pitchRatioFor("forms");
-      const highpass = context.createBiquadFilter();
-      const tone = context.createGain();
-      highpass.type = "highpass";
-      highpass.frequency.value = 700;
-      highpass.Q.value = 0.7;
-      tone.gain.value = 0;
-      // Gated: a quick attack, held for 40 ms, cut in 4 ms.
-      tone.gain.setValueAtTime(0, at);
-      tone.gain.linearRampToValueAtTime(level, at + 0.002);
-      tone.gain.setValueAtTime(level, at + 0.04);
-      tone.gain.linearRampToValueAtTime(0, at + 0.044);
-      highpass.connect(tone).connect(destination);
-      // Thin and zingy: the note, plus two slightly inharmonic high partials.
-      partials = ([[1, "square", 0.35], [2.76, "sine", 0.5], [5.43, "sine", 0.3]] as const)
-        .map(([ratio, type, amount]) => {
-          const oscillator = context.createOscillator();
-          const gain = context.createGain();
-          oscillator.type = type;
-          oscillator.frequency.value = keyed(frequency) * ratio * pitchRatio;
-          gain.gain.value = amount;
-          oscillator.connect(gain).connect(highpass);
-          toneNodes.push(gain);
-          return oscillator;
-        });
-      toneNodes.push(highpass, tone);
-    }
-    for (const oscillator of partials) {
-      oscillator.start(at);
-      oscillator.stop(at + 0.05);
-      activeOscillators.add(oscillator);
-    }
-    const last = partials[0] ?? null;
-    window.setTimeout(() => {
-      for (const oscillator of partials) activeOscillators.delete(oscillator);
-      for (const node of [...resonances, impact, ...toneNodes]) node.disconnect();
-      for (const source of sources) source.disconnect();
-    }, (delaySeconds + 0.3) * 1_000);
-    void last;
-  }
-
-  // The second half uses the first half's own instruments, damped: the same
-  // source (the enum's sine, the construct's glottal voice, the function's
-  // blips) at a harmonised note, gated to a few dozen milliseconds, high-
-  // passed and dry, with only a light stone flurry on the attack.
-  function playDampedTwin(
-    source: "sine" | "glottal",
-    frequency: number,
-    level: number,
-    delaySeconds = 0,
-    gateSeconds = 0.045,
-    sway?: number,
-  ) {
-    if (!audioEnabled || !audioContext || level <= 0.0005) return;
-    const destination = voiceOutput("forms");
-    if (!destination) return;
-    const context = audioContext;
-    const at = context.currentTime + 0.005 + delaySeconds;
-    const oscillator = context.createOscillator();
-    if (source === "glottal") oscillator.setPeriodicWave(functionGlottalPulse(context));
-    else oscillator.type = "sine";
-    oscillator.frequency.value = keyed(frequency) * pitchRatioFor("forms");
-    const highpass = context.createBiquadFilter();
-    highpass.type = "highpass";
-    highpass.frequency.value = source === "glottal" ? 450 : 600;
-    highpass.Q.value = 0.7;
-    const gain = context.createGain();
-    gain.gain.value = 0;
-    gain.gain.setValueAtTime(0, at);
-    gain.gain.linearRampToValueAtTime(level, at + (sway === undefined ? 0.003 : 0.01));
-    gain.gain.setValueAtTime(level, at + gateSeconds);
-    gain.gain.linearRampToValueAtTime(0, at + gateSeconds + (sway === undefined ? 0.005 : 0.012));
-    const pan = context.createStereoPanner();
-    pan.pan.value = sway === undefined ? 0 : functionSwayPan(at, sway);
-    oscillator.connect(highpass).connect(gain).connect(pan).connect(destination);
-    activeOscillators.add(oscillator);
-    oscillator.onended = () => {
-      activeOscillators.delete(oscillator);
-      highpass.disconnect();
-      gain.disconnect();
-      pan.disconnect();
-    };
-    oscillator.start(at);
-    oscillator.stop(at + gateSeconds + 0.02);
-    // A light stone flurry on the attack only.
-    playStone(undefined, level * 0.35, delaySeconds, 2);
+    functionView = clampFrame(elapsed, lineTicks);
+    const strike = functionView.strike;
+    if (!strike) return;
+    if (strike.returns !== undefined) functionShownResult = strike.returns;
+    playMicrobeat(strike.part === "condition" ? "wait" : "resolve", elapsed < lineTicks);
   }
 
   // Tick, timbre, accent and pan. Leave space around the rattle (12–13).
@@ -1795,7 +1560,7 @@ export function createSong({ places, members }: { places: Places; members: Membe
   }
 
   function playColorHit(kind: ColorHit, accent: number, panAt: number) {
-    if (mandelbrotPresence > 0 || !audioEnabled || !audioContext || accent * 0.08 <= 0.0005) return;
+    if (mandelbrotPresence >= 1 || !audioEnabled || !audioContext || accent * 0.08 <= 0.0005) return;
     const destination = voiceOutput("forms");
     if (!destination) return;
     const context = audioContext;
@@ -1845,9 +1610,8 @@ export function createSong({ places, members }: { places: Places; members: Membe
     source.stop(at + seconds + 0.01);
   }
 
-  function followMandelbrot(saliency: number, seconds: number) {
-    if (seconds <= 0) return;
-    mandelbrot?.saliency(saliency, seconds);
+  function followMandelbrot(target: number) {
+    mandelbrot?.setPitchTarget(target);
   }
 
   // A quiet pair of low notes for the member lookup and its answer.
@@ -1886,31 +1650,12 @@ export function createSong({ places, members }: { places: Places; members: Membe
       const level = layerEntry("requirement", 0.55);
       playRequirementNote(phase === 0 ? 220 : 165, 0.012 * level, 0, phase === 0 ? 0.15 : 0.32);
     }
-    // A short strum when the phrase comes into view.
-    if ((tick - 1) % 48 === 12) {
-      const phraseLevel = 0.0112 * layerEntry("phrase", 0.55);
-      const step = 0.24 / (phraseNotes.length - 1);
-      phraseNotes.forEach((frequency, index) => {
-        playDampedTwin("glottal", frequency, phraseLevel, index * step, 0.045);
-      });
-    }
     const hit = colorHits[(tick - 1) % 48];
     if (hit) playColorHit(hit[0], hit[1] * layerEntry("requirement", 0.55), hit[2]);
-    // @codable: two syncopated 3–3–6 phrases, resolving on the second.
-    const pulse = phase % 12;
-    if (pulse !== 0 && pulse !== 3 && pulse !== 6) return;
-    const level = layerEntry("macroExample", 0.55);
-    if (level <= 0.01) return;
-    if (pulse === 6) {
-      playDampedTwin("sine", 880, 0.007 * level, 0, 0.04, 0.2);
-      if (phase === 18) playDampedTwin("sine", 1_320, 0.005 * level, 0, 0.04, 0.2);
-    } else {
-      const accent = pulse === 0 ? 0.0065 : 0.004;
-      playDampedTwin("sine", 1_320, accent * level, 0, 0.025, 0.6);
-    }
   }
 
   function clearEnumVisuals() {
+    enumLitAt.fill(-Infinity);
     enumPulse = -1;
     enumCaseBeat = -1;
   }
@@ -1921,6 +1666,8 @@ export function createSong({ places, members }: { places: Places; members: Membe
   const colorShelfDb = -4;
 
   type FunctionSwimVoices = {
+    drift: OscillatorNode;
+    depth: GainNode;
     oscillators: { oscillator: OscillatorNode; pitch: () => number }[];
     focus: { node: BiquadFilterNode; target: number }[];
     skin: BiquadFilterNode[]; // the one filter, in two steps
@@ -1929,38 +1676,6 @@ export function createSong({ places, members }: { places: Places; members: Membe
   };
   let functionSwimVoices: FunctionSwimVoices | undefined;
   let functionSwimFrame: number | undefined;
-
-  function functionNoiseBuffer(context: AudioContext) {
-    const length = context.sampleRate * 2;
-    const buffer = context.createBuffer(1, length, context.sampleRate);
-    const samples = buffer.getChannelData(0);
-    let seed = 0x5eed1234;
-    for (let index = 0; index < length; index += 1) {
-      seed = (seed * 1664525 + 1013904223) >>> 0;
-      samples[index] = seed / 2147483648 - 1;
-    }
-    return buffer;
-  }
-  // A glottal pulse rather than a synth wave: harmonics falling about 12 dB
-  // per octave, shaped like a Rosenberg pulse with an open quotient of 0.6.
-  let functionGlottalWave: PeriodicWave | undefined;
-  function functionGlottalPulse(context: AudioContext) {
-    if (functionGlottalWave) return functionGlottalWave;
-    const harmonics = 48;
-    const real = new Float32Array(harmonics + 1);
-    const imag = new Float32Array(harmonics + 1);
-    const open = 0.6;
-    for (let n = 1; n <= harmonics; n += 1) {
-      const envelope = Math.abs(Math.sin(Math.PI * n * open) / (Math.PI * n * open));
-      // A softer, breathier pulse: harmonics fall a little faster than
-      // 12 dB per octave.
-      const amplitude = (1 / Math.pow(n, 2.4)) * (0.35 + 0.65 * envelope);
-      real[n] = 0;
-      imag[n] = amplitude;
-    }
-    functionGlottalWave = context.createPeriodicWave(real, imag);
-    return functionGlottalWave;
-  }
 
   // Its wave: smooth, with enough above the note for the filter to uncover.
   let fluidWave: PeriodicWave | undefined;
@@ -2012,8 +1727,24 @@ export function createSong({ places, members }: { places: Places; members: Membe
       return { oscillator, pitch };
     };
     const notes = chord.map((degree, index) => start(degree, (index / (chord.length - 1) - 0.5) * 0.5));
+    // Audio-rate modulation sums with the existing breathing curve on
+    // detune. Each pair meets in tune every four beats, even at rest.
+    const drift = context.createOscillator();
+    drift.frequency.value = 1 / (8 * beatSeconds);
+    const depth = context.createGain();
+    depth.gain.value = thingWindow;
+    drift.connect(depth);
+    nodes.push(drift, depth);
+    notes.forEach(({ oscillator }, index) => {
+      const offset = context.createGain();
+      offset.gain.value = colorDriftCents[index]!;
+      depth.connect(offset).connect(oscillator.detune);
+      nodes.push(offset);
+    });
+    drift.start(now);
     const mass = start(-7, 0);
     functionSwimVoices = {
+      drift, depth,
       oscillators: [...notes, mass],
       focus,
       skin,
@@ -2027,6 +1758,7 @@ export function createSong({ places, members }: { places: Places; members: Membe
     functionSwimVoices = undefined;
     if (!voices || !audioContext) return;
     const now = audioContext.currentTime;
+    voices.drift.stop(now + 0.45);
     voices.output.gain.cancelScheduledValues(now);
     voices.output.gain.setTargetAtTime(0, now, 0.06);
     for (const { oscillator } of voices.oscillators) {
@@ -2158,8 +1890,9 @@ export function createSong({ places, members }: { places: Places; members: Membe
     // Ease the highlighted path between the original call's beats.
     if (playing && swimShown && !perfOff("code")) {
       const elapsed = Math.max(0, highlightNow - functionClockAt);
-      const frame = functionFrame(functionView.example, functionClock + elapsed * 1_000 / subdivisionMilliseconds);
-      functionPathFade = frame.example.value === functionView.example.value ? frame.pathFade : 0;
+      const tickSeconds = subdivisionMilliseconds / 1_000;
+      const sinceEnd = functionView.sinceEnd * tickSeconds + elapsed;
+      functionPathFade = sinceEnd < 0 ? 1 : triggerFade(sinceEnd, functionView.rest * tickSeconds, 0.75);
     }
     // Color's highlights use the same attack schedule as the voices.
     if (playing && swimShown && Number.isFinite(constructSweepAt)) {
@@ -2279,13 +2012,9 @@ export function createSong({ places, members }: { places: Places; members: Membe
     playMemberHiss(SQUARE_ACCENTS[beat % 4], pan);
   }
 
-  // One downbeat per triangle turn: travel to Value, then hold until Identity.
-  const triangleLoopTicks = 3 * triangleEdgeTicks;
-  const lineTicks = triangleLoopTicks / 2;
-  const openingLine = [1, 0, 2, 0] as const;
-  const returningLine = [1, 2, 0, 1, 1, 2, 0, 0] as const;
   let returningLineStart: number | undefined;
   const currentLine = () => thingLayerPresence < 1 ? openingLine : returningLine;
+  const lineStart = () => thingLayerPresence < 1 ? undefined : returningLineStart;
   const lineSeconds = subdivisionMilliseconds * lineTicks / 1_000;
 
   function triangleTurns(now: number) {
@@ -2303,6 +2032,10 @@ export function createSong({ places, members }: { places: Places; members: Membe
     if (!note) return;
     const side = note === 1 ? "identity" : "value";
     const echo = note === linePhrase[slot - 1];
+    if (linePhrase === returningLine) {
+      if (side === "value") linePair = { pair: linePair.pair, closed: true };
+      else if (!echo) linePair = { pair: linePair.pair + 1, closed: false };
+    }
     const panStart = identityValuePan[side];
     const frequency = keyed(side === "identity" ? 82.4069 : 55, { drone: true }) * pitchRatioFor("identity");
     const volume = 0.03 * figurePeakLevel * layerEntry("line");
@@ -2355,14 +2088,16 @@ export function createSong({ places, members }: { places: Places; members: Membe
       }
     }
 
-    const start = thingLayerPresence < 1 ? undefined : returningLineStart;
+    const start = lineStart();
     const lineTick = rhythmTick - 1 - (start ?? 0);
-    if (lineTick % lineTicks === 0 && (start === undefined || lineTick > 0) && returnLevel("identity") > 0) {
+    // Reentry already played tick zero, even if it rounded to the next tick.
+    const onClock = start === undefined || lineTick > 0;
+    if (lineTick % lineTicks === 0 && onClock && returnLevel("identity") > 0) {
       pulseLine(lineTick / lineTicks);
     }
 
-    if (rhythmTick % enumTicks === 1 + enumTicks / 2 && onsetAllowed) pulseEnumSplit();
-    stepFunction();
+    if (directionOnset(lineTick, lineTicks) && onsetAllowed) pulseEnumSplit();
+    if (onClock) stepFunction(lineTick);
 
     // The construct: one member per triangle beat, then rest. It hums once
     // per cycle, on the downbeat where its first member lights.
@@ -2380,6 +2115,7 @@ export function createSong({ places, members }: { places: Places; members: Membe
     // The silent animation already owns a timer on first play. Replace it
     // before resetting the clock so it cannot advance the new phrase.
     window.clearTimeout(loopTimer);
+    clearEnumVisuals();
     bellIndex = -1;
     bellsLeft = 0;
     playing = true;
@@ -2402,8 +2138,6 @@ export function createSong({ places, members }: { places: Places; members: Membe
     step = -1;
     triangleBeat = -1;
     squareBeat = -1;
-    enumPulse = -1;
-    enumCaseBeat = -1;
     clearEnumVisuals();
     colorTime = -1;
     stopShaderAnimation();
@@ -2559,6 +2293,17 @@ export function createSong({ places, members }: { places: Places; members: Membe
   ));
 
   onMount(() => soundManager?.subscribeLayerPresence?.(
+    "thingWindow",
+    (presence) => {
+      thingWindow = presence;
+      if (!audioContext || !functionSwimVoices) return;
+      const now = audioContext.currentTime;
+      functionSwimVoices.depth.gain.setTargetAtTime(presence, now, 0.09);
+      voiceBuses.get("hum")?.gain.setTargetAtTime(busLevel("hum"), now, 0.09);
+    },
+  ));
+
+  onMount(() => soundManager?.subscribeLayerPresence?.(
     "thing",
     (presence) => {
       thingLayerPresence = presence;
@@ -2570,13 +2315,18 @@ export function createSong({ places, members }: { places: Places; members: Membe
     "reentry",
     (presence) => {
       const exitingThing = reentryLayerPresence === 0 && presence > 0;
+      // Back at Thing, in the silence: no pair is open.
+      if (presence === 0 && linePair.pair >= 0) linePair = { pair: -1, closed: false };
       reentryLayerPresence = presence;
       updateBusLevels(0.4);
       if (exitingThing && playing && audioEnabled) {
         // Strike now, then count from the nearest subdivision on the shared
         // clock. If that tick is still ahead, don't strike it a second time.
+        clearEnumVisuals();
+        functionStartTick = undefined;
         returningLineStart = rhythmTick - 1 + Number(nextStepAt - performance.now() < subdivisionMilliseconds / 2);
         pulseLine(0);
+        stepFunction(0);
       }
     },
   ));
@@ -2772,7 +2522,8 @@ export function createSong({ places, members }: { places: Places; members: Membe
       context.clear(context.COLOR_BUFFER_BIT);
 
       const turns = triangleTurns(now);
-      drawTarget(identityTrack, 0, Math.min(1, turns % 2), density);
+      const lineBeat = (turns * triangleLoopTicks - (lineStart() ?? 0)) / lineTicks;
+      drawTarget(identityTrack, 0, linePosition(currentLine(), lineBeat), density);
       drawTarget(triangleStage, 1, turns, density);
       drawTarget(squareStage, members === "pentacle" ? 3 : 2, turns * beatSeconds * 3, density);
       const running = playing && !reducedMotion.matches;
@@ -2928,6 +2679,11 @@ export function createSong({ places, members }: { places: Places; members: Membe
     },
     get step() {
       return step;
+    },
+    // Which pair the returning line is on (-1 before it returns), and
+    // whether its second note has closed it: Thing's brackets follow it.
+    get linePair() {
+      return linePair;
     },
     followMandelbrot,
     setGraphSpace(space: number) {

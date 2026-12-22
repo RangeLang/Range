@@ -20,9 +20,13 @@
   //                  thread of it that passes there, down it, round and round,
   //                  faster and faster, and larger again as the hole in the centre
   //   after it       from there it grows past the window's edges: the statement is in space
-  //   the processor  it stays that large, and space ends at the horizon the file
-  //                  comes from. The processor is a white ball in it: a round
-  //                  hole in space, with the page behind it (Processor.svelte)
+  //   the macro      it stays that large
+  //   the end        a mask: once the last text has left the middle of the
+  //                  window, a round hole opens there in space and grows past
+  //                  the window's edges, and space is gone. Get Range is in
+  //                  that middle already, seen only through the hole
+  //                  (TryRange.svelte, by --space-reveal). The song zooms out
+  //                  from the macro's code to there
   // The rhythm is heard from where it is, left to right (audio/space-pan.ts).
   // It gets there in its own time, on a spring that never overshoots. It is
   // always a circle: its middle and its one radius are all there is to it.
@@ -45,7 +49,8 @@
   const THREAD_RADIUS = 0.045; // its radius on the thread, between clamp and the centre
   const DOT = 7; // px: the radius of all three dots on the line (the focal one is HeldPoint's)
   const LINE_LENGTH = 300; // px from each outer dot to the focal dot (less in small windows)
-  const THING_ROOM = 1.3; // its radius round Thing, in half diagonals of the code
+  const THING_ROOM = 1.3; // its radius round Thing, in half diagonals of the name
+  const PAIRS_ROOM = 1.3; // and at least this far out from the middle of the name and its brackets, in their half width
   // The processor's strips (Processor.svelte): where the middle one is, and
   // the ball's radius among them, in their font sizes.
   const STRIPS_AT = 0.22; // window heights below the section's top,
@@ -59,6 +64,10 @@
   const FALL_STIFFNESS = 160; // it keeps to the thread,
   const FALL_EASE = 12; // and follows the reader along it (per second): it stops when they do
   const FALL_STAYS = 0.4; // this much of the fall it stays on clamp's name
+  const OPEN_AFTER = 0.35; // the hole has opened past the window this many window heights after Get Range's screen is the window
+  const OPEN_NATIVE = 0.5; // the same on native scroll, where it only starts opening then
+  const OPEN_PULL = 1.2; // over 1: the hole opens slowly at first
+  const SPACE = "#080b16"; // the sky's own dark (SkyShader's field), behind the page
   const BLEED = 140; // px: how far past the window's top and bottom a phone shows the page, under its bars
   const STIFFNESS = 11; // the spring: how eager it is to get there (damped just enough never to overshoot)
 
@@ -82,7 +91,9 @@
     return t * t * t * (t * (t * 6 - 15) + 10);
   };
 
-  const places = getIntroduction()?.places;
+  const introduction = getIntroduction();
+  const places = introduction?.places;
+  const song = introduction?.song;
 
   onMount(() => {
     // The bars' strips are fixed to the window itself: in the body, not in
@@ -95,9 +106,16 @@
     const page = hole?.closest("range-essay-page");
     const focal = places?.get("dot");
     const code = places?.get("thing");
+    const pairs = places?.get("thingPairs");
     const color = places?.get("constructToday");
     const clamp = places?.get("functionToday")?.querySelector(".codePiece");
     const processor = places?.get("processor");
+    // The last thing in space: the macro's code.
+    const lastText = places?.get("macroExample");
+    const lastCode = lastText;
+    const download = places?.get("download");
+    const downloadPin = places?.get("downloadPin");
+    const cut = [...(downloadPin?.querySelectorAll<HTMLElement>("[data-space-cut]") ?? [])];
     const statement = places?.get("understand");
     let width = 1;
     let height = 1;
@@ -107,6 +125,8 @@
     let colorAt = Infinity;
     const thing = { x: 0, at: Infinity, radius: 1 }; // the code's own letters, not their box
     const strips = { at: Infinity, font: 18, horizon: Infinity };
+    // The end, in scroll: the hole opens from `from` to `to`; the zoom out is heard from `heard`.
+    const closing = { from: Infinity, to: Infinity, heard: Infinity };
     let line = LINE_LENGTH;
     let mirror = 1; // the third dot's way across, in the ball's
     const smallOf = () => Math.max(30, SMALL_RADIUS * Math.min(width, height));
@@ -142,7 +162,8 @@
     };
     const measure = () => {
       width = document.documentElement.clientWidth;
-      height = window.innerHeight;
+      // The choreography follows the same stable stage as the essay.
+      height = native ? sheet.offsetHeight : window.innerHeight;
       holeAt = middle(hole);
       statementAt = middle(statement);
       focalAt = middle(focal);
@@ -151,7 +172,10 @@
       if (thingBox) {
         thing.x = thingBox.x;
         thing.at = thingBox.at;
-        thing.radius = thingBox.half * THING_ROOM;
+        // Round the name and the room for the brackets after it, together.
+        const both = pairs?.parentElement?.getBoundingClientRect();
+        if (both) thing.x = both.left + both.width / 2;
+        thing.radius = Math.max(thingBox.half * THING_ROOM, both ? (both.width / 2) * PAIRS_ROOM : 0);
       }
       const unit = Math.min(width, height);
       // Clamp's name: what its first line says before the generics.
@@ -182,13 +206,26 @@
         sheet.style.top = "0";
         sheet.style.top = `${focalAt - height / 2 - (sheet.getBoundingClientRect().top + pageScroll.y)}px`;
         third.style.left = `${x}px`;
-        // In the window's own height: on a phone 100vh is taller than the
-        // window while the browser's bars are out, and half of it is lower.
-        sheet.style.height = `${height}px`;
+        if (!native) sheet.style.height = `${height}px`;
         third.style.top = `${height / 2}px`;
         // Across, it goes as much further than the ball as it needs to: beyond the
         // right edge when the ball is in the left margin.
         mirror = (width + 2 * DOT - x) / Math.max(20, width / 2 - line - marginOf(smallOf()));
+      }
+      if (lastText && download && downloadPin) {
+        // From the last text's having gone up clear of Get Range, which
+        // stands in the middle of the window.
+        const centred = middle(lastText) - height / 2;
+        closing.from = centred + lastText.getBoundingClientRect().height / 2 + download.getBoundingClientRect().height / 2 + 24;
+        const pinned = downloadPin.getBoundingClientRect().top + pageScroll.y;
+        closing.to = Math.max(closing.from + 1, pinned + OPEN_AFTER * height);
+        // On native scroll Get Range is in the middle only once its screen
+        // is the window: the hole opens from then, while it is held.
+        if (native) {
+          closing.from = pinned;
+          closing.to = pinned + OPEN_NATIVE * height;
+        }
+        closing.heard = Math.min(centred, middle(lastCode) - height / 2);
       }
       if (processor) {
         const bounds = processor.getBoundingClientRect();
@@ -304,6 +341,10 @@
     // Scripted scrolling carries the outlines with the page. On native scroll
     // keep the filtered surfaces viewport-sized, not as tall as the essay.
     const native = !pageScroll.inView;
+    // On a phone in a scroll view they are no taller either: they are moved
+    // along with the window, in the step that scrolls the page.
+    const windowed = native || window.matchMedia("(pointer: coarse)").matches;
+    const windowTall = `calc(100vh + ${2 * BLEED}px)`;
     let pageShift = 0;
     // The bars' colours as last set (see the strips in the markup).
     let topInSpace = false;
@@ -320,11 +361,21 @@
       bottomInSpace = bottom;
     };
     let spaceBehind = false;
+    // Any change to the root's own style styles the whole page again, in one
+    // frame. Only native scrolling shows the root, so only there is it set.
+    const colourBehind = (space: boolean) => {
+      const colour = space ? SPACE : "";
+      document.body.style.background = colour;
+      if (native) document.documentElement.style.background = colour;
+    };
     const h = (value: number) => n(value + pageShift);
     function place(scroll: number) {
-      pageShift = native ? BLEED : scroll;
+      pageShift = windowed ? BLEED : scroll;
+      const along = native ? 0 : scroll - BLEED; // where a window-sized layer is in the page
       const radius = Math.exp(ball.size);
       const horizon = strips.horizon - scroll;
+      // The zoom out: from the macro's code in the middle to space closed.
+      if (download) song?.setGraphSpace(ease(closing.heard, closing.to, scroll));
       // The ball, down to the horizon.
       const down = horizon - ball.y;
       let outline = "M0 0";
@@ -333,19 +384,36 @@
       // Over the whole window and what a phone shows past it: a plain
       // rectangle with room to spare, so no scroll ever shows its edge.
       const reach = Math.hypot(Math.max(ball.x, width - ball.x), Math.max(ball.y + BLEED, Math.min(horizon, height + BLEED) - ball.y));
-      const everywhere = radius >= reach && horizon > -BLEED;
+      // The end: how far the hole in the middle of the window has opened.
+      const opened = reduced.matches ? 0 : Math.max(0, Math.min(1, (scroll - closing.from) / (closing.to - closing.from))) || 0;
+      const everywhere = opened < 1 && radius >= reach && horizon > -BLEED;
       // While space fills the window, the page behind it is space too: a
       // phone paints its bars, past the window's ends, in the page's colour.
-      const fullSky = everywhere && horizon >= height;
+      const fullSky = everywhere && horizon >= (native ? window.innerHeight : height);
       if (fullSky !== spaceBehind) {
         spaceBehind = fullSky;
-        document.documentElement.toggleAttribute("data-range-space", spaceBehind);
+        colourBehind(spaceBehind);
       }
       // A phone's bars, each by what lies under it: space at the top once
       // it reaches the window's top, at the bottom only once it fills the
       // window. At once, with no fade.
-      tintBars(everywhere && horizon > 0, everywhere && horizon >= height);
-      if (everywhere) {
+      tintBars(everywhere && horizon > 0, fullSky);
+      const hole = opened < 1 ? (Math.hypot(width, height) / 2 + 2) * opened ** OPEN_PULL : 0;
+      const reveal = !downloadPin || reduced.matches || opened >= 1 ? "" : `${n(hole)}px`;
+      if (reveal !== lastReveal) {
+        lastReveal = reveal;
+        // What stands in the middle (Get Range) is cut by the same circle.
+        // Said on the cut elements alone, which do not pass it on: what
+        // inherits it would be styled again at each scroll.
+        for (const element of cut) {
+          if (reveal) element.style.setProperty("--space-reveal", reveal);
+          else element.style.removeProperty("--space-reveal");
+        }
+        downloadPin?.toggleAttribute("data-revealing", reveal !== "");
+      }
+      if (opened >= 1) {
+        // Opened past the window: nothing of space is left.
+      } else if (everywhere) {
         const bottom = Math.min(horizon, 3 * height);
         outline = `M-9 ${h(-2 * height)}H${n(width + 9)}V${h(bottom)}H-9Z`;
         Object.assign(seen, { left: 0, top: -BLEED, right: width, bottom: Math.min(horizon, height + BLEED) });
@@ -366,13 +434,54 @@
       if (white > 0) {
         outline += `M${n(width / 2 - white)} ${h(level)}a${n(white)} ${n(white)} 0 1 1 ${n(2 * white)} 0a${n(white)} ${n(white)} 0 1 1 ${n(-2 * white)} 0Z`;
       }
+      if (hole > 0) {
+        outline += `M${n(width / 2 - hole)} ${h(height / 2)}a${n(hole)} ${n(hole)} 0 1 1 ${n(2 * hole)} 0a${n(hole)} ${n(hole)} 0 1 1 ${n(-2 * hole)} 0Z`;
+      }
       // A plain circle is cut as a circle: the browser cuts that exactly. A
       // free outline it draws from a picture of it, which came out a pixel
       // or two taller whenever the code under the ball changed colour on the
       // beat: the ball twitched in time while it held Thing or clamp.
-      const clip = native && everywhere && horizon >= height + BLEED && !white
+      // With nothing of space to show, its two layers are taken out: as tall
+      // as the page and filtering what is behind them, they cost the browser
+      // at every scroll even when cut down to nothing.
+      const nothing = outline === "M0 0";
+      if (nothing !== away) {
+        away = nothing;
+        invert.style.display = sky.style.display = nothing ? "none" : "";
+      }
+      // On a phone a plain circle is not cut out of window-sized layers
+      // but is all there is of them: Safari on a phone filters and blends
+      // each layer's whole box at every frame, and cuts a rounded box itself.
+      // (Not while it grows past the window: its box would be the larger.)
+      const boxed = windowed && round && !white && !hole && 2 * radius <= 1.25 * width;
+      if (boxed) {
+        const x = n(ball.x - radius);
+        const y = n(ball.y - radius);
+        const side = `${n(2 * radius)}px`;
+        for (const layer of [invert, sky]) {
+          if (layer.style.width !== side) layer.style.width = layer.style.height = side;
+          layer.style.transform = `translate(${x}px, ${h(ball.y - radius + along)}px)`;
+        }
+        // The stars stay still in the window.
+        if (skyCanvas) skyCanvas.style.transform = `translate(${-Number(x)}px, ${native ? -Number(y) : n(-(ball.y - radius + scroll) - pageScroll.bleed)}px)`;
+      } else if (windowed && !native) {
+        for (const layer of [invert, sky]) layer.style.transform = `translate(0px, ${n(along)}px)`;
+        if (skyCanvas) skyCanvas.style.transform = `translate(0px, ${n(-along - pageScroll.bleed)}px)`;
+      }
+      if (boxed !== wasBoxed) {
+        wasBoxed = boxed;
+        for (const layer of [invert, sky]) {
+          layer.classList.toggle("boxed", boxed);
+          if (boxed) continue;
+          layer.style.width = native ? "" : `${width}px`;
+          layer.style.height = native ? "" : windowTall;
+          if (native) layer.style.transform = "";
+        }
+        if (!boxed && native && skyCanvas) skyCanvas.style.transform = "";
+      }
+      const clip = boxed || windowed && everywhere && horizon >= height + BLEED && !white && !hole && opened < 1
         ? "none"
-        : round && !white
+        : round && !white && !hole
           ? `circle(${n(radius)}px at ${n(ball.x)}px ${h(ball.y)}px)`
           : `path(evenodd, "${outline}")`;
       if (clip !== lastClip) {
@@ -391,6 +500,10 @@
     // frame that took long it carries on from where it was, without a lurch.
     let lived = 0;
     let lastClip = "";
+    let wasBoxed = false;
+    const skyCanvas = sky.querySelector("canvas");
+    let lastReveal = "";
+    let away = false;
     let last = performance.now();
     let frame = 0;
     const settle = () => {
@@ -458,13 +571,28 @@
     // The layers cover the page from its very top, wherever they stand in it.
     const cover = () => {
       if (native) return;
+      // Measured where they stand: put back first if they were taken out.
+      if (away) {
+        away = false;
+        invert.style.display = sky.style.display = "";
+      }
+      const moved = invert.style.transform;
+      for (const layer of [invert, sky]) layer.style.transform = "";
       for (const layer of [invert, sky]) layer.style.height = "0"; // they are not part of the page's height
       for (const layer of [invert, sky]) {
         const parent = layer.offsetParent?.getBoundingClientRect();
         layer.style.top = `${n(-((parent?.top ?? 0) + pageScroll.y))}px`;
         layer.style.left = `${n(-((parent?.left ?? 0) + window.scrollX))}px`;
         layer.style.width = `${document.documentElement.clientWidth}px`;
-        layer.style.height = `${pageScroll.height}px`;
+        layer.style.height = windowed ? windowTall : `${pageScroll.height}px`;
+      }
+      if (!windowed) return;
+      // Sized for the window again: the next step puts them round the ball.
+      wasBoxed = false;
+      lastClip = "";
+      for (const layer of [invert, sky]) {
+        layer.classList.remove("boxed");
+        layer.style.transform = moved;
       }
     };
     const remeasure = () => {
@@ -476,13 +604,19 @@
     start();
     const observer = new ResizeObserver(remeasure);
     if (page) observer.observe(page);
-    window.addEventListener("resize", remeasure);
+    // A toolbar resize alone needn't remeasure every glyph and search
+    // the spiral. The sheet resizes on rotation and actual layout changes.
+    if (native) observer.observe(sheet);
+    else window.addEventListener("resize", remeasure);
     const unfollow = pageScroll.subscribe(onScroll);
     reduced.addEventListener("change", start);
     return () => {
       spaceBall.radius = 0;
       spaceCircle.radius = 0;
-      document.documentElement.removeAttribute("data-range-space");
+      song?.setGraphSpace(0);
+      for (const element of cut) element.style.removeProperty("--space-reveal");
+      downloadPin?.removeAttribute("data-revealing");
+      colourBehind(false);
       topTint.remove();
       bottomTint.remove();
       setSpacePan(0);
@@ -516,7 +650,7 @@
     position: absolute;
     left: 0;
     width: 100%;
-    height: 100vh;
+    height: var(--intro-height, 100vh);
     overflow: clip;
     pointer-events: none;
   }
@@ -549,10 +683,10 @@
     height: calc(100vh + 2 * var(--bleed));
   }
 
-  /* The sky's own dark (SkyShader's field), behind the page. */
-  :global(html[data-range-space]),
-  :global(html[data-range-space] body) {
-    background: #080b16;
+  /* The ball's own box, and no more (a phone, a plain circle). */
+  .spaceBall:global(.boxed) {
+    border-radius: 50%;
+    overflow: hidden;
   }
 
   .barTint {
