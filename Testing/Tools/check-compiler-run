@@ -1292,7 +1292,7 @@ construct Lent { binding x: @shape;  function grow { x: Square(side: 2) } }
     a.with(other: $a.count)
     p.left.add { n in p.sum }
     p.left.add { n in p.right.count: 1;  return n }
-    let r: p.go { p.left.count: 1;  return 1 }
+    p.go { p.left.count: 1;  return 1 }
     two(x: $n, y: $n)
     wide(x: $a, y: $a.count)
     let s: up(x: $n) { n }

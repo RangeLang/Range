@@ -44,8 +44,6 @@ void compilerBegin(long imports, long quiet, long listing, long checkOnly)
     rangeGraphInitTypes(&compilation.arena);
 }
 
-long compilerRefused(void) { return compilation.failures; }
-
 /* Room for one more source. */
 static int anotherSource(void)
 {
@@ -97,7 +95,9 @@ void compilerParse(RangeReader *reader, RangeNode *tree, const char *text, long 
  * an error is counted with the reader's. */
 void compilerTokenError(long index, long line, long column, const char *severity, const char *category, const char *message)
 {
-    fprintf(stderr, "%s:%ld:%ld: %s[%s]: %s\n", compilation.paths[index], line, column, severity, category, message);
+    fprintf(stderr, "%s:%ld:%ld: ", compilation.paths[index], line, column);
+    if (*category) fprintf(stderr, "%s[%s]: ", severity, category);
+    fprintf(stderr, "%s\n", message);
     if (!strcmp(severity, "error")) compilation.failures += 1;
 }
 

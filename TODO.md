@@ -294,6 +294,9 @@ of date; which is George's to say.
 - The pair and separator checks skip `<` `>`, what follows a closer, and
   tokens inside `\( )`; reading refuses those. Neither sees text a macro
   builds: a `;` there can still separate nothing.
+- As a value, a call's block that names no input cannot `return`:
+  `p.go { return 1 }` is read, `let r: p.go { return 1 }` is refused with
+  "values on one line are separated by ';'".
 - The three token checks still read tokens. Highlighting/Roles.range reads
   Names.range's index, which should go.
 - A written number whose type `graph.wanted` does not say is refused by the
@@ -402,7 +405,8 @@ of date; which is George's to say.
   use by its spelling, and gives a `///` comment no role.
 - `range lsp` answers colours and declarations, and says what is wrong with the
   file being written, as far as Range's own errors know it: not what only C
-  refuses, and not what a change does wrong to another open file. It does not
+  refuses, and not what a change does wrong to another open file. A folder that
+  an `import` brought stays until another file is written in. It does not
   say what a name is under the pointer, and its colours are still those of
   `range highlight`. Zed starts the Python server until its
   extension names `range lsp`. Which folders make up Range's own sources is

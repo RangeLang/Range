@@ -16,17 +16,16 @@
 // the compilation.
 function projectName {
     let folder: String
-    let path: "\(folder)/Project.range"
-    Sources().read(path: path) = .done(let text) -> {
+    let sources: Sources()
+    sources.read(path: "\(folder)/Project.range") = .done(let text) -> {
         state graph: Graph()
-        graph.index.holdReserved()
-        let lexed: lexSource(index: graph.index, source: text, end: text.text.count)
-        !isLexed(tokens: lexed.tokens()) -> return String?.absent
-        readOutline(graph: $graph, path: path, text: text, lexed: lexed)
+        let _: readSource(graph: $graph, source: text)
         state line: graph.things.read(at: graph.wholes.read(at: 0)).first
         line >= 0 {
-            graph.word(of: line) = .construct & graph.applies(declaration: line, name: "project") ->
-                return String?.present(graph.text(of: graph.held(holder: line, fact: .name)))
+            graph.word(of: line) = .construct & graph.applies(declaration: line, name: "project") -> {
+                let name: graph.text(of: graph.held(holder: line, fact: .name))
+                name != "" -> return String?.present(name)
+            }
             line: graph.things.read(at: line).next
         }
     }

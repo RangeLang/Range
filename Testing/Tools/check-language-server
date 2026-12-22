@@ -32,6 +32,10 @@ extension Crate {
 }
 END
 echo '@main { return 0 }' > "$work/My Notes/Main.range"
+# A folder that is a project only as the editor has its Project.range.
+mkdir "$work/New"
+: > "$work/New/Project.range"
+echo 'construct Apple {}' > "$work/New/Apple.range"
 typed='@main {
     let box: Crate<Int>(held: 4, width: 2)
     /// é😀 /// let far: box.wider(by: 3)
@@ -100,6 +104,11 @@ jump 2:19 "$main" 1 8 11
 jump 4:14 "$main" 1 8 11
 jump 7:11 "$main" 4 8 12
 jump 9:24 "$main" 10 9 13
+open "file://$work/New/Project.range" '@project construct New {'
+in="file://$work/New/Main.range"
+open "$in" '@main { let one: Apple() }'
+jump 0:19 "file://$work/New/Apple.range" 0 10 15
+in="$main"
 # Texts that were never saved, with their colours: around an é, which no
 # name has, and up to a quote that nothing closes.
 open untitled:1 $'// é\n@flat construct A { let é: 1 }\nlet n: "é😀'
@@ -147,7 +156,6 @@ hear() {
 }
 : > "$work/said"
 wrong="file://$work/Wrong.range"
-language=("$REPO_ROOT"/Range/Language/{Functions,Grammar,Macros,Types})
 open "$wrong" '@main { return 0 }'
 errors=0
 for text in '@main { return 0' '@main { return 1 ] }' '@main { return (1 } )' '@main { let a: 1;; let b: 2;' '@main { f(a: 1 b: 2)  g(c 1) }' \
@@ -157,14 +165,16 @@ for text in '@main { return 0' '@main { return 1 ] }' '@main { return (1 } )' '@
     '@main { let n: 1;  n: 2;  return n }' '@main { break;  return 0 }' '@pretty construct Crate { let width: 1 }' $'construct Crate {}\nconstruct Crate {}' \
     $'@main {\n    let a: missing\n    return other\n}' \
     $'macro small: Construct { #Construct.members.count < 2 -> warning(message: "low") }\n@small construct Crate { let width: 1 }\n@main { return 0 }' \
-    $'macro small: Construct { diagnostic(message: "no \\(#Construct.name)") }\n@small construct Crate { let width: 1 }\n@main { return 0 }'; do
+    $'macro small: Construct { diagnostic(message: "no \\(#Construct.name)") }\n@small construct Crate { let width: 1 }\n@main { return 0 }' \
+    $'import Fils\n@main { return 0 }' $'import Files, Fils\n@main { return missing }' $'import Fils\n@main { return 0' \
+    '@project construct Notes { import Fils }'; do
     change "$wrong" "$text"
     cat "$work/said" >&3
     : > "$work/said"
     hear
     printf '%s' "$text" > "$work/Wrong.range"
     status=0
-    "$range" --quiet --check-only -o "$work/none" "${language[@]}" "$work/Wrong.range" 2>&1 > /dev/null \
+    (cd "$work" && "$range" build "$work/Wrong.range") 2>&1 > /dev/null \
         | sed -E 's/^compiler: (error\[[a-z-]+\]): ([^ ]+:[0-9]+:[0-9]+): /\2: \1: /' | grep "^$work/Wrong.range:" | sed "s|^$work/Wrong.range:||" > "$work/compiled" || true
     [[ -s "$work/compiled" ]] || fail "a compile finds nothing wrong with $text"
     # {"range":{"start":{"line":0,"character":6},…},…,"code":"pairs","message":"…"} as 1:7: error[pairs]: …

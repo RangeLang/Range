@@ -122,18 +122,12 @@ construct LanguageServer {
         address = "" | !text.isText() -> return
         let at: opened(address: address)
         // A file is known by one path, whatever links lead to it.
-        let path: { at >= 0 -> open.read(at: at).source.path;  resolved(path: pathOf(address: address)) }
+        let path: { at >= 0 -> open.read(at: at).source.path;  Sources.known(path: pathOf(address: address)) }
         versions: versions + 1
         let kept: OpenText(address: address, source: Source(text: text.words(), path: path), version: versions, counted: counted, marked: { at >= 0 -> open.read(at: at).marked;  false })
         at >= 0 -> open.write(at: at, value: kept)
         at < 0 -> open.append(value: kept)
         ahead: address
-    }
-
-    function resolved {
-        let path: String
-        FileSystem.resolved(at: path) = .done(let real) -> return real
-        return path
     }
 
     function close {
@@ -151,8 +145,7 @@ construct LanguageServer {
         let address: String
         let at: opened(address: address)
         at >= 0 -> return open.read(at: at).source
-        let read: onDisk(path: pathOf(address: address))
-        read = .present(let text) -> return text
+        Sources().read(path: pathOf(address: address)) = .done(let text) -> return text
         return Source(text: "")
     }
 

@@ -79,13 +79,6 @@ construct Forms {
         return !stopped
     }
 
-    // Says it to `reader`, at its place.
-    function refuses {
-        let reader: Int
-        let place: graph.occurrences.read(at: { wrong < 0 -> current;  wrong })
-        compilerReject(reader: reader, line: place.line, column: place.column, message: { wrong < 0 -> "cannot be read here";  said })
-    }
-
     function thing { let at: Int;  return graph.things.read(at: at) }
     function word { let at: Int;  return graph.word(of: at) }
     function held { let by: Int;  let fact: Fact;  return graph.held(holder: by, fact: fact) }

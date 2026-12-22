@@ -2,37 +2,12 @@
 // A thing is an index (-1 for none); a node is a borrowed handle (0 for
 // none).
 
-// Reads a source into the graph and writes its nodes from the things read.
-// Gives its unit, or 0 once it has said what is wrong with the source.
-function readUnit {
+// Writes the nodes of a source that the graph holds whole, and gives their
+// unit.
+function writeUnit {
     let reader: Int
-    binding graph: Graph
-    let path: String
-    let text: Source
-    let lexed: Lexed
-    lexed.failure() = .present(let failure) -> {
-        compilerReject(reader: reader, line: failure.line, column: failure.column, message: failure.message)
-        return 0
-    }
-    let unread: readOutline(graph: $graph, path: path, text: text, lexed: lexed)
-    // What was read before the outline stopped is asked too, for what is
-    // wrong before it: the first of them is the one said.
-    state forms: Forms(graph: $graph,
-        end: { unread.at < 0 -> text.text.count
-               unread.place < unread.at -> graph.occurrences.read(at: unread.place).offset
-               graph.occurrences.read(at: unread.at).offset }, past: unread.past)
-    let whole: graph.wholes.read(at: graph.wholes.count - 1)
-    let stands: forms.ask(whole: whole)
-    // Where the outline stopped, it says why.
-    unread.at >= 0 & forms.wrong < 0 -> {
-        let place: graph.occurrences.read(at: unread.place)
-        compilerReject(reader: reader, line: place.line, column: place.column, message: unread.message)
-        return 0
-    }
-    !stands -> {
-        forms.refuses(reader: reader)
-        return 0
-    }
+    let graph: Graph
+    let whole: Int
     let unit: compilerNode(reader: reader, kind: "unit", line: 1, column: 1, name: "")
     state writer: NodeWriter(reader: reader, graph: graph)
     writer.declarations(owner: unit, whole: whole)

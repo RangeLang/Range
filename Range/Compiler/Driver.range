@@ -72,21 +72,12 @@ function parseText {
     state graph: Graph()
     graph.index.holdReserved()
     let text: Source(text: compilerBuiltText(reader: reader))
-    return readUnit(reader: reader, graph: $graph, path: "", text: text,
-                    lexed: lexSource(index: graph.index, source: text, end: text.text.count))
-}
-
-// Whether the pairs of a source close, its separators separate something and
-// no two things stand side by side with nothing between them. The first that
-// does not hold is said, and what comes after is not asked.
-function tokensStand {
-    binding graph: Graph
-    let source: Int
-    let text: Source
-    let tokens: Array<Token>
-    let found: checkTokens(index: graph.index, source: source, text: text, tokens: tokens)
-    say(problems: found)
-    return found.count = 0
+    let lexed: lexSource(index: graph.index, source: text, end: text.text.count)
+    for one in readLines(graph: $graph, source: text, lexed: lexed) {
+        compilerReject(reader: reader, line: one.line, column: one.column, message: one.message)
+        return 0
+    }
+    return writeUnit(reader: reader, graph: graph, whole: graph.wholes.read(at: 0))
 }
 
 // Compiles the sources at `paths`, in order, as `request` asks. The status is
@@ -110,14 +101,13 @@ function compilePaths {
     binding failed: Bool
     let mode: request.mode
     let runs: mode = .now | mode = .record | mode = .steps | mode = .kinds
+    // Whether a source is refused: what stands is then not known.
     state broken: false
-    // Whether a compile read every source: what stands is then known.
-    state known: true
     state graph: Graph()
     graph.index.holdReserved()
     state imports: Imports(beside: request.folders, sources: paths)
     state next: 0
-    next < imports.sources.count | imports.more(graph: $graph) {
+    next < imports.sources.count | !broken & imports.more(graph: $graph) {
         let source: next
         next: next + 1
         let path: imports.sources.read(at: source)
@@ -126,70 +116,35 @@ function compilePaths {
         read = .done(let held) -> text: held
         let reader: { read = .done -> compilerReader(path: path);  0 }
         reader = 0 -> { reportError(message: "cannot read \(path)");  return 66 }
-        let lexed: lexSource(index: graph.index, source: text, end: text.text.count)
-        let tokens: lexed.tokens()
-        lexed.failure() != .absent -> failed: true
-        mode = .roles -> {
-            writeRoles(text: text, tokens: tokens, names: indexSource(index: graph.index, source: source, text: text, tokens: tokens))
+        mode = .roles | mode = .lexed | mode = .outline -> {
+            let lexed: lexSource(index: graph.index, source: text, end: text.text.count)
+            let tokens: lexed.tokens()
+            lexed.failure() != .absent -> failed: true
+            mode = .roles -> writeRoles(text: text, tokens: tokens, names: indexSource(index: graph.index, source: source, text: text, tokens: tokens))
+            mode = .lexed -> listSpan(path: path, lexed: lexed, at: 0, indent: "")
+            mode = .outline & isLexed(tokens: tokens) -> {
+                let unread: readOutline(graph: $graph, path: path, text: text, lexed: lexed)
+                graph.listOutline(stopped: unread.at)
+            }
             continue
         }
-        mode = .lexed -> {
-            listSpan(path: path, lexed: lexed, at: 0, indent: "")
-            continue
-        }
-        mode = .outline | mode = .means | mode = .uses | runs -> {
-            let ends: isLexed(tokens: tokens)
-            state stopped: -1
-            ends -> stopped: readOutline(graph: $graph, path: path, text: text, lexed: lexed).at
-            // One read whole can still write what cannot stand.
-            let whole: ends & stopped < 0 & lexed.failure() = .absent
-            state stands: true
-            whole & mode != .outline -> {
-                stands: tokensStand(graph: $graph, source: source, text: text, tokens: tokens)
-                stands -> {
-                    state forms: Forms(graph: $graph, end: text.text.count)
-                    stands: forms.ask(whole: graph.wholes.read(at: graph.wholes.count - 1))
-                    !stands -> {
-                        forms.refuses(reader: reader)
-                        compilerParse(reader: reader, tree: 0, text: "", size: 0, show: 0)
-                    }
-                }
-            }
-            !stands -> {
-                broken: true
-                mode = .means -> graph.indexNames()
-                continue
-            }
-            // A source not read whole is not run: what is wrong with it is
-            // said below, as a compile says it.
-            // Once one is refused, nothing asks what a name means.
-            !runs | whole -> {
-                ends & mode = .outline -> graph.listOutline(stopped: stopped)
-                ends & mode != .outline & (mode = .means | !broken) -> graph.indexNames()
-                continue
-            }
-            broken: true
-        }
-        // A source that is refused here is not read.
-        !tokensStand(graph: $graph, source: source, text: text, tokens: tokens) -> {
-            known: false
-            continue
-        }
-        let tree: readUnit(reader: reader, graph: $graph, path: path, text: text, lexed: lexed)
-        compilerParse(reader: reader, tree: tree, text: text.text, size: text.text.count, show: { mode = .tree -> 1; 0 })
-        tree = 0 -> known: false
-        mode = .native & known -> graph.indexNames()
+        let found: readSource(graph: $graph, source: text)
+        say(problems: found)
+        found.count > 0 -> { broken: true;  continue }
+        runs | mode = .means | mode = .uses -> continue
+        compilerParse(reader: reader, tree: writeUnit(reader: reader, graph: graph, whole: graph.wholes.read(at: graph.wholes.count - 1)),
+                      text: text.text, size: text.text.count, show: { mode = .tree -> 1; 0 })
     }
     say(problems: imports.problems)
     imports.failure = .present(let why) -> { reportError(message: why);  return 66 }
-    broken & mode != .means -> return 65
+    broken & (runs | mode = .uses) -> return 65
     state macros: Macros(settled: true, problems: Array<Problem>())
     runs | mode = .means | mode = .uses -> {
         macros: landMacros(graph: $graph)
         say(problems: macros.problems.filter { one in one.severity != .notRun })
         !macros.settled -> return 65
     }
-    broken -> {
+    broken & mode = .means -> {
         // The names of what stands still mean what they do.
         graph.listMeanings()
         return 65
@@ -197,7 +152,7 @@ function compilePaths {
     // What a compile asks here and C does not: C says of a macro that is
     // missing what goes wrong without it, too, and does not know that a call
     // which changes a value has it alone.
-    mode = .native & known -> {
+    mode = .native & !broken -> {
         // C says itself that they do not settle.
         landMacros(graph: $graph).settled -> {
             state errors: Errors(graph: $graph)

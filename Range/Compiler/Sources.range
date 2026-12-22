@@ -7,11 +7,23 @@ function reportError {
 }
 
 construct Sources {
+    // The texts an editor has open, saved or not, each at the path it is
+    // known by. They stand in place of what the disk has there.
+    let open: Array<Source>()
     state paths: Array<String>()
+
+    // The path a source is known by, whatever links lead to it. One that is
+    // not on the disk is known by the path it is given.
+    function known {
+        let path: String
+        FileSystem.resolved(at: path) = .done(let real) -> return real
+        return path
+    }
 
     // A source with its text.
     function read {
         let path: String
+        for one in open { one.path = path -> return Result<Source, FileProblem>.done(one) }
         let held: FileSystem.file<String>(at: path).read()
         held = .failed(let problem) -> return Result<Source, FileProblem>.failed(problem)
         held = .done(let text) -> return Result<Source, FileProblem>.done(Source(text: text, path: path))

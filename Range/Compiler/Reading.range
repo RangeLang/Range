@@ -11,14 +11,23 @@ function readSource {
     graph.index.held = 0 -> graph.index.holdReserved()
     let lexed: lexSource(index: graph.index, source: source, end: source.text.count)
     let place: graph.paths.count
-    state found: checkTokens(index: graph.index, source: place, text: source, tokens: lexed.tokens())
-    let unread: readOutline(graph: $graph, path: source.path, text: source, lexed: { found.count = 0 & isLexed(tokens: lexed.tokens()) -> lexed;  whole(lexed: lexed) })
+    let found: checkTokens(index: graph.index, source: place, text: source, tokens: lexed.tokens())
+    let read: readLines(graph: $graph, source: source, lexed: { found.count = 0 -> lexed;  whole(lexed: lexed) })
     graph.indexNames()
     found.count > 0 -> return found
-    lexed.failure() = .present(let failure) -> {
-        found.append(value: Problem(source: place, line: failure.line, column: failure.column, length: failure.length, category: "", message: failure.message))
-        return found
-    }
+    return read
+}
+
+// The same of what the lexer found, without the checks of its tokens alone
+// and without its names: text a macro built is read so.
+function readLines {
+    binding graph: Graph
+    let source: Source
+    let lexed: Lexed
+    let place: graph.paths.count
+    let unread: readOutline(graph: $graph, path: source.path, text: source, lexed: { isLexed(tokens: lexed.tokens()) -> lexed;  whole(lexed: lexed) })
+    lexed.failure() = .present(let failure) ->
+        return [Problem(source: place, line: failure.line, column: failure.column, length: failure.length, category: "", message: failure.message)]
     // What was read before the outline stopped is asked too: the first that
     // is wrong is the one said.
     state forms: Forms(graph: $graph,
@@ -26,12 +35,11 @@ function readSource {
                unread.place < unread.at -> graph.occurrences.read(at: unread.place).offset
                graph.occurrences.read(at: unread.at).offset }, past: unread.past)
     let stands: forms.ask(whole: graph.wholes.read(at: graph.wholes.count - 1))
-    unread.at < 0 & stands -> return found
+    unread.at < 0 & stands -> return Array<Problem>()
     let stopped: unread.at >= 0 & forms.wrong < 0
     let at: graph.occurrences.read(at: { stopped -> unread.place;  forms.wrong < 0 -> forms.current;  forms.wrong })
-    found.append(value: Problem(source: place, line: at.line, column: at.column, length: at.length, category: "",
-        message: { stopped -> unread.message;  forms.wrong < 0 -> "cannot be read here";  forms.said }))
-    return found
+    return [Problem(source: place, line: at.line, column: at.column, length: at.length, category: "",
+        message: { stopped -> unread.message;  forms.wrong < 0 -> "cannot be read here";  forms.said })]
 }
 
 // What is wrong with a source that its tokens alone say: that a pair does not

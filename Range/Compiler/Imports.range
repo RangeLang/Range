@@ -12,6 +12,8 @@ construct Imports {
     let beside: ""
     // The sources of the compilation, in the order they are read.
     state sources: Array<String>()
+    // The folders brought in.
+    state folders: Array<String>()
     // The first source whose imports have not been asked.
     state asked: 0
     // The names, where they are written, that nothing answers yet, and the
@@ -28,7 +30,7 @@ construct Imports {
     // one of them, so it is refused only when no more come.
     function more {
         binding graph: Graph
-        beside = "" | compilerRefused() != 0 -> return false
+        beside = "" -> return false
         asked < graph.wholes.count {
             collect(graph: $graph, whole: graph.wholes.read(at: asked))
             asked: asked + 1
@@ -106,6 +108,7 @@ construct Imports {
 
     function bring {
         let folder: String
+        folders.append(value: folder)
         state found: Sources()
         found.collect(path: folder) = .failed(let why) -> { failure: why;  return }
         for path in found.ordered() {

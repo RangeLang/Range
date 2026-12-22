@@ -20,11 +20,9 @@
 // The text a macro built, which its reader reads.
 @extern function compilerBuiltText { let reader: Int; return String }
 
-// How many errors the sources read so far have.
-@extern function compilerRefused { return Int }
-
 // Writes `path:line:column: error[category]: message` to standard error and
-// counts it: an error of a check that refuses the source itself.
+// counts it: a problem (Problem.range). One without a category is written
+// without `error[…]`.
 @extern function compilerTokenError { let source: Int;  let line: Int;  let column: Int;  let severity: String;  let category: String;  let message: String }
 
 // The folder of the language's own sources: the one beside the running
