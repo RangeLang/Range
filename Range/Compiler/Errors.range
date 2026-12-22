@@ -13,6 +13,8 @@
 
 construct Errors {
     binding graph: Graph
+    // The source to begin with, by its whole: an editor asks the last alone.
+    let from: 0
     // What is wrong, in the order it is found.
     state problems: Array<Problem>()
     // The blocks @main is applied to, and the last of them.
@@ -202,7 +204,8 @@ construct Errors {
         return problems
     }
 
-    // Asks every thing of the sources.
+    // Asks every thing of the sources, and of those before `from` only
+    // whether the program starts there.
     function things {
         for at in 0..<graph.index.spellings.count { local.append(value: false) }
         for at in 0..<graph.things.count {
@@ -210,6 +213,7 @@ construct Errors {
             given >= 0 -> { word(of: at).holdsValue() -> local.write(at: given, value: true) }
         }
         for whole in graph.wholes {
+            whole < from -> { starts(in_: whole);  continue }
             lines(of: whole)
             state all: Array<Int>()
             addLines(holder: whole, to: $all)
@@ -662,14 +666,27 @@ construct Errors {
 
     // ---- blocks
 
+    function starts {
+        let in_: Int
+        state at: graph.things.read(at: in_).first
+        at >= 0 {
+            word(of: at) = .openBrace -> started(block: at)
+            at: next(of: at)
+        }
+    }
+
+    function started {
+        let block: Int
+        !graph.applies(declaration: block, name: "main") -> return
+        entries: entries + 1
+        entry: block
+    }
+
     function block {
         let at: Int
         isWhole(thing: holder(of: at)) -> {
             held(holder: at, fact: .applies) < 0 -> say(at: at, message: "a top-level block is run by the macro applied to it; none is applied")
-            graph.applies(declaration: at, name: "main") -> {
-                entries: entries + 1
-                entry: at
-            }
+            started(block: at)
             return
         }
         // `{ a, a in … }`

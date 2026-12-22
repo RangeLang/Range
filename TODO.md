@@ -353,15 +353,14 @@ of date; which is George's to say.
   The compiler has no `--names-all`; the site keeps its previous graph.
 - `--roles` marks a function's parameter as a variable, decides a name's
   use by its spelling, and gives a `///` comment no role.
-- `range lsp` answers colours and declarations. It does not say what is
-  wrong with a file yet, nor what a name is under the pointer, and its colours
-  are still those of `range highlight`. Zed starts the Python server until its
+- `range lsp` answers colours and declarations, and says what is wrong with the
+  file being written, as far as Range's own errors know it: not what only C
+  refuses, and not what a change does wrong to another open file. It does not
+  say what a name is under the pointer, and its colours are still those of
+  `range highlight`. Zed starts the Python server until its
   extension names `range lsp`. Which folders make up Range's own sources is
   written in build-range and again in LanguageServer/OpenProgram.range.
   Zed's theme is made by Ruby.
-- `readSource` (Reading.range) asks the lexer, the outline and the forms what
-  is wrong with a text; pairs, separators and names side by side still write
-  to standard error through C, so it does not ask them.
 - Website samples still show `macro name()`, `<let …>`, bare-name
   declarations and "RangeView".
 - The introduction shows `@cyclic` as plain Range (`macro cyclic: State`

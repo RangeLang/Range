@@ -10,15 +10,15 @@
 // do not tell from a body after its condition. A source whose lexing failed
 // is left to that failure.
 
-// Checks the names of one source from its tokens, and gives how many
-// errors it wrote: any refuses the source.
+// Checks the names of one source from its tokens, and gives what
+// is wrong with them: anything refuses the source.
 function checkAdjacent {
     let index: GraphIndex
     let source: Int
     let text: Source
     let tokens: Array<Token>
-    !isLexed(tokens: tokens) -> return 0
-    state errors: 0
+    !isLexed(tokens: tokens) -> return Array<Problem>()
+    state found: Array<Problem>()
     for at in 1..<tokens.count {
         let before: tokens.read(at: at - 1)
         let token: tokens.read(at: at)
@@ -27,9 +27,8 @@ function checkAdjacent {
         before.word.leads() | token.word = .in | led = .at | led.holdsValue() & before.word = .name & token.word = .name -> continue
         let first: text.slice(start: before.offset, length: before.length)
         let second: text.slice(start: token.offset, length: token.length)
-        compilerTokenError(source: source, line: token.line, column: token.column, category: "names",
-                             message: "this '\(second)' follows '\(first)' with no symbol between them")
-        errors: errors + 1
+        found.append(value: Problem(source: source, line: token.line, column: token.column, length: token.length, category: "names",
+            message: "this '\(second)' follows '\(first)' with no symbol between them"))
     }
-    return errors
+    return found
 }

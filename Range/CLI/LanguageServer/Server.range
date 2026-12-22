@@ -24,8 +24,8 @@ construct LanguageServer {
     state program: OpenProgram()
     // Every text gets a number of its own.
     state versions: 0
-    // The address of the file last written in, until its program was read
-    // while nothing else was asked.
+    // The address of the file last written in, until its errors are told,
+    // which is done while nothing else is asked.
     state ahead: ""
     state stopping: false
 
@@ -34,9 +34,7 @@ construct LanguageServer {
         true {
             ahead != "" -> {
                 messages.rests(milliseconds: 150) -> {
-                    let at: opened(address: ahead)
-                    ahead: ""
-                    at >= 0 -> program.read(file: open.read(at: at), open: open)
+                    rest()
                     continue
                 }
             }
@@ -50,17 +48,28 @@ construct LanguageServer {
         return 1
     }
 
+    // Nothing was asked for a moment: the program is read, and if still
+    // nothing is, the editor is told what is wrong with the file.
+    function rest {
+        let at: opened(address: ahead)
+        at < 0 -> { ahead: "";  return }
+        program.read(file: open.read(at: at), open: open)
+        !messages.rests(milliseconds: 0) -> return
+        ahead: ""
+        tell(at: at, problems: program.whole.ofLast(whole: program.made.known))
+    }
+
     function answer {
         let message: JSON
         let method: message.at(name: "method").words()
         let id: message.at(name: "id")
         let given: message.at(name: "params")
         let address: given.at(name: "textDocument").at(name: "uri").words()
-        method = "textDocument/didOpen" -> { keep(address: address, text: given.at(name: "textDocument").at(name: "text"));  return }
+        method = "textDocument/didOpen" -> { keep(address: address, text: given.at(name: "textDocument").at(name: "text"), counted: given.at(name: "textDocument").at(name: "version"));  return }
         method = "textDocument/didChange" -> {
             // Each change is the whole text.
             let changes: given.at(name: "contentChanges").values()
-            changes.count > 0 -> keep(address: address, text: changes.read(at: changes.count - 1).at(name: "text"))
+            changes.count > 0 -> keep(address: address, text: changes.read(at: changes.count - 1).at(name: "text"), counted: given.at(name: "textDocument").at(name: "version"))
             return
         }
         method = "textDocument/didClose" -> { close(address: address);  return }
@@ -109,12 +118,13 @@ construct LanguageServer {
     function keep {
         let address: String
         let text: JSON
+        let counted: JSON
         address = "" | !text.isText() -> return
         let at: opened(address: address)
         // A file is known by one path, whatever links lead to it.
         let path: { at >= 0 -> open.read(at: at).source.path;  resolved(path: pathOf(address: address)) }
         versions: versions + 1
-        let kept: OpenText(address: address, source: Source(text: text.words(), path: path), version: versions)
+        let kept: OpenText(address: address, source: Source(text: text.words(), path: path), version: versions, counted: counted, marked: { at >= 0 -> open.read(at: at).marked;  false })
         at >= 0 -> open.write(at: at, value: kept)
         at < 0 -> open.append(value: kept)
         ahead: address
@@ -129,7 +139,10 @@ construct LanguageServer {
     function close {
         let address: String
         let at: opened(address: address)
-        at >= 0 -> { let _: open.remove(at: at) }
+        at >= 0 -> {
+            tell(at: at, problems: Array<Problem>())
+            let _: open.remove(at: at)
+        }
         ahead = address -> ahead: ""
     }
 
@@ -141,6 +154,40 @@ construct LanguageServer {
         let read: onDisk(path: pathOf(address: address))
         read = .present(let text) -> return text
         return Source(text: "")
+    }
+
+    // ---- errors
+
+    // Tells the editor what is wrong with an open file, in place of what it
+    // was told before. Of a file that is right, and was, nothing is told.
+    function tell {
+        let at: Int
+        let problems: Array<Problem>
+        let file: open.read(at: at)
+        problems.count = 0 & !file.marked -> return
+        state list: Array<JSON>()
+        for one in problems { list.append(value: marked(problem: one, text: file.source)) }
+        let what: JSON.object([JSONSlot(name: "uri", value: JSON.text(file.address)), JSONSlot(name: "version", value: file.counted), JSONSlot(name: "diagnostics", value: JSON.list(list))])
+        messages.send(message: JSON.object([JSONSlot(name: "jsonrpc", value: JSON.text("2.0")), JSONSlot(name: "method", value: JSON.text("textDocument/publishDiagnostics")), JSONSlot(name: "params", value: what)]))
+        open.write(at: at, value: OpenText(address: file.address, source: file.source, version: file.version, counted: file.counted, marked: problems.count > 0))
+    }
+
+    // One error, at what it is said of: to the line's end where that is not
+    // known to be read, as after a quote that nothing closes.
+    function marked {
+        let problem: Problem
+        let text: Source
+        let start: lineStart(text: text, line: problem.line - 1)
+        let from: { start + problem.column - 1 < text.text.count -> start + problem.column - 1;  text.text.count }
+        state to: from
+        to < text.text.count & text.byte(at: to) != "\n" & (problem.length = 0 | to < from + problem.length) { to: to + 1 }
+        let unit: unitsIn(text: text, from: start, to: from)
+        let range: rangeJSON(line: problem.line - 1, from: unit, to: unit + unitsIn(text: text, from: from, to: to))
+        // 1 is an error.
+        state slots: [JSONSlot(name: "range", value: range), JSONSlot(name: "severity", value: JSON.number("1")), JSONSlot(name: "source", value: JSON.text("range"))]
+        problem.category != "" -> slots.append(value: JSONSlot(name: "code", value: JSON.text(problem.category)))
+        slots.append(value: JSONSlot(name: "message", value: JSON.text(problem.message)))
+        return JSON.object(slots)
     }
 
     // ---- questions
@@ -189,7 +236,6 @@ construct LanguageServer {
         at < 0 -> return JSON.nothing
         let file: open.read(at: at)
         program.read(file: file, open: open)
-        ahead = address -> ahead: ""
         let start: lineStart(text: file.source, line: place.at(name: "line").whole())
         let found: program.declaration(offset: byteAt(text: file.source, start: start, units: place.at(name: "character").whole()))
         found = .present(let one) -> {
@@ -200,7 +246,7 @@ construct LanguageServer {
             let past: unit + unitsIn(text: text, from: one.offset, to: one.offset + one.length)
             state named: { own -> address;  addressOf(path: text.path) }
             for other in open { other.source.path = text.path & !own -> named: other.address }
-            let range: JSON.object([JSONSlot(name: "start", value: placeJSON(line: one.line - 1, units: unit)), JSONSlot(name: "end", value: placeJSON(line: one.line - 1, units: past))])
+            let range: rangeJSON(line: one.line - 1, from: unit, to: past)
             return JSON.object([JSONSlot(name: "uri", value: JSON.text(named)), JSONSlot(name: "range", value: range)])
         }
         return JSON.nothing

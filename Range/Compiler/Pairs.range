@@ -8,24 +8,22 @@
 // tokens inside a string's \( ) are not kept, so they are not checked, and
 // neither is text a macro builds: Outline.range refuses those.
 
-// Checks the pairs of one source from its tokens, and gives how many
-// errors it wrote: any refuses the source. A closer that closes another opener ends the check:
+// Checks the pairs of one source from its tokens, and gives what
+// is wrong with them: anything refuses the source. A closer that closes another opener ends the check:
 // what follows it cannot be told apart from its consequences.
 function checkPairs {
     let source: Int
-    let text: Source
     let tokens: Array<Token>
-    !isLexed(tokens: tokens) -> return 0
+    !isLexed(tokens: tokens) -> return Array<Problem>()
     state open: Array<Token>()
-    state errors: 0
+    state found: Array<Problem>()
     for token in tokens {
         let word: token.word
         word.opens() -> open.append(value: token)
         !word.closes() -> continue
         open.count = 0 -> {
-            compilerTokenError(source: source, line: token.line, column: token.column, category: "pairs",
-                                 message: "this '\(word.value())' closes nothing")
-            errors: errors + 1
+            found.append(value: Problem(source: source, line: token.line, column: token.column, length: token.length, category: "pairs",
+                message: "this '\(word.value())' closes nothing"))
             continue
         }
         let opener: open.read(at: open.count - 1)
@@ -33,14 +31,13 @@ function checkPairs {
             open.remove(at: open.count - 1)
             continue
         }
-        compilerTokenError(source: source, line: token.line, column: token.column, category: "pairs",
-                             message: "this '\(word.value())' does not close the '\(opener.word.value())' at \(opener.line):\(opener.column)")
-        return errors + 1
+        found.append(value: Problem(source: source, line: token.line, column: token.column, length: token.length, category: "pairs",
+            message: "this '\(word.value())' does not close the '\(opener.word.value())' at \(opener.line):\(opener.column)"))
+        return found
     }
     for opener in open {
-        compilerTokenError(source: source, line: opener.line, column: opener.column, category: "pairs",
-                             message: "this '\(opener.word.value())' is never closed")
-        errors: errors + 1
+        found.append(value: Problem(source: source, line: opener.line, column: opener.column, length: opener.length, category: "pairs",
+            message: "this '\(opener.word.value())' is never closed"))
     }
-    return errors
+    return found
 }

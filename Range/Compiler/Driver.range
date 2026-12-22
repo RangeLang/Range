@@ -84,9 +84,9 @@ function tokensStand {
     let source: Int
     let text: Source
     let tokens: Array<Token>
-    checkPairs(source: source, text: text, tokens: tokens) > 0 -> return false
-    checkSeparators(source: source, text: text, tokens: tokens) > 0 -> return false
-    return checkAdjacent(index: graph.index, source: source, text: text, tokens: tokens) = 0
+    let found: checkTokens(index: graph.index, source: source, text: text, tokens: tokens)
+    say(problems: found)
+    return found.count = 0
 }
 
 // Compiles the sources at `paths`, in order, as `request` asks. The status is

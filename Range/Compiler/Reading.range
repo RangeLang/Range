@@ -12,7 +12,8 @@ function readSource {
     let place: graph.paths.count
     let unread: readOutline(graph: $graph, path: source.path, text: source, lexed: ended(lexed: lexed))
     graph.indexNames()
-    state found: Array<Problem>()
+    state found: checkTokens(index: graph.index, source: place, text: source, tokens: lexed.tokens())
+    found.count > 0 -> return found
     lexed.failure() = .present(let failure) -> {
         found.append(value: Problem(source: place, line: failure.line, column: failure.column, length: failure.length, category: "", message: failure.message))
         return found
@@ -30,6 +31,22 @@ function readSource {
     found.append(value: Problem(source: place, line: at.line, column: at.column, length: at.length, category: "",
         message: { stopped -> unread.message;  forms.wrong < 0 -> "cannot be read here";  forms.said }))
     return found
+}
+
+// What is wrong with a source that its tokens alone say: that a pair does not
+// close, that a separator separates nothing, or that two things stand side by
+// side with nothing between them. The first of the three that finds anything
+// is the one that says it.
+function checkTokens {
+    let index: GraphIndex
+    let source: Int
+    let text: Source
+    let tokens: Array<Token>
+    let pairs: checkPairs(source: source, tokens: tokens)
+    pairs.count > 0 -> return pairs
+    let separators: checkSeparators(source: source, tokens: tokens)
+    separators.count > 0 -> return separators
+    return checkAdjacent(index: index, source: source, text: text, tokens: tokens)
 }
 
 // A source whose tokens stop at what cannot be read ends there.
@@ -67,5 +84,19 @@ construct Program {
         let unsettled: landMacros(graph: $graph)
         for one in unsettled { problems.append(value: one) }
         return unsettled.count = 0
+    }
+
+    // What is wrong with the source added last, as a compile says it: what it
+    // cannot be read by, or what its names and types say once all are read,
+    // if the program is `whole`.
+    function ofLast {
+        let whole: true
+        let own: graph.paths.count - 1
+        state all: problems
+        whole & all.count = 0 -> {
+            state errors: Errors(graph: $graph, from: graph.wholes.read(at: own))
+            all: errors.ask()
+        }
+        return all.filter { one in one.source = own }
     }
 }

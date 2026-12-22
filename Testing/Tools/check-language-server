@@ -124,8 +124,59 @@ while IFS= read -r line; do
     fi
 done < "$work/lines"
 [[ $number == "${#expected[@]}" ]] || fail "$number answers to ${#expected[@]} questions"
+# What is wrong with a file is told once nothing is typed for a moment, in the
+# words and at the places a compile says of the same text, and it is taken
+# back when it is right. Here each answer is awaited.
+mkfifo "$work/in" "$work/out"
+"$range" lsp < "$work/in" > "$work/out" & server=$!
+trap 'kill "$server" 2> /dev/null || true; rm -rf "$work"' EXIT
+exec 3> "$work/in" 4< "$work/out"
+hear() {
+    local size
+    read -r -t 20 size <&4 || fail "nothing is said of $text"
+    read -r <&4
+    size="${size#*: }"
+    heard="$(dd bs=1 count="${size%$'\r'}" <&4 2> /dev/null)"
+}
+: > "$work/said"
+wrong="file://$work/Wrong.range"
+language=("$REPO_ROOT"/Range/Language/{Functions,Grammar,Macros,Types})
+open "$wrong" '@main { return 0 }'
+errors=0
+for text in '@main { return 0' '@main { return 1 ] }' '@main { return (1 } )' '@main { let a: 1;; let b: 2;' '@main { f(a: 1 b: 2)  g(c 1) }' \
+    $'@main {\n    let a: "b\n    return 0 }' $'\n@main { let é: 1 }' $'@main {\n    let a: 1 +\n    return a\n}' 'construct { }' \
+    '@main { return { 1 } }' '@main { return "\(1 }" }' 'enum Side { left }' '/// open' \
+    '@main { return missing }' $'construct Crate { let width: Wide }\n@main { return 0 }' \
+    '@main { let n: 1;  n: 2;  return n }' '@main { break;  return 0 }' '@pretty construct Crate { let width: 1 }' $'construct Crate {}\nconstruct Crate {}' \
+    $'@main {\n    let a: missing\n    return other\n}'; do
+    change "$wrong" "$text"
+    cat "$work/said" >&3
+    : > "$work/said"
+    hear
+    printf '%s' "$text" > "$work/Wrong.range"
+    status=0
+    "$range" --quiet --check-only -o "$work/none" "${language[@]}" "$work/Wrong.range" 2>&1 > /dev/null \
+        | grep "^$work/Wrong.range:" | sed "s|^$work/Wrong.range:||" > "$work/compiled" || true
+    [[ -s "$work/compiled" ]] || fail "a compile finds nothing wrong with $text"
+    # {"range":{"start":{"line":0,"character":6},…},…,"code":"pairs","message":"…"} as 1:7: error[pairs]: …
+    while IFS= read -r one; do
+        [[ "$one" =~ ^\"start\":\{\"line\":([0-9]+),\"character\":([0-9]+)\}.*\"severity\":1,\"source\":\"range\",(\"code\":\"([a-z]+)\",)?\"message\":\"(.*)\"\}+ ]] || fail "told $heard"
+        said="${BASH_REMATCH[5]}" kind="${BASH_REMATCH[4]}"
+        said="${said//\\\"/\"}"
+        echo "$((BASH_REMATCH[1]+1)):$((BASH_REMATCH[2]+1)): ${kind:+error[$kind]: }$said"
+    done < <(sed -e 's/^.*"diagnostics":\[//' -e 's/\]}}$//' -e $'s/{"range":{/\\\n/g' <<< "$heard" | grep '"start"' | sed 's/,$//') > "$work/told"
+    cmp -s "$work/compiled" "$work/told" || fail "of $text an editor is told: $(cat "$work/told"); a compile says: $(cat "$work/compiled")"
+    errors=$((errors + 1))
+done
+change "$wrong" '@main { return 0 }'
+cat "$work/said" >&3
+hear
+[[ "$heard" == *'"diagnostics":[]}}' ]] || fail "of a file that is right again an editor is told: $heard"
+exec 3>&-
+wait "$server" || true
+
 # Its input ends without a word.
 status=0
 "$range" lsp < /dev/null || status=$?
 [[ $status == 1 ]] || fail "it ended with $status when the editor was gone"
-echo "language server: answers=$number"
+echo "language server: answers=$number errors=$errors"

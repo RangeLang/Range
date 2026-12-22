@@ -284,8 +284,10 @@ construct Scanner {
                 continue
             }
             word = .name -> {
-                failure: LexFailure?.present(LexFailure(message: "unexpected character '\(source.slice(start: offset, length: 1))'",
-                    offset: offset, length: 0, line: startLine, column: startColumn))
+                state past: offset + 1
+                past < end & source.byte(at: past) >= 128 & source.byte(at: past) < 192 { past: past + 1 }
+                failure: LexFailure?.present(LexFailure(message: "unexpected character '\(source.slice(start: offset, length: past - offset))'",
+                    offset: offset, length: past - offset, line: startLine, column: startColumn))
                 return
             }
             for step in 0..<word.value().count { advance() }

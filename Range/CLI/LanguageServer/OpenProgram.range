@@ -42,6 +42,9 @@ construct Made {
     state roots: Array<String>()
     // Where the folders stand that an `import` brings in.
     state beside: ""
+    // Whether what the file is compiled with is known: of some files of
+    // Range's own, as Range/App/Icon/Export.range, only a script knows it.
+    state known: true
 
     // The language and what is beside it, and the nearest folder above the
     // file that is a project, or else the file alone. For a file of Range's
@@ -50,12 +53,14 @@ construct Made {
         let path: String
         state language: compilerLanguage()
         state own: Array<String>()
+        state ranges: false
         state folder: folderOf(path: path)
         folder != "" {
             isProject(folder: folder) -> { own.append(value: folder);  break }
             isThere(path: "\(folder)/Language/Grammar") -> {
                 language: "\(folder)/Language"
                 own: ofRange(platform: folder, path: path)
+                ranges: true
                 break
             }
             folder: folderOf(path: folder)
@@ -65,6 +70,7 @@ construct Made {
         let bare: own.contains { one in one = "\(beside)/CLI" }
         for one in toolchainFolders(language: language) { bare & one = "\(beside)/View" -> continue;  add(root: one) }
         for one in own { add(root: one) }
+        ranges -> known: roots.contains { one in one = path | path.count > one.count & byteRegion(text: path, from: 0, to: one.count + 1) = "\(one)/" }
     }
 
     // Whether it is there, and new.
@@ -146,6 +152,10 @@ construct OpenText {
     let address: String
     let source: Source
     let version: Int
+    // What the editor counts its texts by, as it wrote it.
+    let counted: JSON
+    // Whether the editor was told of errors that it still shows.
+    let marked: false
 }
 
 construct OpenProgram {

@@ -53,6 +53,14 @@ function placeJSON {
     return JSON.object([JSONSlot(name: "line", value: JSON.number("\(line)")), JSONSlot(name: "character", value: JSON.number("\(units)"))])
 }
 
+// From one place of a line up to another.
+function rangeJSON {
+    let line: Int
+    let from: Int
+    let to: Int
+    return JSON.object([JSONSlot(name: "start", value: placeJSON(line: line, units: from)), JSONSlot(name: "end", value: placeJSON(line: line, units: to))])
+}
+
 // The path of a `file://` address; the address itself for another, such as
 // that of a file that was never saved.
 function pathOf {

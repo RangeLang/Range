@@ -286,13 +286,23 @@ construct JSONWriter {
         }
     }
 
-    // A quote, a backslash and what is no character to see are escaped.
+    // A quote, a backslash and what is no character to see are escaped. A
+    // byte that is no part of a character is written as the one for that.
     function string {
         let text: String
         bytes.append(value: "\"")
+        // How many bytes of a character are still to come.
+        state goesOn: 0
         for at in 0..<text.count {
             let byte: text.byte(at: at)
             byte = "\"" | byte = "\\" -> bytes.append(value: "\\")
+            byte >= 128 -> {
+                goesOn > 0 -> { goesOn: goesOn - 1;  bytes.append(value: byte);  continue }
+                let step: UTF8.next(text: text, at: at)
+                step.code < 0 -> put(text: "\\ufffd")
+                step.code >= 0 -> { goesOn: step.width - 1;  bytes.append(value: byte) }
+                continue
+            }
             byte >= 32 -> { bytes.append(value: byte);  continue }
             byte = "\n" -> { put(text: "\\n");  continue }
             byte = "\t" -> { put(text: "\\t");  continue }
