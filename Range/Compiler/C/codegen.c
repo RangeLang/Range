@@ -1092,13 +1092,15 @@ static void nativeFloatOperands(Native *native, RangeNode *type)
 }
 
 /* No float is ever not a number: an operator traps instead of making one, and
- * a result too large for the width is infinity. NaN is the one value that
- * does not equal itself, so comparing the result with itself finds it. */
-static void nativeFloatCheck(Native *native, RangeNode *expr, RangeNode *type, int reg)
+ * a call of a function C provides instead of giving one; a result too large
+ * for the width is infinity. NaN is the one value that does not equal
+ * itself, so comparing the result, in v`reg`, with itself finds it. `what`
+ * is the operator or the function that gave it. */
+static void nativeFloatCheck(Native *native, RangeNode *at, const char *what, RangeNode *type, int reg)
 {
     char name[160]; describeType(name,sizeof(name),type);
     nativeEmit(native,armFcmp(type->scalarBits == 64,reg,reg));
-    nativeTrap(native,armBcond(RangeVS,0),expr,"result of '%s' is not a number in %s",expr->name,name);
+    nativeTrap(native,armBcond(RangeVS,0),at,"result of '%s' is not a number in %s",what,name);
 }
 
 static uint32_t nativeFloatOp(const char *op, int wide, int dest, int a, int b)
@@ -1165,7 +1167,7 @@ static int nativeFloatGroup(Native *native, RangeNode *expr, RangeNode *type)
         nativeEmit(native,armFcmp(wide,root,root));
         size_t ok = nativeEmit(native,armBcond(RangeVC,0));
         for (int reg = 16; reg <= root; reg++)
-            if (group.operations[reg-16]) nativeFloatCheck(native,group.operations[reg-16],type,reg);
+            if (group.operations[reg-16]) nativeFloatCheck(native,group.operations[reg-16],group.operations[reg-16]->name,type,reg);
         nativeBranchHere(native,ok,armBcond(RangeVC,0));
     }
     nativeEmit(native,armFmovFromFloat(wide,0,root));
@@ -1183,7 +1185,7 @@ static void nativeFloatArithmetic(Native *native, RangeNode *expr, RangeNode *ty
         nativeTrap(native,armBcond(RangeEQ,0),expr,"division by zero in '/'");
     }
     nativeEmit(native,nativeFloatOp(op,wide,0,0,1));
-    if (check) nativeFloatCheck(native,expr,type,0);
+    if (check) nativeFloatCheck(native,expr,expr->name,type,0);
     nativeEmit(native,armFmovFromFloat(wide,0,0));
 }
 
@@ -2835,6 +2837,7 @@ static RangeNode *nativeExternCall(Native *native, RangeNode *call, RangeNode *t
                       "scalars that C returns in registers so far; this is %s",target->name,name);
         return NULL;
     } else if (kind == NativeScalar && shape.floats) {
+        nativeFloatCheck(native,call,target->name,output,0);
         nativeEmit(native,armFmovFromFloat(shape.wide,0,0));
     } else if (kind == NativeAggregate) {
         // The registers C gave back are the construct's members, stored into a value of its own.
@@ -2844,6 +2847,14 @@ static RangeNode *nativeExternCall(Native *native, RangeNode *call, RangeNode *t
             if (!shape.floats) { nativeEmit(native,armStr(k,9,(uint32_t)shape.offsets[k])); continue; }
             nativeEmit(native,armFmovFromFloat(shape.wide,10,k));
             nativeEmit(native,armStoreSized(shape.sizes[k],10,9,(uint32_t)shape.offsets[k]));
+        }
+        // Each float among them, also one that came beside an integer in an x register.
+        for (size_t i = 0; i < output->resolvedDeclaration->itemCount; ++i) {
+            RangeNode *member = output->memberOffsets[i] == SIZE_MAX ? NULL : output->memberTypes[i];
+            if (!member || !member->scalarFloat) continue;
+            nativeEmit(native,armLoadSized(member->size,0,10,9,(uint32_t)output->memberOffsets[i]));
+            nativeEmit(native,armFmovToFloat(member->scalarBits == 64,0,10));
+            nativeFloatCheck(native,call,target->name,member,0);
         }
         nativeTrackTemp(native,value,output);
     }

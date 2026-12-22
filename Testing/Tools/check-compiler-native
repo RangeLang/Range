@@ -871,6 +871,34 @@ run float-divide-negative 134 "division by zero in '/'" "$(case_file float-divid
 @main { let a: divide(a: 15.0, b: -0.0); return 0 }")"
 run float-zero-zero 134 "division by zero in '/'" "$(case_file float-zero-zero "$float_traps
 @main { let a: divide(a: 0.0, b: 0.0); return 0 }")"
+# Nor is one that a function C provides gives, in a construct or alone; an
+# infinite one goes through. lldiv gives whole numbers: read as a Float, the
+# second is 1.0, or no number.
+given='construct Place { let value: Int }
+@extern(symbol: "strtod") function reads { let text: String;  let end: Place;  return Float }
+@extern(symbol: "strtof") function short { let text: String;  let end: Place;  return Float<bits: 32> }
+construct Pair { let real: Float;  let other: Float }
+@extern function cexp { let of: Pair;  return Pair }
+construct Mixed { let whole: Int;  let part: Float }
+@extern(symbol: "lldiv") function mixed { let a: Int;  let b: Int;  return Mixed }
+function read { let text: String;  return reads(text: text, end: Place(value: 0)) }'
+run float-given 42 "" "$(case_file float-given "$given
+@main {
+    print(message: \"\(read(text: \"inf\")) \(read(text: \"-inf\") - 1.0) \(read(text: \"2.5\"))\")
+    print(message: \"\(cexp(of: Pair(real: 0.0, other: 0.0)).real) \(mixed(a: 4607182418800017408, b: 9223372036854775807).part)\")
+    return 42
+}")"
+[[ "$(cat "$work_root/stdout")" == "inf -inf 2.5"$'\n'"1.0 1.0" ]] || fail "floats C gives printed: $(cat "$work_root/stdout")"
+run float-given-nan 134 ".range:8:48: result of 'reads' is not a number in Float<bits: 64>" "$(case_file float-given-nan "$given
+@main { print(message: \"\(read(text: \"nan\"))\");  return 0 }")"
+run float-given-unread 134 ".range:9:14: result of 'reads' is not a number" "$(case_file float-given-unread "$given
+@main { reads(text: \"nan\", end: Place(value: 0));  return 0 }")"
+run float-given-short 134 "result of 'short' is not a number in Float<bits: 32>" "$(case_file float-given-short "$given
+@main { short(text: \"nan\", end: Place(value: 0)) < 1.0 -> return 1;  return 0 }")"
+run float-given-pair 134 "result of 'cexp' is not a number in Float<bits: 64>" "$(case_file float-given-pair "$given
+@main { cexp(of: Pair(real: read(text: \"inf\"), other: read(text: \"inf\"))).real < 1.0 -> return 1;  return 0 }")"
+run float-given-mixed 134 "result of 'mixed' is not a number in Float<bits: 64>" "$(case_file float-given-mixed "$given
+@main { return mixed(a: 9221120237041090560, b: 9223372036854775807).whole }")"
 run float-subtract 134 "result of '-' is not a number in Float<bits: 64>" "$(case_file float-subtract "$float_traps
 @main { let h: huge(); let a: h - h; return 0 }")"
 run float-multiply 134 "result of '*' is not a number in Float<bits: 64>" "$(case_file float-multiply "$float_traps

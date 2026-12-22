@@ -119,6 +119,7 @@ Refused, and should work:
   while it changes `a` is not refused.
 - GPU code calls a function through its type's name, `Folder.home()`, only
   when the type holds nothing, as Math does.
+- A Float that is not a number still comes in through a list C writes into, `memcpy(to: floats, …)`, and out of GPU code.
 - `T: @boolean` cannot use `&`, `|`, `!`.
 - `Tagged<on: Bool.false>` is not `Tagged<on: false>`; `Int<signed: Bool.true>`.
 - A float as a value generic.
