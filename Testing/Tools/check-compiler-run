@@ -83,10 +83,6 @@ RUNS
 status=0
 ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Range/Core" "$REPO_ROOT/Range/Gpu" "$work_root/run.range")" || status=$?
 [[ "$status" = 27 && "$ran" = $'9 81 1 b"ox\n3 from disk\nnothing\n27 4 false' ]] || fail "--now gave $status: $ran"
-# What a call writes is an input's label, and its name is used inside.
-status=0
-ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/Native/Labels.range")" || status=$?
-[[ "$status" = 42 && "$ran" = $'home by 2\n3 of 4\nnone 2 new 3 14' ]] || fail "--now of labels gave $status: $ran"
 # A macro that is missing is one error, and what goes wrong without it is none;
 # what is wrong beside it is said too, and by a compile as by --now.
 printf '@documnt construct Settings { let theme: "light" }\n@main { let s: Settings(theme: "a");  s.save();  return missing }\n' > "$work_root/typo.range"
@@ -185,6 +181,27 @@ steps="$("$compiler" --steps "${language_sources[@]}" "$work_root/settled.range"
 for title in "push of Stack<String>" "push of Stack<Int" "first<Int" "first<Apple>" "heavier of @fruit"; do
     [[ "$steps" = *" $title"* ]] || fail "no steps of '$title': $steps"
 done
+# A written number has the width of what is beside it, a text is what a @string
+# construct asks for, and what @main gives is an Int: a branch's outcome too.
+# A function of C is called where machine code is made, and refused here.
+cat > "$work_root/beside.range" <<'BESIDE'
+@string construct Tagged { let value: "" }
+@extern(library: "System") function abs { let value: Int<bits: 32>;  return Int<bits: 32> }
+function first<T> { let of: Array<T>;  return of.read(at: 0) }
+function tagged { let label: Tagged;  return "[" + label + "]" }
+function size { let of: Int<bits: 32>;  return abs(value: of) }
+@main {
+    let small: [Int<bits: 8>(100)]
+    let half: [Float<bits: 32>(1.5)]
+    print(message: "\(first(of: small) + 5) \(first(of: half) * 2.0) \(first(of: small) > -3) \(tagged(label: "x"))")
+    first(of: small) = 100 -> 7
+}
+BESIDE
+status=0
+beside="$("$compiler" --now "${language_sources[@]}" "$work_root/beside.range")" || status=$?
+[[ "$status" = 7 && "$beside" = "105 3.0 true [x]" ]] || fail "what stands beside another gave $status: $beside"
+kinds="$("$compiler" --kinds "${language_sources[@]}" "$work_root/beside.range")" || fail "--kinds gave: $kinds"
+[[ "$kinds" = *"0 steps are not run yet, and 0 places hold two kinds"*"places as the graph says but for 0, 0 it does not say,"* ]] || fail "--kinds gave: $kinds"
 # A program that is half written is refused, and never stops the compiler: a
 # construct and an extension whose names are still to come.
 turn=0

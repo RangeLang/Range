@@ -1305,7 +1305,7 @@ construct Runner {
         does = .isOf -> {
             a = .made(let declaration, _) -> return truth(of: declaration = step.b)
             // A @fruit that is an enum; what an optional holds is not asked so.
-            a = .choice(let case_, _) & madeOf(held: a) != plan.optional -> return truth(of: madeOf(held: a) = step.b)
+            a = .choice(_, _) & madeOf(held: a) != plan.optional -> return truth(of: madeOf(held: a) = step.b)
         }
         does = .converts -> return converted(held: a, size: step.b, at: step.thing)
         does = .likes -> return adapted(held: a, like: read(place: step.b))

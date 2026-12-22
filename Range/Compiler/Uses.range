@@ -38,9 +38,40 @@ construct Touch {
     state beyond: false
 }
 
+// What is done with a place, as Touch says it.
+construct Way {
+    let writes: Bool
+    let whole: Bool
+    let maybe: Bool
+    let beyond: Bool
+
+    // Which of the sixteen there are it is, from 0.
+    derived number: { writes -> 8;  0 } + { maybe -> 4;  0 } + { beyond -> 2;  0 } + { whole -> 1;  0 }
+
+    // Whether it says as much as `other` of the same place: it writes, may
+    // write, goes beyond and is of the whole where that is.
+    function says {
+        let other: Way
+        other.whole & !whole -> return false
+        return reaches(other: other)
+    }
+
+    // The same but for the whole.
+    function reaches {
+        let other: Way
+        other.writes & !writes | other.beyond & !beyond -> return false
+        return !other.maybe | maybe | writes
+    }
+}
+
+// A touch as a function's are kept: the number of its place, and what is done.
+construct Touched {
+    let place: Int
+    let way: Way
+}
+
 // Every place a function touches, once, by its number: where it begins, and
-// the lines it goes over. What a function touches is a list of numbers, each
-// a place times 16 and the kind of touch.
+// the lines it goes over.
 construct Places {
     state roots: Array<Int>()
     state paths: Array<Array<Int>>()
@@ -52,15 +83,15 @@ construct Places {
     // Where the place over a line in another is found.
     state slots: Array<Int>()
     // Where touches are gathered: what they say of a place, and of all in it,
-    // a bit for each kind, and for which gathering that was.
+    // a bit for each way, and for which gathering that was.
     state said: Array<Int>()
     state below: Array<Int>()
     state marks: Array<Int>()
     // The gathering that is marked, by its frame, and its number.
     state frame: -1
     state mark: 0
-    // For each kind of touch, the kinds it says as much as: of its own place,
-    // and of one in it.
+    // For each way by its number, a bit for each it says as much as: of its
+    // own place, and of one in it.
     state sameAs: Array<Int>()
     state moreThan: Array<Int>()
 
@@ -110,39 +141,51 @@ construct Places {
         }
     }
 
-    // One says as much as another when it writes, may write or goes beyond
-    // where that does, and one of all of a place says it of what is in it.
-    function fillKinds {
-        for kind in 0..<16 {
+    // What is done with the whole of a place is done with all in it.
+    function fillWays {
+        let all: ways()
+        for way in all {
             state same: 0
             state inner: 0
-            for other in 0..<16 {
-                let gone: other.and(kind.inverted())
-                let less: gone.and(8) = 0 & gone.and(2) = 0 & (gone.and(4) = 0 | kind.and(8) != 0)
-                less & gone.and(1) = 0 -> same: same.or(1.shiftedLeft(by: other))
-                less & kind.and(1) = 1 -> inner: inner.or(1.shiftedLeft(by: other))
+            for other in all {
+                way.says(other: other) -> same: same.or(1.shiftedLeft(by: other.number))
+                way.whole & way.reaches(other: other) -> inner: inner.or(1.shiftedLeft(by: other.number))
             }
             sameAs.append(value: same)
             moreThan.append(value: inner)
         }
     }
 
+    // All sixteen, in the order of their numbers.
+    function ways {
+        state all: Array<Way>()
+        for writes in [false, true] {
+            for maybe in [false, true] {
+                for beyond in [false, true] {
+                    for whole in [false, true] { all.append(value: Way(writes: writes, whole: whole, maybe: maybe, beyond: beyond)) }
+                }
+            }
+        }
+        return all
+    }
+
+    // From here on `way` is said of `place`.
     function says {
         let place: Int
-        let kind: Int
+        let way: Way
         let known: marks.read(at: place) = mark
         let before: { known -> said.read(at: place);  0 }
         let inner: { known -> below.read(at: place);  0 }
-        said.write(at: place, value: before.or(sameAs.read(at: kind)))
-        below.write(at: place, value: inner.or(moreThan.read(at: kind)))
+        said.write(at: place, value: before.or(sameAs.read(at: way.number)))
+        below.write(at: place, value: inner.or(moreThan.read(at: way.number)))
         marks.write(at: place, value: mark)
     }
 
-    // Whether a touch there says as much as one of `kind` at `place`.
+    // Whether a touch there says as much as `way` of `place`.
     function isSaid {
         let place: Int
-        let kind: Int
-        let bit: 1.shiftedLeft(by: kind)
+        let way: Way
+        let bit: 1.shiftedLeft(by: way.number)
         marks.read(at: place) = mark -> { said.read(at: place).and(bit) != 0 -> return true }
         state around: ups.read(at: place)
         around >= 0 {
@@ -175,8 +218,7 @@ construct Uses {
     let of: Int
     let type: Int
     let next: Int
-    // Each a place times 16 and the kind of touch (Places).
-    state touches: Array<Int>()
+    state touches: Array<Touched>()
     state known: false
     // What it does with the value it is asked of, once it is known.
     state use: Use.nothing
@@ -206,12 +248,12 @@ extension Graph {
     }
 
     function use {
-        let touches: Array<Int>
+        let touches: Array<Touched>
         state is: Use.nothing
         for one in touches {
-            places.roots.read(at: one / 16) != -1 -> continue
-            one % 16 >= 8 -> return Use.changes
-            one.and(4) != 0 -> is: Use.unsaid
+            places.roots.read(at: one.place) != -1 -> continue
+            one.way.writes -> return Use.changes
+            one.way.maybe -> is: Use.unsaid
             is = .nothing -> is: Use.reads
         }
         return is
@@ -456,22 +498,18 @@ extension Graph {
         // First: a call on `usings` has it as it is before this adds to it.
         let at: worked(of: by, type: type)
         state all: Array<Touch>()
-        for one in usings.read(at: at).touches { all.append(value: touchOf(place: one / 16, kind: one % 16, at: -1)) }
+        for one in usings.read(at: at).touches { all.append(value: touchOf(touched: one, at: -1)) }
         return all
     }
 
-    // The kind of a touch as a number: writes 8, maybe 4, beyond 2, whole 1.
-    function kindOf {
-        let touch: Touch
-        return { touch.writes -> 8;  0 } + { touch.maybe -> 4;  0 } + { touch.beyond -> 2;  0 } + { touch.whole -> 1;  0 }
-    }
+    function wayOf { let touch: Touch;  return Way(writes: touch.writes, whole: touch.whole, maybe: touch.maybe, beyond: touch.beyond) }
 
     function touchOf {
-        let place: Int
-        let kind: Int
+        let touched: Touched
         let at: Int
-        return Touch(root: places.roots.read(at: place), path: places.paths.read(at: place), writes: kind >= 8, whole: kind % 2 = 1,
-                     maybe: kind.and(4) != 0, at: at, beyond: kind.and(2) != 0)
+        let way: touched.way
+        return Touch(root: places.roots.read(at: touched.place), path: places.paths.read(at: touched.place), writes: way.writes, whole: way.whole,
+                     maybe: way.maybe, at: at, beyond: way.beyond)
     }
 
     function worked {
@@ -520,7 +558,7 @@ extension Graph {
             useGrown: false
             usings.write(at: at, value: one)
             state all: Array<Touch>()
-            for each in one.touches { all.append(value: touchOf(place: each / 16, kind: each % 16, at: -1)) }
+            for each in one.touches { all.append(value: touchOf(touched: each, at: -1)) }
             let count: all.count
             isBuiltinLine(line: of) -> builtin(line: of, into: $all)
             !isBuiltinLine(line: of) & word(of: of) = .derived -> touch(in: held(holder: of, fact: .value), type: type, into: $all)
@@ -551,13 +589,13 @@ extension Graph {
     function outside {
         let of: Int
         let all: Array<Touch>
-        state left: Array<Int>()
+        state left: Array<Touched>()
         for one in all {
             let gone: one.root >= 0 & isInside(thing: one.root, holder: of)
             let taken: gone & word(of: one.root) = .binding
             !gone | taken -> {
                 let place: placeOf(root: one.root, path: one.path)
-                left.append(value: place * 16 + kindOf(touch: one))
+                left.append(value: Touched(place: place, way: wayOf(touch: one)))
             }
         }
         return left
@@ -770,9 +808,9 @@ extension Graph {
             let its: worked(of: place.derived_, type: within_)
             let stands: placeOf(root: on.root, path: on.path)
             for one in usings.read(at: its).touches {
-                let held: member & places.roots.read(at: one / 16) = -1
+                let held: member & places.roots.read(at: one.place) = -1
                 held -> carry(spot: on, place: stands, touch: one, at: at, to: $into)
-                !held -> keep(place: one / 16, kind: one % 16, at: at, to: $into)
+                !held -> keep(touched: one, at: at, to: $into)
             }
         }
     }
@@ -782,60 +820,57 @@ extension Graph {
     function carry {
         let spot: Spot
         let place: Int
-        let touch: Int
+        let touch: Touched
         let at: Int
         binding to: Array<Touch>
-        let kind: touch % 16
         let same: spot.root = -1 & spot.path.count = 0 & spot.known
-        same -> { keep(place: touch / 16, kind: kind, at: at, to: $to);  return }
+        same -> { keep(touched: touch, at: at, to: $to);  return }
         // Through a binding another place is touched, and past a derived line
         // or a name that is not known nothing more is said.
         let stops: spot.through | spot.derived_ >= 0 | !spot.known
         state cut: spot.path.count > 3
         state in_: place
         !stops -> {
-            for line in places.paths.read(at: touch / 16) {
+            for line in places.paths.read(at: touch.place) {
                 cut | places.depths.read(at: in_) >= 3 -> { cut: true;  break }
                 in_: places.at(line: line, up: in_)
             }
         }
-        let writes: { spot.through | spot.derived_ >= 0 -> 0;  kind.and(8) }
-        let maybe: { spot.through -> 0;  kind.and(4) }
-        let beyond: { spot.through & kind.and(12) != 0 -> 2;  kind.and(2) }
-        let whole: { cut | !spot.known -> 0;  kind.and(1) }
-        keep(place: in_, kind: writes + maybe + beyond + whole, at: at, to: $to)
+        let its: touch.way
+        let way: Way(writes: its.writes & !spot.through & spot.derived_ < 0, whole: its.whole & !cut & spot.known,
+                     maybe: its.maybe & !spot.through, beyond: its.beyond | spot.through & (its.writes | its.maybe))
+        keep(touched: Touched(place: in_, way: way), at: at, to: $to)
     }
 
     function add {
         let touch: Touch
         binding to: Array<Touch>
-        let kind: kindOf(touch: touch)
         let place: placeOf(root: touch.root, path: touch.path)
-        keep(place: place, kind: { touch.path.count > 3 -> kind - kind % 2;  kind }, at: touch.at, to: $to)
+        let way: Way(writes: touch.writes, whole: touch.whole & touch.path.count <= 3, maybe: touch.maybe, beyond: touch.beyond)
+        keep(touched: Touched(place: place, way: way), at: touch.at, to: $to)
     }
 
-    // Adds a touch of `kind` at `place`, unless one there says as much: all
-    // of `left`, for `left.count`.
+    // Adds a touch, unless one there says as much: all of `left`, for
+    // `left.count`.
     function keep {
-        let place: Int
-        let kind: Int
+        let touched: Touched
         let at: Int
         binding to: Array<Touch>
         places.frame != useFrame -> gather(touches: to)
-        places.isSaid(place: place, kind: kind) -> return
-        places.says(place: place, kind: kind)
-        to.append(value: touchOf(place: place, kind: kind, at: at))
+        places.isSaid(place: touched.place, way: touched.way) -> return
+        places.says(place: touched.place, way: touched.way)
+        to.append(value: touchOf(touched: touched, at: at))
     }
 
     // Marks what `touches` say, those of the run that is worked out now.
     function gather {
         let touches: Array<Touch>
-        places.sameAs.count = 0 -> places.fillKinds()
+        places.sameAs.count = 0 -> places.fillWays()
         places.frame: useFrame
         places.mark: places.mark + 1
         for one in touches {
             let place: placeOf(root: one.root, path: one.path)
-            places.says(place: place, kind: kindOf(touch: one))
+            places.says(place: place, way: wayOf(touch: one))
         }
     }
 
@@ -896,9 +931,9 @@ extension Graph {
                 usings.write(at: at, value: its)
             }
             for its in before.touches {
-                let root: places.roots.read(at: its / 16)
+                let root: places.roots.read(at: its.place)
                 root = -1 -> { !said & place >= 0 -> carry(spot: on, place: place, touch: its, at: call, to: $into);  continue }
-                !isInside(thing: root, holder: one.function_) -> { keep(place: its / 16, kind: its % 16, at: call, to: $into);  continue }
+                !isInside(thing: root, holder: one.function_) -> { keep(touched: its, at: call, to: $into);  continue }
                 let given: filling(line: root, function_: one.function_, call: call)
                 given < 0 -> continue
                 word(of: given) != .dollar -> continue
