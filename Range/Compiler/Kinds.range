@@ -1,0 +1,441 @@
+// What every place of the steps holds (Steps.range). A kind is a type with
+// its names filled: `Array<Int>`, `Int?`, `Int<bits: 8, signed: false>`,
+// `Grid<width: 4>`. Each is one place in Plan.kinds, so that two are the same
+// when their numbers are.
+//
+// A kind is born where a value is written, 5 or `Array<Int>()`, and goes from
+// place to place with it:
+//
+//     total = total + one     total is an Int and one is, so the sum is
+//
+// What the graph reaches (Follow.range) says what is written at a thing. A
+// name between `< >` that nothing fills there is a kind itself, the T.
+
+construct Kind {
+    // A construct, an enum, the `->` of a closure, a macro, or a name between
+    // `< >`; for what fills the `4` of `Grid<width: 4>`, the case, or -1.
+    let of: Int
+    // Which of Plan.sizes a number is, or -1; the 4 of `Grid<width: 4>`.
+    let size: Int
+    // What the names between its `< >` are, in their order.
+    let given: Array<Int>
+    // Where the graph reached it, seen from no other, or -1.
+    let reach: Int
+    // The one before it of the same thing, or -1.
+    let next: Int
+}
+
+extension Plan {
+    // ---- one kind for each type
+
+    // The place in `kinds` of this one, which is added when it is new.
+    function kindMade {
+        let of: Int
+        let size: Int
+        let given: Array<Int>
+        let reach: -1
+        let last: { of < 0 -> lastValue;  lastKind.read(at: of) }
+        state at: last
+        at >= 0 {
+            let one: kinds.read(at: at)
+            one.size = size & one.given = given -> {
+                one.reach < 0 & reach >= 0 -> kinds.write(at: at, value: Kind(of: of, size: size, given: given, reach: reach, next: one.next))
+                return at
+            }
+            at: one.next
+        }
+        kinds.append(value: Kind(of: of, size: size, given: given, reach: reach, next: last))
+        fieldKinds.append(value: Array<Int>())
+        let made: kinds.count - 1
+        of < 0 -> lastValue: made
+        of >= 0 -> lastKind.write(at: of, value: made)
+        return made
+    }
+
+    // The kind of what has no names to fill.
+    function kindPlain { let of: Int;  return kindMade(of: of, size: -1, given: Array<Int>()) }
+
+    // The kind of the numbers of `size`.
+    function kindSized { let size: Int;  return kindMade(of: sizes.read(at: size).of, size: size, given: Array<Int>()) }
+
+    // The kind of `kind?`.
+    function kindOptional {
+        let kind: Int
+        kind < 0 | optional < 0 -> return -1
+        state given: Array<Int>()
+        given.append(value: kind)
+        return kindMade(of: optional, size: -1, given: given)
+    }
+
+    // The kind of what the graph reached, or -1 where it did not.
+    function kindReached {
+        let reach: Int
+        reach < 0 -> return -1
+        reachKinds.count <= reach { reachKinds.append(value: -2) }
+        reachKinds.read(at: reach) = -2 -> {
+            // A type that holds itself has no end.
+            reachKinds.write(at: reach, value: -1)
+            let found: kindFound(reach: reach)
+            reachKinds.write(at: reach, value: found)
+        }
+        return reachKinds.read(at: reach)
+    }
+
+    function kindFound {
+        let reach: Int
+        let thing: graph.reaches.read(at: reach).thing
+        graph.isOpen(thing: thing) -> return kindMade(of: thing, size: -1, given: Array<Int>(), reach: reach)
+        let size: sizeOf(reach: reach)
+        size = -2 -> return -1
+        size >= 0 -> return kindSized(size: size)
+        word(of: thing) = .arrow -> return kindOfClosure(reach: reach, type: thing)
+        state given: Array<Int>()
+        state name: held(holder: thing, fact: .takes)
+        name >= 0 & graph.things.read(at: { name >= 0 -> name;  0 }).fact = .takes {
+            graph.gives.read(at: name) >= 0 -> {
+                let filled: { graph.isParameter(thing: name) -> graph.filled(name: name, by: reach);  -1 }
+                state one: -1
+                graph.isParameter(thing: name) -> one: kindReached(reach: filled)
+                !graph.isParameter(thing: name) -> one: valueFilled(name: name, by: reach)
+                one < 0 -> return -1
+                given.append(value: one)
+            }
+            name: next(of: name)
+        }
+        return kindMade(of: thing, size: -1, given: given, reach: reach)
+    }
+
+    // `(Int) -> Bool`: what it takes, then what it gives.
+    function kindOfClosure {
+        let reach: Int
+        let type: Int
+        state given: Array<Int>()
+        state taken: held(holder: type, fact: .takes)
+        taken >= 0 & graph.things.read(at: { taken >= 0 -> taken;  0 }).fact = .takes {
+            let own: graph.follow(thing: taken)
+            let from: graph.seen(one: own, outer: reach)
+            let one: kindReached(reach: from)
+            given.append(value: one)
+            taken: next(of: taken)
+        }
+        let gives_: graph.follow(thing: held(holder: type, fact: .gives))
+        let from: graph.seen(one: gives_, outer: reach)
+        let last: kindReached(reach: from)
+        given.append(value: last)
+        return kindMade(of: type, size: -1, given: given, reach: reach)
+    }
+
+    // What fills a name that stands for a value: the 4 of `Grid<width: 4>`.
+    function valueFilled {
+        let name: Int
+        let by: Int
+        by < 0 -> return kindPlain(of: name)
+        let it: graph.reaches.read(at: by)
+        it.inner >= 0 -> {
+            let own: valueFilled(name: name, by: it.inner)
+            own < 0 -> return -1
+            // `Grid<width: width>`, seen from a Grid<width: 4>.
+            let of: kinds.read(at: own).of
+            of >= 0 -> { graph.things.read(at: of).fact = .takes -> return valueFilled(name: of, by: it.outer) }
+            return own
+        }
+        let holder: graph.things.read(at: name).holder
+        holder != it.thing & it.asked >= 0 -> return valueFilled(name: name, by: it.asked)
+        holder != it.thing -> return kindPlain(of: name)
+        let given: { it.written >= 0 -> graph.argument(name: name, of: it.written);  -1 }
+        let type: held(holder: name, fact: .value)
+        let default: { word(of: type) = .equal -> held(holder: type, fact: .right);  graph.isType(value: type) -> -1;  type }
+        let from: { given >= 0 -> given;  default }
+        from < 0 | it.written < 0 & given < 0 -> return kindPlain(of: name)
+        return kindOfValue(value: from, type: type)
+    }
+
+    // The kind of a value written between `< >`, for a name of `type`.
+    function kindOfValue {
+        let value: Int
+        let type: Int
+        let word: word(of: value)
+        word = .integer -> return kindMade(of: -1, size: number(of: value), given: Array<Int>())
+        word = .minus & held(holder: value, fact: .left) < 0 ->
+            return kindMade(of: -1, size: -number(of: held(holder: value, fact: .right)), given: Array<Int>())
+        word = .true | word = .false -> return kindPlain(of: graph.words.read(at: spells(of: value)))
+        word = .dot -> {
+            let of: { word(of: type) = .equal -> held(holder: type, fact: .left);  type }
+            let bare: held(holder: value, fact: .of) < 0
+            let enum_: { bare -> typeNamed(type: of);  -1 }
+            let case_: { enum_ >= 0 -> graph.caseNamed(enum_: enum_, spelled: spells(of: held(holder: value, fact: .name)));  bare -> -1;  caseOf(written: value) }
+            graph.ledBy(thing: case_, word: .case) -> return kindPlain(of: case_)
+            return -1
+        }
+        word.isName() -> {
+            let meant: meaning(of: value)
+            meant >= 0 -> return kindPlain(of: meant)
+        }
+        return -1
+    }
+
+    // ---- what is in one
+
+    // The kind of what `line`, of the type of the kind `of`, is: a field, or
+    // what a function gives.
+    function kindOfLine {
+        let line: Int
+        let of: Int
+        let own: graph.follow(thing: line)
+        own < 0 -> return -1
+        of < 0 -> return kindReached(reach: own)
+        let it: kinds.read(at: of)
+        // `item: T` of a Box<Int>.
+        let thing: graph.reaches.read(at: own).thing
+        graph.isParameter(thing: thing) & graph.things.read(at: thing).holder = it.of -> {
+            let place: placeBetween(name: thing)
+            place < it.given.count -> return it.given.read(at: place)
+        }
+        it.reach < 0 -> return kindReached(reach: own)
+        let from: graph.seen(one: own, outer: it.reach)
+        return kindReached(reach: from)
+    }
+
+    // Where a name is among those between the `< >` it stands in.
+    function placeBetween {
+        let name: Int
+        state place: 0
+        state at: held(holder: graph.things.read(at: name).holder, fact: .takes)
+        at >= 0 & at != name {
+            graph.gives.read(at: at) >= 0 -> place: place + 1
+            at: next(of: at)
+        }
+        return place
+    }
+
+    // The kinds of the fields of a construct, in the order of its shape.
+    function kindsOfFields {
+        let kind: Int
+        let it: kinds.read(at: kind)
+        let lines_: shape(of: it.of).lines
+        fieldKinds.read(at: kind).count = lines_.count -> return fieldKinds.read(at: kind)
+        state all: Array<Int>()
+        for line in lines_ {
+            let one: kindOfLine(line: line, of: kind)
+            all.append(value: one)
+        }
+        fieldKinds.write(at: kind, value: all)
+        return all
+    }
+
+    // The kind of the value at `place` of what `case_` holds.
+    function kindInCase {
+        let case_: Int
+        let place: Int
+        let of: Int
+        let holds: held(holder: case_, fact: .value)
+        holds < 0 -> return -1
+        word(of: holds) != .openBrace -> return kindOfLine(line: holds, of: of)
+        state line: held(holder: holds, fact: .line)
+        for turn in 0..<place { line: next(of: line) }
+        line < 0 -> return -1
+        return kindOfLine(line: line, of: of)
+    }
+
+    // ---- in the function being laid out
+
+    // The kind of what is written at `thing`.
+    function kindAsWritten {
+        let thing: Int
+        // `box.item` says more than its item does alone.
+        let named: thing >= 0 & graph.things.read(at: { thing >= 0 -> thing;  0 }).fact = .name
+        let holder: { named -> graph.things.read(at: thing).holder;  -1 }
+        let reach: graph.follow(thing: { word(of: holder) = .dot -> holder;  thing })
+        return kindReached(reach: reach)
+    }
+
+    // The kind asked for where `at` stands that is of the declaration `of`:
+    // the Int? asked for, or the Int in it. -1 where nothing asks for one.
+    function kindWanted {
+        let at: Int
+        let of: Int
+        state reach: asked(at: at)
+        reach >= 0 {
+            graph.reaches.read(at: reach).thing = of -> return kindReached(reach: reach)
+            reach: graph.unwrapped(reach: reach)
+        }
+        return -1
+    }
+
+    // The kind of what is at `place` now.
+    function kindOf {
+        let place: Int
+        place < 0 -> return kindHeld(held: constants.read(at: -1 - place))
+        let row: row(of: place)
+        row < kindAt.count -> return kindAt.read(at: row)
+        return -1
+    }
+
+    // What a constant is; -1 for one that does not say it, `.absent`.
+    function kindHeld {
+        let held: Held
+        held = .number(_) -> return kindSized(size: sizeOf(declaration: numbers, type: -1))
+        held = .real(_) -> return kindSized(size: sizeOf(declaration: floats, type: -1))
+        held = .text(_) -> return kindPlain(of: texts)
+        held = .choice(let case_, _) -> {
+            let enum_: graph.things.read(at: case_).holder
+            held(holder: enum_, fact: .takes) < 0 -> return kindPlain(of: enum_)
+        }
+        return -1
+    }
+
+    function kindOfTruths { return kindHeld(held: constants.read(at: -1 - yes)) }
+
+    // The kind of what the step makes, by what stands in the places it needs.
+    function flowing {
+        let step: Step
+        let does: step.does
+        let thing: step.thing
+        does = .copies -> {
+            let is: kindOf(place: step.a)
+            is >= 0 | step.a >= 0 -> return is
+            // The Int of an absent `Int?` is only said where it stands.
+            let was: { step.makes >= 0 -> kindOf(place: step.makes);  -1 }
+            was >= 0 -> return was
+            constants.read(at: -1 - step.a) = .choice(let case_, _) & thing >= 0 -> {
+                let wanted: kindWanted(at: thing, of: graph.things.read(at: case_).holder)
+                wanted >= 0 -> return wanted
+            }
+            return kindAsWritten(thing: thing)
+        }
+        does = .stops -> return kindAsWritten(thing: thing)
+        does = .becomes | does = .turns | onBits(does: does) -> return kindOf(place: step.a)
+        does = .adds | does = .subtracts | does = .multiplies | does = .divides | does = .remains | does = .negates -> {
+            let is: kindOf(place: step.a)
+            is >= 0 -> { kinds.read(at: is).size >= 0 | kinds.read(at: is).of = texts & word(of: thing) != .plus -> return is }
+            return kindAsWritten(thing: thing)
+        }
+        does = .isLess | does = .isMore | does = .isAtMost | does = .isAtLeast | does = .isSame | does = .isThat | does = .isCase | does = .isOf -> return kindOfTruths()
+        does = .shows | does = .joins | does = .cuts | does = .tellsWord -> return kindPlain(of: texts)
+        does = .counts | does = .length -> return kindOf(place: zero)
+        does = .byteAt -> { bytes < 0 -> return -1;  return kindSized(size: bytes) }
+        does = .fits | does = .converts -> return kindSized(size: step.b)
+        does = .likes -> return kindOf(place: step.b)
+        // A binding is told by what is where it says.
+        does = .refers | does = .follows | does = .borrows -> return kindOf(place: step.a)
+        does = .part -> return kindOfPart(of: kindOf(place: step.a), step: step)
+        does = .builds -> {
+            let enum_: graph.things.read(at: thing).holder
+            held(holder: enum_, fact: .takes) < 0 -> return kindPlain(of: enum_)
+            enum_ = optional -> return kindOptional(kind: kindOf(place: step.a))
+            return -1
+        }
+        does = .makes -> { held(holder: thing, fact: .takes) < 0 -> return kindPlain(of: thing);  return -1 }
+        does = .member | does = .lifts | does = .narrows -> return kindOfField(of: kindOf(place: step.a), name: thing)
+        does = .elements -> {
+            let on: kindOf(place: step.a)
+            on < 0 -> return -1
+            return kindOfLine(line: functionWith(declaration: kinds.read(at: on).of, name: "iteration"), of: on)
+        }
+        does = .calls | does = .callsOn | does = .asks | does = .runs | does = .slotReads -> return kindAsWritten(thing: thing)
+        return -1
+    }
+
+    // The kind of a value of a case, the one the test before found; of an
+    // optional what it holds.
+    function kindOfPart {
+        let of: Int
+        let step: Step
+        of < 0 -> return -1
+        let it: kinds.read(at: of)
+        it.of = optional & it.given.count = 1 -> return it.given.read(at: 0)
+        state at: steps.count
+        at > 0 & steps.count - at < 32 {
+            at: at - 1
+            let before: steps.read(at: at)
+            before.does = .isCase & before.a = step.a -> {
+                let case_: graph.caseNamed(enum_: it.of, spelled: spells(of: held(holder: before.b, fact: .name)))
+                case_ >= 0 -> return kindInCase(case_: case_, place: step.b, of: of)
+            }
+        }
+        return -1
+    }
+
+    // The kind of the field or the derived value called as `name` says.
+    function kindOfField {
+        let of: Int
+        let name: Int
+        of < 0 -> return -1
+        let it: kinds.read(at: of)
+        let made: graph.ledBy(thing: it.of, word: .construct)
+        !made & !graph.ledBy(thing: it.of, word: .enum) -> return kindAsWritten(thing: name)
+        let place: { made & it.size < 0 -> fieldOf(declaration: it.of, spelled: spells(of: name));  -1 }
+        place >= 0 -> {
+            let all: kindsOfFields(kind: of)
+            return all.read(at: place)
+        }
+        let line: lineOf(declaration: it.of, spelled: spells(of: name))
+        line < 0 -> return -1
+        return kindOfLine(line: line, of: of)
+    }
+
+    // ---- told to a reader
+
+    // A kind as it would be written.
+    function kindNamed {
+        let kind: Int
+        kind < 0 -> return "?"
+        let it: kinds.read(at: kind)
+        it.of < 0 -> return "\(it.size)"
+        it.size >= 0 -> return sizeNamed(size: it.size)
+        it.of = optional & it.given.count = 1 -> return kindNamed(kind: it.given.read(at: 0)) + "?"
+        let closes: word(of: it.of) = .arrow
+        let last: { closes -> it.given.count - 1;  it.given.count }
+        state so: ""
+        for at in 0..<last { so: so + { at > 0 -> ", ";  "" } + kindNamed(kind: it.given.read(at: at)) }
+        closes -> return "(\(so)) -> " + kindNamed(kind: it.given.read(at: last))
+        let name: { word(of: it.of) = .macro -> "@";  "" } + nameOf(declaration: it.of)
+        last = 0 -> return name
+        return "\(name)<\(so)>"
+    }
+
+    // Compares what flowed into a place with what the graph says of the thing
+    // written there.
+    function check {
+        let kind: Int
+        let step: Step
+        let does: step.does
+        let word: word(of: step.thing)
+        step.thing < 0 -> return
+        // The thing of these is the test, or the type, and not what is made.
+        does = .isSame | does = .isThat | does = .isCase | does = .isOf | does = .shows | does = .closes | does = .turns -> return
+        does = .refers | does = .narrows | does = .borrows | does = .follows | does = .lifts -> return
+        // `person.manager` a test found to be there: the next step takes it out.
+        does = .member & graph.isThere(path: graph.things.read(at: step.thing).holder) -> return
+        word.holdsValue() | word = .return | word = .upTo | word = .case | word = .construct -> return
+        // Written numbers and lists are what is asked for, and the steps of a loop stand
+        // at what it goes over.
+        isLiteral(of: step.thing) | word = .string | word = .openBracket | graph.things.read(at: step.thing).fact = .sequence -> return
+        let said: kindAsWritten(thing: step.thing)
+        kind < 0 -> {
+            unsaid: unsaid + 1
+            said >= 0 -> print(message: "\(graph.place(of: step.thing)): '\(text(of: step.thing))' is not known, and the graph says \(kindNamed(kind: said))")
+            return
+        }
+        said < 0 -> { silent: silent + 1;  return }
+        compared: compared + 1
+        said != kind -> {
+            differing: differing + 1
+            print(message: "\(graph.place(of: step.thing)): '\(text(of: step.thing))' is \(kindNamed(kind: kind)), and the graph says \(kindNamed(kind: said))")
+        }
+    }
+
+    // Lays out every function there is, compares, and says how many steps
+    // that made.
+    function reportKinds {
+        checks: true
+        for thing in 0..<graph.things.count {
+            let main: word(of: thing) = .openBrace & applies(declaration: thing, name: "main")
+            !main & word(of: thing) != .function & word(of: thing) != .derived | !main & graph.gives.read(at: thing) < 0 -> continue
+            graph.isBuiltinLine(line: thing) | applies(declaration: thing, name: "extern") | graph.quoted(thing: thing) -> continue
+            let given: openLines(function_: thing)
+            lay(function_: thing, given: given, declaration: { main -> -1;  ownerOf(function_: thing) })
+        }
+        print(message: "\(laid.count) functions, \(steps.count) steps, \(kinds.count) kinds; \(compared) places as the graph says but for \(differing), \(silent) it does not say, \(unsaid) not known")
+    }
+}

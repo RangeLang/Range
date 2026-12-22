@@ -31,6 +31,7 @@ extension Compilation {
             word = "--now" -> { mode: CompilerMode.now; break }
             word = "--record" -> { mode: CompilerMode.record; break }
             word = "--steps" -> { mode: CompilerMode.steps; break }
+            word = "--kinds" -> { mode: CompilerMode.kinds; break }
             word = "--match-literal" -> {
                 at + 1 >= words.count -> { at: words.count; break }
                 mode: CompilerMode.literal(name: words.read(at: at), input: words.read(at: at + 1))

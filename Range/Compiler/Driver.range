@@ -46,7 +46,7 @@ function listSpan {
 // Each invocation asks for one result. Only native compilation has
 // output options.
 enum CompilerMode {
-    case native, tree, lexed, roles, seen, outline, index, means, uses, now, record, steps
+    case native, tree, lexed, roles, seen, outline, index, means, uses, now, record, steps, kinds
     case literal: { let name: String; let input: String }
 }
 
@@ -119,7 +119,7 @@ function compilePaths {
     let paths: Array<String>
     binding failed: Bool
     let mode: request.mode
-    let runs: mode = .now | mode = .record | mode = .steps
+    let runs: mode = .now | mode = .record | mode = .steps | mode = .kinds
     state broken: false
     state graph: Graph()
     graph.index.holdReserved()
@@ -215,6 +215,11 @@ function compilePaths {
         mode = .steps -> {
             !plan.begin() -> return 65
             plan.report(language: compilerLanguage())
+            return 0
+        }
+        mode = .kinds -> {
+            !plan.begin() -> return 65
+            plan.reportKinds()
             return 0
         }
         state runner: Runner(plan: plan)

@@ -194,6 +194,23 @@ construct Plan {
     state continues: Array<Int>()
     state loops: 0
 
+    // Every type there is a value of (Kinds.range); by the thing the last of
+    // its kinds, and the last of those of no thing; what each has in its
+    // fields; and the kind of each place in graph.reaches.
+    state kinds: Array<Kind>()
+    state lastKind: Array<Int>()
+    state lastValue: -1
+    state fieldKinds: Array<Array<Int>>()
+    state reachKinds: Array<Int>()
+    // What each place of the layout holds, the fields first.
+    state kindAt: Array<Int>()
+    // Whether that is compared with what the graph says, and what came of it.
+    state checks: false
+    state compared: 0
+    state differing: 0
+    state silent: 0
+    state unsaid: 0
+
     // For the list: what a place is called, when it was made and last read,
     // the earliest moment left, and what each step says.
     state called: Array<String>()
@@ -215,6 +232,7 @@ construct Plan {
         }
         for thing in 0..<graph.things.count {
             known.append(value: -2)
+            lastKind.append(value: -1)
             layouts.append(value: -1)
             placed.append(value: -1)
             placedIn.append(value: -1)
@@ -296,6 +314,8 @@ construct Plan {
         let from: top
         top: top + count
         top > most -> most: top
+        // What stood there before is over.
+        for at in from..<top { row(of: at) < kindAt.count -> kindAt.write(at: row(of: at), value: -1) }
         listed -> {
             for at in from..<top { title(place: at, name: "·\(at)") }
         }
@@ -346,9 +366,26 @@ construct Plan {
         let b: 0
         let makes: -1
         let thing: -1
-        steps.append(value: Step(does: does, a: a, b: b, makes: makes, thing: thing))
+        // What it makes, where what it needs does not say so.
+        let kind: -1
+        let one: Step(does: does, a: a, b: b, makes: makes, thing: thing)
+        makes >= 0 -> {
+            let made: { kind >= 0 -> kind;  flowing(step: one) }
+            holds(place: makes, kind: made)
+            checks -> check(kind: made, step: one)
+        }
+        steps.append(value: one)
         listed -> say(step: steps.read(at: steps.count - 1))
         return steps.count - 1
+    }
+
+    // From here on a value of `kind` is at `place`.
+    function holds {
+        let place: Int
+        let kind: Int
+        let row: row(of: place)
+        kindAt.count <= row { kindAt.append(value: -1) }
+        kindAt.write(at: row, value: kind)
     }
 
     function refuse {
@@ -713,7 +750,12 @@ construct Plan {
             let other: held(holder: up.holder, fact: { up.fact = .left -> Fact.right;  Fact.left })
             other < 0 -> return asked(at: up.holder)
             isLiteral(of: other) -> {
-                word = .plus | word = .minus | word = .times | word = .over | word = .percent -> return asked(at: up.holder)
+                // The n of `n / 2` is an Int where the whole is asked for as an Int?.
+                word = .plus | word = .minus | word = .times | word = .over | word = .percent -> {
+                    let whole: asked(at: up.holder)
+                    whole < 0 -> return whole
+                    return innermost(reach: whole)
+                }
                 return -2
             }
         }
@@ -1059,7 +1101,7 @@ construct Plan {
         let first: take(count: 2)
         value(of: left, into: { turned -> first + 1;  first })
         value(of: right, into: { turned -> first;  first + 1 })
-        step(does: Does.makes, a: first, b: 2, makes: makes, thing: interval)
+        step(does: Does.makes, a: first, b: 2, makes: makes, thing: interval, kind: kindAsWritten(thing: of))
         return makes
     }
 
@@ -1583,7 +1625,7 @@ construct Plan {
             let makes: space(into: into)
             givesClosure(call: call) -> return refuse(at: call, what: "a closure a case holds")
             let first: arguments_(call: call, closures: closures(call: call))
-            step(does: Does.builds, a: first, b: givenCount(call: call), makes: makes, thing: case_)
+            step(does: Does.builds, a: first, b: givenCount(call: call), makes: makes, thing: case_, kind: kindAsWritten(thing: call))
             return makes
         }
         let name: { word(of: of) = .dot -> held(holder: of, fact: .name);  of }
@@ -1914,7 +1956,10 @@ construct Plan {
             placed.write(at: shape.lines.read(at: place), value: places.read(at: place))
             placedIn.write(at: shape.lines.read(at: place), value: layouts_.read(at: place))
         }
-        step(does: Does.makes, a: first, b: count, makes: makes, thing: declaration)
+        // `[1, 2]` where an Array<Float> is asked for is that one.
+        let wanted: { call < 0 -> kindWanted(at: at, of: declaration);  -1 }
+        let kind: { wanted >= 0 -> wanted;  kindAsWritten(thing: at) }
+        step(does: Does.makes, a: first, b: count, makes: makes, thing: declaration, kind: kind)
         return makes
     }
 
@@ -2263,10 +2308,21 @@ construct Plan {
         let start: steps.count
         // Room for the fields of what it is called on, where they are its own.
         take(count: given.count + fields)
-        for place in 0..<given.count { given.read(at: place) >= 0 -> put(thing: given.read(at: place), place: place) }
+        for place in 0..<given.count {
+            let line: given.read(at: place)
+            line >= 0 -> {
+                put(thing: line, place: place)
+                holds(place: place, kind: kindAsWritten(thing: line))
+            }
+        }
         fields > 0 -> {
             for place in field..<field + fields { title(place: place, name: "") }
             putFields(declaration: declaration, first: field)
+            let mine: shape(of: declaration)
+            for place in 0..<fields {
+                let own: { mine.whole -> kindReached(reach: graph.reach(thing: declaration, written: -1));  kindAsWritten(thing: mine.lines.read(at: place)) }
+                holds(place: field + place, kind: own)
+            }
         }
         word(of: function_) = .derived -> leave(from: derived(line: function_, into: -1), thing: function_)
         let compares: graph.ledBy(thing: function_, word: .construct) | graph.ledBy(thing: function_, word: .case)
