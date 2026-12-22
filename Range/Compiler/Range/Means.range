@@ -24,8 +24,8 @@
 // of one name are told apart the same way, by the labels beside the name.
 //
 // After `.` a name is looked for in the thing its left side means, when
-// that is a declaration: Light.red. After a value, p.x, its type says where
-// to look, which is not asked yet: it stays open.
+// that is a declaration: Light.red. After a value, p.x, use its declared
+// type when it names one directly. Inferred types still have to wait.
 
 // One thing of one source: its token, and who holds it and what it holds as
 // positions in the graph, -1 for none. `spells` is its spelling's position.
@@ -160,7 +160,11 @@ construct Meanings {
             let given: gives.read(at: line)
             text(of: line) = "extension" -> extensions.append(value: line)
             given >= 0 & text(of: line) = "macro" & macros.read(at: given) < 0 -> macros.write(at: given, value: line)
-            given >= 0 & text(of: line) != "macro" & tops.read(at: given) < 0 -> tops.write(at: given, value: line)
+            given >= 0 & text(of: line) != "macro" -> {
+                let previous: tops.read(at: given)
+                previous < 0 | (text(of: line) = "construct" & text(of: previous) = "function") ->
+                    tops.write(at: given, value: line)
+            }
             text(of: line) = "enum" -> addWords(index: index, declaration: line)
             line: things.read(at: line).next
         }
@@ -328,11 +332,27 @@ construct Meanings {
         state inner: from
         state holder: things.read(at: from).holder
         holder >= 0 {
+            // A file's top level belongs to the same scope as every
+            // other file's. Use the shared declaration for a type name.
+            things.read(at: holder).holder < 0 & ledBy(thing: tops.read(at: spelled), word: "construct") ->
+                return tops.read(at: spelled)
             let declares: ledBy(thing: holder, word: "construct") | ledBy(thing: holder, word: "enum")
             declares & gives.read(at: holder) = spelled -> return holder
+            let fact: things.read(at: inner).fact
+            // An extension adds to the type's scope, not a nearer one.
+            // `color` reads the field even inside `function color`; a
+            // call can still select the function in means.
+            text(of: holder) = "extension" & fact = "line" -> {
+                let of: held(holder: holder, fact: "of")
+                let extended: { of >= 0 -> tops.read(at: things.read(at: of).spells);  -1 }
+                extended >= 0 -> {
+                    gives.read(at: extended) = spelled -> return extended
+                    let member: within(declaration: extended, spelled: spelled)
+                    member >= 0 -> return member
+                }
+            }
             let found: { declares -> within(declaration: holder, spelled: spelled);  among(holder: holder, spelled: spelled) }
             found >= 0 -> return found
-            let fact: things.read(at: inner).fact
             declares & fact != "applies" -> { writesToMacro(declaration: holder, spelled: spelled) -> return -1 }
             let element: held(holder: holder, fact: "element")
             element >= 0 & fact = "block" -> { gives.read(at: element) = spelled -> return element }
@@ -340,15 +360,6 @@ construct Meanings {
             condition >= 0 -> {
                 let test: tested(condition: condition, spelled: spelled, until: { inner = condition -> from;  things.count })
                 test >= 0 -> return test
-            }
-            text(of: holder) = "extension" & fact = "line" -> {
-                let of: held(holder: holder, fact: "of")
-                let extended: { of >= 0 -> tops.read(at: things.read(at: of).spells);  -1 }
-                extended >= 0 -> {
-                    gives.read(at: extended) = spelled -> return extended
-                    let lent: within(declaration: extended, spelled: spelled)
-                    lent >= 0 -> return lent
-                }
             }
             inner: holder
             holder: things.read(at: holder).holder
@@ -611,8 +622,19 @@ construct Meanings {
         return means(thing: name)
     }
 
+    function parameterNamed {
+        let declaration: Int
+        let spelled: Int
+        state at: things.read(at: declaration).first
+        at >= 0 {
+            gives.read(at: at) = spelled & things.read(at: at).fact = "takes" -> return at
+            at: things.read(at: at).next
+        }
+        return -1
+    }
+
     // What the label `thing` means: the line it fills in what its call runs,
-    // or the name between a type's < >.
+    // or the name between a declaration's < >.
     function labelled {
         let thing: Int
         let written: things.read(at: thing)
@@ -621,12 +643,49 @@ construct Meanings {
             return lineNamed(declaration: called(call: call), spelled: written.spells)
         let type: means(thing: call)
         type < 0 -> return -1
-        state at: things.read(at: type).first
-        at >= 0 {
-            gives.read(at: at) = written.spells & things.read(at: at).fact = "takes" -> return at
-            at: things.read(at: at).next
+        return parameterNamed(declaration: type, spelled: written.spells)
+    }
+
+    // A same-named function can take generic arguments the construct
+    // does not, as in Stack<axis: .z>(...). Resolve the callee first so
+    // both the generic labels and the ordinary labels use its parameters.
+    function takesArguments {
+        let declaration: Int
+        let name: Int
+        state argument: held(holder: name, fact: "fills")
+        argument >= 0 & things.read(at: argument).fact = "fills" {
+            let label: held(holder: argument, fact: "place")
+            label < 0 -> return false
+            parameterNamed(declaration: declaration, spelled: things.read(at: label).spells) < 0 -> return false
+            argument: things.read(at: argument).next
         }
-        return -1
+        return true
+    }
+
+    function specializedCall {
+        let declaration: Int
+        let name: Int
+        let call: Int
+        let first: held(holder: name, fact: "fills")
+        first < 0 | held(holder: first, fact: "place") < 0 -> return declaration
+        takesArguments(declaration: declaration, name: name) -> return declaration
+        // A trailing list can fill a defaulted collection. When the
+        // generic labels already identify one function, no knowledge
+        // of its input types is needed to distinguish it from the type.
+        state candidate: -1
+        for whole in wholes {
+            state at: things.read(at: whole).first
+            at >= 0 {
+                gives.read(at: at) = gives.read(at: declaration) & ledBy(thing: at, word: "function")
+                    & takesArguments(declaration: at, name: name) -> {
+                    fits(function_: at, call: call) -> return at
+                    candidate: { candidate = -1 -> at; -2 }
+                }
+                at: things.read(at: at).next
+            }
+        }
+        candidate >= 0 -> return candidate
+        return declaration
     }
 
     // The call whose `of` the name at `thing` ends, or -1.
@@ -653,6 +712,7 @@ construct Meanings {
         first < 0 -> return -1
         let call: callOf(thing: thing)
         call < 0 -> return first
+        ledBy(thing: first, word: "construct") -> return specializedCall(declaration: first, name: thing, call: call)
         ledBy(thing: first, word: "let") | ledBy(thing: first, word: "state") | ledBy(thing: first, word: "derived") -> {
             let written: held(holder: first, fact: "value")
             let closure: { written >= 0 -> text(of: written) = "->";  false }
@@ -690,6 +750,14 @@ construct Meanings {
             let owner: named(thing: left)
             ledBy(thing: owner, word: "construct") | ledBy(thing: owner, word: "enum") ->
                 return within(declaration: owner, spelled: written.spells)
+            ledBy(thing: owner, word: "let") | ledBy(thing: owner, word: "binding") | ledBy(thing: owner, word: "state") -> {
+                let type: held(holder: owner, fact: "value")
+                type >= 0 & things.read(at: type).kind = 1 & held(holder: type, fact: "optional") < 0 -> {
+                    let declaration: named(thing: type)
+                    ledBy(thing: declaration, word: "construct") | ledBy(thing: declaration, word: "enum") ->
+                        return within(declaration: declaration, spelled: written.spells)
+                }
+            }
         }
         return -1
     }

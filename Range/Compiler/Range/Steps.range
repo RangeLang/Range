@@ -782,13 +782,16 @@ construct Plan {
             step(does: Does.builds, a: first, b: givenCount(call: call), makes: makes, thing: case_)
             return makes
         }
-        let type: typeNamed(type: of)
-        type >= 0 -> return made(declaration: type, call: call, into: into)
         let name: { text(of: of) = "." -> held(holder: of, fact: "name");  of }
+        name < 0 -> return refuse(at: of, what: "calling this")
         kind(of: name) != 1 -> return refuse(at: of, what: "calling this")
         let left: { text(of: of) = "." -> held(holder: of, fact: "of");  -1 }
+        // A known method still needs the value it was called on. Only
+        // a type-qualified call can omit the receiver.
+        left >= 0 & typeNamed(type: left) < 0 -> return asked(call: call, left: left, name: name, into: into)
         let meant: meaning(of: name)
-        meant < 0 & left >= 0 -> return asked(call: call, left: left, name: name, into: into)
+        graph.ledBy(thing: meant, word: "construct") | graph.ledBy(thing: meant, word: "enum") ->
+            return made(declaration: meant, call: call, into: into)
         !graph.ledBy(thing: meant, word: "function") -> return refuse(at: name, what: "calling '\(text(of: name))'")
         let makes: space(into: into)
         let first: arguments_(call: call, labelled: true)
@@ -1354,7 +1357,9 @@ construct Plan {
                 }
                 line: next(of: line)
             }
-            list(layout: lay(function_: thing, given: given, declaration: { main -> -1;  ownerOf(function_: thing) }))
+            // lay adds to this plan. Read the plan only after that write.
+            let layout: lay(function_: thing, given: given, declaration: { main -> -1;  ownerOf(function_: thing) })
+            list(layout: layout)
         }
     }
 }

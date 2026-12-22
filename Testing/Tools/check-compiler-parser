@@ -430,6 +430,26 @@ b.range:1:46 Int means b.range:3:1
 b.range:1:59 of means b.range:1:38
 b.range:3:28 Bool means b.range:2:1
 LISTED
+# A generic function and its namesake type, with the function written
+# first. A field remains visible inside a method with the same name.
+cat > "$work_root/lookup.range" <<'LOOKUP'
+function Item<side: Int> { let key: ""; let children: [1]; return Item(key: key) }
+construct Item { let key: "" }
+extension Item {
+    function key { let to: String; return key }
+}
+function show {
+    let item: Item
+    let a: Item<side: 2>(key: "A") { 1 }
+    let b: Item(key: "B")
+    return item.key
+}
+LOOKUP
+"$compiler" --means "$work_root/lookup.range" | sed 's|[^ ]*/lookup.range:||g' > "$work_root/lookup"
+for expected in '4:43 key means 2:18' '8:17 side means 1:19' '8:26 key means 1:28' '9:17 key means 2:18' '10:17 key means 2:18'; do
+    grep -Fxq "$expected" "$work_root/lookup" || fail "lookup lacks $expected"
+done
+
 # The two programs the language's sources make: every name C resolves means
 # the same to Range.
 for program in "Range/Core Range/Gpu Range/View" "Range/Compiler/Range Range/Command Range/Core Range/Gpu Range/Highlighting"; do

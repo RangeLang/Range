@@ -170,6 +170,15 @@ of date; which is George's to say.
 
 ## The compiler in Range
 
+- Decided (George, 2026-12-21): the Range half's understanding of the program
+  is the real one; C's is the duplicate to retire. A language change is made
+  in Range first; unifying rules inside the C compiler is worth doing only
+  where it shortens what has to be ported.
+- Decided: resolve names on the outline, using the spelling of each
+  occurrence and how it is held. Remove the second graph of `Written`
+  things and its spelling index in `Means.range`. In `macro m: Construct`,
+  `#Construct` refers to the enclosing macro's target; each application
+  supplies the declaration it stands for.
 - `Materialize.range` now writes the arena nodes from `Outline.range` for
   files and macro-built text. Port the remaining refusals: an incomplete
   tree still goes to the bootstrap parser for diagnostics or a fallback
@@ -185,7 +194,9 @@ of date; which is George's to say.
   read tokens. Project.range and Highlighting/Roles.range read Names.range's
   index, which should go.
 - The runner (`--now`) refuses floats, other widths, optionals, bindings,
-  closures and macro-given functions; a trap reports Run.range's line.
+  closures and macro-given functions. A generic function's value arguments
+  aren't placed in its layout (`ValueGenerics.range`); a trap reports
+  Run.range's line.
 - A `)` in a comment inside `\( )` closes the interpolation.
 - Spans and tokens are fetched from C a field at a time; the source is read
   a byte at a time; lexer messages are made in C; `compilerSlice` and
