@@ -90,6 +90,9 @@ construct Graph {
     // not say.
     state followed: Array<Int>()
     state reaches: Array<Reach>()
+    // The macros applied to constructs and enums, once a value whose type is
+    // a macro is asked what it has.
+    state applications: Array<Int>()
     // The literal rules, once they are read, and what each literal is by its
     // spelling.
     state rules: Array<LiteralRule>()

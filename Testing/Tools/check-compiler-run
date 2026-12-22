@@ -441,9 +441,8 @@ function first<T> { let xs: Array<T>;  xs.count > 0 -> return xs.read(at: 0);  r
 WIDTHS
 widths="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root"/width*.range)" || fail "numbers of other widths run in another way: $widths"
 [[ "$widths" == *"programs: 30; 30 the same"* ]] || fail "numbers of other widths did not run: $widths"
-# A written number is what is asked for where it stands. Where the graph does
-# not say that yet, for what a closure is given and what `filter` and `slice` give, it is
-# not taken for an Int.
+# A written number is what is asked for where it stands, also by a closure it
+# is given to and by what `filter` and `slice` give: 200 is a Byte.
 pieces open <<'OPEN'
 @main { let xs: [1, 2, 3];  print(message: "\(xs.slice(at: 1..<3) = [2, 3])");  return 0 }
 ---
@@ -455,7 +454,7 @@ function apply { let f: (Byte) -> Byte;  return f(200) }
 @main { state xs: Array<Byte>();  xs.append(value: 3);  let ys: xs.filter { x in x > 2 };  state zs: ys;  zs.append(value: 200);  print(message: "\(zs.read(at: 1) + zs.read(at: 1))");  return 0 }
 OPEN
 widths="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root"/open*.range)" || fail "a width was guessed: $widths"
-[[ "$widths" == *"4 x a number whose width is not known here"* ]] || fail "a width was guessed: $widths"
+[[ "$widths" == *"4 the same"* ]] || fail "a width was guessed: $widths"
 # A function that only reads the value it is called on, while what it is given
 # changes that value: a compiled program sees the change or does not, and
 # --now refuses. In turn: by a `$`, by a binding a construct holds, by a

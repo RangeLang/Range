@@ -581,5 +581,6 @@ function landMacros {
     state lander: Lander(graph: $graph)
     let settled: lander.land()
     graph.followed: Array<Int>()
+    graph.applications: Array<Int>()
     return settled
 }

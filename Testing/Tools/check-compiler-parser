@@ -880,6 +880,80 @@ asked.range:20:41 first means Collection.range:105:13
 asked.range:20:49 x waits
 MEANT
 
+# What a T, and a value known only by a macro, has; what a closure's test finds
+# of what it keeps; Either<Int, Bool> asked for where Either.left(9) stands;
+# and Box(item: 1) in the lines of a Box<T>, which is that Box.
+cat > "$work_root/has.range" <<'PROGRAM'
+macro fruit: Construct { #graph { extension #Construct.name { function weight { return grams };  function said { return "a fruit" } } } }
+@fruit construct Apple { let grams: Int;  let color: String }
+@fruit construct Pear { let grams: Int }
+construct Cat { let name: String;  let legs: 4 }
+construct Bird { let name: String;  let legs: 2;  function says { return "tweet" } }
+enum Either<Left, Right> { case left: Left;  case right: Right }
+construct Pick { let either: Either<Int, Bool> }
+construct Box<T> { let item: T;  function copy { return Box(item: item) } }
+extension Int { function half { return self / 2 } }
+extension Byte { function low { return true } }
+function said<T: @fruit> { let of: T;  return of.said().count }
+function heard<T: Cat | Bird> { let of: T;  return of.name.count + of.legs.half() + of.says().count }
+function absolute<T: @integer | @float> { let of: T;  return -of }
+function stop { let why: String;  return diagnostic(message: why) }
+function sure { let one: Int?;  one = .absent -> stop(why: "none");  return one.half() }
+function apply { let run: (Byte) -> Byte;  return run(200).low() }
+function tells { let fruit: @fruit;  return fruit.said().count }
+@main {
+    let fruits: Array<@fruit>()
+    fruits.filter { one in one = Apple }.read(at: 0).color
+    fruits.filter { one in one = Apple | one = Pear }.read(at: 0).color
+    let maybe: Array<Int?>()
+    maybe.filter { one in one != .absent }.read(at: 0).half()
+    [1, 2].filter { one in one > 1 }.read(at: 0).half()
+    Pick(either: Either.left(9)).either
+    Either.right(9) = Pick(either: .left(9)).either
+    Box(item: 3).copy().item.half()
+    absolute(of: 2).half()
+}
+PROGRAM
+dotted "$work_root/has.range" > "$work_root/out"
+cmp -s - "$work_root/out" <<'MEANT' || fail "after a dot, --means says: $(cat "$work_root/out")"
+has.range:1:56 name quoted
+has.range:11:50 said means has.range:1:98
+has.range:11:57 count means String.range:19:5
+has.range:12:55 name means has.range:4:17
+has.range:12:60 count means String.range:19:5
+has.range:12:71 legs means has.range:4:36
+has.range:12:76 half means has.range:9:17
+has.range:12:88 says waits
+has.range:12:95 count waits
+has.range:15:40 absent means Optional.range:9:10
+has.range:15:81 half means has.range:9:17
+has.range:16:60 low means has.range:10:18
+has.range:17:51 said means has.range:1:98
+has.range:17:58 count means String.range:19:5
+has.range:20:12 filter means Collection.range:116:13
+has.range:20:42 read means Collection.range:27:22
+has.range:20:54 color means has.range:2:43
+has.range:21:12 filter means Collection.range:116:13
+has.range:21:55 read means Collection.range:27:22
+has.range:21:67 color waits
+has.range:23:11 filter means Collection.range:116:13
+has.range:23:35 absent means Optional.range:9:10
+has.range:23:44 read means Collection.range:27:22
+has.range:23:56 half means has.range:9:17
+has.range:24:12 filter means Collection.range:116:13
+has.range:24:38 read means Collection.range:27:22
+has.range:24:50 half means has.range:9:17
+has.range:25:25 left means has.range:6:33
+has.range:25:34 either means has.range:7:18
+has.range:26:12 right means has.range:6:51
+has.range:26:37 left means has.range:6:33
+has.range:26:46 either means has.range:7:18
+has.range:27:18 copy means has.range:8:34
+has.range:27:25 item means has.range:8:20
+has.range:27:30 half means has.range:9:17
+has.range:28:21 half means has.range:9:17
+MEANT
+
 # The pattern of a literal rule is read in Range (Pattern.range): the whole
 # literal or nothing, and what it cannot read is refused by name.
 cat > "$work_root/patterns.range" <<'PATTERNS'

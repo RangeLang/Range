@@ -249,12 +249,14 @@ extension Graph {
         // An Int? that a test has found to be there is an Int from then on.
         let word: word(of: thing)
         word != .name & word != .dot -> return plain
-        // A @fruit that a test has found to be a Banana is one from then on.
-        word(of: reaches.read(at: plain).thing) = .macro -> {
+        // A @fruit that a test has found to be a Banana is one from then on,
+        // and an Element that `where(element)` holds for a Kept.
+        let is_: reaches.read(at: plain).thing
+        word(of: is_) = .macro | isOpen(thing: is_) -> {
             let type: typeFound(path: thing)
             type >= 0 -> return follow(thing: type)
         }
-        reaches.read(at: plain).thing != optional() -> return plain
+        is_ != optional() -> return plain
         isThere(path: thing) -> return unwrapped(reach: plain)
         return plain
     }
@@ -347,9 +349,26 @@ extension Graph {
         word = .construct | word = .enum -> return reach(thing: line, written: dot)
         let left: follow(thing: held(holder: dot, fact: .of))
         // `Light.red` is a Light, `Int?.absent` an Int?.
-        word = .case -> return left
+        word = .case -> return filledEnum(case_: dot, enum_: left)
+        left < 0 -> return -1
+        isFaced(reach: left) -> return faced(face: faceOf(reach: left), spelled: spells(of: name), call: -1, by: left)
         let own: follow(thing: line)
         return seen(one: own, outer: left)
+    }
+
+    // What `Either.left` is one of. Written without its < >, it is the
+    // Either<Int, Bool> asked for where it stands.
+    function filledEnum {
+        let case_: Int
+        let enum_: Int
+        enum_ < 0 -> return -1
+        let it: reaches.read(at: enum_)
+        held(holder: it.thing, fact: .takes) < 0 | it.written < 0 -> return enum_
+        !word(of: it.written).isName() | held(holder: it.written, fact: .fills) >= 0 -> return enum_
+        let asked: asked(case_: case_)
+        asked < 0 -> return enum_
+        reaches.read(at: asked).thing != it.thing -> return enum_
+        return asked
     }
 
     // What `Point(x: 3, y: 4)` or `Light.on(3)` makes, and what a call of a
@@ -362,12 +381,15 @@ extension Graph {
         let run: called(call: call)
         run < 0 -> return -1
         let word: word(of: run)
-        word = .construct -> return reach(thing: run, written: call)
+        // `Array()` in the lines of Array<Element> is that Array.
+        word = .construct -> return reach(thing: run, written: { isOwnName(name: of, declaration: run) -> -1;  call })
         word = .case -> return follow(thing: of)
         word = .function -> {
+            let from: asking(function_: run, call: call)
+            let on: reaches.read(at: from).asked
+            on >= 0 -> { isFaced(reach: on) -> return faced(face: faceOf(reach: on), spelled: gives.read(at: run), call: call, by: on) }
             let own: follow(thing: run)
             own < 0 -> return -1
-            let from: asking(function_: run, call: call)
             return seen(one: own, outer: from)
         }
         // A name that holds a closure: `transform(element)`.
@@ -400,6 +422,7 @@ extension Graph {
     function agreed {
         let values: Array<Int>
         state found: -1
+        state nothing: -1
         state waits: false
         for value in values {
             isLiteral(value: value) | casesName(value: value) >= 0 -> continue
@@ -411,7 +434,7 @@ extension Graph {
             open -> waits: true
             open -> continue
             one < 0 -> return unsaid()
-            isNothing(reach: one) -> continue
+            isNothing(reach: one) -> { nothing: one;  continue }
             found < 0 -> found: one
             let both: joined(a: found, b: one)
             both < 0 -> return unsaid()
@@ -425,6 +448,8 @@ extension Graph {
             found < 0 -> found: one
             !same(a: found, b: one) -> return unsaid()
         }
+        // All of them never return: neither does the whole.
+        found < 0 & nothing >= 0 & (late | !waits) -> return nothing
         found < 0 -> { waiting: waits;  return -1 }
         // `.absent` beside an Int: the whole is an Int?.
         for value in values {
@@ -587,7 +612,13 @@ extension Graph {
             let enum_: follow(thing: of)
             return seen(one: own, outer: enum_)
         }
-        word(of: run) != .construct & word(of: run) != .function -> return -1
+        word(of: run) != .construct & word(of: run) != .function -> {
+            // `f(200)` with `let f: (Byte) -> Byte`.
+            let closure: follow(thing: run)
+            closure < 0 -> return -1
+            let own: follow(thing: takenBy(closure: reaches.read(at: closure).thing, place: placeOf(thing: item, fact: .with)))
+            return seen(one: own, outer: closure)
+        }
         let line: lineFilled(declaration: run, item: item)
         let own: follow(thing: line)
         let from: asking(function_: run, call: call)
@@ -851,11 +882,20 @@ extension Graph {
         let right: held(holder: test, fact: .right)
         word = .not -> return typeShown(test: right, holds: !holds, path: path)
         word = .and | word = .or -> {
-            // One of two that need not both hold says it for neither.
-            (word = .and) != holds -> return -1
             let first: typeShown(test: left, holds: holds, path: path)
-            first >= 0 -> return first
-            return typeShown(test: right, holds: holds, path: path)
+            let both: (word = .and) = holds
+            both & first >= 0 -> return first
+            !both & first < 0 -> return -1
+            let other: typeShown(test: right, holds: holds, path: path)
+            // Of two that need not both hold, both have to say it.
+            !both & other >= 0 -> { named(thing: first) != named(thing: other) -> return -1 }
+            return other
+        }
+        // `where(element)`, which applies @narrows(to: Kept).
+        word = .openParen & holds -> {
+            let given: held(holder: test, fact: .with)
+            !writtenAlike(a: given, b: path) -> return -1
+            return kept(line: called(call: test))
         }
         word != .equal & word != .unequal | (word = .equal) != holds -> return -1
         !writtenAlike(a: left, b: path) | !word(of: right).isName() -> return -1
@@ -873,7 +913,47 @@ extension Graph {
             spells(of: held(holder: a, fact: .name)) != spells(of: held(holder: b, fact: .name)) -> return false
             return writtenAlike(a: held(holder: a, fact: .of), b: held(holder: b, fact: .of))
         }
-        return word(of: a) = .name & named(thing: a) = named(thing: b)
+        word(of: a) != .name -> return false
+        // `b` may be the name a closure takes, itself.
+        let meant: named(thing: a)
+        return meant = b | meant = named(thing: b)
+    }
+
+    // The Kept of `@narrows(to: Kept) let where: (Element) -> Bool`, or -1.
+    function kept {
+        let line: Int
+        state at: held(holder: line, fact: .applies)
+        at >= 0 & things.read(at: at).fact = .applies {
+            let given: { text(of: applied(at: at)) = "narrows" -> held(holder: at, fact: .with);  -1 }
+            given >= 0 -> { word(of: given) = .colon -> return held(holder: given, fact: .value);  return given }
+            at: things.read(at: at).next
+        }
+        return -1
+    }
+
+    // What Kept is in `xs.filter { x in x != .absent }`: what the closure's
+    // one test finds x to be, or what x is where it finds nothing or is not
+    // written there.
+    function narrowed {
+        let line: Int
+        let value: Int
+        let function_: Int
+        let call: Int
+        let name: held(holder: value, fact: .takes)
+        name < 0 -> {
+            let own: follow(thing: held(holder: held(holder: line, fact: .value), fact: .takes))
+            let from: asking(function_: function_, call: call)
+            return seen(one: own, outer: from)
+        }
+        let test: held(holder: value, fact: .line)
+        let one: { test >= 0 -> things.read(at: test).next < 0;  false }
+        let type: { one -> typeShown(test: test, holds: true, path: name);  -1 }
+        type >= 0 -> return follow(thing: type)
+        let plain: follow(thing: name)
+        plain < 0 -> return -1
+        let inner: unwrapped(reach: plain)
+        inner >= 0 & one -> { shows(test: test, holds: true, path: name) -> return inner }
+        return plain
     }
 
     // Whether a branch's outcome leaves its block, so that the lines after
@@ -922,7 +1002,7 @@ extension Graph {
         let of: follow(thing: { asked -> other;  first })
         of < 0 -> return -1
         let thing: reaches.read(at: of).thing
-        isParameter(thing: thing) -> return offered(limit: held(holder: thing, fact: .value), operator: at, of: of)
+        isFaced(reach: of) -> return faced(face: faceOf(reach: of), spelled: spells(of: at), call: at, by: of)
         word(of: thing) != .construct & word(of: thing) != .enum -> return -1
         let does: ofValues(functions: functionsOf(declaration: thing, spelled: spells(of: at)), call: at)
         does < 0 -> return -1
@@ -930,44 +1010,181 @@ extension Graph {
         return seen(one: own, outer: of)
     }
 
-    // What `a + b` gives where a is a T: what the `+` in the macros that T is
-    // limited to gives, seen from a. -1 unless each one T may have writes it,
-    // and all give the same.
-    function offered {
-        let limit: Int
-        let operator: Int
-        let of: Int
-        limit < 0 -> return -1
-        let word: word(of: limit)
+    // ---- what a T, and a value whose type is a macro, has
+
+    // Whether what was reached is known only by what macros give and types
+    // share: the T of `T: @greets | String`, or `let fruit: @fruit`.
+    function isFaced {
+        let reach: Int
+        let thing: reaches.read(at: reach).thing
+        return isParameter(thing: thing) | word(of: thing) = .macro
+    }
+
+    // That macro, or what is written after `T:`; -1 where nothing is.
+    function faceOf {
+        let reach: Int
+        let thing: reaches.read(at: reach).thing
+        isParameter(thing: thing) -> return held(holder: thing, fact: .value)
+        return thing
+    }
+
+    // What `a.weight` or `a.weight()`, or `a + b`, gives for such a value,
+    // which `by` reached. `call` is the call or the operator, -1 for neither.
+    // Each T there may be has to have it, and all have to give the same.
+    function faced {
+        let face: Int
+        let spelled: Int
+        let call: Int
+        let by: Int
+        face < 0 -> return -1
+        let word: word(of: face)
         word = .or | word = .and -> {
-            let one: offered(limit: held(holder: limit, fact: .left), operator: operator, of: of)
-            let other: offered(limit: held(holder: limit, fact: .right), operator: operator, of: of)
+            let one: faced(face: held(holder: face, fact: .left), spelled: spelled, call: call, by: by)
+            let other: faced(face: held(holder: face, fact: .right), spelled: spelled, call: call, by: by)
             word = .and & one < 0 -> return other
             word = .and & other < 0 -> return one
             one < 0 | other < 0 -> return -1
             !same(a: one, b: other) -> return -1
             return one
         }
-        word = .equal -> return offered(limit: held(holder: limit, fact: .left), operator: operator, of: of)
-        word != .at -> return -1
-        let does: ofValues(functions: functionsGiven(macro_: macroAt(applied: limit), spelled: spells(of: operator)), call: operator)
-        does < 0 -> return -1
-        let own: follow(thing: does)
-        return seen(one: own, outer: of)
+        word = .equal -> return faced(face: held(holder: face, fact: .left), spelled: spelled, call: call, by: by)
+        word = .at -> return faced(face: macroAt(applied: face), spelled: spelled, call: call, by: by)
+        word != .macro -> {
+            let type: follow(thing: face)
+            type < 0 -> return -1
+            let given: given(spelled: spelled, call: call, by: type, lines: faceLines(face: face, spelled: spelled))
+            // `a + a` with `T: Int | Float` is a T.
+            same(a: given, b: type) -> return by
+            return given
+        }
+        let lines: faceLines(face: face, spelled: spelled)
+        lines.count = 0 -> return -1
+        let written: given(spelled: spelled, call: call, by: by, lines: lines)
+        isSaid(reach: written, within: 0) -> return written
+        // `return grams` in what the macro writes: what it is in each type
+        // that applies the macro.
+        state found: -1
+        applications.count = 0 -> gatherApplications()
+        for at in applications {
+            macroAt(applied: at) != face -> continue
+            let type: things.read(at: at).holder
+            let one: given(spelled: spelled, call: call, by: reach(thing: type, written: -1), lines: linesOf(declaration: type, spelled: spelled))
+            one < 0 -> return -1
+            found < 0 -> found: one
+            !same(a: found, b: one) -> return -1
+        }
+        return found
     }
 
-    // The functions called `spelled` that `macro_` gives what it is applied
-    // to: those that stand in its #graph as they are.
-    function functionsGiven {
+    // What one of `lines`, those called `spelled` of what `by` reached,
+    // gives: a function what a call of it does.
+    function given {
+        let spelled: Int
+        let call: Int
+        let by: Int
+        let lines: Array<Int>
+        lines.count = 0 -> return -1
+        call < 0 -> {
+            let own: follow(thing: lines.read(at: 0))
+            return seen(one: own, outer: by)
+        }
+        state functions: Array<Int>()
+        for line in lines { word(of: line) = .function -> functions.append(value: line) }
+        functions.count = 0 -> return -1
+        let does: ofValues(functions: functions, call: call)
+        does < 0 -> return -1
+        let own: follow(thing: does)
+        reaches.append(value: Reach(thing: does, written: call, asked: by))
+        return seen(one: own, outer: reaches.count - 1)
+    }
+
+    // Whether nothing in what was reached is a name that a macro leaves to
+    // what it lands in.
+    function isSaid {
+        let reach: Int
+        let within: Int
+        reach < 0 -> return false
+        within = 8 -> return true
+        let thing: reaches.read(at: reach).thing
+        isParameter(thing: thing) -> return true
+        isOpen(thing: thing) -> return false
+        state name: held(holder: thing, fact: .takes)
+        name >= 0 & things.read(at: name).fact = .takes {
+            isParameter(thing: name) -> {
+                let one: filled(name: name, by: reach)
+                !isSaid(reach: one, within: within + 1) -> return false
+            }
+            name: things.read(at: name).next
+        }
+        return true
+    }
+
+    function gatherApplications {
+        for at in 0..<gives.count {
+            let it: things.read(at: at)
+            it.fact = .applies & (word(of: it.holder) = .construct | word(of: it.holder) = .enum) -> applications.append(value: at)
+        }
+    }
+
+    // The lines called `spelled` that every value known by `face` has.
+    function faceLines {
+        let face: Int
+        let spelled: Int
+        face < 0 -> return Array<Int>()
+        let word: word(of: face)
+        word = .or | word = .and -> {
+            let one: faceLines(face: held(holder: face, fact: .left), spelled: spelled)
+            let other: faceLines(face: held(holder: face, fact: .right), spelled: spelled)
+            one.count = 0 | word = .or & other.count = 0 -> { word = .and -> return other;  return Array<Int>() }
+            return one
+        }
+        word = .equal -> return faceLines(face: held(holder: face, fact: .left), spelled: spelled)
+        word = .at -> return faceLines(face: macroAt(applied: face), spelled: spelled)
+        word = .macro -> return linesOf(macro_: face, spelled: spelled)
+        let type: follow(thing: face)
+        type < 0 -> return Array<Int>()
+        return linesOf(declaration: reaches.read(at: type).thing, spelled: spelled)
+    }
+
+    function linesOf {
+        let declaration: Int
+        let spelled: Int
+        state all: functionsOf(declaration: declaration, spelled: spelled)
+        let line: within(declaration: declaration, spelled: spelled)
+        line >= 0 & all.count = 0 -> all.append(value: line)
+        return all
+    }
+
+    // The same for what `macro_` gives all it is applied to, as it writes
+    // it: what stands in its #graph, and in an `extension #Construct.name`
+    // there.
+    function linesOf {
         let macro_: Int
         let spelled: Int
         state all: Array<Int>()
         state block: held(holder: macro_, fact: .line)
         block >= 0 {
-            word(of: block) = .hash -> addFunctions(holder: held(holder: block, fact: .block), spelled: spelled, to: $all)
+            let lines: { word(of: block) = .hash -> held(holder: block, fact: .block);  -1 }
+            addLines(holder: lines, spelled: spelled, to: $all)
+            state line: held(holder: lines, fact: .line)
+            line >= 0 {
+                word(of: line) = .extension -> { isTarget(thing: held(holder: line, fact: .of)) -> addLines(holder: line, spelled: spelled, to: $all) }
+                line: things.read(at: line).next
+            }
             block: things.read(at: block).next
         }
         return all
+    }
+
+    function addLines {
+        let holder: Int
+        let spelled: Int
+        binding to: Array<Int>
+        state line: held(holder: holder, fact: .line)
+        line >= 0 {
+            word(of: line) != .macro & gives.read(at: line) = spelled -> to.append(value: line)
+            line: things.read(at: line).next
+        }
     }
 
     // What the name after `dot` names: it is looked for in what its left
@@ -982,6 +1199,11 @@ extension Graph {
         left < 0 -> return -1
         let thing: reaches.read(at: left).thing
         let word: word(of: thing)
+        isFaced(reach: left) -> {
+            let lines: faceLines(face: faceOf(reach: left), spelled: spelled)
+            lines.count = 0 -> return -1
+            return lines.read(at: 0)
+        }
         word != .construct & word != .enum -> return -1
         return within(declaration: thing, spelled: spelled)
     }
@@ -1006,8 +1228,13 @@ extension Graph {
         let declaration: Int
         let spelled: Int
         state all: Array<Int>()
-        word(of: declaration) != .macro -> addFunctions(holder: declaration, spelled: spelled, to: $all)
-        gives.read(at: declaration) >= 0 & word(of: declaration) != .macro -> {
+        word(of: declaration) = .macro | isParameter(thing: declaration) -> {
+            let face: { word(of: declaration) = .macro -> declaration;  held(holder: declaration, fact: .value) }
+            for line in faceLines(face: face, spelled: spelled) { word(of: line) = .function -> all.append(value: line) }
+            return all
+        }
+        addFunctions(holder: declaration, spelled: spelled, to: $all)
+        gives.read(at: declaration) >= 0 -> {
             for extension_ in extensions {
                 spells(of: held(holder: extension_, fact: .of)) = gives.read(at: declaration) ->
                     addFunctions(holder: extension_, spelled: spelled, to: $all)
@@ -1213,12 +1440,7 @@ extension Graph {
         let whole: { word = .openParen | word = .openBrace -> held(holder: of, fact: .of);  of }
         let written: { word(of: whole) = .dot -> held(holder: whole, fact: .name);  whole }
         // Those without a label fill the names in their order.
-        state place: 0
-        state before: held(holder: things.read(at: name).holder, fact: .takes)
-        before >= 0 & before != name {
-            before: things.read(at: before).next
-            place: place + 1
-        }
+        state place: placeOf(thing: name, fact: .takes)
         state at: held(holder: written, fact: .fills)
         at >= 0 & things.read(at: at).fact = .fills {
             let label: held(holder: at, fact: .place)
@@ -1241,6 +1463,8 @@ extension Graph {
             let line: lineFilled(declaration: of, item: item)
             let type: held(holder: line, fact: .value)
             let value: { word(of: item) = .colon -> held(holder: item, fact: .value);  item }
+            let kept: kept(line: line)
+            kept >= 0 -> { spells(of: kept) = gives.read(at: name) -> return narrowed(line: line, value: value, function_: of, call: call) }
             type >= 0 & mentions(name: name, at: type) -> {
                 let one: matched(name: name, type: type, value: value)
                 one >= 0 -> return one
@@ -1357,17 +1581,38 @@ extension Graph {
         let line: lineFilled(declaration: run, item: item)
         let type: held(holder: line, fact: .value)
         word(of: type) != .arrow -> return -1
-        state taken: held(holder: type, fact: .takes)
-        state at: held(holder: closure, fact: .takes)
-        at != name & taken >= 0 {
-            at: things.read(at: at).next
+        let own: follow(thing: takenBy(closure: type, place: placeOf(thing: name, fact: .takes)))
+        let from: asking(function_: run, call: call)
+        return seen(one: own, outer: from)
+    }
+
+    // The type that `(Element, Int) -> Bool` takes at `place`, or -1.
+    function takenBy {
+        let closure: Int
+        let place: Int
+        word(of: closure) != .arrow -> return -1
+        state taken: held(holder: closure, fact: .takes)
+        state left: place
+        left > 0 & taken >= 0 {
             taken: things.read(at: taken).next
+            left: left - 1
         }
         taken < 0 -> return -1
         things.read(at: taken).fact != .takes -> return -1
-        let own: follow(thing: taken)
-        let from: asking(function_: run, call: call)
-        return seen(one: own, outer: from)
+        return taken
+    }
+
+    // How many stand before `thing` among what its holder has by `fact`.
+    function placeOf {
+        let thing: Int
+        let fact: Fact
+        state place: 0
+        state at: held(holder: things.read(at: thing).holder, fact: fact)
+        at >= 0 & at != thing {
+            at: things.read(at: at).next
+            place: place + 1
+        }
+        return place
     }
 
     // What the values of `[1, 2]` are, when all of them are the same.

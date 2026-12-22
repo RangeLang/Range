@@ -41,6 +41,7 @@ extension Graph {
     function indexNames {
         // What was asked before this source was read is asked anew.
         followed: Array<Int>()
+        applications: Array<Int>()
         let whole: wholes.read(at: wholes.count - 1)
         for thing in whole..<things.count {
             let given: givenBy(thing: thing)
@@ -432,7 +433,7 @@ extension Graph {
         name < 0 -> return false
         !word(of: name).isName() -> return false
         let meant: named(thing: name)
-        meant < 0 -> return false
+        meant < 0 -> return isTarget(thing: value)
         return ledBy(thing: meant, word: .construct) | ledBy(thing: meant, word: .enum) | things.read(at: meant).fact = .takes
     }
 
