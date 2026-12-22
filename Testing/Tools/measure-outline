@@ -403,7 +403,7 @@ def compare(c, r, where, counts):
     # `let _: Int` is a case's slot by its position.
     if c.token != r.token and not (r.token == "_" and c.token.isdigit()):
         return "%s %s: C %s, Range %s" % (where, getattr(r, "place", ""), str(c)[:160], str(r)[:160])
-    ours = [pair for pair in r.held if pair[1].token != "import"]
+    ours = [pair for pair in r.held if pair[1].token != "import" or pair[0] == "name"]
     theirs = c.held
     # C lists a function's slots before its lines, and only those.
     slots = getattr(c, "slots", 0)

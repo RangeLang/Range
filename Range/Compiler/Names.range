@@ -4,10 +4,6 @@
 // no tree is built. Roles.range and Project.range read it; what each name
 // means is asked of the tree (Means.range).
 
-// A token as the lexer handed it to C: kind is 1 for a name, 2 an integer,
-// 3 a float, 4 a string, 5 a symbol, and 0 the end of the source.
-construct Token { let kind: Int;  let offset: Int;  let length: Int;  let line: Int;  let column: Int }
-
 // A block: the whole source, or a brace pair. parent is the block around it,
 // -1 for the source. A block declares when its lines are declarations (the
 // source, a construct, an extension, a #graph block) and runs when they are
@@ -84,7 +80,6 @@ construct SourceNames {
 // Builds a source's index in one pass over its tokens, keeping a stack of
 // the blocks open at each token.
 construct Indexer {
-    let index: GraphIndex
     let text: Source
     let tokens: Array<Token>
     state names: Array<Name>()
@@ -121,54 +116,32 @@ construct Indexer {
     state angles: 0
 
     function token { let at: Int;  return tokens.read(at: at) }
-    function kind { let at: Int;  return tokens.read(at: at).kind }
+    function word { let at: Int;  return wordOf(tokens: tokens, at: at) }
 
-    // Whether the token at `at` is the one-byte symbol `byte`.
-    function symbol {
-        let at: Int
-        let byte: Byte
-        at < 0 | at >= tokens.count -> return false
-        let t: tokens.read(at: at)
-        return t.kind = 5 & t.length = 1 & text.byte(at: t.offset) = byte
-    }
+    // The text of a name token.
+    function written { let at: Int;  return text.slice(start: token(at: at).offset, length: token(at: at).length) }
+
+    function isName { let at: Int;  return word(at: at).isName() }
 
     // How many `<` are open before the token at `at` in a block's header.
     function headDepth {
         let at: Int
         state depth: 0
-        state back: at - 1
-        back > headed {
-            symbol(at: back, byte: "<") -> depth: depth + 1
-            symbol(at: back, byte: ">") -> depth: depth - 1
-            back: back - 1
+        for back in headed + 1..<at {
+            let word: word(at: back)
+            word = .less -> depth: depth + 1
+            word = .more -> depth: depth - 1
         }
         return depth
     }
 
-    // The text of a name token.
-    function word { let at: Int;  return text.slice(start: token(at: at).offset, length: token(at: at).length) }
-
-    function isName {
-        let at: Int
-        at < 0 | at >= tokens.count -> return false
-        return kind(at: at) = 1
-    }
-
-    // Whether the token at `at` is the name `text`. (A String made in an
-    // `&` operand that is skipped crashes a function without a result when
-    // it returns; asking here keeps the String inside a function with one.)
-    function wordIs {
-        let at: Int
-        let text: String
-        !isName(at: at) -> return false
-        return word(at: at) = text
-    }
-
-    // A word of the language: a reserved name of the graph index. `switch`
-    // and `_` are kept here beside them: the index does not hold them.
+    // Whether the name at `at` is a word of the language. `switch` and `_`
+    // are kept here beside them: no word is written so.
     function keyword {
-        let text: String
-        return index.isReservedName(text: text) | text = "switch" | text = "_"
+        let at: Int
+        word(at: at) != .name -> return true
+        let text: written(at: at)
+        return text = "switch" | text = "_"
     }
 
     // Whether the token at `at` starts a line: the first, or the first on its
@@ -176,7 +149,8 @@ construct Indexer {
     function startsLine {
         let at: Int
         at = 0 -> return true
-        symbol(at: at - 1, byte: ";") | symbol(at: at - 1, byte: "{") -> return true
+        let before: word(at: at - 1)
+        before = .semicolon | before = .openBrace -> return true
         return token(at: at).line > token(at: at - 1).line
     }
 
@@ -184,12 +158,12 @@ construct Indexer {
     // closure, or a comma, with only names and commas up to `in`.
     function closureParameter {
         let at: Int
-        !(symbol(at: at - 1, byte: "{") | symbol(at: at - 1, byte: ",")) -> return false
-        state scan: at + 1
-        scan < tokens.count {
-            wordIs(at: scan, text: "in") -> return true
-            !(symbol(at: scan, byte: ",") | isName(at: scan)) -> return false
-            scan: scan + 1
+        let before: word(at: at - 1)
+        before != .openBrace & before != .comma -> return false
+        for scan in at + 1..<tokens.count {
+            let word: word(at: scan)
+            word = .in -> return true
+            word != .comma & !word.isName() -> return false
         }
         return false
     }
@@ -197,17 +171,16 @@ construct Indexer {
     // The token after a `<` list starting at `at`, or `at` when there is none.
     function pastAngles {
         let at: Int
-        !symbol(at: at, byte: "<") -> return at
+        word(at: at) != .less -> return at
         state depth: 0
-        state scan: at
-        scan < tokens.count {
-            symbol(at: scan, byte: "<") -> depth: depth + 1
-            symbol(at: scan, byte: ">") -> {
+        for scan in at..<tokens.count {
+            let word: word(at: scan)
+            word = .less -> depth: depth + 1
+            word = .more -> {
                 depth: depth - 1
                 depth = 0 -> return scan + 1
             }
-            symbol(at: scan, byte: "{") | symbol(at: scan, byte: "}") | symbol(at: scan, byte: ";") -> return at
-            scan: scan + 1
+            word = .openBrace | word = .closeBrace | word = .semicolon -> return at
         }
         return at
     }
@@ -221,7 +194,7 @@ construct Indexer {
         let overloads: Bool
         let pattern: Bool
         let t: token(at: at)
-        names.append(value: Name(token: at, text: word(at: at), line: t.line, column: t.column, scope: scope,
+        names.append(value: Name(token: at, text: written(at: at), line: t.line, column: t.column, scope: scope,
                                  role: role, overloads: overloads, pattern: pattern, value: Value.none))
     }
 
@@ -240,9 +213,8 @@ construct Indexer {
     // an opening bracket does, so the next line goes on with it.
     function continues {
         let at: Int
-        kind(at: at - 1) != 5 -> return false
-        return !(symbol(at: at - 1, byte: ")") | symbol(at: at - 1, byte: "]") | symbol(at: at - 1, byte: "}")
-                 | symbol(at: at - 1, byte: ">"))
+        let before: word(at: at - 1)
+        return !(before.isThing() | before.closes() | before = .more)
     }
 
     // The last token of a value that starts at `first`: up to a `;`, a comma
@@ -254,21 +226,16 @@ construct Indexer {
         let listed: Bool
         state depth: 0
         state angle: 0
-        state scan: first
-        scan < tokens.count {
-            kind(at: scan) = 0 -> return scan - 1
-            depth = 0 & angle = 0 & scan > first & startsLine(at: scan) & !continues(at: scan) -> return scan - 1
-            symbol(at: scan, byte: "(") | symbol(at: scan, byte: "[") | symbol(at: scan, byte: "{") -> depth: depth + 1
-            symbol(at: scan, byte: ")") | symbol(at: scan, byte: "]") | symbol(at: scan, byte: "}") -> {
-                depth = 0 -> return scan - 1
-                depth: depth - 1
-            }
-            symbol(at: scan, byte: "<") & isName(at: scan - 1)
+        for scan in first..<tokens.count {
+            let word: word(at: scan)
+            let outside: depth = 0 & angle = 0
+            word = .end | outside & scan > first & startsLine(at: scan) & !continues(at: scan) -> return scan - 1
+            word.closes() & depth = 0 | outside & (word = .semicolon | word = .comma | word = .more & listed) -> return scan - 1
+            word.opens() -> depth: depth + 1
+            word.closes() -> depth: depth - 1
+            word = .less & isName(at: scan - 1)
                 & token(at: scan - 1).offset + token(at: scan - 1).length = token(at: scan).offset -> angle: angle + 1
-            symbol(at: scan, byte: ">") & angle = 0 & depth = 0 & listed -> return scan - 1
-            symbol(at: scan, byte: ">") & angle > 0 -> angle: angle - 1
-            depth = 0 & angle = 0 & (symbol(at: scan, byte: ";") | symbol(at: scan, byte: ",")) -> return scan - 1
-            scan: scan + 1
+            word = .more & angle > 0 -> angle: angle - 1
         }
         return tokens.count - 1
     }
@@ -277,14 +244,13 @@ construct Indexer {
     function closingParen {
         let at: Int
         state depth: 0
-        state scan: at
-        scan < tokens.count {
-            symbol(at: scan, byte: "(") -> depth: depth + 1
-            symbol(at: scan, byte: ")") -> {
+        for scan in at..<tokens.count {
+            let word: word(at: scan)
+            word = .openParen -> depth: depth + 1
+            word = .closeParen -> {
                 depth: depth - 1
                 depth = 0 -> return scan
             }
-            scan: scan + 1
         }
         return tokens.count - 1
     }
@@ -292,7 +258,7 @@ construct Indexer {
     // What the declaration at `at` carries when a `:` follows it.
     function carried {
         let at: Int
-        !symbol(at: at + 1, byte: ":") -> return Value.none
+        word(at: at + 1) != .colon -> return Value.none
         let first: at + 2
         let last: valueEnd(first: first, listed: header)
         last < first -> return Value.none
@@ -301,9 +267,9 @@ construct Indexer {
         let written: text.slice(start: start, length: end - start)
         isName(at: first) -> {
             state after: pastAngles(at: first + 1)
-            symbol(at: after, byte: "?") -> after: after + 1
+            word(at: after) = .question -> after: after + 1
             after = last + 1 -> return Value.shape(first: first, last: last, text: written)
-            symbol(at: after, byte: "(") & closingParen(at: after) = last -> return Value.application(first: first, last: last, text: written)
+            word(at: after) = .openParen & closingParen(at: after) = last -> return Value.application(first: first, last: last, text: written)
         }
         return Value.written(first: first, last: last, text: written)
     }
@@ -365,88 +331,85 @@ construct Indexer {
         let at: Int
         importing: true
         imported.append(value: names.count)
-        current() = 0 -> imports.append(value: word(at: at))
+        current() = 0 -> imports.append(value: written(at: at))
         add(at: at, scope: current(), role: Role.use, overloads: false, pattern: false)
     }
 
     // The role of the name at `at`, and its declaration if it declares.
     function name {
         let at: Int
-        let w: word(at: at)
+        let before: word(at: at - 1)
+        let after: word(at: at + 1)
         let scope: scopes.read(at: current())
-        importing & symbol(at: at - 1, byte: ",") -> {
+        importing & before = .comma -> {
             importName(at: at)
             return
         }
         importing: false
-        symbol(at: at - 1, byte: ".") | symbol(at: at - 1, byte: "#") -> {
-            symbol(at: at - 1, byte: "#") & w = "graph" -> declaringNext: true
+        before = .dot | before = .hash -> {
+            before = .hash & written(at: at) = "graph" -> declaringNext: true
             add(at: at, scope: current(), role: Role.member, overloads: false, pattern: false)
             return
         }
-        symbol(at: at - 1, byte: "@") -> {
+        before = .at -> {
             // In a constraint, `T: @integer | @float`, an attribute names a
             // macro type and is applied to nothing.
-            let before: at - 2
-            !(symbol(at: before, byte: ":") | symbol(at: before, byte: "|") | symbol(at: before, byte: "&")
-              | symbol(at: before, byte: "(") | symbol(at: before, byte: ",") | symbol(at: before, byte: "<")) ->
+            let earlier: word(at: at - 2)
+            !(earlier = .colon | earlier = .or | earlier = .and | earlier = .openParen | earlier = .comma | earlier = .less) ->
                 attributes.append(value: names.count)
             add(at: at, scope: current(), role: Role.attribute, overloads: false, pattern: false)
             return
         }
-        keyword(text: w) -> {
+        keyword(at: at) -> {
             add(at: at, scope: current(), role: Role.keyword, overloads: false, pattern: false)
-            w = "extension" -> declaringNext: true
+            word(at: at) = .extension -> declaringNext: true
             return
         }
-        isName(at: at - 1) -> {
-            let before: word(at: at - 1)
-            before = "let" | before = "state" | before = "derived" | before = "binding" -> {
-                let _: declare(at: at, overloads: false, pattern: parens > 0 & !header)
-                return
-            }
-            before = "macro" -> {
-                heading: declare(at: at, overloads: true, pattern: false)
-                headed: at
-                header: true
-                headingRuns: true
-                return
-            }
-            // `construct Box`, `enum Direction`, `function grow`: the word
-            // says what the name declares, and whether its block runs.
-            before = "construct" | before = "enum" | before = "function" -> {
-                heading: declare(at: at, overloads: before = "function", pattern: false)
-                headed: at
-                header: true
-                headingRuns: before = "function"
-                return
-            }
-            // `case north`: one of an enum's names.
-            before = "case" -> {
-                let _: declare(at: at, overloads: false, pattern: false)
-                return
-            }
-            before = "extension" -> {
-                extended: names.count
-                add(at: at, scope: current(), role: Role.use, overloads: false, pattern: false)
-                applyTo(index: extended)
-                return
-            }
-            before = "import" -> {
-                importName(at: at)
-                return
-            }
-            before = "for" -> {
-                pending.append(value: names.count)
-                add(at: at, scope: -1, role: Role.declaration, overloads: false, pattern: false)
-                return
-            }
+        before.holdsValue() -> {
+            let _: declare(at: at, overloads: false, pattern: parens > 0 & !header)
+            return
+        }
+        before = .macro -> {
+            heading: declare(at: at, overloads: true, pattern: false)
+            headed: at
+            header: true
+            headingRuns: true
+            return
+        }
+        // `construct Box`, `enum Direction`, `function grow`: the word
+        // says what the name declares, and whether its block runs.
+        before = .construct | before = .enum | before = .function -> {
+            heading: declare(at: at, overloads: before = .function, pattern: false)
+            headed: at
+            header: true
+            headingRuns: before = .function
+            return
+        }
+        // `case north`: one of an enum's names.
+        before = .case -> {
+            let _: declare(at: at, overloads: false, pattern: false)
+            return
+        }
+        before = .extension -> {
+            extended: names.count
+            add(at: at, scope: current(), role: Role.use, overloads: false, pattern: false)
+            applyTo(index: extended)
+            return
+        }
+        before = .import -> {
+            importName(at: at)
+            return
+        }
+        before = .for -> {
+            pending.append(value: names.count)
+            add(at: at, scope: -1, role: Role.declaration, overloads: false, pattern: false)
+            return
         }
         // `north, east` and `north: "N",\n east: "E"`: each name after a
         // comma in such a list, on its line or the next.
-        symbol(at: at - 1, byte: ",") & parens = 0 & angles = 0 & scope.declares & current() > 0
-            & (symbol(at: at + 1, byte: ",") | symbol(at: at + 1, byte: ":") | symbol(at: at + 1, byte: ";")
-               | symbol(at: at + 1, byte: "}") | startsLine(at: at + 1)) -> {
+        before = .comma & parens = 0 & angles = 0 & scope.declares & current() > 0
+            & (after = .comma | after = .colon | after = .semicolon
+               | after = .closeBrace | startsLine(at: at + 1)) -> {
             let _: declare(at: at, overloads: false, pattern: false)
             return
         }
@@ -457,17 +420,17 @@ construct Indexer {
         }
         // A slot in a block's header: `Array<Element>`, `clamp<T: @integer>`,
         // and not a name its constraint writes deeper, as in `<T: Array<Int> | Int>`.
-        header & headDepth(at: at) < 2 & (symbol(at: at - 1, byte: "<") | symbol(at: at - 1, byte: ",") | symbol(at: at - 1, byte: "(")) -> {
+        header & headDepth(at: at) < 2 & (before = .less | before = .comma | before = .openParen) -> {
             let _: declare(at: at, overloads: false, pattern: false)
             return
         }
         // `name:` inside ( ) or < >: a label.
-        symbol(at: at + 1, byte: ":") & (symbol(at: at - 1, byte: "(") | symbol(at: at - 1, byte: "<")
-            | symbol(at: at - 1, byte: ",") & (parens > 0 | angles > 0)) -> {
+        after = .colon & (before = .openParen | before = .less
+            | before = .comma & (parens > 0 | angles > 0)) -> {
             add(at: at, scope: current(), role: Role.label, overloads: false, pattern: false)
             return
         }
-        symbol(at: pastAngles(at: at + 1), byte: "(") -> {
+        word(at: pastAngles(at: at + 1)) = .openParen -> {
             add(at: at, scope: current(), role: Role.application, overloads: false, pattern: false)
             return
         }
@@ -478,21 +441,21 @@ construct Indexer {
         scopes.append(value: Scope(open: -1, parent: -1, declares: true, owner: -1, borrows: -1))
         open.append(value: 0)
         for at in 0..<tokens.count {
-            let t: tokens.read(at: at)
+            let word: word(at: at)
             // A header ends with its line when no block follows, as for a
             // @builtin macro: its parameters are in no block, and no use
             // finds them.
-            header & startsLine(at: at) & !symbol(at: at, byte: "{") -> {
+            header & startsLine(at: at) & word != .openBrace -> {
                 header: false
                 settle(scope: -1)
             }
-            t.kind = 1 -> name(at: at)
-            symbol(at: at, byte: "{") -> openBlock(at: at)
-            symbol(at: at, byte: "}") & open.count > 1 -> open.remove(at: open.count - 1)
-            symbol(at: at, byte: "(") | symbol(at: at, byte: "[") -> parens: parens + 1
-            symbol(at: at, byte: ")") | symbol(at: at, byte: "]") -> parens: parens - 1
-            symbol(at: at, byte: "<") & isName(at: at + 1) & symbol(at: at + 2, byte: ":") -> angles: angles + 1
-            symbol(at: at, byte: ">") & angles > 0 -> angles: angles - 1
+            word.isName() -> name(at: at)
+            word = .openBrace -> openBlock(at: at)
+            word = .closeBrace & open.count > 1 -> open.remove(at: open.count - 1)
+            word = .openParen | word = .openBracket -> parens: parens + 1
+            word = .closeParen | word = .closeBracket -> parens: parens - 1
+            word = .less & isName(at: at + 1) & word(at: at + 2) = .colon -> angles: angles + 1
+            word = .more & angles > 0 -> angles: angles - 1
         }
     }
 }
@@ -503,7 +466,7 @@ function indexSource {
     let source: Int
     let text: Source
     let tokens: Array<Token>
-    state indexer: Indexer(index: index, text: text, tokens: tokens)
+    state indexer: Indexer(text: text, tokens: tokens)
     indexer.build()
     return SourceNames(source: source, path: text.path, names: indexer.names, scopes: indexer.scopes,
                        imports: indexer.imports, imported: indexer.imported, applied: indexer.applied)

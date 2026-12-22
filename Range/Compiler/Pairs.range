@@ -15,26 +15,6 @@ construct ListSyntax {
     let closing: "]"
 }
 
-// The symbol that closes an opener, 0 for any other byte.
-function closerOf {
-    let opener: Byte
-    opener = "{" -> return Byte("}")
-    opener = "(" -> return Byte(")")
-    opener = ListSyntax().opening.byte(at: 0) -> return ListSyntax().closing.byte(at: 0)
-    return Byte(0)
-}
-
-// A paired symbol as text, for a message.
-function pairText {
-    let symbol: Byte
-    symbol = "{" -> return "{"
-    symbol = "}" -> return "}"
-    symbol = "(" -> return "("
-    symbol = ")" -> return ")"
-    symbol = ListSyntax().opening.byte(at: 0) -> return ListSyntax().opening
-    return ListSyntax().closing
-}
-
 // Checks the pairs of one source from its tokens, and gives how many
 // errors it wrote: any refuses the source. A closer that closes another opener ends the check:
 // what follows it cannot be told apart from its consequences.
@@ -42,39 +22,31 @@ function checkPairs {
     let source: Int
     let text: Source
     let tokens: Array<Token>
-    tokens.count = 0 -> return 0
-    tokens.read(at: tokens.count - 1).kind != 0 -> return 0
-    state open: Array<Int>()
+    !isLexed(tokens: tokens) -> return 0
+    state open: Array<Token>()
     state errors: 0
-    for at in 0..<tokens.count {
-        let token: tokens.read(at: at)
-        token.kind != 5 | token.length != 1 -> continue
-        let symbol: text.byte(at: token.offset)
-        closerOf(opener: symbol) != 0 -> {
-            open.append(value: at)
-            continue
-        }
-        symbol != "}" & symbol != ")" & symbol != ListSyntax().closing.byte(at: 0) -> continue
+    for token in tokens {
+        let word: token.word
+        word.opens() -> open.append(value: token)
+        !word.closes() -> continue
         open.count = 0 -> {
             compilerTokenError(source: source, line: token.line, column: token.column, category: "pairs",
-                                 message: "this '\(pairText(symbol: symbol))' closes nothing")
+                                 message: "this '\(word.value())' closes nothing")
             errors: errors + 1
             continue
         }
-        let opener: tokens.read(at: open.read(at: open.count - 1))
-        let opened: text.byte(at: opener.offset)
-        closerOf(opener: opened) = symbol -> {
+        let opener: open.read(at: open.count - 1)
+        opener.word.closer() = word -> {
             open.remove(at: open.count - 1)
             continue
         }
         compilerTokenError(source: source, line: token.line, column: token.column, category: "pairs",
-                             message: "this '\(pairText(symbol: symbol))' does not close the '\(pairText(symbol: opened))' at \(opener.line):\(opener.column)")
+                             message: "this '\(word.value())' does not close the '\(opener.word.value())' at \(opener.line):\(opener.column)")
         return errors + 1
     }
-    for at in open {
-        let opener: tokens.read(at: at)
+    for opener in open {
         compilerTokenError(source: source, line: opener.line, column: opener.column, category: "pairs",
-                             message: "this '\(pairText(symbol: text.byte(at: opener.offset)))' is never closed")
+                             message: "this '\(opener.word.value())' is never closed")
         errors: errors + 1
     }
     return errors

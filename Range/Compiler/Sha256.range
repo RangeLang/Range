@@ -2,7 +2,7 @@
 //
 // A word is a 32-bit value held in an Int, from 0 up to 2^32. Words are
 // combined with the integer's bit functions, and added modulo 2^32.
-construct Word {
+construct ShaWord {
     // 2^32: one past the largest word.
     function limit { return 4294967296 }
 
@@ -92,7 +92,7 @@ function sha256 {
                 let byte: {
                     at < size -> Int(bytes.read(at: start + at))
                     at = size -> 128
-                    at >= total - 8 -> size * 8 / Word.power(of: 8 * (total - 1 - at)) % 256
+                    at >= total - 8 -> size * 8 / ShaWord.power(of: 8 * (total - 1 - at)) % 256
                     0
                 }
                 word: word * 256 + byte
@@ -101,10 +101,10 @@ function sha256 {
         }
         for i in 16..<64 {
             let before: w.read(at: i - 15)
-            let s0: Word.differ(a: Word.rotate(word: before, by: 7), b: Word.rotate(word: before, by: 18), c: before / 8)
+            let s0: ShaWord.differ(a: ShaWord.rotate(word: before, by: 7), b: ShaWord.rotate(word: before, by: 18), c: before / 8)
             let late: w.read(at: i - 2)
-            let s1: Word.differ(a: Word.rotate(word: late, by: 17), b: Word.rotate(word: late, by: 19), c: late / 1024)
-            w.write(at: i, value: (w.read(at: i - 16) + s0 + w.read(at: i - 7) + s1) % Word.limit())
+            let s1: ShaWord.differ(a: ShaWord.rotate(word: late, by: 17), b: ShaWord.rotate(word: late, by: 19), c: late / 1024)
+            w.write(at: i, value: (w.read(at: i - 16) + s0 + w.read(at: i - 7) + s1) % ShaWord.limit())
         }
         state a: h.read(at: 0)
         state b: h.read(at: 1)
@@ -115,27 +115,27 @@ function sha256 {
         state g: h.read(at: 6)
         state hh: h.read(at: 7)
         for i in 0..<64 {
-            let sum1: Word.differ(a: Word.rotate(word: e, by: 6), b: Word.rotate(word: e, by: 11), c: Word.rotate(word: e, by: 25))
-            let t1: (hh + sum1 + Word.choose(by: e, on: f, off: g) + k.read(at: i) + w.read(at: i)) % Word.limit()
-            let sum0: Word.differ(a: Word.rotate(word: a, by: 2), b: Word.rotate(word: a, by: 13), c: Word.rotate(word: a, by: 22))
-            let t2: (sum0 + Word.majority(a: a, b: b, c: c)) % Word.limit()
+            let sum1: ShaWord.differ(a: ShaWord.rotate(word: e, by: 6), b: ShaWord.rotate(word: e, by: 11), c: ShaWord.rotate(word: e, by: 25))
+            let t1: (hh + sum1 + ShaWord.choose(by: e, on: f, off: g) + k.read(at: i) + w.read(at: i)) % ShaWord.limit()
+            let sum0: ShaWord.differ(a: ShaWord.rotate(word: a, by: 2), b: ShaWord.rotate(word: a, by: 13), c: ShaWord.rotate(word: a, by: 22))
+            let t2: (sum0 + ShaWord.majority(a: a, b: b, c: c)) % ShaWord.limit()
             hh: g
             g: f
             f: e
-            e: Word.add(a: d, b: t1)
+            e: ShaWord.add(a: d, b: t1)
             d: c
             c: b
             b: a
-            a: Word.add(a: t1, b: t2)
+            a: ShaWord.add(a: t1, b: t2)
         }
-        h.write(at: 0, value: Word.add(a: h.read(at: 0), b: a))
-        h.write(at: 1, value: Word.add(a: h.read(at: 1), b: b))
-        h.write(at: 2, value: Word.add(a: h.read(at: 2), b: c))
-        h.write(at: 3, value: Word.add(a: h.read(at: 3), b: d))
-        h.write(at: 4, value: Word.add(a: h.read(at: 4), b: e))
-        h.write(at: 5, value: Word.add(a: h.read(at: 5), b: f))
-        h.write(at: 6, value: Word.add(a: h.read(at: 6), b: g))
-        h.write(at: 7, value: Word.add(a: h.read(at: 7), b: hh))
+        h.write(at: 0, value: ShaWord.add(a: h.read(at: 0), b: a))
+        h.write(at: 1, value: ShaWord.add(a: h.read(at: 1), b: b))
+        h.write(at: 2, value: ShaWord.add(a: h.read(at: 2), b: c))
+        h.write(at: 3, value: ShaWord.add(a: h.read(at: 3), b: d))
+        h.write(at: 4, value: ShaWord.add(a: h.read(at: 4), b: e))
+        h.write(at: 5, value: ShaWord.add(a: h.read(at: 5), b: f))
+        h.write(at: 6, value: ShaWord.add(a: h.read(at: 6), b: g))
+        h.write(at: 7, value: ShaWord.add(a: h.read(at: 7), b: hh))
         block: block + 64
     }
     state digest: Array<Byte>()

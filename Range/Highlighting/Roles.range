@@ -27,20 +27,7 @@ construct Roles {
     // show how deep in the structure it is.
     state depth: 0
 
-    // Whether the token at index is the symbol or word `spelled`.
-    function is {
-        let at: Int
-        let spelled: String
-        at < 0 | at >= tokens.count -> return false
-        let token: tokens.read(at: at)
-        token.length != spelled.count -> return false
-        state step: 0
-        step < spelled.count {
-            text.byte(at: token.offset + step) != spelled.byte(at: step) -> return false
-            step: step + 1
-        }
-        return true
-    }
+    function word { let at: Int;  return wordOf(tokens: tokens, at: at) }
 
     // The line of the token at index, or 0 past either end.
     function lineOf {
@@ -56,9 +43,10 @@ construct Roles {
         let at: Int
         state first: at
         first > 0 & lineOf(at: first - 1) = lineOf(at: at) { first: first - 1 }
-        !is(at: first, spelled: "case") -> return false
+        word(at: first) != .case -> return false
         at = first -> return true
-        return is(at: at - 1, spelled: "case") | is(at: at - 1, spelled: ",")
+        let before: word(at: at - 1)
+        return before = .case | before = .comma
     }
 
     // Whether the token at index is the first of its line.
@@ -67,11 +55,7 @@ construct Roles {
         return at = 0 | lineOf(at: at - 1) != lineOf(at: at)
     }
 
-    function isName {
-        let at: Int
-        at < 0 | at >= tokens.count -> return false
-        return tokens.read(at: at).kind = 1
-    }
+    function isName { let at: Int;  return word(at: at).isName() }
 
     function capitalized {
         let at: Int
@@ -83,16 +67,16 @@ construct Roles {
     // The token after a generic list that opens at index, or index itself.
     function pastGenerics {
         let at: Int
-        !is(at: at, spelled: "<") -> return at
+        word(at: at) != .less -> return at
         state step: at
         state depth: 0
         // A generic list closes on its own line, before a branch. `&` and
         // `|` join constraints inside one, as in `<T: @integer | @float>`.
         step < tokens.count & lineOf(at: step) = lineOf(at: at) {
-            is(at: step, spelled: "->") -> return at
-            is(at: step, spelled: "<") -> depth: depth + 1
-            is(at: step, spelled: ">") -> depth: depth - 1
-            is(at: step, spelled: "{") | is(at: step, spelled: "}") -> return at
+            let word: word(at: step)
+            word = .arrow | word = .openBrace | word = .closeBrace -> return at
+            word = .less -> depth: depth + 1
+            word = .more -> depth: depth - 1
             step: step + 1
             depth = 0 -> return step
         }
@@ -104,17 +88,19 @@ construct Roles {
     function opensType {
         let at: Int
         state owner: at - 1
-        is(at: owner, spelled: ">") -> {
+        word(at: owner) = .more -> {
             state depth: 0
             owner >= 0 {
-                is(at: owner, spelled: ">") -> depth: depth + 1
-                is(at: owner, spelled: "<") -> depth: depth - 1
+                let word: word(at: owner)
+                word = .more -> depth: depth + 1
+                word = .less -> depth: depth - 1
                 owner: owner - 1
                 depth = 0 -> break
             }
         }
         // `construct Quad {` and `enum Direction {` open a type's block.
-        return isName(at: owner) & (is(at: owner - 1, spelled: "construct") | is(at: owner - 1, spelled: "enum"))
+        let before: word(at: owner - 1)
+        return isName(at: owner) & (before = .construct | before = .enum)
     }
 
     // Whether the name at index sits in a generic list on its line, as `T`
@@ -125,10 +111,11 @@ construct Roles {
         // The lists that closed before it: `Array<Int>` in `<T: Array<Int> | Int, n: 2>`.
         state closed: 0
         back >= 0 & lineOf(at: back) = lineOf(at: at) {
-            is(at: back, spelled: "<") & closed = 0 -> return true
-            is(at: back, spelled: "case") -> return false
-            is(at: back, spelled: "<") -> closed: closed - 1
-            is(at: back, spelled: ">") -> closed: closed + 1
+            let word: word(at: back)
+            word = .less & closed = 0 -> return true
+            word = .case -> return false
+            word = .less -> closed: closed - 1
+            word = .more -> closed: closed + 1
             back: back - 1
         }
         return false
@@ -138,35 +125,37 @@ construct Roles {
     function declared {
         let at: Int
         let inType: Bool
-        is(at: at - 1, spelled: "macro") -> return "macro"
-        is(at: at - 1, spelled: "construct") | is(at: at - 1, spelled: "enum") -> return "type"
-        is(at: at - 1, spelled: "function") -> {
+        let before: word(at: at - 1)
+        before = .macro -> return "macro"
+        before = .construct | before = .enum -> return "type"
+        before = .function -> {
             inType -> return "method"
             return "function"
         }
         // In `< >` a comma goes on with the head's slots, not a case's names.
-        is(at: at - 1, spelled: ",") & inAngles(at: at) -> return "typeParameter"
-        is(at: at - 1, spelled: "case") | is(at: at - 1, spelled: ",") -> return "enumMember"
-        is(at: at - 1, spelled: "let") | is(at: at - 1, spelled: "state") | is(at: at - 1, spelled: "derived")
-            | is(at: at - 1, spelled: "binding") -> {
+        before = .comma & inAngles(at: at) -> return "typeParameter"
+        before = .case | before = .comma -> return "enumMember"
+        before.holdsValue() -> {
             inType -> return "property"
             return "variable"
         }
-        is(at: at - 1, spelled: "for") -> return "variable"
+        before = .for -> return "variable"
         inAngles(at: at) -> return "typeParameter"
-        is(at: at + 1, spelled: "in") -> return "parameter"
+        word(at: at + 1) = .in -> return "parameter"
         return "enumMember"
     }
 
     // What a name read through `.` or `#` is.
     function member {
         let at: Int
-        is(at: at - 1, spelled: "#") -> return "macro"
+        word(at: at - 1) = .hash -> return "macro"
         // `.present` with nothing before the dot is a case.
-        !isName(at: at - 2) & !is(at: at - 2, spelled: ")") & !is(at: at - 2, spelled: ">") & !is(at: at - 2, spelled: "?") -> return "enumMember"
-        is(at: at + 1, spelled: "(") -> return "method"
+        let owner: word(at: at - 2)
+        !owner.isName() & owner != .closeParen & owner != .more & owner != .question -> return "enumMember"
+        let after: word(at: at + 1)
+        after = .openParen -> return "method"
         // `xs.first { x in … }` passes a closure.
-        is(at: at + 1, spelled: "{") & is(at: at + 3, spelled: "in") -> return "method"
+        after = .openBrace & word(at: at + 3) = .in -> return "method"
         return "property"
     }
 
@@ -174,7 +163,7 @@ construct Roles {
     function used {
         let at: Int
         capitalized(at: at) -> return "type"
-        is(at: pastGenerics(at: at + 1), spelled: "(") -> return "function"
+        word(at: pastGenerics(at: at + 1)) = .openParen -> return "function"
         return "variable"
     }
 
@@ -196,13 +185,12 @@ construct Roles {
     // with the name after them.
     function symbol {
         let at: Int
-        is(at: at, spelled: "->") -> return "keyword"
-        is(at: at, spelled: "{") | is(at: at, spelled: "}") | is(at: at, spelled: "(") | is(at: at, spelled: ")")
-            | is(at: at, spelled: "[") | is(at: at, spelled: "]") | is(at: at, spelled: ",") | is(at: at, spelled: ";")
-            | is(at: at, spelled: ":") | is(at: at, spelled: ".") -> return "punctuation"
+        let word: word(at: at)
+        word = .arrow -> return "keyword"
+        word.opens() | word.closes() | word = .comma | word = .semicolon | word = .colon | word = .dot -> return "punctuation"
         // The `<` and `>` around generics, as in `Float<bits: 32>`.
-        is(at: at, spelled: "<") & isName(at: at - 1) & pastGenerics(at: at) != at -> return "punctuation"
-        is(at: at, spelled: ">") & closesGenerics(at: at) -> return "punctuation"
+        word = .less & isName(at: at - 1) & pastGenerics(at: at) != at -> return "punctuation"
+        word = .more & closesGenerics(at: at) -> return "punctuation"
         return "operator"
     }
 
@@ -212,9 +200,10 @@ construct Roles {
         state back: at - 1
         state depth: 0
         back >= 0 & lineOf(at: back) = lineOf(at: at) {
-            is(at: back, spelled: ">") -> depth: depth + 1
-            is(at: back, spelled: "<") & depth > 0 -> depth: depth - 1
-            is(at: back, spelled: "<") & depth = 0 -> return isName(at: back - 1) & pastGenerics(at: back) = at + 1
+            let word: word(at: back)
+            word = .more -> depth: depth + 1
+            word = .less & depth > 0 -> depth: depth - 1
+            word = .less & depth = 0 -> return isName(at: back - 1) & pastGenerics(at: back) = at + 1
             back: back - 1
         }
         return false
@@ -229,28 +218,28 @@ construct Roles {
         // Whether each open block belongs to a type, walked with the tokens.
         state owners: Array<Bool>()
         state found: 0
-        state at: 0
-        at < tokens.count {
-            let token: tokens.read(at: at)
-            is(at: at, spelled: "{") -> owners.append(value: opensType(at: at))
-            is(at: at, spelled: "}") & owners.count > 0 -> owners.remove(at: owners.count - 1)
+        for at in 0..<tokens.count {
+            let word: word(at: at)
+            word = .openBrace -> owners.append(value: opensType(at: at))
+            word = .closeBrace & owners.count > 0 -> owners.remove(at: owners.count - 1)
             found < names.names.count -> { at > names.names.read(at: found).token -> found: found + 1 }
             state named: false
             found < names.names.count -> { names.names.read(at: found).token = at -> named: true }
             depth: owners.count
             state inType: false
             owners.count > 0 -> inType: owners.read(at: owners.count - 1)
-            state legacy: false
-            token.kind = 1 -> legacy: caseLine(at: at)
-            token.kind = 1 & legacy & is(at: at, spelled: "case") -> write(at: at, role: "keyword", declaration: false)
-            token.kind = 1 & legacy & !is(at: at, spelled: "case") -> write(at: at, role: "enumMember", declaration: true)
-            token.kind = 1 & !legacy & named -> writeName(at: at, role: names.names.read(at: found).role, inType: inType)
-            token.kind = 1 & !legacy & !named -> write(at: at, role: used(at: at), declaration: false)
-            token.kind = 2 | token.kind = 3 -> write(at: at, role: "number", declaration: false)
-            token.kind = 4 -> write(at: at, role: "string", declaration: false)
-            token.kind = 5 & !((is(at: at, spelled: "@") | is(at: at, spelled: "#")) & isName(at: at + 1)) ->
-                write(at: at, role: symbol(at: at), declaration: false)
-            at: at + 1
+            word.isName() -> {
+                let listed: caseLine(at: at)
+                listed & word = .case -> write(at: at, role: "keyword", declaration: false)
+                listed & word != .case -> write(at: at, role: "enumMember", declaration: true)
+                !listed & named -> writeName(at: at, role: names.names.read(at: found).role, inType: inType)
+                !listed & !named -> write(at: at, role: used(at: at), declaration: false)
+                continue
+            }
+            word = .integer | word = .float -> write(at: at, role: "number", declaration: false)
+            word = .string -> write(at: at, role: "string", declaration: false)
+            word.isThing() | word = .end | (word = .at | word = .hash) & isName(at: at + 1) -> continue
+            write(at: at, role: symbol(at: at), declaration: false)
         }
     }
 
@@ -259,7 +248,7 @@ construct Roles {
         let role: Role
         let inType: Bool
         role = .keyword -> {
-            is(at: at, spelled: "true") | is(at: at, spelled: "false") -> {
+            word(at: at) = .true | word(at: at) = .false -> {
                 write(at: at, role: "boolean", declaration: false)
                 return
             }
@@ -267,7 +256,7 @@ construct Roles {
             return
         }
         role = .attribute -> {
-            is(at: at - 1, spelled: "@") -> write(at: at - 1, role: "decorator", declaration: false)
+            word(at: at - 1) = .at -> write(at: at - 1, role: "decorator", declaration: false)
             write(at: at, role: "decorator", declaration: false)
             return
         }
@@ -276,7 +265,7 @@ construct Roles {
             return
         }
         role = .member -> {
-            is(at: at - 1, spelled: "#") -> write(at: at - 1, role: "macro", declaration: false)
+            word(at: at - 1) = .hash -> write(at: at - 1, role: "macro", declaration: false)
             write(at: at, role: member(at: at), declaration: false)
             return
         }

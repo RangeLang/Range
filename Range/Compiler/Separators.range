@@ -8,58 +8,33 @@
 // and the next begins is not in the tokens. A source whose lexing failed is
 // left to that failure.
 
-// Whether nothing an item could be stands at `at`: the source's end or a
-// closer.
-function closesAt {
-    let text: Source
-    let tokens: Array<Token>
-    let at: Int
-    at >= tokens.count -> return true
-    tokens.read(at: at).kind = 0 -> return true
-    return symbolAt(text: text, tokens: tokens, at: at, byte: "}") | symbolAt(text: text, tokens: tokens, at: at, byte: ")")
-         | symbolAt(text: text, tokens: tokens, at: at, byte: ListSyntax().closing.byte(at: 0)) | symbolAt(text: text, tokens: tokens, at: at, byte: ">")
-}
-
-// Whether nothing an item could be stands at `at`: the source's start, an
-// opener, or another separator.
-function opensAt {
-    let text: Source
-    let tokens: Array<Token>
-    let at: Int
-    at < 0 -> return true
-    return symbolAt(text: text, tokens: tokens, at: at, byte: "{") | symbolAt(text: text, tokens: tokens, at: at, byte: "(")
-         | symbolAt(text: text, tokens: tokens, at: at, byte: ListSyntax().opening.byte(at: 0)) | symbolAt(text: text, tokens: tokens, at: at, byte: ",")
-         | symbolAt(text: text, tokens: tokens, at: at, byte: ";")
-}
-
 // Checks the separators of one source from its tokens, and gives how many
 // errors it wrote: any refuses the source.
 function checkSeparators {
     let source: Int
     let text: Source
     let tokens: Array<Token>
-    tokens.count = 0 -> return 0
-    tokens.read(at: tokens.count - 1).kind != 0 -> return 0
+    !isLexed(tokens: tokens) -> return 0
     state errors: 0
     for at in 0..<tokens.count {
         let token: tokens.read(at: at)
-        let comma: symbolAt(text: text, tokens: tokens, at: at, byte: ",")
-        let semicolon: symbolAt(text: text, tokens: tokens, at: at, byte: ";")
-        !comma & !semicolon -> continue
-        let mark: { comma -> ",";  ";" }
-        let joins: { comma -> "two items";  "two things on one line" }
-        opensAt(text: text, tokens: tokens, at: at - 1) -> {
+        let word: token.word
+        word != .comma & word != .semicolon -> continue
+        let joins: { word = .comma -> "two items";  "two things on one line" }
+        // Before it: the source's start, an opener or another separator.
+        let before: wordOf(tokens: tokens, at: at - 1)
+        before = .end | before.opens() | before = .comma | before = .semicolon -> {
             compilerTokenError(source: source, line: token.line, column: token.column, category: "separators",
-                                 message: "this '\(mark)' separates \(joins); none comes before it")
+                                 message: "this '\(word.value())' separates \(joins); none comes before it")
             errors: errors + 1
             continue
         }
-        // A `;` joins what is on its own line: the next line's first token
-        // does not follow it.
-        let alone: semicolon & at + 1 < tokens.count & tokens.read(at: at + 1).line != token.line
-        closesAt(text: text, tokens: tokens, at: at + 1) | alone -> {
+        // After it: the source's end or a closer. A `;` joins what is on its
+        // own line: the next line's first token does not follow it.
+        let next: tokens.read(at: at + 1)
+        next.word = .end | next.word.closes() | next.word = .more | word = .semicolon & next.line != token.line -> {
             compilerTokenError(source: source, line: token.line, column: token.column, category: "separators",
-                                 message: "this '\(mark)' separates \(joins); none follows it")
+                                 message: "this '\(word.value())' separates \(joins); none follows it")
             errors: errors + 1
         }
     }

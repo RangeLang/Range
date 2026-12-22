@@ -14,6 +14,20 @@ construct Source {
     }
 }
 
+// A token: what it is and where it is written. `kind` says the word again as
+// a number, for what does not ask the word yet, and goes with it: 1 for a
+// name, 2 an integer, 3 a float, 4 a string, 5 a symbol, and 0 the source's
+// end.
+construct Token { let kind: Int;  let offset: Int;  let length: Int;  let line: Int;  let column: Int;  let word: Word.end }
+
+// The word of the token at `at`, the source's end outside its tokens.
+function wordOf {
+    let tokens: Array<Token>
+    let at: Int
+    at < 0 | at >= tokens.count -> return Word.end
+    return tokens.read(at: at).word
+}
+
 construct LexFailure {
     let message: String
     let offset: Int
@@ -40,7 +54,8 @@ construct Scanner {
         let length: Int
         let line: Int
         let column: Int
-        row.append(value: Token(kind: kind, offset: offset, length: length, line: line, column: column))
+        let word: Word
+        row.append(value: Token(kind: kind, offset: offset, length: length, line: line, column: column, word: word))
     }
 
     function here { return source.byte(at: cursor) }
@@ -68,41 +83,27 @@ construct Scanner {
         return true
     }
 
-    // Spaces, tabs, returns, newlines and comments. What opens a comment is
-    // the graph index's: `//` runs to the line's end, and `///` to the next
-    // `///`, over lines. A comment left open fails the span.
-    function skipSpace {
-        let index: GraphIndex
-        cursor < end {
-            let c: here()
-            // 13 is a carriage return, which a string has no escape for.
-            c = " " | c = "\t" | c = 13 | c = "\n" -> {
-                advance()
-                continue
-            }
-            state second: Byte(0)
-            cursor + 1 < end -> second: source.byte(at: cursor + 1)
-            state third: Byte(0)
-            cursor + 2 < end -> third: source.byte(at: cursor + 2)
-            let width: index.commentWidth(first: c, second: second, third: third)
-            width = 0 -> break
-            !index.commentCloses(width: width) -> {
-                cursor < end & here() != "\n" { advance() }
-                continue
-            }
-            let opener: cursor
-            let openLine: line
-            let openColumn: column
-            for step in 0..<width { advance() }
-            cursor < end & !repeats(opener: opener, width: width) { advance() }
-            cursor >= end -> {
-                let mark: source.slice(start: opener, length: width)
-                failure: LexFailure?.present(LexFailure(message: "this '\(mark)' opens a comment, and no '\(mark)' closes it",
-                    offset: opener, length: width, line: openLine, column: openColumn))
-                return
-            }
-            for step in 0..<width { advance() }
+    // Passes a comment, up to its line's end or past the `///` that closes
+    // it. Gives false when that is missing, after handing over the failure.
+    function comment {
+        let word: Word
+        word = .lineComment -> {
+            cursor < end & here() != "\n" { advance() }
+            return true
         }
+        let mark: word.value()
+        let opener: cursor
+        let openLine: line
+        let openColumn: column
+        for step in 0..<mark.count { advance() }
+        cursor < end & !repeats(opener: opener, width: mark.count) { advance() }
+        cursor >= end -> {
+            failure: LexFailure?.present(LexFailure(message: "this '\(mark)' opens a comment, and no '\(mark)' closes it",
+                offset: opener, length: mark.count, line: openLine, column: openColumn))
+            return false
+        }
+        for step in 0..<mark.count { advance() }
+        return true
     }
 
     // A string from its opening quote to its closing one, past escapes and
@@ -118,7 +119,7 @@ construct Scanner {
             let c: here()
             c = "\"" -> {
                 advance()
-                hand(kind: 4, offset: offset, length: cursor - offset, line: startLine, column: startColumn)
+                hand(kind: 4, offset: offset, length: cursor - offset, line: startLine, column: startColumn, word: Word.string)
                 for span in nested { interpolations.append(value: span) }
                 return true
             }
@@ -167,22 +168,19 @@ construct Scanner {
         return false
     }
 
-    // Skips space and comments, and tells whether a token starts before
-    // the span's end.
-    function more {
-        let index: GraphIndex
-        skipSpace(index: index)
-        return failure = .absent & cursor < end
-    }
-
     // Every token of the span, then its end. A failure ends the span.
     function tokens {
         let index: GraphIndex
-        more(index: index) {
+        cursor < end {
+            let c: here()
+            // 13 is a carriage return, which a string has no escape for.
+            c = " " | c = "\t" | c = 13 | c = "\n" -> {
+                advance()
+                continue
+            }
             let offset: cursor
             let startLine: line
             let startColumn: column
-            let c: here()
             c = "\"" -> {
                 !string(offset: offset, startLine: startLine, startColumn: startColumn) -> return
                 continue
@@ -193,56 +191,50 @@ construct Scanner {
                 advance()
                 advance()
                 cursor < end & hexDigit(byte: here()) { advance() }
-                hand(kind: 2, offset: offset, length: cursor - offset, line: startLine, column: startColumn)
+                hand(kind: 2, offset: offset, length: cursor - offset, line: startLine, column: startColumn, word: Word.integer)
                 continue
             }
             digit(byte: c) -> {
                 cursor < end & digit(byte: here()) { advance() }
                 // A '.' followed by a digit begins a fraction; any other
                 // begins an operator or a member, as in `0..<n` and `5.clamp`.
-                state kind: 2
+                state word: Word.integer
                 cursor + 1 < end & here() = "." & digit(byte: source.byte(at: cursor + 1)) -> {
-                    kind: 3
+                    word: Word.float
                     advance()
                     cursor < end & digit(byte: here()) { advance() }
                 }
-                hand(kind: kind, offset: offset, length: cursor - offset, line: startLine, column: startColumn)
+                hand(kind: { word = .float -> 3;  2 }, offset: offset, length: cursor - offset,
+                     line: startLine, column: startColumn, word: word)
                 continue
             }
             nameStart(byte: c) -> {
                 cursor < end & (nameStart(byte: here()) | digit(byte: here())) { advance() }
-                hand(kind: 1, offset: offset, length: cursor - offset, line: startLine, column: startColumn)
+                hand(kind: 1, offset: offset, length: cursor - offset, line: startLine, column: startColumn,
+                     word: index.word(of: source, start: offset, length: cursor - offset))
                 continue
             }
-            // Past the span's end a byte is 0, which no symbol has.
-            state second: Byte(0)
-            cursor + 1 < end -> second: source.byte(at: cursor + 1)
-            state third: Byte(0)
-            cursor + 2 < end -> third: source.byte(at: cursor + 2)
             // `==`, `&&` and `||` are no Range symbols; they are lexed whole
             // so the diagnostic points at them, and never accepted.
-            c = "=" & second = "=" | c = "&" & second = "&" | c = "|" & second = "|" -> {
+            (c = "=" | c = "&" | c = "|") & cursor + 1 < end & source.byte(at: cursor + 1) = c -> {
                 failure: LexFailure?.present(LexFailure(message: "unexpected '\(source.slice(start: offset, length: 2))'",
                     offset: offset, length: 2, line: startLine, column: startColumn))
                 return
             }
-            // The symbols are the graph index's reserved ones: the longest
-            // that is written here.
-            let width: index.symbolWidth(first: c, second: second, third: third)
-            width = 0 -> {
+            let word: index.symbol(of: source, start: offset, end: end)
+            word = .lineComment | word = .blockComment -> {
+                !comment(word: word) -> return
+                continue
+            }
+            word = .name -> {
                 failure: LexFailure?.present(LexFailure(message: "unexpected character '\(source.slice(start: offset, length: 1))'",
                     offset: offset, length: 0, line: startLine, column: startColumn))
                 return
             }
-            state step: 0
-            step < width {
-                advance()
-                step: step + 1
-            }
-            hand(kind: 5, offset: offset, length: width, line: startLine, column: startColumn)
+            for step in 0..<word.value().count { advance() }
+            hand(kind: 5, offset: offset, length: cursor - offset, line: startLine, column: startColumn, word: word)
         }
-        failure = .present -> return
-        hand(kind: 0, offset: cursor, length: 0, line: line, column: column)
+        hand(kind: 0, offset: cursor, length: 0, line: line, column: column, word: Word.end)
     }
 }
 

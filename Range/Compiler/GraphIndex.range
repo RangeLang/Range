@@ -4,171 +4,55 @@
 // language reserves is held first, so a position says whether its spelling
 // is reserved. It decides nothing.
 
-// Whether the token at `at` is the one-byte symbol `byte`.
-function symbolAt {
-    let text: Source
-    let tokens: Array<Token>
-    let at: Int
-    let byte: Byte
-    at < 0 | at >= tokens.count -> return false
-    let token: tokens.read(at: at)
-    return token.kind = 5 & token.length = 1 & text.byte(at: token.offset) = byte
-}
-
 construct GraphIndex {
     // Each spelling once, found by its bytes: `starts` holds the last
     // spelling of a bucket, and `before` the one held there before it.
     state spellings: Array<String>()
     state starts: Array<Int>()
     state before: Array<Int>()
-    // Reserved: the spellings the language holds for itself, held first, so
-    // they are the first `held` spellings: the names, up to `heldNames`,
-    // then the symbols. `leads` says a reserved spelling is seen with the
-    // name after it (`let n`), not on its own (`true`, a symbol). After the
-    // symbols, from `heldSymbols`, are the spellings that open a comment.
-    state heldNames: 0
-    state heldSymbols: 0
-    state held: 0
-    state leads: Array<Bool>()
+    // The words of the language (Word.range), each at its spelling's
+    // position: they are held first, before a source is added, so the first
+    // `held` spellings are the language's own.
+    state words: Array<Word>()
+    derived held: words.count
 
-    // Holds a spelling as reserved. Every one is held before a source is
-    // added.
-    function reserve {
-        let text: String
-        let leading: Bool
-        spelling(text: text)
-        leads.append(value: leading)
-        held: spellings.count
-    }
-
-    // The language's reserved names and symbols, the one place they are
-    // written: the names first, then the symbols. The lexer reads a symbol
-    // by asking symbolWidth, so a symbol is one because it is held here.
+    // Holds every word that is written one way; a name, a number, a string
+    // and the source's end are not.
     function holdReserved {
-        reserve(text: "let", leading: true)
-        reserve(text: "state", leading: true)
-        reserve(text: "derived", leading: true)
-        reserve(text: "binding", leading: true)
-        reserve(text: "construct", leading: true)
-        reserve(text: "enum", leading: true)
-        reserve(text: "function", leading: true)
-        reserve(text: "case", leading: true)
-        reserve(text: "macro", leading: true)
-        reserve(text: "extension", leading: true)
-        reserve(text: "import", leading: true)
-        reserve(text: "for", leading: true)
-        reserve(text: "in", leading: true)
-        reserve(text: "return", leading: true)
-        reserve(text: "break", leading: false)
-        reserve(text: "continue", leading: false)
-        reserve(text: "true", leading: false)
-        reserve(text: "false", leading: false)
-        heldNames: held
-        reserve(text: "{", leading: false)
-        reserve(text: "}", leading: false)
-        reserve(text: "(", leading: false)
-        reserve(text: ")", leading: false)
-        reserve(text: "[", leading: false)
-        reserve(text: "]", leading: false)
-        reserve(text: ",", leading: false)
-        reserve(text: ";", leading: false)
-        reserve(text: ":", leading: false)
-        reserve(text: ".", leading: false)
-        reserve(text: "@", leading: false)
-        reserve(text: "#", leading: false)
-        reserve(text: "$", leading: false)
-        reserve(text: "?", leading: false)
-        reserve(text: "->", leading: false)
-        reserve(text: "..<", leading: false)
-        reserve(text: "=", leading: false)
-        reserve(text: "!=", leading: false)
-        reserve(text: "<", leading: false)
-        reserve(text: ">", leading: false)
-        reserve(text: "<=", leading: false)
-        reserve(text: ">=", leading: false)
-        reserve(text: "+", leading: false)
-        reserve(text: "-", leading: false)
-        reserve(text: "*", leading: false)
-        reserve(text: "/", leading: false)
-        reserve(text: "%", leading: false)
-        reserve(text: "&", leading: false)
-        reserve(text: "|", leading: false)
-        reserve(text: "!", leading: false)
-        heldSymbols: held
-        // A comment: `//` runs to its line's end, and `///`, the longer one,
-        // to the next `///`, over lines. Neither is a token: what a comment
-        // holds is not in the index.
-        reserve(text: "//", leading: false)
-        reserve(text: "///", leading: false)
-    }
-
-    // Whether a spelling is a reserved name, whether it is a reserved
-    // symbol, and whether a reserved name leads a name.
-    function isReservedName {
-        let text: String
-        for at in 0..<heldNames { spellings.read(at: at) = text -> return true }
-        return false
-    }
-
-    function isReservedName { let spells: Int;  return spells >= 0 & spells < heldNames }
-
-    function isReservedSymbol {
-        let text: String
-        for at in heldNames..<heldSymbols { spellings.read(at: at) = text -> return true }
-        return false
-    }
-
-    function leadsName {
-        let text: String
-        for at in 0..<held { spellings.read(at: at) = text -> return leads.read(at: at) }
-        return false
-    }
-
-    // How many bytes the reserved symbol written with these bytes has: the
-    // longest one held that they begin, or 0 when they begin none. `second`
-    // and `third` are the bytes after `first`, 0 past the end.
-    function symbolWidth {
-        let first: Byte
-        let second: Byte
-        let third: Byte
-        return widthAmong(from: heldNames, to: heldSymbols, first: first, second: second, third: third)
-    }
-
-    // The same for the spellings that open a comment: 0 when no comment
-    // opens with these bytes.
-    function commentWidth {
-        let first: Byte
-        let second: Byte
-        let third: Byte
-        return widthAmong(from: heldSymbols, to: held, first: first, second: second, third: third)
-    }
-
-    // Whether the comment a spelling of `width` bytes opens runs over lines,
-    // to the next of itself: the longest comment spelling does. Any shorter
-    // one runs to its line's end.
-    function commentCloses {
-        let width: Int
-        for at in heldSymbols..<held { spellings.read(at: at).count > width -> return false }
-        return true
-    }
-
-    // The longest spelling held from `from` up to `to` that these bytes
-    // begin, as its bytes' count, or 0.
-    function widthAmong {
-        let from: Int
-        let to: Int
-        let first: Byte
-        let second: Byte
-        let third: Byte
-        state width: 0
-        for at in from..<to {
-            let symbol: spellings.read(at: at)
-            symbol.count <= width | symbol.byte(at: 0) != first -> continue
-            symbol.count > 1 & symbol.byte(at: 1) != second -> continue
-            symbol.count > 2 & symbol.byte(at: 2) != third -> continue
-            width: symbol.count
+        for word in Word.end.every() {
+            word.value() = "" -> continue
+            spelling(text: word.value())
+            words.append(value: word)
         }
-        return width
+    }
+
+    // Whether a spelling is a name the language keeps for itself.
+    function isReservedName { let spells: Int;  return spells >= 0 & spells < held & words.read(at: spells).isReservedName() }
+
+    // The word written with the `length` bytes of a source from `start`:
+    // `.name` when they are none of the language's.
+    function word {
+        let of: Source
+        let start: Int
+        let length: Int
+        let at: position(of: of, start: start, length: length)
+        at < 0 | at >= held -> return Word.name
+        return words.read(at: at)
+    }
+
+    // The longest symbol a source has from `start`, up to `end`: `<=`, not
+    // `<`. None is longer than three bytes. `.name` when there is none.
+    function symbol {
+        let of: Source
+        let start: Int
+        let end: Int
+        state length: { end - start < 3 -> end - start;  3 }
+        length > 0 {
+            let word: word(of: of, start: start, length: length)
+            word != .name -> return word
+            length: length - 1
+        }
+        return Word.name
     }
 
     // The position of a spelling, adding it when it is new.
@@ -180,16 +64,23 @@ construct GraphIndex {
         let start: Int
         let length: Int
         spellings.count >= starts.count -> spread()
+        let at: position(of: of, start: start, length: length)
+        at >= 0 -> return at
         let bucket: bucketOf(text: of, start: start, length: length)
-        state at: starts.read(at: bucket)
-        at >= 0 {
-            spells(at: at, text: of, start: start, length: length) -> return at
-            at: before.read(at: at)
-        }
         spellings.append(value: of.slice(start: start, length: length))
         before.append(value: starts.read(at: bucket))
         starts.write(at: bucket, value: spellings.count - 1)
         return spellings.count - 1
+    }
+
+    // The position these bytes are held at, or -1 when they are not.
+    function position {
+        let of: Source
+        let start: Int
+        let length: Int
+        state at: starts.read(at: bucketOf(text: of, start: start, length: length))
+        at >= 0 & !spells(at: at, text: of, start: start, length: length) { at: before.read(at: at) }
+        return at
     }
 
     // Whether the spelling at `at` is written with these bytes.
