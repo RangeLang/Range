@@ -1,0 +1,219 @@
+// What the macros of a type say of what is written for it: 300, where a Byte
+// is asked for, stands for the 0 of Byte's `let value: 0` while @integer's body
+// is run once more, which says it does not fit. So is `Float<bits: 16>`, whose
+// `bits` is 16 then. What such a run gives is not kept: it only checks.
+
+// A macro whose body was run for `target`, as it is applied at `application`.
+construct Applied {
+    let application: Int
+    let macro_: Int
+    let target: Int
+}
+
+// A type whose macros were run, by what is written for its values.
+construct Ruled {
+    let exact: String
+    // The first name that writes it with values, or -1.
+    state from: -1
+    // Those that read the literal, to be run for each.
+    state reads: Array<Applied>()
+    // What the others say of the type, whatever literal is written for it.
+    state always: Array<String>()
+    // The words a literal was written by, and what was said of each.
+    state words: Array<Int>()
+    state said: Array<Array<String>>()
+}
+
+// What a run is for: the type, as a place in graph.reaches, and the literal in
+// the line that holds it.
+construct Rule {
+    state type: -1
+    state line: -1
+    state literal: Held.nothing
+    // Whether the body read that line's value.
+    state read: false
+}
+
+construct Laws {
+    binding runner: Runner
+    let applied: Array<Applied>
+    state ruled: Array<Ruled>()
+    // Of each spelling, the declaration it was last written for, where nothing
+    // was wrong with it.
+    state fitting: Array<Int>()
+    state problems: Array<Problem>()
+
+    function ask {
+        for spelling in runner.plan.graph.index.spellings { fitting.append(value: -1) }
+        for thing in 0..<runner.plan.graph.things.count {
+            let word: runner.plan.word(of: thing)
+            word = .integer | word = .float | word = .string | word = .minus -> literal(at: thing)
+            word.isName() & runner.plan.held(holder: thing, fact: .fills) >= 0 -> type(at: thing)
+        }
+    }
+
+    function type {
+        let at: Int
+        runner.plan.graph.quoted(thing: at) -> return
+        let reach: runner.plan.graph.follow(thing: at)
+        reach < 0 -> return
+        let of: runner.plan.graph.reaches.read(at: reach).thing
+        // What is written in the head was asked where it is declared, and so
+        // was a construct that is there once more for its numbers.
+        !runner.plan.graph.isWritten(thing: of) | runner.plan.valueNames(of: of).count = 0 -> return
+        let which: ruledBy(reach: reach)
+        which < 0 -> return
+        state whole: ruled.read(at: which)
+        whole.from >= 0 -> return
+        whole.from: at
+        ruled.write(at: which, value: whole)
+        for one in whole.always { say(at: runner.usedAt(type: at), what: one) }
+    }
+
+    // What the literal at `at` makes: the Byte of `Byte(300)`, whose own line
+    // it fills, or what it is itself; -1 where that is not known.
+    function made {
+        let at: Int
+        let one: runner.plan.graph.things.read(at: at)
+        one.fact = .with & runner.plan.word(of: one.holder) = .openParen -> {
+            let type: runner.plan.graph.follow(thing: one.holder)
+            let of: { type >= 0 -> runner.plan.graph.reaches.read(at: type).thing;  -1 }
+            let whole: { runner.plan.graph.ledBy(thing: of, word: .construct) -> runner.plan.shape(of: of).whole;  false }
+            whole -> {
+                let named: runner.plan.graph.called(call: one.holder)
+                named = of -> { lineFor(literal: at, of: of) >= 0 -> return type }
+            }
+        }
+        let own: runner.plan.graph.follow(thing: at)
+        own < 0 -> return -1
+        let inner: runner.plan.graph.unwrapped(reach: own)
+        inner >= 0 -> return inner
+        return own
+    }
+
+    function literal {
+        let at: Int
+        let signed: runner.plan.word(of: at) = .minus
+        signed & runner.plan.held(holder: at, fact: .left) >= 0 -> return
+        let number: { signed -> runner.plan.held(holder: at, fact: .right);  at }
+        number < 0 -> return
+        let word: runner.plan.word(of: number)
+        signed & word != .integer & word != .float -> return
+        // The 128 of -128 is no literal of its own.
+        let holder: runner.plan.graph.things.read(at: at).holder
+        !signed & runner.plan.graph.things.read(at: at).fact = .right & runner.plan.word(of: holder) = .minus -> {
+            runner.plan.held(holder: holder, fact: .left) < 0 -> return
+        }
+        runner.plan.graph.quoted(thing: at) -> return
+        let reach: made(at: at)
+        reach < 0 -> return
+        let one: runner.plan.graph.reaches.read(at: reach)
+        !runner.plan.graph.ledBy(thing: one.thing, word: .construct) -> return
+        let spelled: runner.plan.spells(of: number)
+        let plain: !signed & one.written < 0 & one.inner < 0
+        plain & fitting.read(at: spelled) = one.thing -> return
+        let which: ruledBy(reach: reach)
+        which < 0 -> return
+        for said in ruled.read(at: which).always { say(at: at, what: said) }
+        let all: saidOf(literal: at, word: { signed -> -1 - spelled;  spelled }, which: which, reach: reach)
+        for said in all { say(at: at, what: said) }
+        plain & all.count = 0 & ruled.read(at: which).always.count = 0 -> fitting.write(at: spelled, value: one.thing)
+    }
+
+    // What is said of the literal at `literal` by the macros that read it.
+    function saidOf {
+        let literal: Int
+        let word: Int
+        let which: Int
+        let reach: Int
+        let known: ruled.read(at: which)
+        known.reads.count = 0 -> return Array<String>()
+        for place in 0..<known.words.count { known.words.read(at: place) = word -> return known.said.read(at: place) }
+        state rule: Rule(type: reach)
+        rule.literal: runner.plan.writtenHeld(of: literal)
+        rule.line: lineFor(literal: literal, of: runner.plan.graph.reaches.read(at: reach).thing)
+        state said: Array<String>()
+        rule.literal != .nothing & rule.line >= 0 -> {
+            for one in known.reads {
+                let what: runs(one: one, rule: rule)
+                what != "" -> said.append(value: what)
+            }
+        }
+        state whole: known
+        whole.words.append(value: word)
+        whole.said.append(value: said)
+        ruled.write(at: which, value: whole)
+        return said
+    }
+
+    // The one line of `of` that is written with a literal of the same kind; -1
+    // where there are more.
+    function lineFor {
+        let literal: Int
+        let of: Int
+        let word: kind(of: literal)
+        state found: -1
+        for line in runner.plan.graph.linesOf(declaration: of) {
+            let value: runner.plan.held(holder: line, fact: .value)
+            value < 0 | !runner.plan.word(of: line).holdsValue() -> continue
+            kind(of: value) != word -> continue
+            found >= 0 -> return -1
+            found: line
+        }
+        return found
+    }
+
+    function kind {
+        let of: Int
+        let word: runner.plan.word(of: of)
+        word = .minus -> return runner.plan.word(of: { runner.plan.held(holder: of, fact: .right) >= 0 -> runner.plan.held(holder: of, fact: .right);  of })
+        return word
+    }
+
+    // Which of `ruled` the type at `reach` is, its macros run where it is new;
+    // -1 for one that is not known here, the T of a function.
+    function ruledBy {
+        let reach: Int
+        let exact: runner.plan.graph.described(reach: reach, exact: true, within: 0)
+        exact = "" -> return -1
+        for which in 0..<ruled.count { ruled.read(at: which).exact = exact -> return which }
+        let of: runner.plan.graph.reaches.read(at: reach).thing
+        state one: Ruled(exact: exact)
+        for made in applied {
+            made.target != of -> continue
+            let what: runs(one: made, rule: Rule(type: reach))
+            runner.rule.read -> one.reads.append(value: made)
+            !runner.rule.read & what != "" -> one.always.append(value: what)
+        }
+        ruled.append(value: one)
+        return ruled.count - 1
+    }
+
+    // Runs one macro's body again for `rule`, and gives what is wrong, or "".
+    function runs {
+        let one: Applied
+        let rule: Rule
+        let said: runner.problems.count
+        runner.rule: rule
+        let ended: runner.runs(macro_: one.macro_, target: one.target, application: one.application)
+        // What it prints and warns of was said where the type is declared.
+        state before: Array<Problem>()
+        for place in 0..<said { before.append(value: runner.problems.read(at: place)) }
+        runner.problems: before
+        ended | runner.failed < 0 -> return ""
+        let at: runner.plan.graph.place(of: runner.failed)
+        runner.lacks -> {
+            problems.append(value: runner.plan.graph.problem(at: runner.plan.graph.things.read(at: runner.failed).token, severity: .notRun,
+                message: "\(at): not run yet: \(runner.reason)"))
+            return ""
+        }
+        let type: runner.plan.graph.described(reach: rule.type, exact: false, within: 1)
+        return "\(type) does not satisfy @\(runner.plan.graph.nameOf(thing: one.macro_)): \(at): \(runner.reason)"
+    }
+
+    function say {
+        let at: Int
+        let what: String
+        problems.append(value: runner.plan.graph.problem(at: runner.plan.graph.things.read(at: at).from, category: "law", message: what))
+    }
+}

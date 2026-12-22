@@ -73,6 +73,8 @@ construct Runner {
     // blocks it came to, what it says, and the list it walks over.
     let quiet: false
     state applied: -1
+    // What such a body is run for once more (Laws.range).
+    state rule: Rule()
     // Whether the macro is one that checks a finished declaration.
     state checks: false
     state emitted: Array<Emitted>()
@@ -134,23 +136,30 @@ construct Runner {
         return thing
     }
 
+    // Where C says what is wrong with a type written with values: at `type`,
+    // but for `let low: Low<count: 3>` and `let low: Low<count: 3>()` at the
+    // line, and at the name of what a call gives.
+    function usedAt {
+        let type: Int
+        state value: type
+        let call: plan.graph.things.read(at: value).holder
+        plan.graph.things.read(at: value).fact = .of & plan.word(of: call) = .openParen -> value: call
+        let line: plan.graph.things.read(at: value).holder
+        plan.graph.things.read(at: value).fact != .value | plan.graph.gives.read(at: line) < 0 -> return type
+        plan.graph.standsAs(thing: line) = .parameter -> return plan.held(holder: line, fact: .name)
+        return line
+    }
+
     // Where the `diagnostic` a macro calls is of: there, or what a macro is
     // applied to, when it looks at what others made of that.
     function saidAt {
         let thing: Int
         checks -> return applied
+        rule.type >= 0 -> return calledAt(thing: thing)
         let target: plan.graph.things.read(at: applied).holder
         for one in plan.graph.fillings {
             one.thing = target & one.by >= 0 -> {
-                // For `let low: Low<count: 3>` and `let low: Low<count: 3>()`
-                // it is said of the line, or of what a call gives by its name.
-                state value: one.by
-                let call: plan.graph.things.read(at: value).holder
-                plan.graph.things.read(at: value).fact = .of & plan.word(of: call) = .openParen -> value: call
-                let line: plan.graph.things.read(at: value).holder
-                plan.graph.things.read(at: value).fact != .value | plan.graph.gives.read(at: line) < 0 -> return one.by
-                plan.graph.standsAs(thing: line) = .parameter -> return plan.held(holder: line, fact: .name)
-                return line
+                return usedAt(type: one.by)
             }
             one.thing = target | one.of = target -> return plan.held(holder: target, fact: .name)
         }
@@ -1388,7 +1397,12 @@ construct Runner {
         }
         does = .isOf -> {
             a = .made(let declaration, _) -> return truth(of: declaration = step.b)
-            a = .thing(let thing) -> return truth(of: plan.graph.describing(thing: thing) = step.b)
+            a = .thing(let thing) -> return isType(thing: thing, step: step)
+            // `#Parameter.type = Int`: absent where it names no type.
+            a = .choice(let case_, let payload) & case_ = plan.present & payload.count = 1 -> {
+                payload.read(at: 0) = .thing(let thing) -> return isType(thing: thing, step: step)
+            }
+            a = .choice(let case_, _) & case_ = plan.absent -> { plan.graph.ledBy(thing: step.b, word: .construct) -> return truth(of: false) }
             // A @fruit that is an enum; what an optional holds is not asked so.
             a = .choice(_, _) & madeOf(held: a) != plan.optional -> return truth(of: madeOf(held: a) = step.b)
         }
@@ -1407,6 +1421,18 @@ construct Runner {
         }
         refuse(at: step.thing, what: "'\(plan.text(of: step.thing))' of this value")
         return Held.nothing
+    }
+
+    // Whether `thing` is what the type `step` names describes, `member = Let`,
+    // or is that type itself, `type = Int`.
+    function isType {
+        let thing: Int
+        let step: Step
+        plan.graph.describes(type: step.b) -> return truth(of: plan.graph.describing(thing: thing) = step.b)
+        let one: plan.typeWritten(at: thing)
+        let other: plan.typeWritten(at: step.thing)
+        one = "?" | other = "?" | other = "" -> refuse(at: step.thing, what: "comparing these types")
+        return truth(of: one = other)
     }
 
     // The answer of the graph to what `step` asks of the thing in `a`.
@@ -1436,7 +1462,7 @@ construct Runner {
                 }
             }
             question = .value -> {
-                let holds: plan.writtenHeld(of: plan.graph.headValue(name: thing))
+                let holds: valueHeld(of: thing)
                 holds = .nothing -> refuse(at: step.thing, what: "what '\(plan.graph.nameOf(thing: thing))' holds")
                 return holds
             }
@@ -1472,6 +1498,24 @@ construct Runner {
         }
         refuse(at: step.thing, what: "'\(plan.text(of: step.thing))' of this value")
         return Held.nothing
+    }
+
+    // What the line `of`, or a name between the < > of a declaration, is
+    // written to hold: for a rule, what is written for the type it checks.
+    function valueHeld {
+        let of: Int
+        rule.type < 0 -> return plan.writtenHeld(of: plan.graph.headValue(name: of))
+        of = rule.line -> {
+            rule.read: true
+            return rule.literal
+        }
+        let type: plan.graph.reaches.read(at: rule.type)
+        let ofType: plan.graph.things.read(at: of).fact = .takes & plan.graph.things.read(at: of).holder = type.thing
+        let given: { ofType & type.written >= 0 -> plan.graph.argument(name: of, of: type.written);  -1 }
+        // Without a literal, a body that reads what a line holds is one that
+        // may say more of a literal.
+        !ofType & rule.line < 0 -> rule.read: true
+        return plan.writtenHeld(of: { given >= 0 -> given;  plan.graph.headValue(name: of) })
     }
 
     // `held` as an optional: absent where it is not there.

@@ -243,6 +243,10 @@ construct Lander {
     state checks: false
     // The applications whose macro was run, to its end or not.
     state tried: Array<Int>()
+    // Those of them that did not wait for the others (Laws.range).
+    state applied: Array<Applied>()
+    // What cannot land where a macro gives it.
+    state refused: Array<Problem>()
     // The rounds end when one lands nothing: a macro may land what applies
     // another.
     derived most: 16
@@ -392,6 +396,10 @@ construct Lander {
         !graph.isGivenBy(thing: application) & graph.quoted(thing: application) -> return
         for at in 0..<quotes.count {
             let quote: quotes.read(at: at)
+            quote.macro_ = macro_ & quote.lands & isParameter(target: target) -> {
+                refuseQuote(block: quote.block, application: application, target: target)
+                return
+            }
             quote.macro_ = macro_ & quote.lands -> land(quote: quote, application: application, target: target)
         }
     }
@@ -429,7 +437,13 @@ construct Lander {
         let settled: Int
         binding runner: Runner
         let type: graph.ledBy(thing: target, word: .construct) | graph.ledBy(thing: target, word: .enum)
-        let lines_: { type -> graph.linesOf(declaration: target);  Array<Int>() }
+        state lines_: Array<Int>()
+        type -> lines_: graph.linesOf(declaration: target)
+        graph.ledBy(thing: target, word: .function) -> {
+            for line in heldBy(thing: target) {
+                graph.held(holder: line, fact: .applies) >= 0 & isParameter(target: line) -> lines_.append(value: line)
+            }
+        }
         state at: graph.things.read(at: target).first
         at >= 0 {
             graph.things.read(at: at).fact = .applies -> body(application: at, target: target, settled: settled, runner: $runner)
@@ -459,6 +473,7 @@ construct Lander {
         application >= settled -> apply(application: application)
         waits -> {
             let ended: runner.runs(macro_: macro_, target: target, application: application)
+            !checks -> applied.append(value: Applied(application: application, macro_: macro_, target: target))
             state all: Array<Quote>()
             state values: Array<Array<Held>>()
             state codes: Array<Array<Int>>()
@@ -490,7 +505,9 @@ construct Lander {
             }
             let filled: runner.lacks & runner.failed >= 0 & isFilled(declaration: target)
             wrong = .present(let problem) & !filled -> { !isSaid(problem: problem, in: runner.problems) -> runner.problems.append(value: problem) }
-            let lands: wrong = .absent & ended
+            let nowhere: all.count > 0 & isParameter(target: target)
+            nowhere -> refuseQuote(block: all.read(at: 0).block, application: application, target: target)
+            let lands: wrong = .absent & ended & !nowhere
             lands -> {
                 for at in 0..<all.count {
                     land(quote: all.read(at: at), application: application, target: target, values: values.read(at: at), code: codes.read(at: at))
@@ -587,11 +604,19 @@ construct Lander {
         return found
     }
 
+    // Whether `target` is a line that a call of a function fills.
+    function isParameter {
+        let target: Int
+        return graph.word(of: graph.things.read(at: target).holder) = .function & graph.isGiven(line: target)
+    }
+
     function isFor {
         let macro_: Int
         let target: Int
         let word: graph.word(of: target)
-        word = .openBrace -> return graph.text(of: graph.held(holder: macro_, fact: .target)) = "Block"
+        let named: graph.text(of: graph.held(holder: macro_, fact: .target))
+        word = .openBrace -> return named = "Block"
+        isParameter(target: target) -> return named = "Parameter"
         return graph.targets(macro_: macro_, word: word)
     }
 
@@ -669,7 +694,12 @@ construct Lander {
             return says(at: splice, what: "#\(name) stands for members only when it holds text")
         }
         held = .text(_) -> return Problem?.absent
-        held = .number(_) -> return Problem?.absent
+        held = .number(_) | held = .sized(_, _) -> return Problem?.absent
+        floating(held: held) = .present(let real) -> {
+            let text: "\(real)"
+            text = "inf" | text = "-inf" -> return says(at: splice, what: "cannot splice infinity: no literal writes it")
+            isDecimal(text: text) -> return Problem?.absent
+        }
         held = .thing(let thing) -> {
             stands(thing: thing) >= 0 -> return Problem?.absent
             return Problem?.present(graph.problem(at: graph.sign(application: application),
@@ -850,6 +880,8 @@ construct Lander {
             graph.asksName(splice: splice) -> { name(splice: splice, by: by, target: target);  continue }
             let held: values.read(at: which)
             held = .number(let n) -> number(at: at, n: n)
+            held = .sized(let n, _) -> number(at: at, n: n)
+            floating(held: held) = .present(let real) -> literal(at: at, text: "\(real)", word: .float, value: LiteralValue.none)
             held = .thing(let thing) -> {
                 written(at: at, thing: stands(thing: thing))
                 isCall(line: at) -> calls(line: at)
@@ -874,13 +906,29 @@ construct Lander {
         }
         let whole: graph.wholes.read(at: graph.occurrence(of: target).source)
         let type: graph.ledBy(thing: target, word: .construct) | graph.ledBy(thing: target, word: .enum)
+        let enum_: graph.ledBy(thing: target, word: .enum)
+        // `@noted #graph { … }` applies it to all that the block gives.
+        for one in heldBy(thing: graph.things.read(at: quote.block).holder) {
+            graph.things.read(at: one).fact != .applies | graph.text(of: graph.applied(at: one)) = "builtin" -> continue
+            for line in heldBy(thing: quote.block + by) {
+                graph.things.read(at: line).fact != .line -> continue
+                let first: lowest(of: one)
+                let at: graph.things.count
+                copy(first: first, past: highest(of: one) + 1)
+                append(holder: line, thing: at + one - first)
+            }
+        }
         for line in heldBy(thing: quote.block + by) {
             let word: graph.word(of: line)
+            enum_ -> refuseStored(line: line, application: application)
             let extended: { word = .extension -> graph.held(holder: line, fact: .of);  -1 }
             let own: { extended >= 0 -> isSplice(thing: extended - by, of: quote);  false }
             word = .extension & own & type -> {
                 let all: heldBy(thing: line)
-                for inner in all { graph.things.read(at: inner).fact = .line -> append(holder: target, thing: inner) }
+                for inner in all {
+                    enum_ -> refuseStored(line: inner, application: application)
+                    graph.things.read(at: inner).fact = .line -> append(holder: target, thing: inner)
+                }
                 for inner in all { graph.things.read(at: inner).fact = .applies -> join(application: inner, declaration: target) }
             }
             word = .extension & !(own & type) -> {
@@ -895,6 +943,30 @@ construct Lander {
             }
         }
         graph.landings.append(value: Landed(first: from, past: graph.things.count, application: application, block: quote.block))
+    }
+
+    // There is no place for what a macro gives a function's parameter.
+    function refuseQuote {
+        let block: Int
+        let application: Int
+        let target: Int
+        for one in refused { one.application = application -> return }
+        let holder: graph.nameOf(thing: graph.things.read(at: target).holder)
+        refused.append(value: graph.problem(at: graph.things.read(at: block).token, application: application,
+            message: "#graph in a macro applied to a parameter is not implemented: where code emitted for parameter "
+                + "'\(graph.nameOf(thing: target))' of '\(holder)' would land is not decided"))
+    }
+
+    // An enum's values are its cases: it is given functions and types.
+    function refuseStored {
+        let line: Int
+        let application: Int
+        graph.things.read(at: line).fact != .line | !graph.word(of: line).holdsValue() -> return
+        for one in refused { one.application = application -> return }
+        let macro_: graph.text(of: graph.applied(at: application))
+        let to: graph.nameOf(thing: graph.things.read(at: application).holder)
+        refused.append(value: graph.problem(at: graph.things.read(at: line).token, application: application,
+            message: "@\(macro_) gives enum '\(to)' the stored member '\(graph.nameOf(thing: line))'; an enum's values are its cases"))
     }
 
     function isSplice {
@@ -1022,9 +1094,42 @@ construct Lander {
             spell(thing: at, text: "\(n)", at: place, word: Word.integer, value: LiteralValue.number(n))
             return
         }
-        // `-3` is a `-` before a 3.
+        literal(at: at, text: "\(n)", word: .integer, value: LiteralValue.number(0 - n))
+    }
+
+    // Writes the number `text` is at `at`: `-3` is a `-` before a 3.
+    function literal {
+        let at: Int
+        let text: String
+        let word: Word
+        let value: LiteralValue
+        let place: graph.things.read(at: at).token
+        text.byte(at: 0) != "-" -> {
+            spell(thing: at, text: text, at: place, word: word, value: value)
+            return
+        }
         spell(thing: at, text: "-", at: place, word: Word.minus, value: LiteralValue.none)
-        inner(of: at, fact: Fact.right, text: "\(0 - n)", word: Word.integer, value: LiteralValue.number(0 - n))
+        inner(of: at, fact: Fact.right, text: byteRegion(text: text, from: 1, to: text.count), word: word, value: value)
+    }
+
+    // The float that `held` is, as wide as Float, so that its digits say all
+    // of it.
+    function floating {
+        let held: Held
+        held = .real(let real) -> return Float?.present(real)
+        held = .short(let real, _) -> return Float?.present(Float(real))
+        return Float?.absent
+    }
+
+    // Whether `text` is a number with a point, as a source writes one.
+    function isDecimal {
+        let text: String
+        state point: false
+        for at in 0..<text.count {
+            text.byte(at: at) = "." -> point: true
+            text.byte(at: at) = "e" -> return false
+        }
+        return point
     }
 
     // A text where a value stands is that text: `return #said`.
@@ -1156,17 +1261,28 @@ function landMacros {
     graph.pastWritten >= 0 -> { for at in graph.pastWritten..<graph.things.count { graph.pair(thing: at) } }
     graph.rests()
     state problems: unsettled
+    for one in lander.refused { problems.append(value: one) }
     unsettled.count = 0 & lander.anyWaits() & graph.words.read(at: graph.index.spelling(of: Word.true)) >= 0 -> {
         // The graph is the runner's while the bodies run: held twice, all of
         // it would be copied at the first thing that lands.
         state runner: Runner(plan: Plan(graph: graph, records: false, listed: false), quiet: true)
         graph: Graph()
         state bodies: Lander(graph: $runner.plan.graph, quotes: lander.quotes, macros: lander.macros, known: lander.known, waiting: lander.waiting)
-        runner.readies() -> bodies.run(runner: $runner)
-        problems: runner.problems
+        let ready: runner.readies()
+        ready -> {
+            bodies.run(runner: $runner)
+            runner.plan.graph.rests()
+            runner.checks: false
+            state laws: Laws(runner: $runner, applied: bodies.applied)
+            laws.ask()
+            for one in laws.problems { !bodies.isSaid(problem: one, in: runner.problems) -> runner.problems.append(value: one) }
+        }
+        for one in runner.problems { problems.append(value: one) }
+        for one in bodies.refused { problems.append(value: one) }
         graph: runner.plan.graph
         runner.plan.graph: Graph()
-        graph.rests()
+        // What the laws asked of the graph is still so: nothing landed since.
+        !ready -> graph.rests()
     }
     return Macros(settled: unsettled.count = 0, problems: problems)
 }

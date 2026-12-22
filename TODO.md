@@ -313,9 +313,10 @@ of date; which is George's to say.
   what it gives (`fixedEnum`, `fixed`), and `--means` that `value` waits, for
   there is no line it could mean.
 - What macros give lands in the graph, and the runner runs their bodies
-  (`landMacros`); a compile still runs them in C as well. A stored line a macro
-  gives an enum, and a macro another macro applies again, are refused by a
-  compile only.
+  (`landMacros`); a compile still runs them in C as well. A macro another macro
+  applies again is refused by a compile only, and so is a number that does not
+  fit the T a generic function is called with, `big<T: @integer>` that returns
+  300 (Laws.range).
 - `Errors.range` says what is wrong with a program, asked of the graph before
   it runs (`--now`, `--means`), in C's words. Of the programs a compile
   refuses, `check-compiler-errors` counts how many Range does; next are

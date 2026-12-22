@@ -77,7 +77,8 @@ construct Program {
     state graph: Graph()
     // What the sources cannot be read by, and macros that do not settle.
     state problems: Array<Problem>()
-    // What macros warn of, and what says more of one of those.
+    // What macros warn of, what says more of one of those, and what the
+    // macros of a type say of a number written for it.
     state warnings: Array<Problem>()
     // The source added last. Text a macro gives as code is read as one more
     // when it lands, so this is not the last of the graph's.
@@ -93,8 +94,11 @@ construct Program {
     function finish {
         let macros: landMacros(graph: $graph)
         for one in macros.problems {
-            one.severity = .error -> problems.append(value: one)
-            one.severity = .warning | one.severity = .note -> warnings.append(value: one)
+            // One of a number that does not fit its type leaves the rest of
+            // the program to be asked.
+            let whole: one.severity = .error & one.category != "law"
+            whole -> problems.append(value: one)
+            !whole & one.severity != .printed & one.severity != .notRun -> warnings.append(value: one)
         }
         return macros.settled
     }
