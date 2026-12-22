@@ -81,6 +81,8 @@ static struct {
     int quiet, listing, checkOnly;
     RangeNode **units;
     size_t unitCount;
+    const char **paths;
+    size_t pathCount;
     int failures;
     char *source;
     size_t size;
@@ -91,6 +93,7 @@ long compilerEnd(void)
 {
     int status = compilation.failures ? 65 : 0;
     free(compilation.units);
+    free(compilation.paths);
     free(compilation.source);
     rangeArenaDestroy(&compilation.arena);
     memset(&compilation,0,sizeof(compilation));
@@ -100,7 +103,8 @@ long compilerEnd(void)
 long compilerBegin(long count, long quiet, long listing, long checkOnly)
 {
     compilation.units = calloc((size_t)count, sizeof(*compilation.units));
-    if (!compilation.units) return 0;
+    compilation.paths = calloc((size_t)count, sizeof(*compilation.paths));
+    if (!compilation.units || !compilation.paths) return 0;
     compilation.quiet = quiet;
     compilation.listing = listing;
     compilation.checkOnly = checkOnly;
@@ -119,6 +123,7 @@ RangeReader *compilerRead(const char *path)
     }
     compilation.reader = (RangeReader){.arena = &compilation.arena, .source = compilation.source,
         .path = rangeArenaIntern(&compilation.arena, path, strlen(path))};
+    compilation.paths[compilation.pathCount++] = compilation.reader.path;
     return &compilation.reader;
 }
 
@@ -155,13 +160,13 @@ void compilerParse(RangeReader *reader, RangeNode *tree, long show)
     if (show) rangeGraphWriteTree(stdout, unit, 0);
 }
 
-/* An error of a check that reads tokens and refuses the source itself
- * (Pairs.range, Separators.range, Adjacent.range): it has no node to hang
- * on, so it is written at once, and counted with the reader's. */
+/* An error in the source at `index`, of a check that reads its tokens
+ * (Pairs.range, Separators.range, Adjacent.range) or asks the graph
+ * (Errors.range): it has no node to hang on, so it is written at once, and
+ * counted with the reader's. */
 void compilerTokenError(long index, long line, long column, const char *category, const char *message)
 {
-    (void)index;
-    fprintf(stderr, "%s:%ld:%ld: error[%s]: %s\n", compilation.reader.path, line, column, category, message);
+    fprintf(stderr, "%s:%ld:%ld: error[%s]: %s\n", compilation.paths[index], line, column, category, message);
     compilation.failures += 1;
 }
 /* The source just read is not read into nodes: it was only listed, or a

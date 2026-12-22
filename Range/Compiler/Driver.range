@@ -173,6 +173,15 @@ function compilePaths {
                       show: { mode = .tree -> 1; 0 })
     }
     broken -> return 65
+    // What is wrong with a program is said before any of it runs.
+    runs | mode = .means -> {
+        state errors: Errors(graph: $graph)
+        errors.ask() > 0 -> {
+            // The names still mean what they do.
+            mode = .means -> graph.listMeanings()
+            return 65
+        }
+    }
     runs -> {
         !landMacros(graph: $graph) -> return 65
         mode = .landed -> { graph.listLanded();  return 0 }

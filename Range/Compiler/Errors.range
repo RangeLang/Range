@@ -1,0 +1,793 @@
+// What is wrong with a program, asked of the graph once every source is
+// read (Graph.range) and before any of it runs:
+//
+//     @main { let n: 1;  n: 2;  return n }     1:21: cannot assign to let 'n'
+//     @main { break;  return 0 }               1:9: 'break' is only allowed inside a loop
+//
+// The things of every source are walked once, and each is asked by its word
+// what would be wrong with it: what a name means is asked of Means.range,
+// what a value is of Follow.range. Where neither can say, a name that waits
+// or a line a macro may give, nothing is said: a wrong alarm is worse than
+// none. A macro's own lines and the code it writes are not asked: they mean
+// what they mean where they land.
+
+construct Errors {
+    binding graph: Graph
+    // How many errors were written.
+    state said: 0
+    // The blocks @main is applied to, and the last of them.
+    state entries: 0
+    state entry: -1
+    // Whether a line that runs gives a value the name, by the spelling.
+    state local: Array<Bool>()
+
+    // ---- saying it
+
+    function say {
+        let at: Int
+        let category: "type"
+        let message: String
+        sayAt(token: graph.things.read(at: at).token, category: category, message: message)
+    }
+
+    function sayAt {
+        let token: Int
+        let category: String
+        let message: String
+        let one: graph.occurrences.read(at: token)
+        compilerTokenError(source: one.source, line: one.line, column: one.column, category: category, message: message)
+        said: said + 1
+    }
+
+    // Where a declaration is seen: a function, a type or a case at its name,
+    // a line that holds a value at its word.
+    function seenAt {
+        let declaration: Int
+        word(of: declaration).holdsValue() -> return declaration
+        let name: held(holder: declaration, fact: .name)
+        name >= 0 -> return name
+        return declaration
+    }
+
+    // Where the first of two is, as the second's message says it.
+    function origin {
+        let declaration: Int
+        let one: graph.occurrence(of: seenAt(declaration: declaration))
+        return "first declared at \(graph.paths.read(at: one.source)):\(one.line)"
+    }
+
+    // ---- the graph
+
+    function word { let of: Int;  return graph.word(of: of) }
+    function text { let of: Int;  return graph.text(of: of) }
+    function held { let holder: Int;  let fact: Fact;  return graph.held(holder: holder, fact: fact) }
+    function fact { let of: Int;  return graph.things.read(at: of).fact }
+    function holder { let of: Int;  return graph.things.read(at: of).holder }
+    function next { let of: Int;  return graph.things.read(at: of).next }
+
+    // The name a declaration gives, as it is written.
+    function name {
+        let of: Int
+        let given: graph.gives.read(at: of)
+        given < 0 -> return text(of: held(holder: of, fact: .name))
+        return graph.index.spellings.read(at: given)
+    }
+
+    // Whether `thing` is a source's whole, which holds its lines.
+    function isWhole { let thing: Int;  return thing >= 0 & holder(of: thing) < 0 }
+
+    function isType { let thing: Int;  let word: word(of: thing);  return word = .construct | word = .enum }
+
+    // Whether lines run in `thing`, one after another: a function's body, a
+    // block, a closure. The slots of `case on: { … }` are no such lines.
+    function runs {
+        let thing: Int
+        let word: word(of: thing)
+        word = .function -> return true
+        word != .openBrace | held(holder: thing, fact: .of) >= 0 -> return false
+        return fact(of: thing) != .value | word(of: holder(of: thing)) != .case
+    }
+
+    // What the line `line` gives a value for: a type itself, or the type an
+    // extension adds to; -1 for a line that runs.
+    function owner {
+        let line: Int
+        let around: holder(of: line)
+        isType(thing: around) -> return around
+        word(of: around) != .extension -> return -1
+        let extended: graph.tops.read(at: graph.spells(of: held(holder: around, fact: .of)))
+        isType(thing: extended) -> return extended
+        return -1
+    }
+
+    // The lines of a type and of what extends it, in the order it has them.
+    function members {
+        let of: Int
+        state all: Array<Int>()
+        addLines(holder: of, to: $all)
+        isWhole(thing: holder(of: of)) -> {
+            for extension_ in graph.extensions {
+                graph.spells(of: held(holder: extension_, fact: .of)) = graph.gives.read(at: of) -> addLines(holder: extension_, to: $all)
+            }
+        }
+        return all
+    }
+
+    function addLines {
+        let holder: Int
+        binding to: Array<Int>
+        state line: held(holder: holder, fact: .line)
+        line >= 0 {
+            fact(of: line) = .line -> to.append(value: line)
+            line: next(of: line)
+        }
+    }
+
+    // Whether what is written at `value` states a type and gives no value:
+    // `Int`, `Array<Int>`, `Outer.Inner`.
+    function statesType {
+        let value: Int
+        !graph.isType(value: value) -> return false
+        let word: word(of: value)
+        // A closure's type is a reading error where no call can fill it.
+        word = .arrow -> return false
+        let name: { word = .dot -> held(holder: value, fact: .name);  value }
+        !word(of: name).isName() -> return true
+        let meant: graph.named(thing: name)
+        meant < 0 -> return false
+        return isType(thing: meant) | graph.isParameter(thing: meant)
+    }
+
+    // Whether the line at `thing` is one a call fills, `let by: Int` at the
+    // top of a function.
+    function isSlot {
+        let thing: Int
+        let word: word(of: thing)
+        word(of: holder(of: thing)) != .function -> return false
+        word = .binding -> return true
+        let value: held(holder: thing, fact: .value)
+        return word = .let & (word(of: value) = .arrow | statesType(value: value))
+    }
+
+    // The lines a call of `function_` fills, or whether one of its lines
+    // names something nobody knows, which may be a type.
+    function slots {
+        let function_: Int
+        binding unknown: Bool
+        state all: Array<Int>()
+        state line: held(holder: function_, fact: .line)
+        line >= 0 {
+            let value: held(holder: line, fact: .value)
+            isSlot(thing: line) -> all.append(value: line)
+            word(of: line) = .let & word(of: value).isName() -> { graph.named(thing: value) < 0 -> unknown: true }
+            line: next(of: line)
+        }
+        return all
+    }
+
+    // ---- the walk
+
+    // Asks every thing of the sources, and gives how many errors it wrote.
+    function ask {
+        for at in 0..<graph.index.spellings.count { local.append(value: false) }
+        for at in 0..<graph.things.count {
+            let given: graph.gives.read(at: at)
+            given >= 0 -> { word(of: at).holdsValue() -> local.write(at: given, value: true) }
+        }
+        for whole in graph.wholes {
+            lines(of: whole)
+            state all: Array<Int>()
+            addLines(holder: whole, to: $all)
+            sameSignatures(functions: all)
+        }
+        entries > 1 -> say(at: entry, category: "entry", message: "@main is applied to \(entries) blocks; a program has one")
+        return said
+    }
+
+    function lines {
+        let of: Int
+        state at: graph.things.read(at: of).first
+        at >= 0 {
+            check(thing: at)
+            at: next(of: at)
+        }
+    }
+
+    function check {
+        let thing: Int
+        let word: word(of: thing)
+        // What a macro is, and what it is given, is known as it runs.
+        word = .macro | word = .hash | fact(of: thing) = .applies -> return
+        let line: fact(of: thing) = .line
+        // What runs: a line, or what a branch does.
+        line | fact(of: thing) = .outcome -> {
+            word = .break | word = .continue -> leaving(thing: thing)
+            word = .colon & graph.gives.read(at: thing) < 0 & owner(line: thing) < 0 -> assigned(at: thing)
+        }
+        // A word is a line's first, or a name after a dot: `.break`.
+        line -> {
+            twiceApplied(to: thing)
+            word.holdsValue() -> valued(line: thing)
+            word = .construct | word = .enum -> type(declaration: thing)
+            word = .function -> function_(declaration: thing)
+            word = .import -> imported(at: thing)
+        }
+        word = .openBrace -> block(at: thing)
+        word.isName() -> read(name: thing)
+        lines(of: thing)
+    }
+
+    // ---- lines that leave
+
+    // `break` and `continue` leave the loop around them, which a function or
+    // a closure ends. Whether a `{ }` given to a call is a closure without
+    // names is the call's to say.
+    function leaving {
+        let thing: Int
+        state inner: thing
+        state around: holder(of: thing)
+        around >= 0 {
+            word(of: around) = .for & fact(of: inner) = .block -> return
+            word(of: around) = .openBrace -> {
+                held(holder: around, fact: .condition) >= 0 & fact(of: inner) = .line -> return
+                held(holder: around, fact: .takes) >= 0 -> {
+                    say(at: thing, message: "'\(text(of: thing))' is only allowed inside a loop; a closure's body does not leave a loop around the closure")
+                    return
+                }
+                fact(of: around) = .with | held(holder: around, fact: .of) >= 0 -> return
+            }
+            word(of: around) = .function | isWhole(thing: around) -> {
+                say(at: thing, message: "'\(text(of: thing))' is only allowed inside a loop")
+                return
+            }
+            inner: around
+            around: holder(of: around)
+        }
+    }
+
+    // ---- lines that hold a value
+
+    function valued {
+        let line: Int
+        let word: word(of: line)
+        let value: held(holder: line, fact: .value)
+        let states: statesType(value: value)
+        let around: holder(of: line)
+        let owner: owner(line: line)
+        word = .derived & states -> say(at: line, message: "derived '\(name(of: line))' needs the expression it is computed from")
+        owner >= 0 -> {
+            word = .binding & value >= 0 & isValue(thing: value) ->
+                say(at: line, message: "binding '\(name(of: line))' has no initial value; it is given a state at construction, written $ before the state's name")
+            word = .derived & !states -> derivedFromItself(line: line)
+            return
+        }
+        !runs(thing: around) | word = .binding -> return
+        word = .derived & !states -> derivedFromItself(line: line)
+        isSlot(thing: line) -> return
+        twice(line: line)
+        !states | word = .derived | held(holder: value, fact: .optional) >= 0 -> return
+        word = .let & isWhole(thing: holder(of: around)) -> {
+            secondSlot(line: line)
+            return
+        }
+        say(at: line, message: "'\(name(of: line))' needs an initial value")
+    }
+
+    // Whether what is written at `thing` is a value for sure: a literal, a
+    // call, `a + b`, or the name of one.
+    function isValue {
+        let thing: Int
+        let word: word(of: thing)
+        word = .at | word = .arrow | word = .hash | word = .dot | word = .and | word = .or -> return false
+        !word.isName() -> return true
+        held(holder: thing, fact: .fills) >= 0 | held(holder: thing, fact: .optional) >= 0 -> return false
+        let meant: graph.named(thing: thing)
+        meant < 0 -> return false
+        return word(of: meant).holdsValue() | word(of: meant) = .case
+    }
+
+    // Only the first line of @main that states a type alone is filled, with
+    // what the program was started with.
+    function secondSlot {
+        let line: Int
+        state before: held(holder: holder(of: line), fact: .line)
+        before != line {
+            let value: held(holder: before, fact: .value)
+            word(of: before) = .let & statesType(value: value) & held(holder: value, fact: .optional) < 0 -> {
+                say(at: line, message: "the entry block has one open slot, what the program was started with; '\(name(of: line))' is its second")
+                return
+            }
+            before: next(of: before)
+        }
+    }
+
+    // A block gives a name once. What a call fills is beside its lines, not
+    // among them.
+    function twice {
+        let line: Int
+        let given: graph.gives.read(at: line)
+        state before: held(holder: holder(of: line), fact: .line)
+        before != line {
+            word(of: before).holdsValue() & graph.gives.read(at: before) = given -> {
+                !isSlot(thing: before) -> {
+                    say(at: line, category: "duplicate", message: "'\(name(of: line))' is declared more than once in this block; \(origin(declaration: before))")
+                    return
+                }
+            }
+            before: next(of: before)
+        }
+    }
+
+    // ---- derived from itself
+
+    // The names `derived` lines read lead from one to the next, and back to
+    // the first is a circle: none of them ever has a value. It is said once,
+    // at the first of them.
+    function derivedFromItself {
+        let line: Int
+        state path: Array<Int>()
+        path.append(value: line)
+        !leadsTo(goal: line, from: held(holder: line, fact: .value), path: $path) -> return
+        path.count = 1 -> {
+            // Among lines that run, it is read before its declaration.
+            owner(line: line) >= 0 -> say(at: line, message: "'\(name(of: line))' is derived from itself; it must be state")
+            return
+        }
+        // In the order they are written.
+        state names: ""
+        state last: line
+        for at in 0..<path.count {
+            state least: -1
+            for one in path {
+                one < line -> return
+                (at = 0 | one > last) & (least < 0 | one < least) -> least: one
+            }
+            names: names + { at = 0 -> "";  at = path.count - 1 -> " and ";  ", " } + "'\(name(of: least))'"
+            last: least
+        }
+        say(at: line, message: "\(names) are derived from each other; one of them must be state")
+    }
+
+    // Whether what is written at `from` reads `goal`, itself or by the
+    // derived lines it reads, which `path` then lists.
+    function leadsTo {
+        let goal: Int
+        let from: Int
+        binding path: Array<Int>
+        from < 0 -> return false
+        let meant: bareName(thing: from)
+        meant = goal -> return true
+        word(of: meant) = .derived & holder(of: meant) = holder(of: goal) -> {
+            for one in path { one = meant -> return false }
+            path.append(value: meant)
+            leadsTo(goal: goal, from: held(holder: meant, fact: .value), path: $path) -> return true
+            path.remove(at: path.count - 1)
+        }
+        state at: graph.things.read(at: from).first
+        at >= 0 {
+            fact(of: at) != .fills -> { leadsTo(goal: goal, from: at, path: $path) -> return true }
+            at: next(of: at)
+        }
+        return false
+    }
+
+    // What a name read on its own means as a value: not a label, one after a
+    // dot, or what is called.
+    function bareName {
+        let thing: Int
+        !graph.reads(thing: thing) | fact(of: thing) = .name -> return -1
+        graph.labels(thing: thing) | graph.callOf(thing: thing) >= 0 -> return -1
+        return graph.named(thing: thing)
+    }
+
+    // ---- types
+
+    function type {
+        let declaration: Int
+        let around: holder(of: declaration)
+        isWhole(thing: around) -> {
+            let first: graph.tops.read(at: graph.gives.read(at: declaration))
+            first != declaration & isType(thing: first) -> {
+                say(at: seenAt(declaration: declaration), category: "duplicate",
+                    message: "'\(name(of: declaration))' is declared more than once in the program; \(origin(declaration: first))")
+                return
+            }
+        }
+        let members: members(of: declaration)
+        for at in 0..<members.count {
+            let member: members.read(at: at)
+            word(of: declaration) = .enum & holder(of: member) != declaration & word(of: member).holdsValue() ->
+                say(at: member, category: "resolution", message: "an extension of enum '\(name(of: declaration))' cannot add stored member '\(name(of: member))'")
+            givesOnce(member: member) -> repeated(member: member, among: members, before: at, of: declaration)
+            (word(of: member) = .let | word(of: member) = .state) & word(of: declaration) = .construct ->
+                early(member: member, among: members, at: at)
+        }
+        sameSignatures(functions: members)
+        several(of: declaration, among: members, role: "iteration", law: "a type declares exactly one")
+        several(of: declaration, among: members, role: "insertion", law: "a type declares at most one")
+    }
+
+    // Whether a type gives a name once with such a line. Functions of one
+    // name are told apart by what they take.
+    function givesOnce {
+        let member: Int
+        let word: word(of: member)
+        return word.holdsValue() | word = .construct | word = .enum | word = .case
+    }
+
+    function repeated {
+        let member: Int
+        let among: Array<Int>
+        let before: Int
+        let of: Int
+        let given: graph.gives.read(at: member)
+        given < 0 -> return
+        for at in 0..<before {
+            let other: among.read(at: at)
+            graph.gives.read(at: other) = given & givesOnce(member: other) -> {
+                say(at: seenAt(declaration: member), category: "duplicate",
+                    message: "'\(name(of: member))' is declared more than once in \(name(of: of)); \(origin(declaration: other))")
+                return
+            }
+        }
+    }
+
+    // `let area: width * 2` is made as the construct is, from the members
+    // before it.
+    function early {
+        let member: Int
+        let among: Array<Int>
+        let at: Int
+        let later: laterIn(value: held(holder: member, fact: .value), among: among, from: at, deep: 0)
+        later = member -> say(at: member, message: "the default of '\(name(of: member))' refers to '\(name(of: member))' itself")
+        later >= 0 & later != member -> say(at: member, message: "the default of '\(name(of: member))' refers to '\(name(of: later))', which is declared after it; a default sees only the members before it")
+    }
+
+    // The first of `among`, from the one at `from` on, that what is written
+    // at `value` reads, itself or by the derived lines it reads.
+    function laterIn {
+        let value: Int
+        let among: Array<Int>
+        let from: Int
+        let deep: Int
+        value < 0 | deep > 64 -> return -1
+        let meant: bareName(thing: value)
+        word(of: meant).holdsValue() -> {
+            for at in from..<among.count { among.read(at: at) = meant -> return meant }
+            word(of: meant) = .derived & fact(of: meant) = .line -> {
+                let later: laterIn(value: held(holder: meant, fact: .value), among: among, from: from, deep: deep + 1)
+                later >= 0 -> return later
+            }
+        }
+        state at: graph.things.read(at: value).first
+        at >= 0 {
+            // What stands in `< >` is no value read here.
+            fact(of: at) != .fills -> {
+                let later: laterIn(value: at, among: among, from: from, deep: deep)
+                later >= 0 -> return later
+            }
+            at: next(of: at)
+        }
+        return -1
+    }
+
+    // Two functions of one name that take the same: no call could say which.
+    function sameSignatures {
+        let functions: Array<Int>
+        for at in 0..<functions.count {
+            let second: functions.read(at: at)
+            word(of: second) != .function -> continue
+            graph.namesakes.read(at: graph.gives.read(at: second)) < 2 -> continue
+            for before in 0..<at {
+                let first: functions.read(at: before)
+                word(of: first) = .function & graph.gives.read(at: first) = graph.gives.read(at: second) -> {
+                    takeTheSame(first: first, second: second) -> {
+                        say(at: seenAt(declaration: second), message: "ambiguous: \(name(of: second)) is declared twice with the same signature; \(origin(declaration: first))")
+                        break
+                    }
+                }
+            }
+        }
+    }
+
+    function takeTheSame {
+        let first: Int
+        let second: Int
+        state unknown: false
+        let ones: slots(function_: first, unknown: $unknown)
+        let others: slots(function_: second, unknown: $unknown)
+        unknown | ones.count != others.count -> return false
+        for at in 0..<ones.count {
+            let one: ones.read(at: at)
+            let other: others.read(at: at)
+            graph.gives.read(at: one) != graph.gives.read(at: other) -> return false
+            let is_: graph.follow(thing: one)
+            let of: graph.follow(thing: other)
+            is_ < 0 | of < 0 | !graph.same(a: is_, b: of) -> return false
+            // Int<bits: 8> and Int<bits: 16> are both Int, and not the same.
+            !areAlike(one: held(holder: one, fact: .value), other: held(holder: other, fact: .value)) -> return false
+        }
+        return true
+    }
+
+    // Whether two things are written the same.
+    function areAlike {
+        let one: Int
+        let other: Int
+        one < 0 | other < 0 -> return one = other
+        graph.spells(of: one) != graph.spells(of: other) | fact(of: one) != fact(of: other) -> return false
+        state a: graph.things.read(at: one).first
+        state b: graph.things.read(at: other).first
+        a >= 0 & b >= 0 {
+            !areAlike(one: a, other: b) -> return false
+            a: next(of: a)
+            b: next(of: b)
+        }
+        return a = b
+    }
+
+    // A `for` asks its sequence's one @iteration function, `add` its one
+    // @insertion function.
+    function several {
+        let of: Int
+        let among: Array<Int>
+        let role: String
+        let law: String
+        state count: 0
+        for one in among { word(of: one) = .function -> { graph.applies(declaration: one, name: role) -> count: count + 1 } }
+        count > 1 -> say(at: seenAt(declaration: of), message: "\(text(of: of)) '\(name(of: of))' declares \(count) @\(role) functions; \(law)")
+    }
+
+    // ---- functions
+
+    function function_ {
+        let declaration: Int
+        let name: held(holder: declaration, fact: .name)
+        let written: text(of: name)
+        let operator: word(of: name).namesFunction()
+        let owner: owner(line: declaration)
+        constrained(declaration: declaration)
+        isWhole(thing: holder(of: declaration)) -> {
+            graph.applies(declaration: declaration, name: "iteration") -> say(at: name, message: "@iteration function '\(written)' must be a method of the type it iterates")
+            graph.applies(declaration: declaration, name: "insertion") -> say(at: name, message: "@insertion function '\(written)' must be a method of the type it adds to")
+            word(of: name) = .equal -> {
+                say(at: name, message: "'=' must be declared on the type it compares, in the type or an extension of it")
+                return
+            }
+            operator -> say(at: name, message: "'\(written)' must be declared on the type of its left operand, in the type or an extension of it")
+            return
+        }
+        !operator | owner < 0 -> return
+        state unknown: false
+        let takes: slots(function_: declaration, unknown: $unknown)
+        let prefix: word(of: name) = .minus | word(of: name) = .not
+        let binary: word(of: name) != .not
+        !unknown & !(binary & takes.count = 1 | prefix & takes.count = 0) -> {
+            let wanted: { prefix & binary -> "one parameter, the right operand, or none as a prefix";  prefix -> "no parameters";  "one parameter, the right operand" }
+            say(at: name, message: "operator '\(written)' takes \(wanted); \(name(of: owner)).\(written) takes \(takes.count)")
+        }
+        // The type `true` is a case of has them, and joins the tests of a
+        // condition with them.
+        word(of: name) = .and | word(of: name) = .or -> {
+            let truth: graph.words.read(at: graph.index.spelling(text: Word.true.value()))
+            truth >= 0 & holder(of: truth) != owner -> say(at: name, message: "'\(written)' is reserved for Bool logic; \(name(of: owner)) cannot declare it")
+        }
+    }
+
+    // What `<T: A | Int>` lets T be is known where it is written, and A is
+    // not.
+    function constrained {
+        let declaration: Int
+        state taken: held(holder: declaration, fact: .takes)
+        taken >= 0 {
+            let limit: held(holder: taken, fact: .value)
+            word(of: limit) = .or | word(of: limit) = .and -> openIn(limit: limit)
+            taken: next(of: taken)
+        }
+    }
+
+    function openIn {
+        let limit: Int
+        let meant: bareName(thing: limit)
+        meant >= 0 -> {
+            graph.isParameter(thing: meant) -> {
+                say(at: limit, message: "a constraint names macro types and declared types; \(text(of: limit)) is a type parameter")
+                return
+            }
+        }
+        state at: graph.things.read(at: limit).first
+        at >= 0 {
+            fact(of: at) != .place -> openIn(limit: at)
+            at: next(of: at)
+        }
+    }
+
+    // ---- blocks
+
+    function block {
+        let at: Int
+        isWhole(thing: holder(of: at)) -> {
+            held(holder: at, fact: .applies) < 0 -> say(at: at, message: "a top-level block is run by the macro applied to it; none is applied")
+            graph.applies(declaration: at, name: "main") -> {
+                entries: entries + 1
+                entry: at
+            }
+            return
+        }
+        // `{ a, a in … }`
+        state name: held(holder: at, fact: .takes)
+        name >= 0 {
+            state before: held(holder: at, fact: .takes)
+            before != name {
+                graph.spells(of: before) = graph.spells(of: name) -> {
+                    say(at: name, message: "'\(text(of: name))' names two parameters of this closure")
+                    break
+                }
+                before: next(of: before)
+            }
+            name: next(of: name)
+            name >= 0 -> { fact(of: name) != .takes -> return }
+        }
+    }
+
+    // ---- macros applied
+
+    // A macro applies once to a declaration, but for those that say how it
+    // is implemented.
+    function twiceApplied {
+        let to: Int
+        state at: held(holder: to, fact: .applies)
+        at >= 0 {
+            fact(of: at) = .applies -> {
+                let name: graph.applied(at: at)
+                state before: held(holder: to, fact: .applies)
+                before != at {
+                    fact(of: before) = .applies & graph.spells(of: graph.applied(at: before)) = graph.spells(of: name)
+                        & text(of: name) != "builtin" & text(of: name) != "extern" -> {
+                        let of: { graph.gives.read(at: to) < 0 -> "main";  name(of: to) }
+                        sayAt(token: mark(of: at), category: "resolution",
+                            message: "@\(text(of: name)) is already applied to '\(of)' at \(graph.place(at: mark(of: before))); a macro applies once per declaration")
+                        return
+                    }
+                    before: next(of: before)
+                }
+            }
+            at: next(of: at)
+        }
+    }
+
+    // The `@` of a macro applied, with what it is given or without.
+    function mark {
+        let of: Int
+        word(of: of) = .at -> return graph.things.read(at: of).token
+        return graph.things.read(at: held(holder: of, fact: .of)).token
+    }
+
+    // ---- imports
+
+    // `import Math` brings in the functions of a construct that holds
+    // nothing. In a construct, what is imported is for its macros to read.
+    function imported {
+        let at: Int
+        let around: holder(of: at)
+        state name: held(holder: at, fact: .name)
+        !isWhole(thing: around) -> {
+            word(of: around) = .construct & held(holder: around, fact: .applies) < 0 -> say(at: name, category: "undeclared",
+                message: "\(name(of: around)) imports '\(text(of: name))' and applies no macro that reads it; a file imports at its top level")
+            return
+        }
+        name >= 0 {
+            let space: graph.tops.read(at: graph.spells(of: name))
+            word(of: space) != .construct -> say(at: name, category: "undeclared", message: "no declaration for '\(text(of: name))' to import")
+            word(of: space) = .construct -> { holdsValues(declaration: space) ->
+                say(at: name, message: "'\(text(of: name))' holds values; only a declaration that holds nothing is imported") }
+            name: next(of: name)
+        }
+    }
+
+    function holdsValues {
+        let declaration: Int
+        held(holder: declaration, fact: .takes) >= 0 -> return true
+        let members: members(of: declaration)
+        for one in members { word(of: one).holdsValue() -> return true }
+        return false
+    }
+
+    // ---- names read and written
+
+    // Whether `meant` is declared after `at`, among the lines that run
+    // around it, or by the very line it stands in. A function written among
+    // them reads it when it is called.
+    function isLater {
+        let meant: Int
+        let at: Int
+        !word(of: meant).holdsValue() | fact(of: meant) != .line -> return false
+        graph.things.read(at: at).token >= graph.things.read(at: meant).until -> return false
+        let block: holder(of: meant)
+        !runs(thing: block) | isSlot(thing: meant) -> return false
+        state around: holder(of: at)
+        around >= 0 & around != block {
+            word(of: around) = .function -> return false
+            around: holder(of: around)
+        }
+        return around = block
+    }
+
+    function read {
+        let name: Int
+        // Only what lines give can be read before it is.
+        !local.read(at: graph.spells(of: name)) -> return
+        let as: fact(of: name)
+        as = .name | as = .place | as = .fills | as = .value & fact(of: holder(of: name)) = .fills -> return
+        let meant: bareName(thing: name)
+        meant < 0 -> return
+        // `let k: k`, all of it, is what a k around it is.
+        meant = holder(of: name) & as = .value -> return
+        isLater(meant: meant, at: name) -> say(at: name, message: "'\(text(of: name))' is read before its declaration")
+    }
+
+    // `total: n` changes a state, or what a state holds: `cart.count: n`.
+    function assigned {
+        let at: Int
+        let target: held(holder: at, fact: .place)
+        word(of: target) = .dot -> {
+            assignedIn(at: at, target: target)
+            return
+        }
+        !word(of: target).isName() -> return
+        let meant: graph.named(thing: target)
+        meant < 0 -> return
+        let written: text(of: target)
+        isLater(meant: meant, at: target) -> {
+            say(at: at, message: "'\(written)' is assigned before its declaration")
+            return
+        }
+        word(of: meant) = .derived -> {
+            say(at: at, message: "'\(written)' is derived from other values; it is not assigned")
+            return
+        }
+        let kind: kindOf(meant: meant)
+        kind != "" -> say(at: at, message: "cannot assign to \(kind) '\(written)'")
+    }
+
+    // What `meant` is called where it cannot be changed, and nothing for
+    // what can, or what is not known.
+    function kindOf {
+        let meant: Int
+        let word: word(of: meant)
+        word = .let & isSlot(thing: meant) -> return "parameter"
+        word = .let -> return "let"
+        isType(thing: meant) -> return text(of: meant)
+        // A line of that name beside the function may be meant.
+        word = .function & isWhole(thing: holder(of: meant)) -> return text(of: meant)
+        fact(of: meant) = .element -> return "let"
+        fact(of: meant) = .takes & word(of: holder(of: meant)) = .openBrace -> return "parameter"
+        return ""
+    }
+
+    function assignedIn {
+        let at: Int
+        let target: Int
+        let member: graph.means(thing: held(holder: target, fact: .name))
+        member < 0 -> return
+        word(of: member) = .derived -> {
+            say(at: at, message: "'\(name(of: member))' is derived from other values; it is not assigned")
+            return
+        }
+        // What a binding holds is its owner's: what holds the binding is not
+        // changed.
+        state root: target
+        true {
+            let dotted: word(of: root) = .dot
+            let name: { dotted -> held(holder: root, fact: .name);  root }
+            !word(of: name).isName() -> break
+            let through: graph.means(thing: name)
+            through < 0 | word(of: through) = .binding -> return
+            let kind: kindOf(meant: through)
+            kind != "" -> say(at: at, message: "cannot assign through \(kind) '\(text(of: name))'")
+            !dotted -> return
+            root: held(holder: root, fact: .of)
+        }
+        word(of: root) = .openParen | word(of: root) = .openBrace -> say(at: at, message: "'\(text(of: held(holder: target, fact: .name)))' is assigned in a value a call gave, which nothing keeps: assign to a state, or to members from one")
+    }
+}

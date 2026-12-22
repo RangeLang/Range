@@ -27,6 +27,9 @@ printf '[%s]\n' "$work_root/range-words" 'two words' '' 'ქართული' 
     || fail "range run changed the arguments: $(cat "$work_root/words")"
 
 language_sources=("$REPO_ROOT"/Range/Language/{Functions,Grammar,Macros,Types})
+# What each name means, also in a program something is wrong with: --means
+# says it to standard error and ends with 65.
+means() { "$compiler" --means "$@" 2> /dev/null || [[ $? == 65 ]]; }
 # An output name that looks like a listing option is still an output name.
 (cd "$work_root" && "$compiler" --quiet -o --outline "${language_sources[@]}" words.range)
 [[ -x "$work_root/--outline" ]] || fail "an option was read inside the output name"
@@ -468,7 +471,7 @@ construct Tools { function doubled { let of: Int;  return of * 2 } }
 construct Int { let value: Bool }
 @literal(pattern: "true|false") macro boolean: Enum {}
 MEANT
-(cd "$work_root/means" && "$compiler" --means a.range b.range 2> /dev/null) | grep -v '^checked ' | sed 's|[^ ]*/||g' > "$work_root/meant"
+(cd "$work_root/means" && means a.range b.range 2> /dev/null) | grep -v '^checked ' | sed 's|[^ ]*/||g' > "$work_root/meant"
 cmp -s - "$work_root/meant" <<'LISTED' || fail "--means listed: $(cat "$work_root/meant")"
 a.range:1:8 Tools means b.range:1:1
 a.range:4:16 T means a.range:3:15
@@ -528,7 +531,7 @@ function show {
     return item.key
 }
 LOOKUP
-"$compiler" --means "$work_root/lookup.range" | sed 's|[^ ]*/lookup.range:||g' > "$work_root/lookup"
+means "$work_root/lookup.range" | sed 's|[^ ]*/lookup.range:||g' > "$work_root/lookup"
 for expected in '4:43 key means 2:18' '8:17 side means 1:19' '8:26 key means 1:28' '9:17 key means 2:18' '10:17 key means 2:18'; do
     grep -Fxq "$expected" "$work_root/lookup" || fail "lookup lacks $expected"
 done
@@ -541,7 +544,7 @@ extension Graph {
     function read { let word: word(of: 1);  let kind: kind(at: 2);  return word(of: kind(at: word)) }
 }
 HOLDS
-"$compiler" --means "$work_root/holds.range" | sed 's|[^ ]*/holds.range:||g' > "$work_root/lookup"
+means "$work_root/holds.range" | sed 's|[^ ]*/holds.range:||g' > "$work_root/lookup"
 for expected in '4:31 word means 1:35' '4:36 of means 1:51' '4:55 kind means 2:19' '4:76 word means 1:35' '4:85 kind means 2:19' '4:94 word means 4:21'; do
     grep -Fxq "$expected" "$work_root/lookup" || fail "lookup lacks $expected: $(cat "$work_root/lookup")"
 done
@@ -561,25 +564,25 @@ for order in "1 2 3" "1 3 2" "2 1 3" "3 1 2" "2 3 1" "3 2 1"; do
     printf '@literal(pattern: "[0-9]+|on|off")\nmacro power: Enum {}\n' > "$work_root/reads/$rule.range"
     printf '@power\nenum Power { case on, off }\n' > "$work_root/reads/$enum.range"
     printf 'enum Word {\n    case on, return\n    function f { return on }\n    function g { return Word.on }\n}\n' > "$work_root/reads/$use.range"
-    "$compiler" --means "$work_root/reads" | sed 's|[^ ]*/||g' > "$work_root/reads.out"
+    means "$work_root/reads" | sed 's|[^ ]*/||g' > "$work_root/reads.out"
     grep -Fxq "$use.range:3:25 on means $enum.range:2:19" "$work_root/reads.out" \
         && grep -Fxq "$use.range:4:30 on means $use.range:2:10" "$work_root/reads.out" \
         && ! grep -q ' return means' "$work_root/reads.out" || fail "words read as $order: $(cat "$work_root/reads.out")"
 done
 printf '@literal(pattern: "on|of?") macro power: Enum {}' > "$work_root/reads/1.range"
-"$compiler" --means "$work_root/reads/1.range" | sed 's|[^ ]*/||g' > "$work_root/refused.out"
+means "$work_root/reads/1.range" | sed 's|[^ ]*/||g' > "$work_root/refused.out"
 grep -Fxq "1.range:1:19 refused: a literal's pattern cannot use '?'" "$work_root/refused.out" || fail "a pattern Range cannot read gave: $(cat "$work_root/refused.out")"
 words=Testing/Compiler/Native/WordCases.range
 meant="$(cd "$REPO_ROOT" && Testing/Tools/measure-means "$compiler" "${language_sources[@]}" "$words")" \
     || fail "a name does not mean what C says it means: $meant"
-"$compiler" --means "${language_sources[@]}" "$REPO_ROOT/$words" | sed 's|[^ ]*/||g' | grep -E ' (return|for|in|break) means' > "$work_root/out"
+means "${language_sources[@]}" "$REPO_ROOT/$words" | sed 's|[^ ]*/||g' | grep -E ' (return|for|in|break) means' > "$work_root/out"
 [[ "$(cut -d' ' -f1,2 "$work_root/out" | tr '\n' ' ')" == 'WordCases.range:9:27 return WordCases.range:10:27 for WordCases.range:11:27 in WordCases.range:13:17 break WordCases.range:18:13 return WordCases.range:19:13 for WordCases.range:20:13 in ' ]] \
     || fail "more than Word.return, and .return beside a Word, means a case: $(cat "$work_root/out")"
 
 # Lists what each name after a dot means in a program beside the language's
 # sources.
 dotted() {
-    "$compiler" --means "${language_sources[@]}" "$1" | grep "/${1##*/}:" | sed 's|[^ ]*/||g' \
+    means "${language_sources[@]}" "$1" | grep "/${1##*/}:" | sed 's|[^ ]*/||g' \
         | awk -F'[: ]' 'NR == FNR { line[FNR] = $0; next } substr(line[$2], $3 - 1, 1) == "."' "$1" -
 }
 

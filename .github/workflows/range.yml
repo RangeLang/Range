@@ -23,11 +23,12 @@ jobs:
             fi
           done
 
-      - name: Verify literals, reading, running without C, resolution, macros, diagnostics, and that range builds itself
+      - name: Verify literals, reading, running without C, saying what is wrong, resolution, macros, diagnostics, and that range builds itself
         run: |
           Testing/Tools/check-compiler-literal
           Testing/Tools/check-compiler-parser
           Testing/Tools/check-compiler-run
+          Testing/Tools/check-compiler-errors
           Testing/Tools/check-compiler-graph
           Testing/Tools/check-compiler-validation
           Testing/Tools/check-compiler-diagnostics

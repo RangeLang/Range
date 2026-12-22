@@ -1,0 +1,183 @@
+#!/usr/bin/env python3
+"""Checks what Range says is wrong with a program (Range/Compiler/
+Errors.range) against what C says.
+
+    check-compiler-errors [compiler] [--list same|silent|waiting|other|crash]
+
+The programs are those check-compiler-native expects to be refused, its
+`reject` lines. Each is compiled, which C refuses, and given to --now, which
+Range refuses. The check fails when Range says anything C does not, at C's
+place and in C's words; when a run crashes or does not end; and when fewer
+programs than SAME are refused as C refuses them. Then --means reads
+programs that compile, the compiler, the app and the server among them, and
+must say nothing.
+
+    same       Range refuses it, and all it says C says
+    silent     Range runs it, though it is wrong
+    waiting    Range does not run something in it yet
+"""
+import collections
+import ctypes
+import glob
+import os
+import re
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+SAME = 98
+
+root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+os.chdir(root)
+words = sys.argv[1:]
+listed = ""
+if "--list" in words:
+    at = words.index("--list")
+    listed = words[at + 1]
+    del words[at:at + 2]
+work = tempfile.TemporaryDirectory(prefix="range-compiler-errors.")
+language = ["Range/Language/" + folder for folder in ("Functions", "Grammar", "Macros", "Types")]
+workers = min(8, os.cpu_count() or 1)
+
+
+class Usage(ctypes.Structure):
+    _fields_ = [("uuid", ctypes.c_uint8 * 16)] + [(name, ctypes.c_uint64) for name in (
+        "user", "system", "package", "interrupt", "pageins", "wired", "resident", "footprint", "start", "exit")]
+
+
+library = ctypes.CDLL("/usr/lib/libproc.dylib")
+
+
+def run(given, seconds=30, megabytes=2000):
+    """The status and what is written, or 'time' or 'memory' for a run past its limit."""
+    with tempfile.TemporaryFile() as written:
+        process = subprocess.Popen(given, stdin=subprocess.DEVNULL, stdout=written, stderr=written, start_new_session=True)
+        began, stopped, usage = time.time(), "", Usage()
+        while process.poll() is None:
+            library.proc_pid_rusage(process.pid, 0, ctypes.byref(usage))
+            if usage.footprint > megabytes << 20:
+                stopped = "memory"
+            elif time.time() - began > seconds:
+                stopped = "time"
+            if stopped:
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                process.wait()
+                break
+            time.sleep(0.005)
+        written.seek(0)
+        return stopped or process.returncode, written.read(1 << 20).decode(errors="replace")
+
+
+def programs():
+    """Writes each refused program where its name says, and gives the folders
+    it needs beside the language, by its name."""
+    text = open("Testing/Tools/check-compiler-native").read()
+    commands = []
+    # A program may be written with a part named before it: stepper='…'.
+    for start in re.finditer(r"^(reject |[a-z_]+=(?=['\"]))", text, re.M):
+        at, quote = start.start(), None
+        while at < len(text):
+            char = text[at]
+            if quote == "'":
+                quote = None if char == "'" else quote
+            elif char == "\\":
+                at += 1
+            elif quote:
+                quote = None if char == quote else quote
+            elif char in "'\"":
+                quote = char
+            elif char == "\n":
+                break
+            at += 1
+        command = text[start.start():at]
+        if command.startswith("reject ") or "$(" not in command:
+            commands.append(command)
+    reject = 'reject() { [[ $# -ge 3 ]] || return; printf "%s\\n" "$3" > "$1.range"; printf "%s\\n" "${@:4}" > "$1.folders"; }\n'
+    subprocess.run(["bash", "-c", reject + "\n".join(commands)], cwd=work.name, stdin=subprocess.DEVNULL, capture_output=True, timeout=60)
+    found = {}
+    for path in sorted(glob.glob(work.name + "/*.range")):
+        folders = open(path[:-6] + ".folders").read().split("\n")
+        found[os.path.basename(path)[:-6]] = [folder for folder in folders if folder]
+    return found
+
+
+# `path:1:2: error[type]: …`, and a reading error, `path:1:2: …`.
+line = re.compile(r"^(?:compiler: )?(?:(error\[[\w-]+\]): )?(\S+\.range:\d+:\d+): (?!warning|note)(?:(error\[[\w-]+\]): )?(.*)$", re.M)
+
+
+def errors(text):
+    """Each error's place, category and words. C counts one it says again in
+    the same source, and Range says each."""
+    return [(found[2], found[1] or found[3] or "", re.sub(r" \(\d+ uses in this source\)$", "", found[4])) for found in line.finditer(text)]
+
+
+def ask(program):
+    name, folders = program
+    sources = language + folders + ["%s/%s.range" % (work.name, name)]
+    status, text = run([compiler, "-o", "%s/%s" % (work.name, name)] + sources)
+    if status in ("time", "memory") or status < 0:
+        return name, "crash", "C: %s" % status
+    if status != 65:
+        # These two are refused with sources a `reject` line does not name.
+        return name, "unused", ""
+    expected = errors(text)
+    status, text = run([compiler, "--now"] + sources)
+    if status in ("time", "memory") or status < 0:
+        return name, "crash", str(status)
+    if status == 65:
+        said = errors(text)
+        more = [error for error in said if error not in expected and not repeats(error, expected)]
+        if said and not more:
+            return name, "same", said[0][2]
+        return name, "other", "Range: %s\n  C: %s" % ((more or [text])[0], (expected or [""])[0])
+    first = expected[0][2] if expected else ""
+    return name, "waiting" if "not run yet" in text else "silent", first
+
+
+def repeats(error, expected):
+    """Whether C said the same of an earlier place in the source."""
+    return any(error[1:] == other[1:] and error[0].split(":")[0] == other[0].split(":")[0] for other in expected)
+
+
+def silent(program):
+    name, sources = program
+    status, text = run([compiler, "--means"] + sources, seconds=60)
+    if status == 0 or status == 65 and run([compiler, "--quiet", "--check-only"] + sources, seconds=60)[0] == 65:
+        return ""
+    return "%s compiles, and Range ended with %s:\n%s" % (name, status, "\n".join(text.split("\n")[:12]))
+
+
+compiler = os.path.abspath(words[0]) if words else work.name + "/range"
+if not words:
+    subprocess.run(["Range/Compiler/Tools/build-range", compiler], check=True)
+wrong = []
+with ThreadPoolExecutor(workers) as pool:
+    given = list(pool.map(ask, programs().items()))
+    base = language + ["Range/Core", "Range/Gpu"]
+    compile_ = {
+        "the compiler": base + ["Range/Highlighting", "Range/Compiler", "Range/CLI"],
+        "the app": base + ["Range/View", "Range/App/Source"] + sorted(glob.glob("Range/App/Examples/*.range")),
+        "the server": base + ["Range/View", "Range/Server", "Range/App/Examples/Server"],
+    }
+    for path in sorted(glob.glob("Testing/Compiler/Native/*.range")):
+        compile_[path] = language + [path]
+    wrong += [said for said in pool.map(silent, compile_.items()) if said]
+counts = collections.Counter(kind for _, kind, _ in given)
+for name, kind, why in given:
+    if kind == listed:
+        print("%s: %s" % (name, why))
+    if kind in ("other", "crash"):
+        wrong.append("%s: %s\n  %s" % (name, "Range refuses it in other words than C" if kind == "other" else "it crashed", why))
+if counts["same"] < SAME:
+    wrong.append("%d programs are refused as C refuses them; it was %d" % (counts["same"], SAME))
+for said in wrong:
+    print("compiler errors: " + said, file=sys.stderr)
+print("compiler errors: %d programs: %d refused as C refuses them, %d run though wrong, %d wait for something not run yet; %d compile and nothing is said of them"
+      % (len(given), counts["same"], counts["silent"], counts["waiting"], len(compile_) - sum("compiles" in said for said in wrong)))
+sys.exit(1 if wrong else 0)
