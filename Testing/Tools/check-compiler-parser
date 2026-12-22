@@ -563,6 +563,65 @@ meant="$(cd "$REPO_ROOT" && Testing/Tools/measure-means "$compiler" "${language_
 [[ "$(cut -d' ' -f1,2 "$work_root/out" | tr '\n' ' ')" == 'WordCases.range:9:27 return WordCases.range:10:27 for WordCases.range:11:27 in WordCases.range:13:17 break ' ]] \
     || fail "more than Word.return and the like means a case: $(cat "$work_root/out")"
 
+# The pattern of a literal rule is read in Range (Pattern.range): the whole
+# literal or nothing, and what it cannot read is refused by name.
+cat > "$work_root/patterns.range" <<'PATTERNS'
+@main {
+    let arguments: Array<String>
+    state at: arguments.count % 2
+    at < arguments.count {
+        state pattern: Pattern(written: arguments.read(at: at), literal: arguments.read(at: at + 1))
+        let reads: pattern.reads()
+        print(message: { pattern.refusal != "" -> pattern.refusal;  reads -> "yes";  "no" })
+        at: at + 2
+    }
+    return 0
+}
+PATTERNS
+"$compiler" --quiet -o "$work_root/patterns" "${language_sources[@]}" "$REPO_ROOT/Range/Compiler/Pattern.range" "$work_root/patterns.range"
+number='[0-9]+|0x[0-9A-Fa-f]+' byte='"([^"\\]|\\[nt0\\"])"'
+"$work_root/patterns" "$number" 42 "$number" 0xFf "$number" 0x "$number" 4x '[0-9]+[.][0-9]+' 1.50 '[0-9]+[.][0-9]+' 1. \
+    '".*"' '"a \"b\" ]"' '".*"' '"a' "$byte" '"("' "$byte" '"\n"' "$byte" '"\"' "$byte" '"ab"' 'on|off' off 'on|off' onoff \
+    '(on|off)s' offs '[]a-]+' 'a]-' '[^]a]' ']' 'a\.b' a.b 'a\.b' axb '(a*)*b' aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 'a*' '' \
+    'a?' a 'a{2}' aa '^a' a 'a$' a '\d' 1 '[[:digit:]]' 1 '[z-a]' b '[a' a '(a' a 'a)' a 'a|' a '+a' a 'a**' a 'a\' a > "$work_root/out"
+cmp -s - "$work_root/out" <<'SAID' || fail "patterns read as: $(cat "$work_root/out")"
+yes
+yes
+no
+no
+yes
+no
+yes
+no
+yes
+yes
+no
+no
+yes
+no
+yes
+yes
+no
+yes
+no
+no
+yes
+a literal's pattern cannot use '?'
+a literal's pattern cannot use '{'
+a literal's pattern cannot use '^'
+a literal's pattern cannot use '$'
+a literal's pattern cannot use '\d'
+a literal's pattern cannot use '[:'
+a literal's pattern has a range that ends before it starts, 'z-a'
+a literal's pattern has a '[' that nothing closes
+a literal's pattern has a '(' that nothing closes
+a literal's pattern has a ')' that closes nothing
+a literal's pattern has an alternative with nothing in it
+a literal's pattern has a '+' with nothing before it
+a literal's pattern has a '*' with nothing before it
+a literal's pattern ends in a '\'
+SAID
+
 # --now runs a program from that graph (Run.range): the same lines and status
 # as the compiled program, and a refusal, by name, of what it does not run.
 printf '@main { return ({ true -> 42;  0 }) }\n' > "$work_root/return-block.range"

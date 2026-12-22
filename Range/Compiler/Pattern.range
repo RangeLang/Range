@@ -1,0 +1,191 @@
+// The pattern of a literal rule, read in Range. In
+//
+//     @literal(pattern: "[0-9]+|0x[0-9A-Fa-f]+")  macro integer: Construct { … }
+//
+// the pattern says which literals the macro reads: 42 and 0xFF, whole. It is
+// written with
+//
+//     a        the byte itself            [a-z_]   one of these bytes
+//     \.       a sign as a byte           [^"\]    one of any other
+//     .        any one byte               ( )      a piece of its own
+//     a*  a+   any number, at least one   a|b      one or the other
+//
+// and means what C's regcomp says of it. What it does not read, `a?` or
+// `[[:digit:]]`, is refused by name: a rule is never read by half.
+construct Pattern {
+    // The pattern, and the literal it is asked of.
+    let written: String
+    let literal: String
+    // Where the pattern is being read, and why it cannot be, when it cannot.
+    state at: 0
+    state refusal: ""
+
+    // Whether the pattern reads the whole literal.
+    function reads {
+        let ends: alternatives(from: [0])
+        at < written.count -> refuse(why: "has a ')' that closes nothing")
+        refusal != "" | ends.count = 0 -> return false
+        return ends.read(at: ends.count - 1) = literal.count
+    }
+
+    function refuse { let why: String;  refusal = "" -> refusal: "a literal's pattern \(why)" }
+
+    function sees {
+        let mark: Byte
+        at >= written.count -> return false
+        return written.byte(at: at) = mark
+    }
+
+    // Each reads its part of the pattern once, and gives every place of the
+    // literal it can end at, in order, from any of the places in `from`.
+    // Places are held once however they were reached, so this always ends.
+
+    function alternatives {
+        let from: Array<Int>
+        state ends: sequence(from: from)
+        sees(mark: "|") {
+            at: at + 1
+            let others: sequence(from: from)
+            ends: together(a: ends, b: others)
+        }
+        return ends
+    }
+
+    function sequence {
+        let from: Array<Int>
+        let start: at
+        state ends: from
+        at < written.count & refusal = "" & !sees(mark: "|") & !sees(mark: ")") { ends: piece(from: ends) }
+        at = start & refusal = "" -> refuse(why: "has an alternative with nothing in it")
+        return ends
+    }
+
+    function piece {
+        let from: Array<Int>
+        let start: at
+        state last: one(from: from)
+        let past: at
+        let any: sees(mark: "*")
+        !any & !sees(mark: "+") | refusal != "" -> return last
+        state seen: Array<Bool>()
+        for place in 0..<literal.count + 1 { seen.append(value: false) }
+        any -> { for place in from { seen.write(at: place, value: true) } }
+        // Once more from each place not seen before, until there is none.
+        last.count > 0 {
+            state fresh: Array<Int>()
+            for place in last {
+                seen.read(at: place) -> continue
+                seen.write(at: place, value: true)
+                fresh.append(value: place)
+            }
+            at: start
+            last: one(from: fresh)
+            fresh.count = 0 -> break
+        }
+        at: past + 1
+        state ends: Array<Int>()
+        for place in 0..<seen.count { seen.read(at: place) -> ends.append(value: place) }
+        return ends
+    }
+
+    function one {
+        let from: Array<Int>
+        let mark: written.byte(at: at)
+        mark = "(" -> {
+            at: at + 1
+            let ends: alternatives(from: from)
+            !sees(mark: ")") -> refuse(why: "has a '(' that nothing closes")
+            at: at + 1
+            return ends
+        }
+        mark = "*" | mark = "+" -> refuse(why: "has a '\(shown())' with nothing before it")
+        mark = "?" | mark = "{" | mark = "^" | mark = "$" -> refuse(why: "cannot use '\(shown())'")
+        let set: mark = "["
+        let start: at
+        at: { set -> pastSet();  mark = "\\" -> pastEscape();  at + 1 }
+        refusal != "" -> return Array<Int>()
+        state ends: Array<Int>()
+        for place in from {
+            place = literal.count -> continue
+            let byte: literal.byte(at: place)
+            let fits: { set -> holds(start: start + 1, end: at - 1, byte: byte);  mark = "." -> true;  byte = written.byte(at: at - 1) }
+            fits -> ends.append(value: place + 1)
+        }
+        return ends
+    }
+
+    // What is written at `at`, for a message.
+    function shown { return byteRegion(text: written, from: at, to: at + 1) }
+
+    // Past a `\.`: a letter or a digit after `\` would mean something else.
+    function pastEscape {
+        at + 1 = written.count -> {
+            refuse(why: "ends in a '\\'")
+            return at + 1
+        }
+        let mark: written.byte(at: at + 1)
+        mark >= "0" & mark <= "9" | mark >= "A" & mark <= "Z" | mark >= "a" & mark <= "z" ->
+            refuse(why: "cannot use '\(byteRegion(text: written, from: at, to: at + 2))'")
+        return at + 2
+    }
+
+    // Past the `]` of a set. Right after `[` or `[^` it is one of the bytes.
+    function pastSet {
+        state to: at + 1
+        to < written.count -> { written.byte(at: to) = "^" -> to: to + 1 }
+        let first: to
+        to < written.count {
+            let mark: written.byte(at: to)
+            mark = "]" & to > first -> return to + 1
+            let next: { to + 1 < written.count -> written.byte(at: to + 1);  mark }
+            mark = "[" & (next = ":" | next = "." | next = "=") -> {
+                refuse(why: "cannot use '\(byteRegion(text: written, from: to, to: to + 2))'")
+                return written.count
+            }
+            mark = "-" & to > first & next != "]" & next < written.byte(at: to - 1) -> {
+                refuse(why: "has a range that ends before it starts, '\(byteRegion(text: written, from: to - 1, to: to + 2))'")
+                return written.count
+            }
+            to: to + 1
+        }
+        refuse(why: "has a '[' that nothing closes")
+        return written.count
+    }
+
+    // Whether the set written from `start` to `end` holds `byte`.
+    function holds {
+        let start: Int
+        let end: Int
+        let byte: Byte
+        let others: written.byte(at: start) = "^"
+        state held: false
+        state from: { others -> start + 1;  start }
+        from < end {
+            let low: written.byte(at: from)
+            let ranges: { from + 2 < end -> written.byte(at: from + 1) = "-";  false }
+            let high: { ranges -> written.byte(at: from + 2);  low }
+            byte >= low & byte <= high -> held: true
+            from: from + { ranges -> 3;  1 }
+        }
+        return held != others
+    }
+
+    // The places in either list, in order, each once.
+    function together {
+        let a: Array<Int>
+        let b: Array<Int>
+        a.count = 0 -> return b
+        b.count = 0 -> return a
+        state all: Array<Int>()
+        state left: 0
+        state right: 0
+        left < a.count | right < b.count {
+            let one: { left < a.count -> a.read(at: left);  literal.count + 1 }
+            let other: { right < b.count -> b.read(at: right);  literal.count + 1 }
+            all.append(value: { one < other -> one;  other })
+            one <= other -> left: left + 1
+            other <= one -> right: right + 1
+        }
+        return all
+    }
+}
