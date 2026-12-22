@@ -123,7 +123,7 @@ construct Plan {
     // Gives false, and says why, when no source gives `true` and `false`
     // their case: a condition could then never hold.
     function begin {
-        !(hasCase(word: "true") & hasCase(word: "false")) -> {
+        !(hasCase(word: .true) & hasCase(word: .false)) -> {
             print(message: "nothing gives 'true' and 'false' a meaning: the language's sources, Range/Language, are read with a program")
             return false
         }
@@ -142,7 +142,7 @@ construct Plan {
         return true
     }
 
-    function hasCase { let word: String;  return graph.words.read(at: graph.index.spelling(text: word)) >= 0 }
+    function hasCase { let word: Word;  return graph.words.read(at: graph.index.spelling(of: word)) >= 0 }
 
     // The places of nothing, true, false, 0, 1 and "".
     derived nothing: -1
@@ -155,7 +155,7 @@ construct Plan {
     function text { let of: Int;  return graph.text(of: of) }
     function held { let holder: Int;  let fact: Fact;  return graph.held(holder: holder, fact: fact) }
     function next { let of: Int;  of < 0 -> -1;  return graph.things.read(at: of).next }
-    function kind { let of: Int;  return graph.kind(of: of) }
+    function word { let of: Int;  return graph.word(of: of) }
     function spells { let of: Int;  return graph.spells(of: of) }
 
     function meaning {
@@ -264,7 +264,7 @@ construct Plan {
 
     function isField {
         let line: Int
-        return graph.ledBy(thing: line, word: "let") | graph.ledBy(thing: line, word: "state")
+        return graph.ledBy(thing: line, word: .let) | graph.ledBy(thing: line, word: .state)
     }
 
     function fieldsOf {
@@ -313,7 +313,7 @@ construct Plan {
     // The case `true` or `false` means: Bool's.
     function truth {
         let of: Bool
-        let case_: graph.words.read(at: graph.index.spelling(text: { of -> "true";  "false" }))
+        let case_: graph.words.read(at: graph.index.spelling(of: { of -> Word.true;  Word.false }))
         return Held.choice(case_: case_, payload: Array<Held>())
     }
 
@@ -339,22 +339,22 @@ construct Plan {
         let type: Int
         type < 0 -> return -1
         held(holder: type, fact: .optional) >= 0 -> return -1
-        let name: { text(of: type) = "." -> held(holder: type, fact: .name);  type }
+        let name: { word(of: type) = .dot -> held(holder: type, fact: .name);  type }
         name < 0 -> return -1
-        kind(of: name) != 1 -> return -1
+        !word(of: name).isName() -> return -1
         let declaration: graph.named(thing: name)
-        graph.ledBy(thing: declaration, word: "construct") | graph.ledBy(thing: declaration, word: "enum") -> return declaration
+        graph.ledBy(thing: declaration, word: .construct) | graph.ledBy(thing: declaration, word: .enum) -> return declaration
         return -1
     }
 
     // The case `Light.red` names, or -1.
     function caseOf {
         let written: Int
-        text(of: written) != "." -> return -1
+        word(of: written) != .dot -> return -1
         let enum_: typeNamed(type: held(holder: written, fact: .of))
-        !graph.ledBy(thing: enum_, word: "enum") -> return -1
+        !graph.ledBy(thing: enum_, word: .enum) -> return -1
         let found: graph.within(declaration: enum_, spelled: spells(of: held(holder: written, fact: .name)))
-        graph.ledBy(thing: found, word: "case") -> return found
+        graph.ledBy(thing: found, word: .case) -> return found
         return -1
     }
 
@@ -362,8 +362,8 @@ construct Plan {
     // without what it holds.
     function asksCase {
         let form: Int
-        let written: { text(of: form) = "(" -> held(holder: form, fact: .of);  form }
-        text(of: written) != "." -> return false
+        let written: { word(of: form) = .openParen -> held(holder: form, fact: .of);  form }
+        word(of: written) != .dot -> return false
         return held(holder: written, fact: .of) < 0 | caseOf(written: written) >= 0
     }
 
@@ -385,11 +385,11 @@ construct Plan {
     function ownerOf {
         let function_: Int
         state owner: graph.things.read(at: function_).holder
-        text(of: owner) = "extension" -> {
+        word(of: owner) = .extension -> {
             let of: held(holder: owner, fact: .of)
             owner: { of >= 0 -> graph.tops.read(at: spells(of: of));  -1 }
         }
-        graph.ledBy(thing: owner, word: "construct") -> return owner
+        graph.ledBy(thing: owner, word: .construct) -> return owner
         return -1
     }
 
@@ -397,18 +397,17 @@ construct Plan {
     // rather than doing something.
     function givesValue {
         let thing: Int
-        let word: text(of: thing)
-        kind(of: thing) = 4 -> return true
-        word = "{" -> return held(holder: thing, fact: .condition) < 0
-        return word != "return" & word != "break" & word != "continue" & word != ":" & word != "let" & word != "state" & word != "for"
+        let word: word(of: thing)
+        word = .openBrace -> return held(holder: thing, fact: .condition) < 0
+        return word != .return & word != .break & word != .continue & word != .colon & word != .let & word != .state & word != .for
     }
 
     // Whether working out `thing` changes nothing: it calls nothing.
     function isQuiet {
         let thing: Int
-        let word: text(of: thing)
-        kind(of: thing) = 1 -> return !graph.ledBy(thing: meaning(of: thing), word: "derived")
-        kind(of: thing) != 4 & (word = "(" | word = "{") -> return false
+        let word: word(of: thing)
+        word.isName() -> return !graph.ledBy(thing: meaning(of: thing), word: .derived)
+        word = .openParen | word = .openBrace -> return false
         state at: graph.things.read(at: thing).first
         at >= 0 {
             !isQuiet(thing: at) -> return false
@@ -421,13 +420,13 @@ construct Plan {
     function isPlace {
         let thing: Int
         thing < 0 -> return false
-        text(of: thing) = "." -> {
+        word(of: thing) = .dot -> {
             let left: held(holder: thing, fact: .of)
             left < 0 -> return false
             return isPlace(thing: left)
         }
-        kind(of: thing) != 1 -> return false
-        return graph.ledBy(thing: meaning(of: thing), word: "state")
+        !word(of: thing).isName() -> return false
+        return graph.ledBy(thing: meaning(of: thing), word: .state)
     }
 
     // ---- values
@@ -454,23 +453,22 @@ construct Plan {
         let of: Int
         let into: -1
         of < 0 -> return refuse(at: of, what: "a value that is not written")
-        let word: text(of: of)
-        let written: kind(of: of)
-        written = 2 -> {
+        let word: word(of: of)
+        word = .integer -> {
             let value: number(of: of)
             value < 0 -> return refuse(at: of, what: "a number past the largest Int")
             return bring(from: constant(held: Held.number(value)), into: into, thing: of)
         }
-        written = 3 -> return refuse(at: of, what: "floats")
-        written = 4 -> return string(of: of, into: into)
-        written = 1 -> return nameValue(of: of, word: word, into: into)
-        word = "(" -> return callValue(call: of, into: into)
-        word = "." -> return memberValue(of: of, into: into)
-        word = "{" -> {
+        word = .float -> return refuse(at: of, what: "floats")
+        word = .string -> return string(of: of, into: into)
+        word.isName() -> return nameValue(of: of, into: into)
+        word = .openParen -> return callValue(call: of, into: into)
+        word = .dot -> return memberValue(of: of, into: into)
+        word = .openBrace -> {
             held(holder: of, fact: .takes) >= 0 -> return refuse(at: of, what: "a closure")
             return blockValue(of: of, into: into)
         }
-        word = ListSyntax().opening -> {
+        word = .openBracket -> {
             state count: 0
             state each: graph.things.read(at: of).first
             each >= 0 {
@@ -494,17 +492,17 @@ construct Plan {
 
     function nameValue {
         let of: Int
-        let word: String
         let into: Int
+        let word: word(of: of)
         held(holder: of, fact: .optional) >= 0 -> return refuse(at: of, what: "optionals")
         let meant: meaning(of: of)
-        meant < 0 -> return refuse(at: of, what: "'\(word)', whose meaning is not found")
-        graph.words.read(at: spells(of: of)) = meant & word = "true" -> return bring(from: yes, into: into, thing: of)
-        graph.words.read(at: spells(of: of)) = meant & word = "false" -> return bring(from: no, into: into, thing: of)
-        graph.ledBy(thing: meant, word: "case") ->
+        meant < 0 -> return refuse(at: of, what: "'\(text(of: of))', whose meaning is not found")
+        graph.words.read(at: spells(of: of)) = meant & word = .true -> return bring(from: yes, into: into, thing: of)
+        graph.words.read(at: spells(of: of)) = meant & word = .false -> return bring(from: no, into: into, thing: of)
+        graph.ledBy(thing: meant, word: .case) ->
             return bring(from: constant(held: Held.choice(case_: meant, payload: Array<Held>())), into: into, thing: of)
-        graph.ledBy(thing: meant, word: "derived") -> return derived(line: meant, into: into)
-        !isPlaced(thing: meant) -> return refuse(at: of, what: "'\(word)', which is not in this function")
+        graph.ledBy(thing: meant, word: .derived) -> return derived(line: meant, into: into)
+        !isPlaced(thing: meant) -> return refuse(at: of, what: "'\(text(of: of))', which is not in this function")
         return bring(from: placed.read(at: meant), into: into, thing: of)
     }
 
@@ -580,7 +578,7 @@ construct Plan {
         state line: graph.things.read(at: of).first
         line >= 0 {
             let outcome: {
-                text(of: line) = "->" -> held(holder: line, fact: .outcome)
+                word(of: line) = .arrow -> held(holder: line, fact: .outcome)
                 next(of: line) < 0 & givesValue(thing: line) -> line
                 -> -1
             }
@@ -605,16 +603,16 @@ construct Plan {
     // ---- operators
 
     function operation {
-        let word: String
-        word = "+" -> return Does.adds
-        word = "-" -> return Does.subtracts
-        word = "*" -> return Does.multiplies
-        word = "/" -> return Does.divides
-        word = "%" -> return Does.remains
-        word = "<" -> return Does.isLess
-        word = ">" -> return Does.isMore
-        word = "<=" -> return Does.isAtMost
-        word = ">=" -> return Does.isAtLeast
+        let word: Word
+        word = .plus -> return Does.adds
+        word = .minus -> return Does.subtracts
+        word = .times -> return Does.multiplies
+        word = .over -> return Does.divides
+        word = .percent -> return Does.remains
+        word = .less -> return Does.isLess
+        word = .more -> return Does.isMore
+        word = .atMost -> return Does.isAtMost
+        word = .atLeast -> return Does.isAtLeast
         return Does.refuses
     }
 
@@ -623,44 +621,44 @@ construct Plan {
     function leftOf {
         let left: Int
         let right: Int
-        isPlace(thing: left) & kind(of: left) = 1 & !asksCase(form: right) -> { !isQuiet(thing: right) -> return value(of: left, into: take(count: 1)) }
+        isPlace(thing: left) & word(of: left).isName() & !asksCase(form: right) -> { !isQuiet(thing: right) -> return value(of: left, into: take(count: 1)) }
         return value(of: left)
     }
 
     function operated {
         let of: Int
-        let word: String
+        let word: Word
         let into: Int
         let left: held(holder: of, fact: .left)
         let right: held(holder: of, fact: .right)
-        right < 0 -> return refuse(at: of, what: "'\(word)'")
+        right < 0 -> return refuse(at: of, what: "'\(text(of: of))'")
         left < 0 -> {
             let only: value(of: right)
             let makes: space(into: into)
-            word = "!" -> { step(does: Does.turns, a: only, makes: makes, thing: right);  return makes }
-            word = "-" -> { step(does: Does.negates, a: only, makes: makes, thing: of);  return makes }
-            return refuse(at: of, what: "'\(word)' of this value")
+            word = .not -> { step(does: Does.turns, a: only, makes: makes, thing: right);  return makes }
+            word = .minus -> { step(does: Does.negates, a: only, makes: makes, thing: of);  return makes }
+            return refuse(at: of, what: "'\(text(of: of))' of this value")
         }
-        word = "&" | word = "|" -> {
+        word = .and | word = .or -> {
             let first: value(of: left)
             let makes: space(into: into)
-            let past: step(does: { word = "&" -> Does.unless;  Does.whenever }, a: first, thing: left)
+            let past: step(does: { word = .and -> Does.unless;  Does.whenever }, a: first, thing: left)
             value(of: right, into: makes)
             let end: step(does: Does.goes, thing: of)
             land(from: past)
-            step(does: Does.copies, a: { word = "&" -> no;  yes }, makes: makes, thing: of)
+            step(does: Does.copies, a: { word = .and -> no;  yes }, makes: makes, thing: of)
             land(from: end)
             return makes
         }
         let a: leftOf(left: left, right: right)
-        word = "=" | word = "!=" -> {
+        word = .equal | word = .unequal -> {
             let makes: space(into: into)
             tests(of: a, form: right, makes: makes)
-            word = "!=" -> step(does: Does.turns, a: makes, makes: makes, thing: of)
+            word = .unequal -> step(does: Does.turns, a: makes, makes: makes, thing: of)
             return makes
         }
         let does: operation(word: word)
-        does = .refuses -> return refuse(at: of, what: "'\(word)'")
+        does = .refuses -> return refuse(at: of, what: "'\(text(of: of))'")
         let b: value(of: right)
         let makes: space(into: into)
         step(does: does, a: a, b: b, makes: makes, thing: of)
@@ -675,7 +673,7 @@ construct Plan {
         let form: Int
         let makes: Int
         asksCase(form: form) -> {
-            let call: text(of: form) = "("
+            let call: word(of: form) = .openParen
             step(does: Does.isCase, a: of, b: { call -> held(holder: form, fact: .of);  form }, makes: makes, thing: form)
             state with: { call -> held(holder: form, fact: .with);  -1 }
             with < 0 -> return
@@ -683,8 +681,8 @@ construct Plan {
             fails.append(value: step(does: Does.unless, a: makes, thing: form))
             state place: 0
             with >= 0 {
-                let inner: { text(of: with) = ":" -> held(holder: with, fact: .value);  with }
-                let bound: text(of: inner) = "let"
+                let inner: { word(of: with) = .colon -> held(holder: with, fact: .value);  with }
+                let bound: word(of: inner) = .let
                 bound | text(of: inner) != "_" -> {
                     let first: { bound -> firstNamed(form: inner);  -1 }
                     let into: { bound & first != inner & isPlaced(thing: first) -> placed.read(at: first);  take(count: 1) }
@@ -741,13 +739,13 @@ construct Plan {
         state place: first
         with: held(holder: call, fact: .with)
         with >= 0 {
-            let named: text(of: with) = ":"
+            let named: word(of: with) = .colon
             labelled & !named -> {
                 refuse(at: with, what: "a value given without a label")
                 return -2
             }
             let written: { named -> held(holder: with, fact: .value);  with }
-            text(of: written) = "$" -> {
+            word(of: written) = .dollar -> {
                 refuse(at: written, what: "giving a binding")
                 return -2
             }
@@ -796,17 +794,17 @@ construct Plan {
             step(does: Does.builds, a: first, b: givenCount(call: call), makes: makes, thing: case_)
             return makes
         }
-        let name: { text(of: of) = "." -> held(holder: of, fact: .name);  of }
+        let name: { word(of: of) = .dot -> held(holder: of, fact: .name);  of }
         name < 0 -> return refuse(at: of, what: "calling this")
-        kind(of: name) != 1 -> return refuse(at: of, what: "calling this")
-        let left: { text(of: of) = "." -> held(holder: of, fact: .of);  -1 }
+        !word(of: name).isName() -> return refuse(at: of, what: "calling this")
+        let left: { word(of: of) = .dot -> held(holder: of, fact: .of);  -1 }
         // A known method still needs the value it was called on. Only
         // a type-qualified call can omit the receiver.
         left >= 0 & typeNamed(type: left) < 0 -> return asked(call: call, left: left, name: name, into: into)
         let meant: meaning(of: name)
-        graph.ledBy(thing: meant, word: "construct") | graph.ledBy(thing: meant, word: "enum") ->
+        graph.ledBy(thing: meant, word: .construct) | graph.ledBy(thing: meant, word: .enum) ->
             return made(declaration: meant, call: call, into: into)
-        !graph.ledBy(thing: meant, word: "function") -> return refuse(at: name, what: "calling '\(text(of: name))'")
+        !graph.ledBy(thing: meant, word: .function) -> return refuse(at: name, what: "calling '\(text(of: name))'")
         let makes: space(into: into)
         let first: arguments_(call: call, labelled: true)
         first < 0 -> return nothing
@@ -837,10 +835,10 @@ construct Plan {
         state quiet: true
         state with: held(holder: call, fact: .with)
         with >= 0 {
-            !isQuiet(thing: { text(of: with) = ":" -> held(holder: with, fact: .value);  with }) -> quiet: false
+            !isQuiet(thing: { word(of: with) = .colon -> held(holder: with, fact: .value);  with }) -> quiet: false
             with: next(of: with)
         }
-        let itself: changes & quiet & kind(of: left) = 1
+        let itself: changes & quiet & word(of: left).isName()
         let owner: value(of: left, into: { itself -> -1;  take(count: 1) })
         let twice: changes & !quiet
         let after: { twice -> take(count: 1);  -1 }
@@ -864,7 +862,7 @@ construct Plan {
         let plain: applies(declaration: declaration, name: "default") & held(holder: held(holder: call, fact: .of), fact: .fills) < 0
         plain & applies(declaration: declaration, name: "integer") -> return literal(call: call, empty: zero, into: into)
         plain & applies(declaration: declaration, name: "string") -> return literal(call: call, empty: blank, into: into)
-        !graph.ledBy(thing: declaration, word: "construct") | applies(declaration: declaration, name: "integer")
+        !graph.ledBy(thing: declaration, word: .construct) | applies(declaration: declaration, name: "integer")
             | applies(declaration: declaration, name: "float") | applies(declaration: declaration, name: "string") ->
             return refuse(at: call, what: "making \(text(of: held(holder: declaration, fact: .name)))")
         for one in inside { one = declaration -> return refuse(at: call, what: "a value that needs itself") }
@@ -875,9 +873,9 @@ construct Plan {
         let lines: linesGiven(function_: declaration, call: call)
         state given: with
         for line in lines {
-            text(of: given) != ":" -> return refuse(at: given, what: "a value given without a label")
+            word(of: given) != .colon -> return refuse(at: given, what: "a value given without a label")
             let written: held(holder: given, fact: .value)
-            text(of: written) = "$" -> return refuse(at: written, what: "giving a binding")
+            word(of: written) = .dollar -> return refuse(at: written, what: "giving a binding")
             let place: { line >= 0 -> fieldOf(declaration: declaration, spelled: graph.gives.read(at: line));  -1 }
             place < 0 -> return refuse(at: given, what: "this label, whose line is not found")
             value(of: written, into: first + place)
@@ -926,7 +924,7 @@ construct Plan {
         let into: Int
         let with: held(holder: call, fact: .with)
         with < 0 -> return bring(from: empty, into: into, thing: call)
-        let from: value(of: { text(of: with) = ":" -> held(holder: with, fact: .value);  with })
+        let from: value(of: { word(of: with) = .colon -> held(holder: with, fact: .value);  with })
         let makes: space(into: into)
         step(does: Does.becomes, a: from, b: empty, makes: makes, thing: call)
         return makes
@@ -952,7 +950,7 @@ construct Plan {
     function assign {
         let place: Int
         let from: Int
-        text(of: place) = "." -> {
+        word(of: place) = .dot -> {
             let left: held(holder: place, fact: .of)
             !isPlace(thing: left) -> { refuse(at: place, what: "writing this");  return }
             let owner: value(of: left, into: take(count: 1))
@@ -979,7 +977,7 @@ construct Plan {
     // branch when it does not hold, or -1 with no condition.
     function branch {
         let line: Int
-        let condition: { text(of: line) = "->" -> held(holder: line, fact: .condition);  -1 }
+        let condition: { word(of: line) = .arrow -> held(holder: line, fact: .condition);  -1 }
         condition < 0 -> return -1
         return step(does: Does.unless, a: value(of: condition), thing: condition)
     }
@@ -999,9 +997,9 @@ construct Plan {
 
     function statement {
         let line: Int
-        let word: text(of: line)
+        let word: word(of: line)
         let mark: top
-        word = "let" | word = "state" & kind(of: line) != 4 -> {
+        word = .let | word = .state -> {
             let place: take(count: 1)
             fill(line: line, place: place)
             put(thing: line, place: place)
@@ -1016,13 +1014,13 @@ construct Plan {
 
     function act {
         let line: Int
-        let word: String
-        kind(of: line) = 4 -> { refuse(at: line, what: "a string as a line");  return }
-        word = "derived" | word = "function" | word = "construct" | word = "enum" -> return
-        word = ":" -> {
+        let word: Word
+        word = .string -> { refuse(at: line, what: "a string as a line");  return }
+        word = .derived | word = .function | word = .construct | word = .enum -> return
+        word = .colon -> {
             let place: held(holder: line, fact: .place)
             let written: held(holder: line, fact: .value)
-            kind(of: place) = 1 & isPlace(thing: place) -> {
+            word(of: place).isName() & isPlace(thing: place) -> {
                 isPlaced(thing: meaning(of: place)) -> {
                     let into: placed.read(at: meaning(of: place))
                     value(of: written, into: into)
@@ -1033,29 +1031,29 @@ construct Plan {
             assign(place: place, from: value(of: written))
             return
         }
-        word = "return" -> {
+        word = .return -> {
             let given: held(holder: line, fact: .value)
             given >= 0 -> leave(from: value(of: given), thing: line)
             given < 0 -> leave(from: nothing, thing: line)
             return
         }
-        (word = "break" | word = "continue") & loops = 0 -> { refuse(at: line, what: "'\(word)' outside a loop");  return }
-        word = "break" -> { breaks.append(value: step(does: Does.goes, thing: line));  return }
-        word = "continue" -> { continues.append(value: step(does: Does.goes, thing: line));  return }
-        word = "->" -> {
+        (word = .break | word = .continue) & loops = 0 -> { refuse(at: line, what: "'\(text(of: line))' outside a loop");  return }
+        word = .break -> { breaks.append(value: step(does: Does.goes, thing: line));  return }
+        word = .continue -> { continues.append(value: step(does: Does.goes, thing: line));  return }
+        word = .arrow -> {
             let past: branch(line: line)
             outcome(line: line)
             past >= 0 -> land(from: past)
             return
         }
-        word = "for" -> { turns(loop: line);  return }
-        word = "{" -> {
+        word = .for -> { turns(loop: line);  return }
+        word = .openBrace -> {
             held(holder: line, fact: .condition) < 0 -> lines(of: line)
             held(holder: line, fact: .condition) >= 0 -> repeats(loop: line)
             return
         }
-        word = "(" -> { value(of: line);  return }
-        refuse(at: line, what: "'\(word)' as a line")
+        word = .openParen -> { value(of: line);  return }
+        refuse(at: line, what: "'\(text(of: line))' as a line")
     }
 
     // After `->`, a call, an assignment or a block is done; any other
@@ -1064,10 +1062,10 @@ construct Plan {
     function outcome {
         let line: Int
         let of: held(holder: line, fact: .outcome)
-        let word: text(of: of)
+        let word: word(of: of)
         let last: held(holder: line, fact: .condition) < 0 & next(of: line) < 0
-            & text(of: graph.things.read(at: line).holder) = "function"
-        givesValue(thing: of) & (kind(of: of) = 4 | word != "{" & (word != "(" | last)) -> {
+            & word(of: graph.things.read(at: line).holder) = .function
+        givesValue(thing: of) & word != .openBrace & (word != .openParen | last) -> {
             leave(from: value(of: of), thing: of)
             return
         }
@@ -1105,7 +1103,7 @@ construct Plan {
         let sequence: held(holder: loop, fact: .sequence)
         let breaks_: breaks.count
         let continues_: continues.count
-        let range: text(of: sequence) = "..<"
+        let range: word(of: sequence) = .upTo
         let at: take(count: 1)
         let end: take(count: 1)
         let over: take(count: 1)
@@ -1161,8 +1159,8 @@ construct Plan {
         take(count: firstField + fields)
         for place in 0..<given.count { put(thing: given.read(at: place), place: place) }
         fields > 0 -> putFields(declaration: declaration, first: firstField)
-        text(of: function_) = "derived" -> leave(from: derived(line: function_, into: -1), thing: function_)
-        text(of: function_) != "derived" -> {
+        word(of: function_) = .derived -> leave(from: derived(line: function_, into: -1), thing: function_)
+        word(of: function_) != .derived -> {
             state line: graph.things.read(at: function_).first
             line >= 0 {
                 state filled: false
@@ -1185,7 +1183,7 @@ construct Plan {
         for whole in graph.wholes {
             state line: graph.things.read(at: whole).first
             line >= 0 {
-                text(of: line) = "{" & kind(of: line) != 4 -> { applies(declaration: line, name: "main") -> return line }
+                word(of: line) = .openBrace -> { applies(declaration: line, name: "main") -> return line }
                 line: next(of: line)
             }
         }
@@ -1260,7 +1258,8 @@ construct Plan {
         let does: step.does
         let lists: does = .builds | does = .makes | does = .lists
         let one: placeNamed(place: { does = .goes | does = .calls | does = .refuses | lists -> nothing;  step.a })
-        let word: text(of: step.thing)
+        let word: word(of: step.thing)
+        let written: text(of: step.thing)
         let gives: does = .calls | does = .asks | does = .asksAfter
         let two: does = .adds | does = .subtracts | does = .multiplies | does = .divides | does = .remains | does = .isLess
             | does = .isMore | does = .isAtMost | does = .isAtLeast | does = .isSame | does = .reads | does = .changes
@@ -1292,10 +1291,10 @@ construct Plan {
         moments.append(value: moment)
         let makes: { step.makes >= 0 -> "\(called.read(at: step.makes)) = ";  "" }
         said.append(value: makes + {
-            does = .adds & kind(of: step.thing) = 4 -> "\(one) + \(placeNamed(place: step.b))"
-            does = .adds & word = "..<" -> "\(one) + 1"
-            does = .adds & kind(of: step.thing) = 1 -> "\(one) + 1"
-            does = .isLess & word != "<" -> "\(one) < \(placeNamed(place: step.b))"
+            does = .adds & word = .string -> "\(one) + \(placeNamed(place: step.b))"
+            does = .adds & word = .upTo -> "\(one) + 1"
+            does = .adds & word.isName() -> "\(one) + 1"
+            does = .isLess & word != .less -> "\(one) < \(placeNamed(place: step.b))"
             does = .isSame -> "\(one) = \(placeNamed(place: step.b))"
             does = .isCase | does = .isOf -> "\(one) is \(formNamed(form: step.b))"
             does = .part -> "part \(step.b) of \(one)"
@@ -1305,8 +1304,8 @@ construct Plan {
             does = .reads -> "\(one) at \(placeNamed(place: step.b))"
             does = .builds | does = .makes -> "\(nameOf(declaration: step.thing))(\(all))"
             does = .lists -> "[\(all)]"
-            does = .member -> "\(word) of \(one)"
-            does = .changes -> "\(word) of \(one) = \(placeNamed(place: step.b))"
+            does = .member -> "\(written) of \(one)"
+            does = .changes -> "\(written) of \(one) = \(placeNamed(place: step.b))"
             does = .calls -> "\(calledBy(call: step.thing))(\(all))"
             does = .asks | does = .asksAfter -> "\(calledBy(call: step.thing)) of \(one)(\(all))"
             does = .prints -> "print \(one)"
@@ -1317,7 +1316,7 @@ construct Plan {
             does = .goes -> "on"
             does = .unless -> "unless \(one)"
             does = .whenever -> "when \(one)"
-            two -> "\(one) \(word) \(placeNamed(place: step.b))"
+            two -> "\(one) \(written) \(placeNamed(place: step.b))"
             -> one
         })
     }
@@ -1325,13 +1324,13 @@ construct Plan {
     function calledBy {
         let call: Int
         let of: held(holder: call, fact: .of)
-        return text(of: { text(of: of) = "." -> held(holder: of, fact: .name);  of })
+        return text(of: { word(of: of) = .dot -> held(holder: of, fact: .name);  of })
     }
 
     function formNamed {
         let form: Int
-        text(of: form) = "." -> return ".\(text(of: held(holder: form, fact: .name)))"
-        text(of: form) = "construct" | text(of: form) = "enum" -> return nameOf(declaration: form)
+        word(of: form) = .dot -> return ".\(text(of: held(holder: form, fact: .name)))"
+        word(of: form) = .construct | word(of: form) = .enum -> return nameOf(declaration: form)
         return text(of: form)
     }
 
@@ -1340,7 +1339,7 @@ construct Plan {
     function list {
         let layout: Int
         let one: laid.read(at: layout)
-        print(message: "\(graph.place(of: one.function_)) \({ text(of: one.function_) = "{" -> "@main";  nameOf(declaration: one.function_) })")
+        print(message: "\(graph.place(of: one.function_)) \({ word(of: one.function_) = .openBrace -> "@main";  nameOf(declaration: one.function_) })")
         let end: { layout + 1 < laid.count -> laid.read(at: layout + 1).first;  steps.count }
         for at in one.first..<end {
             let step: steps.read(at: at)
@@ -1360,13 +1359,13 @@ construct Plan {
         for thing in 0..<graph.things.count {
             let path: graph.paths.read(at: graph.occurrence(of: thing).source)
             startsWith(text: path, start: language) -> continue
-            let main: text(of: thing) = "{" & kind(of: thing) != 4 & applies(declaration: thing, name: "main")
-            !main & !graph.ledBy(thing: thing, word: "function") -> continue
+            let main: word(of: thing) = .openBrace & applies(declaration: thing, name: "main")
+            !main & !graph.ledBy(thing: thing, word: .function) -> continue
             applies(declaration: thing, name: "extern") | applies(declaration: thing, name: "builtin") | graph.quoted(thing: thing) -> continue
             state given: Array<Int>()
             state line: graph.things.read(at: thing).first
             line >= 0 {
-                graph.ledBy(thing: line, word: "let") | graph.ledBy(thing: line, word: "binding") -> {
+                graph.ledBy(thing: line, word: .let) | graph.ledBy(thing: line, word: .binding) -> {
                     graph.isType(value: held(holder: line, fact: .value)) -> given.append(value: line)
                 }
                 line: next(of: line)

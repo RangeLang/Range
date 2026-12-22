@@ -77,7 +77,7 @@ construct Runner {
     function holds {
         let held: Held
         let at: Int
-        held = .choice(let case_, let payload) & payload.count = 0 -> return plan.graph.text(of: plan.held(holder: case_, fact: .name)) = "true"
+        held = .choice(let case_, let payload) & payload.count = 0 -> return plan.graph.word(of: plan.held(holder: case_, fact: .name)) = .true
         refuse(at: at, what: "this condition")
         return false
     }
@@ -87,7 +87,7 @@ construct Runner {
     // Whether `declaration` writes when two of it are equal.
     function saysEqual {
         let of: Int
-        return plan.graph.within(declaration: of, spelled: plan.graph.index.spelling(text: "=")) >= 0
+        return plan.graph.within(declaration: of, spelled: plan.graph.index.spelling(of: Word.equal)) >= 0
     }
 
     // Whether it does, or a macro it applies may.
@@ -152,9 +152,9 @@ construct Runner {
                 metKind.write(at: at, value: enum_)
             }
             let asked: met.read(at: at)
-            plan.graph.ledBy(thing: asked, word: "case") -> {
+            plan.graph.ledBy(thing: asked, word: .case) -> {
                 plan.graph.things.read(at: asked).holder = enum_ -> {
-                    asked = case_ & plan.text(of: step.thing) = "(" -> { saysEqual(of: enum_) -> refuse(at: step.thing, what: "a type's own '='") }
+                    asked = case_ & plan.word(of: step.thing) = .openParen -> { saysEqual(of: enum_) -> refuse(at: step.thing, what: "a type's own '='") }
                     return asked = case_
                 }
             }
@@ -332,7 +332,7 @@ construct Runner {
     function nameIn {
         let call: Int
         let of: plan.held(holder: call, fact: .of)
-        plan.text(of: of) = "." -> return plan.held(holder: of, fact: .name)
+        plan.word(of: of) = .dot -> return plan.held(holder: of, fact: .name)
         return of
     }
 
@@ -345,7 +345,7 @@ construct Runner {
         owner = .made(let declaration, let fields) -> {
             metKind.read(at: at) != declaration -> {
                 let first: plan.graph.within(declaration: declaration, spelled: plan.spells(of: name))
-                !plan.graph.ledBy(thing: first, word: "function") -> {
+                !plan.graph.ledBy(thing: first, word: .function) -> {
                     refuse(at: name, what: "calling '\(plan.text(of: name))' of this value")
                     return at
                 }
@@ -444,7 +444,7 @@ construct Runner {
                 return at + 1
             }
             let line: plan.graph.within(declaration: declaration, spelled: plan.spells(of: step.thing))
-            plan.graph.ledBy(thing: line, word: "derived") -> {
+            plan.graph.ledBy(thing: line, word: .derived) -> {
                 let to: lay(function_: line, given: Array<Int>(), declaration: declaration)
                 isTooDeep(to: to, from: base + step.b, at: step.thing) -> return at
                 enter(to: to, from: base + step.b, next: at + 1, into: base + step.makes, owner: -1)

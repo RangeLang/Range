@@ -61,6 +61,12 @@ Wrong results or silence:
 - `--now` works an Int of another width out in 64 bits when only its
   declaration says the width: `let x: Int<bits: 8>;  return x + 100` gives
   what the compiled program stops on.
+- Compiling a loop that never ends and appends takes 734 MB before the
+  100,000 steps tried at compile time run out, and 2.7 GB where several such
+  calls are made. Probably each `append` copies the array and no copy is let
+  go until the evaluation ends; not checked.
+  `function f { state xs: Array<Int>();  state i: 0;  i < 5 { xs.append(value: i);  i: i + 0 };  return xs }`
+  `@main { return f().count }`
 - Every trap message is stored whole, with its source's full path: 17,109 of
   them are 1.9 MB of `range`, made of only 46 paths and 89 sentences. Stored
   once each they would take about 0.2 MB. Proposed by Claude, not discussed:

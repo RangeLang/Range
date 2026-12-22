@@ -27,9 +27,10 @@ enum Fact {
 }
 
 // One token where it is written, and what it spells: a spelling's position,
-// or -1 for a source's end. kind is as the lexer gives it (Token).
+// or -1 for a source's end. `kind` says the word again as a number (Token).
 construct Occurrence {
     let source: Int
+    let word: Word
     let kind: Int
     let offset: Int
     let length: Int
@@ -95,11 +96,32 @@ construct Graph {
         let token: Token
         let text: Source
         let spells: { token.kind = 0 -> -1;  index.spelling(of: text, start: token.offset, length: token.length) }
-        occurrences.append(value: Occurrence(source: paths.count - 1, kind: token.kind, offset: token.offset, length: token.length,
+        let word: { token.word = .end -> readBack(kind: token.kind, spells: spells);  token.word }
+        occurrences.append(value: Occurrence(source: paths.count - 1, word: word, kind: token.kind, offset: token.offset, length: token.length,
             line: token.line, column: token.column, spells: spells))
     }
 
+    // The word of a token inside a string's `\( )`, which C hands back
+    // without it.
+    function readBack {
+        let kind: Int
+        let spells: Int
+        kind = 0 -> return Word.end
+        kind = 2 -> return Word.integer
+        kind = 3 -> return Word.float
+        kind = 4 -> return Word.string
+        spells < index.held -> return index.words.read(at: spells)
+        return Word.name
+    }
+
     // ---- what is written at an occurrence
+
+    // The word written there, the source's end outside its tokens.
+    function word {
+        let at: Int
+        at < 0 | at >= occurrences.count -> return Word.end
+        return occurrences.read(at: at).word
+    }
 
     function kind {
         let at: Int
@@ -231,6 +253,9 @@ construct Graph {
     // ---- what is written at a thing
 
     function occurrence { let of: Int;  return occurrences.read(at: things.read(at: of).token) }
+
+    // The word a thing is at, `.end` for no thing.
+    function word { let of: Int;  of < 0 -> Word.end;  return occurrence(of: of).word }
 
     function kind { let of: Int;  of < 0 -> 0;  return occurrence(of: of).kind }
 

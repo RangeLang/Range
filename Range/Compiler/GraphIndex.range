@@ -58,6 +58,8 @@ construct GraphIndex {
     // The position of a spelling, adding it when it is new.
     function spelling { let text: String;  return spelling(of: Source(text: text), start: 0, length: text.count) }
 
+    function spelling { let of: Word;  return spelling(text: of.value()) }
+
     // The same of the `length` bytes of a source from `start`.
     function spelling {
         let of: Source
