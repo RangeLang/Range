@@ -18,29 +18,29 @@
 @extern function compilerStatement { let reader: Int; let node: Int; let implicit: Int; let outcome: Int; let macro: Int }
 @extern function compilerEndBody { let reader: Int; let owner: Int; let body: Int }
 
+// Reads a source into the graph and writes its nodes from the things read.
+// Gives its unit, or 0 when C has to say what is wrong with it.
 function readUnit {
     let reader: Int
-    let index: GraphIndex
+    binding graph: Graph
+    let path: String
     let text: Source
     let tokens: Array<Token>
-    tokens.count = 0 -> return 0
-    tokens.read(at: tokens.count - 1).kind != 0 -> return 0
+    !isLexed(tokens: tokens) -> return 0
     for span in 0..<compilerSpans() {
         compilerTokenFailure(index: compilerSpanFirst(span: span) + compilerSpanTokens(span: span) - 1) != 0 -> return 0
     }
-    state tree: Outliner(index: index, text: text, tokens: tokens)
-    let root: tree.build()
-    tree.stopped >= 0 -> return 0
-    state writer: NodeWriter(reader: reader, tree: tree)
+    readOutline(graph: $graph, path: path, text: text, tokens: tokens) >= 0 -> return 0
+    state writer: NodeWriter(reader: reader, graph: graph)
     let unit: compilerNode(reader: reader, kind: "unit", line: 1, column: 1, name: "")
-    writer.declarations(owner: unit, whole: root)
+    writer.declarations(owner: unit, whole: graph.wholes.read(at: graph.wholes.count - 1))
     writer.incomplete -> return 0
     return unit
 }
 
 construct NodeWriter {
     let reader: Int
-    let tree: Outliner
+    let graph: Graph
     state incomplete: false
     state target: ""
     state inMacro: false
@@ -57,7 +57,7 @@ construct NodeWriter {
         let position: Int
         let message: String
         !incomplete -> {
-            let place: tree.tokens.read(at: position)
+            let place: graph.occurrences.read(at: position)
             compilerReject(reader: reader, line: place.line, column: place.column, message: message)
         }
         return missing()
@@ -65,31 +65,24 @@ construct NodeWriter {
 
     function thing {
         let at: Int
-        return tree.things.read(at: at)
+        return graph.things.read(at: at)
     }
-    function token { let at: Int; return tree.tokens.read(at: thing(at: at).token) }
+    function token { let at: Int; return graph.occurrences.read(at: thing(at: at).token) }
     function word {
         let at: Int
         at < 0 -> return ""
-        return tree.spelling(at: thing(at: at).token)
+        return graph.spelling(at: thing(at: at).token)
     }
     function held {
         let by: Int
-        let fact: String
-        by < 0 -> return -1
-        state at: thing(at: by).first
-        at >= 0 {
-            let one: thing(at: at)
-            one.fact = fact -> return at
-            at: one.next
-        }
-        return -1
+        let fact: Fact
+        return graph.held(holder: by, fact: fact)
     }
     function make {
         let kind: String
         let at: Int
         let name: ""
-        let place: tree.tokens.read(at: at)
+        let place: graph.occurrences.read(at: at)
         return compilerNode(reader: reader, kind: kind, line: place.line, column: place.column, name: name)
     }
     function node {
@@ -114,9 +107,9 @@ construct NodeWriter {
         let from: Int
         let until: Int
         let rhs: 0
-        from < 0 | until <= from | until > tree.tokens.count -> { missing(); return }
-        let last: tree.tokens.read(at: until - 1)
-        compilerExtent(node: node, start: tree.tokens.read(at: from).offset, end: last.offset + last.length, rhs: rhs)
+        from < 0 | until <= from | until > graph.occurrences.count -> { missing(); return }
+        let last: graph.occurrences.read(at: until - 1)
+        compilerExtent(node: node, start: graph.occurrences.read(at: from).offset, end: last.offset + last.length, rhs: rhs)
     }
     function rhs {
         let node: Int
@@ -130,9 +123,9 @@ construct NodeWriter {
     function path {
         let at: Int
         at < 0 -> return ""
-        let name: held(by: at, fact: "name")
+        let name: held(by: at, fact: .name)
         word(at: at) = "." & name >= 0 -> {
-            let base: held(by: at, fact: "of")
+            let base: held(by: at, fact: .of)
             base < 0 | thing(at: base).angles >= 0 -> return ""
             let prefix: path(at: base)
             prefix = "" -> return ""
@@ -148,7 +141,7 @@ construct NodeWriter {
         at < 0 -> return missing()
         let shape: word(at: at)
         let place: { location >= 0 -> location; thing(at: at).from }
-        let named: held(by: at, fact: "name")
+        let named: held(by: at, fact: .name)
         let name: { shape = "@" -> word(at: named); shape = "->" -> "->"; path(at: at) }
         name = "" -> return missing()
         let type: make(kind: "name", at: place, name: name)
@@ -156,21 +149,21 @@ construct NodeWriter {
         shape = "->" -> {
             parameter = 0 -> return missing()
             let signature: make(kind: "block", at: thing(at: at).from, name: "functionType")
-            state input: held(by: at, fact: "takes")
-            input >= 0 & thing(at: input).fact = "takes" {
+            state input: held(by: at, fact: .takes)
+            input >= 0 & thing(at: input).fact = .takes {
                 let argument: node(kind: "argument", at: input)
                 link(node: argument, slot: "a", child: typeAt(at: input))
                 append(to: signature, item: argument)
                 input: thing(at: input).next
             }
-            link(node: signature, slot: "a", child: typeAt(at: held(by: at, fact: "gives")))
+            link(node: signature, slot: "a", child: typeAt(at: held(by: at, fact: .gives)))
             link(node: type, slot: "generics", child: signature)
             compilerMark(node: type, mark: "function")
             compilerMark(node: flags, mark: "function")
             return type
         }
         shape = "@" -> compilerMark(node: flags, mark: "macroType")
-        held(by: at, fact: "optional") >= 0 -> compilerMark(node: flags, mark: "optional")
+        held(by: at, fact: .optional) >= 0 -> compilerMark(node: flags, mark: "optional")
         fills(node: type, at: at)
         return type
     }
@@ -181,15 +174,15 @@ construct NodeWriter {
         one.angles < 0 -> return
         let list: make(kind: "block", at: one.angles, name: "genericArguments")
         extent(node: list, from: one.angles, until: one.pastAngles)
-        state item: held(by: at, fact: "fills")
-        item >= 0 & thing(at: item).fact = "fills" {
-            let label: held(by: item, fact: "place")
+        state item: held(by: at, fact: .fills)
+        item >= 0 & thing(at: item).fact = .fills {
+            let label: held(by: item, fact: .place)
             let start: { label >= 0 -> label; item }
             word(at: label) = "_" -> { missing(); return }
             let argument: make(kind: "argument", at: thing(at: start).from, name: word(at: label))
             state given: 0
             label < 0 -> given: typeAt(at: item)
-            label >= 0 -> given: expression(at: held(by: item, fact: "value"), tested: true)
+            label >= 0 -> given: expression(at: held(by: item, fact: .value), tested: true)
             link(node: argument, slot: "a", child: given)
             append(to: list, item: argument)
             item: thing(at: item).next
@@ -201,10 +194,10 @@ construct NodeWriter {
         let owner: Int
         let at: Int
         let pattern: false
-        state item: held(by: at, fact: "with")
-        item >= 0 & thing(at: item).fact = "with" {
-            let label: held(by: item, fact: "place")
-            let value: { label < 0 -> item; held(by: item, fact: "value") }
+        state item: held(by: at, fact: .with)
+        item >= 0 & thing(at: item).fact = .with {
+            let label: held(by: item, fact: .place)
+            let value: { label < 0 -> item; held(by: item, fact: .value) }
             value < 0 -> { missing(); return }
             let start: { label >= 0 -> label; item }
             let argument: make(kind: "argument", at: thing(at: start).from, name: word(at: label))
@@ -212,7 +205,7 @@ construct NodeWriter {
             let tested: pattern | label >= 0 | compilerSyntaxCount(node: owner) = 0
             state given: 0
             word(at: value) = "_" -> given: node(kind: "pattern", at: value)
-            word(at: value) = "let" & held(by: value, fact: "name") >= 0 -> given: bind(at: value)
+            word(at: value) = "let" & held(by: value, fact: .name) >= 0 -> given: bind(at: value)
             given = 0 -> given: expression(at: value, tested: tested)
             link(node: argument, slot: "a", child: given)
             append(to: owner, item: argument)
@@ -221,7 +214,7 @@ construct NodeWriter {
     }
     function bind {
         let at: Int
-        let name: held(by: at, fact: "name")
+        let name: held(by: at, fact: .name)
         name < 0 | token(at: name).kind != 1 -> return missing()
         negated -> return refuse(position: thing(at: at).token,
             message: "a negated test binds nothing; 'let \(word(at: name))' is under a negation")
@@ -242,19 +235,19 @@ construct NodeWriter {
         let here: token(at: at)
         // In an expression `?` belongs to a type qualifying a case, as
         // in Int?.absent. A standalone optional belongs in a type slot.
-        let optional: held(by: at, fact: "optional")
-        optional >= 0 & (here.kind != 1 | !tree.is(at: thing(at: optional).token + 1, spelled: ".")) -> return missing()
+        let optional: held(by: at, fact: .optional)
+        optional >= 0 & (here.kind != 1 | !graph.is(at: thing(at: optional).token + 1, spelled: ".")) -> return missing()
         here.kind = 4 -> {
             let string: node(kind: "string", at: at)
             extent(node: string, from: one.token, until: one.token + 1)
             state part: one.first
             part >= 0 {
                 let piece: make(kind: "stringPart", at: one.token + 1)
-                thing(at: part).fact = "text" -> {
+                thing(at: part).fact = .text -> {
                     let raw: token(at: part)
                     compilerLiteralPart(reader: reader, part: piece, from: raw.offset, length: raw.length) = 0 -> return missing()
                 }
-                thing(at: part).fact = "part" -> link(node: piece, slot: "a", child: expression(at: part))
+                thing(at: part).fact = .part -> link(node: piece, slot: "a", child: expression(at: part))
                 append(to: string, item: piece)
                 part: thing(at: part).next
             }
@@ -274,8 +267,8 @@ construct NodeWriter {
             fills(node: read, at: at)
             return read
         }
-        let base: held(by: at, fact: "of")
-        let name: held(by: at, fact: "name")
+        let base: held(by: at, fact: .of)
+        let name: held(by: at, fact: .name)
         name >= 0 & token(at: name).kind != 1 -> return missing()
         text = "." -> {
             base < 0 & !tested -> return refuse(position: one.token,
@@ -287,7 +280,7 @@ construct NodeWriter {
             return result
         }
         text = "$" -> {
-            base < 0 | !tree.isName(at: one.token + 1) -> return missing()
+            base < 0 | !graph.isName(at: one.token + 1) -> return missing()
             let result: node(kind: "bindingArgument", at: at)
             link(node: result, slot: "a", child: expression(at: base))
             return result
@@ -298,7 +291,7 @@ construct NodeWriter {
                 message: "'#target' is written '#\(target)' here: # with the type a macro is for is the declaration it is attached to")
             let local: { spelling = target -> "target"; spelling }
             let splice: node(kind: "environment", at: at, name: local)
-            let block: held(by: at, fact: "block")
+            let block: held(by: at, fact: .block)
             block < 0 -> return splice
             local != "graph" -> return refuse(position: thing(at: block).token, message: "only #graph opens emitted code")
             let emitted: node(kind: "emission", at: block)
@@ -317,11 +310,11 @@ construct NodeWriter {
             arguments(owner: result, at: at, pattern: callee != 0 & compilerSyntaxKind(node: callee) = "case")
             return result
         }
-        text = "{" & held(by: at, fact: "takes") >= 0 -> return closure(at: at)
+        text = "{" & held(by: at, fact: .takes) >= 0 -> return closure(at: at)
         text = ListSyntax().opening | text = "{" & one.trailing -> {
             let list: node(kind: "list", at: at)
             one.trailing -> compilerMark(node: list, mark: "implicit")
-            state item: held(by: at, fact: "with")
+            state item: held(by: at, fact: .with)
             item >= 0 {
                 append(to: list, item: expression(at: item))
                 item: thing(at: item).next
@@ -329,9 +322,9 @@ construct NodeWriter {
             return list
         }
         text = "{" -> return branches(at: at)
-        let right: held(by: at, fact: "right")
+        let right: held(by: at, fact: .right)
         right < 0 -> return missing()
-        let left: held(by: at, fact: "left")
+        let left: held(by: at, fact: .left)
         let result: node(kind: { left < 0 -> "unary"; "binary" }, at: at, name: text)
         left >= 0 -> link(node: result, slot: "a", child: expression(at: left, tested: tested))
         let outer: negated
@@ -347,15 +340,15 @@ construct NodeWriter {
         let one: thing(at: at)
         one.body < 0 -> return missing()
         let body: make(kind: "block", at: one.body)
-        compilerExtent(node: body, start: tree.tokens.read(at: one.body).offset + 1,
-            end: tree.tokens.read(at: one.pastBody - 1).offset, rhs: 0)
+        compilerExtent(node: body, start: graph.occurrences.read(at: one.body).offset + 1,
+            end: graph.occurrences.read(at: one.pastBody - 1).offset, rhs: 0)
         return body
     }
     function closure {
         let at: Int
         let result: node(kind: "closure", at: at)
-        state name: held(by: at, fact: "takes")
-        name >= 0 & thing(at: name).fact = "takes" {
+        state name: held(by: at, fact: .takes)
+        name >= 0 & thing(at: name).fact = .takes {
             append(to: result, item: node(kind: "parameter", at: name, name: word(at: name)))
             name: thing(at: name).next
         }
@@ -373,8 +366,8 @@ construct NodeWriter {
     function branch {
         let at: Int
         let value: false
-        let test: held(by: at, fact: "condition")
-        let action: held(by: at, fact: "outcome")
+        let test: held(by: at, fact: .condition)
+        let action: held(by: at, fact: .outcome)
         action < 0 | word(at: action) = "->" -> return missing()
         let place: { test >= 0 & !value -> test; at }
         let entry: node(kind: "switchCase", at: place)
@@ -395,15 +388,15 @@ construct NodeWriter {
             append(to: entry, item: row)
         }
         let text: word(at: action)
-        let braced: text = "{" & thing(at: action).body >= 0 & held(by: action, fact: "takes") < 0
+        let braced: text = "{" & thing(at: action).body >= 0 & held(by: action, fact: .takes) < 0
         let leaves: text = "return" | text = "break" | text = "continue"
-        text = "for" | tree.valueWord(at: thing(at: action).token) -> return missing()
+        text = "for" | graph.valueWord(at: thing(at: action).token) -> return missing()
         state body: node(kind: "block", at: action)
         braced -> {
-            let first: held(by: action, fact: "line")
+            let first: held(by: action, fact: .line)
             let start: word(at: first)
             value & first < 0 -> return missing()
-            let yields: start = "->" | first >= 0 & thing(at: first).next < 0 & start != ":" & !tree.valueWord(at: thing(at: first).token)
+            let yields: start = "->" | first >= 0 & thing(at: first).next < 0 & start != ":" & !graph.valueWord(at: thing(at: first).token)
             value & yields & start != "return" & start != "break" & start != "continue" -> {
                 link(node: entry, slot: "a", child: branches(at: action))
                 link(node: entry, slot: "b", child: body)
@@ -426,13 +419,13 @@ construct NodeWriter {
         let result: node(kind: "switch", at: at)
         compilerMark(node: result, mark: "value")
         link(node: result, slot: "c", child: node(kind: "block", at: at, name: "subjects"))
-        state line: held(by: at, fact: "line")
+        state line: held(by: at, fact: .line)
         line >= 0 {
             let next: thing(at: line).next
             word(at: line) = "->" -> {
                 let entry: branch(at: line, value: true)
                 append(to: result, item: entry)
-                held(by: line, fact: "condition") < 0 -> {
+                held(by: line, fact: .condition) < 0 -> {
                     next >= 0 | entry = 0 -> return missing()
                     let single: compilerSyntaxChild(node: entry, at: -4)
                     single != 0 & compilerSyntaxCount(node: result) = 1 -> return single
@@ -441,9 +434,9 @@ construct NodeWriter {
                 line: next
                 continue
             }
-            next >= 0 | tree.valueWord(at: thing(at: line).token) -> return missing()
+            next >= 0 | graph.valueWord(at: thing(at: line).token) -> return missing()
             state given: 0
-            word(at: line) = "{" & held(by: line, fact: "condition") >= 0 -> given: blockValue(at: line)
+            word(at: line) = "{" & held(by: line, fact: .condition) >= 0 -> given: blockValue(at: line)
             given = 0 -> given: expression(at: line)
             compilerSyntaxCount(node: result) = 0 -> return given
             let entry: node(kind: "switchCase", at: line)
@@ -463,20 +456,20 @@ construct NodeWriter {
         let text: word(at: at)
         text = "return" | text = "break" | text = "continue" -> {
             let result: node(kind: text, at: at)
-            let value: held(by: at, fact: "value")
+            let value: held(by: at, fact: .value)
             value >= 0 -> link(node: result, slot: "a", child: expression(at: value))
             return result
         }
         text = ":" -> {
             let assignment: node(kind: "assign", at: at)
-            link(node: assignment, slot: "a", child: expression(at: held(by: at, fact: "place")))
-            link(node: assignment, slot: "b", child: expression(at: held(by: at, fact: "value")))
+            link(node: assignment, slot: "a", child: expression(at: held(by: at, fact: .place)))
+            link(node: assignment, slot: "b", child: expression(at: held(by: at, fact: .value)))
             return assignment
         }
         text = "for" -> {
-            let sequence: held(by: at, fact: "sequence")
-            let element: held(by: at, fact: "element")
-            let run: held(by: at, fact: "block")
+            let sequence: held(by: at, fact: .sequence)
+            let element: held(by: at, fact: .element)
+            let run: held(by: at, fact: .block)
             run < 0 | sequence < 0 | element < 0 | token(at: element).kind != 1 -> return missing()
             word(at: sequence) = "&" | word(at: sequence) = "|" -> return missing()
             let body: block(at: run)
@@ -485,7 +478,7 @@ construct NodeWriter {
             compilerFor(reader: reader, node: loop, name: word(at: element), sequence: expression(at: sequence), body: body)
             return loop
         }
-        let test: held(by: at, fact: "condition")
+        let test: held(by: at, fact: .condition)
         text = "{" & test >= 0 -> {
             let loop: node(kind: "while", at: test)
             let body: block(at: at)
@@ -512,7 +505,7 @@ construct NodeWriter {
         text = "import" -> return refuse(position: one.token,
             message: "'import' is written at a file's top level or in a construct, not in a block that runs")
         text = "extension" -> return refuse(position: one.token, message: "extension is a top-level declaration")
-        tree.wordAt(at: one.token) -> return refuse(position: one.token,
+        graph.wordAt(at: one.token) -> return refuse(position: one.token,
             message: "a block that runs declares functions; a construct or an enum is declared outside it")
         text = "case" -> return missing()
         let value: expression(at: at)
@@ -526,9 +519,9 @@ construct NodeWriter {
     function attribute {
         let at: Int
         let applied: Bool
-        let base: held(by: at, fact: "of")
+        let base: held(by: at, fact: .of)
         let head: { base >= 0 -> base; at }
-        let named: held(by: head, fact: "name")
+        let named: held(by: head, fact: .name)
         let name: word(at: named)
         name = "" -> return missing()
         applied & name = "syntax" -> return refuse(position: thing(at: named).token + 1,
@@ -545,7 +538,7 @@ construct NodeWriter {
     function applications {
         let at: Int
         let list: Int
-        state item: held(by: at, fact: "applies")
+        state item: held(by: at, fact: .applies)
         item >= 0 {
             append(to: list, item: attribute(at: item, applied: true))
             item: thing(at: item).next
@@ -571,13 +564,13 @@ construct NodeWriter {
     function splice {
         let at: Int
         state base: at
-        word(at: base) = "." { base: held(by: base, fact: "of") }
+        word(at: base) = "." { base: held(by: base, fact: .of) }
         return word(at: base) = "#"
     }
     function named {
         let kind: String
         let at: Int
-        let name: held(by: at, fact: "name")
+        let name: held(by: at, fact: .name)
         name < 0 -> return missing()
         let place: { kind = "function" | kind = "construct" | kind = "enum" -> name; at }
         splice(at: name) & inMacro -> {
@@ -598,24 +591,23 @@ construct NodeWriter {
         let at: Int
         let body: Int
         let owner: Int
-        let value: held(by: at, fact: "value")
+        let value: held(by: at, fact: .value)
         value < 0 -> return 0
-        let name: held(by: at, fact: "name")
+        let name: held(by: at, fact: .name)
         name < 0 | token(at: name).kind != 1 -> return missing()
         let bound: word(at: at) = "binding"
         let macro: compilerSyntaxKind(node: owner) = "macro"
         let text: word(at: value)
         let spliced: inMacro & !macro & splice(at: value)
         let path: path(at: value)
-        let first: tree.tokens.read(at: thing(at: value).from)
-        let start: tree.text.byte(at: first.offset)
+        let start: graph.spelling(at: thing(at: value).from).byte(at: 0)
         start = "(" & text != "->" -> return 0
         macro & text != "@" & (start < "A" | start > "Z") -> return 0
         !bound & !spliced & text != "@" & text != "->" & path = "" -> return 0
-        text = "@" & word(at: held(by: value, fact: "name")) = "many" -> return missing()
-        let open: !bound & path != "" & held(by: value, fact: "optional") < 0
+        text = "@" & word(at: held(by: value, fact: .name)) = "many" -> return missing()
+        let open: !bound & path != "" & held(by: value, fact: .optional) < 0
         open & !macro -> {
-            let root: tree.spelling(at: thing(at: value).from)
+            let root: graph.spelling(at: thing(at: value).from)
             has(list: owner, name: root) | has(list: body, name: root) -> return 0
         }
         let result: node(kind: "parameter", at: name, name: word(at: name))
@@ -634,11 +626,11 @@ construct NodeWriter {
         let node: Int
         let at: Int
         let text: word(at: at)
-        let name: { text = "@" -> word(at: held(by: at, fact: "name")); path(at: at) }
+        let name: { text = "@" -> word(at: held(by: at, fact: .name)); path(at: at) }
         name = "" -> { missing(); return }
         compilerType(reader: reader, node: node, name: name)
         text = "@" -> compilerMark(node: node, mark: "macroType")
-        held(by: at, fact: "optional") >= 0 -> compilerMark(node: node, mark: "optional")
+        held(by: at, fact: .optional) >= 0 -> compilerMark(node: node, mark: "optional")
         fills(node: node, at: at)
     }
     function member {
@@ -651,15 +643,15 @@ construct NodeWriter {
         link(node: result, slot: { local -> "annotations"; "c" }, child: attrs)
         let many: has(list: attrs, name: "many")
         many -> compilerMark(node: result, mark: "many")
-        let value: held(by: at, fact: "value")
+        let value: held(by: at, fact: .value)
         value < 0 & text = "let" -> return result
         value < 0 -> return missing()
         rhs(node: result, value: value)
         let one: thing(at: value)
-        tree.is(at: one.from, spelled: "@") & word(at: value) = "." -> return missing()
-        tree.is(at: one.from, spelled: "@") & tree.is(at: one.from + 1, spelled: "many") -> return missing()
-        let called: word(at: value) = "(" & held(by: value, fact: "of") >= 0
-        let head: { called -> held(by: value, fact: "of"); value }
+        graph.is(at: one.from, spelled: "@") & word(at: value) = "." -> return missing()
+        graph.is(at: one.from, spelled: "@") & graph.is(at: one.from + 1, spelled: "many") -> return missing()
+        let called: word(at: value) = "(" & held(by: value, fact: .of) >= 0
+        let head: { called -> held(by: value, fact: .of); value }
         let simple: token(at: head).kind = 1 | word(at: head) = "@"
         simple & one.from = thing(at: head).token & (one.last < 0 | !thing(at: one.last).trailing) -> {
             typed(node: result, at: head)
@@ -667,7 +659,7 @@ construct NodeWriter {
                 compilerMark(node: result, mark: "application")
                 arguments(owner: result, at: value)
             }
-            !called & !many & word(at: head) != "@" & held(by: head, fact: "optional") < 0 -> {
+            !called & !many & word(at: head) != "@" & held(by: head, fact: .optional) < 0 -> {
                 let reference: node(kind: "name", at: head, name: word(at: head))
                 link(node: reference, slot: "generics", child: compilerSyntaxChild(node: result, at: -5))
                 link(node: result, slot: "reference", child: reference)
@@ -686,15 +678,15 @@ construct NodeWriter {
         let owner: 0
         let provided: false
         let implicit: 0
-        state line: held(by: whole, fact: "line")
-        line >= 0 & !incomplete & thing(at: line).fact = "line" {
+        state line: held(by: whole, fact: .line)
+        line >= 0 & !incomplete & thing(at: line).fact = .line {
             let at: line
             line: thing(at: line).next
             let text: word(at: at)
             let one: thing(at: at)
-            let applied: held(by: at, fact: "applies") >= 0
+            let applied: held(by: at, fact: .applies) >= 0
             provided & text = "return" -> {
-                let type: held(by: at, fact: "value")
+                let type: held(by: at, fact: .value)
                 type < 0 | compilerSyntaxChild(node: owner, at: -3) != 0 -> { missing(); return }
                 inMacro & splice(at: type) -> {
                     link(node: owner, slot: "b", child: expression(at: type))
@@ -703,11 +695,11 @@ construct NodeWriter {
                 link(node: owner, slot: "b", child: typeAt(at: type, location: one.token))
                 continue
             }
-            text = "function" & tree.wordAt(at: one.token) -> {
+            text = "function" & graph.wordAt(at: one.token) -> {
                 append(to: body, item: declaration(at: at, attrs: attributes(at: at)))
                 continue
             }
-            tree.valueWord(at: one.token) -> {
+            graph.valueWord(at: one.token) -> {
                 state attrs: 0
                 applied -> attrs: attributes(at: at)
                 owner != 0 & (text = "let" | text = "binding") -> {
@@ -734,8 +726,8 @@ construct NodeWriter {
         text = "|" | text = "&" -> {
             let joined: node(kind: "binary", at: at, name: text)
             let both: macros | text = "&"
-            link(node: joined, slot: "a", child: constraint(at: held(by: at, fact: "left"), macros: both))
-            link(node: joined, slot: "b", child: constraint(at: held(by: at, fact: "right"), macros: both))
+            link(node: joined, slot: "a", child: constraint(at: held(by: at, fact: .left), macros: both))
+            link(node: joined, slot: "b", child: constraint(at: held(by: at, fact: .right), macros: both))
             return joined
         }
         macros & text != "@" -> return missing()
@@ -749,23 +741,23 @@ construct NodeWriter {
         let list: make(kind: "block", at: one.angles, name: "genericMembers")
         extent(node: list, from: one.angles, until: one.pastAngles)
         link(node: owner, slot: "generics", child: list)
-        state item: held(by: at, fact: "takes")
-        item >= 0 & thing(at: item).fact = "takes" {
+        state item: held(by: at, fact: .takes)
+        item >= 0 & thing(at: item).fact = .takes {
             let held: item
             item: thing(at: item).next
-            let label: held(by: held, fact: "place")
-            let name: { label >= 0 -> label; word(at: held) = "=" -> held(by: held, fact: "left"); held }
-            name < 0 | token(at: name).kind != 1 | word(at: name) = "_" | tree.valueWord(at: thing(at: name).token) -> { missing(); return }
-            let value: held(by: held, fact: "value")
+            let label: held(by: held, fact: .place)
+            let name: { label >= 0 -> label; word(at: held) = "=" -> held(by: held, fact: .left); held }
+            name < 0 | token(at: name).kind != 1 | word(at: name) = "_" | graph.valueWord(at: thing(at: name).token) -> { missing(); return }
+            let value: held(by: held, fact: .value)
             let defaulted: word(at: value) = "="
-            let limit: { defaulted -> held(by: value, fact: "left"); value }
+            let limit: { defaulted -> held(by: value, fact: .left); value }
             let text: word(at: limit)
-            let constrained: text = "@" | text = "&" | text = "|" | value >= 0 & tree.is(at: thing(at: value).from, spelled: "(")
+            let constrained: text = "@" | text = "&" | text = "|" | value >= 0 & graph.is(at: thing(at: value).from, spelled: "(")
             value < 0 | constrained -> {
                 let type: node(kind: "typeParameter", at: name, name: word(at: name))
                 constrained -> link(node: type, slot: "a", child: constraint(at: limit))
                 defaulted | word(at: held) = "=" -> {
-                    let given: held(by: { defaulted -> value; held }, fact: "right")
+                    let given: held(by: { defaulted -> value; held }, fact: .right)
                     given < 0 | token(at: given).kind != 1 -> { missing(); return }
                     link(node: type, slot: "b", child: expression(at: given))
                 }
@@ -806,14 +798,14 @@ construct NodeWriter {
         macro -> {
             inMacro: true
             target: ""
-            let type: held(by: at, fact: "target")
+            let type: held(by: at, fact: .target)
             type >= 0 -> {
                 let given: typeAt(at: type, location: one.token)
                 given = 0 -> return missing()
                 target: compilerSyntaxName(node: given)
                 compilerType(reader: reader, node: result, name: target)
                 link(node: result, slot: "b", child: given)
-                let output: held(by: at, fact: "gives")
+                let output: held(by: at, fact: .gives)
                 output >= 0 -> link(node: given, slot: "a", child: typeAt(at: output, location: one.token))
             }
         }
@@ -835,23 +827,23 @@ construct NodeWriter {
     function enumCase {
         let at: Int
         let position: Int
-        let name: held(by: at, fact: "name")
-        name < 0 | token(at: name).kind != 1 | held(by: at, fact: "applies") >= 0 -> return missing()
+        let name: held(by: at, fact: .name)
+        name < 0 | token(at: name).kind != 1 | held(by: at, fact: .applies) >= 0 -> return missing()
         let entry: node(kind: "enumCase", at: name, name: word(at: name))
         compilerOrdinal(node: entry, position: position)
-        let value: held(by: at, fact: "value")
+        let value: held(by: at, fact: .value)
         value < 0 -> return entry
         let grouped: word(at: value) = "{"
         !grouped & token(at: value).kind != 1 & word(at: value) != "@" -> {
-            tree.is(at: thing(at: value).from, spelled: "(") -> return missing()
+            graph.is(at: thing(at: value).from, spelled: "(") -> return missing()
             link(node: entry, slot: "a", child: expression(at: value))
             return entry
         }
-        state slot: { grouped -> held(by: value, fact: "line"); value }
+        state slot: { grouped -> held(by: value, fact: .line); value }
         slot < 0 -> return missing()
         slot >= 0 {
-            let label: { grouped -> held(by: slot, fact: "name"); slot }
-            let type: { grouped -> held(by: slot, fact: "value"); slot }
+            let label: { grouped -> held(by: slot, fact: .name); slot }
+            let type: { grouped -> held(by: slot, fact: .value); slot }
             label < 0 | type < 0 | grouped & word(at: slot) != "let" -> return missing()
             let unnamed: !grouped | word(at: label) = "_"
             let index: compilerSyntaxCount(node: entry)
@@ -870,7 +862,7 @@ construct NodeWriter {
     // Keep both readings of the same things, without parsing the line again.
     function blockValue {
         let at: Int
-        let test: held(by: at, fact: "condition")
+        let test: held(by: at, fact: .condition)
         test < 0 -> return 0
         let head: expression(at: test)
         head = 0 -> return 0
@@ -878,13 +870,13 @@ construct NodeWriter {
         kind != "name" & kind != "memberAccess" & kind != "call" -> return 0
         let list: node(kind: "list", at: at)
         compilerMark(node: list, mark: "implicit")
-        state line: held(by: at, fact: "line")
+        state line: held(by: at, fact: .line)
         line >= 0 {
             let text: word(at: line)
             text = "return" | text = "break" | text = "continue" | text = "for" | text = ":" | text = "->"
-                | tree.valueWord(at: thing(at: line).token) -> return 0
+                | graph.valueWord(at: thing(at: line).token) -> return 0
             state value: 0
-            text = "{" & held(by: line, fact: "condition") >= 0 -> value: blockValue(at: line)
+            text = "{" & held(by: line, fact: .condition) >= 0 -> value: blockValue(at: line)
             text != "{" -> value: expression(at: line)
             value = 0 -> return 0
             append(to: list, item: value)
@@ -910,9 +902,9 @@ construct NodeWriter {
         let receiver: compilerSyntaxName(node: owner)
         state imports: 0
         state ordinal: 0
-        state line: held(by: whole, fact: "line")
-        line < 0 & held(by: lead, fact: "applies") >= 0 -> { missing(); return }
-        line >= 0 & !incomplete & thing(at: line).fact = "line" {
+        state line: held(by: whole, fact: .line)
+        line < 0 & held(by: lead, fact: .applies) >= 0 -> { missing(); return }
+        line >= 0 & !incomplete & thing(at: line).fact = .line {
             let at: line
             line: thing(at: line).next
             let text: word(at: at)
@@ -921,7 +913,7 @@ construct NodeWriter {
                     imports: node(kind: "block", at: at)
                     link(node: owner, slot: "annotations", child: imports)
                 }
-                state name: held(by: at, fact: "name")
+                state name: held(by: at, fact: .name)
                 name < 0 -> { missing(); return }
                 name >= 0 {
                     token(at: name).kind != 1 -> { missing(); return }
@@ -934,8 +926,8 @@ construct NodeWriter {
             let environment: has(list: attrs, name: "environment")
             environment & text != "construct" -> {
                 top | text != ":" | compilerSyntaxCount(node: attrs) != 1 -> { missing(); return }
-                let name: held(by: at, fact: "place")
-                let type: held(by: at, fact: "value")
+                let name: held(by: at, fact: .place)
+                let type: held(by: at, fact: .value)
                 name < 0 | type < 0 -> { missing(); return }
                 let field: node(kind: "let", at: name, name: word(at: name))
                 typed(node: field, at: type)
@@ -945,7 +937,7 @@ construct NodeWriter {
                 append(to: owner, item: field)
                 continue
             }
-            tree.wordAt(at: thing(at: at).token) & (top | text != "macro") -> {
+            graph.wordAt(at: thing(at: at).token) & (top | text != "macro") -> {
                 append(to: owner, item: declaration(at: at, attrs: attrs, receiver: { !top & text = "function" -> receiver; "" }))
                 continue
             }
@@ -955,7 +947,7 @@ construct NodeWriter {
                 continue
             }
             top & text = "extension" & thing(at: at).body >= 0 -> {
-                let subject: held(by: at, fact: "of")
+                let subject: held(by: at, fact: .of)
                 subject < 0 -> { missing(); return }
                 let spliced: splice(at: subject)
                 !spliced & (token(at: subject).kind != 1 | thing(at: subject).angles >= 0) -> { missing(); return }
@@ -974,14 +966,14 @@ construct NodeWriter {
                 link(node: main, slot: "c", child: attrs)
                 lines(body: body, whole: at)
                 compilerEndBody(reader: reader, owner: main, body: body)
-                let only: held(by: at, fact: "line")
+                let only: held(by: at, fact: .line)
                 only >= 0 & word(at: only) = "{" & compilerSyntaxCount(node: body) = 1 & compilerSyntaxCount(node: attrs) > 0 ->
                     link(node: main, slot: "b", child: blockValue(at: only))
                 append(to: owner, item: main)
                 continue
             }
             kind = "unit" | kind = "enum" -> { missing(); return }
-            tree.valueWord(at: thing(at: at).token) -> {
+            graph.valueWord(at: thing(at: at).token) -> {
                 append(to: owner, item: member(at: at, attrs: attrs))
                 continue
             }

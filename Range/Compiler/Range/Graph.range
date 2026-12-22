@@ -1,0 +1,226 @@
+// The graph: everything the sources write, once. A name in it is no more
+// than three things together: a spelling, where it is written, and what
+// holds it there.
+//
+//     construct Box { let width: Int;  function grow { width: width + 1 } }
+//
+//     spelling     width                 held once (GraphIndex.range)
+//     occurrence   width at 1:21         each place it is written
+//     thing        the name of a `let`   what holds it there, and how
+//
+// The lexer's tokens become its occurrences, and the outline (Outline.range)
+// adds its things. What a name means is asked of these alone (Means.range),
+// and C's nodes are written from them (Materialize.range). Every source is
+// read into the one graph, which lasts as long as the compilation.
+
+// How a thing is held by another; Outline.range shows each as it is written.
+enum Fact {
+    case none                          // by nothing: a source's whole
+    case line, applies                 // of a block; and the macros on its line
+    case name, takes, target, gives    // of a declaration, or a closure's type
+    case place, value                  // of `total: n`
+    case condition, outcome            // of `n > 3 -> return n`
+    case element, sequence, block      // of `for at in 0..<n { … }`
+    case left, right                   // of `a + b`
+    case of, with, fills, optional     // of `f(1)`, `Array<Int>` and `Int?`
+    case text, part                    // of `"a\(n)"`
+}
+
+// One token where it is written, and what it spells: a spelling's position,
+// or -1 for a source's end. kind is as the lexer gives it (Token).
+construct Occurrence {
+    let source: Int
+    let kind: Int
+    let offset: Int
+    let length: Int
+    let line: Int
+    let column: Int
+    let spells: Int
+}
+
+// One thing: the occurrence it is at, what holds it and how, and the things
+// it holds, from `first` each one's `next` up to `last`; -1 is none.
+construct Thing {
+    let token: Int
+    state fact: Fact.none
+    state holder: -1
+    state first: -1
+    state last: -1
+    state next: -1
+    // Ranges of occurrences, exclusive of their end. The body and generic
+    // list include their delimiters even when there is nothing between them.
+    state from: Int
+    state until: Int
+    state body: -1
+    state pastBody: -1
+    state angles: -1
+    state pastAngles: -1
+    state trailing: false
+}
+
+construct Graph {
+    state index: GraphIndex()
+    state paths: Array<String>()
+    state occurrences: Array<Occurrence>()
+    state things: Array<Thing>()
+    // The thing that holds each source's lines, the first of its things.
+    state wholes: Array<Int>()
+
+    // What gives a name, found when names are asked for (Means.range). The
+    // spelling each thing gives a name for, -1 when it gives none.
+    state gives: Array<Int>()
+    state extensions: Array<Int>()
+    // The first line of any source that gives a spelling's name, by the
+    // spelling: one for macros, which only `@` reads, and one for the rest.
+    state tops: Array<Int>()
+    state macros: Array<Int>()
+    // The case a reserved name an enum lists means, by the spelling.
+    state words: Array<Int>()
+
+    // Adds a source's tokens, and gives the first one's position.
+    function add {
+        let path: String
+        let text: Source
+        let tokens: Array<Token>
+        let first: occurrences.count
+        paths.append(value: path)
+        for token in tokens { add(token: token, text: text) }
+        return first
+    }
+
+    // Adds a token of the source being read. Its spelling is kept, so the
+    // source's text is not needed once it is read.
+    function add {
+        let token: Token
+        let text: Source
+        let spells: { token.kind = 0 -> -1;  index.spelling(of: text, start: token.offset, length: token.length) }
+        occurrences.append(value: Occurrence(source: paths.count - 1, kind: token.kind, offset: token.offset, length: token.length,
+            line: token.line, column: token.column, spells: spells))
+    }
+
+    // ---- what is written at an occurrence
+
+    function kind {
+        let at: Int
+        at < 0 | at >= occurrences.count -> return 0
+        return occurrences.read(at: at).kind
+    }
+
+    function isName { let at: Int;  return kind(at: at) = 1 }
+
+    function spelling {
+        let at: Int
+        let spells: occurrences.read(at: at).spells
+        spells < 0 -> return ""
+        return index.spellings.read(at: spells)
+    }
+
+    // Whether the name or symbol `spelled` is written at `at`.
+    function is {
+        let at: Int
+        let spelled: String
+        at < 0 | at >= occurrences.count -> return false
+        let one: occurrences.read(at: at)
+        one.length != spelled.count | one.kind != 1 & one.kind != 5 -> return false
+        return index.spellings.read(at: one.spells) = spelled
+    }
+
+    // Whether the operator at `at` can name a function: `+ { … }`.
+    function declarable {
+        let at: Int
+        return is(at: at, spelled: "=") | is(at: at, spelled: "+") | is(at: at, spelled: "-") | is(at: at, spelled: "*")
+             | is(at: at, spelled: "/") | is(at: at, spelled: "%") | is(at: at, spelled: "<") | is(at: at, spelled: ">")
+             | is(at: at, spelled: "<=") | is(at: at, spelled: ">=") | is(at: at, spelled: "!") | is(at: at, spelled: "&")
+             | is(at: at, spelled: "|") | is(at: at, spelled: "!=")
+    }
+
+    function valueWord {
+        let at: Int
+        return is(at: at, spelled: "let") | is(at: at, spelled: "state") | is(at: at, spelled: "derived") | is(at: at, spelled: "binding")
+    }
+
+    // Whether a declaration's word stands at `at`: `construct`, `enum` or
+    // `function`, seen with the name after it or, for a function, with the
+    // operator that names it.
+    function wordAt {
+        let at: Int
+        let named: isName(at: at + 1) | is(at: at + 1, spelled: "#") & isName(at: at + 2)
+        is(at: at, spelled: "construct") | is(at: at, spelled: "enum") | is(at: at, spelled: "macro") -> return named
+        !is(at: at, spelled: "function") -> return false
+        return named | declarable(at: at + 1)
+    }
+
+    function place {
+        let at: Int
+        let one: occurrences.read(at: at)
+        return "\(paths.read(at: one.source)):\(one.line):\(one.column)"
+    }
+
+    // ---- what is written at a thing
+
+    function occurrence { let of: Int;  return occurrences.read(at: things.read(at: of).token) }
+
+    function kind { let of: Int;  of < 0 -> 0;  return occurrence(of: of).kind }
+
+    function spells { let of: Int;  of < 0 -> -1;  return occurrence(of: of).spells }
+
+    // The word or symbol a thing is at, nothing for no thing. A string is
+    // its quote alone, so that no word written in one is taken for a word.
+    function text {
+        let of: Int
+        of < 0 -> return ""
+        let one: occurrence(of: of)
+        one.kind = 4 -> return "\""
+        one.spells < 0 -> return ""
+        return index.spellings.read(at: one.spells)
+    }
+
+    function place { let of: Int;  of < 0 -> "the program";  return place(at: things.read(at: of).token) }
+
+    // The first thing `holder` holds by `fact`, or -1.
+    function held {
+        let holder: Int
+        let fact: Fact
+        holder < 0 -> return -1
+        state at: things.read(at: holder).first
+        at >= 0 & things.read(at: at).fact != fact { at: things.read(at: at).next }
+        return at
+    }
+
+    // ---- the list
+
+    // Lists the index: each spelling, then each occurrence, then the counts.
+    //
+    //     reserved 0 uses 2 let
+    //     spelling 18 uses 2 width
+    //     occurrence 7 path:2:11 spells 4 inside 3
+    //     index: spellings=12 occurrences=31
+    //
+    // `inside` is the opener around it, and `-` a source's top.
+    function listIndex {
+        state uses: Array<Int>()
+        for at in 0..<index.spellings.count { uses.append(value: 0) }
+        for one in occurrences { one.kind != 0 -> uses.write(at: one.spells, value: uses.read(at: one.spells) + 1) }
+        for at in 0..<index.spellings.count {
+            print(message: "\({ at < index.held -> "reserved";  "spelling" }) \(at) uses \(uses.read(at: at)) \(index.spellings.read(at: at))")
+        }
+        state source: -1
+        state open: Array<Int>()
+        state count: 0
+        for at in 0..<occurrences.count {
+            let one: occurrences.read(at: at)
+            one.source != source -> {
+                source: one.source
+                open: Array<Int>()
+            }
+            one.kind = 0 -> continue
+            is(at: at, spelled: "}") | is(at: at, spelled: ")") | is(at: at, spelled: ListSyntax().closing) ->
+                { open.count > 0 -> open.remove(at: open.count - 1) }
+            let inside: { open.count = 0 -> "-";  "\(open.read(at: open.count - 1))" }
+            print(message: "occurrence \(count) \(place(at: at)) spells \(one.spells) inside \(inside)")
+            is(at: at, spelled: "{") | is(at: at, spelled: "(") | is(at: at, spelled: ListSyntax().opening) -> open.append(value: count)
+            count: count + 1
+        }
+        print(message: "index: spellings=\(index.spellings.count) occurrences=\(count)")
+    }
+}

@@ -159,17 +159,16 @@ function compilePaths {
     let paths: Array<String>
     let mode: request.mode
     let runs: mode = .now | mode = .record | mode = .steps
-    state index: GraphIndex()
-    index.holdReserved()
-    state graph: Meanings()
+    state graph: Graph()
+    graph.index.holdReserved()
     for source in 0..<paths.count {
         let path: paths.read(at: source)
         let reader: compilerRead(path: path)
         reader = 0 -> return 66
         let text: compilerSource(path: path)
-        let tokens: lexSource(index: index, source: text, end: compilerSize())
+        let tokens: lexSource(index: graph.index, source: text, end: compilerSize())
         mode = .roles -> {
-            writeRoles(text: text, tokens: tokens, names: indexSource(index: index, source: source, text: text, tokens: tokens))
+            writeRoles(text: text, tokens: tokens, names: indexSource(index: graph.index, source: source, text: text, tokens: tokens))
             compilerForget(source: source)
             continue
         }
@@ -179,34 +178,26 @@ function compilePaths {
             continue
         }
         mode = .index -> {
-            index.add(source: source, text: text, tokens: tokens)
+            graph.add(path: path, text: text, tokens: tokens)
             compilerForget(source: source)
             continue
         }
-        mode = .outline -> {
-            listOutline(index: index, path: path, text: text, tokens: tokens)
-            compilerForget(source: source)
-            continue
-        }
-        mode = .means | runs -> {
-            // Tokens end at the end of the source, or it did not lex whole.
-            tokens.count > 0 -> {
-                tokens.read(at: tokens.count - 1).kind = 0 -> {
-                    state outliner: Outliner(index: index, text: text, tokens: tokens)
-                    let whole: outliner.build()
-                    runs & outliner.stopped >= 0 -> {
-                        print(message: "\(path): not read whole")
-                        compilerForget(source: source)
-                        return 65
-                    }
-                    graph.add(index: index, path: path, outliner: outliner, whole: whole)
+        mode = .outline | mode = .means | runs -> {
+            isLexed(tokens: tokens) -> {
+                let stopped: readOutline(graph: $graph, path: path, text: text, tokens: tokens)
+                runs & stopped >= 0 -> {
+                    print(message: "\(path): not read whole")
+                    compilerForget(source: source)
+                    return 65
                 }
+                mode = .outline -> graph.listOutline(stopped: stopped)
+                mode != .outline -> graph.indexNames()
             }
             compilerForget(source: source)
             continue
         }
         mode = .seen -> {
-            listSeen(index: index, path: path, text: text, tokens: tokens)
+            listSeen(index: graph.index, path: path, text: text, tokens: tokens)
             compilerForget(source: source)
             continue
         }
@@ -222,15 +213,15 @@ function compilePaths {
             continue
         }
         // And for two things side by side with no symbol between them.
-        checkAdjacent(index: index, source: source, text: text, tokens: tokens) > 0 -> {
+        checkAdjacent(index: graph.index, source: source, text: text, tokens: tokens) > 0 -> {
             compilerRefuse(source: source)
             continue
         }
-        compilerParse(reader: reader, tree: readUnit(reader: reader, index: index, text: text, tokens: tokens),
+        compilerParse(reader: reader, tree: readUnit(reader: reader, graph: $graph, path: path, text: text, tokens: tokens),
                       show: { mode = .tree -> 1; 0 })
     }
     runs -> {
-        state plan: Plan(index: index, graph: graph, records: mode = .record, listed: mode = .steps)
+        state plan: Plan(graph: graph, records: mode = .record, listed: mode = .steps)
         mode = .steps -> {
             plan.begin()
             plan.report(language: compilerLanguage())
@@ -239,8 +230,8 @@ function compilePaths {
         state runner: Runner(plan: plan)
         return runner.run()
     }
-    mode = .means -> graph.report(index: index)
-    mode = .index -> index.report(paths: paths)
+    mode = .means -> graph.listMeanings()
+    mode = .index -> graph.listIndex()
     mode = .literal(name: let name, input: let input) -> return compilerMatch(name: name, input: input)
     mode = .native -> return compilerWrite(output: request.output, liveEntry: request.liveEntry,
         asWritten: request.asWritten, checking: request.checking, tracing: request.tracing, object: request.object)

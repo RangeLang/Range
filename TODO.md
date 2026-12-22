@@ -91,6 +91,10 @@ Refused, and should work:
   each arm; `fit`, `place` and `resolve` in View/Layout.range are compiled 2
   to 4 times, once per set of defaults a call replaces (30 to 95 KB each);
   `append` is compiled in line at 1,218 places, 1.6 KB on average.
+- In a method, `gives.append(value: spells(of: givenBy(thing: at)))`, a call
+  on the same value inside another, copies all of `gives` each time: 20,000
+  took 117 ms, and 0.3 ms with the inner call in a `let` first. The receiver
+  held for the inner call is let go at the statement's end, not the call's.
 - `T: @boolean` cannot use `&`, `|`, `!`.
 - `Tagged<on: Bool.false>` is not `Tagged<on: false>`; `Int<signed: Bool.true>`.
 - A float as a value generic.
@@ -174,20 +178,21 @@ of date; which is George's to say.
   is the real one; C's is the duplicate to retire. A language change is made
   in Range first; unifying rules inside the C compiler is worth doing only
   where it shortens what has to be ported.
-- Decided: resolve names on the outline, using the spelling of each
-  occurrence and how it is held. Remove the second graph of `Written`
-  things and its spelling index in `Means.range`. In `macro m: Construct`,
-  `#Construct` refers to the enclosing macro's target; each application
-  supplies the declaration it stands for.
+- Decided: a name is its spelling, where it is written and what holds it
+  there. One graph says so (`Graph.range`), kept for the whole compile;
+  there is no second one. In `macro m: Construct`, `#Construct` refers to
+  the enclosing macro's target; each application supplies the declaration
+  it stands for.
 - `Materialize.range` now writes the arena nodes from `Outline.range` for
   files and macro-built text. Port the remaining refusals: an incomplete
   tree still goes to the bootstrap parser for diagnostics or a fallback
   parse (`RANGE_TRACE_PARSE=1` reports every fallback). The seed still
   needs its own parser. C also lowers loops, checks bindings and builds
   fixed enum values.
-- C still resolves for compilation. Let `Means.range` take over; remaining
-  gaps include receivers whose types must be inferred, names a macro gives
-  and names in `#graph`.
+- C still resolves for compilation. Let `Means.range` take over, asking the
+  graph every compile now keeps; remaining gaps include receivers whose
+  types must be inferred, names in `#graph` and names a macro gives: the
+  text a macro builds is read into a graph of its own, which ends with it.
 - The pair and separator checks skip `<` `>`, what follows a closer, and
   tokens inside `\( )`, so C keeps its own errors for those.
 - `--seen` and the index are listings only; the three token checks still

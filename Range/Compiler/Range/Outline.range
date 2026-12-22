@@ -1,8 +1,8 @@
-// The tree: what a source is written as, read from the lexer's tokens and
-// the graph index's reserved spellings. It is things and what each holds. A
-// thing is one token of the source; what it holds is other things, each by
-// a fact that says how. Nothing says what a thing is: that is asked of its
-// token and what it holds.
+// The outline: reads what a source is written as into the graph
+// (Graph.range), from the lexer's tokens. It is things and what each holds.
+// A thing is at one token of the source; what it holds is other things, each
+// by a fact that says how. Nothing says what a thing is: that is asked of
+// its token and what it holds.
 //
 //     total: total + at * 2         : place total
 //                                     value + left total
@@ -39,72 +39,26 @@
 // around a value hold nothing of their own. Its extent still includes them:
 // macros can ask for the original spelling, including grouping and trivia.
 
-// One thing: the token it is at, how the thing holding it holds it, and the
-// things it holds, from `first` each one's `next` up to `last`; -1 is none.
-construct Thing {
-    let token: Int
-    state fact: ""
-    state first: -1
-    state last: -1
-    state next: -1
-    // Token ranges, exclusive of their end. The body and generic list
-    // include their delimiters even when there is nothing between them.
-    state from: Int
-    state until: Int
-    state body: -1
-    state pastBody: -1
-    state angles: -1
-    state pastAngles: -1
-    state trailing: false
-}
-
+// Reads one source into the graph.
 construct Outliner {
-    let index: GraphIndex
+    binding graph: Graph
     let text: Source
-    // The source's tokens, then those inside each string's \( ), read when
-    // the string is.
-    state tokens: Array<Token>
-    state things: Array<Thing>()
     // The token being read, and the one the line or the list ends at.
-    state at: 0
+    state at: Int
     state to: 0
     // The first token nothing could be read from, -1 when there is none.
     state stopped: -1
 
-    function kind {
-        let at: Int
-        at < 0 | at >= tokens.count -> return 0
-        return tokens.read(at: at).kind
-    }
-
-    function isName { let at: Int;  return kind(at: at) = 1 }
-
-    // Whether the token at `at` is the name or symbol spelled `spelled`.
-    function is {
-        let at: Int
-        let spelled: String
-        let k: kind(at: at)
-        k != 1 & k != 5 -> return false
-        let token: tokens.read(at: at)
-        token.length != spelled.count -> return false
-        for step in 0..<token.length {
-            text.byte(at: token.offset + step) != spelled.byte(at: step) -> return false
-        }
-        return true
-    }
-
-    function spelling {
-        let at: Int
-        let token: tokens.read(at: at)
-        return text.slice(start: token.offset, length: token.length)
-    }
+    function kind { let at: Int;  return graph.kind(at: at) }
+    function isName { let at: Int;  return graph.isName(at: at) }
+    function is { let at: Int;  let spelled: String;  return graph.is(at: at, spelled: spelled) }
 
     // Whether the token at `at` is the first on its line.
     function fresh {
         let at: Int
         at <= 0 -> return true
-        at >= tokens.count -> return true
-        return tokens.read(at: at).line != tokens.read(at: at - 1).line
+        at >= graph.occurrences.count -> return true
+        return graph.occurrences.read(at: at).line != graph.occurrences.read(at: at - 1).line
     }
 
     function opens { let at: Int;  return is(at: at, spelled: "{") | is(at: at, spelled: "(") | is(at: at, spelled: ListSyntax().opening) }
@@ -138,15 +92,6 @@ construct Outliner {
         return p
     }
 
-    // Whether the operator at `at` can name a function: `+ { … }`.
-    function declarable {
-        let at: Int
-        return is(at: at, spelled: "=") | is(at: at, spelled: "+") | is(at: at, spelled: "-") | is(at: at, spelled: "*")
-             | is(at: at, spelled: "/") | is(at: at, spelled: "%") | is(at: at, spelled: "<") | is(at: at, spelled: ">")
-             | is(at: at, spelled: "<=") | is(at: at, spelled: ">=") | is(at: at, spelled: "!") | is(at: at, spelled: "&")
-             | is(at: at, spelled: "|") | is(at: at, spelled: "!=")
-    }
-
     // Whether the token at `at` is an operator a value goes on with.
     function joins {
         let at: Int
@@ -161,26 +106,10 @@ construct Outliner {
     function leavesOpen {
         let at: Int
         at < 0 -> return false
-        let token: tokens.read(at: at)
-        let last: text.byte(at: token.offset + token.length - 1)
+        let spelled: graph.spelling(at: at)
+        let last: spelled.byte(at: spelled.count - 1)
         return last = "+" | last = "-" | last = "*" | last = "/" | last = "%" | last = "<" | last = ">" | last = "="
              | last = "&" | last = "|" | last = "!" | last = ":" | last = "," | last = "(" | last = ListSyntax().opening.byte(at: 0) | last = "."
-    }
-
-    function valueWord {
-        let at: Int
-        return is(at: at, spelled: "let") | is(at: at, spelled: "state") | is(at: at, spelled: "derived") | is(at: at, spelled: "binding")
-    }
-
-    // Whether a declaration's word stands at `at`: `construct`, `enum` or
-    // `function`, seen with the name after it or, for a function, with the
-    // operator that names it.
-    function wordAt {
-        let at: Int
-        let named: isName(at: at + 1) | is(at: at + 1, spelled: "#") & isName(at: at + 2)
-        is(at: at, spelled: "construct") | is(at: at, spelled: "enum") | is(at: at, spelled: "macro") -> return named
-        !is(at: at, spelled: "function") -> return false
-        return named | declarable(at: at + 1)
     }
 
     // The token past the macros applied at `at`: `@flat @list(count: "n")`.
@@ -269,39 +198,40 @@ construct Outliner {
     // A new thing at a token, held by nothing yet.
     function thing {
         let token: Int
-        things.append(value: Thing(token: token, from: token, until: token + 1))
-        return things.count - 1
+        graph.things.append(value: Thing(token: token, from: token, until: token + 1))
+        return graph.things.count - 1
     }
 
     function extent {
         let whole: Int
         let from: Int
         whole < 0 -> return
-        state one: things.read(at: whole)
+        state one: graph.things.read(at: whole)
         one.from: from
         one.until: at
-        things.write(at: whole, value: one)
+        graph.things.write(at: whole, value: one)
     }
 
     // Says `holder` holds `held`, by `fact`, after what it holds already.
     // Nothing read, -1, is not held.
     function hold {
         let holder: Int
-        let fact: String
+        let fact: Fact
         let held: Int
         held < 0 -> return
-        state one: things.read(at: held)
+        state one: graph.things.read(at: held)
         one.fact: fact
-        things.write(at: held, value: one)
-        state whole: things.read(at: holder)
+        one.holder: holder
+        graph.things.write(at: held, value: one)
+        state whole: graph.things.read(at: holder)
         whole.last < 0 -> whole.first: held
         whole.last >= 0 -> {
-            state before: things.read(at: whole.last)
+            state before: graph.things.read(at: whole.last)
             before.next: held
-            things.write(at: whole.last, value: before)
+            graph.things.write(at: whole.last, value: before)
         }
         whole.last: held
-        things.write(at: holder, value: whole)
+        graph.things.write(at: holder, value: whole)
     }
 
     // The thing at the token being read, past it.
@@ -343,8 +273,8 @@ construct Outliner {
         state left: value(level: level + 1)
         at < to & binds(at: at) = level {
             let whole: take()
-            hold(holder: whole, fact: "left", held: left)
-            hold(holder: whole, fact: "right", held: value(level: level + 1))
+            hold(holder: whole, fact: .left, held: left)
+            hold(holder: whole, fact: .right, held: value(level: level + 1))
             left: whole
             level = 3 -> break
         }
@@ -357,12 +287,12 @@ construct Outliner {
         at >= to -> return stop()
         is(at: at, spelled: "$") -> {
             let whole: take()
-            hold(holder: whole, fact: "of", held: followed(value: first()))
+            hold(holder: whole, fact: .of, held: followed(value: first()))
             return whole
         }
         is(at: at, spelled: "!") | is(at: at, spelled: "-") -> {
             let whole: take()
-            hold(holder: whole, fact: "right", held: single())
+            hold(holder: whole, fact: .right, held: single())
             return whole
         }
         return followed(value: first())
@@ -374,26 +304,26 @@ construct Outliner {
         state whole: value
         at < to & whole >= 0 {
             is(at: at, spelled: "<") & listed(at: at) -> {
-                items(holder: whole, fact: "fills", close: pastAngles(at: at) - 1)
+                items(holder: whole, fact: .fills, close: pastAngles(at: at) - 1)
                 continue
             }
             is(at: at, spelled: "?") -> {
                 is(at: at - 1, spelled: "?") -> return stop()
-                hold(holder: whole, fact: "optional", held: take())
+                hold(holder: whole, fact: .optional, held: take())
                 continue
             }
             is(at: at, spelled: ".") -> {
                 let reached: take()
                 !isName(at: at) -> return stop()
-                hold(holder: reached, fact: "of", held: whole)
-                hold(holder: reached, fact: "name", held: take())
+                hold(holder: reached, fact: .of, held: whole)
+                hold(holder: reached, fact: .name, held: take())
                 whole: reached
                 continue
             }
             is(at: at, spelled: "(") -> {
                 let called: thing(token: at)
-                hold(holder: called, fact: "of", held: whole)
-                items(holder: called, fact: "with", close: past(at: at) - 1)
+                hold(holder: called, fact: .of, held: whole)
+                items(holder: called, fact: .with, close: past(at: at) - 1)
                 whole: called
                 continue
             }
@@ -402,22 +332,22 @@ construct Outliner {
             // The line reader stops before a loop's block. In a value a
             // bare trailing block instead gives a list of expressions.
             is(at: at, spelled: "{") -> {
-                let head: things.read(at: whole).token
+                let head: graph.things.read(at: whole).token
                 !closure(at: at) & !isName(at: head) & !is(at: head, spelled: ".") & !calls(whole: whole)
                     & !is(at: head, spelled: "@") -> return stop()
                 let argument: { closure(at: at) -> block(); trailingList() }
                 argument < 0 -> return stop()
-                state last: things.read(at: argument)
+                state last: graph.things.read(at: argument)
                 last.trailing: true
-                things.write(at: argument, value: last)
+                graph.things.write(at: argument, value: last)
                 calls(whole: whole) -> {
-                    hold(holder: whole, fact: "with", held: argument)
+                    hold(holder: whole, fact: .with, held: argument)
                     continue
                 }
-                let called: thing(token: things.read(at: argument).token)
-                hold(holder: called, fact: "of", held: whole)
-                hold(holder: called, fact: "with", held: argument)
-                extent(whole: called, from: things.read(at: whole).from)
+                let called: thing(token: graph.things.read(at: argument).token)
+                hold(holder: called, fact: .of, held: whole)
+                hold(holder: called, fact: .with, held: argument)
+                extent(whole: called, from: graph.things.read(at: whole).from)
                 whole: called
                 continue
             }
@@ -454,7 +384,7 @@ construct Outliner {
     // value, or a label and its value, `by: 2`.
     function items {
         let holder: Int
-        let fact: String
+        let fact: Fact
         let close: Int
         let separator: ","
         let outer: to
@@ -462,11 +392,11 @@ construct Outliner {
         is(at: at, spelled: "(") & !is(at: close, spelled: ")") -> { stop(); return }
         is(at: at, spelled: ListSyntax().opening) & !is(at: close, spelled: ListSyntax().closing) -> { stop(); return }
         is(at: at, spelled: "<") -> {
-            state one: things.read(at: holder)
+            state one: graph.things.read(at: holder)
             one.angles >= 0 | close = at + 1 | !is(at: close, spelled: ">") -> { stop(); return }
             one.angles: at
             one.pastAngles: close + 1
-            things.write(at: holder, value: one)
+            graph.things.write(at: holder, value: one)
         }
         is(at: close - 1, spelled: separator) -> { stop(); return }
         at: at + 1
@@ -489,8 +419,8 @@ construct Outliner {
         !(isName(at: at) & is(at: at + 1, spelled: ":") & at + 1 < to) -> return given()
         let label: take()
         let whole: take()
-        hold(holder: whole, fact: "place", held: label)
-        hold(holder: whole, fact: "value", held: given())
+        hold(holder: whole, fact: .place, held: label)
+        hold(holder: whole, fact: .value, held: given())
         return whole
     }
 
@@ -500,7 +430,7 @@ construct Outliner {
         !is(at: at, spelled: "let") -> return value(level: 0)
         let whole: take()
         !isName(at: at) -> return stop()
-        hold(holder: whole, fact: "name", held: take())
+        hold(holder: whole, fact: .name, held: take())
         return whole
     }
 
@@ -513,9 +443,9 @@ construct Outliner {
             !is(at: after - 1, spelled: ")") -> return stop()
             is(at: after, spelled: "->") & after < to -> {
                 let shape: thing(token: after)
-                items(holder: shape, fact: "takes", close: after - 1)
+                items(holder: shape, fact: .takes, close: after - 1)
                 at: after + 1
-                hold(holder: shape, fact: "gives", held: value(level: 0))
+                hold(holder: shape, fact: .gives, held: value(level: 0))
                 return shape
             }
             let outer: to
@@ -530,21 +460,21 @@ construct Outliner {
         is(at: at, spelled: "{") -> return block()
         is(at: at, spelled: ListSyntax().opening) -> {
             let whole: thing(token: at)
-            items(holder: whole, fact: "with", close: past(at: at) - 1, separator: ListSyntax().separator)
+            items(holder: whole, fact: .with, close: past(at: at) - 1, separator: ListSyntax().separator)
             return whole
         }
         is(at: at, spelled: ".") | is(at: at, spelled: "@") -> {
             let whole: take()
             !isName(at: at) -> return stop()
-            hold(holder: whole, fact: "name", held: take())
+            hold(holder: whole, fact: .name, held: take())
             return whole
         }
         // `#graph { … }` holds the lines it writes.
         is(at: at, spelled: "#") -> {
             let whole: take()
             !isName(at: at) -> return stop()
-            hold(holder: whole, fact: "name", held: take())
-            at < to & is(at: at, spelled: "{") & !closure(at: at) -> hold(holder: whole, fact: "block", held: block())
+            hold(holder: whole, fact: .name, held: take())
+            at < to & is(at: at, spelled: "{") & !closure(at: at) -> hold(holder: whole, fact: .block, held: block())
             return whole
         }
         kind(at: at) = 4 -> return quoted()
@@ -555,42 +485,42 @@ construct Outliner {
     // A string and its parts in order: the text written in it, and the value
     // in each \( ), whose tokens the lexer handed to C as a span of its own.
     function quoted {
-        let token: tokens.read(at: at)
+        let token: graph.occurrences.read(at: at)
         let whole: take()
         let close: token.offset + token.length - 1
         state cursor: token.offset + 1
         for span in 0..<compilerSpans() {
             let start: compilerSpanStart(span: span)
             start < cursor | start > close -> continue
-            start - 2 > cursor -> hold(holder: whole, fact: "text", held: piece(of: token, from: cursor, to: start - 2))
+            start - 2 > cursor -> hold(holder: whole, fact: .text, held: piece(of: token, from: cursor, to: start - 2))
             let outerAt: at
             let outerTo: to
-            at: tokens.count
+            at: graph.occurrences.count
             let from: compilerSpanFirst(span: span)
             for inner in from..<from + compilerSpanTokens(span: span) {
-                tokens.append(value: Token(kind: compilerTokenKind(index: inner), offset: compilerTokenOffset(index: inner),
-                                           length: compilerTokenLength(index: inner), line: compilerTokenLine(index: inner),
-                                           column: compilerTokenColumn(index: inner)))
+                graph.add(token: Token(kind: compilerTokenKind(index: inner), offset: compilerTokenOffset(index: inner),
+                                       length: compilerTokenLength(index: inner), line: compilerTokenLine(index: inner),
+                                       column: compilerTokenColumn(index: inner)), text: text)
             }
-            to: tokens.count - 1
-            hold(holder: whole, fact: "part", held: value(level: 0))
+            to: graph.occurrences.count - 1
+            hold(holder: whole, fact: .part, held: value(level: 0))
             at < to -> stop()
             at: outerAt
             to: outerTo
             cursor: compilerSpanEnd(span: span) + 1
         }
-        cursor < close | things.read(at: whole).first < 0 -> hold(holder: whole, fact: "text", held: piece(of: token, from: cursor, to: close))
+        cursor < close | graph.things.read(at: whole).first < 0 -> hold(holder: whole, fact: .text, held: piece(of: token, from: cursor, to: close))
         return whole
     }
 
     // The text a string writes between two bytes of the source: a token of
     // its own, at the string's place.
     function piece {
-        let of: Token
+        let of: Occurrence
         let from: Int
         let to: Int
-        tokens.append(value: Token(kind: of.kind, offset: from, length: to - from, line: of.line, column: of.column))
-        return thing(token: tokens.count - 1)
+        graph.add(token: Token(kind: of.kind, offset: from, length: to - from, line: of.line, column: of.column), text: text)
+        return thing(token: graph.occurrences.count - 1)
     }
 
     // ---- lines
@@ -603,7 +533,7 @@ construct Outliner {
         at < close {
             to: pastLine(from: at, listed: false)
             to <= at | to > close -> { stop(); break }
-            hold(holder: whole, fact: "with", held: value(level: 0))
+            hold(holder: whole, fact: .with, held: value(level: 0))
             at < to -> stop()
             is(at: at, spelled: ";") -> at: at + 1
         }
@@ -623,7 +553,7 @@ construct Outliner {
         closes -> {
             at < close & !is(at: at, spelled: "in") {
                 is(at: at, spelled: ",") -> at: at + 1
-                hold(holder: whole, fact: "takes", held: take())
+                hold(holder: whole, fact: .takes, held: take())
             }
             at: at + 1
         }
@@ -638,10 +568,10 @@ construct Outliner {
         let close: Int
         let outer: to
         is(at: close, spelled: "}") -> {
-            state one: things.read(at: holder)
+            state one: graph.things.read(at: holder)
             one.body: at - 1
             one.pastBody: close + 1
-            things.write(at: holder, value: one)
+            graph.things.write(at: holder, value: one)
         }
         at < close {
             is(at: at, spelled: ";") -> {
@@ -659,14 +589,14 @@ construct Outliner {
             !is(at: start, spelled: "case") -> {
                 whole: line()
                 extent(whole: whole, from: start)
-                hold(holder: holder, fact: "line", held: whole)
+                hold(holder: holder, fact: .line, held: whole)
             }
             at < to -> stop()
             // The macros applied to the line, `@flat @list(count: "n")`.
             applied < start & whole >= 0 -> {
                 at: applied
                 to: start
-                at < to { hold(holder: whole, fact: "applies", held: followed(value: first())) }
+                at < to { hold(holder: whole, fact: .applies, held: followed(value: first())) }
             }
             // A line of no tokens is one that closes nothing: go past it.
             at: { end > start -> end;  end + 1 }
@@ -685,11 +615,11 @@ construct Outliner {
             at: at + 1
             to: pastLine(from: at, listed: true)
             whole: thing(token: word)
-            hold(holder: holder, fact: "line", held: whole)
-            hold(holder: whole, fact: "name", held: take())
+            hold(holder: holder, fact: .line, held: whole)
+            hold(holder: whole, fact: .name, held: take())
             at < to & is(at: at, spelled: ":") -> {
                 at: at + 1
-                hold(holder: whole, fact: "value", held: value(level: 0))
+                hold(holder: whole, fact: .value, held: value(level: 0))
             }
             at < to -> stop()
             !is(at: at, spelled: ",") -> break
@@ -702,23 +632,23 @@ construct Outliner {
     function line {
         let outcome: false
         at >= to -> return stop()
-        wordAt(at: at) | is(at: at, spelled: "extension") -> return declaration()
-        valueWord(at: at) -> {
+        graph.wordAt(at: at) | is(at: at, spelled: "extension") -> return declaration()
+        graph.valueWord(at: at) -> {
             let whole: take()
             !isName(at: at) & !is(at: at, spelled: "#") -> return stop()
             // Spliced names can include a member: `let #Construct.fileStem: T`.
             let name: { is(at: at, spelled: "#") -> followed(value: first());  take() }
-            hold(holder: whole, fact: "name", held: name)
+            hold(holder: whole, fact: .name, held: name)
             at < to & is(at: at, spelled: ":") -> {
                 at: at + 1
-                hold(holder: whole, fact: "value", held: value(level: 0))
+                hold(holder: whole, fact: .value, held: value(level: 0))
             }
             return whole
         }
         is(at: at, spelled: "import") -> {
             let whole: take()
             at < to {
-                hold(holder: whole, fact: "name", held: take())
+                hold(holder: whole, fact: .name, held: take())
                 at < to & is(at: at, spelled: ",") -> at: at + 1
             }
             return whole
@@ -731,24 +661,24 @@ construct Outliner {
                 result < 0 -> return whole
                 // Inspect the whole expression, not its first token: a block
                 // may still be an operand. A trailing closure is a call.
-                let root: things.read(at: result).token
+                let root: graph.things.read(at: result).token
                 is(at: root, spelled: "{") & !closure(at: root) & !calls(whole: result) -> {
                     stopped < 0 -> stopped: root
                 }
-                hold(holder: whole, fact: "value", held: result)
+                hold(holder: whole, fact: .value, held: result)
             }
             return whole
         }
         is(at: at, spelled: "for") -> {
             let whole: take()
             let end: to
-            hold(holder: whole, fact: "element", held: take())
+            hold(holder: whole, fact: .element, held: take())
             !is(at: at, spelled: "in") -> return stop()
             at: at + 1
             to: turn(from: at, to: end)
-            hold(holder: whole, fact: "sequence", held: value(level: 0))
+            hold(holder: whole, fact: .sequence, held: value(level: 0))
             to: end
-            at < to -> hold(holder: whole, fact: "block", held: block())
+            at < to -> hold(holder: whole, fact: .block, held: block())
             return whole
         }
         is(at: at, spelled: "{") -> return block()
@@ -766,7 +696,7 @@ construct Outliner {
         turning = end -> return left
         is(at: turning, spelled: "{") -> {
             let whole: thing(token: turning)
-            hold(holder: whole, fact: "condition", held: left)
+            hold(holder: whole, fact: .condition, held: left)
             let close: past(at: turning) - 1
             at: turning + 1
             lines(holder: whole, close: close)
@@ -775,34 +705,34 @@ construct Outliner {
         at: turning
         let whole: take()
         is(at: turning, spelled: ":") -> {
-            hold(holder: whole, fact: "place", held: left)
-            hold(holder: whole, fact: "value", held: value(level: 0))
+            hold(holder: whole, fact: .place, held: left)
+            hold(holder: whole, fact: .value, held: value(level: 0))
             return whole
         }
-        hold(holder: whole, fact: "condition", held: left)
-        hold(holder: whole, fact: "outcome", held: line(outcome: true))
+        hold(holder: whole, fact: .condition, held: left)
+        hold(holder: whole, fact: .outcome, held: line(outcome: true))
         return whole
     }
 
     function calls {
         let whole: Int
-        let one: things.read(at: whole)
+        let one: graph.things.read(at: whole)
         !is(at: one.token, spelled: "(") & !is(at: one.token, spelled: "{") -> return false
         let first: one.first
         first < 0 -> return false
-        return things.read(at: first).fact = "of"
+        return graph.things.read(at: first).fact = .of
     }
 
     // Reads a declaration: its word, its name, what its `< >` takes, for a
     // macro what it applies to and gives, and the lines of its block.
     function declaration {
         let whole: take()
-        let word: spelling(at: at - 1)
+        let word: graph.spelling(at: at - 1)
         let end: to
         let open: { word = "extension" -> turn(from: at, to: end);  word = "macro" -> blockOf(from: at, to: end);  -1 }
         word = "extension" -> {
             to: open
-            hold(holder: whole, fact: "of", held: value(level: 0))
+            hold(holder: whole, fact: .of, held: value(level: 0))
         }
         word != "extension" -> {
             // A spliced name ends before the declaration's generic slots or body.
@@ -812,18 +742,18 @@ construct Outliner {
             }
             let name: { is(at: at, spelled: "#") -> followed(value: first()); take() }
             to: end
-            hold(holder: whole, fact: "name", held: name)
-            at < to & is(at: at, spelled: "<") -> items(holder: whole, fact: "takes", close: pastAngles(at: at) - 1)
+            hold(holder: whole, fact: .name, held: name)
+            at < to & is(at: at, spelled: "<") -> items(holder: whole, fact: .takes, close: pastAngles(at: at) - 1)
         }
         word = "macro" & at < to & is(at: at, spelled: ":") -> {
             at: at + 1
             let gives: turn(from: at, to: open)
             to: gives
-            hold(holder: whole, fact: "target", held: value(level: 0))
+            hold(holder: whole, fact: .target, held: value(level: 0))
             to: open
             at < to -> {
                 at: at + 1
-                hold(holder: whole, fact: "gives", held: value(level: 0))
+                hold(holder: whole, fact: .gives, held: value(level: 0))
             }
         }
         to: end
@@ -844,53 +774,61 @@ construct Outliner {
         return p
     }
 
-    // Reads the whole source: the tree's first thing holds its lines.
+    // Reads the whole source, up to the token it ends with: its first thing
+    // holds its lines. Gives the token nothing could be read from, or -1.
     function build {
-        let whole: thing(token: tokens.count - 1)
-        lines(holder: whole, close: tokens.count - 1)
-        return whole
+        let end: graph.occurrences.count - 1
+        let whole: thing(token: end)
+        graph.wholes.append(value: whole)
+        lines(holder: whole, close: end)
+        return stopped
     }
 }
 
-// Lists the tree of a source, each thing under the one holding it: where it
-// is, how it is held, and its token.
-//
-//     path:line:column line construct
-//     path:line:column   name Box
-//     path:line:column   line let
-//     path:line:column     name width
-//     path:line:column     value Int
-//
-// A string's token is written `"`. Where nothing could be read, the last
-// line says `unread` with the token there.
-function listOutline {
-    let index: GraphIndex
+// Whether a source lexed whole: its tokens end at its end.
+function isLexed {
+    let tokens: Array<Token>
+    return tokens.count > 0 & tokens.read(at: tokens.count - 1).kind = 0
+}
+
+// Reads a source that lexed whole into the graph. Gives the occurrence
+// nothing could be read from, or -1 when all of it was read.
+function readOutline {
+    binding graph: Graph
     let path: String
     let text: Source
     let tokens: Array<Token>
-    tokens.count = 0 -> return
-    tokens.read(at: tokens.count - 1).kind != 0 -> return
-    state outliner: Outliner(index: index, text: text, tokens: tokens)
-    let whole: outliner.build()
-    listHeld(outliner: outliner, path: path, holder: whole, indent: "")
-    outliner.stopped >= 0 -> {
-        let token: outliner.tokens.read(at: outliner.stopped)
-        print(message: "\(path):\(token.line):\(token.column) unread \(text.slice(start: token.offset, length: token.length))")
-    }
+    let first: graph.add(path: path, text: text, tokens: tokens)
+    state outliner: Outliner(graph: $graph, text: text, at: first)
+    return outliner.build()
 }
 
-function listHeld {
-    let outliner: Outliner
-    let path: String
-    let holder: Int
-    let indent: String
-    state at: outliner.things.read(at: holder).first
-    at >= 0 {
-        let thing: outliner.things.read(at: at)
-        let token: outliner.tokens.read(at: thing.token)
-        let spelled: { token.kind = 4 -> "\"";  outliner.text.slice(start: token.offset, length: token.length) }
-        print(message: "\(path):\(token.line):\(token.column) \(indent)\(thing.fact) \(spelled)")
-        listHeld(outliner: outliner, path: path, holder: at, indent: "\(indent)  ")
-        at: thing.next
+extension Graph {
+    // Lists the tree of the source read last, each thing under the one
+    // holding it: where it is, how it is held, and its token.
+    //
+    //     path:line:column line construct
+    //     path:line:column   name Box
+    //     path:line:column   line let
+    //     path:line:column     name width
+    //     path:line:column     value Int
+    //
+    // A string's token is written `"`. Where nothing could be read, the last
+    // line says `unread` with the token there.
+    function listOutline {
+        let stopped: Int
+        listHeld(holder: wholes.read(at: wholes.count - 1), indent: "")
+        stopped >= 0 -> print(message: "\(place(at: stopped)) unread \(spelling(at: stopped))")
+    }
+
+    function listHeld {
+        let holder: Int
+        let indent: String
+        state at: things.read(at: holder).first
+        at >= 0 {
+            print(message: "\(place(of: at)) \(indent)\(things.read(at: at).fact) \(text(of: at))")
+            listHeld(holder: at, indent: "\(indent)  ")
+            at: things.read(at: at).next
+        }
     }
 }

@@ -1,6 +1,6 @@
 // What each name means: the thing, anywhere in the sources, that it names.
-// Every source's tree (Outline.range) is added to one graph, and *means* is
-// asked of the things alone, by where a name stands and what holds it:
+// It is asked of the graph (Graph.range) alone, by where a name stands and
+// what holds it:
 //
 //     construct Box { let width: Int;  function grow { width: width + 1 } }
 //
@@ -27,24 +27,7 @@
 // that is a declaration: Light.red. After a value, p.x, use its declared
 // type when it names one directly. Inferred types still have to wait.
 
-// One thing of one source: its token, and who holds it and what it holds as
-// positions in the graph, -1 for none. `spells` is its spelling's position.
-construct Written {
-    let source: Int
-    let kind: Int
-    let spells: Int
-    let line: Int
-    let column: Int
-    let fact: String
-    let holder: Int
-    let first: Int
-    let next: Int
-    // What a piece of a string says, its escapes read.
-    let said: String
-}
-
-// The text between two bytes of the source being read, with \n as a new
-// line and so on.
+// A piece of a string as it is written, with \n as a new line and so on.
 function unescaped {
     let raw: String
     state said: ""
@@ -65,95 +48,24 @@ function unescaped {
     return said + byteRegion(text: raw, from: from, to: raw.count)
 }
 
-construct Meanings {
-    state paths: Array<String>()
-    state things: Array<Written>()
-    // The spelling each thing gives a name for, -1 when it gives none.
-    state gives: Array<Int>()
-    // The things the sources themselves hold, each source's whole first.
-    state wholes: Array<Int>()
-    state extensions: Array<Int>()
-    // Each spelling once, found by its bytes: `starts` holds the last
-    // spelling of a bucket, and `before` the one held there before it.
-    state spellings: Array<String>()
-    state starts: Array<Int>()
-    state before: Array<Int>()
-    // The first line of any source that gives a spelling's name, by the
-    // spelling: one for macros, which only `@` reads, and one for the rest.
-    state tops: Array<Int>()
-    state macros: Array<Int>()
-    // The case a reserved name an enum lists means, by the spelling.
-    state words: Array<Int>()
+extension Graph {
+    // What a piece of a string says, its escapes read.
+    function said { let of: Int;  return unescaped(raw: spelling(at: things.read(at: of).token)) }
 
-    function spelling {
-        let text: String
-        starts.count = 0 -> { for bucket in 0..<4096 { starts.append(value: -1) } }
-        state bucket: 0
-        for at in 0..<text.count { bucket: (bucket * 31 + Int(text.byte(at: at))) % 4096 }
-        state at: starts.read(at: bucket)
-        at >= 0 {
-            spellings.read(at: at) = text -> return at
-            at: before.read(at: at)
+    // Finds what the things of the source read last give names for. Asked
+    // after each source, before what any name means is.
+    function indexNames {
+        let whole: wholes.read(at: wholes.count - 1)
+        for thing in whole..<things.count {
+            let given: givenBy(thing: thing)
+            gives.append(value: spells(of: given))
         }
-        spellings.append(value: text)
-        before.append(value: starts.read(at: bucket))
-        tops.append(value: -1)
-        macros.append(value: -1)
-        words.append(value: -1)
-        starts.write(at: bucket, value: spellings.count - 1)
-        return spellings.count - 1
-    }
-
-    // The token of a thing, as written; nothing for no thing.
-    function text {
-        let of: Int
-        of < 0 -> return ""
-        return spellings.read(at: things.read(at: of).spells)
-    }
-
-    // The first thing `holder` holds by `fact`, or -1.
-    function held {
-        let holder: Int
-        let fact: String
-        holder < 0 -> return -1
-        state at: things.read(at: holder).first
-        at >= 0 & things.read(at: at).fact != fact { at: things.read(at: at).next }
-        return at
-    }
-
-    // Adds a source's tree, read into `outliner` with `whole` holding it.
-    function add {
-        let index: GraphIndex
-        let path: String
-        let outliner: Outliner
-        let whole: Int
-        let base: things.count
-        let source: paths.count
-        paths.append(value: path)
-        wholes.append(value: base + whole)
-        state holders: Array<Int>()
-        for index in 0..<outliner.things.count { holders.append(value: -1) }
-        for index in 0..<outliner.things.count {
-            state at: outliner.things.read(at: index).first
-            at >= 0 {
-                holders.write(at: at, value: base + index)
-                at: outliner.things.read(at: at).next
-            }
+        tops.count < index.spellings.count {
+            tops.append(value: -1)
+            macros.append(value: -1)
+            words.append(value: -1)
         }
-        for index in 0..<outliner.things.count {
-            let thing: outliner.things.read(at: index)
-            let token: outliner.tokens.read(at: thing.token)
-            things.append(value: Written(source: source, kind: token.kind,
-                spells: spelling(text: { token.kind = 4 -> "\"";  outliner.text.slice(start: token.offset, length: token.length) }),
-                line: token.line, column: token.column, fact: thing.fact, holder: holders.read(at: index),
-                first: { thing.first < 0 -> -1;  base + thing.first }, next: { thing.next < 0 -> -1;  base + thing.next },
-                said: { thing.fact = "text" & token.kind = 4 -> unescaped(raw: outliner.text.slice(start: token.offset, length: token.length));  "" }))
-        }
-        for index in base..<things.count {
-            let given: givenBy(thing: index)
-            gives.append(value: { given < 0 -> -1;  things.read(at: given).spells })
-        }
-        state line: things.read(at: base + whole).first
+        state line: things.read(at: whole).first
         line >= 0 {
             let given: gives.read(at: line)
             text(of: line) = "extension" -> extensions.append(value: line)
@@ -163,7 +75,7 @@ construct Meanings {
                 previous < 0 | (text(of: line) = "construct" & text(of: previous) = "function") ->
                     tops.write(at: given, value: line)
             }
-            text(of: line) = "enum" -> addWords(index: index, declaration: line)
+            text(of: line) = "enum" -> addWords(declaration: line)
             line: things.read(at: line).next
         }
     }
@@ -171,13 +83,12 @@ construct Meanings {
     // A reserved name that an enum lists, as Bool does true and false, means
     // that case wherever it is read, whatever else is named so.
     function addWords {
-        let index: GraphIndex
         let declaration: Int
         state at: things.read(at: declaration).first
         at >= 0 {
             let given: gives.read(at: at)
-            ledBy(thing: at, word: "case") & given >= 0 -> {
-                index.isReservedName(text: spellings.read(at: given)) & words.read(at: given) < 0 -> words.write(at: given, value: at)
+            ledBy(thing: at, word: "case") & index.isReservedName(spells: given) -> {
+                words.read(at: given) < 0 -> words.write(at: given, value: at)
             }
             at: things.read(at: at).next
         }
@@ -189,17 +100,17 @@ construct Meanings {
         let thing: Int
         let written: things.read(at: thing)
         // `(Int) -> Bool` reads the names it takes.
-        written.fact = "takes" & text(of: written.holder) != "->" -> {
-            let place: held(holder: thing, fact: "place")
+        written.fact = .takes & text(of: written.holder) != "->" -> {
+            let place: held(holder: thing, fact: .place)
             place >= 0 -> return place
             return thing
         }
-        written.fact = "element" -> return thing
-        let word: spellings.read(at: written.spells)
+        written.fact = .element -> return thing
+        let word: text(of: thing)
         word = "let" | word = "state" | word = "derived" | word = "binding" | word = "construct" | word = "enum"
-            | word = "function" | word = "macro" | word = "case" -> return held(holder: thing, fact: "name")
+            | word = "function" | word = "macro" | word = "case" -> return held(holder: thing, fact: .name)
         // `@environment spacing: Spacing` in a construct.
-        word = ":" & written.fact = "line" & held(holder: thing, fact: "applies") >= 0 -> return held(holder: thing, fact: "place")
+        word = ":" & written.fact = .line & held(holder: thing, fact: .applies) >= 0 -> return held(holder: thing, fact: .place)
         return -1
     }
 
@@ -207,7 +118,7 @@ construct Meanings {
     function ledBy {
         let thing: Int
         let word: String
-        return thing >= 0 & text(of: thing) = word & gives.read(at: thing) >= 0
+        return thing >= 0 & gives.read(at: thing) >= 0 & text(of: thing) = word
     }
 
     // The thing that gives `spelled` among what `holder` holds for all it
@@ -218,8 +129,8 @@ construct Meanings {
         state at: things.read(at: holder).first
         at >= 0 {
             let thing: things.read(at: at)
-            gives.read(at: at) = spelled & (thing.fact = "takes" | thing.fact = "line") -> {
-                text(of: at) != "macro" | thing.fact = "takes" -> return at
+            gives.read(at: at) = spelled & (thing.fact = .takes | thing.fact = .line) -> {
+                text(of: at) != "macro" | thing.fact = .takes -> return at
             }
             at: thing.next
         }
@@ -233,9 +144,9 @@ construct Meanings {
         let own: among(holder: declaration, spelled: spelled)
         own >= 0 -> return own
         for extension_ in extensions {
-            let of: held(holder: extension_, fact: "of")
+            let of: held(holder: extension_, fact: .of)
             of >= 0 -> {
-                things.read(at: of).spells = gives.read(at: declaration) -> {
+                spells(of: of) = gives.read(at: declaration) -> {
                     let added: among(holder: extension_, spelled: spelled)
                     added >= 0 -> return added
                 }
@@ -252,14 +163,14 @@ construct Meanings {
         let spelled: Int
         state at: things.read(at: declaration).first
         at >= 0 {
-            things.read(at: at).fact = "applies" -> {
+            things.read(at: at).fact = .applies -> {
                 let macro_: macroAt(applied: at)
                 state block: { macro_ >= 0 -> things.read(at: macro_).first;  -1 }
                 block >= 0 {
-                    let lines: { text(of: block) = "#" -> held(holder: block, fact: "block");  -1 }
+                    let lines: { text(of: block) = "#" -> held(holder: block, fact: .block);  -1 }
                     state line: { lines >= 0 -> things.read(at: lines).first;  -1 }
                     line >= 0 {
-                        let of: { text(of: line) = "extension" -> held(holder: line, fact: "of");  -1 }
+                        let of: { text(of: line) = "extension" -> held(holder: line, fact: .of);  -1 }
                         of >= 0 -> {
                             text(of: of) = "." -> {
                                 let given: among(holder: line, spelled: spelled)
@@ -281,7 +192,7 @@ construct Meanings {
         let applied: Int
         let name: applied(at: applied)
         name < 0 -> return -1
-        return macros.read(at: things.read(at: name).spells)
+        return macros.read(at: spells(of: name))
     }
 
     // Whether `declaration` writes `spelled` in what it applies, as
@@ -292,11 +203,11 @@ construct Meanings {
         let spelled: Int
         state at: things.read(at: declaration).first
         at >= 0 {
-            things.read(at: at).fact = "applies" & text(of: at) = "(" -> {
-                state with: held(holder: at, fact: "with")
+            things.read(at: at).fact = .applies & text(of: at) = "(" -> {
+                state with: held(holder: at, fact: .with)
                 with >= 0 {
-                    let value: { text(of: with) = ":" -> held(holder: with, fact: "value");  with }
-                    value >= 0 -> { things.read(at: value).spells = spelled & things.read(at: value).kind = 1 -> return true }
+                    let value: { text(of: with) = ":" -> held(holder: with, fact: .value);  with }
+                    value >= 0 -> { spells(of: value) = spelled & kind(of: value) = 1 -> return true }
                     with: things.read(at: with).next
                 }
             }
@@ -340,9 +251,9 @@ construct Meanings {
             // An extension adds to the type's scope, not a nearer one.
             // `color` reads the field even inside `function color`; a
             // call can still select the function in means.
-            text(of: holder) = "extension" & fact = "line" -> {
-                let of: held(holder: holder, fact: "of")
-                let extended: { of >= 0 -> tops.read(at: things.read(at: of).spells);  -1 }
+            fact = .line & text(of: holder) = "extension" -> {
+                let of: held(holder: holder, fact: .of)
+                let extended: { of >= 0 -> tops.read(at: spells(of: of));  -1 }
                 extended >= 0 -> {
                     gives.read(at: extended) = spelled -> return extended
                     let member: within(declaration: extended, spelled: spelled)
@@ -351,10 +262,10 @@ construct Meanings {
             }
             let found: { declares -> within(declaration: holder, spelled: spelled);  among(holder: holder, spelled: spelled) }
             found >= 0 -> return found
-            declares & fact != "applies" -> { writesToMacro(declaration: holder, spelled: spelled) -> return -1 }
-            let element: held(holder: holder, fact: "element")
-            element >= 0 & fact = "block" -> { gives.read(at: element) = spelled -> return element }
-            let condition: held(holder: holder, fact: "condition")
+            declares & fact != .applies -> { writesToMacro(declaration: holder, spelled: spelled) -> return -1 }
+            let element: held(holder: holder, fact: .element)
+            element >= 0 & fact = .block -> { gives.read(at: element) = spelled -> return element }
+            let condition: held(holder: holder, fact: .condition)
             condition >= 0 -> {
                 let test: tested(condition: condition, spelled: spelled, until: { inner = condition -> from;  things.count })
                 test >= 0 -> return test
@@ -364,12 +275,12 @@ construct Meanings {
         }
         tops.read(at: spelled) >= 0 -> return tops.read(at: spelled)
         // What `import Math` at the source's top brings in: Math's functions.
-        state line: things.read(at: wholes.read(at: things.read(at: from).source)).first
+        state line: things.read(at: wholes.read(at: occurrence(of: from).source)).first
         line >= 0 {
             text(of: line) = "import" -> {
                 state name: things.read(at: line).first
                 name >= 0 {
-                    let space: tops.read(at: things.read(at: name).spells)
+                    let space: tops.read(at: spells(of: name))
                     space >= 0 -> {
                         let lent: within(declaration: space, spelled: spelled)
                         lent >= 0 -> return lent
@@ -386,11 +297,11 @@ construct Meanings {
     function reads {
         let thing: Int
         let written: things.read(at: thing)
-        written.kind != 1 | written.holder < 0 -> return false
+        kind(of: thing) != 1 | written.holder < 0 -> return false
         gives.read(at: thing) >= 0 -> return false
         let holder: things.read(at: written.holder)
-        written.fact = "place" & (holder.fact = "takes" | gives.read(at: written.holder) >= 0) -> return false
-        written.fact = "name" & gives.read(at: written.holder) >= 0 -> return false
+        written.fact = .place & (holder.fact = .takes | gives.read(at: written.holder) >= 0) -> return false
+        written.fact = .name & gives.read(at: written.holder) >= 0 -> return false
         return true
     }
 
@@ -402,7 +313,7 @@ construct Meanings {
         let declaration: Int
         let spelled: Int
         declaration < 0 -> return -1
-        let payload: { ledBy(thing: declaration, word: "case") -> held(holder: declaration, fact: "value");  -1 }
+        let payload: { ledBy(thing: declaration, word: "case") -> held(holder: declaration, fact: .value);  -1 }
         let holder: { payload >= 0 -> payload;  declaration }
         state at: things.read(at: holder).first
         at >= 0 {
@@ -418,7 +329,7 @@ construct Meanings {
     // Whether what is written at `thing` holds a #graph block.
     function emits {
         let thing: Int
-        text(of: thing) = "#" & held(holder: thing, fact: "block") >= 0 -> return true
+        text(of: thing) = "#" & held(holder: thing, fact: .block) >= 0 -> return true
         state at: things.read(at: thing).first
         at >= 0 {
             emits(thing: at) -> return true
@@ -430,8 +341,8 @@ construct Meanings {
     // The name of the macro applied at `at`: `@flat` or `@metal(name: "x")`.
     function applied {
         let at: Int
-        text(of: at) = "(" | text(of: at) = "{" -> return held(holder: held(holder: at, fact: "of"), fact: "name")
-        return held(holder: at, fact: "name")
+        text(of: at) = "(" | text(of: at) = "{" -> return held(holder: held(holder: at, fact: .of), fact: .name)
+        return held(holder: at, fact: .name)
     }
 
     // Whether a macro `declaration` applies may give it more than it holds.
@@ -440,7 +351,7 @@ construct Meanings {
         declaration < 0 -> return false
         state at: things.read(at: declaration).first
         at >= 0 {
-            things.read(at: at).fact = "applies" -> {
+            things.read(at: at).fact = .applies -> {
                 let macro_: macroAt(applied: at)
                 macro_ < 0 -> return true
                 emits(thing: macro_) -> return true
@@ -456,14 +367,14 @@ construct Meanings {
         let value: Int
         value < 0 -> return false
         let word: text(of: value)
-        word = "->" -> return held(holder: value, fact: "gives") >= 0
-        word = "@" | held(holder: value, fact: "optional") >= 0 | held(holder: value, fact: "fills") >= 0 -> return true
-        let name: { word = "." -> held(holder: value, fact: "name");  value }
+        word = "->" -> return held(holder: value, fact: .gives) >= 0
+        word = "@" | held(holder: value, fact: .optional) >= 0 | held(holder: value, fact: .fills) >= 0 -> return true
+        let name: { word = "." -> held(holder: value, fact: .name);  value }
         name < 0 -> return false
-        things.read(at: name).kind != 1 -> return false
+        kind(of: name) != 1 -> return false
         let meant: named(thing: name)
         meant < 0 -> return false
-        return ledBy(thing: meant, word: "construct") | ledBy(thing: meant, word: "enum") | things.read(at: meant).fact = "takes"
+        return ledBy(thing: meant, word: "construct") | ledBy(thing: meant, word: "enum") | things.read(at: meant).fact = .takes
     }
 
     // Whether the labels `call` writes are those of `function_`'s lines, and
@@ -474,17 +385,17 @@ construct Meanings {
         state unnamed: 0
         state with: things.read(at: call).first
         with >= 0 {
-            things.read(at: with).fact = "with" -> {
-                let label: { text(of: with) = ":" -> held(holder: with, fact: "place");  -1 }
+            things.read(at: with).fact = .with -> {
+                let label: { text(of: with) = ":" -> held(holder: with, fact: .place);  -1 }
                 label < 0 -> unnamed: unnamed + 1
-                label >= 0 -> { lineNamed(declaration: function_, spelled: things.read(at: label).spells) < 0 -> return false }
+                label >= 0 -> { lineNamed(declaration: function_, spelled: spells(of: label)) < 0 -> return false }
             }
             with: things.read(at: with).next
         }
         state line: things.read(at: function_).first
         line >= 0 {
             ledBy(thing: line, word: "let") | ledBy(thing: line, word: "binding") -> {
-                isType(value: held(holder: line, fact: "value")) & filler(line: line, call: call) < 0 -> unnamed: unnamed - 1
+                isType(value: held(holder: line, fact: .value)) & filler(line: line, call: call) < 0 -> unnamed: unnamed - 1
             }
             line: things.read(at: line).next
         }
@@ -497,9 +408,9 @@ construct Meanings {
         let call: Int
         state with: things.read(at: call).first
         with >= 0 {
-            things.read(at: with).fact = "with" & text(of: with) = ":" -> {
-                let label: held(holder: with, fact: "place")
-                label >= 0 -> { things.read(at: label).spells = gives.read(at: line) -> return with }
+            things.read(at: with).fact = .with & text(of: with) = ":" -> {
+                let label: held(holder: with, fact: .place)
+                label >= 0 -> { spells(of: label) = gives.read(at: line) -> return with }
             }
             with: things.read(at: with).next
         }
@@ -514,7 +425,7 @@ construct Meanings {
         let call: Int
         state at: things.read(at: holder).first
         at >= 0 {
-            gives.read(at: at) = gives.read(at: first) & things.read(at: at).spells = things.read(at: first).spells -> {
+            gives.read(at: at) = gives.read(at: first) & spells(of: at) = spells(of: first) -> {
                 fits(function_: at, call: call) -> return at
             }
             at: things.read(at: at).next
@@ -526,7 +437,7 @@ construct Meanings {
     function targets {
         let macro_: Int
         let word: String
-        let target: held(holder: macro_, fact: "target")
+        let target: held(holder: macro_, fact: .target)
         target < 0 -> return false
         let name: text(of: target)
         name.count != word.count -> return false
@@ -580,17 +491,17 @@ construct Meanings {
         !ledBy(thing: first, word: "function") -> return first
         state owner: things.read(at: first).holder
         text(of: owner) = "extension" -> {
-            let of: held(holder: owner, fact: "of")
-            of >= 0 -> { tops.read(at: things.read(at: of).spells) >= 0 -> owner: tops.read(at: things.read(at: of).spells) }
+            let of: held(holder: owner, fact: .of)
+            of >= 0 -> { tops.read(at: spells(of: of)) >= 0 -> owner: tops.read(at: spells(of: of)) }
         }
         // A function no thing holds is a source's line, beside the others.
         owner < 0 -> return first
         let own: fitting(holder: owner, first: first, call: call)
         own >= 0 -> return own
         for extension_ in extensions {
-            let of: held(holder: extension_, fact: "of")
+            let of: held(holder: extension_, fact: .of)
             of >= 0 -> {
-                things.read(at: of).spells = gives.read(at: owner) -> {
+                spells(of: of) = gives.read(at: owner) -> {
                     let added: fitting(holder: extension_, first: first, call: call)
                     added >= 0 -> return added
                 }
@@ -603,20 +514,20 @@ construct Meanings {
     function labels {
         let thing: Int
         let written: things.read(at: thing)
-        written.fact != "place" -> return false
+        written.fact != .place -> return false
         let pair: things.read(at: written.holder)
-        return pair.fact = "with" | pair.fact = "fills"
+        return pair.fact = .with | pair.fact = .fills
     }
 
     // What `call` runs or makes, or -1.
     function called {
         let call: Int
-        text(of: call) = "@" -> return means(thing: held(holder: call, fact: "name"))
-        let of: held(holder: call, fact: "of")
+        text(of: call) = "@" -> return means(thing: held(holder: call, fact: .name))
+        let of: held(holder: call, fact: .of)
         of < 0 -> return -1
-        let name: { text(of: of) = "." | text(of: of) = "@" -> held(holder: of, fact: "name");  of }
+        let name: { text(of: of) = "." | text(of: of) = "@" -> held(holder: of, fact: .name);  of }
         name < 0 -> return -1
-        things.read(at: name).kind != 1 -> return -1
+        kind(of: name) != 1 -> return -1
         return means(thing: name)
     }
 
@@ -625,7 +536,7 @@ construct Meanings {
         let spelled: Int
         state at: things.read(at: declaration).first
         at >= 0 {
-            gives.read(at: at) = spelled & things.read(at: at).fact = "takes" -> return at
+            gives.read(at: at) = spelled & things.read(at: at).fact = .takes -> return at
             at: things.read(at: at).next
         }
         return -1
@@ -637,11 +548,11 @@ construct Meanings {
         let thing: Int
         let written: things.read(at: thing)
         let call: things.read(at: written.holder).holder
-        things.read(at: written.holder).fact = "with" ->
-            return lineNamed(declaration: called(call: call), spelled: written.spells)
+        things.read(at: written.holder).fact = .with ->
+            return lineNamed(declaration: called(call: call), spelled: spells(of: thing))
         let type: means(thing: call)
         type < 0 -> return -1
-        return parameterNamed(declaration: type, spelled: written.spells)
+        return parameterNamed(declaration: type, spelled: spells(of: thing))
     }
 
     // A same-named function can take generic arguments the construct
@@ -650,11 +561,11 @@ construct Meanings {
     function takesArguments {
         let declaration: Int
         let name: Int
-        state argument: held(holder: name, fact: "fills")
-        argument >= 0 & things.read(at: argument).fact = "fills" {
-            let label: held(holder: argument, fact: "place")
+        state argument: held(holder: name, fact: .fills)
+        argument >= 0 & things.read(at: argument).fact = .fills {
+            let label: held(holder: argument, fact: .place)
             label < 0 -> return false
-            parameterNamed(declaration: declaration, spelled: things.read(at: label).spells) < 0 -> return false
+            parameterNamed(declaration: declaration, spelled: spells(of: label)) < 0 -> return false
             argument: things.read(at: argument).next
         }
         return true
@@ -664,8 +575,8 @@ construct Meanings {
         let declaration: Int
         let name: Int
         let call: Int
-        let first: held(holder: name, fact: "fills")
-        first < 0 | held(holder: first, fact: "place") < 0 -> return declaration
+        let first: held(holder: name, fact: .fills)
+        first < 0 | held(holder: first, fact: .place) < 0 -> return declaration
         takesArguments(declaration: declaration, name: name) -> return declaration
         // A trailing list can fill a defaulted collection. When the
         // generic labels already identify one function, no knowledge
@@ -690,10 +601,10 @@ construct Meanings {
     function callOf {
         let thing: Int
         let written: things.read(at: thing)
-        let applied: written.fact = "name" & text(of: written.holder) = "@"
-        let whole: { applied | written.fact = "name" & text(of: written.holder) = "." -> written.holder;  thing }
+        let applied: written.fact = .name & text(of: written.holder) = "@"
+        let whole: { applied | written.fact = .name & text(of: written.holder) = "." -> written.holder;  thing }
         let holder: things.read(at: whole).holder
-        things.read(at: whole).fact = "of" & holder >= 0 -> {
+        things.read(at: whole).fact = .of & holder >= 0 -> {
             text(of: holder) = "(" | text(of: holder) = "{" -> return holder
         }
         // `@flat` alone is a call that gives nothing.
@@ -712,9 +623,9 @@ construct Meanings {
         call < 0 -> return first
         ledBy(thing: first, word: "construct") -> return specializedCall(declaration: first, name: thing, call: call)
         ledBy(thing: first, word: "let") | ledBy(thing: first, word: "state") | ledBy(thing: first, word: "derived") -> {
-            let written: held(holder: first, fact: "value")
+            let written: held(holder: first, fact: .value)
             let closure: { written >= 0 -> text(of: written) = "->";  false }
-            let function_: functionNamed(from: thing, spelled: things.read(at: thing).spells)
+            let function_: functionNamed(from: thing, spelled: spells(of: thing))
             !closure & function_ >= 0 -> return chosen(first: function_, call: call)
         }
         return chosen(first: first, call: call)
@@ -725,35 +636,35 @@ construct Meanings {
         let thing: Int
         let written: things.read(at: thing)
         let holder: written.holder
-        words.read(at: written.spells) >= 0 -> return words.read(at: written.spells)
-        written.fact != "name" -> return lookup(from: thing, spelled: written.spells)
-        text(of: holder) = "@" -> return macros.read(at: written.spells)
-        text(of: holder) = "import" -> return tops.read(at: written.spells)
+        words.read(at: spells(of: thing)) >= 0 -> return words.read(at: spells(of: thing))
+        written.fact != .name -> return lookup(from: thing, spelled: spells(of: thing))
+        text(of: holder) = "@" -> return macros.read(at: spells(of: thing))
+        text(of: holder) = "import" -> return tops.read(at: spells(of: thing))
         // `#Construct` in `macro app: Construct` is what the macro is applied
         // to, `#width` a name around it.
         text(of: holder) = "#" -> {
             state around: holder
             around >= 0 & !ledBy(thing: around, word: "macro") { around: things.read(at: around).holder }
             around >= 0 -> {
-                let target: held(holder: around, fact: "target")
+                let target: held(holder: around, fact: .target)
                 target >= 0 -> { text(of: target) = text(of: thing) -> return -1 }
             }
-            return lookup(from: holder, spelled: written.spells)
+            return lookup(from: holder, spelled: spells(of: thing))
         }
         text(of: holder) = "." -> {
-            let of: held(holder: holder, fact: "of")
+            let of: held(holder: holder, fact: .of)
             of < 0 -> return -1
-            let left: { text(of: of) = "." -> held(holder: of, fact: "name");  of }
+            let left: { text(of: of) = "." -> held(holder: of, fact: .name);  of }
             !reads(thing: left) -> return -1
             let owner: named(thing: left)
             ledBy(thing: owner, word: "construct") | ledBy(thing: owner, word: "enum") ->
-                return within(declaration: owner, spelled: written.spells)
+                return within(declaration: owner, spelled: spells(of: thing))
             ledBy(thing: owner, word: "let") | ledBy(thing: owner, word: "binding") | ledBy(thing: owner, word: "state") -> {
-                let type: held(holder: owner, fact: "value")
-                type >= 0 & things.read(at: type).kind = 1 & held(holder: type, fact: "optional") < 0 -> {
+                let type: held(holder: owner, fact: .value)
+                type >= 0 & kind(of: type) = 1 & held(holder: type, fact: .optional) < 0 -> {
                     let declaration: named(thing: type)
                     ledBy(thing: declaration, word: "construct") | ledBy(thing: declaration, word: "enum") ->
-                        return within(declaration: declaration, spelled: written.spells)
+                        return within(declaration: declaration, spelled: spells(of: thing))
                 }
             }
         }
@@ -766,7 +677,7 @@ construct Meanings {
         let thing: Int
         state at: things.read(at: thing).holder
         at >= 0 {
-            things.read(at: at).fact = "block" & text(of: things.read(at: at).holder) = "#" -> return true
+            things.read(at: at).fact = .block & text(of: things.read(at: at).holder) = "#" -> return true
             at: things.read(at: at).holder
         }
         return false
@@ -779,9 +690,9 @@ construct Meanings {
         let written: things.read(at: thing)
         labels(thing: thing) -> {
             let call: things.read(at: written.holder).holder
-            return things.read(at: written.holder).fact = "with" & called(call: call) < 0
+            return things.read(at: written.holder).fact = .with & called(call: call) < 0
         }
-        return written.fact = "name" & text(of: written.holder) = "."
+        return written.fact = .name & text(of: written.holder) = "."
     }
 
     // Whether a macro may give what `thing` names: a label for a line of a
@@ -794,18 +705,11 @@ construct Meanings {
         state at: written.holder
         at >= 0 {
             ledBy(thing: at, word: "construct") | ledBy(thing: at, word: "enum") -> {
-                writesToMacro(declaration: at, spelled: written.spells) -> return true
+                writesToMacro(declaration: at, spelled: spells(of: thing)) -> return true
             }
             at: things.read(at: at).holder
         }
         return false
-    }
-
-    function place {
-        let of: Int
-        of < 0 -> return "the program"
-        let thing: things.read(at: of)
-        return "\(paths.read(at: thing.source)):\(thing.line):\(thing.column)"
     }
 
     // Lists every name that is read, and what it means:
@@ -817,8 +721,7 @@ construct Meanings {
     //
     // A name in a #graph block is `quoted`. One case line may list several
     // names, so a case is placed at its name, anything else at its word.
-    function report {
-        let index: GraphIndex
+    function listMeanings {
         for at in 0..<things.count {
             !reads(thing: at) -> continue
             let name: text(of: at)
@@ -828,9 +731,9 @@ construct Meanings {
             }
             let meant: means(thing: at)
             // A word of the language, unless something gives it as a name.
-            meant < 0 & index.isReservedName(text: name) -> continue
+            meant < 0 & index.isReservedName(spells: spells(of: at)) -> continue
             meant < 0 -> print(message: "\(place(of: at)) \(name) \({ waits(thing: at) -> "waits";  isLent(thing: at) -> "given";  "open" })")
-            meant >= 0 -> print(message: "\(place(of: at)) \(name) means \(place(of: { ledBy(thing: meant, word: "case") -> held(holder: meant, fact: "name");  meant }))")
+            meant >= 0 -> print(message: "\(place(of: at)) \(name) means \(place(of: { ledBy(thing: meant, word: "case") -> held(holder: meant, fact: .name);  meant }))")
         }
     }
 }

@@ -39,12 +39,13 @@ function lexSource {
     return scanner.row
 }
 
-// Entry used by compilerParseText for text built by a macro.
+// Entry used by compilerParseText for text built by a macro. It is read
+// into a graph of its own, which ends with it.
 function parseText {
     let reader: Int
-    state index: GraphIndex()
-    index.holdReserved()
+    state graph: Graph()
+    graph.index.holdReserved()
     let text: compilerSource()
-    let tokens: lexSource(index: index, source: text, end: compilerSize())
-    return readUnit(reader: reader, index: index, text: text, tokens: tokens)
+    let tokens: lexSource(index: graph.index, source: text, end: compilerSize())
+    return readUnit(reader: reader, graph: $graph, path: "", text: text, tokens: tokens)
 }

@@ -390,7 +390,7 @@ grep -q '^the same tree in [1-9][0-9]*, not in 0$' <<<"$outlined" && grep -q 'C 
     cmp "$work_root/seed-tree" "$work_root/range-tree" || fail "the materialized tree differs from the seed"
 )
 
-# --index lists the graph index (GraphIndex.range): the reserved names and
+# --index lists the graph's index (Graph.range): the reserved names and
 # symbols first, then what opens a comment, each spelling once, and
 # each occurrence with the spelling it spells and the opener it is inside.
 "$compiler" --index "$probe" 2> /dev/null | sed -E 's|/.*/malformed\.range|probe|' > "$work_root/index"

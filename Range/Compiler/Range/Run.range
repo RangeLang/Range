@@ -63,7 +63,7 @@ construct Runner {
     function holds {
         let held: Held
         let at: Int
-        held = .choice(let case_, let payload) & payload.count = 0 -> return plan.graph.text(of: plan.held(holder: case_, fact: "name")) = "true"
+        held = .choice(let case_, let payload) & payload.count = 0 -> return plan.graph.text(of: plan.held(holder: case_, fact: .name)) = "true"
         refuse(at: at, what: "this condition")
         return false
     }
@@ -73,7 +73,7 @@ construct Runner {
     // Whether `declaration` writes when two of it are equal.
     function saysEqual {
         let of: Int
-        return plan.graph.within(declaration: of, spelled: plan.graph.spelling(text: "=")) >= 0
+        return plan.graph.within(declaration: of, spelled: plan.graph.index.spelling(text: "=")) >= 0
     }
 
     // Whether it does, or a macro it applies may.
@@ -133,7 +133,7 @@ construct Runner {
                 let asked: plan.caseOf(written: step.b)
                 met.write(at: at, value: {
                     asked >= 0 -> asked
-                    -> plan.graph.within(declaration: enum_, spelled: plan.spells(of: plan.held(holder: step.b, fact: "name")))
+                    -> plan.graph.within(declaration: enum_, spelled: plan.spells(of: plan.held(holder: step.b, fact: .name)))
                 })
                 metKind.write(at: at, value: enum_)
             }
@@ -275,8 +275,8 @@ construct Runner {
 
     function nameIn {
         let call: Int
-        let of: plan.held(holder: call, fact: "of")
-        plan.text(of: of) = "." -> return plan.held(holder: of, fact: "name")
+        let of: plan.held(holder: call, fact: .of)
+        plan.text(of: of) = "." -> return plan.held(holder: of, fact: .name)
         return of
     }
 
@@ -419,7 +419,7 @@ construct Runner {
         let thing: Int
         noted: noted + 1
         // The source is said when it is another than the line before's.
-        let written: plan.graph.things.read(at: thing)
+        let written: plan.graph.occurrence(of: thing)
         written.source != source -> print(message: "\(plan.graph.paths.read(at: written.source))")
         source: written.source
         state inner: ""
@@ -489,7 +489,7 @@ construct Runner {
     // what it means.
     function told {
         let thing: Int
-        plan.graph.gives.read(at: thing) >= 0 & plan.held(holder: thing, fact: "name") >= 0 -> return thing
+        plan.graph.gives.read(at: thing) >= 0 & plan.held(holder: thing, fact: .name) >= 0 -> return thing
         let meant: plan.meaning(of: thing)
         meant >= 0 -> return meant
         return thing

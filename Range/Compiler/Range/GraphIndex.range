@@ -1,26 +1,10 @@
-// The graph index: one graph of what the sources are written with. A
-// spelling is an identity, held once: every `(` written is its own
-// occurrence, and each points at the one spelling `(`. An occurrence is
-// composed of its source's bytes from `offset` for `length`, stands after
-// the occurrence before it in its source, and is inside the opener around
-// it. It is built from the lexer's tokens and decides nothing.
-//
-// The edges are kept on the occurrence, not as rows: what it spells and
-// what it is inside are positions in this index, and what stands before it
-// is the occurrence one position back in the same source.
+// The graph index: every spelling the sources are written with, once. A
+// spelling is an identity: each `(` written is an occurrence of its own
+// (Graph.range), and all of them point at the one spelling `(`. What the
+// language reserves is held first, so a position says whether its spelling
+// is reserved. It decides nothing.
 
-// One thing written at one place. `spells` is its spelling's position and
-// `inside` the opener's occurrence, -1 at a source's top.
-construct Occurrence {
-    let source: Int
-    let offset: Int
-    let length: Int
-    let line: Int
-    let column: Int
-    let spells: Int
-    let inside: Int
-}
-
+// Whether the token at `at` is the one-byte symbol `byte`.
 function symbolAt {
     let text: Source
     let tokens: Array<Token>
@@ -32,10 +16,11 @@ function symbolAt {
 }
 
 construct GraphIndex {
-    // Each spelling once, and how many occurrences spell it.
+    // Each spelling once, found by its bytes: `starts` holds the last
+    // spelling of a bucket, and `before` the one held there before it.
     state spellings: Array<String>()
-    state uses: Array<Int>()
-    state occurrences: Array<Occurrence>()
+    state starts: Array<Int>()
+    state before: Array<Int>()
     // Reserved: the spellings the language holds for itself, held first, so
     // they are the first `held` spellings: the names, up to `heldNames`,
     // then the symbols. `leads` says a reserved spelling is seen with the
@@ -125,6 +110,8 @@ construct GraphIndex {
         return false
     }
 
+    function isReservedName { let spells: Int;  return spells >= 0 & spells < heldNames }
+
     function isReservedSymbol {
         let text: String
         for at in heldNames..<heldSymbols { spellings.read(at: at) = text -> return true }
@@ -185,53 +172,57 @@ construct GraphIndex {
     }
 
     // The position of a spelling, adding it when it is new.
+    function spelling { let text: String;  return spelling(of: Source(text: text), start: 0, length: text.count) }
+
+    // The same of the `length` bytes of a source from `start`.
     function spelling {
-        let text: String
-        for at in 0..<spellings.count { spellings.read(at: at) = text -> return at }
-        spellings.append(value: text)
-        uses.append(value: 0)
+        let of: Source
+        let start: Int
+        let length: Int
+        spellings.count >= starts.count -> spread()
+        let bucket: bucketOf(text: of, start: start, length: length)
+        state at: starts.read(at: bucket)
+        at >= 0 {
+            spells(at: at, text: of, start: start, length: length) -> return at
+            at: before.read(at: at)
+        }
+        spellings.append(value: of.slice(start: start, length: length))
+        before.append(value: starts.read(at: bucket))
+        starts.write(at: bucket, value: spellings.count - 1)
         return spellings.count - 1
     }
 
-    // Adds one source's tokens as occurrences.
-    function add {
-        let source: Int
+    // Whether the spelling at `at` is written with these bytes.
+    function spells {
+        let at: Int
         let text: Source
-        let tokens: Array<Token>
-        state open: Array<Int>()
-        for at in 0..<tokens.count {
-            let token: tokens.read(at: at)
-            token.kind = 0 -> continue
-            let closes: symbolAt(text: text, tokens: tokens, at: at, byte: "}") | symbolAt(text: text, tokens: tokens, at: at, byte: ")")
-                      | symbolAt(text: text, tokens: tokens, at: at, byte: "]")
-            closes & open.count > 0 -> open.remove(at: open.count - 1)
-            let spells: spelling(text: text.slice(start: token.offset, length: token.length))
-            uses.write(at: spells, value: uses.read(at: spells) + 1)
-            let inside: { open.count = 0 -> -1;  open.read(at: open.count - 1) }
-            occurrences.append(value: Occurrence(source: source, offset: token.offset, length: token.length, line: token.line,
-                                                 column: token.column, spells: spells, inside: inside))
-            symbolAt(text: text, tokens: tokens, at: at, byte: "{") | symbolAt(text: text, tokens: tokens, at: at, byte: "(")
-                | symbolAt(text: text, tokens: tokens, at: at, byte: "[") -> open.append(value: occurrences.count - 1)
-        }
+        let start: Int
+        let length: Int
+        let spelled: spellings.read(at: at)
+        spelled.count != length -> return false
+        for step in 0..<length { spelled.byte(at: step) != text.byte(at: start + step) -> return false }
+        return true
     }
 
-    // Lists the index: each spelling, then each occurrence, then the counts.
-    //
-    //     reserved 0 uses 2 let
-    //     spelling 18 uses 2 width
-    //     occurrence 7 path:2:11 spells 4 inside 3
-    //     index: spellings=12 occurrences=31
-    //
-    // `inside -` is a source's top.
-    function report {
-        let paths: Array<String>
-        for at in 0..<held { print(message: "reserved \(at) uses \(uses.read(at: at)) \(spellings.read(at: at))") }
-        for at in held..<spellings.count { print(message: "spelling \(at) uses \(uses.read(at: at)) \(spellings.read(at: at))") }
-        for at in 0..<occurrences.count {
-            let occurrence: occurrences.read(at: at)
-            let inside: { occurrence.inside < 0 -> "-";  "\(occurrence.inside)" }
-            print(message: "occurrence \(at) \(paths.read(at: occurrence.source)):\(occurrence.line):\(occurrence.column) spells \(occurrence.spells) inside \(inside)")
+    function bucketOf {
+        let text: Source
+        let start: Int
+        let length: Int
+        state bucket: 0
+        for at in start..<start + length { bucket: (bucket * 31 + Int(text.byte(at: at))) % starts.count }
+        return bucket
+    }
+
+    // Makes four times the buckets, and puts each spelling in its own.
+    function spread {
+        let buckets: { starts.count = 0 -> 128;  starts.count * 4 }
+        starts: Array<Int>()
+        for bucket in 0..<buckets { starts.append(value: -1) }
+        for at in 0..<spellings.count {
+            let text: spellings.read(at: at)
+            let bucket: bucketOf(text: Source(text: text), start: 0, length: text.count)
+            before.write(at: at, value: starts.read(at: bucket))
+            starts.write(at: bucket, value: at)
         }
-        print(message: "index: spellings=\(spellings.count) occurrences=\(occurrences.count)")
     }
 }
