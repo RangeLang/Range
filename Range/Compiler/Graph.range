@@ -67,6 +67,9 @@ construct Graph {
     state index: GraphIndex()
     state paths: Array<String>()
     state occurrences: Array<Occurrence>()
+    // The closer of each occurrence that opens a pair, the end of what is read
+    // with it where it has none, and -1 for the rest.
+    state closers: Array<Int>()
     state things: Array<Thing>()
     // What each number and each piece of a string says.
     state values: Array<LiteralValue>()
@@ -184,7 +187,22 @@ construct Graph {
         let first: occurrences.count
         paths.append(value: path)
         for token in tokens { add(token: token, text: text) }
+        pairUp(from: first)
         return first
+    }
+
+    // Finds the closer of each opener among the occurrences from `from` on,
+    // the last of which is an end.
+    function pairUp {
+        let from: Int
+        closers.count < occurrences.count { closers.append(value: -1) }
+        state open: Array<Int>()
+        for at in from..<occurrences.count {
+            let word: word(at: at)
+            word.opens() -> open.append(value: at)
+            word.closes() & open.count > 0 -> closers.write(at: open.remove(at: open.count - 1), value: at)
+        }
+        for at in open { closers.write(at: at, value: occurrences.count - 1) }
     }
 
     // Adds a token of the source being read. Its spelling is kept, so the
@@ -243,15 +261,8 @@ construct Graph {
     // The closer of the opener at `at`, or the source's end without one.
     function closing {
         let at: Int
-        state depth: 0
-        state p: at
-        word(at: p) != .end {
-            word(at: p).opens() -> depth: depth + 1
-            word(at: p).closes() -> depth: depth - 1
-            depth = 0 -> return p
-            p: p + 1
-        }
-        return p
+        word(at: at).opens() -> return closers.read(at: at)
+        return at
     }
 
     // The token past that closer.

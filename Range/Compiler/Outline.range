@@ -690,6 +690,7 @@ construct Outliner {
             // Where its reading failed it ends.
             span.failure = .present(let failure) -> graph.add(token: Token(offset: failure.offset, length: failure.length,
                 line: failure.line, column: failure.column, word: Word.end), text: text)
+            graph.pairUp(from: at)
             to: graph.occurrences.count - 1
             hold(holder: whole, fact: .part, held: value(level: 0))
             at < to -> left()
