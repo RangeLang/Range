@@ -75,6 +75,27 @@ function instead {
     return ", found '\(found)'"
 }
 
+extension Graph {
+    // What a message says of the token at `at`, which cannot stand where
+    // `wants` does. First on its line, it is not what is wrong: the
+    // line before it ends too early.
+    function wanted {
+        let wants: String
+        let at: Int
+        endsEarly(before: at) -> return "\(wants) after '\(spelling(at: at - 1))'"
+        return "\(wants)\(instead(found: spelling(at: at)))"
+    }
+
+    // Where that message is said.
+    function wantedAt { let at: Int;  endsEarly(before: at) -> return at - 1;  return at }
+
+    function endsEarly {
+        let before: Int
+        before <= 0 | before >= occurrences.count | word(at: before - 1) = .end | word(at: before - 1).opens() | word(at: before - 1).closes() -> return false
+        return occurrences.read(at: before).line != occurrences.read(at: before - 1).line
+    }
+}
+
 // What is said of `found` where a value starts.
 function unexpected {
     let found: String
@@ -189,10 +210,24 @@ construct Outliner {
         return graph.past(at: open)
     }
 
+    // Whether the token at `at`, first on its line, starts a line whatever is
+    // before it. After `->` a statement can be the branch's action; a line that
+    // declares cannot.
+    function startsAnew {
+        let at: Int
+        let word: word(at: at)
+        // `case north: 1,` goes on with the next name.
+        word = .name & word(at: at + 1) = .colon -> return word(at: at - 1) != .arrow & word(at: at - 1) != .comma
+        word = .return | word = .break | word = .continue | word = .for -> return word(at: at - 1) != .arrow
+        return word.beginsLine()
+    }
+
     // The token past the line that starts at `from`: a `;`, the closer of
     // its block, or the first token of the next line. A new line starts one
     // unless the line before ends in an operator or this one begins with
     // one; `>` ends an operator's line only when it closes no `< >` list.
+    // `let`, `return` and `total: 4` start one whatever is before them, but
+    // for a branch's action.
     // With `listed`, a `,` ends the line too: the next name of an enum.
     function pastLine {
         let from: Int
@@ -204,6 +239,7 @@ construct Outliner {
         word(at: p) != .end {
             word(at: p) = .semicolon | word(at: p).closes() -> return p
             listed & angles = 0 & word(at: p) = .comma -> return p
+            p > from & fresh(at: p) & startsAnew(at: p) -> return p
             p > from & fresh(at: p) & (p = made & word(at: p) = .openParen | !joins(at: p)) & (closed | !word(at: p - 1).leavesOpen()) -> return p
             closed: false
             word(at: p).opens() -> {
@@ -316,8 +352,10 @@ construct Outliner {
                  | within = .parameterTypes | within = .payloadSlots & word(at: at - 1) = .colon
         !named & word(at: at) = .more & word(at: at - 1) = .less -> return stop(message: "generic arguments cannot be empty")
         word(at: at) = .end & word(at: at - 1) = .extension -> return stop(message: "extension requires a declaration name")
-        named | typed -> return stop(message: "expected a name\(instead(found: found))")
+        named | typed -> return stop(message: graph.wanted(wants: "expected a name", at: at), place: graph.wantedAt(at: at))
         within = .genericMembers & (word(at: at) = .or | word(at: at) = .and) -> return stop(message: constraintMessage())
+        let asks: word(at: at - 1).leavesOpen() | word(at: at - 1).leads()
+        asks & graph.endsEarly(before: at) -> return stop(message: graph.wanted(wants: "expected a value", at: at), place: at - 1)
         return stop(message: unexpected(found: found))
     }
     // What was read ended, and neither a separator nor a closer follows.

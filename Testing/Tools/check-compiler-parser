@@ -295,6 +295,17 @@ refuses unclosed-brace "1:7: error[pairs]: this '{' is never closed" '@main { le
 refuses extra-closer "2:1: error[pairs]: this '}' closes nothing" '@main { let n: 1 }\n}\n'
 refuses wrong-closer "1:22: error[pairs]: this ']' does not close the '(' at 1:16" '@main { let n: (1 + 2] }\n'
 refuses unclosed-twice "1:14: error[pairs]: this '(' is never closed" '@main { print(message: "on"\n' 2
+# Where the lines say it earlier than the count does: how far they are moved in.
+refuses line-unclosed "3:10: error[pairs]: this '(' is never closed" '@main {\n    let n: 1\n    print(message: "on"\n    return n\n}\n'
+refuses line-unclosed-both "3:16: error[pairs]: this '(' is never closed" '@main {\n    let n: 1\n    return wide(of: high(n\n}\n' 2
+refuses block-unclosed "2:14: error[pairs]: this '{' is never closed" '@main {\n    1 > 2 -> {\n        print(message: "on")\n    return 1\n}\n'
+refuses block-headless "4:5: error[pairs]: this '}' closes nothing" 'construct A {\n    function\n        return 1\n    }\n    let b: 1\n}\n'
+refuses head-over-lines "5:14: error[pairs]: this '(' is never closed" 'function f {\n    1 > 2 & 2 > 1\n        | 3 > 4 -> {\n        print(message: "a")\n        print(message: "b"\n    }\n}\n'
+# What a line lacks at its end is said there, not of the line after it.
+refuses value-missing "2:10: expected a value after ':'" '@main {\n    let a:\n    let b: 1\n    return b\n}\n'
+refuses operand-missing "2:14: expected a value after '+'" '@main {\n    let a: 1 +\n    return a\n}\n'
+refuses name-missing "2:5: expected a name after 'let'" '@main {\n    let\n    let b: 1\n    return b\n}\n'
+refuses colon-missing "2:11: expected ':' after 'i'" '@main {\n    state i\n    state j: 1\n    return j\n}\n'
 warns balanced "" '@main { let n: (1 + 2);  print(message: "} ) ] \\(n + (1)) {") }\n'
 # The separator check (Separators.range) decides too: a `,` or a `;` with
 # nothing before it or nothing after it refuses the source. A `;` joins what

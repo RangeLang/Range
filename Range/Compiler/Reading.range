@@ -60,7 +60,7 @@ function whole {
             whole.tokens.append(value: Token(offset: failure.offset, length: 0, line: failure.line, column: failure.column, word: Word.end))
         }
     }
-    whole.tokens: mended(tokens: whole.tokens)
+    whole.tokens: mended(tokens: whole.tokens).tokens
     state result: lexed
     result.spans.write(at: 0, value: whole)
     return result

@@ -152,7 +152,7 @@ open "$wrong" '@main { return 0 }'
 errors=0
 for text in '@main { return 0' '@main { return 1 ] }' '@main { return (1 } )' '@main { let a: 1;; let b: 2;' '@main { f(a: 1 b: 2)  g(c 1) }' \
     $'@main {\n    let a: "b\n    return 0 }' $'\n@main { let é: 1 }' $'@main {\n    let a: 1 +\n    return a\n}' 'construct { }' \
-    '@main { return { 1 } }' '@main { return "\(1 }" }' 'enum Side { left }' '/// open' \
+    '@main { return { 1 } }' '@main { return "\(1 }" }' 'enum Side { left }' '/// open' $'@main {\n    print(message: "a"\n    return 0\n}' $'@main {\n    let a:\n    let b: 1\n    return b\n}' \
     '@main { return missing }' $'construct Crate { let width: Wide }\n@main { return 0 }' \
     '@main { let n: 1;  n: 2;  return n }' '@main { break;  return 0 }' '@pretty construct Crate { let width: 1 }' $'construct Crate {}\nconstruct Crate {}' \
     $'@main {\n    let a: missing\n    return other\n}' \

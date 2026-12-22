@@ -9,12 +9,32 @@
 // neither is text a macro builds: Outline.range refuses those.
 
 // Checks the pairs of one source from its tokens, and gives what
-// is wrong with them: anything refuses the source. A closer that closes another opener ends the check:
-// what follows it cannot be told apart from its consequences.
+// is wrong with them: anything refuses the source. Where the lines say it
+// earlier than the count of the pairs does (Mending.range), that is said.
 function checkPairs {
     let source: Int
     let tokens: Array<Token>
     !isLexed(tokens: tokens) -> return Array<Problem>()
+    let counted: countPairs(source: source, tokens: tokens)
+    counted.count = 0 -> return counted
+    let lines: mended(tokens: tokens)
+    lines.after < 0 -> return counted
+    let first: counted.read(at: 0)
+    let shown: tokens.read(at: lines.after)
+    let opens: lines.wrong.read(at: 0).word.opens()
+    // An opener that is never closed is noticed at the source's end.
+    let closes: tokens.contains { one in one.line = first.line & one.column = first.column & one.word.closes() }
+    closes & (shown.line > first.line | shown.line = first.line & (shown.column > first.column | shown.column = first.column & !opens)) -> return counted
+    return lines.wrong.map { one in Problem(source: source, line: one.line, column: one.column, length: one.length, category: "pairs",
+        message: "this '\(one.word.value())' \({ opens -> "is never closed";  "closes nothing" })") }
+}
+
+// What counting them from the source's start finds. A closer that closes
+// another opener ends it: what follows cannot be told apart from its
+// consequences.
+function countPairs {
+    let source: Int
+    let tokens: Array<Token>
     state open: Array<Token>()
     state found: Array<Problem>()
     for token in tokens {

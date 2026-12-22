@@ -28,6 +28,12 @@ enum Word {
              | Word = .extension | Word = .import | Word = .for | Word = .in | Word = .return
     }
 
+    // Whether the word begins a line of its own and is never in a value.
+    function beginsLine {
+        return holdsValue() | Word = .construct | Word = .enum | Word = .function | Word = .macro | Word = .extension
+             | Word = .import | Word = .for | Word = .return | Word = .break | Word = .continue
+    }
+
     // Whether the word is a name the language keeps for itself.
     function isReservedName { return leads() | Word = .break | Word = .continue | Word = .true | Word = .false }
 

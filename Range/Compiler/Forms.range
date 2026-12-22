@@ -126,8 +126,9 @@ construct Forms {
         let noticed: -1
         let found: false
         reaches(position: { noticed < 0 -> position;  noticed }) -> {
-            wrong: { position < graph.occurrences.count -> position;  graph.occurrences.count - 1 }
-            said: { found -> "\(message)\(instead(found: graph.spelling(at: position)))";  message }
+            let at: { found -> graph.wantedAt(at: position);  position }
+            wrong: { at < graph.occurrences.count -> at;  graph.occurrences.count - 1 }
+            said: { found -> graph.wanted(wants: message, at: position);  message }
         }
         stopped: true
     }
