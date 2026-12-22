@@ -58,10 +58,10 @@ RUNS
 status=0
 ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Range/Core" "$work_root/run.range")" || status=$?
 [[ "$status" = 27 && "$ran" = $'9 81 1 b"ox\n3 from disk\nnothing\n27 4 false' ]] || fail "--now gave $status: $ran"
-printf '@main { print(message: "on");  print(message: "\\(1.5)");  print(message: "past") }\n' > "$work_root/refused.range"
+printf 'function one { return 1 }\n@main { print(message: "on");  let f: one;  print(message: "past") }\n' > "$work_root/refused.range"
 status=0
 ran="$("$compiler" --now "${language_sources[@]}" "$work_root/refused.range")" || status=$?
-[[ "$status" = 70 && "$ran" = $'on\n'*'refused.range:1:1: not run yet: floats' ]] || fail "--now of a float gave $status: $ran"
+[[ "$status" = 70 && "$ran" = $'on\n'*'refused.range:2:39: not run yet: a function given as a value' ]] || fail "--now of a function as a value gave $status: $ran"
 # What never ends, or goes wrong, stops with a message where the program does:
 # calls that never return, and a value past its type. Each run has ten seconds.
 within() { perl -e 'alarm 10; exec @ARGV' "$@"; }
@@ -94,7 +94,7 @@ done
 # runs does what its compiled one does, and no fewer run than did.
 native="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root/run.range" "$REPO_ROOT"/Testing/Compiler/Native/*.range)" \
     || fail "a program run from its graph differs from the compiled one: $native"
-[[ "$native" =~ ([0-9]+)\ the\ same && ${BASH_REMATCH[1]} -ge 57 ]] || fail "fewer programs run from their graph: $native"
+[[ "$native" =~ ([0-9]+)\ the\ same && ${BASH_REMATCH[1]} -ge 69 ]] || fail "fewer programs run from their graph: $native"
 
 # The order things happen in is the compiled program's: a left side before its
 # right, a loop's end once, and what a method is called on read before the
@@ -313,6 +313,113 @@ function swap { binding a: C;  binding b: C;  let held: a;  a: b;  b: held;  a.u
 GIVEN
 both="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root"/{closures,operators,given}.range)" || fail "closures run in another way: $both"
 [[ "$both" == *'3 the same'* ]] || fail "the program of closures did not run: $both"
+# Numbers of every width: each of these ends as its compiled program does,
+# most of them where a result does not fit.
+pieces() { awk -v to="$work_root/$1" '/^---$/ { n++;  next } { print > (to (n + 0) ".range") }'; }
+pieces width <<'WIDTHS'
+function f { let s: String;  let a: s.byte(at: 0);  let b: s.byte(at: 1);  print(message: "\(a + b)");  return 0 }
+@main { return f(s: "zzzz") + f(s: "\\\\zz") + g(s: "zzzz") }
+function g { let s: String;  print(message: "\(s.byte(at: 0) * 2 + 20)");  return 0 }
+---
+function f { let x: Int<bits: 8>;  return x + 100 }
+@main { print(message: "\(f(x: 20))");  print(message: "\(f(x: 100))");  return 0 }
+---
+function f { let s: String;  return -s.byte(at: 0) }
+@main { print(message: "\(f(s: "a"))");  return 0 }
+---
+@main { state xs: Array<Byte>();  xs.append(value: 200);  xs.append(value: 100);  let s: xs.read(at: 0) + xs.read(at: 1);  print(message: "\(s)");  return 0 }
+---
+@main { state b: "abc".byte(at: 1);  b: 200;  let c: b + 100;  print(message: "\(c)");  return 0 }
+---
+function f { let a: Int;  let b: Int;  return a % b }
+function g { let a: Int<bits: 8>;  let b: Int<bits: 8>;  return a % b }
+@main { let m: -9223372036854775807 - 1;  print(message: "\(g(a: -128, b: -1))");  print(message: "\(f(a: m, b: -1))");  return 0 }
+---
+function u { let z: Int;  let a: Int<bits: 64, signed: false>(z + 9223372036854775807);  let b: a + a + 1
+  print(message: "\(b) \(b / 3) \(b % 10) \(b > a) \(a < b) \(b - a) \(b.shiftedRight(by: 60)) \(b.inverted()) \((b / 5) * 5 = b) \(Float<bits: 64>(b - 2047))")
+  return b * (a / a + 1) }
+@main { state z: 0;  for i in 0..<3 { z: z + i - 1 };  print(message: "\(u(z: z))");  return 0 }
+---
+function s { let x: Float<bits: 32>;  return x / 3.0 }
+function g { let x: Float;  return Float<bits: 32>(x) }
+@main { state x: 0.1;  let t: 16777216.0;  print(message: "\(s(x: 1.0)) \(s(x: 0.1)) \(x + 0.2) \(-x) \(s(x: 340000000000000000000000000000000000000.0) * 2.0) \(g(x: t)) \(g(x: 0.5))")
+  state y: Float<bits: 32>(0.5);  y: 0.1;  y: y + 0.7;  print(message: "\(y) \(y = 0.8) \(y < 0.9)");  print(message: "\(g(x: x))");  return 0 }
+---
+function i { let x: Float;  return x - x }
+@main { state x: 2.0;  for n in 0..<11 { x: x * x };  print(message: "\(x) \(-x) \(1.0 / x)");  print(message: "\(i(x: x))");  return 0 }
+---
+construct Box<T: @integer> { let a: T;  let b: T;  function sum { return a + b } }
+enum E { case one: Byte;  case two: { let a: Int<bits: 8>;  let b: Int } }
+function v { let e: E;  e = .one(let b) -> return Int(b + 100);  e = .two(let a, let b) -> return Int(a + 100) + b }
+@main { print(message: "\(v(e: E.one(100))) \(v(e: E.two(a: 27, b: 1000)))");  let s: "ab(c";  print(message: "\(s.byte(at: 2) = "(") \(s.byte(at: 0) >= 97) \(Int(s.byte(at: 0)) - 100)")
+  let box: Box<Int<bits: 8>>(a: 10, b: 20);  print(message: "\(box.sum())");  print(message: "\(Box<Int<bits: 8>>(a: 100, b: 100).sum())");  return 0 }
+---
+function f { let z: Int;  return z.shiftedLeft(by: z - 1) }
+@main { print(message: "\(f(z: 5))");  print(message: "\(f(z: 0))");  return 0 }
+---
+function f { let z: Int;  return Int<bits: 8>(z) }
+@main { print(message: "\(f(z: 5))");  print(message: "\(f(z: 128))");  return 0 }
+---
+function f { let z: Float;  return 1.0 / z }
+@main { let a: 1 + 2 * 3;  state b: "x".byte(at: 0);  b: { a = 7 -> 12;  13 };  print(message: "\(b) \(f(z: 0.5)) \(Float(1)) \(Byte()) \(Float()) \(Float<bits: 32>(16777216))");  print(message: "\(f(z: 0.0))");  return 0 }
+---
+function n { let all: Array<Byte>;  return all.read(at: 0) + all.read(at: 1) }
+construct H { let all: Array<Byte> }
+@main { let h: H(all: [100, 20]);  print(message: "\(n(all: h.all)) \(Byte("\n")) \(h.all.count)");  print(message: "\(n(all: [200, 100]))");  return 0 }
+---
+function chosen<flag: Bool, small: Int<bits: 8>> {
+    flag -> return small
+    return -small
+}
+@main { print(message: "\(chosen<flag: true, small: 7>() != 7) \(chosen<flag: false, small: 7>() != -7)")
+  chosen<flag: true, small: 7>() != 7 -> return 1
+  chosen<flag: false, small: 7>() != -7 -> return 2
+  chosen<flag: true, small: 7>() != 7 | chosen<flag: false, small: 7>() != -7 -> return 18
+  return 0 }
+---
+function sum { let xs: Array<Byte>;  return xs.read(at: 0) + xs.read(at: 0) }
+@main { let x: "a".byte(at: 0);  let xs: [200, x];  print(message: "\(sum(xs: xs))");  return 0 }
+---
+construct B { state n: Byte(1);  function set { n: 200;  return n + n } }
+@main { state b: B();  print(message: "\(b.set())");  return 0 }
+---
+construct B { state n: Byte(1);  let m: Int<bits: 8> }
+@main { state b: B(m: 100);  b.n: 200;  print(message: "\(b.m) \(b.n)");  let c: { b.n = 200 -> b;  B(m: 3) };  print(message: "\(c.n + c.n)");  return 0 }
+---
+function up { binding n: Byte;  n: 200 }
+@main { state b: Byte(1);  up(n: $b);  print(message: "\(b + 55)");  print(message: "\(b + b)");  return 0 }
+---
+construct W { let x: Byte;  derived twice: x + x;  function half { let by: Byte;  return x / by } }
+@main { let w: W(x: 200);  print(message: "\(w.half(by: 3))");  print(message: "\(w.twice)");  return 0 }
+---
+construct P { let xs: Array<Byte>;  function s { return xs.read(at: 0) + xs.read(at: 0) } }
+@main { state p: P(xs: Array<Byte>());  p.xs.append(value: 100);  print(message: "\(p.s())");  let q: P(xs: p.xs.map { x in x + 100 });  print(message: "\(q.s())");  return 0 }
+---
+@main { state xs: Array<Byte>();  xs.append(value: 3);  let ys: xs.filter { x in x > 2 };  state zs: ys;  zs.append(value: 200);  print(message: "\(zs.read(at: 1) + zs.read(at: 1))");  return 0 }
+WIDTHS
+widths="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root"/width*.range)" || fail "numbers of other widths run in another way: $widths"
+[[ "$widths" == *"programs: 22; 22 the same"* ]] || fail "numbers of other widths did not run: $widths"
+# A written number whose width only the rest of the program says, `sum(a: x,
+# b: 200)` with x a Byte, is not taken for an Int.
+pieces open <<'OPEN'
+function sum<T: @integer> { let a: T;  let b: T;  return b + b }
+@main { let x: "a".byte(at: 0);  print(message: "\(sum(a: x, b: 200))");  return 0 }
+---
+function f { let z: Bool;  z -> return Byte(3);  return 200 }
+@main { print(message: "\(f(z: false) + f(z: false))");  return 0 }
+---
+function apply { let f: (Byte) -> Byte;  return f(200) }
+@main { print(message: "\(apply { x in x + x })");  return 0 }
+---
+@main { state xs: Array<Byte>();  xs.append(value: 3);  state ys: xs.filter { x in x > 7 };  ys.append(value: 200);  print(message: "\(ys.read(at: 0) + ys.read(at: 0))");  return 0 }
+---
+@main { state xs: Array<Array<Byte>>();  xs.append(value: [200]);  let y: xs.read(at: 0);  print(message: "\(y.read(at: 0) + y.read(at: 0))");  return 0 }
+---
+construct B { state n: Byte(1);  state m: 5;  function s { return n + n } }
+@main { let b: B(n: 200, m: 400);  print(message: "\(b.m)");  print(message: "\(b.s())");  return 0 }
+OPEN
+widths="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root"/open*.range)" || fail "a width was guessed: $widths"
+[[ "$widths" == *"6 x '+' of numbers whose width is not known here"* ]] || fail "a width was guessed: $widths"
 # A function that only reads the value it is called on, while what it is given
 # changes that value: a compiled program sees the change or does not, and
 # --now refuses. In turn: by a `$`, by a binding a construct holds, by a

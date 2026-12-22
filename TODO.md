@@ -58,9 +58,6 @@ Wrong results or silence:
   with no message. A chain through the last member is released in a loop.
 - A compiled program whose calls go too deep ends with signal 11 and no
   message; `--now` says which call it was.
-- `--now` works an Int of another width out in 64 bits when only its
-  declaration says the width: `let x: Int<bits: 8>;  return x + 100` gives
-  what the compiled program stops on.
 - Compiling a loop that never ends and appends takes 734 MB before the
   100,000 steps tried at compile time run out, and 2.7 GB where several such
   calls are made. Probably each `append` copies the array and no copy is let
@@ -221,7 +218,11 @@ of date; which is George's to say.
 - `--seen` and the index are listings only; the three token checks still
   read tokens. Project.range and Highlighting/Roles.range read Names.range's
   index, which should go.
-- The runner (`--now`) refuses floats, other widths, promotion to an
+- A written number the runner cannot place, 200 in `sum(a: byte, b: 200)`
+  or `return 200` beside `return byte`, is refused once it is calculated
+  with (`Held.bare`). It takes the type of what it meets as the program runs;
+  that goes when the graph says what is asked for there.
+- The runner (`--now`) refuses promotion to an
   optional, what a macro gives under a condition or as text, a function given
   by its name, a closure held in a construct or a case, and a call that found
   the value it only reads changed when it was over, by a closure or a `$x` it

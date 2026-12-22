@@ -67,6 +67,8 @@ construct Runner {
     // By the declaration: the function that says when two of it are equal, -1
     // for none and -3 before it is asked.
     state equal: Array<Int>()
+    // Larger than every number: a float that was doubled for long enough.
+    state infinite: 1.0
     // For the record: how many lines it has, and the source of the last.
     state noted: 0
     state source: -1
@@ -140,8 +142,11 @@ construct Runner {
         let held: Held
         held = .made(let of, _) -> return of
         held = .choice(let case_, _) -> return plan.graph.things.read(at: case_).holder
-        held = .number(_) -> return plan.numbers
+        held = .number(_) | held = .bare(_) -> return plan.numbers
         held = .text(_) -> return plan.texts
+        held = .sized(_, let size) -> return plan.sizes.read(at: size).of
+        held = .short(_, let size) -> return plan.sizes.read(at: size).of
+        held = .real(_) | held = .loose(_) -> return plan.floats
         return -1
     }
 
@@ -164,6 +169,13 @@ construct Runner {
         let makes: at(of: step.makes)
         a = .number(let x) & b = .number(let y) -> { now.write(at: makes, value: truth(of: x = y));  return at + 1 }
         a = .text(let x) & b = .text(let y) -> { now.write(at: makes, value: truth(of: x = y));  return at + 1 }
+        isNumber(held: a) | isNumber(held: b) -> {
+            let x: adapted(held: a, like: b)
+            let y: adapted(held: b, like: a)
+            isSameKind(a: x, b: y) -> { now.write(at: makes, value: truth(of: x = y));  return at + 1 }
+            refuse(at: step.thing, what: "comparing these")
+            return at
+        }
         let of: madeOf(held: a)
         of >= 0 & of = madeOf(held: b) -> {
             let equals: equality(of: of)
@@ -213,7 +225,7 @@ construct Runner {
         let word: Word
         let count: Int
         let of: madeOf(held: held)
-        of < 0 | of = plan.numbers | of = plan.texts -> return -1
+        of < 0 | of = plan.numbers | of = plan.texts | isNumber(held: held) -> return -1
         met.read(at: at).of != of ->
             met.write(at: at, value: Met(of: of, does: Does.calls, at: plan.operatorOf(declaration: of, word: word, count: count)))
         return met.read(at: at).at
@@ -281,10 +293,359 @@ construct Runner {
         let held: Held
         let at: Int
         held = .number(let n) -> return "\(n)"
+        held = .loose(let x) -> {
+            // Of 32 bits it may be written otherwise.
+            isShort(x: rounded(x: x)) -> { "\(Float<bits: 32>(rounded(x: x)))" = "\(x)" -> return "\(x)" }
+            refuse(at: at, what: "a number whose width is not known here")
+            return ""
+        }
+        isNumber(held: held) -> return plan.digits(held: held)
         held = .text(let text) -> return text
         held = .choice(let case_, let payload) & payload.count = 0 -> return plan.nameOf(declaration: case_)
         refuse(at: at, what: "writing this value in a string")
         return ""
+    }
+
+    // ---- numbers of every size
+
+    function isNumber {
+        let held: Held
+        return held = .number(_) | held = .sized(_, _) | held = .real(_) | held = .short(_, _) | isBare(held: held)
+    }
+
+    function isBare { let held: Held;  return held = .bare(_) | held = .loose(_) }
+
+    function isSameKind {
+        let a: Held
+        let b: Held
+        a = .sized(_, let x) & b = .sized(_, let y) -> return x = y
+        a = .short(_, let x) & b = .short(_, let y) -> return x = y
+        return a = .number(_) & b = .number(_) | a = .real(_) & b = .real(_) | a = .bare(_) & b = .bare(_) | a = .loose(_) & b = .loose(_)
+    }
+
+    function isOfSize {
+        let held: Held
+        let size: Int
+        held = .sized(_, let one) | held = .short(_, let one) -> return one = size
+        let of: plan.sizes.read(at: size)
+        held = .number(_) -> return !of.float & plan.isPlain(size: size)
+        return held = .real(_) & of.float & plan.isPlain(size: size)
+    }
+
+    // Whether `n` is a number of `bits` bits.
+    function fits {
+        let n: Int
+        let bits: Int
+        let signed: Bool
+        bits = 64 -> return signed | n >= 0
+        return kept(n: n, bits: bits, signed: signed) = n
+    }
+
+    // The last `bits` bits of `n`, as the number they are.
+    function kept {
+        let n: Int
+        let bits: Int
+        let signed: Bool
+        signed | bits = 64 -> return n.shiftedLeft(by: 64 - bits).shiftedRight(by: 64 - bits)
+        return n.and(Int(1).shiftedLeft(by: bits) - 1)
+    }
+
+    // A written number, `200`, as one of `size`; any other as it is. Two
+    // numbers of different sizes only meet when one of them was written so.
+    function fitted {
+        let held: Held
+        let size: Int
+        let to: plan.sizes.read(at: size)
+        held = .bare(let n) & !to.float -> { let made: fitted(held: Held.number(n), size: size);  isOfSize(held: made, size: size) -> return made;  return held }
+        held = .loose(let x) & to.float -> { let made: fitted(held: Held.real(x), size: size);  isOfSize(held: made, size: size) -> return made;  return held }
+        held = .number(let n) & !to.float -> {
+            plan.isPlain(size: size) -> return held
+            fits(n: n, bits: to.bits, signed: to.signed) -> return Held.sized(value: n, size: size)
+        }
+        held = .text(let text) & size = plan.bytes & text.count = 1 -> return Held.sized(value: Int(text.byte(at: 0)), size: size)
+        held = .real(let x) & to.float -> {
+            plan.isPlain(size: size) -> return held
+            to.bits = 32 & isShort(x: rounded(x: x)) -> return Held.short(value: Float<bits: 32>(rounded(x: x)), size: size)
+        }
+        return held
+    }
+
+    function adapted {
+        let held: Held
+        let like: Held
+        like = .sized(_, let size) & held != .sized(_, _) -> return fitted(held: held, size: size)
+        held = .bare(let n) -> { like = .number(_) -> return Held.number(n) }
+        held = .loose(let x) -> { like = .real(_) -> return Held.real(x) }
+        like = .short(_, let size) & held != .short(_, _) -> return fitted(held: held, size: size)
+        return held
+    }
+
+    // The nearest number a Float<bits: 32> has, for one of a common size.
+    function rounded {
+        let x: Float
+        isInfinite(x: x) -> return x
+        // A large one is brought into the reach of the split first.
+        let large: size(x: x) > 1000000000000.0
+        let near: { large -> x / 1267650600228229401496703205376.0;  x }
+        let split: near * 536870913.0
+        let found: split - (split - near)
+        large -> return found * 1267650600228229401496703205376.0
+        return found
+    }
+
+    function size { let x: Float;  x < 0.0 -> return -x;  return x }
+
+    function isInfinite { let x: Float;  return x = infinite | x = -infinite }
+
+    // Whether a Float<bits: 32> has `x`. The smallest ones, under 2^-126, are
+    // whole counts of 2^-149.
+    function isShort {
+        let x: Float
+        x = 0.0 | isInfinite(x: x) -> return true
+        size(x: x) > 340282346638528859811704183484516925440.0 -> return false
+        size(x: x) >= 0.00000000000000000000000000000000000001175494350822287507968736537222245677818665556772 -> return rounded(x: x) = x
+        let count: size(x: x) * 1267650600228229401496703205376.0 * 562949953421312.0
+        return count >= 1.0 & count + 4503599627370496.0 - 4503599627370496.0 = count
+    }
+
+    // `Byte(n)`, `Float(n)`: the same value as a number of `size`, or a trap.
+    function converted {
+        let held: Held
+        let size: Int
+        let at: Int
+        let to: plan.sizes.read(at: size)
+        let name: plan.sizeNamed(size: size)
+        to.float & to.bits = 64 & to.of != plan.floats -> {
+            refuse(at: at, what: "making \(name)")
+            return Held.nothing
+        }
+        held = .loose(let x) -> return converted(held: Held.real(x), size: size, at: at)
+        held = .real(let x) & to.float -> {
+            to.bits = 64 -> return held
+            isShort(x: x) -> return Held.short(value: Float<bits: 32>(x), size: size)
+            trap(at: at, what: "the value has no exact \(name)")
+            return Held.nothing
+        }
+        held = .short(let x, _) & to.float -> {
+            to.bits = 32 -> return Held.short(value: x, size: size)
+            return Held.real(Float(x))
+        }
+        let n: { held = .number(let n) -> n;  held = .sized(let n, _) -> n;  held = .bare(let n) -> n;  0 }
+        // Past the largest Int, as an unsigned one may be.
+        let past: { held = .sized(let n, let size) -> n < 0 & !plan.sizes.read(at: size).signed;  false }
+        held != .number(_) & held != .sized(_, _) & held != .bare(_) -> {
+            refuse(at: at, what: "making \(name) of this value")
+            return Held.nothing
+        }
+        to.float -> {
+            isExact(n: n, past: past, digits: { to.bits = 64 -> 53;  24 }) -> {
+                let x: { past -> Float(plan.unsigned(of: n));  Float(n) }
+                to.bits = 64 -> return Held.real(x)
+                return Held.short(value: Float<bits: 32>(x), size: size)
+            }
+            trap(at: at, what: "the value has no exact \(name)")
+            return Held.nothing
+        }
+        (past & (to.bits != 64 | to.signed)) | !past & !fits(n: n, bits: to.bits, signed: to.signed) -> {
+            trap(at: at, what: "the value does not fit \(name)")
+            return Held.nothing
+        }
+        plan.isPlain(size: size) -> return Held.number(n)
+        return Held.sized(value: n, size: size)
+    }
+
+    // Whether `n` has at most `digits` binary digits before its zeros.
+    function isExact {
+        let n: Int
+        let past: Bool
+        let digits: Int
+        n = 0 -> return true
+        state left: n
+        left.and(1) = 0 { left: { past -> left.shiftedRight(by: 1).and(9223372036854775807);  left.shiftedRight(by: 1) } }
+        left > 0 -> return left < Int(1).shiftedLeft(by: digits)
+        past -> return false
+        return left > -Int(1).shiftedLeft(by: digits)
+    }
+
+    // An operator between two numbers of one size.
+    function numbered {
+        let step: Step
+        let a: Held
+        let b: Held
+        a = .number(let x) & b = .number(let y) -> return operated(step: step, x: x, y: y)
+        a = .bare(let x) & b = .bare(let y) -> {
+            isCompared(does: step.does) -> return operated(step: step, x: x, y: y)
+            // What is small in every width is the same in each.
+            let small: x >= 0 & x < 128 & y >= 0 & y < 128 & !((step.does = .divides | step.does = .remains) & y = 0)
+            let made: { small -> plain(does: step.does, x: x, y: y);  -1 }
+            made >= 0 & made < 128 -> return Held.bare(made)
+        }
+        a = .loose(let x) & b = .loose(let y) & isCompared(does: step.does) -> return truth(of: compared(does: step.does, x: x, y: y))
+        isBare(held: a) & isBare(held: b) -> {
+            refuse(at: step.thing, what: "'\(plan.text(of: step.thing))' of numbers whose width is not known here")
+            return Held.nothing
+        }
+        a = .sized(let x, let size) & b = .sized(let y, let other) -> { size = other -> return whole(step: step, x: x, y: y, size: size) }
+        a = .real(let x) & b = .real(let y) -> {
+            hasNoAnswer(step: step, x: x, y: y, name: "\(plan.nameOf(declaration: plan.floats))<bits: 64>") -> return Held.nothing
+            isCompared(does: step.does) -> return truth(of: compared(does: step.does, x: x, y: y))
+            return Held.real(floated(does: step.does, x: x, y: y))
+        }
+        a = .short(let x, let size) & b = .short(let y, let other) -> {
+            size != other -> { refuse(at: step.thing, what: "'\(plan.text(of: step.thing))' of two sizes");  return Held.nothing }
+            hasNoAnswer(step: step, x: Float(x), y: Float(y), name: plan.sizeNamed(size: size)) -> return Held.nothing
+            isCompared(does: step.does) -> return truth(of: compared(does: step.does, x: Float(x), y: Float(y)))
+            return Held.short(value: floated(does: step.does, x: x, y: y), size: size)
+        }
+        refuse(at: step.thing, what: "'\(plan.text(of: step.thing))' of these values")
+        return Held.nothing
+    }
+
+    function isCompared { let does: Does;  return does = .isLess | does = .isMore | does = .isAtMost | does = .isAtLeast }
+
+    function compared {
+        let does: Does
+        let x: Float
+        let y: Float
+        does = .isLess -> return x < y
+        does = .isMore -> return x > y
+        does = .isAtMost -> return x <= y
+        return x >= y
+    }
+
+    function floated<T: @float> {
+        let does: Does
+        let x: T
+        let y: T
+        does = .adds -> return x + y
+        does = .subtracts -> return x - y
+        does = .multiplies -> return x * y
+        return x / y
+    }
+
+    // Stops where a float operator has no answer: asked before, as it would
+    // stop the runner itself.
+    function hasNoAnswer {
+        let step: Step
+        let x: Float
+        let y: Float
+        let name: String
+        let does: step.does
+        does = .remains -> { refuse(at: step.thing, what: "'%' of floats");  return true }
+        does = .divides & y = 0.0 -> { trap(at: step.thing, what: "division by zero in '/'");  return true }
+        let both: isInfinite(x: x) & isInfinite(x: y)
+        let none: {
+            does = .adds -> both & x != y
+            does = .subtracts -> both & x = y
+            does = .multiplies -> isInfinite(x: x) & y = 0.0 | isInfinite(x: y) & x = 0.0
+            does = .divides -> both
+            -> false
+        }
+        none -> trap(at: step.thing, what: "result of '\(plan.text(of: step.thing))' is not a number in \(name)")
+        return none
+    }
+
+    // An operator between two whole numbers of `size`.
+    function whole {
+        let step: Step
+        let x: Int
+        let y: Int
+        let size: Int
+        let does: { step.does = .negates -> Does.subtracts;  step.does }
+        let of: plan.sizes.read(at: size)
+        let wide: of.bits = 64 & !of.signed
+        isCompared(does: does) -> {
+            // Without a sign, those with the top bit are the larger ones.
+            let flip: { wide -> -9223372036854775807 - 1;  0 }
+            return operated(step: step, x: x.xor(flip), y: y.xor(flip))
+        }
+        (does = .divides | does = .remains) & y = 0 -> return operated(step: step, x: 1, y: 0)
+        let result: { wide -> unsigned(does: does, x: x, y: y);  passes(does: does, x: x, y: y) -> Int?.absent;  Int?.present(plain(does: does, x: x, y: y)) }
+        result = .present(let n) -> { wide | fits(n: n, bits: of.bits, signed: of.signed) -> return Held.sized(value: n, size: size) }
+        trap(at: step.thing, what: "result of '\(plan.text(of: step.thing))' does not fit \(plan.sizeNamed(size: size))")
+        return Held.nothing
+    }
+
+    function plain {
+        let does: Does
+        let x: Int
+        let y: Int
+        does = .adds -> return x + y
+        does = .subtracts -> return x - y
+        does = .multiplies -> return x * y
+        does = .divides -> return x / y
+        return x % y
+    }
+
+    // The same on 64 bits without a sign, or absence when it does not fit.
+    function unsigned {
+        let does: Does
+        let x: Int
+        let y: Int
+        let a: plan.unsigned(of: x)
+        let b: plan.unsigned(of: y)
+        let most: plan.unsigned(of: -1)
+        does = .adds -> { a > most - b -> return Int?.absent;  return Int?.present(bits(of: a + b)) }
+        does = .subtracts -> { a < b -> return Int?.absent;  return Int?.present(bits(of: a - b)) }
+        does = .multiplies -> { x != 0 -> { b > most / a -> return Int?.absent };  return Int?.present(bits(of: a * b)) }
+        does = .divides -> return Int?.present(bits(of: a / b))
+        return Int?.present(bits(of: a % b))
+    }
+
+    function bits {
+        let of: Int<bits: 64, signed: false>
+        of.shiftedRight(by: 63) = 0 -> return Int(of)
+        return Int(of.shiftedLeft(by: 1).shiftedRight(by: 1)) - 9223372036854775807 - 1
+    }
+
+    // What is done on the bits of the number `on`: each gives as many.
+    function moved {
+        let does: Does
+        let on: Held
+        let by: Held
+        let thing: Int
+        let n: { on = .number(let n) -> n;  on = .sized(let n, _) -> n;  0 }
+        let size: { on = .sized(_, let size) -> size;  -1 }
+        let bits: { size >= 0 -> plan.sizes.read(at: size).bits;  64 }
+        let signed: { size >= 0 -> plan.sizes.read(at: size).signed;  true }
+        let other: adapted(held: by, like: on)
+        let m: { other = .number(let m) -> m;  other = .sized(let m, _) -> m;  0 }
+        let moves: does = .shiftsLeft | does = .shiftsRight | does = .rotatesLeft | does = .rotatesRight
+        on != .number(_) & on != .sized(_, _) | moves & by != .number(_) | !moves & does != .inverts & !isSameKind(a: on, b: other) -> {
+            refuse(at: thing, what: "'\(plan.text(of: nameIn(call: thing)))' of these values")
+            return Held.nothing
+        }
+        let count: { by = .number(let count) -> count;  0 }
+        moves & count < 0 -> { trap(at: thing, what: "'\(plan.text(of: nameIn(call: thing)))' by a negative count");  return Held.nothing }
+        let made: {
+            does = .ands -> n.and(m)
+            does = .ors -> n.or(m)
+            does = .xors -> n.xor(m)
+            does = .inverts -> n.inverted()
+            does = .shiftsLeft -> { count >= bits -> 0;  n.shiftedLeft(by: count) }
+            does = .shiftsRight -> { signed -> n.shiftedRight(by: count);  count >= bits -> 0;  right(n: n, by: count) }
+            does = .rotatesLeft -> rotated(n: n, by: count % bits, bits: bits)
+            -> rotated(n: n, by: (bits - count % bits) % bits, bits: bits)
+        }
+        size < 0 -> return Held.number(made)
+        return Held.sized(value: kept(n: made, bits: bits, signed: signed), size: size)
+    }
+
+    // Moves the bits right and fills with zeros.
+    function right {
+        let n: Int
+        let by: Int
+        by = 0 -> return n
+        return n.shiftedRight(by: by).and(9223372036854775807.shiftedRight(by: by - 1))
+    }
+
+    function rotated {
+        let n: Int
+        let by: Int
+        let bits: Int
+        by = 0 -> return n
+        let all: { bits = 64 -> n;  kept(n: n, bits: bits, signed: false) }
+        return all.shiftedLeft(by: by).or(right(n: all, by: bits - by))
     }
 
     // Whether what `does` makes of two numbers is past the largest Int or the
@@ -297,7 +658,7 @@ construct Runner {
         let smallest: -largest - 1
         does = .adds -> return y > 0 & x > largest - y | y < 0 & x < smallest - y
         does = .subtracts -> return y < 0 & x > largest + y | y > 0 & x < smallest + y
-        does = .divides | does = .remains -> return x = smallest & y = -1
+        does = .divides -> return x = smallest & y = -1
         does != .multiplies | x = 0 | y = 0 -> return false
         x = -1 -> return y = smallest
         y = -1 -> return x = smallest
@@ -319,6 +680,10 @@ construct Runner {
         }
         a = .text(let x) & b = .text(let y) & step.does = .adds -> {
             now.write(at: at(of: step.makes), value: Held.text(x + y))
+            return at + 1
+        }
+        isNumber(held: a) | a = .text(_) & isNumber(held: b) -> {
+            now.write(at: at(of: step.makes), value: numbered(step: step, a: adapted(held: a, like: b), b: adapted(held: b, like: a)))
             return at + 1
         }
         let written: operatorOf(at: at, held: a, word: plan.word(of: step.thing), count: 1)
@@ -437,7 +802,7 @@ construct Runner {
         let at: Int
         let held: now.read(at: at)
         now.write(at: at, value: Held.nothing)
-        held = .slots(_, let all) -> return all
+        held = .slots(_, let all, _) -> return all
         return Array<Held>()
     }
 
@@ -580,7 +945,7 @@ construct Runner {
         }
         let value: read(place: step.b)
         step.does = .restores -> now.write(at: at(of: step.b), value: Held.nothing)
-        puts(held: where, value: value)
+        puts(held: where, value: adapted(held: value, like: target(held: where)))
     }
 
     // The value of `of` whose fields are at the places from `first`.
@@ -668,7 +1033,7 @@ construct Runner {
         }
         plan.isBuiltin(line: function_) -> {
             let does: plan.primitive(line: function_)
-            does = .refuses | plan.numbers = declaration -> { refuse(at: name, what: "'\(plan.text(of: name))', which C does");  return false }
+            does = .refuses -> { refuse(at: name, what: "'\(plan.text(of: name))', which C does");  return false }
             met.write(at: at, value: Met(of: declaration, does: does, at: -1))
             return true
         }
@@ -733,7 +1098,7 @@ construct Runner {
         let from: Int
         let thing: Int
         does = .slotReads -> {
-            read(place: from) = .number(let which) -> return slot(of: read(place: on), at: which, thing: thing)
+            counted(place: from) = .number(let which) -> return slot(of: read(place: on), at: which, thing: thing)
         }
         does = .resizes | does = .slotWrites -> {
             on < 0 -> { refuse(at: thing, what: "changing a value that has no place");  return Held.nothing }
@@ -755,20 +1120,22 @@ construct Runner {
                 return Held.nothing
             }
         }
+        plan.onBits(does: does) -> return moved(does: does, on: read(place: on), by: { does = .inverts -> Held.nothing;  does = .ands | does = .ors | does = .xors -> read(place: from);  counted(place: from) }, thing: thing)
         does = .byteAt -> {
-            read(place: on) = .text(let text) & read(place: from) = .number(let place) -> {
+            read(place: on) = .text(let text) & counted(place: from) = .number(let place) -> {
                 place < 0 | place >= text.count -> { trap(at: thing, what: "byte index is outside the bytes");  return Held.nothing }
-                return Held.number(Int(text.byte(at: place)))
+                plan.bytes < 0 -> { refuse(at: thing, what: "a byte, which no construct is");  return Held.nothing }
+                return Held.sized(value: Int(text.byte(at: place)), size: plan.bytes)
             }
         }
         does = .cuts -> {
-            read(place: from) = .text(let text) & read(place: from + 1) = .number(let start) & read(place: from + 2) = .number(let end) -> {
+            read(place: from) = .text(let text) & counted(place: from + 1) = .number(let start) & counted(place: from + 2) = .number(let end) -> {
                 start < 0 | end < start | end > text.count -> { trap(at: thing, what: "byte region is outside the storage");  return Held.nothing }
                 return Held.text(byteRegion(text: text, from: start, to: end))
             }
         }
         does = .joins -> {
-            read(place: from) = .made(let of, let fields) & read(place: from + 1) = .number(let length) -> {
+            read(place: from) = .made(let of, let fields) & counted(place: from + 1) = .number(let length) -> {
                 let many: plan.shape(of: of).many
                 many >= 0 -> return joined(slots: fields.read(at: many), length: length, thing: thing)
             }
@@ -796,7 +1163,7 @@ construct Runner {
         let of: Held
         let at: Int
         let thing: Int
-        of = .slots(let count, let held) -> {
+        of = .slots(let count, let held, _) -> {
             at < 0 | at >= count -> { trap(at: thing, what: "slot index is outside the @many storage");  return Held.nothing }
             at < held.count -> { held.read(at: at) != .nothing -> return held.read(at: at) }
             refuse(at: thing, what: "reading a slot that nothing filled")
@@ -810,7 +1177,32 @@ construct Runner {
         return Held.nothing
     }
 
-    function slotCount { let at: Int;  now.read(at: at) = .slots(let count, _) -> return count;  return 0 }
+    // What an `Int` of a primitive is given.
+    function counted {
+        let place: Int
+        let held: read(place: place)
+        held = .bare(let n) -> return Held.number(n)
+        return held
+    }
+
+    function slotCount { let at: Int;  now.read(at: at) = .slots(let count, _, _) -> return count;  return 0 }
+
+    function slotSize { let at: Int;  now.read(at: at) = .slots(_, _, let size) -> return size;  return -1 }
+
+    // What a slot is given, of the size its list says, or its first number.
+    function slotted {
+        let value: Held
+        let held: Array<Held>
+        let size: Int
+        let thing: Int
+        size = -2 -> { isNumber(held: value) -> refuse(at: thing, what: "a list of numbers whose width is not written here") }
+        size >= 0 -> return fitted(held: value, size: size)
+        held.count = 0 | !isNumber(held: value) -> return value
+        let first: held.read(at: 0)
+        let now_: adapted(held: value, like: first)
+        isNumber(held: first) & !(isBare(held: first) & isSameKind(a: adapted(held: first, like: now_), b: now_)) & !isSameKind(a: first, b: now_) -> refuse(at: thing, what: "a list of numbers of two widths")
+        return now_
+    }
 
     function changesSlots {
         let does: Does
@@ -818,21 +1210,25 @@ construct Runner {
         let from: Int
         let thing: Int
         let count: slotCount(at: at)
-        read(place: from) = .number(let which) -> {
+        let size: slotSize(at: at)
+        counted(place: from) = .number(let which) -> {
             does = .resizes -> {
                 which < 0 -> { trap(at: thing, what: "resize to a negative slot count");  return }
                 state held: takenSlots(at: at)
                 held.count > which & held.count - which < 4 { held.remove(at: held.count - 1) }
                 held.count > which -> held: held.slice(at: 0..<which)
-                now.write(at: at, value: Held.slots(count: which, held: held))
+                now.write(at: at, value: Held.slots(count: which, held: held, size: size))
                 return
             }
             which < 0 | which >= count -> { trap(at: thing, what: "slot index is outside the @many storage");  return }
             state held: takenSlots(at: at)
             held.count < which { held.append(value: Held.nothing) }
-            which < held.count -> held.write(at: which, value: read(place: from + 1))
-            which = held.count -> held.append(value: read(place: from + 1))
-            now.write(at: at, value: Held.slots(count: count, held: held))
+            let value: slotted(value: read(place: from + 1), held: held, size: size, thing: thing)
+            // `[1, n]`: the 1 is of what n is.
+            held.count > 0 & !isBare(held: value) -> { isBare(held: held.read(at: 0)) -> { for one in 0..<held.count { held.write(at: one, value: adapted(held: held.read(at: one), like: value)) } } }
+            which < held.count -> held.write(at: which, value: value)
+            which = held.count -> held.append(value: value)
+            now.write(at: at, value: Held.slots(count: count, held: held, size: size))
             return
         }
         refuse(at: thing, what: "changing a slot of this value")
@@ -842,13 +1238,14 @@ construct Runner {
         let slots: Held
         let length: Int
         let thing: Int
-        slots = .slots(let count, let held) -> {
+        slots = .slots(let count, let held, _) -> {
             length < 0 | length > count -> { trap(at: thing, what: "byte region is outside the storage");  return Held.nothing }
             state bytes: Array<Byte>()
             for at in 0..<length {
                 let one: { at < held.count -> held.read(at: at);  Held.nothing }
-                one != .number(_) -> { refuse(at: thing, what: "a text of a slot that nothing filled");  return Held.nothing }
-                one = .number(let byte) -> bytes.append(value: Byte(byte))
+                let is: { one = .sized(_, let size) -> size = plan.bytes;  false }
+                !is -> { refuse(at: thing, what: "a text of a slot that nothing filled");  return Held.nothing }
+                one = .sized(let byte, _) -> bytes.append(value: Byte(byte))
             }
             return Held.text(byteStorage(bytes: bytes, length: length))
         }
@@ -931,14 +1328,14 @@ construct Runner {
             }
             let value: read(place: step.b)
             step.does = .puts -> now.write(at: at(of: step.b), value: Held.nothing)
-            puts(held: inner, value: value)
+            puts(held: inner, value: adapted(held: value, like: target(held: inner)))
             return
         }
         inner = .nothing & step.does != .puts -> { refuse(at: step.thing, what: "a state that a call is changing");  return }
         step.does = .lifts -> now.write(at: at(of: step.makes), value: fieldAt(place: on, which: which))
         state fields: takenFields(at: on)
         step.does = .lifts -> fields.write(at: which, value: Held.nothing)
-        step.does != .lifts -> fields.write(at: which, value: read(place: step.b))
+        step.does != .lifts -> fields.write(at: which, value: adapted(held: read(place: step.b), like: inner))
         now.write(at: on, value: Held.made(of: declaration, fields: fields))
         step.does = .puts -> now.write(at: at(of: step.b), value: Held.nothing)
     }
@@ -1079,11 +1476,23 @@ construct Runner {
                 }
                 return Held.number(-n)
             }
+            // `-5` is written so; what holds a 5 may be a Byte, which has no -5.
+            a = .bare(let n) -> { step.a < 0 | n = 0 -> return Held.bare(-n) }
+            a = .loose(let x) -> return Held.loose(-x)
+            a = .sized(_, let size) -> return whole(step: step, x: 0, y: { a = .sized(let n, _) -> n;  0 }, size: size)
+            a = .real(let x) -> return Held.real(-x)
+            a = .short(let x, let size) -> return Held.short(value: -x, size: size)
         }
         does = .isOf -> { a = .made(let declaration, _) -> return truth(of: declaration = step.b) }
+        does = .converts -> return converted(held: a, size: step.b, at: step.thing)
+        does = .likes -> return adapted(held: a, like: read(place: step.b))
+        does = .fits -> {
+            let made: fitted(held: a, size: step.b)
+            (isNumber(held: made) | made = .text(_)) & !isOfSize(held: made, size: step.b) -> refuse(at: step.thing, what: "a number that is no \(plan.sizeNamed(size: step.b))")
+            return made
+        }
         does = .becomes -> {
             let empty: read(place: step.b)
-            a = .number(_) & empty = .number(_) -> return a
             a = .text(_) & empty = .text(_) -> return a
             refuse(at: step.thing, what: "making a value of this one")
             return Held.nothing
@@ -1097,6 +1506,7 @@ construct Runner {
     // is not run yet, and 134 when it goes wrong.
     function run {
         !plan.begin() -> return 65
+        for turn in 0..<1100 { infinite: infinite * 2.0 }
         let main: plan.main_()
         main < 0 -> {
             print(message: "no block applies @main")
@@ -1110,6 +1520,7 @@ construct Runner {
         at >= 0 & !stopped { at: step(at: at) }
         stopped -> return ends
         now.read(at: 0) = .number(let status) -> return status
+        now.read(at: 0) = .bare(let status) -> return status
         return 0
     }
 }
