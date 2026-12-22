@@ -83,6 +83,10 @@ RUNS
 status=0
 ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Range/Core" "$REPO_ROOT/Range/Gpu" "$work_root/run.range")" || status=$?
 [[ "$status" = 27 && "$ran" = $'9 81 1 b"ox\n3 from disk\nnothing\n27 4 false' ]] || fail "--now gave $status: $ran"
+# What a call writes is an input's label, and its name is used inside.
+status=0
+ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/Native/Labels.range")" || status=$?
+[[ "$status" = 42 && "$ran" = $'home by 2\n3 of 4\nnone 2 new 3 14' ]] || fail "--now of labels gave $status: $ran"
 # A macro that is missing is one error, and what goes wrong without it is none;
 # what is wrong beside it is said too, and by a compile as by --now.
 printf '@documnt construct Settings { let theme: "light" }\n@main { let s: Settings(theme: "a");  s.save();  return missing }\n' > "$work_root/typo.range"
