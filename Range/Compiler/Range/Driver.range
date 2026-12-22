@@ -183,17 +183,16 @@ function compilePaths {
             continue
         }
         mode = .outline | mode = .means | runs -> {
-            isLexed(tokens: tokens) -> {
-                let stopped: readOutline(graph: $graph, path: path, text: text, tokens: tokens)
-                runs & stopped >= 0 -> {
-                    print(message: "\(path): not read whole")
-                    compilerForget(source: source)
-                    return 65
-                }
-                mode = .outline -> graph.listOutline(stopped: stopped)
-                mode != .outline -> graph.indexNames()
-            }
+            let lexed: isLexed(tokens: tokens)
+            state stopped: -1
+            lexed -> stopped: readOutline(graph: $graph, path: path, text: text, tokens: tokens)
             compilerForget(source: source)
+            runs & (!lexed | stopped >= 0) -> {
+                print(message: "\(path): not read whole")
+                return 65
+            }
+            lexed & mode = .outline -> graph.listOutline(stopped: stopped)
+            lexed & mode != .outline -> graph.indexNames()
             continue
         }
         mode = .seen -> {

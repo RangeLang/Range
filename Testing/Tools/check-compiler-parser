@@ -501,6 +501,11 @@ printf '@main { return ({ true -> 42;  0 }) }\n' > "$work_root/return-block.rang
 status=0
 "$compiler" --now "${language_sources[@]}" "$work_root/return-block.range" > "$work_root/result" || status=$?
 [[ "$status" = 65 ]] || fail "--now accepted a returned value block: $status"
+# A source that does not lex to its end is said, and nothing runs without it.
+printf 'let name: "open\n' > "$work_root/open.range"
+status=0
+ran="$("$compiler" --now "$work_root/open.range")" || status=$?
+[[ "$status" = 65 && "$ran" = *'open.range: not read whole' ]] || fail "--now of an open string gave $status: $ran"
 cat > "$work_root/run.range" <<'RUNS'
 enum Phase { case idle, loaded: { let items: Int;  let from: String } }
 construct Box {
