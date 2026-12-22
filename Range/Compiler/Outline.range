@@ -790,7 +790,7 @@ construct Outliner {
             start = end & applied < start -> {
                 // Macros can end a source, applied to nothing.
                 word(at: at) = .end & graph.spelling(at: at - 1) != "environment" -> break
-                unapplied(holder: holder, macro: applied)
+                unapplied(holder: holder, macro_: applied)
                 break
             }
             word(at: at) = .case -> whole: names(holder: holder)
@@ -855,9 +855,9 @@ construct Outliner {
     // Macros end their block, and there is no declaration for them.
     function unapplied {
         let holder: Int
-        let macro: Int
-        graph.spelling(at: macro + 1) = "syntax" -> return stop(message: syntaxMessage(), place: macro + 2)
-        within = .statements -> return stop(message: "'@\(graph.spelling(at: macro + 1))' applies to the declaration written after it, and none follows", place: macro)
+        let macro_: Int
+        graph.spelling(at: macro_ + 1) = "syntax" -> return stop(message: syntaxMessage(), place: macro_ + 2)
+        within = .statements -> return stop(message: "'@\(graph.spelling(at: macro_ + 1))' applies to the declaration written after it, and none follows", place: macro_)
         return stop(message: undeclared(holder: holder, at: at))
     }
 

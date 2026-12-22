@@ -21,6 +21,104 @@ extension Errors {
         word = .let -> closureOf(call: call, line: run)
     }
 
+    // `@size(4)`, where the macro's input is `let of: Int`. A block after it,
+    // and names without quotes, are the macro's own to read.
+    function applies {
+        let call: Int
+        let macro_: graph.called(call: call)
+        word(of: macro_) != .macro | graph.applies(declaration: macro_, name: "builtin") -> return
+        untargeted(macro_: macro_, by: holder(of: call)) >= 0 | severalFor(macro_: macro_, call: call) -> return
+        state item: held(holder: call, fact: .with)
+        item >= 0 {
+            fact(of: item) != .with -> break
+            graph.things.read(at: item).trailing | graph.takesNames(line: graph.lineFilled(declaration: macro_, item: item)) -> return
+            item: next(of: item)
+        }
+        slotsOf(call: call, run: macro_)
+        item: held(holder: call, fact: .with)
+        item >= 0 {
+            fact(of: item) != .with -> break
+            let value: valueGiven(item: item)
+            !readsTarget(value: value) -> {
+                check(thing: item)
+                unfilled(value: value, line: graph.lineFilled(declaration: macro_, item: item), macro_: macro_)
+            }
+            item: next(of: item)
+        }
+    }
+
+    // Whether two macros of one name are for what `call` stands at, and take
+    // what it gives.
+    function severalFor {
+        let macro_: Int
+        let call: Int
+        let kind: graph.describing(thing: holder(of: call))
+        kind < 0 -> return false
+        state found: 0
+        for whole in graph.wholes {
+            state line: graph.things.read(at: whole).first
+            line >= 0 {
+                graph.ledBy(thing: line, word: .macro) & graph.gives.read(at: line) = graph.gives.read(at: macro_) & graph.fits(function_: line, call: call) -> {
+                    graph.tops.read(at: graph.spells(of: held(holder: line, fact: .target))) = kind -> found: found + 1
+                }
+                line: next(of: line)
+            }
+        }
+        found < 2 -> return false
+        say(at: applying(call: call), category: "resolution",
+            message: "ambiguous graph macro '\(name(of: macro_))' for target \(name(of: kind))")
+        return true
+    }
+
+    // The `@` of an application.
+    function applying {
+        let call: Int
+        let of: held(holder: call, fact: .of)
+        of >= 0 -> return of
+        return call
+    }
+
+    // `@size(of: #Construct.members.count)`: says it, of the first there.
+    function readsTarget {
+        let value: Int
+        word(of: value) = .hash -> {
+            say(at: value, message: "what a macro is attached to is read only in the macro's body")
+            return true
+        }
+        state inner: graph.things.read(at: value).first
+        inner >= 0 {
+            readsTarget(value: inner) -> return true
+            inner: next(of: inner)
+        }
+        return false
+    }
+
+    // `@holding(type: Array)`, where the macro gives a line that type, as in
+    // `let inner: #type`: an Array of nothing, said where it is written so.
+    function unfilled {
+        let value: Int
+        let line: Int
+        let macro_: Int
+        line < 0 | !word(of: value).isName() | held(holder: value, fact: .fills) >= 0 -> return
+        let type: named(thing: value)
+        type < 0 | !isType(thing: type) -> return
+        state taken: held(holder: type, fact: .takes)
+        taken >= 0 {
+            fact(of: taken) != .takes -> return
+            let stated: held(holder: taken, fact: .value)
+            // One with a value of its own, `<bits: 64>`, is filled.
+            graph.isParameter(thing: taken) & word(of: taken) != .equal | stated >= 0 & statesType(value: stated) -> break
+            taken: next(of: taken)
+        }
+        taken < 0 -> return
+        for at in macro_..<graph.things.count {
+            graph.things.read(at: at).from > graph.things.read(at: macro_).pastBody -> return
+            word(of: at) != .hash | fact(of: at) != .value | !word(of: holder(of: at)).holdsValue() -> continue
+            graph.spells(of: held(holder: at, fact: .name)) = graph.gives.read(at: line) ->
+                say(at: holder(of: at), message: "'\(name(of: type))' requires generic \(name(of: taken))")
+        }
+    }
+
     // `pick(5)`, where one `pick` takes `first` and another `other`. Nothing is
     // said unless it is known of each whether it takes the values.
     function undecided {
@@ -167,9 +265,12 @@ extension Errors {
         state unknown: false
         let open: slots(function_: run, unknown: $unknown)
         unknown -> return
-        generics(call: call, run: run)
-        // What C or a library does has no line but the open ones.
-        let provided: isProvided(function_: run)
+        let macro: word(of: run) = .macro
+        let said: { macro -> "@";  "" } + name(of: run)
+        !macro -> generics(call: call, run: run)
+        // What C or a library does has no line but the open ones, and nothing
+        // else of a macro is given.
+        let provided: macro | isProvided(function_: run)
         // Whether a line has a value of its own, which a call may replace.
         state replaceable: false
         state line: { provided -> -1;  held(holder: run, fact: .line) }
@@ -191,12 +292,12 @@ extension Errors {
             let refused: label >= 0 & (top < 0 & replaceable | top >= 0 & (word(of: top) = .state | word(of: top) = .derived))
             refused & top < 0 -> {
                 let inside: topLine(run: run, spelled: graph.spells(of: label), inside: true)
-                inside >= 0 -> sayLabel(item: item, place: place, callee: name(of: run), line: inside)
-                inside < 0 -> sayItem(item: item, message: "'\(name(of: run))' has no open slot or let named '\(text(of: label))'")
+                inside >= 0 -> sayLabel(item: item, place: place, callee: said, line: inside)
+                inside < 0 -> sayItem(item: item, message: "'\(said)' has no open slot or let named '\(text(of: label))'")
             }
             refused & top >= 0 -> {
                 let kind: { word(of: top) = .state -> "state";  "derived value" }
-                sayItem(item: item, message: "'\(name(of: top))' is a \(kind) of '\(name(of: run))'; a call fills an open slot or replaces a let")
+                sayItem(item: item, message: "'\(name(of: top))' is a \(kind) of '\(said)'; a call fills an open slot or replaces a let")
             }
             !refused -> {
                 let replaces: top >= 0 & !isSlot(thing: top)
@@ -207,9 +308,9 @@ extension Errors {
                     fits -> fits: open.read(at: filled.count - 1) = top
                 }
                 fits -> {
-                    last >= 0 & ordered -> {
+                    last >= 0 & ordered & !macro -> {
                         !comesBefore(one: last, other: top) -> {
-                            sayItem(item: item, message: "argument '\(calledName(line: top))' of '\(name(of: run))' is out of order: arguments follow the order of the lines of its body")
+                            sayItem(item: item, message: "argument '\(calledName(line: top))' of '\(said)' is out of order: arguments follow the order of the lines of its body")
                             ordered: false
                         }
                     }
@@ -219,7 +320,7 @@ extension Errors {
             }
             item: next(of: item)
         }
-        filled.count != open.count -> say(at: call, message: "'\(name(of: run))' takes \(open.count) arguments; \(filled.count) supplied")
+        filled.count != open.count -> say(at: { macro -> applying(call: call);  call }, message: "'\(said)' takes \(open.count) arguments; \(filled.count) supplied")
         let generic: held(holder: run, fact: .takes) >= 0
         for at in 0..<filled.count {
             at >= open.count -> break
@@ -228,7 +329,7 @@ extension Errors {
             // A value without a label, where this line hides its own, is told
             // of at the one before it that lacks a label.
             let told: written(item: one) < 0 & graph.labelOf(line: line) < 0
-            !told & graph.lineFilled(declaration: run, item: one) != line -> sayLabel(item: one, place: at + 1, callee: name(of: run), line: line)
+            !told & graph.lineFilled(declaration: run, item: one) != line -> sayLabel(item: one, place: at + 1, callee: said, line: line)
             passes(item: one, line: line, generic: generic)
         }
     }

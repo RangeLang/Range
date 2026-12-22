@@ -302,7 +302,7 @@ extension Graph {
                 state inside_: Array<Touch>()
                 useFrames: useFrames + 1
                 useFrame: useFrames
-                touch(in: value, type: type, into: $inside_)
+                touch(in_: value, type: type, into: $inside_)
                 for one in inside_ {
                     isPlace(spot: on) & meets(spot: on, touch: one) & isChanged(all: all) -> return one.at
                     isOfWritten(call: call, all: all, type: type, touch: one) -> return one.at
@@ -373,7 +373,7 @@ extension Graph {
             state all: Array<Touch>()
             useFrames: useFrames + 1
             useFrame: useFrames
-            later = during & word(of: value) != .dollar -> touch(in: value, type: type, into: $all)
+            later = during & word(of: value) != .dollar -> touch(in_: value, type: type, into: $all)
             during & word(of: value) = .dollar -> {
                 let place: spot(at: held(holder: value, fact: .of), type: type)
                 all.append(value: Touch(root: place.root, path: place.path, writes: true, whole: false, maybe: true, at: value))
@@ -384,7 +384,7 @@ extension Graph {
                 elsewhere | meets(spot: on, touch: Touch(root: one.root, path: one.path, writes: true, whole: true, maybe: true, at: one.at)) -> return true
             }
             // What a closure that is only given on does is not known here.
-            elsewhere & !during & !later -> { calls(in: value) -> return true }
+            elsewhere & !during & !later -> { calls(in_: value) -> return true }
             item: things.read(at: item).next
         }
         return false
@@ -392,11 +392,11 @@ extension Graph {
 
     // Whether working out `in` runs anything.
     function calls {
-        let in: Int
-        (word(of: in) = .openParen | word(of: in) = .openBrace) & held(holder: in, fact: .of) >= 0 -> return true
-        state at: things.read(at: in).first
+        let in_: Int
+        (word(of: in_) = .openParen | word(of: in_) = .openBrace) & held(holder: in_, fact: .of) >= 0 -> return true
+        state at: things.read(at: in_).first
         at >= 0 {
-            calls(in: at) -> return true
+            calls(in_: at) -> return true
             at: things.read(at: at).next
         }
         return false
@@ -559,8 +559,8 @@ extension Graph {
             for each in one.touches { all.append(value: touchOf(touched: each, at: -1)) }
             let count: all.count
             isBuiltinLine(line: of) -> builtin(line: of, into: $all)
-            !isBuiltinLine(line: of) & word(of: of) = .derived -> touch(in: held(holder: of, fact: .value), type: type, into: $all)
-            !isBuiltinLine(line: of) & word(of: of) != .derived -> touch(in: of, type: type, into: $all)
+            !isBuiltinLine(line: of) & word(of: of) = .derived -> touch(in_: held(holder: of, fact: .value), type: type, into: $all)
+            !isBuiltinLine(line: of) & word(of: of) != .derived -> touch(in_: of, type: type, into: $all)
             let left: outside(of: of, all: all)
             left.count > count -> useGrown: true
             one: usings.read(at: at)
@@ -643,42 +643,42 @@ extension Graph {
     // a closure that is not given on or a function beside the lines, is asked
     // where it is.
     function touch {
-        let in: Int
+        let in_: Int
         let type: Int
         binding into: Array<Touch>
-        in < 0 -> return
-        let word: word(of: in)
-        let fact: things.read(at: in).fact
+        in_ < 0 -> return
+        let word: word(of: in_)
+        let fact: things.read(at: in_).fact
         word = .construct | word = .enum | word = .extension | word = .macro | word = .hash | word = .at -> return
-        word = .derived & gives.read(at: in) >= 0 -> return
+        word = .derived & gives.read(at: in_) >= 0 -> return
         word = .colon -> {
             fact = .fills | fact = .takes -> return
-            touch(in: held(holder: in, fact: .value), type: type, into: $into)
-            fact = .line | fact = .outcome -> { gives.read(at: in) < 0 -> touchPlace(at: held(holder: in, fact: .place), type: type, writes: true, into: $into) }
+            touch(in_: held(holder: in_, fact: .value), type: type, into: $into)
+            fact = .line | fact = .outcome -> { gives.read(at: in_) < 0 -> touchPlace(at: held(holder: in_, fact: .place), type: type, writes: true, into: $into) }
             return
         }
-        word.holdsValue() & gives.read(at: in) >= 0 -> {
-            let value: held(holder: in, fact: .value)
-            !isType(value: value) -> touch(in: value, type: type, into: $into)
+        word.holdsValue() & gives.read(at: in_) >= 0 -> {
+            let value: held(holder: in_, fact: .value)
+            !isType(value: value) -> touch(in_: value, type: type, into: $into)
             return
         }
         word = .dollar -> {
-            touchPlace(at: held(holder: in, fact: .of), type: type, writes: false, into: $into)
+            touchPlace(at: held(holder: in_, fact: .of), type: type, writes: false, into: $into)
             return
         }
         word = .dot | word = .name -> {
-            touchPlace(at: in, type: type, writes: false, into: $into)
+            touchPlace(at: in_, type: type, writes: false, into: $into)
             return
         }
-        (word = .openParen | word = .openBrace) & held(holder: in, fact: .of) >= 0 -> {
-            touchCall(call: in, type: type, into: $into)
+        (word = .openParen | word = .openBrace) & held(holder: in_, fact: .of) >= 0 -> {
+            touchCall(call: in_, type: type, into: $into)
             return
         }
-        state at: things.read(at: in).first
+        state at: things.read(at: in_).first
         at >= 0 {
             let its: things.read(at: at).fact
             let skips: its = .fills | its = .takes | its = .applies | its = .optional | its = .gives | its = .name | its = .element
-            !skips & !ledBy(thing: at, word: .function) -> touch(in: at, type: type, into: $into)
+            !skips & !ledBy(thing: at, word: .function) -> touch(in_: at, type: type, into: $into)
             at: things.read(at: at).next
         }
     }
@@ -788,7 +788,7 @@ extension Graph {
         binding into: Array<Touch>
         let place: spot(at: at, type: type)
         place.root = -2 -> {
-            word(of: at) = .dot & !isTypeName(at: held(holder: at, fact: .of)) -> touch(in: held(holder: at, fact: .of), type: type, into: $into)
+            word(of: at) = .dot & !isTypeName(at: held(holder: at, fact: .of)) -> touch(in_: held(holder: at, fact: .of), type: type, into: $into)
             // What a macro names, and nothing here gives, is a line of what
             // it lands in.
             quoted(thing: at) & word(of: at) = .name & line(of: at, type: type) < 0 ->
@@ -895,7 +895,7 @@ extension Graph {
         let all: callees(call: call, type: type)
         let on: receiver(call: call, type: type)
         let of: held(holder: call, fact: .of)
-        word(of: of) = .dot & on.root = -2 & !isTypeName(at: held(holder: of, fact: .of)) -> touch(in: held(holder: of, fact: .of), type: type, into: $into)
+        word(of: of) = .dot & on.root = -2 & !isTypeName(at: held(holder: of, fact: .of)) -> touch(in_: held(holder: of, fact: .of), type: type, into: $into)
         on.root != -2 & on.derived_ >= 0 -> touchPlace(at: held(holder: of, fact: .of), type: type, writes: false, into: $into)
         // What is called may be a closure a line holds.
         word(of: of) = .name & all.count = 0 -> touchPlace(at: of, type: type, writes: false, into: $into)
@@ -912,7 +912,7 @@ extension Graph {
                 let place: spot(at: held(holder: value, fact: .of), type: type)
                 place.root != -2 -> add(touch: Touch(root: place.root, path: place.path, writes: holds & !place.through, whole: place.known, maybe: !place.through, at: value, beyond: place.through), to: $into)
             }
-            word(of: value) != .dollar -> touch(in: value, type: type, into: $into)
+            word(of: value) != .dollar -> touch(in_: value, type: type, into: $into)
             item: things.read(at: item).next
         }
         // A function called again on the same place says the same.

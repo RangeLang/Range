@@ -86,11 +86,11 @@ construct NodeWriter {
         let application: Int
         for at in 0..<givers.count { givers.read(at: at) = application -> return giverNodes.read(at: at) }
         let outer: giver
-        let macro: inMacro
+        let macro_: inMacro
         inMacro: false
         gives(thing: application)
         let node: attributeNode(at: application, applied: true)
-        inMacro: macro
+        inMacro: macro_
         giver: outer
         compilerGiver(reader: reader, node: outer)
         givers.append(value: application)
@@ -550,7 +550,7 @@ construct NodeWriter {
         let value: expression(at: at)
         let result: make(kind: "expressionStatement", at: one.until)
         link(node: result, slot: "a", child: value)
-        compilerStatement(node: result, implicit: implicit, outcome: outcome, macro: { inMacro | giver != 0 -> 1; 0 })
+        compilerStatement(node: result, implicit: implicit, outcome: outcome, macro_: { inMacro | giver != 0 -> 1; 0 })
         return result
     }
 

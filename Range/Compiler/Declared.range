@@ -41,7 +41,7 @@ extension Plan {
             graph.things.read(at: at).fact = .applies & !graph.hasRun(application: at) -> {
                 let macro_: graph.called(call: at)
                 macro_ < 0 -> return true
-                hides(in: macro_, application: at, spelled: spelled) -> return true
+                hides(in_: macro_, application: at, spelled: spelled) -> return true
             }
             at: next(of: at)
         }
@@ -49,17 +49,17 @@ extension Plan {
     }
 
     function hides {
-        let in: Int
+        let in_: Int
         let application: Int
         let spelled: Int
-        let block: { word(of: in) = .hash -> held(holder: in, fact: .block);  -1 }
+        let block: { word(of: in_) = .hash -> held(holder: in_, fact: .block);  -1 }
         block >= 0 -> {
             for one in graph.landings { one.application = application & one.block = block -> return false }
             return mayGive(block: block, spelled: spelled)
         }
-        state inner: graph.things.read(at: in).first
+        state inner: graph.things.read(at: in_).first
         inner >= 0 {
-            hides(in: inner, application: application, spelled: spelled) -> return true
+            hides(in_: inner, application: application, spelled: spelled) -> return true
             inner: next(of: inner)
         }
         return false
@@ -74,7 +74,7 @@ extension Plan {
         line >= 0 {
             let word: word(of: line)
             let given: graph.gives.read(at: line)
-            word = .hash | graph.things.read(at: line).fact = .applies -> { word = .hash | hides(in: graph.called(call: line), application: line, spelled: spelled) -> return true }
+            word = .hash | graph.things.read(at: line).fact = .applies -> { word = .hash | hides(in_: graph.called(call: line), application: line, spelled: spelled) -> return true }
             word = .extension -> { mayGive(block: line, spelled: spelled) -> return true }
             spelled < 0 & isField(line: line) | spelled >= 0 & word = .function & (given < 0 | given = spelled) -> return true
             line: next(of: line)

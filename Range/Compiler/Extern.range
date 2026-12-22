@@ -55,7 +55,7 @@
 @extern function compilerFor { let reader: Int; let node: Int; let name: String; let sequence: Int; let body: Int }
 @extern function compilerCondition { let row: Int }
 @extern function compilerFixedValues { let reader: Int; let node: Int }
-@extern function compilerStatement { let node: Int; let implicit: Int; let outcome: Int; let macro: Int }
+@extern function compilerStatement { let node: Int; let implicit: Int; let outcome: Int; let macro_: Int }
 @extern function compilerEndBody { let reader: Int; let owner: Int; let body: Int }
 
 // The parts of a list pattern (typing.c): its marks, its captures, and an

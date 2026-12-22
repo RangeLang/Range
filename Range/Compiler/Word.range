@@ -42,6 +42,10 @@ enum Word {
 
     function isName { return Word = .name | isReservedName() }
 
+    // Whether what a call writes may be this word, `greet(for: sam)`: `true`
+    // and `break` are whole values and lines by themselves.
+    function isLabel { return Word = .name | leads() }
+
     // Whether the word is a thing: a name, a number or a string.
     function isThing { return Word = .integer | Word = .float | Word = .string | isName() }
 

@@ -143,7 +143,8 @@ extension Errors {
         asked = "" -> return
         let case_: graph.casesName(value: value)
         case_ >= 0 -> {
-            word(of: graph.reaches.read(at: wanted).thing) = .construct -> say(at: value, message: "'.\(text(of: case_))' names an enum case, but the context expects \(asked)")
+            word(of: graph.reaches.read(at: wanted).thing) = .construct | word(of: graph.reaches.read(at: wanted).thing) = .macro ->
+                say(at: value, message: "'.\(text(of: case_))' names an enum case, but the context expects \(asked)")
             return
         }
         let found: typeText(reach: is_)
@@ -217,19 +218,31 @@ extension Errors {
         let wanted: graph.slot(item: item)
         // What a call that gives nothing is given to is not known to fit.
         let known: { graph.isWritten(value: value) -> true;  graph.follow(thing: value) >= 0 }
-        wanted < 0 | known & fits(wanted: wanted, value: value) -> return
+        wanted < 0 -> return
+        // `@holding(type: Int)`: a macro is given a type itself, for `@nominal`.
+        word = .macro & statesType(value: value) -> {
+            let line: graph.lineFilled(declaration: run, item: item)
+            let kind: { word(of: value).isName() -> graph.describing(thing: named(thing: value));  -1 }
+            kind >= 0 & line >= 0 & word(of: graph.reaches.read(at: wanted).thing) = .construct ->
+                say(at: value, message: "argument '\(calledName(line: line))' of '@\(name(of: run))' requires \(typeText(reach: wanted)); found \(name(of: kind))")
+            return
+        }
+        known & fits(wanted: wanted, value: value) -> return
         state place: 1
         state before: held(holder: call, fact: .with)
         before != item & before >= 0 { place: place + 1;  before: next(of: before) }
         word = .case -> { given(value: value, wanted: wanted, what: "payload field \(place) of '\(name(of: run))'");  return }
-        word != .function & word != .construct -> {
+        word != .function & word != .construct & word != .macro -> {
             word(of: held(holder: run, fact: .value)) = .arrow -> given(value: value, wanted: wanted, what: "argument \(place) of '\(name(of: run))'")
             return
         }
         let line: graph.lineFilled(declaration: run, item: item)
         line < 0 -> return
         namesTaken(type: held(holder: line, fact: .value), declaration: run) & !fills(call: call) -> return
-        word = .function -> { given(value: value, wanted: wanted, what: "argument '\(calledName(line: line))' of '\(name(of: run))'");  return }
+        word = .function | word = .macro -> {
+            given(value: value, wanted: wanted, what: "argument '\(calledName(line: line))' of '\({ word = .macro -> "@";  "" })\(name(of: run))'")
+            return
+        }
         // `Float(n)`, `Byte("a")`: a value that literals write is made of
         // another as well, which the number or text itself decides.
         word(of: item) != .colon & isLiteralType(declaration: run) -> return

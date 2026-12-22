@@ -82,7 +82,7 @@ extension Errors {
             state all: Array<Touch>()
             graph.useFrames: graph.useFrames + 1
             graph.useFrame: graph.useFrames
-            graph.touch(in: value, type: type, into: $all)
+            graph.touch(in_: value, type: type, into: $all)
             for one in all {
                 one.at != touches | found.writes -> continue
                 let its: graph.isPlace(spot: on) & graph.meets(spot: on, touch: one) | writtenPlace(call: call, item: value, type: type, touch: one).root != -2

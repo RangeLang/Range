@@ -109,6 +109,9 @@ before that date is in git history.
   No source has a text over several lines.
 - Whether `print(message:)` and `append(value:)` hide their label, as in
   Swift: `print("hi")`, `list.append(3)`. About 2,000 calls.
+- `let macro: inside` in a function, a line with the value of another, is refused
+  as an input named by a word of Range's; `let macro: !inside` is not. A source is
+  read before it is known which names are types (Forms.range, `labelled`).
 - Where a leading dot is enough. Today it needs a named slot or a case test,
   so `return .absent` is refused beside `return Notes?.present(…)`. Proposed
   by Claude: it is enough wherever the type is known.
@@ -334,8 +337,7 @@ of date; which is George's to say.
 - `Errors.range` says what is wrong with a program, asked of the graph before
   it runs (`--now`, `--means`), in C's words. Of the programs a compile
   refuses, `check-compiler-errors` counts how many Range does; next are
-  what a derived reaches, what a binding outlives, and the labels of what a
-  macro is applied with, `@size(4)` where it is `let of: Int`. Two types that differ
+  what a derived reaches and what a binding outlives. Two types that differ
   only between `< >`, as in `Int<bits: 8> + Int`, are not compared yet, nor is
   what `@main` returns (`fitsIn`, `wanted`). Beside C it does not see that
   `Int` and `Int<bits: 64>` in two functions of one name are the same. C says nothing of a slot and a line of one name,

@@ -245,11 +245,11 @@ construct Errors {
     }
 
     // Whether the line at `thing` is one a call fills, `let by: Int` at the
-    // top of a function.
+    // top of a function or a macro.
     function isSlot {
         let thing: Int
         let word: word(of: thing)
-        word(of: holder(of: thing)) != .function -> return false
+        word(of: holder(of: thing)) != .function & word(of: holder(of: thing)) != .macro -> return false
         word = .binding -> return true
         let value: held(holder: thing, fact: .value)
         return word = .let & (word(of: value) = .arrow | statesType(value: value))
@@ -348,6 +348,7 @@ construct Errors {
     function check {
         let thing: Int
         let word: word(of: thing)
+        fact(of: thing) = .applies & graph.isWritten(thing: thing) -> applies(call: thing)
         // What a macro is, and what it is given, is known as it runs.
         word = .macro | word = .hash | fact(of: thing) = .applies | isFilledAgain(thing: thing) -> return
         asking: thing

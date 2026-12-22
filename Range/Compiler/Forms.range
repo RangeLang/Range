@@ -810,14 +810,19 @@ construct Forms {
         // Whether a call fills the line.
         let input: Bool
         let label: held(by: at, fact: .label)
-        label < 0 | stopped -> return
         let name: held(by: at, fact: .name)
+        stopped -> return
+        label < 0 & input & word(at: name).leads() -> {
+            refuse(position: thing(at: name).token, message: "'\(text(at: name))' is a word of Range's: name it inside, let \(text(at: name)) person: Person")
+            return
+        }
+        label < 0 -> return
         let place: thing(at: label).token
         !input -> {
             refuse(position: place, message: "no call fills '\(text(at: name))', so it has no label: write \(word(at: at).value()) \(text(at: name))")
             return
         }
-        word(at: label) != .name -> {
+        !word(at: label).isLabel() -> {
             refuse(position: place, message: "'\(text(at: label))' is a word of Range's, which cannot be a label")
             return
         }
@@ -945,8 +950,9 @@ construct Forms {
                 applied(at: at)
                 let input: owner >= 0 & (word = .let | word = .binding)
                 input -> { slot(at: at, owner: owner) -> { labelled(at: at, input: true);  continue } }
-                // One with a value of its own is filled in a function.
-                labelled(at: at, input: input & !provided & word(at: owner) = .function)
+                // One with a value of its own is filled in a function. Most
+                // are only worked out there, `let macro: word = .macro`.
+                held(by: at, fact: .label) >= 0 -> labelled(at: at, input: input & !provided & word(at: owner) = .function)
                 stopped -> return
                 word = .binding & owner >= 0 -> {
                     let after: graph.pastName(declaration: at)

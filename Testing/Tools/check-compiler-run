@@ -116,6 +116,9 @@ ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Range/Core" "$REPO
 status=0
 ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/Native/Labels.range")" || status=$?
 [[ "$status" = 42 && "$ran" = $'home by 2\n3 of 4\nnone 2 new 3 14' ]] || fail "--now of labels gave $status: $ran"
+status=0
+ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/Native/LabelWords.range" 2>/dev/null)" || status=$?
+[[ "$status" = 45 && "$ran" = 'x!' ]] || fail "--now of words as labels gave $status: $ran"
 # A value without a label fills the first line that hides its own and has
 # nothing yet, beside a line with a value of its own and in a case.
 printf 'enum Phase { case failed: { let _: Int;  let at: Int } }\nfunction sum { let a: 1;  let _ b: Int;  return a * 10 + b }\nconstruct Trip { let to place: 1;  let _ days: Int }\nextension Trip { let _ legs: Array<Int>() }\n@main { let t: Trip(4) { 1; 2 };  Phase.failed(5, at: 6) = .failed(let n, at: let m) -> return sum(a: 2, 3) + sum(3) + t.days + t.legs.count - n + m;  return 0 }\n' > "$work_root/unlabelled.range"

@@ -906,7 +906,7 @@ extension Graph {
             let enum_: follow(thing: of)
             return seen(one: own, outer: enum_)
         }
-        word(of: run) != .construct & word(of: run) != .function -> {
+        word(of: run) != .construct & word(of: run) != .function & word(of: run) != .macro -> {
             // `f(200)` with `let f: (Byte) -> Byte`.
             let closure: follow(thing: run)
             closure < 0 -> return -1

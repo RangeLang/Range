@@ -715,7 +715,8 @@ extension Graph {
         let first: Int
         let call: Int
         ledBy(thing: first, word: .macro) -> {
-            // The one for what it is applied to, or any the labels fit.
+            // The one for what it is applied to, by its labels where there are
+            // several, or any the labels fit.
             state other: first
             state aimed: -1
             for whole in wholes {
@@ -731,8 +732,7 @@ extension Graph {
                     at: nextGiving(thing: at)
                 }
             }
-            // Where the labels fit none, the one for what it is applied to.
-            aimed >= 0 & !fits(function_: other, call: call) -> return aimed
+            aimed >= 0 -> return aimed
             return other
         }
         !ledBy(thing: first, word: .function) -> return first

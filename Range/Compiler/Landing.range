@@ -506,7 +506,7 @@ construct Lander {
                 graph.problem(at: { runner.failed = application -> graph.sign(application: application);  graph.things.read(at: runner.failed).token }, message: runner.reason)
             }
             let filled: runner.lacks & runner.failed >= 0 & isFilled(declaration: target)
-            wrong = .present(let problem) & !filled -> { !isSaid(problem: problem, in: runner.problems) -> runner.problems.append(value: problem) }
+            wrong = .present(let problem) & !filled -> { !isSaid(problem: problem, in_: runner.problems) -> runner.problems.append(value: problem) }
             let nowhere: all.count > 0 & isParameter(target: target)
             nowhere -> refuseQuote(block: all.read(at: 0).block, application: application, target: target)
             let lands: wrong = .absent & ended & !nowhere
@@ -540,8 +540,8 @@ construct Lander {
     // Whether the same is said already, of the same place.
     function isSaid {
         let problem: Problem
-        let in: Array<Problem>
-        for one in in { one = problem -> return true }
+        let in_: Array<Problem>
+        for one in in_ { one = problem -> return true }
         return false
     }
 
@@ -1278,7 +1278,7 @@ function landMacros {
             runner.checks: false
             state laws: Laws(runner: $runner, applied: bodies.applied, from: from)
             laws.ask()
-            for one in laws.problems { !bodies.isSaid(problem: one, in: runner.problems) -> runner.problems.append(value: one) }
+            for one in laws.problems { !bodies.isSaid(problem: one, in_: runner.problems) -> runner.problems.append(value: one) }
         }
         for one in runner.problems { problems.append(value: one) }
         for one in bodies.refused { problems.append(value: one) }
