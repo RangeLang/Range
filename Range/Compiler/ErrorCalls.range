@@ -1,0 +1,484 @@
+// What a call is given, against what it runs or makes (Errors.range):
+//
+//     ask()                             'ask' takes 1 arguments; 0 supplied
+//     f(other: 1)                       argument 1 of 'f' requires label 'value'
+//     Point(z: 1)                       Point has no input 'z'
+//     bump(value: amount)               'value' is a binding; pass a state with $, as in $amount
+//
+// What a call runs is asked of Means.range, and nothing is said of one it
+// does not find, or of a type a macro may still give lines.
+
+extension Errors {
+    function givenTo {
+        let call: Int
+        word(of: call) = .at -> return
+        let run: graph.called(call: call)
+        run < 0 -> { undecided(call: call);  return }
+        let word: word(of: run)
+        word = .function -> { slotsOf(call: call, run: run);  return }
+        word = .construct -> { inputsOf(call: call, type: run);  return }
+        word = .case -> { fieldsOf(call: call, case_: run);  return }
+        word = .let -> closureOf(call: call, line: run)
+    }
+
+    // `pick(5)`, where one `pick` takes `first` and another `other`. Nothing is
+    // said unless it is known of each whether it takes the values.
+    function undecided {
+        let call: Int
+        let of: held(holder: call, fact: .of)
+        of < 0 -> return
+        let name: { word(of: of) = .dot -> held(holder: of, fact: .name);  of }
+        name < 0 -> return
+        !word(of: name).isName() -> return
+        let first: graph.named(thing: name)
+        first < 0 -> return
+        word(of: first) != .function -> return
+        state all: Array<Int>()
+        for function_ in graph.fitting(first: first, call: call) {
+            let takes: graph.taking(function_: function_, call: call)
+            takes = 1 -> return
+            takes = 2 -> all.append(value: function_)
+        }
+        all.count < 2 -> return
+        let one: all.read(at: 0)
+        let other: all.read(at: 1)
+        state unknown: false
+        let ones: slots(function_: one, unknown: $unknown)
+        let others: slots(function_: other, unknown: $unknown)
+        unknown -> return
+        ones.count > 0 & others.count > 0 -> {
+            let label: name(of: ones.read(at: 0))
+            let another: name(of: others.read(at: 0))
+            label != another -> {
+                say(at: call, message: "this call fits '\(name(of: one))' with '\(label)' and with '\(another)': write the label of its first argument")
+                return
+            }
+        }
+        say(at: call, message: "this call fits the '\(name(of: one))' at \(standsAt(declaration: one)) and the one at \(standsAt(declaration: other)), and nothing written says which: make an argument by its type, as in 'Length(8.0)'")
+    }
+
+    // `Shop.range:12`, where `declaration` is written.
+    function standsAt {
+        let declaration: Int
+        let one: graph.occurrence(of: seenAt(declaration: declaration))
+        return "\(graph.paths.read(at: one.source)):\(one.line)"
+    }
+
+    // ---- what is given
+
+    // The label `by` that `by: 2` writes, or -1.
+    function written {
+        let item: Int
+        word(of: item) != .colon -> return -1
+        return held(holder: item, fact: .place)
+    }
+
+    function valueGiven {
+        let item: Int
+        written(item: item) < 0 -> return item
+        return held(holder: item, fact: .value)
+    }
+
+    function sayItem {
+        let item: Int
+        let message: String
+        let where: generic(at: item)
+        let label: written(item: item)
+        let one: graph.things.read(at: { label >= 0 -> label;  item })
+        sayAt(token: { label >= 0 -> one.token;  one.from }, category: "type", message: message + where)
+    }
+
+    // Whether `item` is the `{ 1; 2 }` after a call: a closure there names
+    // what it takes.
+    function isTrailingList {
+        let item: Int
+        return graph.things.read(at: item).trailing & held(holder: item, fact: .takes) < 0
+    }
+
+    // What fills `run` by the names between `< >` of its call.
+    function generics {
+        let call: Int
+        let run: Int
+        let of: held(holder: call, fact: .of)
+        let name: { word(of: of) = .dot -> held(holder: of, fact: .name);  of }
+        // One with a fixed limit, `n: 3`, is filled by its name alone.
+        state types: 0
+        state names: false
+        state taken: held(holder: run, fact: .takes)
+        taken >= 0 {
+            fact(of: taken) != .takes -> break
+            graph.isParameter(thing: taken) -> types: types + 1
+            names: true
+            taken: next(of: taken)
+        }
+        !names -> return
+        state at: held(holder: name, fact: .fills)
+        state place: 0
+        at >= 0 {
+            fact(of: at) != .fills -> return
+            let label: written(item: at)
+            label < 0 -> {
+                place: place + 1
+                place > types -> {
+                    sayItem(item: at, message: "'\(name(of: run))' takes \(types) type argument\({ types = 1 -> "";  "s" })")
+                    return
+                }
+            }
+            label >= 0 -> {
+                graph.parameterNamed(declaration: run, spelled: graph.spells(of: label)) < 0 -> {
+                    sayItem(item: at, message: "'\(name(of: run))' has no generic '\(text(of: label))'")
+                    return
+                }
+            }
+            at: next(of: at)
+        }
+    }
+
+    // ---- a function
+
+    // The line at the top of `run` that gives `spelled` a value, or -1.
+    function topLine {
+        let run: Int
+        let spelled: Int
+        state line: held(holder: run, fact: .line)
+        line >= 0 {
+            word(of: line).holdsValue() & graph.gives.read(at: line) = spelled -> return line
+            line: next(of: line)
+        }
+        return -1
+    }
+
+    function slotsOf {
+        let call: Int
+        let run: Int
+        state unknown: false
+        let open: slots(function_: run, unknown: $unknown)
+        unknown -> return
+        generics(call: call, run: run)
+        // What C or a library does has no line but the open ones.
+        let provided: isProvided(function_: run)
+        // Whether a line has a value of its own, which a call may replace.
+        state replaceable: false
+        state line: { provided -> -1;  held(holder: run, fact: .line) }
+        line >= 0 {
+            word(of: line) = .let & !isSlot(thing: line) -> replaceable: true
+            line: next(of: line)
+        }
+        state filled: Array<Int>()
+        state last: -1
+        state ordered: true
+        state item: held(holder: call, fact: .with)
+        item >= 0 {
+            fact(of: item) != .with -> break
+            let label: written(item: item)
+            state top: { label >= 0 -> topLine(run: run, spelled: graph.spells(of: label));  graph.lineFilled(declaration: run, item: item) }
+            top >= 0 & provided -> { !isSlot(thing: top) -> top: -1 }
+            let refused: label >= 0 & (top < 0 & replaceable | top >= 0 & (word(of: top) = .state | word(of: top) = .derived))
+            refused & top < 0 -> sayItem(item: item, message: "'\(name(of: run))' has no open slot or let named '\(text(of: label))'")
+            refused & top >= 0 -> {
+                let kind: { word(of: top) = .state -> "state";  "derived value" }
+                sayItem(item: item, message: "'\(name(of: top))' is a \(kind) of '\(name(of: run))'; a call fills an open slot or replaces a let")
+            }
+            !refused -> {
+                let replaces: top >= 0 & !isSlot(thing: top)
+                state fits: replaces
+                !replaces -> {
+                    filled.append(value: item)
+                    fits: filled.count <= open.count
+                    fits -> fits: open.read(at: filled.count - 1) = top
+                }
+                fits -> {
+                    last >= 0 & ordered -> {
+                        !comesBefore(one: last, other: top) -> {
+                            sayItem(item: item, message: "argument '\(name(of: top))' of '\(name(of: run))' is out of order: arguments follow the order of the lines of its body")
+                            ordered: false
+                        }
+                    }
+                    last: top
+                }
+                replaces -> passes(item: item, line: top, generic: false)
+            }
+            item: next(of: item)
+        }
+        filled.count != open.count -> say(at: call, message: "'\(name(of: run))' takes \(open.count) arguments; \(filled.count) supplied")
+        let generic: held(holder: run, fact: .takes) >= 0
+        for at in 0..<filled.count {
+            at >= open.count -> break
+            let one: filled.read(at: at)
+            let line: open.read(at: at)
+            // `f(a: 2, 3)`, where `a` has a value of its own: C takes the 3 as
+            // the first, and the graph does not say what it fills.
+            let first: at = 0 & written(item: one) < 0 & one != held(holder: call, fact: .with)
+            !first & graph.lineFilled(declaration: run, item: one) != line -> sayItem(item: one, message: "argument \(at + 1) of '\(name(of: run))' requires label '\(name(of: line))'")
+            passes(item: one, line: line, generic: generic)
+        }
+    }
+
+    function comesBefore {
+        let one: Int
+        let other: Int
+        return graph.things.read(at: one).token < graph.things.read(at: other).token
+    }
+
+    // ---- a binding is given a state
+
+    // `$amount` for a line that is a binding, and only there.
+    function passes {
+        let item: Int
+        let line: Int
+        let generic: Bool
+        let value: valueGiven(item: item)
+        let passed: word(of: value) = .dollar
+        word(of: line) = .binding -> {
+            passed -> { statePassed(dollar: value);  return }
+            let shown: { word(of: value).isName() -> text(of: value);  name(of: line) }
+            sayItem(item: item, message: "'\(name(of: line))' is a binding; pass a state with $, as in $\(shown)")
+            return
+        }
+        !passed -> return
+        generic -> { passedElsewhere(dollar: value);  return }
+        sayItem(item: item, message: "\(dollarText(dollar: value)) passes a state to a binding; '\(name(of: line))' is not a binding")
+    }
+
+    function dollarText {
+        let dollar: Int
+        let of: held(holder: dollar, fact: .of)
+        word(of: of) != .dot & !word(of: of).isName() -> return "$"
+        return "$" + writtenText(at: of)
+    }
+
+    function passedElsewhere {
+        let dollar: Int
+        say(at: dollar, message: "\(dollarText(dollar: dollar)) passes a state to a binding input; this is not one")
+    }
+
+    // A `$amount` that no call is given: `let y: $amount`.
+    function dollarAlone {
+        let dollar: Int
+        let around: holder(of: dollar)
+        let item: { word(of: around) = .colon & fact(of: around) = .with -> around;  dollar }
+        let call: holder(of: item)
+        fact(of: item) = .with & (held(holder: call, fact: .of) >= 0 | word(of: call) = .at) -> return
+        passedElsewhere(dollar: dollar)
+    }
+
+    // What `$cart.count` names is a state, and every step to it is.
+    function statePassed {
+        let dollar: Int
+        state step: held(holder: dollar, fact: .of)
+        step >= 0 {
+            let member: word(of: step) = .dot
+            !member & !word(of: step).isName() -> { say(at: dollar, message: "$ binds to a state; this is an expression");  return }
+            let line: graph.named(thing: { member -> held(holder: step, fact: .name);  step })
+            line < 0 -> return
+            word(of: line) = .binding -> return
+            let kind: { word(of: line) = .derived -> "derived";  word(of: line) = .let & fact(of: line) = .line -> { isSlot(thing: line) -> "a parameter";  "a let" };  "" }
+            kind != "" -> { say(at: dollar, message: "$ binds to a state; '\(name(of: line))' is \(kind)");  return }
+            word(of: line) != .state -> return
+            !member -> {
+                owner(line: line) >= 0 & !isInside(thing: dollar, type: owner(line: line)) ->
+                    say(at: dollar, message: "$ binds to a state; '\(name(of: line))' is a member here, and only a method or a derived member passes its receiver's state")
+                return
+            }
+            step: held(holder: step, fact: .of)
+        }
+    }
+
+    // Whether `thing` stands in a function or a derived line of `type`,
+    // which runs on a value of it.
+    function isInside {
+        let thing: Int
+        let type: Int
+        state at: thing
+        at >= 0 {
+            word(of: at) = .function | word(of: at) = .derived -> { owner(line: at) = type -> return true }
+            at: holder(of: at)
+        }
+        return false
+    }
+
+    // ---- making a construct
+
+    // The lines a value of `type` is made with: what it holds, whether it is
+    // written there or a macro gives it. Storage, `@many let all: Element`, is made empty.
+    function inputLines {
+        let type: Int
+        state all: Array<Int>()
+        addInputs(holder: type, to: $all)
+        for extension_ in extending(type: type) { addInputs(holder: extension_, to: $all) }
+        return all
+    }
+
+    function addInputs {
+        let holder: Int
+        binding to: Array<Int>
+        state line: held(holder: holder, fact: .line)
+        line >= 0 {
+            let word: word(of: line)
+            // `@environment spacing: Spacing` has no word before it.
+            word = .let | word = .state | word = .binding | word = .colon & graph.gives.read(at: line) >= 0 -> {
+                !isHeldByC(line: line) & !graph.applies(declaration: line, name: "many") -> to.append(value: line)
+            }
+            line: next(of: line)
+        }
+    }
+
+    // Whether C holds what `line` names, as String's count, which a
+    // `@builtin #graph` gives: nobody is asked for it.
+    function isHeldByC {
+        let line: Int
+        graph.applies(declaration: line, name: "builtin") -> return true
+        let landing: graph.landing(of: line)
+        landing < 0 -> return false
+        let block: graph.landings.read(at: landing).block
+        return block >= 0 & graph.applies(declaration: holder(of: block), name: "builtin")
+    }
+
+    // The one input a `{ 1; 2 }` after the call fills: the one whose type
+    // adds values. `unknown` when a type is not known.
+    function listInput {
+        let inputs: Array<Int>
+        binding unknown: Bool
+        state found: -1
+        for line in inputs {
+            word(of: line) != .binding -> {
+                let reach: graph.follow(thing: line)
+                reach < 0 -> unknown: true
+                reach >= 0 -> {
+                    graph.roleWithin(declaration: graph.reaches.read(at: reach).thing, name: "insertion") >= 0 -> found: { found = -1 -> line;  -2 }
+                }
+            }
+        }
+        return found
+    }
+
+    function inputsOf {
+        let call: Int
+        let type: Int
+        graph.isUnfinished(declaration: type) | lacks(type: type) -> return
+        let said: typeText(reach: graph.follow(thing: held(holder: call, fact: .of)))
+        said = "" -> return
+        let inputs: inputLines(type: type)
+        state given: Array<Int>()
+        state unsure: false
+        state item: held(holder: call, fact: .with)
+        state place: 0
+        item >= 0 {
+            fact(of: item) != .with -> break
+            let label: written(item: item)
+            state line: -1
+            state refused: ""
+            label >= 0 -> {
+                for one in inputs { graph.gives.read(at: one) = graph.spells(of: label) -> line: one }
+                line < 0 -> {
+                    let other: graph.within(declaration: type, spelled: graph.spells(of: label))
+                    refused: "\(said) has no input '\(text(of: label))'\({ word(of: other) = .derived -> ": it is derived";  "" })"
+                    mayHave(declaration: type, spelled: graph.spells(of: label)) -> return
+                }
+            }
+            label < 0 & isTrailingList(item: item) -> {
+                state unknown: false
+                line: listInput(inputs: inputs, unknown: $unknown)
+                unknown -> return
+                line < 0 -> refused: "\(said) needs exactly one collection input for a trailing list"
+            }
+            label < 0 & !isTrailingList(item: item) -> {
+                place > 0 -> refused: "only the first argument of \(said) may be written without its label"
+                place = 0 & inputs.count > 0 -> line: inputs.read(at: 0)
+                place = 0 & inputs.count = 0 -> refused: "\(said) has no input"
+            }
+            refused != "" -> sayItem(item: item, message: refused)
+            refused = "" -> {
+                for one in given { one = line -> sayItem(item: item, message: "'\(name(of: line))' is supplied twice") }
+                given.append(value: line)
+                passes(item: item, line: line, generic: false)
+            }
+            place: place + 1
+            item: next(of: item)
+        }
+        for line in inputs {
+            state found: false
+            for one in given { one = line -> found: true }
+            !found & isRequired(line: line) -> sayAt(token: made(call: call), category: "type", message: "\(said) requires input '\(name(of: line))'\(generic(at: call))")
+        }
+    }
+
+    // Whether a value has to be given for `line`: it states a type, and no
+    // optional, which starts as nothing.
+    function isRequired {
+        let line: Int
+        word(of: line) = .binding -> return true
+        // What a macro is asked for, `@environment spacing: Spacing`, it gives.
+        word(of: line) = .colon -> return false
+        let value: held(holder: line, fact: .value)
+        value < 0 -> return false
+        held(holder: value, fact: .optional) >= 0 -> return false
+        return word(of: value) = .arrow | statesType(value: value)
+    }
+
+    // ---- what a case holds, and a closure
+
+    function fieldsOf {
+        let call: Int
+        let case_: Int
+        isAsked(thing: call) -> return
+        let holds: held(holder: case_, fact: .value)
+        let labelled: word(of: holds) = .openBrace
+        state field: { labelled -> held(holder: holds, fact: .line);  holds }
+        state item: held(holder: call, fact: .with)
+        state place: 1
+        item >= 0 & field >= 0 {
+            fact(of: item) != .with -> return
+            let label: written(item: item)
+            // `let _: Int` is given without a label.
+            let named: labelled & name(of: field) != "_"
+            let differs: { label >= 0 & named -> graph.spells(of: label) != graph.gives.read(at: field);  label < 0 & named & place > 1 }
+            differs -> sayItem(item: item, message: "payload field \(place) of '\(name(of: case_))' requires label '\(name(of: field))'")
+            label >= 0 & !named -> sayItem(item: item, message: "payload field \(place) of '\(name(of: case_))' takes no label")
+            place: place + 1
+            item: next(of: item)
+            field: { labelled -> next(of: field);  -1 }
+        }
+    }
+
+    // `where(1)`, where a call gave `where` a closure.
+    function closureOf {
+        let call: Int
+        let line: Int
+        let type: held(holder: line, fact: .value)
+        word(of: type) != .arrow | !isSlot(thing: line) -> return
+        let takes: count(of: type, fact: .takes)
+        let given: count(of: call, fact: .with)
+        let said: closureText(line: line)
+        given != takes & said != "" ->
+            say(at: call, message: "'\(name(of: line))' is \(said): it takes \(takes) argument\({ takes = 1 -> "";  "s" }); \(given) supplied")
+        state item: held(holder: call, fact: .with)
+        state place: 1
+        item >= 0 {
+            fact(of: item) != .with -> return
+            written(item: item) >= 0 ->
+                sayItem(item: item, message: "a closure's arguments take no labels: write \(name(of: line))(…) with argument \(place) unlabeled")
+            place: place + 1
+            item: next(of: item)
+        }
+    }
+
+    // `(Int<bits: 64, signed: true>) -> Bool`, or nothing for one of a type
+    // that is not known.
+    function closureText {
+        let line: Int
+        let type: held(holder: line, fact: .value)
+        state inside: ""
+        state taken: held(holder: type, fact: .takes)
+        taken >= 0 {
+            fact(of: taken) != .takes -> break
+            let one: typeText(reach: graph.follow(thing: taken))
+            one = "" -> return ""
+            inside: inside + { inside = "" -> "";  ", " } + one
+            taken: next(of: taken)
+        }
+        let given: typeText(reach: graph.follow(thing: held(holder: type, fact: .gives)))
+        given = "" -> return ""
+        return "(\(inside)) -> \(given)"
+    }
+}

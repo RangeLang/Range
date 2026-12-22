@@ -256,6 +256,7 @@ construct Errors {
         (word = .openParen | word = .openBrace) & held(holder: thing, fact: .of) >= 0 -> {
             making(call: thing)
             needed(call: thing)
+            givenTo(call: thing)
         }
         word = .extension -> {
             let of: held(holder: thing, fact: .of)
@@ -267,6 +268,7 @@ construct Errors {
             names(name: thing)
         }
         word = .dot -> dotted(dot: thing)
+        word = .dollar -> dollarAlone(dollar: thing)
         word = .not | word.binds() >= 0 & word != .equal & word != .unequal & word != .upTo -> operator(at: thing)
         lines(of: thing)
     }
