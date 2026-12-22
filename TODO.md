@@ -44,9 +44,9 @@ before that date is in git history.
   `.value` is the initializer at macro time; proposed by Claude: name that
   `.initial`). Undecided: whether a write stores the value as given and the
   read wraps it, or the write wraps before storing.
-- Dropping `return`, which George is thinking of (2026-12-22). Much of it is
-  there: `->` with a value leaves a function, in a branch, in a loop and as
-  the last line.
+- Dropping `return` fully, which George is thinking of (2026-12-22); to be
+  talked about later, nothing is built until then. Much of it is there: `->`
+  with a value leaves a function, in a branch, in a loop and as the last line.
 
       function age {
           let of: String
@@ -58,8 +58,10 @@ before that date is in git history.
   Claude, not accepted: `full -> grow()` leaves with what `grow` gives when it
   gives something (760 places; today it is done and the function goes on,
   which would be written `full -> { grow() }`, over 100 places); a last line without
-  `->` gives nothing, so `items.remove(at: 3)` there only removes; and the word
-  `return` stays for leaving with nothing (640 places).
+  `->` gives nothing, so `items.remove(at: 3)` there only removes. Open: how to
+  leave with nothing (640 places). A bare `list.count = 0 ->` was George's
+  first idea, which he doubts; at the end of a line `->` says today that the
+  action is on the next one. Claude proposed to keep the word for that alone.
 - How UI is written: a discussion of its own, says George (2026-12-22). Until
   then View and the app change only where the language does.
 - `&`, `|`, `!` and `^` on integers beside the named bit functions. On a
