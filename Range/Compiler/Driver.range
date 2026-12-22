@@ -65,27 +65,15 @@ construct Compilation {
     state folders: ""
 }
 
-// The compiler's foreign String stops at NUL. Recover the full byte
-// sequence only when the file is longer than that string.
-function compilerSource {
-    let path: ""
-    let text: compilerText()
-    let size: compilerSize()
-    size = text.count -> return Source(text: text, path: path)
-    state bytes: Array<Byte>()
-    for at in 0..<size { bytes.append(value: Byte(compilerByte(at: at))) }
-    return Source(text: byteStorage(bytes: bytes, length: size), path: path)
-}
-
 // Entry used by compilerParseText for text built by a macro. It is read
 // into a graph of its own, which ends with it.
 function parseText {
     let reader: Int
     state graph: Graph()
     graph.index.holdReserved()
-    let text: compilerSource()
+    let text: Source(text: compilerBuiltText(reader: reader))
     return readUnit(reader: reader, graph: $graph, path: "", text: text,
-                    lexed: lexSource(index: graph.index, source: text, end: compilerSize()))
+                    lexed: lexSource(index: graph.index, source: text, end: text.text.count))
 }
 
 // Whether the pairs of a source close, its separators separate something and
@@ -133,25 +121,24 @@ function compilePaths {
         let source: next
         next: next + 1
         let path: imports.sources.read(at: source)
-        let reader: compilerRead(path: path)
-        reader = 0 -> return 66
-        let text: compilerSource(path: path)
-        let lexed: lexSource(index: graph.index, source: text, end: compilerSize())
+        state text: Source(text: "", path: path)
+        let read: Sources().read(path: path)
+        read = .done(let held) -> text: held
+        let reader: { read = .done -> compilerReader(path: path);  0 }
+        reader = 0 -> { reportError(message: "cannot read \(path)");  return 66 }
+        let lexed: lexSource(index: graph.index, source: text, end: text.text.count)
         let tokens: lexed.tokens()
         lexed.failure() != .absent -> failed: true
         mode = .roles -> {
             writeRoles(text: text, tokens: tokens, names: indexSource(index: graph.index, source: source, text: text, tokens: tokens))
-            compilerForget()
             continue
         }
         mode = .lexed -> {
             listSpan(path: path, lexed: lexed, at: 0, indent: "")
-            compilerForget()
             continue
         }
         mode = .index -> {
             graph.add(path: path, text: text, tokens: tokens)
-            compilerForget()
             continue
         }
         mode = .outline | mode = .means | mode = .uses | runs -> {
@@ -164,25 +151,23 @@ function compilePaths {
             whole & mode != .outline -> {
                 stands: tokensStand(graph: $graph, source: source, text: text, tokens: tokens)
                 stands -> {
-                    state forms: Forms(graph: $graph, end: compilerSize())
+                    state forms: Forms(graph: $graph, end: text.text.count)
                     stands: forms.ask(whole: graph.wholes.read(at: graph.wholes.count - 1))
                     !stands -> {
                         forms.refuses(reader: reader)
-                        compilerParse(reader: reader, tree: 0, show: 0)
+                        compilerParse(reader: reader, tree: 0, text: "", size: 0, show: 0)
                     }
                 }
             }
             !stands -> {
                 broken: true
                 mode = .means -> graph.indexNames()
-                compilerForget()
                 continue
             }
             // A source not read whole is not run: what is wrong with it is
             // said below, as a compile says it.
             // Once one is refused, nothing asks what a name means.
             !runs | whole -> {
-                compilerForget()
                 ends & mode = .outline -> graph.listOutline(stopped: stopped)
                 ends & mode != .outline & (mode = .means | !broken) -> graph.indexNames()
                 continue
@@ -191,17 +176,15 @@ function compilePaths {
         }
         mode = .seen -> {
             listSeen(index: graph.index, path: path, text: text, tokens: tokens)
-            compilerForget()
             continue
         }
         // A source that is refused here is not read.
         !tokensStand(graph: $graph, source: source, text: text, tokens: tokens) -> {
             known: false
-            compilerForget()
             continue
         }
         let tree: readUnit(reader: reader, graph: $graph, path: path, text: text, lexed: lexed)
-        compilerParse(reader: reader, tree: tree, show: { mode = .tree -> 1; 0 })
+        compilerParse(reader: reader, tree: tree, text: text.text, size: text.text.count, show: { mode = .tree -> 1; 0 })
         tree = 0 -> known: false
         mode = .native & known -> graph.indexNames()
     }

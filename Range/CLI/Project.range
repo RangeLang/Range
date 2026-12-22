@@ -17,20 +17,16 @@
 function projectName {
     let folder: String
     let path: "\(folder)/Project.range"
-    access(path: path, mode: 4) != 0 -> return String?.absent
-    compilerBegin(imports: 0, quiet: 1, listing: 0, checkOnly: 1)
     state name: String?.absent
-    compilerRead(path: path) != 0 -> {
-        let text: compilerSource(path: path)
+    Sources().read(path: path) = .done(let text) -> {
         state reserved: GraphIndex()
         reserved.holdReserved()
         let index: indexSource(index: reserved, source: 0, text: text,
-                               tokens: lexSource(index: reserved, source: text, end: compilerSize()).tokens())
+                               tokens: lexSource(index: reserved, source: text, end: text.text.count).tokens())
         for pair in index.applied {
             name = .absent & index.names.read(at: pair.from).text = "project" -> name: index.names.read(at: pair.to).text
         }
     }
-    let _: compilerEnd()
     return name
 }
 

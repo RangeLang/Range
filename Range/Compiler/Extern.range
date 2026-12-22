@@ -2,13 +2,14 @@
 // what it does and named with the file that does it; libSystem comes last.
 
 // The steps of a compile (compiler.c). C holds the arena from compilerBegin
-// to compilerEnd, and the current source until it is parsed or forgotten.
-// compilerRead gives the reader, or zero on a read error.
+// to compilerEnd. compilerReader gives the reader of the next source, or zero
+// when there is no room for one; compilerParse takes its tree, zero when the
+// source is refused, with its text and the count of its bytes.
 // `imports` says that the driver answers for what is imported.
 @extern function compilerBegin { let imports: Int; let quiet: Int; let listing: Int; let checkOnly: Int }
 @extern function compilerEnd { return Int }
-@extern function compilerRead { let path: String; return Int }
-@extern function compilerParse { let reader: Int; let tree: Int; let show: Int }
+@extern function compilerReader { let path: String; return Int }
+@extern function compilerParse { let reader: Int; let tree: Int; let text: String; let size: Int; let show: Int }
 @extern function compilerMatch { let name: String; let input: String; return Int }
 @extern function compilerWrite {
     let output: String; let liveEntry: String
@@ -16,16 +17,11 @@
     return Int
 }
 
-// The source just read: its text, its size in bytes, and one of its bytes.
-@extern function compilerText { return String }
-@extern function compilerSize { return Int }
-@extern function compilerByte { let at: Int; return Int }
+// The text a macro built, which its reader reads.
+@extern function compilerBuiltText { let reader: Int; return String }
 
 // How many errors the sources read so far have.
 @extern function compilerRefused { return Int }
-
-// Lets go of the source just read: it was only listed, or a check refused it.
-@extern function compilerForget {}
 
 // Writes `path:line:column: error[category]: message` to standard error and
 // counts it: an error of a check that refuses the source itself.

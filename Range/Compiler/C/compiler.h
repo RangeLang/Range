@@ -12,8 +12,8 @@
 #include "graph.h"
 #include <stdio.h>
 
-/* A source as Range reads it (materialize.c): its text, the arena its nodes
- * go to, and the first thing said to be wrong with it. */
+/* A source as Range reads it (materialize.c): the arena its nodes go to, the
+ * first thing said to be wrong with it, and the text when a macro built it. */
 typedef struct {
     RangeArena *arena;
     const char *path;

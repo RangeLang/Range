@@ -18,7 +18,7 @@ function readUnit {
     // What was read before the outline stopped is asked too, for what is
     // wrong before it: the first of them is the one said.
     state forms: Forms(graph: $graph,
-        end: { unread.at < 0 -> compilerSize()
+        end: { unread.at < 0 -> text.text.count
                unread.place < unread.at -> graph.occurrences.read(at: unread.place).offset
                graph.occurrences.read(at: unread.at).offset })
     let whole: graph.wholes.read(at: graph.wholes.count - 1)

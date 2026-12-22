@@ -1,5 +1,5 @@
-/* Reading and arena operations for the Range driver, and the passes
- * that still run in C once the sources are read. */
+/* Arena operations for the Range driver, and the passes that still run in
+ * C once the sources are read. */
 #define _XOPEN_SOURCE 700
 #include "compiler.h"
 #include "graph.h"
@@ -9,24 +9,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
-
-static char *readFile(const char *path, size_t *size)
-{
-    FILE *stream = fopen(path, "rb");
-    if (!stream) return NULL;
-    if (fseek(stream, 0, SEEK_END) != 0) { fclose(stream); return NULL; }
-    long length = ftell(stream);
-    if (length < 0 || fseek(stream, 0, SEEK_SET) != 0) { fclose(stream); return NULL; }
-    char *buffer = malloc((size_t)length + 1);
-    if (!buffer) { fclose(stream); return NULL; }
-    if (fread(buffer, 1, (size_t)length, stream) != (size_t)length) {
-        fclose(stream); free(buffer); return NULL;
-    }
-    fclose(stream);
-    buffer[length] = '\0';
-    *size = (size_t)length;
-    return buffer;
-}
 
 /* The compiler, driven one step at a time by its Range driver
  * (Range/Compiler/Driver.range): Range reads each source into nodes, and C
@@ -39,8 +21,6 @@ static struct {
     const char **paths;
     size_t unitCount, pathCount, capacity; /* a unit comes after its path, so one capacity is both's */
     int failures;
-    char *source;
-    size_t size;
 } compilation;
 
 /* Ends the compilation: what it allocated is freed. */
@@ -49,7 +29,6 @@ long compilerEnd(void)
     int status = compilation.failures ? 65 : 0;
     free(compilation.units);
     free(compilation.paths);
-    free(compilation.source);
     rangeArenaDestroy(&compilation.arena);
     memset(&compilation,0,sizeof(compilation));
     return status;
@@ -80,48 +59,33 @@ static int anotherSource(void)
     return units && paths;
 }
 
-/* The driver's path is borrowed for this call; nodes keep it in the arena. */
-RangeReader *compilerRead(const char *path)
+/* The reader of the next source. The driver's path is borrowed for this
+ * call; nodes keep it in the arena. */
+RangeReader *compilerReader(const char *path)
 {
-    compilation.source = anotherSource() ? readFile(path, &compilation.size) : NULL;
-    if (!compilation.source) {
-        fprintf(stderr, "cannot read %s\n", path);
-        return NULL;
-    }
-    compilation.reader = (RangeReader){.arena = &compilation.arena, .source = compilation.source,
+    if (!anotherSource()) return NULL;
+    compilation.reader = (RangeReader){.arena = &compilation.arena,
         .path = rangeArenaIntern(&compilation.arena, path, strlen(path))};
     compilation.paths[compilation.pathCount++] = compilation.reader.path;
     return &compilation.reader;
 }
 
-/* The source just read, for Range to lex: its text, which ends for Range at
- * a zero byte, its size in bytes, and any byte of it, zero past its end. */
-const char *compilerText(void) { return compilation.source; }
-long compilerSize(void) { return (long)compilation.size; }
-
-long compilerByte(long at)
-{
-    return at >= 0 && (size_t)at < compilation.size ? (unsigned char)compilation.source[at] : 0;
-}
-
-/* A source's unit, or what is wrong with it. */
-static RangeNode *finishTree(RangeReader *reader, RangeNode *unit, size_t size, char *error, size_t capacity)
+/* A source's unit with the text it was read from, or what is wrong with it. */
+static RangeNode *finishTree(RangeReader *reader, RangeNode *unit, const char *text, size_t size, char *error, size_t capacity)
 {
     if (reader->failed || !unit) {
         snprintf(error, capacity, "%s", reader->error);
         return NULL;
     }
     error[0] = '\0';
-    unit->source = rangeArenaIntern(reader->arena, reader->source, size);
+    unit->source = rangeArenaIntern(reader->arena, text, size);
     return unit;
 }
 
-void compilerParse(RangeReader *reader, RangeNode *tree, long show)
+void compilerParse(RangeReader *reader, RangeNode *tree, const char *text, long size, long show)
 {
     char error[512];
-    RangeNode *unit = finishTree(reader, tree, compilation.size, error, sizeof(error));
-    free(compilation.source);
-    compilation.source = NULL;
+    RangeNode *unit = finishTree(reader, tree, text, (size_t)size, error, sizeof(error));
     if (!unit) { fprintf(stderr, "%s\n", error); compilation.failures += 1; return; }
     compilation.units[compilation.unitCount++] = unit;
     if (show) rangeGraphWriteTree(stdout, unit, 0);
@@ -135,13 +99,6 @@ void compilerTokenError(long index, long line, long column, const char *category
 {
     fprintf(stderr, "%s:%ld:%ld: error[%s]: %s\n", compilation.paths[index], line, column, category, message);
     compilation.failures += 1;
-}
-/* The source just read is not read into nodes: it was only listed, or a
- * check refused it, whose errors were counted as they were written. */
-void compilerForget(void)
-{
-    free(compilation.source);
-    compilation.source = NULL;
 }
 
 long compilerMatch(const char *name, const char *input)
@@ -252,19 +209,15 @@ const char *compilerLanguage(void)
     return found;
 }
 
-/* Macro-built declarations are read as files are. */
+/* Macro-built declarations are read as files are; Range asks for the text. */
 RangeNode *parseText(RangeReader *reader);
+const char *compilerBuiltText(RangeReader *reader) { return reader->source; }
+
 RangeNode *compilerParseText(RangeArena *arena, const char *path, const char *text, size_t length,
                              char *error, size_t errorSize)
 {
-    char *held = compilation.source;
-    size_t heldSize = compilation.size;
-    compilation.source = (char *)text;
-    compilation.size = length;
     RangeReader reader = {.arena = arena, .path = path, .source = text};
-    RangeNode *unit = finishTree(&reader, parseText(&reader), length, error, errorSize);
-    compilation.source = held;
-    compilation.size = heldSize;
+    RangeNode *unit = finishTree(&reader, parseText(&reader), text, length, error, errorSize);
     return unit;
 }
 

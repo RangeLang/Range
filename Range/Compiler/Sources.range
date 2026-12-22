@@ -9,6 +9,14 @@ function reportError {
 construct Sources {
     state paths: Array<String>()
 
+    // A source with its text.
+    function read {
+        let path: String
+        let held: FileSystem.file<String>(at: path).read()
+        held = .failed(let problem) -> return Result<Source, FileProblem>.failed(problem)
+        held = .done(let text) -> return Result<Source, FileProblem>.done(Source(text: text, path: path))
+    }
+
     // A file or a folder that is named. A link to a folder is followed here
     // only: one inside a folder can lead outside the project or back to
     // where it is. Gives what to say where something cannot be loaded.

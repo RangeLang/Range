@@ -4,8 +4,8 @@ function highlight {
     let arguments: Array<String>
     arguments.count != 3 -> { usage();  return 64 }
     let path: arguments.read(at: 2)
-    FileSystem.file<String>(at: path).read() = .done(let text) -> {
-        listRoles(roles: rolesOf(text: Source(text: text, path: path)))
+    Sources().read(path: path) = .done(let text) -> {
+        listRoles(roles: rolesOf(text: text))
         return 0
     }
     return 66
