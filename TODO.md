@@ -90,13 +90,18 @@ before that date is in git history.
   program", because View has a Point. Proposed by Claude: as in Swift, the
   program's own is meant in the program and the library's in the library; a
   message that speaks of both says whose each is.
+- Whether a program that shows something imports View, as it does JSON and
+  Files. Today View comes with every program, also one that only prints: of
+  the 8,596 lines read for a program of one line 6,655 are View's, and its
+  names, Point and Size among them, are taken. Proposed by Claude:
+  `import View`, in the file or in Project.range.
 - Where a text ends. Today an open `"` runs on over the lines to the next
   `"`: the error stands lines further down, and in an editor what follows
   turns over while a text is being typed. Proposed by Claude: as in Swift, a
   text ends on the line it begins on, and a new line in it is written `\n`.
   No source has a text over several lines.
 - Whether `print(message:)` and `append(value:)` hide their label, as in
-  Swift: `print("hi")`, `list.append(3)`. About 1,500 calls.
+  Swift: `print("hi")`, `list.append(3)`. About 2,000 calls.
 - Where a leading dot is enough. Today it needs a named slot or a case test,
   so `return .absent` is refused beside `return Notes?.present(…)`. Proposed
   by Claude: it is enough wherever the type is known.
