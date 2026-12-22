@@ -78,11 +78,10 @@ static char *readFile(const char *path, size_t *size)
 static struct {
     RangeArena arena;
     RangeReader reader;
-    int quiet, listing, checkOnly;
+    int imports, quiet, listing, checkOnly;
     RangeNode **units;
-    size_t unitCount;
     const char **paths;
-    size_t pathCount;
+    size_t unitCount, pathCount, capacity; /* a unit comes after its path, so one capacity is both's */
     int failures;
     char *source;
     size_t size;
@@ -100,23 +99,35 @@ long compilerEnd(void)
     return status;
 }
 
-long compilerBegin(long count, long quiet, long listing, long checkOnly)
+void compilerBegin(long imports, long quiet, long listing, long checkOnly)
 {
-    compilation.units = calloc((size_t)count, sizeof(*compilation.units));
-    compilation.paths = calloc((size_t)count, sizeof(*compilation.paths));
-    if (!compilation.units || !compilation.paths) return 0;
+    compilation.imports = imports;
     compilation.quiet = quiet;
     compilation.listing = listing;
     compilation.checkOnly = checkOnly;
     rangeArenaInit(&compilation.arena);
     rangeGraphInitTypes(&compilation.arena);
-    return 1;
+}
+
+long compilerRefused(void) { return compilation.failures; }
+
+/* Room for one more source. */
+static int anotherSource(void)
+{
+    if (compilation.pathCount < compilation.capacity) return 1;
+    size_t capacity = compilation.capacity ? compilation.capacity * 2 : 64;
+    RangeNode **units = realloc(compilation.units, capacity * sizeof(*units));
+    if (units) compilation.units = units;
+    const char **paths = realloc(compilation.paths, capacity * sizeof(*paths));
+    if (paths) compilation.paths = paths;
+    if (units && paths) compilation.capacity = capacity;
+    return units && paths;
 }
 
 /* The driver's path is borrowed for this call; nodes keep it in the arena. */
 RangeReader *compilerRead(const char *path)
 {
-    compilation.source = readFile(path, &compilation.size);
+    compilation.source = anotherSource() ? readFile(path, &compilation.size) : NULL;
     if (!compilation.source) {
         fprintf(stderr, "cannot read %s\n", path);
         return NULL;
@@ -205,7 +216,7 @@ long compilerWrite(const char *output, const char *liveEntry, long asWritten,
         fprintf(stderr,"compilation failed: %d error%s\n",failures,failures == 1 ? "" : "s");
         return 65;
     }
-    SourceReport report = {.arena=arena,.units=units,.count=unitCount,.quiet=quiet,.listing=compilation.listing};
+    SourceReport report = {.arena=arena,.units=units,.count=unitCount,.quiet=quiet,.listing=compilation.listing,.imports=compilation.imports};
     char error[512];
     // A type written twice is said alone: no name of it means one thing, so nothing after it is sound.
     diagnoseDuplicates(&report);

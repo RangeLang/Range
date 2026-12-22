@@ -1,6 +1,10 @@
-// greeting(), Greeting.answer() and farewell() are the imported folders'.
+// greeting(), answer() and farewell() are the imported folders'. The project
+// imports Greeting and so does this file: it is read once, and here its
+// functions have their own names too.
+import Greeting
+
 @main {
     print(message: greeting())
     print(message: farewell())
-    return Greeting.answer()
+    return answer()
 }

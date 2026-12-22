@@ -12,12 +12,6 @@
 // Each command is a function in Commands/, given the whole command line. It
 // checks its own words, and its status is the command's.
 
-function reportError {
-    let message: String
-    let line: "\(message)\n"
-    writeBytes(descriptor: 2, text: line, count: line.count)
-}
-
 function usage {
     print(message: "usage: range build <file-or-folder> [-o program]")
     print(message: "       range run <file-or-folder> [words for the program...]")

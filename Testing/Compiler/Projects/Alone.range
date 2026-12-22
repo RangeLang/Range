@@ -1,0 +1,10 @@
+// A file compiled alone, which imports as a project does: Files and Outer are
+// folders beside the language's, Knob is declared in Outer, and Math is
+// declared by the language's own Core.
+import Files, Knob, Outer, Math
+
+@main {
+    let disk: FileSystem()
+    print(message: "\(turned()), \(disk.file<String>(at: "a/b.txt").name)")
+    return larger(a: 42, b: 7)
+}

@@ -1,0 +1,7 @@
+// A folder a file imports (Projects/Alone.range). What it imports itself is
+// read too, and the file can import what is declared in it.
+import Farewell
+
+construct Knob {
+    function turned { return "turned, \(farewell())" }
+}

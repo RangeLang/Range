@@ -3756,7 +3756,7 @@ mkdir -p "$projects/out"
 projects="$(cd "$projects" && pwd -P)"
 mkdir "$projects/Language"
 cp -R "${core[@]}" "$projects/Language/"
-cp -R Range/{Core,Gpu,View} "$projects/"
+cp -R Range/{Core,Files,Gpu,View} "$projects/"
 cp -R Testing/Compiler/Projects/. "$projects/"
 Range/Compiler/Tools/build-range "$work_root/range" --language "$projects/Language" > /dev/null
 # The editor consumes the same palette schema and colours as the app.
@@ -3803,8 +3803,17 @@ reject_project() {
     [[ ! -e "$projects/out/$1" ]] || fail "project $1 wrote a program"
     rejections=$((rejections + 1))
 }
-reject_project Unknown "$projects/Unknown/Project.range:4:22: error[project]: Lost imports 'Missing', and there is no folder $projects/Language/../Missing"
-if grep -Fq "'Greeting'" "$work_root/log"; then fail "project Unknown reported a folder that is there"; fi
+reject_project Unknown "$projects/Unknown/Project.range:4:22: error[undeclared]: no declaration for 'Missing' to import, and there is no folder Missing beside the language's"
+[[ $(grep -c "error\[" "$work_root/log") == 1 ]] || fail "project Unknown reported more than the folder: $(cat "$work_root/log")"
+# A file imports the same way, and one that is refused says only that.
+actual=0
+"$work_root/range" run "$projects/Alone.range" > "$work_root/stdout" 2> "$work_root/log" || actual=$?
+[[ "$actual" == 42 && "$(cat "$work_root/stdout")" == "turned, goodbye from Farewell, b.txt" ]] \
+    || fail "a file that imports folders exited $actual and wrote: $(cat "$work_root/stdout" "$work_root/log")"
+programs=$((programs + 1))
+printf 'import Fils\n@main { let disk: FileSystem();  return 0 }\n' > "$projects/Wrong.range"
+reject_project Wrong.range "$projects/Wrong.range:1:8: error[undeclared]: no declaration for 'Fils' to import, and there is no folder Fils beside the language's"
+[[ $(grep -c "error\[" "$work_root/log") == 1 ]] || fail "a wrong import reported more than itself: $(cat "$work_root/log")"
 reject_project Extra "project Extra declares 'version'; a project declares only what it imports"
 reject_project Nameless "Nameless/Project.range:2:1: no macro 'project' targets Block"
 # A release is range beside Language and View, and works wherever it is put:

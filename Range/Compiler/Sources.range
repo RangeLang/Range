@@ -1,6 +1,12 @@
 // The filesystem supplies facts about one path or directory entry. Range
 // decides which paths make up a compilation, including its source order.
 
+function reportError {
+    let message: String
+    let line: "\(message)\n"
+    writeBytes(descriptor: 2, text: line, count: line.count)
+}
+
 construct Sources {
     state paths: Array<String>()
 
@@ -83,18 +89,4 @@ construct Sources {
         }
         return unique
     }
-}
-
-// Compiles the sources `inputs` holds from `first` on, files and folders.
-function compileSources {
-    let request: Compilation
-    let inputs: Array<String>
-    let first: Int
-    state sources: Sources()
-    for at in first..<inputs.count {
-        !sources.collect(path: inputs.read(at: at), nested: false) -> return 66
-    }
-    let paths: sources.ordered()
-    paths.count = 0 -> { reportError(message: "no Range sources found"); return 66 }
-    return compileRequest(request: request, paths: paths)
 }

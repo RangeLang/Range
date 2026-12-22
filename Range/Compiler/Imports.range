@@ -1,0 +1,107 @@
+// What `import` brings into a compilation: the folder of that name beside
+// the language's, read with the program's own sources.
+//
+//     import Files                       in a file, at its top
+//     @project construct Notes { import Files, Server }       in a project
+//
+// Both say the same. A name the program declares already, as Core declares
+// Math, brings no folder. What a folder's own sources import is brought too,
+// and nothing twice, however many places import it.
+construct Imports {
+    // Where those folders stand; "" when a command brings none.
+    let beside: ""
+    // The sources of the compilation, in the order they are read.
+    state sources: Array<String>()
+    // The first source whose imports have not been asked.
+    state asked: 0
+    // The names, where they are written, that nothing answers yet, and the
+    // spellings that something does.
+    state waiting: Array<Int>()
+    state answered: Array<Int>()
+    // A folder could not be read, which was said.
+    state failed: false
+
+    // Asked when every source is read: whether there are more to read now.
+    // A name that is neither declared nor a folder can still be declared in
+    // one of them, so it is refused only when no more come.
+    function more {
+        binding graph: Graph
+        beside = "" | compilerRefused() != 0 -> return false
+        asked < graph.wholes.count {
+            collect(graph: $graph, whole: graph.wholes.read(at: asked))
+            asked: asked + 1
+        }
+        let read: sources.count
+        state left: Array<Int>()
+        for name in waiting {
+            let spelled: graph.spells(of: name)
+            answered.contains { one in one = spelled } -> continue
+            let folder: "\(beside)/\(graph.text(of: name))"
+            let declared: declares(graph: $graph, spelled: spelled)
+            !declared & access(path: "\(folder)/.", mode: 0) != 0 -> { left.append(value: name);  continue }
+            answered.append(value: spelled)
+            !declared -> bring(folder: folder)
+        }
+        waiting: left
+        failed -> return false
+        sources.count > read -> return true
+        for name in left {
+            let at: graph.occurrence(of: name)
+            compilerTokenError(source: at.source, line: at.line, column: at.column, category: "undeclared",
+                message: "no declaration for '\(graph.text(of: name))' to import, and there is no folder \(graph.text(of: name)) beside the language's")
+        }
+        return false
+    }
+
+    // The names a source imports: at its top, and in a project.
+    function collect {
+        binding graph: Graph
+        let whole: Int
+        state line: graph.things.read(at: whole).first
+        line >= 0 {
+            graph.word(of: line) = .import -> collect(graph: $graph, importing: line)
+            graph.word(of: line) = .construct & graph.applies(declaration: line, name: "project") -> {
+                state inner: graph.things.read(at: line).first
+                inner >= 0 {
+                    graph.word(of: inner) = .import -> collect(graph: $graph, importing: inner)
+                    inner: graph.things.read(at: inner).next
+                }
+            }
+            line: graph.things.read(at: line).next
+        }
+    }
+
+    function collect {
+        binding graph: Graph
+        let importing: Int
+        state name: graph.things.read(at: importing).first
+        name >= 0 {
+            graph.things.read(at: name).fact = .name -> waiting.append(value: name)
+            name: graph.things.read(at: name).next
+        }
+    }
+
+    // Whether a source declares a construct or an enum by that name.
+    function declares {
+        binding graph: Graph
+        let spelled: Int
+        for whole in graph.wholes {
+            state line: graph.things.read(at: whole).first
+            line >= 0 {
+                let word: graph.word(of: line)
+                (word = .construct | word = .enum) & graph.spells(of: graph.held(holder: line, fact: .name)) = spelled -> return true
+                line: graph.things.read(at: line).next
+            }
+        }
+        return false
+    }
+
+    function bring {
+        let folder: String
+        state found: Sources()
+        !found.collect(path: folder, nested: false) -> { failed: true;  return }
+        for path in found.ordered() {
+            !sources.contains { one in one = path } -> sources.append(value: path)
+        }
+    }
+}

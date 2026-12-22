@@ -1,24 +1,24 @@
 // A project: a folder holding Project.range, which names the program and the
 // folders it imports besides the language's own:
 //
-//     @project Notes {
-//         import View, Math
+//     @project construct Notes {
+//         import Files, Server
 //     }
 //
-// The range command reads it before compiling (CLI/Project.range): the
-// program is named Notes, and the folders View and Math, beside the language's
-// folder, are compiled with it. The language itself is always compiled and
-// never imported. Compiled with the rest of the program, @project checks that
+// The program is named Notes (CLI/Project.range), and the folders Files and
+// Server, beside the language's folder, are compiled with it, as when a file
+// imports them (Compiler/Imports.range). The language itself is always
+// compiled and never imported. Compiled with the rest, @project checks that
 // the project declares nothing but its imports, which C keeps for the macros
 // applied to a construct and does not look up. A project has a name:
 // @project targets Construct, so `@project { }`, a block, is refused.
 macro project: Construct {
     for member in #Construct.members {
-        diagnostic(message: "project \(#Construct.name) declares '\(member.name)'; a project declares only what it imports, as in 'import View, Math'")
+        diagnostic(message: "project \(#Construct.name) declares '\(member.name)'; a project declares only what it imports, as in 'import Files, Server'")
     }
     for nested in #Construct.nested {
-        diagnostic(message: "project \(#Construct.name) declares '\(nested.name)'; a project declares only what it imports, as in 'import View, Math'")
+        diagnostic(message: "project \(#Construct.name) declares '\(nested.name)'; a project declares only what it imports, as in 'import Files, Server'")
     }
     #Construct.functions.count != 0 ->
-        diagnostic(message: "project \(#Construct.name) declares functions; a project declares only what it imports, as in 'import View, Math'")
+        diagnostic(message: "project \(#Construct.name) declares functions; a project declares only what it imports, as in 'import Files, Server'")
 }

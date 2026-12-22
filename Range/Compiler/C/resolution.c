@@ -1320,6 +1320,7 @@ static void diagnoseImport(SourceReport *report, RangeNode *imported)
             RangeNode *item = report->units[u]->items[i];
             if (item->kind == RangeNodeConstruct && same(item->name,imported->name)) space = item;
         }
+    if (!space && report->imports) return;
     if (!space) { sourceDiagnostic(report,imported,0,"undeclared","no declaration for '%s' to import",imported->name); return; }
     for (size_t i = 0; i < space->itemCount; ++i)
         if (rangeNodeDeclaresValue(space->items[i]->kind) || space->generics) {

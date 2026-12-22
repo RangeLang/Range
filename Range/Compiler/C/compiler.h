@@ -59,6 +59,7 @@ typedef struct SourceReport {
     int quiet; /* leave out the compiler's notes on its own C implementation */
     int muted; /* a question is being asked whose answer is typed again, and reports then */
     int listing; /* --resolved: write the declaration each name resolves to */
+    int imports; /* the driver answered for what is imported: a folder may declare nothing of its name */
 } SourceReport;
 
 typedef struct SourceScope {

@@ -61,6 +61,8 @@ construct Compilation {
     state quiet: 0
     state listing: 0
     state checkOnly: 0
+    // Where the folders stand that an `import` can bring in (Imports.range).
+    state folders: ""
 }
 
 // The compiler's foreign String stops at NUL. Recover the full byte
@@ -104,7 +106,7 @@ function tokensStand {
 function compileRequest {
     let request: Compilation
     let paths: Array<String>
-    compilerBegin(count: paths.count, quiet: request.quiet, listing: request.listing, checkOnly: request.checkOnly) = 0 -> return 70
+    compilerBegin(imports: { request.folders = "" -> 0;  1 }, quiet: request.quiet, listing: request.listing, checkOnly: request.checkOnly)
     // Whether a source did not lex to its end: it can still be listed.
     state failed: false
     let status: compilePaths(request: request, paths: paths, failed: $failed)
@@ -125,8 +127,12 @@ function compilePaths {
     state known: true
     state graph: Graph()
     graph.index.holdReserved()
-    for source in 0..<paths.count {
-        let path: paths.read(at: source)
+    state imports: Imports(beside: request.folders, sources: paths)
+    state next: 0
+    next < imports.sources.count | imports.more(graph: $graph) {
+        let source: next
+        next: next + 1
+        let path: imports.sources.read(at: source)
         let reader: compilerRead(path: path)
         reader = 0 -> return 66
         let text: compilerSource(path: path)
@@ -199,6 +205,7 @@ function compilePaths {
         tree = 0 -> known: false
         mode = .native & known -> graph.indexNames()
     }
+    imports.failed -> return 66
     broken & mode != .means -> return 65
     runs | mode = .means | mode = .uses -> { !landMacros(graph: $graph) -> return 65 }
     broken -> {

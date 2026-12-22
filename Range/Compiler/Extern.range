@@ -4,7 +4,8 @@
 // The steps of a compile (compiler.c). C holds the arena from compilerBegin
 // to compilerEnd, and the current source until it is parsed or forgotten.
 // compilerRead gives the reader, or zero on a read error.
-@extern function compilerBegin { let count: Int; let quiet: Int; let listing: Int; let checkOnly: Int; return Int }
+// `imports` says that the driver answers for what is imported.
+@extern function compilerBegin { let imports: Int; let quiet: Int; let listing: Int; let checkOnly: Int }
 @extern function compilerEnd { return Int }
 @extern function compilerRead { let path: String; return Int }
 @extern function compilerParse { let reader: Int; let tree: Int; let show: Int }
@@ -20,6 +21,9 @@
 @extern function compilerSize { return Int }
 @extern function compilerByte { let at: Int; return Int }
 
+// How many errors the sources read so far have.
+@extern function compilerRefused { return Int }
+
 // Lets go of the source just read: it was only listed, or a check refused it.
 @extern function compilerForget {}
 
@@ -30,6 +34,15 @@
 // The folder of the language's own sources: the one beside the running
 // program, or else the one fixed when the compiler was built.
 @extern function compilerLanguage { return String }
+
+// What is at a path, and the entries of a directory. A kind
+// is a regular file (1), directory (2), directory link (3), other (0) or an
+// error (-1). Empty names mark the end of a directory.
+@extern function compilerFileKind { let path: String; return Int }
+@extern function compilerDirectory { let path: String; return Address }
+@extern function compilerEntry { let directory: Address; return String }
+@extern function compilerRealPath { let path: String; return String }
+@extern function compilerFileError { return String }
 
 // Writing a source's nodes (materialize.c). Only the bridge
 // knows the layout of a node or its flags.
@@ -113,6 +126,10 @@
 @extern function chmod { let path: String;  let mode: Int<bits: 32>;  return Int<bits: 32> }
 @extern function rename { let from: String;  let to: String;  return Int<bits: 32> }
 @extern(symbol: "getpid") function processNumber { return Int<bits: 32> }
+
+// libSystem, for collecting and ordering sources.
+@extern function closedir { let directory: Address; return Int<bits: 32> }
+@extern function strcmp { let left: String; let right: String; return Int<bits: 32> }
 
 // libSystem: the float next to `from`, toward another.
 @extern function nextafter { let from: Float; let toward: Float; return Float }

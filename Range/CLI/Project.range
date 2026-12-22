@@ -1,84 +1,44 @@
 // A project: a folder holding Project.range, which names the program and the
 // folders it imports (Range/Language/Macros/Project.range):
 //
-//     @project Notes {
-//         import View, Math
+//     @project construct Notes {
+//         import Files, Server
 //     }
 //
-// The command reads it before the compilation, through the compiler's own
-// steps: C reads the file, the lexer and the name index (Names.range) read it
-// in Range, and nothing is parsed. The project is the declaration @project is
-// applied to; what it uses are the names it imports. Each names the folder of
-// that name beside the language's folder: View is
-// <language>/../View. The compilation then parses Project.range with the rest
-// of the program, where @project checks it.
+// The command needs its name before the compilation, to know where to write
+// the program. It reads Project.range for it with the compiler's own lexer
+// and name index (Names.range); the project is the declaration @project is
+// applied to. What it imports is the compilation's to bring in
+// (Compiler/Imports.range), which reads the file again with the others.
 
-// A folder's project: none without Project.range; named, with the paths of
-// the folders it imports; or failed, with the status, its errors written.
-enum Project {
-    case none
-    case named: { let name: String;  let uses: Array<String> }
-    case failed: Int
-}
-
-// The project of a folder, or none when `folder` is a file or holds no
-// Project.range. A Project.range with no @project names nothing: the folder
-// is compiled as any folder, and the compilation says what is wrong in it.
-function readProject {
+// The name of the project in a folder: absent when `folder` is a file or
+// holds no Project.range that names one. What is wrong with one is said by
+// the compilation.
+function projectName {
     let folder: String
     let path: "\(folder)/Project.range"
-    access(path: path, mode: 0) != 0 -> return Project.none
-    compilerBegin(count: 1, quiet: 1, listing: 0, checkOnly: 1) = 0 -> return Project.failed(70)
-    compilerRead(path: path) = 0 -> { compilerEnd(); return Project.failed(66) }
-    let text: compilerSource(path: path)
-    state reserved: GraphIndex()
-    reserved.holdReserved()
-    let index: indexSource(index: reserved, source: 0, text: text,
-                           tokens: lexSource(index: reserved, source: text, end: compilerSize()).tokens())
-    compilerForget()
-    // A source that fails to lex is reported when the program is compiled.
-    let _: compilerEnd()
-    for pair in index.applied {
-        index.names.read(at: pair.from).text = "project" -> return projectAt(index: index, path: path, at: pair.to)
-    }
-    return Project.none
-}
-
-// The project declared by the name at `at`: its name, and the folders its
-// imports name, each beside the language's folder. A name with no folder
-// there is an error at the name.
-function projectAt {
-    let index: SourceNames
-    let path: String
-    let at: Int
-    let project: index.names.read(at: at)
-    let root: "\(compilerLanguage())/.."
-    state uses: Array<String>()
-    state failed: false
-    project.value = .block(let body) -> {
-        for position in index.imported {
-            let used: index.names.read(at: position)
-            used.scope = body -> {
-                let folder: "\(root)/\(used.text)"
-                access(path: "\(folder)/.", mode: 0) = 0 -> {
-                    uses.append(value: folder)
-                    continue
-                }
-                reportError(message: "\(path):\(used.line):\(used.column): error[project]: \(project.text) imports '\(used.text)', and there is no folder \(folder) beside the language's")
-                failed: true
-            }
+    access(path: path, mode: 4) != 0 -> return String?.absent
+    compilerBegin(imports: 0, quiet: 1, listing: 0, checkOnly: 1)
+    state name: String?.absent
+    compilerRead(path: path) != 0 -> {
+        let text: compilerSource(path: path)
+        state reserved: GraphIndex()
+        reserved.holdReserved()
+        let index: indexSource(index: reserved, source: 0, text: text,
+                               tokens: lexSource(index: reserved, source: text, end: compilerSize()).tokens())
+        for pair in index.applied {
+            name = .absent & index.names.read(at: pair.from).text = "project" -> name: index.names.read(at: pair.to).text
         }
     }
-    failed -> return Project.failed(65)
-    return Project.named(name: project.text, uses: uses)
+    let _: compilerEnd()
+    return name
 }
 
 // The name a program built from `path` gets: its project's name, or else
 // its file or folder name, without ".range".
 function programName {
     let path: String
-    let project: Project
-    project = .named(name: let name, uses: _) -> return name
+    projectName(folder: path) = .present(let name) -> return name
     state end: path.count
     end > 0 & path.byte(at: end - 1) = "/" { end: end - 1 }
     state start: end
@@ -89,11 +49,4 @@ function programName {
     let name: byteRegion(text: path, from: start, to: end)
     name = "" | name = "." | name = ".." -> return "program"
     return name
-}
-
-// The folders a project uses, none without one.
-function usedFolders {
-    let project: Project
-    project = .named(name: _, uses: let uses) -> return uses
-    return Array<String>()
 }
