@@ -14,8 +14,7 @@
   //
   // There is no timing in it: the scroll is the clock, both ways.
   import { getContext, onMount } from "svelte";
-  import { scrollPin } from "sveltely";
-  import { pageScroll } from "$lib/layout/page-scroll";
+  import { pageScroll, scrollPin } from "sveltely";
   import { RANGE_SOUND_MANAGER_CONTEXT, toggleSound, type RangeSoundManager } from "$lib/audio/sound-manager";
   import { getIntroduction } from "$lib/intro/introduction";
 
@@ -60,6 +59,10 @@
       const scale = size ** (1 - p);
       button.style.setProperty("--p", p.toFixed(4));
       button.style.scale = scale.toFixed(4);
+      // Upright text is drawn on whole pixels: as it shrinks, its letters
+      // would hop up and down in the button. A tilt too small to see (under
+      // half a pixel, end to end) lets them go between pixels on the way.
+      button.style.rotate = along > 0 && along < 1 ? "0.06deg" : "";
       button.style.translate = `${((1 - p) * (aside - within * scale)).toFixed(2)}px 0`;
     };
     const measure = () => {

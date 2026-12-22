@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { VStack } from "sveltely";
+  import { Link, VStack } from "sveltely";
   import SiteHeader from "$lib/components/SiteHeader.svelte";
   import RangeTitle from "$lib/components/RangeTitle.svelte";
   const macDownload = __RANGE_MAC_DOWNLOAD__;
@@ -42,7 +42,9 @@
     </VStack>
   </section>
   <!-- The way in: the introduction, in its own type. -->
-  <a class="introLink" href="/introduction">Introduction&nbsp;→</a>
+  <div class="introLink">
+    <Link href="/introduction" padding={0} color="inherit" fontFamily="inherit" hoverOpacity={0.6}>Introduction&nbsp;→</Link>
+  </div>
   {#if macDownload}
     <section class="download" aria-label="Range for Mac">
       <a href={macDownload} download>Download Range for macOS ↓</a>
@@ -84,18 +86,15 @@
     font-family: var(--font-range-serif);
     font-size: 17px;
     line-height: 28px;
-    text-decoration: none;
-    transition: opacity 160ms ease;
-  }
-
-  .introLink:hover {
-    opacity: 0.6;
+    --link-font-size: 1em;
+    --link-line-height: 28px;
   }
 
   @media (max-width: 640px) {
     .introLink {
       font-size: 15px;
       line-height: 24px;
+      --link-line-height: 24px;
     }
   }
 

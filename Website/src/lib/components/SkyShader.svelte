@@ -1,6 +1,6 @@
 <script lang="ts">
   import { frame as perfFrame } from "$lib/local-perf";
-  import { fixedInWindow, pageScroll } from "$lib/layout/page-scroll";
+  import { fixedInWindow, pageScroll } from "sveltely";
   import { onMount } from "svelte";
 
   let {

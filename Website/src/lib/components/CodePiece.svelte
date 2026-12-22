@@ -76,7 +76,7 @@
 
 <script lang="ts">
   import { AnimatedNumber } from "$lib/frameworks/sveltely";
-  import RollingNumber from "$lib/components/RollingNumber.svelte";
+  import { RollingNumber } from "sveltely";
   import { roleVariables } from "$lib/range-render";
 
   let {

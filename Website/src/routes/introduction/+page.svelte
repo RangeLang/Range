@@ -13,12 +13,11 @@
   import ReadingText from "$lib/components/ReadingText.svelte";
   import SongKeyOverlay from "$lib/components/SongKeyOverlay.svelte";
   import Point from "$lib/components/Point.svelte";
-  import { Text, TextBoxGroup } from "sveltely";
+  import { pageScroll, Text, TextBoxGroup } from "sveltely";
   import { MediaQuery } from "svelte/reactivity";
   import BlackHole from "$lib/components/BlackHole.svelte";
   import Processor from "$lib/components/Processor.svelte";
   import TryRange from "$lib/components/TryRange.svelte";
-  import { pageScroll } from "$lib/layout/page-scroll";
   import { onMount } from "svelte";
   import { createIntroduction } from "$lib/intro/introduction";
   import type { Snapshot } from "./$types";

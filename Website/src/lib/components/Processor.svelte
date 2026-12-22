@@ -1,6 +1,6 @@
 <script lang="ts">
   import { frame as perfFrame, timed, perfOff } from "$lib/local-perf";
-  import { pageScroll } from "$lib/layout/page-scroll";
+  import { pageScroll } from "sveltely";
   // After the whirlpool: the three strips come back out of the emptiness as
   // raw characters (evenly spaced, grey: not understood yet), cross the
   // processor (the one line across them, in the middle) and become words in

@@ -13,7 +13,7 @@
   } from "$lib/layout/layout-tracker";
   import { isSearchPrivatePath, seoForPath } from "$lib/seo";
   import Footer from "$lib/components/Footer.svelte";
-  import PageScrollView from "$lib/components/PageScrollView.svelte";
+  import { PageScrollView } from "sveltely";
   import SiteHeader from "$lib/components/SiteHeader.svelte";
   import "sveltely/style.css";
   import "../../app/globals.css";
@@ -32,10 +32,11 @@
   let isOgCard = $derived(page.url.pathname.startsWith("/__og-card/"));
   let isError = $derived(page.status >= 400);
   let hasCompactHeader = $derived(page.url.pathname.startsWith("/posts/"));
-  // Let the browser carry swipes and inertia independently of the figures'
-  // render loop. Choose once: changing scroll owners mid-page loses position.
-  const nativeTouch = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
-  let scrollsInView = $derived(page.url.pathname === "/introduction" && !nativeTouch);
+  // Pages scrolled by Sveltely's scroll view in place of the browser, on a
+  // phone too. When the window scrolls, Safari moves its bar, and meanwhile
+  // tells scripts the scroll only about every 100 ms: the ball of space stood
+  // still that long and then jumped.
+  let scrollsInView = $derived(page.url.pathname === "/introduction");
 
   const soundManager = createRangeSoundManager();
   const layoutTracker = createRangeLayoutTracker();
@@ -127,9 +128,9 @@
   {/if}
 </svelte:head>
 
-<range-site-shell class:nativeIntro={nativeTouch && page.url.pathname === "/introduction"}>
+<range-site-shell>
   {#if scrollsInView}
-    <PageScrollView>{@render site()}</PageScrollView>
+    <PageScrollView background="var(--paper)">{@render site()}</PageScrollView>
   {:else}
     {@render site()}
   {/if}
@@ -152,16 +153,6 @@
 {/snippet}
 
 <style>
-  /* Oversized figures must not widen the mobile viewport as they animate.
-     Unlike hidden, clip leaves the window as the sticky chip's scroll root. */
-  .nativeIntro {
-    overflow-x: clip;
-    /* SpaceBall inverts the paper, not the dark body used to tint Safari's bars. */
-    background: var(--paper);
-    /* Safari's collapsing bars must not resize every stage above the reader. */
-    --intro-height: 100svh;
-  }
-
   .persistentSiteHeader {
     --page-gutter: 24px;
     width: min(1180px, calc(100% - (2 * var(--page-gutter))));

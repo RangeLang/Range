@@ -1,6 +1,6 @@
 <script lang="ts">
   import { frame as perfFrame } from "$lib/local-perf";
-  import { pageScroll } from "$lib/layout/page-scroll";
+  import { pageScroll } from "sveltely";
   import Point, { type PointSpace } from "$lib/components/Point.svelte";
   import { getContext, onMount } from "svelte";
   import CodePiece from "$lib/components/CodePiece.svelte";

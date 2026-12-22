@@ -5,9 +5,10 @@
 // manager and layout tracker from there) and gives it to its figures, which
 // draw from what it says is playing. The figures and the canvas are found
 // in Introduction's places (see places.ts), where each put itself.
+import { cornerLight } from "./corner-light";
 import { spaceCircle } from "$lib/space-ball";
 import { frame as perfFrame, perfOff } from "$lib/local-perf";
-import { pageScroll } from "$lib/layout/page-scroll";
+import { pageScroll } from "sveltely";
 import { createSpacePan } from "$lib/audio/space-pan";
 import { keyed, onSongKeyChange, rootRatio } from "$lib/audio/song-key";
 import { walkOnsetAllowed, walkTick } from "$lib/audio/song-walk";
@@ -285,7 +286,6 @@ export function createSong({ places, members }: { places: Places; members: Membe
   let functionPathFade = $state(1);
   let introMix = $state<IntroMixSettings>({ ...DEFAULT_INTRO_MIX });
   let nextStepAt = 0;
-  let rhythmClockStartedAt = 0;
   let environmentLayerPresence = 0;
   let collapseLayerPresence = 0;
   let macroLayerPresence = 0;
@@ -331,8 +331,6 @@ export function createSong({ places, members }: { places: Places; members: Membe
   let transportRestoreGeneration = 0;
   // A figure's element, where the figure placed it.
   const figure = (name: PlaceName) => places.get(name) as HTMLElement;
-  // Whether the figures are on the screen (undefined until it is first known).
-  let figuresShown = $state<boolean | undefined>(undefined);
   let startShaderAnimation = () => {};
   let stopShaderAnimation = () => {};
   const activeOscillators = new Set<OscillatorNode>();
@@ -2390,8 +2388,7 @@ export function createSong({ places, members }: { places: Places; members: Membe
     returningLineStart = undefined;
     functionStartTick = undefined;
     trianglePanPhase = -Math.PI / 2;
-    rhythmClockStartedAt = performance.now();
-    nextStepAt = rhythmClockStartedAt;
+    nextStepAt = performance.now();
     startShaderAnimation();
     playStep();
   }
@@ -2670,7 +2667,6 @@ export function createSong({ places, members }: { places: Places; members: Membe
     const spaceLocation = context.getUniformLocation(program, "u_space");
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let frame = 0;
-    let startedAt = rhythmClockStartedAt;
 
     const readAccent = () => {
       const colorElement = document.createElement("span");
@@ -2729,6 +2725,16 @@ export function createSong({ places, members }: { places: Places; members: Membe
       context.drawArrays(context.TRIANGLES, 0, 6);
     };
 
+    // A figure's labels, one for each corner in the order the light passes
+    // them, `position` corners round; none is lit while it does not run.
+    const lightLabels = (stage: HTMLElement, position: number | undefined) => {
+      const labels = stage.querySelectorAll<SVGTextElement>("text");
+      labels.forEach((label, corner) => {
+        const lit = position === undefined ? "0" : cornerLight(position, corner, labels.length).toFixed(2);
+        if (label.style.getPropertyValue("--lit") !== lit) label.style.setProperty("--lit", lit);
+      });
+    };
+
     const render = (now: number) => {
       const identityTrack = places.get("lineTrack");
       const triangleStage = places.get("triangleStage");
@@ -2744,7 +2750,6 @@ export function createSong({ places, members }: { places: Places; members: Membe
       }
 
       const density = resize();
-      const time = (now - startedAt) / 1000;
 
       context.useProgram(program);
       context.bindBuffer(context.ARRAY_BUFFER, positionBuffer);
@@ -2769,7 +2774,10 @@ export function createSong({ places, members }: { places: Places; members: Membe
       const turns = triangleTurns(now);
       drawTarget(identityTrack, 0, Math.min(1, turns % 2), density);
       drawTarget(triangleStage, 1, turns, density);
-      drawTarget(squareStage, members === "pentacle" ? 3 : 2, time, density);
+      drawTarget(squareStage, members === "pentacle" ? 3 : 2, turns * beatSeconds * 3, density);
+      const running = playing && !reducedMotion.matches;
+      lightLabels(triangleStage, running ? turns * 3 : undefined);
+      lightLabels(squareStage, running ? turns * triangleLoopTicks / 3 : undefined);
       shaderCanvas.dataset.rendered = "true";
       shaderCanvas.dataset.sharedPaths = "3";
 
@@ -2789,7 +2797,6 @@ export function createSong({ places, members }: { places: Places; members: Membe
     };
 
     startShaderAnimation = () => {
-      startedAt = rhythmClockStartedAt;
       redraw();
     };
     stopShaderAnimation = redraw;
@@ -2799,8 +2806,6 @@ export function createSong({ places, members }: { places: Places; members: Membe
     const shownObserver = new IntersectionObserver(
       ([entry]) => {
         const shown = entry?.isIntersecting ?? false;
-        // The labels' CSS animation pauses off screen too.
-        figuresShown = shown;
         if (shown !== shaderShown) {
           shaderShown = shown;
           if (shown) redraw();
@@ -2917,7 +2922,7 @@ export function createSong({ places, members }: { places: Places; members: Membe
   return {
     // The members figure's shape.
     members,
-    // Whether the clock is running (the labels' bloom runs with it).
+    // Whether the clock is running (the light on the figures runs with it).
     get playing() {
       return playing;
     },
@@ -2953,10 +2958,6 @@ export function createSong({ places, members }: { places: Places; members: Membe
     // The member last struck: the square's (or the pentagon's) lit label.
     get squareBeat() {
       return squareBeat;
-    },
-    // Whether the figures are on the screen; undefined until first known.
-    get figuresShown() {
-      return figuresShown;
     },
     get enumCodeLines() {
       return enumCodeLines;

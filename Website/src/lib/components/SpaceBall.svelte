@@ -28,7 +28,7 @@
   // always a circle: its middle and its one radius are all there is to it.
   import { onMount } from "svelte";
   import { frame as perfFrame } from "$lib/local-perf";
-  import { pageScroll } from "$lib/layout/page-scroll";
+  import { pageScroll } from "sveltely";
   import { armPoint } from "$lib/black-hole/path";
   import { setSpacePan, spaceBall, spaceCircle } from "$lib/space-ball";
   import SkyShader from "$lib/components/SkyShader.svelte";

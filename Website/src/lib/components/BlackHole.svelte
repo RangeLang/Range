@@ -1,6 +1,6 @@
 <script lang="ts">
   import { frame as perfFrame, timed } from "$lib/local-perf";
-  import { pageScroll } from "$lib/layout/page-scroll";
+  import { pageScroll } from "sveltely";
   // The end of the intro: today's Range, three long closed strips of code
   // (Math, ML, View), spiralling forever into a centre they never reach.
   // The page itself is the plane: the spiral is drawn on one layer lying in

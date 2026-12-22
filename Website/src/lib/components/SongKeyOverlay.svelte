@@ -4,7 +4,7 @@
   // chosen here. Choosing one holds it, marked with a dot, until
   // it is chosen again or the page is reloaded. Visitors never see this.
   import { dev } from "$app/environment";
-  import { fixedInWindow } from "$lib/layout/page-scroll";
+  import { fixedInWindow } from "sveltely";
   import { onMount } from "svelte";
   import { holdSongKey, onSongKeyChange, songKey, songKeys, type SongKey } from "$lib/audio/song-key";
 

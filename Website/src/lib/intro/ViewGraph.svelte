@@ -264,7 +264,7 @@
 
 <script lang="ts">
   import { onMount } from "svelte";
-  import { pageScroll } from "$lib/layout/page-scroll";
+  import { pageScroll } from "sveltely";
   import { getIntroduction } from "./introduction";
   import { createGraphLights } from "./graph-lights";
 

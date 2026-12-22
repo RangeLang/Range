@@ -1,6 +1,6 @@
 <script lang="ts">
   import { frame as perfFrame, timed } from "$lib/local-perf";
-  import { pageScroll } from "$lib/layout/page-scroll";
+  import { pageScroll } from "sveltely";
   import { prepareQuiet, startQuiet } from "$lib/audio/quiet";
   import { createSpacePan } from "$lib/audio/space-pan";
   import { keyed, onSongKeyChange } from "$lib/audio/song-key";

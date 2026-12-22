@@ -1,5 +1,5 @@
 import { frame as perfFrame } from "$lib/local-perf";
-import { pageScroll } from "$lib/layout/page-scroll";
+import { pageScroll } from "sveltely";
 export const RANGE_LAYOUT_TRACKER_CONTEXT = Symbol("range-layout-tracker");
 
 export type RangeLayoutRect = {

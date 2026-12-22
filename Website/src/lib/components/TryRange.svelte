@@ -4,7 +4,7 @@
   import { env } from "$env/dynamic/public";
   import { getContext, onMount } from "svelte";
   import { RANGE_SOUND_MANAGER_CONTEXT, type RangeSoundManager } from "$lib/audio/sound-manager";
-  import { pageScroll } from "$lib/layout/page-scroll";
+  import { pageScroll } from "sveltely";
   import { getIntroduction } from "$lib/intro/introduction";
   import { githubUrl } from "$lib/benchmarks";
   import program from "$lib/try/Mandelbrot.range?raw";

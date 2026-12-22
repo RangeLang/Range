@@ -5,7 +5,7 @@
   // (Every paragraph is set as a full box by Sveltely's Text; see the
   // introduction's paragraph.)
   import { onMount } from "svelte";
-  import { pageScroll } from "$lib/layout/page-scroll";
+  import { pageScroll } from "sveltely";
   import { getIntroduction } from "$lib/intro/introduction";
 
   const EDGE = 0.07; // window heights over which the lines soften
