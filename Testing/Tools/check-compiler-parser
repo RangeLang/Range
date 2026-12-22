@@ -549,6 +549,44 @@ for expected in '4:31 word means 1:35' '4:36 of means 1:51' '4:55 kind means 2:1
     grep -Fxq "$expected" "$work_root/lookup" || fail "lookup lacks $expected: $(cat "$work_root/lookup")"
 done
 
+# An operator on a T gives what the macros T is limited to all say, a test
+# finds which type a value is, and the right side of an operator is what the
+# operator takes. Where these do not say, the name waits.
+cat > "$work_root/found.range" <<'FOUND'
+macro integer: Construct { #graph { function + { let other: #Construct.name;  return #Construct.name } } }
+macro string: Construct { #graph { function + { let other: #Construct.name;  return #Construct.name } } }
+macro single: Construct { #graph { function + { let other: #Construct.name;  return Shade } } }
+macro fruit: Construct {}
+@integer construct Int { let half: Shade }
+construct Box<T: @integer> { let a: T;  function total { return a + a } }
+function joined<T: @integer | @string> { let a: T;  return a + a }
+function mixed<T: @integer | @single> { let a: T;  return a + a }
+@fruit construct Apple { let grams: Int }
+@fruit construct Banana { let size: Int }
+enum Shade { case dark, light }
+construct Vector { let x: Int;  function * { let by: Shade;  return x } }
+function show {
+    let box: Box<Int>
+    let fruit: @fruit
+    let some: Vector
+    let a: box.total().half
+    let b: joined(a: box.a).half
+    let c: mixed(a: box.a).half
+    let d: fruit = Banana & fruit.size.half = .dark
+    let e: fruit = Banana | fruit.size.half = .dark
+    let f: some * .light
+    state other: fruit
+    other = Banana -> return other.size
+    fruit != Apple -> return fruit.grams
+    return fruit.grams
+}
+FOUND
+means "$work_root/found.range" | sed 's|[^ ]*/found.range:||g' > "$work_root/lookup"
+for expected in '17:24 half means 5:26' '18:29 half means 5:26' '19:28 half waits' '20:35 size means 10:27' '20:40 half means 5:26' \
+    '20:48 dark means 11:19' '21:35 size waits' '22:20 light means 11:25' '24:36 size waits' '25:36 grams waits' '26:18 grams means 9:26'; do
+    grep -Fxq "$expected" "$work_root/lookup" || fail "lookup lacks $expected: $(cat "$work_root/lookup")"
+done
+
 # The two programs the language's sources make: every name C resolves means
 # the same to Range.
 for program in "Range/Core Range/Gpu Range/View" "Range/Compiler Range/CLI Range/Core Range/Gpu Range/Highlighting"; do

@@ -37,6 +37,12 @@ construct Reach {
     state outer: -1
 }
 
+// A test that something is written after, and whether it holds there.
+construct Finding {
+    let test: Int
+    let holds: Bool
+}
+
 // A pattern a literal is read by, and what a literal it reads is when
 // nothing else is asked for: the type with @default.
 construct LiteralRule {
@@ -242,7 +248,13 @@ extension Graph {
         plain < 0 -> return -1
         // An Int? that a test has found to be there is an Int from then on.
         let word: word(of: thing)
-        word != .name & word != .dot | reaches.read(at: plain).thing != optional() -> return plain
+        word != .name & word != .dot -> return plain
+        // A @fruit that a test has found to be a Banana is one from then on.
+        word(of: reaches.read(at: plain).thing) = .macro -> {
+            let type: typeFound(path: thing)
+            type >= 0 -> return follow(thing: type)
+        }
+        reaches.read(at: plain).thing != optional() -> return plain
         isThere(path: thing) -> return unwrapped(reach: plain)
         return plain
     }
@@ -625,9 +637,9 @@ extension Graph {
             let left: held(holder: holder, fact: .left)
             // `-5` is what 5 is.
             left < 0 -> return wanted(at: holder)
-            return follow(thing: left)
+            return beside(operator: holder, left: left)
         }
-        up.fact = .with & word = .openBracket -> return wantedOf(list: holder)
+        up.fact = .with & (word = .openBracket | word = .openBrace & held(holder: holder, fact: .of) < 0) -> return wantedOf(list: holder)
         up.fact = .with -> return slot(item: at)
         up.fact = .value & word = .return -> return wantedOf(return_: holder)
         up.fact = .value & word = .colon -> {
@@ -651,6 +663,25 @@ extension Graph {
         held(holder: holder, fact: .takes) >= 0 -> return wantedOf(return_: at)
         around.fact = .block -> { branch -> return wantedOf(return_: holder);  return -1 }
         return wanted(at: holder)
+    }
+
+    // What an operator asks of its right side: what its function takes, the
+    // Int of `*` for a Vector, or for one no function is written for what
+    // its left side is.
+    function beside {
+        let operator: Int
+        let left: Int
+        let of: follow(thing: left)
+        let word: word(of: operator)
+        of < 0 | word = .equal | word = .unequal -> return of
+        let all: functionsOf(declaration: reaches.read(at: of).thing, spelled: spells(of: operator))
+        all.count = 0 -> return of
+        let does: ofValues(functions: all, call: operator)
+        does < 0 -> return -1
+        let line: opened(declaration: does)
+        line < 0 -> return -1
+        let own: follow(thing: line)
+        return seen(one: own, outer: of)
     }
 
     // What the items of `[1, 2]`, or of the list after a call, are asked to
@@ -715,35 +746,53 @@ extension Graph {
 
     // Whether a test has found the optional written at `path` to be there:
     // `size = .present & size > 3`, or `size = .absent -> return` before it.
-    // A state may change after a test, so none is asked of one.
     function isThere {
         let path: Int
-        !stays(path: path) -> return false
+        for one in findings(path: path) { shows(test: one.test, holds: one.holds, path: path) -> return true }
+        return false
+    }
+
+    // The type a test has found the value written at `path` to be: Banana in
+    // `fruit = Banana & fruit.length > 10`. -1 where none has.
+    function typeFound {
+        let path: Int
+        for one in findings(path: path) {
+            let type: typeShown(test: one.test, holds: one.holds, path: path)
+            type >= 0 -> return type
+        }
+        return -1
+    }
+
+    // The tests that say something where `path` is written: those it stands
+    // after or under, which hold there, and those of the branches before it
+    // that leave, which do not. A state may change after a test, so there
+    // are none for one.
+    function findings {
+        let path: Int
+        state all: Array<Finding>()
+        !stays(path: path) -> return all
         state inner: path
         state holder: things.read(at: path).holder
         holder >= 0 {
             let fact: things.read(at: inner).fact
             let word: word(of: holder)
-            fact = .right & (word = .and | word = .or) -> {
-                shows(test: held(holder: holder, fact: .left), holds: word = .and, path: path) -> return true
-            }
+            fact = .right & (word = .and | word = .or) ->
+                all.append(value: Finding(test: held(holder: holder, fact: .left), holds: word = .and))
             let condition: held(holder: holder, fact: .condition)
-            condition >= 0 & condition != inner -> { shows(test: condition, holds: true, path: path) -> return true }
-            // The branches before a line that leave where they hold.
+            condition >= 0 & condition != inner -> all.append(value: Finding(test: condition, holds: true))
             fact = .line -> {
                 state before: held(holder: holder, fact: .line)
                 before >= 0 & before != inner {
-                    word(of: before) = .arrow & leaves(outcome: held(holder: before, fact: .outcome)) -> {
-                        shows(test: held(holder: before, fact: .condition), holds: false, path: path) -> return true
-                    }
+                    word(of: before) = .arrow & leaves(outcome: held(holder: before, fact: .outcome)) ->
+                        all.append(value: Finding(test: held(holder: before, fact: .condition), holds: false))
                     before: things.read(at: before).next
                 }
             }
-            word = .function | word = .macro | word = .construct | word = .enum -> return false
+            word = .function | word = .macro | word = .construct | word = .enum -> return all
             inner: holder
             holder: things.read(at: holder).holder
         }
-        return false
+        return all
     }
 
     // Whether what is written at `path` is the same each time it is read:
@@ -788,6 +837,30 @@ extension Graph {
         word(of: case_) != .case -> return false
         let carries_: held(holder: case_, fact: .value) >= 0
         return carries_ = ((word = .equal) = holds)
+    }
+
+    // The type that `test`, where it holds, or where it does not, says the
+    // value at `path` is; -1 where it says none.
+    function typeShown {
+        let test: Int
+        let holds: Bool
+        let path: Int
+        test < 0 -> return -1
+        let word: word(of: test)
+        let left: held(holder: test, fact: .left)
+        let right: held(holder: test, fact: .right)
+        word = .not -> return typeShown(test: right, holds: !holds, path: path)
+        word = .and | word = .or -> {
+            // One of two that need not both hold says it for neither.
+            (word = .and) != holds -> return -1
+            let first: typeShown(test: left, holds: holds, path: path)
+            first >= 0 -> return first
+            return typeShown(test: right, holds: holds, path: path)
+        }
+        word != .equal & word != .unequal | (word = .equal) != holds -> return -1
+        !writtenAlike(a: left, b: path) | !word(of: right).isName() -> return -1
+        !ledBy(thing: named(thing: right), word: .construct) -> return -1
+        return right
     }
 
     // Whether two are one name, or one member of one name.
@@ -849,11 +922,52 @@ extension Graph {
         let of: follow(thing: { asked -> other;  first })
         of < 0 -> return -1
         let thing: reaches.read(at: of).thing
+        isParameter(thing: thing) -> return offered(limit: held(holder: thing, fact: .value), operator: at, of: of)
         word(of: thing) != .construct & word(of: thing) != .enum -> return -1
         let does: ofValues(functions: functionsOf(declaration: thing, spelled: spells(of: at)), call: at)
         does < 0 -> return -1
         let own: follow(thing: does)
         return seen(one: own, outer: of)
+    }
+
+    // What `a + b` gives where a is a T: what the `+` in the macros that T is
+    // limited to gives, seen from a. -1 unless each one T may have writes it,
+    // and all give the same.
+    function offered {
+        let limit: Int
+        let operator: Int
+        let of: Int
+        limit < 0 -> return -1
+        let word: word(of: limit)
+        word = .or | word = .and -> {
+            let one: offered(limit: held(holder: limit, fact: .left), operator: operator, of: of)
+            let other: offered(limit: held(holder: limit, fact: .right), operator: operator, of: of)
+            word = .and & one < 0 -> return other
+            word = .and & other < 0 -> return one
+            one < 0 | other < 0 -> return -1
+            !same(a: one, b: other) -> return -1
+            return one
+        }
+        word = .equal -> return offered(limit: held(holder: limit, fact: .left), operator: operator, of: of)
+        word != .at -> return -1
+        let does: ofValues(functions: functionsGiven(macro_: macroAt(applied: limit), spelled: spells(of: operator)), call: operator)
+        does < 0 -> return -1
+        let own: follow(thing: does)
+        return seen(one: own, outer: of)
+    }
+
+    // The functions called `spelled` that `macro_` gives what it is applied
+    // to: those that stand in its #graph as they are.
+    function functionsGiven {
+        let macro_: Int
+        let spelled: Int
+        state all: Array<Int>()
+        state block: held(holder: macro_, fact: .line)
+        block >= 0 {
+            word(of: block) = .hash -> addFunctions(holder: held(holder: block, fact: .block), spelled: spelled, to: $all)
+            block: things.read(at: block).next
+        }
+        return all
     }
 
     // What the name after `dot` names: it is looked for in what its left
