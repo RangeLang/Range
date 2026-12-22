@@ -883,6 +883,8 @@ const char *inputLabel(const RangeNode *input)
 {
     return hidesLabel(input) ? NULL : input->label ? input->label : input->name;
 }
+/* What an input is called to who writes the call: its label, or its name where it hides it. */
+const char *calledName(const RangeNode *input) { return inputLabel(input) ? inputLabel(input) : input->name; }
 int sameInputLabel(const RangeNode *a, const RangeNode *b)
 {
     return (!inputLabel(a) && !inputLabel(b)) || same(inputLabel(a),inputLabel(b));

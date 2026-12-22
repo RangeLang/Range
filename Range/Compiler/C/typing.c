@@ -2007,11 +2007,11 @@ static RangeNode *typeConstructionOf(Typer *typer, SourceScope *scope, RangeNode
             continue;
         }
         for (size_t j = 0; j < i; ++j)
-            if (found(typer->key,arguments[j])->resolvedDeclaration == member) typeError(typer,argument,"'%s' is supplied twice",member->name);
+            if (found(typer->key,arguments[j])->resolvedDeclaration == member) typeError(typer,argument,"'%s' is supplied twice",calledName(member));
         finding(typer,argument)->resolvedDeclaration = member;
         listMeaning(typer->report,argument,argument->name,member);
         RangeNode *expected = memberTypeIn(typer,type,member);
-        char what[200]; snprintf(what,sizeof(what),"input '%s' of %s",member->name,typeName);
+        char what[200]; snprintf(what,sizeof(what),"input '%s' of %s",calledName(member),typeName);
         RangeNode *value = argument->a;
         if (member->kind == RangeNodeBinding) {
             // A binding is given a state with $, never a value.
@@ -2026,14 +2026,14 @@ static RangeNode *typeConstructionOf(Typer *typer, SourceScope *scope, RangeNode
                 continue;
             }
             (void)typeOf(typer,scope,value,expected,context);
-            typeError(typer,argument,"'%s' is a binding; pass a state with $, as in $%s",member->name,
-                      value && value->kind == RangeNodeName ? value->name : member->name);
+            typeError(typer,argument,"'%s' is a binding; pass a state with $, as in $%s",calledName(member),
+                      value && value->kind == RangeNodeName ? value->name : calledName(member));
             continue;
         }
         if (value && value->kind == RangeNodeBindingArgument) {
             (void)typeOf(typer,scope,value->a,NULL,context);
             typeError(typer,argument,"$%s passes a state to a binding; '%s' is not a binding",
-                      placeText(typer,value->a) ? placeText(typer,value->a) : "",member->name);
+                      placeText(typer,value->a) ? placeText(typer,value->a) : "",calledName(member));
             continue;
         }
         // `Float(n)`, `Int<bits: 8>(n)`: a number made from a value of
@@ -2059,7 +2059,7 @@ static RangeNode *typeConstructionOf(Typer *typer, SourceScope *scope, RangeNode
         if (declarationValue(keyOf(declaration,type),member) || optionalWithoutValue(member)) continue;
         int supplied = 0;
         for (size_t j = 0; j < count; ++j) if (found(typer->key,arguments[j])->resolvedDeclaration == member) supplied = 1;
-        if (!supplied) typeError(typer,at,"%s requires input '%s'",typeName,member->name);
+        if (!supplied) typeError(typer,at,"%s requires input '%s'",typeName,calledName(member));
     }
     return type;
 }
@@ -3019,7 +3019,7 @@ static size_t slotArguments(Typer *typer, RangeNode *call, RangeNode *callable, 
         }
         if (last && ordered && !lineBefore(last,input)) {
             typeError(typer,argument,"argument '%s' of '%s' is out of order: arguments follow the order of the lines of its body",
-                      input->name,callable->name);
+                      calledName(input),callable->name);
             ordered = 0;
         }
         last = input;
@@ -3042,12 +3042,12 @@ static void typeFilledLets(Typer *typer, SourceScope *scope, RangeNode *call, Ra
         if (argument->a && argument->a->kind == RangeNodeBindingArgument) {
             (void)typeOf(typer,scope,argument->a->a,NULL,context);
             const char *place = placeText(typer,argument->a->a);
-            typeError(typer,argument,"$%s passes a state to a binding; '%s' is not a binding",place ? place : "",let->name);
+            typeError(typer,argument,"$%s passes a state to a binding; '%s' is not a binding",place ? place : "",calledName(let));
             continue;
         }
         RangeNode *actual = typeOf(typer,scope,argument->a,expected,context);
         char what[200];
-        snprintf(what,sizeof(what),"argument '%s' of '%s'",let->name,function->name);
+        snprintf(what,sizeof(what),"argument '%s' of '%s'",calledName(let),function->name);
         coerce(typer,argument->a,expected,actual,what);
     }
 }
@@ -3126,8 +3126,8 @@ static RangeNode *typeGenericCall(Typer *typer, SourceScope *scope, RangeNode *c
                 actual[i] = typeBindingArgument(typer,scope,value,NULL,"",context);
             } else {
                 actual[i] = typeOf(typer,scope,value,want,context);
-                typeError(typer,arguments[i],"'%s' is a binding; pass a state with $, as in $%s",parameter->name,
-                          value && value->kind == RangeNodeName ? value->name : parameter->name);
+                typeError(typer,arguments[i],"'%s' is a binding; pass a state with $, as in $%s",calledName(parameter),
+                          value && value->kind == RangeNodeName ? value->name : calledName(parameter));
             }
             typer->closureSite = site;
             done[i] = 1;
@@ -3136,7 +3136,7 @@ static RangeNode *typeGenericCall(Typer *typer, SourceScope *scope, RangeNode *c
                 char first[160], second[160];
                 describeType(first,sizeof(first),bound[conflict]); describeType(second,sizeof(second),actual[i]);
                 typeError(typer,value,"type parameter %s of '%s' is %s from an earlier argument, but argument '%s' is %s",
-                          typeParameterName(function,conflict),function->name,first,parameter->name,second);
+                          typeParameterName(function,conflict),function->name,first,calledName(parameter),second);
                 return NULL;
             }
         }
@@ -3200,7 +3200,7 @@ static RangeNode *typeGenericCall(Typer *typer, SourceScope *scope, RangeNode *c
     finding(typer,callee)->specialization = specialization;
     for (size_t i = 0; i < n; ++i) {
         char what[160];
-        snprintf(what,sizeof(what),"argument '%s' of '%s'",function->items[i]->name,function->name);
+        snprintf(what,sizeof(what),"argument '%s' of '%s'",calledName(function->items[i]),function->name);
         // A binding is the state itself, so its type is the parameter's own: nothing is promoted.
         if (function->items[i]->flags & RangeFlagBinding)
             expectType(typer,arguments[i]->a,found(specialization,function->items[i])->type,actual[i],what);
@@ -3535,14 +3535,14 @@ static void typeArguments(Typer *typer, SourceScope *scope, RangeNode *site, Ran
         if ((parameter->flags & RangeFlagBinding) && callable->kind == RangeNodeFunction) {
             // A binding parameter is given a state with $, never a value, as a binding member is.
             char what[200];
-            snprintf(what,sizeof(what),"argument '%s' of '%s'",parameter->name,name);
+            snprintf(what,sizeof(what),"argument '%s' of '%s'",calledName(parameter),name);
             if (argument->a && argument->a->kind == RangeNodeBindingArgument) {
                 (void)typeBindingArgument(typer,scope,argument->a,expected,what,context);
                 continue;
             }
             (void)typeOf(typer,scope,argument->a,expected,context);
-            typeError(typer,argument,"'%s' is a binding; pass a state with $, as in $%s",parameter->name,
-                      argument->a && argument->a->kind == RangeNodeName ? argument->a->name : parameter->name);
+            typeError(typer,argument,"'%s' is a binding; pass a state with $, as in $%s",calledName(parameter),
+                      argument->a && argument->a->kind == RangeNodeName ? argument->a->name : calledName(parameter));
             continue;
         }
         if (argument->a && argument->a->kind == RangeNodeBindingArgument) {
@@ -3551,7 +3551,7 @@ static void typeArguments(Typer *typer, SourceScope *scope, RangeNode *site, Ran
             const char *place = placeText(typer,argument->a->a);
             if (parameter->flags & RangeFlagBinding)
                 sourceDiagnostic(typer->report,argument,0,"not-implemented","passing a state to a macro's binding parameter '%s' is not implemented",parameter->name);
-            else typeError(typer,argument,"$%s passes a state to a binding; '%s' is not a binding",place ? place : "",parameter->name);
+            else typeError(typer,argument,"$%s passes a state to a binding; '%s' is not a binding",place ? place : "",calledName(parameter));
             continue;
         }
         RangeNode *closure = typer->closureSite;
@@ -3559,7 +3559,7 @@ static void typeArguments(Typer *typer, SourceScope *scope, RangeNode *site, Ran
         RangeNode *actual = typeOf(typer,scope,argument->a,expected,context);
         typer->closureSite = closure;
         char what[200];
-        snprintf(what,sizeof(what),"argument '%s' of '%s'",parameter->name,name);
+        snprintf(what,sizeof(what),"argument '%s' of '%s'",calledName(parameter),name);
         coerce(typer,argument->a,expected,actual,what);
     }
 }

@@ -88,6 +88,15 @@ extension Errors {
         sayAt(token: { label >= 0 -> one.token;  one.from }, category: "type", message: message + where)
     }
 
+    // What a line is called to who writes the call: its label, or its name
+    // where it hides it.
+    function calledName {
+        let line: Int
+        let label: graph.labelOf(line: line)
+        label < 0 -> return name(of: line)
+        return graph.index.spellings.read(at: label)
+    }
+
     // `half(number: 4)` for `let _ number`, and `copy(place: 1)` for `let to place`.
     function sayLabel {
         let item: Int
@@ -212,7 +221,7 @@ extension Errors {
                 fits -> {
                     last >= 0 & ordered -> {
                         !comesBefore(one: last, other: top) -> {
-                            sayItem(item: item, message: "argument '\(name(of: top))' of '\(name(of: run))' is out of order: arguments follow the order of the lines of its body")
+                            sayItem(item: item, message: "argument '\(calledName(line: top))' of '\(name(of: run))' is out of order: arguments follow the order of the lines of its body")
                             ordered: false
                         }
                     }
@@ -253,13 +262,13 @@ extension Errors {
         let passed: word(of: value) = .dollar
         word(of: line) = .binding -> {
             passed -> { statePassed(dollar: value);  return }
-            let shown: { word(of: value).isName() -> text(of: value);  name(of: line) }
-            sayItem(item: item, message: "'\(name(of: line))' is a binding; pass a state with $, as in $\(shown)")
+            let shown: { word(of: value).isName() -> text(of: value);  calledName(line: line) }
+            sayItem(item: item, message: "'\(calledName(line: line))' is a binding; pass a state with $, as in $\(shown)")
             return
         }
         !passed -> return
         generic -> { passedElsewhere(dollar: value);  return }
-        sayItem(item: item, message: "\(dollarText(dollar: value)) passes a state to a binding; '\(name(of: line))' is not a binding")
+        sayItem(item: item, message: "\(dollarText(dollar: value)) passes a state to a binding; '\(calledName(line: line))' is not a binding")
     }
 
     function dollarText {
@@ -426,7 +435,7 @@ extension Errors {
             }
             refused != "" -> sayItem(item: item, message: refused)
             refused = "" -> {
-                for one in given { one = line -> sayItem(item: item, message: "'\(name(of: line))' is supplied twice") }
+                for one in given { one = line -> sayItem(item: item, message: "'\(calledName(line: line))' is supplied twice") }
                 given.append(value: line)
                 passes(item: item, line: line, generic: false)
             }
@@ -436,7 +445,7 @@ extension Errors {
         for line in inputs {
             state found: false
             for one in given { one = line -> found: true }
-            !found & isRequired(line: line) -> sayAt(token: made(call: call), category: "type", message: "\(said) requires input '\(name(of: line))'\(generic(at: call))")
+            !found & isRequired(line: line) -> sayAt(token: made(call: call), category: "type", message: "\(said) requires input '\(calledName(line: line))'\(generic(at: call))")
         }
     }
 

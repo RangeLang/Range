@@ -3355,6 +3355,22 @@ reject label-hidden-beside "argument 2 of 'mix' requires label 'by'" \
 reject label-hidden-more "Pair has no other input without a label" \
     'construct Pair { let _ a: 0;  let _ b: 0;  let c: 0 }
 @main { let p: Pair(1, 2, 3);  return p.a }'
+# What a call is told names an input as the call does.
+reject label-missing "Trip requires input 'to'" \
+    'construct Trip { let to place: String }
+@main { let t: Trip();  return t.place.count }'
+reject label-order "argument 'to' of 'copy' is out of order" \
+    'function copy { let from: 1;  let to place: 2;  let _ mode: 3;  return from + place + mode }
+@main { return copy(4, to: 1) }'
+reject label-type "argument 'to' of 'copy' requires Int" \
+    'function copy { let to place: Int;  return place }
+@main { return copy(to: true) }'
+reject label-binding "'on' is a binding; pass a state with \$, as in \$amount" \
+    'function raise { binding on total: Int;  total: total + 1 }
+@main { state amount: 1;  raise(on: amount);  return amount }'
+reject label-hidden-twice "input 'value' of Length requires Int" \
+    'construct Length { let _ value: Int }
+@main { let l: Length(true);  return l.value }'
 reject label-outside "no declaration for 'to' in the loaded sources" \
     'function copy { let to place: Int;  return to }
 @main { return copy(to: 1) }'
