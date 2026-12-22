@@ -165,7 +165,7 @@ of date; which is George's to say.
 - `@literal` rules and literal words are registered by C; the condition
   type is found through `true`.
 - Floats are read and written through strtof, strtod and snprintf.
-- List literals: element reading, inference and insertion calls.
+- List literals: inference and insertion calls.
 - setjmp and longjmp in the resolver and typer.
 - `@many` storage grows by doubling from four; which derived results are
   kept; Array's `drop` reallocates twice per `remove`.

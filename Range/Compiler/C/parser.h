@@ -7,14 +7,15 @@
 
 typedef struct {
     RangeArena *arena;
-    RangeLexer lexer;
-    RangeToken current;
-    RangeToken ahead;
-    int hasAhead;
     const char *path;
     const char *source;
     char error[512];
     int failed;
+#ifdef RANGE_SEED
+    RangeLexer lexer;
+    RangeToken current;
+    RangeToken ahead;
+    int hasAhead;
     int conditionDepth;   /* trailing closures do not bind inside conditions */
     int loopHead;         /* the next bare block belongs to a possible loop */
     int genericDepth;     /* > terminates an unparenthesized generic RHS */
@@ -35,10 +36,13 @@ typedef struct {
     RangeNode *slotBody;  /* that body while its lines are read, for the names declared so far */
     int macroSlots;       /* the next block is a macro's own: its slots are lets typed by a type's name */
     RangeNode *macroTop;  /* that block while the macro is read */
+#endif
 } RangeParser;
 
+#ifdef RANGE_SEED
 RangeNode *rangeParseUnit(RangeArena *arena, const char *path,
                           const char *source, size_t length,
                           char *error, size_t errorSize);
+#endif
 
 #endif

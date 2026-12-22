@@ -1,26 +1,3 @@
-// Reading an element re-enters the ordinary expression parser: commas in
-// calls, strings and nested lists belong to those expressions.
-function readListLiteral {
-    let parser: Int
-    let syntax: ListSyntax()
-    let list: compilerOpenList(parser: parser, glyph: syntax.opening.byte(at: 0))
-    list = 0 -> return list
-    let close: syntax.closing.byte(at: 0)
-    compilerTakeGlyph(parser: parser, glyph: close) != 0 -> return list
-    compilerAppendExpression(parser: parser, list: list) != 0 {
-        compilerTakeGlyph(parser: parser, glyph: close) != 0 -> break
-        compilerTakeGlyph(parser: parser, glyph: syntax.separator.byte(at: 0)) = 0 -> {
-            compilerListError(parser: parser, message: "expected '\(syntax.separator)' between values or '\(syntax.closing)'", showToken: 1)
-            break
-        }
-        compilerAtGlyph(parser: parser, glyph: close) != 0 -> {
-            compilerListError(parser: parser, message: "no '\(syntax.separator)' after the last of the values", showToken: 0)
-            break
-        }
-    }
-    return list
-}
-
 // A pattern is a quoted expression, not a list of values to evaluate.
 // The graph supplies its exact strings and links captures to real members.
 function checkBracketPattern {

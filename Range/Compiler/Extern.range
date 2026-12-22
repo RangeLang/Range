@@ -34,9 +34,9 @@
 // program, or else the one fixed when the compiler was built.
 @extern function compilerLanguage { return String }
 
-// The tokens, handed to C (lexer.c). Only the parser needs the C span table.
-// Finish a parent row before publishing its interpolation spans: each
-// compilerSpan changes the sink.
+// The tokens, handed to C (lexer.c), which keeps them by span. Finish a
+// parent row before publishing its interpolation spans: each compilerSpan
+// changes the sink.
 @extern function compilerSpan { let start: Int; let end: Int; let line: Int }
 @extern function compilerToken { let kind: Int; let offset: Int; let length: Int; let line: Int; let column: Int; let bodyStart: Int; let bodyEnd: Int }
 @extern function compilerLexFailure { let message: String; let offset: Int; let length: Int; let line: Int; let column: Int }
@@ -60,7 +60,7 @@
 @extern function compilerTokenFailure { let index: Int;  return Int }
 @extern function compilerTokenMessage { let index: Int;  return String }
 
-// Writing the parser's nodes (materialize.c, parser.c). Only the bridge
+// Writing a source's nodes (materialize.c, parser.c). Only the bridge
 // knows the layout of a node or its flags.
 @extern function compilerNode { let reader: Int; let kind: String; let line: Int; let column: Int; let name: String; return Int }
 @extern function compilerLink { let reader: Int; let node: Int; let slot: String; let child: Int }
@@ -78,14 +78,6 @@
 @extern function compilerFixedValues { let reader: Int; let node: Int }
 @extern function compilerStatement { let reader: Int; let node: Int; let implicit: Int; let outcome: Int; let macro: Int }
 @extern function compilerEndBody { let reader: Int; let owner: Int; let body: Int }
-
-// List literals (parser.c). C lends us its cursor and arena for the duration
-// of one expression.
-@extern function compilerOpenList { let parser: Int; let glyph: Byte; return Int }
-@extern function compilerAtGlyph { let parser: Int; let glyph: Byte; return Int }
-@extern function compilerTakeGlyph { let parser: Int; let glyph: Byte; return Int }
-@extern function compilerAppendExpression { let parser: Int; let list: Int; return Int }
-@extern function compilerListError { let parser: Int; let message: String; let showToken: Int }
 
 // The parts of a list pattern (typing.c): its marks, its captures, and an
 // error at one of them.

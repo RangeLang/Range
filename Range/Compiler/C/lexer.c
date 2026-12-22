@@ -1,9 +1,8 @@
-/* The lexer's C half. The tokens come from the Range lexer
- * (Range/Compiler/Lexer.range), which hands them over one call at a
- * time, span by span, before the source is parsed; the parser reads them
- * here as it read the C scanner's. Built with RANGE_SEED, the C scanner the
- * Range lexer replaced lexes instead: the seed compiler, which compiles the
- * Range lexer, uses it, as do tests that parse text of their own. */
+/* The lexer's C half: it keeps the tokens the Range lexer
+ * (Range/Compiler/Lexer.range) gives for a source, span by span, and Range
+ * reads them back. Built with RANGE_SEED it is the C scanner instead, for the
+ * seed compiler, which compiles the Range lexer, and for tests that parse text
+ * of their own. */
 #include "lexer.h"
 
 #include <stdarg.h>
@@ -11,6 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef RANGE_SEED
 void rangeLexerFail(RangeLexer *lexer, const RangeToken *token,
                     const char *format, ...)
 {
@@ -31,8 +31,6 @@ int rangeTokenIs(const RangeToken *token, const char *text)
     size_t width = strlen(text);
     return token->length == width && memcmp(token->text, text, width) == 0;
 }
-
-#ifdef RANGE_SEED
 
 /* Longest first: longer symbols must win over their prefixes. */
 static const char *const RANGE_SYMBOLS[] = {
@@ -252,11 +250,10 @@ void rangeLexerRelease(void) {}
 #else
 
 /* A span's tokens in the order the Range lexer gave them, each ended by the
- * end token or by a failure. A span is found by the byte it starts at; the
- * spans are sorted so when the parse first looks for one. */
+ * end token or by a failure. The spans are sorted by the byte they start at
+ * when they are first read back. */
 typedef struct {
     size_t start, end;
-    int line;
     size_t first, count;
 } StoredSpan;
 
@@ -280,13 +277,14 @@ static void storedAbort(const char *what)
 
 void compilerSpan(long start, long end, long line)
 {
+    (void)line;
     if (spanCount && !spans[spanCount - 1].count) storedAbort("a span has no tokens");
     if (spanCount == spanCapacity) {
         spanCapacity = spanCapacity ? spanCapacity * 2 : 64;
         spans = realloc(spans, spanCapacity * sizeof(*spans));
         if (!spans) abort();
     }
-    spans[spanCount++] = (StoredSpan){.start=(size_t)start,.end=(size_t)end,.line=(int)line,.first=tokenCount};
+    spans[spanCount++] = (StoredSpan){.start=(size_t)start,.end=(size_t)end,.first=tokenCount};
     spansSorted = 0;
 }
 
@@ -356,49 +354,6 @@ void rangeLexerRelease(void)
     spansSorted = 0;
 }
 
-void rangeLexerInit(RangeLexer *lexer, const char *path,
-                    const char *source, size_t start, size_t end, int line)
-{
-    lexer->path = path;
-    lexer->source = source;
-    lexer->length = end;
-    lexer->cursor = start;
-    lexer->line = line;
-    lexer->column = 1;
-    lexer->error[0] = '\0';
-    lexer->failed = 0;
-    if (!spansSorted) sortSpans();
-    size_t low = 0, high = spanCount;
-    while (low < high) {
-        size_t middle = low + (high - low) / 2;
-        if (spans[middle].start < start) low = middle + 1;
-        else high = middle;
-    }
-    if (low == spanCount || spans[low].start != start || spans[low].end != end || spans[low].line != line) {
-        fprintf(stderr, "range lexer: %s has no tokens lexed for bytes %zu to %zu on line %d\n",
-                path, start, end, line);
-        abort();
-    }
-    lexer->next = spans[low].first;
-    lexer->last = spans[low].first + spans[low].count;
-}
-
-/* The next token of the span. The end token is given again at every later
- * call; at a failure the lexer fails, at every later call too. */
-int rangeLexerNext(RangeLexer *lexer, RangeToken *token)
-{
-    if (lexer->next >= lexer->last) storedAbort("a span ended with no end token");
-    const StoredToken *stored = &tokens[lexer->next];
-    *token = stored->token;
-    token->text = lexer->source + token->offset;
-    if (!stored->failure) {
-        if (token->kind != RangeTokenEnd) lexer->next += 1;
-        return 1;
-    }
-    rangeLexerFail(lexer, token, "%s", stored->failure);
-    return 0;
-}
-
 /* Reading the stored tokens back, for Range: the spans in the order they
  * start, the whole source's first, and every token by its position in the
  * list, a span's tokens in a row. A failure marker reads as a token at the
@@ -412,12 +367,6 @@ long compilerSpanStart(long span) { return (long)spans[span].start; }
 long compilerSpanEnd(long span) { return (long)spans[span].end; }
 long compilerSpanFirst(long span) { return (long)spans[span].first; }
 long compilerSpanTokens(long span) { return (long)spans[span].count; }
-
-/* The whole source's span: its tokens are the first in the list. */
-long compilerTokenCount(void)
-{
-    return spanCount ? (long)compilerSpanTokens(0) : 0;
-}
 
 long compilerTokenKind(long index) { return (long)tokens[index].token.kind; }
 long compilerTokenOffset(long index) { return (long)tokens[index].token.offset; }

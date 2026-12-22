@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef RANGE_SEED
 /* Binary operator precedence, loosest first: `|` (or), `&` (and), the
  * comparisons, `..<`, then arithmetic; the prefix `!` and `-` bind tightest.
  * Parentheses only override it. A branch's condition joins its case
@@ -27,6 +28,7 @@ static const char *const RANGE_PRECEDENCE[][7] = {
 #define RANGE_COMPARISON_LEVEL 2
 #define RANGE_INTERVAL_LEVEL 3
 #define RANGE_ARITHMETIC_LEVEL 4
+#endif
 
 static void parserFail(RangeParser *parser, const RangeToken *token,
                        const char *format, ...)
@@ -56,6 +58,7 @@ static void parserFailAt(RangeParser *parser, const RangeNode *node, const char 
     parser->failed = 1;
 }
 
+#ifdef RANGE_SEED
 static void parserAdvance(RangeParser *parser)
 {
     if (parser->failed) return;
@@ -451,6 +454,7 @@ static RangeNode *parseAttributes(RangeParser *parser)
     }
     return list;
 }
+#endif
 
 static int attributesContain(const RangeNode *attributes, const char *name)
 {
@@ -460,6 +464,7 @@ static int attributesContain(const RangeNode *attributes, const char *name)
     return 0;
 }
 
+#ifdef RANGE_SEED
 /* A bare `@environment` last in the list: no generics or arguments. */
 static int environmentAttribute(const RangeNode *attributes)
 {
@@ -479,6 +484,7 @@ static int valueDeclarationKind(RangeParser *parser, RangeNodeKind *kind)
     else return 0;
     return 1;
 }
+#endif
 
 /* Both readers use the same literal storage and escape alphabet. */
 long compilerInteger(RangeNode *node)
@@ -502,6 +508,7 @@ static int decodeEscape(char escaped, char *decoded)
     return 1;
 }
 
+#ifdef RANGE_SEED
 static RangeNode *parseString(RangeParser *parser)
 {
     RangeNode *node = parserNode(parser, RangeNodeString);
@@ -798,46 +805,6 @@ static RangeNode *parseClosure(RangeParser *parser)
     return closure;
 }
 
-#ifndef RANGE_SEED
-RangeNode *readListLiteral(RangeParser *parser);
-
-long compilerAtGlyph(RangeParser *parser, unsigned char glyph)
-{
-    return parserAtKind(parser,RangeTokenSymbol) && parser->current.length == 1
-        && (unsigned char)parser->current.text[0] == glyph;
-}
-
-long compilerTakeGlyph(RangeParser *parser, unsigned char glyph)
-{
-    if (!compilerAtGlyph(parser,glyph)) return 0;
-    parserAdvance(parser);
-    return 1;
-}
-
-RangeNode *compilerOpenList(RangeParser *parser, unsigned char glyph)
-{
-    if (!compilerAtGlyph(parser,glyph)) return NULL;
-    RangeNode *list = parserNode(parser,RangeNodeList);
-    parserAdvance(parser);
-    return list;
-}
-
-long compilerAppendExpression(RangeParser *parser, RangeNode *list)
-{
-    RangeNode *value = parseExpression(parser,0);
-    if (parser->failed) return 0;
-    rangeNodeAppend(parser->arena,list,value);
-    return 1;
-}
-
-void compilerListError(RangeParser *parser, const char *message, long showToken)
-{
-    RangeToken *token = &parser->current;
-    if (showToken) parserFail(parser,token,"%s, found '%.*s'",message,(int)token->length,token->text);
-    else parserFail(parser,token,"%s",message);
-}
-#endif
-
 static RangeNode *parsePrimary(RangeParser *parser)
 {
     if (parser->failed) return NULL;
@@ -944,8 +911,6 @@ static RangeNode *parsePrimary(RangeParser *parser)
         parser->loopHead = outerLoop;
         return inner;
     }
-#ifdef RANGE_SEED
-    // Only the bootstrap compiler needs to read lists before Range can.
     if (parserAt(parser, "[")) {
         int outerGenericDepth = parser->genericDepth;
         int outerLoop = parser->loopHead;
@@ -962,16 +927,6 @@ static RangeNode *parsePrimary(RangeParser *parser)
         parser->loopHead = outerLoop;
         return list;
     }
-#else
-    if (token.kind == RangeTokenSymbol) {
-        int depth = parser->genericDepth, loop = parser->loopHead;
-        parser->genericDepth = parser->loopHead = 0;
-        RangeNode *list = readListLiteral(parser);
-        parser->genericDepth = depth;
-        parser->loopHead = loop;
-        if (list) return list;
-    }
-#endif
     if (token.kind == RangeTokenName) {
         RangeNode *node = parserNode(parser, RangeNodeName);
         node->name = parserExpectName(parser);
@@ -1141,6 +1096,8 @@ static RangeNode *parseExpression(RangeParser *parser, int level)
     return left;
 }
 
+#endif
+
 /* ---- statements ------------------------------------------------------ */
 
 /* A comparison computes a Bool and changes nothing, so it is not a
@@ -1186,6 +1143,7 @@ static int actionExpression(const RangeNode *expression)
     return expression->kind == RangeNodeCall && !(callee && callee->kind == RangeNodeCase);
 }
 
+#ifdef RANGE_SEED
 /* What follows a branch's `->`, its entry's body. In a block of statements:
  * a block (`{}` does nothing), or one statement: return, break, continue,
  * an assignment, or an expression. A call is an action, and the block
@@ -1249,6 +1207,8 @@ static void parseArm(RangeParser *parser, RangeNode *entry, int value)
     statement->integer = !parser->macroDepth && expression && expression->kind == RangeNodeCall ? 3 : 0;
     rangeNodeAppend(parser->arena, body, statement);
 }
+
+#endif
 
 /* ---- conditions ------------------------------------------------------
  * A branch's condition may bind names through case
@@ -1388,6 +1348,7 @@ static void scanCondition(RangeParser *parser, RangeNode *node, int joined, Boun
     for (size_t i = 0; i < node->itemCount; ++i) scanCondition(parser, node->items[i], 0, visible, made, bindings);
 }
 
+#ifdef RANGE_SEED
 /* A condition whose case tests may bind names into `bindings`, the arm's
  * or the filter's. */
 static RangeNode *parseCondition(RangeParser *parser, int level, RangeNode *bindings)
@@ -1401,6 +1362,7 @@ static RangeNode *parseCondition(RangeParser *parser, int level, RangeNode *bind
     parser->negated = negated;
     return condition;
 }
+#endif
 
 /* Checks where a condition binds; the first `earlier` bindings, a for
  * pattern's, are bound before it. */
@@ -1413,6 +1375,7 @@ static void checkCondition(RangeParser *parser, RangeNode *condition, RangeNode 
     free(made.lets);
 }
 
+#ifdef RANGE_SEED
 /* `fruit = Apple -> colors: colors + 1`: a branch, a statement whose action
  * runs when its condition holds; every branch of a block whose condition
  * holds runs, in order. Inside the action, the condition's case tests
@@ -1467,6 +1430,7 @@ static RangeNode *parseConditionless(RangeParser *parser)
     rangeNodeAppend(parser->arena, node, entry);
     return node;
 }
+#endif
 
 /* A construct's body whose last line is `-> call()` gives the call's value:
  * there the conditionless branch is the outcome. */
@@ -1480,6 +1444,7 @@ static void outcomeAtEnd(RangeParser *parser, RangeNode *body)
     body->items[body->itemCount - 1] = leave;
 }
 
+#ifdef RANGE_SEED
 /* `{ n = 0 -> "zero";  n < 0 -> "negative";  "positive" }`: a block where a
  * value is expected. Its lines are branches, `condition -> value`, tried in
  * order, and it is the value of the first whose condition holds; its last
@@ -1582,6 +1547,7 @@ static RangeNode *parseValueBlock(RangeParser *parser)
     rangeNodeAppend(parser->arena, node, rest);
     return node;
 }
+#endif
 
 static RangeNode *forNode(RangeParser *parser, RangeNode *at, RangeNodeKind kind, const char *name)
 {
@@ -1655,6 +1621,7 @@ static RangeNode *forSwitch(RangeParser *parser, RangeNode *at, RangeNode *subje
 static RangeNode *lowerFor(RangeParser *parser, RangeNode *node, const char *element,
                            RangeNode *sequence, RangeNode *body);
 
+#ifdef RANGE_SEED
 static RangeNode *parseFor(RangeParser *parser)
 {
     RangeNode *node = parserNode(parser, RangeNodeFor);
@@ -1676,6 +1643,7 @@ static RangeNode *parseFor(RangeParser *parser)
     if (parser->failed) return node;
     return lowerFor(parser, node, element, sequence, body);
 }
+#endif
 
 static RangeNode *lowerFor(RangeParser *parser, RangeNode *node, const char *element,
                            RangeNode *sequence, RangeNode *body)
@@ -1730,6 +1698,7 @@ static RangeNode *lowerFor(RangeParser *parser, RangeNode *node, const char *ele
     return node;
 }
 
+#ifdef RANGE_SEED
 /* Where a line ends: before a `}` or `;`, at the end of the source, or
  * where the next token starts on a later line. */
 static int atLineEnd(RangeParser *parser)
@@ -2574,6 +2543,7 @@ static RangeNode *parseExtension(RangeParser *parser, RangeNode *attributes)
     parseConstructBody(parser, node, node->name);
     return node;
 }
+#endif
 
 /* `enum Direction { case north: "N", south: "S" }`: each name has its fixed value,
  * and `direction.value` reads it: the declaration gets the function
@@ -2644,6 +2614,7 @@ static void fixedValues(RangeParser *parser, RangeNode *node)
     rangeNodeAppend(arena, node, function);
 }
 
+#ifdef RANGE_SEED
 /* `enum Direction { case north, east … }`: the names of a declaration, one of which
  * each value is, beside its functions and nested declarations. A name's
  * slots are Let fields: a labeled one is named by its label, one without a
@@ -2923,7 +2894,7 @@ RangeNode *rangeParseUnit(RangeArena *arena, const char *path,
     return unit;
 }
 
-#ifndef RANGE_SEED
+#else
 /* The parts of lowering shared with the bootstrap parser. None of these
  * operations moves a lexer or requires a token stream. */
 void compilerReject(RangeParser *p, long line, long column, const char *message)
