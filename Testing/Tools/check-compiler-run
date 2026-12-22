@@ -77,6 +77,9 @@ stops 134 "40: result of '*' does not fit Int<bits: 64, signed: true>" '@main { 
 stops 134 "29: division by zero in '/'" '@main { let n: 0;  return 1 / n }'
 stops 134 '35: byte index is outside the bytes' '@main { let t: "a";  return t.byte(at: 1) = 0 }'
 stops 134 '35: slot index is outside the @many storage' '@main { let t: [1];  return t.read(at: 1) }'
+stops 134 "32: resize to a negative slot count" '@main { state t: [1];  t.resize(to: -1);  return 2 }'
+stops 134 '9: no 3' '@main { diagnostic(message: "no \(3)");  return 2 }'
+stops 70 "43: not run yet: reading a slot that nothing filled" '@main { state t: [1, 2, 3];  return t.read(at: 3) }'
 stops 70 '16: not run yet: a number past the largest Int' '@main { return 9223372036854775808 }'
 # Without the language's sources nothing says what `true` is: said once, and
 # nothing runs.
@@ -91,7 +94,7 @@ done
 # runs does what its compiled one does, and no fewer run than did.
 native="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root/run.range" "$REPO_ROOT"/Testing/Compiler/Native/*.range)" \
     || fail "a program run from its graph differs from the compiled one: $native"
-[[ "$native" =~ ([0-9]+)\ the\ same && ${BASH_REMATCH[1]} -ge 27 ]] || fail "fewer programs run from their graph: $native"
+[[ "$native" =~ ([0-9]+)\ the\ same && ${BASH_REMATCH[1]} -ge 46 ]] || fail "fewer programs run from their graph: $native"
 
 # The order things happen in is the compiled program's: a left side before its
 # right, a loop's end once, and what a method is called on read before the
@@ -146,6 +149,62 @@ function find { let all: Array<Int>;  let want: Int
 ORDER
 both="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root/order.range")" || fail "steps run in another order: $both"
 [[ "$both" == *'1 the same'* ]] || fail "the program of orders did not run: $both"
+# Lists, intervals and texts run as the language's files write them, and so do
+# a program's own types with @insertion and @iteration; what goes wrong in
+# them goes wrong where it does in the compiled program.
+cat > "$work_root/lists.range" <<'LISTS'
+construct Row { state cells: Array<Int>();  let name: "row"
+    function add { let n: Int;  cells.append(value: n);  return cells.count }
+    function last { return cells.read(at: cells.count - 1) }
+    function swap { let a: Int;  let b: Int;  let x: cells.read(at: a);  cells.write(at: a, value: cells.read(at: b));  cells.write(at: b, value: x) } }
+construct Grid { state rows: Array<Row>();  state spare: Row();  derived size: rows.count * 10 + spare.cells.count
+    function grow { rows.append(value: Row(cells: [rows.count]));  spare.add(n: rows.count);  return size } }
+construct Pile { state held: Array<Int>();  state top: 0
+    @insertion function push { let one: Int;  held.append(value: one);  top: one }
+    @iteration function pick { let from: Int;  from < held.count -> return held.read(at: held.count - 1 - from);  return Int?.absent } }
+construct Twice { let of: Array<Int>
+    @iteration function element { let at: Int;  at >= of.count * 2 -> return Int?.absent;  return of.read(at: at / 2) } }
+function add { let xs: Array<Int>;  let n: Int;  state ys: xs;  ys.append(value: n);  return ys }
+function countAll { let of: Array<Array<Int>>;  state n: 0;  for a in of { for b in a { n: n + b } };  return n }
+@main {
+    state xs: [1, 2, 3]
+    let ys: xs
+    for x in xs { x < 3 -> xs.append(value: x * 10) }
+    print(message: "\(xs.count) \(ys.count) \(xs = ys) \(ys = [1, 2, 3]) \(add(xs: ys, n: 4).count) \(ys.count)")
+    state grid: Grid()
+    grid.grow()
+    let was: grid
+    print(message: "\(grid.grow()) \(grid.rows.read(at: 1).last()) \(was.rows.count) \(was.spare.cells.count) \(grid = was) \(was = was)")
+    grid.spare.cells.append(value: grid.spare.cells.count + grid.spare.add(n: 7))
+    print(message: "\(grid.spare.cells.count) \(grid.spare.last()) \(was.spare.cells.count)")
+    grid.spare.swap(a: 0, b: 2)
+    print(message: "\(grid.spare.cells.read(at: 0)) \(grid.spare.cells.read(at: 2))")
+    state pile: Pile()
+    pile.push(one: 4);  pile.push(one: 5)
+    for one in pile { print(message: "pile \(one)") }
+    for one in Twice(of: [8, 9]) { one = 9 -> break;  print(message: "twice \(one)") }
+    state maybe: Array<Int?>()
+    maybe.append(value: Int?.present(1));  maybe.append(value: Int?.absent);  maybe.append(value: Int?.present(3))
+    state seen: 0
+    for one in maybe { seen: seen + 1;  one = .present(let n) -> seen: seen + n * 10 }
+    print(message: "\(seen) \(countAll(of: [[1, 2], [3], Array<Int>()])) \([[1], [2]] = [[1], [2]]) \([[1], [2]] = [[1], [3]])")
+    let words: "ab  cd\ne".words
+    for word in words { print(message: "[\(word)]") }
+    print(message: "\("a\nb\n\nc".lines.count) \("aé".scalars.read(at: 1)) \("hello".bytes.slice(at: 1..<3).count)")
+    let part: "hello".slice(at: 1..<4)
+    part = .present(let text) -> print(message: text)
+    print(message: "\("é".slice(at: 0..<1) = .absent) \(xs.slice(at: 1..<3) = [2, 3]) \(xs.first() = .present(1))")
+    xs.remove(at: 0) + xs.remove(at: 0) != 3 -> return 1
+    let r: 2..<5
+    r.element(at: 1) = .present(let third) -> print(message: "\(third) \(r.lower) \(r = 2..<5) \(r = 2..<6)")
+    return xs.count
+}
+LISTS
+printf '@main { state xs: [1];  xs.remove(at: 1);  return 0 }\n' > "$work_root/remove.range"
+printf '@main { let b: "abc".bytes;  let c: b.read(at: 3);  c = 97 -> return 1;  return 0 }\n' > "$work_root/bytes.range"
+printf '@main { print(message: byteRegion(text: "abc", from: 1, to: 9));  return 2 }\n' > "$work_root/region.range"
+both="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root"/{lists,remove,bytes,region}.range)" || fail "lists run in another way: $both"
+[[ "$both" == *'4 the same'* ]] || fail "the program of lists did not run: $both"
 cat > "$work_root/moment.range" <<'MOMENT'
 function mix {
     let x: Int

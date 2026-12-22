@@ -221,9 +221,13 @@ of date; which is George's to say.
 - `--seen` and the index are listings only; the three token checks still
   read tokens. Project.range and Highlighting/Roles.range read Names.range's
   index, which should go.
-- The runner (`--now`) refuses floats, other widths, optionals, bindings,
-  closures and macro-given functions. A generic function's value arguments
-  aren't placed in its layout (`ValueGenerics.range`).
+- The runner (`--now`) refuses floats, other widths, promotion to an
+  optional, bindings, closures and what a macro gives under a condition or as
+  text. A generic function's value arguments aren't placed in its layout
+  (`ValueGenerics.range`). A list literal is an Array wherever a line does not
+  ask by name for another type.
+- `--now` runs sources C has not checked: `"a\rb"`, whose escape a compile
+  refuses, runs as if `\r` were a backslash.
 - A `)` in a comment inside `\( )` closes the interpolation.
 - Spans and tokens are fetched from C a field at a time; sources containing
   NUL are read a byte at a time; `nextafter` can go. The reserved spellings
