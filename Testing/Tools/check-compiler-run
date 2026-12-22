@@ -564,6 +564,108 @@ printf '@main { print(message: "a\\rb");  return 0 }\n' > "$work_root/escape.ran
 status=0
 ran="$(within "$compiler" --now "${language_sources[@]}" "$work_root/escape.range" 2>&1)" || status=$?
 [[ "$status" = 65 && "$ran" = *"escape.range:1:24: unknown string escape '\\r'" ]] || fail "--now of an escape that says nothing gave $status: $ran"
+# What each function does with the value it is called on, which bindings it
+# writes, and what a call is given that touches what the call changes. The
+# listing goes when Errors.range refuses the last and the steps ask the rest.
+cat > "$work_root/uses.range" <<'USES'
+construct Bag { state count: 3;  state notes: Array<Int>()
+    derived many: notes.count
+    function bump { count: count + 5;  return count }
+    function five { return 5 }
+    function more { let by: Int;  return count + by }
+    function add { let change: (Int) -> Int;  count: count + change(count);  return count }
+    function after { let change: (Int) -> Int;  state gave: 0;  gave: change(count);  return count }
+    function with { binding other: Int;  other: 9;  return count }
+    function both { binding other: Int;  other: 9;  count: 1;  return count }
+    function note { let n: Int;  notes.append(value: n) }
+    function inner { return add { n in bump() } }
+    function outer { let f: (Int) -> Int;  count: 1;  return add(change: f) }
+    function even { let n: Int;  n = 0 -> return true;  return odd(n: n - 1) }
+    function odd { let n: Int;  n = 0 -> return false;  return even(n: n - 1) }
+    function ping { let n: Int;  n = 0 -> return bump();  return pong(n: n - 1) }
+    function pong { let n: Int;  return ping(n: n) }
+    function told { return many }
+}
+construct Pair { state left: Bag();  state right: Bag();  derived sum: left.count
+    function go { let f: () -> Int;  left.count: f();  return 1 } }
+function up { binding x: Int;  let f: () -> Int;  x: f();  return x }
+function two { binding x: Int;  binding y: Int;  x: 1;  y: 2;  return x }
+function wide { binding x: Bag;  binding y: Int;  y: x.count }
+function read { binding x: Int;  return x }
+enum Turn { case a, b;  function other { Turn = .a -> return Turn.b;  return Turn.a };  function none { return 1 } }
+macro shape: Construct {
+    #graph { extension #Construct.name { function scaled { let by: Int;  return area() * by } } }
+}
+@shape construct Square { let side: Int;  function area { return side * side } }
+construct Frame { state held: @shape;  function size { return held.scaled(by: 2) }
+    function lend { let s: Lent(x: $held);  return 1 } }
+construct Lent { binding x: @shape;  function grow { x: Square(side: 2) } }
+@main {
+    state a: Bag();  state b: 0;  state n: 1;  state p: Pair()
+    a.add { n in a.count: a.count + 5;  return n }
+    a.add { n in a.count }
+    a.add { n in b: b + 1;  return n }
+    a.after { n in a.count: a.count + 5;  return n }
+    a.both(other: $a.count)
+    a.with(other: $a.count)
+    p.left.add { n in p.sum }
+    p.left.add { n in p.right.count: 1;  return n }
+    let r: p.go { p.left.count: 1;  return 1 }
+    two(x: $n, y: $n)
+    wide(x: $a, y: $a.count)
+    let s: up(x: $n) { n }
+    derived seen: a.count
+    a.add { n in seen }
+    function beside { return a.count }
+    a.add { n in beside() }
+    a.add { n in { n > 1 -> a.count;  2 } }
+    a.add { n in a.more(by: 1) }
+    a.add { n in a.five() }
+    return 0
+}
+USES
+uses="$("$compiler" --uses "${language_sources[@]}" "$work_root/uses.range" | sed -n 's/^.*uses.range://p')"
+[[ "$uses" = '3:5 bump changes
+4:5 five nothing
+5:5 more reads
+6:5 add changes
+7:5 after reads
+8:5 with reads, writes other
+9:5 both changes, writes other
+10:5 note changes
+11:5 inner changes
+11:44 touches
+12:5 outer changes
+13:5 even nothing
+14:5 odd nothing
+15:5 ping changes
+16:5 pong changes
+17:5 told reads
+20:5 go changes
+21:1 up nothing, writes x
+22:1 two nothing, writes x y
+23:1 wide nothing, writes y
+24:1 read nothing
+25:25 other reads
+25:89 none nothing
+27:42 scaled unsaid
+29:43 area reads
+30:40 size reads
+31:5 lend changes
+32:38 grow reads
+35:28 touches
+36:19 touches
+39:19 touches
+41:24 touches
+43:25 touches
+44:19 touches
+45:20 touches
+46:24 touches
+48:18 touches
+49:5 beside nothing
+50:24 touches
+51:30 touches
+52:24 touches' ]] || fail "--uses listed: $uses"
 cat > "$work_root/moment.range" <<'MOMENT'
 function mix {
     let x: Int

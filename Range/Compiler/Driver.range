@@ -46,7 +46,7 @@ function listSpan {
 // Each invocation asks for one result. Only native compilation has
 // output options.
 enum CompilerMode {
-    case native, tree, lexed, roles, seen, outline, index, means, landed, now, record, steps
+    case native, tree, lexed, roles, seen, outline, index, means, uses, landed, now, record, steps
     case literal: { let name: String; let input: String }
 }
 
@@ -146,7 +146,7 @@ function compilePaths {
             compilerForget()
             continue
         }
-        mode = .outline | mode = .means | runs -> {
+        mode = .outline | mode = .means | mode = .uses | runs -> {
             let ends: isLexed(tokens: tokens)
             state stopped: -1
             ends -> stopped: readOutline(graph: $graph, path: path, text: text, lexed: lexed).at
@@ -219,6 +219,7 @@ function compilePaths {
         return runner.run()
     }
     mode = .means -> graph.listMeanings()
+    mode = .uses -> graph.listUses()
     mode = .index -> graph.listIndex()
     mode = .literal(name: let name, input: let input) -> return compilerMatch(name: name, input: input)
     mode = .native -> return compilerWrite(output: request.output, liveEntry: request.liveEntry,

@@ -1,0 +1,826 @@
+// What a function does with the value it is called on, asked of the graph:
+// nothing, reads it or changes it; which of the bindings it is given it
+// writes; and whether what a call is given touches the place that call
+// changes.
+//
+//     construct Counter {
+//         state count: 0
+//         function more { let by: Int;  return count + by }      reads it
+//         function add { let by: Int;  count: count + by }       changes it
+//         function five { return 5 }                             uses nothing
+//     }
+//
+//     a.add(by: a.count)                      fine: 'by' is known before
+//     a.each { n in a.count: n }              touches a, where `each` changes it
+//
+// It is worked out from places: `p.left.count` begins at p and goes over left
+// and count. What a function touches is kept in its own terms, with the value
+// it is called on for `count` and the binding it is given for `x`, so that a
+// call says what is touched where it stands.
+
+enum Use { case nothing, reads, changes, unsaid }
+
+// A place that is touched: where it begins, and the lines it goes over.
+construct Touch {
+    // The name of a variable or of a binding a function takes, or -1 for the
+    // value the function is called on.
+    let root: Int
+    let path: Array<Int>
+    let writes: Bool
+    // Whether all of what stands there is touched, or something in it that is
+    // not said.
+    let whole: Bool
+    // Whether it may be written too: by a function that is not known.
+    let maybe: Bool
+    // Where that is written.
+    let at: Int
+}
+
+// A place as it is written, `a.left.sum`.
+construct Spot {
+    // As in Touch, or -2 for what is no place: `a.copy()`.
+    let root: Int
+    let path: Array<Int>
+    // Whether its last name is known.
+    let known: Bool
+    // The derived line it ends at, or -1, and what that is a line of.
+    let derived_: Int
+    let within: Int
+    // Whether it goes through a binding, and so to another place.
+    let through: Bool
+}
+
+// What one function, or one derived line, touches, for one type it is asked
+// of. Those that call each other are worked out in rounds: `opened` is how
+// deep one that is being worked out stands, or -1, `leans` the farthest out
+// that the last round leaned on, and `round` when that was.
+construct Uses {
+    let of: Int
+    let type: Int
+    let next: Int
+    state touches: Array<Touch>()
+    state known: false
+    state opened: -1
+    state leans: 1000000
+    state round: -1
+    // The run whose touches these were added to last (touchCall).
+    state frame: -1
+}
+
+// A function a call may run, and the type it is asked of.
+construct Callee {
+    let function_: Int
+    let type: Int
+}
+
+extension Graph {
+    // What `function_` does with the value of `type` it is called on.
+    function use {
+        let function_: Int
+        let type: Int
+        state is: Use.nothing
+        for one in touched(by: function_, type: type) {
+            one.root != -1 -> continue
+            one.writes -> return Use.changes
+            one.maybe -> is: Use.unsaid
+            is = .nothing -> is: Use.reads
+        }
+        return is
+    }
+
+    // Whether `function_` writes the binding `line` that it takes.
+    function writes {
+        let function_: Int
+        let type: Int
+        let line: Int
+        for one in touched(by: function_, type: type) { one.root = line & one.writes -> return true }
+        return false
+    }
+
+    // What a call does with the value it is called on, whichever of the
+    // functions it may be is run.
+    function use {
+        let call: Int
+        state is: Use.nothing
+        let all: callees(call: call, type: typeAround(thing: call))
+        all.count = 0 -> return Use.unsaid
+        for one in all {
+            let its: use(function_: one.function_, type: one.type)
+            its = .changes -> return its
+            is != .unsaid & its != .nothing -> is: its
+        }
+        return is
+    }
+
+    // What `call` is given that touches a place the call changes: where a
+    // closure touches it, or the `$` of it. -1 when nothing does, or the
+    // program does not say.
+    function overlap {
+        let call: Int
+        !givesPlaces(call: call) -> return -1
+        let type: typeAround(thing: call)
+        let all: callees(call: call, type: type)
+        all.count = 0 -> return -1
+        let on: receiver(call: call, type: type)
+        state item: held(holder: call, fact: .with)
+        // Whether two are of one place is asked first: that is quick, and
+        // what the functions do is not.
+        item >= 0 {
+            let value: givenValue(item: item)
+            isGivenClosure(call: call, item: item) -> {
+                state inside_: Array<Touch>()
+                useFrames: useFrames + 1
+                useFrame: useFrames
+                touch(in: value, type: type, into: $inside_)
+                for one in inside_ {
+                    isPlace(spot: on) & meets(spot: on, touch: one) & isChanged(all: all) -> return one.at
+                    isOfWritten(call: call, all: all, type: type, touch: one) -> return one.at
+                }
+            }
+            word(of: value) = .dollar -> {
+                let place: spot(at: held(holder: value, fact: .of), type: type)
+                let one: Touch(root: place.root, path: place.path, writes: false, whole: true, maybe: false, at: value)
+                isPlace(spot: place) -> {
+                    isPlace(spot: on) & meets(spot: on, touch: one) & isTouched(all: all, item: item) & isChanged(all: all) -> return value
+                    // Of two `$` of one place the second is said.
+                    state before: held(holder: call, fact: .with)
+                    before != item {
+                        isShared(all: all, item: item, before: before, type: type, touch: one) -> return value
+                        before: things.read(at: before).next
+                    }
+                }
+            }
+            item: things.read(at: item).next
+        }
+        return -1
+    }
+
+    // Whether `spot` is all of a place of its own that can be changed there.
+    function isPlace { let spot: Spot;  return spot.root != -2 & spot.known & !spot.through & spot.derived_ < 0 }
+
+    // Whether every function a call may run changes the value it is asked of.
+    function isChanged {
+        let all: Array<Callee>
+        for one in all { use(function_: one.function_, type: one.type) != .changes -> return false }
+        return true
+    }
+
+    // Whether `call` is given a closure or a `$`, the only things that lead
+    // back to a place once the call has begun.
+    function givesPlaces {
+        let call: Int
+        state item: held(holder: call, fact: .with)
+        item >= 0 {
+            things.read(at: item).fact != .with -> return false
+            word(of: givenValue(item: item)) = .dollar | isGivenClosure(call: call, item: item) -> return true
+            item: things.read(at: item).next
+        }
+        return false
+    }
+
+    // Whether `touch` is of the place of a `$` that `call` writes.
+    function isOfWritten {
+        let call: Int
+        let all: Array<Callee>
+        let type: Int
+        let touch: Touch
+        state item: held(holder: call, fact: .with)
+        item >= 0 {
+            isOf(item: item, type: type, touch: touch) & isWritten(all: all, item: item) -> return true
+            item: things.read(at: item).next
+        }
+        return false
+    }
+
+    // Whether the `$` at `before` is of the place that `touch`, that of
+    // `item`, is of, and one of the two is written.
+    function isShared {
+        let all: Array<Callee>
+        let item: Int
+        let before: Int
+        let type: Int
+        let touch: Touch
+        !isOf(item: before, type: type, touch: touch) -> return false
+        !isTouched(all: all, item: before) | !isTouched(all: all, item: item) -> return false
+        return isWritten(all: all, item: item) | isWritten(all: all, item: before)
+    }
+
+    // Whether `item` is the `$` of a place that `touch` is of.
+    function isOf {
+        let item: Int
+        let type: Int
+        let touch: Touch
+        let value: givenValue(item: item)
+        word(of: value) != .dollar -> return false
+        let place: spot(at: held(holder: value, fact: .of), type: type)
+        return isPlace(spot: place) & meets(spot: place, touch: touch)
+    }
+
+    // Whether `item` is a `$` that every function the call may run writes.
+    function isWritten {
+        let all: Array<Callee>
+        let item: Int
+        word(of: givenValue(item: item)) != .dollar -> return false
+        for one in all {
+            !writes(function_: one.function_, type: one.type, line: lineFilled(declaration: one.function_, item: item)) -> return false
+        }
+        return true
+    }
+
+    // Whether every function `call` may run touches the `$` given at `item`.
+    function isTouched {
+        let all: Array<Callee>
+        let item: Int
+        for one in all {
+            let line: lineFilled(declaration: one.function_, item: item)
+            state found: false
+            for touch_ in touched(by: one.function_, type: one.type) { touch_.root = line -> found: true }
+            !found -> return false
+        }
+        return true
+    }
+
+    // Whether what is touched is the place, something in it, or what holds
+    // it.
+    function meets {
+        let spot: Spot
+        let touch: Touch
+        spot.root != touch.root -> return false
+        let shorter: { spot.path.count < touch.path.count -> spot.path.count;  touch.path.count }
+        for at in 0..<shorter { spot.path.read(at: at) != touch.path.read(at: at) -> return false }
+        return spot.path.count <= touch.path.count | touch.whole
+    }
+
+    // ---- what a function touches
+
+    // What `by`, a function or a derived line, touches of the value of `type`
+    // it is asked of, of the bindings it takes, and of what is around it.
+    function touched {
+        let by: Int
+        let type: Int
+        // First: a call on `usings` has it as it is before this adds to it.
+        let at: worked(of: by, type: type)
+        return usings.read(at: at).touches
+    }
+
+    function worked {
+        let of: Int
+        let type: Int
+        usedAt.count < things.count { usedAt.append(value: -1) }
+        state at: usedAt.read(at: of)
+        at >= 0 & usings.read(at: at).type != type { at: usings.read(at: at).next }
+        at < 0 -> {
+            at: usings.count
+            usings.append(value: Uses(of: of, type: type, next: usedAt.read(at: of)))
+            usedAt.write(at: of, value: at)
+        }
+        let it: usings.read(at: at)
+        it.known -> return at
+        it.opened >= 0 -> {
+            it.opened < useLeans -> useLeans: it.opened
+            return at
+        }
+        it.round = useRound -> {
+            it.leans < useLeans -> useLeans: it.leans
+            return at
+        }
+        // Not `let`: C takes one that copies a member here for a default a
+        // call may replace, and changes the function (TODO.md).
+        state before: useLeans
+        state around: useRound
+        state depth: useDepth
+        state frame: useFrame
+        useDepth: depth + 1
+        state one: it
+        one.opened: depth
+        state goes: true
+        // A new round for the first asked, and each time one goes again.
+        state fresh: depth = 0
+        goes {
+            fresh -> {
+                useRounds: useRounds + 1
+                useRound: useRounds
+            }
+            fresh: true
+            useFrames: useFrames + 1
+            useFrame: useFrames
+            useLeans: 1000000
+            state grown: useGrown
+            useGrown: false
+            usings.write(at: at, value: one)
+            state all: one.touches
+            let count: all.count
+            isBuiltinLine(line: of) -> builtin(line: of, into: $all)
+            !isBuiltinLine(line: of) & word(of: of) = .derived -> touch(in: held(holder: of, fact: .value), type: type, into: $all)
+            !isBuiltinLine(line: of) & word(of: of) != .derived -> touch(in: of, type: type, into: $all)
+            all: outside(of: of, all: all)
+            all.count > count -> useGrown: true
+            one: usings.read(at: at)
+            one.touches: all
+            goes: useLeans = depth & useGrown
+            useGrown: useGrown | grown
+        }
+        useDepth: depth
+        useRound: around
+        useFrame: frame
+        one.opened: -1
+        one.known: useLeans >= depth
+        one.leans: useLeans
+        one.round: around
+        usings.write(at: at, value: one)
+        one.known -> useLeans: before
+        before < useLeans -> useLeans: before
+        return at
+    }
+
+    // What is left of `all` once `of` has ended: its own lines are gone, but
+    // for the bindings it takes.
+    function outside {
+        let of: Int
+        let all: Array<Touch>
+        state left: Array<Touch>()
+        for one in all {
+            let gone: one.root >= 0 & isInside(thing: one.root, holder: of)
+            let taken: gone & word(of: one.root) = .binding
+            !gone | taken -> left.append(value: one)
+        }
+        return left
+    }
+
+    function isInside {
+        let thing: Int
+        let holder: Int
+        state around: thing
+        around >= 0 {
+            around = holder -> return true
+            around: things.read(at: around).holder
+        }
+        return false
+    }
+
+    // A @builtin function of a type reads its value, and one that gives
+    // nothing changes it: `write` and `resize` of Array.
+    function builtin {
+        let line: Int
+        binding into: Array<Touch>
+        !isMember(line: line) -> return
+        state gives_: false
+        state at: held(holder: line, fact: .line)
+        at >= 0 {
+            word(of: at) = .return -> gives_: true
+            at: things.read(at: at).next
+        }
+        into.append(value: Touch(root: -1, path: Array<Int>(), writes: !gives_, whole: true, maybe: false, at: line))
+    }
+
+    function isBuiltinLine {
+        let line: Int
+        applies(declaration: line, name: "builtin") -> return true
+        let from: landing(of: line)
+        from >= 0 -> {
+            let block: landings.read(at: from).block
+            block >= 0 -> return applies(declaration: things.read(at: block).holder, name: "builtin")
+        }
+        let holder: things.read(at: line).holder
+        things.read(at: line).fact != .line | word(of: holder) != .openBrace & word(of: holder) != .hash -> return false
+        let hash: { word(of: holder) = .hash -> holder;  things.read(at: holder).holder }
+        return word(of: hash) = .hash & applies(declaration: hash, name: "builtin")
+    }
+
+    // Adds what working out `in` touches. What only runs when it is called,
+    // a closure that is not given on or a function beside the lines, is asked
+    // where it is.
+    function touch {
+        let in: Int
+        let type: Int
+        binding into: Array<Touch>
+        in < 0 -> return
+        let word: word(of: in)
+        let fact: things.read(at: in).fact
+        word = .construct | word = .enum | word = .extension | word = .macro | word = .hash | word = .at -> return
+        word = .derived & gives.read(at: in) >= 0 -> return
+        word = .colon -> {
+            fact = .fills | fact = .takes -> return
+            touch(in: held(holder: in, fact: .value), type: type, into: $into)
+            fact = .line | fact = .outcome -> { gives.read(at: in) < 0 -> touchPlace(at: held(holder: in, fact: .place), type: type, writes: true, into: $into) }
+            return
+        }
+        word.holdsValue() & gives.read(at: in) >= 0 -> {
+            let value: held(holder: in, fact: .value)
+            !isType(value: value) -> touch(in: value, type: type, into: $into)
+            return
+        }
+        word = .dollar -> {
+            touchPlace(at: held(holder: in, fact: .of), type: type, writes: false, into: $into)
+            return
+        }
+        word = .dot | word = .name -> {
+            touchPlace(at: in, type: type, writes: false, into: $into)
+            return
+        }
+        (word = .openParen | word = .openBrace) & held(holder: in, fact: .of) >= 0 -> {
+            touchCall(call: in, type: type, into: $into)
+            return
+        }
+        state at: things.read(at: in).first
+        at >= 0 {
+            let its: things.read(at: at).fact
+            let skips: its = .fills | its = .takes | its = .applies | its = .optional | its = .gives | its = .name | its = .element
+            !skips & !ledBy(thing: at, word: .function) -> touch(in: at, type: type, into: $into)
+            at: things.read(at: at).next
+        }
+    }
+
+    // ---- places
+
+    // The place written at `at`, `a.left.count`, in a function asked of a
+    // value of `type`.
+    function spot {
+        let at: Int
+        let type: Int
+        let word: { at >= 0 -> word(of: at);  Word.end }
+        word = .dot -> {
+            let of: held(holder: at, fact: .of)
+            of < 0 -> return nowhere()
+            let left: spot(at: of, type: type)
+            left.root = -2 | left.derived_ >= 0 | left.through | !left.known -> return left
+            let name: held(holder: at, fact: .name)
+            let line: line(of: name, type: -1)
+            line < 0 -> return Spot(root: left.root, path: left.path, known: false, derived_: -1, within: -1, through: false)
+            let led: word(of: line)
+            led != .let & led != .state & led != .derived & led != .binding & led != .colon -> return nowhere()
+            state path: left.path
+            path.append(value: line)
+            let reach: { led = .derived -> follow(thing: of);  -1 }
+            return Spot(root: left.root, path: path, known: true, derived_: { led = .derived -> line;  -1 },
+                        within: { reach >= 0 -> reaches.read(at: reach).thing;  -1 }, through: led = .binding)
+        }
+        word != .name -> return nowhere()
+        let line: line(of: at, type: type)
+        line < 0 -> return nowhere()
+        // An enum's own name is the value its functions are called on.
+        line = type & word(of: line) = .enum -> return Spot(root: -1, path: Array<Int>(), known: true, derived_: -1, within: -1, through: false)
+        let led: word(of: line)
+        let holds: led.holdsValue() | led = .colon | things.read(at: line).fact = .element | things.read(at: line).fact = .takes
+        !holds | led = .construct | led = .enum -> return nowhere()
+        let derived_: { led = .derived -> line;  -1 }
+        isMember(line: line) -> {
+            state path: Array<Int>()
+            path.append(value: line)
+            return Spot(root: -1, path: path, known: true, derived_: derived_, within: type, through: led = .binding)
+        }
+        // `binding x: $a.count` is that place under another name.
+        let value: { led = .binding -> held(holder: line, fact: .value);  -1 }
+        value >= 0 -> { word(of: value) = .dollar -> return spot(at: held(holder: value, fact: .of), type: type) }
+        return Spot(root: line, path: Array<Int>(), known: true, derived_: derived_, within: type, through: false)
+    }
+
+    function nowhere { return Spot(root: -2, path: Array<Int>(), known: false, derived_: -1, within: -1, through: false) }
+
+    // The line a name means. In what a macro writes, a name no line of its
+    // block gives is one of `type`, which it lands in.
+    function line {
+        let of: Int
+        let type: Int
+        let meant: named(thing: of)
+        meant >= 0 | type < 0 -> return meant
+        return within(declaration: type, spelled: spells(of: of))
+    }
+
+    // Whether `line` is one of a type's, and not of a function's run.
+    function isMember {
+        let line: Int
+        let holder: things.read(at: line).holder
+        holder < 0 | things.read(at: line).fact != .line -> return false
+        let word: word(of: holder)
+        word = .construct | word = .enum | word = .extension -> return true
+        word != .openBrace -> return false
+        return things.read(at: holder).fact = .block & word(of: things.read(at: holder).holder) = .hash
+    }
+
+    // The type whose value the lines around `thing` belong to, or -1.
+    function typeAround {
+        let thing: Int
+        state around: things.read(at: thing).holder
+        around >= 0 {
+            let word: word(of: around)
+            ledBy(thing: around, word: .construct) | ledBy(thing: around, word: .enum) -> return around
+            word = .extension -> {
+                let of: held(holder: around, fact: .of)
+                of < 0 -> return -1
+                word(of: of) = .dot -> return -1
+                return tops.read(at: spells(of: of))
+            }
+            around: things.read(at: around).holder
+        }
+        return -1
+    }
+
+    // Adds that the place at `at` is read or written, and what its derived
+    // lines touch. What is no place, `a.copy().count`, is worked out.
+    function touchPlace {
+        let at: Int
+        let type: Int
+        let writes: Bool
+        binding into: Array<Touch>
+        let place: spot(at: at, type: type)
+        place.root = -2 -> {
+            word(of: at) = .dot -> touch(in: held(holder: at, fact: .of), type: type, into: $into)
+            // What a macro names, and nothing here gives, is a line of what
+            // it lands in.
+            quoted(thing: at) & word(of: at) = .name & line(of: at, type: type) < 0 ->
+                add(touch: Touch(root: -1, path: Array<Int>(), writes: false, whole: false, maybe: true, at: at), to: $into)
+            return
+        }
+        add(touch: Touch(root: place.root, path: place.path, writes: writes & !place.through & place.derived_ < 0,
+                         whole: place.known, maybe: false, at: at), to: $into)
+        place.derived_ >= 0 -> {
+            let within_: { place.within >= 0 -> place.within;  type }
+            state before: Array<Int>()
+            for each in 0..<place.path.count - 1 { before.append(value: place.path.read(at: each)) }
+            let on: Spot(root: place.root, path: before, known: true, derived_: -1, within: -1, through: false)
+            let member: isMember(line: place.derived_)
+            for one in touched(by: place.derived_, type: within_) {
+                member & one.root = -1 -> add(spot: on, touch: one, at: at, to: $into)
+                !(member & one.root = -1) -> add(touch: Touch(root: one.root, path: one.path, writes: one.writes, whole: one.whole, maybe: one.maybe, at: at), to: $into)
+            }
+        }
+    }
+
+    // Adds `touch`, of the value that stands at `spot`.
+    function add {
+        let spot: Spot
+        let touch: Touch
+        let at: Int
+        binding to: Array<Touch>
+        spot.root = -2 -> return
+        // Of the same value: as it is.
+        spot.root = -1 & spot.path.count = 0 & spot.known -> {
+            add(touch: Touch(root: -1, path: touch.path, writes: touch.writes, whole: touch.whole, maybe: touch.maybe, at: at), to: $to)
+            return
+        }
+        let stops: spot.through | spot.derived_ >= 0 | !spot.known
+        state path: spot.path
+        !stops -> { for line in touch.path { path.append(value: line) } }
+        add(touch: Touch(root: spot.root, path: path, writes: touch.writes & !spot.through & spot.derived_ < 0,
+                         whole: touch.whole & spot.known, maybe: touch.maybe & !spot.through, at: at), to: $to)
+    }
+
+    // Adds a touch, unless one there says as much. A place is
+    // followed over three lines, so that what holds itself has an end.
+    function add {
+        let touch: Touch
+        binding to: Array<Touch>
+        state one: touch
+        touch.path.count > 3 -> {
+            state path: Array<Int>()
+            for at in 0..<3 { path.append(value: touch.path.read(at: at)) }
+            one: Touch(root: touch.root, path: path, writes: touch.writes, whole: false, maybe: touch.maybe, at: touch.at)
+        }
+        for other in to { covers(touch: other, other: one) -> return }
+        to.append(value: one)
+    }
+
+    // Whether `touch` says as much as `other` or more: all of `left`, for
+    // `left.count`.
+    function covers {
+        let touch: Touch
+        let other: Touch
+        touch.root != other.root | other.writes & !touch.writes | other.maybe & !touch.maybe & !touch.writes -> return false
+        let count: touch.path.count
+        count > other.path.count | !touch.whole & (other.whole | count < other.path.count) -> return false
+        for at in 0..<count { touch.path.read(at: at) != other.path.read(at: at) -> return false }
+        return true
+    }
+
+    // ---- calls
+
+    // Adds what a call touches where it stands: what it is given, and what
+    // the function it runs does with the places it is given.
+    function touchCall {
+        let call: Int
+        let type: Int
+        binding into: Array<Touch>
+        let all: callees(call: call, type: type)
+        let on: receiver(call: call, type: type)
+        let of: held(holder: call, fact: .of)
+        word(of: of) = .dot & on.root = -2 -> touch(in: held(holder: of, fact: .of), type: type, into: $into)
+        on.root != -2 & on.derived_ >= 0 -> touchPlace(at: held(holder: of, fact: .of), type: type, writes: false, into: $into)
+        // What is called may be a closure a line holds.
+        word(of: of) = .name & all.count = 0 -> touchPlace(at: of, type: type, writes: false, into: $into)
+        // What is made with a `$` writes that place wherever it is used.
+        let made_: { all.count = 0 -> called(call: call);  -1 }
+        let holds: ledBy(thing: made_, word: .construct) | ledBy(thing: made_, word: .case)
+        all.count = 0 & word(of: of) = .dot & on.root != -2 ->
+            add(touch: Touch(root: on.root, path: on.path, writes: false, whole: false, maybe: !on.through, at: call), to: $into)
+        state item: held(holder: call, fact: .with)
+        item >= 0 {
+            things.read(at: item).fact != .with -> break
+            let value: givenValue(item: item)
+            word(of: value) = .dollar & all.count = 0 -> {
+                let place: spot(at: held(holder: value, fact: .of), type: type)
+                place.root != -2 -> add(touch: Touch(root: place.root, path: place.path, writes: holds & !place.through, whole: place.known, maybe: !place.through, at: value), to: $into)
+            }
+            word(of: value) != .dollar -> touch(in: value, type: type, into: $into)
+            item: things.read(at: item).next
+        }
+        // One of the value's own functions says the same each time.
+        let same: on.root = -1 & on.path.count = 0 & on.known
+        for one in all {
+            let at: worked(of: one.function_, type: one.type)
+            let said: same & usings.read(at: at).frame = useFrame
+            same -> {
+                state its: usings.read(at: at)
+                its.frame: useFrame
+                usings.write(at: at, value: its)
+            }
+            for its in usings.read(at: at).touches {
+                its.root = -1 -> { !said -> add(spot: on, touch: its, at: call, to: $into);  continue }
+                !isInside(thing: its.root, holder: one.function_) -> {
+                    add(touch: Touch(root: its.root, path: its.path, writes: its.writes, whole: its.whole, maybe: its.maybe, at: call), to: $into)
+                    continue
+                }
+                let given: filling(line: its.root, function_: one.function_, call: call)
+                given < 0 -> continue
+                word(of: given) != .dollar -> continue
+                add(spot: spot(at: held(holder: given, fact: .of), type: type), touch: its, at: given, to: $into)
+            }
+        }
+    }
+
+    // What `call` gives for `line`, or -1.
+    function filling {
+        let line: Int
+        let function_: Int
+        let call: Int
+        state item: held(holder: call, fact: .with)
+        item >= 0 {
+            things.read(at: item).fact != .with -> return -1
+            lineFilled(declaration: function_, item: item) = line -> return givenValue(item: item)
+            item: things.read(at: item).next
+        }
+        return -1
+    }
+
+    // The value of `by: 2`, or of what is given without a label.
+    function givenValue {
+        let item: Int
+        word(of: item) = .colon -> return held(holder: item, fact: .value)
+        return item
+    }
+
+    // Whether `item` gives `call` a closure: `{ n in … }`, or `{ … }` where
+    // one that takes nothing is asked for.
+    function isGivenClosure {
+        let call: Int
+        let item: Int
+        let value: givenValue(item: item)
+        word(of: value) != .openBrace | held(holder: value, fact: .of) >= 0 -> return false
+        held(holder: value, fact: .takes) >= 0 -> return true
+        let run: called(call: call)
+        !ledBy(thing: run, word: .function) -> return false
+        let line: lineFilled(declaration: run, item: item)
+        line < 0 -> return false
+        return word(of: held(holder: line, fact: .value)) = .arrow
+    }
+
+    // The place a call is made on: `a.left` of `a.left.add()`, the value
+    // itself for one of its own functions, and nowhere for a copy or a type.
+    function receiver {
+        let call: Int
+        let type: Int
+        let of: held(holder: call, fact: .of)
+        of < 0 -> return nowhere()
+        word(of: of) = .dot -> return spot(at: held(holder: of, fact: .of), type: type)
+        !word(of: of).isName() -> return nowhere()
+        let run: functionOwn(call: call, type: type)
+        !ledBy(thing: run, word: .function) -> return nowhere()
+        !isMember(line: run) | !isOf(line: run, type: type) -> return nowhere()
+        return Spot(root: -1, path: Array<Int>(), known: true, derived_: -1, within: -1, through: false)
+    }
+
+    // What a call by a name alone runs.
+    function functionOwn {
+        let call: Int
+        let type: Int
+        let run: called(call: call)
+        run >= 0 | type < 0 -> return run
+        let first: within(declaration: type, spelled: spells(of: held(holder: call, fact: .of)))
+        !ledBy(thing: first, word: .function) -> return -1
+        return chosen(first: first, call: call)
+    }
+
+    // Whether `line` is one of `type`'s own: not of Math, whose functions
+    // `import Math` lets a file call.
+    function isOf {
+        let line: Int
+        let type: Int
+        let owner: typeAround(thing: line)
+        return owner < 0 | owner = type
+    }
+
+    // The functions `call` may run: one, or one for each type that a value of
+    // a macro or of a T may be. None when the program does not say.
+    function callees {
+        let call: Int
+        let type: Int
+        state all: Array<Callee>()
+        let of: held(holder: call, fact: .of)
+        of < 0 -> return all
+        word(of: of) != .dot -> {
+            !word(of: of).isName() -> return all
+            let run: functionOwn(call: call, type: type)
+            ledBy(thing: run, word: .function) -> {
+                let owner: typeAround(thing: run)
+                all.append(value: Callee(function_: run, type: { owner < 0 | !isMember(line: run) -> type;  owner }))
+            }
+            return all
+        }
+        let left: held(holder: of, fact: .of)
+        left < 0 -> return all
+        let run: called(call: call)
+        let reach: follow(thing: left)
+        let kind: { reach >= 0 -> reaches.read(at: reach).thing;  -1 }
+        // One that a macro gives is asked of the type that is there.
+        let owner: { ledBy(thing: run, word: .function) -> typeAround(thing: run);  -1 }
+        let its: { owner >= 0 -> owner;  ledBy(thing: kind, word: .construct) | ledBy(thing: kind, word: .enum) -> kind;  -1 }
+        ledBy(thing: run, word: .function) & its >= 0 -> {
+            all.append(value: Callee(function_: run, type: its))
+            return all
+        }
+        kind < 0 -> return all
+        state types: Array<Int>()
+        kinds(of: kind, into: $types)
+        let spelled: spells(of: held(holder: of, fact: .name))
+        for one in types {
+            let first: within(declaration: one, spelled: spelled)
+            !ledBy(thing: first, word: .function) -> return Array<Callee>()
+            let its: chosen(first: first, call: call)
+            its < 0 -> return Array<Callee>()
+            all.append(value: Callee(function_: its, type: one))
+        }
+        return all
+    }
+
+    // The types a value may be that is known as `of`: a type, one that
+    // applies a macro, or one a T is limited to.
+    function kinds {
+        let of: Int
+        binding into: Array<Int>
+        ledBy(thing: of, word: .construct) | ledBy(thing: of, word: .enum) -> { into.append(value: of);  return }
+        word(of: of) = .macro -> {
+            applications.count = 0 -> gatherApplications()
+            for at in applications {
+                macroAt(applied: at) != of -> continue
+                let holder: things.read(at: at).holder
+                let type: { word(of: holder) = .extension -> tops.read(at: spells(of: held(holder: holder, fact: .of)));  holder }
+                type >= 0 -> into.append(value: type)
+            }
+            return
+        }
+        isParameter(thing: of) -> limited(limit: held(holder: of, fact: .value), into: $into)
+    }
+
+    function limited {
+        let limit: Int
+        binding into: Array<Int>
+        limit < 0 -> return
+        let word: word(of: limit)
+        word = .or | word = .equal -> limited(limit: held(holder: limit, fact: .left), into: $into)
+        word = .or -> limited(limit: held(holder: limit, fact: .right), into: $into)
+        word = .at -> { macroAt(applied: limit) >= 0 -> kinds(of: macroAt(applied: limit), into: $into) }
+        word.isName() -> { named(thing: limit) >= 0 -> kinds(of: named(thing: limit), into: $into) }
+    }
+
+    // Lists what each function does with the value it is called on, which
+    // bindings it writes, and what a call is given that touches what the call
+    // changes:
+    //
+    //     path:line:column add changes
+    //     path:line:column swap nothing, writes a b
+    //     path:line:column touches
+    function listUses {
+        for at in 0..<things.count {
+            ledBy(thing: at, word: .function) & word(of: things.read(at: at).holder) != .at -> {
+                let type: typeAround(thing: at)
+                state said: "\(place(of: at)) \(text(of: held(holder: at, fact: .name))) "
+                let use: use(function_: at, type: type)
+                said: said + { use = .nothing -> "nothing";  use = .reads -> "reads";  use = .changes -> "changes";  "unsaid" }
+                state names: ""
+                state line: held(holder: at, fact: .line)
+                line >= 0 {
+                    word(of: line) = .binding -> {
+                        writes(function_: at, type: type, line: line) -> names: names + " " + text(of: held(holder: line, fact: .name))
+                    }
+                    line: things.read(at: line).next
+                }
+                names != "" -> said: said + ", writes" + names
+                print(message: said)
+            }
+            (word(of: at) = .openParen | word(of: at) = .openBrace) & held(holder: at, fact: .of) >= 0 -> {
+                let touches: overlap(call: at)
+                touches >= 0 -> print(message: "\(place(of: touches)) touches")
+            }
+        }
+    }
+}

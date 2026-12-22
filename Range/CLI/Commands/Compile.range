@@ -27,6 +27,7 @@ extension Compilation {
             word = "--outline" -> { mode: CompilerMode.outline; break }
             word = "--index" -> { mode: CompilerMode.index; break }
             word = "--means" -> { mode: CompilerMode.means; break }
+            word = "--uses" -> { mode: CompilerMode.uses; break }
             word = "--now" -> { mode: CompilerMode.now; break }
             word = "--landed" -> { mode: CompilerMode.landed; break }
             word = "--record" -> { mode: CompilerMode.record; break }
