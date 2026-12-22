@@ -2870,7 +2870,6 @@ static void checkBodiesOnce(Typer *typer, RangeNode *declaration)
             (void)checkOnce(typer,declaration->items[i]);
 }
 
-
 /* ---- @narrows ----
  * `@narrows(to: Kept) let where: (Element) -> Bool`: at each call, Kept is
  * what a true result of the closure written there narrows the closure's
@@ -3819,9 +3818,7 @@ long compilerCapture(PatternReader *reader, long at, const char *separator)
     return 1;
 }
 
-#ifndef RANGE_SEED
 void checkBracketPattern(PatternReader *reader, long count);
-#endif
 
 static void checkStructuredLiteral(Typer *typer, RangeMacroApplication *app)
 {
@@ -3833,14 +3830,7 @@ static void checkStructuredLiteral(Typer *typer, RangeMacroApplication *app)
     }
     app->captures = rangeNodeCreate(typer->report->arena,RangeNodeList,site->path,site->line,site->column);
     PatternReader reader = {typer,app,parts};
-#ifdef RANGE_SEED
-    // The seed only builds the compiler, whose sole pattern is Array's.
-    if (parts->itemCount == 3 && compilerMatchesMark(&reader,0,"[") && compilerMatchesMark(&reader,2,"]"))
-        compilerCapture(&reader,1,",");
-    else compilerPatternError(&reader,0,"the seed only reads a single capture");
-#else
     checkBracketPattern(&reader,(long)parts->itemCount);
-#endif
 }
 
 static RangeNode *literalCollection(Typer *typer, RangeNode *element, RangeNode *at, RangeNode **append)
@@ -5458,7 +5448,6 @@ static void typePattern(Typer *typer, SourceScope *scope, RangeNode *pattern, Ra
     }
 }
 
-
 /* The type a block given as a value has, from its branches' values: the
  * first branch's, or the optional one branch's value promotes the others to. */
 static RangeNode *armsType(Typer *typer, RangeNode *node, RangeNode *type, RangeNode *arm, RangeNode *actual)
@@ -5533,42 +5522,12 @@ enum { Less = 1, Equal = 2, Greater = 4, AnyOrder = Less | Equal | Greater };
 
 /* Bounds.range owns the interval operations. As in native codegen,
  * an aggregate argument is passed by address, a binding by writable
- * address. The graph, its path links and its arena stay with the typer.
- * The seed must build Bounds.range before any of these calls can run. */
-#ifndef RANGE_SEED
+ * address. The graph, its path links and its arena stay with the typer. */
 void combineBounds(FloatBounds *result, const FloatBounds *other, long alternatives);
 long restrictBounds(FloatBounds *result, const FloatBounds *other, long mask, long side, const FloatDomain *domain);
 long compareBounds(const FloatBounds *left, const FloatBounds *right, long relation, long test);
 long arithmeticBounds(FloatBounds *result, const FloatBounds *left, const FloatBounds *right,
                       long relation, unsigned char op, const FloatDomain *domain);
-#else
-static void combineBounds(FloatBounds *result, const FloatBounds *other, long alternatives)
-{
-    result->low = alternatives ? fmin(result->low,other->low) : fmax(result->low,other->low);
-    result->high = alternatives ? fmax(result->high,other->high) : fmin(result->high,other->high);
-}
-
-static long restrictBounds(FloatBounds *result, const FloatBounds *other, long mask, long side, const FloatDomain *domain)
-{
-    int upper = (mask & Less) ? !side : side;
-    double limit = upper ? other->high : other->low;
-    if (!(mask & Equal)) {
-        double toward = upper ? -INFINITY : INFINITY;
-        limit = domain->bits == 32 ? nextafterf((float)limit,(float)toward) : nextafter(limit,toward);
-    }
-    *result = upper ? (FloatBounds){-INFINITY,limit} : (FloatBounds){limit,INFINITY};
-    return (upper ? Less : Greater) | (mask & Equal);
-}
-
-static long compareBounds(const FloatBounds *left, const FloatBounds *right, long relation, long test)
-{
-    int order = left->low <= right->high && right->low <= left->high ? Equal : 0;
-    if (left->low < right->high) order |= Less;
-    if (left->high > right->low) order |= Greater;
-    order &= relation;
-    return !order ? 0 : !(order & test) ? -1 : !(order & ~test) ? 1 : 0;
-}
-#endif
 
 static int floatWidth(RangeNode *type)
 {
@@ -5681,48 +5640,6 @@ static int relativeOrder(Typer *typer, RangeNode *left, RangeNode *right)
             order &= path->order;
     return order ? order : AnyOrder;
 }
-
-#ifdef RANGE_SEED
-static int containsZero(FloatBounds value) { return value.low <= 0 && value.high >= 0; }
-static int unbounded(FloatBounds value) { return isinf(value.low) || isinf(value.high); }
-
-static long arithmeticBounds(FloatBounds *out, const FloatBounds *left, const FloatBounds *right,
-                             long relation, unsigned char op, const FloatDomain *domain)
-{
-    FloatBounds a = *left, b = *right;
-    int shared = relation == Equal;
-    if (shared) {
-        combineBounds(&a,&b,0);
-        if (a.low > a.high) return 0;
-        b = a;
-    }
-    if (op == '/' && containsZero(b)) return 0;
-    if (op == '*' && !shared && ((containsZero(a) && unbounded(b)) || (containsZero(b) && unbounded(a)))) return 0;
-    FloatBounds result = {INFINITY,-INFINITY};
-    int safe = 1;
-    for (int i = 0; i < 4; ++i) {
-        if (shared && (i == 1 || i == 2)) continue;
-        double x = i & 1 ? a.high : a.low, y = i & 2 ? b.high : b.low;
-        double value = floatArithmetic(op,x,y,domain->bits);
-        if (isnan(value)) {
-            // Keep the trap. The order can still constrain a successful
-            // result: x >= y implies x - y >= 0 unless both are infinite.
-            safe = 0;
-            result = unknownBounds;
-            break;
-        }
-        result.low = fmin(result.low,value);
-        result.high = fmax(result.high,value);
-    }
-    if (shared && op == '*' && containsZero(a)) result.low = 0;
-    if (op == '-') {
-        if (!(relation & Less)) result.low = fmax(0,result.low);
-        if (!(relation & Greater)) result.high = fmin(0,result.high);
-    }
-    *out = result;
-    return safe;
-}
-#endif
 
 static void analyzeBinary(Typer *typer, RangeNode *expr)
 {

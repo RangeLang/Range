@@ -263,25 +263,6 @@ Typer *diagnoseMacroApplications(SourceReport *report)
     return vm->typer;
 }
 
-/* Macro application as compiling runs it, for tests: the number of
- * applications run, or the first error, located. */
-int validateMacroApplications(RangeArena *arena, RangeNode **units, size_t count,
-    size_t *checked, char *error, size_t errorSize)
-{
-    SourceReport report = {.arena=arena,.units=units,.count=count};
-    Typer *typer = diagnoseMacroApplications(&report);
-    diagnoseWritten(typer);
-    *checked = typer->vm->checked;
-    for (SourceDiagnostic *d = report.first; d; d = d->next) {
-        if (d->warning) continue;
-        if (d->at) snprintf(error,errorSize,"%s:%d:%d: %s",d->at->path,d->at->line,d->at->column,d->message);
-        else snprintf(error,errorSize,"%s",d->message);
-        *checked = 0;
-        return 0;
-    }
-    return 1;
-}
-
 /* The literal populates the one member whose default the same literal rule
  * matched; C never names that member. */
 static RangeNode *literalHolder(RangeNode *declaration, RangeNode *value, size_t *holders)

@@ -440,16 +440,7 @@ long compilerInsertElement(ReflectionFrame *frame, long at)
     return evalInvoke(frame->eval,frame->append,NULL,frame->out,&element,NULL,frame->at,&ignored);
 }
 
-#ifdef RANGE_SEED
-static long buildReflection(ReflectionFrame *frame, long count)
-{
-    long status = compilerBeginCollection(frame);
-    for (long i = 0; !status && i < count; ++i) status = compilerInsertElement(frame,i);
-    return status;
-}
-#else
 long buildReflection(ReflectionFrame *frame, long count);
-#endif
 
 /* A reflection list, such as Enum.cases: Array<EnumCase>, is the collection
  * its grammar field's type names, built as Range builds one: constructed,

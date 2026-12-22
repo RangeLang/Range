@@ -13,7 +13,6 @@
 #include <string.h>
 #include <sys/stat.h>
 
-#ifndef RANGE_SEED
 /* Keep errno across the return to Range: copying a String can change it.
  * In particular, readdir with no result need not be an error. */
 static int fileError;
@@ -55,7 +54,6 @@ const char *compilerRealPath(const char *path)
     fileError = errno;
     return "";
 }
-#endif
 
 static char *readFile(const char *path, size_t *size)
 {
@@ -135,12 +133,9 @@ long compilerByte(long at)
     return at >= 0 && (size_t)at < compilation.size ? (unsigned char)compilation.source[at] : 0;
 }
 
-/* A source's unit, or what is wrong with it. The seed reads it here. */
+/* A source's unit, or what is wrong with it. */
 static RangeNode *finishTree(RangeParser *reader, RangeNode *unit, size_t size, char *error, size_t capacity)
 {
-#ifdef RANGE_SEED
-    if (!unit) return rangeParseUnit(reader->arena, reader->path, reader->source, size, error, capacity);
-#endif
     if (reader->failed || !unit) {
         snprintf(error, capacity, "%s", reader->error);
         return NULL;
@@ -162,7 +157,6 @@ void compilerParse(RangeParser *reader, RangeNode *tree, long show)
     if (show) rangeGraphWriteTree(stdout, unit, 0);
 }
 
-#ifndef RANGE_SEED
 /* An error of a check that reads tokens and refuses the source itself
  * (Pairs.range, Separators.range, Adjacent.range): it has no node to hang
  * on, so it is written at once, and counted with the reader's. */
@@ -192,7 +186,6 @@ void compilerForget(long index)
     compilation.source = NULL;
     rangeLexerRelease();
 }
-#endif
 
 long compilerMatch(const char *name, const char *input)
 {
@@ -303,15 +296,10 @@ const char *compilerLanguage(void)
 }
 
 /* Macro-built declarations are read as files are. */
-#ifndef RANGE_SEED
 RangeNode *parseText(RangeParser *reader);
-#endif
 RangeNode *compilerParseText(RangeArena *arena, const char *path, const char *text, size_t length,
                              char *error, size_t errorSize)
 {
-#ifdef RANGE_SEED
-    return rangeParseUnit(arena, path, text, length, error, errorSize);
-#else
     char *held = compilation.source;
     size_t heldSize = compilation.size;
     compilation.source = (char *)text;
@@ -322,37 +310,5 @@ RangeNode *compilerParseText(RangeArena *arena, const char *path, const char *te
     compilation.source = held;
     compilation.size = heldSize;
     return unit;
-#endif
 }
 
-#ifdef RANGE_SEED
-/* The private seed takes explicit files from the build and parity checks.
- * It needs neither the command's options nor its directory traversal. */
-static int comparePaths(const void *left, const void *right)
-{
-    return strcmp(*(const char *const *)left, *(const char *const *)right);
-}
-
-int main(int argc, char **argv)
-{
-    if (argc < 3) return 64;
-    int tree = !strcmp(argv[1], "--tree"), object = !strcmp(argv[1], "--object");
-    int first = tree ? 2 : 3;
-    if (argc <= first || (!tree && !object && strcmp(argv[1], "--program"))) return 64;
-    if (!compilerBegin(argc - first, 1, 0, 0)) return 70;
-    for (int i = first; i < argc; ++i) {
-        char path[PATH_MAX];
-        if (!realpath(argv[i], path)) { perror(argv[i]); compilerEnd(); return 66; }
-        argv[i] = (char *)rangeArenaIntern(&compilation.arena, path, strlen(path));
-    }
-    qsort(argv + first, (size_t)(argc - first), sizeof(*argv), comparePaths);
-    for (int i = first; i < argc; ++i) {
-        RangeParser *reader = compilerRead(argv[i]);
-        if (!reader) { compilerEnd(); return 66; }
-        compilerParse(reader, NULL, tree);
-    }
-    int status = tree ? 0 : (int)compilerWrite(argv[2], "", 0, 0, 0, object);
-    int errors = (int)compilerEnd();
-    return status ? status : errors;
-}
-#endif

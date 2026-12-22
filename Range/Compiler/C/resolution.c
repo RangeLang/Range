@@ -182,16 +182,7 @@ void resolveGraphTarget(Resolver *vm, RangeNode *target)
         for (size_t i = 0; i < target->itemCount; ++i) resolveGraphTarget(vm,target->items[i]);
 }
 
-#ifdef RANGE_SEED
-/* Only while bootstrapping Relationship.range. */
-static long acceptsRelationship(long optional, long many, long collection, long count)
-{
-    if (collection) return many;
-    return count ? !many && count == 1 : optional;
-}
-#else
 long acceptsRelationship(long optional, long many, long collection, long count);
-#endif
 
 void validateGraphShape(Resolver *vm, RangeNode *node, const char *source)
 {

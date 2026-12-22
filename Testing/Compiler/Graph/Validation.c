@@ -2,6 +2,25 @@
 #include <assert.h>
 #include <dirent.h>
 
+/* Runs macro applications as compiling does: the number run, or the first
+ * error, located. */
+static int validateMacroApplications(RangeArena *arena, RangeNode **units, size_t count,
+    size_t *checked, char *error, size_t errorSize)
+{
+    SourceReport report = {.arena=arena,.units=units,.count=count};
+    Typer *typer = diagnoseMacroApplications(&report);
+    diagnoseWritten(typer);
+    *checked = typer->vm->checked;
+    for (SourceDiagnostic *d = report.first; d; d = d->next) {
+        if (d->warning) continue;
+        if (d->at) snprintf(error,errorSize,"%s:%d:%d: %s",d->at->path,d->at->line,d->at->column,d->message);
+        else snprintf(error,errorSize,"%s",d->message);
+        *checked = 0;
+        return 0;
+    }
+    return 1;
+}
+
 /* Textual edits, pairs of from and to ending in NULL, applied to every
  * language source as it loads, so a test can vary the language itself. */
 static const char *const *languageEdits;

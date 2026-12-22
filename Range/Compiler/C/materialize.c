@@ -3,7 +3,6 @@
  * no pointer into a Range string or array is retained. */
 #include "parser.h"
 
-#ifndef RANGE_SEED
 #include <stdlib.h>
 #include <string.h>
 
@@ -65,4 +64,3 @@ void compilerExtent(RangeNode *node, long start, long end, long rhs)
     else { node->spanStart = start; node->spanEnd = end; }
 }
 
-#endif

@@ -26,29 +26,6 @@ typedef struct {
     size_t bodyEnd;
 } RangeToken;
 
-#ifdef RANGE_SEED
-/* Operates over an explicit [start, end) span so that interpolated string
- * segments can be lexed re-entrantly without copying source. */
-typedef struct {
-    const char *path;
-    const char *source;
-    size_t length;
-    size_t cursor;
-    int line;
-    int column;
-    /* Set when lexing fails; the compiler reports and exits. */
-    char error[512];
-    int failed;
-} RangeLexer;
-
-void rangeLexerInit(RangeLexer *lexer, const char *path,
-                    const char *source, size_t start, size_t end, int line);
-int rangeLexerNext(RangeLexer *lexer, RangeToken *token);
-int rangeTokenIs(const RangeToken *token, const char *text);
-void rangeLexerFail(RangeLexer *lexer, const RangeToken *token,
-                    const char *format, ...);
-#endif
-
 /* Forgets the tokens of the source just parsed. */
 void rangeLexerRelease(void);
 

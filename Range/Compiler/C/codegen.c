@@ -1771,7 +1771,6 @@ static void nativeUnique(Native *native, NativeSlots *slots, uint32_t depth, Ran
     nativeBranchHere(native,owned,armBcond(RangeLS,0));
 }
 
-
 /* ---- partitioned @many storage ----
  * A @many member whose elements are a macro's values (see macroUnion) keeps
  * them partitioned by type: each type applying the macro has a block of its
@@ -4639,16 +4638,7 @@ static size_t nativeAssignments(Native *native, RangeNode *node, RangeNode *decl
 }
 
 typedef struct { long low, high; } IntegerBounds;
-#ifndef RANGE_SEED
 long guardedShift(const IntegerBounds *limit, long upper, long strict, long by);
-#else
-/* Bootstrap equivalent of Bounds.range, using a wider temporary. */
-static long guardedShift(const IntegerBounds *limit, long upper, long strict, long by)
-{
-    if (upper) return by >= 0 && limit->high >= INT64_MIN + strict && (__int128)limit->high - strict + by <= INT64_MAX;
-    return by <= 0 && limit->low <= INT64_MAX - strict && (__int128)limit->low + strict + by >= INT64_MIN;
-}
-#endif
 
 /* A register counter changes only in the last statement. Give Range
  * the guard and the proposed shift, not the instruction encoding. */

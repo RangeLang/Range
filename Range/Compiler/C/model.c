@@ -157,52 +157,6 @@ void compilerKeepSyntax(Projection *result, RangeNode *node)
     rangeNodeAppend(result->arena,&result->items,node);
 }
 
-#ifdef RANGE_SEED
-// Only for building Reflection.range and the standalone C test harnesses.
-static void seedWalk(Projection *result, RangeNode *node, int reads)
-{
-    if (!node || node->kind == RangeNodeMacro) return;
-    if (reads) {
-        if (node->emittedBy || node->kind == RangeNodeConstruct || node->kind == RangeNodeEnum) return;
-        if (node->kind == RangeNodeName && node->integer == RangeNameRead && node->name)
-            compilerKeepSyntax(result,node);
-    } else {
-        if (node->kind == RangeNodeFunction) return;
-        if (node->kind == RangeNodeEmission && node->a && node->a->name && !strcmp(node->a->name,"graph")) {
-            compilerKeepSyntax(result,node);
-            return;
-        }
-    }
-    for (long i = -4; i < (long)node->itemCount; ++i)
-        if (reads || i != -1) seedWalk(result,compilerSyntaxChild(node,i),reads);
-}
-
-static long projectSyntax(Projection *result, RangeNode *node, long count, RangeNode *excluding)
-{
-    const char *name = result->field;
-    if (node->kind == RangeNodeConstruct && !strcmp(name,"readNames")) {
-        for (size_t i = 0; i < node->itemCount; ++i) seedWalk(result,node->items[i],1);
-        return RangeGraphBytes;
-    }
-    if (node->kind == RangeNodeBlock && !strcmp(name,"graph")) {
-        seedWalk(result,node,0);
-        return RangeGraphLink;
-    }
-    int members = !strcmp(name,"members") && (node->kind == RangeNodeBlock || node->kind == RangeNodeConstruct);
-    int methods = !strcmp(name,"functions") && (node->kind == RangeNodeConstruct || node->kind == RangeNodeEnum);
-    int nested = !strcmp(name,"nested") && node->kind == RangeNodeConstruct;
-    int cases = !strcmp(name,"cases") && node->kind == RangeNodeEnum;
-    if (!members && !methods && !nested && !cases) return RangeGraphUnsupported;
-    for (long i = 0; i < count; ++i) {
-        RangeNode *item = node->items[i];
-        if (excluding && item->emittedBy == excluding) continue;
-        if ((members && rangeNodeDeclaresValue(item->kind)) || (methods && item->kind == RangeNodeFunction)
-            || (nested && (item->kind == RangeNodeConstruct || item->kind == RangeNodeEnum))
-            || (cases && item->kind == RangeNodeEnumCase)) compilerKeepSyntax(result,item);
-    }
-    return RangeGraphLink;
-}
-#else
 _Static_assert(RangeGraphUnsupported == 0 && RangeGraphLink == 1 && RangeGraphBytes == 2, "Reflection.range storage");
 long projectSyntax(Projection *result, RangeNode *node, long count, RangeNode *excluding);
 const char *compilerProjectionField(Projection *result) { return result->field; }
@@ -211,7 +165,6 @@ const char *compilerSyntaxName(RangeNode *node) { return node->name ? node->name
 long compilerSyntaxRead(RangeNode *node) { return node->integer == RangeNameRead && node->name; }
 RangeNode *compilerSyntaxEmitter(RangeNode *node) { return node->emittedBy; }
 long compilerSyntaxCount(RangeNode *node) { return (long)node->itemCount; }
-#endif
 
 static RangeGraphValue graphLink(RangeNode *node)
 {

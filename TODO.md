@@ -195,9 +195,8 @@ of date; which is George's to say.
   the enclosing macro's target; each application supplies the declaration
   it stands for.
 - `Outline.range` and `Materialize.range` read files and macro-built text,
-  write the arena nodes and say every refusal. C's reader is only the
-  seed's (`RANGE_SEED`), and goes when the seed does. C also lowers loops,
-  checks bindings and builds fixed enum values.
+  write the arena nodes and say every refusal. C lowers loops, checks
+  bindings and builds fixed enum values.
 - C still resolves for compilation. Let `Means.range` take over, asking the
   graph every compile now keeps. Names that still wait: members of what a
   construction or a call gives, a leading `.red`, members a macro or
