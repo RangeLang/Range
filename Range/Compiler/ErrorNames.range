@@ -11,6 +11,38 @@
 // of them might give the name, nothing is said.
 
 extension Errors {
+    // ---- a macro applied
+
+    // Asks what every `@name` before a declaration applies, and gives how
+    // many errors it wrote. A compile asks it as well: C says of a missing
+    // macro what goes wrong without it, too. Here what such a declaration
+    // may be given is not known, as for one whose macro has not run.
+    function macros {
+        // Without the language's sources no macro is there, which is said once
+        // where the program is run or compiled.
+        !graph.macros.contains { macro_ in macro_ >= 0 } -> return said
+        // What a macro writes is one place, wherever it lands.
+        state asked: Array<Int>()
+        for at in 0..<graph.things.count {
+            graph.word(of: at) != .at -> continue
+            let name: held(holder: at, fact: .name)
+            let whole: { fact(of: at) = .of -> holder(of: at);  at }
+            name < 0 | fact(of: whole) != .applies -> continue
+            graph.macros.read(at: graph.spells(of: name)) >= 0 | graph.isSpliced(of: name) | graph.quoted(thing: at) -> continue
+            isProvider(name: name) -> continue
+            let token: graph.things.read(at: name).token
+            state before: false
+            for one in asked { one = token -> before: true }
+            before -> continue
+            asked.append(value: token)
+            let other: graph.tops.read(at: graph.spells(of: name))
+            let called: "'\(text(of: name))'"
+            other >= 0 -> say(at: name, category: "undeclared", message: "\(called) is \({ word(of: other) = .enum -> "an";  "a" }) \(text(of: other)), not a macro")
+            other < 0 -> say(at: name, category: "undeclared", message: "no macro \(called) in the loaded sources")
+        }
+        return said
+    }
+
     // ---- a name alone
 
     function names {
@@ -18,10 +50,9 @@ extension Errors {
         let as: fact(of: name)
         let around: holder(of: name)
         !graph.reads(thing: name) | graph.labels(thing: name) | text(of: name) = "_" -> return
-        // How C or a library does what a function does is no macro's to say.
-        as = .name & (text(of: name) = "builtin" | text(of: name) = "extern") -> return
         as = .name -> {
-            word(of: around) = .at & graph.macros.read(at: graph.spells(of: name)) < 0 -> undeclared(name: name, called: "macro '\(text(of: name))'")
+            let applied: fact(of: around) = .applies | fact(of: around) = .of & fact(of: holder(of: around)) = .applies
+            !applied & word(of: around) = .at & graph.macros.read(at: graph.spells(of: name)) < 0 -> undeclared(name: name, called: "macro '\(text(of: name))'")
             return
         }
         // `1<T>` gives nothing a type, and C takes it as 1.
@@ -62,9 +93,9 @@ extension Errors {
         around >= 0 {
             isType(thing: around) -> { mayHave(declaration: around, spelled: spelled) -> return true }
             word(of: around) = .extension -> {
-                let extended: graph.tops.read(at: graph.spells(of: held(holder: around, fact: .of)))
+                let type: extended(extension_: around)
                 mayGive(applied: around, spelled: spelled) -> return true
-                extended >= 0 -> { mayHave(declaration: extended, spelled: spelled) -> return true }
+                type >= 0 -> { mayHave(declaration: type, spelled: spelled) -> return true }
             }
             around: holder(of: around)
         }
@@ -106,7 +137,7 @@ extension Errors {
         fact(of: at) != .value | graph.things.read(at: at).from != graph.things.read(at: first).from -> return start
         word = .return & isProvided(function_: holder(of: line)) -> return graph.things.read(at: line).token
         !word.holdsValue() -> return start
-        word(of: holder(of: line)) = .function & at = name -> return graph.things.read(at: held(holder: line, fact: .name)).token
+        word(of: holder(of: line)) = .function & at = first & word != .state -> return graph.things.read(at: held(holder: line, fact: .name)).token
         return graph.things.read(at: line).token
     }
 
@@ -147,7 +178,7 @@ extension Errors {
             of < 0 | isType(thing: graph.named(thing: left)) -> return
             let is_: graph.reaches.read(at: of).thing
             word(of: is_) = .macro -> {
-                isType(thing: type) & !applies(type: type, macro_: is_) -> say(at: name, message: "\(text(of: name)) does not apply @\(name(of: is_)), so a @\(name(of: is_)) value never holds one")
+                isType(thing: type) & !applies(type: type, macro_: is_) & !lacks(type: type) -> say(at: name, message: "\(text(of: name)) does not apply @\(name(of: is_)), so a @\(name(of: is_)) value never holds one")
                 return
             }
             let said: { isType(thing: is_) -> typeText(reach: of);  "" }
@@ -197,7 +228,7 @@ extension Errors {
         }
         // Most names are found, and stand as they can.
         let meant: word(of: graph.named(thing: name))
-        meant.holdsValue() | meant = .construct | meant = .enum | meant = .function & called -> return
+        meant.holdsValue() | meant = .construct | meant = .enum | meant = .function & called & !statesType(value: of) -> return
         let left: followed(value: of)
         left < 0 -> return
         let thing: graph.reaches.read(at: left).thing
@@ -309,7 +340,10 @@ extension Errors {
         word(of: found) = .case -> caseHolds(case_: found, named: dot, whole: whole)
         isType(thing: found) | word(of: found) = .case -> return
         // One a value is not needed for is called through the type's name.
-        word(of: found) = .function & called -> return
+        word(of: found) = .function & called -> {
+            usesValue(call: whole, type: type)
+            return
+        }
         found < 0 & mayHave(declaration: type, spelled: graph.spells(of: name)) -> return
         word(of: type) = .enum -> {
             let said: typeText(reach: reach)
@@ -319,6 +353,34 @@ extension Errors {
         }
         !called & fact(of: dot) != .fills & fact(of: dot) != .takes -> { say(at: dot, message: "'\(name(of: type))' names a type, not a value");  return }
         called -> say(at: dot, message: "'\(name(of: type))' has no nested type or function '\(text(of: name))'")
+    }
+
+    // `Folder.size()`, where size reads a Folder's path: there is none.
+    function usesValue {
+        let call: Int
+        let type: Int
+        let run: graph.called(call: call)
+        word(of: run) != .function -> return
+        let use: graph.use(function_: run, type: type)
+        use != .reads & use != .changes -> return
+        let a: { startsWithVowel(name: name(of: type)) -> "an";  "a" }
+        // The first line it uses, by itself or through what it calls.
+        state used: "the value it is called on"
+        state found: false
+        for one in graph.touched(by: run, type: type) {
+            one.root = -1 & !found -> {
+                found: true
+                one.path.count > 0 -> used: "'\(name(of: one.path.read(at: 0)))'"
+                one.path.count = 0 & word(of: type) = .enum -> used: "'\(name(of: type))'"
+            }
+        }
+        say(at: held(holder: call, fact: .of), message: "'\(name(of: run))' uses \(used), so it is called on \(a) \(name(of: type)), not on '\(name(of: type))' itself")
+    }
+
+    function startsWithVowel {
+        let name: String
+        let first: name.byte(at: 0)
+        return first = "A" | first = "E" | first = "I" | first = "O" | first = "U"
     }
 
     // `Light.names`, every case by its name, is for cases that hold nothing.
@@ -345,13 +407,32 @@ extension Errors {
         let macro_: Int
         let spelled: graph.gives.read(at: macro_)
         appliesBy(declaration: type, spelled: spelled) -> return true
-        for extension_ in graph.extensions {
-            graph.spells(of: held(holder: extension_, fact: .of)) = graph.gives.read(at: type) -> {
-                appliesBy(declaration: extension_, spelled: spelled) -> return true
-            }
+        for extension_ in extending(type: type) { appliesBy(declaration: extension_, spelled: spelled) -> return true }
+        return false
+    }
+
+    // Whether a macro that `type` applies is missing: what it would give, and
+    // which it was meant to be, nobody knows.
+    function lacks {
+        let type: Int
+        lacksBy(declaration: type) -> return true
+        for extension_ in extending(type: type) { lacksBy(declaration: extension_) -> return true }
+        return false
+    }
+
+    function lacksBy {
+        let declaration: Int
+        state at: held(holder: declaration, fact: .applies)
+        at >= 0 {
+            fact(of: at) = .applies & graph.macroAt(applied: at) < 0 & !isProvider(name: graph.applied(at: at)) -> return true
+            at: next(of: at)
         }
         return false
     }
+
+    // `@builtin` and `@extern` say how C or a library does what a function
+    // does, which is no macro's to say.
+    function isProvider { let name: Int;  return text(of: name) = "builtin" | text(of: name) = "extern" }
 
     function appliesBy {
         let declaration: Int
@@ -437,11 +518,7 @@ extension Errors {
         let declaration: Int
         let spelled: Int
         mayGive(applied: declaration, spelled: spelled) -> return true
-        for extension_ in graph.extensions {
-            graph.spells(of: held(holder: extension_, fact: .of)) = graph.gives.read(at: declaration) -> {
-                mayGive(applied: extension_, spelled: spelled) -> return true
-            }
-        }
+        for extension_ in extending(type: declaration) { mayGive(applied: extension_, spelled: spelled) -> return true }
         linesGive(holder: declaration, spelled: spelled) -> return true
         // Another macro may extend it by its name: `extension Other { … }`.
         for at in 0..<graph.things.count {
@@ -591,7 +668,7 @@ extension Errors {
             let word: word(of: around)
             state of: -1
             word = .function | isType(thing: around) -> of: around
-            word = .extension -> of: graph.tops.read(at: graph.spells(of: held(holder: around, fact: .of)))
+            word = .extension -> of: extended(extension_: around)
             state taken: { of >= 0 -> held(holder: of, fact: .takes);  -1 }
             taken >= 0 -> {
                 state inside: ""

@@ -96,9 +96,26 @@ construct Errors {
         let around: holder(of: line)
         isType(thing: around) -> return around
         word(of: around) != .extension -> return -1
-        let extended: graph.tops.read(at: graph.spells(of: held(holder: around, fact: .of)))
-        isType(thing: extended) -> return extended
+        let type: extended(extension_: around)
+        isType(thing: type) -> return type
         return -1
+    }
+
+    // The type `extension_` adds to, or -1: one that is half written names
+    // none, and one a macro writes may name what nobody declares.
+    function extended {
+        let extension_: Int
+        let spelled: graph.spells(of: held(holder: extension_, fact: .of))
+        spelled < 0 -> return -1
+        return graph.tops.read(at: spelled)
+    }
+
+    // The extensions that add to `type`.
+    function extending {
+        let type: Int
+        let given: graph.gives.read(at: type)
+        given < 0 -> return Array<Int>()
+        return graph.extensions.filter { extension_ in graph.spells(of: held(holder: extension_, fact: .of)) = given }
     }
 
     // The lines of a type and of what extends it, in the order it has them.
@@ -107,9 +124,7 @@ construct Errors {
         state all: Array<Int>()
         addLines(holder: of, to: $all)
         isWhole(thing: holder(of: of)) -> {
-            for extension_ in graph.extensions {
-                graph.spells(of: held(holder: extension_, fact: .of)) = graph.gives.read(at: of) -> addLines(holder: extension_, to: $all)
-            }
+            for extension_ in extending(type: of) { addLines(holder: extension_, to: $all) }
         }
         return all
     }

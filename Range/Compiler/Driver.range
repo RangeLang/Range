@@ -213,17 +213,21 @@ function compilePaths {
         graph.listMeanings()
         return 65
     }
-    // C does not know that a call which changes a value has it alone, so a
-    // compile asks it here.
+    // What a compile asks here and C does not: C says of a macro that is
+    // missing what goes wrong without it, too, and does not know that a call
+    // which changes a value has it alone.
     mode = .native & known -> {
         landMacros(graph: $graph) -> {
             state errors: Errors(graph: $graph)
-            errors.places() > 0 -> return 65
+            // Where a macro is missing, Range says all that is wrong.
+            errors.macros() > 0 -> errors.ask()
+            errors.places()
         }
     }
     // What is wrong with a program is said before any of it runs.
     runs | mode = .means -> {
         state errors: Errors(graph: $graph)
+        errors.macros()
         errors.ask() > 0 | errors.places() > 0 -> {
             // The names still mean what they do.
             mode = .means -> graph.listMeanings()

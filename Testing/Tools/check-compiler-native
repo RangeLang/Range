@@ -705,6 +705,26 @@ reject type-call-enum "'isLet' uses 'Word', so it is called on a Word, not on 'W
     "$folder@main { let l: Word.isLet();  return 0 }"
 reject type-call-primitive "'and' uses the value it is called on, so it is called on an Int, not on 'Int' itself" \
     '@main { return Int.and(3) }'
+# A macro that is missing, and a name that is no macro.
+reject macro-missing "macro-missing.range:1:2: error[undeclared]: no macro 'documnt' in the loaded sources" \
+    '@documnt construct Settings { let theme: "light" }
+@main { let s: Settings(theme: "a");  return 0 }'
+reject macro-missing-line "macro-missing-line.range:1:18: error[undeclared]: no macro 'stte' in the loaded sources" \
+    'construct Row { @stte let theme: "light" }
+@main { return 0 }'
+reject macro-given-missing "macro-given-missing.range:1:37: error[undeclared]: no macro 'lost' in the loaded sources" \
+    'macro sample: Construct { #graph { @lost extension #Construct.name { function g { return 1 } } } }
+@sample construct A { let x: 1 }
+@sample construct B { let x: 1 }
+@main { return 0 }'
+reject macro-construct "'Settings' is a construct, not a macro" \
+    'construct Settings { let theme: "light" }
+@Settings construct Page { let x: 1 }
+@main { return 0 }'
+reject macro-enum "'Side' is an enum, not a macro" \
+    'enum Side { case left, right }
+@Side function f { return 1 }
+@main { return 0 }'
 # A call that changes a value has it alone until it ends. Range says it, and C
 # does not know it.
 counter='construct Counter {

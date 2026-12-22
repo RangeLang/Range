@@ -71,8 +71,16 @@ function told {
 }
 RUNS
 status=0
-ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Range/Core" "$work_root/run.range")" || status=$?
+ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Range/Core" "$REPO_ROOT/Range/Gpu" "$work_root/run.range")" || status=$?
 [[ "$status" = 27 && "$ran" = $'9 81 1 b"ox\n3 from disk\nnothing\n27 4 false' ]] || fail "--now gave $status: $ran"
+# A macro that is missing is one error, and what goes wrong without it is none;
+# what is wrong beside it is said too, and by a compile as by --now.
+printf '@documnt construct Settings { let theme: "light" }\n@main { let s: Settings(theme: "a");  s.save();  return missing }\n' > "$work_root/typo.range"
+for how in "--now" "-o $work_root/typo"; do
+    status=0
+    ran="$("$compiler" $how "${language_sources[@]}" "$work_root/typo.range" 2>&1)" || status=$?
+    [[ "$status" = 65 && "$ran" = *"typo.range:1:2: error[undeclared]: no macro 'documnt' in the loaded sources"$'\n'*"typo.range:2:57: error[undeclared]: no declaration for 'missing' in the loaded sources"* && "$(grep -c 'error\[' <<< "$ran")" = 2 ]] || fail "a missing macro gave $status: $ran"
+done
 printf 'function one { return 1 }\n@main { print(message: "on");  let f: one;  print(message: "past") }\n' > "$work_root/refused.range"
 status=0
 ran="$("$compiler" --now "${language_sources[@]}" "$work_root/refused.range")" || status=$?
@@ -607,7 +615,7 @@ enum Power {
 NAMES
 named="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root/names.range")" || fail "a call through a type's name differs: $named"
 [[ "$named" == *"1 the same"* ]] || fail "a call through a type's name differs: $named"
-stops 70 "74: not run yet: calling 'size' of a type" 'construct F { let n: 1;  function size { return n } };  @main { return F.size() }'
+stops 65 "73: error[type]: 'size' uses 'n', so it is called on a F, not on 'F' itself" 'construct F { let n: 1;  function size { return n } };  @main { return F.size() }'
 stops 134 "27: argument position is outside the arguments" '@main { let last: argument(at: argumentCount());  return 1 }'
 # What touches the place a call changes while the call has it is refused.
 turn=0

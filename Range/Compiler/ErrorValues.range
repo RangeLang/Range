@@ -201,7 +201,8 @@ extension Errors {
         state item: held(holder: form, fact: .with)
         item >= 0 {
             let value: { word(of: item) = .colon -> held(holder: item, fact: .value);  item }
-            asksOther(form: value, subject: graph.wanted(at: value), deep: true)
+            // `.failed(reason: )`, half written.
+            value >= 0 -> asksOther(form: value, subject: graph.wanted(at: value), deep: true)
             item: next(of: item)
         }
     }
