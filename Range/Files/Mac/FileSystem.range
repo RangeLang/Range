@@ -37,10 +37,12 @@ construct FileSystem {
     }
 
     // Writes a file whole. It is written beside its place under a name of
-    // its own, then put there in one step.
+    // its own, then put there in one step. One that `runs` is a program:
+    // everyone may start it.
     function write {
         let text: String
         let at: String
+        let runs: false
         !spelled(path: at) -> return Result<Void, FileProblem>.failed(FileProblem.missing)
         state place: at
         state mode: -1
@@ -67,7 +69,8 @@ construct FileSystem {
                 problem = .alreadyThere -> { number: number + 1;  continue }
                 return filled
             }
-            // Who may read and run the file stays as it was.
+            // Who may read and run the file stays as it was. 493 is rwxr-xr-x.
+            runs -> mode: 493
             (mode < 0 | systemAllow(path: beside, mode: Int<bits: 32>(mode)) = 0) & systemRename(from: beside, to: place) = 0 -> return filled
             let problem: lastProblem()
             systemRemove(path: beside)

@@ -1,6 +1,5 @@
 #include "native.h"
 
-#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -105,20 +104,19 @@ const char *machinePath(void) { return writtenPath; }
 long writeExecutable(long entry);
 long writeObject(void);
 
-/* 0 is written; 1 is the old file not removed, 2 the new one not written. */
+static char writtenFailure[256];
+void machineUnwritten(const char *why) { snprintf(writtenFailure,sizeof writtenFailure,"%s",why); }
+
 static int finishWriting(long status, const char *path, char *error, size_t errorSize)
 {
-    int failure = errno;
     written = NULL; writtenExports = NULL; writtenExportCount = 0; writtenPath = NULL;
-    if (status == 1) snprintf(error,errorSize,"cannot replace %s: %s",path,strerror(failure));
-    else if (status) snprintf(error,errorSize,"cannot write %s: %s",path,strerror(failure));
+    if (status) snprintf(error,errorSize,"cannot write %s: %s",path,writtenFailure);
     return status == 0;
 }
 
 int rangeWriteExecutable(RangeMachine *machine, size_t entry, const char *path, char *error, size_t errorSize)
 {
     written = machine; writtenPath = path;
-    errno = 0;
     return finishWriting(writeExecutable((long)entry),path,error,errorSize);
 }
 
@@ -126,7 +124,6 @@ int rangeWriteObject(RangeMachine *machine, const RangeExport *exports, size_t e
                      char *error, size_t errorSize)
 {
     written = machine; writtenExports = exports; writtenExportCount = exportCount; writtenPath = path;
-    errno = 0;
     return finishWriting(writeObject(),path,error,errorSize);
 }
 
