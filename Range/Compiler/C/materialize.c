@@ -1,10 +1,9 @@
 /* C's half of Materialize.range: it holds a source's nodes and what lowering
  * still does in C, which is the loop of a `for`, the names a condition binds,
- * the function of an enum's fixed values, a block's outcome and literals.
+ * the function of an enum's fixed values and a block's outcome.
  * Range owns the reading and calls these. The nodes live in the compilation
  * arena; no pointer into a Range string or array is retained. */
 #include "compiler.h"
-#include <errno.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -57,7 +56,7 @@ void compilerMark(RangeNode *node, const char *mark)
     else abort();
 }
 
-void compilerOrdinal(RangeNode *node, long position) { node->integer = position; }
+void compilerNumber(RangeNode *node, long value) { node->integer = value; }
 
 void compilerType(RangeReader *reader, RangeNode *node, const char *name)
 {
@@ -96,28 +95,6 @@ static int attributesContain(const RangeNode *attributes, const char *name)
         if (strcmp(attributes->items[index]->name, name) == 0) return 1;
     }
     return 0;
-}
-
-/* A number as written, kept in 64 bits: 0 when it does not fit. */
-long compilerInteger(RangeNode *node)
-{
-    const char *text = node->name;
-    int hex = text[0] == '0' && text[1] == 'x';
-    errno = 0;
-    node->integer = strtoll(text + (hex ? 2 : 0), NULL, hex ? 16 : 10);
-    return errno != ERANGE && strlen(text) < 64;
-}
-
-static int decodeEscape(char escaped, char *decoded)
-{
-    switch (escaped) {
-    case 'n': *decoded = '\n'; break;
-    case 't': *decoded = '\t'; break;
-    case '0': *decoded = '\0'; break;
-    case '\\': case '"': *decoded = escaped; break;
-    default: return 0;
-    }
-    return 1;
 }
 
 /* A comparison computes a Bool and changes nothing, so it is not a
@@ -515,22 +492,15 @@ static void fixedValues(RangeReader *reader, RangeNode *node)
     rangeNodeAppend(arena, node, function);
 }
 
-long compilerLiteralPart(RangeReader *reader, RangeNode *part, long from, long length)
+/* A piece of a string: `count` bytes, zeroes among them. */
+void compilerLiteralPart(RangeReader *reader, RangeNode *part, const char *text, long count)
 {
-    /* Copy counted bytes, including embedded zeroes. A String passed to
-     * an extern would stop at the first NUL. */
-    char *bytes = rangeArenaAllocate(reader->arena, length + 1);
-    long count = 0;
-    for (long i = 0; i < length; ++i) {
-        char c = reader->source[from + i];
-        if (c == '\\' && (++i == length || !decodeEscape(reader->source[from + i], &c))) return 0;
-        bytes[count++] = c;
-    }
+    char *bytes = rangeArenaAllocate(reader->arena, count + 1);
+    memcpy(bytes, text, count);
     bytes[count] = 0;
     part->flags = RangeFlagLiteral;
     part->integer = count;
     part->name = bytes;
-    return 1;
 }
 
 void compilerFor(RangeReader *reader, RangeNode *node, const char *name, RangeNode *sequence, RangeNode *body)

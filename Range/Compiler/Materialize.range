@@ -211,18 +211,6 @@ construct NodeWriter {
         let item: Int
         link(node: to, slot: "item", child: item)
     }
-    // The first escape in a string's text that stands for no byte.
-    function unknownEscape {
-        let text: String
-        state at: 0
-        at + 1 < text.count {
-            let escaped: byteRegion(text: text, from: at + 1, to: at + 2)
-            text.byte(at: at) != "\\" -> { at: at + 1; continue }
-            escaped != "n" & escaped != "t" & escaped != "0" & escaped != "\\" & escaped != "\"" -> return escaped
-            at: at + 2
-        }
-        return ""
-    }
     function extent {
         let node: Int
         let from: Int
@@ -398,11 +386,9 @@ construct NodeWriter {
             state part: one.first
             part >= 0 {
                 let piece: make(kind: "stringPart", at: one.token + 1)
-                thing(at: part).fact = .text -> {
-                    let raw: token(at: part)
-                    compilerLiteralPart(reader: reader, part: piece, from: raw.offset, length: raw.length) = 0 ->
-                        return refuse(position: one.token, message: "unknown string escape '\\\(unknownEscape(text: text(at: part)))'")
-                }
+                graph.value(of: part) = .text(let said) -> compilerLiteralPart(reader: reader, part: piece, text: said, count: said.count)
+                graph.value(of: part) = .unknownEscape(let mark) ->
+                    return refuse(position: one.token, message: "unknown string escape '\\\(mark)'")
                 thing(at: part).fact = .part -> link(node: piece, slot: "a", child: expression(at: part))
                 append(to: string, item: piece)
                 part: thing(at: part).next
@@ -411,9 +397,9 @@ construct NodeWriter {
         }
         word = .integer -> {
             let number: node(kind: "integer", at: at, name: text(at: at))
-            compilerInteger(node: number) = 0 -> return refuse(position: one.token,
+            graph.value(of: at) = .number(let value) -> { compilerNumber(node: number, value: value);  return number }
+            return refuse(position: one.token,
                 message: "numeric literal exceeds C's signed 64-bit storage; Range literal materialization is not implemented")
-            return number
         }
         word = .float -> return node(kind: "float", at: at, name: text(at: at))
         word.isName() -> {
@@ -828,7 +814,7 @@ construct NodeWriter {
             has(list: owner, name: root) | has(list: body, name: root) -> return 0
         }
         let result: node(kind: "parameter", at: name, name: text(at: name))
-        compilerOrdinal(node: result, position: { macro -> 0; compilerSyntaxCount(node: body) })
+        compilerNumber(node: result, value: { macro -> 0; compilerSyntaxCount(node: body) })
         bound -> compilerMark(node: result, mark: "binding")
         open & !macro -> compilerMark(node: result, mark: "open")
         spliced -> link(node: result, slot: "b", child: expression(at: value))
@@ -1130,7 +1116,7 @@ construct NodeWriter {
         !graph.isName(at: first) -> return refuse(position: first, message: "expected a name after case in \(owner)", found: true)
         name < 0 -> return missing()
         let entry: node(kind: "enumCase", at: name, name: text(at: name))
-        compilerOrdinal(node: entry, position: position)
+        compilerNumber(node: entry, value: position)
         let value: held(by: at, fact: .value)
         let after: thing(at: name).token + 1
         value < 0 & graph.word(at: after) = .openParen -> return refuse(position: after,

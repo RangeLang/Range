@@ -1,0 +1,54 @@
+// What a number or a piece of a string says, read once from how it is
+// written. The graph keeps it beside the occurrence (Graph.range), so
+// nothing reads the digits or the escapes again:
+//
+//     0x1F      number(31)
+//     "a\n"     text, its \n one new line
+//
+// A float is not read here: what its digits come to depends on how many
+// bits its type has.
+
+enum LiteralValue {
+    case none
+    case number: Int
+    case tooLarge                // no Int holds it
+    case text: String
+    case unknownEscape: String   // the `q` of \q, which stands for no byte
+}
+
+// The number these digits write, in tens or after `0x` in sixteens.
+function numberValue {
+    let digits: String
+    state total: 0
+    state from: 0
+    state base: 10
+    digits.count > 63 -> return LiteralValue.tooLarge
+    digits.count > 1 -> { digits.byte(at: 1) = "x" -> { from: 2;  base: 16 } }
+    for at in from..<digits.count {
+        let byte: Int(digits.byte(at: at))
+        let digit: { byte >= 97 -> byte - 87;  byte >= 65 -> byte - 55;  byte - 48 }
+        total > (9223372036854775807 - digit) / base -> return LiteralValue.tooLarge
+        total: total * base + digit
+    }
+    return LiteralValue.number(total)
+}
+
+// The text between a string's quotes, each escape the byte it stands for.
+function textValue {
+    let written: String
+    state said: ""
+    state from: 0
+    state at: 0
+    at < written.count {
+        written.byte(at: at) != "\\" -> { at: at + 1;  continue }
+        at + 1 = written.count -> return LiteralValue.unknownEscape("")
+        let mark: byteRegion(text: written, from: at + 1, to: at + 2)
+        mark != "n" & mark != "t" & mark != "0" & mark != "\\" & mark != "\"" -> return LiteralValue.unknownEscape(mark)
+        let byte: { mark = "n" -> "\n";  mark = "t" -> "\t";  mark = "0" -> "\0";  mark }
+        said: said + byteRegion(text: written, from: from, to: at) + byte
+        at: at + 2
+        from: at
+    }
+    from = 0 -> return LiteralValue.text(written)
+    return LiteralValue.text(said + byteRegion(text: written, from: from, to: written.count))
+}

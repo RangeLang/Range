@@ -641,7 +641,7 @@ construct Outliner {
         let of: Occurrence
         let from: Int
         let to: Int
-        graph.add(token: Token(offset: from, length: to - from, line: of.line, column: of.column, word: Word.string), text: text)
+        graph.add(token: Token(offset: from, length: to - from, line: of.line, column: of.column, word: Word.string), text: text, piece: true)
         return thing(token: graph.occurrences.count - 1)
     }
 
