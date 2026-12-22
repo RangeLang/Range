@@ -189,7 +189,10 @@ construct Lander {
     function join {
         for at in 0..<graph.extensions.count {
             let extension_: graph.extensions.read(at: at)
-            let type: graph.tops.read(at: graph.spells(of: graph.held(holder: extension_, fact: .of)))
+            let spelled: graph.spells(of: graph.held(holder: extension_, fact: .of))
+            // `extension { … }`, half written.
+            spelled < 0 -> continue
+            let type: graph.tops.read(at: spelled)
             !graph.ledBy(thing: type, word: .construct) & !graph.ledBy(thing: type, word: .enum) -> continue
             for one in heldBy(thing: extension_) {
                 graph.things.read(at: one).fact != .applies -> continue
@@ -497,7 +500,9 @@ construct Lander {
         let target: Int
         let at: splice + by
         let field: graph.text(of: graph.held(holder: splice, fact: .name))
-        let text: { field = "name" -> graph.index.spellings.read(at: graph.gives.read(at: target));  fileStem(of: target) }
+        let called: graph.gives.read(at: target)
+        // A target whose name is not written yet has none.
+        let text: { field != "name" -> fileStem(of: target);  called < 0 -> "";  graph.index.spellings.read(at: called) }
         let place: graph.things.read(at: graph.held(holder: splice, fact: .of)).token
         spell(thing: at, text: text, at: place, word: Word.name, value: LiteralValue.none)
         // What held a name by it gives that name.

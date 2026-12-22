@@ -90,6 +90,21 @@ for option in --now --record --steps; do
     [[ "$status" = 65 && "$ran" = "nothing gives 'true' and 'false' a meaning: the language's sources, Range/Language, are read with a program" ]] \
         || fail "$option without the language gave $status: $ran"
 done
+# A program that is half written is refused, and never stops the compiler: a
+# construct and an extension whose names are still to come.
+turn=0
+while IFS= read -r text; do
+    turn=$((turn+1))
+    printf '%s\n' "$text" > "$work_root/half$turn.range"
+    for option in --now --means; do
+        status=0
+        ran="$(within "$compiler" "$option" "${language_sources[@]}" "$work_root/half$turn.range" 2>&1)" || status=$?
+        [[ "$status" = 65 ]] || fail "$option of '$text' gave $status: $ran"
+    done
+done <<'HALF'
+macro named: Construct { #graph { extension #Construct.name { function on { return 1 } } } };  @named construct { let a: 1 };  @main { return 0 }
+extension return { function f { return 1 } };  @main { return 0 }
+HALF
 # Every program of the native check, with the sources it gives them: one that
 # runs does what its compiled one does, and no fewer run than did.
 native="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root/run.range" "$REPO_ROOT"/Testing/Compiler/Native/*.range)" \
