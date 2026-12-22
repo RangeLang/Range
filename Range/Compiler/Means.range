@@ -655,7 +655,7 @@ extension Graph {
         first < 0 -> return -1
         let call: callOf(thing: thing)
         call < 0 -> return first
-        ledBy(thing: first, word: .construct) -> return specializedCall(declaration: first, name: thing, call: call)
+        ledBy(thing: first, word: .construct) -> return specializedCall(declaration: first, name: held(holder: call, fact: .of), call: call)
         ledBy(thing: first, word: .let) | ledBy(thing: first, word: .state) | ledBy(thing: first, word: .derived) -> {
             let written: held(holder: first, fact: .value)
             let closure: { written >= 0 -> word(of: written) = .arrow;  false }

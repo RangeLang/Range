@@ -196,7 +196,11 @@ extension Graph {
         let outer: Int
         one < 0 | outer < 0 -> return one
         let it: reaches.read(at: one)
-        isOpen(thing: it.thing) -> return filled(name: it.thing, by: outer)
+        isOpen(thing: it.thing) -> {
+            it.inner < 0 -> return filled(name: it.thing, by: outer)
+            let around: seen(one: it.outer, outer: outer)
+            return filled(name: it.thing, by: around)
+        }
         // `Int`, with nothing to fill, is the same from everywhere.
         it.written >= 0 & word(of: it.written).isName() -> { held(holder: it.written, fact: .fills) < 0 -> return one }
         reaches.append(value: Reach(thing: it.thing, written: -1, inner: one, outer: outer))
@@ -219,8 +223,18 @@ extension Graph {
     // one between `< >`, or one a macro writes for what it lands in.
     function isOpen {
         let thing: Int
-        isParameter(thing: thing) | isTarget(thing: thing) -> return true
+        isParameter(thing: thing) | isTarget(thing: thing) | isLeft(thing: thing) -> return true
         return word(of: thing).isName() & gives.read(at: thing) < 0
+    }
+
+    // Whether `thing` is itself what was reached, `Holds.fromFile(at: path)` of
+    // `Holds: @document`: no two documents give the same there, so it is
+    // left to what fills Holds (left).
+    function isLeft {
+        let thing: Int
+        let word: word(of: thing)
+        word = .dot -> return !isTarget(thing: thing)
+        return word = .openParen | word = .openBrace | held(holder: thing, fact: .right) >= 0 & gives.read(at: thing) < 0
     }
 
     // Whether `#Construct.name` is written at `thing`, in a macro for
@@ -349,26 +363,37 @@ extension Graph {
         word = .construct | word = .enum -> return reach(thing: filling(declaration: line, by: name), written: dot)
         let left: follow(thing: held(holder: dot, fact: .of))
         // `Light.red` is a Light, `Int?.absent` an Int?.
-        word = .case -> return filledEnum(case_: dot, enum_: left)
+        word = .case -> return placed(type: left, at: valueOf(case_: dot))
         left < 0 -> return -1
-        isFaced(reach: left) -> return faced(face: faceOf(reach: left), spelled: spells(of: name), call: -1, by: left)
+        isFaced(reach: left) -> return facedOrLeft(at: dot, spelled: spells(of: name), call: -1, by: left)
         let own: follow(thing: line)
         return seen(one: own, outer: left)
     }
 
-    // What `Either.left` is one of. Written without its < >, it is the
-    // Either<Int, Bool> asked for where it stands.
-    function filledEnum {
+    // What a type is where a value of it stands: `Either.left(9)` and
+    // `Box.empty()`, written without their < >, are of the Either<Int, Bool>
+    // and the Box<Int> that are asked for there.
+    function placed {
+        let type: Int
+        let at: Int
+        type < 0 -> return -1
+        let it: reaches.read(at: type)
+        held(holder: it.thing, fact: .takes) < 0 | it.written < 0 -> return type
+        !word(of: it.written).isName() | held(holder: it.written, fact: .fills) >= 0 -> return type
+        state asked: wanted(at: at)
+        asked >= 0 {
+            reaches.read(at: asked).thing = it.thing -> return asked
+            asked: unwrapped(reach: asked)
+        }
+        return type
+    }
+
+    // The value that `.red` or the `.on` of `.on(3)` stands in.
+    function valueOf {
         let case_: Int
-        let enum_: Int
-        enum_ < 0 -> return -1
-        let it: reaches.read(at: enum_)
-        held(holder: it.thing, fact: .takes) < 0 | it.written < 0 -> return enum_
-        !word(of: it.written).isName() | held(holder: it.written, fact: .fills) >= 0 -> return enum_
-        let asked: asked(case_: case_)
-        asked < 0 -> return enum_
-        reaches.read(at: asked).thing != it.thing -> return enum_
-        return asked
+        let up: things.read(at: case_)
+        up.fact = .of & (word(of: up.holder) = .openParen | word(of: up.holder) = .openBrace) -> return up.holder
+        return case_
     }
 
     // What `Point(x: 3, y: 4)` or `Light.on(3)` makes, and what a call of a
@@ -387,7 +412,7 @@ extension Graph {
         word = .function -> {
             let from: asking(function_: run, call: call)
             let on: reaches.read(at: from).asked
-            on >= 0 -> { isFaced(reach: on) -> return faced(face: faceOf(reach: on), spelled: gives.read(at: run), call: call, by: on) }
+            on >= 0 -> { isFaced(reach: on) -> return facedOrLeft(at: call, spelled: gives.read(at: run), call: call, by: on) }
             let own: follow(thing: run)
             own < 0 -> return -1
             return seen(one: own, outer: from)
@@ -407,7 +432,11 @@ extension Graph {
         let call: Int
         let of: held(holder: call, fact: .of)
         state asked: -1
-        word(of: of) = .dot -> asked: follow(thing: held(holder: of, fact: .of))
+        word(of: of) = .dot -> {
+            let on: held(holder: of, fact: .of)
+            let left: follow(thing: on)
+            asked: { isType(value: on) -> placed(type: left, at: call);  left }
+        }
         reaches.append(value: Reach(thing: function_, written: call, asked: asked))
         return reaches.count - 1
     }
@@ -646,9 +675,7 @@ extension Graph {
     // where it stands.
     function asked {
         let case_: Int
-        let up: things.read(at: case_)
-        let whole: { up.fact = .of & (word(of: up.holder) = .openParen | word(of: up.holder) = .openBrace) -> up.holder;  case_ }
-        let wanted: wanted(at: whole)
+        let wanted: wanted(at: valueOf(case_: case_))
         wanted < 0 -> return -1
         return enumOf(reach: wanted, case_: spells(of: held(holder: case_, fact: .name)))
     }
@@ -1002,7 +1029,7 @@ extension Graph {
         let of: follow(thing: { asked -> other;  first })
         of < 0 -> return -1
         let thing: reaches.read(at: of).thing
-        isFaced(reach: of) -> return faced(face: faceOf(reach: of), spelled: spells(of: at), call: at, by: of)
+        isFaced(reach: of) -> return facedOrLeft(at: at, spelled: spells(of: at), call: at, by: of)
         word(of: thing) != .construct & word(of: thing) != .enum -> return -1
         let does: ofValues(functions: functionsOf(declaration: thing, spelled: spells(of: at)), call: at)
         does < 0 -> return -1
@@ -1096,6 +1123,45 @@ extension Graph {
         let own: follow(thing: does)
         reaches.append(value: Reach(thing: does, written: call, asked: by))
         return seen(one: own, outer: reaches.count - 1)
+    }
+
+    // What such a value gives at `at`, a call, an operator or `a.weight`,
+    // or, for a T whose types do not agree on it, `at` itself.
+    function facedOrLeft {
+        let at: Int
+        let spelled: Int
+        let call: Int
+        let by: Int
+        let face: faceOf(reach: by)
+        let one: faced(face: face, spelled: spelled, call: call, by: by)
+        one >= 0 | !isParameter(thing: reaches.read(at: by).thing) -> return one
+        let lines: faceLines(face: face, spelled: spelled)
+        lines.count = 0 -> return -1
+        return reach(thing: at, written: -1)
+    }
+
+    // What was left at `at`, where `by` says what the T is: what the
+    // `fromFile` of Folder gives in a File<Folder>.
+    function left {
+        let at: Int
+        let by: Int
+        let word: word(of: at)
+        let call: { word = .dot -> -1;  at }
+        let dot: { word = .openParen | word = .openBrace -> held(holder: at, fact: .of);  word = .dot -> at;  -1 }
+        let on: { dot >= 0 -> held(holder: dot, fact: .of);  held(holder: at, fact: .left) }
+        let from: { on >= 0 -> on;  held(holder: at, fact: .right) }
+        let spelled: { dot >= 0 -> spells(of: held(holder: dot, fact: .name));  spells(of: at) }
+        let own: follow(thing: from)
+        let type: seen(one: own, outer: by)
+        type < 0 -> return -1
+        let thing: reaches.read(at: type).thing
+        isParameter(thing: thing) -> {
+            reaches.append(value: Reach(thing: at, written: -1, inner: type, outer: by))
+            return reaches.count - 1
+        }
+        let gives_: { isFaced(reach: type) -> faced(face: thing, spelled: spelled, call: call, by: type)
+                      given(spelled: spelled, call: call, by: type, lines: linesOf(declaration: thing, spelled: spelled)) }
+        return seen(one: gives_, outer: by)
     }
 
     // Whether nothing in what was reached is a name that a macro leaves to
@@ -1398,7 +1464,7 @@ extension Graph {
         let by: Int
         by < 0 -> return reach(thing: name, written: -1)
         let it: reaches.read(at: by)
-        it.inner >= 0 -> {
+        it.inner >= 0 & !isLeft(thing: name) -> {
             let own: filled(name: name, by: it.inner)
             return seen(one: own, outer: it.outer)
         }
@@ -1409,6 +1475,7 @@ extension Graph {
             it.asked < 0 -> return reach(thing: name, written: -1)
             return filled(name: name, by: it.asked)
         }
+        isLeft(thing: name) -> return left(at: name, by: by)
         isParameter(thing: name) & holder != it.thing | !isParameter(thing: name) -> {
             // The name of another, or one a macro writes, `Element`.
             let own: { isParameter(thing: name) -> gives.read(at: name);  spells(of: name) }
@@ -1443,8 +1510,7 @@ extension Graph {
         let name: Int
         let of: Int
         let word: word(of: of)
-        let whole: { word = .openParen | word = .openBrace -> held(holder: of, fact: .of);  of }
-        let written: { word(of: whole) = .dot -> held(holder: whole, fact: .name);  whole }
+        let written: { word = .openParen | word = .openBrace -> held(holder: of, fact: .of);  of }
         // Those without a label fill the names in their order.
         state place: placeOf(thing: name, fact: .takes)
         state at: held(holder: written, fact: .fills)
@@ -1649,6 +1715,7 @@ extension Graph {
         a < 0 | b < 0 -> return false
         let thing: reaches.read(at: a).thing
         let other: reaches.read(at: b).thing
+        thing = other & isLeft(thing: thing) -> return reaches.read(at: a).inner < 0 & reaches.read(at: b).inner < 0
         // `Element`, written twice by a macro, is one name.
         thing != other -> return isOpen(thing: thing) & isOpen(thing: other) & spells(of: thing) = spells(of: other)
             & isTarget(thing: thing) = isTarget(thing: other) & quoted(thing: thing) & quoted(thing: other)

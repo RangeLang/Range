@@ -551,7 +551,8 @@ done
 
 # An operator on a T gives what the macros T is limited to all say, a test
 # finds which type a value is, and the right side of an operator is what the
-# operator takes. Where these do not say, the name waits.
+# operator takes. Where those macros do not agree, T's own type says it once it
+# is known; where nothing does, the name waits.
 cat > "$work_root/found.range" <<'FOUND'
 macro integer: Construct { #graph { function + { let other: #Construct.name;  return #Construct.name } } }
 macro string: Construct { #graph { function + { let other: #Construct.name;  return #Construct.name } } }
@@ -582,7 +583,7 @@ function show {
 }
 FOUND
 means "$work_root/found.range" | sed 's|[^ ]*/found.range:||g' > "$work_root/lookup"
-for expected in '17:24 half means 5:26' '18:29 half means 5:26' '19:28 half waits' '20:35 size means 10:27' '20:40 half means 5:26' \
+for expected in '17:24 half means 5:26' '18:29 half means 5:26' '19:28 half means 5:26' '20:35 size means 10:27' '20:40 half means 5:26' \
     '20:48 dark means 11:19' '21:35 size waits' '22:20 light means 11:25' '24:36 size waits' '25:36 grams waits' '26:18 grams means 9:26'; do
     grep -Fxq "$expected" "$work_root/lookup" || fail "lookup lacks $expected: $(cat "$work_root/lookup")"
 done
@@ -1097,6 +1098,77 @@ construct User { let n: 1 }
 TYPED
 [[ "$("$compiler" --means "${language_sources[@]}" "$work_root/typed.range" | sed -nE 's/^.*typed.range:2:([0-9]*) (User|n) means .*typed.range:/\1 /p' | tr '\n' ' ')" \
     = '16 1:1 58 1:1 77 1:18 95 1:18 99 2:25 ' ]] || fail "User means: $("$compiler" --means "${language_sources[@]}" "$work_root/typed.range" | grep typed.range:2)"
+
+# A function called through its type's name, and what it gives of the T that
+# is filled there. The documents do not agree on what fromFile gives, so what
+# read() gives is asked of the one that a File holds.
+cat > "$work_root/named.range" <<'PROGRAM'
+extension Int { function half { return 2 } }
+construct Box<Element> {
+    state held: Array<Element>()
+    function empty { return Box<Element>() }
+    function first { return Box.empty().held.first() }
+}
+enum Way { case north;  construct Mark { let at: Int };  function start { return Way.north };  function turns { return 1 } }
+construct Outer { construct Inner { let n: Int;  function five { return Inner(n: 5) } } }
+enum Got<Value> { case done: Value;  case failed: Int }
+macro doc: Construct { #graph { extension #Construct.name { function fromFile { let at: Int;  return opened(at: at) } } } }
+@doc construct Page { let text: 1;  function opened { let at: Int;  return Got<Page>.done(Page()) } }
+@doc construct Total { let sum: 1;  function opened { let at: Int;  return Got<Total>.done(Total()) } }
+construct File<Holds: @doc> {
+    let path: Int
+    function read { return Holds.fromFile(at: path) }
+    function again { return read() }
+}
+construct Disk { function file<Holds: @doc> { let at: Int;  return File<Holds>(path: at) } }
+function each<T: @doc> { let of: T;  let file: File<T>(path: 1);  return file.read() }
+@main {
+    Box<Int>.empty().held.read(at: 0).half()
+    Way.start().turns().half()
+    Way.Mark(at: 2).at.half()
+    Outer.Inner.five().n.half()
+    let disk: Disk()
+    disk.file<Page>(at: 1).read() = .done(let page) -> { print(message: "\(page.text)") }
+    File<Total>(path: 1).again() = .done(let total) -> { print(message: "\(total.sum)") }
+    each(of: Page()) = .done(let page) -> { print(message: "\(page.text)") }
+    return 0
+}
+PROGRAM
+dotted "$work_root/named.range" > "$work_root/out"
+cmp -s - "$work_root/out" <<'MEANT' || fail "after a dot, --means says: $(cat "$work_root/out")"
+named.range:5:33 empty means named.range:4:5
+named.range:5:41 held means named.range:3:5
+named.range:5:46 first means Collection.range:105:13
+named.range:7:86 north means named.range:7:17
+named.range:10:54 name quoted
+named.range:11:86 done means named.range:9:24
+named.range:12:87 done means named.range:9:24
+named.range:15:34 fromFile means named.range:10:61
+named.range:19:79 read means named.range:15:5
+named.range:21:14 empty means named.range:4:5
+named.range:21:22 held means named.range:3:5
+named.range:21:27 read means Collection.range:27:22
+named.range:21:39 half means named.range:1:17
+named.range:22:9 start means named.range:7:58
+named.range:22:17 turns means named.range:7:96
+named.range:22:25 half means named.range:1:17
+named.range:23:9 Mark means named.range:7:25
+named.range:23:21 at means named.range:7:42
+named.range:23:24 half means named.range:1:17
+named.range:24:11 Inner means named.range:8:19
+named.range:24:17 five means named.range:8:50
+named.range:24:24 n means named.range:8:37
+named.range:24:26 half means named.range:1:17
+named.range:26:10 file means named.range:18:18
+named.range:26:28 read means named.range:15:5
+named.range:26:38 done means named.range:9:24
+named.range:26:81 text means named.range:11:23
+named.range:27:26 again means named.range:16:5
+named.range:27:37 done means named.range:9:24
+named.range:27:82 sum means named.range:12:24
+named.range:28:25 done means named.range:9:24
+named.range:28:68 text means named.range:11:23
+MEANT
 
 # The pattern of a literal rule is read in Range (Pattern.range): the whole
 # literal or nothing, and what it cannot read is refused by name.
