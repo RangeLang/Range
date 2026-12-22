@@ -6,10 +6,10 @@
 //     }
 //
 // The command needs its name before the compilation, to know where to write
-// the program. It reads Project.range for it with the compiler's own lexer
-// and name index (Names.range); the project is the declaration @project is
-// applied to. What it imports is the compilation's to bring in
-// (Compiler/Imports.range), which reads the file again with the others.
+// the program. It reads Project.range for it into a graph of its own; the
+// project is the construct @project is applied to. What it imports is the
+// compilation's to bring in (Compiler/Imports.range), which reads the file
+// again with the others.
 
 // The name of the project in a folder: absent when `folder` is a file or
 // holds no Project.range that names one. What is wrong with one is said by
@@ -17,17 +17,20 @@
 function projectName {
     let folder: String
     let path: "\(folder)/Project.range"
-    state name: String?.absent
     Sources().read(path: path) = .done(let text) -> {
-        state reserved: GraphIndex()
-        reserved.holdReserved()
-        let index: indexSource(index: reserved, source: 0, text: text,
-                               tokens: lexSource(index: reserved, source: text, end: text.text.count).tokens())
-        for pair in index.applied {
-            name = .absent & index.names.read(at: pair.from).text = "project" -> name: index.names.read(at: pair.to).text
+        state graph: Graph()
+        graph.index.holdReserved()
+        let lexed: lexSource(index: graph.index, source: text, end: text.text.count)
+        !isLexed(tokens: lexed.tokens()) -> return String?.absent
+        readOutline(graph: $graph, path: path, text: text, lexed: lexed)
+        state line: graph.things.read(at: graph.wholes.read(at: 0)).first
+        line >= 0 {
+            graph.word(of: line) = .construct & graph.applies(declaration: line, name: "project") ->
+                return String?.present(graph.text(of: graph.held(holder: line, fact: .name)))
+            line: graph.things.read(at: line).next
         }
     }
-    return name
+    return String?.absent
 }
 
 // The name a program built from `path` gets: its project's name, or else

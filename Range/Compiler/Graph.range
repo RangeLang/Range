@@ -359,40 +359,4 @@ construct Graph {
         at >= 0 & things.read(at: at).fact != fact { at: things.read(at: at).next }
         return at
     }
-
-    // ---- the list
-
-    // Lists the index: each spelling, then each occurrence, then the counts.
-    //
-    //     reserved 0 uses 2 let
-    //     spelling 18 uses 2 width
-    //     occurrence 7 path:2:11 spells 4 inside 3
-    //     index: spellings=12 occurrences=31
-    //
-    // `inside` is the opener around it, and `-` a source's top.
-    function listIndex {
-        state uses: Array<Int>()
-        for at in 0..<index.spellings.count { uses.append(value: 0) }
-        for one in occurrences { one.word != .end -> uses.write(at: one.spells, value: uses.read(at: one.spells) + 1) }
-        for at in 0..<index.spellings.count {
-            print(message: "\({ at < index.held -> "reserved";  "spelling" }) \(at) uses \(uses.read(at: at)) \(index.spellings.read(at: at))")
-        }
-        state source: -1
-        state open: Array<Int>()
-        state count: 0
-        for at in 0..<occurrences.count {
-            let one: occurrences.read(at: at)
-            one.source != source -> {
-                source: one.source
-                open: Array<Int>()
-            }
-            one.word = .end -> continue
-            one.word.closes() & open.count > 0 -> open.remove(at: open.count - 1)
-            let inside: { open.count = 0 -> "-";  "\(open.read(at: open.count - 1))" }
-            print(message: "occurrence \(count) \(place(at: at)) spells \(one.spells) inside \(inside)")
-            one.word.opens() -> open.append(value: count)
-            count: count + 1
-        }
-        print(message: "index: spellings=\(index.spellings.count) occurrences=\(count)")
-    }
 }

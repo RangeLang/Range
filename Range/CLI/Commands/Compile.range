@@ -24,9 +24,7 @@ extension Compilation {
             word = "--tree" -> { mode: CompilerMode.tree; break }
             word = "--lexed" -> { mode: CompilerMode.lexed; break }
             word = "--roles" -> { mode: CompilerMode.roles; break }
-            word = "--seen" -> { mode: CompilerMode.seen; break }
             word = "--outline" -> { mode: CompilerMode.outline; break }
-            word = "--index" -> { mode: CompilerMode.index; break }
             word = "--means" -> { mode: CompilerMode.means; break }
             word = "--uses" -> { mode: CompilerMode.uses; break }
             word = "--now" -> { mode: CompilerMode.now; break }

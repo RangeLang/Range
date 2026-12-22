@@ -46,7 +46,7 @@ function listSpan {
 // Each invocation asks for one result. Only native compilation has
 // output options.
 enum CompilerMode {
-    case native, tree, lexed, roles, seen, outline, index, means, uses, now, record, steps, kinds
+    case native, tree, lexed, roles, outline, means, uses, now, record, steps, kinds
     case literal: { let name: String; let input: String }
 }
 
@@ -137,10 +137,6 @@ function compilePaths {
             listSpan(path: path, lexed: lexed, at: 0, indent: "")
             continue
         }
-        mode = .index -> {
-            graph.add(path: path, text: text, tokens: tokens)
-            continue
-        }
         mode = .outline | mode = .means | mode = .uses | runs -> {
             let ends: isLexed(tokens: tokens)
             state stopped: -1
@@ -173,10 +169,6 @@ function compilePaths {
                 continue
             }
             broken: true
-        }
-        mode = .seen -> {
-            listSeen(index: graph.index, path: path, text: text, tokens: tokens)
-            continue
         }
         // A source that is refused here is not read.
         !tokensStand(graph: $graph, source: source, text: text, tokens: tokens) -> {
@@ -239,7 +231,6 @@ function compilePaths {
     }
     mode = .means -> graph.listMeanings()
     mode = .uses -> graph.listUses()
-    mode = .index -> graph.listIndex()
     mode = .literal(name: let name, input: let input) -> return compilerMatch(name: name, input: input)
     mode = .native -> return compilerWrite(output: request.output, liveEntry: request.liveEntry,
         asWritten: request.asWritten, checking: request.checking, tracing: request.tracing, object: request.object)

@@ -252,9 +252,8 @@ of date; which is George's to say.
 - The pair and separator checks skip `<` `>`, what follows a closer, and
   tokens inside `\( )`; reading refuses those. Neither sees text a macro
   builds: a `;` there can still separate nothing.
-- `--seen` and the index are listings only; the three token checks still
-  read tokens. Project.range and Highlighting/Roles.range read Names.range's
-  index, which should go.
+- The three token checks still read tokens. Highlighting/Roles.range reads
+  Names.range's index, which should go.
 - A written number whose type `graph.wanted` does not say is refused by the
   runner: the 200 of `f(200)` with f a closure, one beside what `filter`
   keeps, and one beside another in a list, `[byte, 200]`.

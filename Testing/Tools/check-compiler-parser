@@ -340,19 +340,6 @@ result=0
 [[ "$result" == 65 ]] && grep -Fq "malformed.range:2:3: this '///' opens a comment, and no '///' closes it" "$work_root/error" \
     || fail "a comment left open exited $result: $(cat "$work_root/error")"
 
-# --seen lists the chain (Seen.range): every token, what stands before it,
-# what stands after it, a line's edge as `line`, the opener it is inside, and
-# for a plain name the shape it is in.
-printf '@flat\nconstruct Box { let width: Int<bits: 8>\n  function grow { let by: Int;  return Box(width: width + by) } }\n' > "$probe"
-"$compiler" --seen "$probe" 2> /dev/null | sed -E 's|^.*/malformed\.range:||' > "$work_root/seen"
-for expected in '1:1 @ line name source -' '1:2 flat @ line source applies' '2:1 construct line name source -' '2:11 Box construct { source declares' \
-                '2:15 { name let source -' '2:21 width let : { binds' '2:28 Int : < { value' '2:32 bits < : { binds' '2:38 number : > { -' \
-                '3:3 function line name { -' '3:12 grow function { { declares' '3:40 Box return ( { uses' '3:44 width ( : ( binds' \
-                '3:51 width : + ( value' '3:59 by + ) ( operand' '3:65 } } line source -'; do
-    grep -qx "$expected" "$work_root/seen" || fail "--seen lacks '$expected'"
-done
-[[ "$(wc -l < "$work_root/seen")" -eq "$("$compiler" --lexed "$probe" | grep -vc ' end ')" ]] || fail "--seen left a token out of the chain"
-
 # --outline lists the tree Range reads of a source (Outline.range): each
 # thing written, under the one holding it, with how it is held.
 cat > "$work_root/outlined.range" <<'OUTLINED'
@@ -443,19 +430,6 @@ while IFS= read -r -d '' file; do files+=("$file"); done < <(
 )
 "$compiler" --tree "${files[@]}" > /dev/null 2> "$work_root/parse-log" \
     || fail "Range could not read the sources: $(cat "$work_root/parse-log")"
-
-# --index lists the graph's index (Graph.range): the reserved names and
-# symbols first, then what opens a comment, each spelling once, and
-# each occurrence with the spelling it spells and the opener it is inside.
-"$compiler" --index "$probe" 2> /dev/null | sed -E 's|/.*/malformed\.range|probe|' > "$work_root/index"
-for expected in 'reserved 0 uses 2 let' 'reserved 4 uses 1 construct' 'reserved 6 uses 1 function' 'reserved 7 uses 0 case' \
-                'reserved 13 uses 1 return' 'reserved 16 uses 0 true' 'reserved 18 uses 2 {' \
-                'reserved 26 uses 4 :' 'reserved 31 uses 0 ?' 'spelling 52 uses 3 width' 'occurrence 4 probe:2:15 spells 18 inside -' \
-                'occurrence 5 probe:2:17 spells 0 inside 4' 'occurrence 6 probe:2:21 spells 52 inside 4' \
-                'occurrence 25 probe:3:44 spells 52 inside 24' 'occurrence 32 probe:3:65 spells 19 inside -' \
-                'reserved 48 uses 0 //' 'reserved 49 uses 0 ///' 'index: spellings=58 occurrences=33'; do
-    grep -qx "$expected" "$work_root/index" || fail "--index lacks '$expected'"
-done
 
 # --means says which thing each name means (Means.range), from the trees of
 # all the sources: outward from where it stands, then the sources' lines,

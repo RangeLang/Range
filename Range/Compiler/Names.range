@@ -1,8 +1,8 @@
 // The compiler's name index: the names in a source's tokens, and only the
 // names, each with the block it is in, the role it plays there, and for a
 // declaration the value it carries. It is a sparse layer over the token row:
-// no tree is built. Roles.range and Project.range read it; what each name
-// means is asked of the tree (Means.range).
+// no tree is built. Only Roles.range reads it; what each name means is
+// asked of the tree (Means.range).
 
 // A block: the whole source, or a brace pair. parent is the block around it,
 // -1 for the source. A block declares when its lines are declarations (the
