@@ -387,22 +387,30 @@ function identifierOf {
     return name
 }
 
-// Writes the image to path: a new file, not the old one rewritten, since the
-// kernel keeps an executed file's signature and kills a program whose pages
-// no longer match it. Gives 0, or 1 when the old file cannot be removed, or
-// 2 when the new one cannot be written; C says why.
+// Writes the image to path. A program is written beside its place and put
+// there once it is whole, so the one that was there is never left as half of
+// a new one. It is a new file, not the old one rewritten: the kernel keeps an
+// executed file's signature and kills a program whose pages no longer match
+// it. Gives 0, or 1 when the old file cannot be replaced, or 2 when the new
+// one cannot be written; C says why.
 function writeFile {
     let image: Image
     let path: String
     let executable: Bool
-    executable & access(path: path, mode: 0) = 0 & unlink(path: path) != 0 -> return 1
-    let file: fopen(path: path, mode: "wb")
-    file.value = 0 -> return 2
-    state failed: false
-    for byte in image.bytes { fputc(byte: Int<bits: 32>(Int(byte)), file: file) < 0 -> failed: true }
-    fclose(file: file) != 0 -> return 2
-    failed -> return 2
-    executable & chmod(path: path, mode: 493) != 0 -> return 2
+    let place: { executable -> "\(path).\(processNumber())";  path }
+    let failure: { executable & access(path: path, mode: 0) = 0 -> 1;  2 }
+    let file: fopen(path: place, mode: "wb")
+    file.value = 0 -> return failure
+    let count: fwrite(bytes: image.bytes, size: 1, count: image.bytes.count, file: file)
+    let closed: fclose(file: file)
+    count != image.bytes.count | closed != 0 | (executable & chmod(path: place, mode: 493) != 0) -> {
+        executable -> unlink(path: place)
+        return 2
+    }
+    executable & rename(from: place, to: path) != 0 -> {
+        unlink(path: place)
+        return failure
+    }
     return 0
 }
 

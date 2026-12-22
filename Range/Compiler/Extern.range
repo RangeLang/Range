@@ -108,9 +108,11 @@
 @extern function access { let path: String;  let mode: Int<bits: 32>;  return Int<bits: 32> }
 @extern function unlink { let path: String;  return Int<bits: 32> }
 @extern function fopen { let path: String;  let mode: String;  return Address }
-@extern function fputc { let byte: Int<bits: 32>;  let file: Address;  return Int<bits: 32> }
+@extern function fwrite { let bytes: Array<Byte>;  let size: Int;  let count: Int;  let file: Address;  return Int }
 @extern function fclose { let file: Address;  return Int<bits: 32> }
 @extern function chmod { let path: String;  let mode: Int<bits: 32>;  return Int<bits: 32> }
+@extern function rename { let from: String;  let to: String;  return Int<bits: 32> }
+@extern(symbol: "getpid") function processNumber { return Int<bits: 32> }
 
 // libSystem: the float next to `from`, toward another.
 @extern function nextafter { let from: Float; let toward: Float; return Float }
