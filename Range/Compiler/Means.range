@@ -748,6 +748,7 @@ extension Graph {
     // to say. It is kept, unless it leaned on what is still being followed.
     function means {
         let thing: Int
+        thing < 0 -> return -1
         !still -> return meaning(thing: thing)
         meant.count < things.count { meant.append(value: -2) }
         let known: meant.read(at: thing)
@@ -786,6 +787,8 @@ extension Graph {
     // The same by its name alone, whatever is written beside it.
     function named {
         let thing: Int
+        // `let pressed: @`, half written, holds no name.
+        thing < 0 -> return -1
         let written: things.read(at: thing)
         let holder: written.holder
         written.fact != .name -> {
