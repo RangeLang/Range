@@ -374,18 +374,16 @@ construct Outliner {
     // at one level are read from the left, and `..<` joins two values only.
     function value {
         let level: Int
-        level > 5 -> return single()
         let start: at
-        state left: value(level: level + 1)
-        at < to & word(at: at).binds() = level {
+        state left: single()
+        at < to {
+            let binds: word(at: at).binds()
+            binds < level -> break
             let whole: take()
             hold(holder: whole, fact: .left, held: left)
-            hold(holder: whole, fact: .right, held: value(level: level + 1))
+            hold(holder: whole, fact: .right, held: value(level: binds + 1))
             left: whole
-            level = 3 -> {
-                at < to & word(at: at) = .upTo -> stop(message: "'..<' does not chain; parenthesize one interval")
-                break
-            }
+            binds = 3 & at < to & word(at: at) = .upTo -> stop(message: "'..<' does not chain; parenthesize one interval")
         }
         level = 0 -> extent(whole: left, from: start)
         return left
