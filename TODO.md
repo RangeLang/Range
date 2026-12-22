@@ -109,10 +109,9 @@ Refused, and should work:
   each arm; `fit`, `place` and `resolve` in View/Layout.range are compiled 2
   to 4 times, once per set of defaults a call replaces (30 to 95 KB each);
   `append` is compiled in line at 1,218 places, 1.6 KB on average.
-- In a method, `gives.append(value: spells(of: givenBy(thing: at)))`, a call
-  on the same value inside another, copies all of `gives` each time: 20,000
-  took 117 ms, and 0.3 ms with the inner call in a `let` first. The receiver
-  held for the inner call is let go at the statement's end, not the call's.
+- A value that holds a binding, `let s: Stepper(quantity: $a.count)`, reads
+  and writes `a` wherever it is used, so a call on `a` that is given `s`
+  while it changes `a` is not refused.
 - `T: @boolean` cannot use `&`, `|`, `!`.
 - `Tagged<on: Bool.false>` is not `Tagged<on: false>`; `Int<signed: Bool.true>`.
 - A float as a value generic.

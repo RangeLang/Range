@@ -1,0 +1,96 @@
+// What a call sees of the value it is called on, when what it is given
+// changes that value: a function that only reads it has it as it was when
+// the call began, and one that changes it, as what it is given left it. A
+// part of the value, what holds it, and a `$` to it are the value too. Each
+// line prints the case with numbers known before the program runs, with one
+// known only then, and what both have to be. The counter by itself is in
+// CounterCalls.range.
+construct Counter {
+    state count: 3
+    state notes: [1, 2]
+    function bump { count: count + 5;  return count }
+    function after { let change: (Int) -> Int;  state gave: 0;  gave: change(count);  return count }
+    function noted { let change: (Int) -> Int;  state gave: 0;  gave: change(count);  return notes.count }
+    function add { let change: (Int) -> Int;  count: count + change(count);  return count }
+    function take { let by: Int;  count: count + by;  return count }
+    function plus { let by: Int;  return count + by }
+    function with { binding other: Int;  other: 8;  return count }
+    function twice { let by: Int;  return after { n in count: count + by;  return n } * 100 + count }
+    function on { let change: (Int) -> Int;  return after(change: change) }
+    function many { let by: Int;  state i: 0
+        i < by { i: i + 1;  count: count + i }
+        notes.append(value: count);  return notes.count }
+}
+construct Pair {
+    state left: Counter();  state right: Counter()
+    derived sum: left.count + right.count
+    function of { let part: Int;  return left.count * 10 + part }
+    function swap { let part: Int;  let was: left;  left: right;  right: was;  left.count: left.count + part;  return left.count * 10 + right.count }
+}
+construct Small { state x: 1;  state y: 2
+    function move { let by: Int;  x: x + by;  return x }
+    function shift { let by: Int; state i: 0
+        i < by { i: i + 1;  x: x + 1; y: y + x * i }
+        return x * 100 + y }
+    function look { let by: Int;  return x + by }
+}
+enum Way { case north;  case south
+    function after { let change: (Int) -> Int;  state gave: 0;  gave: change(1);  Way = .north -> return 1;  return 2 }
+}
+function one { let x: Array<Int>;  let change: (Int) -> Int;  state gave: 0;  gave: change(1);  return x.count }
+function pass { let x: Int;  let change: (Int) -> Int;  return change(x) }
+function lists { let a: Array<Int>;  let b: Int;  let c: Int; return a.count * 100 + b * 10 + c }
+function grow { binding list: Array<Int>;  list.append(value: 1);  return list.count }
+construct Stepper { binding quantity: Int;  function step { quantity: quantity + 5;  return quantity } }
+function make { binding x: Int;  return Stepper(quantity: $x) }
+
+function after { let k: Int;  state a: Counter(count: k);  let r: a.after { n in a.count: a.count + 5;  return n };  return r * 100 + a.count }
+function whole { let k: Int;  state a: Counter(count: k);  let r: a.after { n in a: Counter(count: 50);  return n };  return r * 100 + a.count }
+function calls { let k: Int;  state a: Counter(count: k);  let r: a.after { n in return a.bump() };  return r * 100 + a.count }
+function noted { let k: Int;  state a: Counter(count: k);  let r: a.noted { n in a.notes.append(value: 9);  return n };  return r * 100 + a.notes.count }
+function plus { let k: Int;  state a: Counter(count: k);  let r: a.plus(by: a.bump());  return r * 100 + a.count }
+function take { let k: Int;  state a: Counter(count: k);  let r: a.take(by: a.bump());  return r * 100 + a.count }
+function binds { let k: Int;  state a: Counter(count: k);  let r: a.with(other: $a.count);  return r * 100 + a.count }
+function sibling { let k: Int;  state a: Counter(count: k);  let r: a.twice(by: 4);  return r * 100 + a.count }
+function handed { let k: Int;  state a: Counter(count: k);  let r: a.on { n in a.count: 9;  return n };  return r * 100 + a.count }
+function large { let k: Int;  state a: Counter(count: k);  let r: a.many(by: a.many(by: 3));  return r * 100 + a.count }
+function part { let k: Int;  state p: Pair();  p.left.count: k;  let r: p.of(part: p.left.bump());  return r * 100 + p.left.count }
+function other { let k: Int;  state p: Pair();  p.left.count: k;  let r: p.left.add { n in p.right.count: p.right.count + 1;  return n };  return r * 100 + p.left.count * 10 + p.right.count }
+function held { let k: Int;  state p: Pair();  p.left.count: k;  let r: p.left.take(by: p.left.bump());  return r * 100 + p.left.count }
+function swaps { let k: Int;  state p: Pair();  p.left.count: k;  let r: p.swap(part: p.left.bump());  return r * 100 + p.sum }
+function outer { let k: Int;  state p: Pair();  p.left.count: k;  let r: p.left.after { n in p: Pair();  p.left.count: 1;  return n };  return r * 100 + p.left.count }
+function small { let k: Int;  state s: Small(x: k);  let r: s.move(by: pass(x: 2) { n in s.x: 10;  return n });  return r * 100 + s.x }
+function shifts { let k: Int;  state s: Small(x: k);  let r: s.shift(by: pass(x: 2) { n in s.x: 10;  return n });  return r * 100 + s.x }
+function looks { let k: Int;  state s: Small(x: k);  let r: s.look(by: pass(x: 2) { n in s.x: 10;  return n });  return r * 100 + s.x }
+function way { let k: Int;  state w: Way.north;  let r: w.after { n in w: Way.south;  return n };  return r * 100 + { w = .south -> 2;  1 } }
+function given { let k: Int;  state n: [k];  let r: one(x: n) { v in n.append(value: 3);  return v };  return r * 100 + n.count }
+function later { let k: Int;  state n: [k];  let r: lists(a: n, b: grow(list: $n), c: n.count);  return r }
+function through { let k: Int;  state a: Counter(count: k);  let s: make(x: $a.count);  let r: a.plus(by: s.step());  return r * 100 + a.count }
+function within { let k: Int;  state a: Counter(count: k);  let r: a.after { n in pass(x: n) { m in a.count: a.count + m;  return m } };  return r * 100 + a.count }
+@main {
+    let k: { arguments().count > 50 -> 4;  3 }
+    print(message: "after \(after(k: 3)) \(after(k: k)) 308")
+    print(message: "whole \(whole(k: 3)) \(whole(k: k)) 350")
+    print(message: "calls \(calls(k: 3)) \(calls(k: k)) 308")
+    print(message: "noted \(noted(k: 3)) \(noted(k: k)) 203")
+    print(message: "plus \(plus(k: 3)) \(plus(k: k)) 1108")
+    print(message: "take \(take(k: 3)) \(take(k: k)) 1616")
+    print(message: "binds \(binds(k: 3)) \(binds(k: k)) 308")
+    print(message: "sibling \(sibling(k: 3)) \(sibling(k: k)) 30707")
+    print(message: "handed \(handed(k: 3)) \(handed(k: k)) 309")
+    print(message: "large \(large(k: 3)) \(large(k: k)) 415")
+    print(message: "part \(part(k: 3)) \(part(k: k)) 3808")
+    print(message: "other \(other(k: 3)) \(other(k: k)) 664")
+    print(message: "held \(held(k: 3)) \(held(k: k)) 1616")
+    print(message: "swaps \(swaps(k: 3)) \(swaps(k: k)) 11819")
+    print(message: "outer \(outer(k: 3)) \(outer(k: k)) 301")
+    print(message: "small \(small(k: 3)) \(small(k: k)) 1212")
+    print(message: "shifts \(shifts(k: 3)) \(shifts(k: k)) 123712")
+    print(message: "looks \(looks(k: 3)) \(looks(k: k)) 510")
+    print(message: "way \(way(k: 3)) \(way(k: k)) 102")
+    print(message: "given \(given(k: 3)) \(given(k: k)) 102")
+    print(message: "later \(later(k: 3)) \(later(k: k)) 122")
+    print(message: "through \(through(k: 3)) \(through(k: k)) 1108")
+    print(message: "within \(within(k: 3)) \(within(k: k)) 306")
+    return 42
+}

@@ -1182,10 +1182,23 @@ int callForm(const RangeNode *target)
     return target->kind == RangeNodeFunction ? CallFunction : CallOther;
 }
 
-/* A call, on the receiver it is called on (in place, so a method changing it
- * changes the place) or, for a sibling, the running method's. On a value
- * known only at macro time, the function its type declares with the call's
- * name and labels. */
+/* Whether `function`, called on `self`, changes it. */
+static int evalChanges(Eval *eval, RangeNode *function, RangeNode *key, RangeValue *self)
+{
+    if (!key) key = eval->outside ? keyOf(function->owner,self->type) : typeOnDemand(eval->typer,function,self->type);
+    if (eval->outside && !(found(key,function)->found & RangeFlagTyped)) return 0; /* left to run */
+    int early = eval->typer->early;
+    eval->typer->early = !eval->outside;
+    int changes = changesReceiver(eval->typer,function,key);
+    eval->typer->early = early;
+    return changes;
+}
+
+/* A call, on the receiver it is called on or, for a sibling, the running
+ * method's. A method that only reads its receiver has it as it is before the
+ * arguments are worked out; one that changes it, as they leave it, and what
+ * it makes of it goes back to its place. On a value known only at macro time,
+ * the function its type declares with the call's name and labels. */
 static int evalCall(Eval *eval, EvalFrame *frame, RangeNode *call, RangeValue *out)
 {
     RangeFacts *facts = found(frame->key,call->a);
@@ -1193,13 +1206,15 @@ static int evalCall(Eval *eval, EvalFrame *frame, RangeNode *call, RangeValue *o
     int form = callForm(target);
     if (form == CallCase) return evalCase(eval,frame,type,target,call->items,call->itemCount,out);
     if (form == CallConstruct) return evalConstruct(eval,frame,type,call->items,call->itemCount,call,out);
-    RangeValue receiver = {0}, *self = NULL, *arguments = evalValues(eval,call->itemCount);
+    RangeValue receiver = {0}, *self = NULL, *place = NULL, *arguments = evalValues(eval,call->itemCount);
     int status;
     if (callee->kind == RangeNodeMemberAccess) {
-        self = evalPlace(eval,frame,callee->a);
-        if (!self && (status = evalExpression(eval,frame,callee->a,&receiver))) return status;
-        if (!self) self = &receiver;
-    } else if (form == CallFunction && target->typeName) self = frame->self;
+        if ((status = evalExpression(eval,frame,callee->a,&receiver))) return status;
+        self = &receiver;
+    } else if (form == CallFunction && target->typeName && frame->self) {
+        receiver = *frame->self;
+        self = &receiver;
+    }
     // Folding, a sibling of a method native code compiles, or a closure it
     // holds, runs with values known only then.
     if (evalRooted(eval,frame) && ((form == CallFunction && target->typeName && !self) || (form == CallClosure && !evalNamed(frame,target))))
@@ -1220,7 +1235,15 @@ static int evalCall(Eval *eval, EvalFrame *frame, RangeNode *call, RangeValue *o
             return evalFail(eval,call,"'%s' of %s is generic; calling it on a value known only at macro time is not implemented",target->name,type);
     }
     if (!target || target->kind != RangeNodeFunction) return evalStop(eval);
-    return evalInvoke(eval,target,facts->specialization,self,arguments,call,call,out);
+    int changes = self && evalChanges(eval,target,facts->specialization,self);
+    if (changes) place = callee->kind == RangeNodeMemberAccess ? evalPlace(eval,frame,callee->a) : frame->self;
+    if (place) receiver = *place;
+    status = evalInvoke(eval,target,facts->specialization,self,arguments,call,call,out);
+    if (status || !place) return status;
+    // A closure given may have changed what holds the place: it is found again.
+    if (callee->kind == RangeNodeMemberAccess) place = evalPlace(eval,frame,callee->a);
+    if (place) *place = receiver;
+    return EvalNormal;
 }
 
 /* ---- operators ---- */

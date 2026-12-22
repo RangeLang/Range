@@ -129,6 +129,8 @@ struct Typer {
     RangeNode *deferred; /* the type of a value known only at macro time */
     RangeNode *kept;     /* what a true result of the closure typed last narrows its one parameter to, or NULL */
     RangeNode *macro;    /* the macro whose body is being typed */
+    struct Question *question; /* what is being asked of functions that call each other */
+    int early;           /* asked while macros run, 1: a body not typed yet says yes, 2: one did, and no answer is kept */
     int keeping;         /* every body is typed: layouts hold the results derived members keep */
     int arguments;       /* typing an application's arguments: macro-time code outside any macro body */
     /* Laws to run: typing never runs Range code, so a specialization or a
@@ -358,6 +360,7 @@ int layoutOf(Typer *typer, RangeNode *specialization, RangeNode *at);
 int changesReceiver(Typer *typer, RangeNode *function, RangeNode *key);
 int holdsState(Typer *typer, RangeNode *type);
 int changesBinding(Typer *typer, RangeNode *function, RangeNode *key, RangeNode *parameter);
+int mayWrite(Typer *typer, RangeNode *key, RangeNode *owner, RangeNode *place, RangeNode *node);
 int compares(Typer *typer, RangeNode *type);
 RangeNode *equalityFunction(const RangeNode *type);
 void noteWritten(Typer *typer, RangeNode *node);

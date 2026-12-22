@@ -3477,18 +3477,10 @@ static RangeNode *nativeRegion(Native *native, RangeNode *at, RangeNode *functio
     return output;
 }
 
-/* Whether running `node` calls a function or a closure, which may write a state. */
-static int nativeCalls(Native *native, RangeNode *node)
+/* Whether running `node` may write the place `place` names: see mayWrite. */
+static int nativeWrites(Native *native, RangeNode *place, RangeNode *node)
 {
-    if (!node) return 0;
-    RangeFacts *facts = found(native->key,node);
-    if (node->kind == RangeNodeCall && node->a) {
-        int form = callForm(found(native->key,node->a)->resolvedDeclaration);
-        if (form == CallFunction || form == CallClosure) return 1;
-    }
-    if (nativeCalls(native,node->a) || nativeCalls(native,node->b) || nativeCalls(native,node->c) || nativeCalls(native,facts->lowered)) return 1;
-    for (size_t i = 0; i < node->itemCount; ++i) if (nativeCalls(native,node->items[i])) return 1;
-    return 0;
+    return mayWrite(native->typer,native->key,native->owner,place,node);
 }
 
 /* x0 holds the address of a value of `type` read from a place, and what
@@ -3504,10 +3496,21 @@ static void nativeHold(Native *native, RangeNode *type, RangeNode *at)
     nativeFrameAddress(native,0,temporary);
 }
 
-/* Whether an argument of `call` after the first `from` calls a function. */
-static int nativeLaterCalls(Native *native, RangeNode *call, size_t from)
+/* The same for a receiver, whose address a scalar is read through too. */
+static void nativeHoldReceiver(Native *native, RangeNode *type, int frameSlot, RangeNode *at)
 {
-    for (size_t i = from; i < call->itemCount; ++i) if (nativeCalls(native,call->items[i]->a)) return 1;
+    if (!type || !type->scalarBits) { nativeHold(native,type,at); return; }
+    if (frameSlot) nativeEmit(native,armLdr(0,0,0));
+    else nativeLoadScalar(native,0,0,0,type);
+    int32_t temporary = nativeReserve(native,8,8);
+    nativeStore(native,0,temporary);
+    nativeFrameAddress(native,0,temporary);
+}
+
+/* Whether an argument of `call` after the first `from` may write `place`. */
+static int nativeLaterWrites(Native *native, RangeNode *place, RangeNode *call, size_t from)
+{
+    for (size_t i = from; i < call->itemCount; ++i) if (nativeWrites(native,place,call->items[i]->a)) return 1;
     return 0;
 }
 
@@ -3535,13 +3538,15 @@ static RangeNode *nativeInline(Native *native, RangeNode *call, RangeNode *targe
         int frameSlot = 0;
         unpacked = nativeUnpackedName(native,callee->a);
         changes = changesReceiver(native->typer,target,key);
-        if (unpacked && !changes && !nativeLaterCalls(native,call,0)) {
+        // A receiver the method only reads is its value now, whatever an argument, or a closure given, then writes.
+        held = !changes && nativeWrites(native,callee->a,call);
+        if (unpacked && !changes && !held) {
             // Read from its registers; an address is made only if the body needs one (nativeSelfAddress).
             self = native->slots[unpacked - 1].type;
         } else {
             self = nativeAddress(native,callee->a,&frameSlot);
             if (!self) return NULL;
-            if (!changes && nativeLaterCalls(native,call,0)) { nativeHold(native,self,call); unpacked = 0; }
+            if (held) { nativeHoldReceiver(native,self,frameSlot,call); unpacked = 0; }
             selfSlot = nativeReserve(native,8,8);
             nativeStore(native,0,selfSlot);
         }
@@ -3551,9 +3556,9 @@ static RangeNode *nativeInline(Native *native, RangeNode *call, RangeNode *targe
         self = native->self;
         selfSlot = native->selfSlot;
         // As with a receiver that is written: one the method only reads is its value now.
-        if (!changesReceiver(native->typer,target,key) && nativeLaterCalls(native,call,0)) {
+        if (!changesReceiver(native->typer,target,key) && nativeWrites(native,callee,call)) {
             nativeSelfAddress(native);
-            nativeHold(native,self,call);
+            nativeHoldReceiver(native,self,0,call);
             selfSlot = nativeReserve(native,8,8);
             nativeStore(native,0,selfSlot);
             held = 1;
@@ -3611,6 +3616,8 @@ static RangeNode *nativeInline(Native *native, RangeNode *call, RangeNode *targe
         if (kind == NativeAggregate && !argument) nativeUnpackIn(native,parameter,target,key);
         if (argument) nativeKnownStorage(native,parameter,&known);
     }
+    // A receiver the method changes is as its arguments left it.
+    if (changes && unpacked && nativeLaterWrites(native,callee->a,call,0)) nativeMaterialize(native,&native->slots[unpacked - 1]);
     // A receiver the body only reads is read from its registers when it is an unpacked local.
     NativeContext context = {.owner=self ? self->resolvedDeclaration : NULL,.self=self,.function=target,.key=key,
                              .selfSlot=selfSlot,.selfUnpacked=unpacked && !changes ? (int)unpacked : 0};
@@ -3711,7 +3718,7 @@ static RangeNode *nativeByteRegion(Native *native, RangeNode *call, int array)
         nativeMissing(native,call,"a byte region needs text or byte slots");
         return NULL;
     }
-    if (nativeLaterCalls(native,call,1)) nativeHold(native,source,call);
+    if (nativeLaterWrites(native,call->items[0]->a,call,1)) nativeHold(native,source,call);
     nativeSave(native,0);
     for (size_t i = 1; i < call->itemCount; ++i) {
         RangeNode *index = nativeExpression(native,call->items[i]->a);
@@ -3915,7 +3922,7 @@ static RangeNode *nativeCallOf(Native *native, RangeNode *call)
         self = nativeAddress(native,callee->a,&frameSlot);
         if (!self) return NULL;
         // A receiver the method only reads is its value now, whatever an argument then writes.
-        if (!changesReceiver(native->typer,target,key) && nativeLaterCalls(native,call,0)) nativeHold(native,self,call);
+        if (!changesReceiver(native->typer,target,key) && nativeWrites(native,callee->a,call)) nativeHoldReceiver(native,self,frameSlot,call);
         nativeSave(native,0);
         hasSelf = 1;
     } else if (target->typeName) {
@@ -3923,7 +3930,7 @@ static RangeNode *nativeCallOf(Native *native, RangeNode *call)
         if (!native->owner) { nativeMissing(native,call,"method '%s' called without a receiver",target->name); return NULL; }
         nativeSelfAddress(native);
         // As with a receiver that is written: one the method only reads is its value now.
-        if (!changesReceiver(native->typer,target,key) && nativeLaterCalls(native,call,0)) nativeHold(native,native->self,call);
+        if (!changesReceiver(native->typer,target,key) && nativeWrites(native,callee,call)) nativeHoldReceiver(native,native->self,0,call);
         nativeSave(native,0);
         self = native->self;
         hasSelf = 1;
@@ -3995,10 +4002,13 @@ static RangeNode *nativeCallOf(Native *native, RangeNode *call)
             // An argument is its value where it is written: a later argument that writes its place does not change it.
             RangeNode *type = nativeExpression(native,value);
             if (!type) return NULL;
-            if (nativeLaterCalls(native,call,i + 1)) nativeHold(native,type,value);
+            if (nativeLaterWrites(native,value,call,i + 1)) nativeHold(native,type,value);
         }
         nativeSave(native,0);
     }
+    // A receiver the method changes is as its arguments left it.
+    if (unpackedSelf && changesReceiver(native->typer,target,key) && nativeLaterWrites(native,callee->a,call,0))
+        nativeMaterialize(native,&native->slots[unpackedSelf - 1]);
     RangeNode *output = found(key,target)->type;
     int outputKind = output ? nativeKind(native,output,call) : NativeNone;
     int32_t result = 0;
@@ -4966,7 +4976,7 @@ static RangeNode *nativeExpressionValue(Native *native, RangeNode *expr)
         }
         if (!right) {
             // The left operand is its value before the right one runs.
-            if (operand && nativeCalls(native,expr->b)) nativeHold(native,operand,expr);
+            if (operand && nativeWrites(native,expr->a,expr->b)) nativeHold(native,operand,expr);
             nativeSave(native,0);
             nativeExpression(native,expr->b);
             nativeEmit(native,armMov(1,0));
@@ -5960,13 +5970,13 @@ static int nativeFaceCall(Native *native, RangeNode *node, RangeNode *type, Nati
         arms[i].boxed = type->memberBoxed && type->memberBoxed[field];
     }
     *failed = 1;
-    if (nativeLaterCalls(native,call,0)) nativeHold(native,type,node->a);
+    if (nativeLaterWrites(native,node->a,call,0)) nativeHold(native,type,node->a);
     nativeSave(native,0);
     for (size_t i = 0; i < call->itemCount; ++i) {
         // An argument is its value where it is written, as in any call.
         RangeNode *value = call->items[i]->a, *given = nativeExpression(native,value);
         if (!given) return 1;
-        if (nativeLaterCalls(native,call,i + 1)) nativeHold(native,given,value);
+        if (nativeLaterWrites(native,value,call,i + 1)) nativeHold(native,given,value);
         nativeSave(native,0);
     }
     int outputKind = output ? nativeKind(native,output,call) : NativeNone;

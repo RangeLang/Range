@@ -6729,6 +6729,56 @@ static int memberOf(const RangeNode *owner, const RangeNode *node)
     return 0;
 }
 
+/* What a function does, answered by its body and by what the functions it
+ * calls do: whether it changes its receiver, say. Of functions that call each
+ * other in a circle each says no until one says yes; then the noes are asked
+ * again. The answer is kept in the bits `known` and `yes` of the function. */
+typedef struct Question {
+    int known, unsure; /* unsure: a no was read that may change yet */
+    struct { RangeNode *function, *key; } *asked; size_t count, capacity;
+} Question;
+
+static int answer(Typer *typer, RangeNode *function, RangeNode *key, int known, int yes, int (*body)(Typer *, RangeNode *))
+{
+    Question *outer = typer->question, own = {.known=known}, *question = outer && outer->known == known ? outer : &own;
+    int kept = found(key,function)->found, result;
+    if (kept & known) {
+        if (!(kept & yes)) question->unsure = 1;
+        return (kept & yes) != 0;
+    }
+    if (typer->early && function->a && !(kept & RangeFlagTyped)) { typer->early = 2; return 1; }
+    RangeNode *within = typer->key;
+    typer->key = key;
+    typer->question = question;
+    for (int again = 1; again;) {
+        if (question->count == question->capacity) {
+            question->capacity = question->capacity * 2 + 16;
+            question->asked = realloc(question->asked,question->capacity * sizeof(*question->asked));
+            if (!question->asked) abort();
+        }
+        question->asked[question->count].function = function;
+        question->asked[question->count++].key = key;
+        finding(typer,function)->found |= known;
+        result = body(typer,function);
+        if (result) finding(typer,function)->found |= yes;
+        if (question != &own) break;
+        int said = 0;
+        for (size_t i = 0; i < own.count; ++i) said |= found(own.asked[i].key,own.asked[i].function)->found & yes;
+        again = own.unsure && said && !result && typer->early != 2;
+        int forgotten = typer->early == 2 ? known | yes : own.unsure && said ? known : 0;
+        for (size_t i = 0; i < own.count; ++i) {
+            RangeFacts *facts = found(own.asked[i].key,own.asked[i].function);
+            if (typer->early == 2 || !(facts->found & yes)) facts->found &= ~forgotten;
+        }
+        own.count = 0;
+        own.unsure = 0;
+    }
+    free(own.asked);
+    typer->question = outer;
+    typer->key = within;
+    return result;
+}
+
 static int mutates(Typer *, RangeNode *, RangeNode *);
 static int derivedBinds(Typer *, RangeNode *, RangeNode *, unsigned);
 
@@ -6778,19 +6828,13 @@ static int mutatesIn(Typer *typer, RangeNode *owner, RangeNode *node)
     return 0;
 }
 
+static int mutatesBody(Typer *typer, RangeNode *function) { return mutatesIn(typer,ownerOf(typer,function),function->a); }
+
 /* Whether `function`, as typed under `key`, changes its receiver. */
 static int mutates(Typer *typer, RangeNode *function, RangeNode *key)
 {
-    RangeFacts *facts = found(key,function);
-    if (facts->found & RangeFlagMutationKnown) return (facts->found & RangeFlagMutating) != 0;
-    RangeNode *outer = typer->key;
-    typer->key = key;
-    finding(typer,function)->found |= RangeFlagMutationKnown; /* recursion assumes no change until shown */
-    int result = (function->flags & RangeFlagBuiltin) ? builtinTrait(function,BuiltinMutates)
-        : mutatesIn(typer,ownerOf(typer,function),function->a);
-    if (result) finding(typer,function)->found |= RangeFlagMutating;
-    typer->key = outer;
-    return result;
+    if (function->flags & RangeFlagBuiltin) return builtinTrait(function,BuiltinMutates);
+    return answer(typer,function,key,RangeFlagMutationKnown,RangeFlagMutating,mutatesBody);
 }
 
 /* The collection a list of values is built in: it lives only while the
@@ -7134,19 +7178,13 @@ static int throughBindingIn(Typer *typer, RangeNode *function, RangeNode *node)
     return 0;
 }
 
+static int throughBindingBody(Typer *typer, RangeNode *function) { return throughBindingIn(typer,function,function->a); }
+
 /* Whether `function`, as typed under `key`, writes through a binding. */
 static int throughBinding(Typer *typer, RangeNode *function, RangeNode *key)
 {
-    RangeFacts *facts = found(key,function);
-    if (facts->found & RangeFlagThroughKnown) return (facts->found & RangeFlagThrough) != 0;
     if (function->flags & RangeFlagBuiltin) return 0;
-    RangeNode *outer = typer->key;
-    typer->key = key;
-    finding(typer,function)->found |= RangeFlagThroughKnown; /* recursion assumes none until shown */
-    int result = throughBindingIn(typer,function,function->a);
-    if (result) finding(typer,function)->found |= RangeFlagThrough;
-    typer->key = outer;
-    return result;
+    return answer(typer,function,key,RangeFlagThroughKnown,RangeFlagThrough,throughBindingBody);
 }
 
 /* ---- writing the receiver --------------------------------------------------
@@ -7192,19 +7230,13 @@ static int writesIn(Typer *typer, RangeNode *owner, RangeNode *node)
     return 0;
 }
 
+static int writesBody(Typer *typer, RangeNode *function) { return writesIn(typer,ownerOf(typer,function),function->a); }
+
 /* Whether `function`, as typed under `key`, writes its receiver's state. */
 static int writes(Typer *typer, RangeNode *function, RangeNode *key)
 {
-    RangeFacts *facts = found(key,function);
-    if (facts->found & RangeFlagWritingKnown) return (facts->found & RangeFlagWriting) != 0;
     if (function->flags & RangeFlagBuiltin) return mutates(typer,function,key);
-    RangeNode *outer = typer->key;
-    typer->key = key;
-    finding(typer,function)->found |= RangeFlagWritingKnown; /* recursion assumes none until shown */
-    int result = writesIn(typer,ownerOf(typer,function),function->a);
-    if (result) finding(typer,function)->found |= RangeFlagWriting;
-    typer->key = outer;
-    return result;
+    return answer(typer,function,key,RangeFlagWritingKnown,RangeFlagWriting,writesBody);
 }
 
 /* Whether a derived member binds its receiver's state: its expression gives
@@ -7964,6 +7996,98 @@ int changesBinding(Typer *typer, RangeNode *function, RangeNode *key, RangeNode 
     RangeNode *outer = typer->key;
     typer->key = key;
     int writes = writesBinding(typer,parameter,function->a);
+    typer->key = outer;
+    return writes;
+}
+
+/* ---- what may write a place ----
+ * What runs may write the place a value was read from, what holds it, or a
+ * part of it: `a.count: 5` writes `a.count` and `a`, not `b` nor `a.notes`. */
+
+/* A place by the declarations of its path: `a.count` is a, count; a member
+ * of the running method's receiver, named alone, starts at that receiver. */
+typedef struct {
+    RangeNode *path[16]; size_t count;
+    int own;     /* it starts at the receiver, which path leaves out */
+    int state;   /* it starts at a state, which a binding may name */
+    int through; /* it goes through a binding, or cannot be followed: whatever is written may be it */
+} Place;
+
+static Place placeOf(Typer *typer, RangeNode *owner, RangeNode *node)
+{
+    Place place = {0};
+    RangeNode *steps[16];
+    for (; node && node->kind == RangeNodeMemberAccess; node = node->a) {
+        RangeFacts *facts = found(typer->key,node);
+        RangeNode *step = facts->resolvedDeclaration;
+        if (facts->lowered || !step || (step->kind != RangeNodeLet && step->kind != RangeNodeState) || place.count == 15) { place.through = 1; return place; }
+        steps[place.count++] = step;
+    }
+    RangeFacts *facts = node && node->kind == RangeNodeName ? found(typer->key,node) : NULL;
+    RangeNode *root = facts && !facts->lowered ? facts->resolvedDeclaration : NULL;
+    if (!root || root->kind == RangeNodeDerived || bindingInput(root)) { place.through = 1; return place; }
+    place.own = root->kind == RangeNodeFunction || memberOf(owner,root); /* a sibling's name stands for the receiver itself */
+    place.state = place.own || root->kind == RangeNodeState;
+    if (root->kind != RangeNodeFunction) steps[place.count++] = root;
+    for (size_t i = 0; i < place.count; ++i) place.path[i] = steps[place.count - 1 - i];
+    return place;
+}
+
+/* Whether writing `written` changes `place`: one path is the start of the other. */
+static int placesMeet(const Place *place, const Place *written)
+{
+    if (place->through || (written->through && place->state)) return 1;
+    if (written->through || place->own != written->own) return 0;
+    for (size_t i = 0; i < place->count && i < written->count; ++i) if (place->path[i] != written->path[i]) return 0;
+    return 1;
+}
+
+static int mayWriteIn(Typer *typer, RangeNode *owner, const Place *place, RangeNode *node)
+{
+    if (!node || node->kind == RangeNodeFunction || node->kind == RangeNodeConstruct) return 0;
+    Place written, unknown = {.through=1};
+    if (node->kind == RangeNodeAssign && (written = placeOf(typer,owner,node->a), placesMeet(place,&written))) return 1;
+    if (node->kind == RangeNodeName) {
+        // A closure the running function was given, called here or given on: it writes what it was written beside.
+        RangeNode *named = found(typer->key,node)->resolvedDeclaration;
+        if (named && named->kind == RangeNodeParameter && (named->flags & RangeFlagFunction) && placesMeet(place,&unknown)) return 1;
+    }
+    RangeFacts *call = node->kind == RangeNodeCall && node->a ? found(typer->key,node->a) : NULL;
+    RangeNode *callee = call ? call->resolvedDeclaration : NULL;
+    if (callee && callee->kind == RangeNodeFunction) {
+        RangeNode *receiver = node->a->kind == RangeNodeMemberAccess ? node->a->a : callee->typeName ? node->a : NULL;
+        RangeNode *root = receiver;
+        while (root && root->kind == RangeNodeMemberAccess) root = root->a;
+        // What a call or a list gives is no place: only what it binds is written through it.
+        if (root && root->kind == RangeNodeName && mutates(typer,callee,call->specialization)
+            && (written = placeOf(typer,owner,receiver), placesMeet(place,&written))) return 1;
+        int binds = receiver && (receiver == node->a || holdsBinding(typer,found(typer->key,receiver)->type));
+        RangeNode **inputs = rangeArenaAllocate(typer->report->arena,(node->itemCount ? node->itemCount : 1) * sizeof(*inputs));
+        callInputs(callee,node,inputs);
+        for (size_t i = 0; i < node->itemCount; ++i) {
+            RangeNode *given = node->items[i]->a, *value = given && given->kind == RangeNodeBindingArgument ? given->a : given;
+            if (!value) continue;
+            if (value != given && inputs[i] && changesBinding(typer,callee,call->specialization,inputs[i])
+                && (written = placeOf(typer,owner,value), placesMeet(place,&written))) return 1;
+            binds |= holdsBinding(typer,found(typer->key,value)->type);
+        }
+        if (binds && placesMeet(place,&unknown) && throughBinding(typer,callee,call->specialization)) return 1;
+    }
+    if (mayWriteIn(typer,owner,place,node->a) || mayWriteIn(typer,owner,place,node->b) || mayWriteIn(typer,owner,place,node->c)
+        || mayWriteIn(typer,owner,place,found(typer->key,node)->lowered)) return 1;
+    for (size_t i = 0; i < node->itemCount; ++i) if (mayWriteIn(typer,owner,place,node->items[i])) return 1;
+    return 0;
+}
+
+/* Whether running `node`, in a body typed under `key` whose receiver is an
+ * `owner`, may write `place`; the name of a sibling method called stands
+ * for the receiver, and NULL for a place that cannot be followed. */
+int mayWrite(Typer *typer, RangeNode *key, RangeNode *owner, RangeNode *place, RangeNode *node)
+{
+    RangeNode *outer = typer->key;
+    typer->key = key;
+    Place held = placeOf(typer,owner,place);
+    int writes = mayWriteIn(typer,owner,&held,node);
     typer->key = outer;
     return writes;
 }
