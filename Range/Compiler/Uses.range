@@ -533,12 +533,10 @@ extension Graph {
             it.leans < useLeans -> useLeans: it.leans
             return at
         }
-        // Not `let`: C takes one that copies a member here for a default a
-        // call may replace, and changes the function (TODO.md).
-        state before: useLeans
-        state around: useRound
-        state depth: useDepth
-        state frame: useFrame
+        let before: useLeans
+        let around: useRound
+        let depth: useDepth
+        let frame: useFrame
         useDepth: depth + 1
         state one: it
         one.opened: depth

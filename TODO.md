@@ -6,6 +6,20 @@ before that date is in git history.
 
 ## Being decided
 
+- When a macro sees what another gives. Today a macro's code lands as soon as
+  its body has run, so the next one that runs sees it. With `@one` and `@two`
+  that each give a function `who` where there is none, returning 1 and 2, and
+  `@sees` that asks whether there is a `who`:
+
+      @one @two construct A { … }     // who() is 1
+      @two @one construct B { … }     // who() is 2
+      @sees @one construct C { … }    // sees none
+      @one @sees construct D { … }    // sees it
+
+  Between two files it depends on which is read first. If all that a round of
+  macros gives landed together at its end, no order would matter: C and D
+  would both see none, and A and B, given two functions of one name, would be
+  errors. To decide: whether that is the better rule.
 - Stored closures. Today a closure runs only inside the call it is passed
   to, and `let pressed: () -> Void` is refused. Written by hand it works:
 

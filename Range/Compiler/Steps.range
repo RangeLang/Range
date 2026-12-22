@@ -518,16 +518,18 @@ construct Plan {
         return graph.memberNamed(declaration: declaration, spelled: spelled)
     }
 
-    // Whether a macro of `declaration` gives it something only running the
-    // macro tells: a `#graph` that did not land without it.
+    // Whether a macro of `declaration` may give it, only when it is run, a
+    // function called `spelled`, or with -1 a field: in a `#graph` that did
+    // not land without it.
     function isHidden {
         let declaration: Int
+        let spelled: Int
         state at: graph.things.read(at: declaration).first
         at >= 0 {
             graph.things.read(at: at).fact = .applies -> {
                 let macro_: graph.called(call: at)
                 macro_ < 0 -> return true
-                hides(macro_: macro_, application: at) -> return true
+                hides(in: macro_, application: at, spelled: spelled) -> return true
             }
             at: next(of: at)
         }
@@ -535,16 +537,34 @@ construct Plan {
     }
 
     function hides {
-        let macro_: Int
+        let in: Int
         let application: Int
-        state line: graph.things.read(at: macro_).first
+        let spelled: Int
+        let block: { word(of: in) = .hash -> held(holder: in, fact: .block);  -1 }
+        block >= 0 -> {
+            for one in graph.landings { one.application = application & one.block = block -> return false }
+            return mayGive(block: block, spelled: spelled)
+        }
+        state inner: graph.things.read(at: in).first
+        inner >= 0 {
+            hides(in: inner, application: application, spelled: spelled) -> return true
+            inner: next(of: inner)
+        }
+        return false
+    }
+
+    // Whether what is written in `block`, or in an extension there, may be
+    // that field or function: `#code` may be anything.
+    function mayGive {
+        let block: Int
+        let spelled: Int
+        state line: graph.things.read(at: block).first
         line >= 0 {
-            graph.emits(thing: line) -> {
-                let block: held(holder: line, fact: .block)
-                state lands: false
-                for one in graph.landings { one.application = application & one.block = block -> lands: true }
-                !lands -> return true
-            }
+            let word: word(of: line)
+            let given: graph.gives.read(at: line)
+            word = .hash | graph.things.read(at: line).fact = .applies -> { word = .hash | hides(in: graph.called(call: line), application: line, spelled: spelled) -> return true }
+            word = .extension -> { mayGive(block: line, spelled: spelled) -> return true }
+            spelled < 0 & isField(line: line) | spelled >= 0 & word = .function & (given < 0 | given = spelled) -> return true
             line: next(of: line)
         }
         return false
@@ -868,6 +888,8 @@ construct Plan {
             }
         }
         converts(value: at) -> return -2
+        // A line of `n > 0 -> { bag.fill() }` is run, whatever it gives.
+        up.fact = .line & word = .openBrace & held(holder: up.holder, fact: .takes) < 0 -> { graph.isStep(thing: at) -> return -1 }
         let wanted: graph.wanted(at: at)
         wanted >= 0 -> return wanted
         up.fact = .with & isList(thing: up.holder) -> return askedBeside(at: at, block: up.holder)
@@ -2472,7 +2494,7 @@ construct Plan {
         applies(declaration: declaration, name: "integer") | applies(declaration: declaration, name: "float") -> return sized(declaration: declaration, call: call, at: at, into: into, kind: kind)
         plain & applies(declaration: declaration, name: "string") -> return textMade(call: call, empty: blank, into: into)
         let shape: shape(of: declaration)
-        shape.whole | isHidden(declaration: declaration) -> return refuse(at: at, what: "making \(name)")
+        shape.whole | isHidden(declaration: declaration, spelled: -1) -> return refuse(at: at, what: "making \(name)")
         for one in inside { one = declaration -> return refuse(at: at, what: "a value that needs itself") }
         let makes: space(into: into)
         let count: shape.lines.count
@@ -2631,6 +2653,29 @@ construct Plan {
 
     // ---- lines
 
+    // Whether `line` is the open slot of @main, `let words: Array<String>`,
+    // which holds what the program was started with; it has one.
+    function isStart {
+        let line: Int
+        !graph.ledBy(thing: line, word: .let) -> return false
+        let block: graph.things.read(at: line).holder
+        word(of: block) != .openBrace | !applies(declaration: block, name: "main") -> return false
+        let open: openLines(function_: block)
+        return open.read(at: 0) = line
+    }
+
+    // Fills it with what the function `arguments` gives, as C does.
+    function started {
+        let line: Int
+        let place: Int
+        let gives: graph.tops.read(at: graph.index.spelling(text: "arguments"))
+        !graph.ledBy(thing: gives, word: .function) -> { refuse(at: line, what: "'arguments', which the sources do not declare");  return }
+        let to: want(function_: gives, given: Array<Int>(), of: -1, on: -1)
+        let kind: kindGiven(to: to, call: line)
+        kind != kindAsWritten(thing: line) -> { refuse(at: line, what: "what the program was started with as this");  return }
+        step(does: Does.calls, a: to, b: top, makes: place, thing: line, kind: kind)
+    }
+
     // The value written at a `let` or `state`, at `place`.
     function fill {
         let line: Int
@@ -2644,6 +2689,7 @@ construct Plan {
             return
         }
         graph.isType(value: written) -> {
+            isStart(line: line) -> { started(line: line, place: place);  return }
             refuse(at: line, what: "'\(text(of: held(holder: line, fact: .name)))', which nothing filled")
             return
         }
@@ -2999,9 +3045,10 @@ construct Plan {
     // writes, or -1; -2 when a macro may write one that is not known.
     function equality {
         let declaration: Int
-        let own: lineOf(declaration: declaration, spelled: graph.index.spelling(of: Word.equal))
+        let spelled: graph.index.spelling(of: Word.equal)
+        let own: lineOf(declaration: declaration, spelled: spelled)
         graph.ledBy(thing: own, word: .function) -> return own
-        isHidden(declaration: declaration) -> return -2
+        isHidden(declaration: declaration, spelled: spelled) -> return -2
         return -1
     }
 
