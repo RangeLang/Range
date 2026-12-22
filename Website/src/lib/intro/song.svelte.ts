@@ -990,16 +990,8 @@ export function createSong({ places, members }: { places: Places; members: Membe
     };
     set(masterDryGain, 0.96 - 0.52 * graphSpace);
     set(masterReverbWet, 0.32 - 0.18 * graphSpace);
-    // The backing sinks as if heard through one's own head: what is left of
-    // it is ever lower and darker.
-    set(graphShelf, -20 * graphSpace);
-    const corner = 550 * Math.pow(300 / 550, graphSpace);
-    if (initial) graphShelf.frequency.value = corner;
-    else graphShelf.frequency.setTargetAtTime(corner, now, glide);
-    set(graphDrops, graphSpace);
-    set(graphNotes, graphSpace);
-    // The notes' own tail grows past them as everything else leaves.
-    set(graphVowelTail, graphSpace * (1 + 0.9 * graphSpace));
+    set(graphShelf, -14 * graphSpace);
+    for (const drops of [graphDrops, graphNotes, graphVowelTail]) set(drops, graphSpace);
     set(farWet, Math.max(FAR_REVERB_WET * (1 - macroRise), 0.28 * graphSpace));
     updateFarReverb(initial ? 0.01 : 0.045);
   }
@@ -1655,40 +1647,27 @@ export function createSong({ places, members }: { places: Places; members: Membe
     if (!destination) return;
     const context = audioContext;
     const at = soundClock() + delaySeconds;
-    // Out in space the notes turn into thoughts: they rise softer, stay
-    // longer, and each ear hears its own, a hair apart, so they beat slowly
-    // in the middle of the head.
-    const space = graphDrops?.gain.value ?? 0;
-    const end = at + seconds + 0.7 * space;
     const gain = context.createGain();
     gain.gain.setValueAtTime(0, at);
-    gain.gain.linearRampToValueAtTime(level, at + 0.012 + 0.05 * space);
-    gain.gain.exponentialRampToValueAtTime(0.0001, end);
+    gain.gain.linearRampToValueAtTime(level, at + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + seconds);
     if (graphNotes && graphVowel) routeDrop(gain, destination, graphNotes, graphVowel);
     else gain.connect(destination);
-    const ears = space > 0 ? [-1, 1] : [0];
-    let sounding = 2 * ears.length;
-    for (const ear of ears) {
-      const side = context.createStereoPanner();
-      side.pan.value = ear * space * 0.8;
-      if (ear) side.connect(gain);
-      for (const [ratio, part] of [[1, 1], [2, 0.3]] as const) {
-        const oscillator = context.createOscillator();
-        const partGain = context.createGain();
-        oscillator.type = "sine";
-        oscillator.frequency.value = keyed(frequency) * ratio * pitchRatioFor("forms");
-        oscillator.detune.value = ear * space * 5;
-        partGain.gain.value = ear ? part * Math.SQRT1_2 : part;
-        oscillator.connect(partGain).connect(ear ? side : gain);
-        activeOscillators.add(oscillator);
-        oscillator.onended = () => {
-          activeOscillators.delete(oscillator);
-          partGain.disconnect();
-          if (--sounding === 0) gain.disconnect();
-        };
-        oscillator.start(at);
-        oscillator.stop(end + 0.02);
-      }
+    for (const [ratio, part] of [[1, 1], [2, 0.3]] as const) {
+      const oscillator = context.createOscillator();
+      const partGain = context.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.value = keyed(frequency) * ratio * pitchRatioFor("forms");
+      partGain.gain.value = part;
+      oscillator.connect(partGain).connect(gain);
+      activeOscillators.add(oscillator);
+      oscillator.onended = () => {
+        activeOscillators.delete(oscillator);
+        partGain.disconnect();
+        if (ratio === 2) gain.disconnect();
+      };
+      oscillator.start(at);
+      oscillator.stop(at + seconds + 0.02);
     }
   }
 
