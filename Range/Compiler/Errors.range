@@ -8,8 +8,8 @@
 // what would be wrong with it: what a name means is asked of Means.range,
 // what a value is of Follow.range. Where neither can say, a name that waits
 // or a line a macro may give, nothing is said: a wrong alarm is worse than
-// none. A macro's own lines and the code it writes are not asked: they mean
-// what they mean where they land.
+// none. A macro's own lines are not asked, nor what landed of them: C says
+// what is wrong there in words of its own.
 
 construct Errors {
     binding graph: Graph
@@ -118,7 +118,7 @@ construct Errors {
         binding to: Array<Int>
         state line: held(holder: holder, fact: .line)
         line >= 0 {
-            fact(of: line) = .line -> to.append(value: line)
+            fact(of: line) = .line & graph.isWritten(thing: line) -> to.append(value: line)
             line: next(of: line)
         }
     }
@@ -197,7 +197,7 @@ construct Errors {
         let thing: Int
         let word: word(of: thing)
         // What a macro is, and what it is given, is known as it runs.
-        word = .macro | word = .hash | fact(of: thing) = .applies -> return
+        word = .macro | word = .hash | fact(of: thing) = .applies | !graph.isWritten(thing: thing) -> return
         let line: fact(of: thing) = .line
         // What runs: a line, or what a branch does.
         line | fact(of: thing) = .outcome -> {

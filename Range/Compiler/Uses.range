@@ -884,7 +884,7 @@ extension Graph {
     //     path:line:column touches
     function listUses {
         for at in 0..<things.count {
-            ledBy(thing: at, word: .function) & word(of: things.read(at: at).holder) != .at -> {
+            ledBy(thing: at, word: .function) & word(of: things.read(at: at).holder) != .at & !quoted(thing: at) -> {
                 let type: typeAround(thing: at)
                 state said: "\(place(of: at)) \(text(of: held(holder: at, fact: .name))) "
                 let use: use(function_: at, type: type)

@@ -577,7 +577,7 @@ function sides { let of: Grid<dimensions: 5>;  return of.sides() }
 FILLED
 both="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root"/{lands,filled}.range)" || fail "what macros give runs in another way: $both"
 [[ "$both" == *'2 the same'* ]] || fail "what macros give did not run: $both"
-means="$("$compiler" --landed "${language_sources[@]}" "$work_root/lands.range" | sed -n 's/^.*lands.range:7:44 size means .*lands.range://p' | sort | tr '\n' ' ')"
+means="$("$compiler" --means "${language_sources[@]}" "$work_root/lands.range" | sed -n 's/^.*lands.range:7:44 size means .*lands.range://p' | sort | tr '\n' ' ')"
 [[ "$means" = '26:26 27:28 27:69 33:19 ' ]] || fail "'size' in what @counted gives means: $means"
 printf '@main { print(message: "a\\rb");  return 0 }\n' > "$work_root/escape.range"
 status=0
@@ -667,7 +667,6 @@ uses="$("$compiler" --uses "${language_sources[@]}" "$work_root/uses.range" | se
 24:1 read nothing
 25:25 other reads
 25:89 none nothing
-27:42 scaled unsaid
 29:43 area reads
 30:40 size reads
 31:5 lend changes
@@ -684,7 +683,8 @@ uses="$("$compiler" --uses "${language_sources[@]}" "$work_root/uses.range" | se
 49:5 beside nothing
 50:24 touches
 51:30 touches
-52:24 touches' ]] || fail "--uses listed: $uses"
+52:24 touches
+27:42 scaled reads' ]] || fail "--uses listed: $uses"
 cat > "$work_root/moment.range" <<'MOMENT'
 function mix {
     let x: Int

@@ -314,7 +314,7 @@ extension Graph {
         !word.isName() -> return operated(at: thing)
         let meant: named(thing: thing)
         ledBy(thing: meant, word: .construct) | ledBy(thing: meant, word: .enum) ->
-            return reach(thing: meant, written: { isOwnName(name: thing, declaration: meant) -> -1;  thing })
+            return reach(thing: filling(declaration: meant, by: thing), written: { isOwnName(name: thing, declaration: meant) -> -1;  thing })
         // `Element`, where a macro writes it, is the name of what it lands in.
         meant < 0 -> { quoted(thing: thing) -> return reach(thing: thing, written: -1);  return -1 }
         return follow(thing: meant)
@@ -346,7 +346,7 @@ extension Graph {
         let line: named(thing: name)
         line < 0 -> return -1
         let word: word(of: line)
-        word = .construct | word = .enum -> return reach(thing: line, written: dot)
+        word = .construct | word = .enum -> return reach(thing: filling(declaration: line, by: name), written: dot)
         let left: follow(thing: held(holder: dot, fact: .of))
         // `Light.red` is a Light, `Int?.absent` an Int?.
         word = .case -> return filledEnum(case_: dot, enum_: left)
@@ -1239,11 +1239,10 @@ extension Graph {
             return all
         }
         addFunctions(holder: declaration, spelled: spelled, to: $all)
-        gives.read(at: declaration) >= 0 -> {
-            for extension_ in extensions {
-                spells(of: held(holder: extension_, fact: .of)) = gives.read(at: declaration) ->
-                    addFunctions(holder: extension_, spelled: spelled, to: $all)
-            }
+        state at: extending(declaration: declaration)
+        at >= 0 {
+            addFunctions(holder: extensions.read(at: at), spelled: spelled, to: $all)
+            at: extendedNext.read(at: at)
         }
         return all
     }
@@ -1414,7 +1413,9 @@ extension Graph {
             // The name of another, or one a macro writes, `Element`.
             let own: { isParameter(thing: name) -> gives.read(at: name);  spells(of: name) }
             let same: parameterNamed(declaration: it.thing, spelled: own)
-            same >= 0 & quoted(thing: name) -> return filled(name: same, by: by)
+            // Vector<dimensions: 3> has names of its own for Vector's.
+            let namesake: holder >= 0 & gives.read(at: it.thing) >= 0 & gives.read(at: holder) = gives.read(at: it.thing)
+            same >= 0 & (namesake | quoted(thing: name)) -> return filled(name: same, by: by)
             it.asked < 0 -> return reach(thing: name, written: -1)
             return filled(name: name, by: it.asked)
         }
@@ -1690,29 +1691,11 @@ extension Graph {
         word(of: declaration) != .construct & word(of: declaration) != .enum -> return -1
         let own: roleAmong(holder: declaration, name: name)
         own >= 0 -> return own
-        for extension_ in extensions {
-            spells(of: held(holder: extension_, fact: .of)) = gives.read(at: declaration) -> {
-                let added: roleAmong(holder: extension_, name: name)
-                added >= 0 -> return added
-            }
-        }
-        state at: held(holder: declaration, fact: .applies)
+        state at: extending(declaration: declaration)
         at >= 0 {
-            let macro_: { things.read(at: at).fact = .applies -> macroAt(applied: at);  -1 }
-            state block: held(holder: macro_, fact: .line)
-            block >= 0 {
-                let lines: { word(of: block) = .hash -> held(holder: block, fact: .block);  -1 }
-                let direct: roleAmong(holder: lines, name: name)
-                direct >= 0 -> return direct
-                state line: held(holder: lines, fact: .line)
-                line >= 0 {
-                    let added: { word(of: line) = .extension -> roleAmong(holder: line, name: name);  -1 }
-                    added >= 0 -> return added
-                    line: things.read(at: line).next
-                }
-                block: things.read(at: block).next
-            }
-            at: things.read(at: at).next
+            let added: roleAmong(holder: extensions.read(at: at), name: name)
+            added >= 0 -> return added
+            at: extendedNext.read(at: at)
         }
         return -1
     }

@@ -46,7 +46,7 @@ function listSpan {
 // Each invocation asks for one result. Only native compilation has
 // output options.
 enum CompilerMode {
-    case native, tree, lexed, roles, seen, outline, index, means, uses, landed, now, record, steps
+    case native, tree, lexed, roles, seen, outline, index, means, uses, now, record, steps
     case literal: { let name: String; let input: String }
 }
 
@@ -119,7 +119,7 @@ function compilePaths {
     let paths: Array<String>
     binding failed: Bool
     let mode: request.mode
-    let runs: mode = .landed | mode = .now | mode = .record | mode = .steps
+    let runs: mode = .now | mode = .record | mode = .steps
     state broken: false
     state graph: Graph()
     graph.index.holdReserved()
@@ -176,7 +176,7 @@ function compilePaths {
             !runs | whole -> {
                 compilerForget()
                 ends & mode = .outline -> graph.listOutline(stopped: stopped)
-                ends & mode != .outline & !broken -> graph.indexNames()
+                ends & mode != .outline & (mode = .means | !broken) -> graph.indexNames()
                 continue
             }
             broken: true
@@ -194,9 +194,13 @@ function compilePaths {
         compilerParse(reader: reader, tree: readUnit(reader: reader, graph: $graph, path: path, text: text, lexed: lexed),
                       show: { mode = .tree -> 1; 0 })
     }
-    // The names of what stands still mean what they do.
-    broken & mode = .means -> graph.listMeanings()
-    broken -> return 65
+    broken & mode != .means -> return 65
+    runs | mode = .means | mode = .uses -> { !landMacros(graph: $graph) -> return 65 }
+    broken -> {
+        // The names of what stands still mean what they do.
+        graph.listMeanings()
+        return 65
+    }
     // What is wrong with a program is said before any of it runs.
     runs | mode = .means -> {
         state errors: Errors(graph: $graph)
@@ -207,8 +211,6 @@ function compilePaths {
         }
     }
     runs -> {
-        !landMacros(graph: $graph) -> return 65
-        mode = .landed -> { graph.listLanded();  return 0 }
         state plan: Plan(graph: graph, records: mode = .record, listed: mode = .steps)
         mode = .steps -> {
             !plan.begin() -> return 65

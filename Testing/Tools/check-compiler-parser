@@ -989,6 +989,115 @@ power.range:15:18 flip means power.range:6:5
 power.range:15:36 on means power.range:2:10
 MEANT
 
+# What macros give is lines of what they are applied to. A value that is only
+# known to be @painted has what @painted gives.
+cat > "$work_root/lands.range" <<'PROGRAM'
+macro painted: Construct {
+    #graph {
+        extension #Construct.name {
+            let paint: Point(x: 1)
+            function moved { let by: Int;  return #Construct.name(size: size + by) }
+            function shown { return paint }
+        }
+    }
+}
+construct Point { let x: Int }
+@painted construct Dot { let size: Int;  function twice { return moved(by: size).paint.x } }
+@painted construct Bar { let size: Point }
+construct Frame { let inside: @painted }
+@main {
+    let dot: Dot(size: 2)
+    dot.moved(by: 1).size
+    dot.shown().x
+    Bar(size: Point(x: 1)).size.x
+    let frame: Frame(inside: dot)
+    frame.inside.shown().x
+    frame.inside.paint.x
+    frame.inside.size
+}
+PROGRAM
+dotted "$work_root/lands.range" > "$work_root/out"
+cmp -s - "$work_root/out" <<'MEANT' || fail "after a dot, --means says: $(cat "$work_root/out")"
+lands.range:3:30 name quoted
+lands.range:5:62 name quoted
+lands.range:11:82 paint means lands.range:4:13
+lands.range:11:88 x means lands.range:10:19
+lands.range:16:9 moved means lands.range:5:13
+lands.range:16:22 size means lands.range:11:26
+lands.range:17:9 shown means lands.range:6:13
+lands.range:17:17 x means lands.range:10:19
+lands.range:18:28 size means lands.range:12:26
+lands.range:18:33 x means lands.range:10:19
+lands.range:20:11 inside means lands.range:13:19
+lands.range:20:18 shown means lands.range:6:13
+lands.range:20:26 x means lands.range:10:19
+lands.range:21:11 inside means lands.range:13:19
+lands.range:21:18 paint means lands.range:4:13
+lands.range:21:24 x means lands.range:10:19
+lands.range:22:11 inside means lands.range:13:19
+lands.range:22:18 size waits
+MEANT
+
+# Of two functions of one name the value says which. What a macro gives on a
+# condition, or for each of its names, waits until its body is run.
+cat > "$work_root/given.range" <<'PROGRAM'
+macro counted: Construct { #graph { extension #Construct.name { let count: Int } } }
+macro named: Construct {
+    let wide: false
+    wide -> { #graph { extension #Construct.name { let width: Int } } }
+    #graph { extension #Construct.name { let title: String } }
+}
+@counted construct Tally { }
+@named(wide: true) construct Card { function long { return title.count } }
+@list(count: "side", of: Tally, names: x, y) construct Pair<side: 2> { }
+function take { let value: Int;  return "a" }
+function take { let value: Tally;  return value }
+@main {
+    let tally: Tally(count: 1)
+    tally.count.count
+    let card: Card(title: "a")
+    card.title.count
+    card.long().count
+    let pair: Pair(x: tally, y: tally)
+    pair.x.count
+    (pair + pair).x
+    take(value: tally).count
+    take(value: 1).count
+    take(value: unknown).count
+    card.width
+    card.height
+}
+PROGRAM
+dotted "$work_root/given.range" > "$work_root/out"
+cmp -s - "$work_root/out" <<'MEANT' || fail "after a dot, --means says: $(cat "$work_root/out")"
+given.range:1:58 name quoted
+given.range:4:45 name quoted
+given.range:5:35 name quoted
+given.range:8:66 count means String.range:19:5
+given.range:14:11 count means given.range:1:65
+given.range:14:17 count waits
+given.range:16:10 title means given.range:5:42
+given.range:16:16 count means String.range:19:5
+given.range:17:10 long means given.range:8:37
+given.range:17:17 count waits
+given.range:19:10 x waits
+given.range:19:12 count waits
+given.range:20:19 x waits
+given.range:21:24 count means given.range:1:65
+given.range:22:20 count means String.range:19:5
+given.range:23:26 count waits
+given.range:24:10 width waits
+given.range:25:10 height waits
+MEANT
+
+# A `let` hides a type of its name neither in a call nor between < >.
+cat > "$work_root/typed.range" <<'TYPED'
+construct User { let n: 1 }
+@main { let a: User();  let User: Int(42);  let b: Array<User>();  return a.n + b.read(at: 0).n + User }
+TYPED
+[[ "$("$compiler" --means "${language_sources[@]}" "$work_root/typed.range" | sed -nE 's/^.*typed.range:2:([0-9]*) (User|n) means .*typed.range:/\1 /p' | tr '\n' ' ')" \
+    = '16 1:1 58 1:1 77 1:18 95 1:18 99 2:25 ' ]] || fail "User means: $("$compiler" --means "${language_sources[@]}" "$work_root/typed.range" | grep typed.range:2)"
+
 # The pattern of a literal rule is read in Range (Pattern.range): the whole
 # literal or nothing, and what it cannot read is refused by name.
 cat > "$work_root/patterns.range" <<'PATTERNS'

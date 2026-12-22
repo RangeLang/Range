@@ -9,10 +9,12 @@ the line of the declaration it means. Put aside, and counted:
 
     - waiting: after a value, p.x, where the program does not say what p is,
       and the labels of a call to it, p.grow(by: 2);
-    - given: labels for lines a macro gives, Vector(x: 1), which are
-      written nowhere;
-    - quoted: names in a #graph block, which mean what they mean where the
-      code lands, and names in code a macro builds, which stand in no source.
+      and what only a macro that is run gives, Vector(x: 1);
+    - quoted: names in a #graph block as the macro writes them, and names in
+      code a macro builds, which stand in no source.
+
+A name in a #graph block means something each time the code lands. All that
+it means to Range is compared with all that it means to C.
 
 Ends with 1 when the two differ on any name.
 """
@@ -63,16 +65,20 @@ def enum_at(path, at, name):
 
 # Range's names by where they stand, and C's by source, line and text, then
 # column.
-ours, quoted, waiting, given, theirs = {}, set(), set(), set(), {}
+ours, quoted, waiting, landed, theirs = {}, set(), set(), {}, {}
 for line in run("--means"):
-    match = re.match(r"^(.*?):(\d+):(\d+) (\S+) (means|waits|given|open|quoted)(?: (.*):(\d+):\d+)?$", line)
+    match = re.match(r"^(.*?):(\d+):(\d+) (\S+) (means|waits|open|quoted)(?: (.*):(\d+):\d+)?$", line)
     if not match:
         continue
     path, at, column, name, says, where, place = match.groups()
     key = (path, int(at), int(column), name)
+    if key in quoted:
+        if says == "means":
+            landed.setdefault(key, set()).add((where, int(place)))
+        continue
     ours[key] = {(where, int(place))} if says == "means" else set()
-    if says in ("quoted", "waits", "given"):
-        {"quoted": quoted, "waits": waiting, "given": given}[says].add(key)
+    if says in ("quoted", "waits"):
+        {"quoted": quoted, "waits": waiting}[says].add(key)
 with tempfile.TemporaryDirectory() as folder:
     resolved = run("--quiet", "--resolved", "-o", os.path.join(folder, "made"))
 for line in resolved:
@@ -99,7 +105,15 @@ def stands(key):
 columns = collections.defaultdict(set)
 for path, at, column, name in ours:
     columns[path, at, name].add(column)
-same, differ, missed, only, typed, aside, macro = 0, [], [], [], 0, 0, 0
+same, differ, missed, only, typed, aside, lands = 0, [], [], [], 0, 0, 0
+for key, ours_there in landed.items():
+    path, at, column, name = key
+    by = theirs.get((path, at, name), {})
+    means = by.get(column, set()) | by.get(column - 1, set())
+    if means and ours_there <= means:
+        lands += 1
+    elif means:
+        differ.append((key, means, ours_there))
 for key, by in theirs.items():
     if key[:2] in spliced or not stands(key):
         aside += 1
@@ -119,8 +133,6 @@ for key, by in theirs.items():
                 same += 1
             else:
                 differ.append((at, means, ours[at]))
-        elif at in given:
-            macro += 1
         elif at in waiting:
             typed += 1
         # What the line has left may be another name's than this one.
@@ -142,7 +154,8 @@ def said(means):
 
 print("names the same: %d" % same)
 print("names that differ: %d, only C: %d, only Range: %d" % (len(differ), len(missed), len(only)))
-print("put aside: %d wait for a type, %d of them named by C; %d a macro gives; %d quoted" % (len(waiting), typed, macro, len(quoted)))
+print("names the same where a macro's code lands: %d" % lands)
+print("put aside: %d wait, %d of them named by C; %d quoted" % (len(waiting), typed, len(quoted)))
 for key, means, given in differ[:show]:
     print("  %s:%d:%d %s: C %s, Range %s" % (*key, said(means), said(given)))
 for key, means in missed[:show]:

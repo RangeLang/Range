@@ -60,7 +60,7 @@ extension Graph {
         state line: things.read(at: whole).first
         line >= 0 {
             let given: gives.read(at: line)
-            word(of: line) = .extension -> extensions.append(value: line)
+            word(of: line) = .extension -> extend(line: line)
             given >= 0 & word(of: line) = .macro & macros.read(at: given) < 0 -> macros.write(at: given, value: line)
             given >= 0 & word(of: line) != .macro -> {
                 let previous: tops.read(at: given)
@@ -220,49 +220,11 @@ extension Graph {
         let spelled: Int
         let own: among(holder: declaration, spelled: spelled)
         own >= 0 -> return own
-        for extension_ in extensions {
-            let of: held(holder: extension_, fact: .of)
-            of >= 0 -> {
-                spells(of: of) = gives.read(at: declaration) -> {
-                    let added: among(holder: extension_, spelled: spelled)
-                    added >= 0 -> return added
-                }
-            }
-        }
-        return lent(declaration: declaration, spelled: spelled)
-    }
-
-    // What the macros `declaration` applies extend it with by `spelled`,
-    // where a #graph of theirs writes it: one that lands whatever the
-    // macro's conditions say.
-    function lent {
-        let declaration: Int
-        let spelled: Int
-        state at: things.read(at: declaration).first
+        state at: extending(declaration: declaration)
         at >= 0 {
-            things.read(at: at).fact = .applies -> {
-                let macro_: macroAt(applied: at)
-                state block: { macro_ >= 0 -> things.read(at: macro_).first;  -1 }
-                block >= 0 {
-                    let lines: { word(of: block) = .hash -> held(holder: block, fact: .block);  -1 }
-                    state line: { lines >= 0 -> things.read(at: lines).first;  -1 }
-                    // What stands in it as it is lands in the declaration.
-                    let own: { lines >= 0 -> among(holder: lines, spelled: spelled);  -1 }
-                    own >= 0 -> return own
-                    line >= 0 {
-                        let of: { word(of: line) = .extension -> held(holder: line, fact: .of);  -1 }
-                        of >= 0 -> {
-                            word(of: of) = .dot -> {
-                                let given: among(holder: line, spelled: spelled)
-                                given >= 0 -> return given
-                            }
-                        }
-                        line: things.read(at: line).next
-                    }
-                    block: things.read(at: block).next
-                }
-            }
-            at: things.read(at: at).next
+            let added: among(holder: extensions.read(at: at), spelled: spelled)
+            added >= 0 -> return added
+            at: extendedNext.read(at: at)
         }
         return -1
     }
@@ -273,27 +235,6 @@ extension Graph {
         let name: applied(at: applied)
         name < 0 -> return -1
         return macros.read(at: spells(of: name))
-    }
-
-    // Whether `declaration` writes `spelled` in what it applies, as
-    // `@list(names: width, height)` does: the macro makes a line of it, so
-    // the name stands for that line and for nothing farther out.
-    function writesToMacro {
-        let declaration: Int
-        let spelled: Int
-        state at: things.read(at: declaration).first
-        at >= 0 {
-            things.read(at: at).fact = .applies & word(of: at) = .openParen -> {
-                state with: held(holder: at, fact: .with)
-                with >= 0 {
-                    let value: { word(of: with) = .colon -> held(holder: with, fact: .value);  with }
-                    value >= 0 -> { spells(of: value) = spelled & word(of: value).isName() -> return true }
-                    with: things.read(at: with).next
-                }
-            }
-            at: things.read(at: at).next
-        }
-        return false
     }
 
     // The `let` of a case test inside `condition` that gives `spelled` and
@@ -344,7 +285,6 @@ extension Graph {
             // A case is only named after a `.`: inside an enum that lists
             // `return`, a `return n` does not mean it.
             found >= 0 -> return found
-            declares & fact != .applies -> { writesToMacro(declaration: holder, spelled: spelled) -> return -1 }
             let element: held(holder: holder, fact: .element)
             element >= 0 & fact = .block -> { gives.read(at: element) = spelled -> return element }
             let condition: held(holder: holder, fact: .condition)
@@ -427,22 +367,6 @@ extension Graph {
         return held(holder: at, fact: .name)
     }
 
-    // Whether a macro `declaration` applies may give it more than it holds.
-    function isGiven {
-        let declaration: Int
-        declaration < 0 -> return false
-        state at: things.read(at: declaration).first
-        at >= 0 {
-            things.read(at: at).fact = .applies -> {
-                let macro_: macroAt(applied: at)
-                macro_ < 0 -> return true
-                emits(thing: macro_) -> return true
-            }
-            at: things.read(at: at).next
-        }
-        return false
-    }
-
     // Whether what is written at `value` is a type, as in `let by: Int`: the
     // line is then open, for a call to fill.
     function isType {
@@ -516,6 +440,14 @@ extension Graph {
         return true
     }
 
+    // The construct every source knows by `spelled`, or -1.
+    function typeCalled {
+        let spelled: Int
+        let top: tops.read(at: spelled)
+        ledBy(thing: top, word: .construct) -> return top
+        return -1
+    }
+
     // The function `spelled` names where a value of that name is nearer: a
     // value is not called, unless it is a closure.
     function functionNamed {
@@ -546,11 +478,11 @@ extension Graph {
         !ledBy(thing: type, word: .construct) & !ledBy(thing: type, word: .enum) -> return -1
         let own: functionIn(holder: type, spelled: spelled)
         own >= 0 -> return own
-        for extension_ in extensions {
-            spells(of: held(holder: extension_, fact: .of)) = gives.read(at: type) -> {
-                let added: functionIn(holder: extension_, spelled: spelled)
-                added >= 0 -> return added
-            }
+        state at: extending(declaration: type)
+        at >= 0 {
+            let added: functionIn(holder: extensions.read(at: at), spelled: spelled)
+            added >= 0 -> return added
+            at: extendedNext.read(at: at)
         }
         return -1
     }
@@ -628,7 +560,9 @@ extension Graph {
         let name: { word(of: of) = .dot | word(of: of) = .at -> held(holder: of, fact: .name);  of }
         name < 0 -> return -1
         !word(of: name).isName() -> return -1
-        return means(thing: name)
+        let run: means(thing: name)
+        ledBy(thing: run, word: .construct) -> return filling(declaration: run, by: name)
+        return run
     }
 
     function parameterNamed {
@@ -730,6 +664,9 @@ extension Graph {
             !closure & function_ >= 0 -> return chosen(first: function_, call: call)
             // `card.title(size: 1)`, and no function of card's is known.
             member & !closure -> return -1
+            // Nor does a `let User: 42` hide the type in `User()`.
+            let type: { closure -> -1;  typeCalled(spelled: spells(of: thing)) }
+            type >= 0 -> return specializedCall(declaration: type, name: thing, call: call)
         }
         return chosen(first: first, call: call)
     }
@@ -742,7 +679,10 @@ extension Graph {
         written.fact != .name -> {
             let word: words.read(at: spells(of: thing))
             word >= 0 -> return word
-            return lookup(from: thing, spelled: spells(of: thing))
+            let found: lookup(from: thing, spelled: spells(of: thing))
+            // `Array<User>` asks for a type, whatever a `let User` near it holds.
+            written.fact = .fills & word(of: found).holdsValue() -> { typeCalled(spelled: spells(of: thing)) >= 0 -> return tops.read(at: spells(of: thing)) }
+            return found
         }
         word(of: holder) = .at -> return macros.read(at: spells(of: thing))
         word(of: holder) = .import -> return tops.read(at: spells(of: thing))
@@ -775,31 +715,43 @@ extension Graph {
         return false
     }
 
-    // Whether a type has to say what `thing` means: it stands after `.`, or
-    // it is a label and what its call runs waits itself.
+    // Whether `thing`, which nothing answers yet, stands where a type or a
+    // macro that is still to be run has to say it: after a value, `p.x`, as a
+    // label of a call to it, and for a line that macro gives.
     function waits {
         let thing: Int
         let written: things.read(at: thing)
         labels(thing: thing) -> {
             let call: things.read(at: written.holder).holder
-            return things.read(at: written.holder).fact = .with & called(call: call) < 0
+            things.read(at: written.holder).fact != .with -> return false
+            let run: called(call: call)
+            return run < 0 | isUnfinished(declaration: run)
         }
-        return written.fact = .name & word(of: written.holder) = .dot
-    }
-
-    // Whether a macro may give what `thing` names: a label for a line of a
-    // type that applies one, or a name written in what a type around it
-    // applies.
-    function isLent {
-        let thing: Int
-        let written: things.read(at: thing)
-        labels(thing: thing) -> return isGiven(declaration: called(call: things.read(at: written.holder).holder))
+        written.fact = .name & word(of: written.holder) = .dot -> return true
         state at: written.holder
         at >= 0 {
-            ledBy(thing: at, word: .construct) | ledBy(thing: at, word: .enum) -> {
-                writesToMacro(declaration: at, spelled: spells(of: thing)) -> return true
-            }
+            isUnfinished(declaration: at) -> return true
             at: things.read(at: at).holder
+        }
+        return false
+    }
+
+    // Whether a macro applied to `declaration` has code that has not landed:
+    // what it gives is known once its body is run.
+    function isUnfinished {
+        let declaration: Int
+        state at: held(holder: declaration, fact: .applies)
+        at >= 0 {
+            let macro_: { things.read(at: at).fact = .applies -> macroAt(applied: at);  -1 }
+            state line: held(holder: macro_, fact: .line)
+            line >= 0 {
+                let block: { word(of: line) = .hash -> held(holder: line, fact: .block);  -1 }
+                state lands: false
+                block >= 0 -> { for one in landings { one.application = at & one.block = block -> lands: true } }
+                !lands -> { emits(thing: line) -> return true }
+                line: things.read(at: line).next
+            }
+            at: things.read(at: at).next
         }
         return false
     }
@@ -833,7 +785,7 @@ extension Graph {
             let meant: means(thing: at)
             // A word of the language, unless it is written as a name.
             meant < 0 & !waits(thing: at) & index.isReservedName(spells: spells(of: at)) -> continue
-            meant < 0 -> print(message: "\(place(of: at)) \(name) \({ waits(thing: at) -> "waits";  isLent(thing: at) -> "given";  "open" })")
+            meant < 0 -> print(message: "\(place(of: at)) \(name) \({ waits(thing: at) -> "waits";  "open" })")
             meant >= 0 -> print(message: "\(place(of: at)) \(name) means \(place(of: { ledBy(thing: meant, word: .case) -> held(holder: meant, fact: .name);  meant }))")
         }
     }

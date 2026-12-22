@@ -130,22 +130,6 @@ extension Graph {
         return said
     }
 
-    // Lists what each name that landed means, by the place it is written at
-    // in the macro, as --means does; and how many things did.
-    //
-    //     path:line:column brush means path:line:column
-    function listLanded {
-        for thing in pastWritten..<things.count {
-            !reads(thing: thing) -> continue
-            let meant: means(thing: thing)
-            meant < 0 & !waits(thing: thing) & index.isReservedName(spells: spells(of: thing)) -> continue
-            let says: { waits(thing: thing) -> "waits";  "open" }
-            let at: { ledBy(thing: meant, word: .case) -> held(holder: meant, fact: .name);  meant }
-            print(message: "\(place(of: thing)) \(text(of: thing)) \({ meant < 0 -> says;  "means \(place(of: at))" })")
-        }
-        print(message: "landed: blocks=\(landings.count) things=\(things.count - pastWritten)")
-    }
-
     function numberAt {
         let thing: Int
         let negative: word(of: thing) = .minus & held(holder: thing, fact: .left) < 0
@@ -409,7 +393,7 @@ construct Lander {
             }
             word = .extension & !(own & type) -> {
                 append(holder: whole, thing: line)
-                graph.extensions.append(value: line)
+                graph.extend(line: line)
             }
             word != .extension & type & word != .openBrace -> append(holder: target, thing: line)
             word != .extension & !(type & word != .openBrace) -> {

@@ -76,6 +76,10 @@ construct Graph {
     // spelling each thing gives a name for, -1 when it gives none.
     state gives: Array<Int>()
     state extensions: Array<Int>()
+    // The first of them that extends a spelling's thing, by the spelling, and
+    // for each the next that extends the same; -1 for none (extend).
+    state extended: Array<Int>()
+    state extendedNext: Array<Int>()
     // The first line of any source that gives a spelling's name, by the
     // spelling: one for macros, which only `@` reads, and one for the rest.
     state tops: Array<Int>()
@@ -276,6 +280,28 @@ construct Graph {
         let at: { of < 0 -> -1;  occurrence(of: of).value }
         at < 0 -> return LiteralValue.none
         return values.read(at: at)
+    }
+
+    // Adds an `extension Box { … }` to those that extend Box.
+    function extend {
+        let line: Int
+        extensions.append(value: line)
+        extendedNext.append(value: -1)
+        let of: spells(of: held(holder: line, fact: .of))
+        of < 0 -> return
+        extended.count <= of { extended.append(value: -1) }
+        state at: extended.read(at: of)
+        at < 0 -> { extended.write(at: of, value: extensions.count - 1);  return }
+        extendedNext.read(at: at) >= 0 { at: extendedNext.read(at: at) }
+        extendedNext.write(at: at, value: extensions.count - 1)
+    }
+
+    // Where the first extension of `declaration` stands in `extensions`.
+    function extending {
+        let declaration: Int
+        let spelled: gives.read(at: declaration)
+        spelled < 0 | spelled >= extended.count -> return -1
+        return extended.read(at: spelled)
     }
 
     function occurrence { let of: Int;  return occurrences.read(at: things.read(at: of).token) }

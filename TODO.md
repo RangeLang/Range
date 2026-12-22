@@ -224,8 +224,9 @@ of date; which is George's to say.
   bindings and builds fixed enum values.
 - C still resolves for compilation. Let `Means.range` take over, asking the
   graph every compile now keeps. `Follow.range` follows what stands before
-  a dot. Names that still wait: members a macro or
-  `@view` gives, labels of an extern's slots, and names in `#graph`.
+  a dot. Names that still wait: what a macro gives only
+  when its body is run, `Vector(x: 1)`, and labels of an extern's slots.
+  `arguments` in an `@app` means the function it hides for the same reason.
   Functions that call each other and give what holds itself,
   `function d { let n: Int;  return Box(item: d(n: n) + b(n: n)) }`, may be
   named or left to wait by which is asked first (13 of 18,000 made-up
@@ -246,10 +247,9 @@ of date; which is George's to say.
   type. What touches the place a call changes (`graph.overlap`) is not seen
   where a value holds the binding: `Stepper(quantity: $a.count)` given to
   `a.grow`.
-- What macros give lands in the graph for `--now`, `--steps`, `--record` and
-  `--landed` where it needs no body to run; `--means` still looks into the
-  macros. A stored line a macro gives an enum, and a macro another macro
-  applies again, are refused by a compile only.
+- What macros give lands in the graph where it needs no body to run. A stored
+  line a macro gives an enum, and a macro another macro applies again, are
+  refused by a compile only.
 - `Errors.range` says what is wrong with a program, asked of the graph before
   it runs (`--now`, `--means`), in C's words. Of the 524 programs a compile
   refuses, `check-compiler-errors` counts how many Range does; next are names,
