@@ -62,7 +62,7 @@ done
 window=(Range/{Core,Gpu,View} Range/App/Source/RangeIcon.range Range/App/Examples/Quads.range Testing/Compiler/Native/WindowQuads.range)
 check Window "${window[@]}"
 checkObject Window "${window[@]}"
-checkObject Compiler Range/{Core,Gpu,Highlighting,Compiler,Command}
+checkObject Compiler Range/{Core,Gpu,Highlighting,Compiler,CLI}
 [[ -f "$work/range/Compiler.o" ]] || fail "the seed could not compile the range command"
 # A signed executable the Range writer wrote verifies and runs.
 codesign -v "$work/range/Arithmetic" 2> /dev/null || fail "the signature does not verify"

@@ -1,0 +1,50 @@
+// The `range` command.
+//
+//     range build <file-or-folder> [-o program]
+//     range run <file-or-folder> [words for the program...]
+//     range version
+//     range doctor
+//     range install app
+//     range colors "#282C33"
+//     range highlight <file>
+//     range [compiler options] <files-or-folders...>
+//
+// Each command is a function in Commands/, given the whole command line. It
+// checks its own words, and its status is the command's.
+
+// From libSystem: writing bytes to a file descriptor, its count of bytes
+// written left unread. print writes to standard output only, and the
+// command's errors go to standard error, as the compiler's do.
+@extern(symbol: "write")
+function writeBytes { let descriptor: Int<bits: 32>;  let text: String;  let count: Int }
+
+function reportError {
+    let message: String
+    let line: "\(message)\n"
+    writeBytes(descriptor: 2, text: line, count: line.count)
+}
+
+function usage {
+    print(message: "usage: range build <file-or-folder> [-o program]")
+    print(message: "       range run <file-or-folder> [words for the program...]")
+    print(message: "       range version")
+    print(message: "       range doctor")
+    print(message: "       range install app")
+    print(message: "       range colors '#RRGGBB'")
+    print(message: "       range highlight <file>")
+    print(message: "       range [compiler options] <files-or-folders...>")
+}
+
+@main {
+    let arguments: Array<String>
+    arguments.count < 2 -> { usage();  return 64 }
+    let command: arguments.read(at: 1)
+    command = "build" -> return build(arguments: arguments)
+    command = "run" -> return run(arguments: arguments)
+    command = "version" | command = "--version" -> return version(arguments: arguments)
+    command = "doctor" -> return doctor(arguments: arguments)
+    command = "install" -> return install(arguments: arguments)
+    command = "colors" -> return colors(arguments: arguments)
+    command = "highlight" -> return highlight(arguments: arguments)
+    return compileArguments(arguments: arguments)
+}

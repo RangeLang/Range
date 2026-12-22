@@ -261,7 +261,10 @@ refuses statement-unjoined "1:18: error[names]: this 'let' follows '1' with no s
 refuses word-unjoined "1:12: error[names]: this 'c' follows 'if' with no symbol between them" '@main { if c { return 1 } }\n'
 refuses string-unjoined "1:29: error[names]: this 'a' follows '\"on\"' with no symbol between them" '@main { print(message: "on" a) }\n'
 warns joined "" '@flat construct Box { let n: Int }\n@main { state n: 1;  for i in 0..<3 { n: n + i }\n  return n }\n'
-! grep -Eq '(warning|error)\[(pairs|separators|names)\]' <(cd "$REPO_ROOT" && "$compiler" --quiet "${language_sources[@]}" Range/{Core,Gpu,Compiler,Highlighting/Roles.range} 2>&1) \
+# The compiler compiles with no source of the command, Range/CLI.
+(cd "$REPO_ROOT" && "$compiler" --quiet --object -o "$work_root/compiler.o" "${language_sources[@]}" Range/{Core,Gpu,Compiler,Highlighting/Roles.range}) > "$work_root/compiled" 2>&1 \
+    || fail "the compiler needs something outside its folder: $(cat "$work_root/compiled")"
+! grep -Eq '(warning|error)\[(pairs|separators|names)\]' "$work_root/compiled" \
     || fail "a token check warned in the language's own sources"
 
 # Comments are no tokens: a source with `//` and `/// … ///` comments lexes
@@ -368,7 +371,7 @@ function walk { let list: Array<Int>
 enum Round { case circle: { let radius: Float }, none }
 @main { return 0 }
 OUTLINED
-outlined="$("$REPO_ROOT/Testing/Tools/measure-outline" "$compiler" "$work_root/outlined.range" "$REPO_ROOT"/Range/{Language,Core,Gpu,Compiler,Command,View})"
+outlined="$("$REPO_ROOT/Testing/Tools/measure-outline" "$compiler" "$work_root/outlined.range" "$REPO_ROOT"/Range/{Language,Core,Gpu,Compiler,CLI,View})"
 grep -q '^the same tree in [1-9][0-9]*, not in 0$' <<<"$outlined" && grep -q 'C refuses 0$' <<<"$outlined" \
     || fail "materialization changed the outline: $outlined"
 
@@ -490,7 +493,7 @@ done
 
 # The two programs the language's sources make: every name C resolves means
 # the same to Range.
-for program in "Range/Core Range/Gpu Range/View" "Range/Compiler Range/Command Range/Core Range/Gpu Range/Highlighting"; do
+for program in "Range/Core Range/Gpu Range/View" "Range/Compiler Range/CLI Range/Core Range/Gpu Range/Highlighting"; do
     meant="$(cd "$REPO_ROOT" && Testing/Tools/measure-means "$compiler" "${language_sources[@]}" $program)" \
         || fail "a name does not mean what C says it means: $meant"
 done

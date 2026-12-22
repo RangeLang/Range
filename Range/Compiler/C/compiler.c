@@ -75,9 +75,9 @@ static char *readFile(const char *path, size_t *size)
     return buffer;
 }
 
-/* The compiler as a command, driven one step at a time by its Range driver
- * (Range/Compiler/Driver.range): Range takes the command's words,
- * reads each source into nodes, and C resolves them. */
+/* The compiler, driven one step at a time by its Range driver
+ * (Range/Compiler/Driver.range): Range reads each source into nodes, and C
+ * resolves them. */
 static struct {
     RangeArena arena;
     RangeParser reader;
@@ -275,7 +275,7 @@ const char *compilerProgram(void)
     return real;
 }
 
-/* The folder holding the language's sources, which Command Range compiles a
+/* The folder holding the language's sources, which the range command compiles a
  * program with: `Language` beside the running program, links followed, so an
  * unpacked release works wherever it is put (Tools/package-range), or else
  * the folder fixed when the compiler was built. */

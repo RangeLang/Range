@@ -21,7 +21,7 @@ name=range-macos-arm64
 
 work="$(mktemp -d "${TMPDIR:-/tmp}/range-release.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
-git -C "$REPO_ROOT" archive HEAD Range/{Compiler,Command,Language,Core,Gpu,Highlighting,View,Server} LICENSE NOTICE | tar -x -C "$work"
+git -C "$REPO_ROOT" archive HEAD Range/{Compiler,CLI,Language,Core,Gpu,Highlighting,View,Server} LICENSE NOTICE | tar -x -C "$work"
 
 "$work/Range/Compiler/Tools/build-range" "$work/range" --language Language > /dev/null
 mkdir -p "$output/$name/Language"

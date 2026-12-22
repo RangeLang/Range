@@ -1,6 +1,7 @@
-// The driver chooses the sources and the result. C holds the arena from
-// compilerBegin to compilerEnd, and the current source until it is parsed
-// or forgotten. compilerRead gives the reader, or zero on a read error.
+// The driver is given a request and the paths of its sources, in order, and
+// gives a status. C holds the arena from compilerBegin to compilerEnd, and
+// the current source until it is parsed or forgotten. compilerRead gives the
+// reader, or zero on a read error.
 @extern function compilerBegin { let count: Int; let quiet: Int; let listing: Int; let checkOnly: Int; return Int }
 @extern function compilerEnd { return Int }
 @extern function compilerRead { let path: String; return Int }
@@ -129,24 +130,31 @@ function listSpan {
     }
 }
 
-function compileArguments {
-    let words: Array<String>
-    state request: Compilation()
-    let first: request.options(words: words)
-    first < 0 -> return 64
-    return compileSources(request: request, inputs: words, first: first)
+// Each invocation asks for one result. Only native compilation has
+// output options.
+enum CompilerMode {
+    case native, tree, lexed, roles, seen, outline, index, means, now, record, steps
+    case literal: { let name: String; let input: String }
 }
 
-function compileSources {
+construct Compilation {
+    state mode: CompilerMode.native
+    state output: "a.out"
+    state liveEntry: ""
+    state asWritten: 0
+    state checking: 0
+    state tracing: 0
+    state object: 0
+    state quiet: 0
+    state listing: 0
+    state checkOnly: 0
+}
+
+// Compiles the sources at `paths`, in order, as `request` asks. The status is
+// 0 when what it asks for was written.
+function compileRequest {
     let request: Compilation
-    let inputs: Array<String>
-    let first: Int
-    state sources: Sources()
-    for at in first..<inputs.count {
-        !sources.collect(path: inputs.read(at: at), nested: false) -> return 66
-    }
-    let paths: sources.ordered()
-    paths.count = 0 -> { reportError(message: "no Range sources found"); return 66 }
+    let paths: Array<String>
     compilerBegin(count: paths.count, quiet: request.quiet, listing: request.listing, checkOnly: request.checkOnly) = 0 -> return 70
     let status: compilePaths(request: request, paths: paths)
     let errors: compilerEnd()
@@ -235,44 +243,4 @@ function compilePaths {
     mode = .native -> return compilerWrite(output: request.output, liveEntry: request.liveEntry,
         asWritten: request.asWritten, checking: request.checking, tracing: request.tracing, object: request.object)
     return 0
-}
-
-// For Command Range: compiles `source`, a file or a folder, with the
-// language's own sources, View (Range's UI framework, beside the
-// language's folder) and the folders in `uses` (a project's, Project.range)
-// into the program `output`. Errors and warnings in the program go to
-// standard error; the compiler's notes on its own C are left out. The status
-// is the compiler's: 0 when the program was written.
-function compile {
-    let source: String
-    let uses: Array<String>
-    let output: String
-    let language: compilerLanguage()
-    state inputs: toolchainFolders(language: language)
-    // These siblings of Language are already compiled into every program.
-    for folder in uses {
-        folder = "\(language)/../View" | folder = "\(language)/../Core" | folder = "\(language)/../Gpu" -> continue
-        inputs.append(value: folder)
-    }
-    inputs.append(value: source)
-    return compileSources(request: Compilation(quiet: 1, output: output), inputs: inputs, first: 0)
-}
-
-function platformFolder {
-    let language: String
-    let end: language.count - "/Language".count
-    end >= 0 & byteRegion(text: language, from: end, to: language.count) = "/Language" ->
-        return byteRegion(text: language, from: 0, to: end)
-    return "\(language)/.."
-}
-
-function toolchainFolders {
-    let language: String
-    state paths: Array<String>()
-    for folder in ["Functions", "Grammar", "Macros", "Types"] {
-        paths.append(value: "\(language)/\(folder)")
-    }
-    let platform: platformFolder(language: language)
-    for folder in ["Core", "Gpu", "View"] { paths.append(value: "\(platform)/\(folder)") }
-    return paths
 }

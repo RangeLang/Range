@@ -20,7 +20,9 @@ function readSource {
 }
 
 function highlight {
-    let path: String
+    let arguments: Array<String>
+    arguments.count != 3 -> { usage();  return 64 }
+    let path: arguments.read(at: 2)
     let text: readSource(path: path)
     text = .absent -> return 66
     state index: GraphIndex()

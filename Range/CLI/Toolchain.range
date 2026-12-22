@@ -1,0 +1,20 @@
+// The folder the language's folder is in, which holds Core, Gpu and View.
+function platformFolder {
+    let language: String
+    let end: language.count - "/Language".count
+    end >= 0 & byteRegion(text: language, from: end, to: language.count) = "/Language" ->
+        return byteRegion(text: language, from: 0, to: end)
+    return "\(language)/.."
+}
+
+// The folders every program is compiled with.
+function toolchainFolders {
+    let language: String
+    state paths: Array<String>()
+    for folder in ["Functions", "Grammar", "Macros", "Types"] {
+        paths.append(value: "\(language)/\(folder)")
+    }
+    let platform: platformFolder(language: language)
+    for folder in ["Core", "Gpu", "View"] { paths.append(value: "\(platform)/\(folder)") }
+    return paths
+}

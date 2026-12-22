@@ -1,0 +1,39 @@
+// `range build` compiles a file, or a folder and everything in it, together
+// with the language's own sources and the folders its project imports
+// (Project.range). It writes the program in the current folder, named after
+// the project, or else after the file or folder (Window.range or Window/
+// makes Window), or where -o says.
+function build {
+    let arguments: Array<String>
+    arguments.count != 3 & !(arguments.count = 5 & arguments.read(at: 3) = "-o") -> {
+        usage()
+        return 64
+    }
+    let source: arguments.read(at: 2)
+    let project: readProject(folder: source)
+    project = .failed(let status) -> return status
+    let uses: usedFolders(project: project)
+    arguments.count = 3 -> return compile(source: source, uses: uses, output: programName(path: source, project: project))
+    return compile(source: source, uses: uses, output: arguments.read(at: 4))
+}
+
+// For `build` and `run`: compiles `source`, a file or a folder, with the
+// language's own sources, View (Range's UI framework, beside the
+// language's folder) and the folders in `uses` (a project's, Project.range)
+// into the program `output`. Errors and warnings in the program go to
+// standard error; the compiler's notes on its own C are left out. The status
+// is the compiler's: 0 when the program was written.
+function compile {
+    let source: String
+    let uses: Array<String>
+    let output: String
+    let language: compilerLanguage()
+    state inputs: toolchainFolders(language: language)
+    // These siblings of Language are already compiled into every program.
+    for folder in uses {
+        folder = "\(language)/../View" | folder = "\(language)/../Core" | folder = "\(language)/../Gpu" -> continue
+        inputs.append(value: folder)
+    }
+    inputs.append(value: source)
+    return compileSources(request: Compilation(quiet: 1, output: output), inputs: inputs, first: 0)
+}

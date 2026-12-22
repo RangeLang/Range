@@ -54,7 +54,7 @@ function compilerPath(): string | undefined {
     }
     return newest;
   };
-  const newest = Math.max(...["Range/Compiler", "Range/Language", "Range/Highlighting", "Range/Command", "Range/Core", "Range/Gpu"]
+  const newest = Math.max(...["Range/Compiler", "Range/Language", "Range/Highlighting", "Range/CLI", "Range/Core", "Range/Gpu"]
     .map((folder) => newestIn(join(source, folder))));
   if (!existsSync(cache) || statSync(cache).mtimeMs < newest) {
     mkdirSync(dirname(cache), { recursive: true });
@@ -316,7 +316,7 @@ function generateRangeGraph(compiler: string | undefined) {
   const core = ["Functions", "Grammar", "Macros", "Types"].map(dir => `Language/${dir}`);
   const reports: string[] = [];
   for (const target of [["Core", "Gpu", "View"],
-    ["Compiler", "Command", "Core", "Gpu", "Highlighting"]]) {
+    ["Compiler", "CLI", "Core", "Gpu", "Highlighting"]]) {
     const run = spawnSync(compiler, ["--tree", "--names-all", ...core, ...target],
       { cwd: join(source, "Range"), encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
     if (run.status !== 0 || !run.stdout.includes(" sources, ")) {
@@ -325,7 +325,8 @@ function generateRangeGraph(compiler: string | undefined) {
     }
     // Preserve the diagram's module identifiers across the folder move.
     reports.push(run.stdout.replaceAll(join(source, "Range") + "/", "/")
-      .replace(/\/(Core|Gpu|Command)\//g, "/Language/$1/")
+      .replace(/\/(Core|Gpu)\//g, "/Language/$1/")
+      .replaceAll("/CLI/", "/Language/Command/")
       .replaceAll("/Compiler/", "/Language/Compiler/Range/")
       .replaceAll("/Highlighting/Roles.range", "/Language/Compiler/Range/Roles.range")
       .replaceAll("/Highlighting/", "/Language/Command/"));

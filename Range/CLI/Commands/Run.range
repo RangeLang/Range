@@ -1,0 +1,54 @@
+// `range run` builds a file or folder as `range build` does, into the
+// temporary folder, and becomes the program: the program gets the words after
+// the source, and its exit status is the command's.
+@extern function execv { let path: String; let words: Array<Address>; return Int<bits: 32> }
+@extern function perror { let path: String }
+@extern function strdup { let text: String; return Address }
+@extern function free { let memory: Address }
+
+@extern(symbol: "getenv")
+function environmentAddress { let name: String; return Address }
+
+@extern
+function getenv { let name: String;  return String }
+
+function run {
+    let arguments: Array<String>
+    arguments.count < 3 -> { usage();  return 64 }
+    let source: arguments.read(at: 2)
+    let project: readProject(folder: source)
+    project = .failed(let status) -> return status
+    let uses: usedFolders(project: project)
+    let temporary: { environmentAddress(name: "TMPDIR").value = 0 -> ""; getenv(name: "TMPDIR") }
+    temporary.count = 0 -> { reportError(message: "range run needs TMPDIR"); return 66 }
+    let separator: { temporary.byte(at: temporary.count - 1) = "/" -> ""; "/" }
+    let program: "\(temporary)\(separator)range-\(programName(path: source, project: project))"
+    let status: compile(source: source, uses: uses, output: program)
+    status != 0 -> return status
+    return execute(program: program, arguments: arguments)
+}
+
+// Replace `range run source` with the program's own name. The remaining
+// words belong to it, even when they look like compiler options.
+function execute {
+    let program: String
+    let arguments: Array<String>
+    state words: [program]
+    for at in 3..<arguments.count { words.append(value: arguments.read(at: at)) }
+    // A String lent to an extern lasts for one call, so keep copies until execv.
+    state vector: Array<Address>()
+    for word in words {
+        let copy: strdup(text: word)
+        copy.value = 0 -> {
+            for address in vector { free(memory: address) }
+            reportError(message: "Cannot allocate program arguments.")
+            return 127
+        }
+        vector.append(value: copy)
+    }
+    vector.append(value: Address(value: 0))
+    execv(path: program, words: vector)
+    perror(path: program)
+    for address in vector { free(memory: address) }
+    return 127
+}

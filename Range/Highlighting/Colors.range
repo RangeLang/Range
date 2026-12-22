@@ -5,20 +5,12 @@
 // is as vivid as it can be while still reading well. The same roles give
 // every theme its palette; only the background differs.
 //
-//     range colors "#282C33"     Zed's background: the dark palette
-//     range colors "#FFFFFF"     white pages: the light palette
-//
 // Each role comes in two situations: where a name is used, and where it is
 // declared, which stands out further and is set heavier. A declared name
 // also has a colour by its depth, `declared`: the deeper, the fainter. The roles are what
 // `compiler --roles` writes for each token (Roles.range); `comment` is for
 // the text between tokens that starts with `//`, and `plain` for anything
-// without a role. The program prints the palette as JSON, each colour in
-// OKLCH and in hex:
-//
-//     { "background": "#282C33", "roles": {
-//         "keyword": { "use": { "oklch": "oklch(0.733 0.151 262)", "hex": "#6A9BFF" },
-//                      "declaration": { … }, "weight": 700, "italic": false }, … } }
+// without a role.
 //
 // Contrast is WCAG's, from relative luminance: 4.5 to 1 is the least for
 // text, 7 to 1 the stricter level. Colours are OKLCH, Björn Ottosson's
@@ -129,34 +121,4 @@ function declarations {
     levels.append(value: SyntaxInk(name: "1", hue: 188.0, chroma: 0.11, contrast: 6.5, declared: 6.5, weight: 600, italic: false))
     levels.append(value: SyntaxInk(name: "2", hue: 188.0, chroma: 0.08, contrast: 8.0, declared: 8.0, weight: 600, italic: false))
     return levels
-}
-
-function writePalette {
-    let background: String
-    let ground: paletteBackground(text: background)
-    ground = .absent -> {
-        reportError(message: "a background is written #RRGGBB")
-        return 64
-    }
-    let all: roles()
-    print(message: "{ \"background\": \"\(background)\", \"roles\": {")
-    state index: 0
-    index < all.count {
-        state line: json(role: all.read(at: index), ground: ground)
-        index + 1 < all.count -> line: line + ","
-        print(message: line)
-        index: index + 1
-    }
-    print(message: "}, \"declared\": [")
-    let levels: declarations()
-    state level: 0
-    level < levels.count {
-        let role: levels.read(at: level)
-        state line: "    { \"colour\": \(situation(role: role, needed: role.contrast, ground: ground)), \"weight\": \(role.weight) }"
-        level + 1 < levels.count -> line: line + ","
-        print(message: line)
-        level: level + 1
-    }
-    print(message: "] }")
-    return 0
 }

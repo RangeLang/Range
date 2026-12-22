@@ -3561,7 +3561,7 @@ actual=0
 "$work_root/hosted" || actual=$?
 [[ "$actual" == 42 ]] || fail "library object called from C exited $actual, expected 42"
 programs=$((programs + 3))
-# Projects, through Command Range: built with a language of its own, so the
+# Projects, through the range command: built with a language of its own, so the
 # fixture folders sit beside it as a project's imports do beside Language,
 # and View, which every program is compiled with, beside it too.
 projects="$work_root/projects"

@@ -1,24 +1,18 @@
-// Each invocation asks for one result. Only native compilation has
-// output options. A word consumed as a value or a path is never a flag.
-enum CompilerMode {
-    case native, tree, lexed, roles, seen, outline, index, means, now, record, steps
-    case literal: { let name: String; let input: String }
+// `range [compiler options] <files-or-folders...>` hands the sources it is
+// given straight to the compiler, without adding the language's or a
+// project's folders: `range --tree Box.range`.
+function compileArguments {
+    let arguments: Array<String>
+    state request: Compilation()
+    let first: request.options(words: arguments)
+    first < 0 -> return 64
+    return compileSources(request: request, inputs: arguments, first: first)
 }
 
-construct Compilation {
-    state mode: CompilerMode.native
-    state output: "a.out"
-    state liveEntry: ""
-    state asWritten: 0
-    state checking: 0
-    state tracing: 0
-    state object: 0
-    state quiet: 0
-    state listing: 0
-    state checkOnly: 0
-
+extension Compilation {
     // Return the first source position. Missing sources or option values
-    // have the same usage error as an empty command.
+    // have the same usage error as an empty command. A word consumed as a
+    // value or a path is never a flag.
     function options {
         let words: Array<String>
         state at: 1

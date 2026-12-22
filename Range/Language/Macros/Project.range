@@ -5,7 +5,7 @@
 //         import View, Math
 //     }
 //
-// Command Range reads it before compiling (Compiler/Project.range): the
+// The range command reads it before compiling (CLI/Project.range): the
 // program is named Notes, and the folders View and Math, beside the language's
 // folder, are compiled with it. The language itself is always compiled and
 // never imported. Compiled with the rest of the program, @project checks that

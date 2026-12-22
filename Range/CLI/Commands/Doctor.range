@@ -1,11 +1,10 @@
 @extern function compilerProgram { return String }
 
-// Also supplies CFBundleShortVersionString when building Range.app.
-function commandVersion { return "Range 0.1" }
-
-// Check the same sources used by `range build`, without writing or
+// `range doctor` checks the sources `range build` uses, without writing or
 // executing a program. A directory check alone misses mismatched macros.
 function doctor {
+    let arguments: Array<String>
+    arguments.count != 2 -> { usage();  return 64 }
     let language: compilerLanguage()
     let view: platformFolder(language: language) + "/View"
     print(message: commandVersion())

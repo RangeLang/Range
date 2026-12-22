@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build the command and compiler together. The temporary C seed compiles
-# all the Range sources in one invocation, with Command/Range.range as
+# all the Range sources in one invocation, with CLI/Range.range as
 # their entry point. With no output path, write .build/range in this repo.
 #
 # --language <folder> fixes another folder as the language's sources, the
@@ -38,7 +38,7 @@ clang -std=c17 -Wall -Wextra -Werror -O1 -DRANGE_SEED \
     "-DRANGE_LANGUAGE_DIR=\"$LANGUAGE\"" \
     "$SOURCE_DIR"/*.c \
     -o "$work/seed"
-find "$LANGUAGE"/{Functions,Grammar,Macros,Types} "$PLATFORM"/{Core,Gpu,Highlighting,Compiler,Command} \
+find "$LANGUAGE"/{Functions,Grammar,Macros,Types} "$PLATFORM"/{Core,Gpu,Highlighting,Compiler,CLI} \
     -type f -name '*.range' -print0 > "$work/sources"
 files=()
 while IFS= read -r -d '' file; do files+=("$file"); done < "$work/sources"

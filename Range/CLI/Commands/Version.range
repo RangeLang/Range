@@ -1,0 +1,10 @@
+// `range version`, or `range --version`.
+function version {
+    let arguments: Array<String>
+    arguments.count != 2 -> { usage();  return 64 }
+    print(message: commandVersion())
+    return 0
+}
+
+// Also supplies CFBundleShortVersionString when building Range.app.
+function commandVersion { return "Range 0.1" }
