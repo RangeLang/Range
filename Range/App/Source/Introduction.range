@@ -64,7 +64,7 @@ construct IntroductionSamples {
 
     function commands {
         return ["git clone --depth 1 -b development https://github.com/RangeLang/Range\ncd Range",
-            "./Language/Compiler/Tools/build-range ./range",
+            "./Range/Compiler/Tools/build-range ./range",
             "cat > Mandelbrot.range <<'END'\n" + trimmed(text: program.text) + "\nEND"]
     }
 }
