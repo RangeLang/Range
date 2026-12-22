@@ -96,13 +96,13 @@ if "$compiler" "$probe" > /dev/null 2> "$work_root/error"; then
 fi
 grep -q 'a type parameter takes one constraint; combine macros with & (both faces) or | (what both share)' "$work_root/error" \
     || fail "constraint list diagnostic changed"
-# Known refusals must not reparse the file just to diagnose it.
+# What Range refuses, and where.
 range_refuses() {
     local status=0
     printf '%s\n' "$1" > "$probe"
-    RANGE_TRACE_PARSE=1 "$compiler" --tree "$probe" > "$work_root/out" 2> "$work_root/error" || status=$?
+    "$compiler" --tree "$probe" > "$work_root/out" 2> "$work_root/error" || status=$?
     [[ $status == 65 && ! -s "$work_root/out" ]] && grep -Fq "malformed.range:1:$2" "$work_root/error" \
-        && ! grep -q 'bootstrap parse:' "$work_root/error" || fail "$1 exited $status: $(cat "$work_root/error")"
+        || fail "$1 exited $status: $(cat "$work_root/error")"
 }
 range_refuses '@builtin("literal") macro spelling: Macro { let pattern: String }' '9: @builtin takes no arguments'
 range_refuses 'macro m: Construct { #environment {} }' '35: only #graph opens emitted code'
@@ -113,6 +113,42 @@ range_refuses 'function f { enum Bad {} }' '14: a block that runs declares funct
 range_refuses 'function f { return .loaded(let x) }' "21: a leading '.' needs a named slot"
 range_refuses 'function f { let o: Int?;  !(o = .present(let x)) -> return 1;  return 0 }' '43: a negated test binds nothing'
 range_refuses 'function f { let o: Int?; let b: o = .present(let x); return b }' "47: 'let x' binds a name only in the condition"
+range_refuses 'function f { let x: { a = .x(let b) } }' "30: 'let b' binds a name only in the condition"
+range_refuses 'function f { a = .x(let b) | c -> return 1 }' "25: 'b' is bound on one side of '|' only"
+range_refuses 'function f { a -> b -> return 1 }' "21: a branch's action is one statement or a block"
+range_refuses 'function f { return "a\(1)\q" }' "21: unknown string escape '\q'"
+range_refuses 'function f { return 99999999999999999999 }' '21: numeric literal exceeds'
+range_refuses 'function f { g(x: $3) }' "20: '\$' passes a state to a binding"
+range_refuses 'function f { let x: Array<>() }' '27: generic arguments cannot be empty'
+range_refuses 'function f { let x: Array<_: Int>() }' '28: generic arguments require a named label'
+range_refuses 'function f { return (g<Int>)<Int>() }' '29: duplicate generic argument list'
+range_refuses 'function f { binding x: (Int) }' "31: a function type names its result after '->'"
+range_refuses 'function f { let g: (Int, (Int)) -> Int }' "27: a function type's parameters are values"
+range_refuses 'construct A<> { }' '13: generic members cannot be empty'
+range_refuses 'construct A<_: Int> { }' '14: generic members require a single named identity'
+range_refuses 'construct A<T: @integer = 3> { }' "28: a type parameter's default is a type"
+range_refuses 'construct A { width }' "15: expected a member declaration in construct A, found 'width'"
+range_refuses 'construct A { @environment let x: Int }' '28: a member reading the environment is written @environment name: Type'
+range_refuses 'construct A { @environment { } }' '28: @environment marks a construct, as in @environment construct Spacing { }, or reads a member'
+range_refuses 'extension A<Int> { }' '18: extension requires a declaration name'
+range_refuses 'enum E { let x: Int }' '10: an enum holds its names'
+range_refuses 'enum E { @flat case a }' "21: a declaration's names do not take macro applications"
+range_refuses 'enum E { case 3 }' '15: expected a name after case in E'
+# Text a macro builds is read and refused as a file is. The token checks do
+# not see it, so its pairs and commas are refused where it is read.
+text_refuses() {
+    local status=0
+    printf 'macro build: Construct { let text: "%s"; #graph { extension #Construct.name { #text } } }\n@build construct Box { }\n@main { return 0 }\n' "$1" > "$probe"
+    "$compiler" --quiet -o "$work_root/built" "${language_sources[@]}" "$probe" 2> "$work_root/error" || status=$?
+    [[ $status == 65 ]] && grep -Eq "#text does not read as members: .*:$2" "$work_root/error" \
+        || fail "built text $1 exited $status: $(cat "$work_root/error")"
+}
+text_refuses 'let a: (1' "3:1: expected '\)', found '}'"
+text_refuses 'let a: 1)' "2:9: declarations on one line are separated by ';'"
+text_refuses 'function f { return 1' "4:1: expected a member declaration in construct Spliced, found ''"
+text_refuses 'function f { g { h {' "4:1: expected '}', found ''"
+text_refuses 'function f { return 1 } }' "3:1: unexpected '}' at top level"
+text_refuses 'let a: [1,]' "2:11: no ',' after the last of the values"
 printf 'construct Broken<bits: > {}\n' > "$probe"
 
 directory="$work_root/source directory"
@@ -223,8 +259,8 @@ warns() {
 }
 # The pair check (Pairs.range) decides, from tokens alone: an opener never
 # closed, a closer that closes nothing, and a closer that does not close the
-# opener before it refuse the source, and C's parser never reads it, so the
-# pair error is the only one. Brackets inside a string and inside its \( )
+# opener before it refuse the source before it is read, so the pair error is
+# the only one. Brackets inside a string and inside its \( )
 # are no pairs of the source.
 # refuses NAME EXPECTED-ERROR SOURCE
 refuses() {
@@ -243,12 +279,12 @@ refuses unclosed-twice "1:14: error[pairs]: this '(' is never closed" '@main { p
 warns balanced "" '@main { let n: (1 + 2);  print(message: "} ) ] \\(n + (1)) {") }\n'
 # The separator check (Separators.range) decides too: a `,` or a `;` with
 # nothing before it or nothing after it refuses the source. A `;` joins what
-# is on its own line. A missing separator is the parser's to say.
+# is on its own line. A missing separator is said when the source is read.
 refuses comma-last "1:27: error[separators]: this ',' separates two items; none follows it" '@main { print(message: "a",) }\n'
 refuses comma-first "1:15: error[separators]: this ',' separates two items; none comes before it" '@main { print(, message: "a") }\n'
 refuses comma-twice "1:30: error[separators]: this ',' separates two items; none comes before it" 'enum Side { case left, right,, up }\n'
-# Interpolation spans bypass the source-wide separator check. The list
-# reader must reject a dangling separator there too.
+# Interpolation spans bypass the source-wide separator check, so reading a
+# list refuses a dangling separator there too.
 refuses list-in-string "1:4: no ',' after the last of the values" '@main { print(message: "\\([1,])") }\n'
 refuses semicolon-last "1:17: error[separators]: this ';' separates two things on one line; none follows it" '@main { let n: 1;\n  print(message: "a") }\n'
 refuses semicolon-first "1:8: error[separators]: this ';' separates two things on one line; none comes before it" '@main {; let n: 1 }\n'
@@ -382,7 +418,7 @@ grep -q '^the same tree in [1-9][0-9]*, not in 0$' <<<"$outlined" && grep -q 'C 
 
 # Compare against an independent reader, not two listings of the same
 # tree. Include the app, editor examples and test programs, excluding
-# build caches. A successful bootstrap fallback would hide a missing form.
+# build caches.
 (
     cd "$REPO_ROOT"
     clang -std=c17 -Wall -Wextra -Werror -O1 -DRANGE_SEED "-DRANGE_LANGUAGE_DIR=\"$REPO_ROOT/Range/Language\"" \
@@ -392,9 +428,8 @@ grep -q '^the same tree in [1-9][0-9]*, not in 0$' <<<"$outlined" && grep -q 'C 
         find Range Testing -type d \( -name .range -o -name .build \) -prune -o -name '*.range' -type f -print0
     )
     "$work_root/seed" --tree "${files[@]}" > "$work_root/seed-tree"
-    RANGE_TRACE_PARSE=1 "$compiler" --tree "${files[@]}" > "$work_root/range-tree" 2> "$work_root/parse-log" \
+    "$compiler" --tree "${files[@]}" > "$work_root/range-tree" 2> "$work_root/parse-log" \
         || fail "Range could not read the sources: $(cat "$work_root/parse-log")"
-    [[ ! -s "$work_root/parse-log" ]] || fail "not read by Range: $(cat "$work_root/parse-log")"
     cmp "$work_root/seed-tree" "$work_root/range-tree" || fail "the materialized tree differs from the seed"
 )
 
@@ -537,8 +572,8 @@ status=0
 # A source that does not lex to its end is said, and nothing runs without it.
 printf 'let name: "open\n' > "$work_root/open.range"
 status=0
-ran="$("$compiler" --now "$work_root/open.range")" || status=$?
-[[ "$status" = 65 && "$ran" = *'open.range: not read whole' ]] || fail "--now of an open string gave $status: $ran"
+ran="$("$compiler" --now "$work_root/open.range" 2>&1)" || status=$?
+[[ "$status" = 65 && "$ran" = *'open.range:1:11: unterminated string literal' ]] || fail "--now of an open string gave $status: $ran"
 cat > "$work_root/run.range" <<'RUNS'
 enum Phase { case idle, loaded: { let items: Int;  let from: String } }
 construct Box {

@@ -1,12 +1,12 @@
 // The pair check: every `{`, `(` and `[` of a source closes, and every `}`,
 // `)` and `]` closes the opener before it. It reads the lexer's tokens and
 // nothing else, so no macro can change its answer. It decides: a source
-// whose pairs do not close is refused here, and C's parser never reads it.
+// whose pairs do not close is refused here and read no further.
 //
 // `<` and `>` are left out: they also compare, and the tokens alone do not
 // say which. A source whose lexing failed is left to that failure. The
 // tokens inside a string's \( ) are not kept, so they are not checked, and
-// neither is text a macro builds: C's parser still refuses those.
+// neither is text a macro builds: Outline.range refuses those.
 
 // List punctuation belongs to the compiler grammar, not a project's macros.
 construct ListSyntax {

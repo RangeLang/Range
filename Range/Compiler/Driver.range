@@ -95,6 +95,7 @@ function compilePaths {
     let paths: Array<String>
     let mode: request.mode
     let runs: mode = .now | mode = .record | mode = .steps
+    state broken: false
     state graph: Graph()
     graph.index.holdReserved()
     for source in 0..<paths.count {
@@ -121,15 +122,16 @@ function compilePaths {
         mode = .outline | mode = .means | runs -> {
             let lexed: isLexed(tokens: tokens)
             state stopped: -1
-            lexed -> stopped: readOutline(graph: $graph, path: path, text: text, tokens: tokens)
-            compilerForget(source: source)
-            runs & (!lexed | stopped >= 0) -> {
-                print(message: "\(path): not read whole")
-                return 65
+            lexed -> stopped: readOutline(graph: $graph, path: path, text: text, tokens: tokens).at
+            // A source not read whole is not run: what is wrong with it is
+            // said below, as a compile says it.
+            !runs | lexed & stopped < 0 -> {
+                compilerForget(source: source)
+                lexed & mode = .outline -> graph.listOutline(stopped: stopped)
+                lexed & mode != .outline -> graph.indexNames()
+                continue
             }
-            lexed & mode = .outline -> graph.listOutline(stopped: stopped)
-            lexed & mode != .outline -> graph.indexNames()
-            continue
+            broken: true
         }
         mode = .seen -> {
             listSeen(index: graph.index, path: path, text: text, tokens: tokens)
@@ -155,6 +157,7 @@ function compilePaths {
         compilerParse(reader: reader, tree: readUnit(reader: reader, graph: $graph, path: path, text: text, tokens: tokens),
                       show: { mode = .tree -> 1; 0 })
     }
+    broken -> return 65
     runs -> {
         state plan: Plan(graph: graph, records: mode = .record, listed: mode = .steps)
         mode = .steps -> {

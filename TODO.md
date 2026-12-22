@@ -183,18 +183,18 @@ of date; which is George's to say.
   there is no second one. In `macro m: Construct`, `#Construct` refers to
   the enclosing macro's target; each application supplies the declaration
   it stands for.
-- `Materialize.range` now writes the arena nodes from `Outline.range` for
-  files and macro-built text. Port the remaining refusals: an incomplete
-  tree still goes to the bootstrap parser for diagnostics or a fallback
-  parse (`RANGE_TRACE_PARSE=1` reports every fallback). The seed still
-  needs its own parser. C also lowers loops, checks bindings and builds
-  fixed enum values.
+- `Outline.range` and `Materialize.range` read files and macro-built text,
+  write the arena nodes and say every refusal. C's reader is only the
+  seed's (`RANGE_SEED`), and goes when the seed does. C also lowers loops,
+  checks bindings and builds fixed enum values.
 - C still resolves for compilation. Let `Means.range` take over, asking the
-  graph every compile now keeps; remaining gaps include receivers whose
-  types must be inferred, names in `#graph` and names a macro gives: the
+  graph every compile now keeps. Names that still wait: members of what a
+  construction or a call gives, a leading `.red`, members a macro or
+  `@view` gives, labels of an extern's slots, and names in `#graph`. The
   text a macro builds is read into a graph of its own, which ends with it.
 - The pair and separator checks skip `<` `>`, what follows a closer, and
-  tokens inside `\( )`, so C keeps its own errors for those.
+  tokens inside `\( )`; reading refuses those. Neither sees text a macro
+  builds: a `;` there can still separate nothing.
 - `--seen` and the index are listings only; the three token checks still
   read tokens. Project.range and Highlighting/Roles.range read Names.range's
   index, which should go.

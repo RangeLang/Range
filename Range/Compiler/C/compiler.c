@@ -135,19 +135,15 @@ long compilerByte(long at)
     return at >= 0 && (size_t)at < compilation.size ? (unsigned char)compilation.source[at] : 0;
 }
 
-/* The seed starts with no tree. For syntax the outline cannot represent
- * yet, keep the bootstrap parser's detailed diagnostic. */
+/* A source's unit, or what is wrong with it. The seed reads it here. */
 static RangeNode *finishTree(RangeParser *reader, RangeNode *unit, size_t size, char *error, size_t capacity)
 {
-    if (reader->failed) {
+#ifdef RANGE_SEED
+    if (!unit) return rangeParseUnit(reader->arena, reader->path, reader->source, size, error, capacity);
+#endif
+    if (reader->failed || !unit) {
         snprintf(error, capacity, "%s", reader->error);
         return NULL;
-    }
-    if (!unit) {
-#ifndef RANGE_SEED
-        if (getenv("RANGE_TRACE_PARSE")) fprintf(stderr, "bootstrap parse: %s\n", reader->path);
-#endif
-        return rangeParseUnit(reader->arena, reader->path, reader->source, size, error, capacity);
     }
     error[0] = '\0';
     unit->source = rangeArenaIntern(reader->arena, reader->source, size);
@@ -169,7 +165,7 @@ void compilerParse(RangeParser *reader, RangeNode *tree, long show)
 #ifndef RANGE_SEED
 /* An error of a check that reads tokens and refuses the source itself
  * (Pairs.range, Separators.range, Adjacent.range): it has no node to hang
- * on, so it is written at once, and counted with the parser's. */
+ * on, so it is written at once, and counted with the reader's. */
 void compilerTokenError(long index, long line, long column, const char *category, const char *message)
 {
     (void)index;
@@ -300,7 +296,7 @@ const char *compilerLanguage(void)
     return found;
 }
 
-/* Macro-built declarations use the same reader as files. */
+/* Macro-built declarations are read as files are. */
 #ifndef RANGE_SEED
 RangeNode *parseText(RangeParser *reader);
 #endif
