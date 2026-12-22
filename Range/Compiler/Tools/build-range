@@ -77,7 +77,9 @@ END
 fi
 [[ $failed == 0 ]] || exit 1
 [[ -z "$half" ]] || cp "$work/range.o" "$half"
-clang -mmacosx-version-min=14.0 ${sanitize[@]+"${sanitize[@]}"} "${objects[@]}" "$work/range.o" -o "$work/range"
+# The stack is 512 MB, taken as it is used: what a program run from its graph
+# holds may be a chain, and is let go of one inside the other.
+clang -mmacosx-version-min=14.0 -Wl,-stack_size,0x20000000 ${sanitize[@]+"${sanitize[@]}"} "${objects[@]}" "$work/range.o" -o "$work/range"
 # RANGE_COLLECT_SOURCES=<folder>: for measuring. The compiler is built as
 # <output>.real, and <output> copies every .range file it is given outside
 # the language's own into the folder, named by its contents, then runs it.

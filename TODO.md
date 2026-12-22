@@ -299,16 +299,10 @@ of date; which is George's to say.
   "values on one line are separated by ';'".
 - The three token checks still read tokens. Highlighting/Roles.range reads
   Names.range's index, which should go.
-- A written number whose type `graph.wanted` does not say is refused by the
-  runner: the 200 of `f(200)` with f a closure, one beside what `filter`
-  keeps, and one beside another in a list, `[byte, 200]`.
-- What a literal of one's own asks of the values in it is not followed: the 4
-  and the 8 of `[[4, 8], [7, 2]]` given as a Route stay unsaid (`isCaptured`
-  in Follow.range). `fitsIn` says "does not fit" where `Float(n)`,
-  `Byte("\n")` and `String("hi")` convert.
+- `fitsIn` says "does not fit" where `Float(n)`, `Byte("\n")` and
+  `String("hi")` convert.
 - The runner (`--now`) refuses a function given by its name, and a closure held
-  in a construct or a case. A list literal is an Array wherever a line does not
-  ask by name for another type. What touches the place a call changes (`graph.overlap`) is not seen
+  in a construct or a case. What touches the place a call changes (`graph.overlap`) is not seen
   where a value holds the binding: `Stepper(quantity: $a.count)` given to
   `a.grow`; a compiled program goes on, and the runner stops where it is read.
 - `value()` of an enum whose cases have fixed values, `case north: "N"`, is

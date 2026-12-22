@@ -377,7 +377,6 @@ extension Graph {
             readsLiteral(type: reaches.read(at: asked).thing, value: thing) -> return asked
             asked: unwrapped(reach: asked)
         }
-        isCaptured(item: thing) -> return unsaid()
         // The 1 of `[1, small]` is what small is.
         let around: things.read(at: thing).holder
         word(of: around) = .openBracket & things.read(at: thing).fact = .with -> {
@@ -402,7 +401,6 @@ extension Graph {
             type = listed() | readsList(type: type) -> return asked
             asked: unwrapped(reach: asked)
         }
-        isCaptured(item: thing) -> return unsaid()
         return plain(value: thing)
     }
 
@@ -489,6 +487,7 @@ extension Graph {
         // `.red` is one of what is asked for where it stands.
         held(holder: dot, fact: .of) < 0 -> return asked(case_: dot)
         let line: named(thing: name)
+        line < 0 & isNames(dot: dot) -> return reach(thing: listed(), written: dot)
         line < 0 -> return -1
         let word: word(of: line)
         word = .construct | word = .enum -> return reach(thing: filling(declaration: line, by: name), written: dot)
@@ -499,6 +498,17 @@ extension Graph {
         isFaced(reach: left) -> return facedOrLeft(at: dot, spelled: spells(of: name), call: -1, by: left)
         let own: follow(thing: line)
         return seen(one: own, outer: left)
+    }
+
+    // Whether `dot` is every case of an enum in a list, `Direction.names`: a
+    // case or a function that has this name is that instead.
+    function isNames {
+        let dot: Int
+        word(of: dot) != .dot | text(of: held(holder: dot, fact: .name)) != "names" | listed() < 0 -> return false
+        let of: held(holder: dot, fact: .of)
+        of < 0 | held(holder: of, fact: .optional) >= 0 -> return false
+        let type: named(thing: of)
+        return ledBy(thing: type, word: .enum) & within(declaration: type, spelled: spells(of: held(holder: dot, fact: .name))) < 0
     }
 
     // What a type is where a value of it stands: `Either.left(9)` and
@@ -794,7 +804,43 @@ extension Graph {
         same(a: held_, b: b) -> return a
         let other: unwrapped(reach: b)
         same(a: a, b: other) -> return b
-        return -1
+        return shared(a: a, b: b)
+    }
+
+    // The macro whose values both are, as a Stack and a Text are both a @view;
+    // -1 for none, and for two of them: neither is chosen.
+    function shared {
+        let a: Int
+        let b: Int
+        a < 0 | b < 0 -> return -1
+        let one: reaches.read(at: a).thing
+        let other: reaches.read(at: b).thing
+        word(of: one) = .macro -> { appliesThe(declaration: other, macro_: one) -> return a;  return -1 }
+        word(of: other) = .macro -> { appliesThe(declaration: one, macro_: other) -> return b;  return -1 }
+        let types: (word(of: one) = .construct | word(of: one) = .enum) & (word(of: other) = .construct | word(of: other) = .enum)
+        !types -> return -1
+        state found: -1
+        state at: held(holder: one, fact: .applies)
+        at >= 0 {
+            let macro_: { things.read(at: at).fact = .applies -> macroAt(applied: at);  -1 }
+            macro_ >= 0 & macro_ != found -> {
+                appliesThe(declaration: other, macro_: macro_) & holdsValues(macro_: macro_) -> {
+                    found >= 0 -> return -1
+                    found: macro_
+                }
+            }
+            at: things.read(at: at).next
+        }
+        found < 0 -> return -1
+        return reach(thing: found, written: -1)
+    }
+
+    // Whether the values of `macro_` are those of the types that apply it, not
+    // things of the graph, as Grammar's constructs describe them.
+    function holdsValues {
+        let macro_: Int
+        for one in describedAll() { appliesThe(declaration: declared(as: one), macro_: macro_) -> return false }
+        return true
     }
 
     // What an `Int?` holds, -1 for what is no optional.
@@ -922,7 +968,7 @@ extension Graph {
             left < 0 -> return wanted(at: holder)
             return beside(operator: holder, left: left)
         }
-        up.fact = .with & (word = .openBracket | word = .openBrace & held(holder: holder, fact: .of) < 0) -> return wantedOf(list: holder)
+        up.fact = .with & (word = .openBracket | word = .openBrace & held(holder: holder, fact: .of) < 0) -> return wantedOf(list: holder, item: at)
         up.fact = .with -> return slot(item: at)
         up.fact = .value & word = .return -> return wantedOf(return_: holder)
         up.fact = .value & word = .colon -> {
@@ -941,7 +987,7 @@ extension Graph {
         word = .function -> { branch -> return follow(thing: holder);  return -1 }
         word != .openBrace -> return -1
         let around: things.read(at: holder)
-        around.trailing & held(holder: holder, fact: .takes) < 0 -> return wantedOf(list: holder)
+        around.trailing & held(holder: holder, fact: .takes) < 0 -> return wantedOf(list: holder, item: at)
         !branch & up.next >= 0 -> return -1
         held(holder: holder, fact: .takes) >= 0 -> return wantedOf(return_: at)
         around.fact = .block -> { branch -> return wantedOf(return_: holder);  return -1 }
@@ -966,30 +1012,39 @@ extension Graph {
         return seen(one: own, outer: of)
     }
 
-    // Whether `item` stands in a list that a type of its own takes apart by
-    // its `@literal { "["; x; ","; y; "]" }`: only that says what is asked of
-    // the 4 and the 8 of `[4, 8]`, which is not followed yet.
-    function isCaptured {
-        let item: Int
-        let list: things.read(at: item).holder
-        word(of: list) != .openBracket | things.read(at: item).fact != .with -> return false
-        let asked: wanted(at: list)
-        asked < 0 -> return isCaptured(item: list)
-        state one: unwrapped(reach: asked)
-        one < 0 -> one: asked
-        let type: reaches.read(at: one).thing
-        type = listed() | roleWithin(declaration: type, name: "insertion") >= 0 -> return false
-        return opensList(declaration: type)
-    }
-
-    // What the items of `[1, 2]`, or of the list after a call, are asked to
-    // be: what the list asked for there holds.
+    // What `item` of `[1, 2]`, or of the list after a call, is asked to be:
+    // what the list asked for there holds. A type written `@literal { "["; x;
+    // ","; y; "]" }` asks what its x and its y are, one after the other.
     function wantedOf {
         let list: Int
+        let item: Int
         let type: wanted(at: list)
         type < 0 -> return -1
         let inner: unwrapped(reach: type)
         let one: { inner >= 0 -> inner;  type }
+        let holds: reaches.read(at: one).thing
+        let captures: { word(of: list) = .openBracket -> captures(type: holds);  Array<Int>() }
+        captures.count = 0 -> return elementOf(reach: one)
+        let many: isMany(capture: captures.read(at: 0))
+        state place: 0
+        state before: held(holder: list, fact: .with)
+        !many & before != item & before >= 0 {
+            place: place + 1
+            before: things.read(at: before).next
+        }
+        place >= captures.count -> return -1
+        let line: memberNamed(declaration: holds, spelled: spells(of: nameOf(capture: captures.read(at: place))))
+        line < 0 -> return -1
+        let own: follow(thing: line)
+        let field: seen(one: own, outer: one)
+        many -> return elementOf(reach: field)
+        return field
+    }
+
+    // What a list of `reach` holds.
+    function elementOf {
+        let reach: Int
+        let one: reach
         let holds: reaches.read(at: one).thing
         let name: held(holder: holds, fact: .takes)
         holds != listed() -> {
@@ -1872,6 +1927,7 @@ extension Graph {
         word = .question -> return bare(thing: things.read(at: it.written).holder)
         it.thing = optional() -> return follow(thing: it.written)
         word = .openBracket -> return element(list: it.written)
+        isNames(dot: it.written) -> return follow(thing: held(holder: it.written, fact: .of))
         let given: argument(name: name, of: it.written)
         given >= 0 -> return follow(thing: given)
         word = .openParen | word = .openBrace -> {
@@ -2424,18 +2480,51 @@ extension Graph {
     }
 
     // Whether the @literal of `declaration` starts with `"["`.
-    function opensList {
+    function opensList { let declaration: Int;  return listPattern(declaration: declaration) >= 0 }
+
+    // What a list of `type` is taken apart by: the x and the y of `@literal {
+    // "["; x; ","; y; "]" }`, or the `points.separated(by: ",")` that takes
+    // them all. None for one whose values are given to its @insertion.
+    function captures {
+        let type: Int
+        state all: Array<Int>()
+        type = listed() -> return all
+        let pattern: listPattern(declaration: type)
+        pattern < 0 -> return all
+        state at: held(holder: pattern, fact: .with)
+        at >= 0 {
+            held(holder: at, fact: .text) < 0 -> all.append(value: at)
+            at: things.read(at: at).next
+        }
+        all.count = 1 & roleWithin(declaration: type, name: "insertion") >= 0 -> { isMany(capture: all.read(at: 0)) -> return Array<Int>() }
+        return all
+    }
+
+    // Whether a capture takes all the values, as `points.separated(by: ",")`.
+    function isMany { let capture: Int;  return !word(of: capture).isName() }
+
+    // The field that a capture fills, as it is written there.
+    function nameOf {
+        let capture: Int
+        !isMany(capture: capture) -> return capture
+        return held(holder: held(holder: capture, fact: .of), fact: .of)
+    }
+
+    // The pattern of the @literal of `declaration` that starts with `"["`,
+    // or -1.
+    function listPattern {
         let declaration: Int
-        word(of: declaration) != .construct -> return false
+        word(of: declaration) != .construct -> return -1
         state at: things.read(at: declaration).first
         at >= 0 {
             things.read(at: at).fact = .applies & text(of: applied(at: at)) = "literal" -> {
-                let first: held(holder: held(holder: held(holder: at, fact: .with), fact: .with), fact: .text)
-                first >= 0 -> { said(of: first) = Word.openBracket.value() -> return true }
+                let pattern: held(holder: at, fact: .with)
+                let first: held(holder: held(holder: pattern, fact: .with), fact: .text)
+                first >= 0 -> { said(of: first) = Word.openBracket.value() -> return pattern }
             }
             at: things.read(at: at).next
         }
-        return false
+        return -1
     }
 }
 

@@ -779,7 +779,7 @@ HALF
 # runs does what its compiled one does, and no fewer run than did.
 native="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root/run.range" "$REPO_ROOT"/Testing/Compiler/Native/*.range)" \
     || fail "a program run from its graph differs from the compiled one: $native"
-[[ "$native" =~ ([0-9]+)\ the\ same && ${BASH_REMATCH[1]} -ge 110 ]] || fail "fewer programs run from their graph: $native"
+[[ "$native" =~ ([0-9]+)\ the\ same && ${BASH_REMATCH[1]} -ge 112 ]] || fail "fewer programs run from their graph: $native"
 
 # The order things happen in is the compiled program's: a left side before its
 # right, a loop's end once, and what a method is called on read before the
@@ -1300,6 +1300,76 @@ both="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root"/{lands,f
 [[ "$both" == *'2 the same'* ]] || fail "what macros give did not run: $both"
 means="$("$compiler" --means "${language_sources[@]}" "$work_root/lands.range" | sed -n 's/^.*lands.range:7:44 size means .*lands.range://p' | sort | tr '\n' ' ')"
 [[ "$means" = '26:26 27:28 27:69 33:19 ' ]] || fail "'size' in what @counted gives means: $means"
+# What the machine code asks of the steps: a number nothing says more of is an
+# Int; a value on a line of its own is worked out; a write to a binding in what
+# a call gives; a place for a @fruit that an Apple is put in; the cases of an
+# enum; what two of a list have in common; a list a type takes apart itself;
+# and a function between whose < > a number stands. Then one that stops where
+# such a line is worked out.
+cat > "$work_root/values.range" <<'VALUES'
+macro fruit: Construct {}
+@fruit construct Apple { let grams: 100 }
+@fruit construct Melon { let grams: 2000 }
+@fruit construct Stone { }
+function grams { let of: @fruit;  of = Apple -> return of.grams;  of = Melon -> return of.grams;  return 0 }
+function picked { let on: Bool;  let big: @fruit;  let apple: Apple(grams: 7)
+    let one: { on -> big;  apple }
+    return grams(of: one) }
+construct Use { let writes: true;  let maybe: true
+    derived two: { writes -> 8;  0 } + { maybe -> 4;  0 } }
+construct Order { binding quantity: Int }
+function made { binding n: Int;  return Order(quantity: $n) }
+enum Direction { case north, south, east }
+function counted { let xs: Array<Direction>;  return xs.count }
+construct Powers { function times<base: Int> { let of: Int;  return of * base } }
+@literal { "["; x; ","; y; "]" }
+construct Spot { let y: Int;  let x: Int }
+@literal { "["; spots.separated(by: ","); "]" }
+construct Path { let spots: Array<Spot> }
+construct Pile { state top: 0;  state count: 0
+    @insertion
+    function push { let value: Int;  top: value;  count: count + 1 } }
+function ends { let of: Path;  return of.spots.read(at: 0).x * 10 + of.spots.read(at: of.spots.count - 1).y }
+function height { let of: Pile;  return of.top * 10 + of.count }
+@main {
+    state n: 5
+    n + 1
+    made(n: $n).quantity: 1
+    let some: [Apple(), Melon()]
+    let more: [Apple(), Stone()]
+    state all: 0
+    for each in some { all: all + grams(of: each) }
+    print(message: "\(n) \(Use().two) \(all) \(more.count) \(picked(on: true, big: Melon())) \(picked(on: false, big: Melon()))")
+    for each in Direction.names { print(message: "\(each)") }
+    print(message: "\(Direction.names.count) \(counted(xs: Direction.names)) \(Powers.times<base: 3>(of: 2))")
+    print(message: "\(ends(of: [[4, 8], [7, 2], [n, 3]])) \(height(of: [4, 5, 6]))")
+    return 0
+}
+VALUES
+cat > "$work_root/stops.range" <<'STOPS'
+@main {
+    let n: 9223372036854775807
+    print(message: "before")
+    n + 1
+    print(message: "after")
+    return 0
+}
+STOPS
+both="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root"/{values,stops}.range)" || fail "values run in another way: $both"
+[[ "$both" == *'2 the same'* ]] || fail "values did not run: $both"
+# A chain is let go of one inside the other, as long as it is.
+cat > "$work_root/chain.range" <<'CHAIN'
+construct Node { let value: Int;  let next: Node? }
+@main {
+    state head: Node?.absent
+    for i in 0..<200000 { head: Node(value: i, next: head) }
+    head: Node?.absent
+    return 7
+}
+CHAIN
+status=0
+ran="$(within "$compiler" --now "${language_sources[@]}" "$work_root/chain.range" 2>&1)" || status=$?
+[[ "$status" = 7 ]] || fail "--now of a long chain gave $status: $ran"
 printf '@main { print(message: "a\\rb");  return 0 }\n' > "$work_root/escape.range"
 status=0
 ran="$(within "$compiler" --now "${language_sources[@]}" "$work_root/escape.range" 2>&1)" || status=$?
