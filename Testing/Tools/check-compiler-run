@@ -94,7 +94,7 @@ done
 # runs does what its compiled one does, and no fewer run than did.
 native="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root/run.range" "$REPO_ROOT"/Testing/Compiler/Native/*.range)" \
     || fail "a program run from its graph differs from the compiled one: $native"
-[[ "$native" =~ ([0-9]+)\ the\ same && ${BASH_REMATCH[1]} -ge 84 ]] || fail "fewer programs run from their graph: $native"
+[[ "$native" =~ ([0-9]+)\ the\ same && ${BASH_REMATCH[1]} -ge 86 ]] || fail "fewer programs run from their graph: $native"
 
 # The order things happen in is the compiled program's: a left side before its
 # right, a loop's end once, and what a method is called on read before the
@@ -488,6 +488,40 @@ print(message: "\(p.plus(by: p.bump())) \(p.add(by: p.bump())) \(p.b)")
 REACH
 seen="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root"/reach*.range)" || fail "a call sees its value otherwise than a compiled program: $seen"
 [[ "$seen" == *"6 the same"* ]] || fail "a call sees its value otherwise than a compiled program: $seen"
+# A function called through its type's name has no value; `power.on()` is a
+# function where the enum has a case of that name too, and the first word that
+# started the program is its own name.
+cat > "$work_root/names.range" <<'NAMES'
+construct Folder {
+    let path: String
+    function home { return Folder(path: "/home") }
+    function under { let name: String;  return Folder(path: home().path + "/" + name) }
+}
+construct Box<Element> { state held: Array<Element>();  function empty { return Box<Element>() } }
+construct Grid<width: Int> {
+    state cells: 0
+    function columns { return width * 2 }
+    function plus { let n: Int;  return width + n }
+}
+enum Power {
+    case on;  case off;  case part: Int
+    function on { return Power.on }
+    function part { let of: Int;  return of * 2 }
+    function first { return Power.off }
+}
+@main {
+    let power: Power.first()
+    let on: power.on()
+    let grid: Grid<width: 3>()
+    print(message: "\(Folder.under(name: "a").path) \(Box<Int>.empty().held.count) \(Grid<width: 4>.columns()) \(Grid<width: 6>.plus(n: grid.columns()))")
+    print(message: "\(on = .on) \(power.part(of: 4)) \(Power.part(3) = .part(3)) \(arguments().count)")
+    argument(at: 0).count > 0 -> return 3;  return 4
+}
+NAMES
+named="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root/names.range")" || fail "a call through a type's name differs: $named"
+[[ "$named" == *"1 the same"* ]] || fail "a call through a type's name differs: $named"
+stops 70 "74: not run yet: calling 'size' of a type" 'construct F { let n: 1;  function size { return n } };  @main { return F.size() }'
+stops 134 "27: argument position is outside the arguments" '@main { let last: argument(at: argumentCount());  return 1 }'
 # What touches the place a call changes while the call has it is refused.
 turn=0
 while IFS='|' read -r at text; do

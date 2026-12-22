@@ -92,6 +92,8 @@ enum Does {
     // What the language declares @builtin, on `a`, given the places from `b`.
     case prints, warns, stops, counts, tellsWord
     case resizes, slotReads, slotWrites
+    // Goes on only where the position in `b` is below the count in `a`.
+    case fills
     case length, byteAt, joins, cuts
     case ands, ors, xors, inverts, shiftsLeft, shiftsRight, rotatesLeft, rotatesRight
     // For a record of the run: `a` now holds something new.
@@ -128,8 +130,10 @@ construct Shape {
     let of: Int
     let whole: Bool
     let lines: Array<Int>
-    // Which of them applies @many, or -1.
+    // Which of them applies @many, and which @filled, that says how many of
+    // the slots hold something; or -1.
     let many: Int
+    let filled: Int
 }
 
 // A call the source settles: the function, the lines it is given, the
@@ -392,7 +396,7 @@ construct Plan {
         let declaration: Int
         let spelled: Int
         declaration < 0 | spelled < 0 -> return -1
-        return graph.within(declaration: declaration, spelled: spelled)
+        return graph.memberNamed(declaration: declaration, spelled: spelled)
     }
 
     // Whether a macro of `declaration` gives it something only running the
@@ -444,8 +448,12 @@ construct Plan {
             line: next(of: line)
         }
         state many: -1
-        for place in 0..<lines_.count { applies(declaration: lines_.read(at: place), name: "many") -> many: place }
-        shapes.append(value: Shape(of: declaration, whole: whole, lines: lines_, many: many))
+        state filled: -1
+        for place in 0..<lines_.count {
+            applies(declaration: lines_.read(at: place), name: "many") -> many: place
+            applies(declaration: lines_.read(at: place), name: "filled") -> filled: place
+        }
+        shapes.append(value: Shape(of: declaration, whole: whole, lines: lines_, many: many, filled: filled))
         shaped.write(at: declaration, value: shapes.count - 1)
         return shapes.count - 1
     }
@@ -477,7 +485,7 @@ construct Plan {
         let of: { word(of: type) = .equal -> held(holder: type, fact: .left);  type }
         let enum_: { word(of: from) = .dot & held(holder: from, fact: .of) < 0 -> typeNamed(type: of);  -1 }
         enum_ >= 0 -> {
-            let case_: graph.within(declaration: enum_, spelled: spells(of: held(holder: from, fact: .name)))
+            let case_: graph.caseNamed(enum_: enum_, spelled: spells(of: held(holder: from, fact: .name)))
             graph.ledBy(thing: case_, word: .case) -> {
                 bring(from: constant(held: Held.choice(case_: case_, payload: Array<Held>())), into: into, thing: from)
                 return
@@ -641,7 +649,7 @@ construct Plan {
         }
         let enum_: typeNamed(type: held(holder: written, fact: .of))
         !graph.ledBy(thing: enum_, word: .enum) -> return -1
-        let found: graph.within(declaration: enum_, spelled: spells(of: held(holder: written, fact: .name)))
+        let found: graph.caseNamed(enum_: enum_, spelled: spells(of: held(holder: written, fact: .name)))
         graph.ledBy(thing: found, word: .case) -> return found
         return -1
     }
@@ -1259,7 +1267,7 @@ construct Plan {
             let left: graph.things.read(at: form).holder
             let reach: graph.follow(thing: held(holder: left, fact: .left))
             let enum_: { reach >= 0 -> graph.reaches.read(at: reach).thing;  -1 }
-            let case_: { graph.ledBy(thing: enum_, word: .enum) -> graph.within(declaration: enum_, spelled: spells(of: held(holder: written, fact: .name)));  -1 }
+            let case_: { graph.ledBy(thing: enum_, word: .enum) -> graph.caseNamed(enum_: enum_, spelled: spells(of: held(holder: written, fact: .name)));  -1 }
             graph.ledBy(thing: case_, word: .case) -> { equality(declaration: enum_) >= 0 -> {
                 let built: take(count: 1)
                 let first: arguments_(call: form, closures: closures(call: form))
@@ -1598,14 +1606,17 @@ construct Plan {
             does = .refuses | owner >= 0 & onBits(does: does) -> return refuse(at: call, what: "'\(nameOf(declaration: meant))', which C does")
             let makes: space(into: into)
             let read: does = .slotReads & graph.isChanged(before: call) & owner >= 0 & owner = owns & shape(of: owner).many >= 0
-            let was: { read -> take(count: 1);  nothing }
+            let filled: { owner >= 0 & owner = owns & does != .resizes -> shape(of: owner).filled;  -1 }
+            let was: { read -> take(count: { filled >= 0 -> 2;  1 });  nothing }
             read -> bring(from: field + shape(of: owner).many, into: was, thing: call)
+            read & filled >= 0 -> bring(from: field + filled, into: was + 1, thing: call)
             let first: arguments_(call: call, closures: closures(call: call))
             state on: { givenCount(call: call) > 0 -> first;  nothing }
             does = .resizes | does = .slotReads | does = .slotWrites -> {
                 let many: { owner >= 0 & owner = owns -> shape(of: owner).many;  -1 }
                 many < 0 -> return refuse(at: call, what: "'\(nameOf(declaration: meant))' without a field with @many")
                 on: { read -> was;  field + many }
+                filled >= 0 -> step(does: Does.fills, a: { read -> was + 1;  field + filled }, b: first, thing: call)
             }
             step(does: does, a: on, b: first, makes: makes, thing: call)
             return makes
@@ -1621,9 +1632,14 @@ construct Plan {
         let use: { own -> graph.use(function_: meant, type: owns);  Use.nothing }
         let before: use = .reads & (graph.isChanged(before: call) | graph.isChanged(during: call))
         let all: closures(call: call)
-        before -> itself(at: call, into: take(count: 1))
+        // `Grid<width: 4>.columns()` reads the 4, which a value would hold.
+        let filled: valueNames(of: owner).count > 0 & (left >= 0 | !own)
+        filled & left < 0 -> return refuse(at: name, what: "calling '\(text(of: name))' without what stands between < > of its type")
+        let says: filled & (!own | held(holder: left, fact: .fills) >= 0)
+        says -> typeAlone(declaration: owner, written: left, at: call)
+        before & !says -> itself(at: call, into: take(count: 1))
         let first: arguments_(call: call, closures: all, names: names)
-        step(does: { before -> Does.callsOn;  Does.calls }, a: wanted_, b: first, makes: makes, thing: call)
+        step(does: { before | says -> Does.callsOn;  Does.calls }, a: wanted_, b: first, makes: makes, thing: call)
         return makes
     }
 
@@ -1634,6 +1650,23 @@ construct Plan {
         let shape: shape(of: owns)
         shape.whole -> step(does: Does.copies, a: field, makes: into, thing: at)
         !shape.whole -> step(does: Does.makes, a: field, b: shape.lines.count, makes: into, thing: owns)
+    }
+
+    // Puts in a new place what `Grid<width: 4>` says of a value, with no other
+    // field filled: the function called on it uses none.
+    function typeAlone {
+        let declaration: Int
+        let written: Int
+        let at: Int
+        let lines_: shape(of: declaration).lines
+        let first: take(count: lines_.count)
+        for place in 0..<lines_.count {
+            let line: lines_.read(at: place)
+            let between: graph.things.read(at: line).fact = .takes
+            between -> named(name: line, written: written, into: first + place)
+            !between -> bring(from: constant(held: Held.nothing), into: first + place, thing: at)
+        }
+        step(does: Does.makes, a: first, b: lines_.count, makes: take(count: 1), thing: declaration)
     }
 
     function onBits {
@@ -2384,7 +2417,7 @@ construct Plan {
         let one_: does = .inserts | does = .elements | does = .slotReads | does = .byteAt | does = .resizes | does = .tellsWord
         let done: one_ | does = .slotWrites | does = .joins | does = .cuts | does = .warns | does = .stops | does = .prints
         let two: does = .adds | does = .subtracts | does = .multiplies | does = .divides | does = .remains | does = .isLess
-            | does = .isMore | does = .isAtMost | does = .isAtLeast | does = .isSame | does = .changes | does = .puts | does = .stores | does = .restores | does = .likes
+            | does = .isMore | does = .isAtMost | does = .isAtLeast | does = .isSame | does = .changes | does = .puts | does = .stores | does = .restores | does = .likes | does = .fills
         let count: { lists -> step.b;  gives -> givenCount(call: step.thing);  one_ -> 1;  does = .slotWrites | does = .joins -> 2;  does = .cuts -> 3;  0 }
         let first: { lists -> step.a;  step.b }
         state all: ""
@@ -2434,6 +2467,7 @@ construct Plan {
             does = .slotReads | does = .byteAt -> "\(one) at \(all)"
             does = .slotWrites -> "\(one) at \(all)"
             does = .resizes -> "\(all) places for \(one)"
+            does = .fills -> "\(placeNamed(place: step.b)) is below \(one)"
             does = .length -> "count of \(one)"
             does = .joins -> "text of \(all)"
             does = .cuts -> "part of \(all)"

@@ -246,7 +246,7 @@ construct Runner {
                 let asked: plan.caseOf(written: step.b)
                 let found: {
                     asked >= 0 -> asked
-                    -> plan.graph.within(declaration: enum_, spelled: plan.spells(of: plan.held(holder: step.b, fact: .name)))
+                    -> plan.graph.caseNamed(enum_: enum_, spelled: plan.spells(of: plan.held(holder: step.b, fact: .name)))
                 }
                 let known: plan.graph.ledBy(thing: found, word: .case) & plan.graph.things.read(at: { found >= 0 -> found;  0 }).holder = enum_
                 !known -> { refuse(at: step.thing, what: "comparing these");  return false }
@@ -1052,6 +1052,7 @@ construct Runner {
             let many: plan.shape(of: of).many
             many >= 0 -> {
                 state fields: takenFields(at: at)
+                does = .slotWrites & !isFilled(fields: fields, by: plan.shape(of: of).filled, at: read(place: from), thing: thing) -> return Held.nothing
                 now.write(at: at, value: fields.read(at: many))
                 fields.write(at: many, value: Held.nothing)
                 changesSlots(does: does, at: at, from: from, thing: thing)
@@ -1093,8 +1094,14 @@ construct Runner {
             writeBytes(descriptor: 2, text: line, count: line.count)
             return Held.nothing
         }
-        // The program alone started it: no words are given with `--now`.
+        // The program alone started it: no words are given with `--now`. Its
+        // name is the file that says @main.
         does = .counts -> return Held.number(1)
+        does = .tellsWord & read(place: on) = .number(let which) -> {
+            which != 0 -> { trap(at: thing, what: "argument position is outside the arguments");  return Held.nothing }
+            let main: plan.graph.things.read(at: plan.main_()).token
+            return Held.text(plan.graph.paths.read(at: plan.graph.occurrences.read(at: main).source))
+        }
         refuse(at: thing, what: "'\(plan.text(of: thing))', which C does")
         return Held.nothing
     }
@@ -1104,17 +1111,57 @@ construct Runner {
         let at: Int
         let thing: Int
         of = .slots(let count, let held) -> {
-            at < 0 | at >= count -> { trap(at: thing, what: "slot index is outside the @many storage");  return Held.nothing }
+            at < 0 | at >= count -> { outside(at: at, count: count, thing: thing);  return Held.nothing }
             at < held.count -> { held.read(at: at) != .nothing -> return held.read(at: at) }
             refuse(at: thing, what: "reading a slot that nothing filled")
             return Held.nothing
         }
         of = .made(let declaration, let fields) -> {
-            let many: plan.shape(of: declaration).many
-            many >= 0 -> return slot(of: fields.read(at: many), at: at, thing: thing)
+            let shape: plan.shape(of: declaration)
+            let many: shape.many
+            many >= 0 -> {
+                !isFilled(fields: fields, by: shape.filled, at: Held.number(at), thing: thing) -> return Held.nothing
+                return slot(of: fields.read(at: many), at: at, thing: thing)
+            }
         }
         refuse(at: thing, what: "reading a slot of this value")
         return Held.nothing
+    }
+
+    // Stops the program at a position with no slot, or none that is filled.
+    function outside {
+        let at: Int
+        let count: Int
+        let thing: Int
+        let meant: plan.meaning(of: nameIn(call: thing))
+        let owner: { meant >= 0 -> plan.ownerOf(function_: meant);  -1 }
+        let says: owner >= 0 & plan.shape(of: owner).filled >= 0
+        trap(at: thing, what: { says -> "no element at \(at): count is \(count)";  "slot index is outside the @many storage" })
+    }
+
+    // Whether the position `at` is one of those the count says are filled: the
+    // field `by` of `fields`, which has @filled. Where there is none, it is.
+    function isFilled {
+        let fields: Array<Held>
+        let by: Int
+        let at: Held
+        let thing: Int
+        by < 0 -> return true
+        return isBelow(count: fields.read(at: by), at: at, thing: thing)
+    }
+
+    function isBelow {
+        let count: Held
+        let at: Held
+        let thing: Int
+        at = .number(let which) & count != .nothing -> {
+            let many: { count = .number(let n) -> n;  count = .sized(let n, _) -> n;  0 }
+            which >= 0 & which < many -> return true
+            trap(at: thing, what: "no element at \(which): count is \(many)")
+            return false
+        }
+        refuse(at: thing, what: "a count of this")
+        return false
     }
 
     function slotCount { let at: Int;  now.read(at: at) = .slots(let count, _) -> return count;  return 0 }
@@ -1134,7 +1181,7 @@ construct Runner {
                 now.write(at: at, value: Held.slots(count: which, held: held))
                 return
             }
-            which < 0 | which >= count -> { trap(at: thing, what: "slot index is outside the @many storage");  return }
+            which < 0 | which >= count -> { outside(at: which, count: count, thing: thing);  return }
             state held: takenSlots(at: at)
             held.count < which { held.append(value: Held.nothing) }
             let value: read(place: from + 1)
@@ -1341,6 +1388,10 @@ construct Runner {
             | does = .tellsWord | does = .prints | does = .warns | does = .stops -> {
             now.write(at: at(of: step.makes), value: primitive(does: does, on: step.a, from: step.b, thing: step.thing))
             return at + 1
+        }
+        does = .fills -> {
+            isBelow(count: read(place: step.a), at: read(place: step.b), thing: step.thing) -> return at + 1
+            return at
         }
         does = .refuses -> { refuse(at: step.thing, what: plan.refusals.read(at: step.a));  return at }
         does = .tells -> {
