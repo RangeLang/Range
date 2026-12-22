@@ -1581,4 +1581,50 @@ record="$("$compiler" --record "${language_sources[@]}" "$work_root/moment.range
 6  | c = 11  6:5
 7  | gives 11  7:5' ]] || fail "--record gave $status: $record"
 
+# A derived that reads another calls it, so a chain of them is laid out once
+# for each link, not twice as often as the one before. Among a function's
+# lines it is given what it reads.
+{
+    echo 'construct Sums {'
+    echo '    state n: 3'
+    echo '    derived s0: n + 1'
+    for at in {1..14}; do echo "    derived s$at: s$((at - 1)) + s$((at - 1))"; done
+    cat <<'PROGRAM'
+}
+construct Cart<Element> {
+    state count: 2
+    state one: Element
+    derived both: count + count
+    derived all: both + both
+    function get { let by: Int;  derived x: by * count;  derived y: x + all;  derived z: y + y;  return z + all }
+    function same { let it: Element;  derived x: it;  derived y: [x, one];  derived z: y;  return z.count + y.count }
+}
+function many<T> { let of: Array<T>;  derived a: of.count;  derived b: a + a;  derived c: b + b;  return c }
+function bound { binding n: Int;  derived a: n + 1;  derived b: a + a;  n: b;  return b }
+function ran { let _ body: (Int) -> Int;  derived a: body(3);  derived b: a + a;  derived c: b + a;  return c }
+@main {
+    let sums: Sums()
+    let cart: Cart<String>(one: "x")
+    state n: 4
+    let bound_: bound(n: $n)
+    print(message: "\(sums.s14) \(cart.get(by: 3)) \(cart.same(it: "y")) \(many(of: ["a", "b"])) \(bound_) \(n)")
+    let ran_: ran { x in x * n }
+    state total: 0
+    for at in 0..<3 {
+        derived x: at + n
+        derived y: x + x
+        n: n + 1
+        total: total + y
+        total: total + [1, 2].map { e in e + y }.read(at: 1)
+    }
+    print(message: "\(ran_) \(total)")
+}
+PROGRAM
+} > "$work_root/links.range"
+status=0
+"$compiler" --now "${language_sources[@]}" "$work_root/links.range" > "$work_root/out" 2>&1 || status=$?
+[[ "$status" = 0 && "$(cat "$work_root/out")" == $'65536 36 4 8 22 10\n90 162' ]] || fail "--now of derived that read each other gave $status: $(cat "$work_root/out")"
+laid="$("$compiler" --steps "${language_sources[@]}" "$work_root/links.range" | grep -c '^')"
+[[ "$laid" -lt 5000 ]] || fail "--steps of derived that read each other gave $laid lines"
+
 echo "compiler run: $(sed -n 1p <<<"$native") orders=pass steps=pass record=pass"

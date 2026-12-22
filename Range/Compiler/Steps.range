@@ -182,6 +182,9 @@ construct Wanted {
     // own < >: `sum` of an Array<Int> and of an Array<Float> are two.
     let on: Int
     let own: Array<Int>
+    // The function whose names those are: the one a derived line stands in,
+    // or itself.
+    let in_: Int
     // The one before it of the same function, or -1.
     let next: Int
     state laid: -1
@@ -666,6 +669,7 @@ construct Plan {
         let of: Int
         let on: -1
         let own: Array<Int>()
+        let in_: -1
         // One of a type with no names to fill is always on the same.
         let is_: { on < 0 & of >= 0 -> { held(holder: of, fact: .takes) < 0 -> kindPlain(of: of);  -1 };  on }
         state at: lastWanted.read(at: function_)
@@ -674,7 +678,7 @@ construct Plan {
             one.on = is_ & one.of = of & one.own = own & one.given = given -> return at
             at: one.next
         }
-        wanted.append(value: Wanted(function_: function_, given: given, of: of, on: is_, own: own, next: lastWanted.read(at: function_)))
+        wanted.append(value: Wanted(function_: function_, given: given, of: of, on: is_, own: own, in_: { in_ >= 0 -> in_;  function_ }, next: lastWanted.read(at: function_)))
         lastWanted.write(at: function_, value: wanted.count - 1)
         return wanted.count - 1
     }

@@ -218,7 +218,7 @@ extension Plan {
         let between: graph.things.read(at: name).fact = .takes
         by >= 0 -> {
             let one: wanted.read(at: by)
-            let own: { between & holder = one.function_ -> name;  between -> -1;  graph.parameterNamed(declaration: one.function_, spelled: spells(of: name)) }
+            let own: { between & holder = one.in_ -> name;  between -> -1;  graph.parameterNamed(declaration: one.in_, spelled: spells(of: name)) }
             own >= 0 -> {
                 let place: placeBetween(name: own)
                 place < one.own.count -> return one.own.read(at: place)

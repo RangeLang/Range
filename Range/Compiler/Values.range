@@ -68,7 +68,7 @@ extension Plan {
     function target {
         let of: Int
         let into: Int
-        let macro_: wanted.read(at: laying).function_
+        let macro_: wanted.read(at: laying).in_
         let name: held(holder: of, fact: .name)
         word(of: macro_) = .macro -> {
             graph.targeted(hash: of) >= 0 -> return bring(from: placed.read(at: macro_), into: into, thing: of)
@@ -149,7 +149,7 @@ extension Plan {
         graph.words.read(at: spells(of: of)) = meant & word = .false -> return bring(from: no, into: into, thing: of)
         graph.ledBy(thing: meant, word: .case) ->
             return bring(from: constant(held: Held.choice(case_: meant, payload: Array<Held>())), into: into, thing: of)
-        graph.ledBy(thing: meant, word: .derived) -> return derived(line: meant, into: into)
+        graph.ledBy(thing: meant, word: .derived) -> return derivedRead(line: meant, at: of, into: into)
         graph.ledBy(thing: meant, word: .function) -> return refuse(at: of, what: "a function given as a value")
         !isPlaced(thing: meant) -> return refuse(at: of, what: "'\(text(of: of))', which is not in this function")
         graph.ledBy(thing: meant, word: .binding) -> {
@@ -160,6 +160,113 @@ extension Plan {
         return found(of: of, from: placed.read(at: meant), into: into)
     }
 
+    // A derived value read by its name alone. One that reads no other is put
+    // where it is read. One that does is called, as `sums.c` is: in place,
+    // each would double what is laid out,
+    //
+    //     derived b: a + a
+    //     derived c: b + b
+    //
+    // Among a function's lines it is given those it reads.
+    function derivedRead {
+        let line: Int
+        let at: Int
+        let into: Int
+        let member: graph.isMember(line: line)
+        !readsDerived(line: line) | isFace(kind: standsOn) | member & ownerOf(function_: line) != owns -> return derived(line: line, into: into)
+        state given: Array<Int>()
+        state seen: Array<Int>()
+        !member -> {
+            !gathers(line: line, given: $given, seen: $seen) -> return derived(line: line, into: into)
+        }
+        let makes: space(into: into)
+        let first: take(count: given.count)
+        for place in 0..<given.count { bring(from: placed.read(at: given.read(at: place)), into: first + place, thing: at) }
+        let around: wanted.read(at: laying)
+        let to: {
+            member -> want(function_: line, given: given, of: owns, on: standsOn)
+            -> want(function_: line, given: given, of: owns, on: standsOn, own: around.own, in_: around.in_)
+        }
+        step(does: Does.calls, a: to, b: first, makes: makes, thing: at, kind: kindAsWritten(thing: at), to: { fields > 0 -> 0;  -1 })
+        return makes
+    }
+
+    // The names a derived line reads as values.
+    function readsOf {
+        let line: Int
+        state all: Array<Int>()
+        let written: held(holder: line, fact: .value)
+        // Of `derived b: a` the name is all there is.
+        written >= 0 & word(of: written) = .name -> all.append(value: written)
+        written >= 0 -> graph.addReads(at: written, to: $all)
+        return all
+    }
+
+    function readsDerived {
+        let line: Int
+        for name in readsOf(line: line) { means(name: name, word: .derived) -> return true }
+        return false
+    }
+
+    // Adds the lines of the function that the derived line `line` reads, by
+    // itself or by those it reads. False where they cannot be given to it:
+    // for `$total` and `#name`, or for one that a test found to be more than
+    // it says.
+    function gathers {
+        let line: Int
+        binding given: Array<Int>
+        binding seen: Array<Int>
+        seen.contains { one in one = line } -> return true
+        seen.append(value: line)
+        refersIn(thing: held(holder: line, fact: .value)) -> return false
+        for name in readsOf(line: line) {
+            let meant: meaning(of: name)
+            meant < 0 -> continue
+            graph.ledBy(thing: meant, word: .derived) -> {
+                !graph.isMember(line: meant) & !gathers(line: meant, given: $given, seen: $seen) -> return false
+                continue
+            }
+            !isPlaced(thing: meant) | given.contains { one in one = meant } | graph.isInside(thing: meant, holder: line) -> continue
+            // A field is the run's own.
+            graph.isMember(line: meant) -> continue
+            let is_: kindOf(place: placed.read(at: meant))
+            let says: kindAsWritten(thing: meant)
+            is_ >= 0 & is_ != says -> return false
+            given.append(value: meant)
+        }
+        return true
+    }
+
+    // Whether `$total` or `#Construct` is written in `thing`.
+    function refersIn {
+        let thing: Int
+        thing < 0 -> return false
+        word(of: thing) = .dollar | word(of: thing) = .hash -> return true
+        state at: graph.things.read(at: thing).first
+        at >= 0 {
+            refersIn(thing: at) -> return true
+            at: next(of: at)
+        }
+        return false
+    }
+
+    // Whether the derived line `line` reads itself, by those it reads.
+    function needsItself {
+        let line: Int
+        state seen: Array<Int>()
+        state open: readsOf(line: line)
+        state at: 0
+        at < open.count {
+            let meant: meaning(of: open.read(at: at))
+            at: at + 1
+            meant = line -> return true
+            !graph.ledBy(thing: meant, word: .derived) | seen.contains { one in one = meant } -> continue
+            seen.append(value: meant)
+            for name in readsOf(line: meant) { open.append(value: name) }
+        }
+        return false
+    }
+
     // A derived value is what its lines give, each time it is read.
     function derived {
         let line: Int
@@ -167,6 +274,7 @@ extension Plan {
         let written: held(holder: line, fact: .value)
         written < 0 -> return refuse(at: line, what: "this derived value")
         for one in inside { one = line -> return refuse(at: line, what: "a value that needs itself") }
+        inside.count = 0 & needsItself(line: line) -> return refuse(at: line, what: "a value that needs itself")
         let makes: space(into: into)
         inside.append(value: line)
         value(of: written, into: makes)

@@ -251,6 +251,9 @@ Lifetimes of values holding bindings:
 - `state stepper: Stepper(quantity: $count)` beside `state count` is
   refused; `derived stepper: …` works.
 - A kept derived result is not kept when it reads through a held binding.
+- C puts a derived in place wherever another reads it, so a chain doubles with
+  each link and C refuses one of twelve, `derived b: a + a` and so on
+  ("a function whose code reaches a trap or its data"). The steps call it.
 - Arrays, run-time strings and recursive enum fields are reference-counted.
 
 Integer bit functions:
