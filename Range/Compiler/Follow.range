@@ -307,7 +307,7 @@ extension Graph {
     function bare {
         let thing: Int
         let word: word(of: thing)
-        word = .integer | word = .float | word = .string -> return literal(thing: thing)
+        word = .integer | word = .float | word = .string -> return literalThere(thing: thing)
         word = .arrow -> { held(holder: thing, fact: .gives) >= 0 -> return reach(thing: thing, written: thing) }
         word = .dollar -> return follow(thing: held(holder: thing, fact: .of))
         word = .openBracket -> {
@@ -337,6 +337,34 @@ extension Graph {
         // `Element`, where a macro writes it, is the name of what it lands in.
         meant < 0 -> { quoted(thing: thing) -> return reach(thing: thing, written: -1);  return -1 }
         return follow(thing: meant)
+    }
+
+    // What the 20 of `step(x: 20)` is: what is asked for there, an
+    // Int<bits: 8>, where that reads such a literal, and else what it is on
+    // its own.
+    function literalThere {
+        let thing: Int
+        state before: waiting
+        waiting: false
+        state asked: wanted(at: thing)
+        let open: asked < 0 & waiting
+        waiting: before
+        open & !late -> { waiting: true;  return -1 }
+        asked >= 0 {
+            readsLiteral(type: reaches.read(at: asked).thing, value: thing) -> return asked
+            asked: unwrapped(reach: asked)
+        }
+        return literal(thing: thing)
+    }
+
+    // What a literal is on its own, whatever is asked for where it stands.
+    function plain {
+        let value: Int
+        let negative: word(of: value) = .minus
+        let digits: { negative -> held(holder: value, fact: .right);  value }
+        let word: word(of: digits)
+        word = .true | word = .false -> return follow(thing: digits)
+        return literal(thing: digits)
     }
 
     // Whether `name` is written alone in the lines of what it names: `Stack`
@@ -478,7 +506,7 @@ extension Graph {
         let typed: found >= 0 & !late
         for value in values {
             typed | !isLiteral(value: value) -> continue
-            let one: follow(thing: value)
+            let one: plain(value: value)
             found < 0 -> found: one
             !same(a: found, b: one) -> return unsaid()
         }
@@ -1429,7 +1457,9 @@ extension Graph {
         }
         let inner: unwrapped(reach: wanted)
         inner >= 0 -> { fitsIn(wanted: inner, value: value) = 2 -> return 2 }
-        let given: follow(thing: value)
+        state given: -1
+        isLiteral(value: value) -> given: plain(value: value)
+        !isLiteral(value: value) -> given: follow(thing: value)
         given < 0 -> return 1
         let is_: reaches.read(at: given).thing
         // A literal can be any type that reads it: 4 an Int or a Byte.
@@ -1460,19 +1490,40 @@ extension Graph {
         let type: Int
         let value: Int
         let literal: { word(of: value) = .minus -> held(holder: value, fact: .right);  value }
+        isParameter(thing: type) -> return faceReads(face: held(holder: type, fact: .value), literal: literal)
         state at: held(holder: type, fact: .applies)
         at >= 0 {
-            let macro_: { things.read(at: at).fact = .applies -> macroAt(applied: at);  -1 }
-            let written: pattern(macro_: macro_)
-            written >= 0 -> {
-                let said: said(of: written)
-                state pattern: Pattern(written: said, literal: index.spellings.read(at: spells(of: literal)))
-                let reads: pattern.reads() = .done(true)
-                reads -> return true
-            }
+            things.read(at: at).fact = .applies -> { macroReads(macro_: macroAt(applied: at), literal: literal) -> return true }
             at: things.read(at: at).next
         }
         return false
+    }
+
+    function faceReads {
+        let face: Int
+        let literal: Int
+        face < 0 -> return false
+        let word: word(of: face)
+        word = .or | word = .and -> {
+            let one: faceReads(face: held(holder: face, fact: .left), literal: literal)
+            let other: faceReads(face: held(holder: face, fact: .right), literal: literal)
+            word = .or -> return one & other
+            return one | other
+        }
+        word = .equal -> return faceReads(face: held(holder: face, fact: .left), literal: literal)
+        word = .at -> return macroReads(macro_: macroAt(applied: face), literal: literal)
+        let type: follow(thing: face)
+        type < 0 -> return false
+        return readsLiteral(type: reaches.read(at: type).thing, value: literal)
+    }
+
+    function macroReads {
+        let macro_: Int
+        let literal: Int
+        let written: pattern(macro_: macro_)
+        written < 0 -> return false
+        state asked: Pattern(written: said(of: written), literal: index.spellings.read(at: spells(of: literal)))
+        return asked.reads() = .done(true)
     }
 
     // ---- filling the names between < >
