@@ -4,69 +4,127 @@ the compiled program: what each prints to standard output, and its status.
 
     measure-run <compiler> <program.range>... [--show N]
 
-Each program is compiled with the language's sources and run, then run from
-its graph. Put aside, and counted: programs the compiler refuses, programs
-that stop on a trap, and programs the runner refuses, by what it says it
-does not run yet. Ends with 1 when a program runs to its end both ways and
-prints or returns something else.
+A program of the native check is given the sources check-compiler-native
+gives it, any other one the language's with Core and Gpu. It is run from its
+graph first, and compiled only when it was not refused. Put aside, and
+counted: programs the runner refuses, by what it says it does not run yet,
+and programs the compiler refuses. Where both stop on a trap, the messages
+are compared too. Ends with 1 when a program does something else than its
+compiled one. Every run has a time and a memory limit. MEASURE=--each lists
+each program.
 """
 import collections
 import concurrent.futures
+import ctypes
 import os
 import re
+import shlex
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 
 words = sys.argv[1:]
-show = 20
+show = 40
 if "--show" in words:
     at = words.index("--show")
     show = int(words[at + 1])
     del words[at:at + 2]
 compiler, programs = os.path.abspath(words[0]), words[1:]
-root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../Range")
-language = [os.path.join(root, part) for part in ("Core", "Gpu", "Language/Functions", "Language/Grammar", "Language/Macros", "Language/Types")]
+tools = os.path.dirname(os.path.abspath(__file__))
+root = os.path.normpath(os.path.join(tools, "../.."))
+language = [os.path.join(root, "Range/Language", part) for part in ("Functions", "Grammar", "Macros", "Types")]
+others = [os.path.join(root, "Range", part) for part in ("Core", "Gpu")]
+each = "--each" in os.environ.get("MEASURE", "")
+
+system = ctypes.CDLL("/usr/lib/libproc.dylib")
 
 
-def run(command, seconds=20):
-    try:
-        made = subprocess.run(command, capture_output=True, timeout=seconds, stdin=subprocess.DEVNULL)
-        return made.returncode, made.stdout, made.stderr
-    except subprocess.TimeoutExpired:
-        return "timeout", b"", b""
+class Use(ctypes.Structure):
+    _fields_ = [("uuid", ctypes.c_uint8 * 16)] + [(name, ctypes.c_uint64) for name in
+                ("user", "system", "pkg", "intr", "pageins", "wired", "resident", "footprint", "start", "exit")]
+
+
+def used(process):
+    use = Use()
+    return use.footprint if system.proc_pid_rusage(process, 0, ctypes.byref(use)) == 0 else 0
+
+
+# What `command` ends with, "time" or "memory" when it was stopped, and what
+# it wrote. Files take what it writes, so that a full pipe never holds it.
+def run(command, seconds=20, megabytes=1500):
+    with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+        one = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=out, stderr=err, start_new_session=True)
+        began, stopped = time.time(), None
+        while one.poll() is None:
+            passed = time.time() - began
+            stopped = "time" if passed > seconds else "memory" if used(one.pid) > megabytes << 20 else None
+            if stopped:
+                os.killpg(one.pid, signal.SIGKILL)
+                one.wait()
+                break
+            time.sleep(0.005 if passed < 0.2 else 0.02)
+        out.seek(0)
+        err.seek(0)
+        return stopped or one.returncode, out.read(1 << 22), err.read(1 << 20)
+
+
+# The sources of each program of the native check, from the `run` lines of
+# check-compiler-native: `run lists 42 "" Range/{Core,Gpu} Testing/…/Lists.range`.
+def given():
+    found = {}
+    with open(os.path.join(tools, "check-compiler-native")) as file:
+        text = file.read().replace("\\\n", " ")
+    for line in re.findall(r"^run \S+ \d+ .*\bTesting/Compiler/Native/.*\.range\b.*$", text, re.M):
+        try:
+            sources = shlex.split(line)[4:]
+        except ValueError:
+            continue
+        if any("$" in source for source in sources):
+            continue
+        all_ = []
+        for source in sources:
+            many = re.fullmatch(r"(.*)\{(.*)\}(.*)", source)
+            all_ += [many[1] + part + many[3] for part in many[2].split(",")] if many else [source]
+        for source in all_:
+            if source.startswith("Testing/Compiler/Native/"):
+                found.setdefault(source, [os.path.join(root, one) for one in all_])
+    return found
+
+
+known = given()
 
 
 def both(program):
-    with tempfile.TemporaryDirectory() as folder:
-        made = os.path.join(folder, "program")
-        status, _, _ = run([compiler, "--quiet", "-o", made, *language, program], 60)
-        if status != 0 or not os.path.exists(made):
-            return program, "refused by the compiler", ""
-        compiled = run([made])
-    if compiled[0] == "timeout" or compiled[0] < 0 or compiled[0] == 134:
-        return program, "stops on a trap", ""
-    ran = run([compiler, "--now", *language, program], 60)
+    sources = known.get(os.path.relpath(os.path.abspath(program), root), others + [program])
+    ran = run([compiler, "--now", *language, *sources])
     says = re.search(rb"^(.*): not run yet: (.*)\n\Z", ran[1], re.M)
     if ran[0] == 70 and says:
         return program, "not run yet", says.group(2).decode(errors="replace") + "  " + os.path.basename(says.group(1).decode())
-    if ran[:2] == compiled[:2]:
-        return program, "the same", ""
-    return program, "differs", "compiled %s %r, run %s %r %r" % (compiled[0], compiled[1][-80:], ran[0], ran[1][-80:], ran[2][-120:])
+    if ran[:2] == (64, b"no block applies @main\n"):
+        return program, "not run yet", "a @main that a macro writes  " + os.path.basename(program)
+    with tempfile.TemporaryDirectory() as folder:
+        made = os.path.join(folder, "program")
+        status, _, _ = run([compiler, "--quiet", "-o", made, *language, *sources], 60, 3000)
+        if status != 0 or not os.path.exists(made):
+            return program, "refused by the compiler", ""
+        compiled = run([made])
+    if ran[:2] == compiled[:2] and (ran[0] != 134 or ran[2] == compiled[2]):
+        return program, "the same", "stops on a trap" if ran[0] == 134 else ""
+    return program, "differs", "compiled %s %r %r, run %s %r %r" % (compiled[0], compiled[1][-80:], compiled[2][-120:], ran[0], ran[1][-80:], ran[2][-120:])
 
 
 counts, reasons, differ = collections.Counter(), collections.Counter(), []
 with concurrent.futures.ThreadPoolExecutor(8) as pool:
     for program, says, why in pool.map(both, programs):
         counts[says] += 1
+        if each:
+            print("%s: %s" % (os.path.basename(program), why if says == "not run yet" else says))
         if says == "not run yet":
             reasons[re.sub(r"  \S+$", "", why)] += 1
-            if "--each" in os.environ.get("MEASURE", ""):
-                print("%s: %s" % (os.path.basename(program), why))
         if says == "differs":
             differ.append((program, why))
-        if says == "the same" and "--each" in os.environ.get("MEASURE", ""):
-            print("%s: the same" % os.path.basename(program))
 print("programs: %d; %s" % (len(programs), ", ".join("%d %s" % (n, says) for says, n in counts.most_common())))
 for why, n in reasons.most_common(show):
     print("  %d x %s" % (n, why))

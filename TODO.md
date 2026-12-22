@@ -195,6 +195,11 @@ of date; which is George's to say.
   is the real one; C's is the duplicate to retire. A language change is made
   in Range first; unifying rules inside the C compiler is worth doing only
   where it shortens what has to be ported.
+- Decided (George, 2026-12-22): Range goes the whole way itself, from the
+  graph to what names refer to, to steps, to a run (`--now`), and later to
+  machine instructions, with macros run by the same runner. C stays as it is
+  and is what Range's results are compared with, until Range's own way covers
+  the language; then C goes in a few large cuts.
 - Decided: a name is its spelling, where it is written and what holds it
   there. One graph says so (`Graph.range`), kept for the whole compile;
   there is no second one. In `macro m: Construct`, `#Construct` refers to
