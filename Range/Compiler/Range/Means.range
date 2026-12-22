@@ -46,9 +46,7 @@ construct Written {
 // The text between two bytes of the source being read, with \n as a new
 // line and so on.
 function unescaped {
-    let offset: Int
-    let length: Int
-    let raw: compilerSlice(start: offset, length: length)
+    let raw: String
     state said: ""
     state from: 0
     state at: 0
@@ -59,12 +57,12 @@ function unescaped {
         }
         let mark: raw.byte(at: at + 1)
         let read: { mark = "n" -> "\n";  mark = "t" -> "\t";  mark = "0" -> "\0";  mark = "\"" -> "\"";  "\\" }
-        said: said + compilerSlice(start: offset + from, length: at - from) + read
+        said: said + byteRegion(text: raw, from: from, to: at) + read
         at: at + 2
         from: at
     }
     from = 0 -> return raw
-    return said + compilerSlice(start: offset + from, length: raw.count - from)
+    return said + byteRegion(text: raw, from: from, to: raw.count)
 }
 
 construct Meanings {
@@ -146,10 +144,10 @@ construct Meanings {
             let thing: outliner.things.read(at: index)
             let token: outliner.tokens.read(at: thing.token)
             things.append(value: Written(source: source, kind: token.kind,
-                spells: spelling(text: { token.kind = 4 -> "\"";  compilerSlice(start: token.offset, length: token.length) }),
+                spells: spelling(text: { token.kind = 4 -> "\"";  outliner.text.slice(start: token.offset, length: token.length) }),
                 line: token.line, column: token.column, fact: thing.fact, holder: holders.read(at: index),
                 first: { thing.first < 0 -> -1;  base + thing.first }, next: { thing.next < 0 -> -1;  base + thing.next },
-                said: { thing.fact = "text" & token.kind = 4 -> unescaped(offset: token.offset, length: token.length);  "" }))
+                said: { thing.fact = "text" & token.kind = 4 -> unescaped(raw: outliner.text.slice(start: token.offset, length: token.length));  "" }))
         }
         for index in base..<things.count {
             let given: givenBy(thing: index)

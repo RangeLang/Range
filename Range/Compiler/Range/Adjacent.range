@@ -30,8 +30,8 @@ function checkAdjacent {
         let before: tokens.read(at: at - 1)
         let token: tokens.read(at: at)
         !isThing(token: before) | !isThing(token: token) | before.line != token.line -> continue
-        let first: compilerSlice(start: before.offset, length: before.length)
-        let second: compilerSlice(start: token.offset, length: token.length)
+        let first: text.slice(start: before.offset, length: before.length)
+        let second: text.slice(start: token.offset, length: token.length)
         before.kind = 1 & index.leadsName(text: first) -> continue
         token.kind = 1 & second = "in" -> continue
         symbolAt(text: text, tokens: tokens, at: at - 2, byte: "@") -> continue

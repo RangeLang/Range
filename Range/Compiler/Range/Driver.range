@@ -61,7 +61,7 @@ function compilerTokenBodyStart { let index: Int;  return Int }
 @extern
 function compilerTokenBodyEnd { let index: Int;  return Int }
 
-// The reason lexing failed at a marker, 0 for a token, and its message.
+// Whether this is a failure marker, and its message.
 @extern
 function compilerTokenFailure { let index: Int;  return Int }
 

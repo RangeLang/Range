@@ -198,9 +198,9 @@ of date; which is George's to say.
   aren't placed in its layout (`ValueGenerics.range`); a trap reports
   Run.range's line.
 - A `)` in a comment inside `\( )` closes the interpolation.
-- Spans and tokens are fetched from C a field at a time; the source is read
-  a byte at a time; lexer messages are made in C; `compilerSlice` and
-  `nextafter` can go. The reserved spellings are rebuilt for each macro text.
+- Spans and tokens are fetched from C a field at a time; sources containing
+  NUL are read a byte at a time; `nextafter` can go. The reserved spellings
+  are rebuilt for each macro text.
 - Range cannot read `errno`.
 
 ## Library

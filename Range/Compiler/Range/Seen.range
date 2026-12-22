@@ -11,6 +11,7 @@
 // seen with.
 function seenAs {
     let index: GraphIndex
+    let text: Source
     let tokens: Array<Token>
     let at: Int
     let line: Int
@@ -19,7 +20,7 @@ function seenAs {
     token.kind = 0 | token.line != line -> return "line"
     token.kind = 2 | token.kind = 3 -> return "number"
     token.kind = 4 -> return "string"
-    let spelled: compilerSlice(start: token.offset, length: token.length)
+    let spelled: text.slice(start: token.offset, length: token.length)
     token.kind = 1 & !index.isReservedName(text: spelled) -> return "name"
     return spelled
 }
@@ -99,9 +100,9 @@ function listSeen {
         let closes: symbolAt(text: text, tokens: tokens, at: at, byte: "}") | symbolAt(text: text, tokens: tokens, at: at, byte: ")")
                   | symbolAt(text: text, tokens: tokens, at: at, byte: "]")
         closes & open.count > 0 -> open.remove(at: open.count - 1)
-        let spelled: { token.kind = 1 -> compilerSlice(start: token.offset, length: token.length);  seenAs(index: index, tokens: tokens, at: at, line: token.line) }
-        let before: seenAs(index: index, tokens: tokens, at: at - 1, line: token.line)
-        let after: seenAs(index: index, tokens: tokens, at: at + 1, line: token.line)
+        let spelled: { token.kind = 1 -> text.slice(start: token.offset, length: token.length);  seenAs(index: index, text: text, tokens: tokens, at: at, line: token.line) }
+        let before: seenAs(index: index, text: text, tokens: tokens, at: at - 1, line: token.line)
+        let after: seenAs(index: index, text: text, tokens: tokens, at: at + 1, line: token.line)
         let inside: { open.count = 0 -> "source";  pairText(symbol: open.read(at: open.count - 1)) }
         let plain: token.kind = 1 & !index.isReservedName(text: spelled)
         let shape: { plain -> shapeOf(index: index, before: before, after: after);  "-" }

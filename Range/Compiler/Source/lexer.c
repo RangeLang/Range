@@ -260,10 +260,10 @@ typedef struct {
     size_t first, count;
 } StoredSpan;
 
-/* A token, or the point where lexing failed and why (0 for a token). */
+/* A failure ends its span and owns the message copied from Range. */
 typedef struct {
     RangeToken token;
-    int failure;
+    char *failure;
 } StoredToken;
 
 static StoredSpan *spans;
@@ -276,20 +276,6 @@ static void storedAbort(const char *what)
 {
     fprintf(stderr, "range lexer: %s\n", what);
     abort();
-}
-
-/* What the parser reports for a failure of `reason` at `text`. */
-static void storedFailureText(int reason, const char *text, size_t length, char *out, size_t size)
-{
-    switch (reason) {
-    case 1: snprintf(out, size, "unterminated string literal"); break;
-    case 2: snprintf(out, size, "unterminated escape in string literal"); break;
-    case 3: snprintf(out, size, "unterminated string interpolation"); break;
-    case 4: snprintf(out, size, "unexpected '%.*s'", (int)length, text); break;
-    case 5: snprintf(out, size, "unexpected character '%c'", text[0]); break;
-    case 6: snprintf(out, size, "this '///' opens a comment, and no '///' closes it"); break;
-    default: storedAbort("a failure of no known kind");
-    }
 }
 
 void compilerSpan(long start, long end, long line)
@@ -345,10 +331,13 @@ void compilerToken(long kind, long offset, long length, long line, long column,
     token->bodyEnd = (size_t)bodyEnd;
 }
 
-void compilerLexFailure(long reason, long offset, long length, long line, long column)
+void compilerLexFailure(const char *message, long offset, long length, long line, long column)
 {
     StoredToken *stored = storedNext();
-    stored->failure = (int)reason;
+    size_t size = strlen(message) + 1;
+    stored->failure = malloc(size);
+    if (!stored->failure) abort();
+    memcpy(stored->failure, message, size);
     stored->token.offset = (size_t)offset;
     stored->token.length = (size_t)length;
     stored->token.line = (int)line;
@@ -357,6 +346,8 @@ void compilerLexFailure(long reason, long offset, long length, long line, long c
 
 void rangeLexerRelease(void)
 {
+    for (size_t i = 0; i < spanCount; ++i)
+        if (spans[i].count) free(tokens[spans[i].first + spans[i].count - 1].failure);
     free(spans);
     free(tokens);
     spans = NULL;
@@ -404,9 +395,7 @@ int rangeLexerNext(RangeLexer *lexer, RangeToken *token)
         if (token->kind != RangeTokenEnd) lexer->next += 1;
         return 1;
     }
-    char detail[384];
-    storedFailureText(stored->failure, token->text, token->length, detail, sizeof(detail));
-    rangeLexerFail(lexer, token, "%s", detail);
+    rangeLexerFail(lexer, token, "%s", stored->failure);
     return 0;
 }
 
@@ -437,14 +426,7 @@ long compilerTokenLine(long index) { return (long)tokens[index].token.line; }
 long compilerTokenColumn(long index) { return (long)tokens[index].token.column; }
 long compilerTokenBodyStart(long index) { return (long)tokens[index].token.bodyStart; }
 long compilerTokenBodyEnd(long index) { return (long)tokens[index].token.bodyEnd; }
-long compilerTokenFailure(long index) { return (long)tokens[index].failure; }
-
-/* The message the parser reports for the failure marker at `index`, over
- * `source`. */
-void rangeLexerFailureText(long index, const char *source, char *out, size_t size)
-{
-    const RangeToken *token = &tokens[index].token;
-    storedFailureText(tokens[index].failure, source + token->offset, token->length, out, size);
-}
+long compilerTokenFailure(long index) { return tokens[index].failure != NULL; }
+const char *compilerTokenMessage(long index) { return tokens[index].failure; }
 
 #endif

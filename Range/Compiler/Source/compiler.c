@@ -130,13 +130,6 @@ RangeParser *compilerRead(const char *path)
 const char *compilerText(void) { return compilation.source; }
 long compilerSize(void) { return (long)compilation.size; }
 
-/* Legacy slices for passes that still use the current compilation's arena.
- * The scanner and name index use counted Source slices directly. */
-const char *compilerSlice(long start, long length)
-{
-    if (start < 0 || length < 0 || (size_t)(start + length) > compilation.size) return "";
-    return rangeArenaIntern(&compilation.arena, compilation.source + start, (size_t)length);
-}
 long compilerByte(long at)
 {
     return at >= 0 && (size_t)at < compilation.size ? (unsigned char)compilation.source[at] : 0;
@@ -191,12 +184,6 @@ void compilerRefuse(long index)
     free(compilation.source);
     compilation.source = NULL;
     rangeLexerRelease();
-}
-const char *compilerTokenMessage(long index)
-{
-    static char message[384];
-    rangeLexerFailureText(index, compilation.source, message, sizeof(message));
-    return message;
 }
 void compilerForget(long index)
 {

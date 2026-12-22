@@ -55,13 +55,11 @@ void rangeLexerFail(RangeLexer *lexer, const RangeToken *token,
 void rangeLexerRelease(void);
 
 /* Called by the Range lexer: a span starts, from byte start up to end, on
- * line; a token of it; the point where lexing it fails, and why: 1 a string
- * left open, 2 an escape left open, 3 an interpolation left open, 4 a
- * symbol Range refuses (== && ||), 5 a byte no token starts with. */
+ * line; a token of it; the point where lexing it fails, and why. */
 void compilerSpan(long start, long end, long line);
 void compilerToken(long kind, long offset, long length, long line, long column,
                    long bodyStart, long bodyEnd);
-void compilerLexFailure(long reason, long offset, long length, long line, long column);
+void compilerLexFailure(const char *message, long offset, long length, long line, long column);
 
 /* The stored tokens read back: see lexer.c. */
 long compilerSpans(void);
@@ -78,6 +76,6 @@ long compilerTokenColumn(long index);
 long compilerTokenBodyStart(long index);
 long compilerTokenBodyEnd(long index);
 long compilerTokenFailure(long index);
-void rangeLexerFailureText(long index, const char *source, char *out, size_t size);
+const char *compilerTokenMessage(long index);
 
 #endif

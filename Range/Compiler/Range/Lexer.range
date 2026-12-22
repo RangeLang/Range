@@ -15,7 +15,7 @@ construct Source {
 }
 
 construct LexFailure {
-    let reason: Int
+    let message: String
     let offset: Int
     let length: Int
     let line: Int
@@ -96,7 +96,9 @@ construct Scanner {
             for step in 0..<width { advance() }
             cursor < end & !repeats(opener: opener, width: width) { advance() }
             cursor >= end -> {
-                failure: LexFailure?.present(LexFailure(reason: 6, offset: opener, length: width, line: openLine, column: openColumn))
+                let mark: source.slice(start: opener, length: width)
+                failure: LexFailure?.present(LexFailure(message: "this '\(mark)' opens a comment, and no '\(mark)' closes it",
+                    offset: opener, length: width, line: openLine, column: openColumn))
                 return
             }
             for step in 0..<width { advance() }
@@ -122,7 +124,8 @@ construct Scanner {
             }
             c = "\\" -> {
                 cursor + 1 >= end -> {
-                    failure: LexFailure?.present(LexFailure(reason: 2, offset: offset, length: 0, line: startLine, column: startColumn))
+                    failure: LexFailure?.present(LexFailure(message: "unterminated escape in string literal",
+                        offset: offset, length: 0, line: startLine, column: startColumn))
                     return false
                 }
                 source.byte(at: cursor + 1) = "(" -> {
@@ -145,7 +148,8 @@ construct Scanner {
                         advance()
                     }
                     cursor >= end -> {
-                        failure: LexFailure?.present(LexFailure(reason: 3, offset: offset, length: 0, line: startLine, column: startColumn))
+                        failure: LexFailure?.present(LexFailure(message: "unterminated string interpolation",
+                            offset: offset, length: 0, line: startLine, column: startColumn))
                         return false
                     }
                     nested.append(value: Interpolation(start: start, end: cursor, line: startLine))
@@ -158,7 +162,8 @@ construct Scanner {
             }
             advance()
         }
-        failure: LexFailure?.present(LexFailure(reason: 1, offset: offset, length: 0, line: startLine, column: startColumn))
+        failure: LexFailure?.present(LexFailure(message: "unterminated string literal",
+            offset: offset, length: 0, line: startLine, column: startColumn))
         return false
     }
 
@@ -217,14 +222,16 @@ construct Scanner {
             // `==`, `&&` and `||` are no Range symbols; they are lexed whole
             // so the diagnostic points at them, and never accepted.
             c = "=" & second = "=" | c = "&" & second = "&" | c = "|" & second = "|" -> {
-                failure: LexFailure?.present(LexFailure(reason: 4, offset: offset, length: 2, line: startLine, column: startColumn))
+                failure: LexFailure?.present(LexFailure(message: "unexpected '\(source.slice(start: offset, length: 2))'",
+                    offset: offset, length: 2, line: startLine, column: startColumn))
                 return
             }
             // The symbols are the graph index's reserved ones: the longest
             // that is written here.
             let width: index.symbolWidth(first: c, second: second, third: third)
             width = 0 -> {
-                failure: LexFailure?.present(LexFailure(reason: 5, offset: offset, length: 0, line: startLine, column: startColumn))
+                failure: LexFailure?.present(LexFailure(message: "unexpected character '\(source.slice(start: offset, length: 1))'",
+                    offset: offset, length: 0, line: startLine, column: startColumn))
                 return
             }
             state step: 0
