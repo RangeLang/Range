@@ -2014,10 +2014,11 @@ static RangeNode *typeConstructionOf(Typer *typer, SourceScope *scope, RangeNode
         }
         // `Float(n)`, `Int<bits: 8>(n)`: a number made from a value of
         // another number type is that value, converted. An integer literal
-        // is an Int here, as it never fills a float.
+        // is an Int here, as it never fills a float, and so are those an
+        // operator works with: `Int<bits: 8>(65536 % 100)` is 36.
         int number = !argument->name && count == 1 && scalarDeclaration(declaration);
-        RangeNode *actual = typeOf(typer,scope,value,number && value && value->kind == RangeNodeInteger && floatDeclaration(declaration)
-                                   ? NULL : expected,context);
+        int own = number && value && value->kind == (floatDeclaration(declaration) ? RangeNodeInteger : RangeNodeBinary);
+        RangeNode *actual = typeOf(typer,scope,value,own ? NULL : expected,context);
         if (number && actual && actual != expected && actual->kind == RangeNodeSpecialization && scalarDeclaration(actual->resolvedDeclaration)) {
             if (floatDeclaration(actual->resolvedDeclaration) && !floatDeclaration(declaration)) {
                 char from[160]; describeType(from,sizeof(from),actual);
