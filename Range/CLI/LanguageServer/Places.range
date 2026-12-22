@@ -1,6 +1,6 @@
 // Places in a text as the protocol says them: a line, and in it a count of
 // UTF-16 units, both from 0. Range counts bytes, and both from 1. And the
-// paths of files as it says them, `file:///Users/george/My%20Notes/a.range`.
+// paths of files as it says them, `file:///Notes/My%20Zoo/a.range`.
 
 // How many units the bytes from `from` up to `to` are: a character has one,
 // and one that takes four bytes in UTF-8 has two.

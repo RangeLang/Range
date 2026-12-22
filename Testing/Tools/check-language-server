@@ -21,7 +21,7 @@ cat > "$work/My Notes/Project.range" <<'END'
 @project construct Notes { import Files }
 END
 cat > "$work/My Notes/Box.range" <<'END'
-macro boxed: Construct {}
+macro boxed: Construct { #graph { extension #Construct.name { function twice { return width * 2 } } } }
 enum Turn { case left, right }
 @boxed construct Crate<T> {
     let held: T
@@ -51,10 +51,10 @@ open() { tell textDocument/didOpen "{\"textDocument\":{\"uri\":\"$1\",\"language
 change() { tell textDocument/didChange "{\"textDocument\":{\"uri\":\"$1\",\"version\":2},\"contentChanges\":[{\"text\":$(quoted "$2")}]}"; }
 colours() { ask textDocument/semanticTokens/full "{\"textDocument\":{\"uri\":\"$1\"}}"; }
 expected=()
-# jump PLACE FILE LINE FROM TO: the name at line:unit of the file being
-# written in is declared there, all counted from 0.
+# jump PLACE FILE LINE FROM TO: the name at line:unit of $in is declared
+# there, all counted from 0.
 jump() {
-    ask textDocument/definition "{\"textDocument\":{\"uri\":\"$main\"},\"position\":{\"line\":${1%:*},\"character\":${1#*:}}}"
+    ask textDocument/definition "{\"textDocument\":{\"uri\":\"$in\"},\"position\":{\"line\":${1%:*},\"character\":${1#*:}}}"
     if [[ $# == 1 ]]; then expected+=("{\"jsonrpc\":\"2.0\",\"id\":$asked,\"result\":null}")
     else expected+=("{\"jsonrpc\":\"2.0\",\"id\":$asked,\"result\":{\"uri\":\"$2\",\"range\":{\"start\":{\"line\":$3,\"character\":$4},\"end\":{\"line\":$3,\"character\":$5}}}}"); fi
 }
@@ -62,6 +62,7 @@ answers() { expected+=("$1"); }
 
 main="$project/Main.range"
 box="$project/Box.range"
+in="$main"
 ask initialize '{"capabilities":{}}'
 answers "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"capabilities\":{\"textDocumentSync\":1,\"definitionProvider\":true,\"semanticTokensProvider\":{\"legend\":{\"tokenTypes\":[\"type\",\"typeParameter\",\"enumMember\",\"function\",\"method\",\"macro\",\"decorator\",\"property\",\"variable\",\"parameter\",\"label\",\"keyword\",\"boolean\",\"number\",\"string\",\"operator\",\"punctuation\"],\"tokenModifiers\":[\"declaration\",\"depth0\",\"depth1\",\"depth2\"]},\"full\":true}},\"serverInfo\":{\"name\":\"range\"}}}"
 tell initialized '{}'
@@ -78,9 +79,12 @@ jump 6:11 "$main" 2 20 23                 # a line of a block
 jump 5:5 FILES 0 0 0                      # what an import brings in
 jump 1:12                                 # nothing is declared between two names
 jump 90:0                                 # nor past the end
+in="$box"
+open "$box" "$(cat "$work/My Notes/Box.range")"
+jump 0:88 "$box" 4 8 13                   # in a macro's block, what it means where that lands
+in="$main"
 # What is typed counts, not what the disk has; half a text too.
-change "$box" 'construct Other {}'
-open "$box" $'\nconstruct Crate {}'
+change "$box" $'\nconstruct Crate {}'
 jump 1:13 "$box" 1 10 15
 change "$main" $'@main { let word: "a\n    word: word }'
 jump 1:11

@@ -955,6 +955,10 @@ extension Graph {
         return false
     }
 
+    // Where a declaration is listed: one case line may give several names, so
+    // a case is at its name, anything else at its word.
+    function seen { let as: Int;  ledBy(thing: as, word: .case) -> return held(holder: as, fact: .name);  return as }
+
     // Lists every name that is read, and what it means:
     //
     //     path:line:column width means path:line:column
@@ -962,8 +966,8 @@ extension Graph {
     //     path:line:column width given      a macro its call's type applies may
     //     path:line:column width open       nothing gives it
     //
-    // A name in a #graph block is `quoted`. One case line may list several
-    // names, so a case is placed at its name, anything else at its word.
+    // A name in a #graph block is `quoted`, with what it means where the
+    // block landed when there is one such place.
     function listMeanings {
         for macro_ in macros {
             let written: pattern(macro_: macro_)
@@ -976,15 +980,15 @@ extension Graph {
         for at in 0..<things.count {
             !reads(thing: at) -> continue
             let name: text(of: at)
-            quoted(thing: at) -> {
-                print(message: "\(place(of: at)) \(name) quoted")
-                continue
-            }
-            let meant: means(thing: at)
+            let quoted: quoted(thing: at)
+            let meant: meansLanded(thing: at)
+            quoted & meant < 0 -> print(message: "\(place(of: at)) \(name) quoted")
+            quoted & meant >= 0 -> print(message: "\(place(of: at)) \(name) quoted \(place(of: seen(as: meant)))")
+            quoted -> continue
             // A word of the language, unless it is written as a name.
             meant < 0 & !waits(thing: at) & index.isReservedName(spells: spells(of: at)) -> continue
             meant < 0 -> print(message: "\(place(of: at)) \(name) \({ waits(thing: at) -> "waits";  "open" })")
-            meant >= 0 -> print(message: "\(place(of: at)) \(name) means \(place(of: { ledBy(thing: meant, word: .case) -> held(holder: meant, fact: .name);  meant }))")
+            meant >= 0 -> print(message: "\(place(of: at)) \(name) means \(place(of: seen(as: meant)))")
         }
     }
 }

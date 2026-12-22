@@ -72,6 +72,29 @@ extension Graph {
     // Whether a macro gave `thing`.
     function isGivenBy { let thing: Int;  let at: landing(of: thing);  at < 0 -> return false;  return landings.read(at: at).application >= 0 }
 
+    // What a name means, one in a macro's `#graph { }` too: that means what it
+    // does where the block landed, when it is the same thing everywhere.
+    function meansLanded {
+        let thing: Int
+        !quoted(thing: thing) -> return means(thing: thing)
+        let token: things.read(at: thing).token
+        state found: -1
+        for one in landings {
+            one.block < 0 -> continue
+            let block: things.read(at: one.block)
+            token < block.body | token >= block.pastBody -> continue
+            for copy in one.first..<one.past {
+                things.read(at: copy).token != token -> continue
+                let meant: means(thing: copy)
+                meant < 0 -> continue
+                found >= 0 & things.read(at: meant).token != things.read(at: found).token -> return -1
+                found: meant
+            }
+        }
+        found >= 0 -> return found
+        return means(thing: thing)
+    }
+
     // The declaration a written type means, `Box<Int>`, `Vector<dimensions: 3>`
     // or a name alone, or -1. Of a construct that has lines of its own for
     // each value, it is the one for the values written there, or for the

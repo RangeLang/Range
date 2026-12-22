@@ -241,26 +241,6 @@ construct OpenProgram {
         return before
     }
 
-    // What a name means. One in a macro's #graph { } means what it does where
-    // the block landed, when that is the same thing everywhere.
-    function meaning {
-        let name: Int
-        !whole.graph.quoted(thing: name) -> return whole.graph.means(thing: name)
-        let token: whole.graph.things.read(at: name).token
-        state found: -1
-        for landing in whole.graph.landings {
-            for thing in landing.first..<landing.past {
-                whole.graph.things.read(at: thing).token != token -> continue
-                let meant: whole.graph.means(thing: thing)
-                meant < 0 -> continue
-                found >= 0 & whole.graph.things.read(at: meant).token != whole.graph.things.read(at: found).token -> return -1
-                found: meant
-            }
-        }
-        found >= 0 -> return found
-        return whole.graph.means(thing: name)
-    }
-
     // The name that declares what the name at `offset` means, or absence.
     function declaration {
         let offset: Int
@@ -270,7 +250,7 @@ construct OpenProgram {
         let holder: whole.graph.things.read(at: name).holder
         whole.graph.givenBy(thing: name) = name -> return Occurrence?.present(whole.graph.occurrence(of: name))
         holder >= 0 -> { whole.graph.givenBy(thing: holder) = name -> return Occurrence?.present(whole.graph.occurrence(of: name)) }
-        let meant: meaning(name: name)
+        let meant: whole.graph.meansLanded(thing: name)
         meant < 0 -> return Occurrence?.absent
         let given: whole.graph.givenBy(thing: meant)
         return Occurrence?.present(whole.graph.occurrence(of: { given < 0 -> meant;  given }))
