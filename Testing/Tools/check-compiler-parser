@@ -765,19 +765,22 @@ status=0
 [[ "$status" = 0 || "$status" = 65 ]] || fail "--means of a half-written @ gave $status: $(tail -3 "$work_root/out")"
 
 # What b gives holds what d gives, which no one can say: two boxes of that are
-# not known to be alike, whichever is asked first.
+# not known to be alike, in whatever order the four stand and are asked.
 cat > "$work_root/boxed.range" <<'BOXED'
-construct P { let x: Int }
-construct B<T> { let item: T }
-function pass<T> { let v: T;  return v }
 function a { let n: Int;  return a(n: n) + B(item: b(n: n)).item }
 function b { let n: Int;  n = 0 -> return B(item: { n > 2 -> B(item: d(n: n)).item;  a(n: n) });  n = 1 -> return 4;  return B(item: pass(v: b(n: n))) }
 function c { let n: Int;  let m: d(n: n);  n = 0 -> return P(x: 1);  return m }
 function d { let n: Int;  n = 0 -> return b(n: n);  n = 1 -> return c(n: n);  return B(item: P(x: 1)) }
 BOXED
-for order in "b c a d" "a b c d" "d c b a"; do
-    { for name in $order; do echo "function ask_$name { return $name(n: 1).item }"; done;  cat "$work_root/boxed.range"; } > "$work_root/order.range"
-    listed="$(dotted "$work_root/order.range" | grep "order.range:[1-4]:" | cut -d' ' -f3 | tr '\n' ' ')"
+for order in "a b c d" "b d a c" "d c b a"; do
+    {
+        echo 'construct P { let x: Int }'
+        echo 'construct B<T> { let item: T }'
+        echo 'function pass<T> { let v: T;  return v }'
+        for name in $order; do grep "^function $name " "$work_root/boxed.range"; done
+        for name in $order; do echo "function ask_$name { return $name(n: 1).item }"; done
+    } > "$work_root/order.range"
+    listed="$(dotted "$work_root/order.range" | tail -4 | cut -d' ' -f3 | tr '\n' ' ')"
     [[ "$listed" = "waits waits waits waits " ]] || fail "$order asked of what holds itself: $listed"
 done
 

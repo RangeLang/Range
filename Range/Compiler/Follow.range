@@ -945,8 +945,6 @@ extension Graph {
         return false
     }
 
-    // The type a test has found the value written at `path` to be: Banana in
-    // `fruit = Banana & fruit.length > 10`. -1 where none has.
     // The Kept that a test before `path` says it is, by a closure the function
     // is given with @narrows(to: Kept), or -1.
     function keptAs {
@@ -989,6 +987,8 @@ extension Graph {
         return false
     }
 
+    // The type a test has found the value written at `path` to be: Banana in
+    // `fruit = Banana & fruit.length > 10`. -1 where none has.
     function typeFound {
         let path: Int
         for one in findings(path: path) {
