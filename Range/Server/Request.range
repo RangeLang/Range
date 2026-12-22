@@ -60,11 +60,6 @@ construct Head {
     let waits: Bool
 }
 
-enum HeadReading {
-    case refused: Int
-    case read: Head
-}
-
 // Takes a client's bytes as they come and says when they are a request.
 construct Reader {
     let limits: Limits
@@ -88,8 +83,8 @@ construct Reader {
             end > limits.head | end = -1 & bytes.count > limits.head -> return Arrival.refused(431)
             end = -1 -> return Arrival.more
             let reading: readHead(bytes: bytes, end: end, limits: limits)
-            reading = .refused(let status) -> return Arrival.refused(status)
-            reading = .read(let read) -> head: read
+            reading = .failed(let status) -> return Arrival.refused(status)
+            reading = .done(let read) -> head: read
         }
         head = .present(let read) -> {
             bytes.count < read.start + read.length -> return Arrival.more
@@ -119,7 +114,8 @@ construct Reader {
     }
 }
 
-// Reads the lines of a head, which is every byte before `end`.
+// Reads the lines of a head, which is every byte before `end`, or gives the
+// status that says why it is refused.
 function readHead {
     let bytes: Array<Byte>
     let end: Int
@@ -128,15 +124,15 @@ function readHead {
     let first: lineEnd(bytes: bytes, from: 0, end: end)
     let method: find(bytes: bytes, byte: 32, at: 0..<first)
     let target: find(bytes: bytes, byte: 32, at: method + 1..<first)
-    method = 0 | target = first -> return HeadReading.refused(400)
-    !isName(bytes: bytes, at: 0..<method) -> return HeadReading.refused(400)
+    method = 0 | target = first -> return Result<Head, Int>.failed(400)
+    !isName(bytes: bytes, at: 0..<method) -> return Result<Head, Int>.failed(400)
     // The target is a path: whole addresses and `*` are for proxies.
-    bytes.read(at: method + 1) != "/" -> return HeadReading.refused(400)
-    for at in method + 1..<target { bytes.read(at: at) > 126 -> return HeadReading.refused(400) }
+    bytes.read(at: method + 1) != "/" -> return Result<Head, Int>.failed(400)
+    for at in method + 1..<target { bytes.read(at: at) > 126 -> return Result<Head, Int>.failed(400) }
     let version: textIn(bytes: bytes, at: target + 1..<first)
     version != "HTTP/1.1" & version != "HTTP/1.0" -> {
-        first - target = 9 & startsWith(text: version, with: "HTTP/") -> return HeadReading.refused(505)
-        return HeadReading.refused(400)
+        first - target = 9 & startsWith(text: version, with: "HTTP/") -> return Result<Head, Int>.failed(505)
+        return Result<Head, Int>.failed(400)
     }
 
     state headers: Array<Header>()
@@ -146,38 +142,38 @@ function readHead {
     state waits: false
     state at: first + 2
     at < end {
-        headers.count = limits.headers -> return HeadReading.refused(431)
+        headers.count = limits.headers -> return Result<Head, Int>.failed(431)
         let stop: lineEnd(bytes: bytes, from: at, end: end)
         let colon: find(bytes: bytes, byte: ":", at: at..<stop)
         // A line that starts with a space, or has one before its colon, is
         // refused here too: a space is in no name.
-        colon = stop | !isName(bytes: bytes, at: at..<colon) -> return HeadReading.refused(400)
+        colon = stop | !isName(bytes: bytes, at: at..<colon) -> return Result<Head, Int>.failed(400)
         let name: textIn(bytes: bytes, at: at..<colon)
         let value: textIn(bytes: bytes, at: trimmed(bytes: bytes, at: colon + 1..<stop))
         headers.append(value: Header(name: name, value: value))
         sameName(a: name, b: "host") -> hosts: hosts + 1
         // Only a length says where a body ends. Two lengths, or a length that
         // is not a plain number, are how requests are smuggled.
-        sameName(a: name, b: "transfer-encoding") -> return HeadReading.refused(501)
+        sameName(a: name, b: "transfer-encoding") -> return Result<Head, Int>.failed(501)
         sameName(a: name, b: "content-length") -> {
             lengths: lengths + 1
             let given: number(text: value)
-            given < 0 | lengths > 1 -> return HeadReading.refused(400)
+            given < 0 | lengths > 1 -> return Result<Head, Int>.failed(400)
             length: given
         }
         sameName(a: name, b: "expect") -> {
-            !sameName(a: value, b: "100-continue") -> return HeadReading.refused(417)
+            !sameName(a: value, b: "100-continue") -> return Result<Head, Int>.failed(417)
             waits: true
         }
         at: stop + 2
     }
-    hosts > 1 | hosts = 0 & version = "HTTP/1.1" -> return HeadReading.refused(400)
-    length > limits.body -> return HeadReading.refused(413)
+    hosts > 1 | hosts = 0 & version = "HTTP/1.1" -> return Result<Head, Int>.failed(400)
+    length > limits.body -> return Result<Head, Int>.failed(413)
     let mark: find(bytes: bytes, byte: "?", at: method + 1..<target)
     let query: { mark = target -> "";  textIn(bytes: bytes, at: mark + 1..<target) }
     let request: Request(method: textIn(bytes: bytes, at: 0..<method), path: textIn(bytes: bytes, at: method + 1..<mark),
         query: query, headers: headers, body: Array<Byte>())
-    return HeadReading.read(Head(request: request, start: end + 4, length: length, waits: waits & version = "HTTP/1.1"))
+    return Result<Head, Int>.done(Head(request: request, start: end + 4, length: length, waits: waits & version = "HTTP/1.1"))
 }
 
 // Where the line from `from` ends: its carriage return, or the head's end.

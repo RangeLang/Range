@@ -47,14 +47,14 @@ construct Listener {
 }
 
 // Listens on a port of 127.0.0.1, this machine alone; port 0 is any free
-// one. The descriptor is -1 when the port cannot be had.
+// one. Gives the listener, or what to say when the port cannot be had.
 function listenLocally {
     let port: Int
-    let none: Listener(descriptor: -1, port: 0, secure: false)
-    port < 0 | port > 65535 -> return none
+    let problem: "cannot listen on 127.0.0.1:\(port)"
+    port < 0 | port > 65535 -> return Result<Listener, String>.failed(problem)
     // 2 is IPv4, 1 a stream.
     let descriptor: openSocket(domain: 2, kind: 1, protocol: 0)
-    descriptor < 0 -> return none
+    descriptor < 0 -> return Result<Listener, String>.failed(problem)
     // A port whose last connections are still ending may be taken again (SO_REUSEADDR).
     setOption(descriptor: descriptor, level: 0xffff, option: 4, value: [1], size: 4)
     // C's struct sockaddr_in: its size, 2 for IPv4, the port, the address.
@@ -70,13 +70,13 @@ function listenLocally {
     for rest in 0..<8 { address.append(value: 0) }
     bindSocket(descriptor: descriptor, address: address, size: 16) != 0 | listenSocket(descriptor: descriptor, waiting: 128) != 0 -> {
         closeSocket(descriptor: descriptor)
-        return none
+        return Result<Listener, String>.failed(problem)
     }
     state size: Array<Int<bits: 32>>()
     size.append(value: 16)
     socketAddress(descriptor: descriptor, address: address, size: size)
     let given: Int(address.read(at: 2)) * 256 + Int(address.read(at: 3))
-    return Listener(descriptor: descriptor, port: Int<bits: 32>(given), secure: false)
+    return Result<Listener, String>.done(Listener(descriptor: descriptor, port: Int<bits: 32>(given), secure: false))
 }
 
 // The bytes waiting on a socket, up to a portion; none when the client is done.

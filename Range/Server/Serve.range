@@ -25,13 +25,12 @@ function serve {
     let port: Int
     let limits: Limits()
     let answer: (Request) -> Response
-    let listener: listenLocally(port: port)
-    listener.descriptor < 0 -> {
-        complain(message: "cannot listen on 127.0.0.1:\(port)")
-        return 1
+    let listening: listenLocally(port: port)
+    listening = .failed(let problem) -> { complain(message: problem);  return 1 }
+    listening = .done(let listener) -> {
+        print(message: "listening on http://127.0.0.1:\(listener.port)")
+        return answerClients(listener: listener, limits: limits, answer: answer)
     }
-    print(message: "listening on http://127.0.0.1:\(listener.port)")
-    return answerClients(listener: listener, limits: limits, answer: answer)
 }
 
 // What a client is doing: sending its request, taking its answer, or, its
