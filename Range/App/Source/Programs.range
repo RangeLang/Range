@@ -15,7 +15,6 @@ construct Program {
     // Captured output and errors, or just errors when stdout is piped.
     let output: Int<bits: 32>
     function running { return task.value != 0 & ask(to: task, message: selector(name: "isRunning")) != 0 }
-    function failed { return task.value = 0 | askInteger(to: task, message: selector(name: "terminationStatus")) != 0 }
 
     // Asks it to end, this one program and no other.
     function stop { running() -> tell(to: task, message: "terminate") }
@@ -29,6 +28,16 @@ construct Program {
         task.value = 0 -> return
         sendAddress(to: notices(), message: selector(name: "removeObserver:"), value: task)
         tell(to: task, message: "release")
+    }
+
+    // What it wrote, once it has ended: failed when it said so itself, or
+    // never started. Gives back what it held, so it is asked once.
+    function result {
+        let written: all()
+        let failed: task.value = 0 | askInteger(to: task, message: selector(name: "terminationStatus")) != 0
+        finish()
+        failed -> return Result<String, String>.failed(written)
+        return Result<String, String>.done(written)
     }
 }
 

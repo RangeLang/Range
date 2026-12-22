@@ -14,11 +14,16 @@ construct RangeTools {
         return home != "" & runnable(path: command) & resolved(path: command) = resolved(path: tool)
     }
 
+    // Makes the link, or says why there is none. One there already is fine.
     function install {
-        home = "" | !available() -> return false
-        installed() -> return true
-        makeFolder(path: bin)
-        return symlink(target: tool, path: command) = 0 & installed()
+        !available() -> return Result<Void, String>.failed("The command is missing from this app. Reinstall Range.")
+        home != "" -> {
+            installed() -> return Result<Void, String>.done(Void())
+            makeFolder(path: bin)
+            symlink(target: tool, path: command) = 0 & installed() -> return Result<Void, String>.done(Void())
+        }
+        exists(path: command) -> return Result<Void, String>.failed("Another command is already there. Nothing was replaced.")
+        return Result<Void, String>.failed("Could not create the link. Check ~/.local/bin and try again.")
     }
 
     // Quote the app path even if it contains spaces or a single quote.
@@ -122,12 +127,7 @@ construct SetupPanel {
             notice: { copyText(value: tools.example()) -> "Command copied"; "Could not copy the command." }
             return
         }
-        notice: {
-            !tools.available() -> "The command is missing from this app. Reinstall Range."
-            tools.install() -> ""
-            exists(path: tools.command) -> "Another command is already there. Nothing was replaced."
-            "Could not create the link. Check ~/.local/bin and try again."
-        }
+        notice: { tools.install() = .failed(let problem) -> problem;  "" }
     }
 }
 

@@ -23,10 +23,10 @@ function waitForBuild {
     folders.count != 3 | folders.read(at: 2) != resolved(path: root + "/View/App/Finder") -> return 17
     // Never install into the Mac user's home during a test.
     let tools: RangeTools(home: root + "/Test Home", folder: root + "/Tools")
-    tools.installed() | !tools.install() | !tools.installed() | !tools.install() -> return 18
+    tools.installed() | tools.install() = .failed | !tools.installed() | tools.install() = .failed -> return 18
     let conflict: RangeTools(home: root + "/Other", folder: root + "/Tools")
     makeFolder(path: conflict.bin)
-    !saveFile(path: conflict.command, content: "keep") | conflict.install() -> return 19
+    !saveFile(path: conflict.command, content: "keep") | conflict.install() = .done -> return 19
     readFile(path: conflict.command) != .present("keep") -> return 20
     let path: root + "/Source/Appearance.range"
     let original: { readFile(path: path) = .present(let value) -> value; "" }

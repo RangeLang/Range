@@ -66,16 +66,14 @@ extension Progress {
         binding waiting: Waiting
         watchBrowser(waiting: $waiting)
         repository.job = .present(let task) & !task.running() -> {
-            let failed: task.failed()
-            let output: task.all()
-            task.finish()
+            let ended: task.result()
             repository.job: Program?.absent
-            repository.action = .change & failed -> gitNotice(title: "Could not switch branches", detail: output)
+            repository.action = .change & ended = .failed(let said) -> gitNotice(title: "Could not switch branches", detail: said)
             page != .files | directory.path != repository.folder -> { watchBrowser(waiting: $waiting); return true }
             moving: false
             repository.action = .discover -> {
-                let paths: linesOf(text: output)
-                failed | paths.count != 2 -> return false
+                let paths: { ended = .done(let output) -> linesOf(text: output);  Array<String>() }
+                paths.count != 2 -> return false
                 repository.root: paths.read(at: 0)
                 repository.head: paths.read(at: 1) + "/HEAD"
                 repository.readHead()
@@ -83,11 +81,13 @@ extension Progress {
                 return true
             }
             repository.action = .list -> {
-                failed -> { gitNotice(title: "Could not list branches", detail: output); return true }
-                let names: linesOf(text: output).filter { name in name != repository.branch }
-                names.isEmpty() -> { gitNotice(title: "No other local branches", detail: repository.root); return true }
-                let selected: chooseBranch(root: repository.root, current: repository.branch, names: names)
-                repository.switchBranch(name: selected)
+                ended = .failed(let said) -> gitNotice(title: "Could not list branches", detail: said)
+                ended = .done(let output) -> {
+                    let names: linesOf(text: output).filter { name in name != repository.branch }
+                    names.isEmpty() -> { gitNotice(title: "No other local branches", detail: repository.root); return true }
+                    let selected: chooseBranch(root: repository.root, current: repository.branch, names: names)
+                    repository.switchBranch(name: selected)
+                }
                 return true
             }
             refreshBrowser(waiting: $waiting)

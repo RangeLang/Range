@@ -82,14 +82,12 @@ construct Reload {
         }
         child = .present(let job) -> {
             job.running() -> return false
-            let failed: job.failed()
-            let output: job.all()
-            failed -> print(message: "Range kept the previous appearance.\n" + output)
-            job.finish()
+            let built: job.result()
+            built = .failed(let said) -> print(message: "Range kept the previous appearance.\n" + said)
             child: Program?.absent
             let current: latest = building
-            let loaded: current & !failed & accept(output: output)
-            current & !failed & !loaded -> print(message: "Range kept the previous appearance. Check both color values.")
+            let loaded: { current & built = .done(let output) -> accept(output: output);  false }
+            current & built = .done & !loaded -> print(message: "Range kept the previous appearance. Check both color values.")
             current -> {
                 loaded -> generation: generation + 1
                 report(status: { loaded -> ""; " · Reload failed" })
@@ -175,13 +173,12 @@ construct Reload {
         files -> watchSources(waiting: $waiting)
         rebuilding = .present(let job) -> {
             job.running() -> return false
-            let bad: job.failed()
-            bad -> print(message: "Range kept running: the build failed.\n" + job.all())
-            job.finish()
+            let built: job.result()
+            built = .failed(let said) -> print(message: "Range kept running: the build failed.\n" + said)
             rebuilding: Program?.absent
             let current: signature() = stamp
             let installed: {
-                bad | !current -> 0
+                built = .failed | !current -> 0
                 hostSignature() != host -> -1
                 rangeStage(path: bundle)
             }
