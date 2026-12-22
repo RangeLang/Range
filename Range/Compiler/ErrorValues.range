@@ -6,7 +6,7 @@
 //     Token.end(3)                    case 'end' has no payload; write Token.end
 //     Light(.on)                      an enum value is written Light.on, …
 //
-// What a function gives is asked of Follow.range, by the values it gathers.
+// What a function gives is asked of Yields.range, by the values it gathers.
 
 extension Errors {
     // ---- calls that give nothing

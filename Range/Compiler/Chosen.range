@@ -1,0 +1,284 @@
+// Which of several functions of one name a call runs: of
+// `show { let n: Int }` and `show { let text: String }`, show("a") is the
+// second.
+
+// Which of several functions of one name a call runs, while they are weighed
+// one after the other.
+construct Choice {
+    // Whether they are to be listed, and not weighed.
+    let lists: false
+    // Whether those that do not ask for the labels of the call are too.
+    let any: false
+    state all: Array<Int>()
+    state fits: 0
+    state first: -1
+    // Those that take the values, and those that may: how many, and the
+    // first of them.
+    state sures: 0
+    state sure: -1
+    state maybes: 0
+    state maybe: -1
+
+    function count {
+        let function_: Int
+        let takes: Int
+        takes = 2 -> {
+            sures: sures + 1
+            sure < 0 -> sure: function_
+        }
+        takes = 1 -> {
+            maybes: maybes + 1
+            maybe < 0 -> maybe: function_
+        }
+    }
+
+    // The one of them, -1 for none or when several take the values.
+    function one {
+        fits = 1 -> return first
+        sures = 1 -> return sure
+        sures = 0 & maybes = 1 -> return maybe
+        return -1
+    }
+}
+
+extension Graph {
+    // The functions called `spelled` that `declaration` has: its own lines
+    // and its extensions'.
+    function functionsOf {
+        let declaration: Int
+        let spelled: Int
+        state all: Array<Int>()
+        word(of: declaration) = .macro | isParameter(thing: declaration) -> {
+            let face: { word(of: declaration) = .macro -> declaration;  held(holder: declaration, fact: .value) }
+            for line in faceLines(face: face, spelled: spelled) { word(of: line) = .function -> all.append(value: line) }
+            return all
+        }
+        addFunctions(holder: declaration, spelled: spelled, to: $all)
+        state at: extending(declaration: declaration)
+        at >= 0 {
+            addFunctions(holder: extensions.read(at: at), spelled: spelled, to: $all)
+            at: extendedNext.read(at: at)
+        }
+        return all
+    }
+
+    function addFunctions {
+        let holder: Int
+        let spelled: Int
+        binding to: Array<Int>
+        state line: firstGiving(holder: holder, spelled: spelled)
+        line >= 0 {
+            word(of: line) = .function & things.read(at: line).fact = .line -> to.append(value: line)
+            line: nextGiving(thing: line)
+        }
+    }
+
+    // The one of `functions` that takes the values `call` gives, all of them
+    // written with the labels it asks for, or -1.
+    function ofValues {
+        let functions: Array<Int>
+        let call: Int
+        state choice: Choice()
+        for function_ in functions { weigh(function_: function_, call: call, to: $choice) }
+        return choice.one()
+    }
+
+    // The one called `spelled` that `declaration` has for `call`: -1 when the
+    // values do not say which, and -2 when it has none.
+    function functionFor {
+        let declaration: Int
+        let spelled: Int
+        let call: Int
+        word(of: declaration) = .macro | isParameter(thing: declaration) -> {
+            let all: functionsOf(declaration: declaration, spelled: spelled)
+            all.count = 0 -> return -2
+            return ofValues(functions: all, call: call)
+        }
+        state choice: Choice()
+        weighIn(holder: declaration, spelled: spelled, call: call, labelled: false, to: $choice)
+        state at: extending(declaration: declaration)
+        at >= 0 {
+            weighIn(holder: extensions.read(at: at), spelled: spelled, call: call, labelled: false, to: $choice)
+            at: extendedNext.read(at: at)
+        }
+        choice.fits = 0 -> return -2
+        return choice.one()
+    }
+
+    // Counts `function_` in, and whether it takes the values of `call`. That
+    // is not asked of the only one.
+    function weigh {
+        let function_: Int
+        let call: Int
+        binding to: Choice
+        to.lists -> { to.all.append(value: function_);  return }
+        to.fits: to.fits + 1
+        to.fits = 1 -> { to.first: function_;  return }
+        to.sures > 1 -> return
+        to.fits = 2 -> to.count(function_: to.first, takes: taking(function_: to.first, call: call))
+        to.count(function_: function_, takes: taking(function_: function_, call: call))
+    }
+
+    // Whether `function_` takes the values of `call`: 2 when it does, 0 when
+    // it does not, and 1 when that is not known.
+    function taking {
+        let function_: Int
+        let call: Int
+        let word: word(of: call)
+        word != .openParen & word != .openBrace & word != .at -> {
+            // `a + b` gives b, and `-a` nothing.
+            let line: opened(declaration: function_)
+            let unary: held(holder: call, fact: .left) < 0
+            unary & line < 0 -> return 2
+            unary | line < 0 -> return 0
+            return takes(line: line, value: held(holder: call, fact: .right))
+        }
+        state all: 2
+        state item: held(holder: call, fact: .with)
+        item >= 0 {
+            things.read(at: item).fact != .with -> break
+            let line: lineFilled(declaration: function_, item: item)
+            let one: takes(line: line, value: { word(of: item) = .colon -> held(holder: item, fact: .value);  item })
+            one < all -> all: one
+            item: things.read(at: item).next
+        }
+        return all
+    }
+
+    // The first line of `declaration` that a call has to fill.
+    function opened {
+        let declaration: Int
+        state line: held(holder: declaration, fact: .line)
+        line >= 0 {
+            (word(of: line) = .let | word(of: line) = .binding) & isType(value: held(holder: line, fact: .value)) -> return line
+            line: things.read(at: line).next
+        }
+        return -1
+    }
+
+    // The same as `taking`, for the value one line is filled with.
+    function takes {
+        let line: Int
+        let value: Int
+        line < 0 | value < 0 -> return 0
+        let wanted: follow(thing: line)
+        wanted < 0 -> return 1
+        return fitsIn(wanted: wanted, value: value)
+    }
+
+    function fitsIn {
+        let wanted: Int
+        let value: Int
+        let thing: reaches.read(at: wanted).thing
+        isOpen(thing: thing) -> return 1
+        let closure: held(holder: value, fact: .takes) >= 0
+        closure | word(of: thing) = .arrow -> {
+            closure & word(of: thing) = .arrow -> return 2
+            closure -> return 0
+            return 1
+        }
+        let case_: casesName(value: value)
+        case_ >= 0 -> {
+            enumOf(reach: wanted, case_: spells(of: case_)) >= 0 -> return 2
+            return 0
+        }
+        let inner: unwrapped(reach: wanted)
+        inner >= 0 -> { fitsIn(wanted: inner, value: value) = 2 -> return 2 }
+        let written: isWritten(value: value)
+        // Each branch of `{ compact -> 6.0;  width }` has to.
+        word(of: value) = .openBrace & held(holder: value, fact: .of) < 0 & !written -> {
+            state all: 2
+            for one in valuesOf(block: value) {
+                let fits: fitsIn(wanted: wanted, value: one)
+                fits < all -> all: fits
+            }
+            return all
+        }
+        state given: -1
+        written | isGiven(value: value) -> given: plain(value: value)
+        !written & !isGiven(value: value) -> given: follow(thing: value)
+        given < 0 -> return 1
+        let is_: reaches.read(at: given).thing
+        // A literal can be any type that reads it: 4 an Int or a Byte.
+        written & is_ != thing -> { reads(type: thing, value: value) -> return 1 }
+        // And [1, 2] any that takes a list.
+        word(of: value) = .openBracket & is_ != thing -> { readsList(type: thing) -> return 1 }
+        isOpen(thing: is_) -> return 1
+        word(of: thing) = .macro -> {
+            is_ = thing | appliesThe(declaration: is_, macro_: thing) -> return 2
+            return 0
+        }
+        is_ != thing -> return 0
+        same(a: wanted, b: given) -> return 2
+        return 1
+    }
+
+    function appliesThe {
+        let declaration: Int
+        let macro_: Int
+        state at: held(holder: declaration, fact: .applies)
+        at >= 0 {
+            things.read(at: at).fact = .applies & macroAt(applied: at) = macro_ -> return true
+            at: things.read(at: at).next
+        }
+        return false
+    }
+
+    // Whether `type` reads all the literals `value` is made of.
+    function reads {
+        let type: Int
+        let value: Int
+        isLiteral(value: value) -> return readsLiteral(type: type, value: value)
+        for one in partsOf(value: value) { !reads(type: type, value: one) -> return false }
+        return true
+    }
+
+    // Whether `[1, 2]` makes a `type`: by an @insertion function of it, or by
+    // a `@literal { "["; …; "]" }`.
+    function readsList {
+        let type: Int
+        opensList(declaration: type) -> return true
+        return roleWithin(declaration: type, name: "insertion") >= 0
+    }
+
+    // Whether a macro of `type` reads the literal at `value`.
+    function readsLiteral {
+        let type: Int
+        let value: Int
+        let literal: { word(of: value) = .minus -> held(holder: value, fact: .right);  value }
+        isParameter(thing: type) -> return faceReads(face: held(holder: type, fact: .value), literal: literal)
+        state at: held(holder: type, fact: .applies)
+        at >= 0 {
+            things.read(at: at).fact = .applies -> { macroReads(macro_: macroAt(applied: at), literal: literal) -> return true }
+            at: things.read(at: at).next
+        }
+        return false
+    }
+
+    function faceReads {
+        let face: Int
+        let literal: Int
+        face < 0 -> return false
+        let word: word(of: face)
+        word = .or | word = .and -> {
+            let one: faceReads(face: held(holder: face, fact: .left), literal: literal)
+            let other: faceReads(face: held(holder: face, fact: .right), literal: literal)
+            word = .or -> return one & other
+            return one | other
+        }
+        word = .equal -> return faceReads(face: held(holder: face, fact: .left), literal: literal)
+        word = .at -> return macroReads(macro_: macroAt(applied: face), literal: literal)
+        let type: follow(thing: face)
+        type < 0 -> return false
+        return readsLiteral(type: reaches.read(at: type).thing, value: literal)
+    }
+
+    function macroReads {
+        let macro_: Int
+        let literal: Int
+        let written: pattern(macro_: macro_)
+        written < 0 -> return false
+        state asked: Pattern(written: said(of: written), literal: index.spellings.read(at: spells(of: literal)))
+        return asked.reads() = .done(true)
+    }
+}

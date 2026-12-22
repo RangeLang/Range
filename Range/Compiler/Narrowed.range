@@ -1,0 +1,261 @@
+// What a test found: after `size = .absent -> return`, or in what
+// `size = .present & …` leads to, `size` is what the optional holds.
+
+// A test that something is written after, and whether it holds there.
+construct Finding {
+    let test: Int
+    let holds: Bool
+}
+
+extension Graph {
+    // Whether a test has found the optional written at `path` to be there:
+    // `size = .present & size > 3`, or `size = .absent -> return` before it.
+    function isThere {
+        let path: Int
+        for one in findings(path: path) { shows(test: one.test, holds: one.holds, path: path) -> return true }
+        return false
+    }
+
+    // The Kept that a test before `path` says it is, by a closure the function
+    // is given with @narrows(to: Kept), or -1.
+    function keptAs {
+        let path: Int
+        !narrows(path: path) -> return -1
+        for one in findings(path: path) {
+            let type: keptBy(test: one.test, holds: one.holds, path: path)
+            type >= 0 -> return type
+        }
+        return -1
+    }
+
+    function keptBy {
+        let test: Int
+        let holds: Bool
+        let path: Int
+        !holds -> return -1
+        word(of: test) = .and -> {
+            let first: keptBy(test: held(holder: test, fact: .left), holds: true, path: path)
+            first >= 0 -> return first
+            return keptBy(test: held(holder: test, fact: .right), holds: true, path: path)
+        }
+        word(of: test) != .openParen -> return -1
+        !writtenAlike(a: held(holder: test, fact: .with), b: path) -> return -1
+        return kept(line: called(call: test))
+    }
+
+    // Whether the function around `path` is given a closure that narrows.
+    function narrows {
+        let path: Int
+        state around: things.read(at: path).holder
+        around >= 0 & word(of: around) != .function { around: things.read(at: around).holder }
+        around < 0 -> return false
+        state line: held(holder: around, fact: .line)
+        line >= 0 {
+            word(of: line) != .let & word(of: line) != .binding -> return false
+            kept(line: line) >= 0 -> return true
+            line: things.read(at: line).next
+        }
+        return false
+    }
+
+    // The type a test has found the value written at `path` to be: Banana in
+    // `fruit = Banana & fruit.length > 10`. -1 where none has.
+    function typeFound {
+        let path: Int
+        for one in findings(path: path) {
+            let type: typeShown(test: one.test, holds: one.holds, path: path)
+            type >= 0 -> return type
+        }
+        return -1
+    }
+
+    // The tests that say something where `path` is written: those it stands
+    // after or under, which hold there, and those of the branches before it
+    // that leave, which do not. A state may change after a test, so there
+    // are none for one.
+    function findings {
+        let path: Int
+        state all: Array<Finding>()
+        !stays(path: path) -> return all
+        state inner: path
+        state holder: things.read(at: path).holder
+        holder >= 0 {
+            let fact: things.read(at: inner).fact
+            let word: word(of: holder)
+            fact = .right & (word = .and | word = .or) ->
+                all.append(value: Finding(test: held(holder: holder, fact: .left), holds: word = .and))
+            let condition: held(holder: holder, fact: .condition)
+            condition >= 0 & condition != inner -> all.append(value: Finding(test: condition, holds: true))
+            fact = .line -> {
+                state before: held(holder: holder, fact: .line)
+                before >= 0 & before != inner {
+                    word(of: before) = .arrow & leaves(outcome: held(holder: before, fact: .outcome)) ->
+                        all.append(value: Finding(test: held(holder: before, fact: .condition), holds: false))
+                    before: things.read(at: before).next
+                }
+            }
+            word = .function | word = .macro | word = .construct | word = .enum -> return all
+            inner: holder
+            holder: things.read(at: holder).holder
+        }
+        return all
+    }
+
+    // Whether what is written at `path` is the same each time it is read:
+    // `corner` and `corner.x`, but no state.
+    function stays {
+        let path: Int
+        let word: word(of: path)
+        word = .dot -> {
+            let of: held(holder: path, fact: .of)
+            of < 0 -> return false
+            let line: named(thing: held(holder: path, fact: .name))
+            return line >= 0 & word(of: line) != .state & stays(path: of)
+        }
+        // `#Macro`, what a macro is applied to, is one thing.
+        word = .hash -> return targeted(hash: path) >= 0
+        word != .name -> return false
+        let line: named(thing: path)
+        return line >= 0 & word(of: line) != .state
+    }
+
+    // Whether `test`, where it holds, or where it does not, says that the
+    // optional at `path` is there.
+    function shows {
+        let test: Int
+        let holds: Bool
+        let path: Int
+        test < 0 -> return false
+        let word: word(of: test)
+        let left: held(holder: test, fact: .left)
+        let right: held(holder: test, fact: .right)
+        word = .not -> return shows(test: right, holds: !holds, path: path)
+        word = .and | word = .or -> {
+            let first: shows(test: left, holds: holds, path: path)
+            let either: (word = .and) = holds
+            either & first -> return true
+            !either & !first -> return false
+            return shows(test: right, holds: holds, path: path)
+        }
+        word != .equal & word != .unequal -> return false
+        !writtenAlike(a: left, b: path) -> return false
+        let name: casesName(value: right)
+        name < 0 -> return false
+        let case_: caseNamed(enum_: optional(), spelled: spells(of: name))
+        case_ < 0 -> return false
+        let carries_: held(holder: case_, fact: .value) >= 0
+        return carries_ = ((word = .equal) = holds)
+    }
+
+    // The type that `test`, where it holds, or where it does not, says the
+    // value at `path` is; -1 where it says none.
+    function typeShown {
+        let test: Int
+        let holds: Bool
+        let path: Int
+        test < 0 -> return -1
+        let word: word(of: test)
+        let left: held(holder: test, fact: .left)
+        let right: held(holder: test, fact: .right)
+        word = .not -> return typeShown(test: right, holds: !holds, path: path)
+        word = .and | word = .or -> {
+            let first: typeShown(test: left, holds: holds, path: path)
+            let both: (word = .and) = holds
+            both & first >= 0 -> return first
+            !both & first < 0 -> return -1
+            let other: typeShown(test: right, holds: holds, path: path)
+            // Of two that need not both hold, both have to say it.
+            !both & other >= 0 -> { named(thing: first) != named(thing: other) -> return -1 }
+            return other
+        }
+        // `where(element)`, which applies @narrows(to: Kept).
+        word = .openParen & holds -> {
+            let given: held(holder: test, fact: .with)
+            !writtenAlike(a: given, b: path) -> return -1
+            return kept(line: called(call: test))
+        }
+        word != .equal & word != .unequal | (word = .equal) != holds -> return -1
+        !writtenAlike(a: left, b: path) | !word(of: right).isName() -> return -1
+        let type: named(thing: right)
+        !ledBy(thing: type, word: .construct) & !isOneOf(name: type) -> return -1
+        return right
+    }
+
+    // Whether `name` is the T of `<T: @fruit>`, one type in each call.
+    function isOneOf {
+        let name: Int
+        name < 0 -> return false
+        let one: things.read(at: name)
+        return one.fact = .takes & word(of: one.holder) != .openBrace & word(of: held(holder: name, fact: .value)) = .at
+    }
+
+    // Whether two are one name, or one member of one name.
+    function writtenAlike {
+        let a: Int
+        let b: Int
+        a < 0 | b < 0 -> return false
+        spells(of: a) != spells(of: b) -> return false
+        word(of: a) = .dot -> {
+            spells(of: held(holder: a, fact: .name)) != spells(of: held(holder: b, fact: .name)) -> return false
+            return writtenAlike(a: held(holder: a, fact: .of), b: held(holder: b, fact: .of))
+        }
+        word(of: a) = .hash -> return targeted(hash: a) >= 0 & targeted(hash: a) = targeted(hash: b)
+        word(of: a) != .name -> return false
+        // `b` may be the name a closure takes, itself.
+        let meant: named(thing: a)
+        return meant = b | meant = named(thing: b)
+    }
+
+    // The Kept of `@narrows(to: Kept) let where: (Element) -> Bool`, or -1.
+    function kept {
+        let line: Int
+        return givenTo(macro_: "narrows", of: line)
+    }
+
+    // What Kept is in `xs.filter { x in x != .absent }`: what the closure's
+    // one test finds x to be, or what x is where it finds nothing or is not
+    // written there.
+    function narrowed {
+        let line: Int
+        let value: Int
+        let function_: Int
+        let call: Int
+        let name: held(holder: value, fact: .takes)
+        name < 0 -> {
+            let own: follow(thing: held(holder: held(holder: line, fact: .value), fact: .takes))
+            let from: asking(function_: function_, call: call)
+            return seen(one: own, outer: from)
+        }
+        let test: held(holder: value, fact: .line)
+        let one: { test >= 0 -> things.read(at: test).next < 0;  false }
+        let type: { one -> typeShown(test: test, holds: true, path: name);  -1 }
+        type >= 0 -> return follow(thing: type)
+        let plain: follow(thing: name)
+        plain < 0 -> return -1
+        let inner: unwrapped(reach: plain)
+        inner >= 0 & one -> { shows(test: test, holds: true, path: name) -> return inner }
+        return plain
+    }
+
+    // Whether a branch's outcome leaves its block, so that the lines after
+    // it run only where its condition does not hold.
+    function leaves {
+        let outcome: Int
+        let word: word(of: outcome)
+        word = .return | word = .break | word = .continue -> return true
+        word = .openBrace & held(holder: outcome, fact: .of) < 0 -> {
+            state last: held(holder: outcome, fact: .line)
+            last < 0 -> return false
+            things.read(at: last).next >= 0 { last: things.read(at: last).next }
+            word(of: last) = .arrow -> return held(holder: last, fact: .condition) < 0 & leaves(outcome: held(holder: last, fact: .outcome))
+            return leaves(outcome: last)
+        }
+        !isValue(outcome: outcome) -> return false
+        // A value ends the function, or this turn of a block that is one; a
+        // call that is run does only where it never returns.
+        !isRun(value: outcome) -> return true
+        let given: follow(thing: outcome)
+        given < 0 -> return false
+        return isNothing(reach: given)
+    }
+}

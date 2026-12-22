@@ -1,0 +1,250 @@
+// What is asked for where a value stands: an Int? for the 5 of `return 5` in a
+// function that gives one, a Byte for that of `Pixel(red: 5)`. What a written
+// number, a case, `.red`, or a list is, goes by it.
+
+extension Graph {
+    // What is asked of `item`, one of the values a call is given: the line
+    // it fills, seen from the call.
+    function slot {
+        let item: Int
+        let call: things.read(at: item).holder
+        let of: held(holder: call, fact: .of)
+        of < 0 -> return -1
+        let run: called(call: call)
+        run < 0 -> return -1
+        word(of: run) = .case -> {
+            let line: lineFilled(declaration: run, item: item)
+            let own: follow(thing: line)
+            let enum_: follow(thing: of)
+            return seen(one: own, outer: enum_)
+        }
+        word(of: run) != .construct & word(of: run) != .function & word(of: run) != .macro -> {
+            // `f(200)` with `let f: (Byte) -> Byte`.
+            let closure: follow(thing: run)
+            closure < 0 -> return -1
+            let own: follow(thing: takenBy(closure: reaches.read(at: closure).thing, place: placeOf(thing: item, fact: .with)))
+            return seen(one: own, outer: closure)
+        }
+        let line: lineFilled(declaration: run, item: item)
+        let own: follow(thing: line)
+        let from: asking(function_: run, call: call)
+        return seen(one: own, outer: from)
+    }
+
+    // The enum that `.red` or `.on(3)` is a case of, by what is asked for
+    // where it stands.
+    function asked {
+        let case_: Int
+        let wanted: wanted(at: valueOf(case_: case_))
+        wanted < 0 -> return -1
+        return enumOf(reach: wanted, case_: spells(of: held(holder: case_, fact: .name)))
+    }
+
+    // What is asked for where `at` stands, a value: an Int? for the 5 of
+    // `return 5` in a function that gives one, a Byte for that of
+    // `Pixel(red: 5)`, and what the other side is for a compared one. -1
+    // where nothing is, as in `let x: 5`, or where the program does not say.
+    function wanted {
+        let at: Int
+        at < 0 -> return -1
+        !still -> return wish(at: at)
+        wished.count < things.count { wished.append(value: -2) }
+        let known: wished.read(at: at)
+        known != -2 -> return known
+        let before: leaned
+        leaned: notLeaned
+        state found: wish(at: at)
+        leaned = notLeaned -> wished.write(at: at, value: found)
+        before < leaned -> leaned: before
+        return found
+    }
+
+    function wish {
+        let at: Int
+        let up: things.read(at: at)
+        let holder: up.holder
+        holder < 0 -> return -1
+        let word: word(of: holder)
+        up.fact = .left -> {
+            let right: held(holder: holder, fact: .right)
+            let written: isWritten(value: right)
+            // The 15 of `15 + 32768` is what the sum is asked to be, and so
+            // is the `2 * n` of `2 * n + 1`.
+            word.binds() >= 4 & (written | isWritten(value: at) & !isLiteral(value: at)) -> return wantedOf(sum: holder, part: at)
+            isWritten(value: at) & (written | !isLiteral(value: at)) -> return -1
+            return follow(thing: right)
+        }
+        up.fact = .right -> {
+            let left: held(holder: holder, fact: .left)
+            // `-5` is what 5 is.
+            left < 0 -> return wanted(at: holder)
+            // The `n * 2` of `1 + n * 2` too, but not that of
+            // `Length(1.0 + n * 2.0)`, a Length made of what n is: there the
+            // 1.0 is what n is.
+            let lone: { word(of: left) = .integer | word(of: left) = .float -> madeOf(value: holder) >= 0;  false }
+            word.binds() >= 4 & isWritten(value: left) & !isWritten(value: at) & !lone -> return wantedOf(sum: holder, part: left)
+            return beside(operator: holder, left: left)
+        }
+        up.fact = .with & (word = .openBracket | word = .openBrace & held(holder: holder, fact: .of) < 0) -> return wantedOf(list: holder, item: at)
+        up.fact = .with -> return slot(item: at)
+        up.fact = .value & word = .return -> return wantedOf(return_: holder)
+        up.fact = .value & word = .colon -> {
+            let pair: things.read(at: holder)
+            pair.fact = .with -> return slot(item: holder)
+            pair.fact = .fills -> return follow(thing: labelled(thing: held(holder: holder, fact: .place)))
+            return follow(thing: held(holder: holder, fact: .place))
+        }
+        up.fact = .outcome -> {
+            let runs: isRun(value: at) & (things.read(at: holder).next >= 0 | held(holder: holder, fact: .condition) >= 0)
+            runs & isStep(thing: holder) -> return -1
+            return wanted(at: holder)
+        }
+        up.fact != .line -> return -1
+        let branch: word(of: at) = .arrow
+        word = .function -> { branch -> return follow(thing: holder);  return -1 }
+        word != .openBrace -> return -1
+        let around: things.read(at: holder)
+        around.trailing & held(holder: holder, fact: .takes) < 0 -> return wantedOf(list: holder, item: at)
+        !branch & up.next >= 0 -> return -1
+        held(holder: holder, fact: .takes) >= 0 -> return wantedOf(return_: at)
+        around.fact = .block -> { branch -> return wantedOf(return_: holder);  return -1 }
+        return wanted(at: holder)
+    }
+
+    // What `sum` is asked to be, `part` on its left too: the Float of
+    // `Float(2.5 * 3.0 + n)`, and -1 where `part` cannot be that, as the
+    // `2 + 1` of `Float((2 + 1) * n)` cannot, or `sum` is an Int that a
+    // number of another width is made of.
+    function wantedOf {
+        let sum: Int
+        let part: Int
+        let made: madeOf(value: sum)
+        state whole: -1
+        made < 0 -> whole: wanted(at: sum)
+        made >= 0 -> { applies(declaration: reaches.read(at: made).thing, name: "float") -> whole: made }
+        whole < 0 | !isWritten(value: part) -> return whole
+        reads(type: reaches.read(at: whole).thing, value: part) -> return whole
+        return -1
+    }
+
+    // The number that is made of `value`: the Byte of `Byte(n + 1)`, or -1.
+    function madeOf {
+        let value: Int
+        let up: things.read(at: value)
+        up.fact != .with | word(of: up.holder) != .openParen -> return -1
+        let made: called(call: up.holder)
+        !ledBy(thing: made, word: .construct) -> return -1
+        applies(declaration: made, name: "integer") | applies(declaration: made, name: "float") -> return follow(thing: up.holder)
+        return -1
+    }
+
+    // What an operator asks of its right side: what its function takes, the
+    // Int of `*` for a Vector, or for one no function is written for what
+    // its left side is.
+    function beside {
+        let operator: Int
+        let left: Int
+        let of: follow(thing: left)
+        let word: word(of: operator)
+        of < 0 | word = .equal | word = .unequal -> return of
+        let does: functionFor(declaration: reaches.read(at: of).thing, spelled: spells(of: operator), call: operator)
+        does = -2 -> return of
+        does < 0 -> return -1
+        let line: opened(declaration: does)
+        line < 0 -> return -1
+        let own: follow(thing: line)
+        return seen(one: own, outer: of)
+    }
+
+    // What `item` of `[1, 2]`, or of the list after a call, is asked to be:
+    // what the list asked for there holds. A type written `@literal { "["; x;
+    // ","; y; "]" }` asks what its x and its y are, one after the other.
+    function wantedOf {
+        let list: Int
+        let item: Int
+        let type: wanted(at: list)
+        type < 0 -> return -1
+        let inner: unwrapped(reach: type)
+        let one: { inner >= 0 -> inner;  type }
+        let holds: reaches.read(at: one).thing
+        let captures: { word(of: list) = .openBracket -> captures(type: holds);  Array<Int>() }
+        captures.count = 0 -> return elementOf(reach: one)
+        let many: isMany(capture: captures.read(at: 0))
+        state place: 0
+        state before: held(holder: list, fact: .with)
+        !many & before != item & before >= 0 {
+            place: place + 1
+            before: things.read(at: before).next
+        }
+        place >= captures.count -> return -1
+        let line: memberNamed(declaration: holds, spelled: spells(of: nameOf(capture: captures.read(at: place))))
+        line < 0 -> return -1
+        let own: follow(thing: line)
+        let field: seen(one: own, outer: one)
+        many -> return elementOf(reach: field)
+        return field
+    }
+
+    // What a list of `reach` holds.
+    function elementOf {
+        let reach: Int
+        let one: reach
+        let holds: reaches.read(at: one).thing
+        let name: held(holder: holds, fact: .takes)
+        holds != listed() -> {
+            // One of its own is given each by its @insertion function.
+            let adds: roleWithin(declaration: holds, name: "insertion")
+            let own: follow(thing: opened(declaration: adds))
+            return seen(one: own, outer: one)
+        }
+        name < 0 -> return -1
+        return filled(name: name, by: one)
+    }
+
+    // What a `return` is asked to give: what its function does, or what the
+    // closure it stands in is asked to.
+    function wantedOf {
+        let return_: Int
+        state around: things.read(at: return_).holder
+        around >= 0 {
+            word(of: around) = .function -> return follow(thing: around)
+            word(of: around) = .openBrace & held(holder: around, fact: .takes) >= 0 -> {
+                let type: wanted(at: around)
+                type < 0 -> return -1
+                let thing: reaches.read(at: type).thing
+                word(of: thing) != .arrow -> return -1
+                let gives_: follow(thing: held(holder: thing, fact: .gives))
+                return seen(one: gives_, outer: type)
+            }
+            around: things.read(at: around).holder
+        }
+        return -1
+    }
+
+    // Whether a branch is one of the steps a function runs, not of a block
+    // that is a value.
+    function isStep {
+        let thing: Int
+        let up: things.read(at: thing)
+        up.holder < 0 | up.fact = .block -> return true
+        up.fact != .line & up.fact != .outcome -> return false
+        let block: up.fact = .line & word(of: up.holder) = .openBrace
+        block -> { held(holder: up.holder, fact: .takes) >= 0 -> return true }
+        word(of: up.holder) = .function -> return true
+        return isStep(thing: up.holder)
+    }
+
+    // `reach` where it has the case, or what it holds where that does:
+    // `.red` is a Light where a Light? is asked for.
+    function enumOf {
+        let reach: Int
+        let case_: Int
+        let thing: reaches.read(at: reach).thing
+        word(of: thing) != .enum -> return -1
+        let own: caseNamed(enum_: thing, spelled: case_)
+        own >= 0 -> return reach
+        let inner: unwrapped(reach: reach)
+        inner < 0 -> return -1
+        return enumOf(reach: inner, case_: case_)
+    }
+}

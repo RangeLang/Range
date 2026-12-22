@@ -1,0 +1,228 @@
+// What a block gives, `{ n = 0 -> 1;  2 }`, a function by its returns, and a
+// list by its values: what they all are, where they are one thing.
+
+extension Graph {
+    // What `values` are, when all of them are one thing: what the returns of
+    // a function give, or the branches of `{ n = 0 -> 1;  2 }`. An Int beside
+    // an Int? is an Int? too. A literal decides only where nothing else does.
+    // A value that waits for the very thing being followed says nothing; one
+    // that is not known for another reason leaves the whole unsaid.
+    function agreed {
+        let values: Array<Int>
+        state found: -1
+        state nothing: -1
+        state waits: false
+        for value in values {
+            isGiven(value: value) | casesName(value: value) >= 0 -> continue
+            let before: waiting
+            waiting: false
+            let one: follow(thing: value)
+            let open: one < 0 & waiting
+            waiting: before
+            open -> waits: true
+            open -> continue
+            one < 0 -> return unsaid()
+            isNothing(reach: one) -> { nothing: one;  continue }
+            found < 0 -> found: one
+            let both: joined(a: found, b: one)
+            both < 0 -> return unsaid()
+            found: both
+        }
+        waits & !late & found < 0 -> { waiting: true;  return -1 }
+        let typed: found >= 0 & !late
+        for value in values {
+            typed | !isGiven(value: value) -> continue
+            let one: plain(value: value)
+            found < 0 -> found: one
+            !same(a: found, b: one) -> return unsaid()
+        }
+        // All of them never return: neither does the whole.
+        found < 0 & nothing >= 0 & (late | !waits) -> return nothing
+        found < 0 -> { waiting: waits;  return -1 }
+        // `.absent` beside an Int: the whole is an Int?.
+        for value in values {
+            let name: casesName(value: value)
+            name < 0 -> continue
+            let known: enumOf(reach: found, case_: spells(of: name))
+            known >= 0 -> continue
+            let first: written(values: values)
+            optional() < 0 | first < 0 -> return unsaid()
+            caseNamed(enum_: optional(), spelled: spells(of: name)) < 0 -> return unsaid()
+            found: reach(thing: optional(), written: first)
+        }
+        return found
+    }
+
+    // The name of the case `.red` or `.on(3)` gives, -1 for any other value.
+    function casesName {
+        let value: Int
+        let call: word(of: value) = .openParen | word(of: value) = .openBrace
+        let dot: { call -> held(holder: value, fact: .of);  value }
+        word(of: dot) != .dot -> return -1
+        held(holder: dot, fact: .of) >= 0 -> return -1
+        return held(holder: dot, fact: .name)
+    }
+
+    // The first of `values` that is no `.red`.
+    function written {
+        let values: Array<Int>
+        for value in values { casesName(value: value) < 0 -> return value }
+        return -1
+    }
+
+    // Says that what is asked cannot be said, whatever is known later.
+    function unsaid { waiting: false;  return -1 }
+
+    // What `{ n = 0 -> 1;  2 }` gives where a value is asked.
+    function yielded {
+        let block: Int
+        // Literals alone are what is asked for there, a Length for the
+        // block of `padding: { compact -> 6.0;  10.0 }`.
+        isWritten(value: block) -> return writtenThere(value: block)
+        return agreed(values: valuesOf(block: block))
+    }
+
+    function writtenThere {
+        let value: Int
+        let before: waiting
+        waiting: false
+        state asked: wanted(at: value)
+        let open: asked < 0 & waiting
+        waiting: before
+        open & !late -> { waiting: true;  return -1 }
+        asked >= 0 {
+            reads(type: reaches.read(at: asked).thing, value: value) -> return asked
+            asked: unwrapped(reach: asked)
+        }
+        return plain(value: value)
+    }
+
+    function valuesOf {
+        let block: Int
+        state values: Array<Int>()
+        state line: held(holder: block, fact: .line)
+        line >= 0 {
+            let outcome: { word(of: line) = .arrow -> held(holder: line, fact: .outcome);  line }
+            isValue(outcome: outcome) -> values.append(value: outcome)
+            line: things.read(at: line).next
+        }
+        return values
+    }
+
+    // The values a function that runs `block` gives: what `return` gives, and
+    // what a branch does, `n > 1 -> n`. A call there is only run, unless the
+    // function ends with it.
+    function gather {
+        let block: Int
+        binding values: Array<Int>
+        state line: held(holder: block, fact: .line)
+        line >= 0 {
+            let word: word(of: line)
+            let outcome: { word = .arrow -> held(holder: line, fact: .outcome);  line }
+            let given: held(holder: outcome, fact: .value)
+            word(of: outcome) = .return & given >= 0 -> values.append(value: given)
+            word = .arrow -> {
+                let runs: isRun(value: outcome) & (things.read(at: line).next >= 0 | held(holder: line, fact: .condition) >= 0)
+                isValue(outcome: outcome) & !runs -> values.append(value: outcome)
+            }
+            word = .for -> gather(block: held(holder: line, fact: .block), values: $values)
+            word(of: outcome) = .openBrace & held(holder: outcome, fact: .of) < 0 -> gather(block: outcome, values: $values)
+            line: things.read(at: line).next
+        }
+    }
+
+    // Whether a branch's outcome is a value, not a line that is run.
+    function isValue {
+        let outcome: Int
+        let word: word(of: outcome)
+        word = .return | word = .break | word = .continue | word = .colon | word = .for | outcome < 0 -> return false
+        return word != .openBrace | held(holder: outcome, fact: .of) >= 0
+    }
+
+    // Whether `value` is a call that a branch runs and does not give:
+    // `n > 1 -> grow()`. A case with what it holds, `.on(3)`, is given.
+    function isRun {
+        let value: Int
+        let of: held(holder: value, fact: .of)
+        word(of: value) != .openParen & word(of: value) != .openBrace | of < 0 -> return false
+        let left: held(holder: of, fact: .of)
+        return word(of: of) != .dot | left >= 0 & held(holder: left, fact: .optional) < 0
+    }
+
+    function isLiteral {
+        let value: Int
+        let word: word(of: value)
+        return isNumber(value: value) | word = .string | word = .true | word = .false
+    }
+
+    // Whether it is `5` or `-0.5`: one written number.
+    function isNumber {
+        let value: Int
+        let word: { word(of: value) = .minus & held(holder: value, fact: .left) < 0 -> word(of: held(holder: value, fact: .right));  word(of: value) }
+        return word = .integer | word = .float
+    }
+
+    // Whether what was reached holds nothing at all, as what a call that
+    // never returns gives.
+    function isNothing {
+        let reach: Int
+        let thing: reaches.read(at: reach).thing
+        return word(of: thing) = .construct & held(holder: thing, fact: .line) < 0 & held(holder: thing, fact: .applies) < 0
+    }
+
+    // The one that both are: the same, or the optional of the other.
+    function joined {
+        let a: Int
+        let b: Int
+        same(a: a, b: b) -> return a
+        let held_: unwrapped(reach: a)
+        same(a: held_, b: b) -> return a
+        let other: unwrapped(reach: b)
+        same(a: a, b: other) -> return b
+        return shared(a: a, b: b)
+    }
+
+    // The macro whose values both are, as a Stack and a Text are both a @view;
+    // -1 for none, and for two of them: neither is chosen.
+    function shared {
+        let a: Int
+        let b: Int
+        a < 0 | b < 0 -> return -1
+        let one: reaches.read(at: a).thing
+        let other: reaches.read(at: b).thing
+        word(of: one) = .macro -> { appliesThe(declaration: other, macro_: one) -> return a;  return -1 }
+        word(of: other) = .macro -> { appliesThe(declaration: one, macro_: other) -> return b;  return -1 }
+        let types: (word(of: one) = .construct | word(of: one) = .enum) & (word(of: other) = .construct | word(of: other) = .enum)
+        !types -> return -1
+        state found: -1
+        state at: held(holder: one, fact: .applies)
+        at >= 0 {
+            let macro_: { things.read(at: at).fact = .applies -> macroAt(applied: at);  -1 }
+            macro_ >= 0 & macro_ != found -> {
+                appliesThe(declaration: other, macro_: macro_) & holdsValues(macro_: macro_) -> {
+                    found >= 0 -> return -1
+                    found: macro_
+                }
+            }
+            at: things.read(at: at).next
+        }
+        found < 0 -> return -1
+        return reach(thing: found, written: -1)
+    }
+
+    // Whether the values of `macro_` are those of the types that apply it, not
+    // things of the graph, as Grammar's constructs describe them.
+    function holdsValues {
+        let macro_: Int
+        for one in describedAll() { appliesThe(declaration: declared(as: one), macro_: macro_) -> return false }
+        return true
+    }
+
+    // What an `Int?` holds, -1 for what is no optional.
+    function unwrapped {
+        let reach: Int
+        let optional: optional()
+        reaches.read(at: reach).thing != optional -> return -1
+        return filled(name: held(holder: optional, fact: .takes), by: reach)
+    }
+}

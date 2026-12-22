@@ -1,0 +1,205 @@
+// What the language's own files say, by the macros on their declarations: which
+// type is the optional, `@literal` and the patterns a literal is read by, what
+// `[1, 2]` makes.
+
+// A pattern a literal is read by, and what a literal it reads is when
+// nothing else is asked for: the type with @default.
+construct LiteralRule {
+    let pattern: String
+    let type: Int
+}
+
+extension Graph {
+    // Whether `declaration` applies the macro `name`.
+    function applies { let declaration: Int;  let name: String;  return applying(macro_: name, to: declaration) >= 0 }
+
+    // Where `to` applies the macro `macro_`, or -1. What an extension of a
+    // type applies, the type does too.
+    function applying {
+        let macro_: String
+        let to: Int
+        to < 0 -> return -1
+        state at: things.read(at: to).first
+        at >= 0 {
+            things.read(at: at).fact = .applies & text(of: applied(at: at)) = macro_ -> return at
+            at: things.read(at: at).next
+        }
+        return -1
+    }
+
+    // What `of` gives the macro `macro_` that it applies, the "float2" of
+    // `@metal(name: "float2")`, or -1: the first where there are several.
+    function givenTo {
+        let macro_: String
+        let of: Int
+        let given: held(holder: applying(macro_: macro_, to: of), fact: .with)
+        word(of: given) = .colon -> return held(holder: given, fact: .value)
+        return given
+    }
+
+    // The function with the macro `name` that `declaration` holds, or is
+    // given by an extension or a macro: Array's with @iteration.
+    function roleWithin {
+        let declaration: Int
+        let name: String
+        word(of: declaration) != .construct & word(of: declaration) != .enum -> return -1
+        let own: roleAmong(holder: declaration, name: name)
+        own >= 0 -> return own
+        state at: extending(declaration: declaration)
+        at >= 0 {
+            let added: roleAmong(holder: extensions.read(at: at), name: name)
+            added >= 0 -> return added
+            at: extendedNext.read(at: at)
+        }
+        return -1
+    }
+
+    function roleAmong {
+        let holder: Int
+        let name: String
+        state line: held(holder: holder, fact: .line)
+        line >= 0 {
+            word(of: line) = .function & applies(declaration: line, name: name) -> return line
+            line: things.read(at: line).next
+        }
+        return -1
+    }
+
+    // The enum that `T?` is.
+    function optional {
+        optional_ = -2 -> optional_: role(name: "optional", word: .enum)
+        return optional_
+    }
+
+    // The one enum or construct among the sources' lines that applies a
+    // macro of the language: `T?` is the enum with @optional. -1 when there
+    // is none or several.
+    function role {
+        let name: String
+        let word: Word
+        state found: -1
+        for whole in wholes {
+            state line: things.read(at: whole).first
+            line >= 0 {
+                word(of: line) = word & applies(declaration: line, name: name) -> {
+                    found >= 0 -> return -1
+                    found: line
+                }
+                line: things.read(at: line).next
+            }
+        }
+        return found
+    }
+
+    // What `4`, `1.5` or `"a"` is on its own. The rules that read it say
+    // which types it can be, and the one with @default is what it is.
+    function literal {
+        let thing: Int
+        let spelled: spells(of: thing)
+        literals.count < index.spellings.count { literals.append(value: -3) }
+        let known: literals.read(at: spelled)
+        known != -3 -> { known < 0 -> return -1;  return reach(thing: known, written: thing) }
+        !ruled -> readRules()
+        state found: -1
+        for rule in rules {
+            state pattern: Pattern(written: rule.pattern, literal: index.spellings.read(at: spelled))
+            let reads: pattern.reads() = .done(true)
+            reads -> {
+                // Two defaults for one literal say nothing.
+                found >= 0 & found != rule.type -> found: -2
+                found = -1 -> found: rule.type
+            }
+        }
+        literals.write(at: spelled, value: found)
+        found < 0 -> return -1
+        return reach(thing: found, written: thing)
+    }
+
+    // Each macro for constructs with a pattern, `@literal(pattern: "[0-9]+")
+    // macro integer: Construct`, and the construct with @integer @default.
+    function readRules {
+        ruled: true
+        for whole in wholes {
+            state line: things.read(at: whole).first
+            line >= 0 {
+                let macros_: { word(of: line) = .construct -> applies(declaration: line, name: "default");  false }
+                state at: { macros_ -> things.read(at: line).first;  -1 }
+                at >= 0 {
+                    let macro_: { things.read(at: at).fact = .applies -> macroAt(applied: at);  -1 }
+                    let pattern: pattern(macro_: macro_)
+                    pattern >= 0 -> {
+                        let said: said(of: pattern)
+                        rules.append(value: LiteralRule(pattern: said, type: line))
+                    }
+                    at: things.read(at: at).next
+                }
+                line: things.read(at: line).next
+            }
+        }
+    }
+
+    // The text of the pattern `macro_` reads literals by, or -1.
+    function pattern {
+        let macro_: Int
+        macro_ < 0 -> return -1
+        return held(holder: givenTo(macro_: "literal", of: macro_), fact: .text)
+    }
+
+    // What `[1, 2]` makes: the construct with @default whose @literal says
+    // `"["; …; "]"`.
+    function listed {
+        list != -2 -> return list
+        list: -1
+        for whole in wholes {
+            state line: things.read(at: whole).first
+            line >= 0 {
+                let default: { word(of: line) = .construct -> applies(declaration: line, name: "default");  false }
+                default -> { opensList(declaration: line) -> list: line }
+                line: things.read(at: line).next
+            }
+        }
+        return list
+    }
+
+    // Whether the @literal of `declaration` starts with `"["`.
+    function opensList { let declaration: Int;  return listPattern(declaration: declaration) >= 0 }
+
+    // What a list of `type` is taken apart by: the x and the y of `@literal {
+    // "["; x; ","; y; "]" }`, or the `points.separated(by: ",")` that takes
+    // them all. None for one whose values are given to its @insertion.
+    function captures {
+        let type: Int
+        state all: Array<Int>()
+        type = listed() -> return all
+        let pattern: listPattern(declaration: type)
+        pattern < 0 -> return all
+        state at: held(holder: pattern, fact: .with)
+        at >= 0 {
+            held(holder: at, fact: .text) < 0 -> all.append(value: at)
+            at: things.read(at: at).next
+        }
+        all.count = 1 & roleWithin(declaration: type, name: "insertion") >= 0 -> { isMany(capture: all.read(at: 0)) -> return Array<Int>() }
+        return all
+    }
+
+    // Whether a capture takes all the values, as `points.separated(by: ",")`.
+    function isMany { let capture: Int;  return !word(of: capture).isName() }
+
+    // The field that a capture fills, as it is written there.
+    function nameOf {
+        let capture: Int
+        !isMany(capture: capture) -> return capture
+        return held(holder: held(holder: capture, fact: .of), fact: .of)
+    }
+
+    // The pattern of the @literal of `declaration` that starts with `"["`,
+    // or -1.
+    function listPattern {
+        let declaration: Int
+        word(of: declaration) != .construct -> return -1
+        let pattern: givenTo(macro_: "literal", of: declaration)
+        let first: held(holder: held(holder: pattern, fact: .with), fact: .text)
+        first >= 0 -> { said(of: first) = Word.openBracket.value() -> return pattern }
+        return -1
+    }
+}
