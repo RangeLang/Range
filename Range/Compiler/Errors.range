@@ -13,8 +13,8 @@
 
 construct Errors {
     binding graph: Graph
-    // How many errors were written.
-    state said: 0
+    // What is wrong, in the order it is found.
+    state problems: Array<Problem>()
     // The blocks @main is applied to, and the last of them.
     state entries: 0
     state entry: -1
@@ -36,8 +36,8 @@ construct Errors {
         let category: String
         let message: String
         let one: graph.occurrences.read(at: token)
-        compilerTokenError(source: one.source, line: one.line, column: one.column, category: category, message: message)
-        said: said + 1
+        problems.append(value: Problem(source: one.source, line: one.line, column: one.column, length: one.length,
+            category: category, message: message))
     }
 
     // Where a declaration is seen: a function, a type or a case at its name,
@@ -183,8 +183,27 @@ construct Errors {
 
     // ---- the walk
 
-    // Asks every thing of the sources, and gives how many errors it wrote.
+    // What is wrong with a program whose sources all stand, once their names
+    // are indexed and what macros give has landed. What a call is given of
+    // what it is changing is asked where nothing else is wrong.
     function ask {
+        macros()
+        things()
+        problems.count = 0 -> places()
+        return problems
+    }
+
+    // What of it C does not say itself, or not as it is: where a macro is
+    // missing, Range says all that is wrong.
+    function askBeforeC {
+        macros()
+        problems.count > 0 -> things()
+        problems.count = 0 -> places()
+        return problems
+    }
+
+    // Asks every thing of the sources.
+    function things {
         for at in 0..<graph.index.spellings.count { local.append(value: false) }
         for at in 0..<graph.things.count {
             let given: graph.gives.read(at: at)
@@ -197,7 +216,6 @@ construct Errors {
             sameSignatures(functions: all)
         }
         entries > 1 -> say(at: entry, category: "entry", message: "@main is applied to \(entries) blocks; a program has one")
-        return said
     }
 
     function lines {

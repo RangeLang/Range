@@ -25,7 +25,6 @@ extension Errors {
             asked.append(value: token)
             say(at: touches, message: overlapping(call: at, touches: touches))
         }
-        return said
     }
 
     // What `call` does, to what, and why what stands at `touches` cannot be

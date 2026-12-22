@@ -13,3 +13,12 @@ construct Problem {
     let category: String
     let message: String
 }
+
+// Writes each as `path:line:column: error[category]: message` to standard
+// error, and counts it.
+function say {
+    let problems: Array<Problem>
+    for one in problems {
+        compilerTokenError(source: one.source, line: one.line, column: one.column, category: one.category, message: one.message)
+    }
+}

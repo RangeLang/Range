@@ -13,14 +13,14 @@
 extension Errors {
     // ---- a macro applied
 
-    // Asks what every `@name` before a declaration applies, and gives how
-    // many errors it wrote. A compile asks it as well: C says of a missing
-    // macro what goes wrong without it, too. Here what such a declaration
-    // may be given is not known, as for one whose macro has not run.
+    // Asks what every `@name` before a declaration applies. A compile asks it
+    // as well: C says of a missing macro what goes wrong without it, too.
+    // Here what such a declaration may be given is not known, as for one
+    // whose macro has not run.
     function macros {
         // Without the language's sources no macro is there, which is said once
         // where the program is run or compiled.
-        !graph.macros.contains { macro_ in macro_ >= 0 } -> return said
+        !graph.macros.contains { macro_ in macro_ >= 0 } -> return
         // What a macro writes is one place, wherever it lands.
         state asked: Array<Int>()
         for at in 0..<graph.things.count {
@@ -40,7 +40,6 @@ extension Errors {
             other >= 0 -> say(at: name, category: "undeclared", message: "\(called) is \({ word(of: other) = .enum -> "an";  "a" }) \(text(of: other)), not a macro")
             other < 0 -> say(at: name, category: "undeclared", message: "no macro \(called) in the loaded sources")
         }
-        return said
     }
 
     // ---- a name alone

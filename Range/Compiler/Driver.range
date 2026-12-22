@@ -219,16 +219,15 @@ function compilePaths {
     mode = .native & known -> {
         landMacros(graph: $graph) -> {
             state errors: Errors(graph: $graph)
-            // Where a macro is missing, Range says all that is wrong.
-            errors.macros() > 0 -> errors.ask()
-            errors.places()
+            say(problems: errors.askBeforeC())
         }
     }
     // What is wrong with a program is said before any of it runs.
     runs | mode = .means -> {
         state errors: Errors(graph: $graph)
-        errors.macros()
-        errors.ask() > 0 | errors.places() > 0 -> {
+        let problems: errors.ask()
+        say(problems: problems)
+        problems.count > 0 -> {
             // The names still mean what they do.
             mode = .means -> graph.listMeanings()
             return 65
