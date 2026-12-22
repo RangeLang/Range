@@ -1,0 +1,60 @@
+// A source whose pairs do not close, as one being typed has it, is refused
+// (Pairs.range); an editor still asks what its names mean. Read as it stands,
+// one `(` takes in every line after it. So the closer it lacks is put where
+// how far its lines are moved in says it belongs, and one that closes
+// nothing is left out:
+//
+//     print(message: name      closed at the end of this line, since the next
+//     let next: 2              begins no further in than print does
+//
+// What is wrong is still said of the tokens as they are written.
+
+// An opener, and where the first token of its line stands.
+construct Opened { let word: Word;  let indent: Int }
+
+// The tokens of a source with its pairs closed.
+function mended {
+    let tokens: Array<Token>
+    state all: Array<Token>()
+    state open: Array<Opened>()
+    state line: 0
+    state indent: 0
+    for token in tokens {
+        let word: token.word
+        let first: token.line != line | word = .end
+        first -> {
+            line: token.line
+            indent: { word = .end -> 0;  token.column }
+            // What its line opened and did not close ends where a line begins
+            // no further in, unless that is its closer.
+            open.count > 0 {
+                let last: open.read(at: open.count - 1)
+                last.indent < indent | last.indent = indent & last.word.closer() = word -> break
+                closeLast(tokens: $all, open: $open)
+            }
+        }
+        word.closes() -> {
+            state opener: open.count - 1
+            opener >= 0 { open.read(at: opener).word.closer() = word -> break;  opener: opener - 1 }
+            opener < 0 -> continue
+            // At a line's start, one further in than what it would close is
+            // of an opener that is not written.
+            first & open.read(at: opener).indent < indent -> continue
+            open.count - 1 > opener { closeLast(tokens: $all, open: $open) }
+            open.remove(at: opener)
+        }
+        word.opens() -> open.append(value: Opened(word: word, indent: indent))
+        all.append(value: token)
+    }
+    return all
+}
+
+// Closes the last of `open` after the last token.
+function closeLast {
+    binding tokens: Array<Token>
+    binding open: Array<Opened>
+    let last: tokens.read(at: tokens.count - 1)
+    let word: open.read(at: open.count - 1).word.closer()
+    tokens.append(value: Token(offset: last.offset + last.length, length: 0, line: last.line, column: last.column + last.length, word: word))
+    open.remove(at: open.count - 1)
+}

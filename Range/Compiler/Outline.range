@@ -41,11 +41,13 @@
 // macros can ask for the original spelling, including grouping and trivia.
 
 // Where a source could not be read on: the token, -1 when all of it was read,
-// and what is said of it, with the token it is said at.
+// and what is said of it, with the token it is said at. `past` is the first
+// thing read of a line that starts before it once more, -1 for none.
 construct Unread {
     let at: Int
     let place: Int
     let message: String
+    let past: -1
 }
 
 // What is being read: the lines of a block, the items of a list, or one
@@ -123,6 +125,10 @@ construct Outliner {
     state declared: -1
     // The first place nothing could be read from.
     state unread: Unread(at: -1, place: -1, message: "")
+    // Where the line being read could not be read on, -1 when it was read.
+    state failed: -1
+    // The first thing read of a line that was a part of one before it.
+    state past: -1
 
     function word { let at: Int;  return graph.word(at: at) }
     function isName { let at: Int;  return graph.isName(at: at) }
@@ -297,6 +303,7 @@ construct Outliner {
         let message: String
         let place: -1
         unread.at < 0 -> unread: Unread(at: at, place: { place < 0 -> at;  place }, message: message)
+        failed < 0 -> failed: at
         at: to
         return -1
     }
@@ -741,6 +748,7 @@ construct Outliner {
             end > close -> end: close
             to: end
             state whole: -1
+            failed: -1
             let read: unread.at >= 0
             start = end & applied < start -> {
                 // Macros can end a source, applied to nothing.
@@ -767,9 +775,17 @@ construct Outliner {
                 to: start
                 at < to { hold(holder: whole, fact: .applies, held: followed(value: first())) }
             }
+            // `let` or `a +`, being typed, goes on with the line after it,
+            // and cannot be read so: that one starts a line of its own.
+            failed >= 0 -> {
+                let before: end
+                end: parted(from: start, to: before)
+                end < before & past < 0 -> past: graph.things.count
+            }
             // A line of no tokens is one that closes nothing: go past it.
             at: { end > start -> end;  end + 1 }
         }
+        failed: -1
         !whole & word(at: close) != .closeBrace & unread.at < 0 -> {
             at: close
             !fresh(at: at) & word(at: at - 1) != .openBrace & word(at: at - 1) != .semicolon -> left()
@@ -780,6 +796,23 @@ construct Outliner {
         at: close + 1
         to: outer
         within: around
+    }
+
+    // Where a line from `from` up to `to`, which could not be read, ends when
+    // the token that stopped it is written on a line after its first.
+    function parted {
+        let from: Int
+        let to: Int
+        state p: from
+        state start: from
+        p < to {
+            p > from & fresh(at: p) -> start: p
+            let next: { word(at: p).opens() -> graph.past(at: p);  p + 1 }
+            next > failed -> break
+            p: next
+        }
+        start > from -> return start
+        return to
     }
 
     // Macros end their block, and there is no declaration for them.
@@ -1006,7 +1039,7 @@ construct Outliner {
         let whole: thing(token: end)
         graph.wholes.append(value: whole)
         lines(holder: whole, close: end, of: Within.declarations)
-        return unread
+        return Unread(at: unread.at, place: unread.place, message: unread.message, past: past)
     }
 }
 

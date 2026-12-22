@@ -93,6 +93,13 @@ change "$main" $'@main { let word: "a\n    word: word }'
 jump 1:11
 tell textDocument/didClose "{\"textDocument\":{\"uri\":\"$box\"}}"
 jump 1:11
+# Lines being written, a call and a block left open among them, leave the
+# others what they mean.
+change "$main" $'@main {\n    let far: 1\n    print(message: far\n    let\n    let near: far +\n    near > 1 -> {\n        print(message: "a"\n    return near\n}\nfunction later { return near() }\nfunction near { return 1 }'
+jump 2:19 "$main" 1 8 11
+jump 4:14 "$main" 1 8 11
+jump 7:11 "$main" 4 8 12
+jump 9:24 "$main" 10 9 13
 # Texts that were never saved, with their colours: around an é, which no
 # name has, and up to a quote that nothing closes.
 open untitled:1 $'// é\n@flat construct A { let é: 1 }\nlet n: "é😀'

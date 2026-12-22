@@ -127,7 +127,8 @@ function ofRange {
         return ["\(platform)/Files", "\(platform)/JSON", "\(platform)/Highlighting", "\(platform)/Compiler", "\(platform)/CLI"]
     part = "App" ->
         return ["\(platform)/JSON", "\(platform)/App/Source", "\(platform)/App/Examples/Counter.range", "\(platform)/App/Examples/Drift.range",
-            "\(platform)/App/Examples/Quads.range", "\(platform)/App/Examples/Mandelbrot"]
+            "\(platform)/App/Examples/Quads.range", "\(platform)/App/Examples/Mandelbrot/Mandelbrot.range",
+            "\(platform)/App/Examples/Mandelbrot/Orbit.range", "\(platform)/App/Examples/Mandelbrot/ASCII.range"]
     part = "Files" | part = "Server" -> return ["\(platform)/\(part)"]
     return Array<String>()
 }
@@ -241,7 +242,7 @@ construct OpenProgram {
     function nameAt {
         let offset: Int
         state before: -1
-        for thing in whole.graph.wholes.read(at: whole.graph.wholes.count - 1)..<whole.graph.things.count {
+        for thing in whole.graph.wholes.read(at: whole.last)..<whole.graph.things.count {
             !whole.graph.isWritten(thing: thing) -> break
             let one: whole.graph.occurrence(of: thing)
             !one.word.isName() | one.offset > offset | one.offset + one.length < offset -> continue
@@ -263,6 +264,9 @@ construct OpenProgram {
         let meant: whole.graph.meansLanded(thing: name)
         meant < 0 -> return Occurrence?.absent
         let given: whole.graph.givenBy(thing: meant)
-        return Occurrence?.present(whole.graph.occurrence(of: { given < 0 -> meant;  given }))
+        let there: whole.graph.occurrence(of: { given < 0 -> meant;  given })
+        // What a macro gave as text stands in no file.
+        there.source > whole.last -> return Occurrence?.absent
+        return Occurrence?.present(there)
     }
 }

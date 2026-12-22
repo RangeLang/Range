@@ -108,6 +108,9 @@ Wrong results or silence:
 - A tree that is deep along a branch other than its last (300,000 forks to
   the left) is still released by one call per link, and ends the program
   with no message. A chain through the last member is released in a loop.
+- In a program linked with C (`--object`, as range itself is), a function
+  outside a type that is named as one of the C library's, such as `close`, is
+  run in its place by all that C, and nothing is said.
 - A compiled program whose calls go too deep ends with signal 11 and no
   message; `--now` says which call it was.
 - Compiling a loop that never ends and appends takes 734 MB before the

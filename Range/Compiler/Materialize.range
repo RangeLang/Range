@@ -20,7 +20,7 @@ function readUnit {
     state forms: Forms(graph: $graph,
         end: { unread.at < 0 -> text.text.count
                unread.place < unread.at -> graph.occurrences.read(at: unread.place).offset
-               graph.occurrences.read(at: unread.at).offset })
+               graph.occurrences.read(at: unread.at).offset }, past: unread.past)
     let whole: graph.wholes.read(at: graph.wholes.count - 1)
     let stands: forms.ask(whole: whole)
     // Where the outline stopped, it says why.

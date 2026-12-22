@@ -2,17 +2,18 @@
 
 // Reads one source into the graph and indexes its names, and gives what it
 // cannot be read by, as far as the first check that refuses it; none when it
-// stands. All that can be read of a refused one is in the graph, and what
-// stands in it still means what it does.
+// stands. All that can be read of a refused one is in the graph, its pairs
+// closed where they are not (Mending.range), and what stands in it still means
+// what it does.
 function readSource {
     binding graph: Graph
     let source: Source
     graph.index.held = 0 -> graph.index.holdReserved()
     let lexed: lexSource(index: graph.index, source: source, end: source.text.count)
     let place: graph.paths.count
-    let unread: readOutline(graph: $graph, path: source.path, text: source, lexed: ended(lexed: lexed))
-    graph.indexNames()
     state found: checkTokens(index: graph.index, source: place, text: source, tokens: lexed.tokens())
+    let unread: readOutline(graph: $graph, path: source.path, text: source, lexed: { found.count = 0 & isLexed(tokens: lexed.tokens()) -> lexed;  whole(lexed: lexed) })
+    graph.indexNames()
     found.count > 0 -> return found
     lexed.failure() = .present(let failure) -> {
         found.append(value: Problem(source: place, line: failure.line, column: failure.column, length: failure.length, category: "", message: failure.message))
@@ -23,7 +24,7 @@ function readSource {
     state forms: Forms(graph: $graph,
         end: { unread.at < 0 -> source.text.count
                unread.place < unread.at -> graph.occurrences.read(at: unread.place).offset
-               graph.occurrences.read(at: unread.at).offset })
+               graph.occurrences.read(at: unread.at).offset }, past: unread.past)
     let stands: forms.ask(whole: graph.wholes.read(at: graph.wholes.count - 1))
     unread.at < 0 & stands -> return found
     let stopped: unread.at >= 0 & forms.wrong < 0
@@ -49,14 +50,17 @@ function checkTokens {
     return checkAdjacent(index: index, source: source, text: text, tokens: tokens)
 }
 
-// A source whose tokens stop at what cannot be read ends there.
-function ended {
+// A source whose tokens stop at what cannot be read ends there, and one whose
+// pairs do not close has them closed.
+function whole {
     let lexed: Lexed
     state whole: lexed.spans.read(at: 0)
-    isLexed(tokens: whole.tokens) -> return lexed
-    whole.failure = .present(let failure) -> {
-        whole.tokens.append(value: Token(offset: failure.offset, length: 0, line: failure.line, column: failure.column, word: Word.end))
+    !isLexed(tokens: whole.tokens) -> {
+        whole.failure = .present(let failure) -> {
+            whole.tokens.append(value: Token(offset: failure.offset, length: 0, line: failure.line, column: failure.column, word: Word.end))
+        }
     }
+    whole.tokens: mended(tokens: whole.tokens)
     state result: lexed
     result.spans.write(at: 0, value: whole)
     return result
@@ -73,9 +77,13 @@ construct Program {
     state graph: Graph()
     // What the sources cannot be read by, and macros that do not settle.
     state problems: Array<Problem>()
+    // The source added last. Text a macro gives as code is read as one more
+    // when it lands, so this is not the last of the graph's.
+    state last: -1
 
     function add {
         let source: Source
+        last: graph.paths.count
         for one in readSource(graph: $graph, source: source) { problems.append(value: one) }
     }
 
@@ -91,12 +99,11 @@ construct Program {
     // if the program is `whole`.
     function ofLast {
         let whole: true
-        let own: graph.paths.count - 1
         state all: problems
         whole & all.count = 0 -> {
-            state errors: Errors(graph: $graph, from: graph.wholes.read(at: own))
+            state errors: Errors(graph: $graph, from: graph.wholes.read(at: last))
             all: errors.ask()
         }
-        return all.filter { one in one.source = own }
+        return all.filter { one in one.source = last }
     }
 }

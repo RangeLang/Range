@@ -55,6 +55,8 @@ construct Forms {
     binding graph: Graph
     // The byte the outline stopped at: nothing past it was read.
     let end: Int
+    // The first thing the outline read past that, -1 for none.
+    let past: -1
     // Where the first of them is, and what is said of it; no message where
     // the outline stopped there, and says why.
     state wrong: -1
@@ -96,6 +98,14 @@ construct Forms {
         !graph.isSpliced(of: name) -> return text(at: name)
         let last: held(by: name, fact: .name)
         return "#\(text(at: { last < 0 -> name;  last }))"
+    }
+
+    // Whether `line` is one of a block's, and is still to be asked.
+    function goes {
+        let line: Int
+        thing(at: line).fact != .line -> return false
+        past >= 0 & line >= past -> missing()
+        return !stopped
     }
 
     // What is asked for was not read.
@@ -916,7 +926,7 @@ construct Forms {
         let closure: false
         state gives: false
         state line: held(by: of, fact: .line)
-        line >= 0 & !stopped & thing(at: line).fact = .line {
+        line >= 0 & goes(line: line) {
             let at: line
             line: thing(at: line).next
             let word: word(at: at)
@@ -1227,7 +1237,7 @@ construct Forms {
                 message: "macros written on #graph { } apply to each of its lines, and this one has none", noticed: thing(at: of).pastBody - 1)
             return
         }
-        line >= 0 & !stopped & thing(at: line).fact = .line {
+        line >= 0 & goes(line: line) {
             let at: line
             line: thing(at: line).next
             let word: word(at: at)
