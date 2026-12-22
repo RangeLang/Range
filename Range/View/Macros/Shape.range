@@ -5,7 +5,10 @@ macro shape: Construct {
     // into the boundary, without introducing a stack or a new primitive.
     state inputs: ""
     for member in #Construct.members {
-        member != Derived -> inputs: inputs + { inputs = "" -> ""; ", " } + member.name + ": " + member.name
+        member != Derived -> {
+            let label: { member.label = .present(let written) -> written + ": ";  "" }
+            inputs: inputs + { inputs = "" -> ""; ", " } + label + member.name
+        }
     }
     let leaf: "function shapeView { return Rectangle().shape(as: \(#Construct.name)(" + inputs + ")) }"
     // Only outline is required when reading an erased @shape.

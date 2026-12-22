@@ -5,6 +5,9 @@
 @member
 construct State {
     let name: String
+    // What a call writes for it: "to" for `let to place: String`, its name
+    // for `let place: String`; absent for `let _ place: String`.
+    let label: String?
     let hasInitializer: Bool
     let isOptional: Bool
     @builtin let value

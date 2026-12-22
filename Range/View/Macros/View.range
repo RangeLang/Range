@@ -68,9 +68,10 @@ macro view: Construct {
                 member.name = "frameSize" -> "newSize"
                 member.name
             }
-            stored: stored + comma + member.name + ": " + source
+            let label: { member.label = .present(let written) -> written + ": ";  "" }
+            stored: stored + comma + label + source
             let value: { reads -> "nearest(within: within, like: " + member.name + ")";  member.name }
-            inputs: inputs + comma + member.name + ": " + value
+            inputs: inputs + comma + label + value
         }
     }
     local -> inputs: inputs + { inputs = "" -> ""; ", " } + "layout: geometry"

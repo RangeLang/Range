@@ -336,6 +336,27 @@ run macro-labels 12 "" "$(case_file macro-labels 'macro sized: Construct {
 }
 @sized(4, by: 3) construct Plate {}
 @main { return Plate().size() }')"
+# A macro that writes a call reads what each input is labelled with.
+run macro-member-label 9 "" "$(case_file macro-member-label 'macro copied: Construct {
+    state given: ""
+    for member in #Construct.members {
+        member != Derived -> {
+            let label: { member.label = .present(let written) -> written + ": ";  "" }
+            given: given + { given = "" -> "";  ", " } + label + member.name
+        }
+    }
+    let code: "function copy { return \(#Construct.name)(" + given + ") }"
+    #graph { extension #Construct.name { #code } }
+}
+@copied
+construct Trip {
+    let to place: Int
+    state _ days: 1
+    let stops: 0
+    let _ rest: 0
+    derived all: place + days + stops + rest
+}
+@main { return Trip(to: 2, 3, stops: 1, 3).copy().all }')"
 # A filled let at a function's top is a default the call may replace.
 run filled-lets 42 "" Testing/Compiler/Native/FilledLets.range
 printf '%s\n' "hi George" "yo George" "hello Range" "hey Range" "3 4 b" "8 1" "7" "computed 5" "5" "12 15" \

@@ -5,6 +5,9 @@
 @member @generic
 construct Let {
     let name: String
+    // What a call writes for it: "to" for `let to place: String`, its name
+    // for `let place: String`; absent for `let _ place: String`.
+    let label: String?
     // An initializer (including empty parentheses) and a written `?`, independently.
     let hasInitializer: Bool
     let isOptional: Bool
