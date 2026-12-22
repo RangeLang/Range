@@ -5041,6 +5041,8 @@ static void typeStatementOnly(Typer *typer, SourceScope *scope, RangeNode *node,
         RangeNode *declaration = sourceLookup(typer->report,scope,target->name,0);
         finding(typer,target)->resolvedDeclaration = declaration;
         if (!declaration) break;
+        // Its value would be typed to know its type, and this is within it.
+        if (declaredLater(typer->key,scope,declaration)) { typeError(typer,node,"'%s' is assigned before its declaration",target->name); break; }
         if (declaration->kind == RangeNodeDerived) { typeError(typer,node,"'%s' is derived from other values; it is not assigned",target->name); break; }
         // A binding writes the state its owner passed.
         if (declaration->kind != RangeNodeState && !bindingInput(declaration)) {

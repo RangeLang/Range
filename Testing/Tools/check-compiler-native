@@ -585,6 +585,10 @@ reject() {
     rejections=$((rejections + 1))
 }
 # The bit functions belong to integers, and combine two of one type.
+reject assigned-early "'n' is assigned before its declaration" '@main { n: 1; state n: 0;  return n }'
+reject assigned-within "'n' is assigned before its declaration" \
+    'function run { let body: (Int) -> Int }
+@main { state n: run { i in n: 1 };  return 0 }'
 reject bitwise-float "Float<bits: 64> has no function 'and'" \
     '@main { let f: 1.5;  let g: f.and(f);  return 0 }'
 reject bitwise-mixed "argument 'other' of 'xor' requires Int<bits: 8, signed: true>; found Int<bits: 64, signed: true>" \
