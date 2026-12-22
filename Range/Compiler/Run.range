@@ -1355,16 +1355,52 @@ construct Runner {
                 listed: plan.graph.answers(question: question, of: thing)
                 return Held.number(listed.count)
             }
-            question.isList() -> { read(place: step.b) = .number(let at) -> return Held.thing(listed.read(at: at)) }
+            question.isList() -> {
+                read(place: step.b) = .number(let at) -> {
+                    question = .readNames -> return Held.text(plan.text(of: listed.read(at: at)))
+                    return Held.thing(listed.read(at: at))
+                }
+            }
             question = .value -> {
                 let holds: plan.writtenHeld(of: plan.graph.headValue(name: thing))
                 holds = .nothing -> refuse(at: step.thing, what: "what '\(plan.graph.nameOf(thing: thing))' holds")
                 return holds
             }
-            return Held.text(plan.graph.nameOf(thing: thing))
+            question = .hasInitializer -> return truth(of: plan.graph.hasInitializer(line: thing))
+            question = .isOptional -> return truth(of: plan.graph.isOptional(line: thing))
+            question = .fileStem -> return Held.text(plan.graph.fileStem(of: thing))
+            let name: plan.graph.nameOf(thing: thing)
+            question = .environment -> return perhaps(held: Held.text(name), there: plan.graph.word(of: thing) = .colon)
+            question = .provided -> return perhaps(held: Held.text(name), there: plan.graph.isProvided(line: thing))
+            question = .label -> {
+                let label: plan.graph.labelOf(line: thing)
+                label < 0 -> return perhaps(held: Held.nothing, there: false)
+                return perhaps(held: Held.text(plan.graph.index.spellings.read(at: label)), there: true)
+            }
+            question = .type -> {
+                plan.graph.standsAs(thing: thing) = .parameter -> {
+                    let type: plan.graph.declarationOf(type: plan.held(holder: thing, fact: .value))
+                    return perhaps(held: Held.thing(type), there: type >= 0)
+                }
+                plan.graph.typeNameOf(line: thing) = .present(let type) -> return perhaps(held: Held.text(type), there: true)
+                return perhaps(held: Held.nothing, there: false)
+            }
+            question = .receiver -> {
+                let receiver: plan.graph.receiverOf(of: thing)
+                return perhaps(held: Held.thing(receiver), there: receiver >= 0)
+            }
+            return Held.text(name)
         }
         refuse(at: step.thing, what: "'\(plan.text(of: step.thing))' of this value")
         return Held.nothing
+    }
+
+    // `held` as an optional: absent where it is not there.
+    function perhaps {
+        let held: Held
+        let there: Bool
+        there -> return Held.choice(case_: plan.present, payload: [held])
+        return Held.choice(case_: plan.absent, payload: Array<Held>())
     }
 
     // Has the plan know what the language gives; false when `true` means

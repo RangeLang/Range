@@ -302,6 +302,167 @@ construct Some<size: 2> { function first { return x } }
 LIST
 list="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT"/Range/{Core,Gpu} "$work_root/list.range")" || fail "a @list gave: $list"
 [[ "$list" = $'19 38 57\n6.0 4.0' ]] || fail "a @list gave: $list"
+# What a macro can ask of a line, a function, a construct and the file it is in,
+# a `true` and a -8 written into a #graph, and a block written where it is asked.
+cat > "$work_root/ask.range" <<'ASK'
+@environment construct Spacing { let gap: Int(8) }
+
+// Writes what a macro can ask of a line, a function and a construct.
+macro told: Construct {
+    state said: ""
+    for member in #Construct.members {
+        said: said + member.name
+        member.hasInitializer -> said: said + "="
+        member.isOptional -> said: said + "?"
+        member.type = .present(let type) -> said: said + ":" + type
+        member.environment = .present -> said: said + " read"
+        member.provided = .present(let name) -> said: said + " gives " + name
+        said: said + ", "
+    }
+    state reads: ""
+    for name in #Construct.readNames { reads: reads + name + " " }
+    state calls: ""
+    for one in #Construct.functions {
+        calls: calls + one.name + "("
+        for parameter in one.parameters {
+            calls: calls + parameter.name
+            parameter.type = .present(let type) -> calls: calls + ":" + type.name
+            parameter.type = .absent -> calls: calls + ":none"
+            parameter.type = one.receiver -> calls: calls + " own"
+            calls: calls + " "
+        }
+        calls: calls + ")"
+    }
+    let first: #Construct.functions.first()
+    let named: { first = .present -> first.name;  "nothing" }
+    let some: said != ""
+    let fewer: 0 - #Construct.members.count
+    let code: "function told { return \"" + said + "\" }\nfunction reads { return \"" + reads + "\" }\nfunction calls { return \"" + calls + named + "\" }"
+    #graph { extension #Construct.name { #code
+        function some { return #some }
+        function fewer { return #fewer } } }
+}
+
+@told
+construct Card {
+    @environment spacing: Spacing
+    let width: 3
+    let near: Spacing(gap: width)
+    let title: String?
+    let all: Array<Int>()
+    let faces: @environment
+    state count: width + 2
+    derived total: { count > width -> spacing.gap;  near.gap }
+    function sum { let of: Int;  let other: Card;  binding more: Array<Int>;  state n: of;  for one in all { n: n + one }
+        n > 3 -> return other.width
+        more.append(value: n)
+        title = .absent & first(all: all) -> return 1
+        return 2 }
+    function first { let all: Array<Int>;  return all.first { one in one = width } = .present }
+}
+
+macro stem: Block {
+    #graph { extension Stems { let #Block.fileStem: 7 } }
+    let name: "Made" + #Block.fileStem
+    #graph { construct #name { function all { return #Block } } }
+}
+construct Stems { let one: 1 }
+@stem { Stems().ask + 1 }
+
+@main {
+    let card: Card(faces: Spacing())
+    print(message: card.told())
+    print(message: card.reads())
+    print(message: card.calls())
+    print(message: "\(card.some()) \(card.fewer()) \(Madeask().all())")
+    return 0
+}
+ASK
+for run in now built; do
+    case "$run" in
+        now) said="$("$compiler" --now "${language_sources[@]}" "$work_root/ask.range")" || fail "ask gave: $said" ;;
+        built) "$compiler" --quiet -o "$work_root/ask" "${language_sources[@]}" "$work_root/ask.range"; said="$("$work_root/ask")" ;;
+    esac
+    cmp -s - <<<"$said" <(printf '%s\n' 'spacing=:Spacing read, width=, near=:Spacing gives near, title?:String, all=:Array, faces:@environment, count=, total=, ' 'width width spacing count width near all n n one other n more n title first all all one width ' 'sum(of:Int other:Card own more:Array )first(all:Array )sum' 'true -8 8') || fail "ask, $run: $said"
+done
+# The names a construct reads, in the order C has them.
+cat > "$work_root/ask2.range" <<'ASK'
+macro reads: Construct {
+    state reads: ""
+    for name in #Construct.readNames { reads: reads + name + " " }
+    let code: "function reads { return \"" + reads + "\" }"
+    #graph { extension #Construct.name { #code } }
+}
+enum Way { case north;  case on: Int }
+@reads
+construct Card {
+    let a: 1
+    let b: a
+    let c: Int(a)
+    let d: Array<Int>()
+    state e: [a, b + c]
+    let f: Way.on(a)
+    derived g: { a > b & b < c -> e.count;  f = .on(let x) & x > 2 -> x;  c }
+    derived h: d.map { one in one + a }.first { it in it = c } = .present
+    function i { let n: Int;  state m: n
+        for at in 0..<n { m: m + at;  at > 3 -> break;  at = 2 -> { m: a;  continue } }
+        m < 3 { m: m + 1 }
+        let way: { h -> Way.north;  f }
+        way = .on(let held) -> return i(n: held)
+        way != .north & -m < 2 -> { return a }
+        -> return Card(a: m, b: n).c
+    }
+    function j { binding all: Array<Int>;  all.append(value: a);  state o: Int?.present(b);  o = .present -> return o;  return Int?.present(sum(of: $all) - 1) }
+    function sum { binding of: Array<Int>;  return of.count }
+    function k<T> { let one: T;  return [one].count + a }
+}
+construct Other { function z { return 1 } }
+extension Card { let extra: a + 2;  derived twice: extra * 2 }
+@main { print(message: Card().reads());  return 0 }
+ASK
+for run in now built; do
+    case "$run" in
+        now) said="$("$compiler" --now "${language_sources[@]}" "$work_root/ask2.range")" || fail "ask2 gave: $said" ;;
+        built) "$compiler" --quiet -o "$work_root/ask2" "${language_sources[@]}" "$work_root/ask2.range"; said="$("$work_root/ask2")" ;;
+    esac
+    cmp -s - <<<"$said" <(printf '%s\n' 'a a b c Way a e a b b c x f x c d one a it c n m m at at m a at m m m Way h f i held way a way m Card m n all a Int b o o Int sum all of one a a extra ') || fail "ask2, $run: $said"
+done
+# A field and a function share a name: read it is the field, called it is the
+# function, whichever stands first, whether a macro gives them or the source
+# does. A type known only by its macro has the fields it has itself.
+cat > "$work_root/face.range" <<'FACE'
+// What a macro gives several types in extensions, called through a face.
+macro toy: Construct {
+    #Construct.name = "Deep" -> #graph { extension #Construct.name { let room: 5 } }
+    #graph { extension #Construct.name {
+        let width: 3
+        let taste: Int?
+        function kind { return own() }
+        function own { return width }
+        function room { let by: Int;  return by }
+    } }
+}
+@toy construct Plain { derived body: 1 }
+@toy construct Deep { let side: Int;  derived body: room + side }
+function ask { let of: @toy;  return of.kind() }
+@main {
+    print(message: "\(ask(of: Plain())) \(ask(of: Deep(side: 4))) \(Deep(side: 4).body)")
+    return 0
+}
+FACE
+cat > "$work_root/shared.range" <<'SHARED'
+extension Deep { let layout: 5 }
+extension Deep { function layout { let by: Int;  return by } }
+construct Deep { derived body: layout + 1;  derived more: { layout + 2 } }
+construct Flat { let layout: 5;  function layout { let by: Int;  return by };  derived body: layout + 1 }
+construct Turn { function layout { let by: Int;  return by };  let layout: 5;  derived body: layout + 1 }
+extension Wide { let layout: 5;  function layout { let by: Int;  return by } }
+construct Wide {  derived body: layout + 1 }
+@main { print(message: "\(Flat().body) \(Flat().layout(by: 4))");  print(message: "\(Turn().body) \(Turn().layout(by: 4))")
+    print(message: "\(Wide().body) \(Wide().layout(by: 4))");  print(message: "\(Deep().body) \(Deep().layout(by: 4)) \(Deep().layout)");  return 0 }
+SHARED
+both="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root"/{face,shared}.range)" || fail "names shared by a field and a function run in another way: $both"
+[[ "$both" == *'2 the same'* ]] || fail "names shared by a field and a function did not run: $both"
 # A program that is half written is refused, and never stops the compiler: a
 # construct and an extension whose names are still to come.
 turn=0
@@ -321,7 +482,7 @@ HALF
 # runs does what its compiled one does, and no fewer run than did.
 native="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root/run.range" "$REPO_ROOT"/Testing/Compiler/Native/*.range)" \
     || fail "a program run from its graph differs from the compiled one: $native"
-[[ "$native" =~ ([0-9]+)\ the\ same && ${BASH_REMATCH[1]} -ge 95 ]] || fail "fewer programs run from their graph: $native"
+[[ "$native" =~ ([0-9]+)\ the\ same && ${BASH_REMATCH[1]} -ge 105 ]] || fail "fewer programs run from their graph: $native"
 
 # The order things happen in is the compiled program's: a left side before its
 # right, a loop's end once, and what a method is called on read before the

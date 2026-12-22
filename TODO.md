@@ -20,6 +20,13 @@ before that date is in git history.
   macros gives landed together at its end, no order would matter: C and D
   would both see none, and A and B, given two functions of one name, would be
   errors. To decide: whether that is the better rule.
+- How a macro takes a list of names. Today `@children(of: Counter, names: x, y)`
+  is written for `let names: Names`, a type no source declares: C knows it by
+  its name and glues the names into the one String "x y", which
+  `listNameCount` and `listName` take apart again letter by letter.
+  `takesNames` in Reflection.range stands in for the same. Proposed by
+  Claude, not accepted: an ordinary list, `let names: Array<String>` and
+  `names: ["x", "y"]`.
 - Stored closures. Today a closure runs only inside the call it is passed
   to, and `let pressed: () -> Void` is refused. Written by hand it works:
 

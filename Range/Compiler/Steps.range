@@ -605,13 +605,12 @@ construct Plan {
         let whole: face | word(of: declaration) = .enum | applies(declaration: declaration, name: "integer")
             | applies(declaration: declaration, name: "float") | applies(declaration: declaration, name: "string")
         face | word(of: declaration) = .enum -> lines_.append(value: declaration)
-        state line: graph.things.read(at: declaration).first
         // `by` of `construct Moved<by: Int>` is a value its functions read.
         !whole -> { for name in valueNames(of: declaration) { lines_.append(value: name) } }
-        line >= 0 {
+        for line in graph.linesOf(declaration: declaration) {
             // The `count` of a text is asked, not held.
-            isField(line: line) & !graph.isBuiltinLine(line: line) -> lines_.append(value: line)
-            line: next(of: line)
+            // What a macro's body keeps for itself no value has.
+            !face & isField(line: line) & !graph.isBuiltinLine(line: line) -> lines_.append(value: line)
         }
         state many: -1
         state filled: -1

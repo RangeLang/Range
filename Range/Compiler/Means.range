@@ -306,6 +306,33 @@ extension Graph {
         return functionOf(type: declaration, spelled: spelled)
     }
 
+    // The field, or the derived value, called `spelled` that `declaration`
+    // or an extension of it holds, or -1.
+    function valueNamed {
+        let declaration: Int
+        let spelled: Int
+        let own: valueIn(holder: declaration, spelled: spelled)
+        own >= 0 -> return own
+        state at: extending(declaration: declaration)
+        at >= 0 {
+            let added: valueIn(holder: extensions.read(at: at), spelled: spelled)
+            added >= 0 -> return added
+            at: extendedNext.read(at: at)
+        }
+        return -1
+    }
+
+    function valueIn {
+        let holder: Int
+        let spelled: Int
+        state at: firstGiving(holder: holder, spelled: spelled)
+        at >= 0 {
+            things.read(at: at).fact = .line & word(of: at) != .function & word(of: at) != .macro & word(of: at) != .case -> return at
+            at: nextGiving(thing: at)
+        }
+        return -1
+    }
+
     // The same, and what any extension of it adds.
     function within {
         let declaration: Int
@@ -374,6 +401,8 @@ extension Graph {
                     let member: memberNamed(declaration: extended, spelled: spelled)
                     let called: callOf(thing: from) >= 0
                     member < 0 | ledBy(thing: member, word: .function) != called -> { mayGive(declaration: extended, spelled: spelled, called: called) -> return -1 }
+                    let read: { !called & ledBy(thing: member, word: .function) -> valueNamed(declaration: extended, spelled: spelled);  -1 }
+                    read >= 0 -> return read
                     member >= 0 -> return member
                 }
             }
@@ -381,6 +410,12 @@ extension Graph {
             declares & fact != .applies -> {
                 let called: callOf(thing: from) >= 0
                 found < 0 | ledBy(thing: found, word: .function) != called -> { mayGive(declaration: holder, spelled: spelled, called: called) -> return -1 }
+            }
+            // Read, `room` is the field, even where `function room` stands
+            // before it: a call selects the function in means.
+            declares & ledBy(thing: found, word: .function) -> {
+                let read: { callOf(thing: from) < 0 -> valueNamed(declaration: holder, spelled: spelled);  -1 }
+                read >= 0 -> return read
             }
             // A case is only named after a `.`: inside an enum that lists
             // `return`, a `return n` does not mean it.

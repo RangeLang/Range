@@ -476,6 +476,13 @@ construct Lander {
         from = graph.things.count -> return
         for at in from..<graph.things.count { graph.pair(thing: at) }
         runner.grows(target: target)
+        // What another declaration is given.
+        for at in from..<graph.things.count {
+            graph.word(of: at) = .extension & graph.things.read(at: at).fact = .line -> {
+                let type: graph.named(thing: graph.held(holder: at, fact: .of))
+                type >= 0 -> runner.grows(target: type)
+            }
+        }
     }
 
     // Whether `macro_`, whose blocks are known, has one that waits.
@@ -591,8 +598,32 @@ construct Lander {
             code.write(at: code.count - 1, value: all)
             return lines_.count > 0
         }
-        held = .thing(_) | held = .number(_) -> return fact != .line
+        held = .number(_) -> return fact != .line
+        held = .thing(let thing) -> return fact != .line & stands(thing: thing) >= 0
+        // `true` is written as the literal it is.
+        held = .choice(let case_, let payload) & payload.count = 0 & fact != .line -> {
+            return graph.readsLiteral(type: graph.things.read(at: case_).holder, value: graph.held(holder: case_, fact: .name))
+        }
         return false
+    }
+
+    // What is written for `thing`: of the block a macro is applied to, the one
+    // expression it is, `Counter()` for `@preview { Counter() }`, or -1.
+    function stands {
+        let thing: Int
+        graph.gives.read(at: thing) >= 0 | graph.word(of: thing) != .openBrace | graph.held(holder: thing, fact: .of) >= 0 -> return thing
+        state found: -1
+        for one in heldBy(thing: thing) {
+            graph.things.read(at: one).fact != .line -> continue
+            let word: graph.word(of: one)
+            let isValue: graph.gives.read(at: one) < 0 & (word.isThing() & word != .return & word != .for & word != .break & word != .continue
+                | word != .colon & word != .arrow & word != .hash & graph.held(holder: one, fact: .condition) < 0 & word.isSymbol()
+                // `Stack { … }` is a call.
+                | word = .openBrace & graph.held(holder: one, fact: .of) >= 0)
+            found >= 0 | !isValue -> return -1
+            found: one
+        }
+        return found
     }
 
     // The things of a text that is read as the lines of a construct, or an
@@ -659,7 +690,11 @@ construct Lander {
             graph.asksName(splice: splice) -> { name(splice: splice, by: by, target: target);  continue }
             let held: values.read(at: which)
             held = .number(let n) -> number(at: at, n: n)
-            held = .thing(let thing) -> written(at: at, thing: thing)
+            held = .thing(let thing) -> written(at: at, thing: stands(thing: thing))
+            held = .choice(let case_, _) -> {
+                let name: graph.held(holder: case_, fact: .name)
+                spell(thing: at, text: graph.text(of: name), at: graph.things.read(at: at).token, word: graph.word(of: name), value: LiteralValue.none)
+            }
             held = .text(let text) -> {
                 graph.things.read(at: at).fact = .name -> named(at: at, text: text)
                 graph.things.read(at: at).fact != .name -> {
@@ -791,7 +826,7 @@ construct Lander {
         let field: graph.text(of: graph.held(holder: splice, fact: .name))
         let called: graph.gives.read(at: target)
         // A target whose name is not written yet has none.
-        let text: { field != "name" -> fileStem(of: target);  called < 0 -> "";  graph.index.spellings.read(at: called) }
+        let text: { field != "name" -> graph.fileStem(of: target);  called < 0 -> "";  graph.index.spellings.read(at: called) }
         let place: graph.things.read(at: graph.held(holder: splice, fact: .of)).token
         spell(thing: at, text: text, at: place, word: Word.name, value: LiteralValue.none)
         gives(at: at)
@@ -816,7 +851,20 @@ construct Lander {
     function number {
         let at: Int
         let n: Int
-        spell(thing: at, text: "\(n)", at: graph.things.read(at: at).token, word: Word.integer, value: LiteralValue.number(n))
+        let place: graph.things.read(at: at).token
+        n >= 0 | n < -9223372036854775807 -> {
+            spell(thing: at, text: "\(n)", at: place, word: Word.integer, value: LiteralValue.number(n))
+            return
+        }
+        // `-3` is a `-` before a 3.
+        spell(thing: at, text: "-", at: place, word: Word.minus, value: LiteralValue.none)
+        let digits: graph.things.count
+        let one: graph.things.read(at: at)
+        graph.things.append(value: Thing(token: one.token, fact: Fact.right, from: one.from, until: one.until))
+        graph.gives.append(value: -1)
+        graph.alike.append(value: -1)
+        spell(thing: digits, text: "\(0 - n)", at: place, word: Word.integer, value: LiteralValue.number(0 - n))
+        append(holder: at, thing: digits)
     }
 
     // `#of`, that holds a type, is that type as it is written where the macro
@@ -871,18 +919,6 @@ construct Lander {
     }
 
     // `Main` for a target in Source/Main.range.
-    function fileStem {
-        let of: Int
-        let path: graph.paths.read(at: graph.occurrence(of: of).source)
-        state from: 0
-        state to: path.count
-        for at in 0..<path.count {
-            path.byte(at: at) = "/" -> { from: at + 1;  to: path.count }
-            path.byte(at: at) = "." -> to: at
-        }
-        return byteRegion(text: path, from: from, to: to)
-    }
-
     // Puts `thing` at an occurrence of its own, at the place of the one at
     // `at`, and lets go of what it held.
     function spell {
