@@ -99,8 +99,9 @@ before that date is in git history.
 - Whether a program that shows something imports View, as it does JSON and
   Files. Today View comes with every program, also one that only prints: of
   the 8,596 lines read for a program of one line 6,655 are View's, and its
-  names, Point and Size among them, are taken. Proposed by Claude:
-  `import View`, in the file or in Project.range.
+  names, Point and Size among them, are taken. `range build` of
+  `@main { print(message: "hi") }` takes 350 ms, and 59 ms without View.
+  Proposed by Claude: `import View`, in the file or in Project.range.
 - Where a text ends. Today an open `"` runs on over the lines to the next
   `"`: the error stands lines further down, and in an editor what follows
   turns over while a text is being typed. Proposed by Claude: as in Swift, a
