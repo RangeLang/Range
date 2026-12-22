@@ -68,7 +68,7 @@ function moons {
 
 // How well the network does on the samples: the loss, and how many are on
 // the side it says.
-construct Result {
+construct Score {
     let loss: Value
     let right: Int
 }
@@ -91,7 +91,7 @@ function judge {
     state squares: constant(number: 0.0)
     for parameter in model.parameters() { squares: graph.record(value: squares + parameter * parameter) }
     let loss: cost / constant(number: Float(samples.count)) + squares * constant(number: 0.0001)
-    return Result(loss: graph.record(value: loss), right: right)
+    return Score(loss: graph.record(value: loss), right: right)
 }
 
 @main {
