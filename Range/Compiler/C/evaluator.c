@@ -973,7 +973,13 @@ static int evalBuiltin(Eval *eval, RangeNode *function, RangeValue *self, RangeV
         *slots = (RangeValue){.kind=ValueSlots,.values=values,.count=(size_t)index};
         return EvalNormal;
     }
-    if (index < 0 || (size_t)index >= slots->count) return evalTrap(eval,at,"slot index is outside the @many storage");
+    // As native code: the filled slots, and never more than there are.
+    size_t filled = filledMember(declaration), count = slots->count;
+    if (filled != SIZE_MAX && self->values[filled].kind != ValueScalar && self->values[filled].kind != ValueLiteral) return evalStop(eval);
+    if (filled != SIZE_MAX && (unsigned long long)self->values[filled].integer < count) count = (size_t)self->values[filled].integer;
+    if (index < 0 || (size_t)index >= count)
+        return filled == SIZE_MAX ? evalTrap(eval,at,"slot index is outside the @many storage")
+            : evalTrap(eval,at,"no element at %lld: count is %zu",index,count);
     if (which == BuiltinRead) { *out = slots->values[index]; return EvalNormal; }
     evalOwn(eval,slots);
     slots->values[index] = arguments[1];

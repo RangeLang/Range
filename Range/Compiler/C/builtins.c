@@ -71,6 +71,8 @@ static const Builtin BUILTINS[BuiltinCount_] = {
     [BuiltinMany] = {"many",OnMacro,0,BuiltinInert,
         "@many storage is a C heap block of copy-on-write slots, allocated through libSystem and freed when its last "
         "reference ends",NULL},
+    [BuiltinFilled] = {"filled",OnMacro,0,BuiltinInert,
+        "read(at:) and write(at:, value:) stop, in C, at a position not below the state applying @filled",NULL},
     [BuiltinOptional] = {"optional",OnMacro,0,BuiltinInert,
         "'?' sugar resolves to the enum applying @optional, and 'for … in' unwraps its payload case, in C",
         "a value of T where T? is expected becomes the payload case holding it, in C"},
@@ -170,6 +172,15 @@ RangeNode *builtinApplication(const RangeNode *node, RangeBuiltin which)
 int appliesBuiltin(const RangeNode *node, RangeBuiltin which)
 {
     return builtinApplication(node,which) != NULL;
+}
+
+/* The member that says how many @many slots are filled, by the role
+ * @filled and not by a name; SIZE_MAX when none does. */
+size_t filledMember(const RangeNode *declaration)
+{
+    for (size_t i = 0; i < declaration->itemCount; ++i)
+        if (rangeNodeDeclaresValue(declaration->items[i]->kind) && appliesBuiltin(declaration->items[i],BuiltinFilled)) return i;
+    return SIZE_MAX;
 }
 
 /* ---- what C tells the reader ---- */
@@ -311,6 +322,15 @@ void diagnoseBuiltinFunctions(SourceReport *report, RangeNode *owner)
     if (owner->kind == RangeNodeConstruct && bytesDeclaration(owner))
         sourceDiagnostic(report,owner,1,"C-implementation","%s holds UTF-8 bytes in C: an address, a byte count, and the block "
                          "that owns them",owner->name);
+    size_t filled = 0, many = 0;
+    for (size_t i = 0; i < owner->itemCount; ++i) {
+        RangeNode *item = owner->items[i];
+        if (rangeNodeDeclaresValue(item->kind)) many += appliesBuiltin(item,BuiltinMany);
+        if (rangeNodeDeclaresValue(item->kind) && appliesBuiltin(item,BuiltinFilled) && ++filled == 2)
+            sourceDiagnostic(report,item,0,"builtin","%s says twice how many slots are filled: one state applies @filled",owner->name);
+    }
+    if (filled && !many)
+        sourceDiagnostic(report,owner->items[filledMember(owner)],0,"builtin","@filled says how many slots of a @many member are filled, and %s has none",owner->name);
     for (size_t i = 0; i < owner->itemCount; ++i) {
         RangeNode *item = owner->items[i];
         if (item->kind == RangeNodeConstruct || item->kind == RangeNodeEnum) diagnoseBuiltinFunctions(report,item);

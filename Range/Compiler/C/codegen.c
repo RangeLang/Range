@@ -59,7 +59,8 @@ typedef struct {
 } NativeSlot;
 /* shape: the filled lets of the function the call replaces, one bit each in line order. */
 typedef struct { size_t at; RangeNode *function, *key, *self; uint64_t shape; } NativeCall;
-typedef struct { size_t at; uint32_t branch; const char *message; } NativeTrap;
+/* An element one says which position has no element: x3, and x2 how many there are. */
+typedef struct { size_t at; uint32_t branch; const char *message; int element; } NativeTrap;
 typedef struct { RangeNode *function, *key, *self; uint64_t shape; size_t offset; int compiled; } NativeInstance;
 typedef struct { size_t at; const char *bytes; size_t length; } NativeText;
 /* A temporary that owns references until it is moved into place or its
@@ -90,7 +91,10 @@ enum { NativeReleaseValue, NativeReleaseBlock, NativeWriteSigned, NativeWriteUns
         * `toward` elements it would release last: x0 = that block, or zero.
         * The block's own release then goes on with it in a loop, so a chain
         * of any length ends without a call per link. */
-       NativeReleaseToward };
+       NativeReleaseToward,
+       /* Write a trap's message (x1 = its address, x4 = its length), then
+        * the position x3 and the count x2 it is not below, and exit. */
+       NativeNoElement };
 /* One type applying the macro: its case in the macro's values, where the
  * value it holds lies in them, and its own function as a call reaches it. */
 typedef struct { RangeNode *entry, *function, *key, *self; uint64_t shape; size_t at; int boxed; } NativeFaceArm;
@@ -1561,7 +1565,9 @@ static void nativeReleaseSlots(Native *native, size_t from)
  * its element size comes from that member's declared type in this
  * specialization. */
 
-typedef struct { size_t offset; RangeNode *element; } NativeSlots;
+/* filled: the offset of the integer that says how many slots are filled, of
+ * type count; SIZE_MAX when no member applies @filled. */
+typedef struct { size_t offset; RangeNode *element; size_t filled; RangeNode *count; } NativeSlots;
 
 static size_t nativePartCount(const RangeNode *);
 
@@ -1587,6 +1593,13 @@ static int nativeSlotsOf(Native *native, RangeNode *self, RangeNode *at, NativeS
         }
     slots->offset = self->memberOffsets[index];
     slots->element = element;
+    size_t filled = filledMember(declaration);
+    slots->filled = filled == SIZE_MAX ? SIZE_MAX : self->memberOffsets[filled];
+    slots->count = filled == SIZE_MAX ? NULL : self->memberTypes[filled];
+    if (filled != SIZE_MAX && (slots->filled == SIZE_MAX || !slots->count->scalarBits || slots->count->scalarFloat || isEnum(slots->count))) {
+        nativeMissing(native,declaration->items[filled],"@filled marks an integer state");
+        return 0;
+    }
     return 1;
 }
 
@@ -1701,22 +1714,45 @@ static void nativeCopyValue(Native *native, int destination, int source, RangeNo
     if (retain && nativeSharesSlots(type)) nativeRetain(native,destination,0,type);
 }
 
-/* x1 = the block of the receiver at [sp + depth]; x2 = its slot count. */
-static void nativeLoadBlock(Native *native, NativeSlots *slots, uint32_t depth)
+/* x1 = the block of the receiver at the address x1 holds; x2 = its slot
+ * count, or with `filled` how many of them are filled. What says so can be
+ * written by anyone, so it never counts more than there are. */
+static void nativeLoadSlots(Native *native, NativeSlots *slots, int filled)
 {
-    nativeEmit(native,armLdr(1,31,depth));
+    filled = filled && slots->count;
+    if (filled) nativeLoadScalar(native,9,1,slots->filled,slots->count);
     nativeAddOffset(native,1,1,slots->offset);
     nativeEmit(native,armLdr(1,1,0));
     nativeEmit(native,armMovz(2,0,0));
     nativeEmit(native,armCbz(1,2));
     nativeEmit(native,armLdr(2,1,8));
+    if (!filled) return;
+    nativeEmit(native,armCmp(9,2));
+    nativeEmit(native,armCsel(2,9,2,RangeLO));
+}
+
+/* The same of the receiver whose address is at [sp + depth]. */
+static void nativeLoadBlock(Native *native, NativeSlots *slots, uint32_t depth, int filled)
+{
+    nativeEmit(native,armLdr(1,31,depth));
+    nativeLoadSlots(native,slots,filled);
+}
+
+/* Trap unless x3 < x2, as nativeLoadSlots leaves it. */
+static void nativeSlotCheck(Native *native, NativeSlots *slots, RangeNode *at)
+{
+    nativeEmit(native,armCmp(3,2));
+    if (!slots->count) { nativeTrap(native,armBcond(RangeHS,0),at,"slot index is outside the @many storage"); return; }
+    nativeTrap(native,armBcond(RangeHS,0),at,"no element at ");
+    NativeTrap *trap = &native->traps[native->trapCount - 1];
+    trap->message = rangeArenaIntern(native->report->arena,trap->message,strlen(trap->message) - 1); /* no newline yet */
+    trap->element = 1;
 }
 
 /* x0 = the address of slot x3 in the block in x1, after checking x3 < x2. */
 static void nativeSlotAddress(Native *native, NativeSlots *slots, RangeNode *at)
 {
-    nativeEmit(native,armCmp(3,2));
-    nativeTrap(native,armBcond(RangeHS,0),at,"slot index is outside the @many storage");
+    nativeSlotCheck(native,slots,at);
     size_t size = slots->element->size;
     nativeEmit(native,armAddImm(0,1,16));
     if (size && !(size & (size - 1)) && size <= 4096) {
@@ -2342,9 +2378,8 @@ static void nativePartsBody(Native *native, RangeNode *type, int kind)
 static void nativePartsPosition(Native *native, NativeSlots *slots, uint32_t depth, RangeNode *at)
 {
     nativeEmit(native,armLdr(3,31,0));
-    nativeLoadBlock(native,slots,depth);
-    nativeEmit(native,armCmp(3,2));
-    nativeTrap(native,armBcond(RangeHS,0),at,"slot index is outside the @many storage");
+    nativeLoadBlock(native,slots,depth,1);
+    nativeSlotCheck(native,slots,at);
 }
 
 /* resize, read and write on partitioned storage, the receiver's
@@ -2412,7 +2447,7 @@ static RangeNode *nativeSlotCall(Native *native, RangeNode *call, RangeBuiltin w
     if (which == BuiltinRead) {
         if (!nativeExpression(native,call->items[0]->a)) return NULL;
         nativeEmit(native,armMov(3,0));
-        nativeLoadBlock(native,&slots,0);
+        nativeLoadBlock(native,&slots,0,1);
         nativeSlotAddress(native,&slots,call);
         nativeEmit(native,armAddImm(31,31,16)); /* drop the receiver */
         if (element->scalarBits) { nativeLoadScalar(native,0,0,0,element); native->resultTemp = -1; return element; }
@@ -2434,7 +2469,7 @@ static RangeNode *nativeSlotCall(Native *native, RangeNode *call, RangeBuiltin w
         nativeEmit(native,armPush(0));
         nativeUnique(native,&slots,32,call);   /* receiver below value and index */
         nativeEmit(native,armPop(3));           /* index */
-        nativeLoadBlock(native,&slots,16);
+        nativeLoadBlock(native,&slots,16,1);
         nativeSlotAddress(native,&slots,call);
         nativeEmit(native,armPop(1));           /* the value */
         nativeEmit(native,armAddImm(31,31,16)); /* drop the receiver */
@@ -2467,7 +2502,7 @@ static RangeNode *nativeSlotCall(Native *native, RangeNode *call, RangeBuiltin w
         nativeEmit(native,armPush(0));       /* index, from n: [sp]; n: [sp + 16] */
         size_t top = native->machine.size;
         nativeEmit(native,armLdr(3,31,0));
-        nativeLoadBlock(native,&slots,32);   /* receiver below index and n */
+        nativeLoadBlock(native,&slots,32,0);   /* receiver below index and n */
         nativeEmit(native,armCmp(3,2));
         size_t done = nativeEmit(native,armBcond(RangeHS,0));
         nativeConstant(native,4,size);
@@ -2486,7 +2521,7 @@ static RangeNode *nativeSlotCall(Native *native, RangeNode *call, RangeBuiltin w
     nativeConstant(native,4,size);
     nativeEmit(native,armMul(5,0,4));        /* x5 = n * size */
     nativeEmit(native,armAddImm(5,5,16));    /* plus the header */
-    nativeLoadBlock(native,&slots,0);        /* x1 = old block, x2 = old count */
+    nativeLoadBlock(native,&slots,0,0);        /* x1 = old block, x2 = old count */
     nativeEmit(native,armPush(0));           /* n */
     nativeEmit(native,armPush(2));           /* old count */
     nativeEmit(native,armMov(0,1));
@@ -3037,6 +3072,7 @@ static void nativeWriteFloatBody(Native *native, int wide, int text)
     if (text) nativeEmit(native,armLdr(1,31,Digits));
 }
 
+static void nativeWriteText(Native *, int, const char *, size_t);
 /* Emit one release subroutine. */
 static void nativeHelperBody(Native *native, size_t index)
 {
@@ -3073,6 +3109,21 @@ static void nativeHelperBody(Native *native, size_t index)
         nativeEmit(native,armAddImm(12,13,0));
         nativeRetainHere(native,12,0,type);
         nativeEmit(native,armLdr(12,31,0));
+    }
+    else if (helper.block == NativeNoElement) {
+        nativeEmit(native,armPush(2));
+        nativeEmit(native,armPush(3));
+        nativeEmit(native,armMov(2,4));
+        nativeEmit(native,armMovz(0,2,0));
+        rangeCallImport(&native->machine,"_write");
+        for (uint32_t at = 0; at < 2; ++at) {
+            nativeEmit(native,armLdr(0,31,16 * at));
+            nativeEmit(native,armMovz(1,2,0));
+            nativeCallHelper(native,NULL,NativeWriteSigned);
+            nativeWriteText(native,2,at ? "\n" : ": count is ",at ? 1 : 11);
+        }
+        nativeEmit(native,armMovz(0,134,0));
+        rangeCallImport(&native->machine,"_exit");
     }
     else if (helper.block >= NativePartsRelease && helper.block != NativeReleaseToward) nativePartsBody(native,type,helper.block);
     else if (helper.block == NativeWriteFloat32 || helper.block == NativeWriteFloat64) nativeWriteFloatBody(native,helper.block == NativeWriteFloat64,0);
@@ -3968,11 +4019,8 @@ static RangeNode *nativeCallOf(Native *native, RangeNode *call)
             if (!nativeExpression(native,call->items[0]->a)) return NULL;
             nativeEmit(native,armMov(3,0));
             nativeRestore(native,1);
-            nativeAddOffset(native,1,1,slots.offset);
-            nativeEmit(native,armLdr(1,1,0));
-            nativeEmit(native,armMovz(2,0,0));
-            nativeEmit(native,armCbz(1,2));
-            nativeEmit(native,armLdr(2,1,8));
+            // element(at:), which for … in calls, has asked for the count itself: the slots are enough.
+            nativeLoadSlots(native,&slots,!native->function || !appliesBuiltin(native->function,BuiltinIteration));
             nativeSlotAddress(native,&slots,call);
             RangeNode *element = slots.element;
             if (element->scalarBits) { nativeLoadScalar(native,0,0,0,element); native->resultTemp = -1; return element; }
@@ -4067,7 +4115,6 @@ static RangeNode *nativeDerivedValue(Native *native, RangeNode *at, RangeNode *d
     return built;
 }
 
-static void nativeWriteText(Native *, int, const char *, size_t);
 
 /* Compiled with --trace-derived, a kept result just computed, its value in
  * x0, writes "File.range:line:column: computed name" to standard error,
@@ -6323,6 +6370,11 @@ static void nativeTraps(Native *native)
         if (words >= 1 << 18) nativeMissing(native,native->function,"a trap more than 1 MB after its test is not implemented");
         rangePatch(&native->machine,trap->at,trap->branch | ((uint32_t)words & 0x7FFFFu) << 5);
         messages[i] = nativeEmit(native,armAdr(1,0));
+        if (trap->element) {
+            nativeConstant(native,4,strlen(trap->message));
+            nativeCallHelper(native,NULL,NativeNoElement);
+            continue;
+        }
         nativeEmit(native,armMovz(0,2,0));
         nativeConstant(native,2,strlen(trap->message));
         rangeCallImport(&native->machine,"_write");

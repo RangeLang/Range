@@ -280,7 +280,7 @@ typedef enum {
     /* On an integer scalar, in this order: its bits combined, flipped and moved. */
     BuiltinAnd, BuiltinOr, BuiltinXor, BuiltinInverted,
     BuiltinShiftedLeft, BuiltinShiftedRight, BuiltinRotatedLeft, BuiltinRotatedRight,
-    BuiltinLiteral, BuiltinMany, BuiltinOptional, BuiltinIteration, BuiltinInsertion, BuiltinInterval, BuiltinMain,
+    BuiltinLiteral, BuiltinMany, BuiltinFilled, BuiltinOptional, BuiltinIteration, BuiltinInsertion, BuiltinInterval, BuiltinMain,
     BuiltinDefault, BuiltinEnvironment, BuiltinSpecializes, BuiltinNarrows, BuiltinPure,
     BuiltinGpu, BuiltinVertex, BuiltinFragment, BuiltinVertexIndex, BuiltinInstanceIndex, BuiltinBuffer,
     BuiltinPosition, BuiltinFlat, BuiltinMetal,
@@ -301,6 +301,7 @@ int builtinTrait(const RangeNode *node, int trait);
 RangeNode *builtinApplication(const RangeNode *node, RangeBuiltin which);
 const char *builtinName(RangeBuiltin which);
 int appliesBuiltin(const RangeNode *node, RangeBuiltin which);
+size_t filledMember(const RangeNode *declaration);
 void diagnoseBuiltinMacro(SourceReport *report, RangeNode *macro);
 void diagnoseBuiltinFunctions(SourceReport *report, RangeNode *owner);
 
