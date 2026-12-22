@@ -703,6 +703,63 @@ macro a: Construct { let n: 1.5;  let m: -0.1;  let k: 3.0 * 1000.0;  let b: Flo
 FLOAT
 both="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root/float.range")" || fail "numbers a macro gives run in another way: $both"
 [[ "$both" == *'1 the same'* ]] || fail "numbers a macro gives did not run: $both"
+# `each = T` in a function that is given its T, and what each is after it. Then
+# what the environment provides, held as any other field is.
+cat > "$work_root/nearest.range" <<'NEAREST'
+macro fruit: Construct { }
+@fruit construct Apple { let n: 1;  function all { return n } }
+@fruit construct Pear { let m: 2 }
+function nearest<T: @fruit> { let within: Array<@fruit>;  let like: T
+    for each in within { each = T -> return each }
+    return like }
+@environment construct M { let p: 1;  function twice { return p * 2 } }
+construct C { @environment m: M;  let q: 1;  derived r: m.p;  function s { return m.twice() } }
+@main { state l: Array<@fruit>();  l.append(value: Pear(m: 4));  l.append(value: Apple(n: 5))
+    let a: nearest(within: l, like: Apple());  print(message: "\(a.n) \(a.all()) \(nearest(within: l, like: Pear()).m)")
+    let c: C();  let d: C(m: M(p: 4), q: 2)
+    print(message: "\(c.m.p) \(c.r) \(c.s()) \(d.m.p) \(d.r) \(d.s())");  return 0 }
+NEAREST
+both="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root/nearest.range")" || fail "the nearest of a type is another: $both"
+[[ "$both" == *'1 the same'* ]] || fail "the nearest of a type did not run: $both"
+# A binding that a function or a derived value gives to a field of its own is
+# to that of what it was called on. A construct that is only a number is one
+# too, where a compile loses it: its answer is written here.
+cat > "$work_root/own-binding.range" <<'OWN'
+construct Dial { binding value: Int;  function reset { value: 0 };  function add { let n: Int;  value: value + n } }
+construct Row { let name: "r";  let dials: Array<Dial>() }
+construct Panel { state weight: 7;  state more: 5
+    function shelf { return Dial(value: $weight) }
+    derived body: Dial(value: $weight)
+    derived again: body
+    derived rows: Row(dials: [Dial(value: $weight), shelf(), Dial(value: $more)])
+    function bump { weight: weight + 1;  return shelf() }
+    function through { let by: Int;  let d: shelf();  d.add(n: by);  return d } }
+construct House { state panel: Panel();  state other: Panel(weight: 70);  let kept: "k"
+    derived body: panel.body
+    function twice { other.bump().add(n: 100);  return other.shelf() }
+    function all { return [panel.shelf(), other.body] } }
+function change { binding panel: Panel;  panel.shelf().add(n: 3);  return panel.through(by: 2) }
+function deep { binding house: House;  return change(panel: $house.other) }
+@main {
+    state p: Panel();  p.again.add(n: 1);  print(message: "\(p.weight)")
+    for d in p.rows.dials { d.add(n: 10) }
+    print(message: "\(p.weight) \(p.more)")
+    let b: p.bump();  b.add(n: 1000);  print(message: "\(p.weight) \(b.value)")
+    state h: House();  h.body.add(n: 1);  h.twice().add(n: 5);  print(message: "\(h.panel.weight) \(h.other.weight)")
+    for d in h.all() { d.reset() }
+    print(message: "\(h.panel.weight) \(h.other.weight)")
+    change(panel: $h.panel).add(n: 40);  deep(house: $h).add(n: 1);  print(message: "\(h.panel.weight) \(h.other.weight)")
+    return 0
+}
+OWN
+both="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root/own-binding.range")" || fail "a binding to a field of its own is another: $both"
+[[ "$both" == *'1 the same'* ]] || fail "a binding to a field of its own did not run: $both"
+printf '%s\n' 'construct Dial { binding value: Int;  function reset { value: 9 } }' \
+    'construct Panel { state n: 1;  function dial { return Dial(value: $n) } }' \
+    '@main { state p: Panel();  p.dial().reset();  return p.n }' > "$work_root/one-field.range"
+status=0
+"$compiler" --now "${language_sources[@]}" "$work_root/one-field.range" > "$work_root/out" 2>&1 || status=$?
+[[ "$status" = 9 ]] || fail "a binding to the one field of a construct gave $status: $(cat "$work_root/out")"
 # A program that is half written is refused, and never stops the compiler: a
 # construct and an extension whose names are still to come.
 turn=0
@@ -722,7 +779,7 @@ HALF
 # runs does what its compiled one does, and no fewer run than did.
 native="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root/run.range" "$REPO_ROOT"/Testing/Compiler/Native/*.range)" \
     || fail "a program run from its graph differs from the compiled one: $native"
-[[ "$native" =~ ([0-9]+)\ the\ same && ${BASH_REMATCH[1]} -ge 107 ]] || fail "fewer programs run from their graph: $native"
+[[ "$native" =~ ([0-9]+)\ the\ same && ${BASH_REMATCH[1]} -ge 110 ]] || fail "fewer programs run from their graph: $native"
 
 # The order things happen in is the compiled program's: a left side before its
 # right, a loop's end once, and what a method is called on read before the
@@ -1292,7 +1349,7 @@ construct Lent { binding x: @shape;  function grow { x: Square(side: 2) } }
     a.with(other: $a.count)
     p.left.add { n in p.sum }
     p.left.add { n in p.right.count: 1;  return n }
-    p.go { p.left.count: 1;  return 1 }
+    let r: p.go { p.left.count: 1;  return 1 }
     two(x: $n, y: $n)
     wide(x: $a, y: $a.count)
     let s: up(x: $n) { n }

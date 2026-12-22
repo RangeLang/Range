@@ -41,6 +41,16 @@ construct Called {
     let inClosure: Bool
 }
 
+// A run that ended: where its places began, the fields of what it was called
+// on, and the step that began it.
+construct Ended {
+    let base: Int
+    let own: Int
+    let fields: Int
+    let whole: Bool
+    let at: Int
+}
+
 construct Runner {
     state plan: Plan
     state now: Array<Held>()
@@ -51,6 +61,8 @@ construct Runner {
     state base: 0
     state own: 0
     state end: 0
+    // The last place a binding was made to that may still be held.
+    state pointed: -1
     state layout: 0
     // The layout of the call that ended last, or -1 for what is @builtin.
     state left: -1
@@ -804,16 +816,83 @@ construct Runner {
         depth: depth - 1
         let back: calls.read(at: depth)
         let from: plan.laid.read(at: layout)
-        from.writes & back.owner >= 0 -> now.write(at: back.owner, value: whole(of: from.of, first: own, count: from.fields))
+        let changed: { from.writes & back.owner >= 0 -> whole(of: from.of, first: own, count: from.fields);  Held.nothing }
+        let points: pointed >= base & back.at > 0
+        let ended: Ended(base: base, own: own, fields: from.fields, whole: { from.fields = 1 -> plan.shape(of: from.of).whole;  false }, at: back.at - 1)
         for at in base..<base + from.places { now.write(at: at, value: Held.nothing) }
-        back.into >= 0 -> now.write(at: back.into, value: gives)
         base: back.base
         own: back.own
+        from.writes & back.owner >= 0 -> now.write(at: back.owner, value: { points -> outlives(held: changed, of: ended);  changed })
+        points & ended.own < ended.base -> {
+            for at in ended.own..<ended.own + ended.fields { now.write(at: at, value: outlives(held: now.read(at: at), of: ended)) }
+        }
+        let given: { points -> outlives(held: gives, of: ended);  gives }
+        points -> pointed: ended.base - 1
+        back.into >= 0 -> now.write(at: back.into, value: given)
         end: back.end
         left: layout
         layout: back.layout
         inClosure: back.inClosure
         return back.at
+    }
+
+    // What a run gives when it ended: a binding to a field of what it was
+    // called on is one to that field where the caller has it. One to a place
+    // that ended with the run is refused.
+    function outlives {
+        let held: Held
+        let of: Ended
+        held = .at(let place, let path) -> {
+            place < of.base -> return held
+            let which: place - of.own
+            let step: plan.steps.read(at: of.at)
+            place < of.own | which >= of.fields -> {
+                refuse(at: step.thing, what: "a binding to what ends with this call")
+                return Held.nothing
+            }
+            // The fields of the caller, as they were when the call began.
+            step.does = .callsOn -> return Held.at(place: own + which, path: path)
+            let root: plan.rootOf(at: of.at)
+            root < 0 -> {
+                refuse(at: step.thing, what: "a binding to what this is called on")
+                return Held.nothing
+            }
+            let one: plan.roots.read(at: root)
+            state from: at(of: one.place)
+            state longer: Array<Int>()
+            one.bound -> {
+                now.read(at: from) = .at(let there, let inner) -> {
+                    from: there
+                    longer: inner
+                }
+            }
+            for field in one.path { longer.append(value: field) }
+            !of.whole -> longer.append(value: which)
+            for field in path { longer.append(value: field) }
+            return Held.at(place: from, path: longer)
+        }
+        held = .made(let made, let fields) -> return Held.made(of: made, fields: outlives(all: fields, of: of))
+        held = .choice(let case_, let payload) & payload.count > 0 -> return Held.choice(case_: case_, payload: outlives(all: payload, of: of))
+        held = .slots(let count, let all) -> return Held.slots(count: count, held: outlives(all: all, of: of))
+        return held
+    }
+
+    function outlives {
+        let all: Array<Held>
+        let of: Ended
+        state made: Array<Held>()
+        for one in all { made.append(value: outlives(held: one, of: of)) }
+        return made
+    }
+
+    // Whether `held` holds a binding to a place of the run that is open.
+    function pointsHere {
+        let held: Held
+        held = .at(let place, _) -> return place >= base
+        held = .made(_, let fields) -> { for one in fields { pointsHere(held: one) -> return true } }
+        held = .choice(_, let payload) -> { for one in payload { pointsHere(held: one) -> return true } }
+        held = .slots(_, let all) -> { for one in all { pointsHere(held: one) -> return true } }
+        return false
     }
 
     // Ends the run of a closure: its places are the run's it is in.
@@ -876,6 +955,9 @@ construct Runner {
         let held: Held
         let value: Held
         held = .at(let place, let path) -> {
+            pointed >= base & place < base -> {
+                pointsHere(held: value) -> { refuse(at: plan.laid.read(at: layout).function_, what: "a binding to what ends with this function, kept outside it");  return }
+            }
             path.count = 0 -> { now.write(at: place, value: value);  return }
             let whole: now.read(at: place)
             now.write(at: place, value: Held.nothing)
@@ -1372,7 +1454,11 @@ construct Runner {
         let does: step.does
         does = .builds -> return Held.choice(case_: step.thing, payload: some(first: step.a, count: step.b))
         does = .closes -> return closes(step: step)
-        does = .refers -> return Held.at(place: at(of: step.a), path: Array<Int>())
+        does = .refers -> {
+            let place: at(of: step.a)
+            place > pointed -> pointed: place
+            return Held.at(place: place, path: Array<Int>())
+        }
         does = .narrows -> return narrows(step: step)
         does = .reflects | does = .counts_ -> return reflects(step: step)
         does = .makes -> return Held.made(of: step.thing, fields: some(first: step.a, count: step.b))
@@ -1614,6 +1700,7 @@ construct Runner {
         stopped: false
         failed: -1
         lacks: false
+        pointed: -1
         depth: 0
         base: 0
         own: 0

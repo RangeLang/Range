@@ -1217,8 +1217,17 @@ extension Graph {
         }
         word != .equal & word != .unequal | (word = .equal) != holds -> return -1
         !writtenAlike(a: left, b: path) | !word(of: right).isName() -> return -1
-        !ledBy(thing: named(thing: right), word: .construct) -> return -1
+        let type: named(thing: right)
+        !ledBy(thing: type, word: .construct) & !isOneOf(name: type) -> return -1
         return right
+    }
+
+    // Whether `name` is the T of `<T: @fruit>`, one type in each call.
+    function isOneOf {
+        let name: Int
+        name < 0 -> return false
+        let one: things.read(at: name)
+        return one.fact = .takes & word(of: one.holder) != .openBrace & word(of: held(holder: name, fact: .value)) = .at
     }
 
     // Whether two are one name, or one member of one name.

@@ -181,6 +181,17 @@ construct Wanted {
     state laid: -1
 }
 
+// Where what a call is on stands, `shelf.cup` of `shelf.cup.dial()`: for the
+// steps from `first` to `past`, a place and which field of what is there,
+// field after field. The place of a binding says where its state is.
+construct Root {
+    let first: Int
+    let past: Int
+    let place: Int
+    let bound: Bool
+    let path: Array<Int>
+}
+
 construct Plan {
     state graph: Graph
     let records: Bool
@@ -217,6 +228,8 @@ construct Plan {
     state true_: -1
     // Whether a construct holds a binding.
     state bindings: false
+    // In the order of their steps, where one does.
+    state roots: Array<Root>()
 
     // What stands on the left of the written number that is laid out next, in
     // `total(of: all) != 42`: the kind of it, or -1.
@@ -524,7 +537,9 @@ construct Plan {
 
     function isField {
         let line: Int
+        // `@environment palette: Palette` is written without a word before.
         return graph.ledBy(thing: line, word: .let) | graph.ledBy(thing: line, word: .state) | graph.ledBy(thing: line, word: .binding)
+             | graph.ledBy(thing: line, word: .colon)
     }
 
     // What `declaration` declares by the name `spelled`, or -1.
@@ -1547,7 +1562,9 @@ construct Plan {
         let turns: { said >= 0 & said != is_ -> kinds.read(at: is_).of = optional | !isSettled(kind: is_) & isSettled(kind: said);  false }
         let there: turns | graph.isThere(path: of)
         let makes: { there -> take(count: 1);  space(into: into) }
+        let from: steps.count
         member(of: owner, name: name, makes: makes)
+        roots(left: left, from: from)
         there -> return found(of: of, from: makes, into: into)
         return makes
     }
@@ -1793,7 +1810,11 @@ construct Plan {
             for fail in fails { land(from: fail) }
             return
         }
-        let type: typeNamed(type: form)
+        // `each = T` in a function whose T is one type in each call.
+        let filled: { graph.isOneOf(name: meaning(of: form)) -> kindAsWritten(thing: form);  -1 }
+        let type: { isSettled(kind: filled) -> kinds.read(at: filled).of;  typeNamed(type: form) }
+        // What is held says no Vector<2> from a Vector<3>.
+        isSettled(kind: filled) & kinds.read(at: { filled >= 0 -> filled;  0 }).given.count > 0 -> { refuse(at: form, what: "'\(text(of: form))' of one that takes values");  return }
         type >= 0 -> {
             let is_: kindOf(place: of)
             let held: { isSettled(kind: is_) -> kinds.read(at: is_).of;  -1 }
@@ -2196,7 +2217,7 @@ construct Plan {
                     }
                 }
             }
-            !calls_ -> member(of: typed, name: line, makes: makes)
+            !calls_ -> member(of: typed, name: held(holder: line, fact: .name), makes: makes)
             leave(from: makes, thing: line)
             land(from: past)
         }
@@ -2532,9 +2553,52 @@ construct Plan {
         !changes & !moves -> owner: value(of: left)
         let first: arguments_(call: call, closures: all)
         changes -> owner: lifted(place: left, into: lifts)
+        let from: steps.count
         calls(owner: owner, name: name, call: call, first: first, makes: makes)
+        roots(left: left, from: from)
         changes -> putBack(place: left, from: owner)
         return makes
+    }
+
+    // Says of the steps from `from` on that they run on what `left` is: what
+    // they give may be a binding to a field of it, `Dial(value: $weight)`.
+    function roots {
+        let left: Int
+        let from: Int
+        !bindings | steps.count = from -> return
+        state path: Array<Int>()
+        state at: left
+        word(of: at) = .dot {
+            let of: held(holder: at, fact: .of)
+            of < 0 -> return
+            let is_: kindHere(reach: graph.follow(thing: of))
+            !isSettled(kind: is_) -> return
+            let declaration: kinds.read(at: is_).of
+            let which: fieldOf(declaration: declaration, spelled: spells(of: held(holder: at, fact: .name)))
+            which < 0 -> return
+            // A field that is a binding is where its state is.
+            graph.ledBy(thing: shape(of: declaration).lines.read(at: which), word: .binding) -> return
+            path.append(value: which)
+            at: of
+        }
+        !isRooted(place: at) -> return
+        state down: Array<Int>()
+        for place in 0..<path.count { down.append(value: path.read(at: path.count - 1 - place)) }
+        roots.append(value: Root(first: from, past: steps.count, place: placed.read(at: meaning(of: at)), bound: isBound(name: at), path: down))
+    }
+
+    // Which of `roots` the step `at` runs on, or -1.
+    function rootOf {
+        let at: Int
+        state from: 0
+        state to: roots.count
+        to - from > 1 {
+            let middle: (from + to) / 2
+            roots.read(at: middle).first <= at -> from: middle
+            roots.read(at: middle).first > at -> to: middle
+        }
+        from < roots.count -> { roots.read(at: from).first <= at & at < roots.read(at: from).past -> return from }
+        return -1
     }
 
     // The enum `left` is of when `left.value()` reads the fixed value of its
@@ -2868,6 +2932,12 @@ construct Plan {
         }
         graph.isType(value: written) -> {
             isStart(line: line) -> { started(line: line, place: place);  return }
+            // `@environment palette: Palette` is a Palette() until it is provided.
+            let type: typeNamed(type: written)
+            graph.ledBy(thing: line, word: .colon) & graph.ledBy(thing: type, word: .construct) & held(holder: type, fact: .takes) < 0 -> {
+                made(declaration: type, call: -1, at: written, into: place)
+                return
+            }
             refuse(at: line, what: "'\(text(of: held(holder: line, fact: .name)))', which nothing filled")
             return
         }
