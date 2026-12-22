@@ -1,7 +1,5 @@
 /* Inspect pointer identity, not just a matching printed name. */
-#define main rangeCompilerMain
 #include "../WholeCompiler.c"
-#undef main
 #include <assert.h>
 
 int main(void)
@@ -22,7 +20,7 @@ int main(void)
     };
     RangeNode *units[3];
     for (size_t i = 0; i < 3; ++i) {
-        units[i] = rangeParseUnit(&arena,"output-links.range",sources[i],strlen(sources[i]),error,sizeof(error));
+        units[i] = compilerParseText(&arena,"output-links.range",sources[i],strlen(sources[i]),error,sizeof(error));
         assert(units[i]);
     }
     assert(resolveGraphApplications(&arena,units,3,error,sizeof(error)));

@@ -1,6 +1,4 @@
-#define main rangeCompilerMain
 #include "../WholeCompiler.c"
-#undef main
 #include <assert.h>
 #include <dirent.h>
 
@@ -49,7 +47,7 @@ static size_t loadLanguage(RangeArena *arena, RangeNode **units, size_t capacity
             size_t size; char *text = readFile(path,&size);
             assert(text && count < capacity);
             text = editLanguage(text,&size);
-            units[count] = rangeParseUnit(arena,rangeArenaIntern(arena,path,strlen(path)),text,size,error,sizeof(error));
+            units[count] = compilerParseText(arena,rangeArenaIntern(arena,path,strlen(path)),text,size,error,sizeof(error));
             free(text);
             if (!units[count]) fprintf(stderr,"%s\n",error);
             assert(units[count]);
@@ -70,7 +68,7 @@ static void validateLanguage(const char *source, const char *expected, size_t co
         RangeNode *units[64]; char error[512];
         size_t n = loadLanguage(&arena,units,63);
         if (pass) {
-            units[n] = rangeParseUnit(&arena,"Project.range",source,strlen(source),error,sizeof(error));
+            units[n] = compilerParseText(&arena,"Project.range",source,strlen(source),error,sizeof(error));
             if (!units[n]) fprintf(stderr,"%s\n",error);
             assert(units[n]);
             ++n;

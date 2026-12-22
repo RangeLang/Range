@@ -413,25 +413,17 @@ enum Round { case circle: { let radius: Float }, none }
 @main { return 0 }
 OUTLINED
 outlined="$("$REPO_ROOT/Testing/Tools/measure-outline" "$compiler" "$work_root/outlined.range" "$REPO_ROOT"/Range/{Language,Core,Gpu,Compiler,CLI,View})"
-grep -q '^the same tree in [1-9][0-9]*, not in 0$' <<<"$outlined" && grep -q 'C refuses 0$' <<<"$outlined" \
+grep -q '^the same tree in [1-9][0-9]*, not in 0$' <<<"$outlined" && grep -q 'refused 0$' <<<"$outlined" \
     || fail "materialization changed the outline: $outlined"
 
-# Compare against an independent reader, not two listings of the same
-# tree. Include the app, editor examples and test programs, excluding
-# build caches.
-(
-    cd "$REPO_ROOT"
-    clang -std=c17 -Wall -Wextra -Werror -O1 -DRANGE_SEED "-DRANGE_LANGUAGE_DIR=\"$REPO_ROOT/Range/Language\"" \
-        Range/Compiler/C/*.c -o "$work_root/seed"
-    files=("$work_root/outlined.range")
-    while IFS= read -r -d '' file; do files+=("$file"); done < <(
-        find Range Testing -type d \( -name .range -o -name .build \) -prune -o -name '*.range' -type f -print0
-    )
-    "$work_root/seed" --tree "${files[@]}" > "$work_root/seed-tree"
-    "$compiler" --tree "${files[@]}" > "$work_root/range-tree" 2> "$work_root/parse-log" \
-        || fail "Range could not read the sources: $(cat "$work_root/parse-log")"
-    cmp "$work_root/seed-tree" "$work_root/range-tree" || fail "the materialized tree differs from the seed"
+# Range reads every source of the repository: the app, editor examples and
+# test programs, excluding build caches.
+files=()
+while IFS= read -r -d '' file; do files+=("$file"); done < <(
+    find "$REPO_ROOT/Range" "$REPO_ROOT/Testing" -type d \( -name .range -o -name .build \) -prune -o -name '*.range' -type f -print0
 )
+"$compiler" --tree "${files[@]}" > /dev/null 2> "$work_root/parse-log" \
+    || fail "Range could not read the sources: $(cat "$work_root/parse-log")"
 
 # --index lists the graph's index (Graph.range): the reserved names and
 # symbols first, then what opens a comment, each spelling once, and

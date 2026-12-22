@@ -15,13 +15,11 @@ for mode in ordinary sanitized; do
         link_options=(-fsanitize=address,undefined -fno-omit-frame-pointer -g)
     fi
     compiler="$work_root/$mode"
-    Range/Compiler/Tools/build-range "$compiler" ${options[@]+"${options[@]}"}
-    clang -std=c17 -Wall -Wextra -Werror -O1 ${link_options[@]+"${link_options[@]}"} \
-        -DRANGE_SEED Testing/Compiler/Graph/Validation.c Range/Compiler/C/{lexer,parser,model,graph,native,shapes,builtins}.c \
-        -o "$work_root/$mode-validation"
+    Range/Compiler/Tools/build-range "$compiler" ${options[@]+"${options[@]}"} --half "$work_root/half.o"
+    Testing/Tools/build-compiler-test "$work_root/half.o" Testing/Compiler/Graph/Validation.c "$work_root/$mode-validation" \
+        ${link_options[@]+"${link_options[@]}"}
     "$work_root/$mode-validation"
-    # The C harness above boots with the seed. Exercise the Range traversal
-    # and reentrant insertion bridge in the linked compiler too.
+    # The Range traversal and the reentrant insertion bridge, in the command too.
     "$compiler" --quiet --object -o "$work_root/$mode-reflection.o" \
         Range/Language/{Functions,Grammar,Macros,Types} Testing/Compiler/Native/Reflection.range
     for option in --validate-macros --check-return; do

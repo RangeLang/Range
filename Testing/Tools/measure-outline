@@ -6,10 +6,11 @@ it, and in what order.
     measure-outline <compiler> <file-or-folder-or-list.txt>... [--show N]
 
 A folder gives every .range source outside build caches; a .txt gives one path a line.
-A source C refuses is counted and left out. It is a measurement, not a
+A source not read whole is counted and left out. It is a measurement, not a
 check: it always ends with 0.
 
-C's tree is written as Range's, each node as the token it is at with what it
+The nodes are C's (Materialize.range writes them). They are written as the
+tree Range reads, each node as the token it is at with what it
 holds by the same facts (see Outline.range), and the two are compared thing
 by thing. What C's tree does not keep, or writes itself, is put aside:
 
@@ -474,7 +475,7 @@ def main():
             differences.append((path, different))
         else:
             same += 1
-    print("sources %d: C parses %d, C refuses %d" % (len(paths), same + len(differences), refused))
+    print("sources %d: read %d, refused %d" % (len(paths), same + len(differences), refused))
     print("the same tree in %d, not in %d" % (same, len(differences)))
     print("things held the same: %d: %s" % (sum(counts.values()), ", ".join("%s %d" % pair for pair in sorted(counts.items()))))
     for path, different in differences[:show]:

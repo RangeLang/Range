@@ -10,7 +10,7 @@ on:
 
 jobs:
   check:
-    name: C compiler foundation
+    name: Compiler
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
@@ -23,10 +23,11 @@ jobs:
             fi
           done
 
-      - name: Verify C parser, Core resolution, and graph inspection
+      - name: Verify literals, reading, resolution, macros, diagnostics, and that range builds itself
         run: |
           Testing/Tools/check-compiler-literal
           Testing/Tools/check-compiler-parser
           Testing/Tools/check-compiler-graph
           Testing/Tools/check-compiler-validation
           Testing/Tools/check-compiler-diagnostics
+          Testing/Tools/check-compiler-itself

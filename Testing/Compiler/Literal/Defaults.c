@@ -1,6 +1,4 @@
-#define main rangeCompilerMain
 #include "../WholeCompiler.c"
-#undef main
 #include <assert.h>
 
 int main(void)
@@ -21,8 +19,8 @@ int main(void)
         "function start { return 42 }; function flag { return true }; "
         "function label { let count: 3; return \"count \\(count)\" }";
     RangeNode *units[3];
-    units[0] = rangeParseUnit(&arena,RANGE_LANGUAGE_DIR "/Macros/Defaults.range",core,strlen(core),error,sizeof(error));
-    units[1] = rangeParseUnit(&arena,"Project.range",project,strlen(project),error,sizeof(error));
+    units[0] = compilerParseText(&arena,RANGE_LANGUAGE_DIR "/Macros/Defaults.range",core,strlen(core),error,sizeof(error));
+    units[1] = compilerParseText(&arena,"Project.range",project,strlen(project),error,sizeof(error));
     assert(units[0] && units[1]);
     assert(resolveGraphApplications(&arena,units,2,error,sizeof(error)));
     RangeNode *number=units[0]->items[1], *whole=units[0]->items[2], *logical=units[0]->items[4];
@@ -42,7 +40,7 @@ int main(void)
     assert(rangeNodeRHS(whole->items[0])->integer == 0);
     assert(whole->c->items[0]->macroApplication->declaration == number);
     const char *duplicate="@number construct Other {}";
-    units[2]=rangeParseUnit(&arena,RANGE_LANGUAGE_DIR "/Macros/Other.range",duplicate,strlen(duplicate),error,sizeof(error));
+    units[2]=compilerParseText(&arena,RANGE_LANGUAGE_DIR "/Macros/Other.range",duplicate,strlen(duplicate),error,sizeof(error));
     assert(units[2]);
     assert(!resolveGraphApplications(&arena,units,3,error,sizeof(error)));
     assert(strstr(error,"multiple Core constructs"));
@@ -52,7 +50,7 @@ int main(void)
     assert(strstr(error,"requires one Core construct"));
     whole->path=RANGE_LANGUAGE_DIR "/Macros/Defaults.range";
     const char *overlap="@literal(pattern: \"[0-9]+\") macro other: Construct {}; @other construct Other {}";
-    units[2]=rangeParseUnit(&arena,RANGE_LANGUAGE_DIR "/Macros/Overlap.range",overlap,strlen(overlap),error,sizeof(error));
+    units[2]=compilerParseText(&arena,RANGE_LANGUAGE_DIR "/Macros/Overlap.range",overlap,strlen(overlap),error,sizeof(error));
     assert(units[2]);
     assert(!resolveGraphApplications(&arena,units,3,error,sizeof(error)));
     assert(strstr(error,"ambiguous Core literal"));
@@ -82,7 +80,7 @@ int main(void)
     for (size_t i = 0; i < sizeof(shared) / sizeof(*shared); ++i) {
         rangeArenaInit(&arena);
         rangeGraphInitTypes(&arena);
-        units[0]=rangeParseUnit(&arena,RANGE_LANGUAGE_DIR "/Macros/Shared.range",shared[i],strlen(shared[i]),error,sizeof(error));
+        units[0]=compilerParseText(&arena,RANGE_LANGUAGE_DIR "/Macros/Shared.range",shared[i],strlen(shared[i]),error,sizeof(error));
         assert(units[0]);
         int resolved = resolveGraphApplications(&arena,units,1,error,sizeof(error));
         if (expected[i]) { if (resolved || !strstr(error,expected[i])) fprintf(stderr,"case %zu: %s\n",i,resolved ? "resolved" : error); assert(!resolved && strstr(error,expected[i])); }
@@ -99,7 +97,7 @@ int main(void)
     const char *word="@builtin macro literal: Macro { let pattern: String }; "
         "@literal(pattern: \"yes\") macro answer: Construct {}; "
         "@answer construct Answer {}; function ask { return yes }";
-    units[0]=rangeParseUnit(&arena,RANGE_LANGUAGE_DIR "/Macros/Word.range",word,strlen(word),error,sizeof(error));
+    units[0]=compilerParseText(&arena,RANGE_LANGUAGE_DIR "/Macros/Word.range",word,strlen(word),error,sizeof(error));
     assert(units[0]);
     assert(!resolveGraphApplications(&arena,units,1,error,sizeof(error)));
     assert(strstr(error,"the literal 'yes' names a case, and macro 'answer' selects Answer, which is not an enum"));

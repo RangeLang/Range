@@ -1,6 +1,4 @@
-#define main rangeCompilerMain
 #include "../WholeCompiler.c"
-#undef main
 #include <assert.h>
 
 static SourceDiagnostic *diagnostic(SourceReport *report, const char *category, const char *text)
@@ -19,7 +17,7 @@ static SourceReport collect(RangeArena *arena, const char *source, const char *d
     size_t count = definitions ? 2 : 1;
     char error[512];
     for (size_t i = 0; i < count; ++i) {
-        units[i] = rangeParseUnit(arena,paths[i],sources[i],strlen(sources[i]),error,sizeof(error));
+        units[i] = compilerParseText(arena,paths[i],sources[i],strlen(sources[i]),error,sizeof(error));
         if (!units[i]) fprintf(stderr,"%s\n",error);
         assert(units[i]);
     }

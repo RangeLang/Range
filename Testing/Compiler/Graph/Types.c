@@ -1,8 +1,6 @@
 /* Types: interned specializations, contextual literals, laws per
  * specialization, and checked calls, operators, and assignments. */
-#define main rangeCompilerMain
 #include "../WholeCompiler.c"
-#undef main
 #include <assert.h>
 
 static char **languageFiles;
@@ -54,13 +52,13 @@ static void compile(Compiled *c, const char *project)
         const char *path = languageFiles[i];
         char *text = readFile(path,&size);
         assert(text);
-        c->units[c->count] = rangeParseUnit(&c->arena,path,text,size,error,sizeof(error));
+        c->units[c->count] = compilerParseText(&c->arena,path,text,size,error,sizeof(error));
         free(text);
         if (!c->units[c->count]) fprintf(stderr,"%s\n",error);
         assert(c->units[c->count]);
         ++c->count;
     }
-    c->project = rangeParseUnit(&c->arena,"Project.range",project,strlen(project),error,sizeof(error));
+    c->project = compilerParseText(&c->arena,"Project.range",project,strlen(project),error,sizeof(error));
     if (!c->project) fprintf(stderr,"%s\n",error);
     assert(c->project);
     c->units[c->count++] = c->project;
@@ -116,12 +114,17 @@ static void expectDescription(RangeNode *type, const char *text)
     assert(same(buffer,text));
 }
 
+static int byPath(const void *left, const void *right)
+{
+    return strcmp(*(const char *const *)left, *(const char *const *)right);
+}
+
 int main(int argc, char **argv)
 {
     assert(argc > 1);
     languageFiles = argv + 1;
     languageCount = (size_t)(argc - 1);
-    qsort(languageFiles, languageCount, sizeof(*languageFiles), comparePaths);
+    qsort(languageFiles, languageCount, sizeof(*languageFiles), byPath);
     Compiled c;
 
     // The language sources type-check; only runtime gaps and deferred forms remain.

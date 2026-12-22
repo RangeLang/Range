@@ -15,13 +15,11 @@ for mode in ordinary sanitized; do
     rejections=0
     options=()
     if [[ "$mode" == sanitized ]]; then options=(--sanitize); fi
-    Range/Compiler/Tools/build-range "$compiler" ${options[@]+"${options[@]}"}
+    Range/Compiler/Tools/build-range "$compiler" ${options[@]+"${options[@]}"} --half "$work_root/half.o"
     native_options=()
     if [[ "$mode" == sanitized ]]; then native_options=(-fsanitize=address,undefined -fno-omit-frame-pointer -g); fi
-    clang -std=c17 -Wall -Wextra -Werror -O1 ${native_options[@]+"${native_options[@]}"} \
-        "-DRANGE_LANGUAGE_DIR=\"$REPO_ROOT/Range/Language\"" \
-        -DRANGE_SEED Testing/Compiler/Literal/Defaults.c Range/Compiler/C/{lexer,parser,model,graph,native,shapes,builtins}.c \
-        -o "$work_root/$mode-defaults"
+    Testing/Tools/build-compiler-test "$work_root/half.o" Testing/Compiler/Literal/Defaults.c "$work_root/$mode-defaults" \
+        ${native_options[@]+"${native_options[@]}"}
     "$work_root/$mode-defaults"
     check() {
         local result

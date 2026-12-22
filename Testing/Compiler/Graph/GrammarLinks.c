@@ -1,12 +1,10 @@
-#define main rangeCompilerMain
 #include "../WholeCompiler.c"
-#undef main
 #include <assert.h>
 
 static RangeNode *parse(RangeArena *arena, const char *path, const char *source)
 {
     char error[512];
-    RangeNode *unit = rangeParseUnit(arena,path,source,strlen(source),error,sizeof(error));
+    RangeNode *unit = compilerParseText(arena,path,source,strlen(source),error,sizeof(error));
     if (!unit) fprintf(stderr,"%s\n",error);
     assert(unit);
     return unit;
@@ -106,8 +104,8 @@ int main(void)
     assert(same(nested->generics->items[0]->a->name,"Member"));
     assert(same(arrays->items[0]->items[1]->generics->items[0]->name,"element"));
     assert(arrays->items[1]->a->items[0]->a->kind == RangeNodeBinary);
-    const char *broken = "construct Broken { let members: Array<Member }";
-    assert(!rangeParseUnit(&arena,"Broken.range",broken,strlen(broken),error,sizeof(error)));
+    const char *broken = "construct Broken { let members: Array<Member, Other }";
+    assert(!compilerParseText(&arena,"Broken.range",broken,strlen(broken),error,sizeof(error)));
     rangeArenaDestroy(&arena);
 
     reject("construct Return {}; construct Return {}","ambiguous language grammar construct");
@@ -122,7 +120,7 @@ int main(void)
     // Structural syntax stays in C; old @syntax annotations fail explicitly.
     RangeArena rejected; rangeArenaInit(&rejected);
     const char *template = "@syntax { return value } construct Return { let value: Any? }";
-    assert(!rangeParseUnit(&rejected,"Deferred.range",template,strlen(template),error,sizeof(error)));
+    assert(!compilerParseText(&rejected,"Deferred.range",template,strlen(template),error,sizeof(error)));
     assert(strstr(error,"@syntax is deferred"));
     rangeArenaDestroy(&rejected);
     puts("grammar: identities without syntax macros, reflection, bare members, arrays, source isolation=pass");

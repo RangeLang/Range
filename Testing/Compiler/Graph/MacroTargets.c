@@ -1,13 +1,11 @@
 /* Target identity selects the declaration and supplies every #field lookup. */
-#define main rangeCompilerMain
 #include "../WholeCompiler.c"
-#undef main
 #include <assert.h>
 
 static RangeNode *parse(RangeArena *arena, const char *path, const char *source)
 {
     char error[512];
-    RangeNode *unit = rangeParseUnit(arena,path,source,strlen(source),error,sizeof(error));
+    RangeNode *unit = compilerParseText(arena,path,source,strlen(source),error,sizeof(error));
     if (!unit) fprintf(stderr,"%s\n",error);
     assert(unit);
     return unit;

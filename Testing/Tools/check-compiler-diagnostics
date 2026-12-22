@@ -14,10 +14,9 @@ for mode in ordinary sanitized; do
         link_options=(-fsanitize=address,undefined -fno-omit-frame-pointer -g)
     fi
     compiler="$work_root/$mode"
-    Range/Compiler/Tools/build-range "$compiler" ${options[@]+"${options[@]}"}
-    clang -std=c17 -Wall -Wextra -Werror -O1 ${link_options[@]+"${link_options[@]}"} \
-        -DRANGE_SEED Testing/Compiler/Graph/Diagnostics.c Range/Compiler/C/{lexer,parser,model,graph,native,shapes,builtins}.c \
-        -o "$work_root/$mode-diagnostics"
+    Range/Compiler/Tools/build-range "$compiler" ${options[@]+"${options[@]}"} --half "$work_root/half.o"
+    Testing/Tools/build-compiler-test "$work_root/half.o" Testing/Compiler/Graph/Diagnostics.c "$work_root/$mode-diagnostics" \
+        ${link_options[@]+"${link_options[@]}"}
     "$work_root/$mode-diagnostics"
     python3 - "$compiler" "$work_root" <<'PY'
 from pathlib import Path
