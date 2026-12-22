@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# Build the command and compiler together. The temporary C seed compiles
-# all the Range sources in one invocation, with CLI/Range.range as
-# their entry point. With no output path, write .build/range in this repo.
+# Build the command and compiler together. A `range` compiles all the Range
+# sources in one invocation, with CLI/Range.range as their entry point: the
+# kept copy beside this script (keep-range), or without one a C seed. With
+# no output path, write .build/range in this repo.
 #
 # --language <folder> fixes another folder as the language's sources, the
 # folder C reads as the language's own; the Range half is compiled with
 # this repository's.
+# --with <range> compiles the Range half with that program.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
@@ -13,7 +15,7 @@ PLATFORM="$(cd "$SCRIPT_DIR/../.." && pwd -P)"
 LANGUAGE="$PLATFORM/Language"
 SOURCE_DIR="$PLATFORM/Compiler/C"
 
-usage() { echo "usage: build-range [output] [--sanitize] [--language folder]" >&2; exit 64; }
+usage() { echo "usage: build-range [output] [--sanitize] [--language folder] [--with range]" >&2; exit 64; }
 output="$PLATFORM/../.build/range"
 if [[ $# -gt 0 && "$1" != -* ]]; then
     output="$1"
@@ -22,10 +24,12 @@ fi
 [[ -n "$output" && ! -d "$output" ]] || usage
 sanitize=()
 language="$LANGUAGE"
+with=""
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --sanitize) sanitize=(-fsanitize=address,undefined -fno-omit-frame-pointer -g) ;;
         --language) [[ $# -ge 2 ]] || usage; language="$2"; shift ;;
+        --with) [[ $# -ge 2 && -x "$2" ]] || usage; with="$2"; shift ;;
         *) echo "unknown option: $1" >&2; exit 64 ;;
     esac
     shift
@@ -34,19 +38,50 @@ done
 mkdir -p "$(dirname "$output")"
 work="$(mktemp -d "${TMPDIR:-/tmp}/build-range.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
-clang -std=c17 -Wall -Wextra -Werror -O1 -DRANGE_SEED \
-    "-DRANGE_LANGUAGE_DIR=\"$LANGUAGE\"" \
-    "$SOURCE_DIR"/*.c \
-    -o "$work/seed"
+# The program that compiles the Range half finds the language beside itself.
+mkdir "$work/kept" "$work/objects"
+ln -s "$LANGUAGE" "$work/kept/Language"
+kept="$SCRIPT_DIR/range.tar.xz"
+compile=(--quiet --object -o)
+if [[ -n "$with" ]]; then
+    cp "$with" "$work/kept/range"
+elif [[ -e "$kept" ]]; then
+    tar -xJf "$kept" -C "$work/kept"
+else
+    clang -std=c17 -Wall -Wextra -Werror -O1 -DRANGE_SEED "$SOURCE_DIR"/*.c -o "$work/kept/range"
+    compile=(--object)
+fi
 find "$LANGUAGE"/{Functions,Grammar,Macros,Types} "$PLATFORM"/{Core,Gpu,Highlighting,Compiler,CLI} \
     -type f -name '*.range' -print0 > "$work/sources"
 files=()
 while IFS= read -r -d '' file; do files+=("$file"); done < "$work/sources"
-"$work/seed" --object "$work/range.o" "${files[@]}"
-clang -std=c17 -Wall -Wextra -Werror -O1 -mmacosx-version-min=14.0 ${sanitize[@]+"${sanitize[@]}"} \
-    "-DRANGE_LANGUAGE_DIR=\"$language\"" \
-    "$SOURCE_DIR"/*.c "$work/range.o" \
-    -o "$work/range"
+
+# The Range half and each C file, side by side.
+"$work/kept/range" "${compile[@]}" "$work/range.o" "${files[@]}" & range=$!
+objects=()
+compiles=()
+for file in "$SOURCE_DIR"/*.c; do
+    object="$work/objects/$(basename "$file" .c).o"
+    objects+=("$object")
+    clang -std=c17 -Wall -Wextra -Werror -O1 -mmacosx-version-min=14.0 ${sanitize[@]+"${sanitize[@]}"} \
+        "-DRANGE_LANGUAGE_DIR=\"$language\"" -c "$file" -o "$object" & compiles+=($!)
+done
+failed=0
+for one in "${compiles[@]}"; do wait "$one" || failed=1; done
+if ! wait "$range"; then
+    failed=1
+    if [[ -z "$with" && -e "$kept" ]]; then
+        cat >&2 <<END
+build-range: the kept range, built from commit $(cat "$work/kept/commit"), does not compile these sources.
+If the errors above are mistakes in them, correct those. If the sources use
+something the kept range does not know yet: commit what makes range know it,
+without using it in the compiler's own sources; run
+Range/Compiler/Tools/keep-range and commit the new copy; then use it.
+END
+    fi
+fi
+[[ $failed == 0 ]] || exit 1
+clang -mmacosx-version-min=14.0 ${sanitize[@]+"${sanitize[@]}"} "${objects[@]}" "$work/range.o" -o "$work/range"
 # RANGE_COLLECT_SOURCES=<folder>: for measuring. The compiler is built as
 # <output>.real, and <output> copies every .range file it is given outside
 # the language's own into the folder, named by its contents, then runs it.

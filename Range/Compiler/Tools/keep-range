@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Makes the kept copy, range.tar.xz beside this script: a built `range`, with
+# which build-range compiles the compiler's own Range.
+#
+# Run it when the compiler's own sources are to use something the kept copy
+# does not know. First commit what makes `range` know it, not used there yet;
+# then run this and commit the new copy; only then use it in those sources.
+#
+# The copy is built from the last commit, in a folder that says nothing of
+# this machine, for a program holds the paths of its sources. It is kept only
+# when the program builds itself to the same bytes.
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd -P)"
+[[ $# -eq 0 ]] || { echo "usage: keep-range" >&2; exit 64; }
+
+work=/private/tmp/range-kept
+mkdir "$work" || { echo "keep-range: another run is using $work, or left it there" >&2; exit 73; }
+trap 'rm -rf "$work"' EXIT
+commit="$(git -C "$REPO_ROOT" rev-parse HEAD)"
+mkdir "$work/source" "$work/first" "$work/second" "$work/third"
+git -C "$REPO_ROOT" archive "$commit" Range/{Compiler,CLI,Language,Core,Gpu,Highlighting} | tar -x -C "$work/source"
+
+# The first is compiled by the copy kept until now, the others by the new
+# program itself.
+build="$work/source/Range/Compiler/Tools/build-range"
+"$build" "$work/first/range" --language Language
+"$build" "$work/second/range" --language Language --with "$work/first/range"
+"$build" "$work/third/range" --language Language --with "$work/second/range"
+cmp "$work/second/range" "$work/third/range" \
+    || { echo "keep-range: range does not build itself to the same bytes" >&2; exit 70; }
+if strings - "$work/third/range" | grep -E "$REPO_ROOT|/Users/|/var/folders/|$(id -un)" >&2; then
+    echo "keep-range: range holds what is above of this machine" >&2
+    exit 70
+fi
+
+echo "$commit" > "$work/third/commit"
+touch -r "$work/source/Range" "$work/third/range" "$work/third/commit"
+COPYFILE_DISABLE=1 tar -cJf "$work/range.tar.xz" --options xz:compression-level=9 --no-xattrs \
+    --uid 0 --gid 0 --uname '' --gname '' -C "$work/third" range commit
+mv -f "$work/range.tar.xz" "$SCRIPT_DIR/range.tar.xz"
+echo "kept range of ${commit:0:8} in $SCRIPT_DIR/range.tar.xz"

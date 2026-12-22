@@ -273,8 +273,9 @@ const char *compilerProgram(void)
 
 /* The folder holding the language's sources, which the range command compiles a
  * program with: `Language` beside the running program, links followed, so an
- * unpacked release works wherever it is put (Tools/package-range), or else
- * the folder fixed when the compiler was built. */
+ * unpacked release works wherever it is put (Tools/package-range) and the kept
+ * copy reads this repository's (Tools/build-range), or else the folder fixed
+ * when the compiler was built. */
 const char *compilerLanguage(void)
 {
     static char found[PATH_MAX];
@@ -289,7 +290,12 @@ const char *compilerLanguage(void)
             if (length > 0 && (size_t)length < sizeof(found)
                 && (!strcmp(RANGE_LANGUAGE_DIR, "Language") ||
                     ((size_t)snprintf(types, sizeof(types), "%s/Types", found) < sizeof(types)
-                     && !stat(types, &status) && S_ISDIR(status.st_mode)))) return found;
+                     && !stat(types, &status) && S_ISDIR(status.st_mode)))) {
+                // A source is known by its path with its links followed.
+                char folder[PATH_MAX];
+                if (realpath(found, folder)) snprintf(found, sizeof(found), "%s", folder);
+                return found;
+            }
         }
     }
     snprintf(found, sizeof(found), "%s", RANGE_LANGUAGE_DIR);
