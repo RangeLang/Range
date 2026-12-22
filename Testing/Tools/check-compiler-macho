@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The Mach-O writer is Range (Range/Compiler/Range/MachO.range); the seed
+# The Mach-O writer is Range (Range/Compiler/MachO.range); the seed
 # compiler still writes with the C writer it replaced. Compiles each native
 # test program, the window example and the compiler's own Range half with
 # both, as executables and as objects, and requires the same bytes.
@@ -13,7 +13,7 @@ fail() { echo "compiler macho: $*" >&2; exit 1; }
 [[ "$(uname -sm)" == "Darwin arm64" ]] || { echo "compiler macho: skipped (needs Apple silicon)"; exit 0; }
 LANGUAGE="$REPO_ROOT/Range/Language"
 clang -std=c17 -Wall -Wextra -Werror -O1 -DRANGE_SEED "-DRANGE_LANGUAGE_DIR=\"$LANGUAGE\"" \
-    Range/Compiler/Source/*.c -o "$work/seed"
+    Range/Compiler/C/*.c -o "$work/seed"
 Range/Compiler/Tools/build-range "$work/compiler"
 core=(Range/Language/{Functions,Grammar,Macros,Types})
 mkdir -p "$work/c" "$work/range"
@@ -62,7 +62,7 @@ done
 window=(Range/{Core,Gpu,View} Range/App/Source/RangeIcon.range Range/App/Examples/Quads.range Testing/Compiler/Native/WindowQuads.range)
 check Window "${window[@]}"
 checkObject Window "${window[@]}"
-checkObject Compiler Range/{Core,Gpu,Highlighting,Compiler/Range,Command}
+checkObject Compiler Range/{Core,Gpu,Highlighting,Compiler,Command}
 [[ -f "$work/range/Compiler.o" ]] || fail "the seed could not compile the range command"
 # A signed executable the Range writer wrote verifies and runs.
 codesign -v "$work/range/Arithmetic" 2> /dev/null || fail "the signature does not verify"

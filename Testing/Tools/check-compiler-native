@@ -400,7 +400,7 @@ run long-last-trap 134 "long-last-trap.range:3007:26: slot index is outside the 
 [[ "$(cat "$work_root/stdout")" == "late text 568937" ]] || fail "long function printed before its last trap: $(cat "$work_root/stdout")"
 run partitioned-model 42 "" Range/{Core,Gpu} Testing/Compiler/Native/PartitionedModel.range
 [[ "$(cat "$work_root/stdout")" == "count 306" ]] || fail "partitioned model printed: $(cat "$work_root/stdout")"
-run relationship 42 "" Range/Compiler/Range/Relationship.range Testing/Compiler/Native/Relationship.range
+run relationship 42 "" Range/Compiler/Relationship.range Testing/Compiler/Native/Relationship.range
 run reflection 42 "" Testing/Compiler/Native/Reflection.range
 # filter returns an Array of what its predicate's true result narrows the
 # element to: Apples out of their @fruit, Strings out of their String?.

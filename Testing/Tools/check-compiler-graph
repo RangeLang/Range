@@ -15,7 +15,7 @@ for mode in ordinary sanitized; do
     options=()
     if [[ "$mode" == sanitized ]]; then options=(--sanitize); fi
     Range/Compiler/Tools/build-range "$compiler" ${options[@]+"${options[@]}"}
-    sources=(Range/Compiler/Source/{lexer,parser,model,graph,native,shapes,builtins}.c)
+    sources=(Range/Compiler/C/{lexer,parser,model,graph,native,shapes,builtins}.c)
     link_options=()
     if [[ "$mode" == sanitized ]]; then link_options=(-fsanitize=address,undefined -fno-omit-frame-pointer -g); fi
     clang -std=c17 -Wall -Wextra -Werror -O1 ${link_options[@]+"${link_options[@]}"} \

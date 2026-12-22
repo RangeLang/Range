@@ -1,5 +1,5 @@
 /* The lexer's C half. The tokens come from the Range lexer
- * (Range/Compiler/Range/Lexer.range), which hands them over one call at a
+ * (Range/Compiler/Lexer.range), which hands them over one call at a
  * time, span by span, before the source is parsed; the parser reads them
  * here as it read the C scanner's. Built with RANGE_SEED, the C scanner the
  * Range lexer replaced lexes instead: the seed compiler, which compiles the

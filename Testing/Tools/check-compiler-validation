@@ -17,7 +17,7 @@ for mode in ordinary sanitized; do
     compiler="$work_root/$mode"
     Range/Compiler/Tools/build-range "$compiler" ${options[@]+"${options[@]}"}
     clang -std=c17 -Wall -Wextra -Werror -O1 ${link_options[@]+"${link_options[@]}"} \
-        -DRANGE_SEED Testing/Compiler/Graph/Validation.c Range/Compiler/Source/{lexer,parser,model,graph,native,shapes,builtins}.c \
+        -DRANGE_SEED Testing/Compiler/Graph/Validation.c Range/Compiler/C/{lexer,parser,model,graph,native,shapes,builtins}.c \
         -o "$work_root/$mode-validation"
     "$work_root/$mode-validation"
     # The C harness above boots with the seed. Exercise the Range traversal

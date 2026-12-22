@@ -10,7 +10,7 @@
 //
 // It compiles a file, or a folder and everything in it, together with the
 // language's own sources, whose folder was fixed when `range` was built.
-// A folder holding Project.range is a project (Compiler/Range/Project.range):
+// A folder holding Project.range is a project (Compiler/Project.range):
 // the folders it imports are compiled with it, and the program
 // is named after the project. `build` writes the program in the current
 // folder, named after the project, or else after the file or folder

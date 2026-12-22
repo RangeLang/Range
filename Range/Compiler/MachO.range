@@ -1,6 +1,6 @@
 // The Mach-O writer: lays out the machine code C generated as a signed ARM64
 // executable, or as a relocatable object for the linker, and writes the
-// file. C generates the code (Compiler/Source/codegen.c) and hands it over
+// file. C generates the code (Compiler/C/codegen.c) and hands it over
 // one piece at a time; everything from there to the file is here.
 //
 // Range has no hexadecimal literals yet, so numbers from the Mach-O format

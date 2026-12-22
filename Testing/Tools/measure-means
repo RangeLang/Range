@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Measures what Range says each name means (Range/Compiler/Range/
+"""Measures what Range says each name means (Range/Compiler/
 Means.range, --means) against what C resolves it to (--resolved).
 
     measure-means <compiler> <file-or-folder>... [--show N]

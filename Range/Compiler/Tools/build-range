@@ -11,7 +11,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 PLATFORM="$(cd "$SCRIPT_DIR/../.." && pwd -P)"
 LANGUAGE="$PLATFORM/Language"
-SOURCE_DIR="$PLATFORM/Compiler/Source"
+SOURCE_DIR="$PLATFORM/Compiler/C"
 
 usage() { echo "usage: build-range [output] [--sanitize] [--language folder]" >&2; exit 64; }
 output="$PLATFORM/../.build/range"
@@ -38,7 +38,7 @@ clang -std=c17 -Wall -Wextra -Werror -O1 -DRANGE_SEED \
     "-DRANGE_LANGUAGE_DIR=\"$LANGUAGE\"" \
     "$SOURCE_DIR"/*.c \
     -o "$work/seed"
-find "$LANGUAGE"/{Functions,Grammar,Macros,Types} "$PLATFORM"/{Core,Gpu,Highlighting,Compiler/Range,Command} \
+find "$LANGUAGE"/{Functions,Grammar,Macros,Types} "$PLATFORM"/{Core,Gpu,Highlighting,Compiler,Command} \
     -type f -name '*.range' -print0 > "$work/sources"
 files=()
 while IFS= read -r -d '' file; do files+=("$file"); done < "$work/sources"

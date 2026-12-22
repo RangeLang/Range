@@ -76,7 +76,7 @@ static char *readFile(const char *path, size_t *size)
 }
 
 /* The compiler as a command, driven one step at a time by its Range driver
- * (Range/Compiler/Range/Driver.range): Range takes the command's words,
+ * (Range/Compiler/Driver.range): Range takes the command's words,
  * reads each source into nodes, and C resolves them. */
 static struct {
     RangeArena arena;
