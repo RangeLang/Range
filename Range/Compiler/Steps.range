@@ -533,6 +533,16 @@ construct Plan {
         return graph.memberNamed(declaration: declaration, spelled: spelled)
     }
 
+    // The same where it is called: a function, though a field has that name
+    // too, as in `box.count(of: 2)`.
+    function calledOf {
+        let declaration: Int
+        let spelled: Int
+        let function_: graph.functionOf(type: declaration, spelled: spelled)
+        function_ >= 0 -> return function_
+        return lineOf(declaration: declaration, spelled: spelled)
+    }
+
     // Whether a macro of `declaration` may give it, only when it is run, a
     // function called `spelled`, or with -1 a field: in a `#graph` that did
     // not land without it.
@@ -2089,7 +2099,7 @@ construct Plan {
             runs(function_: shared, does: Does.asks, owner: owner, given: lines_, first: first, makes: makes, thing: call)
             return
         }
-        let line: lineOf(declaration: kinds.read(at: is_).of, spelled: spells(of: name))
+        let line: calledOf(declaration: kinds.read(at: is_).of, spelled: spells(of: name))
         !graph.ledBy(thing: line, word: .function) -> { refuse(at: name, what: "calling '\(text(of: name))' of this value");  return }
         let function_: graph.chosen(first: line, call: call)
         function_ < 0 -> { refuse(at: name, what: "'\(text(of: name))', of which several take this");  return }
@@ -2338,7 +2348,7 @@ construct Plan {
         left >= 0 & filled < 0 & typeNamed(type: left) < 0 -> return asked(call: call, left: left, name: name, into: into)
         // `Holds.fromFile(at: path)`, where the call says what Holds is.
         let meant: {
-            filled >= 0 -> graph.chosen(first: lineOf(declaration: kinds.read(at: filled).of, spelled: spells(of: name)), call: call)
+            filled >= 0 -> graph.chosen(first: calledOf(declaration: kinds.read(at: filled).of, spelled: spells(of: name)), call: call)
             -> meaning(of: name)
         }
         graph.ledBy(thing: meant, word: .construct) | graph.ledBy(thing: meant, word: .enum) ->

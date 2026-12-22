@@ -784,6 +784,45 @@ for order in "a b c" "b a c" "c b a"; do
     [[ "$listed" = "waits waits waits " ]] || fail "$order asked of a circle that gives no one thing: $listed"
 done
 
+# A literal says what T is only where nothing else does, literals alone are
+# what is asked for there, and a list is the type that takes one.
+cat > "$work_root/written.range" <<'WRITTEN'
+@float construct Width<bits: 32> { let value: 0.0 }
+construct Pile { state n: 0;  @insertion function push { let one: Width;  n: n + 1 } }
+function larger<T: @integer | @float> { let a: T;  let b: T;  a > b -> return a;  return b }
+function under<T> { let a: T;  let all: Array<T>;  return a }
+function given<T> { let does: (T) -> T;  let a: T;  return does(a) }
+function kind { let of: Width;  return of }
+function kind { let of: Pile;  return of }
+function kind { let of: String;  return of }
+function wide { let by: Width;  return by }
+function asks { let width: Width;  let compact: Bool
+    let first: larger(a: 0.0, b: width).value
+    let last: larger(a: width, b: 0.0).value
+    let own: larger(a: 0.0, b: 1.0).value
+    let held: under(a: 0.0, all: [1.0, width]).value
+    let closed: given(does: { x in x }, a: 0.0).value
+    let unsaid: under(a: 0.0, all: nothing()).value
+    let sum: wide(by: 1.0 + 2.0 * 3.0).value
+    let sums: (1.0 + 2.0).value
+    let branch: kind(of: { compact -> 6.0;  10.0 }).value
+    let listed: kind(of: [1.0, 2.0]).n
+}
+WRITTEN
+dotted "$work_root/written.range" | sed 's/Float.range:.*/FLOAT/' > "$work_root/out"
+diff "$work_root/out" - > "$work_root/differs" <<'WRITTEN' || fail "what literals are: $(cat "$work_root/differs")"
+written.range:11:41 value means written.range:1:36
+written.range:12:40 value means written.range:1:36
+written.range:13:37 value means FLOAT
+written.range:14:48 value means written.range:1:36
+written.range:15:49 value means FLOAT
+written.range:16:47 value waits
+written.range:17:40 value means written.range:1:36
+written.range:18:27 value means FLOAT
+written.range:19:53 value means written.range:1:36
+written.range:20:38 n means written.range:2:18
+WRITTEN
+
 # Where one source is refused, no other is asked what its names mean.
 printf 'construct P {\nfunction a { return b { x: 5;  return 1 } }\n}\n' > "$work_root/refused.range"
 echo '@main { return 0 }' > "$work_root/sound.range"

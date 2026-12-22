@@ -659,34 +659,64 @@ extension Graph {
         }
         !ledBy(thing: first, word: .function) -> return first
         namesakes.read(at: gives.read(at: first)) = 1 -> return first
-        let fitting: fitting(first: first, call: call)
-        fitting.count = 0 -> return first
-        return ofValues(functions: fitting, call: call)
+        state choice: Choice()
+        weigh(first: first, call: call, to: $choice)
+        choice.fits = 0 -> return first
+        return choice.one()
     }
 
     // The functions of the name `first` has, held where it is held, that ask
-    // for the labels `call` gives. `takers` says which of them take its
-    // values: none, one, or several between which the call does not decide.
+    // for the labels `call` gives.
     function fitting {
         let first: Int
         let call: Int
-        state fitting: Array<Int>()
+        state choice: Choice(lists: true)
+        weigh(first: first, call: call, to: $choice)
+        return choice.all
+    }
+
+    // Weighs each of those against the values `call` gives.
+    function weigh {
+        let first: Int
+        let call: Int
+        binding to: Choice
         state owner: things.read(at: first).holder
         word(of: owner) = .extension -> {
             let of: held(holder: owner, fact: .of)
             of >= 0 -> { tops.read(at: spells(of: of)) >= 0 -> owner: tops.read(at: spells(of: of)) }
         }
         // A function no thing holds is a source's line, beside the others.
-        owner < 0 -> return fitting
+        owner < 0 -> return
         let spelled: gives.read(at: first)
-        state all: Array<Int>()
-        things.read(at: owner).holder >= 0 -> {
-            ledBy(thing: owner, word: .construct) | ledBy(thing: owner, word: .enum) -> all: functionsOf(declaration: owner, spelled: spelled)
-            all.count = 0 -> addFunctions(holder: owner, spelled: spelled, to: $all)
+        things.read(at: owner).holder < 0 -> {
+            for whole in wholes { weighIn(holder: whole, spelled: spelled, call: call, labelled: true, to: $to) }
+            return
         }
-        things.read(at: owner).holder < 0 -> { for whole in wholes { addFunctions(holder: whole, spelled: spelled, to: $all) } }
-        for one in all { fits(function_: one, call: call) -> fitting.append(value: one) }
-        return fitting
+        weighIn(holder: owner, spelled: spelled, call: call, labelled: true, to: $to)
+        ledBy(thing: owner, word: .construct) | ledBy(thing: owner, word: .enum) -> {
+            state at: extending(declaration: owner)
+            at >= 0 {
+                weighIn(holder: extensions.read(at: at), spelled: spelled, call: call, labelled: true, to: $to)
+                at: extendedNext.read(at: at)
+            }
+        }
+    }
+
+    // The functions called `spelled` among the lines of `holder`: with
+    // `labelled` those that ask for the labels `call` gives.
+    function weighIn {
+        let holder: Int
+        let spelled: Int
+        let call: Int
+        let labelled: Bool
+        binding to: Choice
+        state line: firstGiving(holder: holder, spelled: spelled)
+        line >= 0 {
+            word(of: line) = .function & things.read(at: line).fact = .line -> {
+                !labelled | fits(function_: line, call: call) -> weigh(function_: line, call: call, to: $to)
+            }
+            line: nextGiving(thing: line)
+        }
     }
 
     // Whether `thing` is a label: the `by` of `by: 2`, in a call or in < >.
@@ -825,6 +855,13 @@ extension Graph {
             let member: things.read(at: thing).fact = .name
             let function_: { member -> functionReached(dot: things.read(at: thing).holder, spelled: spells(of: thing));  functionNamed(from: thing, spelled: spells(of: thing)) }
             !closure & function_ >= 0 -> return chosen(first: function_, call: call)
+            // A field that holds a closure is called where no function of
+            // that name takes what is given.
+            member & function_ >= 0 -> {
+                state choice: Choice()
+                weigh(first: function_, call: call, to: $choice)
+                choice.fits > 0 -> return choice.one()
+            }
             // `card.title(size: 1)`, and no function of card's is known.
             member & !closure -> return -1
             // Nor does a `let User: 42` hide the type in `User()`.

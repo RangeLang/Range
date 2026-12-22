@@ -377,6 +377,7 @@ extension Graph {
             readsLiteral(type: reaches.read(at: asked).thing, value: thing) -> return asked
             asked: unwrapped(reach: asked)
         }
+        isCaptured(item: thing) -> return unsaid()
         // The 1 of `[1, small]` is what small is.
         let around: things.read(at: thing).holder
         word(of: around) = .openBracket & things.read(at: thing).fact = .with -> {
@@ -397,19 +398,50 @@ extension Graph {
         waiting: before
         open & !late -> { waiting: true;  return -1 }
         asked >= 0 {
-            reaches.read(at: asked).thing = listed() -> return asked
+            let type: reaches.read(at: asked).thing
+            type = listed() | readsList(type: type) -> return asked
             asked: unwrapped(reach: asked)
         }
+        isCaptured(item: thing) -> return unsaid()
         return plain(value: thing)
     }
 
     // Whether what `value` is depends on what is asked for: 97, "a", [97].
     function isGiven { let value: Int;  return isLiteral(value: value) | word(of: value) = .openBracket }
 
+    // Whether `value` is made of literals alone: 97, `2 * 3` or
+    // `{ compact -> 6.0;  10.0 }`. It can be any type that reads them all.
+    function isWritten {
+        let value: Int
+        value < 0 -> return false
+        isLiteral(value: value) -> return true
+        let word: word(of: value)
+        word = .openBrace -> {
+            held(holder: value, fact: .of) >= 0 | held(holder: value, fact: .takes) >= 0 -> return false
+            let values: valuesOf(block: value)
+            for one in values { !isWritten(value: one) -> return false }
+            return values.count > 0
+        }
+        word.binds() < 4 -> return false
+        let left: held(holder: value, fact: .left)
+        left >= 0 & !isWritten(value: left) -> return false
+        return isWritten(value: held(holder: value, fact: .right))
+    }
+
     // What a literal, or a list, is on its own, whatever is asked for where
-    // it stands.
+    // it stands. What literals alone make is what they are.
     function plain {
         let value: Int
+        !isLiteral(value: value) & word(of: value) != .openBracket -> {
+            state found: -1
+            for one in partsOf(value: value) {
+                let is_: plain(value: one)
+                is_ < 0 -> return -1
+                found < 0 -> found: is_
+                !same(a: found, b: is_) -> return -1
+            }
+            return found
+        }
         word(of: value) = .openBracket -> {
             let list: listed()
             list < 0 -> return -1
@@ -420,6 +452,17 @@ extension Graph {
         let word: word(of: digits)
         word = .true | word = .false -> return follow(thing: digits)
         return literal(thing: digits)
+    }
+
+    // The 2 and the 3 of `2 * 3`, and what the branches of a block give.
+    function partsOf {
+        let value: Int
+        word(of: value) = .openBrace -> return valuesOf(block: value)
+        state parts: Array<Int>()
+        let left: held(holder: value, fact: .left)
+        left >= 0 -> parts.append(value: left)
+        parts.append(value: held(holder: value, fact: .right))
+        return parts
     }
 
     // Whether `name` is written alone in the lines of what it names: `Stack`
@@ -655,6 +698,29 @@ extension Graph {
     // What `{ n = 0 -> 1;  2 }` gives where a value is asked.
     function yielded {
         let block: Int
+        // Literals alone are what is asked for there, a Length for the
+        // block of `padding: { compact -> 6.0;  10.0 }`.
+        isWritten(value: block) -> return writtenThere(value: block)
+        return agreed(values: valuesOf(block: block))
+    }
+
+    function writtenThere {
+        let value: Int
+        let before: waiting
+        waiting: false
+        state asked: wanted(at: value)
+        let open: asked < 0 & waiting
+        waiting: before
+        open & !late -> { waiting: true;  return -1 }
+        asked >= 0 {
+            reads(type: reaches.read(at: asked).thing, value: value) -> return asked
+            asked: unwrapped(reach: asked)
+        }
+        return plain(value: value)
+    }
+
+    function valuesOf {
+        let block: Int
         state values: Array<Int>()
         state line: held(holder: block, fact: .line)
         line >= 0 {
@@ -662,7 +728,7 @@ extension Graph {
             isValue(outcome: outcome) -> values.append(value: outcome)
             line: things.read(at: line).next
         }
-        return agreed(values: values)
+        return values
     }
 
     // The values a function that runs `block` gives: what `return` gives, and
@@ -843,7 +909,13 @@ extension Graph {
         let holder: up.holder
         holder < 0 -> return -1
         let word: word(of: holder)
-        up.fact = .left -> return follow(thing: held(holder: holder, fact: .right))
+        up.fact = .left -> {
+            let right: held(holder: holder, fact: .right)
+            // The 15 of `15 + 32768` is what the sum is asked to be.
+            !isWritten(value: at) | isLiteral(value: at) & !isWritten(value: right) -> return follow(thing: right)
+            word.binds() >= 4 -> return wanted(at: holder)
+            return -1
+        }
         up.fact = .right -> {
             let left: held(holder: holder, fact: .left)
             // `-5` is what 5 is.
@@ -885,14 +957,29 @@ extension Graph {
         let of: follow(thing: left)
         let word: word(of: operator)
         of < 0 | word = .equal | word = .unequal -> return of
-        let all: functionsOf(declaration: reaches.read(at: of).thing, spelled: spells(of: operator))
-        all.count = 0 -> return of
-        let does: ofValues(functions: all, call: operator)
+        let does: functionFor(declaration: reaches.read(at: of).thing, spelled: spells(of: operator), call: operator)
+        does = -2 -> return of
         does < 0 -> return -1
         let line: opened(declaration: does)
         line < 0 -> return -1
         let own: follow(thing: line)
         return seen(one: own, outer: of)
+    }
+
+    // Whether `item` stands in a list that a type of its own takes apart by
+    // its `@literal { "["; x; ","; y; "]" }`: only that says what is asked of
+    // the 4 and the 8 of `[4, 8]`, which is not followed yet.
+    function isCaptured {
+        let item: Int
+        let list: things.read(at: item).holder
+        word(of: list) != .openBracket | things.read(at: item).fact != .with -> return false
+        let asked: wanted(at: list)
+        asked < 0 -> return isCaptured(item: list)
+        state one: unwrapped(reach: asked)
+        one < 0 -> one: asked
+        let type: reaches.read(at: one).thing
+        type = listed() | roleWithin(declaration: type, name: "insertion") >= 0 -> return false
+        return opensList(declaration: type)
     }
 
     // What the items of `[1, 2]`, or of the list after a call, are asked to
@@ -903,8 +990,15 @@ extension Graph {
         type < 0 -> return -1
         let inner: unwrapped(reach: type)
         let one: { inner >= 0 -> inner;  type }
-        let name: held(holder: reaches.read(at: one).thing, fact: .takes)
-        reaches.read(at: one).thing != listed() | name < 0 -> return -1
+        let holds: reaches.read(at: one).thing
+        let name: held(holder: holds, fact: .takes)
+        holds != listed() -> {
+            // One of its own is given each by its @insertion function.
+            let adds: roleWithin(declaration: holds, name: "insertion")
+            let own: follow(thing: opened(declaration: adds))
+            return seen(one: own, outer: one)
+        }
+        name < 0 -> return -1
         return filled(name: name, by: one)
     }
 
@@ -1226,7 +1320,7 @@ extension Graph {
         let thing: reaches.read(at: of).thing
         isFaced(reach: of) -> return facedOrLeft(at: at, spelled: spells(of: at), call: at, by: of)
         word(of: thing) != .construct & word(of: thing) != .enum -> return -1
-        let does: ofValues(functions: functionsOf(declaration: thing, spelled: spells(of: at)), call: at)
+        let does: functionFor(declaration: thing, spelled: spells(of: at), call: at)
         does < 0 -> return -1
         let own: follow(thing: does)
         return seen(one: own, outer: of)
@@ -1486,7 +1580,8 @@ extension Graph {
         return all.read(at: 0)
     }
 
-    // ---- which of several functions of one name
+    // ---- which of several functions of one name: of `show { let n: Int }` and
+    // `show { let text: String }`, show("a") is the second
 
     // The functions called `spelled` that `declaration` has: its own lines
     // and its extensions'.
@@ -1519,32 +1614,50 @@ extension Graph {
         }
     }
 
-    // The one that takes them, or -1.
+    // The one of `functions` that takes the values `call` gives, all of them
+    // written with the labels it asks for, or -1.
     function ofValues {
         let functions: Array<Int>
         let call: Int
-        let taking: takers(functions: functions, call: call)
-        taking.count = 1 -> return taking.read(at: 0)
-        return -1
+        state choice: Choice()
+        for function_ in functions { weigh(function_: function_, call: call, to: $choice) }
+        return choice.one()
     }
 
-    // Those of `functions` that take the values `call` gives, all of them
-    // written with the labels it asks for: of `show { let n: Int }` and
-    // `show { let text: String }`, show("a") is the second. Several when the
-    // values do not say which.
-    function takers {
-        let functions: Array<Int>
+    // The one called `spelled` that `declaration` has for `call`: -1 when the
+    // values do not say which, and -2 when it has none.
+    function functionFor {
+        let declaration: Int
+        let spelled: Int
         let call: Int
-        functions.count = 1 -> return functions
-        state sure: Array<Int>()
-        state maybe: Array<Int>()
-        for function_ in functions {
-            let takes: taking(function_: function_, call: call)
-            takes = 2 -> sure.append(value: function_)
-            takes = 1 -> maybe.append(value: function_)
+        word(of: declaration) = .macro | isParameter(thing: declaration) -> {
+            let all: functionsOf(declaration: declaration, spelled: spelled)
+            all.count = 0 -> return -2
+            return ofValues(functions: all, call: call)
         }
-        sure.count > 0 -> return sure
-        return maybe
+        state choice: Choice()
+        weighIn(holder: declaration, spelled: spelled, call: call, labelled: false, to: $choice)
+        state at: extending(declaration: declaration)
+        at >= 0 {
+            weighIn(holder: extensions.read(at: at), spelled: spelled, call: call, labelled: false, to: $choice)
+            at: extendedNext.read(at: at)
+        }
+        choice.fits = 0 -> return -2
+        return choice.one()
+    }
+
+    // Counts `function_` in, and whether it takes the values of `call`. That
+    // is not asked of the only one.
+    function weigh {
+        let function_: Int
+        let call: Int
+        binding to: Choice
+        to.lists -> { to.all.append(value: function_);  return }
+        to.fits: to.fits + 1
+        to.fits = 1 -> { to.first: function_;  return }
+        to.sures > 1 -> return
+        to.fits = 2 -> to.count(function_: to.first, takes: taking(function_: to.first, call: call))
+        to.count(function_: function_, takes: taking(function_: function_, call: call))
     }
 
     // Whether `function_` takes the values of `call`: 2 when it does, 0 when
@@ -1612,13 +1725,25 @@ extension Graph {
         }
         let inner: unwrapped(reach: wanted)
         inner >= 0 -> { fitsIn(wanted: inner, value: value) = 2 -> return 2 }
+        let written: isWritten(value: value)
+        // Each branch of `{ compact -> 6.0;  width }` has to.
+        word(of: value) = .openBrace & held(holder: value, fact: .of) < 0 & !written -> {
+            state all: 2
+            for one in valuesOf(block: value) {
+                let fits: fitsIn(wanted: wanted, value: one)
+                fits < all -> all: fits
+            }
+            return all
+        }
         state given: -1
-        isGiven(value: value) -> given: plain(value: value)
-        !isGiven(value: value) -> given: follow(thing: value)
+        written | isGiven(value: value) -> given: plain(value: value)
+        !written & !isGiven(value: value) -> given: follow(thing: value)
         given < 0 -> return 1
         let is_: reaches.read(at: given).thing
         // A literal can be any type that reads it: 4 an Int or a Byte.
-        isLiteral(value: value) & is_ != thing -> { readsLiteral(type: thing, value: value) -> return 1 }
+        written & is_ != thing -> { reads(type: thing, value: value) -> return 1 }
+        // And [1, 2] any that takes a list.
+        word(of: value) = .openBracket & is_ != thing -> { readsList(type: thing) -> return 1 }
         isOpen(thing: is_) -> return 1
         word(of: thing) = .macro -> {
             is_ = thing | appliesThe(declaration: is_, macro_: thing) -> return 2
@@ -1638,6 +1763,23 @@ extension Graph {
             at: things.read(at: at).next
         }
         return false
+    }
+
+    // Whether `type` reads all the literals `value` is made of.
+    function reads {
+        let type: Int
+        let value: Int
+        isLiteral(value: value) -> return readsLiteral(type: type, value: value)
+        for one in partsOf(value: value) { !reads(type: type, value: one) -> return false }
+        return true
+    }
+
+    // Whether `[1, 2]` makes a `type`: by an @insertion function of it, or by
+    // a `@literal { "["; …; "]" }`.
+    function readsList {
+        let type: Int
+        opensList(declaration: type) -> return true
+        return roleWithin(declaration: type, name: "insertion") >= 0
     }
 
     // Whether a macro of `type` reads the literal at `value`.
@@ -1750,23 +1892,66 @@ extension Graph {
     }
 
     // What a call says `name` is by what stands in its place: in
-    // `first(of: numbers)`, numbers fills `let of: Array<T>`.
+    // `first(of: numbers)`, numbers fills `let of: Array<T>`. A literal says
+    // it only where nothing else does: in `larger(a: 0.0, b: width)` the T is
+    // what width is. A closure is given what the others say.
     function taken {
         let name: Int
         let of: Int
         let call: Int
+        state literal: -1
+        state closure: -1
+        state waits: false
+        state unsaid: false
         state item: held(holder: call, fact: .with)
         item >= 0 & things.read(at: item).fact = .with {
+            let value: { word(of: item) = .colon -> held(holder: item, fact: .value);  item }
             let line: lineFilled(declaration: of, item: item)
             let type: held(holder: line, fact: .value)
-            let value: { word(of: item) = .colon -> held(holder: item, fact: .value);  item }
             let kept: kept(line: line)
             kept >= 0 -> { spells(of: kept) = gives.read(at: name) -> return narrowed(line: line, value: value, function_: of, call: call) }
             type >= 0 & mentions(name: name, at: type) -> {
+                let closes: word(of: type) = .arrow
+                let light: !closes & (isLiteral(value: value) | casesName(value: value) >= 0)
+                closes -> { closure < 0 -> closure: item }
+                light -> { literal < 0 -> literal: item }
+                !closes & !light -> {
+                    let before: waiting
+                    waiting: false
+                    let one: matched(name: name, type: type, value: value)
+                    let open: waiting
+                    waiting: before
+                    one >= 0 -> return one
+                    open -> waits: true
+                    !open & !isGiven(value: value) -> { follow(thing: value) < 0 -> unsaid: true }
+                }
+            }
+            item: things.read(at: item).next
+        }
+        // What waits may still say it, and what is not known might.
+        unsaid -> return unsaid()
+        waits & !late -> { waiting: true;  return -1 }
+        let light: takenFrom(item: literal, name: name, of: of, call: call, closes: false)
+        light >= 0 -> return light
+        return takenFrom(item: closure, name: name, of: of, call: call, closes: true)
+    }
+
+    // The same, by the first of the literals or closures from `item` on.
+    function takenFrom {
+        let item: Int
+        let name: Int
+        let of: Int
+        let call: Int
+        let closes: Bool
+        state at: item
+        at >= 0 & things.read(at: at).fact = .with {
+            let value: { word(of: at) = .colon -> held(holder: at, fact: .value);  at }
+            let type: held(holder: lineFilled(declaration: of, item: at), fact: .value)
+            type >= 0 & (word(of: type) = .arrow) = closes & mentions(name: name, at: type) -> {
                 let one: matched(name: name, type: type, value: value)
                 one >= 0 -> return one
             }
-            item: things.read(at: item).next
+            at: things.read(at: at).next
         }
         return -1
     }
@@ -1797,8 +1982,9 @@ extension Graph {
         }
         // What is asked for there is what T is, which is being asked.
         state reach: -1
-        isGiven(value: value) -> reach: plain(value: value)
-        !isGiven(value: value) -> reach: follow(thing: value)
+        let own: isGiven(value: value) | isWritten(value: value)
+        own -> reach: plain(value: value)
+        !own -> reach: follow(thing: value)
         return matched(name: name, type: type, reach: reach)
     }
 
@@ -2154,18 +2340,62 @@ extension Graph {
             state line: things.read(at: whole).first
             line >= 0 {
                 let default: { word(of: line) = .construct -> applies(declaration: line, name: "default");  false }
-                state at: { default -> things.read(at: line).first;  -1 }
-                at >= 0 {
-                    things.read(at: at).fact = .applies & text(of: applied(at: at)) = "literal" -> {
-                        let first: held(holder: held(holder: held(holder: at, fact: .with), fact: .with), fact: .text)
-                        let opening: { first >= 0 -> said(of: first);  "" }
-                        opening = Word.openBracket.value() -> list: line
-                    }
-                    at: things.read(at: at).next
-                }
+                default -> { opensList(declaration: line) -> list: line }
                 line: things.read(at: line).next
             }
         }
         return list
+    }
+
+    // Whether the @literal of `declaration` starts with `"["`.
+    function opensList {
+        let declaration: Int
+        word(of: declaration) != .construct -> return false
+        state at: things.read(at: declaration).first
+        at >= 0 {
+            things.read(at: at).fact = .applies & text(of: applied(at: at)) = "literal" -> {
+                let first: held(holder: held(holder: held(holder: at, fact: .with), fact: .with), fact: .text)
+                first >= 0 -> { said(of: first) = Word.openBracket.value() -> return true }
+            }
+            at: things.read(at: at).next
+        }
+        return false
+    }
+}
+
+// Which of several functions of one name a call runs, while they are weighed
+// one after the other.
+construct Choice {
+    // Whether they are to be listed, and not weighed.
+    let lists: false
+    state all: Array<Int>()
+    state fits: 0
+    state first: -1
+    // Those that take the values, and those that may: how many, and the
+    // first of them.
+    state sures: 0
+    state sure: -1
+    state maybes: 0
+    state maybe: -1
+
+    function count {
+        let function_: Int
+        let takes: Int
+        takes = 2 -> {
+            sures: sures + 1
+            sure < 0 -> sure: function_
+        }
+        takes = 1 -> {
+            maybes: maybes + 1
+            maybe < 0 -> maybe: function_
+        }
+    }
+
+    // The one of them, -1 for none or when several take the values.
+    function one {
+        fits = 1 -> return first
+        sures = 1 -> return sure
+        sures = 0 & maybes = 1 -> return maybe
+        return -1
     }
 }
