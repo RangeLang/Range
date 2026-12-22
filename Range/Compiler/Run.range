@@ -21,13 +21,16 @@
 
 // A run of a function that called another: where it goes on, the place that
 // takes what it is given, and the one its value changed is written back to:
-// -2 for its own fields, -1 for nothing.
+// -1 for nothing.
 construct Called {
     let at: Int
     let base: Int
+    let own: Int
+    let end: Int
     let layout: Int
     let into: Int
     let owner: Int
+    let inClosure: Bool
 }
 
 // What a step that asks a value found when it last did: what the value is
@@ -44,8 +47,17 @@ construct Runner {
     state now: Array<Held>()
     state calls: Array<Called>()
     state depth: 0
+    // Where the places of the run begin, where the fields of what it is
+    // called on do, and the first place past those of every open run.
     state base: 0
+    state own: 0
+    state end: 0
     state layout: 0
+    // The layout of the call that ended last, or -1 for what is @builtin.
+    state left: -1
+    // Whether a closure runs, whose places are among those of the run it was
+    // written in: what it calls begins past the end.
+    state inClosure: false
     state stopped: false
     // What the program ends with when it is stopped: 70 for what is not run
     // yet, and 134, as a compiled program's, where it goes wrong itself.
@@ -62,8 +74,12 @@ construct Runner {
     function read {
         let place: Int
         place < 0 -> return plan.constants.read(at: -1 - place)
+        place >= 1048576 -> return now.read(at: own + place - 1048576)
         return now.read(at: base + place)
     }
+
+    // Where the place `of` of a step is.
+    function at { let of: Int;  of >= 1048576 -> return own + of - 1048576;  return base + of }
 
     function refuse {
         let at: Int
@@ -102,6 +118,21 @@ construct Runner {
         return false
     }
 
+    // Whether the fields the last call read are the same in both.
+    function stays {
+        let before: Held
+        let after: Held
+        before = after -> return true
+        left >= 0 & before = .made(let of, let was) & after = .made(let now_, let is) & of = now_ -> {
+            let laid: plan.laid.read(at: left)
+            laid.of != of -> return false
+            let read: plan.fieldsRead(function_: laid.function_, of: of)
+            for place in 0..<read.count { read.read(at: place) & was.read(at: place) != is.read(at: place) -> return false }
+            return true
+        }
+        return false
+    }
+
     function truth { let of: Bool;  return plan.constants.read(at: { of -> 1;  2 }) }
 
     // The declaration a value is of, or -1.
@@ -130,35 +161,62 @@ construct Runner {
         let step: Step
         let a: read(place: step.a)
         let b: read(place: step.b)
-        let makes: base + step.makes
+        let makes: at(of: step.makes)
         a = .number(let x) & b = .number(let y) -> { now.write(at: makes, value: truth(of: x = y));  return at + 1 }
         a = .text(let x) & b = .text(let y) -> { now.write(at: makes, value: truth(of: x = y));  return at + 1 }
         let of: madeOf(held: a)
         of >= 0 & of = madeOf(held: b) -> {
-            let own: equality(of: of)
+            let equals: equality(of: of)
             a = .choice(let x, let p) & b = .choice(let y, let q) -> {
-                own = -1 & (x != y | p.count = 0) -> { now.write(at: makes, value: truth(of: x = y));  return at + 1 }
-                own = -1 -> return comparesAll(at: at, step: step, of: x, a: p, b: q)
-                own = -2 & p.count + q.count = 0 -> { now.write(at: makes, value: truth(of: x = y));  return at + 1 }
+                equals = -1 & (x != y | p.count = 0) -> { now.write(at: makes, value: truth(of: x = y));  return at + 1 }
+                equals = -1 -> return comparesAll(at: at, step: step, of: x, a: p, b: q)
+                equals = -2 & p.count + q.count = 0 -> { now.write(at: makes, value: truth(of: x = y));  return at + 1 }
             }
-            a = .made(_, let p) & b = .made(_, let q) & own = -1 -> return comparesAll(at: at, step: step, of: of, a: p, b: q)
-            own >= 0 -> {
-                let to: lay(function_: own, given: plan.openLines(function_: own, of: of), declaration: of)
-                let laid: plan.laid.read(at: to)
-                laid.given.count = 1 -> {
-                    let from: past()
-                    isTooDeep(to: to, from: from, at: step.thing) -> return at
-                    enter(to: to, from: from, next: at + 1, into: makes, owner: -1)
-                    now.write(at: from, value: b)
-                    fillFrom(held: a, at: from + 1, count: laid.fields)
-                    return laid.first
-                }
+            a = .made(_, let p) & b = .made(_, let q) & equals = -1 -> return comparesAll(at: at, step: step, of: of, a: p, b: q)
+            equals >= 0 -> {
+                plan.openLines(function_: equals, of: of).count = 1 ->
+                    return works(at: at, step: step, function_: equals, of: of, held: a, other: b)
             }
             refuse(at: step.thing, what: "a type's own '='")
             return at
         }
+        // Two values of one macro, `@fruit`, may be made of different things.
+        a = .made(let x, _) & b = .made(let y, _) & x != y -> { now.write(at: makes, value: truth(of: false));  return at + 1 }
         refuse(at: step.thing, what: "comparing these")
         return at
+    }
+
+    // Runs the operator `function_` that `of` writes on `held`, given `other`,
+    // which is nothing for `-a` and `!a`.
+    function works {
+        let at: Int
+        let step: Step
+        let function_: Int
+        let of: Int
+        let held: Held
+        let other: Held
+        let to: lay(function_: function_, given: plan.openLines(function_: function_, of: of), declaration: of)
+        let laid: plan.laid.read(at: to)
+        let from: end
+        isTooDeep(to: to, from: from, at: step.thing) -> return at
+        enter(to: to, from: from, next: at + 1, into: at(of: step.makes), owner: -1)
+        laid.given.count > 0 -> now.write(at: from, value: other)
+        fillFrom(held: held, at: own, count: laid.fields)
+        return laid.first
+    }
+
+    // The operator of the step at `at` as the declaration of `held` writes
+    // it, or -1.
+    function operatorOf {
+        let at: Int
+        let held: Held
+        let word: Word
+        let count: Int
+        let of: madeOf(held: held)
+        of < 0 | of = plan.numbers | of = plan.texts -> return -1
+        met.read(at: at).of != of ->
+            met.write(at: at, value: Met(of: of, does: Does.calls, at: plan.operatorOf(declaration: of, word: word, count: count)))
+        return met.read(at: at).at
     }
 
     function comparesAll {
@@ -170,18 +228,15 @@ construct Runner {
         state given: Array<Int>()
         for place in 0..<a.count + b.count { given.append(value: -1) }
         let to: lay(function_: of, given: given, declaration: -1)
-        let from: past()
+        let from: end
         isTooDeep(to: to, from: from, at: step.thing) -> return at
-        enter(to: to, from: from, next: at + 1, into: base + step.makes, owner: -1)
+        enter(to: to, from: from, next: at + 1, into: at(of: step.makes), owner: -1)
         for place in 0..<a.count {
             now.write(at: from + place, value: a.read(at: place))
             now.write(at: from + a.count + place, value: b.read(at: place))
         }
         return plan.laid.read(at: to).first
     }
-
-    // The first place past the run that is open.
-    function past { return base + plan.laid.read(at: layout).places }
 
     // Whether `held` is the case the step at `at` asks for, `.red` or
     // `Light.red`, with or without what it holds. A case its enum does not
@@ -200,7 +255,7 @@ construct Runner {
                 }
                 let known: plan.graph.ledBy(thing: found, word: .case) & plan.graph.things.read(at: { found >= 0 -> found;  0 }).holder = enum_
                 !known -> { refuse(at: step.thing, what: "comparing these");  return false }
-                plan.word(of: step.thing) = .openParen & equality(of: enum_) != -1 -> { refuse(at: step.thing, what: "a type's own '='");  return false }
+                plan.word(of: step.thing) = .openParen & plan.isValue(form: step.thing) & equality(of: enum_) != -1 -> { refuse(at: step.thing, what: "a type's own '='");  return false }
                 met.write(at: at, value: Met(of: enum_, does: Does.isThat, at: found))
             }
             return met.read(at: at).at = case_
@@ -252,33 +307,48 @@ construct Runner {
         return x < largest / y
     }
 
-    function operated {
+    // An operator between two numbers or texts, or the one a type writes.
+    function operates {
+        let at: Int
         let step: Step
         let a: read(place: step.a)
         let b: read(place: step.b)
-        let does: step.does
         a = .number(let x) & b = .number(let y) -> {
-            does = .isLess -> return truth(of: x < y)
-            passes(does: does, x: x, y: y) -> {
-                trap(at: step.thing, what: "result of '\(plan.text(of: step.thing))' does not fit Int<bits: 64, signed: true>")
-                return Held.nothing
-            }
-            (does = .divides | does = .remains) & y = 0 -> {
-                trap(at: step.thing, what: "division by zero in '\(plan.text(of: step.thing))'")
-                return Held.nothing
-            }
-            does = .adds -> return Held.number(x + y)
-            does = .subtracts -> return Held.number(x - y)
-            does = .multiplies -> return Held.number(x * y)
-            does = .isMore -> return truth(of: x > y)
-            does = .isAtMost -> return truth(of: x <= y)
-            does = .isAtLeast -> return truth(of: x >= y)
-            does = .divides -> return Held.number(x / y)
-            does = .remains -> return Held.number(x % y)
+            now.write(at: at(of: step.makes), value: operated(step: step, x: x, y: y))
+            return at + 1
         }
-        a = .text(let x) & b = .text(let y) & does = .adds -> return Held.text(x + y)
+        a = .text(let x) & b = .text(let y) & step.does = .adds -> {
+            now.write(at: at(of: step.makes), value: Held.text(x + y))
+            return at + 1
+        }
+        let written: operatorOf(at: at, held: a, word: plan.word(of: step.thing), count: 1)
+        written >= 0 -> return works(at: at, step: step, function_: written, of: madeOf(held: a), held: a, other: b)
         refuse(at: step.thing, what: "'\(plan.text(of: step.thing))' of these values")
-        return Held.nothing
+        return at
+    }
+
+    function operated {
+        let step: Step
+        let x: Int
+        let y: Int
+        let does: step.does
+        does = .isLess -> return truth(of: x < y)
+        passes(does: does, x: x, y: y) -> {
+            trap(at: step.thing, what: "result of '\(plan.text(of: step.thing))' does not fit Int<bits: 64, signed: true>")
+            return Held.nothing
+        }
+        (does = .divides | does = .remains) & y = 0 -> {
+            trap(at: step.thing, what: "division by zero in '\(plan.text(of: step.thing))'")
+            return Held.nothing
+        }
+        does = .adds -> return Held.number(x + y)
+        does = .subtracts -> return Held.number(x - y)
+        does = .multiplies -> return Held.number(x * y)
+        does = .isMore -> return truth(of: x > y)
+        does = .isAtMost -> return truth(of: x <= y)
+        does = .isAtLeast -> return truth(of: x >= y)
+        does = .divides -> return Held.number(x / y)
+        return Held.number(x % y)
     }
 
     function some {
@@ -299,7 +369,8 @@ construct Runner {
         let to: Int
         let from: Int
         let at: Int
-        depth + from + plan.laid.read(at: to).places <= 2000000 -> return false
+        let laid: plan.laid.read(at: to)
+        depth + from + laid.places <= 2000000 -> return false
         trap(at: at, what: "calls go too deep: \(depth) are open")
         return true
     }
@@ -311,14 +382,33 @@ construct Runner {
         let next: Int
         let into: Int
         let owner: Int
-        let one: Called(at: next, base: base, layout: layout, into: into, owner: owner)
+        let one: Called(at: next, base: base, own: own, end: end, layout: layout, into: into, owner: owner, inClosure: inClosure)
+        opens(one: one)
+        let laid: plan.laid.read(at: to)
+        base: from
+        own: from + laid.given.count
+        end: from + laid.places
+        layout: to
+        inClosure: false
+        now.count < end { now.append(value: Held.nothing) }
+    }
+
+    function opens {
+        let one: Called
         depth < calls.count -> calls.write(at: depth, value: one)
         depth = calls.count -> calls.append(value: one)
         depth: depth + 1
-        base: from
-        layout: to
-        let end: base + plan.laid.read(at: to).places
-        now.count < end { now.append(value: Held.nothing) }
+    }
+
+    // Where a call given the `count` places from `from` begins: there, or,
+    // from a closure, past the end, where they are then brought.
+    function begins {
+        let from: Int
+        let count: Int
+        !inClosure -> return base + from
+        now.count < end + count { now.append(value: Held.nothing) }
+        for place in 0..<count { now.write(at: end + place, value: now.read(at: base + from + place)) }
+        return end
     }
 
     // Puts the `count` fields of `held` at the places from `at`.
@@ -358,19 +448,139 @@ construct Runner {
         depth: depth - 1
         let back: calls.read(at: depth)
         let from: plan.laid.read(at: layout)
-        let first: base + from.given.count
-        from.writes & back.owner != -1 -> {
-            back.owner >= 0 -> now.write(at: back.owner, value: whole(of: from.of, first: first, count: from.fields))
-            back.owner = -2 -> {
-                let to: back.base + plan.laid.read(at: back.layout).given.count
-                for at in 0..<from.fields { now.write(at: to + at, value: now.read(at: first + at)) }
-            }
-        }
+        from.writes & back.owner >= 0 -> now.write(at: back.owner, value: whole(of: from.of, first: own, count: from.fields))
         for at in base..<base + from.places { now.write(at: at, value: Held.nothing) }
         back.into >= 0 -> now.write(at: back.into, value: gives)
         base: back.base
+        own: back.own
+        end: back.end
+        left: layout
         layout: back.layout
+        inClosure: back.inClosure
         return back.at
+    }
+
+    // Ends the run of a closure: its places are the run's it is in.
+    function yields {
+        let gives: Held
+        depth: depth - 1
+        let back: calls.read(at: depth)
+        base: back.base
+        own: back.own
+        layout: back.layout
+        inClosure: back.inClosure
+        back.into >= 0 -> now.write(at: back.into, value: gives)
+        return back.at
+    }
+
+    function closes {
+        let step: Step
+        let count: plan.namesOf(closure: step.thing)
+        return Held.closure(first: step.a, takes: step.b, count: count, base: base, own: own, layout: layout)
+    }
+
+    // Runs the closure in `a`, in the places it was written among.
+    function runs {
+        let at: Int
+        let step: Step
+        read(place: step.a) = .closure(let first, let takes, let count, let base_, let own_, let layout_) -> {
+            plan.givenCount(call: step.thing) != count -> { refuse(at: step.thing, what: "a closure given another count of values");  return at }
+            depth + end > 2000000 -> { trap(at: step.thing, what: "calls go too deep: \(depth) are open");  return at }
+            noteRun(step: step, count: count)
+            for place in 0..<count { now.write(at: base_ + takes + place, value: read(place: step.b + place)) }
+            opens(one: Called(at: at + 1, base: base, own: own, end: end, layout: layout, into: at(of: step.makes), owner: -1, inClosure: inClosure))
+            base: base_
+            own: own_
+            layout: layout_
+            inClosure: true
+            return first
+        }
+        refuse(at: step.thing, what: "calling this value")
+        return at
+    }
+
+    // ---- bindings
+
+    // What is where `held` says, or nothing.
+    function target {
+        let held: Held
+        held = .at(let place, let path) -> {
+            state found: now.read(at: place)
+            for field in path {
+                let inner: found
+                found: { inner = .made(_, let fields) -> fields.read(at: field);  Held.nothing }
+            }
+            return found
+        }
+        return Held.nothing
+    }
+
+    // Puts `value` there.
+    function puts {
+        let held: Held
+        let value: Held
+        held = .at(let place, let path) -> {
+            path.count = 0 -> { now.write(at: place, value: value);  return }
+            let whole: now.read(at: place)
+            now.write(at: place, value: Held.nothing)
+            now.write(at: place, value: within(held: whole, path: path, from: 0, value: value))
+        }
+    }
+
+    // `held` with the field `path` leads to changed to `value`.
+    function within {
+        let held: Held
+        let path: Array<Int>
+        let from: Int
+        let value: Held
+        from = path.count -> return value
+        held = .made(let of, let all) -> {
+            state fields: all
+            let which: path.read(at: from)
+            let inner: fields.read(at: which)
+            fields.write(at: which, value: Held.nothing)
+            fields.write(at: which, value: within(held: inner, path: path, from: from + 1, value: value))
+            return Held.made(of: of, fields: fields)
+        }
+        return Held.nothing
+    }
+
+    // Where a field of what is there is. A field that is a binding itself
+    // is where its state is.
+    function narrows {
+        let step: Step
+        let from: read(place: step.a)
+        let there: target(held: from)
+        let of: madeOf(held: there)
+        let field: { of >= 0 -> plan.fieldOf(declaration: of, spelled: plan.spells(of: step.thing));  -1 }
+        there = .made(_, let fields) & field >= 0 -> {
+            let inner: fields.read(at: field)
+            inner = .at -> return inner
+            from = .at(let place, let path) -> {
+                state longer: path
+                longer.append(value: field)
+                return Held.at(place: place, path: longer)
+            }
+        }
+        refuse(at: step.thing, what: "a binding to this")
+        return Held.nothing
+    }
+
+    // A step on what a binding says: what is there has to be there, and is
+    // not while a call has it.
+    function bound {
+        let step: Step
+        let where: read(place: step.a)
+        step.does != .restores & target(held: where) = .nothing -> { refuse(at: step.thing, what: "a state that a call is changing");  return }
+        step.does = .follows -> { now.write(at: at(of: step.makes), value: target(held: where));  return }
+        step.does = .borrows -> {
+            now.write(at: at(of: step.makes), value: target(held: where))
+            puts(held: where, value: Held.nothing)
+            return
+        }
+        let value: read(place: step.b)
+        step.does = .restores -> now.write(at: at(of: step.b), value: Held.nothing)
+        puts(held: where, value: value)
     }
 
     // The value of `of` whose fields are at the places from `first`.
@@ -403,14 +613,19 @@ construct Runner {
         }
         let to: plan.wanted.read(at: step.a).laid
         let laid: plan.laid.read(at: to)
-        let from: base + step.b
+        let from: begins(from: step.b, count: laid.given.count)
         isTooDeep(to: to, from: from, at: step.thing) -> return at
         noteCall(step: step, laid: laid)
-        let mine: base + plan.laid.read(at: layout).given.count
-        enter(to: to, from: from, next: at + 1, into: base + step.makes, owner: { laid.fields > 0 -> -2;  -1 })
-        for field in 0..<laid.fields {
-            now.write(at: from + laid.given.count + field, value: now.read(at: mine + field))
-            laid.writes -> now.write(at: mine + field, value: Held.nothing)
+        let mine: own
+        enter(to: to, from: from, next: at + 1, into: at(of: step.makes), owner: -1)
+        laid.fields > 0 -> {
+            // Its fields are the caller's, or what they were before what the
+            // call gives was worked out.
+            step.does = .calls -> own: mine
+            step.does = .callsOn -> {
+                let back: calls.read(at: depth - 1)
+                fillFrom(held: now.read(at: back.base + step.b - 1), at: own, count: laid.fields)
+            }
         }
         return laid.first
     }
@@ -428,7 +643,7 @@ construct Runner {
         let at: Int
         let step: Step
         let declaration: Int
-        let named: step.does = .asks | step.does = .asksAfter
+        let named: step.does = .asks | step.does = .asksAfter | step.does = .asksOnly
         let name: { named -> nameIn(call: step.thing);  step.thing }
         let first: {
             declaration < 0 -> -1
@@ -446,6 +661,7 @@ construct Runner {
         }
         let function_: { named -> plan.graph.chosen(first: first, call: step.thing);  first }
         let given: { named -> plan.linesFor(function_: function_, of: declaration, call: step.thing);  plan.openLines(function_: function_, of: declaration) }
+        plan.valueNames(of: function_).count > 0 -> { refuse(at: name, what: "a value between < > of this function");  return false }
         given.count != { named -> plan.givenCount(call: step.thing);  1 } -> {
             refuse(at: name, what: { plan.refusals.count > 0 -> plan.refusals.read(at: plan.refusals.count - 1);  "this call" })
             return false
@@ -472,34 +688,39 @@ construct Runner {
         found.does != .calls -> {
             // What only reads it reads it as it was.
             let reads: found.does != .resizes & found.does != .slotWrites
+            left: -1
             let gives: primitive(does: found.does, on: { after & reads -> step.b - 1;  step.a }, from: step.b, thing: step.thing)
-            now.write(at: base + step.makes, value: gives)
+            now.write(at: at(of: step.makes), value: gives)
             return at + 1
         }
         let laid: plan.laid.read(at: found.at)
         let writes: laid.writes & step.a >= 0
+        writes & step.does = .asksOnly -> {
+            refuse(at: nameIn(call: step.thing), what: "'\(plan.text(of: nameIn(call: step.thing)))', which may change what it is called on")
+            return at
+        }
         after & writes -> {
             madeOf(held: read(place: step.a)) != declaration | !laid.surely & read(place: step.a) != read(place: step.b - 1) -> {
                 refuse(at: nameIn(call: step.thing), what: "a call that may change what its own values changed")
                 return at
             }
         }
-        let from: base + step.b
+        let before: base + step.b - 1
+        let from: begins(from: step.b, count: laid.given.count)
         isTooDeep(to: found.at, from: from, at: step.thing) -> return at
         noteCall(step: step, laid: laid)
-        after & writes -> now.write(at: from - 1, value: Held.nothing)
-        let owner: { writes -> base + step.a;  -1 }
-        let fields: from + laid.given.count
+        after & writes -> now.write(at: before, value: Held.nothing)
+        let owner: { writes -> at(of: step.a);  -1 }
         // Its places are the run's: what is taken out of them comes first.
         writes & !plan.shape(of: declaration).whole -> {
             let taken: takenFields(at: owner)
-            enter(to: found.at, from: from, next: at + 1, into: base + step.makes, owner: owner)
-            for field in 0..<laid.fields { now.write(at: fields + field, value: taken.read(at: field)) }
+            enter(to: found.at, from: from, next: at + 1, into: at(of: step.makes), owner: owner)
+            for field in 0..<laid.fields { now.write(at: own + field, value: taken.read(at: field)) }
             return laid.first
         }
         let held: read(place: { after & !writes -> step.b - 1;  step.a })
-        enter(to: found.at, from: from, next: at + 1, into: base + step.makes, owner: owner)
-        fillFrom(held: held, at: fields, count: laid.fields)
+        enter(to: found.at, from: from, next: at + 1, into: at(of: step.makes), owner: owner)
+        fillFrom(held: held, at: own, count: laid.fields)
         return laid.first
     }
 
@@ -516,7 +737,7 @@ construct Runner {
         }
         does = .resizes | does = .slotWrites -> {
             on < 0 -> { refuse(at: thing, what: "changing a value that has no place");  return Held.nothing }
-            let at: base + on
+            let at: at(of: on)
             now.read(at: at) = .slots -> {
                 changesSlots(does: does, at: at, from: from, thing: thing)
                 return Held.nothing
@@ -663,18 +884,24 @@ construct Runner {
         }
         let found: met.read(at: at)
         found.does = .member -> {
-            now.write(at: base + step.makes, value: owner)
-            owner = .made(_, let fields) -> now.write(at: base + step.makes, value: fields.read(at: found.at))
+            now.write(at: at(of: step.makes), value: owner)
+            owner = .made(_, let fields) -> {
+                let inner: fields.read(at: found.at)
+                now.write(at: at(of: step.makes), value: inner)
+                inner = .at -> now.write(at: at(of: step.makes), value: target(held: inner))
+                target(held: inner) = .nothing & inner = .at -> refuse(at: step.thing, what: "a state that a call is changing")
+            }
             return at + 1
         }
         found.does = .length -> {
-            owner = .text(let text) -> now.write(at: base + step.makes, value: Held.number(text.count))
+            owner = .text(let text) -> now.write(at: at(of: step.makes), value: Held.number(text.count))
             return at + 1
         }
         let laid: plan.laid.read(at: found.at)
-        isTooDeep(to: found.at, from: base + step.b, at: step.thing) -> return at
-        enter(to: found.at, from: base + step.b, next: at + 1, into: base + step.makes, owner: -1)
-        fillFrom(held: owner, at: base, count: laid.fields)
+        let from: begins(from: step.b, count: 0)
+        isTooDeep(to: found.at, from: from, at: step.thing) -> return at
+        enter(to: found.at, from: from, next: at + 1, into: at(of: step.makes), owner: -1)
+        fillFrom(held: owner, at: own, count: laid.fields)
         return laid.first
     }
 
@@ -682,7 +909,7 @@ construct Runner {
     function changes {
         let at: Int
         let step: Step
-        let on: base + step.a
+        let on: at(of: step.a)
         let declaration: madeOf(held: now.read(at: on))
         met.read(at: at).of != declaration | declaration < 0 -> {
             let place: { declaration >= 0 -> plan.fieldOf(declaration: declaration, spelled: plan.spells(of: step.thing));  -1 }
@@ -694,12 +921,26 @@ construct Runner {
             met.write(at: at, value: Met(of: declaration, does: Does.member, at: place))
         }
         let which: met.read(at: at).at
-        step.does = .lifts -> now.write(at: base + step.makes, value: fieldAt(place: on, which: which))
+        // A field that is a binding is changed where its state is.
+        let inner: fieldAt(place: on, which: which)
+        inner = .at -> {
+            step.does = .lifts -> {
+                now.write(at: at(of: step.makes), value: target(held: inner))
+                puts(held: inner, value: Held.nothing)
+                return
+            }
+            let value: read(place: step.b)
+            step.does = .puts -> now.write(at: at(of: step.b), value: Held.nothing)
+            puts(held: inner, value: value)
+            return
+        }
+        inner = .nothing & step.does != .puts -> { refuse(at: step.thing, what: "a state that a call is changing");  return }
+        step.does = .lifts -> now.write(at: at(of: step.makes), value: fieldAt(place: on, which: which))
         state fields: takenFields(at: on)
         step.does = .lifts -> fields.write(at: which, value: Held.nothing)
         step.does != .lifts -> fields.write(at: which, value: read(place: step.b))
         now.write(at: on, value: Held.made(of: declaration, fields: fields))
-        step.does = .puts -> now.write(at: base + step.b, value: Held.nothing)
+        step.does = .puts -> now.write(at: at(of: step.b), value: Held.nothing)
     }
 
     function fieldAt {
@@ -735,6 +976,15 @@ construct Runner {
         note(what: "\(plan.calledBy(call: step.thing))(\(all))", thing: step.thing)
     }
 
+    function noteRun {
+        let step: Step
+        let count: Int
+        !plan.records | plan.graph.quoted(thing: step.thing) -> return
+        state all: ""
+        for at in 0..<count { all: all + { at > 0 -> ", ";  "" } + plan.written(held: read(place: step.b + at)) }
+        note(what: "\(plan.calledBy(call: step.thing))(\(all))", thing: step.thing)
+    }
+
     // ---- the steps
 
     // Runs the step at `at` and gives the next one.
@@ -744,22 +994,33 @@ construct Runner {
         let does: step.does
         does = .adds | does = .subtracts | does = .isLess | does = .multiplies | does = .divides | does = .remains
             | does = .isMore | does = .isAtMost | does = .isAtLeast -> {
-            now.write(at: base + step.makes, value: operated(step: step))
-            return at + 1
+            return operates(at: at, step: step)
         }
         does = .unless -> {
             holds(held: read(place: step.a), at: step.thing) -> return at + 1
             return step.b
         }
-        does = .copies -> { now.write(at: base + step.makes, value: read(place: step.a));  return at + 1 }
+        does = .copies -> { now.write(at: at(of: step.makes), value: read(place: step.a));  return at + 1 }
         does = .goes -> return step.a
-        does = .calls -> return calls_(at: at, step: step)
+        does = .calls | does = .callsOn -> return calls_(at: at, step: step)
         does = .leaves -> {
             let gives: read(place: step.a)
             plan.records & depth > 1 & !plan.graph.quoted(thing: step.thing) -> { gives != .nothing -> note(what: "gives \(plan.written(held: gives))", thing: step.thing) }
             return leave(gives: gives)
         }
-        does = .asks | does = .asksAfter | does = .elements | does = .inserts -> return asks(at: at, step: step)
+        does = .negates | does = .turns -> {
+            let a: read(place: step.a)
+            let written: operatorOf(at: at, held: a, word: { does = .turns -> Word.not;  Word.minus }, count: 0)
+            written >= 0 -> return works(at: at, step: step, function_: written, of: madeOf(held: a), held: a, other: Held.nothing)
+        }
+        does = .runs -> return runs(at: at, step: step)
+        does = .yields -> {
+            let gives: read(place: step.a)
+            plan.records & !plan.graph.quoted(thing: step.thing) -> { gives != .nothing -> note(what: "gives \(plan.written(held: gives))", thing: step.thing) }
+            return yields(gives: gives)
+        }
+        does = .follows | does = .borrows | does = .stores | does = .restores -> { bound(step: step);  return at + 1 }
+        does = .asks | does = .asksAfter | does = .asksOnly | does = .elements | does = .inserts -> return asks(at: at, step: step)
         does = .member -> return member(at: at, step: step)
         does = .whenever -> {
             holds(held: read(place: step.a), at: step.thing) -> return step.b
@@ -769,15 +1030,19 @@ construct Runner {
         does = .isSame -> return compares(at: at, step: step)
         does = .slotReads | does = .slotWrites | does = .resizes | does = .byteAt | does = .joins | does = .cuts | does = .counts
             | does = .tellsWord | does = .prints | does = .warns | does = .stops -> {
-            now.write(at: base + step.makes, value: primitive(does: does, on: step.a, from: step.b, thing: step.thing))
+            now.write(at: at(of: step.makes), value: primitive(does: does, on: step.a, from: step.b, thing: step.thing))
             return at + 1
         }
         does = .refuses -> { refuse(at: step.thing, what: plan.refusals.read(at: step.a));  return at }
+        does = .stays -> {
+            !stays(before: read(place: step.a), after: read(place: step.b)) -> refuse(at: step.thing, what: "giving '\(plan.text(of: step.thing))' what changes the value it is called on")
+            return at + 1
+        }
         does = .tells -> {
             note(what: "\(plan.nameOf(declaration: told(thing: step.thing))) = \(plan.written(held: read(place: step.a)))", thing: step.thing)
             return at + 1
         }
-        now.write(at: base + step.makes, value: worked(at: at, step: step))
+        now.write(at: at(of: step.makes), value: worked(at: at, step: step))
         return at + 1
     }
 
@@ -796,6 +1061,9 @@ construct Runner {
         let step: Step
         let does: step.does
         does = .builds -> return Held.choice(case_: step.thing, payload: some(first: step.a, count: step.b))
+        does = .closes -> return closes(step: step)
+        does = .refers -> return Held.at(place: at(of: step.a), path: Array<Int>())
+        does = .narrows -> return narrows(step: step)
         does = .makes -> return Held.made(of: step.thing, fields: some(first: step.a, count: step.b))
         let a: read(place: step.a)
         does = .isThat -> return truth(of: isThat(held: a, step: step))
@@ -836,6 +1104,7 @@ construct Runner {
         }
         let first: lay(function_: main, given: Array<Int>(), declaration: -1)
         now.append(value: Held.nothing)
+        end: 1
         enter(to: first, from: 1, next: -1, into: 0, owner: -1)
         state at: plan.laid.read(at: first).first
         at >= 0 & !stopped { at: step(at: at) }

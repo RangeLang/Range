@@ -222,10 +222,13 @@ of date; which is George's to say.
   read tokens. Project.range and Highlighting/Roles.range read Names.range's
   index, which should go.
 - The runner (`--now`) refuses floats, other widths, promotion to an
-  optional, bindings, closures and what a macro gives under a condition or as
-  text. A generic function's value arguments aren't placed in its layout
-  (`ValueGenerics.range`). A list literal is an Array wherever a line does not
-  ask by name for another type.
+  optional, what a macro gives under a condition or as text, a function given
+  by its name, a closure held in a construct or a case, and a call that found
+  the value it only reads changed when it was over, by a closure or a `$x` it
+  was given: a compiled program sometimes sees that change and sometimes not,
+  which wants a decision. Changed and changed back meanwhile, it is not
+  noticed. A list literal is an Array wherever a line does not ask by name
+  for another type.
 - `--now` runs sources C has not checked: `"a\rb"`, whose escape a compile
   refuses, runs as if `\r` were a backslash.
 - A `)` in a comment inside `\( )` closes the interpolation.
