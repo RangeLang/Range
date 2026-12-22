@@ -411,19 +411,21 @@ extension Graph {
     // `{ compact -> 6.0;  10.0 }`. It can be any type that reads them all.
     function isWritten {
         let value: Int
+        // Whether only numbers count.
+        let numbers: false
         value < 0 -> return false
-        isLiteral(value: value) -> return true
+        isNumber(value: value) | !numbers & isLiteral(value: value) -> return true
         let word: word(of: value)
         word = .openBrace -> {
             held(holder: value, fact: .of) >= 0 | held(holder: value, fact: .takes) >= 0 -> return false
             let values: valuesOf(block: value)
-            for one in values { !isWritten(value: one) -> return false }
+            for one in values { !isWritten(value: one, numbers: numbers) -> return false }
             return values.count > 0
         }
         word.binds() < 4 -> return false
         let left: held(holder: value, fact: .left)
-        left >= 0 & !isWritten(value: left) -> return false
-        return isWritten(value: held(holder: value, fact: .right))
+        left >= 0 & !isWritten(value: left, numbers: numbers) -> return false
+        return isWritten(value: held(holder: value, fact: .right), numbers: numbers)
     }
 
     // What a literal, or a list, is on its own, whatever is asked for where
@@ -783,8 +785,15 @@ extension Graph {
 
     function isLiteral {
         let value: Int
+        let word: word(of: value)
+        return isNumber(value: value) | word = .string | word = .true | word = .false
+    }
+
+    // Whether it is `5` or `-0.5`: one written number.
+    function isNumber {
+        let value: Int
         let word: { word(of: value) = .minus & held(holder: value, fact: .left) < 0 -> word(of: held(holder: value, fact: .right));  word(of: value) }
-        return word = .integer | word = .float | word = .string | word = .true | word = .false
+        return word = .integer | word = .float
     }
 
     // Whether what was reached holds nothing at all, as what a call that

@@ -1,0 +1,185 @@
+// What is asked for where a value stands, and what is found there: the 5 of
+// `let x: Int? 5` is an Int, and is put in an optional.
+
+extension Plan {
+    // What the value at `at` is asked to be, as a place in graph.reaches: -1
+    // where the program does not say, and -2 where nothing is asked, as in
+    // `let x: 5`. Beside others, `[1, n]`, `{ a -> 1;  n }` or `2 * 3 + n`, it
+    // is what they are.
+    function asked {
+        let at: Int
+        let up: graph.things.read(at: at)
+        let word: word(of: up.holder)
+        // `[1, 2].count`, `for n in [1, 2]` and "\(5)".
+        up.fact = .part | up.fact = .of | up.fact = .sequence -> return -2
+        up.fact = .value & word.holdsValue() -> return -2
+        up.fact = .left | up.fact = .right -> {
+            let other: held(holder: up.holder, fact: { up.fact = .left -> Fact.right;  Fact.left })
+            other < 0 -> return asked(at: up.holder)
+            isLiteral(of: other) -> {
+                // The n of `n / 2` is an Int where the whole is asked for as an Int?.
+                word = .plus | word = .minus | word = .times | word = .over | word = .percent -> {
+                    let whole: asked(at: up.holder)
+                    whole < 0 -> return whole
+                    return innermost(reach: whole)
+                }
+                return -2
+            }
+        }
+        converts(value: at) -> return -2
+        up.fact = .line & isLiteral(of: at) & graph.isStep(thing: at) -> return -2
+        // A line of `n > 0 -> { bag.fill() }` is run, whatever it gives.
+        up.fact = .line & word = .openBrace & held(holder: up.holder, fact: .takes) < 0 -> { graph.isStep(thing: at) -> return -1 }
+        let wanted: graph.wanted(at: at)
+        wanted >= 0 -> return wanted
+        up.fact = .with & isList(thing: up.holder) -> return askedBeside(at: at, block: up.holder)
+        // `skipped -> rest.append(value: x)` is run, whatever it gives.
+        up.fact = .outcome & graph.isRun(value: at) & graph.isStep(thing: up.holder) -> return -1
+        // What @main gives is the program's status, an Int: `return 7`, or the
+        // 7 of `n > 0 -> 7`.
+        let gives: { up.fact = .outcome -> graph.isStep(thing: up.holder);  up.fact = .value & word = .return }
+        gives -> { isMain(line: up.holder) -> return -2 }
+        up.fact = .outcome -> return asked(at: up.holder)
+        up.fact = .line & word = .openBrace & held(holder: up.holder, fact: .takes) < 0 -> {
+            let whole: asked(at: up.holder)
+            whole = -2 -> return graph.follow(thing: up.holder)
+            return whole
+        }
+        return -1
+    }
+
+    // Whether a line is one of @main's own, in no function or closure.
+    function isMain {
+        let line: Int
+        state around: graph.things.read(at: line).holder
+        around >= 0 {
+            word(of: around) = .function | isClosure(thing: around) -> return false
+            word(of: around) = .openBrace & applies(declaration: around, name: "main") -> return true
+            around: graph.things.read(at: around).holder
+        }
+        return false
+    }
+
+    // What the others of a list are, where nothing asks for a kind of list.
+    function askedBeside {
+        let at: Int
+        let block: Int
+        let whole: asked(at: block)
+        whole >= 0 -> {
+            // The -3 of `[p1, [-3]]` is what p1 holds.
+            let list: innermost(reach: whole)
+            let thing: graph.reaches.read(at: list).thing
+            let name: held(holder: thing, fact: .takes)
+            thing = graph.listed() & name >= 0 -> return graph.filled(name: name, by: list)
+        }
+        whole != -2 -> return -1
+        state other: graph.things.read(at: block).first
+        state only: true
+        other >= 0 {
+            !isLiteral(of: other) & word(of: other) != .string & other != at -> {
+                only: false
+                let one: graph.follow(thing: other)
+                one >= 0 -> return one
+            }
+            other: next(of: other)
+        }
+        only -> return -2
+        return -1
+    }
+
+    // How many optionals a reach is, one in the other, and what is in them.
+    function depth {
+        let reach: Int
+        let inner: graph.unwrapped(reach: reach)
+        inner < 0 -> { graph.reaches.read(at: reach).thing = optional -> return 1;  return 0 }
+        return depth(reach: inner) + 1
+    }
+
+    function innermost {
+        let reach: Int
+        let inner: graph.unwrapped(reach: reach)
+        inner < 0 -> return reach
+        return innermost(reach: inner)
+    }
+
+    // How many optionals are asked for, by one who gives a value of the kind
+    // `given`: with that not known, as the program writes it.
+    function depthAsked {
+        let reach: Int
+        let given: Int
+        let kind: { given >= 0 -> kindHere(reach: reach);  -1 }
+        kind >= 0 -> return kindDepth(of: kind)
+        return depth(reach: reach)
+    }
+
+    // How many optionals the value at `of` is in, or -1.
+    function followed {
+        let of: Int
+        let reach: graph.follow(thing: of)
+        reach < 0 -> return -1
+        return depth(reach: reach)
+    }
+
+    // What an optional at `from` holds, where a test before `of` found it to.
+    function found {
+        let of: Int
+        let from: Int
+        let into: Int
+        let is_: kindOf(place: from)
+        let said: kindFoundAt(path: of, is: is_)
+        is_ >= 0 & said >= 0 & is_ != said -> {
+            let it: kinds.read(at: is_)
+            let there: { it.of = optional & it.given.count = 1 -> it.given.read(at: 0) = said;  false }
+            // A @fruit that is a Banana from here on.
+            let known: !isSettled(kind: is_) & isSettled(kind: said)
+            known | there -> {
+                let makes: space(into: into)
+                step(does: { there -> Does.part;  Does.copies }, a: from, b: 0, makes: makes, thing: of, kind: said, to: { there -> present;  -1 })
+                return makes
+            }
+        }
+        is_ >= 0 & is_ = said -> return bring(from: from, into: into, thing: of)
+        !graph.isThere(path: of) -> return bring(from: from, into: into, thing: of)
+        let makes: space(into: into)
+        step(does: Does.part, a: from, b: 0, makes: makes, thing: of, to: present)
+        return makes
+    }
+
+    // The kind of what is read at `path`, by what the tests before it found:
+    // a String? that `where(name)` holds for is the Kept that says.
+    function kindFoundAt {
+        let path: Int
+        let is: Int
+        isSettled(kind: is) -> {
+            kinds.read(at: is).of = optional -> {
+                let type: graph.typeFound(path: path)
+                type >= 0 -> return kindAsWritten(thing: type)
+            }
+        }
+        return kindAsWritten(thing: path)
+    }
+
+    // Whether what is written at `thing` gives a value where one is asked,
+    // rather than doing something.
+    function givesValue {
+        let thing: Int
+        let word: word(of: thing)
+        word = .openBrace -> return held(holder: thing, fact: .condition) < 0
+        word = .hash -> return held(holder: thing, fact: .block) < 0
+        return word != .return & word != .break & word != .continue & word != .colon & word != .let & word != .state & word != .for
+    }
+
+    // Whether working out `thing` changes nothing: it calls nothing.
+    function isQuiet {
+        let thing: Int
+        let word: word(of: thing)
+        word.isName() -> return !means(name: thing, word: .derived)
+        word = .openParen | word = .openBrace -> return false
+        state at: graph.things.read(at: thing).first
+        at >= 0 {
+            !isQuiet(thing: at) -> return false
+            at: next(of: at)
+        }
+        return true
+    }
+}

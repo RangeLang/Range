@@ -1,0 +1,293 @@
+// The steps of a line: a `let`, an assignment, a branch, a loop, and where
+// a run goes on after it.
+
+extension Plan {
+    // Whether `line` is the open slot of @main, `let words: Array<String>`,
+    // which holds what the program was started with; it has one.
+    function isStart {
+        let line: Int
+        !graph.ledBy(thing: line, word: .let) -> return false
+        let block: graph.things.read(at: line).holder
+        word(of: block) != .openBrace | !applies(declaration: block, name: "main") -> return false
+        let open: openLines(function_: block)
+        return open.read(at: 0) = line
+    }
+
+    // Fills it with what the function `arguments` gives, as C does.
+    function started {
+        let line: Int
+        let place: Int
+        let gives: graph.tops.read(at: graph.index.spelling(text: "arguments"))
+        !graph.ledBy(thing: gives, word: .function) -> { refuse(at: line, what: "'arguments', which the sources do not declare");  return }
+        let to: want(function_: gives, given: Array<Int>(), of: -1, on: -1)
+        let kind: kindGiven(to: to, call: line)
+        kind != kindAsWritten(thing: line) -> { refuse(at: line, what: "what the program was started with as this");  return }
+        step(does: Does.calls, a: to, b: top, makes: place, thing: line, kind: kind)
+    }
+
+    // The value written at a `let` or `state`, at `place`.
+    function fill {
+        let line: Int
+        let place: Int
+        let written: held(holder: line, fact: .value)
+        written < 0 -> { refuse(at: line, what: "this line, with no value");  return }
+        // A `state z: Int?` is absent until it is written.
+        graph.ledBy(thing: line, word: .state) & startsAbsent(type: written) -> {
+            listed -> title(place: place, name: text(of: held(holder: line, fact: .name)))
+            bring(from: constant(held: Held.choice(case_: absent, payload: Array<Held>())), into: place, thing: line)
+            return
+        }
+        graph.isType(value: written) -> {
+            isStart(line: line) -> { started(line: line, place: place);  return }
+            // `@environment palette: Palette` is a Palette() until it is provided.
+            let type: typeNamed(type: written)
+            graph.ledBy(thing: line, word: .colon) & graph.ledBy(thing: type, word: .construct) & held(holder: type, fact: .takes) < 0 -> {
+                made(declaration: type, call: -1, at: written, into: place)
+                return
+            }
+            refuse(at: line, what: "'\(text(of: held(holder: line, fact: .name)))', which nothing filled")
+            return
+        }
+        listed -> title(place: place, name: text(of: held(holder: line, fact: .name)))
+        value(of: written, into: place)
+    }
+
+    // Writes what is at `from` to a name, or to a field of it.
+    function assign {
+        let place: Int
+        let from: Int
+        word(of: place) = .dot -> {
+            let left: held(holder: place, fact: .of)
+            // `made(n: $n).quantity: 1` writes what the binding in it is to.
+            let bound: word(of: left) = .openParen & means(name: held(holder: place, fact: .name), word: .binding)
+            bound -> { field(does: Does.changes, of: value(of: left), b: from, makes: -1, name: held(holder: place, fact: .name));  return }
+            !isPlace(thing: place) -> { refuse(at: place, what: "writing this");  return }
+            !isRooted(place: left) -> { refuse(at: place, what: "writing a place that is not in this function");  return }
+            let owner: lifted(place: left, into: take(count: dots(place: left)))
+            field(does: Does.changes, of: owner, b: from, makes: -1, name: held(holder: place, fact: .name))
+            putBack(place: left, from: owner)
+            return
+        }
+        !isPlace(thing: place) | !isPlaced(name: place) -> {
+            refuse(at: place, what: "writing '\(text(of: place))'")
+            return
+        }
+        isBound(name: place) -> {
+            step(does: Does.stores, a: placed.read(at: meaning(of: place)), b: from, thing: place)
+            tell(place: from, thing: place)
+            return
+        }
+        let into: placed.read(at: meaning(of: place))
+        bring(from: from, into: into, thing: place)
+        tell(place: into, thing: place)
+    }
+
+    function tell {
+        let place: Int
+        let thing: Int
+        records & !graph.isGivenBy(thing: thing) -> step(does: Does.tells, a: place, thing: thing)
+    }
+
+    // Lays out a branch's condition, and gives the step that goes past the
+    // branch when it does not hold, or -1 with no condition.
+    function branch {
+        let line: Int
+        let condition: { word(of: line) = .arrow -> held(holder: line, fact: .condition);  -1 }
+        condition < 0 -> return -1
+        return step(does: Does.unless, a: value(of: condition), thing: condition)
+    }
+
+    function leave {
+        let from: Int
+        let thing: Int
+        step(does: { inClosure -> Does.yields;  Does.leaves }, a: from, thing: thing)
+        !inClosure & from != nothing -> {
+            let is_: kindOf(place: from)
+            gives_: { is_ < 0 | gives_ != -1 & gives_ != is_ -> -2;  is_ }
+        }
+    }
+
+    function lines {
+        let of: Int
+        let mark: top
+        state line: graph.things.read(at: of).first
+        line >= 0 {
+            graph.things.read(at: line).fact = .line -> statement(line: line)
+            line: next(of: line)
+        }
+        frees(from: mark)
+    }
+
+    function statement {
+        let line: Int
+        let word: word(of: line)
+        let mark: top
+        word = .let | word = .state -> {
+            let place: take(count: 1)
+            fill(line: line, place: place)
+            put(thing: line, place: place)
+            tell(place: place, thing: line)
+            // The name stays; what its value took on the way does not.
+            frees(from: place + 1)
+            return
+        }
+        act(line: line, word: word)
+        frees(from: mark)
+    }
+
+    function act {
+        let line: Int
+        let word: Word
+        word = .string -> { refuse(at: line, what: "a string as a line");  return }
+        word = .derived | word = .function | word = .construct | word = .enum -> return
+        word = .colon -> {
+            let place: held(holder: line, fact: .place)
+            let written: held(holder: line, fact: .value)
+            word(of: place).isName() & isPlace(thing: place) -> {
+                isPlaced(name: place) & !isBound(name: place) -> {
+                    let into: placed.read(at: meaning(of: place))
+                    value(of: written, into: into)
+                    tell(place: into, thing: place)
+                    return
+                }
+            }
+            assign(place: place, from: value(of: written))
+            return
+        }
+        word = .return -> {
+            let given: held(holder: line, fact: .value)
+            given >= 0 -> leave(from: value(of: given), thing: line)
+            given < 0 -> leave(from: nothing, thing: line)
+            return
+        }
+        (word = .break | word = .continue) & loops = 0 -> { refuse(at: line, what: "'\(text(of: line))' outside a loop");  return }
+        word = .break -> { breaks.append(value: step(does: Does.goes, thing: line));  return }
+        word = .continue -> { continues.append(value: step(does: Does.goes, thing: line));  return }
+        word = .arrow -> {
+            let past: branch(line: line)
+            outcome(line: line)
+            past >= 0 -> land(from: past)
+            return
+        }
+        word = .for -> { turns(loop: line);  return }
+        word = .openBrace -> {
+            // `total { 1; 2 }` is a call.
+            held(holder: line, fact: .of) >= 0 -> { value(of: line);  return }
+            held(holder: line, fact: .condition) < 0 -> lines(of: line)
+            held(holder: line, fact: .condition) >= 0 -> repeats(loop: line)
+            return
+        }
+        word = .openParen -> { value(of: line);  return }
+        word = .hash & held(holder: line, fact: .block) >= 0 -> { emits(line: line);  return }
+        // `n + 1` is worked out, and may stop there.
+        value(of: line)
+    }
+
+    // Whether what stands after the `->` of `line` is what the function
+    // gives, as after return. A call, an assignment or a block is done
+    // instead, but for a call with no condition that ends the function, and
+    // `.on(3)` or `Int?.present(3)`, which call nothing.
+    function leaves {
+        let line: Int
+        let of: held(holder: line, fact: .outcome)
+        let word: word(of: of)
+        !givesValue(thing: of) | word = .openBrace & held(holder: of, fact: .of) < 0 -> return false
+        word != .openParen & word != .openBrace -> return true
+        let called: held(holder: of, fact: .of)
+        word(of: called) = .dot -> {
+            let left: held(holder: called, fact: .of)
+            left < 0 | held(holder: left, fact: .optional) >= 0 -> return true
+        }
+        return held(holder: line, fact: .condition) < 0 & next(of: line) < 0
+            & word(of: graph.things.read(at: line).holder) = .function
+    }
+
+    function outcome {
+        let line: Int
+        let of: held(holder: line, fact: .outcome)
+        leaves(line: line) -> {
+            leave(from: value(of: of), thing: of)
+            return
+        }
+        statement(line: of)
+    }
+
+    // Goes back to the step `start`, and ends the loop that began when there
+    // were `breaks_` breaks.
+    function goBack {
+        let start: Int
+        let loop: Int
+        let breaks_: Int
+        step(does: Does.goes, a: start, thing: loop)
+        breaks: landAll(all: breaks, from: breaks_)
+        loops: loops - 1
+    }
+
+    // ---- loops
+
+    function repeats {
+        let loop: Int
+        let breaks_: breaks.count
+        let continues_: continues.count
+        let start: steps.count
+        settle()
+        loops: loops + 1
+        let condition: held(holder: loop, fact: .condition)
+        breaks.append(value: step(does: Does.unless, a: value(of: condition), thing: condition))
+        lines(of: loop)
+        continues: landAll(all: continues, from: continues_)
+        goBack(start: start, loop: loop, breaks_: breaks_)
+    }
+
+    function turns {
+        let loop: Int
+        let element: held(holder: loop, fact: .element)
+        let sequence: held(holder: loop, fact: .sequence)
+        let breaks_: breaks.count
+        let continues_: continues.count
+        let range: word(of: sequence) = .upTo
+        let at: take(count: 1)
+        let end: take(count: 1)
+        range -> {
+            let from: held(holder: sequence, fact: .left)
+            let quiet: graph.isNumber(value: from)
+            !quiet -> value(of: from, into: at)
+            value(of: held(holder: sequence, fact: .right), into: end)
+            // The 0 of `0..<size.value` in a macro is one as it is written.
+            beside: { isOfWritten(kind: kindOf(place: end)) -> kindOf(place: end);  -1 }
+            quiet -> value(of: from, into: at)
+            beside: -1
+        }
+        !range -> {
+            value(of: sequence, into: end)
+            step(does: Does.copies, a: zero, makes: at, thing: sequence)
+        }
+        let start: steps.count
+        settle()
+        loops: loops + 1
+        let more: take(count: 1)
+        let holds: take(count: 1)
+        range -> {
+            step(does: Does.isLess, a: at, b: end, makes: more, thing: sequence)
+            breaks.append(value: step(does: Does.unless, a: more, thing: sequence))
+            step(does: Does.copies, a: at, makes: holds, thing: element)
+        }
+        // What is walked over gives the value at 0, 1, 2, … by its function
+        // with @iteration, and absence at the end.
+        !range -> {
+            let one: take(count: 1)
+            let asked: take(count: 1)
+            step(does: Does.copies, a: at, makes: asked, thing: sequence)
+            applied(does: Does.elements, on: end, given: asked, makes: one, thing: sequence)
+            step(does: Does.isThat, a: one, b: present, makes: more, thing: sequence)
+            breaks.append(value: step(does: Does.unless, a: more, thing: sequence))
+            step(does: Does.part, a: one, b: 0, makes: holds, thing: element, to: present)
+        }
+        put(thing: element, place: holds)
+        tell(place: holds, thing: element)
+        lines(of: held(holder: loop, fact: .block))
+        continues: landAll(all: continues, from: continues_)
+        step(does: Does.adds, a: at, b: one, makes: at, thing: sequence)
+        goBack(start: start, loop: loop, breaks_: breaks_)
+    }
+}

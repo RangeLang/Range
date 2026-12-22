@@ -1,0 +1,364 @@
+// What a declaration has, asked of the graph once for the steps: its fields
+// in their order, its functions, the macros it applies, and the cases of an
+// enum with what is fixed for each.
+
+extension Plan {
+    // ---- its lines
+
+    function isField {
+        let line: Int
+        // `@environment palette: Palette` is written without a word before.
+        return graph.ledBy(thing: line, word: .let) | graph.ledBy(thing: line, word: .state) | graph.ledBy(thing: line, word: .binding)
+             | graph.ledBy(thing: line, word: .colon)
+    }
+
+    // What `declaration` declares by the name `spelled`, or -1.
+    function lineOf {
+        let declaration: Int
+        let spelled: Int
+        declaration < 0 | spelled < 0 -> return -1
+        return graph.memberNamed(declaration: declaration, spelled: spelled)
+    }
+
+    // The same where it is called: a function, though a field has that name
+    // too, as in `box.count(of: 2)`.
+    function calledOf {
+        let declaration: Int
+        let spelled: Int
+        let function_: graph.functionOf(type: declaration, spelled: spelled)
+        function_ >= 0 -> return function_
+        return lineOf(declaration: declaration, spelled: spelled)
+    }
+
+    // Whether a macro of `declaration` may give it, only when it is run, a
+    // function called `spelled`, or with -1 a field: in a `#graph` that did
+    // not land without it.
+    function isHidden {
+        let declaration: Int
+        let spelled: Int
+        state at: graph.things.read(at: declaration).first
+        at >= 0 {
+            graph.things.read(at: at).fact = .applies & !graph.hasRun(application: at) -> {
+                let macro_: graph.called(call: at)
+                macro_ < 0 -> return true
+                hides(in: macro_, application: at, spelled: spelled) -> return true
+            }
+            at: next(of: at)
+        }
+        return false
+    }
+
+    function hides {
+        let in: Int
+        let application: Int
+        let spelled: Int
+        let block: { word(of: in) = .hash -> held(holder: in, fact: .block);  -1 }
+        block >= 0 -> {
+            for one in graph.landings { one.application = application & one.block = block -> return false }
+            return mayGive(block: block, spelled: spelled)
+        }
+        state inner: graph.things.read(at: in).first
+        inner >= 0 {
+            hides(in: inner, application: application, spelled: spelled) -> return true
+            inner: next(of: inner)
+        }
+        return false
+    }
+
+    // Whether what is written in `block`, or in an extension there, may be
+    // that field or function: `#code` may be anything.
+    function mayGive {
+        let block: Int
+        let spelled: Int
+        state line: graph.things.read(at: block).first
+        line >= 0 {
+            let word: word(of: line)
+            let given: graph.gives.read(at: line)
+            word = .hash | graph.things.read(at: line).fact = .applies -> { word = .hash | hides(in: graph.called(call: line), application: line, spelled: spelled) -> return true }
+            word = .extension -> { mayGive(block: line, spelled: spelled) -> return true }
+            spelled < 0 & isField(line: line) | spelled >= 0 & word = .function & (given < 0 | given = spelled) -> return true
+            line: next(of: line)
+        }
+        return false
+    }
+
+    // The names between `< >` that stand for a value, not for a type.
+    function valueNames {
+        let of: Int
+        state names: Array<Int>()
+        state name: held(holder: of, fact: .takes)
+        name >= 0 {
+            graph.things.read(at: name).fact = .takes & graph.gives.read(at: name) >= 0 & !graph.isParameter(thing: name) -> names.append(value: name)
+            name: next(of: name)
+        }
+        return names
+    }
+
+    // The declaration whose fields `function_` reads by name, or -1.
+    function ownerOf {
+        let function_: Int
+        state owner: graph.things.read(at: function_).holder
+        word(of: owner) = .extension -> {
+            let of: held(holder: owner, fact: .of)
+            owner: { of >= 0 -> graph.tops.read(at: spells(of: of));  -1 }
+        }
+        graph.ledBy(thing: owner, word: .construct) | graph.ledBy(thing: owner, word: .enum) -> return owner
+        return -1
+    }
+
+    // Whether `line` waits for a call to fill it: `let by: Int`.
+    function isOpen {
+        let line: Int
+        !graph.ledBy(thing: line, word: .let) & !graph.ledBy(thing: line, word: .binding) -> return false
+        return graph.isType(value: held(holder: line, fact: .value))
+    }
+
+    // The lines of `function_` a call fills, in their order.
+    function openLines {
+        let function_: Int
+        state open: Array<Int>()
+        state line: graph.things.read(at: function_).first
+        line >= 0 {
+            isOpen(line: line) -> open.append(value: line)
+            line: next(of: line)
+        }
+        return open
+    }
+
+    // What a declaration is called; the element of a loop is its name itself.
+    function nameOf {
+        let declaration: Int
+        let name: held(holder: declaration, fact: .name)
+        name >= 0 -> return text(of: name)
+        word(of: declaration).isName() -> return text(of: declaration)
+        return ""
+    }
+
+    // ---- its fields
+
+    // The place in `shapes` of what a value of `declaration` is made of.
+    function shapeOf {
+        let declaration: Int
+        shaped.read(at: declaration) >= 0 -> return shaped.read(at: declaration)
+        state lines_: Array<Int>()
+        // A @fruit is itself, whatever it is made of.
+        let face: word(of: declaration) = .macro
+        let whole: face | word(of: declaration) = .enum | applies(declaration: declaration, name: "integer")
+            | applies(declaration: declaration, name: "float") | applies(declaration: declaration, name: "string")
+        face | word(of: declaration) = .enum -> lines_.append(value: declaration)
+        // `by` of `construct Moved<by: Int>` is a value its functions read.
+        !whole -> { for name in valueNames(of: declaration) { lines_.append(value: name) } }
+        for line in graph.linesOf(declaration: declaration) {
+            // The `count` of a text is asked, not held.
+            // What a macro's body keeps for itself no value has.
+            !face & isField(line: line) & !graph.isBuiltinLine(line: line) -> lines_.append(value: line)
+        }
+        state many: -1
+        state filled: -1
+        for place in 0..<lines_.count {
+            applies(declaration: lines_.read(at: place), name: "many") -> many: place
+            applies(declaration: lines_.read(at: place), name: "filled") -> filled: place
+        }
+        shapes.append(value: Shape(of: declaration, whole: whole, lines: lines_, many: many, filled: filled))
+        shaped.write(at: declaration, value: shapes.count - 1)
+        return shapes.count - 1
+    }
+
+    function shape { let of: Int;  let at: shapeOf(declaration: of);  return shapes.read(at: at) }
+
+    function fieldsOf { let declaration: Int;  declaration < 0 -> return 0;  return shape(of: declaration).lines.count }
+
+    // Where among the fields of `declaration` the one `spelled` is, or -1.
+    function fieldOf {
+        let declaration: Int
+        let spelled: Int
+        let shape: shape(of: declaration)
+        for place in 0..<shape.lines.count { graph.gives.read(at: shape.lines.read(at: place)) = spelled -> return place }
+        return -1
+    }
+
+    // Where among the fields of `shape` the one that `line` declares is, or -1.
+    function placeOf {
+        let line: Int
+        let shape: Shape
+        for place in 0..<shape.lines.count { shape.lines.read(at: place) = line -> return place }
+        return -1
+    }
+
+    // Whether what is written at a line is a `T?`, which is absent where
+    // nothing fills it.
+    function startsAbsent {
+        let type: Int
+        return held(holder: type, fact: .optional) >= 0 & absent >= 0 & word(of: type) != .dot & word(of: type) != .openParen
+    }
+
+    // ---- its macros
+
+    // Whether `declaration` applies the macro `name`.
+    function applies { let declaration: Int;  let name: String;  return graph.applies(declaration: declaration, name: name) }
+
+    // ---- a type and its cases
+
+    // The construct or enum a type is written as, or -1.
+    function typeNamed {
+        let type: Int
+        type < 0 -> return -1
+        held(holder: type, fact: .optional) >= 0 -> return optional
+        return graph.declarationOf(type: type)
+    }
+
+    // The case `Light.red` names, or `.red` by what is asked for there, or
+    // -1.
+    function caseOf {
+        let written: Int
+        word(of: written) != .dot -> return -1
+        held(holder: written, fact: .of) < 0 -> {
+            let meant: meaning(of: held(holder: written, fact: .name))
+            graph.ledBy(thing: meant, word: .case) -> return meant
+            return -1
+        }
+        let enum_: typeNamed(type: held(holder: written, fact: .of))
+        !graph.ledBy(thing: enum_, word: .enum) -> return -1
+        let found: graph.caseNamed(enum_: enum_, spelled: spells(of: held(holder: written, fact: .name)))
+        graph.ledBy(thing: found, word: .case) -> return found
+        return -1
+    }
+
+    // Whether `form` asks for a case, `.red` or `Light.red`, with or
+    // without what it holds.
+    function asksCase {
+        let form: Int
+        let written: { word(of: form) = .openParen -> held(holder: form, fact: .of);  form }
+        word(of: written) != .dot -> return false
+        return held(holder: written, fact: .of) < 0 | caseOf(written: written) >= 0
+    }
+
+    // The type `at` is, where one is written there or it declares one, as two
+    // that are one type are written alike; "" for any other thing, and "?"
+    // for a type that is not known.
+    function typeWritten {
+        let at: Int
+        let word: word(of: at)
+        word = .construct | word = .enum -> return graph.described(type: at, exact: true)
+        graph.gives.read(at: at) >= 0 | typeNamed(type: at) < 0 -> return ""
+        let type: graph.described(type: at, exact: true)
+        type = "" -> return "?"
+        return type
+    }
+
+    // `fruit.weight()` of a @fruit: asks of what type it is, and runs that
+    // type's own `weight`, or reads its field.
+    function eachType {
+        let line: Int
+        let given: Array<Int>
+        let face: kinds.read(at: standsOn).of
+        let name: nameOf(declaration: face)
+        let calls_: graph.ledBy(thing: line, word: .function)
+        let makes: take(count: 1)
+        let mark: top
+        state changes: false
+        for type in 0..<graph.things.count {
+            !graph.ledBy(thing: type, word: .construct) & !graph.ledBy(thing: type, word: .enum) -> continue
+            !applies(declaration: type, name: name) | held(holder: type, fact: .takes) >= 0 -> continue
+            frees(from: mark)
+            let is_: take(count: 1)
+            step(does: Does.isOf, a: field, b: type, makes: is_, thing: type)
+            let past: step(does: Does.unless, a: is_, thing: type)
+            let typed: take(count: 1)
+            step(does: Does.copies, a: field, makes: typed, thing: type, kind: kindPlain(of: type))
+            calls_ -> {
+                let function_: functionAs(line: line, given: given, type: type)
+                let first: take(count: given.count)
+                for place in 0..<given.count { step(does: Does.copies, a: place, makes: first + place, thing: type) }
+                function_ < 0 -> refuse(at: type, what: "'\(nameOf(declaration: line))' of this value")
+                function_ >= 0 -> {
+                    runs(function_: function_, does: Does.asks, owner: typed, given: linesAs(function_: function_, given: given), first: first, makes: makes, thing: type)
+                    let use: { graph.isBuiltinLine(line: function_) -> Use.nothing;  graph.use(function_: function_, type: type) }
+                    use = .changes | use = .unsaid -> {
+                        changes: true
+                        step(does: Does.copies, a: typed, makes: field, thing: type, kind: standsOn)
+                    }
+                }
+            }
+            !calls_ -> member(of: typed, name: held(holder: line, fact: .name), makes: makes)
+            leave(from: makes, thing: line)
+            land(from: past)
+        }
+        refuse(at: line, what: "'\(nameOf(declaration: line))' of this value")
+        return changes
+    }
+
+    // The enum `left` is of when `left.value()` reads the fixed value of its
+    // case, `case north: "N"`, or -1. C writes that function; no Range source
+    // declares it.
+    function enumFixed {
+        let left: Int
+        let name: Int
+        text(of: name) != "value" -> return -1
+        let reach: graph.follow(thing: left)
+        reach < 0 -> return -1
+        let enum_: graph.reaches.read(at: reach).thing
+        !graph.ledBy(thing: enum_, word: .enum) | lineOf(declaration: enum_, spelled: spells(of: name)) >= 0 -> return -1
+        state line: graph.things.read(at: enum_).first
+        line >= 0 {
+            word(of: line) = .case -> { isFixed(case_: line) -> return enum_ }
+            line: next(of: line)
+        }
+        return -1
+    }
+
+    // Whether what `case_` says is a value: `heavy: 10`, not `square: Int`.
+    function isFixed {
+        let case_: Int
+        let says: held(holder: case_, fact: .value)
+        return says >= 0 & graph.isLiteral(value: says)
+    }
+
+    // The value of the case of `left`, each asked in turn.
+    function fixedValue {
+        let enum_: Int
+        let left: Int
+        let at: Int
+        let into: Int
+        let makes: space(into: into)
+        let of: value(of: left)
+        let is_: take(count: 1)
+        state ends: Array<Int>()
+        state line: graph.things.read(at: enum_).first
+        line >= 0 {
+            word(of: line) = .case -> {
+                step(does: Does.isThat, a: of, b: line, makes: is_, thing: line)
+                let past: step(does: Does.unless, a: is_, thing: line)
+                let says: held(holder: line, fact: .value)
+                let held: { says >= 0 -> writtenHeld(of: says);  Held.nothing }
+                held = .nothing -> return refuse(at: line, what: "the fixed value of '\(nameOf(declaration: line))'")
+                bring(from: constant(held: held), into: makes, thing: line)
+                ends.append(value: step(does: Does.goes, thing: line))
+                land(from: past)
+            }
+            line: next(of: line)
+        }
+        for end in ends { land(from: end) }
+        return makes
+    }
+
+    // What is written at `of`, a number, a text without parts, or `true`, or
+    // nothing where it is something else.
+    function writtenHeld {
+        let of: Int
+        let word: word(of: of)
+        let less: word = .minus
+        let one: { less -> held(holder: of, fact: .right);  of }
+        word = .true | word = .false -> return truth(of: word = .true)
+        word(of: one) = .integer & number(of: one) >= 0 -> return Held.number({ less -> -number(of: one);  number(of: one) })
+        word(of: one) = .float -> {
+            let real: strtod(text: text(of: one), end: Address(value: 0))
+            return Held.real({ less -> -real;  real })
+        }
+        let piece: graph.things.read(at: one).first
+        word = .string & piece >= 0 -> {
+            next(of: piece) < 0 & graph.value(of: piece) = .text(let whole) -> return Held.text(whole)
+        }
+        return Held.nothing
+    }
+}

@@ -1,0 +1,313 @@
+// The steps of an operator, and of what tells whether two are the same:
+// `a = b`, `turn = .left(let by)`, `each = Apple`.
+
+extension Plan {
+    function operation {
+        let word: Word
+        word = .plus -> return Does.adds
+        word = .minus -> return Does.subtracts
+        word = .times -> return Does.multiplies
+        word = .over -> return Does.divides
+        word = .percent -> return Does.remains
+        word = .less -> return Does.isLess
+        word = .more -> return Does.isMore
+        word = .atMost -> return Does.isAtMost
+        word = .atLeast -> return Does.isAtLeast
+        return Does.refuses
+    }
+
+    // The value on the left of `right`, kept apart when working out `right`
+    // may change the name it is read from.
+    function leftOf {
+        let left: Int
+        let right: Int
+        isPlace(thing: left) & word(of: left).isName() & !asksCase(form: right) -> { !isQuiet(thing: right) -> return value(of: left, into: take(count: 1)) }
+        return value(of: left)
+    }
+
+    function operated {
+        let of: Int
+        let word: Word
+        let into: Int
+        let left: held(holder: of, fact: .left)
+        let right: held(holder: of, fact: .right)
+        right < 0 -> return refuse(at: of, what: "'\(text(of: of))'")
+        // `-128` is one written number: a Byte's width has no 128.
+        left < 0 & word = .minus & word(of: right) = .integer -> { number(of: right) >= 0 -> return literal(of: of, held: Held.number(-number(of: right)), into: into) }
+        left < 0 & word = .minus & word(of: right) = .float -> return literal(of: of, held: Held.real(-strtod(text: text(of: right), end: Address(value: 0))), into: into)
+        left < 0 -> {
+            let only: value(of: right)
+            let makes: space(into: into)
+            let written: writtenOperator(on: only, word: word, at: of, count: 0)
+            written >= 0 -> { operates(function_: written, a: only, b: -1, given: -1, makes: makes, thing: of);  return makes }
+            word = .not -> { step(does: Does.turns, a: only, makes: makes, thing: right);  return makes }
+            word = .minus -> { step(does: Does.negates, a: only, makes: makes, thing: of);  return makes }
+            return refuse(at: of, what: "'\(text(of: of))' of this value")
+        }
+        word = .and | word = .or -> {
+            let first: value(of: left)
+            let makes: space(into: into)
+            let past: step(does: { word = .and -> Does.unless;  Does.whenever }, a: first, thing: left)
+            value(of: right, into: makes)
+            let end: step(does: Does.goes, thing: of)
+            land(from: past)
+            step(does: Does.copies, a: { word = .and -> no;  yes }, makes: makes, thing: of)
+            land(from: end)
+            return makes
+        }
+        let a: leftOf(left: left, right: right)
+        word = .equal | word = .unequal -> {
+            let makes: space(into: into)
+            beside: { graph.isNumber(value: right) -> kindOf(place: a);  -1 }
+            tests(of: a, form: right, makes: makes)
+            beside: -1
+            word = .unequal -> step(does: Does.turns, a: makes, makes: makes, thing: of)
+            return makes
+        }
+        let does: operation(word: word)
+        does = .refuses -> return refuse(at: of, what: "'\(text(of: of))'")
+        beside: { graph.isNumber(value: right) -> kindOf(place: a);  -1 }
+        let b: value(of: right)
+        beside: -1
+        let makes: space(into: into)
+        let written: writtenOperator(on: a, word: word, at: of, count: 1)
+        written >= 0 -> operates(function_: written, a: a, b: b, given: right, makes: makes, thing: of)
+        written < 0 -> step(does: does, a: a, b: b, makes: makes, thing: of)
+        return makes
+    }
+
+    // The function that works out the operator `word` at `at` on what is in
+    // the place `on`, as its type writes it: -1 for a number or a text, on
+    // which it is a step, and where the type is not known or writes none.
+    function writtenOperator {
+        let on: Int
+        let word: Word
+        let at: Int
+        let count: Int
+        let is_: kindOf(place: on)
+        !isSettled(kind: is_) -> {
+            let face: { isFace(kind: is_) -> kinds.read(at: is_).of;  -1 }
+            face >= 0 -> return faceFunction(face: face, spelled: graph.index.spelling(of: word), call: at)
+            return -1
+        }
+        isPlainKind(kind: is_) -> return -1
+        return operatorFor(declaration: kinds.read(at: is_).of, word: word, at: at, count: count)
+    }
+
+    // The operator `word` that `declaration` writes for `count` other values,
+    // the one written at `at` where there are several: `-a` takes none and
+    // `a - b` one. -1 when it writes none.
+    function operatorFor {
+        let declaration: Int
+        let word: Word
+        let at: Int
+        let count: Int
+        let all: graph.functionsOf(declaration: declaration, spelled: graph.index.spelling(of: word))
+        state some: Array<Int>()
+        for one in all { !graph.isBuiltinLine(line: one) & openLines(function_: one).count = count -> some.append(value: one) }
+        some.count = 0 -> return -1
+        return graph.ofValues(functions: some, call: at)
+    }
+
+    // The run of `function_` on `a`, given `b`, what is written at `given`,
+    // or nothing for `-a`.
+    function operates {
+        let function_: Int
+        let a: Int
+        let b: Int
+        let given: Int
+        let makes: Int
+        let thing: Int
+        let lines_: openLines(function_: function_)
+        let first: { given >= 0 -> take(count: 1);  top }
+        given >= 0 -> bring(from: b, into: first, thing: given)
+        let to: wantedOn(function_: function_, given: lines_, on: kindOf(place: a), call: thing, first: first)
+        step(does: Does.asks, a: a, b: first, makes: makes, thing: thing, kind: kindGiven(to: to, call: thing), to: to)
+    }
+
+    // ---- what is the same
+
+    // Whether what is in `a` is what is in `b`, as their type says it.
+    function same {
+        let a: Int
+        let b: Int
+        let given: Int
+        let makes: Int
+        let thing: Int
+        let is_: kindOf(place: a)
+        let settled: isSettled(kind: is_)
+        settled -> {
+            let of: kinds.read(at: is_).of
+            let own: { isPlainKind(kind: is_) -> -1;  equality(declaration: of) }
+            own >= 0 -> { openLines(function_: own).count = 1 -> { operates(function_: own, a: a, b: b, given: given, makes: makes, thing: thing);  return } }
+        }
+        step(does: Does.isSame, a: a, b: b, makes: makes, thing: thing, to: { settled -> is_;  -1 })
+    }
+
+    // Whether what is at `of` is what is written at `form`: the same value,
+    // the case it names, whose `let`s then hold the payload, or the type it
+    // names.
+    function tests {
+        let of: Int
+        let form: Int
+        let makes: Int
+        asksCase(form: form) & word(of: form) = .openParen & isValue(form: form) -> {
+            // `.on(3)` is a value, which an enum's own `=` is given.
+            let written: held(holder: form, fact: .of)
+            let left: graph.things.read(at: form).holder
+            let reach: graph.follow(thing: held(holder: left, fact: .left))
+            let enum_: { reach >= 0 -> graph.reaches.read(at: reach).thing;  -1 }
+            let case_: { graph.ledBy(thing: enum_, word: .enum) -> graph.caseNamed(enum_: enum_, spelled: spells(of: held(holder: written, fact: .name)));  -1 }
+            graph.ledBy(thing: case_, word: .case) -> { equality(declaration: enum_) >= 0 -> {
+                let built: take(count: 1)
+                let first: arguments_(call: form, closures: closures(call: form))
+                step(does: Does.builds, a: first, b: givenCount(call: form), makes: built, thing: case_)
+                same(a: of, b: built, given: form, makes: makes, thing: form)
+                return
+            } }
+        }
+        // `lit = .on` of a Light? asks whether it is `.present(.on)`.
+        asksCase(form: form) & isValue(form: form) & isHeldCase(form: form) -> {
+            same(a: of, b: value(of: form), given: form, makes: makes, thing: form)
+            return
+        }
+        asksCase(form: form) -> {
+            let call: word(of: form) = .openParen
+            let case_: testsCase(of: of, written: { call -> held(holder: form, fact: .of);  form }, makes: makes, form: form)
+            state with: { call -> held(holder: form, fact: .with);  -1 }
+            with < 0 -> return
+            state fails: Array<Int>()
+            fails.append(value: step(does: Does.unless, a: makes, thing: form))
+            state place: 0
+            with >= 0 {
+                let inner: { word(of: with) = .colon -> held(holder: with, fact: .value);  with }
+                let bound: word(of: inner) = .let
+                bound | text(of: inner) != "_" -> {
+                    let first: { bound -> firstNamed(form: inner);  -1 }
+                    let into: { bound & first != inner & isPlaced(thing: first) -> placed.read(at: first);  take(count: 1) }
+                    step(does: Does.part, a: of, b: place, makes: into, thing: inner, to: case_)
+                    bound -> put(thing: first, place: into)
+                    !bound -> {
+                        tests(of: into, form: inner, makes: makes)
+                        fails.append(value: step(does: Does.unless, a: makes, thing: inner))
+                    }
+                }
+                place: place + 1
+                with: next(of: with)
+            }
+            for fail in fails { land(from: fail) }
+            return
+        }
+        // `each = T` in a function whose T is one type in each call.
+        let filled: { graph.isOneOf(name: meaning(of: form)) -> kindAsWritten(thing: form);  -1 }
+        let type: { isSettled(kind: filled) -> kinds.read(at: filled).of;  typeNamed(type: form) }
+        // What is held says no Vector<2> from a Vector<3>.
+        isSettled(kind: filled) & kinds.read(at: { filled >= 0 -> filled;  0 }).given.count > 0 -> { refuse(at: form, what: "'\(text(of: form))' of one that takes values");  return }
+        type >= 0 -> {
+            let is_: kindOf(place: of)
+            let held: { isSettled(kind: is_) -> kinds.read(at: is_).of;  -1 }
+            // A T is one type in each call, and only a @fruit is asked.
+            held >= 0 & (held != optional | type = optional) -> {
+                let whole: held = type & kinds.read(at: is_).given.count > 0 & held(holder: form, fact: .fills) >= 0
+                let said: { whole | type = optional -> kindAsWritten(thing: form);  is_ }
+                said < 0 -> { refuse(at: form, what: "'\(text(of: form))', which is not known here");  return }
+                let holds: held = type & said = is_
+                step(does: Does.copies, a: { holds -> yes;  no }, makes: makes, thing: form, kind: kindOfTruths())
+                return
+            }
+            step(does: Does.isOf, a: of, b: type, makes: makes, thing: form)
+            return
+        }
+        same(a: of, b: value(of: form), given: form, makes: makes, thing: form)
+    }
+
+    // Whether what is in `of` is the case `written` names, `.red`; gives that
+    // case, or -1 where it is refused.
+    function testsCase {
+        let of: Int
+        let written: Int
+        let makes: Int
+        let form: Int
+        let is_: kindOf(place: of)
+        let enum_: { isSettled(kind: is_) -> kinds.read(at: is_).of;  -1 }
+        enum_ < 0 -> { refuse(at: form, what: "comparing these");  return -1 }
+        let asked: caseOf(written: written)
+        let case_: { asked >= 0 -> asked;  graph.caseNamed(enum_: enum_, spelled: spells(of: held(holder: written, fact: .name))) }
+        let known: { graph.ledBy(thing: case_, word: .case) -> graph.things.read(at: case_).holder = enum_;  false }
+        !known -> { refuse(at: form, what: "comparing these");  return -1 }
+        word(of: form) = .openParen -> { isValue(form: form) & equality(declaration: enum_) != -1 -> { refuse(at: form, what: "a type's own '='");  return -1 } }
+        step(does: Does.isThat, a: of, b: case_, makes: makes, thing: form)
+        return case_
+    }
+
+    // Whether the case `form` names is one of what an optional holds.
+    function isHeldCase {
+        let form: Int
+        let reach: asked(at: form)
+        reach < 0 -> return false
+        let written: { word(of: form) = .openParen -> held(holder: form, fact: .of);  form }
+        let enum_: graph.enumOf(reach: reach, case_: spells(of: held(holder: written, fact: .name)))
+        return enum_ >= 0 & depth(reach: enum_) < depth(reach: reach)
+    }
+
+    // Whether nothing in `form` is a `let` or `_`, which only a test has.
+    function isValue {
+        let form: Int
+        word(of: form) = .let | text(of: form) = "_" -> return false
+        state at: graph.things.read(at: form).first
+        at >= 0 {
+            !isValue(form: at) -> return false
+            at: next(of: at)
+        }
+        return true
+    }
+
+    // The `let` a name read after the test means: the first of its name in
+    // the condition, since either side of `|` may bind it.
+    function firstNamed {
+        let form: Int
+        state at: form
+        at >= 0 {
+            graph.things.read(at: at).fact = .condition -> {
+                let first: graph.tested(condition: at, spelled: graph.gives.read(at: form), until: graph.things.count)
+                first >= 0 -> return first
+                return form
+            }
+            at: graph.things.read(at: at).holder
+        }
+        return form
+    }
+
+    // Two values of a construct, or two of one case, are equal when each of
+    // their fields is: the first `count` places hold both, side by side.
+    function comparison {
+        let of: Int
+        let count: Int
+        let case_: graph.ledBy(thing: of, word: .case)
+        let all: { standsOn >= 0 & !case_ -> kindsOfFields(kind: standsOn);  Array<Int>() }
+        for place in 0..<count / 2 {
+            let is_: { all.count > place -> all.read(at: place);  case_ -> kindInCase(case_: of, place: place, of: standsOn);  -1 }
+            holds(place: place, kind: is_)
+            holds(place: count / 2 + place, kind: is_)
+        }
+        let equal: take(count: 1)
+        for place in 0..<count / 2 {
+            same(a: place, b: count / 2 + place, given: of, makes: equal, thing: of)
+            let past: step(does: Does.whenever, a: equal, thing: of)
+            leave(from: no, thing: of)
+            land(from: past)
+        }
+        leave(from: yes, thing: of)
+    }
+
+    // What says when two values of `declaration` are equal: the `=` it
+    // writes, or -1; -2 when a macro may write one that is not known.
+    function equality {
+        let declaration: Int
+        let spelled: graph.index.spelling(of: Word.equal)
+        let own: lineOf(declaration: declaration, spelled: spelled)
+        graph.ledBy(thing: own, word: .function) -> return own
+        isHidden(declaration: declaration, spelled: spelled) -> return -2
+        return -1
+    }
+}

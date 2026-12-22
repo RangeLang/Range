@@ -568,7 +568,7 @@ extension Plan {
             let on: kindOf(place: step.a)
             on < 0 -> return -1
             !isSettled(kind: on) -> return -1
-            return kindOfLine(line: functionWith(declaration: kinds.read(at: on).of, name: "iteration"), of: on)
+            return kindOfLine(line: graph.roleWithin(declaration: kinds.read(at: on).of, name: "iteration"), of: on)
         }
         does = .calls | does = .callsOn | does = .asks | does = .runs | does = .slotReads -> return kindAsWritten(thing: thing)
         return -1

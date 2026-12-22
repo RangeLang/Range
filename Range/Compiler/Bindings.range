@@ -1,0 +1,132 @@
+// Where a state is that a call may write: `$total`, and the fields of a
+// value that a function changes. They are lent to it, and put back after.
+
+extension Plan {
+    // Whether a name, or a field of one, can be written. A field that is a
+    // binding is written where its state is, whatever holds it.
+    function isPlace {
+        let thing: Int
+        thing < 0 -> return false
+        word(of: thing) = .dot -> {
+            let left: held(holder: thing, fact: .of)
+            left < 0 -> return false
+            isPlace(thing: left) -> return true
+            return isRooted(place: left) & means(name: held(holder: thing, fact: .name), word: .binding)
+        }
+        !word(of: thing).isName() -> return false
+        let meant: meaning(of: thing)
+        return graph.ledBy(thing: meant, word: .state) | graph.ledBy(thing: meant, word: .binding)
+    }
+
+    // Whether writing `place` writes a state a binding has.
+    function isThroughBinding {
+        let place: Int
+        word(of: place) != .dot -> return isBound(name: place)
+        means(name: held(holder: place, fact: .name), word: .binding) -> return true
+        return isThroughBinding(place: held(holder: place, fact: .of))
+    }
+
+    function isBound { let name: Int;  return word(of: name).isName() & means(name: name, word: .binding) }
+
+    function refers {
+        let place: Int
+        let into: Int
+        word(of: place) = .dot -> {
+            let whole: take(count: 1)
+            refers(place: held(holder: place, fact: .of), into: whole)
+            field(does: Does.narrows, of: whole, b: 0, makes: into, name: held(holder: place, fact: .name))
+            return
+        }
+        let from: placed.read(at: meaning(of: place))
+        // A binding given on is where its own state is.
+        step(does: { isBound(name: place) -> Does.copies;  Does.refers }, a: from, makes: into, thing: place)
+    }
+
+    // Says of the steps from `from` on that they run on what `left` is: what
+    // they give may be a binding to a field of it, `Dial(value: $weight)`.
+    function roots {
+        let left: Int
+        let from: Int
+        !bindings | steps.count = from -> return
+        state path: Array<Int>()
+        state at: left
+        word(of: at) = .dot {
+            let of: held(holder: at, fact: .of)
+            of < 0 -> return
+            let is_: kindHere(reach: graph.follow(thing: of))
+            !isSettled(kind: is_) -> return
+            let declaration: kinds.read(at: is_).of
+            let which: fieldOf(declaration: declaration, spelled: spells(of: held(holder: at, fact: .name)))
+            which < 0 -> return
+            // A field that is a binding is where its state is.
+            graph.ledBy(thing: shape(of: declaration).lines.read(at: which), word: .binding) -> return
+            path.append(value: which)
+            at: of
+        }
+        !isRooted(place: at) -> return
+        state down: Array<Int>()
+        for place in 0..<path.count { down.append(value: path.read(at: path.count - 1 - place)) }
+        roots.append(value: Root(first: from, past: steps.count, place: placed.read(at: meaning(of: at)), bound: isBound(name: at), path: down))
+    }
+
+    // Which of `roots` the step `at` runs on, or -1.
+    function rootOf {
+        let at: Int
+        state from: 0
+        state to: roots.count
+        to - from > 1 {
+            let middle: (from + to) / 2
+            roots.read(at: middle).first <= at -> from: middle
+            roots.read(at: middle).first > at -> to: middle
+        }
+        from < roots.count -> { roots.read(at: from).first <= at & at < roots.read(at: from).past -> return from }
+        return -1
+    }
+
+    // Whether the name a place begins with has a place here.
+    function isRooted {
+        let place: Int
+        word(of: place) = .dot -> return isRooted(place: held(holder: place, fact: .of))
+        return isPlaced(name: place)
+    }
+
+    // How many places taking `place` out of what holds it needs.
+    function dots {
+        let place: Int
+        word(of: place) = .dot -> return dots(place: held(holder: place, fact: .of)) + 1
+        isBound(name: place) -> return 1
+        return 0
+    }
+
+    // Takes `shelf.cup` out of shelf, and gives where it is then: a name's
+    // own place, or one of those from `into` on, one for each dot. The state
+    // of a binding is taken from where it is.
+    function lifted {
+        let place: Int
+        let into: Int
+        isBound(name: place) -> {
+            step(does: Does.borrows, a: placed.read(at: meaning(of: place)), makes: into, thing: place)
+            return into
+        }
+        word(of: place) != .dot -> return placed.read(at: meaning(of: place))
+        let left: held(holder: place, fact: .of)
+        let from: lifted(place: left, into: into)
+        let makes: into + dots(place: left)
+        field(does: Does.lifts, of: from, b: 0, makes: makes, name: held(holder: place, fact: .name))
+        return makes
+    }
+
+    function putBack {
+        let place: Int
+        let from: Int
+        word(of: place) != .dot -> {
+            tell(place: from, thing: place)
+            isBound(name: place) -> step(does: Does.restores, a: placed.read(at: meaning(of: place)), b: from, thing: place)
+            return
+        }
+        let left: held(holder: place, fact: .of)
+        let within: { dots(place: left) > 0 -> from - 1;  placed.read(at: meaning(of: left)) }
+        field(does: Does.puts, of: within, b: from, makes: -1, name: held(holder: place, fact: .name))
+        putBack(place: left, from: within)
+    }
+}
