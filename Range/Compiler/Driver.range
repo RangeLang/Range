@@ -137,20 +137,20 @@ function compilePaths {
             continue
         }
         let found: readSource(graph: $graph, source: text)
-        say(problems: found)
+        say(problems: found, paths: graph.paths)
         found.count > 0 -> { broken: true;  continue }
         runs | mode = .means | mode = .uses -> continue
         compilerParse(reader: reader, tree: writeUnit(reader: reader, graph: graph, whole: graph.wholes.read(at: graph.wholes.count - 1)),
                       text: text.text, size: text.text.count, show: { mode = .tree -> 1; 0 })
     }
-    say(problems: imports.problems)
+    say(problems: imports.problems, paths: graph.paths)
     imports.problems.count > 0 -> broken: true
     imports.failure = .present(let why) -> { reportError(message: why);  return 66 }
     broken & (runs | mode = .uses) -> return 65
     state macros: Macros(settled: true, problems: Array<Problem>())
     runs | mode = .means | mode = .uses -> {
         macros: landMacros(graph: $graph)
-        say(problems: macros.problems.filter { one in one.severity != .notRun })
+        say(problems: macros.problems.filter { one in one.severity != .notRun }, paths: graph.paths)
         !macros.settled -> return 65
     }
     broken & mode = .means -> {
@@ -165,21 +165,21 @@ function compilePaths {
         // C says itself that they do not settle.
         landMacros(graph: $graph).settled -> {
             state errors: Errors(graph: $graph)
-            say(problems: errors.askBeforeC())
+            say(problems: errors.askBeforeC(), paths: graph.paths)
         }
     }
     // What is wrong with a program is said before any of it runs.
     runs | mode = .means -> {
         state errors: Errors(graph: $graph)
         let problems: errors.ask()
-        say(problems: problems)
+        say(problems: problems, paths: graph.paths)
         problems.count > 0 | hasErrors(problems: macros.problems) -> {
             // The names still mean what they do.
             mode = .means -> graph.listMeanings()
             return 65
         }
         let left_: macros.problems.filter { one in one.severity = .notRun }
-        say(problems: left_)
+        say(problems: left_, paths: graph.paths)
         runs & left_.count > 0 -> return 70
     }
     runs -> {

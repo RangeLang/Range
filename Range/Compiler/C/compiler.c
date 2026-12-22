@@ -89,16 +89,11 @@ void compilerParse(RangeReader *reader, RangeNode *tree, const char *text, long 
     if (show) rangeGraphWriteTree(stdout, unit, 0);
 }
 
-/* An error in the source at `index`, of a check that reads its tokens
- * (Pairs.range, Separators.range, Adjacent.range) or asks the graph
- * (Errors.range): it has no node to hang on, so it is written at once, and
- * an error is counted with the reader's. */
-void compilerTokenError(long index, long line, long column, const char *severity, const char *category, const char *message)
+/* An error Range found and wrote itself (Problem.range): it refuses the
+ * program as one of C's does. */
+void compilerCountError(void)
 {
-    fprintf(stderr, "%s:%ld:%ld: ", compilation.paths[index], line, column);
-    if (*category) fprintf(stderr, "%s[%s]: ", severity, category);
-    fprintf(stderr, "%s\n", message);
-    if (!strcmp(severity, "error")) compilation.failures += 1;
+    compilation.failures += 1;
 }
 
 long compilerMatch(const char *name, const char *input)

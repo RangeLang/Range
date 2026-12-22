@@ -21,7 +21,8 @@ extension Errors {
         // Without the language's sources no macro is there, which is said once
         // where the program is run or compiled.
         !graph.macros.contains { macro_ in macro_ >= 0 } -> return
-        // What a macro writes is one place, wherever it lands.
+        // What a macro writes is one place, wherever it lands, and so is a
+        // text it builds more than once.
         state asked: Array<Int>()
         for at in from..<graph.things.count {
             graph.word(of: at) != .at -> continue
@@ -36,7 +37,7 @@ extension Errors {
             isProvider(name: name) -> continue
             let token: graph.things.read(at: name).token
             state before: false
-            for one in asked { one = token -> before: true }
+            for one in asked { isOnePlace(a: one, b: token) -> before: true }
             before -> continue
             asked.append(value: token)
             let other: graph.tops.read(at: graph.spells(of: name))
@@ -48,6 +49,16 @@ extension Errors {
             other >= 0 -> say(at: name, category: "undeclared", message: "\(called) is \({ word(of: other) = .enum -> "an";  "a" }) \(text(of: other)), not a macro")
             other < 0 -> say(at: name, category: "undeclared", message: "no macro \(called) in the loaded sources")
         }
+    }
+
+    function isOnePlace {
+        let a: Int
+        let b: Int
+        a = b -> return true
+        let one: graph.occurrences.read(at: a)
+        let other: graph.occurrences.read(at: b)
+        one.line != other.line | one.column != other.column | one.spells != other.spells -> return false
+        return graph.paths.read(at: one.source) = graph.paths.read(at: other.source)
     }
 
     // The kind that `by` is, `Enum`, where none of the macros named as

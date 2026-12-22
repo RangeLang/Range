@@ -175,6 +175,23 @@ with ThreadPoolExecutor(workers) as pool:
     for path in sorted(glob.glob("Testing/Compiler/Native/*.range")):
         compile_[path] = language + [path]
     wrong += [said for said in pool.map(silent, compile_.items()) if said]
+# The text a macro builds is a source C does not know: what is wrong there
+# stands in the macro's file, once however often it is applied.
+built = work.name + "/built.range"
+with open(built, "w") as program:
+    program.write("""macro gives: Construct {
+    let code: "@nothere function who { return 1 }\\n@neither function other { return 2 }"
+    #graph { extension #Construct.name { #code } }
+}
+@gives construct A { let n: 1 }
+@gives construct B { let n: 1 }
+@main { print(message: "\\(A().who())") }
+""")
+for mode in "--now", "--means", "--check-only":
+    status, text = run([compiler, mode] + language + [built])
+    said = [error for error in errors(text) if "/built.range:" in error[0]]
+    if status != 65 or [error[2] for error in said] != ["no macro '%s' in the loaded sources" % name for name in ("nothere", "neither")]:
+        wrong.append("%s over a text with macros that are missing ended with %s:\n%s" % (mode, status, text[:1000]))
 counts = collections.Counter(kind for _, kind, _ in given)
 for name, kind, why in given:
     if kind == listed:

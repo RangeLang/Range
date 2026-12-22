@@ -36,15 +36,20 @@ construct Problem {
 }
 
 // Writes each as `path:line:column: error[category]: message` to standard
-// error, and counts the errors; one without a category as `path:line:column: message`.
+// error, and tells C how many errors there are more; one without a category
+// as `path:line:column: message`. `paths` are the graph's: the text a macro
+// builds is a source there, and none of C's.
 function say {
     let problems: Array<Problem>
+    let paths: Array<String>
     for one in problems {
         one.severity = .printed | one.severity = .notRun -> {
             print(message: one.message)
             continue
         }
-        compilerTokenError(source: one.source, line: one.line, column: one.column, severity: one.severity.word(), category: one.category, message: one.message)
+        let kind: { one.category = "" -> "";  "\(one.severity.word())[\(one.category)]: " }
+        reportError(message: "\(paths.read(at: one.source)):\(one.line):\(one.column): \(kind)\(one.message)")
+        one.severity = .error -> compilerCountError()
     }
 }
 
