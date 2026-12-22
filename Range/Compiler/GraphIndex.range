@@ -15,44 +15,52 @@ construct GraphIndex {
     // `held` spellings are the language's own.
     state words: Array<Word>()
     derived held: words.count
+    // Of each byte that begins a symbol, how long the longest is that begins
+    // so, 0 where none does, and the spelling of the byte alone, or -1.
+    state longest: Array<Int>()
+    state alone: Array<Int>()
 
     // Holds every word that is written one way; a name, a number, a string
     // and the source's end are not.
     function holdReserved {
+        for _ in 0..<256 { longest.append(value: 0);  alone.append(value: -1) }
         for word in Word.end.every() {
-            word.value() = "" -> continue
-            spelling(text: word.value())
+            let written: word.value()
+            written = "" -> continue
+            let at: spelling(text: written)
             words.append(value: word)
+            !word.isSymbol() -> continue
+            let first: Int(written.byte(at: 0))
+            longest.read(at: first) < written.count -> longest.write(at: first, value: written.count)
+            written.count = 1 -> alone.write(at: first, value: at)
         }
     }
 
     // Whether a spelling is a name the language keeps for itself.
     function isReservedName { let spells: Int;  return spells >= 0 & spells < held & words.read(at: spells).isReservedName() }
 
-    // The word written with the `length` bytes of a source from `start`:
-    // `.name` when they are none of the language's.
+    // The word a spelling is, `.name` when it is none of the language's.
     function word {
-        let of: Source
-        let start: Int
-        let length: Int
-        let at: position(of: of, start: start, length: length)
+        let at: Int
         at < 0 | at >= held -> return Word.name
         return words.read(at: at)
     }
 
-    // The longest symbol a source has from `start`, up to `end`: `<=`, not
-    // `<`. None is longer than three bytes. `.name` when there is none.
+    // The spelling of the longest symbol a source has from `start`, up to
+    // `end`: `<=`, not `<`; -1 when there is none.
     function symbol {
         let of: Source
         let start: Int
         let end: Int
-        state length: { end - start < 3 -> end - start;  3 }
-        length > 0 {
-            let word: word(of: of, start: start, length: length)
-            word != .name -> return word
+        let first: Int(of.byte(at: start))
+        state length: longest.read(at: first)
+        length > end - start -> length: end - start
+        length > 1 {
+            let at: position(of: of, start: start, length: length)
+            at >= 0 & at < held -> return at
             length: length - 1
         }
-        return Word.name
+        return alone.read(at: first)
     }
 
     // The position of a spelling, adding it when it is new.

@@ -194,7 +194,7 @@ construct Graph {
         let token: Token
         let text: Source
         let piece: false
-        let spells: { token.word = .end -> -1;  index.spelling(of: text, start: token.offset, length: token.length) }
+        let spells: { token.spells >= 0 | token.word = .end -> token.spells;  index.spelling(of: text, start: token.offset, length: token.length) }
         let first: values.count
         token.word = .integer -> values.append(value: numberValue(digits: index.spellings.read(at: spells)))
         piece -> values.append(value: textValue(written: index.spellings.read(at: spells)))

@@ -820,7 +820,6 @@ construct Lander {
         let path: String
         binding to: Array<Int>
         let source: Source(text: "construct Spliced {\n" + text + "\n}\n", path: path)
-        let lexed: lexSource(index: graph.index, source: source, end: source.text.count)
         let from: graph.things.count
         // A text that cannot stand is not read here: alone it says why.
         state alone: Program()
@@ -829,6 +828,7 @@ construct Lander {
             let one: alone.problems.read(at: 0)
             return "\(path):\(one.line):\(one.column): \(one.message)"
         }
+        let lexed: lexSource(index: $graph.index, source: source, end: source.text.count)
         let unread: readOutline(graph: $graph, path: path, text: source, lexed: lexed)
         for thing in from..<graph.things.count {
             graph.gives.append(value: graph.spells(of: graph.givenBy(thing: thing)))

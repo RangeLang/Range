@@ -14,9 +14,11 @@ construct Source {
     }
 }
 
-// A token: what it is and where it is written. A string holding \( ) names
-// the first of them by its place among the source's spans (Lexed).
-construct Token { let offset: Int;  let length: Int;  let line: Int;  let column: Int;  let word: Word;  let inside: -1 }
+// A token: what it is and where it is written, and its spelling, which the
+// lexer finds and the graph takes (GraphIndex.range): -1 for the source's end
+// and for one the lexer did not read. A string holding \( ) names the first of
+// them by its place among the source's spans (Lexed).
+construct Token { let offset: Int;  let length: Int;  let line: Int;  let column: Int;  let word: Word;  let inside: -1;  let spells: -1 }
 
 // The word of the token at `at`, the source's end outside its tokens.
 function wordOf {
@@ -70,7 +72,7 @@ construct Lexed {
 // Reads a source up to `end`: all of it, then each \( ) its strings hold, and
 // those in the strings of these.
 function lexSource {
-    let index: GraphIndex
+    binding index: GraphIndex
     let source: Source
     let end: Int
     state lexed: Lexed(spans: [Span(start: 0, end: end, line: 1, column: 1)])
@@ -78,7 +80,7 @@ function lexSource {
     at < lexed.spans.count {
         state span: lexed.spans.read(at: at)
         state scanner: Scanner(source: source, end: span.end, cursor: span.start, line: span.line, column: span.column, known: lexed.spans.count)
-        scanner.tokens(index: index)
+        scanner.tokens(index: $index)
         span.tokens: scanner.row
         span.failure: scanner.failure
         lexed.spans.write(at: at, value: span)
@@ -101,14 +103,15 @@ construct Scanner {
     state row: Array<Token>()
     state failure: LexFailure?.absent
 
+    // Adds the token from `offset` up to here.
     function hand {
         let offset: Int
-        let length: Int
         let line: Int
         let column: Int
         let word: Word
+        let spells: Int
         let inside: -1
-        row.append(value: Token(offset: offset, length: length, line: line, column: column, word: word, inside: inside))
+        row.append(value: Token(offset: offset, length: cursor - offset, line: line, column: column, word: word, inside: inside, spells: spells))
     }
 
     function here { return source.byte(at: cursor) }
@@ -162,6 +165,7 @@ construct Scanner {
     // past \( ) with strings of its own inside, or gives the failure when it
     // is left open.
     function string {
+        binding index: GraphIndex
         let offset: Int
         let startLine: Int
         let startColumn: Int
@@ -172,8 +176,8 @@ construct Scanner {
             c = "\"" -> {
                 advance()
                 let first: known + spans.count
-                hand(offset: offset, length: cursor - offset, line: startLine, column: startColumn, word: Word.string,
-                     inside: { nested.count > 0 -> first;  -1 })
+                hand(offset: offset, line: startLine, column: startColumn, word: Word.string,
+                     spells: index.spelling(of: source, start: offset, length: cursor - offset), inside: { nested.count > 0 -> first;  -1 })
                 for at in 0..<nested.count {
                     let span: nested.read(at: at)
                     spans.append(value: Span(start: span.start, end: span.end, line: span.line, column: span.column,
@@ -227,7 +231,7 @@ construct Scanner {
 
     // Every token of the span, then its end. A failure ends the span.
     function tokens {
-        let index: GraphIndex
+        binding index: GraphIndex
         cursor < end {
             let c: here()
             // 13 is a carriage return, which a string has no escape for.
@@ -239,7 +243,7 @@ construct Scanner {
             let startLine: line
             let startColumn: column
             c = "\"" -> {
-                string(offset: offset, startLine: startLine, startColumn: startColumn) = .failed(let problem) -> { failure: LexFailure?.present(problem);  return }
+                string(index: $index, offset: offset, startLine: startLine, startColumn: startColumn) = .failed(let problem) -> { failure: LexFailure?.present(problem);  return }
                 continue
             }
             // 0x then hexadecimal digits: an integer written in base 16, as in
@@ -248,7 +252,7 @@ construct Scanner {
                 advance()
                 advance()
                 cursor < end & hexDigit(byte: here()) { advance() }
-                hand(offset: offset, length: cursor - offset, line: startLine, column: startColumn, word: Word.integer)
+                hand(offset: offset, line: startLine, column: startColumn, word: Word.integer, spells: index.spelling(of: source, start: offset, length: cursor - offset))
                 continue
             }
             digit(byte: c) -> {
@@ -261,14 +265,14 @@ construct Scanner {
                     advance()
                     cursor < end & digit(byte: here()) { advance() }
                 }
-                hand(offset: offset, length: cursor - offset,
-                     line: startLine, column: startColumn, word: word)
+                hand(offset: offset, line: startLine, column: startColumn, word: word,
+                     spells: index.spelling(of: source, start: offset, length: cursor - offset))
                 continue
             }
             nameStart(byte: c) -> {
                 cursor < end & (nameStart(byte: here()) | digit(byte: here())) { advance() }
-                hand(offset: offset, length: cursor - offset, line: startLine, column: startColumn,
-                     word: index.word(of: source, start: offset, length: cursor - offset))
+                let spells: index.spelling(of: source, start: offset, length: cursor - offset)
+                hand(offset: offset, line: startLine, column: startColumn, word: index.word(at: spells), spells: spells)
                 continue
             }
             // `==`, `&&` and `||` are no Range symbols; they are lexed whole
@@ -278,7 +282,8 @@ construct Scanner {
                     offset: offset, length: 2, line: startLine, column: startColumn))
                 return
             }
-            let word: index.symbol(of: source, start: offset, end: end)
+            let symbol: index.symbol(of: source, start: offset, end: end)
+            let word: index.word(at: symbol)
             word = .lineComment | word = .blockComment -> {
                 comment(word: word) = .failed(let problem) -> { failure: LexFailure?.present(problem);  return }
                 continue
@@ -290,9 +295,11 @@ construct Scanner {
                     offset: offset, length: past - offset, line: startLine, column: startColumn))
                 return
             }
-            for step in 0..<word.value().count { advance() }
-            hand(offset: offset, length: cursor - offset, line: startLine, column: startColumn, word: word)
+            let width: index.spellings.read(at: symbol).count
+            cursor: cursor + width
+            column: column + width
+            hand(offset: offset, line: startLine, column: startColumn, word: word, spells: symbol)
         }
-        hand(offset: cursor, length: 0, line: line, column: column, word: Word.end)
+        hand(offset: cursor, line: line, column: column, word: Word.end, spells: -1)
     }
 }

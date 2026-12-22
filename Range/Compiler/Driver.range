@@ -82,7 +82,7 @@ function parseText {
     state graph: Graph()
     graph.index.holdReserved()
     let text: Source(text: compilerBuiltText(reader: reader))
-    let lexed: lexSource(index: graph.index, source: text, end: text.text.count)
+    let lexed: lexSource(index: $graph.index, source: text, end: text.text.count)
     for one in readLines(graph: $graph, source: text, lexed: lexed) {
         compilerReject(reader: reader, line: one.line, column: one.column, message: one.message)
         return 0
@@ -128,7 +128,7 @@ function compilePaths {
         let reader: { read = .done -> compilerReader(path: path);  0 }
         reader = 0 -> { reportError(message: "cannot read \(path)");  return 66 }
         mode = .lexed | mode = .outline -> {
-            let lexed: lexSource(index: graph.index, source: text, end: text.text.count)
+            let lexed: lexSource(index: $graph.index, source: text, end: text.text.count)
             let tokens: lexed.tokens()
             lexed.failure() != .absent -> failed: true
             mode = .lexed -> listSpan(path: path, lexed: lexed, at: 0, indent: "")
