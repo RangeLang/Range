@@ -137,6 +137,8 @@ run subjects 42 "" Testing/Compiler/Native/Subjects.range
 run case-tests 42 "" Testing/Compiler/Native/CaseTests.range
 run case-comparisons 42 "" Testing/Compiler/Native/CaseComparisons.range
 run case-literals 42 "" Testing/Compiler/Native/CaseLiterals.range
+run word-cases 42 "" Testing/Compiler/Native/WordCases.range
+printf '%s\n' "return for in true break " "true true true" | cmp -s - "$work_root/stdout" || fail "word cases printed: $(cat "$work_root/stdout")"
 run logic 42 "" Testing/Compiler/Native/Logic.range
 printf '%s\n' "touched 3" "touched 4" | cmp -s - "$work_root/stdout" || fail "logic short-circuit printed: $(cat "$work_root/stdout")"
 run equality 42 "" Testing/Compiler/Native/Equality.range

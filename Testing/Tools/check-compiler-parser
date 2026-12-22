@@ -432,8 +432,9 @@ function each { let true: Int;  let f: (Int) -> Box<Int>
 MEANT
 cat > "$work_root/means/b.range" <<'MEANT'
 construct Tools { function doubled { let of: Int;  return of * 2 } }
-enum Bool { case false, true }
+@boolean enum Bool { case false, true }
 construct Int { let value: Bool }
+@literal(pattern: "true|false") macro boolean: Enum {}
 MEANT
 (cd "$work_root/means" && "$compiler" --means a.range b.range 2> /dev/null) | grep -v '^checked ' | sed 's|[^ ]*/||g' > "$work_root/meant"
 cmp -s - "$work_root/meant" <<'LISTED' || fail "--means listed: $(cat "$work_root/meant")"
@@ -461,7 +462,7 @@ a.range:11:14 found open
 a.range:11:23 present waits
 a.range:11:44 found means a.range:11:31
 a.range:11:57 found means a.range:11:31
-a.range:11:65 true means b.range:2:25
+a.range:11:65 true means b.range:2:34
 a.range:13:18 Box means a.range:3:1
 a.range:13:22 Int means b.range:3:1
 a.range:13:27 width means a.range:4:5
@@ -473,7 +474,11 @@ a.range:13:63 by waits
 a.range:13:2 main open
 b.range:1:46 Int means b.range:3:1
 b.range:1:59 of means b.range:1:38
-b.range:3:28 Bool means b.range:2:1
+b.range:2:2 boolean means b.range:4:33
+b.range:3:28 Bool means b.range:2:10
+b.range:4:48 Enum open
+b.range:4:2 literal open
+b.range:4:10 pattern waits
 LISTED
 
 # A generic function and its namesake type, with the function written
@@ -502,6 +507,26 @@ for program in "Range/Core Range/Gpu Range/View" "Range/Compiler Range/CLI Range
     meant="$(cd "$REPO_ROOT" && Testing/Tools/measure-means "$compiler" "${language_sources[@]}" $program)" \
         || fail "a name does not mean what C says it means: $meant"
 done
+
+# A word on its own means the case of the enum whose macro reads it, in
+# whatever order the sources are read; in another enum it is only a name.
+mkdir "$work_root/reads"
+for order in "1 2 3" "1 3 2" "2 1 3" "3 1 2" "2 3 1" "3 2 1"; do
+    read -r rule enum use <<< "$order"
+    printf '@literal(pattern: "[0-9]+|on|off")\nmacro power: Enum {}\n' > "$work_root/reads/$rule.range"
+    printf '@power\nenum Power { case on, off }\n' > "$work_root/reads/$enum.range"
+    printf 'enum Word {\n    case on, return\n    function f { return on }\n    function g { return Word.on }\n}\n' > "$work_root/reads/$use.range"
+    "$compiler" --means "$work_root/reads" | sed 's|[^ ]*/||g' > "$work_root/reads.out"
+    grep -Fxq "$use.range:3:25 on means $enum.range:2:19" "$work_root/reads.out" \
+        && grep -Fxq "$use.range:4:30 on means $use.range:2:10" "$work_root/reads.out" \
+        && ! grep -q ' return means' "$work_root/reads.out" || fail "words read as $order: $(cat "$work_root/reads.out")"
+done
+words=Testing/Compiler/Native/WordCases.range
+meant="$(cd "$REPO_ROOT" && Testing/Tools/measure-means "$compiler" "${language_sources[@]}" "$words")" \
+    || fail "a name does not mean what C says it means: $meant"
+"$compiler" --means "${language_sources[@]}" "$REPO_ROOT/$words" | sed 's|[^ ]*/||g' | grep -E ' (return|for|in|break) means' > "$work_root/out"
+[[ "$(cut -d' ' -f1,2 "$work_root/out" | tr '\n' ' ')" == 'WordCases.range:9:27 return WordCases.range:10:27 for WordCases.range:11:27 in WordCases.range:13:17 break ' ]] \
+    || fail "more than Word.return and the like means a case: $(cat "$work_root/out")"
 
 # --now runs a program from that graph (Run.range): the same lines and status
 # as the compiled program, and a refusal, by name, of what it does not run.

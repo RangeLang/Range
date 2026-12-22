@@ -1,0 +1,40 @@
+// An enum may list the language's own words as cases. Each is only that
+// enum's name: a bare `true` stays Bool's, and `return` and `for` stay
+// statements. Only an enum whose macro reads words, as Bool's does, gives a
+// word a meaning on its own (Range/Language/Macros/Literal.range).
+enum Word { case return, for, in, true, false, break }
+
+function word {
+    let at: Int
+    at = 0 -> return Word.return
+    at = 1 -> return Word.for
+    at = 2 -> return Word.in
+    at = 3 -> return Word.true
+    return Word.break
+}
+
+function spelled {
+    let word: Word
+    word = .return -> return "return"
+    word = .for -> return "for"
+    word = .in -> return "in"
+    word = .true -> return "true"
+    word = Word.false -> return "false"
+    return "break"
+}
+
+function isTrue { let word: Word;  word = .true -> return true;  return false }
+
+@main {
+    state all: ""
+    for at in 0..<9 {
+        at = 5 -> break
+        all: all + spelled(word: word(at: at)) + " "
+    }
+    print(message: all)
+    state agreed: true
+    !isTrue(word: Word.true) | isTrue(word: Word.false) -> agreed: false
+    print(message: "\(agreed) \(true) \(Word.false = .false)")
+    all != "return for in true break " | agreed != true -> return 1
+    return 42
+}
