@@ -84,8 +84,12 @@ construct Graph {
     // spelling: one for macros, which only `@` reads, and one for the rest.
     state tops: Array<Int>()
     state macros: Array<Int>()
-    // How many functions a spelling names, in every source.
+    // How many functions a spelling names, in every source and in the code
+    // that landed, and how many things of any kind; and whether one is the
+    // `let n` of a test, `value = .number(let n)`.
     state namesakes: Array<Int>()
+    state givers: Array<Int>()
+    state tests: Array<Bool>()
     // The case a word means on its own, by the spelling: -1 for none, -2
     // when several enums read it and none is the default.
     state words: Array<Int>()
@@ -94,6 +98,21 @@ construct Graph {
     // not say.
     state followed: Array<Int>()
     state reaches: Array<Reach>()
+    // What gives a name, found by what holds it and its spelling: the first
+    // of each such pair stands in `slots`, and `alike` has, by the thing, the
+    // next of its pair, -1 for none.
+    state slots: Array<Int>()
+    state pairs: 0
+    state alike: Array<Int>()
+    // Whether nothing changes any more: not while a source's names are
+    // indexed, nor while macros land. What is asked then is kept by its
+    // thing: what a name means, and what is asked for where a value stands;
+    // -2 before it is asked. So is whether a macro of a declaration has code
+    // that did not land.
+    state still: false
+    state meant: Array<Int>()
+    state wished: Array<Int>()
+    state unfinished: Array<Int>()
     // The macros applied to constructs and enums, once a value whose type is
     // a macro is asked what it has.
     state applications: Array<Int>()
@@ -125,6 +144,7 @@ construct Graph {
     state useFrames: 0
     // The enum `T?` is, -2 before it is asked.
     state optional_: -2
+    state interval_: -2
     // Things that lean on each other (follow). `opened` is how deep one still
     // being followed stands, -1 for the rest; `leaned` the farthest out that
     // an answer leaned on, notLeaned for none; `leaning` those that wait

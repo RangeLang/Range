@@ -40,22 +40,14 @@ extension Graph {
     // after each source, before what any name means is.
     function indexNames {
         // What was asked before this source was read is asked anew.
-        followed: Array<Int>()
-        applications: Array<Int>()
+        changes()
         let whole: wholes.read(at: wholes.count - 1)
+        spellings()
         for thing in whole..<things.count {
             let given: givenBy(thing: thing)
             gives.append(value: spells(of: given))
-        }
-        tops.count < index.spellings.count {
-            tops.append(value: -1)
-            macros.append(value: -1)
-            namesakes.append(value: 0)
-            words.append(value: -1)
-        }
-        for thing in whole..<things.count {
-            let given: gives.read(at: thing)
-            given >= 0 & word(of: thing) = .function -> namesakes.write(at: given, value: namesakes.read(at: given) + 1)
+            alike.append(value: -1)
+            pair(thing: thing)
         }
         state line: things.read(at: whole).first
         line >= 0 {
@@ -73,6 +65,104 @@ extension Graph {
         line >= 0 {
             readWords(line: line)
             line: things.read(at: line).next
+        }
+        rests()
+    }
+
+    // Makes room for what is known of each spelling.
+    function spellings {
+        tops.count < index.spellings.count {
+            tops.append(value: -1)
+            macros.append(value: -1)
+            namesakes.append(value: 0)
+            givers.append(value: 0)
+            tests.append(value: false)
+            words.append(value: -1)
+        }
+    }
+
+    // Lets go of what is kept: more is read, or macros land.
+    function changes {
+        still: false
+        followed: Array<Int>()
+        applications: Array<Int>()
+        meant: Array<Int>()
+        wished: Array<Int>()
+        unfinished: Array<Int>()
+    }
+
+    // The same, and keeps what is asked from now on.
+    function rests { changes();  still: true }
+
+    // ---- names by what holds them
+
+    // The first thing `holder` holds that gives `spelled`, whatever it is.
+    function firstGiving {
+        let holder: Int
+        let spelled: Int
+        holder < 0 | spelled < 0 -> return -1
+        !still -> return givingFrom(thing: things.read(at: holder).first, spelled: spelled)
+        slots.count = 0 -> return -1
+        return slots.read(at: slotOf(holder: holder, spelled: spelled))
+    }
+
+    // The next that gives the same name and is held by the same.
+    function nextGiving {
+        let thing: Int
+        still -> return alike.read(at: thing)
+        return givingFrom(thing: things.read(at: thing).next, spelled: gives.read(at: thing))
+    }
+
+    function givingFrom {
+        let thing: Int
+        let spelled: Int
+        state at: thing
+        at >= 0 & gives.read(at: at) != spelled { at: things.read(at: at).next }
+        return at
+    }
+
+    // Where the first of a pair stands in `slots`, or the empty place it goes.
+    function slotOf {
+        let holder: Int
+        let spelled: Int
+        state at: (holder * 7919 + spelled * 104729) % slots.count
+        slots.read(at: at) >= 0 {
+            let there: slots.read(at: at)
+            things.read(at: there).holder = holder & gives.read(at: there) = spelled -> return at
+            at: at + 1
+            at = slots.count -> at: 0
+        }
+        return at
+    }
+
+    // Adds what `thing` gives, after those its holder has of that name.
+    function pair {
+        let thing: Int
+        let holder: things.read(at: thing).holder
+        let spelled: gives.read(at: thing)
+        holder < 0 | spelled < 0 -> return
+        givers.write(at: spelled, value: givers.read(at: spelled) + 1)
+        word(of: thing) = .function -> namesakes.write(at: spelled, value: namesakes.read(at: spelled) + 1)
+        word(of: thing) = .let & things.read(at: thing).fact != .line -> tests.write(at: spelled, value: true)
+        pairs * 2 >= slots.count -> widen()
+        let at: slotOf(holder: holder, spelled: spelled)
+        state last: slots.read(at: at)
+        last < 0 -> {
+            slots.write(at: at, value: thing)
+            pairs: pairs + 1
+            return
+        }
+        alike.read(at: last) >= 0 { last: alike.read(at: last) }
+        alike.write(at: last, value: thing)
+    }
+
+    function widen {
+        state before: slots
+        state room: { slots.count = 0 -> 1024;  slots.count * 2 }
+        slots: Array<Int>()
+        for at in 0..<room { slots.append(value: -1) }
+        for first in before {
+            first >= 0 -> slots.write(at: slotOf(holder: things.read(at: first).holder, spelled: gives.read(at: first)), value: first)
         }
     }
 
@@ -181,13 +271,13 @@ extension Graph {
     function among {
         let holder: Int
         let spelled: Int
-        state at: things.read(at: holder).first
+        state at: firstGiving(holder: holder, spelled: spelled)
         at >= 0 {
             let thing: things.read(at: at)
-            gives.read(at: at) = spelled & (thing.fact = .takes | thing.fact = .line) -> {
+            thing.fact = .takes | thing.fact = .line -> {
                 word(of: at) != .macro | thing.fact = .takes -> return at
             }
-            at: thing.next
+            at: nextGiving(thing: at)
         }
         return -1
     }
@@ -196,10 +286,10 @@ extension Graph {
     function caseNamed {
         let enum_: Int
         let spelled: Int
-        state at: things.read(at: enum_).first
+        state at: firstGiving(holder: enum_, spelled: spelled)
         at >= 0 {
-            word(of: at) = .case & gives.read(at: at) = spelled -> return at
-            at: things.read(at: at).next
+            word(of: at) = .case -> return at
+            at: nextGiving(thing: at)
         }
         return -1
     }
@@ -259,6 +349,8 @@ extension Graph {
     function lookup {
         let from: Int
         let spelled: Int
+        // `Int` is given once, at the top of a source: nothing is nearer.
+        still & tops.read(at: spelled) >= 0 -> { givers.read(at: spelled) = 1 -> return tops.read(at: spelled) }
         state inner: from
         state holder: things.read(at: from).holder
         holder >= 0 {
@@ -285,9 +377,10 @@ extension Graph {
             // A case is only named after a `.`: inside an enum that lists
             // `return`, a `return n` does not mean it.
             found >= 0 -> return found
-            let element: held(holder: holder, fact: .element)
-            element >= 0 & fact = .block -> { gives.read(at: element) = spelled -> return element }
-            let condition: held(holder: holder, fact: .condition)
+            // What holds lines has no element and tests nothing itself.
+            let element: { fact = .block -> held(holder: holder, fact: .element);  -1 }
+            element >= 0 -> { gives.read(at: element) = spelled -> return element }
+            let condition: { fact != .line & tests.read(at: spelled) -> held(holder: holder, fact: .condition);  -1 }
             condition >= 0 -> {
                 let test: tested(condition: condition, spelled: spelled, until: { inner = condition -> from;  things.count })
                 test >= 0 -> return test
@@ -337,13 +430,11 @@ extension Graph {
         declaration < 0 -> return -1
         let payload: { ledBy(thing: declaration, word: .case) -> held(holder: declaration, fact: .value);  -1 }
         let holder: { payload >= 0 -> payload;  declaration }
-        state at: things.read(at: holder).first
+        state at: firstGiving(holder: holder, spelled: spelled)
         at >= 0 {
-            gives.read(at: at) = spelled -> {
-                ledBy(thing: at, word: .let) | ledBy(thing: at, word: .binding) | ledBy(thing: at, word: .colon)
-                    | ledBy(thing: at, word: .state) & ledBy(thing: declaration, word: .construct) -> return at
-            }
-            at: things.read(at: at).next
+            ledBy(thing: at, word: .let) | ledBy(thing: at, word: .binding) | ledBy(thing: at, word: .colon)
+                | ledBy(thing: at, word: .state) & ledBy(thing: declaration, word: .construct) -> return at
+            at: nextGiving(thing: at)
         }
         return -1
     }
@@ -490,10 +581,10 @@ extension Graph {
     function functionIn {
         let holder: Int
         let spelled: Int
-        state at: things.read(at: holder).first
+        state at: firstGiving(holder: holder, spelled: spelled)
         at >= 0 {
-            ledBy(thing: at, word: .function) & gives.read(at: at) = spelled -> return at
-            at: things.read(at: at).next
+            ledBy(thing: at, word: .function) -> return at
+            at: nextGiving(thing: at)
         }
         return -1
     }
@@ -507,15 +598,15 @@ extension Graph {
             // The one for what it is applied to, or any the labels fit.
             state other: first
             for whole in wholes {
-                state at: things.read(at: whole).first
+                state at: firstGiving(holder: whole, spelled: gives.read(at: first))
                 at >= 0 {
-                    ledBy(thing: at, word: .macro) & gives.read(at: at) = gives.read(at: first) -> {
+                    ledBy(thing: at, word: .macro) -> {
                         fits(function_: at, call: call) -> {
                             targets(macro_: at, word: word(of: things.read(at: call).holder)) -> return at
                             other = first & !fits(function_: first, call: call) -> other: at
                         }
                     }
-                    at: things.read(at: at).next
+                    at: nextGiving(thing: at)
                 }
             }
             return other
@@ -568,10 +659,10 @@ extension Graph {
     function parameterNamed {
         let declaration: Int
         let spelled: Int
-        state at: things.read(at: declaration).first
+        state at: firstGiving(holder: declaration, spelled: spelled)
         at >= 0 {
-            gives.read(at: at) = spelled & things.read(at: at).fact = .takes -> return at
-            at: things.read(at: at).next
+            things.read(at: at).fact = .takes -> return at
+            at: nextGiving(thing: at)
         }
         return -1
     }
@@ -617,14 +708,13 @@ extension Graph {
         // of its input types is needed to distinguish it from the type.
         state candidate: -1
         for whole in wholes {
-            state at: things.read(at: whole).first
+            state at: firstGiving(holder: whole, spelled: gives.read(at: declaration))
             at >= 0 {
-                gives.read(at: at) = gives.read(at: declaration) & ledBy(thing: at, word: .function)
-                    & takesArguments(declaration: at, name: name) -> {
+                ledBy(thing: at, word: .function) & takesArguments(declaration: at, name: name) -> {
                     fits(function_: at, call: call) -> return at
                     candidate: { candidate = -1 -> at; -2 }
                 }
-                at: things.read(at: at).next
+                at: nextGiving(thing: at)
             }
         }
         candidate >= 0 -> return candidate
@@ -647,8 +737,22 @@ extension Graph {
     }
 
     // What the name at `thing` means, or -1: nothing found, or its type has
-    // to say.
+    // to say. It is kept, unless it leaned on what is still being followed.
     function means {
+        let thing: Int
+        !still -> return meaning(thing: thing)
+        meant.count < things.count { meant.append(value: -2) }
+        let known: meant.read(at: thing)
+        known != -2 -> return known
+        state before: leaned
+        leaned: notLeaned
+        state found: meaning(thing: thing)
+        leaned = notLeaned -> meant.write(at: thing, value: found)
+        before < leaned -> leaned: before
+        return found
+    }
+
+    function meaning {
         let thing: Int
         labels(thing: thing) -> return labelled(thing: thing)
         let first: named(thing: thing)
@@ -739,6 +843,17 @@ extension Graph {
     // Whether a macro applied to `declaration` has code that has not landed:
     // what it gives is known once its body is run.
     function isUnfinished {
+        let declaration: Int
+        !still -> return unlanded(declaration: declaration)
+        unfinished.count < things.count { unfinished.append(value: -1) }
+        unfinished.read(at: declaration) < 0 -> {
+            let is_: unlanded(declaration: declaration)
+            unfinished.write(at: declaration, value: { is_ -> 1;  0 })
+        }
+        return unfinished.read(at: declaration) = 1
+    }
+
+    function unlanded {
         let declaration: Int
         state at: held(holder: declaration, fact: .applies)
         at >= 0 {

@@ -433,6 +433,7 @@ construct Lander {
             }
             graph.things.append(value: one)
             graph.gives.append(value: graph.gives.read(at: at))
+            graph.alike.append(value: -1)
         }
     }
 
@@ -533,11 +534,7 @@ construct Lander {
         let value: LiteralValue
         let there: graph.occurrences.read(at: at)
         let spells: graph.index.spelling(text: text)
-        graph.tops.count <= spells {
-            graph.tops.append(value: -1)
-            graph.macros.append(value: -1)
-            graph.words.append(value: -1)
-        }
+        graph.spellings()
         let says: value != .none
         says -> graph.values.append(value: value)
         graph.occurrences.append(value: Occurrence(source: there.source, word: word, offset: there.offset, length: there.length,
@@ -567,9 +564,10 @@ construct Lander {
 // Lands what the macros of every source give without being run.
 function landMacros {
     binding graph: Graph
+    graph.changes()
     state lander: Lander(graph: $graph)
     let settled: lander.land()
-    graph.followed: Array<Int>()
-    graph.applications: Array<Int>()
+    graph.pastWritten >= 0 -> { for at in graph.pastWritten..<graph.things.count { graph.pair(thing: at) } }
+    graph.rests()
     return settled
 }

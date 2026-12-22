@@ -253,10 +253,11 @@ extension Graph {
     function found {
         let thing: Int
         gives.read(at: thing) >= 0 -> return declared(thing: thing)
-        held(holder: thing, fact: .optional) >= 0 -> {
+        let question: { word(of: thing) = .openBrace -> -1;  held(holder: thing, fact: .optional) }
+        question >= 0 -> {
             let optional: optional()
             optional < 0 -> return -1
-            return reach(thing: optional, written: held(holder: thing, fact: .optional))
+            return reach(thing: optional, written: question)
         }
         let plain: bare(thing: thing)
         plain < 0 -> return -1
@@ -326,7 +327,11 @@ extension Graph {
             return yielded(block: thing)
         }
         !word.isName() -> return operated(at: thing)
-        let meant: named(thing: thing)
+        // The same, and `means` keeps what it finds.
+        let alone: callOf(thing: thing) < 0 & !labels(thing: thing)
+        state meant: -1
+        alone -> meant: means(thing: thing)
+        !alone -> meant: named(thing: thing)
         ledBy(thing: meant, word: .construct) | ledBy(thing: meant, word: .enum) ->
             return reach(thing: filling(declaration: meant, by: thing), written: { isOwnName(name: thing, declaration: meant) -> -1;  thing })
         // `Element`, where a macro writes it, is the name of what it lands in.
@@ -686,6 +691,20 @@ extension Graph {
     // where nothing is, as in `let x: 5`, or where the program does not say.
     function wanted {
         let at: Int
+        !still -> return wish(at: at)
+        wished.count < things.count { wished.append(value: -2) }
+        let known: wished.read(at: at)
+        known != -2 -> return known
+        state before: leaned
+        leaned: notLeaned
+        state found: wish(at: at)
+        leaned = notLeaned -> wished.write(at: at, value: found)
+        before < leaned -> leaned: before
+        return found
+    }
+
+    function wish {
+        let at: Int
         let up: things.read(at: at)
         let holder: up.holder
         holder < 0 -> return -1
@@ -1012,9 +1031,9 @@ extension Graph {
         let at: Int
         let word: word(of: at)
         word = .upTo -> {
-            let interval: role(name: "interval", word: .construct)
-            interval < 0 -> return -1
-            return reach(thing: interval, written: at)
+            interval_ = -2 -> interval_: role(name: "interval", word: .construct)
+            interval_ < 0 -> return -1
+            return reach(thing: interval_, written: at)
         }
         // Every two things of one kind can be compared, whether or not
         // they declare `=`: what that gives is what `true` is.
@@ -1246,10 +1265,10 @@ extension Graph {
         let holder: Int
         let spelled: Int
         binding to: Array<Int>
-        state line: held(holder: holder, fact: .line)
+        state line: firstGiving(holder: holder, spelled: spelled)
         line >= 0 {
-            word(of: line) != .macro & gives.read(at: line) = spelled -> to.append(value: line)
-            line: things.read(at: line).next
+            word(of: line) != .macro & things.read(at: line).fact = .line -> to.append(value: line)
+            line: nextGiving(thing: line)
         }
     }
 
@@ -1317,10 +1336,10 @@ extension Graph {
         let holder: Int
         let spelled: Int
         binding to: Array<Int>
-        state line: held(holder: holder, fact: .line)
+        state line: firstGiving(holder: holder, spelled: spelled)
         line >= 0 {
-            word(of: line) = .function & gives.read(at: line) = spelled -> to.append(value: line)
-            line: things.read(at: line).next
+            word(of: line) = .function & things.read(at: line).fact = .line -> to.append(value: line)
+            line: nextGiving(thing: line)
         }
     }
 
