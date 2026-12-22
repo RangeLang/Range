@@ -86,6 +86,19 @@ function parseText {
                     lexed: lexSource(index: graph.index, source: text, end: compilerSize()))
 }
 
+// Whether the pairs of a source close, its separators separate something and
+// no two things stand side by side with nothing between them. The first that
+// does not hold is said, and what comes after is not asked.
+function tokensStand {
+    binding graph: Graph
+    let source: Int
+    let text: Source
+    let tokens: Array<Token>
+    checkPairs(source: source, text: text, tokens: tokens) > 0 -> return false
+    checkSeparators(source: source, text: text, tokens: tokens) > 0 -> return false
+    return checkAdjacent(index: graph.index, source: source, text: text, tokens: tokens) = 0
+}
+
 // Compiles the sources at `paths`, in order, as `request` asks. The status is
 // 0 when what it asks for was written.
 function compileRequest {
@@ -137,10 +150,30 @@ function compilePaths {
             let ends: isLexed(tokens: tokens)
             state stopped: -1
             ends -> stopped: readOutline(graph: $graph, path: path, text: text, lexed: lexed).at
+            // One read whole can still write what cannot stand.
+            let whole: ends & stopped < 0 & lexed.failure() = .absent
+            state stands: true
+            whole & mode != .outline -> {
+                stands: tokensStand(graph: $graph, source: source, text: text, tokens: tokens)
+                stands -> {
+                    state forms: Forms(graph: $graph, end: compilerSize())
+                    stands: forms.ask(whole: graph.wholes.read(at: graph.wholes.count - 1))
+                    !stands -> {
+                        forms.refuses(reader: reader)
+                        compilerParse(reader: reader, tree: 0, show: 0)
+                    }
+                }
+            }
+            !stands -> {
+                broken: true
+                mode = .means -> graph.indexNames()
+                compilerForget()
+                continue
+            }
             // A source not read whole is not run: what is wrong with it is
             // said below, as a compile says it.
             // Once one is refused, nothing asks what a name means.
-            !runs | ends & stopped < 0 -> {
+            !runs | whole -> {
                 compilerForget()
                 ends & mode = .outline -> graph.listOutline(stopped: stopped)
                 ends & mode != .outline & !broken -> graph.indexNames()
@@ -153,25 +186,16 @@ function compilePaths {
             compilerForget()
             continue
         }
-        // A source whose pairs do not close is refused here: it is not
-        // read, and the checks after this one are not asked.
-        checkPairs(source: source, text: text, tokens: tokens) > 0 -> {
-            compilerForget()
-            continue
-        }
-        // The same for a separator that separates nothing.
-        checkSeparators(source: source, text: text, tokens: tokens) > 0 -> {
-            compilerForget()
-            continue
-        }
-        // And for two things side by side with no symbol between them.
-        checkAdjacent(index: graph.index, source: source, text: text, tokens: tokens) > 0 -> {
+        // A source that is refused here is not read.
+        !tokensStand(graph: $graph, source: source, text: text, tokens: tokens) -> {
             compilerForget()
             continue
         }
         compilerParse(reader: reader, tree: readUnit(reader: reader, graph: $graph, path: path, text: text, lexed: lexed),
                       show: { mode = .tree -> 1; 0 })
     }
+    // The names of what stands still mean what they do.
+    broken & mode = .means -> graph.listMeanings()
     broken -> return 65
     // What is wrong with a program is said before any of it runs.
     runs | mode = .means -> {

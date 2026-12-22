@@ -80,7 +80,7 @@ stops 134 '35: slot index is outside the @many storage' '@main { let t: [1];  re
 stops 134 "32: resize to a negative slot count" '@main { state t: [1];  t.resize(to: -1);  return 2 }'
 stops 134 '9: no 3' '@main { diagnostic(message: "no \(3)");  return 2 }'
 stops 70 "43: not run yet: reading a slot that nothing filled" '@main { state t: [1, 2, 3];  return t.read(at: 3) }'
-stops 70 '16: not run yet: a number past the largest Int' '@main { return 9223372036854775808 }'
+stops 65 "16: numeric literal exceeds C's signed 64-bit storage; Range literal materialization is not implemented" '@main { return 9223372036854775808 }'
 # Without the language's sources nothing says what `true` is: said once, and
 # nothing runs.
 printf '@main { print(message: "ran");  for n in 0..<3 { };  return 0 }\n' > "$work_root/alone.range"
@@ -563,8 +563,8 @@ means="$("$compiler" --landed "${language_sources[@]}" "$work_root/lands.range" 
 [[ "$means" = '26:26 27:28 27:69 33:19 ' ]] || fail "'size' in what @counted gives means: $means"
 printf '@main { print(message: "a\\rb");  return 0 }\n' > "$work_root/escape.range"
 status=0
-ran="$(within "$compiler" --now "${language_sources[@]}" "$work_root/escape.range")" || status=$?
-[[ "$status" = 70 && "$ran" = *'escape.range:1:24: not run yet: the escape \r' ]] || fail "--now of an escape that says nothing gave $status: $ran"
+ran="$(within "$compiler" --now "${language_sources[@]}" "$work_root/escape.range" 2>&1)" || status=$?
+[[ "$status" = 65 && "$ran" = *"escape.range:1:24: unknown string escape '\\r'" ]] || fail "--now of an escape that says nothing gave $status: $ran"
 cat > "$work_root/moment.range" <<'MOMENT'
 function mix {
     let x: Int

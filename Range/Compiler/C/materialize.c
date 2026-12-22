@@ -4,7 +4,6 @@
  * Range owns the reading and calls these. The nodes live in the compilation
  * arena; no pointer into a Range string or array is retained. */
 #include "compiler.h"
-#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -70,21 +69,11 @@ void compilerExtent(RangeNode *node, long start, long end, long rhs)
 }
 
 /* Refuses the source at a line and column; the first refusal is the one said. */
-static void refuse(RangeReader *reader, int line, int column, const char *format, ...)
-{
-    if (reader->failed) return;
-    char detail[384];
-    va_list arguments;
-    va_start(arguments, format);
-    vsnprintf(detail, sizeof(detail), format, arguments);
-    va_end(arguments);
-    snprintf(reader->error, sizeof(reader->error), "%s:%d:%d: %s", reader->path, line, column, detail);
-    reader->failed = 1;
-}
-
 void compilerReject(RangeReader *reader, long line, long column, const char *message)
 {
-    refuse(reader, (int)line, (int)column, "%s", message);
+    if (reader->failed) return;
+    snprintf(reader->error, sizeof(reader->error), "%s:%ld:%ld: %s", reader->path, line, column, message);
+    reader->failed = 1;
 }
 
 /* ---- literals and statements ----------------------------------------- */
@@ -95,19 +84,6 @@ static int attributesContain(const RangeNode *attributes, const char *name)
         if (strcmp(attributes->items[index]->name, name) == 0) return 1;
     }
     return 0;
-}
-
-/* A comparison computes a Bool and changes nothing, so it is not a
- * statement: its result would be unused. */
-static void rejectComparisonStatement(RangeReader *reader, const RangeNode *expression)
-{
-    static const char *const comparisons[] = {"=", "!=", "<", ">", "<=", ">=", NULL};
-    if (reader->failed || !expression || expression->kind != RangeNodeBinary) return;
-    for (size_t i = 0; comparisons[i]; ++i) {
-        if (strcmp(expression->name, comparisons[i]) != 0) continue;
-        refuse(reader, expression->line, expression->column, "the result of this comparison is unused; related: assigning a value is written name: value");
-        return;
-    }
 }
 
 /* A value that only reads: a literal, a name, a member, or operators over
@@ -141,12 +117,10 @@ static int actionExpression(const RangeNode *expression)
 }
 
 /* ---- conditions ------------------------------------------------------
- * A branch's condition may bind names through case
- * tests, `phase = .failed(let reason)`. A name is bound only where the result
- * reaches the branch: in a case test that `&` and `|` join into the condition,
- * not inside another expression's operand. It is visible to the right of
- * its test, through `&`, and in the body; to its left the same name is
- * what it names outside. Both sides of `|` bind the same names, the right
+ * A branch's condition may bind names through case tests, `phase =
+ * .failed(let reason)`, where Forms.range let it. A name is visible to the
+ * right of its test, through `&`, and in the body; to its left the same name
+ * is what it names outside. Both sides of `|` bind the same names, the right
  * side's bindings standing for the left's. */
 
 typedef struct { RangeNode **lets; size_t count, capacity; } Bound;
@@ -182,46 +156,24 @@ static void bindingsRemove(RangeNode *bindings, const RangeNode *let)
         }
 }
 
-/* `joined`: the node's value is joined into the condition by `&` and `|`
- * only. `visible` holds the names bound to its left; `made` collects what it
- * binds. */
-static void scanCondition(RangeReader *reader, RangeNode *node, int joined, Bound *visible, Bound *made, RangeNode *bindings)
+/* `visible` holds the names bound to the left of `node`; `made` collects what
+ * it binds. */
+static void scanCondition(RangeNode *node, Bound *visible, Bound *made, RangeNode *bindings)
 {
-    if (!node || reader->failed) return;
+    if (!node) return;
     switch (node->kind) {
     case RangeNodeBinary:
-        if (!strcmp(node->name, "&")) {
-            scanCondition(reader, node->a, joined, visible, made, bindings);
-            scanCondition(reader, node->b, joined, visible, made, bindings);
-            return;
-        }
-        if (!strcmp(node->name, "=")) {
-            // What a case form on the right binds, the test binds.
-            scanCondition(reader, node->a, 0, visible, made, bindings);
-            scanCondition(reader, node->b, joined, visible, made, bindings);
-            return;
-        }
         if (!strcmp(node->name, "|")) {
             Bound left = {0}, right = {0};
             size_t mark = visible->count;
-            scanCondition(reader, node->a, joined, visible, &left, bindings);
+            scanCondition(node->a, visible, &left, bindings);
             visible->count = mark;
-            scanCondition(reader, node->b, joined, visible, &right, bindings);
+            scanCondition(node->b, visible, &right, bindings);
             visible->count = mark;
-            for (size_t i = 0; i < right.count && !reader->failed; ++i) {
-                RangeNode *first = boundNamed(&left, right.lets[i]->name);
-                if (!first) {
-                    refuse(reader, right.lets[i]->line, right.lets[i]->column, "'%s' is bound on one side of '|' only; both sides bind the same names",
-                                 right.lets[i]->name);
-                    break;
-                }
-                right.lets[i]->resolvedDeclaration = first;
+            for (size_t i = 0; i < right.count; ++i) {
+                right.lets[i]->resolvedDeclaration = boundNamed(&left, right.lets[i]->name);
                 bindingsRemove(bindings, right.lets[i]);
             }
-            for (size_t i = 0; i < left.count && !reader->failed; ++i)
-                if (!boundNamed(&right, left.lets[i]->name))
-                    refuse(reader, left.lets[i]->line, left.lets[i]->column, "'%s' is bound on one side of '|' only; both sides bind the same names",
-                                 left.lets[i]->name);
             for (size_t i = 0; i < left.count; ++i) { boundAdd(made, left.lets[i]); boundAdd(visible, left.lets[i]); }
             free(left.lets);
             free(right.lets);
@@ -230,31 +182,19 @@ static void scanCondition(RangeReader *reader, RangeNode *node, int joined, Boun
         break;
     case RangeNodePattern:
         if (node->integer != RangePatternBind) return;
-        if (!joined) {
-            refuse(reader, node->a->line, node->a->column, "'let %s' binds a name only in a case test that '&' or '|' joins into the condition",
-                         node->a->name);
-            return;
-        }
-        if (boundNamed(visible, node->a->name) || boundNamed(made, node->a->name)) {
-            refuse(reader, node->a->line, node->a->column, "'%s' is bound twice in this condition", node->a->name);
-            return;
-        }
         boundAdd(made, node->a);
         return;
     case RangeNodeCall: {
         // A case test's arguments are patterns; what they bind is visible
         // after the test, not to the other arguments.
-        scanCondition(reader, node->a, 0, visible, made, bindings);
+        scanCondition(node->a, visible, made, bindings);
         Bound own = {0};
-        for (size_t i = 0; i < node->itemCount && !reader->failed; ++i) {
+        for (size_t i = 0; i < node->itemCount; ++i) {
             RangeNode *value = node->items[i]->a;
-            int pattern = value && (value->kind == RangeNodePattern
-                || (value->kind == RangeNodeCall && value->a && (value->a->kind == RangeNodeCase
-                    || (value->a->kind == RangeNodeMemberAccess && node->a && node->a->kind != RangeNodeName))));
             size_t mark = visible->count;
             for (size_t k = 0; k < own.count; ++k) boundAdd(visible, own.lets[k]);
             Bound inner = {0};
-            scanCondition(reader, value, pattern && joined, visible, &inner, bindings);
+            scanCondition(value, visible, &inner, bindings);
             visible->count = mark;
             for (size_t k = 0; k < inner.count; ++k) boundAdd(&own, inner.lets[k]);
             free(inner.lets);
@@ -272,19 +212,16 @@ static void scanCondition(RangeReader *reader, RangeNode *node, int joined, Boun
         return; /* their own names */
     default: break;
     }
-    scanCondition(reader, node->a, 0, visible, made, bindings);
-    scanCondition(reader, node->b, 0, visible, made, bindings);
-    scanCondition(reader, node->c, 0, visible, made, bindings);
-    for (size_t i = 0; i < node->itemCount; ++i) scanCondition(reader, node->items[i], 0, visible, made, bindings);
+    scanCondition(node->a, visible, made, bindings);
+    scanCondition(node->b, visible, made, bindings);
+    scanCondition(node->c, visible, made, bindings);
+    for (size_t i = 0; i < node->itemCount; ++i) scanCondition(node->items[i], visible, made, bindings);
 }
 
-/* Checks where a condition binds; the first `earlier` bindings, a for
- * pattern's, are bound before it. */
-static void checkCondition(RangeReader *reader, RangeNode *condition, RangeNode *bindings, size_t earlier)
+static void scanBindings(RangeNode *condition, RangeNode *bindings)
 {
     Bound visible = {0}, made = {0};
-    for (size_t i = 0; i < earlier && i < bindings->itemCount; ++i) boundAdd(&visible, bindings->items[i]);
-    scanCondition(reader, condition, 1, &visible, &made, bindings);
+    scanCondition(condition, &visible, &made, bindings);
     free(visible.lets);
     free(made.lets);
 }
@@ -429,22 +366,13 @@ static RangeNode *lowerFor(RangeReader *reader, RangeNode *node, const char *ele
  *     value { Direction = .north -> return "N";  return "S" }
  *
  * so its returns give one type, and equality and branches still go by the
- * name. Every name has a fixed value, or none does. */
+ * name. */
 static void fixedValues(RangeReader *reader, RangeNode *node)
 {
-    size_t names = 0, valued = 0;
     RangeNode *last = NULL;
-    for (size_t i = 0; i < node->itemCount; ++i) {
-        RangeNode *entry = node->items[i];
-        if (entry->kind != RangeNodeEnumCase) continue;
-        names += 1;
-        if (entry->a) { valued += 1; last = entry; }
-    }
-    if (!valued || reader->failed) return;
-    if (valued != names) {
-        refuse(reader, last->line, last->column, "every name of %s has a fixed value, or none does", node->name);
-        return;
-    }
+    for (size_t i = 0; i < node->itemCount; ++i)
+        if (node->items[i]->kind == RangeNodeEnumCase && node->items[i]->a) last = node->items[i];
+    if (!last) return;
     RangeArena *arena = reader->arena;
     RangeNode *function = rangeNodeCreate(arena, RangeNodeFunction, last->path, last->line, last->column);
     function->name = "value";
@@ -476,7 +404,7 @@ static void fixedValues(RangeReader *reader, RangeNode *node)
         row->c = rangeNodeCreate(arena, RangeNodeBlock, entry->path, entry->line, entry->column);
         row->c->name = "bindings";
         row->b = test;
-        checkCondition(reader, row->b, row->c, 0);
+        scanBindings(row->b, row->c);
         arm->c = row->c;
         rangeNodeAppend(arena, arm, row);
         arm->b = rangeNodeCreate(arena, RangeNodeBlock, entry->path, entry->line, entry->column);
@@ -508,14 +436,14 @@ void compilerFor(RangeReader *reader, RangeNode *node, const char *name, RangeNo
     lowerFor(reader, node, !strcmp(name, "_") ? "for element" : rangeArenaIntern(reader->arena, name, strlen(name)), sequence, body);
 }
 
-void compilerCondition(RangeReader *reader, RangeNode *row)
+void compilerCondition(RangeNode *row)
 {
-    checkCondition(reader, row->b, row->c, 0);
+    scanBindings(row->b, row->c);
 }
 
 void compilerFixedValues(RangeReader *reader, RangeNode *node) { fixedValues(reader, node); }
 
-void compilerStatement(RangeReader *reader, RangeNode *node, long implicit, long outcome, long macro)
+void compilerStatement(RangeNode *node, long implicit, long outcome, long macro)
 {
     RangeNode *value = node->a;
     if (outcome && !actionExpression(value)) {
@@ -523,20 +451,13 @@ void compilerStatement(RangeReader *reader, RangeNode *node, long implicit, long
         node->line = value->line;
         node->column = value->column;
     } else if (outcome == 2) node->integer = 2;
-    else {
-        if (!implicit && !outcome) rejectComparisonStatement(reader, value);
-        if (!macro && !implicit && value)
-            node->integer = plainValue(value) ? 1 : value->kind == RangeNodeCall ? 3 : 0;
-    }
+    else if (!macro && !implicit && value)
+        node->integer = plainValue(value) ? 1 : value->kind == RangeNodeCall ? 3 : 0;
 }
 
 void compilerEndBody(RangeReader *reader, RangeNode *owner, RangeNode *body)
 {
-    if (owner->kind == RangeNodeClosure) {
-        for (size_t i = 0; body->itemCount > 1 && i < body->itemCount; ++i)
-            if (body->items[i]->kind == RangeNodeExpressionStatement)
-                rejectComparisonStatement(reader, body->items[i]->a);
-    } else if (owner->kind != RangeNodeMacro) outcomeAtEnd(reader, body);
+    if (owner->kind != RangeNodeClosure && owner->kind != RangeNodeMacro) outcomeAtEnd(reader, body);
     int provided = owner->kind == RangeNodeMacro ? attributesContain(owner->c, "builtin")
                                                : owner->flags & (RangeFlagExtern | RangeFlagBuiltin);
     owner->a = body->itemCount || !provided ? body : NULL;

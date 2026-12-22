@@ -1,0 +1,1263 @@
+// What a source writes where it cannot stand, asked of the things read
+// before anything else is asked of them:
+//
+//     count > 0 -> state n: 1     an action is one statement or a block
+//     a = .failed(let r) | b      r is bound on one side of `|` only
+//
+// It goes through the lines in the order they are written and stops at the
+// first of them. A compile asks it before it writes the nodes, and so does
+// what runs a program without one.
+
+extension Graph {
+    // The name a type is written by, `Outer.Inner`, or nothing where what is
+    // written is no name.
+    function typePath {
+        let of: Int
+        of < 0 -> return ""
+        let name: held(holder: of, fact: .name)
+        word(of: of) = .dot & name >= 0 -> {
+            let base: held(holder: of, fact: .of)
+            base < 0 | things.read(at: base).angles >= 0 -> return ""
+            let prefix: typePath(of: base)
+            prefix = "" -> return ""
+            return "\(prefix).\(spelling(at: things.read(at: name).token))"
+        }
+        !word(of: of).isName() -> return ""
+        return spelling(at: things.read(at: of).token)
+    }
+
+    // `@many Int`: storage for values of the type it holds.
+    function isMany {
+        let type: Int
+        let name: held(holder: type, fact: .name)
+        return word(of: type) = .at & name >= 0 & spelling(at: things.read(at: name).token) = "many"
+    }
+
+    // Whether a macro says what stands at `of`: `#name`, `#Construct.name`.
+    function isSpliced {
+        let of: Int
+        state base: of
+        word(of: base) = .dot { base: held(holder: base, fact: .of) }
+        return word(of: base) = .hash
+    }
+
+    // The token past the name of a declaration, which can be `#Construct.name`.
+    function pastName {
+        let declaration: Int
+        let name: held(holder: declaration, fact: .name)
+        name < 0 -> return things.read(at: declaration).token + 1
+        let last: held(holder: name, fact: .name)
+        return things.read(at: { last < 0 -> name;  last }).token + 1
+    }
+}
+
+construct Forms {
+    binding graph: Graph
+    // The byte the outline stopped at: nothing past it was read.
+    let end: Int
+    // Where the first of them is, and what is said of it; no message where
+    // the outline stopped there, and says why.
+    state wrong: -1
+    state said: ""
+    state stopped: false
+    // The token the line being asked of is at.
+    state current: 0
+    // What the macro around it is for, as Construct.
+    state target: ""
+    state inMacro: false
+    // Whether it is in a condition, whose case tests bind names, and under
+    // a negation there.
+    state binds: false
+    state negated: false
+
+    // Whether all of `whole`, a source, can stand.
+    function ask {
+        let whole: Int
+        declarations(of: whole)
+        return !stopped
+    }
+
+    // Says it to `reader`, at its place.
+    function refuses {
+        let reader: Int
+        let place: graph.occurrences.read(at: { wrong < 0 -> current;  wrong })
+        compilerReject(reader: reader, line: place.line, column: place.column, message: { wrong < 0 -> "cannot be read here";  said })
+    }
+
+    function thing { let at: Int;  return graph.things.read(at: at) }
+    function word { let at: Int;  return graph.word(of: at) }
+    function held { let by: Int;  let fact: Fact;  return graph.held(holder: by, fact: fact) }
+    // The word as it is written: a name a program chose, a number's digits.
+    function text { let at: Int;  at < 0 -> return "";  return graph.spelling(at: thing(at: at).token) }
+    // What a declaration is called, with the `#` of a name a macro gives.
+    function called {
+        let at: Int
+        let name: held(by: at, fact: .name)
+        !graph.isSpliced(of: name) -> return text(at: name)
+        let last: held(by: name, fact: .name)
+        return "#\(text(at: { last < 0 -> name;  last }))"
+    }
+
+    // What is asked for was not read.
+    function missing { stopped: true }
+
+    // Whether the source was read as far as `position`.
+    function reaches {
+        let position: Int
+        stopped -> return false
+        return position >= graph.occurrences.count | graph.occurrences.read(at: position).offset <= end
+    }
+
+    // `position` cannot stand, which shows once `noticed` is read. With
+    // `found`, the message ends in what is written there.
+    function refuse {
+        let position: Int
+        let message: String
+        let noticed: -1
+        let found: false
+        reaches(position: { noticed < 0 -> position;  noticed }) -> {
+            wrong: { position < graph.occurrences.count -> position;  graph.occurrences.count - 1 }
+            said: { found -> "\(message)\(instead(found: graph.spelling(at: position)))";  message }
+        }
+        stopped: true
+    }
+    function nameless { let position: Int;  refuse(position: position, message: "expected a name", found: true) }
+    function expected {
+        let symbol: String
+        let position: Int
+        refuse(position: position, message: "expected '\(symbol)'", found: true)
+    }
+
+    // The token at `position` follows the thing `at` with nothing between
+    // them. What holds the thing says what should stand there.
+    function follows {
+        let position: Int
+        let at: Int
+        refuse(position: position, message: apart(within: around(at: at), word: graph.word(at: position), found: graph.spelling(at: position)))
+    }
+    function pastLine {
+        let at: Int
+        state up: at
+        thing(at: up).fact != .line & thing(at: up).holder >= 0 { up: thing(at: up).holder }
+        return thing(at: up).until
+    }
+    function around {
+        let at: Int
+        state up: at
+        thing(at: up).holder >= 0 {
+            let fact: thing(at: up).fact
+            let holder: thing(at: up).holder
+            let shape: word(at: holder)
+            fact = .part -> return Within.interpolation
+            fact = .fills -> return Within.genericArguments
+            fact = .takes & shape = .arrow -> return Within.parameterTypes
+            fact = .takes -> return Within.genericMembers
+            fact = .with & shape = .openParen -> return Within.arguments
+            fact = .with & shape = .openBracket -> return Within.list
+            fact = .with -> return Within.values
+            fact = .line -> {
+                shape = .end | shape = .hash | shape = .construct | shape = .extension | shape = .enum -> return Within.declarations
+                let given: thing(at: holder).fact
+                shape = .openBrace & given = .block & word(at: thing(at: holder).holder) = .hash -> return Within.declarations
+                shape = .openBrace & given = .value & word(at: thing(at: holder).holder) = .case -> return Within.payloadSlots
+                shape = .openBrace & held(by: holder, fact: .takes) < 0 & given != .line & given != .block & given != .outcome -> return Within.branches
+                return Within.statements
+            }
+            up: holder
+        }
+        return Within.declarations
+    }
+
+    // ---- types
+
+    // The token past the type written at `at`, as far as it is one.
+    function pastType {
+        let at: Int
+        state p: at + 1
+        graph.word(at: at) = .at -> p: at + 2
+        graph.word(at: at) != .at -> {
+            graph.word(at: p) = .dot & graph.isName(at: p + 1) { p: p + 2 }
+            graph.word(at: p) = .less -> p: graph.pastAngles(at: p)
+        }
+        graph.word(at: p) = .question -> return p + 1
+        return p
+    }
+    // What stands where a type does is none.
+    function typeless {
+        let at: Int
+        let functions: false
+        let from: thing(at: at).from
+        graph.word(at: from) = .openParen & functions -> { resultless(position: from);  return }
+        graph.word(at: from) = .openParen -> { stored(position: from);  return }
+        !graph.isName(at: from) & graph.word(at: from) != .at -> { nameless(position: from);  return }
+        graph.word(at: from + 1) = .less & graph.word(at: from + 2) = .more -> { refuse(position: from + 2, message: "generic arguments cannot be empty");  return }
+        // The first thing in its `< >` is no type, so they were not read as such.
+        graph.word(at: from + 1) = .less & !graph.isName(at: from + 2) & graph.word(at: from + 2) != .at -> { nameless(position: from + 2);  return }
+        let past: pastType(at: from)
+        graph.word(at: past) = .or -> {
+            refuse(position: past, message: "a type is a single name, not several joined by '|'; related: an enum's cases are its alternatives")
+            return
+        }
+        graph.word(at: past) = .arrow & functions -> {
+            let result: { graph.isName(at: past + 1) -> graph.spelling(at: past + 1);  "Result" }
+            refuse(position: past, message: "a function type puts its parameter types in parentheses: write (\(graph.spelling(at: from))) -> \(result)")
+            return
+        }
+        follows(position: past, at: at)
+    }
+    function resultless {
+        let position: Int
+        refuse(position: graph.past(at: position),
+            message: "a function type names its result after '->', as in (Element) -> Bool; write -> Void for a closure that returns nothing")
+    }
+    function stored {
+        let position: Int
+        refuse(position: position,
+            message: "a function type is only a parameter's type: a closure runs only while the call it is passed to runs, so it is not stored, returned, or held in a value")
+    }
+    // The name a type is written by, `many` of what it holds.
+    function typeName {
+        let at: Int
+        graph.isMany(type: at) -> return graph.typePath(of: held(by: at, fact: .value))
+        word(at: at) = .at -> return text(at: held(by: at, fact: .name))
+        return graph.typePath(of: at)
+    }
+
+    function typeAt {
+        let at: Int
+        // Whether it is a slot's, which a closure can fill.
+        let slot: false
+        at < 0 -> { missing();  return }
+        let functions: slot | thing(at: at).fact = .takes
+        word(at: at) = .arrow -> {
+            !slot -> { stored(position: thing(at: at).from);  return }
+            state input: held(by: at, fact: .takes)
+            input >= 0 & thing(at: input).fact = .takes {
+                let first: thing(at: input).from
+                graph.word(at: first) = .openParen -> {
+                    refuse(position: first, message: "a function type's parameters are values: a closure does not take a closure")
+                    return
+                }
+                word(at: input) = .colon -> { follows(position: thing(at: input).token, at: input);  return }
+                typeAt(at: input)
+                input: thing(at: input).next
+            }
+            let gives: held(by: at, fact: .gives)
+            gives >= 0 & graph.word(at: thing(at: gives).from) = .openParen -> {
+                refuse(position: thing(at: gives).from, message: "a function type's result is a value: a closure does not return a closure")
+                return
+            }
+            typeAt(at: gives)
+            return
+        }
+        typeName(at: at) = "" & !graph.isMany(type: at) -> { typeless(at: at, functions: functions);  return }
+        fills(at: { graph.isMany(type: at) -> held(by: at, fact: .value);  at })
+    }
+    function fills {
+        let at: Int
+        at < 0 -> return
+        thing(at: at).angles < 0 -> return
+        state item: held(by: at, fact: .fills)
+        item >= 0 & thing(at: item).fact = .fills {
+            let label: held(by: item, fact: .place)
+            text(at: label) = "_" -> { refuse(position: thing(at: label).token + 1, message: "generic arguments require a named label");  return }
+            label < 0 -> typeAt(at: item)
+            label >= 0 -> valueAt(at: held(by: item, fact: .value), tested: true)
+            item: thing(at: item).next
+        }
+    }
+
+    // ---- values
+
+    // What a call, a macro or a case is given.
+    function given {
+        let at: Int
+        let pattern: false
+        state first: true
+        state item: held(by: at, fact: .with)
+        item >= 0 & thing(at: item).fact = .with {
+            let label: held(by: item, fact: .place)
+            let one: { label < 0 -> item;  held(by: item, fact: .value) }
+            one < 0 -> { missing();  return }
+            let binds: word(at: one) = .let & held(by: one, fact: .name) >= 0
+            binds -> bound(at: one)
+            !binds & text(at: one) != "_" -> valueAt(at: one, tested: pattern | label >= 0 | first)
+            first: false
+            item: thing(at: item).next
+        }
+    }
+    // The `let reason` of a case test.
+    function bound {
+        let at: Int
+        let name: held(by: at, fact: .name)
+        name < 0 | !word(at: name).isName() -> { missing();  return }
+        negated -> {
+            refuse(position: thing(at: at).token, message: "a negated test binds nothing; 'let \(text(at: name))' is under a negation")
+            return
+        }
+        // Where its line was not read whole, it can be in a condition.
+        !binds -> refuse(position: thing(at: at).token,
+            message: "'let \(text(at: name))' binds a name only in the condition of a branch",
+            noticed: pastLine(at: at))
+    }
+    // A `?` no case follows. It ends a type written as a member's value, so
+    // there it is the token after it that cannot stand.
+    function optioned {
+        let at: Int
+        let position: Int
+        let token: thing(at: at).token
+        graph.word(at: token - 1) = .less & graph.word(at: position + 1) = .openParen -> {
+            refuse(position: position + 1, message: apart(within: Within.genericArguments, word: .openParen, found: "("))
+            return
+        }
+        !graph.word(at: token - 3).holdsValue() -> { follows(position: position, at: at);  return }
+        graph.occurrences.read(at: position + 1).line = graph.occurrences.read(at: position).line -> { follows(position: position + 1, at: at);  return }
+        refuse(position: position + 1, message: unexpected(found: graph.spelling(at: position + 1)))
+    }
+    function valueAt {
+        let at: Int
+        // Whether a slot or a test says which enum a leading `.` is of.
+        let tested: false
+        at < 0 -> { missing();  return }
+        let one: thing(at: at)
+        let word: word(at: at)
+        // `?` belongs to a type qualifying a case, as in Int?.absent. A
+        // standalone optional belongs where a type stands.
+        let optional: held(by: at, fact: .optional)
+        optional >= 0 & (!word.isName() | graph.word(at: thing(at: optional).token + 1) != .dot) -> {
+            optioned(at: at, position: thing(at: optional).token)
+            return
+        }
+        word = .string -> {
+            state part: one.first
+            part >= 0 {
+                graph.value(of: part) = .unknownEscape(let mark) -> {
+                    refuse(position: one.token, message: "unknown string escape '\\\(mark)'")
+                    return
+                }
+                thing(at: part).fact = .part -> valueAt(at: part)
+                part: thing(at: part).next
+            }
+            return
+        }
+        word = .integer -> {
+            graph.value(of: at) = .number(_) -> return
+            refuse(position: one.token,
+                message: "numeric literal exceeds C's signed 64-bit storage; Range literal materialization is not implemented")
+            return
+        }
+        word = .float -> return
+        word.isName() -> {
+            // A statement's word names a value here, which what it leads follows.
+            one.first >= 0 & (word.holdsValue() | word = .return | word = .for) -> { follows(position: one.token + 1, at: at);  return }
+            fills(at: at)
+            return
+        }
+        let base: held(by: at, fact: .of)
+        let name: held(by: at, fact: .name)
+        name >= 0 & !word(at: name).isName() -> { missing();  return }
+        word = .dot -> {
+            base < 0 & !tested -> {
+                refuse(position: one.token, message: "a leading '.' needs a named slot or a case test; otherwise write the enum name")
+                return
+            }
+            base >= 0 -> valueAt(at: base, tested: tested)
+            fills(at: at)
+            return
+        }
+        word = .dollar -> {
+            !graph.isName(at: one.token + 1) -> {
+                refuse(position: one.token + 1, message: "'$' passes a state to a binding: write $ before its name, as in $amount")
+                return
+            }
+            valueAt(at: base)
+            return
+        }
+        word = .hash -> {
+            let spelling: text(at: name)
+            target != "" & spelling = "target" -> {
+                refuse(position: thing(at: name).token,
+                    message: "'#target' is written '#\(target)' here: # with the type a macro is for is the declaration it is attached to")
+                return
+            }
+            let block: held(by: at, fact: .block)
+            block < 0 -> return
+            spelling != "graph" -> { refuse(position: thing(at: block).token, message: "only #graph opens emitted code");  return }
+            declarations(of: block, lead: at)
+            return
+        }
+        word = .at | base >= 0 & (word = .openParen | word = .openBrace) & word(at: base) = .at -> { macro(at: at, applied: false);  return }
+        base >= 0 & (word = .openParen | word = .openBrace) -> {
+            valueAt(at: base, tested: tested)
+            given(at: at, pattern: word(at: base) = .dot & held(by: base, fact: .of) < 0)
+            return
+        }
+        word = .openBrace & held(by: at, fact: .takes) >= 0 -> { closure(at: at);  return }
+        word = .openBracket | word = .openBrace & one.trailing -> {
+            state item: held(by: at, fact: .with)
+            item >= 0 {
+                valueAt(at: item)
+                item: thing(at: item).next
+            }
+            return
+        }
+        word = .openBrace -> { branches(at: at);  return }
+        word = .arrow | word = .colon -> { follows(position: one.token, at: at);  return }
+        let right: held(by: at, fact: .right)
+        right < 0 -> { missing();  return }
+        let left: held(by: at, fact: .left)
+        left >= 0 -> valueAt(at: left, tested: tested)
+        let outer: negated
+        word = .not | word = .unequal -> negated: true
+        valueAt(at: right, tested: word = .equal | word = .unequal)
+        negated: outer
+    }
+    function closure {
+        let at: Int
+        let outer: binds
+        binds: false
+        lines(of: at, closure: true)
+        binds: outer
+        !reaches(position: thing(at: at).pastBody - 1) -> return
+        // A closure's only line can be the value it gives.
+        state line: held(by: at, fact: .line)
+        line >= 0 -> { thing(at: line).next < 0 -> return }
+        line >= 0 {
+            compared(line: line)
+            line: thing(at: line).next
+        }
+    }
+
+    // ---- conditions
+    //
+    // A name is bound only where the result reaches the branch: in a case
+    // test that `&` and `|` join into the condition, not inside another
+    // value's. It is there to the right of its test, through `&`, and in the
+    // body. Both sides of `|` bind the same names.
+
+    // Whether `names` has the name of the case test's let at `at`.
+    function has {
+        let names: Array<Int>
+        let at: Int
+        for name in names { graph.spells(of: name) = graph.spells(of: at) -> return true }
+        return false
+    }
+
+    // `joined`: what `at` gives is joined into the condition. `seen` are the
+    // names bound to its left; `made` collects what it binds.
+    function bindsIn {
+        let at: Int
+        let joined: Bool
+        binding seen: Array<Int>
+        binding made: Array<Int>
+        at < 0 | stopped -> return
+        let word: word(at: at)
+        let left: held(by: at, fact: .left)
+        let right: held(by: at, fact: .right)
+        word = .and -> {
+            bindsIn(at: left, joined: joined, seen: $seen, made: $made)
+            bindsIn(at: right, joined: joined, seen: $seen, made: $made)
+            return
+        }
+        word = .equal -> {
+            // What a case on the right binds, the test binds.
+            bindsIn(at: left, joined: false, seen: $seen, made: $made)
+            bindsIn(at: right, joined: joined, seen: $seen, made: $made)
+            return
+        }
+        word = .or -> {
+            state one: Array<Int>()
+            state other: Array<Int>()
+            state before: seen
+            bindsIn(at: left, joined: joined, seen: $before, made: $one)
+            before: seen
+            bindsIn(at: right, joined: joined, seen: $before, made: $other)
+            for name in other { !has(names: one, at: name) -> oneSided(name: name) }
+            for name in one { !has(names: other, at: name) -> oneSided(name: name) }
+            for name in one {
+                made.append(value: name)
+                seen.append(value: name)
+            }
+            return
+        }
+        let base: held(by: at, fact: .of)
+        base >= 0 & (word = .openParen | word = .openBrace) & word(at: base) != .at -> {
+            // What a case is given are patterns; what they bind is there
+            // after the test, not to the others it is given.
+            bindsIn(at: base, joined: false, seen: $seen, made: $made)
+            state own: Array<Int>()
+            state item: held(by: at, fact: .with)
+            item >= 0 & thing(at: item).fact = .with {
+                let label: held(by: item, fact: .place)
+                let one: { label < 0 -> item;  held(by: item, fact: .value) }
+                state before: seen
+                for name in own { before.append(value: name) }
+                word(at: one) = .let -> {
+                    let name: held(by: one, fact: .name)
+                    !joined -> refuse(position: thing(at: name).token,
+                        message: "'let \(text(at: name))' binds a name only in a case test that '&' or '|' joins into the condition")
+                    has(names: before, at: name) -> refuse(position: thing(at: name).token, message: "'\(text(at: name))' is bound twice in this condition")
+                    own.append(value: name)
+                }
+                let called: { word(at: one) = .openParen -> held(by: one, fact: .of);  -1 }
+                let inner: word(at: called) = .dot & (held(by: called, fact: .of) < 0 | !word(at: base).isName())
+                word(at: one) != .let -> bindsIn(at: one, joined: inner & joined, seen: $before, made: $own)
+                item: thing(at: item).next
+            }
+            for name in own {
+                made.append(value: name)
+                seen.append(value: name)
+            }
+            return
+        }
+        // A closure and a block have names of their own.
+        word = .openBrace & !thing(at: at).trailing -> return
+        word = .hash -> return
+        state part: thing(at: at).first
+        part >= 0 {
+            let fact: thing(at: part).fact
+            fact != .name & fact != .fills & fact != .optional -> {
+                let value: { fact = .with & held(by: part, fact: .place) >= 0 -> held(by: part, fact: .value);  part }
+                bindsIn(at: value, joined: false, seen: $seen, made: $made)
+            }
+            part: thing(at: part).next
+        }
+    }
+    function oneSided {
+        let name: Int
+        refuse(position: thing(at: name).token, message: "'\(text(at: name))' is bound on one side of '|' only; both sides bind the same names")
+    }
+
+    // ---- blocks
+
+    // Branches with and without a value share conditions, patterns and
+    // bindings. Only a block given as a value has values as outcomes.
+    function branch {
+        let at: Int
+        let gives: false
+        let test: held(by: at, fact: .condition)
+        let action: held(by: at, fact: .outcome)
+        test >= 0 -> {
+            let outer: binds
+            let previous: negated
+            binds: true
+            negated: false
+            valueAt(at: test)
+            binds: outer
+            negated: previous
+            reaches(position: thing(at: at).token) -> {
+                state seen: Array<Int>()
+                state made: Array<Int>()
+                bindsIn(at: test, joined: true, seen: $seen, made: $made)
+            }
+        }
+        action < 0 -> { missing();  return }
+        let word: word(at: action)
+        word = .arrow -> {
+            let condition: held(by: action, fact: .condition)
+            // What is wrong before the second `->` is said first.
+            condition >= 0 -> valueAt(at: condition)
+            refuse(position: thing(at: action).token, message: {
+                condition < 0 & held(by: action, fact: .takes) < 0 -> "unexpected '->' in expression"
+                "a branch's action is one statement or a block; conditions are joined with '&', as in a & b -> action" })
+            return
+        }
+        word = .for | word.holdsValue() -> {
+            refuse(position: thing(at: action).token,
+                message: "'\(word.value())' is not a branch's action by itself; write the action as a block, { \(word.value()) … }")
+            return
+        }
+        word = .openBrace & thing(at: action).body >= 0 & held(by: action, fact: .takes) < 0 -> {
+            let first: held(by: action, fact: .line)
+            let start: word(at: first)
+            gives & first < 0 -> {
+                refuse(position: thing(at: action).token,
+                    message: "'{}' does nothing, so it is not a branch of a block given as a value; yield a value, or leave with return, break, continue, or a call that never returns",
+                    noticed: thing(at: action).pastBody - 1)
+                return
+            }
+            let yields: start = .arrow | first >= 0 & thing(at: first).next < 0 & start != .colon & !start.holdsValue()
+            gives & yields & start != .return & start != .break & start != .continue -> { branches(at: action);  return }
+            lines(of: action)
+            return
+        }
+        gives & word = .colon -> {
+            valueAt(at: held(by: action, fact: .place))
+            refuse(position: thing(at: action).token,
+                message: "an assignment yields no value; a branch of a block given as a value yields its value or diverges")
+            return
+        }
+        gives & word != .return & word != .break & word != .continue -> { valueAt(at: action);  return }
+        statement(at: action, outcome: true)
+    }
+    function branches {
+        let at: Int
+        state before: false
+        state line: held(by: at, fact: .line)
+        line >= 0 {
+            let next: thing(at: line).next
+            let word: word(at: line)
+            word = .arrow -> {
+                branch(at: line, gives: true)
+                held(by: line, fact: .condition) < 0 -> { next >= 0 -> endless(line: next);  return }
+                before: true
+                line: next
+                continue
+            }
+            word = .for | word.holdsValue() -> {
+                refuse(position: thing(at: line).token,
+                    message: "'\(word.value())' in a block given as a value is not implemented: its lines are branches, as in n = 0 -> \"zero\", and a last value")
+                return
+            }
+            word = .colon -> {
+                held(by: line, fact: .place) < 0 -> { refuse(position: thing(at: line).token, message: "unexpected ':' in expression");  return }
+                valueAt(at: held(by: line, fact: .place))
+                refuse(position: thing(at: line).token, message: "an assignment in a block given as a value is not implemented: its lines are branches and a last value")
+                return
+            }
+            state read: false
+            word = .openBrace & held(by: line, fact: .condition) >= 0 -> read: made(at: line)
+            !read -> valueAt(at: line)
+            next >= 0 -> endless(line: next)
+            return
+        }
+        refuse(position: thing(at: at).token,
+            message: { before -> "a block given as a value yields on every path; its last line has no condition"; "'{}' yields no value" },
+            noticed: thing(at: at).pastBody)
+    }
+    function endless {
+        let line: Int
+        refuse(position: thing(at: line).from, message: "a line with no condition ends its block; nothing follows it")
+    }
+    // Whether `Stack { … }`, where a value is asked for, makes a Stack of the
+    // values its lines are. As a line of its own it is a loop.
+    function made {
+        let at: Int
+        let head: held(by: at, fact: .condition)
+        head < 0 -> return false
+        valueAt(at: head)
+        let base: held(by: head, fact: .of)
+        let word: word(at: head)
+        stopped | !word.isName() & (base < 0 | word(at: base) = .at | word != .dot & word != .openParen & word != .openBrace) -> return false
+        state line: held(by: at, fact: .line)
+        line >= 0 {
+            let leads: word(at: line)
+            leads = .return | leads = .break | leads = .continue | leads = .for | leads = .colon | leads = .arrow
+                | leads.holdsValue() -> return false
+            leads != .openBrace -> valueAt(at: line)
+            leads = .openBrace -> { !made(at: line) -> return false }
+            stopped -> return false
+            line: thing(at: line).next
+        }
+        return true
+    }
+    function statement {
+        let at: Int
+        // Whether it is what a branch does, or a closure's line, whose value
+        // can be what that gives.
+        let outcome: false
+        let one: thing(at: at)
+        let word: word(at: at)
+        word = .return | word = .break | word = .continue -> {
+            let given: held(by: at, fact: .value)
+            given >= 0 -> valueAt(at: given)
+            return
+        }
+        // What starts this line ends before what it turns at: the outline
+        // stopped between them, and it is read as a line of its own.
+        let start: { word = .colon -> held(by: at, fact: .place);  held(by: at, fact: .condition) }
+        start >= 0 -> { thing(at: start).until != one.token -> { statement(at: start);  return } }
+        word = .colon -> {
+            start < 0 & one.from = one.token & graph.word(at: one.token - 1) != .dot -> {
+                refuse(position: one.token, message: "unexpected ':' in expression")
+                return
+            }
+            valueAt(at: start)
+            valueAt(at: held(by: at, fact: .value))
+            return
+        }
+        word = .for -> {
+            let sequence: held(by: at, fact: .sequence)
+            let element: held(by: at, fact: .element)
+            let run: held(by: at, fact: .block)
+            element >= 0 & !word(at: element).isName() -> { nameless(position: thing(at: element).token);  return }
+            sequence < 0 | element < 0 -> { missing();  return }
+            valueAt(at: sequence)
+            word(at: sequence) = .and | word(at: sequence) = .or -> {
+                refuse(position: thing(at: sequence).token,
+                    message: "'for … in' names a sequence; a condition on the element is a branch in the body, as in for x in xs { x > 0 -> … }")
+                return
+            }
+            run < 0 -> { expected(symbol: "{", position: thing(at: sequence).until);  return }
+            block(at: run)
+            return
+        }
+        word = .openBrace & start >= 0 -> {
+            valueAt(at: start)
+            block(at: at)
+            return
+        }
+        word = .arrow -> { branch(at: at);  return }
+        word = .import -> {
+            refuse(position: one.token, message: "'import' is written at a file's top level or in a construct, not in a block that runs")
+            return
+        }
+        word = .extension -> { refuse(position: one.token, message: "extension is a top-level declaration");  return }
+        graph.declares(at: one.token) -> {
+            refuse(position: one.token, message: "a block that runs declares functions; a construct or an enum is declared outside it")
+            return
+        }
+        word = .case -> { follows(position: one.token + 1, at: at);  return }
+        valueAt(at: at)
+        !reaches(position: one.until) -> { missing();  return }
+        !outcome -> compared(line: at)
+    }
+    // A comparison gives a value and changes nothing, so as a line its
+    // result would be unused.
+    function compared {
+        let line: Int
+        let word: word(at: line)
+        let compares: word = .equal | word = .unequal | word = .less | word = .more | word = .atMost | word = .atLeast
+        compares & held(by: line, fact: .left) >= 0 ->
+            refuse(position: thing(at: line).token, message: "the result of this comparison is unused; related: assigning a value is written name: value")
+        // `{ a = b }` is what its one line is.
+        let only: { word = .openBrace & held(by: line, fact: .takes) < 0 & held(by: line, fact: .of) < 0 & held(by: line, fact: .condition) < 0 -> held(by: line, fact: .line);  -1 }
+        only >= 0 -> { word(at: only) != .arrow -> compared(line: only) }
+    }
+    function block {
+        let at: Int
+        thing(at: at).body < 0 -> { missing();  return }
+        lines(of: at)
+    }
+
+    // ---- lines and declarations
+
+    // A macro applied to a declaration, or given as a value.
+    function macro {
+        let at: Int
+        let applied: Bool
+        let base: held(by: at, fact: .of)
+        let head: { base >= 0 -> base;  at }
+        let named: held(by: head, fact: .name)
+        let name: text(at: named)
+        name = "" -> { missing();  return }
+        applied & name = "syntax" -> { refuse(position: thing(at: named).token + 1, message: syntaxMessage());  return }
+        applied & name = "builtin" & (base >= 0 | thing(at: head).angles >= 0) -> {
+            refuse(position: thing(at: named).token + 1, message: "@builtin takes no arguments; the declaration name selects the primitive")
+            return
+        }
+        fills(at: head)
+        base >= 0 -> given(at: at)
+    }
+    // The macros applied at `at`, up to `last` when that is one of them.
+    function applied {
+        let at: Int
+        let last: -1
+        at < 0 -> return
+        state item: held(by: at, fact: .applies)
+        item >= 0 & item != last {
+            macro(at: item, applied: true)
+            item: thing(at: item).next
+        }
+    }
+    // Whether the macro `name` is applied at `at`.
+    function applies {
+        let at: Int
+        let name: String
+        at < 0 -> return false
+        state item: held(by: at, fact: .applies)
+        item >= 0 {
+            let called: held(by: item, fact: .of)
+            text(at: held(by: { called < 0 -> item;  called }, fact: .name)) = name -> return true
+            item: thing(at: item).next
+        }
+        return false
+    }
+    // `@environment` written last with nothing in it, or -1.
+    function environment {
+        let at: Int
+        state item: held(by: at, fact: .applies)
+        item < 0 -> return item
+        thing(at: item).next >= 0 & thing(at: thing(at: item).next).fact = .applies { item: thing(at: item).next }
+        text(at: held(by: item, fact: .name)) = "environment" & thing(at: item).angles < 0 -> return item
+        return -1
+    }
+
+    // Whether the declaration at `at` has a name.
+    function named {
+        let at: Int
+        let local: false
+        let word: word(at: at)
+        let name: held(by: at, fact: .name)
+        name < 0 -> { missing();  return }
+        let start: thing(at: at).token + 1
+        graph.isSpliced(of: name) & (inMacro | !local & word.holdsValue()) -> { valueAt(at: name);  return }
+        word = .function & word(at: name) = .unequal -> {
+            refuse(position: start, message: "operator '!=' cannot be declared: it is the negation of '='")
+            return
+        }
+        !word(at: name).isName() & word != .function -> nameless(position: start)
+    }
+
+    // Whether the line `at` is a slot of the function or the macro `owner`,
+    // which a call fills, and no line that holds a value of its own.
+    function slot {
+        let at: Int
+        let owner: Int
+        let value: held(by: at, fact: .value)
+        value < 0 -> return false
+        let name: held(by: at, fact: .name)
+        name < 0 -> { missing();  return true }
+        !word(at: name).isName() -> { nameless(position: thing(at: name).token);  return true }
+        let bound: word(at: at) = .binding
+        let macro: word(at: owner) = .macro
+        let word: word(at: value)
+        let spliced: inMacro & !macro & graph.isSpliced(of: value)
+        let from: thing(at: value).from
+        let start: graph.spelling(at: from).byte(at: 0)
+        graph.word(at: from) = .openParen & word != .arrow -> {
+            bound -> resultless(position: from)
+            return bound
+        }
+        macro & !bound & word != .at & (start < "A" | start > "Z") -> return false
+        !bound & !spliced & word != .at & word != .arrow & graph.typePath(of: value) = "" -> return false
+        // `@many` alone names no type a call could fill.
+        graph.isMany(type: value) & held(by: value, fact: .value) < 0 & !bound -> return false
+        word != .arrow & graph.word(at: pastType(at: from)) = .arrow -> { typeless(at: value, functions: true);  return true }
+        spliced -> valueAt(at: value)
+        !spliced -> typeAt(at: value, slot: true)
+        return true
+    }
+    function typed {
+        let at: Int
+        typeName(at: at) = "" & !graph.isMany(type: at) -> { typeless(at: at);  return }
+        fills(at: { graph.isMany(type: at) -> held(by: at, fact: .value);  at })
+    }
+    // Whether the `( )` at `at` starts a closure's type.
+    function storesClosure { let at: Int;  return graph.word(at: graph.past(at: at)) = .arrow }
+    // A line that holds a value: `let size: 4`.
+    function member {
+        let at: Int
+        let local: false
+        named(at: at, local: local)
+        stopped -> return
+        let value: held(by: at, fact: .value)
+        let after: graph.pastName(declaration: at)
+        value < 0 -> {
+            graph.word(at: after) = .colon -> missing()
+            graph.word(at: after) != .colon & word(at: at) != .let -> expected(symbol: ":", position: after)
+            return
+        }
+        let one: thing(at: value)
+        graph.word(at: one.from) = .openParen & storesClosure(at: one.from) -> { stored(position: one.from);  return }
+        graph.word(at: one.from) = .at -> {
+            let past: pastType(at: one.from)
+            !local & graph.spelling(at: one.from + 1) = "environment" & (graph.word(at: past) = .dot
+                | graph.isName(at: past) & graph.occurrences.read(at: past).line = graph.occurrences.read(at: one.from).line) -> {
+                refuse(position: one.from,
+                    message: "a member reading the environment is written @environment \(called(at: at)): Type, where Type is marked @environment")
+                return
+            }
+            word(at: value) = .dot | word(at: value) = .or | word(at: value) = .arrow -> { typeless(at: value);  return }
+        }
+        let made: word(at: value) = .openParen & held(by: value, fact: .of) >= 0
+        let head: { made -> held(by: value, fact: .of);  value }
+        let simple: word(at: head).isName() | word(at: head) = .at
+        let trailing: { one.last < 0 -> false;  thing(at: one.last).trailing }
+        simple & one.from = thing(at: head).token & !trailing -> {
+            typed(at: head)
+            made -> given(at: value)
+            return
+        }
+        valueAt(at: value)
+    }
+
+    // The lines of a block that runs. `owner` is the function or the macro
+    // it is the body of, or -1.
+    function lines {
+        let of: Int
+        let owner: -1
+        let provided: false
+        let closure: false
+        state gives: false
+        state line: held(by: of, fact: .line)
+        line >= 0 & !stopped & thing(at: line).fact = .line {
+            let at: line
+            line: thing(at: line).next
+            let word: word(at: at)
+            let one: thing(at: at)
+            let macro: held(by: at, fact: .applies)
+            current: one.token
+            provided & word = .return -> {
+                let type: held(by: at, fact: .value)
+                gives -> { refuse(position: one.token, message: "a block C or a library implements names one type it gives");  return }
+                type < 0 -> { nameless(position: one.token + 1);  return }
+                gives: true
+                inMacro & graph.isSpliced(of: type) -> { valueAt(at: type);  continue }
+                typeAt(at: type)
+                continue
+            }
+            word = .function & graph.declares(at: one.token) -> {
+                applied(at: at)
+                declaration(at: at)
+                continue
+            }
+            word.holdsValue() -> {
+                applied(at: at)
+                owner >= 0 & (word = .let | word = .binding) -> { slot(at: at, owner: owner) -> continue }
+                word = .binding & owner >= 0 -> {
+                    let after: graph.pastName(declaration: at)
+                    graph.word(at: after) = .colon & graph.word(at: after + 1) = .openParen -> { resultless(position: after + 1);  return }
+                    graph.word(at: after) = .colon -> { nameless(position: after + 1);  return }
+                    expected(symbol: ":", position: after)
+                    return
+                }
+                word = .binding -> {
+                    refuse(position: one.token, message: "a binding is a construct member or an open slot at the top of a function, given a state with $; a block inside declares none")
+                    return
+                }
+                member(at: at, local: true)
+                continue
+            }
+            // `@name { … }`: a block macros are applied to.
+            macro >= 0 & word = .openBrace & held(by: at, fact: .condition) < 0 & held(by: at, fact: .takes) < 0 -> {
+                applied(at: at)
+                block(at: at)
+                continue
+            }
+            macro >= 0 & !(inMacro & word = .hash & held(by: at, fact: .block) >= 0) -> {
+                let called: held(by: macro, fact: .of)
+                let head: { called < 0 -> macro;  called }
+                applied(at: at)
+                refuse(position: thing(at: head).token, message: "'@\(text(at: held(by: head, fact: .name)))' applies to the declaration written after it, and none follows")
+                return
+            }
+            // A name with a block and `< >` is no condition.
+            graph.word(at: one.from + 1) = .less & graph.wordless(at: one.from, operators: false) -> { refuse(position: one.from, message: wordlessMessage());  return }
+            statement(at: at, outcome: closure)
+        }
+    }
+
+    function constraint {
+        let at: Int
+        at < 0 -> { missing();  return }
+        let word: word(at: at)
+        let token: thing(at: at).token
+        word = .or | word = .and -> {
+            let right: held(by: at, fact: .right)
+            constraint(at: held(by: at, fact: .left))
+            constraint(at: right)
+            let type: constrainedType(at: at)
+            word = .and & type >= 0 & right >= 0 -> refuse(position: pastType(at: thing(at: right).from),
+                message: "& asks for a type that applies both macros, as in @a & @b, and \(graph.typePath(of: type)) is one type; a type is joined with |")
+            return
+        }
+        word != .at & graph.typePath(of: at) = "" & !graph.isName(at: token) -> { refuse(position: token, message: constraintMessage());  return }
+        typeAt(at: at)
+    }
+    // The first type a constraint names, -1 where all it names are macros.
+    function constrainedType {
+        let at: Int
+        let word: word(at: at)
+        word = .at | at < 0 -> return -1
+        word != .or & word != .and -> return at
+        let left: constrainedType(at: held(by: at, fact: .left))
+        left >= 0 -> return left
+        return constrainedType(at: held(by: at, fact: .right))
+    }
+    // What a declaration takes between `< >`.
+    function generics {
+        let at: Int
+        thing(at: at).angles < 0 -> return
+        state item: held(by: at, fact: .takes)
+        item >= 0 & thing(at: item).fact = .takes {
+            let one: item
+            item: thing(at: item).next
+            let label: held(by: one, fact: .place)
+            let name: { label >= 0 -> label;  word(at: one) = .equal -> held(by: one, fact: .left);  one }
+            name < 0 -> { missing();  return }
+            let first: thing(at: name).from
+            graph.word(at: first).holdsValue() -> {
+                refuse(position: first, message: "what stands in < > is fixed before the program runs and is no member: a value generic is its name and its value or type, as in <bits: 64> or <n: Int>")
+                return
+            }
+            !graph.isName(at: first) -> { nameless(position: first);  return }
+            graph.spelling(at: first) = "_" -> { refuse(position: first + 1, message: "generic members require a single named identity");  return }
+            !word(at: name).isName() -> { follows(position: first + 1, at: one);  return }
+            let value: held(by: one, fact: .value)
+            let defaulted: word(at: value) = .equal
+            let limit: { defaulted -> held(by: value, fact: .left);  value }
+            let word: word(at: limit)
+            let grouped: { value >= 0 -> graph.word(at: thing(at: value).from) = .openParen;  false }
+            let constrained: word = .at | word = .and | word = .or | grouped
+            value < 0 | constrained -> {
+                constrained -> {
+                    constraint(at: limit)
+                    let past: thing(at: value).until
+                    graph.word(at: past) = .comma & graph.word(at: past + 1) = .at -> {
+                        refuse(position: past, message: "a type parameter takes one constraint; combine macros with & (both faces) or | (what both share)")
+                        return
+                    }
+                }
+                defaulted | word(at: one) = .equal -> {
+                    let equal: { defaulted -> value;  one }
+                    let given: held(by: equal, fact: .right)
+                    given < 0 -> { missing();  return }
+                    valueAt(at: given)
+                    !word(at: given).isName() -> { refuse(position: thing(at: equal).until, message: "a type parameter's default is a type");  return }
+                }
+                continue
+            }
+            word(at: value).isName() -> typed(at: value)
+            valueAt(at: value)
+        }
+    }
+
+    function declaration {
+        let at: Int
+        // What `#graph` applies macros to its lines from, or -1.
+        let lead: -1
+        let word: word(at: at)
+        let one: thing(at: at)
+        named(at: at)
+        stopped -> return
+        generics(at: at)
+        // What follows its name and its `< >`.
+        let after: { one.angles < 0 -> graph.pastName(declaration: at);  one.pastAngles }
+        graph.word(at: after) = .less -> { missing();  return }
+        let slots: graph.word(at: after) = .openParen
+        word = .construct | word = .enum -> {
+            word = .enum & one.body < 0 -> { expected(symbol: "{", position: after);  return }
+            declarations(of: at)
+            word = .enum & reaches(position: one.pastBody - 1) -> fixed(enum_: at)
+            return
+        }
+        let macro: word = .macro
+        macro & slots -> {
+            refuse(position: after,
+                message: "a macro has no parameter list: its open slots are lines of its block, as in macro \(called(at: at)): Construct { let value: Int }")
+            return
+        }
+        slots -> {
+            refuse(position: after,
+                message: "a function has no parameter list: its open slots are lines of its body, as in function \(called(at: at)) { let value: Int }")
+            return
+        }
+        !macro & one.body < 0 -> {
+            refuse(position: after, message: "'\(called(at: at))' is declared by its block, as in function \(called(at: at)) { }")
+            return
+        }
+        let previous: target
+        let outer: inMacro
+        macro -> {
+            inMacro: true
+            target: ""
+            let of: held(by: at, fact: .target)
+            of < 0 & graph.word(at: after) = .colon -> { nameless(position: after + 1);  return }
+            of >= 0 -> {
+                typeAt(at: of)
+                target: typeName(at: of)
+                let output: held(by: at, fact: .gives)
+                output >= 0 -> typeAt(at: output)
+            }
+        }
+        let provided: !macro & (applies(at: at, name: "builtin") | applies(at: at, name: "extern")
+            | applies(at: lead, name: "builtin") | applies(at: lead, name: "extern"))
+        one.body >= 0 -> lines(of: at, owner: at, provided: provided)
+        target: previous
+        inMacro: outer
+    }
+
+    // `enum Direction { case north: "N", south: "S" }`: every name has its
+    // fixed value, or none does.
+    function fixed {
+        let enum_: Int
+        state count: 0
+        state fixed: 0
+        state last: -1
+        state line: held(by: enum_, fact: .line)
+        line >= 0 {
+            word(at: line) = .case -> {
+                count: count + 1
+                isFixed(value: held(by: line, fact: .value)) -> {
+                    fixed: fixed + 1
+                    last: line
+                }
+            }
+            line: thing(at: line).next
+        }
+        fixed > 0 & fixed != count -> refuse(position: thing(at: held(by: last, fact: .name)).token,
+            message: "every name of \(called(at: enum_)) has a fixed value, or none does")
+    }
+    // Whether `value`, written after a case's name, is what it stands for and
+    // no type it holds.
+    function isFixed {
+        let value: Int
+        value < 0 -> return false
+        let grouped: word(at: value) = .openBrace & held(by: value, fact: .of) < 0
+        return !grouped & !word(at: value).isName() & word(at: value) != .at
+    }
+
+    function case_ {
+        let at: Int
+        let name: held(by: at, fact: .name)
+        let owner: called(at: thing(at: at).holder)
+        let first: thing(at: at).token + 1
+        held(by: at, fact: .applies) >= 0 -> { refuse(position: first, message: "a declaration's names do not take macro applications");  return }
+        name >= 0 & thing(at: name).token != first & !word(at: name).isName() -> { nameless(position: thing(at: name).token);  return }
+        !graph.isName(at: first) -> { refuse(position: first, message: "expected a name after case in \(owner)", found: true);  return }
+        name < 0 -> { missing();  return }
+        let value: held(by: at, fact: .value)
+        let after: thing(at: name).token + 1
+        value < 0 -> {
+            graph.word(at: after) = .openParen -> refuse(position: after, message: "a name carries its slot after ':', as in \(text(at: name)): Int")
+            return
+        }
+        graph.word(at: after + 1) = .openParen & storesClosure(at: after + 1) -> { stored(position: after + 1);  return }
+        graph.word(at: after + 1) = .openParen -> {
+            refuse(position: after + 1,
+                message: "a name's slots are declared in a block, as in \(text(at: name)): { let reason: String }; parentheses fill them, as in \(owner).\(text(at: name))(reason: \"x\")")
+            return
+        }
+        isFixed(value: value) -> { valueAt(at: value);  return }
+        let grouped: word(at: value) = .openBrace & held(by: value, fact: .of) < 0
+        !grouped -> { carried(type: value);  return }
+        state slot: held(by: value, fact: .line)
+        slot < 0 -> { refuse(position: thing(at: value).pastBody - 1, message: "a block of slots needs at least one slot; omit the ':'");  return }
+        let only: thing(at: slot).next < 0
+        slot >= 0 {
+            word(at: slot) != .let -> { refuse(position: thing(at: slot).from, message: "a payload's slot is declared as let name: Type");  return }
+            let label: held(by: slot, fact: .name)
+            let type: held(by: slot, fact: .value)
+            label >= 0 & type < 0 -> { graph.word(at: thing(at: label).token + 1) != .colon -> { expected(symbol: ":", position: thing(at: label).token + 1);  return } }
+            label < 0 | type < 0 -> { missing();  return }
+            carried(type: type)
+            text(at: label) = "_" & only -> {
+                refuse(position: thing(at: label).token,
+                    message: "one slot without a name is written as its type, as in \(text(at: name)): \(graph.typePath(of: type))",
+                    noticed: thing(at: value).pastBody - 1)
+                return
+            }
+            slot: thing(at: slot).next
+        }
+    }
+    // What a case holds is a value of `type`.
+    function carried {
+        let type: Int
+        graph.word(at: thing(at: type).from) = .openParen -> { stored(position: thing(at: type).from);  return }
+        typed(at: type)
+    }
+
+    // Nothing `owner` declares is written at `position`.
+    function misplaced {
+        let position: Int
+        let owner: Int
+        let top: Bool
+        let word: word(at: owner)
+        let found: graph.spelling(at: position)
+        graph.word(at: position) = .at -> { nameless(position: position + 1);  return }
+        graph.wordless(at: position, only: top) -> { refuse(position: position, message: wordlessMessage());  return }
+        graph.word(at: position) = .end -> { refuse(position: position, message: { word = .end -> "expected a declaration";  "expected '}'" });  return }
+        word = .end -> { refuse(position: position, message: "unexpected '\(found)' at top level");  return }
+        word = .enum -> { refuse(position: position, message: misplacedMessage(word: .enum, name: "", found: found));  return }
+        graph.word(at: position) = .case & graph.isName(at: position + 1) -> {
+            refuse(position: position, message: "a case is one of an enum's names, as in enum Direction { case north }")
+            return
+        }
+        let subject: held(by: owner, fact: .of)
+        let name: { word = .construct -> called(at: owner);  word = .extension & !graph.isSpliced(of: subject) -> text(at: subject);  "" }
+        refuse(position: position, message: misplacedMessage(word: .construct, name: name, found: found))
+    }
+
+    // The lines of `of`, a source, a type, an extension or what `#graph`
+    // holds, which `lead` then is.
+    function declarations {
+        let of: Int
+        let lead: -1
+        let kind: word(at: of)
+        let top: kind = .end | lead >= 0
+        let led: { lead >= 0 -> held(by: lead, fact: .applies);  -1 }
+        state line: held(by: of, fact: .line)
+        line < 0 & led >= 0 -> {
+            refuse(position: thing(at: led).from,
+                message: "macros written on #graph { } apply to each of its lines, and this one has none", noticed: thing(at: of).pastBody - 1)
+            return
+        }
+        line >= 0 & !stopped & thing(at: line).fact = .line {
+            let at: line
+            line: thing(at: line).next
+            let word: word(at: at)
+            let from: thing(at: at).from
+            let macro: held(by: at, fact: .applies)
+            current: from
+            word = .import & (kind = .end | kind = .construct) & macro < 0 & graph.isName(at: from + 1)
+                & graph.occurrences.read(at: from + 1).line = graph.occurrences.read(at: from).line -> {
+                state name: held(by: at, fact: .name)
+                name >= 0 {
+                    !word(at: name).isName() -> { nameless(position: thing(at: name).token);  return }
+                    name: thing(at: name).next
+                }
+                continue
+            }
+            let environment: environment(at: { macro < 0 -> lead;  at })
+            applied(at: lead)
+            applied(at: at)
+            environment >= 0 & top & word != .construct -> {
+                refuse(position: from, message: "@environment marks a construct, as in @environment construct Spacing { let gap: Length(8) }")
+                return
+            }
+            environment >= 0 & graph.word(at: from).holdsValue() -> {
+                refuse(position: from, message: "a member reading the environment is written @environment name: Type")
+                return
+            }
+            environment >= 0 & graph.word(at: from) = .openBrace -> {
+                refuse(position: from, message: "@environment marks a construct, as in @environment construct Spacing { }, or reads a member, as in @environment spacing: Spacing")
+                return
+            }
+            environment >= 0 & kind != .enum & graph.isName(at: from) & !graph.declares(at: from) & !graph.wordless(at: from) -> {
+                let type: held(by: at, fact: .value)
+                graph.word(at: from + 1) != .colon -> {
+                    let written: graph.spelling(at: from)
+                    refuse(position: from, message: "the @environment member '\(written)' needs a type, as in @environment \(written): Spacing")
+                    return
+                }
+                type < 0 -> { missing();  return }
+                typed(at: type)
+                continue
+            }
+            graph.declares(at: thing(at: at).token) & (top | word != .macro) -> { declaration(at: at, lead: lead);  continue }
+            word = .case & kind = .enum -> { case_(at: at);  continue }
+            top & word = .extension -> {
+                let subject: held(by: at, fact: .of)
+                subject < 0 -> { missing();  return }
+                let spliced: graph.isSpliced(of: subject)
+                let past: thing(at: subject).until
+                !spliced & (!word(at: subject).isName() | thing(at: subject).angles >= 0) -> { refuse(position: past, message: "extension requires a declaration name");  return }
+                thing(at: at).body < 0 -> { expected(symbol: "{", position: past);  return }
+                spliced -> valueAt(at: subject)
+                declarations(of: at)
+                continue
+            }
+            top & word = .openBrace & thing(at: at).body >= 0 & held(by: at, fact: .condition) < 0 -> {
+                block(at: at)
+                // A macro can take its only line as a value.
+                let only: held(by: at, fact: .line)
+                !stopped & only >= 0 & word(at: only) = .openBrace & (macro >= 0 | led >= 0) -> {
+                    let alone: thing(at: only).next < 0
+                    alone -> { let read: made(at: only) }
+                }
+                continue
+            }
+            graph.word(at: from) = .macro & top & !graph.isName(at: from + 1) -> { nameless(position: from + 1);  return }
+            kind = .end | kind = .enum -> { misplaced(position: from, owner: of, top: top);  return }
+            word.holdsValue() -> { member(at: at);  continue }
+            graph.word(at: from) = .hash & macro < 0 & led < 0 -> {
+                // Only `#name` stands for lines: what follows it is another.
+                word != .hash | held(by: at, fact: .block) >= 0 -> { follows(position: from + 2, at: at);  return }
+                valueAt(at: at)
+                continue
+            }
+            misplaced(position: from, owner: of, top: top)
+        }
+    }
+}
