@@ -951,6 +951,8 @@ extension Graph {
             let right: held(holder: holder, fact: .right)
             // The 15 of `15 + 32768` is what the sum is asked to be.
             !isWritten(value: at) | isLiteral(value: at) & !isWritten(value: right) -> return follow(thing: right)
+            // Those of `(1 + 2) < some(n: 3)` are what they are alone.
+            !isWritten(value: right) -> return plain(value: at)
             word.binds() >= 4 -> return wanted(at: holder)
             return -1
         }

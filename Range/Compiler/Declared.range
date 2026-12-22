@@ -260,6 +260,8 @@ extension Plan {
         for type in 0..<graph.things.count {
             !graph.ledBy(thing: type, word: .construct) & !graph.ledBy(thing: type, word: .enum) -> continue
             !applies(declaration: type, name: name) | held(holder: type, fact: .takes) >= 0 -> continue
+            // `@fruit construct #name` in a macro is what others are made of.
+            graph.quoted(thing: type) & !graph.isGivenBy(thing: type) -> continue
             frees(from: mark)
             let is_: take(count: 1)
             step(does: Does.isOf, a: field, b: type, makes: is_, thing: type)
@@ -347,8 +349,10 @@ extension Plan {
     function writtenHeld {
         let of: Int
         let word: word(of: of)
-        let less: word = .minus
+        let less: word = .minus & held(holder: of, fact: .left) < 0
         let one: { less -> held(holder: of, fact: .right);  of }
+        // `Trio<n: >`, half written.
+        one < 0 -> return Held.nothing
         word = .true | word = .false -> return truth(of: word = .true)
         word(of: one) = .integer & number(of: one) >= 0 -> return Held.number({ less -> -number(of: one);  number(of: one) })
         word(of: one) = .float -> {

@@ -100,6 +100,11 @@ extension Plan {
         let of: Int
         let into: Int
         let makes: space(into: into)
+        // A Circle here and a Square there are both a @shape: each is made
+        // as what it is, and then put there.
+        let whole: { apart -> kindHere(reach: graph.follow(thing: of));  -1 }
+        let faced: isFace(kind: whole)
+        faced -> holds(place: makes, kind: whole)
         let mark: top
         state ends: Array<Int>()
         // Whether one gives it without a condition, and nothing is past it.
@@ -116,7 +121,8 @@ extension Plan {
                 let past: branch(line: line)
                 !givesValue(thing: outcome) -> statement(line: outcome)
                 givesValue(thing: outcome) -> {
-                    value(of: outcome, into: makes)
+                    !faced -> value(of: outcome, into: makes)
+                    faced -> bring(from: value(of: outcome), into: makes, thing: outcome)
                     ends.append(value: step(does: Does.goes, thing: outcome))
                 }
                 past >= 0 -> land(from: past)

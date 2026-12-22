@@ -192,6 +192,8 @@ extension Graph {
         state name: held(holder: declaration, fact: .takes)
         name >= 0 {
             things.read(at: name).fact = .takes & gives.read(at: name) >= 0 & !isParameter(thing: name) -> {
+                // `Grid<width: >`, half written, has no place for one.
+                headValue(name: name) < 0 -> return Array<Int>()
                 let given: { by >= 0 -> argument(name: name, of: by);  -1 }
                 let number: numberAt(thing: { given >= 0 -> given;  headValue(name: name) })
                 number = .absent -> return Array<Int>()

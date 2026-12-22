@@ -14,6 +14,15 @@ compiler="$work_root/range"
 "$REPO_ROOT/Range/Compiler/Tools/build-range" "$compiler"
 language_sources=("$REPO_ROOT"/Range/Language/{Functions,Grammar,Macros,Types})
 
+# Written numbers together on the left are what they are alone, an Int here.
+cat > "$work_root/together.range" <<'PROGRAM'
+function some { let n: Int;  return n * 3 }
+@main { ((1 + 0 % 1000) < some(n: 2)) & (123456789 - 10) != some(n: 2) -> return (3 + 4) * some(n: 1);  return 0 }
+PROGRAM
+status=0
+"$compiler" --now "${language_sources[@]}" "$work_root/together.range" > "$work_root/out" 2>&1 || status=$?
+[[ "$status" = 21 ]] || fail "--now of written numbers together gave $status: $(cat "$work_root/out")"
+
 # --now runs a program from its graph: the same lines and status as
 # the compiled program, and a refusal, by name, of what it does not run.
 printf '@main { return ({ true -> 42;  0 }) }\n' > "$work_root/return-block.range"
@@ -204,6 +213,30 @@ steps="$("$compiler" --steps "${language_sources[@]}" "$work_root/settled.range"
 for title in "push of Stack<String>" "push of Stack<Int" "first<Int" "first<Apple>" "heavier of @fruit"; do
     [[ "$steps" = *" $title"* ]] || fail "no steps of '$title': $steps"
 done
+# Branches of two types are together what both apply, and each is made as what
+# it is. A construct in a macro's #graph is what others are made of, and none
+# of those that apply its macros.
+cat > "$work_root/shared.range" <<'SHARED'
+macro shape: Construct {}
+@shape construct Circle { let r: Int }
+@shape construct Square { let s: Int }
+macro show: Block { let name: "Shown";  #graph { @shape construct #name { state root: #Block } } }
+construct Count { let n: 3 }
+@show { Count(n: 5) }
+function area { let of: @shape;  of = Circle -> return of.r * 3;  of = Square -> return of.s * of.s;  of = Shown -> return of.root.n;  return 0 }
+@main {
+    for on in [true, false] {
+        let one: { on -> Circle(r: 1);  Square(s: 2) }
+        let other: { on -> Shown();  area(of: one) > 3 -> one;  Circle(r: 9) }
+        print(message: "\(area(of: one)) \(area(of: other))")
+    }
+    return 0
+}
+SHARED
+ran="$("$compiler" --now "${language_sources[@]}" "$work_root/shared.range")" || fail "branches of two types gave: $ran"
+[[ "$ran" = $'3 5\n4 4' ]] || fail "branches of two types gave: $ran"
+kinds="$("$compiler" --kinds "${language_sources[@]}" "$work_root/shared.range")" || fail "--kinds gave: $kinds"
+[[ "$kinds" = *"0 steps are not run yet, and 0 places hold two kinds"*"places as the graph says but for 0,"* ]] || fail "--kinds gave: $kinds"
 # A written number has the width of what is beside it, a text is what a @string
 # construct asks for, and what @main gives is an Int: a branch's outcome too.
 # A function of C is called where machine code is made, and refused here.
@@ -780,6 +813,8 @@ while IFS= read -r text; do
 done <<'HALF'
 macro named: Construct { #graph { extension #Construct.name { function on { return 1 } } } };  @named construct { let a: 1 };  @main { return 0 }
 extension return { function f { return 1 } };  @main { return 0 }
+@list(count: "n", of: Int, names: a, b) construct Trio<n: > {};  @main { let t: Trio(a: 1, b: 2);  return 0 }
+@list(count: "n", of: Int, names: a, b) construct Trio<n: > {};  @main { let t: Trio<n: 2>(a: 1, b: 2);  return 0 }
 HALF
 # Every program of the native check, with the sources it gives them: one that
 # runs does what its compiled one does, and no fewer run than did.
