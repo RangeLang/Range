@@ -20,6 +20,21 @@ printf '@main { return ({ true -> 42;  0 }) }\n' > "$work_root/return-block.rang
 status=0
 "$compiler" --now "${language_sources[@]}" "$work_root/return-block.range" > "$work_root/result" || status=$?
 [[ "$status" = 65 ]] || fail "--now accepted a returned value block: $status"
+
+# What a T is may be known only by the numbers in a list.
+cat > "$work_root/listed.range" <<'PROGRAM'
+function first<T> { let of: Array<T>;  return of.read(at: 0) }
+@main {
+    let p: [4, 5]
+    let all: [p, [-3]]
+    let byte: "A".byte(at: 0)
+    let bytes: [200, byte]
+    return first(of: [7, 8]) + all.read(at: 1).read(at: 0) + Int(bytes.read(at: 1))
+}
+PROGRAM
+status=0
+"$compiler" --now "${language_sources[@]}" "$work_root/listed.range" > "$work_root/out" 2>&1 || status=$?
+[[ "$status" = 69 ]] || fail "--now of a T that a list says gave $status: $(cat "$work_root/out")"
 # A source that does not lex to its end is said, and nothing runs without it.
 printf 'let name: "open\n' > "$work_root/open.range"
 status=0
