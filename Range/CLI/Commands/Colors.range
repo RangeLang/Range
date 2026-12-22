@@ -1,41 +1,69 @@
-// `range colors` prints the palette for a background as JSON: each role's
+// `range colors` prints the palettes for a background as JSON: each role's
 // colour in OKLCH and in hex (Highlighting/Colors.range), then a declared
 // name's by its depth.
 //
-//     range colors "#282C33"     Zed's background: the dark palette
-//     range colors "#FFFFFF"     white pages: the light palette
+//     range colors "#282C33"      the palette for one background
+//     range colors                those of every place that shows Range, which
+//                                 Editor/Highlighting/colors.json holds
+//     range colors zed base.json  Zed's theme (ZedTheme.range), whose windows
+//                                 are those of the theme base.json
 //
 //     { "background": "#282C33", "roles": {
 //         "keyword": { "use": { "oklch": "oklch(0.733 0.151 262)", "hex": "#6A9BFF" },
-//                      "declaration": { … }, "weight": 700, "italic": false }, … } }
+//                      "declaration": { … }, "weight": 700, "italic": false }, … },
+//       "declared": [ { "colour": { … }, "weight": 700 }, … ] }
 function colors {
     let arguments: Array<String>
+    arguments.count = 2 -> {
+        state all: JSON.object(Array<JSONSlot>())
+        // Zed's dark and light editors, white pages, and the website's code
+        // panels, which are a light gray.
+        for one in [["zedDark", "#282C33"], ["zedLight", "#FAFAFA"], ["web", "#FFFFFF"], ["webPanel", "#F2F5F9"]] {
+            paletteFor(background: one.read(at: 1)) = .present(let palette) -> all: all.with(name: one.read(at: 0), value: palette)
+        }
+        print(message: writeJSON(value: all, wide: true))
+        return 0
+    }
+    arguments.count = 4 & arguments.read(at: 2) = "zed" -> return zedTheme(path: arguments.read(at: 3))
     arguments.count != 3 -> { usage();  return 64 }
-    let background: arguments.read(at: 2)
+    paletteFor(background: arguments.read(at: 2)) = .present(let palette) -> {
+        print(message: writeJSON(value: palette, wide: true))
+        return 0
+    }
+    reportError(message: "a background is written #RRGGBB")
+    return 64
+}
+
+// The palette for a background, or absence where it is not written #RRGGBB.
+function paletteFor {
+    let background: String
     let ground: paletteBackground(text: background)
-    ground = .absent -> {
-        reportError(message: "a background is written #RRGGBB")
-        return 64
+    ground = .absent -> return JSON?.absent
+    state inks: JSON.object(Array<JSONSlot>())
+    for role in roles() {
+        // Where it is declared a name stands out as far as its role says,
+        // and is set a step heavier.
+        let heavier: { role.weight > 600 -> 800;  role.weight + 200 }
+        let ink: JSON.object([
+            JSONSlot(name: "use", value: colour(role: role, needed: role.contrast, ground: ground)),
+            JSONSlot(name: "declaration", value: colour(role: role, needed: role.declared, ground: ground)),
+            JSONSlot(name: "weight", value: JSON.number("\(role.weight)")),
+            JSONSlot(name: "declarationWeight", value: JSON.number("\(heavier)")),
+            JSONSlot(name: "italic", value: JSON.truth(role.italic))])
+        inks: inks.with(name: role.name, value: ink)
     }
-    let all: roles()
-    print(message: "{ \"background\": \"\(background)\", \"roles\": {")
-    state index: 0
-    index < all.count {
-        state line: json(role: all.read(at: index), ground: ground)
-        index + 1 < all.count -> line: line + ","
-        print(message: line)
-        index: index + 1
+    let levels: declarations().map { level in
+        JSON.object([JSONSlot(name: "colour", value: colour(role: level, needed: level.contrast, ground: ground)), JSONSlot(name: "weight", value: JSON.number("\(level.weight)"))])
     }
-    print(message: "}, \"declared\": [")
-    let levels: declarations()
-    state level: 0
-    level < levels.count {
-        let role: levels.read(at: level)
-        state line: "    { \"colour\": \(situation(role: role, needed: role.contrast, ground: ground)), \"weight\": \(role.weight) }"
-        level + 1 < levels.count -> line: line + ","
-        print(message: line)
-        level: level + 1
-    }
-    print(message: "] }")
-    return 0
+    return JSON?.present(JSON.object([JSONSlot(name: "background", value: JSON.text(background)), JSONSlot(name: "roles", value: inks), JSONSlot(name: "declared", value: JSON.list(levels))]))
+}
+
+// The colour a role has at a contrast to a background, in OKLCH and in hex.
+function colour {
+    let role: SyntaxInk
+    let needed: Float<bits: 32>
+    let ground: Color
+    let ink: paletteInk(role: role, needed: needed, ground: ground)
+    let lightness: Float(paletteStep(value: ink.lightness, scale: 1000)) / 1000.0
+    return JSON.object([JSONSlot(name: "oklch", value: JSON.text("oklch(\(lightness) \(role.chroma) \(role.hue))")), JSONSlot(name: "hex", value: JSON.text(hex(colour: ink.color())))])
 }

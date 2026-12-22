@@ -5,7 +5,7 @@
 //     range version
 //     range doctor
 //     range install app
-//     range colors "#282C33"
+//     range colors ["#282C33" | zed <base-theme.json>]
 //     range highlight <file>
 //     range lsp
 //     range [compiler options] <files-or-folders...>
@@ -19,7 +19,7 @@ function usage {
     print(message: "       range version")
     print(message: "       range doctor")
     print(message: "       range install app")
-    print(message: "       range colors '#RRGGBB'")
+    print(message: "       range colors ['#RRGGBB' | zed <base-theme.json>]")
     print(message: "       range highlight <file>")
     print(message: "       range lsp")
     print(message: "       range [compiler options] <files-or-folders...>")

@@ -1,0 +1,125 @@
+// Zed's theme, "Range Codability": the colours of Highlighting/Colors.range
+// under the names Zed knows a piece of text by, over the windows of another
+// theme of Zed's (Editor/Highlighting/zed-one-base.json), dark and light.
+//
+//     range colors zed Editor/Highlighting/zed-one-base.json > range-codability.json
+
+// Colours for what Range has no role for: names Zed gives to text in other
+// languages, and a few that Range's own Zed extension once gave.
+construct ZedInk {
+    let names: Array<String>
+    let dark: String
+    let light: String
+    let weight: 500
+}
+
+function zedInks {
+    return [
+        ZedInk(names: ["variable.parameter.reference", "variable.range.argument", "parameter.range.argument"], dark: "#FFFFFFD9", light: "#000000D9", weight: 400),
+        ZedInk(names: ["comment.doc"], dark: "#6C7986FF", light: "#5D6C79FF", weight: 400),
+        ZedInk(names: ["comment.doc.keyword", "mark"], dark: "#92A1B1FF", light: "#4A5560FF", weight: 700),
+        ZedInk(names: ["character", "number.regex"], dark: "#D0BF69FF", light: "#1C00CFFF"),
+        ZedInk(names: ["string.regex"], dark: "#FC6A5DFF", light: "#C41A16FF"),
+        ZedInk(names: ["string.url"], dark: "#5482FFFF", light: "#0E0EFFFF"),
+        ZedInk(names: ["operator.regex"], dark: "#FFFFFFD9", light: "#000000D9"),
+        ZedInk(names: ["constant", "type.regex.character-class"], dark: "#A167E6FF", light: "#6C36A9FF"),
+        ZedInk(names: ["preprocessor", "function.macro", "macro.project", "main"], dark: "#FD8F3FFF", light: "#643820FF"),
+        ZedInk(names: ["type.class"], dark: "#D0A8FFFF", light: "#3900A0FF"),
+        ZedInk(names: ["type.project", "type.project.class"], dark: "#9EF1DDFF", light: "#1C464AFF"),
+        ZedInk(names: ["function.project", "property.project", "constant.project", "variable.regex.capture"], dark: "#67B7A4FF", light: "#326D74FF")
+    ]
+}
+
+// What Zed calls a role where a name is used, and where it is declared.
+construct ZedNames {
+    let role: String
+    let use: Array<String>
+    let declaration: Array<String>()
+}
+
+function zedNames {
+    return [
+        ZedNames(role: "plain", use: ["text"]),
+        ZedNames(role: "comment", use: ["comment"]),
+        ZedNames(role: "keyword", use: ["keyword", "keyword.control"]),
+        ZedNames(role: "boolean", use: ["boolean"]),
+        ZedNames(role: "number", use: ["number", "number.float"]),
+        ZedNames(role: "string", use: ["string", "string.escape"]),
+        ZedNames(role: "operator", use: ["operator"]),
+        ZedNames(role: "punctuation", use: ["punctuation", "punctuation.bracket", "punctuation.delimiter"]),
+        ZedNames(role: "type", use: ["type", "type.range", "type.range.application", "type.application"], declaration: ["type.range.declaration", "constructor"]),
+        ZedNames(role: "typeParameter", use: ["type.parameter"]),
+        ZedNames(role: "function", use: ["function", "function.range"], declaration: ["function.range.declaration", "declaration"]),
+        ZedNames(role: "method", use: ["function.method", "function.range.method"]),
+        ZedNames(role: "property", use: ["property", "property.range"], declaration: ["property.range.declaration"]),
+        ZedNames(role: "variable", use: ["variable", "variable.range"], declaration: ["variable.range.declaration"]),
+        ZedNames(role: "parameter", use: ["variable.parameter", "parameter.range"], declaration: ["parameter.range.declaration"]),
+        ZedNames(role: "enumMember", use: ["enumMember.range"], declaration: ["enumMember.range.declaration"]),
+        ZedNames(role: "macro", use: ["macro.range"], declaration: ["macro.range.declaration"]),
+        ZedNames(role: "decorator", use: ["attribute"]),
+        ZedNames(role: "label", use: ["label.range"], declaration: ["label.range.declaration"])
+    ]
+}
+
+// Prints the theme over the one in the file at `path`.
+function zedTheme {
+    let path: String
+    state themes: Array<JSON>()
+    Sources().read(path: path) = .done(let text) -> {
+        readJSON(text: text.text) = .present(let base) -> {
+            for dark in [true, false] {
+                for one in base.at(name: "themes").values() {
+                    one.at(name: "appearance").words() = { dark -> "dark";  "light" } -> {
+                        zedColours(base: one.at(name: "style"), dark: dark) = .present(let style) ->
+                            themes.append(value: JSON.object([JSONSlot(name: "name", value: JSON.text({ dark -> "Range Codability Dark";  "Range Codability Light" })),
+                                JSONSlot(name: "appearance", value: one.at(name: "appearance")), JSONSlot(name: "style", value: style)]))
+                    }
+                }
+            }
+        }
+    }
+    themes.count != 2 -> { reportError(message: "\(path) is no theme of Zed's, dark and light");  return 66 }
+    print(message: writeJSON(value: JSON.object([JSONSlot(name: "$schema", value: JSON.text("https://zed.dev/schema/themes/v0.2.0.json")),
+        JSONSlot(name: "name", value: JSON.text("Range Codability")), JSONSlot(name: "author", value: JSON.text("Range Team")), JSONSlot(name: "themes", value: JSON.list(themes))]), wide: true))
+    return 0
+}
+
+// The style of one theme: its windows as they are in `base`, the text in the
+// palette for its editor's background.
+function zedColours {
+    let base: JSON
+    let dark: Bool
+    let background: base.at(name: "editor.background").words()
+    background.count < 7 -> return JSON?.absent
+    paletteFor(background: byteRegion(text: background, from: 0, to: 7)) = .present(let palette) -> {
+        state text: base.at(name: "syntax")
+        for one in zedInks() {
+            for name in one.names { text: text.with(name: name, value: zedStyle(hex: JSON.text({ dark -> one.dark;  one.light }), weight: JSON.number("\(one.weight)"))) }
+        }
+        for one in zedNames() {
+            let role: palette.at(name: "roles").at(name: one.role)
+            let italic: role.at(name: "italic").isTrue()
+            for name in one.use { text: text.with(name: name, value: zedStyle(hex: role.at(name: "use").at(name: "hex"), weight: role.at(name: "weight"), italic: italic)) }
+            for name in one.declaration {
+                text: text.with(name: name, value: zedStyle(hex: role.at(name: "declaration").at(name: "hex"), weight: role.at(name: "declarationWeight"), italic: italic))
+            }
+        }
+        let levels: palette.at(name: "declared").values()
+        for depth in 0..<levels.count {
+            let level: levels.read(at: depth)
+            text: text.with(name: "range.declared.depth\(depth)", value: zedStyle(hex: level.at(name: "colour").at(name: "hex"), weight: level.at(name: "weight")))
+        }
+        let words: { dark -> "#FFFFFFD9";  "#000000D9" }
+        return JSON?.present(base.with(name: "editor.foreground", value: JSON.text(words)).with(name: "syntax", value: text))
+    }
+    return JSON?.absent
+}
+
+function zedStyle {
+    let hex: JSON
+    let weight: JSON
+    let italic: false
+    let plain: JSON.object([JSONSlot(name: "color", value: hex), JSONSlot(name: "font_weight", value: weight)])
+    italic -> return plain.with(name: "font_style", value: JSON.text("italic"))
+    return plain
+}

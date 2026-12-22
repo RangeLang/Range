@@ -3971,6 +3971,26 @@ with open("Editor/Highlighting/colors.json") as file:
 for name, theme in themes.items():
     actual = subprocess.check_output([sys.argv[1], "colors", theme["background"]])
     assert json.loads(actual) == theme, name
+with open("Editor/Highlighting/colors.json", "rb") as file:
+    assert subprocess.check_output([sys.argv[1], "colors"]) == file.read(), "Editor/Highlighting/colors.json is not what `range colors` prints"
+# Zed's theme has the windows of the theme it is given and Range's colours.
+given = "Editor/Highlighting/zed-one-base.json"
+with open(given) as file:
+    windows = {theme["appearance"]: theme["style"] for theme in json.load(file)["themes"]}
+made = json.loads(subprocess.check_output([sys.argv[1], "colors", "zed", given]))
+assert [theme["appearance"] for theme in made["themes"]] == ["dark", "light"]
+for theme, palette in zip(made["themes"], (themes["zedDark"], themes["zedLight"])):
+    style, window = theme["style"], windows[theme["appearance"]]
+    changed = {name for name in style if style[name] != window.get(name)}
+    assert changed == {"editor.foreground", "syntax"} and style.keys() == window.keys(), changed
+    text = style["syntax"]
+    assert text["comment"] == {"color": palette["roles"]["comment"]["use"]["hex"], "font_weight": 400, "font_style": "italic"}
+    assert text["property.range.declaration"] == {"color": palette["roles"]["property"]["declaration"]["hex"], "font_weight": 600}
+    assert text["range.declared.depth2"] == {"color": palette["declared"][2]["colour"]["hex"], "font_weight": 600}
+    assert text["constant"]["font_weight"] == 500 and text["title"] == window["syntax"]["title"]
+for path in ("missing.json", "Editor/Highlighting/colors.json"):
+    result = subprocess.run([sys.argv[1], "colors", "zed", path], capture_output=True)
+    assert result.returncode == 66 and not result.stdout, path
 for invalid in ("", "FFFFFF", "!FFFFFF", "#FFFFGG"):
     result = subprocess.run([sys.argv[1], "colors", invalid], capture_output=True)
     assert result.returncode == 64 and not result.stdout, invalid

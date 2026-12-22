@@ -410,7 +410,6 @@ of date; which is George's to say.
   starts the Python server until its extension names `range lsp`. Which folders
   make up Range's own sources is written in build-range and again in
   LanguageServer/OpenProgram.range.
-  Zed's theme is made by Ruby.
 - Two samples in the website's `code-pieces.ts`, lines 69 and 90, still say
   `Float<bits: 32>(value: 1.0)`: write `Float<bits: 32>(1.0)`, the value has
   no label.

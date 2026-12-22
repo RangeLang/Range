@@ -86,30 +86,6 @@ function hex {
     return "#" + hexByte(channel: colour.red) + hexByte(channel: colour.green) + hexByte(channel: colour.blue)
 }
 
-// One situation of a role: its colour in OKLCH and in hex.
-function situation {
-    let role: SyntaxInk
-    let needed: Float<bits: 32>
-    let ground: Color
-    let ink: paletteInk(role: role, needed: needed, ground: ground)
-    let shown: hex(colour: ink.color())
-    let lightness: Float(paletteStep(value: ink.lightness, scale: 1000)) / 1000.0
-    return "{ \"oklch\": \"oklch(\(lightness) \(role.chroma) \(role.hue))\", \"hex\": \"\(shown)\" }"
-}
-
-function json {
-    let role: SyntaxInk
-    let ground: Color
-    state italic: "false"
-    role.italic -> italic: "true"
-    // A declaration stands out as far as its role says, and is set a step
-    // heavier.
-    let declared: role.declared
-    state heavier: role.weight + 200
-    heavier > 800 -> heavier: 800
-    return "    \"\(role.name)\": { \"use\": \(situation(role: role, needed: role.contrast, ground: ground)), \"declaration\": \(situation(role: role, needed: declared, ground: ground)), \"weight\": \(role.weight), \"declarationWeight\": \(heavier), \"italic\": \(italic) }"
-}
-
 // Declared names, by depth. A name where it is declared takes the type
 // green, whatever kind of name it is, so the declarations read as the
 // structure: full at the top level, as `Math` and `Rectangle` are, and

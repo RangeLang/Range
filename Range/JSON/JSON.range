@@ -23,6 +23,19 @@ enum JSON {
         return JSON.nothing
     }
 
+    // An object with `value` under `name`, where it was if it was there.
+    function with {
+        let name: String
+        let value: JSON
+        state slots: Array<JSONSlot>()
+        JSON = .object(let held) -> slots: held
+        for at in 0..<slots.count {
+            slots.read(at: at).name = name -> { slots.write(at: at, value: JSONSlot(name: name, value: value));  return JSON.object(slots) }
+        }
+        slots.append(value: JSONSlot(name: name, value: value))
+        return JSON.object(slots)
+    }
+
     // A text's words; "" for any other value.
     function words {
         JSON = .text(let written) -> return written
@@ -246,19 +259,31 @@ function encoded {
     return bytes
 }
 
-// `value` as it is written, on one line with no spaces.
+// `value` as it is written: on one line with no spaces, or `wide` for a
+// person to read, each value on a line of its own.
 function writeJSON {
     let value: JSON
-    state writer: JSONWriter()
+    let wide: false
+    state writer: JSONWriter(wide: wide)
     writer.write(value: value)
     return byteStorage(bytes: writer.bytes, length: writer.bytes.count)
 }
 
 // Writes one value after another.
 construct JSONWriter {
+    let wide: Bool
     state bytes: Array<Byte>()
+    // How many lists and objects the value being written is in.
+    state depth: 0
 
     function put { let text: String;  for at in 0..<text.count { bytes.append(value: text.byte(at: at)) } }
+
+    // A new line, as far in as the value on it is deep.
+    function line {
+        !wide -> return
+        bytes.append(value: "\n")
+        for _ in 0..<depth { put(text: "  ") }
+    }
 
     function write {
         let value: JSON
@@ -268,20 +293,29 @@ construct JSONWriter {
         value = .text(let said) -> string(text: said)
         value = .list(let held) -> {
             bytes.append(value: "[")
+            depth: depth + 1
             for at in 0..<held.count {
                 at > 0 -> bytes.append(value: ",")
+                line()
                 write(value: held.read(at: at))
             }
+            depth: depth - 1
+            held.count > 0 -> line()
             bytes.append(value: "]")
         }
         value = .object(let slots) -> {
             bytes.append(value: "{")
+            depth: depth + 1
             for at in 0..<slots.count {
                 at > 0 -> bytes.append(value: ",")
+                line()
                 string(text: slots.read(at: at).name)
                 bytes.append(value: ":")
+                wide -> bytes.append(value: " ")
                 write(value: slots.read(at: at).value)
             }
+            depth: depth - 1
+            slots.count > 0 -> line()
             bytes.append(value: "}")
         }
     }
