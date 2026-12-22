@@ -182,7 +182,8 @@ construct Lander {
     // another.
     derived most: 16
 
-    // Gives false, and says so, when macros go on giving each other lines.
+    // Gives what is wrong when macros go on giving each other lines, at the
+    // last macro applied that gave some.
     function land {
         for whole in graph.wholes {
             state line: graph.things.read(at: whole).first
@@ -202,10 +203,14 @@ construct Lander {
                 graph.things.read(at: thing).fact = .applies -> apply(application: thing)
             }
             from: to
-            graph.landings.count = before -> return true
+            graph.landings.count = before -> return Array<Problem>()
         }
-        print(message: "macro emission did not settle after \(most) rounds")
-        return false
+        let last: graph.landings.read(at: graph.landings.count - 1).application
+        let at: graph.occurrence(of: graph.applied(at: last))
+        state problems: Array<Problem>()
+        problems.append(value: Problem(source: at.source, line: at.line, column: at.column, length: at.length, category: "macro-validation",
+            message: "macro emission did not settle after \(most) rounds"))
+        return problems
     }
 
     // `@equatable extension Point { … }` applies it to Point.
@@ -584,13 +589,14 @@ construct Lander {
     }
 }
 
-// Lands what the macros of every source give without being run.
+// Lands what the macros of every source give without being run, and gives
+// what is wrong when they do not settle.
 function landMacros {
     binding graph: Graph
     graph.changes()
     state lander: Lander(graph: $graph)
-    let settled: lander.land()
+    let unsettled: lander.land()
     graph.pastWritten >= 0 -> { for at in graph.pastWritten..<graph.things.count { graph.pair(thing: at) } }
     graph.rests()
-    return settled
+    return unsettled
 }

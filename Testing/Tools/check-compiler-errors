@@ -28,7 +28,7 @@ import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-SAME = 325
+SAME = 326
 
 root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 os.chdir(root)
@@ -126,13 +126,15 @@ def ask(program):
     if status != 65:
         # These two are refused with sources a `reject` line does not name.
         return name, "unused", ""
-    expected = errors(text)
+    expected, written = errors(text), text.split("\n")
     status, text = run([compiler, "--now"] + sources)
     if status in ("time", "memory") or status < 0:
         return name, "crash", str(status)
     if status == 65:
         said = errors(text)
-        more = [error for error in said if error not in expected and not repeats(error, expected)]
+        more = [error for error in said if error not in expected and not repeats(error, expected)
+                # C knows no place for this one, and Range does.
+                and "compiler: %s: %s" % error[1:] not in written]
         if said and not more:
             return name, "same", said[0][2]
         return name, "other", "Range: %s\n  C: %s" % ((more or [text])[0], (expected or [""])[0])

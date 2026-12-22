@@ -54,7 +54,7 @@ function ended {
 //     program.finish()
 construct Program {
     state graph: Graph()
-    // What the sources cannot be read by.
+    // What the sources cannot be read by, and macros that do not settle.
     state problems: Array<Problem>()
 
     function add {
@@ -63,5 +63,9 @@ construct Program {
     }
 
     // Lands what macros give, and says whether they settled.
-    function finish { return landMacros(graph: $graph) }
+    function finish {
+        let unsettled: landMacros(graph: $graph)
+        for one in unsettled { problems.append(value: one) }
+        return unsettled.count = 0
+    }
 }

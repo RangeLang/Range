@@ -2115,6 +2115,12 @@ reject operator-arity "operator '+' takes one parameter, the right operand; N.+ 
 reject builtin-logical "builtin '!' is a C primitive of the condition type only; Flag declares it" \
     'enum Flag { case up, down;  @builtin function ! { return Flag } }
 @main { let f: Flag.up; let g: !f; return 0 }'
+# Two macros that apply each other never come to an end.
+reject macros-unsettled "macro emission did not settle after 16 rounds" \
+    'macro one: Construct { #graph { @two construct A { let x: 1 } } }
+macro two: Construct { #graph { @one construct B { let y: 1 } } }
+@one construct Point { let x: Int }
+@main { return 0 }'
 # Overloads differ in labels or parameter types; identical ones are ambiguous.
 reject duplicate-method "ambiguous: f is declared twice with the same signature; first declared at" \
     'construct Twice { let n: Int;  function f { let x: Int;  return x };  function f { let x: Int;  return true } }

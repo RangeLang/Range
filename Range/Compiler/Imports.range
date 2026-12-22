@@ -18,6 +18,8 @@ construct Imports {
     // spellings that something does.
     state waiting: Array<Int>()
     state answered: Array<Int>()
+    // The names that nothing answers.
+    state problems: Array<Problem>()
     // What to say of a folder that could not be read.
     state failure: String?.absent
 
@@ -47,8 +49,8 @@ construct Imports {
         sources.count > read -> return true
         for name in left {
             let at: graph.occurrence(of: name)
-            compilerTokenError(source: at.source, line: at.line, column: at.column, category: "undeclared",
-                message: "no declaration for '\(graph.text(of: name))' to import, and there is no folder \(graph.text(of: name)) beside the language's")
+            problems.append(value: Problem(source: at.source, line: at.line, column: at.column, length: at.length, category: "undeclared",
+                message: "no declaration for '\(graph.text(of: name))' to import, and there is no folder \(graph.text(of: name)) beside the language's"))
         }
         return false
     }

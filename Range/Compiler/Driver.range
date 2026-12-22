@@ -205,9 +205,14 @@ function compilePaths {
         tree = 0 -> known: false
         mode = .native & known -> graph.indexNames()
     }
+    say(problems: imports.problems)
     imports.failure = .present(let why) -> { reportError(message: why);  return 66 }
     broken & mode != .means -> return 65
-    runs | mode = .means | mode = .uses -> { !landMacros(graph: $graph) -> return 65 }
+    runs | mode = .means | mode = .uses -> {
+        let unsettled: landMacros(graph: $graph)
+        say(problems: unsettled)
+        unsettled.count > 0 -> return 65
+    }
     broken -> {
         // The names of what stands still mean what they do.
         graph.listMeanings()
@@ -217,7 +222,8 @@ function compilePaths {
     // missing what goes wrong without it, too, and does not know that a call
     // which changes a value has it alone.
     mode = .native & known -> {
-        landMacros(graph: $graph) -> {
+        // C says itself that they do not settle.
+        landMacros(graph: $graph).count = 0 -> {
             state errors: Errors(graph: $graph)
             say(problems: errors.askBeforeC())
         }
