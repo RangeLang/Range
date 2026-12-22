@@ -1655,14 +1655,25 @@ export function createSong({ places, members }: { places: Places; members: Membe
     }
   }
 
+  // The macro's part comes in with its code. Going back up it plays on past
+  // the code, through the rising figure, and gives way to the function
+  // between the statement and the whirlpool, where the function gave way to it.
+  let macroHeard = 0;
+  function macroLevel() {
+    const entry = layerEntry("requirement", 0.55);
+    const below = understood();
+    macroHeard = below > 0 ? Math.max(macroHeard, entry) : 0;
+    return Math.max(entry, macroHeard * below);
+  }
+
   function stepMacroTracks(tick: number) {
+    const level = macroLevel();
     const phase = (tick - 1) % 24;
     if (phase === 0 || phase === 4) {
-      const level = layerEntry("requirement", 0.55);
       playRequirementNote(phase === 0 ? 220 : 165, 0.012 * level, 0, phase === 0 ? 0.15 : 0.32);
     }
     const hit = colorHits[(tick - 1) % 48];
-    if (hit) playColorHit(hit[0], hit[1] * layerEntry("requirement", 0.55), hit[2]);
+    if (hit) playColorHit(hit[0], hit[1] * level, hit[2]);
   }
 
   function clearEnumVisuals() {
