@@ -22,12 +22,6 @@
 @extern function fgetc { let file: Address; return Int<bits: 32> }
 @extern function ferror { let file: Address; return Int<bits: 32> }
 
-// libSystem: writing bytes to a file descriptor, its count of bytes
-// written left unread. print writes to standard output only, and the
-// command's errors go to standard error, as the compiler's do.
-@extern(symbol: "write")
-function writeBytes { let descriptor: Int<bits: 32>;  let text: String;  let count: Int }
-
 // libSystem, for becoming another program.
 @extern function execv { let path: String; let words: Array<Address>; return Int<bits: 32> }
 @extern function perror { let path: String }

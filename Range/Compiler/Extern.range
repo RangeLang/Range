@@ -149,3 +149,9 @@
     let toward: Float<bits: 32>
     return Float<bits: 32>
 }
+
+// libSystem: writing bytes to a file descriptor, its count of bytes
+// written left unread. print writes to standard output only, and errors go
+// to standard error.
+@extern(symbol: "write")
+function writeBytes { let descriptor: Int<bits: 32>;  let text: String;  let count: Int }

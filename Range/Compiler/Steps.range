@@ -120,7 +120,13 @@ construct Plan {
     state landed: -1
     state moments: Array<Int>()
 
+    // Gives false, and says why, when no source gives `true` and `false`
+    // their case: a condition could then never hold.
     function begin {
+        !(hasCase(word: "true") & hasCase(word: "false")) -> {
+            print(message: "nothing gives 'true' and 'false' a meaning: the language's sources, Range/Language, are read with a program")
+            return false
+        }
         for thing in 0..<graph.things.count {
             known.append(value: -2)
             layouts.append(value: -1)
@@ -133,7 +139,10 @@ construct Plan {
         constants.append(value: Held.number(0))
         constants.append(value: Held.number(1))
         constants.append(value: Held.text(""))
+        return true
     }
+
+    function hasCase { let word: String;  return graph.words.read(at: graph.index.spelling(text: word)) >= 0 }
 
     // The places of nothing, true, false, 0, 1 and "".
     derived nothing: -1
@@ -301,13 +310,14 @@ construct Plan {
         return -1
     }
 
-    // The case a reserved name means: true is Bool's.
+    // The case `true` or `false` means: Bool's.
     function truth {
         let of: Bool
         let case_: graph.words.read(at: graph.index.spelling(text: { of -> "true";  "false" }))
         return Held.choice(case_: case_, payload: Array<Held>())
     }
 
+    // The number written there, or -1 when it is past the largest Int.
     function number {
         let of: Int
         let digits: text(of: of)
@@ -318,6 +328,7 @@ construct Plan {
         for at in from..<digits.count {
             let byte: Int(digits.byte(at: at))
             let digit: { byte >= 97 -> byte - 87;  byte >= 65 -> byte - 55;  byte - 48 }
+            total > (9223372036854775807 - digit) / base -> return -1
             total: total * base + digit
         }
         return total
@@ -445,7 +456,11 @@ construct Plan {
         of < 0 -> return refuse(at: of, what: "a value that is not written")
         let word: text(of: of)
         let written: kind(of: of)
-        written = 2 -> return bring(from: constant(held: Held.number(number(of: of))), into: into, thing: of)
+        written = 2 -> {
+            let value: number(of: of)
+            value < 0 -> return refuse(at: of, what: "a number past the largest Int")
+            return bring(from: constant(held: Held.number(value)), into: into, thing: of)
+        }
         written = 3 -> return refuse(at: of, what: "floats")
         written = 4 -> return string(of: of, into: into)
         written = 1 -> return nameValue(of: of, word: word, into: into)

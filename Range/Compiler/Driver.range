@@ -161,7 +161,7 @@ function compilePaths {
     runs -> {
         state plan: Plan(graph: graph, records: mode = .record, listed: mode = .steps)
         mode = .steps -> {
-            plan.begin()
+            !plan.begin() -> return 65
             plan.report(language: compilerLanguage())
             return 0
         }

@@ -56,6 +56,17 @@ Wrong results or silence:
 - A tree that is deep along a branch other than its last (300,000 forks to
   the left) is still released by one call per link, and ends the program
   with no message. A chain through the last member is released in a loop.
+- A compiled program whose calls go too deep ends with signal 11 and no
+  message; `--now` says which call it was.
+- `--now` works an Int of another width out in 64 bits when only its
+  declaration says the width: `let x: Int<bits: 8>;  return x + 100` gives
+  what the compiled program stops on.
+- Every trap message is stored whole, with its source's full path: 17,109 of
+  them are 1.9 MB of `range`, made of only 46 paths and 89 sentences. Stored
+  once each they would take about 0.2 MB. Proposed by Claude, not discussed:
+  a message names its file from the project's folder on, so a program does
+  not hold the path of the computer it was built on, and the same sources
+  give the same bytes everywhere.
 
 Refused, and should work:
 - `Pair(first: 1, second: "two")`: a construct's generics are not found
@@ -200,8 +211,7 @@ of date; which is George's to say.
   index, which should go.
 - The runner (`--now`) refuses floats, other widths, optionals, bindings,
   closures and macro-given functions. A generic function's value arguments
-  aren't placed in its layout (`ValueGenerics.range`); a trap reports
-  Run.range's line.
+  aren't placed in its layout (`ValueGenerics.range`).
 - A `)` in a comment inside `\( )` closes the interpolation.
 - Spans and tokens are fetched from C a field at a time; sources containing
   NUL are read a byte at a time; `nextafter` can go. The reserved spellings

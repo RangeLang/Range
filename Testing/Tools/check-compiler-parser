@@ -670,6 +670,31 @@ printf '@main { print(message: "on");  print(message: "\\(1.5)");  print(message
 status=0
 ran="$("$compiler" --now "${language_sources[@]}" "$work_root/refused.range")" || status=$?
 [[ "$status" = 70 && "$ran" = $'on\n'*'refused.range:1:1: not run yet: floats' ]] || fail "--now of a float gave $status: $ran"
+# What never ends, or goes wrong, stops with a message where the program does:
+# calls that never return, and a value past its type. Each run has ten seconds.
+within() { perl -e 'alarm 10; exec @ARGV' "$@"; }
+stops() {
+    status=0
+    printf '%s\n' "$3" > "$work_root/stops.range"
+    ran="$(within "$compiler" --now "${language_sources[@]}" "$work_root/stops.range" 2>&1)" || status=$?
+    [[ "$status" = "$1" && "$ran" = *"stops.range:1:$2" ]] || fail "--now of $3 gave $status: $ran"
+}
+stops 134 '45: calls go too deep: 666666 are open' 'function down { let n: Int;  return n + down(n: n + 1) };  @main { return down(n: 1) }'
+stops 134 "40: result of '+' does not fit Int<bits: 64, signed: true>" '@main { let n: 9223372036854775807;  n + 1 > 0 -> return 1;  return 2 }'
+stops 134 "40: result of '*' does not fit Int<bits: 64, signed: true>" '@main { let n: 9223372036854775807;  n * -2 > 0 -> return 1;  return 2 }'
+stops 134 "29: division by zero in '/'" '@main { let n: 0;  return 1 / n }'
+stops 134 '35: byte index is outside the bytes' '@main { let t: "a";  return t.byte(at: 1) = 0 }'
+stops 134 '35: slot index is outside the @many storage' '@main { let t: [1];  return t.read(at: 1) }'
+stops 70 '16: not run yet: a number past the largest Int' '@main { return 9223372036854775808 }'
+# Without the language's sources nothing says what `true` is: said once, and
+# nothing runs.
+printf '@main { print(message: "ran");  for n in 0..<3 { };  return 0 }\n' > "$work_root/alone.range"
+for option in --now --record --steps; do
+    status=0
+    ran="$(within "$compiler" "$option" "$work_root/alone.range" 2>&1)" || status=$?
+    [[ "$status" = 65 && "$ran" = "nothing gives 'true' and 'false' a meaning: the language's sources, Range/Language, are read with a program" ]] \
+        || fail "$option without the language gave $status: $ran"
+done
 both="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root/run.range" "$REPO_ROOT"/Testing/Compiler/Native/*.range)" \
     || fail "a program run from its graph differs from the compiled one: $both"
 [[ "$both" =~ ([0-9]+)\ the\ same && ${BASH_REMATCH[1]} -ge 24 ]] || fail "fewer programs run from their graph: $both"

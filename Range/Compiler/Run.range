@@ -38,6 +38,9 @@ construct Runner {
     state base: 0
     state layout: 0
     state stopped: false
+    // What the program ends with when it is stopped: 70 for what is not run
+    // yet, and 134, as a compiled program's, where it goes wrong itself.
+    state ends: 70
     // For a step that asks a value: what it last was made of, and the field
     // or the layout found there.
     state metKind: Array<Int>()
@@ -58,6 +61,17 @@ construct Runner {
         stopped -> return
         stopped: true
         print(message: "\(plan.graph.place(of: at)): not run yet: \(what)")
+    }
+
+    // Stops where a compiled program traps, and says so as it does.
+    function trap {
+        let at: Int
+        let what: String
+        stopped -> return
+        stopped: true
+        ends: 134
+        let line: "\(plan.graph.place(of: at)): \(what)\n"
+        writeBytes(descriptor: 2, text: line, count: line.count)
     }
 
     function holds {
@@ -160,14 +174,42 @@ construct Runner {
         return ""
     }
 
+    // Whether what `does` makes of two numbers is past the largest Int or the
+    // smallest. Asked before it is worked out, which would end the runner.
+    function passes {
+        let does: Does
+        let x: Int
+        let y: Int
+        let largest: 9223372036854775807
+        let smallest: -largest - 1
+        does = .adds -> return y > 0 & x > largest - y | y < 0 & x < smallest - y
+        does = .subtracts -> return y < 0 & x > largest + y | y > 0 & x < smallest + y
+        does = .divides | does = .remains -> return x = smallest & y = -1
+        does != .multiplies | x = 0 | y = 0 -> return false
+        x = -1 -> return y = smallest
+        y = -1 -> return x = smallest
+        x > 0 & y > 0 -> return x > largest / y
+        x > 0 -> return y < smallest / x
+        y > 0 -> return x < smallest / y
+        return x < largest / y
+    }
+
     function operated {
         let step: Step
         let a: read(place: step.a)
         let b: read(place: step.b)
         let does: step.does
         a = .number(let x) & b = .number(let y) -> {
-            does = .adds -> return Held.number(x + y)
             does = .isLess -> return truth(of: x < y)
+            passes(does: does, x: x, y: y) -> {
+                trap(at: step.thing, what: "result of '\(plan.text(of: step.thing))' does not fit Int<bits: 64, signed: true>")
+                return Held.nothing
+            }
+            (does = .divides | does = .remains) & y = 0 -> {
+                trap(at: step.thing, what: "division by zero in '\(plan.text(of: step.thing))'")
+                return Held.nothing
+            }
+            does = .adds -> return Held.number(x + y)
             does = .subtracts -> return Held.number(x - y)
             does = .multiplies -> return Held.number(x * y)
             does = .isMore -> return truth(of: x > y)
@@ -190,6 +232,19 @@ construct Runner {
     }
 
     // ---- calls
+
+    // Whether running `to` with its places from `from` on goes too deep: open
+    // calls and places are counted together, so many places in each
+    // do not fill the memory. It is at least twice as deep as the stack lets
+    // the compiled program go.
+    function isTooDeep {
+        let to: Int
+        let from: Int
+        let at: Int
+        depth + from + plan.laid.read(at: to).places <= 2000000 -> return false
+        trap(at: at, what: "calls go too deep: \(depth) are open")
+        return true
+    }
 
     // Goes into `to`, whose places begin at `from`.
     function enter {
@@ -266,6 +321,7 @@ construct Runner {
         }
         let laid: plan.laid.read(at: to)
         let from: base + step.b
+        isTooDeep(to: to, from: from, at: step.thing) -> return at
         noteCall(step: step, laid: laid)
         let mine: base + plan.laid.read(at: layout).given.count
         enter(to: to, from: from, next: at + 1, into: base + step.makes, owner: { laid.fields > 0 -> -2;  -1 })
@@ -307,6 +363,7 @@ construct Runner {
                     return at
                 }
             }
+            isTooDeep(to: to, from: base + step.b, at: step.thing) -> return at
             noteCall(step: step, laid: laid)
             let from: { after -> step.a + 1;  step.a }
             let filled: { after -> { read(place: from) = .made(_, let now_) -> now_;  fields };  fields }
@@ -326,6 +383,7 @@ construct Runner {
         }
         owner = .text(let text) & word = "byte" & count = 1 -> {
             read(place: step.b) = .number(let place) -> {
+                place < 0 | place >= text.count -> { trap(at: step.thing, what: "byte index is outside the bytes");  return at }
                 now.write(at: base + step.makes, value: Held.number(Int(text.byte(at: place))))
                 return at + 1
             }
@@ -350,6 +408,10 @@ construct Runner {
         }
         count > 0 -> {
             read(place: step.b) = .number(let at) -> {
+                (name = "read" & count = 1 | name = "write" & count = 2) & (at < 0 | at >= all.count) -> {
+                    trap(at: step.thing, what: "slot index is outside the @many storage")
+                    return Held.nothing
+                }
                 name = "read" & count = 1 -> return all.read(at: at)
                 name = "write" & count = 2 -> {
                     state changed: all
@@ -384,6 +446,7 @@ construct Runner {
             let line: plan.graph.within(declaration: declaration, spelled: plan.spells(of: step.thing))
             plan.graph.ledBy(thing: line, word: "derived") -> {
                 let to: lay(function_: line, given: Array<Int>(), declaration: declaration)
+                isTooDeep(to: to, from: base + step.b, at: step.thing) -> return at
                 enter(to: to, from: base + step.b, next: at + 1, into: base + step.makes, owner: -1)
                 for field in 0..<fields.count { now.write(at: base + field, value: fields.read(at: field)) }
                 return plan.laid.read(at: to).first
@@ -509,7 +572,15 @@ construct Runner {
         does = .shows -> return Held.text(shown(held: a, at: step.thing))
         does = .part -> { a = .choice(_, let payload) -> { step.b < payload.count -> return payload.read(at: step.b) } }
         does = .reads -> { a = .list(let all) & read(place: step.b) = .number(let which) -> return all.read(at: which) }
-        does = .negates -> { a = .number(let n) -> return Held.number(-n) }
+        does = .negates -> {
+            a = .number(let n) -> {
+                passes(does: Does.subtracts, x: 0, y: n) -> {
+                    trap(at: step.thing, what: "result of '-' does not fit Int<bits: 64, signed: true>")
+                    return Held.nothing
+                }
+                return Held.number(-n)
+            }
+        }
         does = .isOf -> { a = .made(let declaration, _) -> return truth(of: declaration = step.b) }
         does = .counts -> {
             a = .list(let all) -> return Held.number(all.count)
@@ -528,9 +599,10 @@ construct Runner {
     }
 
     // Runs the block that applies @main and gives the program's status: 64
-    // without one, and 70 when something is not run yet.
+    // without one, 65 when `true` and `false` mean nothing, 70 when something
+    // is not run yet, and 134 when it goes wrong.
     function run {
-        plan.begin()
+        !plan.begin() -> return 65
         let main: plan.main_()
         main < 0 -> {
             print(message: "no block applies @main")
@@ -541,7 +613,7 @@ construct Runner {
         enter(to: first, from: 1, next: -1, into: 0, owner: -1)
         state at: plan.laid.read(at: first).first
         at >= 0 & !stopped { at: step(at: at) }
-        stopped -> return 70
+        stopped -> return ends
         now.read(at: 0) = .number(let status) -> return status
         return 0
     }
