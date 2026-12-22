@@ -224,7 +224,9 @@ export function createSong({ places, members }: { places: Places; members: Membe
   let masterReverbWet: GainNode | undefined;
   let graphShelf: BiquadFilterNode | undefined;
   let graphDrops: GainNode | undefined;
-  let graphVowels: BiquadFilterNode | undefined;
+  let graphNotes: GainNode | undefined;
+  let graphVowel: BiquadFilterNode | undefined;
+  let graphVowelTail: GainNode | undefined;
   // The opening graph and the space beyond the hole share a dark tail.
   const FAR_REVERB_SEND = 0.55;
   const FAR_REVERB_WET = 0.5;
@@ -938,24 +940,23 @@ export function createSong({ places, members }: { places: Places; members: Membe
     air.frequency.value = 2000;
     air.gain.value = -4;
     graphDrops.connect(air).connect(destination);
-    // The macro's two notes go in through the bands that make a voice say
-    // "o" and "e", so both their attack and their tail sing.
-    graphVowels = context.createBiquadFilter();
-    graphVowels.type = "peaking";
-    graphVowels.frequency.value = 480;
-    graphVowels.Q.value = 1.2;
-    graphVowels.gain.value = 6;
-    const vowelE = context.createBiquadFilter();
-    vowelE.type = "peaking";
-    vowelE.frequency.value = 2_200;
-    vowelE.Q.value = 1;
-    vowelE.gain.value = 6;
-    graphVowels.connect(vowelE).connect(graphDrops);
     const dropTail = context.createBiquadFilter();
     dropTail.type = "highpass";
     dropTail.frequency.value = 420;
     dropTail.Q.value = -3;
     air.connect(dropTail).connect(predelay);
+    // The macro's two notes stay plain. Only what they send to the tail goes
+    // through a soft lift where a voice says "o". No harmonic is added for an
+    // "e": it is heard as a high pitch of its own, even in the tail.
+    graphNotes = context.createGain();
+    graphNotes.connect(destination);
+    graphVowel = context.createBiquadFilter();
+    graphVowel.type = "peaking";
+    graphVowel.frequency.value = 480;
+    graphVowel.Q.value = 1.2;
+    graphVowel.gain.value = 3;
+    graphVowelTail = context.createGain();
+    graphVowel.connect(graphVowelTail).connect(dropTail);
     farConnected = false;
     updateRoom(true);
   }
@@ -981,7 +982,7 @@ export function createSong({ places, members }: { places: Places; members: Membe
   // Move the backing away without turning up the whole room.
   // Read scroll state at startup too: sound can be enabled mid-zoom.
   function updateRoom(initial = false, glide = 0.045) {
-    if (!audioContext || !masterDryGain || !masterReverbWet || !farWet || !graphShelf || !graphDrops) return;
+    if (!audioContext || !masterDryGain || !masterReverbWet || !farWet || !graphShelf || !graphDrops || !graphNotes || !graphVowelTail) return;
     const now = audioContext.currentTime;
     const set = (node: GainNode | BiquadFilterNode, value: number) => {
       if (initial) node.gain.value = value;
@@ -989,8 +990,16 @@ export function createSong({ places, members }: { places: Places; members: Membe
     };
     set(masterDryGain, 0.96 - 0.52 * graphSpace);
     set(masterReverbWet, 0.32 - 0.18 * graphSpace);
-    set(graphShelf, -14 * graphSpace);
+    // The backing sinks as if heard through one's own head: what is left of
+    // it is ever lower and darker.
+    set(graphShelf, -20 * graphSpace);
+    const corner = 550 * Math.pow(300 / 550, graphSpace);
+    if (initial) graphShelf.frequency.value = corner;
+    else graphShelf.frequency.setTargetAtTime(corner, now, glide);
     set(graphDrops, graphSpace);
+    set(graphNotes, graphSpace);
+    // The notes' own tail grows past them as everything else leaves.
+    set(graphVowelTail, graphSpace * (1 + 0.9 * graphSpace));
     set(farWet, Math.max(FAR_REVERB_WET * (1 - macroRise), 0.28 * graphSpace));
     updateFarReverb(initial ? 0.01 : 0.045);
   }
@@ -1569,8 +1578,8 @@ export function createSong({ places, members }: { places: Places; members: Membe
     45: ["click", 0.5, -0.4],
   };
   let clackNoise: AudioBuffer | undefined;
-  function routeDrop(source: AudioNode, destination: GainNode, drops: AudioNode | undefined = graphDrops) {
-    if (!audioContext || !graphDrops || !drops || graphDrops.gain.value === 0) {
+  function routeDrop(source: AudioNode, destination: GainNode, ...drops: AudioNode[]) {
+    if (!audioContext || !graphDrops || graphDrops.gain.value === 0) {
       source.connect(destination);
       return;
     }
@@ -1581,7 +1590,8 @@ export function createSong({ places, members }: { places: Places; members: Membe
     source.connect(backing).connect(destination);
     const clear = audioContext.createGain();
     clear.gain.value = 0.56 * introMix.master * busLevel("forms") * scoreLevelForEnvironment();
-    source.connect(clear).connect(drops);
+    source.connect(clear);
+    for (const drop of drops.length ? drops : [graphDrops]) clear.connect(drop);
   }
 
   function playColorHit(kind: ColorHit, accent: number, panAt: number) {
@@ -1645,30 +1655,40 @@ export function createSong({ places, members }: { places: Places; members: Membe
     if (!destination) return;
     const context = audioContext;
     const at = soundClock() + delaySeconds;
+    // Out in space the notes turn into thoughts: they rise softer, stay
+    // longer, and each ear hears its own, a hair apart, so they beat slowly
+    // in the middle of the head.
+    const space = graphDrops?.gain.value ?? 0;
+    const end = at + seconds + 0.7 * space;
     const gain = context.createGain();
     gain.gain.setValueAtTime(0, at);
-    gain.gain.linearRampToValueAtTime(level, at + 0.012);
-    gain.gain.exponentialRampToValueAtTime(0.0001, at + seconds);
-    routeDrop(gain, destination, graphVowels);
-    // The notes hold nothing as high as the "e", so a faint harmonic joins
-    // them there, only as far as the backing has gone.
-    const vowel = 0.06 * (graphDrops?.gain.value ?? 0);
-    for (const [ratio, part] of [[1, 1], [2, 0.3], [12, vowel]] as const) {
-      if (part === 0) continue;
-      const oscillator = context.createOscillator();
-      const partGain = context.createGain();
-      oscillator.type = "sine";
-      oscillator.frequency.value = keyed(frequency) * ratio * pitchRatioFor("forms");
-      partGain.gain.value = part;
-      oscillator.connect(partGain).connect(gain);
-      activeOscillators.add(oscillator);
-      oscillator.onended = () => {
-        activeOscillators.delete(oscillator);
-        partGain.disconnect();
-        if (ratio === 2) gain.disconnect();
-      };
-      oscillator.start(at);
-      oscillator.stop(at + seconds + 0.02);
+    gain.gain.linearRampToValueAtTime(level, at + 0.012 + 0.05 * space);
+    gain.gain.exponentialRampToValueAtTime(0.0001, end);
+    if (graphNotes && graphVowel) routeDrop(gain, destination, graphNotes, graphVowel);
+    else gain.connect(destination);
+    const ears = space > 0 ? [-1, 1] : [0];
+    let sounding = 2 * ears.length;
+    for (const ear of ears) {
+      const side = context.createStereoPanner();
+      side.pan.value = ear * space * 0.8;
+      if (ear) side.connect(gain);
+      for (const [ratio, part] of [[1, 1], [2, 0.3]] as const) {
+        const oscillator = context.createOscillator();
+        const partGain = context.createGain();
+        oscillator.type = "sine";
+        oscillator.frequency.value = keyed(frequency) * ratio * pitchRatioFor("forms");
+        oscillator.detune.value = ear * space * 5;
+        partGain.gain.value = ear ? part * Math.SQRT1_2 : part;
+        oscillator.connect(partGain).connect(ear ? side : gain);
+        activeOscillators.add(oscillator);
+        oscillator.onended = () => {
+          activeOscillators.delete(oscillator);
+          partGain.disconnect();
+          if (--sounding === 0) gain.disconnect();
+        };
+        oscillator.start(at);
+        oscillator.stop(end + 0.02);
+      }
     }
   }
 
@@ -2723,7 +2743,9 @@ export function createSong({ places, members }: { places: Places; members: Membe
     scoreReturn?.disconnect();
     graphShelf?.disconnect();
     graphDrops?.disconnect();
-    graphVowels?.disconnect();
+    graphNotes?.disconnect();
+    graphVowel?.disconnect();
+    graphVowelTail?.disconnect();
     mandelbrotOutput?.disconnect();
     scoreMidCut?.disconnect();
     scoreEnvironmentFilter?.disconnect();
