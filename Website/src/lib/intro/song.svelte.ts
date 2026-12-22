@@ -224,6 +224,7 @@ export function createSong({ places, members }: { places: Places; members: Membe
   let masterReverbWet: GainNode | undefined;
   let graphShelf: BiquadFilterNode | undefined;
   let graphDrops: GainNode | undefined;
+  let graphVowels: BiquadFilterNode | undefined;
   // The opening graph and the space beyond the hole share a dark tail.
   const FAR_REVERB_SEND = 0.55;
   const FAR_REVERB_WET = 0.5;
@@ -937,6 +938,19 @@ export function createSong({ places, members }: { places: Places; members: Membe
     air.frequency.value = 2000;
     air.gain.value = -4;
     graphDrops.connect(air).connect(destination);
+    // The macro's two notes go in through the bands that make a voice say
+    // "o" and "e", so both their attack and their tail sing.
+    graphVowels = context.createBiquadFilter();
+    graphVowels.type = "peaking";
+    graphVowels.frequency.value = 480;
+    graphVowels.Q.value = 1.2;
+    graphVowels.gain.value = 6;
+    const vowelE = context.createBiquadFilter();
+    vowelE.type = "peaking";
+    vowelE.frequency.value = 2_200;
+    vowelE.Q.value = 1;
+    vowelE.gain.value = 6;
+    graphVowels.connect(vowelE).connect(graphDrops);
     const dropTail = context.createBiquadFilter();
     dropTail.type = "highpass";
     dropTail.frequency.value = 420;
@@ -1555,8 +1569,8 @@ export function createSong({ places, members }: { places: Places; members: Membe
     45: ["click", 0.5, -0.4],
   };
   let clackNoise: AudioBuffer | undefined;
-  function routeDrop(source: AudioNode, destination: GainNode) {
-    if (!audioContext || !graphDrops || graphDrops.gain.value === 0) {
+  function routeDrop(source: AudioNode, destination: GainNode, drops: AudioNode | undefined = graphDrops) {
+    if (!audioContext || !graphDrops || !drops || graphDrops.gain.value === 0) {
       source.connect(destination);
       return;
     }
@@ -1567,7 +1581,7 @@ export function createSong({ places, members }: { places: Places; members: Membe
     source.connect(backing).connect(destination);
     const clear = audioContext.createGain();
     clear.gain.value = 0.56 * introMix.master * busLevel("forms") * scoreLevelForEnvironment();
-    source.connect(clear).connect(graphDrops);
+    source.connect(clear).connect(drops);
   }
 
   function playColorHit(kind: ColorHit, accent: number, panAt: number) {
@@ -1625,7 +1639,6 @@ export function createSong({ places, members }: { places: Places; members: Membe
     mandelbrot?.setPitchTarget(target);
   }
 
-  // A quiet pair of low notes for the member lookup and its answer.
   function playRequirementNote(frequency: number, level: number, delaySeconds: number, seconds: number) {
     if (!audioEnabled || !audioContext || level <= 0.0005) return;
     const destination = voiceOutput("forms");
@@ -1636,8 +1649,12 @@ export function createSong({ places, members }: { places: Places; members: Membe
     gain.gain.setValueAtTime(0, at);
     gain.gain.linearRampToValueAtTime(level, at + 0.012);
     gain.gain.exponentialRampToValueAtTime(0.0001, at + seconds);
-    routeDrop(gain, destination);
-    for (const [ratio, part] of [[1, 1], [2, 0.3]] as const) {
+    routeDrop(gain, destination, graphVowels);
+    // The notes hold nothing as high as the "e", so a faint harmonic joins
+    // them there, only as far as the backing has gone.
+    const vowel = 0.06 * (graphDrops?.gain.value ?? 0);
+    for (const [ratio, part] of [[1, 1], [2, 0.3], [12, vowel]] as const) {
+      if (part === 0) continue;
       const oscillator = context.createOscillator();
       const partGain = context.createGain();
       oscillator.type = "sine";
@@ -1666,6 +1683,7 @@ export function createSong({ places, members }: { places: Places; members: Membe
     return Math.max(entry, macroHeard * below);
   }
 
+  // A quiet pair of low notes for the member lookup and its answer.
   function stepMacroTracks(tick: number) {
     const level = macroLevel();
     const phase = (tick - 1) % 24;
@@ -2705,6 +2723,7 @@ export function createSong({ places, members }: { places: Places; members: Membe
     scoreReturn?.disconnect();
     graphShelf?.disconnect();
     graphDrops?.disconnect();
+    graphVowels?.disconnect();
     mandelbrotOutput?.disconnect();
     scoreMidCut?.disconnect();
     scoreEnvironmentFilter?.disconnect();
