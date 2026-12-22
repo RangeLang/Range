@@ -1170,6 +1170,42 @@ named.range:28:25 done means named.range:9:24
 named.range:28:68 text means named.range:11:23
 MEANT
 
+# What a macro gives on a condition is nearer than the top of a source, so
+# size() waits in Shown until the body of @card is run, and means the
+# function above it in Bare.
+cat > "$work_root/perhaps.range" <<'PROGRAM'
+construct Mark { let width: Int }
+construct Note { let height: Int }
+macro card: Construct {
+    let free: #Construct.members.count > 1
+    free -> #graph { extension #Construct.name { let mark: Mark(width: 2);  function size { return Mark(width: 3) } } }
+    #graph { extension #Construct.name { let plain: Mark(width: 4) } }
+}
+function size { return Note(height: 5) }
+@card construct Shown {
+    let a: 1
+    function wide { return mark.width }
+    function tall { return size().height }
+    function own { return plain.width }
+    function named { let mark: Note(height: 3);  return mark.height }
+}
+construct Bare {
+    function tall { return size().height }
+}
+PROGRAM
+dotted "$work_root/perhaps.range" > "$work_root/out"
+cmp -s - "$work_root/out" <<'MEANT' || fail "after a dot, --means says: $(cat "$work_root/out")"
+perhaps.range:4:26 members waits
+perhaps.range:4:34 count waits
+perhaps.range:5:43 name quoted
+perhaps.range:6:35 name quoted
+perhaps.range:11:33 width waits
+perhaps.range:12:35 height waits
+perhaps.range:13:33 width means perhaps.range:1:18
+perhaps.range:14:62 height means perhaps.range:2:18
+perhaps.range:17:35 height means perhaps.range:2:18
+MEANT
+
 # The pattern of a literal rule is read in Range (Pattern.range): the whole
 # literal or nothing, and what it cannot read is refused by name.
 cat > "$work_root/patterns.range" <<'PATTERNS'

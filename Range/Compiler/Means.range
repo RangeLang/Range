@@ -89,6 +89,8 @@ extension Graph {
         meant: Array<Int>()
         wished: Array<Int>()
         unfinished: Array<Int>()
+        maybes: Array<Int>()
+        maybe: Array<Bool>()
     }
 
     // The same, and keeps what is asked from now on.
@@ -370,10 +372,16 @@ extension Graph {
                 extended >= 0 -> {
                     gives.read(at: extended) = spelled -> return extended
                     let member: memberNamed(declaration: extended, spelled: spelled)
+                    let called: callOf(thing: from) >= 0
+                    member < 0 | ledBy(thing: member, word: .function) != called -> { mayGive(declaration: extended, spelled: spelled, called: called) -> return -1 }
                     member >= 0 -> return member
                 }
             }
             let found: { declares -> memberNamed(declaration: holder, spelled: spelled);  among(holder: holder, spelled: spelled) }
+            declares & fact != .applies -> {
+                let called: callOf(thing: from) >= 0
+                found < 0 | ledBy(thing: found, word: .function) != called -> { mayGive(declaration: holder, spelled: spelled, called: called) -> return -1 }
+            }
             // A case is only named after a `.`: inside an enum that lists
             // `return`, a `return n` does not mean it.
             found >= 0 -> return found
@@ -851,6 +859,69 @@ extension Graph {
             unfinished.write(at: declaration, value: { is_ -> 1;  0 })
         }
         return unfinished.read(at: declaration) = 1
+    }
+
+    // Whether a macro applied to `declaration` may give it `spelled`, on a
+    // condition known when its body is run: a value for a name that is read,
+    // `layout.width`, and a function for one that is called.
+    function mayGive {
+        let declaration: Int
+        let spelled: Int
+        let called: Bool
+        maybe.count = 0 -> gatherMaybes()
+        spelled < 0 | spelled >= maybe.count -> return false
+        !maybe.read(at: spelled) -> return false
+        for line in maybes {
+            gives.read(at: line) != spelled | ledBy(thing: line, word: .function) != called -> continue
+            state macro_: line
+            macro_ >= 0 & !ledBy(thing: macro_, word: .macro) { macro_: things.read(at: macro_).holder }
+            macro_ >= 0 -> { appliesThe(declaration: declaration, macro_: macro_) -> return true }
+        }
+        return false
+    }
+
+    // Finds those lines: in a #graph that is no line of the macro itself.
+    function gatherMaybes {
+        for at in 0..<index.spellings.count { maybe.append(value: false) }
+        for whole in wholes {
+            state macro_: things.read(at: whole).first
+            macro_ >= 0 {
+                state line: { ledBy(thing: macro_, word: .macro) -> held(holder: macro_, fact: .line);  -1 }
+                line >= 0 {
+                    word(of: line) != .hash -> gatherMaybes(in_: line)
+                    line: things.read(at: line).next
+                }
+                macro_: things.read(at: macro_).next
+            }
+        }
+    }
+
+    function gatherMaybes {
+        let in_: Int
+        let block: { word(of: in_) = .hash -> held(holder: in_, fact: .block);  -1 }
+        block >= 0 -> {
+            addMaybes(holder: block)
+            return
+        }
+        state at: things.read(at: in_).first
+        at >= 0 {
+            gatherMaybes(in_: at)
+            at: things.read(at: at).next
+        }
+    }
+
+    function addMaybes {
+        let holder: Int
+        state line: held(holder: holder, fact: .line)
+        line >= 0 {
+            word(of: line) = .extension -> { isTarget(thing: held(holder: line, fact: .of)) -> addMaybes(holder: line) }
+            let given: gives.read(at: line)
+            given >= 0 -> {
+                maybes.append(value: line)
+                maybe.write(at: given, value: true)
+            }
+            line: things.read(at: line).next
+        }
     }
 
     function unlanded {

@@ -113,6 +113,10 @@ construct Graph {
     state meant: Array<Int>()
     state wished: Array<Int>()
     state unfinished: Array<Int>()
+    // The lines macros write in a #graph that lands on a condition, and
+    // whether one gives a spelling, by the spelling.
+    state maybes: Array<Int>()
+    state maybe: Array<Bool>()
     // The macros applied to constructs and enums, once a value whose type is
     // a macro is asked what it has.
     state applications: Array<Int>()
