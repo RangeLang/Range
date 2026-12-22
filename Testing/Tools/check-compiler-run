@@ -92,8 +92,8 @@ for option in --now --record --steps; do
         || fail "$option without the language gave $status: $ran"
 done
 # What flows from place to place in the steps is what the graph says stands
-# there (--kinds): every function is laid out, those of the language too. The
-# one that is not is `filter`'s element, a Kept once the test holds.
+# there (--kinds): every function is laid out for the types it is used with,
+# those of the language too, and no place holds values of two types.
 cat > "$work_root/kinds.range" <<'KINDS'
 // Every place holds what the graph says is written there.
 construct Point { let x: Int;  let y: Byte;  derived sum: x + Int(y);  function moved { let by: Int;  return Point(x: x + by, y: y) } }
@@ -105,7 +105,8 @@ function half { let n: Int;  n % 2 = 0 -> return n / 2;  return Int?.absent }
     let corner: Point(x: 3, y: 4)
     state box: Box<Point>(item: corner)
     box.put(value: corner.moved(by: 2))
-    let text: "\(corner.sum) \(box.item.x) \(first(of: [1.5, 2.5]).item)"
+    let halves: [1.5, 2.5]
+    let text: "\(corner.sum) \(box.item.x) \(first(of: halves).item)"
     let ways: [Way.up, Way.far(at: corner, name: text), Way.down(3)]
     state total: 0
     for way in ways {
@@ -120,7 +121,32 @@ function half { let n: Int;  n % 2 = 0 -> return n / 2;  return Int?.absent }
 }
 KINDS
 kinds="$("$compiler" --kinds "${language_sources[@]}" "$work_root/kinds.range")" || fail "--kinds gave: $kinds"
-[[ "$kinds" = *"Collection.range:"*"'element' is Element, and the graph says Kept"*"places as the graph says but for 1,"* ]] || fail "--kinds gave: $kinds"
+[[ "$kinds" = *"0 steps wait for the value, and 0 places hold two kinds"*"places as the graph says but for 0, 0 it does not say,"* ]] || fail "--kinds gave: $kinds"
+# A function is laid out once for each set of types it is used with, and what
+# it calls is settled there: a method of its own for each type of a face too.
+cat > "$work_root/settled.range" <<'SETTLED'
+macro fruit: Construct { #graph { extension #Construct.name { function heavier { let than: Int;  return grams > than } } } }
+@fruit construct Apple { let grams: Int }
+@fruit construct Melon { let slices: 8;  let grams: Int }
+construct Stack<Item> { state all: Array<Item>();  function push { let item: Item;  all.append(value: item);  return all.count } }
+function first<T> { let of: Array<T>;  return of.read(at: 0) }
+function heavy { let of: @fruit;  return of.heavier(than: 5) }
+@main {
+    state words: Stack<String>();  words.push(item: "a")
+    state counts: Stack<Int>();  counts.push(item: 7);  first(of: counts.all)
+    let apple: first(of: [Apple(grams: 9), Apple(grams: 3)])
+    print(message: "\(words.all.read(at: 0)) \(counts.all.read(at: 0)) \(heavy(of: apple)) \(heavy(of: Melon(grams: 2)))")
+    return 0
+}
+SETTLED
+settled="$("$compiler" --now "${language_sources[@]}" "$work_root/settled.range")" || fail "types settled when laid out gave: $settled"
+[[ "$settled" = "a 7 true false" ]] || fail "types settled when laid out gave: $settled"
+kinds="$("$compiler" --kinds "${language_sources[@]}" "$work_root/settled.range")" || fail "--kinds gave: $kinds"
+[[ "$kinds" = *"0 steps wait for the value, and 0 places hold two kinds"*"places as the graph says but for 0,"* ]] || fail "--kinds gave: $kinds"
+steps="$("$compiler" --steps "${language_sources[@]}" "$work_root/settled.range" | sed 's/^.*settled.range://')"
+for title in "push of Stack<String>" "push of Stack<Int" "first<Int" "first<Apple>" "heavier of @fruit"; do
+    [[ "$steps" = *" $title"* ]] || fail "no steps of '$title': $steps"
+done
 # A program that is half written is refused, and never stops the compiler: a
 # construct and an extension whose names are still to come.
 turn=0
@@ -140,7 +166,7 @@ HALF
 # runs does what its compiled one does, and no fewer run than did.
 native="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root/run.range" "$REPO_ROOT"/Testing/Compiler/Native/*.range)" \
     || fail "a program run from its graph differs from the compiled one: $native"
-[[ "$native" =~ ([0-9]+)\ the\ same && ${BASH_REMATCH[1]} -ge 88 ]] || fail "fewer programs run from their graph: $native"
+[[ "$native" =~ ([0-9]+)\ the\ same && ${BASH_REMATCH[1]} -ge 95 ]] || fail "fewer programs run from their graph: $native"
 
 # The order things happen in is the compiled program's: a left side before its
 # right, a loop's end once, and what a method is called on read before the
