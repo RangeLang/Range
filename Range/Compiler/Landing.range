@@ -15,9 +15,9 @@
 // Only at a splice is something new: `#Construct.name` becomes a name, the
 // target's, at the splice's place.
 //
-// A block lands here when it is a line of the macro's body itself and its
-// splices ask only what the target is called. The others wait for the body
-// to run.
+// A block lands without the body being run when it is a line of it and its
+// splices ask only what the target is called. Then the bodies that write
+// another block are run (Run.range), and give those they come to.
 
 // A block that landed: its things are those from `first` to before `past`.
 // `application` is the `@fill` that gave them, and `block` the `{` they are
@@ -67,6 +67,26 @@ extension Graph {
         }
         landings.count > from -> { of >= landings.read(at: from).first & of < landings.read(at: from).past -> return from }
         return -1
+    }
+
+    // Whether the macro applied at `application` was run to its end, so that
+    // all it gives has landed.
+    function hasRun {
+        let application: Int
+        for one in ran { one = application -> return true }
+        return false
+    }
+
+    // Whether `declaration` applies `macro_` and that has not been run.
+    function awaits {
+        let declaration: Int
+        let macro_: Int
+        state at: held(holder: declaration, fact: .applies)
+        at >= 0 {
+            things.read(at: at).fact = .applies & macroAt(applied: at) = macro_ -> { !hasRun(application: at) -> return true }
+            at: things.read(at: at).next
+        }
+        return false
     }
 
     // Whether a macro gave `thing`.
@@ -175,9 +195,15 @@ function sameValues {
 construct Lander {
     binding graph: Graph
     state quotes: Array<Quote>()
-    // Every macro the sources declare, and those whose blocks are known.
+    // Those that only a body gives.
+    state inner: Array<Quote>()
+    // Every macro the sources declare, those whose blocks are known, and
+    // whether one of them has a block that waits for its body.
     state macros: Array<Int>()
     state known: Array<Int>()
+    state waiting: Array<Bool>()
+    // The applications whose macro was run, to its end or not.
+    state tried: Array<Int>()
     // The rounds end when one lands nothing: a macro may land what applies
     // another.
     derived most: 16
@@ -331,6 +357,128 @@ construct Lander {
         }
     }
 
+    // ---- bodies
+
+    // Whether a macro is applied that has to be run.
+    function anyWaits {
+        for one in waiting { one -> return true }
+        return false
+    }
+
+    // Runs the body of each macro that is applied, in the order C does: by
+    // source, a declaration's own macros before those of what is in it, and
+    // again while that gives more. What is in a declaration is what was there
+    // when its turn came.
+    function run {
+        binding runner: Runner
+        let settled: graph.things.count
+        for round in 0..<most {
+            let before: tried.count
+            for whole in graph.wholes {
+                for line in heldBy(thing: whole) { turn(target: line, settled: settled, runner: $runner) }
+            }
+            tried.count = before -> return
+        }
+    }
+
+    function turn {
+        let target: Int
+        let settled: Int
+        binding runner: Runner
+        let type: graph.ledBy(thing: target, word: .construct) | graph.ledBy(thing: target, word: .enum)
+        let lines_: { type -> graph.linesOf(declaration: target);  Array<Int>() }
+        state at: graph.things.read(at: target).first
+        at >= 0 {
+            graph.things.read(at: at).fact = .applies -> body(application: at, target: target, settled: settled, runner: $runner)
+            at: graph.things.read(at: at).next
+        }
+        for line in lines_ { turn(target: line, settled: settled, runner: $runner) }
+    }
+
+    // Runs the body of the macro applied at `application`, once, and lands
+    // what it gives: this is the moment the next one sees it.
+    function body {
+        let application: Int
+        let target: Int
+        let settled: Int
+        binding runner: Runner
+        let first: graph.macroAt(applied: application)
+        first < 0 -> return
+        let macro_: macroFor(first: first, application: application, target: target)
+        macro_ < 0 -> return
+        let waits: hasQuotes(macro_: macro_) & hasWaiting(macro_: macro_)
+        !waits & application < settled -> return
+        for one in tried { one = application -> return }
+        tried.append(value: application)
+        let from: graph.things.count
+        application >= settled -> apply(application: application)
+        waits -> {
+            runner.runs(macro_: macro_, target: target) -> {
+                state all: Array<Quote>()
+                state lands: true
+                for block in runner.emitted {
+                    hasLanded(block: block) -> continue
+                    let one: quoteOf(block: block, macro_: macro_)
+                    !one.lands -> lands: false
+                    all.append(value: one)
+                }
+                lands -> {
+                    for one in all { land(quote: one, application: application, target: target) }
+                    graph.ran.append(value: application)
+                }
+            }
+        }
+        from = graph.things.count -> return
+        for at in from..<graph.things.count { graph.pair(thing: at) }
+        runner.grows(target: target)
+    }
+
+    // Whether `macro_`, whose blocks are known, has one that waits.
+    function hasWaiting {
+        let macro_: Int
+        for at in 0..<known.count { known.read(at: at) = macro_ -> return waiting.read(at: at) }
+        return false
+    }
+
+    // Whether `block`, of a macro whose blocks are known, lands without the
+    // body.
+    function hasLanded {
+        let block: Int
+        for quote in quotes { quote.block = block -> return quote.lands }
+        return false
+    }
+
+    // Whether a block that waits for the body is written there.
+    function waits {
+        let at: Int
+        graph.word(of: at) = .hash & graph.held(holder: at, fact: .block) >= 0 -> {
+            return !hasLanded(block: graph.held(holder: at, fact: .block))
+        }
+        state held: graph.things.read(at: at).first
+        held >= 0 {
+            waits(at: held) -> return true
+            held: graph.things.read(at: held).next
+        }
+        return false
+    }
+
+    function quoteOf {
+        let block: Int
+        let macro_: Int
+        for one in inner { one.block = block -> return one }
+        let one: read(block: block, macro_: macro_)
+        inner.append(value: one)
+        return one
+    }
+
+    function read {
+        let block: Int
+        let macro_: Int
+        state splices: Array<Int>()
+        let lands: finds(at: block, target: graph.spells(of: graph.held(holder: macro_, fact: .target)), splices: $splices)
+        return Quote(macro_: macro_, block: block, first: lowest(of: block), past: highest(of: block) + 1, splices: splices, lands: lands)
+    }
+
     // The macro of that name that is for what it is applied to here.
     function macroFor {
         let first: Int
@@ -359,21 +507,20 @@ construct Lander {
     function hasQuotes {
         let macro_: Int
         state any: false
-        for one in known { one = macro_ -> { for quote in quotes { quote.macro_ = macro_ -> any: true };  return any } }
+        for one in known { one = macro_ -> { for quote in quotes { quote.macro_ = macro_ -> any: true };  return any | hasWaiting(macro_: macro_) } }
         known.append(value: macro_)
         state line: graph.things.read(at: macro_).first
         line >= 0 {
             let block: { graph.word(of: line) = .hash -> graph.held(holder: line, fact: .block);  -1 }
             block >= 0 -> {
                 any: true
-                state splices: Array<Int>()
-                let lands: finds(at: block, target: graph.spells(of: graph.held(holder: macro_, fact: .target)), splices: $splices)
-                quotes.append(value: Quote(macro_: macro_, block: block, first: lowest(of: block), past: highest(of: block) + 1,
-                    splices: splices, lands: lands))
+                quotes.append(value: read(block: block, macro_: macro_))
             }
             line: graph.things.read(at: line).next
         }
-        return any
+        let more: waits(at: macro_)
+        waiting.append(value: more)
+        return any | more
     }
 
     // Lists the splices in what `at` holds, and says whether all of them ask
@@ -598,5 +745,16 @@ function landMacros {
     let unsettled: lander.land()
     graph.pastWritten >= 0 -> { for at in graph.pastWritten..<graph.things.count { graph.pair(thing: at) } }
     graph.rests()
+    unsettled.count = 0 & lander.anyWaits() & graph.words.read(at: graph.index.spelling(of: Word.true)) >= 0 -> {
+        // The graph is the runner's while the bodies run: held twice, all of
+        // it would be copied at the first thing that lands.
+        state runner: Runner(plan: Plan(graph: graph, records: false, listed: false), quiet: true)
+        graph: Graph()
+        state bodies: Lander(graph: $runner.plan.graph, quotes: lander.quotes, macros: lander.macros, known: lander.known, waiting: lander.waiting)
+        runner.readies() -> bodies.run(runner: $runner)
+        graph: runner.plan.graph
+        runner.plan.graph: Graph()
+        graph.rests()
+    }
     return unsettled
 }

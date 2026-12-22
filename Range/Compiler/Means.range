@@ -928,7 +928,7 @@ extension Graph {
             gives.read(at: line) != spelled | ledBy(thing: line, word: .function) != called -> continue
             state macro_: line
             macro_ >= 0 & !ledBy(thing: macro_, word: .macro) { macro_: things.read(at: macro_).holder }
-            macro_ >= 0 -> { appliesThe(declaration: declaration, macro_: macro_) -> return true }
+            macro_ >= 0 -> { awaits(declaration: declaration, macro_: macro_) -> return true }
         }
         return false
     }
@@ -981,7 +981,7 @@ extension Graph {
         let declaration: Int
         state at: held(holder: declaration, fact: .applies)
         at >= 0 {
-            let macro_: { things.read(at: at).fact = .applies -> macroAt(applied: at);  -1 }
+            let macro_: { things.read(at: at).fact = .applies & !hasRun(application: at) -> macroAt(applied: at);  -1 }
             state line: held(holder: macro_, fact: .line)
             line >= 0 {
                 let block: { word(of: line) = .hash -> held(holder: line, fact: .block);  -1 }

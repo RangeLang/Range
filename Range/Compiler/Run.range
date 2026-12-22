@@ -61,6 +61,11 @@ construct Runner {
     // For the record: how many lines it has, and the source of the last.
     state noted: 0
     state source: -1
+    // For the bodies of macros: whether what goes wrong is left to C to say,
+    // the blocks one came to, and the list a macro walks over.
+    let quiet: false
+    state emitted: Array<Int>()
+    state listed: Array<Int>()
 
     function read {
         let place: Int
@@ -77,6 +82,7 @@ construct Runner {
         let what: String
         stopped -> return
         stopped: true
+        quiet -> return
         print(message: "\(plan.graph.place(of: at)): not run yet: \(what)")
     }
 
@@ -87,6 +93,7 @@ construct Runner {
         stopped -> return
         stopped: true
         ends: 134
+        quiet -> return
         let line: "\(plan.graph.place(of: at)): \(what)\n"
         writeBytes(descriptor: 2, text: line, count: line.count)
     }
@@ -143,6 +150,7 @@ construct Runner {
         let makes: at(of: step.makes)
         a = .number(let x) & b = .number(let y) -> { now.write(at: makes, value: truth(of: x = y));  return at + 1 }
         a = .text(let x) & b = .text(let y) -> { now.write(at: makes, value: truth(of: x = y));  return at + 1 }
+        a = .thing(let x) & b = .thing(let y) -> { now.write(at: makes, value: truth(of: x = y));  return at + 1 }
         isNumber(held: a) | isNumber(held: b) -> {
             isSameKind(a: a, b: b) -> { now.write(at: makes, value: truth(of: a = b));  return at + 1 }
             refuse(at: step.thing, what: "comparing these")
@@ -992,6 +1000,7 @@ construct Runner {
             let text: shown(held: read(place: on), at: thing)
             stopped -> return Held.nothing
             does = .stops -> { trap(at: calledAt(thing: thing), what: text);  return Held.nothing }
+            quiet -> return Held.nothing
             does = .prints -> {
                 plan.records -> note(what: "prints \"\(text)\"", thing: thing)
                 !plan.records -> print(message: text)
@@ -1251,6 +1260,7 @@ construct Runner {
             now.write(at: at(of: step.makes), value: primitive(does: does, on: step.a, from: step.b, thing: step.thing))
             return at + 1
         }
+        does = .emits -> { emitted.append(value: plan.held(holder: step.thing, fact: .block));  return at + 1 }
         does = .fills -> {
             isBelow(count: read(place: step.a), at: read(place: step.b), thing: step.thing) -> return at + 1
             return at
@@ -1282,6 +1292,7 @@ construct Runner {
         does = .closes -> return closes(step: step)
         does = .refers -> return Held.at(place: at(of: step.a), path: Array<Int>())
         does = .narrows -> return narrows(step: step)
+        does = .reflects | does = .counts_ -> return reflects(step: step)
         does = .makes -> return Held.made(of: step.thing, fields: some(first: step.a, count: step.b))
         let a: read(place: step.a)
         does = .isThat -> return truth(of: isThat(held: a, step: step))
@@ -1304,6 +1315,7 @@ construct Runner {
         }
         does = .isOf -> {
             a = .made(let declaration, _) -> return truth(of: declaration = step.b)
+            a = .thing(let thing) -> return truth(of: plan.graph.describing(thing: thing) = step.b)
             // A @fruit that is an enum; what an optional holds is not asked so.
             a = .choice(_, _) & madeOf(held: a) != plan.optional -> return truth(of: madeOf(held: a) = step.b)
         }
@@ -1324,12 +1336,71 @@ construct Runner {
         return Held.nothing
     }
 
+    // The answer of the graph to what `step` asks of the thing in `a`.
+    function reflects {
+        let step: Step
+        read(place: step.a) = .thing(let thing) -> {
+            let question: questionCalled(field: plan.graph.nameOf(thing: step.to))
+            step.does = .counts_ -> {
+                listed: plan.graph.answers(question: question, of: thing)
+                return Held.number(listed.count)
+            }
+            question.isList() -> { read(place: step.b) = .number(let at) -> return Held.thing(listed.read(at: at)) }
+            return Held.text(plan.graph.nameOf(thing: thing))
+        }
+        refuse(at: step.thing, what: "'\(plan.text(of: step.thing))' of this value")
+        return Held.nothing
+    }
+
+    // Has the plan know what the language gives; false when `true` means
+    // nothing.
+    function readies {
+        !plan.begin() -> return false
+        for turn in 0..<1100 { infinite: infinite * 2.0 }
+        return true
+    }
+
+    // After macros gave `target` more.
+    function grows {
+        let target: Int
+        plan.grows()
+        plan.shaped.write(at: target, value: -1)
+    }
+
+    // Runs the body of `macro_` for `target` and says whether it came to its
+    // end; `emitted` has the blocks it came to.
+    function runs {
+        let macro_: Int
+        let target: Int
+        emitted: Array<Int>()
+        // What a macro is given besides is not worked out yet.
+        plan.openLines(function_: macro_).count > 0 -> return false
+        let first: lay(function_: macro_, given: [macro_], declaration: -1)
+        now: Array<Held>()
+        now.append(value: Held.nothing)
+        now.append(value: Held.thing(target))
+        stopped: false
+        depth: 0
+        base: 0
+        own: 0
+        end: 1
+        layout: 0
+        inClosure: false
+        enter(to: first, from: 1, next: -1, into: 0, owner: -1)
+        state at: plan.laid.read(at: first).first
+        state left_: 1000000
+        at >= 0 & !stopped & left_ > 0 {
+            at: step(at: at)
+            left_: left_ - 1
+        }
+        return at < 0 & !stopped
+    }
+
     // Runs the block that applies @main and gives the program's status: 64
     // without one, 65 when `true` and `false` mean nothing, 70 when something
     // is not run yet, and 134 when it goes wrong.
     function run {
-        !plan.begin() -> return 65
-        for turn in 0..<1100 { infinite: infinite * 2.0 }
+        !readies() -> return 65
         let main: plan.main_()
         main < 0 -> {
             print(message: "no block applies @main")

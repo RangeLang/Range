@@ -1,3 +1,150 @@
+// What a macro asks of the declaration it is applied to. `#Construct` is one of
+// Grammar's constructs, whose fields say what can be asked:
+//
+//     #Construct.functions.first { one in one.name = "made" }
+//
+// Such a value is a thing of the graph, and a field of it a question to the
+// graph, put when the macro runs. Which question a field is, is said here and
+// nowhere else.
+enum Question {
+    case name
+    case functions, members, nested, cases, generics, macros
+    // One that is not answered yet.
+    case none
+
+    function isList { return Question != .name & Question != .none }
+}
+
+function questionCalled {
+    let field: String
+    field = "name" -> return Question.name
+    field = "functions" -> return Question.functions
+    field = "members" -> return Question.members
+    field = "nested" -> return Question.nested
+    field = "cases" -> return Question.cases
+    field = "generics" -> return Question.generics
+    field = "macros" -> return Question.macros
+    return Question.none
+}
+
+extension Graph {
+    // The construct of Grammar `thing` is a value of, or -1.
+    function describing {
+        let thing: Int
+        describes(type: -1)
+        let word: word(of: thing)
+        let holder: things.read(at: thing).holder
+        let line: ledBy(thing: thing, word: .let) | ledBy(thing: thing, word: .binding)
+        let given: { line & (word(of: holder) = .function | word(of: holder) = .macro) -> isType(value: held(holder: thing, fact: .value));  false }
+        let which: {
+            things.read(at: thing).fact != .takes -> -1
+            isParameter(thing: thing) -> 10
+            -> 6
+        }
+        return described.read(at: {
+            which >= 0 -> which
+            given -> 11
+            word = .construct -> 0
+            word = .enum -> 1
+            word = .case -> 2
+            word = .function -> 3
+            word = .macro -> 4
+            word = .openBrace -> 5
+            word = .let -> 6
+            word = .state -> 7
+            word = .derived -> 8
+            word = .binding -> 9
+            -> 12
+        })
+    }
+
+    // Whether `type` is one of those.
+    function describes {
+        let type: Int
+        described.count = 0 -> {
+            for name in ["Construct", "Enum", "EnumCase", "Function", "Macro", "Block", "Let", "State", "Derived", "Binding", "TypeParameter", "Parameter"] {
+                let at: index.position(of: Source(text: name), start: 0, length: name.count)
+                described.append(value: { at >= 0 -> tops.read(at: at);  -1 })
+            }
+            described.append(value: -1)
+        }
+        type < 0 -> return false
+        for one in described { one = type -> return true }
+        return false
+    }
+
+    // The answer to one that is a list: things, in the order C has them.
+    function answers {
+        let question: Question
+        let of: Int
+        state all: Array<Int>()
+        question = .macros | question = .generics -> {
+            state at: things.read(at: of).first
+            at >= 0 {
+                let one: things.read(at: at)
+                question = .generics & one.fact = .takes & gives.read(at: at) >= 0 -> all.append(value: at)
+                question = .macros & one.fact = .applies & macroAt(applied: at) >= 0 -> all.append(value: macroAt(applied: at))
+                at: one.next
+            }
+            return all
+        }
+        for line in linesOf(declaration: of) {
+            let word: word(of: line)
+            let asked: {
+                gives.read(at: line) < 0 -> false
+                question = .functions -> word = .function
+                question = .members -> word.holdsValue()
+                question = .nested -> word = .construct | word = .enum
+                -> word = .case
+            }
+            asked -> all.append(value: line)
+        }
+        return all
+    }
+
+    // The lines of `declaration` and of its extensions: what the sources
+    // write of both, and then what macros gave, in the order it landed.
+    function linesOf {
+        let declaration: Int
+        state own: things.read(at: declaration).first
+        state all: Array<Int>()
+        state at: extending(declaration: declaration)
+        at < 0 -> {
+            own >= 0 {
+                things.read(at: own).fact = .line -> all.append(value: own)
+                own: things.read(at: own).next
+            }
+            return all
+        }
+        own >= 0 & isWritten(thing: { own >= 0 -> own;  0 }) {
+            things.read(at: own).fact = .line -> all.append(value: own)
+            own: things.read(at: own).next
+        }
+        at >= 0 {
+            let extension_: extensions.read(at: at)
+            // What landed before this extension did.
+            own >= 0 & !isWritten(thing: extension_) & { own >= 0 -> own;  0 } < extension_ {
+                things.read(at: own).fact = .line -> all.append(value: own)
+                own: things.read(at: own).next
+            }
+            state line: things.read(at: extension_).first
+            line >= 0 {
+                things.read(at: line).fact = .line -> all.append(value: line)
+                line: things.read(at: line).next
+            }
+            at: extendedNext.read(at: at)
+        }
+        own >= 0 {
+            things.read(at: own).fact = .line -> all.append(value: own)
+            own: things.read(at: own).next
+        }
+        return all
+    }
+
+    // What `thing` is called: `=` for `function = { … }`.
+    function nameOf { let thing: Int;  return index.spellings.read(at: gives.read(at: thing)) }
+}
+
 enum SyntaxProjection {
     case members, nested, methods, cases, reads, blocks
 

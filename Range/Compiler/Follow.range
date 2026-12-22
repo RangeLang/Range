@@ -244,10 +244,19 @@ extension Graph {
         word(of: thing) != .dot | text(of: held(holder: thing, fact: .name)) != "name" -> return false
         let of: held(holder: thing, fact: .of)
         word(of: of) != .hash -> return false
-        state around: thing
+        return targeted(hash: of) >= 0 & quoted(thing: thing)
+    }
+
+    // What a macro is for, Construct, where `hash` is `#Construct` in one for
+    // constructs; or -1.
+    function targeted {
+        let hash: Int
+        state around: hash
         around >= 0 & !ledBy(thing: around, word: .macro) { around: things.read(at: around).holder }
         let target: held(holder: around, fact: .target)
-        return target >= 0 & spells(of: target) = spells(of: held(holder: of, fact: .name))
+        target < 0 -> return -1
+        spells(of: target) != spells(of: held(holder: hash, fact: .name)) -> return -1
+        return target
     }
 
     function found {
@@ -322,6 +331,15 @@ extension Graph {
             return reach(thing: macro_, written: thing)
         }
         word = .dot -> return member(dot: thing)
+        // `#Construct` is a Construct to the macro that is run; in a #graph
+        // it is what the macro is applied to.
+        word = .hash -> {
+            let target: { quoted(thing: thing) -> -1;  targeted(hash: thing) }
+            state type: -1
+            target >= 0 -> type: means(thing: target)
+            type < 0 -> return -1
+            return reach(thing: type, written: -1)
+        }
         (word = .openParen | word = .openBrace) & held(holder: thing, fact: .of) >= 0 -> return made(call: thing)
         word = .openBrace -> {
             held(holder: thing, fact: .takes) >= 0 -> return -1

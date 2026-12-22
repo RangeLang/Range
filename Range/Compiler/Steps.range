@@ -39,6 +39,8 @@ enum Held {
     case choice: { let case_: Int;  let payload: Array<Held> }
     case made: { let of: Int;  let fields: Array<Held> }
     case slots: { let count: Int;  let held: Array<Held> }
+    // A thing of the graph, as a macro has it: `#Construct`, one of its lines.
+    case thing: Int
     // Where a state is, for a binding: a place, and which field of what is
     // there, field after field.
     case at: { let place: Int;  let path: Array<Int> }
@@ -98,6 +100,11 @@ enum Does {
     // Goes on only where the position in `b` is below the count in `a`.
     case fills
     case length, byteAt, joins, cuts
+    // For a macro (Reflection.range): the field `to` of Grammar's construct,
+    // asked of the thing in `a`; of a list, how many there are, or the one at
+    // the place `b`. And a `#graph { … }` that is come to: its code lands
+    // once the body has ended.
+    case reflects, counts_, emits
     case ands, ors, xors, inverts, shiftsLeft, shiftsRight, rotatesLeft, rotatesRight
     // For a record of the run: `a` now holds something new.
     case tells
@@ -253,7 +260,7 @@ construct Plan {
     state compared: 0
     state differing: 0
     state silent: 0
-    state unsaid: 0
+    state untold: Array<Step>()
     state loose: 0
     state mixed: 0
 
@@ -276,15 +283,7 @@ construct Plan {
             print(message: "nothing gives 'true' and 'false' a meaning: the language's sources, Range/Language, are read with a program")
             return false
         }
-        for thing in 0..<graph.things.count {
-            known.append(value: -2)
-            lastKind.append(value: -1)
-            lastWanted.append(value: -1)
-            placed.append(value: -1)
-            placedIn.append(value: -1)
-            shaped.append(value: -1)
-            graph.ledBy(thing: thing, word: .binding) -> { graph.ledBy(thing: graph.things.read(at: thing).holder, word: .construct) -> bindings: true }
-        }
+        grows()
         for whole in graph.wholes { findRoles(of: whole) }
         true_: graph.words.read(at: graph.index.spelling(of: Word.true))
         constants.append(value: Held.nothing)
@@ -294,6 +293,19 @@ construct Plan {
         constants.append(value: Held.number(1))
         constants.append(value: Held.text(""))
         return true
+    }
+
+    // Makes room for what is known of each thing.
+    function grows {
+        for thing in known.count..<graph.things.count {
+            known.append(value: -2)
+            lastKind.append(value: -1)
+            lastWanted.append(value: -1)
+            placed.append(value: -1)
+            placedIn.append(value: -1)
+            shaped.append(value: -1)
+            graph.ledBy(thing: thing, word: .binding) -> { graph.ledBy(thing: graph.things.read(at: thing).holder, word: .construct) -> bindings: true }
+        }
     }
 
     function findRoles {
@@ -526,7 +538,7 @@ construct Plan {
         let spelled: Int
         state at: graph.things.read(at: declaration).first
         at >= 0 {
-            graph.things.read(at: at).fact = .applies -> {
+            graph.things.read(at: at).fact = .applies & !graph.hasRun(application: at) -> {
                 let macro_: graph.called(call: at)
                 macro_ < 0 -> return true
                 hides(in: macro_, application: at, spelled: spelled) -> return true
@@ -1161,6 +1173,7 @@ construct Plan {
         let thing: Int
         let word: word(of: thing)
         word = .openBrace -> return held(holder: thing, fact: .condition) < 0
+        word = .hash -> return held(holder: thing, fact: .block) < 0
         return word != .return & word != .break & word != .continue & word != .colon & word != .let & word != .state & word != .for
     }
 
@@ -1263,7 +1276,17 @@ construct Plan {
             return blockValue(of: of, into: into)
         }
         word = .upTo -> return range(of: of, into: into)
+        word = .hash -> return target(of: of, into: into)
         return operated(of: of, word: word, into: into)
+    }
+
+    // `#Construct`: what the macro that is run is applied to.
+    function target {
+        let of: Int
+        let into: Int
+        let macro_: wanted.read(at: laying).function_
+        word(of: macro_) != .macro | graph.targeted(hash: of) < 0 -> return refuse(at: of, what: "'#\(text(of: held(holder: of, fact: .name)))' here")
+        return bring(from: placed.read(at: macro_), into: into, thing: of)
     }
 
     // Whether `thing` is a list: `[1, 2]`, or the `{ 1; 2 }` after a call.
@@ -2133,6 +2156,7 @@ construct Plan {
             return
         }
         let declaration: kinds.read(at: is_).of
+        graph.describes(type: declaration) -> { reflects(of: of, name: name, makes: makes);  return }
         let place: fieldOf(declaration: declaration, spelled: spells(of: name))
         place >= 0 & !shape(of: declaration).whole -> { step(does: Does.member, a: of, b: top, makes: makes, thing: name, to: place);  return }
         let line: lineOf(declaration: declaration, spelled: spells(of: name))
@@ -2144,6 +2168,40 @@ construct Plan {
         let counts: { graph.ledBy(thing: line, word: .let) & graph.isBuiltinLine(line: line) -> primitive(line: line) = .length;  false }
         counts -> { step(does: Does.length, a: of, makes: makes, thing: name);  return }
         refuse(at: name, what: "'\(text(of: name))' of this value")
+    }
+
+    // `name` of the thing of the graph in `of`: a question to the graph. A
+    // list of things is made as `[a, b]` is.
+    function reflects {
+        let of: Int
+        let name: Int
+        let makes: Int
+        let is_: kindOf(place: of)
+        let line: lineOf(declaration: kinds.read(at: is_).of, spelled: spells(of: name))
+        let question: questionCalled(field: text(of: name))
+        let kind: { line >= 0 -> kindOfLine(line: line, of: is_);  -1 }
+        kind < 0 | question = .none -> { refuse(at: name, what: "'\(text(of: name))' of this value");  return }
+        !question.isList() -> { step(does: Does.reflects, a: of, makes: makes, thing: name, kind: kind, to: line);  return }
+        let mark: top
+        let all: take(count: 1)
+        made(declaration: kinds.read(at: kind).of, call: -1, at: name, into: all, kind: kind)
+        let count: take(count: 1)
+        step(does: Does.counts_, a: of, makes: count, thing: name, kind: kindOf(place: zero), to: line)
+        let at: take(count: 1)
+        step(does: Does.copies, a: zero, makes: at, thing: name)
+        let start: steps.count
+        settle()
+        let more: take(count: 1)
+        step(does: Does.isLess, a: at, b: count, makes: more, thing: name)
+        let past: step(does: Does.unless, a: more, thing: name)
+        let each: take(count: 1)
+        step(does: Does.reflects, a: of, b: at, makes: each, thing: name, kind: kinds.read(at: kind).given.read(at: 0), to: line)
+        applied(does: Does.inserts, on: all, given: each, makes: -1, thing: name)
+        step(does: Does.adds, a: at, b: one, makes: at, thing: name)
+        step(does: Does.goes, a: start, thing: name)
+        land(from: past)
+        step(does: Does.copies, a: all, makes: makes, thing: name)
+        frees(from: mark)
     }
 
     // A step on the field `name` of what is in `of`, which says where among
@@ -2827,6 +2885,7 @@ construct Plan {
             return
         }
         word = .openParen -> { value(of: line);  return }
+        word = .hash & held(holder: line, fact: .block) >= 0 -> { step(does: Does.emits, thing: line);  return }
         refuse(at: line, what: "'\(text(of: line))' as a line")
     }
 
@@ -2974,7 +3033,9 @@ construct Plan {
             let line: given.read(at: place)
             line >= 0 -> {
                 put(thing: line, place: place)
-                holds(place: place, kind: kindAsWritten(thing: line))
+                // A macro is given what it is applied to.
+                let target: { line = function_ -> meaning(of: held(holder: line, fact: .target));  -1 }
+                holds(place: place, kind: { target >= 0 -> kindPlain(of: target);  kindAsWritten(thing: line) })
             }
         }
         fields > 0 -> {
@@ -3268,7 +3329,9 @@ construct Plan {
             does = .slotWrites -> "\(one) at \(all)"
             does = .resizes -> "\(all) places for \(one)"
             does = .fills -> "\(placeNamed(place: step.b)) is below \(one)"
-            does = .length -> "count of \(one)"
+            does = .length | does = .counts_ -> "count of \(one)"
+            does = .reflects -> "\(written) of \(one)"
+            does = .emits -> "give the code"
             does = .joins -> "text of \(all)"
             does = .cuts -> "part of \(all)"
             does = .warns -> "warn \(one)"

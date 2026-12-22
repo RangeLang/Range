@@ -238,6 +238,39 @@ lines="$("$compiler" --now "${language_sources[@]}" "$work_root/lines.range")" |
 [[ "$lines" = $'3\ns\ntwo\ntrue 2 1' ]] || fail "a branch's last line gave: $lines"
 kinds="$("$compiler" --kinds "${language_sources[@]}" "$work_root/lines.range")" || fail "--kinds gave: $kinds"
 [[ "$kinds" = *"0 steps are not run yet, and 0 places hold two kinds"* ]] || fail "--kinds gave: $kinds"
+# A macro's body is run, and gives what it comes to: under a condition on what
+# the construct has, which a macro applied before it may have given.
+cat > "$work_root/bodies.range" <<'BODIES'
+macro one: Construct {
+    let has: #Construct.functions.first { f in f.name = "who" }
+    has = .absent -> { #graph { extension #Construct.name { function who { return 1 } } } }
+}
+macro two: Construct {
+    let has: #Construct.functions.first { f in f.name = "who" }
+    has = .absent -> { #graph { extension #Construct.name { function who { return 2 } } } }
+}
+macro kept: Construct {
+    let written: #Construct.functions.first { one in one.name = "written" }
+    let called: "\(#Construct.name)" = "Score" | #Construct.name = "Own"
+    written = .absent & called -> {
+        #graph { extension #Construct.name { function written { return "none, " + name() } } }
+    }
+    #graph { extension #Construct.name { function text { return written() + "." } } }
+}
+@one @two construct A { let x: 1 }
+@two @one construct B { let x: 1 }
+@one construct C { let x: 1;  function who { return 3 } }
+@kept construct Score { let points: 0;  function name { return "a score" } }
+@kept construct Own { let n: 1;  function written { return "own \(n)" } }
+@main {
+    print(message: "\(A().who()) \(B().who()) \(C().who())")
+    print(message: "\(Score().text()) \(Own(n: 4).text())")
+    return Score().text().count
+}
+BODIES
+status=0
+bodies="$("$compiler" --now "${language_sources[@]}" "$work_root/bodies.range")" || status=$?
+[[ "$status" = 14 && "$bodies" = $'1 2 3\nnone, a score. own 4.' ]] || fail "what bodies give was $status: $bodies"
 # A program that is half written is refused, and never stops the compiler: a
 # construct and an extension whose names are still to come.
 turn=0

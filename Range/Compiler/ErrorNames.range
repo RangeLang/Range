@@ -536,8 +536,9 @@ extension Errors {
         let spelled: Int
         state at: held(holder: applied, fact: .applies)
         at >= 0 {
-            let macro_: { fact(of: at) = .applies -> graph.macroAt(applied: at);  -1 }
-            fact(of: at) = .applies & macro_ < 0 -> return true
+            let applies: { fact(of: at) = .applies -> !graph.hasRun(application: at);  false }
+            let macro_: { applies -> graph.macroAt(applied: at);  -1 }
+            applies & macro_ < 0 -> return true
             macro_ >= 0 -> { writes(at: macro_, spelled: spelled) -> return true }
             at: next(of: at)
         }

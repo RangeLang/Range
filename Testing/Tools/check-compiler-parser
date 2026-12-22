@@ -1196,9 +1196,9 @@ named.range:28:25 done means named.range:9:24
 named.range:28:68 text means named.range:11:23
 MEANT
 
-# What a macro gives on a condition is nearer than the top of a source, so
-# size() waits in Shown until the body of @card is run, and means the
-# function above it in Bare.
+# What a macro gives on a condition is known once its body is run: size() in
+# Shown is the one @card gives, whose Mark has no height, and in Bare the
+# function above it.
 cat > "$work_root/perhaps.range" <<'PROGRAM'
 construct Mark { let width: Int }
 construct Note { let height: Int }
@@ -1221,11 +1221,11 @@ construct Bare {
 PROGRAM
 dotted "$work_root/perhaps.range" > "$work_root/out"
 cmp -s - "$work_root/out" <<'MEANT' || fail "after a dot, --means says: $(cat "$work_root/out")"
-perhaps.range:4:26 members waits
-perhaps.range:4:34 count waits
+perhaps.range:4:26 members means Construct.range:4:5
+perhaps.range:4:34 count means Collection.range:23:21
 perhaps.range:5:43 name quoted
 perhaps.range:6:35 name quoted
-perhaps.range:11:33 width waits
+perhaps.range:11:33 width means perhaps.range:1:18
 perhaps.range:12:35 height waits
 perhaps.range:13:33 width means perhaps.range:1:18
 perhaps.range:14:62 height means perhaps.range:2:18

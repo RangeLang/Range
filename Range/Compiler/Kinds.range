@@ -499,6 +499,7 @@ extension Plan {
         held = .number(_) -> return kindSized(size: sizeOf(declaration: numbers, type: -1))
         held = .real(_) -> return kindSized(size: sizeOf(declaration: floats, type: -1))
         held = .text(_) -> return kindPlain(of: texts)
+        held = .thing(let thing) -> return kindPlain(of: graph.describing(thing: thing))
         held = .choice(let case_, _) -> {
             let enum_: graph.things.read(at: case_).holder
             held(holder: enum_, fact: .takes) < 0 -> return kindPlain(of: enum_)
@@ -625,12 +626,11 @@ extension Plan {
         // `person.manager` a test found to be there: the next step takes it out.
         does = .member & graph.isThere(path: graph.things.read(at: step.thing).holder) -> return
         word.holdsValue() | word = .return | word = .upTo | word = .openBrace & held(holder: step.thing, fact: .of) < 0 | word = .case | word = .construct | word = .enum -> return
-        // Written numbers and lists are what is asked for, and the steps of a loop stand
-        // at what it goes over.
-        isLiteral(of: step.thing) | word = .string | word = .openBracket | graph.things.read(at: step.thing).fact = .sequence -> return
+        // The steps of a loop stand at what it goes over.
+        graph.things.read(at: step.thing).fact = .sequence -> return
         let said: kindAsWritten(thing: step.thing)
         kind < 0 -> {
-            unsaid: unsaid + 1
+            untold.append(value: step)
             said >= 0 -> print(message: "\(graph.place(of: step.thing)): '\(text(of: step.thing))' is not known, and the graph says \(kindNamed(kind: said))")
             return
         }
@@ -642,6 +642,22 @@ extension Plan {
             differing: differing + 1
             print(message: "\(graph.place(of: step.thing)): '\(text(of: step.thing))' is \(kindNamed(kind: kind)), and the graph says \(kindNamed(kind: said))")
         }
+    }
+
+    // Whether `step` runs what gives nothing, whose every end leaves so.
+    function givesNothing {
+        let step: Step
+        let does: step.does
+        does = .prints | does = .warns | does = .resizes | does = .slotWrites -> return true
+        // One of C's or a library's writes what it gives.
+        does = .outside -> return graph.follow(thing: step.to) < 0
+        let calls: does = .calls | does = .callsOn
+        !calls & does != .asks & does != .inserts & does != .elements | !calls & step.to < 0 -> return false
+        let at: wanted.read(at: { calls -> step.a;  step.to }).laid
+        at < 0 -> return false
+        let past: { at + 1 < laid.count -> laid.read(at: at + 1).first;  steps.count }
+        for one in laid.read(at: at).first..<past { steps.read(at: one).does = .leaves & steps.read(at: one).a != nothing -> return false }
+        return true
     }
 
     // Lays out every function there is, compares, and says how many steps
@@ -656,7 +672,9 @@ extension Plan {
                 print(message: "\(graph.place(of: step.thing)): not run yet: \(refusals.read(at: step.a))")
             }
         }
+        state unsaid: 0
+        for step in untold { !givesNothing(step: step) -> unsaid: unsaid + 1 }
         print(message: "\(loose) steps are not run yet, and \(mixed) places hold two kinds")
-        print(message: "\(laid.count) functions, \(steps.count) steps, \(kinds.count) kinds; \(compared) places as the graph says but for \(differing), \(silent) it does not say, \(unsaid) not known")
+        print(message: "\(laid.count) functions, \(steps.count) steps, \(kinds.count) kinds; \(compared) places as the graph says but for \(differing), \(silent) it does not say, \(untold.count - unsaid) give nothing, \(unsaid) not known")
     }
 }
