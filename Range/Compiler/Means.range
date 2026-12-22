@@ -65,7 +65,12 @@ extension Graph {
         tops.count < index.spellings.count {
             tops.append(value: -1)
             macros.append(value: -1)
+            namesakes.append(value: 0)
             words.append(value: -1)
+        }
+        for thing in whole..<things.count {
+            let given: gives.read(at: thing)
+            given >= 0 & word(of: thing) = .function -> namesakes.write(at: given, value: namesakes.read(at: given) + 1)
         }
         state line: things.read(at: whole).first
         line >= 0 {
@@ -234,6 +239,9 @@ extension Graph {
                 block >= 0 {
                     let lines: { word(of: block) = .hash -> held(holder: block, fact: .block);  -1 }
                     state line: { lines >= 0 -> things.read(at: lines).first;  -1 }
+                    // What stands in it as it is lands in the declaration.
+                    let own: { lines >= 0 -> among(holder: lines, spelled: spelled);  -1 }
+                    own >= 0 -> return own
                     line >= 0 {
                         let of: { word(of: line) = .extension -> held(holder: line, fact: .of);  -1 }
                         of >= 0 -> {
@@ -444,29 +452,30 @@ extension Graph {
         return ledBy(thing: meant, word: .construct) | ledBy(thing: meant, word: .enum) | things.read(at: meant).fact = .takes
     }
 
-    // Whether the labels `call` writes are those of `function_`'s lines, and
-    // fill every open one.
+    // Whether every value `call` gives fills a line of `function_`, and every
+    // open line is filled.
     function fits {
         let function_: Int
         let call: Int
-        state unnamed: 0
-        state with: things.read(at: call).first
-        with >= 0 {
-            things.read(at: with).fact = .with -> {
-                let label: { word(of: with) = .colon -> held(holder: with, fact: .place);  -1 }
-                label < 0 -> unnamed: unnamed + 1
-                label >= 0 -> { lineNamed(declaration: function_, spelled: spells(of: label)) < 0 -> return false }
-            }
-            with: things.read(at: with).next
+        state filled: Array<Int>()
+        state item: held(holder: call, fact: .with)
+        item >= 0 {
+            things.read(at: item).fact != .with -> break
+            let line: lineFilled(declaration: function_, item: item)
+            line < 0 -> return false
+            filled.append(value: line)
+            item: things.read(at: item).next
         }
         state line: things.read(at: function_).first
         line >= 0 {
-            ledBy(thing: line, word: .let) | ledBy(thing: line, word: .binding) -> {
-                isType(value: held(holder: line, fact: .value)) & filler(line: line, call: call) < 0 -> unnamed: unnamed - 1
+            (ledBy(thing: line, word: .let) | ledBy(thing: line, word: .binding)) & isType(value: held(holder: line, fact: .value)) -> {
+                state found: false
+                for one in filled { one = line -> found: true }
+                !found -> return false
             }
             line: things.read(at: line).next
         }
-        return unnamed = 0
+        return true
     }
 
     // The `by: 2` of `call` that fills `line`, or -1.
@@ -480,22 +489,6 @@ extension Graph {
                 label >= 0 -> { spells(of: label) = gives.read(at: line) -> return with }
             }
             with: things.read(at: with).next
-        }
-        return -1
-    }
-
-    // The function or macro among those `holder` holds of `first`'s name
-    // and word that the labels of `call` fit.
-    function fitting {
-        let holder: Int
-        let first: Int
-        let call: Int
-        state at: things.read(at: holder).first
-        at >= 0 {
-            gives.read(at: at) = gives.read(at: first) & spells(of: at) = spells(of: first) -> {
-                fits(function_: at, call: call) -> return at
-            }
-            at: things.read(at: at).next
         }
         return -1
     }
@@ -589,6 +582,7 @@ extension Graph {
             return other
         }
         !ledBy(thing: first, word: .function) -> return first
+        namesakes.read(at: gives.read(at: first)) = 1 -> return first
         state owner: things.read(at: first).holder
         word(of: owner) = .extension -> {
             let of: held(holder: owner, fact: .of)
@@ -596,18 +590,17 @@ extension Graph {
         }
         // A function no thing holds is a source's line, beside the others.
         owner < 0 -> return first
-        let own: fitting(holder: owner, first: first, call: call)
-        own >= 0 -> return own
-        for extension_ in extensions {
-            let of: held(holder: extension_, fact: .of)
-            of >= 0 -> {
-                spells(of: of) = gives.read(at: owner) -> {
-                    let added: fitting(holder: extension_, first: first, call: call)
-                    added >= 0 -> return added
-                }
-            }
+        let spelled: gives.read(at: first)
+        state all: Array<Int>()
+        things.read(at: owner).holder >= 0 -> {
+            ledBy(thing: owner, word: .construct) | ledBy(thing: owner, word: .enum) -> all: functionsOf(declaration: owner, spelled: spelled)
+            all.count = 0 -> addFunctions(holder: owner, spelled: spelled, to: $all)
         }
-        return first
+        things.read(at: owner).holder < 0 -> { for whole in wholes { addFunctions(holder: whole, spelled: spelled, to: $all) } }
+        state fitting: Array<Int>()
+        for one in all { fits(function_: one, call: call) -> fitting.append(value: one) }
+        fitting.count = 0 -> return first
+        return ofValues(functions: fitting, call: call)
     }
 
     // Whether `thing` is a label: the `by` of `by: 2`, in a call or in < >.

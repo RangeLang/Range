@@ -80,6 +80,8 @@ construct Graph {
     // spelling: one for macros, which only `@` reads, and one for the rest.
     state tops: Array<Int>()
     state macros: Array<Int>()
+    // How many functions a spelling names, in every source.
+    state namesakes: Array<Int>()
     // The case a word means on its own, by the spelling: -1 for none, -2
     // when several enums read it and none is the default.
     state words: Array<Int>()
@@ -95,6 +97,24 @@ construct Graph {
     state literals: Array<Int>()
     // What `[1, 2]` makes, -2 before it is asked.
     state list: -2
+    // The enum `T?` is, -2 before it is asked.
+    state optional_: -2
+    // Things that lean on each other (follow). `opened` is how deep one still
+    // being followed stands, -1 for the rest; `leaned` the farthest out that
+    // an answer leaned on, notLeaned for none; `leaning` those that wait
+    // for that one; `stale` those to work out again, and `changed` whether
+    // a round changed any. `waiting` says that an answer of nothing may
+    // still change, `late` that only literals are left to say it.
+    state opened: Array<Int>()
+    state deep: 0
+    state notLeaned: 1000000
+    state leaned: 1000000
+    state leans: Array<Int>()
+    state stale: Array<Bool>()
+    state changed: false
+    state waiting: false
+    state late: false
+    state leaning: Array<Int>()
 
     // Adds a source's tokens, and gives the first one's position.
     function add {

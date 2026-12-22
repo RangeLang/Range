@@ -627,6 +627,97 @@ after.range:18:15 count waits
 after.range:19:13 x waits
 MEANT
 
+# What a call, an operator, a copy and a block give. A function that only
+# calls itself, or gives a Point here and a Box there, says nothing.
+cat > "$work_root/calls.range" <<'PROGRAM'
+construct Point {
+    let x: Int
+    let y: Int
+    function + { let other: Point;  return Point(x: x + other.x, y: y) }
+    function moved { let by: Int;  return Point(x: x + by, y: y) }
+}
+construct Box<T> { let item: T;  function kept { return item } }
+function made { let by: Int;  return Point(x: by, y: by) }
+function first<T> { let of: Array<T>;  return of.read(at: 0) }
+function down { let n: Int;  n > 0 -> return down(n: n - 1);  return Point(x: n, y: n) }
+function never { return never() }
+function either { let n: Int;  n > 0 -> return Point(x: 1, y: 1);  return Box(item: n) }
+@main {
+    made(by: 2).x
+    made(by: 2).moved(by: 1).y
+    let corner: made(by: 3)
+    let copy: corner
+    copy.moved(by: 1).x
+    (corner + copy).y
+    let text: "a"
+    text.count
+    let numbers: [corner]
+    first(of: numbers).x
+    numbers.read(at: 0).y
+    Box(item: corner).kept().x
+    down(n: 3).y
+    let block: { copy.x > 1 -> corner;  copy }
+    block.x
+    never().x
+    either(n: 1).x
+}
+PROGRAM
+dotted "$work_root/calls.range" > "$work_root/out"
+cmp -s - "$work_root/out" <<'MEANT' || fail "after a dot, --means says: $(cat "$work_root/out")"
+calls.range:4:63 x means calls.range:2:5
+calls.range:9:50 read means Collection.range:27:22
+calls.range:14:17 x means calls.range:2:5
+calls.range:15:17 moved means calls.range:5:5
+calls.range:15:30 y means calls.range:3:5
+calls.range:18:10 moved means calls.range:5:5
+calls.range:18:23 x means calls.range:2:5
+calls.range:19:21 y means calls.range:3:5
+calls.range:21:10 count means String.range:19:5
+calls.range:23:24 x means calls.range:2:5
+calls.range:24:13 read means Collection.range:27:22
+calls.range:24:25 y means calls.range:3:5
+calls.range:25:23 kept means calls.range:7:34
+calls.range:25:30 x means calls.range:2:5
+calls.range:26:16 y means calls.range:3:5
+calls.range:27:23 x means calls.range:2:5
+calls.range:28:11 x means calls.range:2:5
+calls.range:29:13 x waits
+calls.range:30:18 x waits
+MEANT
+
+# What functions that call each other give does not depend on which is asked
+# first. a, b and c give a Point; h is not known, so g is not, and then f is
+# not; d and e give a number here and a text there.
+cat > "$work_root/both.range" <<'BOTH'
+construct Point { let x: Int }
+function a { let n: Int;  n = 0 -> return b(n: n);  n = 1 -> return Point(x: n);  return c(n: n) }
+function b { let n: Int;  n = 0 -> return c(n: n);  return a(n: n) }
+function c { let n: Int;  n = 0 -> return a(n: n);  return b(n: n) }
+function f { let n: Int;  n = 0 -> return Point(x: n);  return g(n: n) }
+function g { let n: Int;  n = 1 -> return f(n: n);  return h(n: n) }
+function d { let n: Int;  n = 0 -> return 4;  return e(n: n) }
+function e { let n: Int;  n = 0 -> return "e";  return d(n: n) }
+BOTH
+for order in "a b c f g d e" "e d g f c b a" "c f a d b e g"; do
+    asked="" said=""
+    for name in $order; do
+        asked+="function ask_$name { return $name(n: 1).x }"$'\n'
+        [[ "$name" = [abc] ]] && said+="means " || said+="waits "
+    done
+    { cat "$work_root/both.range"; echo "$asked"; } > "$work_root/last.range"
+    { echo "$asked"; cat "$work_root/both.range"; } > "$work_root/first.range"
+    for file in last first; do
+        [[ "$(dotted "$work_root/$file.range" | cut -d' ' -f3 | tr '\n' ' ')" = "$said" ]] || fail "$order asked $file: $(dotted "$work_root/$file.range")"
+    done
+done
+
+# Where one source is refused, no other is asked what its names mean.
+printf 'construct P {\nfunction a { return b { x: 5;  return 1 } }\n}\n' > "$work_root/refused.range"
+echo '@main { return 0 }' > "$work_root/sound.range"
+status=0
+ran="$("$compiler" --now "$work_root/refused.range" "$work_root/sound.range" 2>&1)" || status=$?
+[[ "$status" = 65 && "$ran" = *"refused.range:2:26: values on one line are separated by ';'" ]] || fail "--now beside a refused source gave $status: $ran"
+
 # The pattern of a literal rule is read in Range (Pattern.range): the whole
 # literal or nothing, and what it cannot read is refused by name.
 cat > "$work_root/patterns.range" <<'PATTERNS'

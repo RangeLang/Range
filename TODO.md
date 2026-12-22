@@ -72,6 +72,10 @@ Wrong results or silence:
   give the same bytes everywhere.
 
 Refused, and should work:
+- A method that calls itself and keeps a member in a `let` fails with
+  "error[internal]: C changed function 'go' after reading it"; `state` works,
+  and `Follow.range` uses it for that:
+  `construct Walk { state deep: 0;  function go { let n: Int;  n > 3 -> return deep;  let depth: deep;  let found: go(n: n + 1);  return found + depth } }`
 - `Pair(first: 1, second: "two")`: a construct's generics are not found
   from its values.
 - A generic argument is not found from the expected result (`nothing()`
@@ -207,10 +211,13 @@ of date; which is George's to say.
   bindings and builds fixed enum values.
 - C still resolves for compilation. Let `Means.range` take over, asking the
   graph every compile now keeps. `Follow.range` follows what stands before
-  a dot. Names that still wait: members of what a call, an operator, a copy
-  or a block gives, names `for`, a test or a closure binds, a leading
-  `.red`, members a macro or `@view` gives, labels of an extern's slots,
-  and names in `#graph`. The
+  a dot. Names that still wait: members of names
+  `for`, a test or a closure binds, a leading `.red`, members a macro or
+  `@view` gives, labels of an extern's slots, and names in `#graph`.
+  Functions that call each other and give what holds itself,
+  `function d { let n: Int;  return Box(item: d(n: n) + b(n: n)) }`, may be
+  named or left to wait by which is asked first (13 of 18,000 made-up
+  programs); no such value can be built. The
   text a macro builds is read into a graph of its own, which ends with it.
 - The pair and separator checks skip `<` `>`, what follows a closer, and
   tokens inside `\( )`; reading refuses those. Neither sees text a macro

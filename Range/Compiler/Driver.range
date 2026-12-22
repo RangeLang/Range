@@ -139,10 +139,11 @@ function compilePaths {
             ends -> stopped: readOutline(graph: $graph, path: path, text: text, lexed: lexed).at
             // A source not read whole is not run: what is wrong with it is
             // said below, as a compile says it.
+            // Once one is refused, nothing asks what a name means.
             !runs | ends & stopped < 0 -> {
                 compilerForget()
                 ends & mode = .outline -> graph.listOutline(stopped: stopped)
-                ends & mode != .outline -> graph.indexNames()
+                ends & mode != .outline & !broken -> graph.indexNames()
                 continue
             }
             broken: true
