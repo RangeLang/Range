@@ -306,7 +306,7 @@ refuses word-unjoined "1:12: error[names]: this 'c' follows 'if' with no symbol 
 refuses string-unjoined "1:29: error[names]: this 'a' follows '\"on\"' with no symbol between them" '@main { print(message: "on" a) }\n'
 warns joined "" '@flat construct Box { let n: Int }\n@main { state n: 1;  for i in 0..<3 { n: n + i }\n  return n }\n'
 # The compiler compiles with no source of the command, Range/CLI.
-(cd "$REPO_ROOT" && "$compiler" --quiet --object -o "$work_root/compiler.o" "${language_sources[@]}" Range/{Core,Gpu,Compiler,Highlighting/Roles.range}) > "$work_root/compiled" 2>&1 \
+(cd "$REPO_ROOT" && "$compiler" --quiet --object -o "$work_root/compiler.o" "${language_sources[@]}" Range/{Core,Files,Gpu,Compiler,Highlighting/Roles.range}) > "$work_root/compiled" 2>&1 \
     || fail "the compiler needs something outside its folder: $(cat "$work_root/compiled")"
 ! grep -Eq '(warning|error)\[(pairs|separators|names)\]' "$work_root/compiled" \
     || fail "a token check warned in the language's own sources"
@@ -420,7 +420,7 @@ function walk { let list: Array<Int>
 enum Round { case circle: { let radius: Float }, none }
 @main { return 0 }
 OUTLINED
-outlined="$("$REPO_ROOT/Testing/Tools/measure-outline" "$compiler" "$work_root/outlined.range" "$REPO_ROOT"/Range/{Language,Core,Gpu,Compiler,CLI,View})"
+outlined="$("$REPO_ROOT/Testing/Tools/measure-outline" "$compiler" "$work_root/outlined.range" "$REPO_ROOT"/Range/{Language,Core,Files,Gpu,Compiler,CLI,View})"
 grep -q '^the same tree in [1-9][0-9]*, not in 0$' <<<"$outlined" && grep -q 'refused 0$' <<<"$outlined" \
     || fail "materialization changed the outline: $outlined"
 

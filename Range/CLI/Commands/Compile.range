@@ -85,7 +85,7 @@ function compileSources {
     let first: Int
     state sources: Sources()
     for at in first..<inputs.count {
-        !sources.collect(path: inputs.read(at: at), nested: false) -> return 66
+        !sources.collect(path: inputs.read(at: at)) -> return 66
     }
     let paths: sources.ordered()
     paths.count = 0 -> { reportError(message: "no Range sources found"); return 66 }

@@ -1,58 +1,14 @@
-/* Filesystem and arena operations for the Range driver, and the passes
+/* Reading and arena operations for the Range driver, and the passes
  * that still run in C once the sources are read. */
 #define _XOPEN_SOURCE 700
 #include "compiler.h"
 #include "graph.h"
-#include <dirent.h>
-#include <errno.h>
 #include <limits.h>
 #include <mach-o/dyld.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
-
-/* Keep errno across the return to Range: copying a String can change it.
- * In particular, readdir with no result need not be an error. */
-static int fileError;
-
-const char *compilerFileError(void)
-{
-    return fileError ? strerror(fileError) : "";
-}
-
-long compilerFileKind(const char *path)
-{
-    struct stat info;
-    if (lstat(path, &info) != 0) { fileError = errno; return -1; }
-    int link = S_ISLNK(info.st_mode);
-    if (link && stat(path, &info) != 0) { fileError = errno; return -1; }
-    if (S_ISDIR(info.st_mode)) return link ? 3 : 2;
-    return S_ISREG(info.st_mode) ? 1 : 0;
-}
-
-DIR *compilerDirectory(const char *path)
-{
-    DIR *directory = opendir(path);
-    if (!directory) fileError = errno;
-    return directory;
-}
-
-const char *compilerEntry(DIR *directory)
-{
-    errno = 0;
-    struct dirent *entry = readdir(directory);
-    if (!entry) fileError = errno;
-    return entry ? entry->d_name : "";
-}
-
-const char *compilerRealPath(const char *path)
-{
-    static char resolved[PATH_MAX];
-    if (realpath(path, resolved)) return resolved;
-    fileError = errno;
-    return "";
-}
 
 static char *readFile(const char *path, size_t *size)
 {

@@ -35,15 +35,6 @@
 // program, or else the one fixed when the compiler was built.
 @extern function compilerLanguage { return String }
 
-// What is at a path, and the entries of a directory. A kind
-// is a regular file (1), directory (2), directory link (3), other (0) or an
-// error (-1). Empty names mark the end of a directory.
-@extern function compilerFileKind { let path: String; return Int }
-@extern function compilerDirectory { let path: String; return Address }
-@extern function compilerEntry { let directory: Address; return String }
-@extern function compilerRealPath { let path: String; return String }
-@extern function compilerFileError { return String }
-
 // Writing a source's nodes (materialize.c). Only the bridge
 // knows the layout of a node or its flags.
 @extern function compilerNode { let reader: Int; let kind: String; let line: Int; let column: Int; let name: String; return Int }
@@ -126,10 +117,6 @@
 @extern function chmod { let path: String;  let mode: Int<bits: 32>;  return Int<bits: 32> }
 @extern function rename { let from: String;  let to: String;  return Int<bits: 32> }
 @extern(symbol: "getpid") function processNumber { return Int<bits: 32> }
-
-// libSystem, for collecting and ordering sources.
-@extern function closedir { let directory: Address; return Int<bits: 32> }
-@extern function strcmp { let left: String; let right: String; return Int<bits: 32> }
 
 // libSystem: the float next to `from`, toward another.
 @extern function nextafter { let from: Float; let toward: Float; return Float }

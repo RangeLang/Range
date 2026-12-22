@@ -594,7 +594,7 @@ COMPILER = REPO_ROOT / ".range" / "editor" / "range"
 def compiler() -> Optional[pathlib.Path]:
     """The compiler, built from this checkout when it is missing or older
     than its sources."""
-    sources = [path for folder in ("Compiler", "CLI", "Core", "Gpu", "Language", "Highlighting")
+    sources = [path for folder in ("Compiler", "CLI", "Core", "Files", "Gpu", "Language", "Highlighting")
                for path in (PLATFORM / folder).rglob("*") if path.is_file()]
     newest = max((path.stat().st_mtime for path in sources), default=0)
     if COMPILER.exists() and COMPILER.stat().st_mtime >= newest:

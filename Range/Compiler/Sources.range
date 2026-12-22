@@ -1,5 +1,4 @@
-// The filesystem supplies facts about one path or directory entry. Range
-// decides which paths make up a compilation, including its source order.
+// Which files make up a compilation, and their order.
 
 function reportError {
     let message: String
@@ -12,79 +11,53 @@ construct Sources {
 
     function failed {
         let path: String
-        reportError(message: "cannot load \(path): \(compilerFileError())")
+        let problem: FileProblem
+        reportError(message: "cannot load \(path): \(problem.message())")
         return false
     }
 
+    // A file or a folder that is named. A link to a folder is followed here
+    // only: one inside a folder can lead outside the project or back to
+    // where it is.
     function collect {
         let path: String
-        let nested: Bool
-        let kind: compilerFileKind(path: path)
-        kind < 0 -> return failed(path: path)
-        // Follow a directory link only when explicitly named. A nested
-        // one can lead outside the project or back to its own parent.
-        kind = 3 & nested -> return true
-        kind = 2 | kind = 3 -> {
-            let directory: compilerDirectory(path: path)
-            directory.value = 0 -> return failed(path: path)
-            state ok: true
-            ok {
-                let name: compilerEntry(directory: directory)
-                name = "" -> {
-                    compilerFileError() != "" -> ok: failed(path: path)
-                    break
-                }
-                name = "." | name = ".." -> continue
-                ok: collect(path: "\(path)/\(name)", nested: true)
-            }
-            closedir(directory: directory)
-            return ok
+        let there: FileSystem.facts(at: path)
+        there = .failed(let problem) -> return failed(path: path, problem: problem)
+        there = .done(let facts) -> {
+            facts.kind = .file -> return add(file: File<String>(path: path))
+            facts.kind = .folder -> return gather(folder: File<Folder>(path: path))
         }
-        kind != 1 -> {
-            nested -> return true
-            reportError(message: "cannot load \(path): expected a regular file or directory")
-            return false
+        reportError(message: "cannot load \(path): expected a regular file or directory")
+        return false
+    }
+
+    // Every Range source in a folder and in those it holds.
+    function gather {
+        let folder: File<Folder>
+        let inside: folder.read()
+        inside = .failed(let problem) -> return failed(path: folder.path, problem: problem)
+        inside = .done(let held) -> {
+            for one in held.files { one.ending = ".range" & !add(file: one) -> return false }
+            for one in held.folders { !gather(folder: one) -> return false }
+            // A link that leads nowhere is a source that is missing.
+            for one in held.others { one.facts() = .failed(let problem) -> return failed(path: one.path, problem: problem) }
         }
-        nested -> {
-            let suffix: ".range"
-            path.count < suffix.count -> return true
-            byteRegion(text: path, from: path.count - suffix.count, to: path.count) != suffix -> return true
-        }
-        let resolved: compilerRealPath(path: path)
-        resolved = "" -> return failed(path: path)
-        paths.append(value: resolved)
         return true
     }
 
-    // Merge sorted runs, then drop adjacent duplicates. Compare
-    // the actual path bytes, not the order of arguments or directory entries.
+    // A source is known by its path with its links followed.
+    function add {
+        let file: File<String>
+        let real: file.resolved()
+        real = .failed(let problem) -> return failed(path: file.path, problem: problem)
+        real = .done(let found) -> paths.append(value: found.path)
+        return true
+    }
+
+    // By path, each once, whatever the order they were named in.
     function ordered {
-        state row: paths
-        state width: 1
-        width < row.count {
-            state next: Array<String>()
-            state start: 0
-            start < row.count {
-                let middle: { start + width < row.count -> start + width; row.count }
-                let end: { middle + width < row.count -> middle + width; row.count }
-                state left: start
-                state right: middle
-                left < middle | right < end {
-                    right = end | (left < middle & strcmp(left: row.read(at: left), right: row.read(at: right)) <= 0) -> {
-                        next.append(value: row.read(at: left))
-                        left: left + 1
-                        continue
-                    }
-                    next.append(value: row.read(at: right))
-                    right: right + 1
-                }
-                start: end
-            }
-            row: next
-            width: width * 2
-        }
         state unique: Array<String>()
-        for path in row {
+        for path in Files.sorted(names: paths) {
             unique.count = 0 | unique.read(at: unique.count - 1) != path -> unique.append(value: path)
         }
         return unique

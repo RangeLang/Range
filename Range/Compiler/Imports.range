@@ -38,7 +38,7 @@ construct Imports {
             answered.contains { one in one = spelled } -> continue
             let folder: "\(beside)/\(graph.text(of: name))"
             let declared: declares(graph: $graph, spelled: spelled)
-            !declared & access(path: "\(folder)/.", mode: 0) != 0 -> { left.append(value: name);  continue }
+            !declared & !isFolder(path: folder) -> { left.append(value: name);  continue }
             answered.append(value: spelled)
             !declared -> bring(folder: folder)
         }
@@ -96,10 +96,16 @@ construct Imports {
         return false
     }
 
+    function isFolder {
+        let path: String
+        FileSystem.facts(at: path) = .done(let there) -> return there.kind = .folder
+        return false
+    }
+
     function bring {
         let folder: String
         state found: Sources()
-        !found.collect(path: folder, nested: false) -> { failed: true;  return }
+        !found.collect(path: folder) -> { failed: true;  return }
         for path in found.ordered() {
             !sources.contains { one in one = path } -> sources.append(value: path)
         }

@@ -188,7 +188,7 @@ construct OpenProgram {
         let file: OpenText
         let open: Array<OpenText>
         state sources: Sources()
-        for root in made.roots { let _: sources.collect(path: root, nested: false) }
+        for root in made.roots { let _: sources.collect(path: root) }
         state now: Array<KeptText>()
         state next: 0
         for path in sources.ordered() {
