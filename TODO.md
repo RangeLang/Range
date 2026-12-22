@@ -209,9 +209,11 @@ of date; which is George's to say.
   write the arena nodes and say every refusal. C lowers loops, checks
   bindings and builds fixed enum values.
 - C still resolves for compilation. Let `Means.range` take over, asking the
-  graph every compile now keeps. Names that still wait: members of what a
-  construction or a call gives, a leading `.red`, members a macro or
-  `@view` gives, labels of an extern's slots, and names in `#graph`. The
+  graph every compile now keeps. `Follow.range` follows what stands before
+  a dot. Names that still wait: members of what a call, an operator, a copy
+  or a block gives, names `for`, a test or a closure binds, a leading
+  `.red`, members a macro or `@view` gives, labels of an extern's slots,
+  and names in `#graph`. The
   text a macro builds is read into a graph of its own, which ends with it.
 - The pair and separator checks skip `<` `>`, what follows a closer, and
   tokens inside `\( )`; reading refuses those. Neither sees text a macro

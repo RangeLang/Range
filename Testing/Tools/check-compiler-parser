@@ -494,10 +494,10 @@ a.range:13:18 Box means a.range:3:1
 a.range:13:22 Int means b.range:3:1
 a.range:13:27 width means a.range:4:5
 a.range:13:39 box means a.range:13:9
-a.range:13:43 width waits
+a.range:13:43 width means a.range:4:5
 a.range:13:54 box means a.range:13:9
-a.range:13:58 grow waits
-a.range:13:63 by waits
+a.range:13:58 grow means a.range:6:5
+a.range:13:63 by means a.range:6:21
 a.range:13:2 main open
 b.range:1:46 Int means b.range:3:1
 b.range:1:59 of means b.range:1:38
@@ -527,6 +527,19 @@ LOOKUP
 for expected in '4:43 key means 2:18' '8:17 side means 1:19' '8:26 key means 1:28' '9:17 key means 2:18' '10:17 key means 2:18'; do
     grep -Fxq "$expected" "$work_root/lookup" || fail "lookup lacks $expected"
 done
+# In an extension, a call of a name a `let` beside it has too is the function
+# of the type.
+cat > "$work_root/holds.range" <<'HOLDS'
+construct Graph { let word: Int;  function word { let of: Int;  return of } }
+extension Graph { function kind { let at: Int;  return at } }
+extension Graph {
+    function read { let word: word(of: 1);  let kind: kind(at: 2);  return word(of: kind(at: word)) }
+}
+HOLDS
+"$compiler" --means "$work_root/holds.range" | sed 's|[^ ]*/holds.range:||g' > "$work_root/lookup"
+for expected in '4:31 word means 1:35' '4:36 of means 1:51' '4:55 kind means 2:19' '4:76 word means 1:35' '4:85 kind means 2:19' '4:94 word means 4:21'; do
+    grep -Fxq "$expected" "$work_root/lookup" || fail "lookup lacks $expected: $(cat "$work_root/lookup")"
+done
 
 # The two programs the language's sources make: every name C resolves means
 # the same to Range.
@@ -548,12 +561,71 @@ for order in "1 2 3" "1 3 2" "2 1 3" "3 1 2" "2 3 1" "3 2 1"; do
         && grep -Fxq "$use.range:4:30 on means $use.range:2:10" "$work_root/reads.out" \
         && ! grep -q ' return means' "$work_root/reads.out" || fail "words read as $order: $(cat "$work_root/reads.out")"
 done
+printf '@literal(pattern: "on|of?") macro power: Enum {}' > "$work_root/reads/1.range"
+"$compiler" --means "$work_root/reads/1.range" | sed 's|[^ ]*/||g' > "$work_root/refused.out"
+grep -Fxq "1.range:1:19 refused: a literal's pattern cannot use '?'" "$work_root/refused.out" || fail "a pattern Range cannot read gave: $(cat "$work_root/refused.out")"
 words=Testing/Compiler/Native/WordCases.range
 meant="$(cd "$REPO_ROOT" && Testing/Tools/measure-means "$compiler" "${language_sources[@]}" "$words")" \
     || fail "a name does not mean what C says it means: $meant"
 "$compiler" --means "${language_sources[@]}" "$REPO_ROOT/$words" | sed 's|[^ ]*/||g' | grep -E ' (return|for|in|break) means' > "$work_root/out"
 [[ "$(cut -d' ' -f1,2 "$work_root/out" | tr '\n' ' ')" == 'WordCases.range:9:27 return WordCases.range:10:27 for WordCases.range:11:27 in WordCases.range:13:17 break ' ]] \
     || fail "more than Word.return and the like means a case: $(cat "$work_root/out")"
+
+# Lists what each name after a dot means in a program beside the language's
+# sources.
+dotted() {
+    "$compiler" --means "${language_sources[@]}" "$1" | grep "/${1##*/}:" | sed 's|[^ ]*/||g' \
+        | awk -F'[: ]' 'NR == FNR { line[FNR] = $0; next } substr(line[$2], $3 - 1, 1) == "."' "$1" -
+}
+
+# What comes after a dot is found by following what stands before it
+# (Follow.range): lines, constructions, literals, what fills < >. What has no
+# such member, is of itself, or is not said, waits.
+cat > "$work_root/after.range" <<'PROGRAM'
+construct Point { let x: Int;  let y: Int;  let near: Array<Point> }
+construct Box<T> { let item: T;  let more: Array<Box<T>> }
+construct Loop { let self: self;  let other: Loop().other }
+@main {
+    let corner: Point(x: 3, y: 4, near: [])
+    corner.near.count
+    let boxes: Array<Box<Point>>
+    boxes.items.count
+    let box: Box<Box<Point>>(item: 1)
+    box.item.item.near.count
+    box.more.count.count
+    let list: [1, 2]
+    list.count
+    let loop: Loop()
+    loop.self.count
+    loop.other.count
+    let open: Box(item: missing)
+    open.item.count
+    unknown.x
+}
+PROGRAM
+dotted "$work_root/after.range" > "$work_root/out"
+cmp -s - "$work_root/out" <<'MEANT' || fail "after a dot, --means says: $(cat "$work_root/out")"
+after.range:3:53 other means after.range:3:35
+after.range:6:12 near means after.range:1:45
+after.range:6:17 count means Collection.range:21:13
+after.range:8:11 items waits
+after.range:8:17 count waits
+after.range:10:9 item means after.range:2:20
+after.range:10:14 item means after.range:2:20
+after.range:10:19 near means after.range:1:45
+after.range:10:24 count means Collection.range:21:13
+after.range:11:9 more means after.range:2:34
+after.range:11:14 count means Collection.range:21:13
+after.range:11:20 count waits
+after.range:13:10 count means Collection.range:21:13
+after.range:15:10 self means after.range:3:18
+after.range:15:15 count waits
+after.range:16:10 other means after.range:3:35
+after.range:16:16 count waits
+after.range:18:10 item means after.range:2:20
+after.range:18:15 count waits
+after.range:19:13 x waits
+MEANT
 
 # The pattern of a literal rule is read in Range (Pattern.range): the whole
 # literal or nothing, and what it cannot read is refused by name.

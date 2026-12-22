@@ -78,6 +78,18 @@ construct Graph {
     // The case a word means on its own, by the spelling: -1 for none, -2
     // when several enums read it and none is the default.
     state words: Array<Int>()
+    // What following each thing gave (Follow.range), by the thing: the
+    // position of its reach, -3 before it is asked, -1 when the program does
+    // not say.
+    state followed: Array<Int>()
+    state reaches: Array<Reach>()
+    // The literal rules, once they are read, and what each literal is by its
+    // spelling.
+    state rules: Array<LiteralRule>()
+    state ruled: false
+    state literals: Array<Int>()
+    // What `[1, 2]` makes, -2 before it is asked.
+    state list: -2
 
     // Adds a source's tokens, and gives the first one's position.
     function add {

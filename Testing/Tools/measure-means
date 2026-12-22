@@ -4,9 +4,8 @@ Means.range, --means) against what C resolves it to (--resolved).
 
     measure-means <compiler> <file-or-folder>... [--show N]
 
-The sources are read as one program. A name is compared by its source, its
-line and its text with the line of the declaration it means: C names some
-by the line's word, not by their own column. Put aside, and counted:
+The sources are read as one program. A name is compared where it stands with
+the line of the declaration it means. Put aside, and counted:
 
     - waiting: after a value, p.x, its type has to say, and so it does for
       the labels of a call to it, p.grow(by: 2);
@@ -18,9 +17,11 @@ by the line's word, not by their own column. Put aside, and counted:
 Ends with 1 when the two differ on any name.
 """
 import collections
+import os
 import re
 import subprocess
 import sys
+import tempfile
 
 words = sys.argv[1:]
 show = 20
@@ -60,51 +61,81 @@ def enum_at(path, at, name):
     return found.start() if found else len(source(path, at))
 
 
-ours, theirs = collections.defaultdict(set), collections.defaultdict(set)
-quoted, waiting, byMacro = set(), set(), set()
+# Range's names by where they stand, and C's by source, line and text, then
+# column.
+ours, quoted, waiting, given, theirs = {}, set(), set(), set(), {}
 for line in run("--means"):
-    match = re.match(r"^(.*?):(\d+):\d+ (\S+) (means|waits|given|open|quoted)(?: (.*):(\d+):\d+)?$", line)
+    match = re.match(r"^(.*?):(\d+):(\d+) (\S+) (means|waits|given|open|quoted)(?: (.*):(\d+):\d+)?$", line)
     if not match:
         continue
-    path, at, name, says, where, place = match.groups()
-    key = (path, int(at), name)
-    if says == "means":
-        ours[key].add((where, int(place)))
-    else:
-        if says != "open":
-            {"quoted": quoted, "waits": waiting, "given": byMacro}[says].add(key)
-for line in run("--quiet", "--resolved", "-o", "/dev/null"):
+    path, at, column, name, says, where, place = match.groups()
+    key = (path, int(at), int(column), name)
+    # Two names of one string can stand at one column: \( ) starts at 1.
+    ours.setdefault(key, set())
+    says == "means" and ours[key].add((where, int(place)))
+    if says in ("quoted", "waits", "given"):
+        {"quoted": quoted, "waits": waiting, "given": given}[says].add(key)
+with tempfile.TemporaryDirectory() as folder:
+    resolved = run("--quiet", "--resolved", "-o", os.path.join(folder, "made"))
+for line in resolved:
     match = re.match(r"^(.*?):(\d+):(\d+) (\S+) means (.*):(\d+):\d+$", line)
     if match:
         path, at, column, name, where, place = match.groups()
         if wrote(path, int(at), int(column), name, where, place):
             continue
-        theirs[(path, int(at), name)].add((where, int(place)))
+        theirs.setdefault((path, int(at), name), {}).setdefault(int(column), set()).add((where, int(place)))
 
 # A splice there gives a name nobody wrote, and so does code a macro builds
 # from text: C's name stands on no line of the source.
 spliced = {key[:2] for key in quoted}
+
+
 def stands(key):
     path, at, name = key
     line = source(path, at).split("//")[0]
     return all(re.search(r"(?<!\w)%s(?!\w)" % re.escape(part), line) for part in name.split("."))
 
 
-same, differ, missed, only, typed, aside, macro = 0, [], [], [], [], 0, 0
-for key, means in sorted(theirs.items()):
-    if key in quoted or key[:2] in spliced or not stands(key):
+# C places the x of p.x at its dot, and some names at the line's word: a
+# name it gives no place near by is compared with what the line has left.
+columns = collections.defaultdict(set)
+for path, at, column, name in ours:
+    columns[path, at, name].add(column)
+same, differ, missed, only, typed, aside, macro = 0, [], [], [], 0, 0, 0
+for key, by in theirs.items():
+    if key[:2] in spliced or not stands(key):
         aside += 1
-    elif key in byMacro and key not in ours:
-        macro += 1
-    elif key not in ours:
-        (typed if key in waiting else missed).append((key, means))
-    elif ours[key] & means:
-        same += 1
-    else:
-        differ.append((key, means, ours[key]))
-for key, means in sorted(ours.items()):
-    if key not in theirs:
-        only.append((key, means))
+        continue
+    here = columns.pop(key, set())
+    exact = {column: by.get(column, set()) | by.get(column - 1, set()) for column in here}
+    left = set().union(*(means for column, means in by.items() if column not in here and column + 1 not in here))
+    for column in sorted(here):
+        at = (*key[:2], column, key[2])
+        means = exact[column] or left
+        if at in quoted:
+            aside += 1
+        elif not means:
+            ours[at] and only.append((at, ours[at]))
+        elif ours[at]:
+            if ours[at] <= means:
+                same += 1
+            else:
+                differ.append((at, means, ours[at]))
+        elif at in given:
+            macro += 1
+        elif at in waiting:
+            typed += 1
+        # What the line has left may be another name's than this one.
+        elif exact[column] or not any(ours[(*key[:2], other, key[2])] & left for other in here):
+            missed.append((at, means))
+    if not here:
+        missed.append(((*key[:2], min(by), key[2]), left))
+for (path, at, name), here in columns.items():
+    for column in here:
+        key = (path, at, column, name)
+        if ours[key]:
+            only.append((key, ours[key]))
+differ.sort(), missed.sort(), only.sort()
 
 
 def said(means):
@@ -113,11 +144,11 @@ def said(means):
 
 print("names the same: %d" % same)
 print("names that differ: %d, only C: %d, only Range: %d" % (len(differ), len(missed), len(only)))
-print("put aside: %d wait for a type, %d of them named by C; %d a macro gives; %d quoted" % (len(waiting - set(ours)), len(typed), macro, len(quoted)))
+print("put aside: %d wait for a type, %d of them named by C; %d a macro gives; %d quoted" % (len(waiting), typed, macro, len(quoted)))
 for key, means, given in differ[:show]:
-    print("  %s:%d %s: C %s, Range %s" % (*key, said(means), said(given)))
+    print("  %s:%d:%d %s: C %s, Range %s" % (*key, said(means), said(given)))
 for key, means in missed[:show]:
-    print("  %s:%d %s: C %s, Range nothing" % (*key, said(means)))
+    print("  %s:%d:%d %s: C %s, Range nothing" % (*key, said(means)))
 for key, means in only[:show]:
-    print("  %s:%d %s: C nothing, Range %s" % (*key, said(means)))
+    print("  %s:%d:%d %s: C nothing, Range %s" % (*key, said(means)))
 sys.exit(1 if differ or missed else 0)

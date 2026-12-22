@@ -23,8 +23,9 @@
 // of one name are told apart the same way, by the labels beside the name.
 //
 // After `.` a name is looked for in the thing its left side means, when
-// that is a declaration: Light.red. After a value, p.x, use its declared
-// type when it names one directly. Inferred types still have to wait.
+// that is a declaration: Light.red. After a value, corner.x, it is looked
+// for in what corner is, found by following what its line holds
+// (Follow.range). Where the program does not say, the name waits.
 
 // A piece of a string as it is written, with \n as a new line and so on.
 function unescaped {
@@ -54,6 +55,8 @@ extension Graph {
     // Finds what the things of the source read last give names for. Asked
     // after each source, before what any name means is.
     function indexNames {
+        // What was asked before this source was read is asked anew.
+        followed: Array<Int>()
         let whole: wholes.read(at: wholes.count - 1)
         for thing in whole..<things.count {
             let given: givenBy(thing: thing)
@@ -120,27 +123,24 @@ extension Graph {
         let macro_: Int
         !ledBy(thing: macro_, word: .macro) -> return -1
         !targets(macro_: macro_, word: .enum) -> return -1
-        state at: things.read(at: macro_).first
-        at >= 0 {
-            things.read(at: at).fact = .applies & text(of: applied(at: at)) = "literal" ->
-                return held(holder: held(holder: held(holder: at, fact: .with), fact: .value), fact: .text)
-            at: things.read(at: at).next
-        }
-        return -1
+        return pattern(macro_: macro_)
     }
 
-    // Each case of `enum_` that the pattern of `macro_` has as one of its
-    // alternatives is what that word means. Of several enums, the one that
+    // Each case of `enum_` that the pattern of `macro_` reads is what that
+    // word means. Of several enums, the one that
     // applies @default gives the meaning; -2 says that none of them does.
     function addWords {
         let enum_: Int
         let macro_: Int
         let pattern: wordPattern(macro_: macro_)
         pattern < 0 -> return
+        let said: said(of: pattern)
         state at: things.read(at: enum_).first
         at >= 0 {
             let given: gives.read(at: at)
-            ledBy(thing: at, word: .case) & isAlternative(word: { given >= 0 -> index.spellings.read(at: given);  "" }, pattern: said(of: pattern)) -> {
+            state asked: Pattern(written: said, literal: { given >= 0 -> index.spellings.read(at: given);  "" })
+            let reads: ledBy(thing: at, word: .case) & asked.reads()
+            reads -> {
                 let known: words.read(at: given)
                 known = -1 | isDefault(enum_: enum_) -> words.write(at: given, value: at)
                 known >= 0 & known != at & !isDefault(enum_: enum_) & !isDefault(enum_: things.read(at: known).holder) ->
@@ -158,29 +158,6 @@ extension Graph {
             at: things.read(at: at).next
         }
         return false
-    }
-
-    // Whether `word` is one of a pattern's alternatives as it is written:
-    // `on` of "on|off", and nothing of "[0-9]+" or "(on|off)s".
-    function isAlternative {
-        let word: String
-        let pattern: String
-        state from: 0
-        state depth: 0
-        state at: 0
-        at < pattern.count {
-            let byte: pattern.byte(at: at)
-            byte = "|" & depth = 0 -> {
-                byteRegion(text: pattern, from: from, to: at) = word -> return true
-                from: at + 1
-            }
-            byte = "(" | byte = "[" -> depth: depth + 1
-            byte = ")" | byte = "]" -> depth: depth - 1
-            // An escaped byte opens and closes nothing.
-            byte = "\\" -> at: at + 1
-            at: at + 1
-        }
-        return byteRegion(text: pattern, from: from, to: pattern.count) = word
     }
 
     // The thing that is the name `thing` gives: what a declaring word holds
@@ -546,15 +523,46 @@ extension Graph {
         let spelled: Int
         state holder: things.read(at: from).holder
         holder >= 0 {
-            state at: things.read(at: holder).first
-            at >= 0 {
-                ledBy(thing: at, word: .function) & gives.read(at: at) = spelled -> return at
-                at: things.read(at: at).next
-            }
+            let given: functionIn(holder: holder, spelled: spelled)
+            given >= 0 -> return given
+            // In an extension of a type, what the type and its other
+            // extensions hold.
+            let of: { word(of: holder) = .extension -> held(holder: holder, fact: .of);  -1 }
+            let type: { of >= 0 -> tops.read(at: spells(of: of));  holder }
+            let own: functionOf(type: type, spelled: spelled)
+            own >= 0 -> return own
             holder: things.read(at: holder).holder
         }
         let top: tops.read(at: spelled)
         ledBy(thing: top, word: .function) -> return top
+        return -1
+    }
+
+    // The function called `spelled` that a construct or enum holds, or an
+    // extension of it.
+    function functionOf {
+        let type: Int
+        let spelled: Int
+        !ledBy(thing: type, word: .construct) & !ledBy(thing: type, word: .enum) -> return -1
+        let own: functionIn(holder: type, spelled: spelled)
+        own >= 0 -> return own
+        for extension_ in extensions {
+            spells(of: held(holder: extension_, fact: .of)) = gives.read(at: type) -> {
+                let added: functionIn(holder: extension_, spelled: spelled)
+                added >= 0 -> return added
+            }
+        }
+        return -1
+    }
+
+    function functionIn {
+        let holder: Int
+        let spelled: Int
+        state at: things.read(at: holder).first
+        at >= 0 {
+            ledBy(thing: at, word: .function) & gives.read(at: at) = spelled -> return at
+            at: things.read(at: at).next
+        }
         return -1
     }
 
@@ -717,8 +725,11 @@ extension Graph {
         ledBy(thing: first, word: .let) | ledBy(thing: first, word: .state) | ledBy(thing: first, word: .derived) -> {
             let written: held(holder: first, fact: .value)
             let closure: { written >= 0 -> word(of: written) = .arrow;  false }
-            let function_: functionNamed(from: thing, spelled: spells(of: thing))
+            let member: things.read(at: thing).fact = .name
+            let function_: { member -> functionReached(dot: things.read(at: thing).holder, spelled: spells(of: thing));  functionNamed(from: thing, spelled: spells(of: thing)) }
             !closure & function_ >= 0 -> return chosen(first: function_, call: call)
+            // `card.title(size: 1)`, and no function of card's is known.
+            member & !closure -> return -1
         }
         return chosen(first: first, call: call)
     }
@@ -747,21 +758,7 @@ extension Graph {
             return lookup(from: holder, spelled: spells(of: thing))
         }
         word(of: holder) = .dot -> {
-            let of: held(holder: holder, fact: .of)
-            of < 0 -> return -1
-            let left: { word(of: of) = .dot -> held(holder: of, fact: .name);  of }
-            !reads(thing: left) -> return -1
-            let owner: named(thing: left)
-            ledBy(thing: owner, word: .construct) | ledBy(thing: owner, word: .enum) ->
-                return within(declaration: owner, spelled: spells(of: thing))
-            ledBy(thing: owner, word: .let) | ledBy(thing: owner, word: .binding) | ledBy(thing: owner, word: .state) -> {
-                let type: held(holder: owner, fact: .value)
-                type >= 0 & word(of: type).isName() & held(holder: type, fact: .optional) < 0 -> {
-                    let declaration: named(thing: type)
-                    ledBy(thing: declaration, word: .construct) | ledBy(thing: declaration, word: .enum) ->
-                        return within(declaration: declaration, spelled: spells(of: thing))
-                }
-            }
+            return reached(dot: holder, spelled: spells(of: thing))
         }
         return -1
     }
@@ -817,6 +814,15 @@ extension Graph {
     // A name in a #graph block is `quoted`. One case line may list several
     // names, so a case is placed at its name, anything else at its word.
     function listMeanings {
+        for macro_ in macros {
+            let written: pattern(macro_: macro_)
+            written < 0 -> continue
+            // A rule Range cannot read reads nothing, so it is said.
+            let said: said(of: written)
+            state asked: Pattern(written: said, literal: "")
+            let reads: asked.reads()
+            !reads & asked.refusal != "" -> print(message: "\(place(of: written)) refused: \(asked.refusal)")
+        }
         for at in 0..<things.count {
             !reads(thing: at) -> continue
             let name: text(of: at)
