@@ -522,14 +522,14 @@ static int evalField(Eval *eval, RangeNode *owner, const char *name, RangeNode *
     }
     *out = graphScalar(eval,raw,owner);
     // An optional field, such as Function.output, is a case of the optional.
-    RangeNode *present = NULL;
-    if (type && optionalWrapped(eval->typer,type,&present) && out->kind == ValueNone) {
+    RangeNode *present = NULL, *wrapped = type ? optionalWrapped(eval->typer,type,&present) : NULL;
+    if (wrapped && out->kind == ValueNone) {
         for (size_t i = 0; i < type->resolvedDeclaration->itemCount; ++i)
             if (type->resolvedDeclaration->items[i]->kind == RangeNodeEnumCase && !type->resolvedDeclaration->items[i]->itemCount)
                 *out = (RangeValue){.kind=ValueCase,.type=type,.node=type->resolvedDeclaration->items[i]};
         return EvalNormal;
     }
-    if (out->kind == ValueText && !deferredType(eval->typer,type)) out->type = type;
+    if (out->kind == ValueText && !deferredType(eval->typer,type)) out->type = wrapped ? wrapped : type;
     return evalAdopt(eval,out,type,at);
 }
 

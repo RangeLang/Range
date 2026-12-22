@@ -171,6 +171,15 @@ static RangeGraphValue graphLink(RangeNode *node)
     return (RangeGraphValue){.count=node != NULL,.storage=RangeGraphLink,.node=node};
 }
 
+/* What a call writes before the value of an input: `to` for `let to place:
+ * String`, its name where that is both, and NULL for one that hides its
+ * label, `let _ where: …`. */
+int hidesLabel(const RangeNode *input) { return input->label && !strcmp(input->label,"_"); }
+const char *inputLabel(const RangeNode *input)
+{
+    return hidesLabel(input) ? NULL : input->label ? input->label : input->name;
+}
+
 static RangeGraphValue graphBytes(const char *text)
 {
     return (RangeGraphValue){.count=text != NULL,.storage=RangeGraphBytes,.text=text};
@@ -256,6 +265,7 @@ RangeGraphValue rangeGraphFieldAt(RangeArena *arena, RangeNode *node, const char
     }
     if (!strcmp(name,"environment") && rangeNodeDeclaresValue(node->kind)) return graphBytes(node->environment);
     if (!strcmp(name,"provided") && rangeNodeDeclaresValue(node->kind)) return graphBytes(node->provided);
+    if (!strcmp(name,"label") && rangeNodeDeclaresValue(node->kind)) return graphBytes(inputLabel(node));
     if (!strcmp(name,"name") && node->kind != RangeNodeBlock && node->kind != RangeNodeReturn)
         return graphBytes(node->name);
     if (!strcmp(name,"target") && node->kind == RangeNodeMacro)

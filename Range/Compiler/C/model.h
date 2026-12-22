@@ -295,6 +295,8 @@ RangeGraphValue rangeGraphAdapter(const RangeNode *shape, const char *name);
 int rangeGraphFieldFlags(const RangeNode *shape, const char *name);
 RangeNode *rangeGraphShape(const RangeArena *arena, RangeNodeKind kind);
 RangeNode *rangeNodeRHS(RangeNode *node);
+const char *inputLabel(const RangeNode *input);
+int hidesLabel(const RangeNode *input);
 RangeGraphValue rangeGraphStoredField(RangeArena *arena, RangeNode *node, const char *name);
 RangeGraphValue rangeGraphFieldAt(RangeArena *arena, RangeNode *node, const char *name, const RangeMacroApplication *law);
 uint64_t rangeWrittenHash(const RangeNode *node);

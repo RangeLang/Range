@@ -875,14 +875,6 @@ static size_t trailingParameter(const RangeNode *function)
     return SIZE_MAX;
 }
 
-/* What a call writes before the value of an input: `to` for `let to place:
- * String`, its name where that is both, and NULL for one that hides its
- * label, `let _ where: …`. */
-int hidesLabel(const RangeNode *input) { return input->label && !strcmp(input->label,"_"); }
-const char *inputLabel(const RangeNode *input)
-{
-    return hidesLabel(input) ? NULL : input->label ? input->label : input->name;
-}
 /* What an input is called to who writes the call: its label, or its name where it hides it. */
 const char *calledName(const RangeNode *input) { return inputLabel(input) ? inputLabel(input) : input->name; }
 int sameInputLabel(const RangeNode *a, const RangeNode *b)
