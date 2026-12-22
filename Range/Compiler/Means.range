@@ -159,7 +159,7 @@ extension Graph {
     }
 
     function widen {
-        state before: slots
+        let before: slots
         state room: { slots.count = 0 -> 1024;  slots.count * 2 }
         slots: Array<Int>()
         for at in 0..<room { slots.append(value: -1) }
@@ -763,7 +763,7 @@ extension Graph {
         meant.count < things.count { meant.append(value: -2) }
         let known: meant.read(at: thing)
         known != -2 -> return known
-        state before: leaned
+        let before: leaned
         leaned: notLeaned
         state found: meaning(thing: thing)
         leaned = notLeaned -> meant.write(at: thing, value: found)

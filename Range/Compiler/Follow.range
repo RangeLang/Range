@@ -82,14 +82,12 @@ extension Graph {
             known < 0 -> return -1
             return known
         }
-        // Not `let`: C takes one that copies a member here for a default a
-        // call may replace, and changes the function (TODO.md).
-        state depth: deep
-        state before: leaned
-        state waited: waiting
-        state lateAround: late
-        state changedAround: changed
-        state since: leaning.count
+        let depth: deep
+        let before: leaned
+        let waited: waiting
+        let lateAround: late
+        let changedAround: changed
+        let since: leaning.count
         known = -3 -> followed.write(at: thing, value: -2)
         opened.write(at: thing, value: depth)
         stale.write(at: thing, value: false)
@@ -349,7 +347,7 @@ extension Graph {
     // its own.
     function literalThere {
         let thing: Int
-        state before: waiting
+        let before: waiting
         waiting: false
         state asked: wanted(at: thing)
         let open: asked < 0 & waiting
@@ -372,7 +370,7 @@ extension Graph {
     // is asked for there, and else the list that its values make.
     function listThere {
         let thing: Int
-        state before: waiting
+        let before: waiting
         waiting: false
         state asked: wanted(at: thing)
         let open: asked < 0 & waiting
@@ -811,7 +809,7 @@ extension Graph {
         wished.count < things.count { wished.append(value: -2) }
         let known: wished.read(at: at)
         known != -2 -> return known
-        state before: leaned
+        let before: leaned
         leaned: notLeaned
         state found: wish(at: at)
         leaned = notLeaned -> wished.write(at: at, value: found)

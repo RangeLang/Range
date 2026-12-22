@@ -92,7 +92,7 @@ Wrong results or silence:
   give the same bytes everywhere.
 
 Refused, and should work:
-- `state depth: deep`, "Not `let`", in Follow.range and Uses.range can be a
+- `state depth: deep`, "Not `let`", in Uses.range can be a
   `let` once the kept copy of range is newer than KeptMembers.range.
 - `Pair(first: 1, second: "two")`: a construct's generics are not found
   from its values.
