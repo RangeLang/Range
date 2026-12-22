@@ -1648,7 +1648,6 @@ construct Plan {
             return makes
         }
         !graph.ledBy(thing: meant, word: .function) -> return refuse(at: name, what: "calling '\(text(of: name))'")
-        !hasAlone(call: call) -> return nothing
         let owner: ownerOf(function_: meant)
         state lines_: linesFor(function_: meant, call: call)
         lines_.count != givenCount(call: call) -> return nothing
@@ -1727,16 +1726,6 @@ construct Plan {
         return does = .ands | does = .ors | does = .xors | does = .inverts | does = .shiftsLeft | does = .shiftsRight | does = .rotatesLeft | does = .rotatesRight
     }
 
-    // Whether what `call` changes is its alone while it runs. What it is given
-    // that touches that place is refused.
-    function hasAlone {
-        let call: Int
-        let touches: graph.overlap(call: call)
-        touches < 0 -> return true
-        refuse(at: touches, what: "touching what the call it is given to changes")
-        return false
-    }
-
     // A call on a value, which says when it is there what it is made of. One
     // that only reads the value has it as it was when the call began: it is
     // read first, and then what the call gives is worked out. One that
@@ -1748,7 +1737,6 @@ construct Plan {
         let left: Int
         let name: Int
         let into: Int
-        !hasAlone(call: call) -> return nothing
         let enum_: enumFixed(left: left, name: name)
         enum_ >= 0 -> return fixedValue(enum_: enum_, left: left, at: call, into: into)
         let makes: space(into: into)

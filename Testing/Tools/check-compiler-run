@@ -581,6 +581,8 @@ done <<'REACH'
 14:59|p.take { n in p.bump() }
 14:58|s.p.take { n in s.p.a }
 REACH
+# A value that holds the binding reaches that place too, which only the run tells.
+stops 70 "71: not run yet: a state that a call is changing" 'construct Stepper { binding quantity: Int;  function bump { quantity: quantity + 1;  return quantity } };  construct Bag { state count: 3;  function grow { let by: Stepper;  count: count + 10;  by.bump();  return count } };  @main { state a: Bag();  let s: Stepper(quantity: $a.count);  return a.grow(by: s) }'
 # What macros give without being run is lines of what they are applied to: the
 # block's own, those of `extension #Construct.name`, a @main, and what applies
 # another macro. The same words mean each target's lines.
@@ -663,9 +665,8 @@ printf '@main { print(message: "a\\rb");  return 0 }\n' > "$work_root/escape.ran
 status=0
 ran="$(within "$compiler" --now "${language_sources[@]}" "$work_root/escape.range" 2>&1)" || status=$?
 [[ "$status" = 65 && "$ran" = *"escape.range:1:24: unknown string escape '\\r'" ]] || fail "--now of an escape that says nothing gave $status: $ran"
-# What each function does with the value it is called on, which bindings it
-# writes, and what a call is given that touches what the call changes. The
-# listing goes when Errors.range refuses the last and the steps ask the rest.
+# What each function does with the value it is called on, and which bindings it
+# writes. The listing goes when the steps are checked for it.
 cat > "$work_root/uses.range" <<'USES'
 construct Bag { state count: 3;  state notes: Array<Int>()
     derived many: notes.count
@@ -733,7 +734,6 @@ uses="$("$compiler" --uses "${language_sources[@]}" "$work_root/uses.range" | se
 9:5 both changes, writes other
 10:5 note changes
 11:5 inner changes
-11:44 touches
 12:5 outer changes
 13:5 even nothing
 14:5 odd nothing
@@ -751,19 +751,7 @@ uses="$("$compiler" --uses "${language_sources[@]}" "$work_root/uses.range" | se
 30:40 size reads
 31:5 lend changes
 32:38 grow reads
-35:28 touches
-36:19 touches
-39:19 touches
-41:24 touches
-43:25 touches
-44:19 touches
-45:20 touches
-46:24 touches
-48:18 touches
 49:5 beside nothing
-50:24 touches
-51:30 touches
-52:24 touches
 27:42 scaled reads' ]] || fail "--uses listed: $uses"
 cat > "$work_root/moment.range" <<'MOMENT'
 function mix {

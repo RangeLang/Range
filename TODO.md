@@ -248,7 +248,7 @@ of date; which is George's to say.
   list literal is an Array wherever a line does not ask by name for another
   type. What touches the place a call changes (`graph.overlap`) is not seen
   where a value holds the binding: `Stepper(quantity: $a.count)` given to
-  `a.grow`.
+  `a.grow`; a compiled program goes on, and the runner stops where it is read.
 - `value()` of an enum whose cases have fixed values, `case north: "N"`, is
   written by C and declared nowhere; the steps write it again. The graph does
   not say what it gives, so `weight.value() + 1` is refused by `--now`.

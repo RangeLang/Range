@@ -875,13 +875,11 @@ extension Graph {
         word.isName() -> { named(thing: limit) >= 0 -> kinds(of: named(thing: limit), into: $into) }
     }
 
-    // Lists what each function does with the value it is called on, which
-    // bindings it writes, and what a call is given that touches what the call
-    // changes:
+    // Lists what each function does with the value it is called on, and which
+    // bindings it writes:
     //
     //     path:line:column add changes
     //     path:line:column swap nothing, writes a b
-    //     path:line:column touches
     function listUses {
         for at in 0..<things.count {
             ledBy(thing: at, word: .function) & word(of: things.read(at: at).holder) != .at & !quoted(thing: at) -> {
@@ -899,10 +897,6 @@ extension Graph {
                 }
                 names != "" -> said: said + ", writes" + names
                 print(message: said)
-            }
-            (word(of: at) = .openParen | word(of: at) = .openBrace) & held(holder: at, fact: .of) >= 0 -> {
-                let touches: overlap(call: at)
-                touches >= 0 -> print(message: "\(place(of: touches)) touches")
             }
         }
     }
