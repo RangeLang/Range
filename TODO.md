@@ -127,8 +127,7 @@ Refused, and should work:
 - `T.names` through a type parameter; `.names` names `Array` in C.
 - A constraint of declared types does not share their generic functions
   (`xs.map` on `T: Array<Int> | Array<Float>`).
-- `let s: make(1)` with a closure parameter has no native code; nor has a
-  function declared inside a block that runs.
+- A function declared inside a block that runs has no native code.
 - `first(named:)` on `#Construct.members`.
 - A parenthesized condition at a line's start continues the line before.
 - `1e-9`; a `"\r"` escape; `list[0]`; arrays joined with `+`; changing one

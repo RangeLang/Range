@@ -4933,6 +4933,13 @@ static void typeStatement(Typer *typer, SourceScope *scope, RangeNode *node, Ran
         finding(typer,node)->found |= RangeFlagTyped;
 }
 
+/* `let gave: change(1)` calls the closure a function is given as `change`. */
+static int callsClosure(Typer *typer, SourceScope *scope, RangeNode *node)
+{
+    RangeNode *value = sourceLookup(typer->report,scope,node->typeName,0);
+    return value && value->kind == RangeNodeParameter && isFunctionType(found(typer->key,value)->type);
+}
+
 /* `let r: step(x: 1)` calls a function: the call, over the written
  * arguments, is the value typing records beside the declaration. */
 static RangeNode *typeInitializerCall(Typer *typer, SourceScope *scope, RangeNode *node, RangeNode *context)
@@ -4990,7 +4997,8 @@ static void typeStatementOnly(Typer *typer, SourceScope *scope, RangeNode *node,
     case RangeNodeLet: case RangeNodeState: case RangeNodeDerived:
         if (node->typeName && (node->flags & RangeFlagApplication)) {
             // `let r: step(x: 1)` calls a function; a construct here is construction.
-            if (!lookupFunction(typer->report,scope,node->typeName) && !importedFunction(typer->report,node->path,node->typeName)) {
+            if (!callsClosure(typer,scope,node) && !lookupFunction(typer->report,scope,node->typeName)
+                && !importedFunction(typer->report,node->path,node->typeName)) {
                 finding(typer,node)->type = typeConstruction(typer,scope,node,node->typeName,node->generics,node->flags,node->items,node->itemCount,context);
                 break;
             }
