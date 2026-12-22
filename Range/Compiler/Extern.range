@@ -5,7 +5,10 @@
 // to compilerEnd. compilerReader gives the reader of the next source, or zero
 // when there is no room for one; compilerParse takes its tree, zero when the
 // source is refused, with its text and the count of its bytes.
-// `imports` says that the driver answers for what is imported.
+// `imports` says that the driver answers for what is imported. compilerCheck
+// applies the macros and types the sources, and gives how many errors there
+// are; compilerWrite writes the program, whose metalSource() is the text given
+// to compilerMetal.
 @extern function compilerBegin { let imports: Int; let quiet: Int; let listing: Int; let checkOnly: Int }
 @extern function compilerEnd { return Int }
 @extern function compilerReader { let path: String; return Int }
@@ -14,11 +17,12 @@
 // read, and gives the reader again to write them.
 @extern function compilerText { let source: Int; let text: String; let size: Int }
 @extern function compilerAgain { let source: Int; return Int }
+@extern function compilerCheck { let landed: Int; return Int }
+@extern function compilerMetal { let text: String; let size: Int }
 @extern function compilerMatch { let name: String; let input: String; return Int }
 @extern function compilerWrite {
     let output: String; let liveEntry: String
     let asWritten: Int; let checking: Int; let tracing: Int; let object: Int
-    let landed: Int
     return Int
 }
 

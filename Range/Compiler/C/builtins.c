@@ -19,7 +19,7 @@ typedef struct {
     const char *also;
 } Builtin;
 
-#define GPU_SAYS "@%s is read by C's pass that checks GPU code and writes it in the Metal Shading Language"
+#define GPU_SAYS "@%s is read by Range where it checks GPU code and writes it in the Metal Shading Language"
 #define SLOTS_SAYS "builtin function '%s' is implemented in C on @many storage"
 #define BITS_SAYS "builtin function '%s' is one operation on the scalar's bits in C; it never traps on its result"
 #define MOVE_SAYS "builtin function '%s' moves the scalar's bits in C, trapping on a negative count"
@@ -42,7 +42,7 @@ static const Builtin BUILTINS[BuiltinCount_] = {
     [BuiltinVolatileStore] = {"volatileStore",OnTop,2,0,
         "builtin function '%s' emits one native integer store in C; it never runs at macro time",NULL},
     [BuiltinMetalSource] = {"metalSource",OnTop,0,0,
-        "builtin function 'metalSource' is the Metal Shading Language text C writes for the program's GPU code, held in the "
+        "builtin function 'metalSource' is the Metal Shading Language text Range writes for the program's GPU code, held in the "
         "executable",NULL},
 
     // On a construct's one @many member.

@@ -1,6 +1,6 @@
 // Code that runs on the GPU is ordinary Range: functions, constructs and the
-// types below, marked for the stage that runs them. C checks it against what
-// a GPU runs and writes it in the Metal Shading Language, which the program
+// types below, marked for the stage that runs them. It is checked against what
+// a GPU runs and written in the Metal Shading Language, which the program
 // reads as text with metalSource() and hands to Metal when it starts.
 //
 // Helpers need no marker. A stage can call, for example:
@@ -72,7 +72,7 @@ macro metal: Function { let name: String }
 macro metal: Construct { let name: String }
 
 // The Metal Shading Language source of the stage entries and the functions
-// and constructs they reach, written by C when the program is compiled.
+// and constructs they reach, written when the program is compiled.
 @builtin
 function metalSource { return String }
 

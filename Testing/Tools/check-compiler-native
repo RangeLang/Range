@@ -3752,6 +3752,40 @@ printf '%s\n' '#include <metal_stdlib>' 'using namespace metal;' \
     '    float level = Shading_soften(sqrt(float(corner)));' \
     '    return float4(level, level, level, 1.0);' \
     '}' '' | cmp -s - "$work_root/stdout" || fail "gpu space source written: $(cat "$work_root/stdout")"
+# A Bool is Metal's bool, and `true` and `false` are its words too.
+run gpu-bool 0 "" Range/{Gpu,Core} "$(case_file gpu-bool '@gpu
+function lit {
+    let level: Float<bits: 32>
+    state on: true
+    level < 0.5 -> on: false
+    on = false -> return 0.0
+    return level
+}
+@vertex
+function tone {
+    @vertexIndex let corner: Int<bits: 32, signed: false>
+    let level: lit(level: Float<bits: 32>(corner))
+    return Vector<dimensions: 4>(x: level, y: level, z: level, w: 1.0)
+}
+@main {
+    print(message: metalSource())
+    return 0
+}')"
+printf '%s\n' '#include <metal_stdlib>' 'using namespace metal;' \
+    'float lit(float level) {' \
+    '    bool on = true;' \
+    '    if (level < 0.5) {' \
+    '        on = false;' \
+    '    }' \
+    '    if (on == false) {' \
+    '        return 0.0;' \
+    '    }' \
+    '    return level;' \
+    '}' \
+    'vertex float4 tone(uint corner [[vertex_id]]) {' \
+    '    float level = lit(float(corner));' \
+    '    return float4(level, level, level, 1.0);' \
+    '}' '' | cmp -s - "$work_root/stdout" || fail "gpu bool source written: $(cat "$work_root/stdout")"
 # What GPU code may not do is reported where it is written.
 reject gpu-effect "'print' has an effect, and GPU code has none" \
     '@gpu

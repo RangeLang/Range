@@ -1337,13 +1337,7 @@ extension Graph {
     // The Kept of `@narrows(to: Kept) let where: (Element) -> Bool`, or -1.
     function kept {
         let line: Int
-        state at: held(holder: line, fact: .applies)
-        at >= 0 & things.read(at: at).fact = .applies {
-            let given: { text(of: applied(at: at)) = "narrows" -> held(holder: at, fact: .with);  -1 }
-            given >= 0 -> { word(of: given) = .colon -> return held(holder: given, fact: .value);  return given }
-            at: things.read(at: at).next
-        }
-        return -1
+        return givenTo(macro_: "narrows", of: line)
     }
 
     // What Kept is in `xs.filter { x in x != .absent }`: what the closure's
@@ -2378,15 +2372,30 @@ extension Graph {
     // ---- what the language's own files say
 
     // Whether `declaration` applies the macro `name`.
-    function applies {
-        let declaration: Int
-        let name: String
-        state at: things.read(at: declaration).first
+    function applies { let declaration: Int;  let name: String;  return applying(macro_: name, to: declaration) >= 0 }
+
+    // Where `to` applies the macro `macro_`, or -1. What an extension of a
+    // type applies, the type does too.
+    function applying {
+        let macro_: String
+        let to: Int
+        to < 0 -> return -1
+        state at: things.read(at: to).first
         at >= 0 {
-            things.read(at: at).fact = .applies & text(of: applied(at: at)) = name -> return true
+            things.read(at: at).fact = .applies & text(of: applied(at: at)) = macro_ -> return at
             at: things.read(at: at).next
         }
-        return false
+        return -1
+    }
+
+    // What `of` gives the macro `macro_` that it applies, the "float2" of
+    // `@metal(name: "float2")`, or -1: the first where there are several.
+    function givenTo {
+        let macro_: String
+        let of: Int
+        let given: held(holder: applying(macro_: macro_, to: of), fact: .with)
+        word(of: given) = .colon -> return held(holder: given, fact: .value)
+        return given
     }
 
     // The function with the macro `name` that `declaration` holds, or is
@@ -2494,13 +2503,7 @@ extension Graph {
     function pattern {
         let macro_: Int
         macro_ < 0 -> return -1
-        state at: things.read(at: macro_).first
-        at >= 0 {
-            things.read(at: at).fact = .applies & text(of: applied(at: at)) = "literal" ->
-                return held(holder: held(holder: held(holder: at, fact: .with), fact: .value), fact: .text)
-            at: things.read(at: at).next
-        }
-        return -1
+        return held(holder: givenTo(macro_: "literal", of: macro_), fact: .text)
     }
 
     // What `[1, 2]` makes: the construct with @default whose @literal says
@@ -2555,15 +2558,9 @@ extension Graph {
     function listPattern {
         let declaration: Int
         word(of: declaration) != .construct -> return -1
-        state at: things.read(at: declaration).first
-        at >= 0 {
-            things.read(at: at).fact = .applies & text(of: applied(at: at)) = "literal" -> {
-                let pattern: held(holder: at, fact: .with)
-                let first: held(holder: held(holder: pattern, fact: .with), fact: .text)
-                first >= 0 -> { said(of: first) = Word.openBracket.value() -> return pattern }
-            }
-            at: things.read(at: at).next
-        }
+        let pattern: givenTo(macro_: "literal", of: declaration)
+        let first: held(holder: held(holder: pattern, fact: .with), fact: .text)
+        first >= 0 -> { said(of: first) = Word.openBracket.value() -> return pattern }
         return -1
     }
 }

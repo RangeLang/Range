@@ -839,6 +839,29 @@ extension return { function f { return 1 } };  @main { return 0 }
 @list(count: "n", of: Int, names: a, b) construct Trio<n: > {};  @main { let t: Trio(a: 1, b: 2);  return 0 }
 @list(count: "n", of: Int, names: a, b) construct Trio<n: > {};  @main { let t: Trio<n: 2>(a: 1, b: 2);  return 0 }
 HALF
+# The text for the GPU is known before the run, and is the compiled program's.
+printf '%s\n' '@gpu
+function lit {
+    let level: Float<bits: 32>
+    state on: true
+    level < 0.5 -> on: false
+    on = false -> return 0.0
+    return level
+}
+@vertex
+function tone {
+    @vertexIndex let corner: Int<bits: 32, signed: false>
+    let level: lit(level: Float<bits: 32>(corner))
+    return Vector<dimensions: 4>(x: level, y: level, z: level, w: 1.0)
+}
+@main {
+    print(message: metalSource())
+    return 0
+}' > "$work_root/gpu.range"
+text="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT"/Range/{Gpu,Core} "$work_root/gpu.range")" || fail "metalSource() gave: $text"
+[[ "$text" = '#include <metal_stdlib>'*'bool on = true;'* ]] || fail "metalSource() gave: $text"
+"$compiler" --quiet -o "$work_root/gpu" "${language_sources[@]}" "$REPO_ROOT"/Range/{Gpu,Core} "$work_root/gpu.range" || fail "metalSource() was not compiled"
+[[ "$text" = "$("$work_root/gpu")" ]] || fail "metalSource() of the compiled program is another"
 # Every program of the native check, with the sources it gives them: one that
 # runs does what its compiled one does, and no fewer run than did.
 native="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root/run.range" "$REPO_ROOT"/Testing/Compiler/Native/*.range)" \

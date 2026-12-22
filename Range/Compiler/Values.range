@@ -492,7 +492,7 @@ extension Plan {
         let all: shape(of: declaration).lines
         for line in all { lines_.append(value: -1) }
         for place in filled { lines_.write(at: place, value: all.read(at: place)) }
-        let given: inferred(holder: declaration, given: { kind >= 0 -> kinds.read(at: kind).given;  Array<Int>() }, lines_: lines_, first: first)
+        let given: inferred(holder: declaration, given: { kind >= 0 -> kinds.read(at: kind).given;  Array<Int>() }, lines_: lines_, are: kindsAt(first: first, count: lines_.count))
         for one in given { one < 0 -> return kind }
         return kindMade(of: declaration, size: -1, given: given)
     }

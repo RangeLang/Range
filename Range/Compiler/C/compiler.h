@@ -142,9 +142,9 @@ struct Typer {
     struct { RangeNode *type, *value, *at; } *queued; size_t queuedCount, queuedCapacity;
     /* Written code as it was read: each leaf declaration and its hash. */
     struct { RangeNode *node; uint64_t hash; } *written; size_t writtenCount, writtenCapacity;
-    /* The Metal Shading Language text of the program's GPU code, once
-     * written after typing (gpu.c); NULL when it had errors. */
-    char *metal; size_t metalLength; int metalWritten;
+    /* The Metal Shading Language text of the program's GPU code, which Range
+     * gives after typing (Metal.range); NULL when it had errors. */
+    const char *metal; size_t metalLength;
 };
 
 typedef enum {
@@ -381,9 +381,6 @@ int typeMacroOnDemand(Typer *typer, RangeMacroApplication *app);
 int typeApplicationOnDemand(Typer *typer, RangeMacroApplication *app);
 void checkNarrows(Typer *typer, RangeMacroApplication *app);
 void typeCheck(Typer *typer);
-
-/* gpu.c */
-void gpuSource(Typer *typer);
 
 /* evaluator.c */
 RangeValue *evalNamed(EvalFrame *frame, const RangeNode *declaration);

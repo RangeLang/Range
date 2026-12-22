@@ -21,6 +21,8 @@ static struct {
     const char **paths, **texts;
     size_t unitCount, pathCount, capacity; /* a unit comes after its path, so one capacity is both's */
     int failures;
+    SourceReport report;
+    Typer *typer;
 } compilation;
 
 /* Ends the compilation: what it allocated is freed. */
@@ -132,46 +134,67 @@ long compilerMatch(const char *name, const char *input)
     return 0;
 }
 
-long compilerWrite(const char *output, const char *liveEntry, long asWritten,
-                   long checking, long tracing, long object, long landed)
+/* Applies the macros and types what was read, and gives how many errors there
+ * are. */
+long compilerCheck(long landed)
 {
     RangeArena *arena = &compilation.arena;
     RangeNode **units = compilation.units;
     size_t unitCount = compilation.unitCount;
-    int failures = compilation.failures, quiet = compilation.quiet;
     /* A source that was not read whole declares names nobody sees, and macros
      * do not run: what is missing then is not the program's mistake. The
      * errors already written are the ones to fix first. */
-    if (failures) {
-        fprintf(stderr,"compilation failed: %d error%s\n",failures,failures == 1 ? "" : "s");
-        return 65;
-    }
-    SourceReport report = {.arena=arena,.units=units,.count=unitCount,.quiet=quiet,.listing=compilation.listing,.imports=compilation.imports};
+    if (compilation.failures) return compilation.failures;
+    compilation.report = (SourceReport){.arena=arena,.units=units,.count=unitCount,.quiet=compilation.quiet,
+        .listing=compilation.listing,.imports=compilation.imports};
+    SourceReport *report = &compilation.report;
     char error[512];
     // A type written twice is said alone: no name of it means one thing, so nothing after it is sound.
-    report.written = 1;
-    diagnoseDuplicates(&report);
-    int twice = report.errors != 0;
+    report->written = 1;
+    diagnoseDuplicates(report);
+    int twice = report->errors != 0;
     // Constructs a @specializes macro shapes are copied per written value first.
     if (!twice) shapeDeclarations(arena,units,unitCount,landed);
     int resolved = !twice && unitCount && resolveGraphApplications(arena,units,unitCount,error,sizeof(error));
-    if (unitCount && !resolved && !twice) sourceDiagnostic(&report,NULL,0,"resolution","%s",error);
+    if (unitCount && !resolved && !twice) sourceDiagnostic(report,NULL,0,"resolution","%s",error);
     // Build the graph, apply macros and merge their output, then resolve names.
-    report.written = !resolved;
-    Typer *typer = resolved ? diagnoseMacroApplications(&report,landed) : NULL;
-    for (size_t u = 0; !twice && u < unitCount; ++u) diagnoseSourceNode(&report,NULL,units[u],0);
-    if (!twice) diagnoseDuplicates(&report);
-    for (size_t u = 0; !twice && u < unitCount; ++u) diagnoseBuiltinFunctions(&report,units[u]);
+    report->written = !resolved;
+    Typer *typer = resolved ? diagnoseMacroApplications(report,landed) : NULL;
+    for (size_t u = 0; !twice && u < unitCount; ++u) diagnoseSourceNode(report,NULL,units[u],0);
+    if (!twice) diagnoseDuplicates(report);
+    for (size_t u = 0; !twice && u < unitCount; ++u) diagnoseBuiltinFunctions(report,units[u]);
     if (typer) typeCheck(typer);
-    for (size_t u = 0; report.listing && u < unitCount; ++u) listMembers(&report,units[u]);
-    if (typer && !report.errors) gpuSource(typer);
-    int written = typer && !report.errors && !compilation.checkOnly &&
-        emitNative(&report,typer,output,asWritten,checking,tracing,object,*liveEntry ? liveEntry : NULL);
+    for (size_t u = 0; report->listing && u < unitCount; ++u) listMembers(report,units[u]);
+    compilation.typer = typer;
+    return (long)report->errors;
+}
+
+/* The text of the program's GPU code, which Range writes (Metal.range). */
+void compilerMetal(const char *text, long size)
+{
+    if (!compilation.typer) return;
+    compilation.typer->metal = rangeArenaIntern(&compilation.arena,text,(size_t)size);
+    compilation.typer->metalLength = (size_t)size;
+}
+
+/* Writes the program that compilerCheck found nothing wrong with, and what
+ * there is to say of it. */
+long compilerWrite(const char *output, const char *liveEntry, long asWritten,
+                   long checking, long tracing, long object)
+{
+    SourceReport *report = &compilation.report;
+    Typer *typer = compilation.typer;
+    size_t unitCount = compilation.unitCount, errors = report->errors + (size_t)compilation.failures;
+    int quiet = compilation.quiet;
+    int written = typer && !errors && !compilation.checkOnly &&
+        emitNative(report,typer,output,asWritten,checking,tracing,object,*liveEntry ? liveEntry : NULL);
     if (typer) diagnoseWritten(typer);
-    writeSourceDiagnostics(&report,stderr);
-    if (report.errors) {
-        if (quiet) fprintf(stderr,"compilation failed: %zu error%s\n",report.errors,report.errors == 1 ? "" : "s");
-        else fprintf(stderr,"compilation failed: %zu error%s, %zu C implementation warnings\n",report.errors,report.errors == 1 ? "" : "s",report.warnings);
+    writeSourceDiagnostics(report,stderr);
+    errors = report->errors + (size_t)compilation.failures;
+    if (errors) {
+        /* Nothing was typed where a source is refused. */
+        if (quiet || !report->units) fprintf(stderr,"compilation failed: %zu error%s\n",errors,errors == 1 ? "" : "s");
+        else fprintf(stderr,"compilation failed: %zu error%s, %zu C implementation warnings\n",errors,errors == 1 ? "" : "s",report->warnings);
         return 65;
     }
     if (compilation.checkOnly) return 0;
@@ -179,8 +202,8 @@ long compilerWrite(const char *output, const char *liveEntry, long asWritten,
         if (!written) fprintf(stderr,"checked %zu sources; no block applies @main, so no program was written\n",unitCount);
         return written ? 0 : 66;
     }
-    if (written) fprintf(stderr,"wrote %s; %zu C implementation warnings\n",output,report.warnings);
-    else fprintf(stderr,"checked %zu sources; no block applies @main, so no executable was written; %zu C implementation warnings\n",unitCount,report.warnings);
+    if (written) fprintf(stderr,"wrote %s; %zu C implementation warnings\n",output,report->warnings);
+    else fprintf(stderr,"checked %zu sources; no block applies @main, so no executable was written; %zu C implementation warnings\n",unitCount,report->warnings);
     return 0;
 }
 

@@ -299,6 +299,8 @@ construct Plan {
     // The step a jump last landed on.
     state landed: -1
     state moments: Array<Int>()
+    // What metalSource() gives (Metal.range).
+    let metal: ""
 
     // Gives false, and says why, when no source gives `true` and `false`
     // their case: a condition could then never hold.
@@ -685,7 +687,7 @@ construct Plan {
         let on: Int
         let call: Int
         let first: Int
-        let own: ownKinds(function_: function_, call: call, given: given, first: first)
+        let own: ownKinds(function_: function_, call: call, given: given, are: kindsAt(first: first, count: given.count))
         return want(function_: function_, given: given, of: kinds.read(at: on).of, on: on, own: own)
     }
 

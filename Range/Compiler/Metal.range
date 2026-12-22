@@ -1,0 +1,821 @@
+// The code for the GPU: the functions marked @vertex and @fragment, and what
+// they reach, in the Metal Shading Language. metalSource() is this text.
+//
+//     return dim(color: tint, by: 0.5)      return dim(tint, 0.5);
+//
+// It is written from the graph, for it has the shape of the source, and what
+// each part is, is asked of the kinds of a plan (Kinds.range), as the steps
+// ask it. Every construct used is a struct of Metal's with the same fields in
+// their order, and every function called stands before the first that calls
+// it. A generic one is written once for each T it runs with. A type or a
+// function with @metal is Metal's own, by the name it gives.
+//
+// What a GPU does not run is refused where it is written. A function with
+// @gpu is asked for that too when no stage reaches it.
+
+construct Metal {
+    state plan: Plan
+    state text: ""
+    state problems: Array<Problem>()
+    state structs: ""
+    state functions: ""
+    // What is written or being written: a construct, by its thing, and a
+    // function, by its place in plan.wanted, counted down from -1.
+    state done: Array<Int>()
+    // The functions being written, the innermost last.
+    state open: Array<Int>()
+    // The one of them, and the type it is a function of, or -1.
+    state function_: -1
+    state owner: -1
+
+    function word { let of: Int;  return plan.graph.word(of: of) }
+    function text { let of: Int;  return plan.graph.text(of: of) }
+    function held { let holder: Int;  let fact: Fact;  return plan.graph.held(holder: holder, fact: fact) }
+    function next { let of: Int;  return plan.graph.things.read(at: of).next }
+    function has { let declaration: Int;  let macro_: String;  return plan.graph.applies(declaration: declaration, name: macro_) }
+
+    // Writes the text, or none where something is refused: what is wrong is
+    // then in `problems`.
+    function write {
+        let all: marked()
+        text: "#include <metal_stdlib>\nusing namespace metal;\n"
+        all.count > 0 -> { !plan.begin() -> return }
+        for one in all { isStage(function_: one) -> { entry(function_: one) } }
+        text: text + structs + functions
+        for one in all { !isStage(function_: one) -> { entry(function_: one) } }
+        problems.count > 0 -> text: ""
+    }
+
+    // ---- what is asked for
+
+    // The functions with @vertex, @fragment or @gpu, in their order.
+    function marked {
+        state all: Array<Int>()
+        for whole in plan.graph.wholes { mark(in: held(holder: whole, fact: .line), all: $all) }
+        return all
+    }
+
+    function mark {
+        let in within: Int
+        binding all: Array<Int>
+        state line: within
+        line >= 0 {
+            word(of: line) = .function -> { isStage(function_: line) | has(declaration: line, macro_: "gpu") -> all.append(value: line) }
+            word(of: line) = .construct | word(of: line) = .enum -> {
+                // One that is filled once more for each size is only the
+                // pattern of those.
+                state filled: false
+                for one in plan.graph.fillings { one.of = line -> filled: true }
+                !filled -> {
+                    for own in plan.graph.linesOf(declaration: line) {
+                        word(of: own) = .function -> { isStage(function_: own) | has(declaration: own, macro_: "gpu") -> all.append(value: own) }
+                    }
+                }
+            }
+            line: next(of: line)
+        }
+    }
+
+    function isStage { let function_: Int;  return has(declaration: function_, macro_: "vertex") | has(declaration: function_, macro_: "fragment") }
+
+    function entry {
+        let function_: Int
+        let type: plan.ownerOf(function_: function_)
+        state on: -1
+        // One of `Vector<dimensions: 3>` is run on one of 3.
+        for one in plan.graph.fillings {
+            one.thing = type -> {
+                state sizes: Array<Int>()
+                for n in one.values { sizes.append(value: plan.kindMade(of: -1, size: n, given: Array<Int>())) }
+                on: plan.kindMade(of: type, size: -1, given: sizes)
+            }
+        }
+        let to: plan.want(function_: function_, given: plan.openLines(function_: function_), of: type, on: on)
+        ensure(to: to, at: held(holder: function_, fact: .name))
+    }
+
+    // ---- saying what is wrong
+
+    // Gives no text, which is what is written of a thing that is refused.
+    function refuse {
+        let at: Int
+        let what: String
+        let one: plan.graph.occurrence(of: at)
+        // A function that runs with two types is written twice.
+        for before in problems { before.source = one.source & before.line = one.line & before.column = one.column & before.message = what -> return "" }
+        problems.append(value: Problem(source: one.source, line: one.line, column: one.column, length: one.length, category: "gpu", message: what))
+        return ""
+    }
+
+    // ---- types
+
+    // The kind of what is written at `of`, in the function being written.
+    function kind {
+        let of: Int
+        let own: plan.kindAsWritten(thing: of)
+        !plan.isLiteral(of: of) -> return own
+        // The 0.5 of `Float<bits: 32>(0.5)` is one of 32 bits.
+        state whole: of
+        plan.graph.things.read(at: whole).fact = .left | plan.graph.things.read(at: whole).fact = .right { whole: plan.graph.things.read(at: whole).holder }
+        !plan.isLiteral(of: whole) | !plan.converts(value: whole) -> return own
+        let up: plan.graph.things.read(at: whole).holder
+        let made: plan.kindAsWritten(thing: { word(of: up) = .colon -> plan.graph.things.read(at: up).holder;  up })
+        !plan.isSettled(kind: own) | !plan.isSettled(kind: made) -> return own
+        isFloat(kind: own) = isFloat(kind: made) -> return made
+        return own
+    }
+
+    function isFloat { let kind: Int;  let size: plan.kinds.read(at: kind).size;  size < 0 -> return false;  return plan.sizes.read(at: size).float }
+
+    // Metal's name for a type that GPU code can hold: numbers of 32 bits, an
+    // Int for a position, Bool, a type with @metal, or a construct of these.
+    function type {
+        let kind: Int
+        let at: Int
+        !plan.isSettled(kind: kind) -> return refuse(at: at, what: "this value has no type GPU code holds")
+        kind = plan.kindOfTruths() -> return "bool"
+        let it: plan.kinds.read(at: kind)
+        it.size >= 0 -> {
+            let one: plan.sizes.read(at: it.size)
+            one.float & one.bits = 32 -> return "float"
+            !one.float & one.bits = 32 & one.signed -> return "int"
+            !one.float & one.bits = 32 -> return "uint"
+            !one.float & one.bits = 64 & one.signed -> return "long"
+        }
+        it.size >= 0 | isCases(declaration: it.of) -> return refuse(at: at, what: "GPU code holds 32-bit floats and integers; this is \(described(kind: kind))")
+        has(declaration: it.of, macro_: "string") -> return refuse(at: at, what: "GPU code holds no text; this is \(described(kind: kind))")
+        word(of: it.of) != .construct | isGeneric(declaration: it.of) ->
+            return refuse(at: at, what: "GPU code holds 32-bit numbers, Bool, vectors and constructs of them; this is \(described(kind: kind))")
+        let metal: metalName(of: it.of)
+        metal != "" -> return metal
+        return struct(kind: kind, at: at)
+    }
+
+    // Whether it is an enum whose cases hold nothing.
+    function isCases {
+        let declaration: Int
+        word(of: declaration) != .enum | held(holder: declaration, fact: .takes) >= 0 -> return false
+        state line: held(holder: declaration, fact: .line)
+        line >= 0 {
+            word(of: line) = .case & held(holder: line, fact: .value) >= 0 & !plan.isFixed(case_: line) -> return false
+            line: next(of: line)
+        }
+        return true
+    }
+
+    // Whether a declaration has names between < >: one that is made for
+    // each size it is written with has none.
+    function isGeneric {
+        let declaration: Int
+        for one in plan.graph.fillings { one.thing = declaration -> return false }
+        return held(holder: declaration, fact: .takes) >= 0
+    }
+
+    // `Array<Element: Float<bits: 32>>`: a kind with all that fills it.
+    function described {
+        let kind: Int
+        kind < 0 -> return "?"
+        let it: plan.kinds.read(at: kind)
+        it.of < 0 -> return "\(it.size)"
+        it.size >= 0 -> return plan.sizeNamed(size: it.size)
+        state so: plan.graph.called(declaration: it.of, exact: false)
+        !isGeneric(declaration: it.of) -> return so
+        state name: held(holder: it.of, fact: .takes)
+        for place in 0..<it.given.count {
+            let one: described(kind: it.given.read(at: place))
+            so: so + { place = 0 -> "<";  ", " } + plan.graph.index.spellings.read(at: plan.graph.gives.read(at: name)) + ": " + one
+            name: next(of: name)
+        }
+        return so + ">"
+    }
+
+    // The name that `@metal(name: "float3")` gives a type or a function, or "".
+    function metalName {
+        let of: Int
+        let given: plan.graph.givenTo(macro_: "metal", of: of)
+        given < 0 -> return ""
+        plan.graph.value(of: held(holder: given, fact: .text)) = .text(let name) -> return name
+        return ""
+    }
+
+    // A name that Metal reads: `Vector<dimensions: 3>` is Vector_dimensions_3.
+    function name {
+        let of: Int
+        let written: plan.graph.called(declaration: of, exact: false)
+        state so: ""
+        state apart: false
+        for at in 0..<written.count {
+            let byte: Int(written.byte(at: at))
+            let letter: byte >= 97 & byte <= 122 | byte >= 65 & byte <= 90 | byte >= 48 & byte <= 57 | byte = 95
+            letter & apart & so != "" -> so: so + "_"
+            letter -> so: so + byteRegion(text: written, from: at, to: at + 1)
+            apart: !letter
+        }
+        return so
+    }
+
+    // Writes a construct as a struct, once, after those it holds, and gives
+    // its name.
+    function struct {
+        let kind: Int
+        let at: Int
+        let declaration: plan.kinds.read(at: kind).of
+        let name: name(of: declaration)
+        let called: plan.graph.called(declaration: declaration, exact: false)
+        for one in done { one = declaration -> return name }
+        done.append(value: declaration)
+        let shape: plan.shape(of: declaration)
+        shape.many >= 0 -> return refuse(at: at, what: "\(called) has no layout GPU code can hold")
+        state so: "struct \(name) {"
+        state count: 0
+        state whole: true
+        for line in shape.lines {
+            // The 3 of `Size<dimensions: 3>` is no field.
+            plan.graph.things.read(at: line).fact = .takes -> continue
+            plan.graph.ledBy(thing: line, word: .binding) -> {
+                refuse(at: line, what: "GPU code holds constructs of stored values; '\(plan.nameOf(declaration: line))' of \(called) is not one")
+                whole: false
+                continue
+            }
+            let type: type(kind: plan.kindOfLine(line: line, of: kind), at: line)
+            type = "" -> { whole: false;  continue }
+            so: so + " " + type + " " + plan.nameOf(declaration: line)
+            has(declaration: line, macro_: "position") -> so: so + " [[position]]"
+            has(declaration: line, macro_: "flat") -> so: so + " [[flat]]"
+            so: so + ";"
+            count: count + 1
+        }
+        whole & count = 0 -> return refuse(at: at, what: "\(called) holds nothing, and a Metal struct holds something")
+        !whole -> return ""
+        structs: structs + so + " };\n"
+        return name
+    }
+
+    // ---- values
+
+    // What is written for the value at `of`; between ( ) where it is part of
+    // another and has parts itself.
+    function value {
+        let of: Int
+        let top: false
+        let word: word(of: of)
+        isOptional(of: of) -> return refuse(at: of, what: "GPU code holds no optionals")
+        word = .integer | word = .float | word = .string -> return literal(of: of)
+        word.isName() -> return nameValue(of: of)
+        word = .dot -> return member(of: of)
+        word = .openParen | word = .openBrace & held(holder: of, fact: .of) >= 0 -> return call(of: of)
+        word = .openBrace & held(holder: of, fact: .takes) >= 0 -> return refuse(at: of, what: "GPU code passes no closures")
+        word = .openBrace -> {
+            type(kind: kind(of: of), at: of) = "" -> return ""
+            return choice(line: held(holder: of, fact: .line), top: top)
+        }
+        word = .openBracket -> return refuse(at: of, what: "GPU code has no list")
+        word.binds() >= 0 & word != .upTo | word = .not -> return operator(of: of, word: word, top: top)
+        return refuse(at: of, what: "GPU code has no '\(text(of: of))'")
+    }
+
+    // Whether an optional is asked for there, or a test found what one holds.
+    function isOptional {
+        let of: Int
+        word(of: of).isName() | word(of: of) = .dot -> { plan.graph.isThere(path: of) -> return true }
+        let asked: plan.asked(at: of)
+        asked < 0 -> return false
+        plan.depth(reach: asked) = 0 -> return false
+        let kind: kind(of: of)
+        kind < 0 -> return true
+        return plan.kindDepth(of: kind) < plan.depth(reach: asked)
+    }
+
+    // A written number, as its type reads it.
+    function literal {
+        let of: Int
+        word(of: of) = .string -> return refuse(at: of, what: "GPU code holds no text")
+        let kind: kind(of: of)
+        type(kind: kind, at: of) = "" -> return ""
+        word(of: of) = .float -> return text(of: of)
+        let size: plan.sizes.read(at: plan.kinds.read(at: kind).size)
+        size.float -> return "\(plan.number(of: of)).0"
+        size.signed -> return "\(plan.number(of: of))"
+        return "\(plan.number(of: of))u"
+    }
+
+    function nameValue {
+        let of: Int
+        let meant: plan.meaning(of: of)
+        meant < 0 -> return refuse(at: of, what: "'\(text(of: of))' names nothing GPU code reads")
+        // `by` of `function times<by: Int>` is the 3 it is called with.
+        plan.graph.things.read(at: meant).fact = .takes & !plan.graph.isParameter(thing: meant) -> {
+            let given: plan.kindFilled(kind: plan.kindPlain(of: meant), on: plan.standsOn, by: plan.laying)
+            plan.kinds.read(at: given).of >= 0 -> return refuse(at: of, what: "GPU value generic '\(text(of: of))' needs an integer")
+            let type: type(kind: kind(of: of), at: of)
+            type = "" -> return ""
+            return "\(type)(\(plan.kinds.read(at: given).size))"
+        }
+        plan.graph.ledBy(thing: meant, word: .derived) -> return refuse(at: of, what: "GPU code reads no derived values of its own yet")
+        isBuffer(line: meant) -> return refuse(at: of, what: "GPU code reads a buffer's elements with read(at:)")
+        type(kind: kind(of: of), at: of) = "" -> return ""
+        owner >= 0 -> { plan.placeOf(line: meant, shape: plan.shape(of: owner)) >= 0 -> return "receiver." + text(of: of) }
+        return text(of: of)
+    }
+
+    function isBuffer { let line: Int;  return word(of: plan.graph.things.read(at: line).holder) = .function & has(declaration: line, macro_: "buffer") }
+
+    function member {
+        let of: Int
+        let left: held(holder: of, fact: .of)
+        let name: held(holder: of, fact: .name)
+        plan.caseOf(written: of) >= 0 -> return refuse(at: of, what: "GPU code holds Bool and no other enum")
+        let on: { left >= 0 -> kind(of: left);  -1 }
+        !plan.isSettled(kind: on) -> return refuse(at: of, what: "GPU code reads members; '\(text(of: name))' is not one")
+        let declaration: plan.kinds.read(at: on).of
+        let line: plan.lineOf(declaration: declaration, spelled: plan.spells(of: name))
+        let computed: plan.graph.ledBy(thing: line, word: .derived)
+        !computed & !plan.isField(line: line) -> return refuse(at: of, what: "GPU code reads members; '\(text(of: name))' is not one")
+        computed & metalName(of: declaration) = "" ->
+            return refuse(at: of, what: "GPU code reads the derived members of Metal's types only; '\(text(of: name))' is computed")
+        let from: value(of: left)
+        from = "" -> return ""
+        type(kind: plan.kindOfField(of: on, name: name), at: of) = "" -> return ""
+        return from + "." + text(of: name)
+    }
+
+    // A block given as a value: its branches in their order, each `a ? b : c`.
+    function choice {
+        let line: Int
+        let top: Bool
+        let branch: word(of: line) = .arrow
+        let outcome: { branch -> held(holder: line, fact: .outcome);  line }
+        !plan.givesValue(thing: outcome) -> return refuse(at: line, what: "a branch of a value GPU code computes gives a value")
+        let condition: { branch -> held(holder: line, fact: .condition);  -1 }
+        condition < 0 | next(of: line) < 0 -> return value(of: outcome, top: top)
+        let test: value(of: condition)
+        test = "" -> return ""
+        let one: value(of: outcome)
+        one = "" -> return ""
+        state rest: ""
+        rest: choice(line: next(of: line), top: false)
+        rest = "" -> return ""
+        return wrapped(text: test + " ? " + one + " : " + rest, top: top)
+    }
+
+    function wrapped { let text: String;  let top: Bool;  top -> return text;  return "(" + text + ")" }
+
+    // An operator of numbers and of Bool, or one that a type of Metal's has.
+    function operator {
+        let of: Int
+        let word: Word
+        let top: Bool
+        let left: held(holder: of, fact: .left)
+        let right: held(holder: of, fact: .right)
+        // `-1.5` is one number.
+        left < 0 & word = .minus & (word(of: right) = .integer | word(of: right) = .float) -> {
+            let number: literal(of: right)
+            number = "" -> return ""
+            return wrapped(text: "-" + number, top: top)
+        }
+        let equal: left >= 0 & (word = .equal | word = .unequal)
+        equal -> { isTest(of: of) -> return refuse(at: of, what: "GPU code tests no cases") }
+        let first: { left >= 0 -> left;  right }
+        let kind: kind(of: first)
+        type(kind: kind, at: first) = "" -> return ""
+        let plain: plan.isPlainKind(kind: kind) | kind = plan.kindOfTruths()
+        let metal: metalName(of: plan.kinds.read(at: kind).of) != ""
+        !equal & !metal & !plain -> return refuse(at: of, what: "GPU code runs the operators of numbers, Bool and Metal's types; '\(text(of: of))' here has a body of its own")
+        equal & !plain -> return refuse(at: of, what: "GPU code compares numbers and Bool with '\(text(of: of))'")
+        let symbol: { word = .equal -> "==";  word = .and -> "&&";  word = .or -> "||";  text(of: of) }
+        let one: value(of: first)
+        one = "" -> return ""
+        left < 0 -> return wrapped(text: symbol + one, top: top)
+        let other: value(of: right)
+        other = "" -> return ""
+        return wrapped(text: one + " " + symbol + " " + other, top: top)
+    }
+
+    // Whether `a = b` asks which case a is, or of what type.
+    function isTest {
+        let of: Int
+        let form: held(holder: of, fact: .right)
+        plan.asksCase(form: form) -> return true
+        let meant: { word(of: form).isName() -> plan.meaning(of: form);  -1 }
+        return word(of: form) = .at | plan.graph.ledBy(thing: meant, word: .construct) | plan.graph.ledBy(thing: meant, word: .enum)
+    }
+
+    // ---- calls
+
+    function call {
+        let of: Int
+        let callee: held(holder: of, fact: .of)
+        plan.caseOf(written: callee) >= 0 -> return refuse(at: of, what: "GPU code calls functions and makes values; this call is neither")
+        let dot: word(of: callee) = .dot
+        let name: { dot -> held(holder: callee, fact: .name);  callee }
+        let left: { dot -> held(holder: callee, fact: .of);  -1 }
+        let filled: { left >= 0 -> plan.kindNamedBy(thing: left);  plan.kindNamedBy(thing: name) }
+        left < 0 & filled >= 0 -> return make(kind: filled, call: of, at: of)
+        // What is called on a value is a function of its type.
+        let on: { left >= 0 & filled < 0 & plan.typeNamed(type: left) < 0 -> kind(of: left);  -1 }
+        let from: { on >= 0 -> on;  filled }
+        let meant: {
+            from >= 0 -> plan.graph.functionFor(declaration: plan.kinds.read(at: from).of, spelled: plan.spells(of: name), call: of)
+            -> plan.meaning(of: name)
+        }
+        plan.graph.ledBy(thing: meant, word: .construct) -> return make(kind: kind(of: of), call: of, at: of)
+        !plan.graph.ledBy(thing: meant, word: .function) -> return refuse(at: of, what: "GPU code calls functions and makes values; this call is neither")
+        let does: { plan.graph.isBuiltinLine(line: meant) -> plan.primitive(line: meant);  Does.calls }
+        does = .slotReads & left >= 0 -> return element(call: of, left: left)
+        let type: plan.ownerOf(function_: meant)
+        let method: { type >= 0 -> !isSpace(declaration: type);  false }
+        method & left >= 0 & on < 0 -> return refuse(at: of, what: "GPU code calls a function through a type's name only when the type holds nothing, as Math does")
+        let metal: metalName(of: meant)
+        metal = "" -> {
+            isStage(function_: meant) -> return refuse(at: of, what: "'\(text(of: name))' is a stage's entry, which Metal runs; GPU code does not call it")
+            // It can stop, but not say why: what it would work out for the
+            // message is not left out without a word.
+            does = .stops -> { isPlainText(of: plan.written(with: held(holder: of, fact: .with))) -> return "__builtin_trap()" }
+            does = .stops | does = .prints | does = .warns -> return refuse(at: of, what: "'\(text(of: name))' has an effect, and GPU code has none")
+            method -> { plan.graph.use(function_: meant, type: type) = .changes -> return refuse(at: of, what: "GPU code cannot change the receiver of '\(text(of: name))'") }
+        }
+        let run: { left < 0 -> plan.standsOn;  on }
+        let to: { metal = "" -> wanted(function_: meant, call: of, type: type, on: run);  -1 }
+        to >= 0 -> { !ensure(to: to, at: of) -> return "" }
+        state all: ""
+        method -> {
+            left < 0 & owner < 0 -> return refuse(at: callee, what: "'\(text(of: name))' is called without a receiver")
+            all: "receiver"
+            left >= 0 -> all: value(of: left)
+            all = "" -> return ""
+        }
+        for line in plan.openLines(function_: meant) {
+            let given: givenFor(line: line, call: of, declaration: meant)
+            given < 0 -> return refuse(at: of, what: "GPU code gives every parameter of '\(text(of: name))' an argument")
+            let one: value(of: given, top: true)
+            one = "" -> return ""
+            all != "" -> all: all + ", "
+            all: all + one
+        }
+        let called: { metal = "" -> functionName(to: to);  metal }
+        return "\(called)(\(all))"
+    }
+
+    // What `call` gives for `line`, or -1.
+    function givenFor {
+        let line: Int
+        let call: Int
+        let declaration: Int
+        state with: held(holder: call, fact: .with)
+        with >= 0 {
+            plan.graph.lineFilled(declaration: declaration, item: with) = line -> return plan.written(with: with)
+            with: next(of: with)
+        }
+        return -1
+    }
+
+    // The run of `function_` that `call` asks for, by the kinds of what it
+    // gives, as a place in plan.wanted.
+    function wanted {
+        let function_: Int
+        let call: Int
+        let type: Int
+        let on: Int
+        let lines_: plan.openLines(function_: function_)
+        state kinds: Array<Int>()
+        for line in lines_ {
+            let given: givenFor(line: line, call: call, declaration: function_)
+            kinds.append(value: { given >= 0 -> kind(of: given);  -1 })
+        }
+        let own: plan.ownKinds(function_: function_, call: call, given: lines_, are: kinds)
+        return plan.want(function_: function_, given: lines_, of: type, on: { type >= 0 -> on;  -1 }, own: own)
+    }
+
+    // `points.read(at: 2)` of a buffer: `points[2]`.
+    function element {
+        let call: Int
+        let left: Int
+        let line: { word(of: left).isName() -> plan.meaning(of: left);  -1 }
+        let buffer: { line >= 0 -> isBuffer(line: line);  false }
+        !buffer -> return refuse(at: call, what: "GPU code reads a collection's elements only from a @buffer parameter")
+        let place: value(of: plan.written(with: held(holder: call, fact: .with)), top: true)
+        place = "" -> return ""
+        return "\(text(of: left))[\(place)]"
+    }
+
+    function isPlainText {
+        let of: Int
+        let piece: held(holder: of, fact: .text)
+        return word(of: of) = .string & piece >= 0 & plan.graph.things.read(at: of).first = piece & next(of: { piece >= 0 -> piece;  of }) < 0
+    }
+
+    // A type that holds nothing, as Math: its functions are called by its
+    // name, and are given no value of it.
+    function isSpace {
+        let declaration: Int
+        word(of: declaration) != .construct | isGeneric(declaration: declaration) -> return false
+        for line in plan.graph.linesOf(declaration: declaration) { plan.isField(line: line) | plan.graph.ledBy(thing: line, word: .derived) -> return false }
+        return true
+    }
+
+    // `Vector(x: 1.0, y: 2.0)` is one of Metal's, `Float<bits: 32>(count)` a
+    // number of another, and `Corner(…)` a struct, whose fields are all given.
+    function make {
+        let kind: Int
+        let call: Int
+        let at: Int
+        let type: type(kind: kind, at: at)
+        type = "" -> return ""
+        let declaration: plan.kinds.read(at: kind).of
+        plan.kinds.read(at: kind).size >= 0 -> {
+            plan.givenCount(call: call) != 1 -> return refuse(at: at, what: "GPU code makes a number from one value")
+            let from: value(of: plan.written(with: held(holder: call, fact: .with)), top: true)
+            from = "" -> return ""
+            return "\(type)(\(from))"
+        }
+        let metal: metalName(of: declaration) != ""
+        state all: ""
+        for line in plan.shape(of: declaration).lines {
+            plan.graph.things.read(at: line).fact = .takes -> continue
+            let given: givenFor(line: line, call: call, declaration: declaration)
+            given < 0 -> return refuse(at: at, what: "GPU code gives every member of \(plan.graph.called(declaration: declaration, exact: false)); '\(plan.nameOf(declaration: line))' is not given")
+            let one: value(of: given, top: true)
+            one = "" -> return ""
+            all != "" -> all: all + ", "
+            all: all + one
+        }
+        metal -> return type + "(" + all + ")"
+        return type + "{" + all + "}"
+    }
+
+    // ---- lines
+
+    // The lines of `of`, each after `space`.
+    function lines {
+        let of: Int
+        let space: String
+        state so: ""
+        state line: held(holder: of, fact: .line)
+        line >= 0 {
+            // A line that a call fills is written in the head.
+            let taken: word(of: of) = .function & plan.isOpen(line: line)
+            !taken & plan.graph.things.read(at: line).fact = .line -> {
+                let one: statement(line: line, space: space)
+                so: so + one
+            }
+            line: next(of: line)
+        }
+        return so
+    }
+
+    function statement {
+        let line: Int
+        let space: String
+        let word: word(of: line)
+        word = .let | word = .state -> {
+            let type: type(kind: kind(of: line), at: line)
+            type = "" -> return ""
+            let from: held(holder: line, fact: .value)
+            from < 0 -> return refuse(at: line, what: "a local of GPU code has a value")
+            plan.graph.isType(value: from) -> return refuse(at: line, what: "a local of GPU code has a value")
+            let made: { word(of: from) = .openParen -> plan.graph.ledBy(thing: plan.graph.called(call: from), word: .construct);  false }
+            let written: { made -> make(kind: kind(of: from), call: from, at: line);  value(of: from, top: true) }
+            written = "" -> return ""
+            return "\(space)\(type) \(plan.nameOf(declaration: line)) = \(written);\n"
+        }
+        word = .colon -> {
+            let place: value(of: held(holder: line, fact: .place), top: true)
+            place = "" -> return ""
+            let from: value(of: held(holder: line, fact: .value), top: true)
+            from = "" -> return ""
+            return "\(space)\(place) = \(from);\n"
+        }
+        word = .return -> {
+            let given: held(holder: line, fact: .value)
+            given < 0 -> return "\(space)return;\n"
+            return ended(value: value(of: given, top: true), space: "\(space)return ")
+        }
+        word = .arrow -> {
+            let condition: held(holder: line, fact: .condition)
+            condition < 0 -> return outcome(line: line, space: space)
+            let test: value(of: condition, top: true)
+            test = "" -> return ""
+            return "\(space)if (\(test)) {\n" + outcome(line: line, space: space + "    ") + "\(space)}\n"
+        }
+        word = .openBrace & held(holder: line, fact: .of) < 0 -> {
+            let condition: held(holder: line, fact: .condition)
+            condition < 0 -> return lines(of: line, space: space)
+            let test: value(of: condition, top: true)
+            test = "" -> return ""
+            return "\(space)while (\(test)) {\n" + lines(of: line, space: space + "    ") + "\(space)}\n"
+        }
+        word = .for -> return refuse(at: line, what: "GPU code has no for loops yet")
+        word = .derived -> return refuse(at: line, what: "GPU code holds no derived values of its own yet")
+        word = .break | word = .continue | word = .function | word = .construct | word = .enum -> return refuse(at: line, what: "GPU code has no \(text(of: line)) statements")
+        return ended(value: value(of: line, top: true), space: space)
+    }
+
+    function ended { let value: String;  let space: String;  value = "" -> return "";  return space + value + ";\n" }
+
+    // What stands after a `->`: what the function gives, or what is done.
+    function outcome {
+        let line: Int
+        let space: String
+        let of: held(holder: line, fact: .outcome)
+        plan.leaves(line: line) -> return ended(value: value(of: of, top: true), space: "\(space)return ")
+        return statement(line: of, space: space)
+    }
+
+    // ---- functions
+
+    // Writes the function that plan.wanted has at `to`, unless it is there,
+    // after all that it calls. Whether it can be called: it is not when it is
+    // refused, or is one of those being written.
+    function ensure {
+        let to: Int
+        let at: Int
+        let one: plan.wanted.read(at: to)
+        let is: -1 - to
+        for before in open {
+            before = is -> {
+                refuse(at: at, what: "GPU code does not recurse; '\(plan.nameOf(declaration: one.function_))' calls itself through this call")
+                return false
+            }
+        }
+        for before in done { before = is -> return true }
+        done.append(value: is)
+        open.append(value: is)
+        let was: function_
+        let around: owner
+        let laying: plan.laying
+        let on: plan.standsOn
+        function_: one.function_
+        owner: one.of
+        plan.laying: to
+        plan.standsOn: one.on
+        let count: problems.count
+        let written: writtenFunction(to: to)
+        plan.laying: laying
+        plan.standsOn: on
+        function_: was
+        owner: around
+        open: plan.kept(all: open, count: open.count - 1)
+        problems.count = count -> functions: functions + written
+        return problems.count = count
+    }
+
+    // What Metal calls it: its name after that of its type, and which one it
+    // is where it has names between < >.
+    function functionName {
+        let to: Int
+        let one: plan.wanted.read(at: to)
+        let name: plan.nameOf(declaration: one.function_)
+        let whole: { one.of >= 0 -> name(of: one.of) + "_" + name;  name }
+        one.own.count = 0 -> return whole
+        state place: 0
+        done.read(at: place) != -1 - to { place: place + 1 }
+        return "\(whole)_instance\(place)"
+    }
+
+    function writtenFunction {
+        let to: Int
+        let vertex: has(declaration: function_, macro_: "vertex")
+        let fragment: has(declaration: function_, macro_: "fragment")
+        let gpu: has(declaration: function_, macro_: "gpu")
+        let name: plan.nameOf(declaration: function_)
+        let at: held(holder: function_, fact: .name)
+        vertex & fragment | (vertex | fragment) & gpu -> return refuse(at: at, what: "'\(name)' is either a stage's entry or a GPU function, once")
+        let one: plan.wanted.read(at: to)
+        let generic: { owner >= 0 -> isGeneric(declaration: owner);  false }
+        generic | held(holder: function_, fact: .takes) >= 0 & one.own.count = 0 -> return refuse(at: at, what: "GPU code is not generic yet; '\(name)' is")
+        (vertex | fragment) & owner >= 0 -> return refuse(at: at, what: "a stage's entry is a top-level function")
+        plan.graph.isBuiltinLine(line: function_) | has(declaration: function_, macro_: "extern") -> return refuse(at: at, what: "GPU code has a body in Range")
+        let result: kind(of: function_)
+        let gives: {
+            vertex | fragment -> stageGives(result: result, vertex: vertex, at: at)
+            result >= 0 | givesValue(in: function_) -> type(kind: result, at: at)
+            -> "void"
+        }
+        state head: ""
+        owner >= 0 -> { !isSpace(declaration: owner) -> head: type(kind: one.on, at: at) + " receiver" }
+        for line in plan.openLines(function_: function_) {
+            let next: parameter(line: line, vertex: vertex, fragment: fragment)
+            head != "" -> head: head + ", "
+            head: head + next
+        }
+        let role: { vertex -> "vertex ";  fragment -> "fragment ";  "" }
+        let lines_: lines(of: function_, space: "    ")
+        return "\(role)\(gives) \(functionName(to: to))(\(head)) {\n\(lines_)}\n"
+    }
+
+    // Whether some line of `within` gives a value back.
+    function givesValue {
+        let in within: Int
+        state at: plan.graph.things.read(at: within).first
+        at >= 0 {
+            word(of: at) = .return -> { held(holder: at, fact: .value) >= 0 -> return true }
+            word(of: at) = .arrow -> { plan.leaves(line: at) -> return true }
+            givesValue(in: at) -> return true
+            at: next(of: at)
+        }
+        return false
+    }
+
+    function stageGives {
+        let result: Int
+        let vertex: Bool
+        let at: Int
+        let place: isFour(kind: result)
+        vertex & !place & !isStageValue(kind: result) ->
+            return refuse(at: at, what: "the vertex stage returns a Vector<dimensions: 4>, or a construct with one @position member")
+        !vertex & !place -> return refuse(at: at, what: "the fragment stage returns a Vector<dimensions: 4>, the pixel's color")
+        return type(kind: result, at: at)
+    }
+
+    function isFour { let kind: Int;  !plan.isSettled(kind: kind) -> return false;  return metalName(of: plan.kinds.read(at: kind).of) = "float4" }
+
+    // Whether it is what a vertex stage gives a fragment stage: a construct
+    // with one field that is @position.
+    function isStageValue {
+        let kind: Int
+        !plan.isSettled(kind: kind) -> return false
+        let declaration: plan.kinds.read(at: kind).of
+        word(of: declaration) != .construct | plan.kinds.read(at: kind).size >= 0 -> return false
+        state count: 0
+        for line in plan.shape(of: declaration).lines { has(declaration: line, macro_: "position") -> count: count + 1 }
+        return count = 1
+    }
+
+    // A line that a call fills, as Metal declares it. Those of a stage's
+    // entry each have a role.
+    function parameter {
+        let line: Int
+        let vertex: Bool
+        let fragment: Bool
+        let name: plan.nameOf(declaration: line)
+        let at: held(holder: line, fact: .name)
+        plan.graph.ledBy(thing: line, word: .binding) -> return refuse(at: at, what: "GPU code takes no binding parameters")
+        let kind: kind(of: line)
+        let buffer: has(declaration: line, macro_: "buffer")
+        let corner: has(declaration: line, macro_: "vertexIndex")
+        let instance: has(declaration: line, macro_: "instanceIndex")
+        corner & instance | (corner | instance) & buffer -> return refuse(at: at, what: "a parameter takes one role")
+        (corner | instance | buffer) & !vertex & !fragment -> return refuse(at: at, what: "only a stage's entry takes '\(name)' from Metal")
+        corner | instance -> {
+            !vertex -> return refuse(at: at, what: "only the vertex stage knows which corner and instance it runs for")
+            let size: { kind >= 0 -> plan.kinds.read(at: kind).size;  -1 }
+            let one: { size >= 0 -> plan.sizes.read(at: size);  Width(of: -1, bits: 0, signed: true, float: false) }
+            one.bits != 32 | one.signed | one.float -> return refuse(at: at, what: "'\(name)' is an Int<bits: 32, signed: false>")
+            corner -> return "uint \(name) [[vertex_id]]"
+            return "uint \(name) [[instance_id]]"
+        }
+        buffer -> return bufferParameter(line: line, kind: kind, name: name)
+        let blended: { fragment -> isStageValue(kind: kind);  false }
+        blended -> {
+            for before in plan.openLines(function_: function_) {
+                before = line -> break
+                !has(declaration: before, macro_: "buffer") -> return refuse(at: at, what: "a fragment stage takes only one vertex result")
+            }
+        }
+        vertex | fragment & !blended -> return refuse(at: at, what: "each parameter of a stage's entry takes a role: @vertexIndex, @instanceIndex or @buffer, or, in a fragment stage, what the vertex stage returned")
+        let type: type(kind: kind, at: at)
+        type = "" -> return ""
+        blended -> return "\(type) \(name) [[stage_in]]"
+        return "\(type) \(name)"
+    }
+
+    function bufferParameter {
+        let line: Int
+        let kind: Int
+        let name: String
+        let at: held(holder: line, fact: .name)
+        let many: { plan.isSettled(kind: kind) -> plan.shape(of: plan.kinds.read(at: kind).of).many;  -1 }
+        many < 0 -> return refuse(at: at, what: "a @buffer parameter is a collection, such as Array<Quad>")
+        let element: plan.kindsOfFields(kind: kind).read(at: many)
+        let given: plan.graph.givenTo(macro_: "buffer", of: line)
+        let index: { given >= 0 & word(of: { given >= 0 -> given;  line }) = .integer -> plan.number(of: given);  -1 }
+        index < 0 | index > 30 -> return refuse(at: held(holder: plan.graph.applying(macro_: "buffer", to: line), fact: .of), what: "Metal numbers buffers from 0 to 30")
+        let type: type(kind: element, at: at)
+        type = "" -> return ""
+        type = "long" | type = "bool" -> return refuse(at: at, what: "a buffer holds 32-bit numbers or constructs of them")
+        let it: plan.kinds.read(at: element)
+        it.size < 0 & metalName(of: it.of) = "" -> { !liesAlike(kind: element, at: at) -> return "" }
+        return "constant \(type) *\(name) [[buffer(\(index))]]"
+    }
+
+    // Whether Range and Metal lay a construct out alike: one of numbers of 32
+    // bits, or of constructs of them. Metal gives a float2 more room.
+    function liesAlike {
+        let kind: Int
+        let at: Int
+        let declaration: plan.kinds.read(at: kind).of
+        for line in plan.shape(of: declaration).lines {
+            plan.graph.things.read(at: line).fact = .takes -> continue
+            let own: plan.kindOfLine(line: line, of: kind)
+            let it: plan.kinds.read(at: own)
+            it.size >= 0 -> { plan.sizes.read(at: it.size).bits = 32 -> continue }
+            it.size < 0 & word(of: it.of) = .construct & metalName(of: it.of) = "" -> {
+                liesAlike(kind: own, at: at) -> continue
+                return false
+            }
+            refuse(at: at, what: "a buffer's constructs hold 32-bit numbers, or constructs of them, which Range and Metal lay out alike; '\(plan.nameOf(declaration: line))' of \(plan.graph.called(declaration: declaration, exact: false)) is not one")
+            return false
+        }
+        return true
+    }
+}

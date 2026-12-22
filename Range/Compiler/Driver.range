@@ -205,7 +205,11 @@ function compilePaths {
         runs & left_.count > 0 -> return 70
     }
     runs -> {
-        state plan: Plan(graph: graph, records: mode = .record, listed: mode = .steps)
+        state metal: Metal(plan: Plan(graph: graph, records: false, listed: false))
+        metal.write()
+        say(problems: metal.problems, paths: graph.paths)
+        metal.problems.count > 0 -> return 65
+        state plan: Plan(graph: graph, records: mode = .record, listed: mode = .steps, metal: metal.text)
         mode = .steps -> {
             !plan.begin() -> return 65
             plan.report(language: compilerLanguage())
@@ -222,7 +226,16 @@ function compilePaths {
     mode = .means -> graph.listMeanings()
     mode = .uses -> graph.listUses()
     mode = .literal(name: let name, input: let input) -> return compilerMatch(name: name, input: input)
-    mode = .native -> return compilerWrite(output: request.output, liveEntry: request.liveEntry,
-        asWritten: request.asWritten, checking: request.checking, tracing: request.tracing, object: request.object, landed: { landed -> 1;  0 })
+    mode = .native -> {
+        // Where C finds nothing wrong, the text for the GPU is asked of the graph.
+        compilerCheck(landed: { landed -> 1;  0 }) = 0 -> {
+            state metal: Metal(plan: Plan(graph: graph, records: false, listed: false))
+            metal.write()
+            say(problems: metal.problems, paths: graph.paths)
+            compilerMetal(text: metal.text, size: metal.text.count)
+        }
+        return compilerWrite(output: request.output, liveEntry: request.liveEntry,
+            asWritten: request.asWritten, checking: request.checking, tracing: request.tracing, object: request.object)
+    }
     return 0
 }

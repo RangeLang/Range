@@ -274,7 +274,6 @@ of date; which is George's to say.
 - setjmp and longjmp in the resolver and typer.
 - `@many` storage grows by doubling from four; which derived results are
   kept; Array's `drop` reallocates twice per `remove`.
-- GPU code is written by a C pass, not a Range macro.
 - The `ReturnCase` path in typing.c is dead.
 
 ## The compiler in Range

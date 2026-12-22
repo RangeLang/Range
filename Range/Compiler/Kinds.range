@@ -311,21 +311,30 @@ extension Plan {
         return kindInnermost(of: it.given.read(at: 0))
     }
 
+    // The kinds of `count` values that stand from `first` on.
+    function kindsAt {
+        let first: Int
+        let count: Int
+        state all: Array<Int>()
+        for place in 0..<count { all.append(value: kindOf(place: first + place)) }
+        return all
+    }
+
     // What the names between the < > of `holder` are, where `given` leaves
-    // one unsaid: what stands from `first` on is given to `lines_`, and an
+    // one unsaid: values of the kinds `are` are given to `lines_`, and an
     // Array<Int> for `let of: Array<T>` says T is Int.
     function inferred {
         let holder: Int
         let given: Array<Int>
         let lines_: Array<Int>
-        let first: Int
+        let are: Array<Int>
         state all: Array<Int>()
         state name: held(holder: holder, fact: .takes)
         name >= 0 {
             graph.gives.read(at: name) >= 0 -> {
                 let said: { all.count < given.count -> given.read(at: all.count);  -1 }
                 let open: { said >= 0 -> kinds.read(at: said).of = name;  true }
-                let found: { open -> shownBy(name: name, lines_: lines_, first: first);  said }
+                let found: { open -> shownBy(name: name, lines_: lines_, are: are);  said }
                 all.append(value: { found >= 0 -> found;  said })
             }
             name: nameAfter(name: name)
@@ -336,11 +345,11 @@ extension Plan {
     function shownBy {
         let name: Int
         let lines_: Array<Int>
-        let first: Int
+        let are: Array<Int>
         for place in 0..<lines_.count {
             lines_.read(at: place) >= 0 -> {
                 let type: kindReached(reach: graph.follow(thing: lines_.read(at: place)))
-                let is_: kindOf(place: first + place)
+                let is_: are.read(at: place)
                 let one: kindMatched(name: name, type: type, is: is_)
                 one >= 0 -> return one
             }
@@ -364,13 +373,13 @@ extension Plan {
         return -1
     }
 
-    // What the names of `function_` are in the call `call`, which gives what
-    // stands from `first` on to `given`.
+    // What the names of `function_` are in the call `call`, which gives
+    // values of the kinds `are` to the lines `given`.
     function ownKinds {
         let function_: Int
         let call: Int
         let given: Array<Int>
-        let first: Int
+        let are: Array<Int>
         state all: Array<Int>()
         state name: held(holder: function_, fact: .takes)
         name < 0 -> return all
@@ -386,7 +395,7 @@ extension Plan {
             }
             name: nameAfter(name: name)
         }
-        return inferred(holder: function_, given: all, lines_: given, first: first)
+        return inferred(holder: function_, given: all, lines_: given, are: are)
     }
 
     // The kind of what the call `to` of `wanted` gives, written at `call`.

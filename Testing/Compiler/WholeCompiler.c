@@ -6,7 +6,6 @@
 #include "../../Range/Compiler/C/typing.c"
 #include "../../Range/Compiler/C/evaluator.c"
 #include "../../Range/Compiler/C/codegen.c"
-#include "../../Range/Compiler/C/gpu.c"
 #include "../../Range/Compiler/C/compiler.c"
 
 /* A source for a test to hand to the compiler, which reads no file in C. */

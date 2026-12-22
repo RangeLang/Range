@@ -258,6 +258,7 @@ extension Plan {
         let names: valueNames(of: meant)
         for name in names { lines_.append(value: name) }
         graph.isBuiltinLine(line: meant) | applies(declaration: meant, name: "extern") -> {
+            graph.isBuiltinLine(line: meant) & nameOf(declaration: meant) = "metalSource" -> return bring(from: constant(held: Held.text(metal)), into: into, thing: call)
             let does: { graph.isBuiltinLine(line: meant) -> primitive(line: meant);  apart -> Does.outside;  Does.refuses }
             does = .refuses | owner >= 0 & onBits(does: does) -> return refuse(at: call, what: "'\(nameOf(declaration: meant))', which C does", into: into)
             let makes: space(into: into)
@@ -305,7 +306,7 @@ extension Plan {
             owner = owns -> standsOn
             -> -1
         }
-        let names_: ownKinds(function_: meant, call: call, given: lines_, first: first)
+        let names_: ownKinds(function_: meant, call: call, given: lines_, are: kindsAt(first: first, count: lines_.count))
         let to: want(function_: meant, given: lines_, of: owner, on: on, own: names_)
         step(does: { before | says -> Does.callsOn;  Does.calls }, a: to, b: first, makes: makes, thing: call, kind: kindGiven(to: to, call: call), to: { own & !before & !says -> 0;  -1 })
         return makes
@@ -337,7 +338,7 @@ extension Plan {
         is_ < 0 -> return kindAsWritten(thing: left)
         let it: kinds.read(at: is_)
         !it.open -> return is_
-        return kindMade(of: it.of, size: it.size, given: inferred(holder: it.of, given: it.given, lines_: given, first: first))
+        return kindMade(of: it.of, size: it.size, given: inferred(holder: it.of, given: it.given, lines_: given, are: kindsAt(first: first, count: given.count)))
     }
 
     // A call on a value, which says when it is there what it is made of. One
