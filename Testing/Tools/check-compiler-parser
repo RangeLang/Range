@@ -764,6 +764,23 @@ status=0
 "$compiler" --means "${language_sources[@]}" "$work_root/typing.range" > "$work_root/out" 2>&1 || status=$?
 [[ "$status" = 0 || "$status" = 65 ]] || fail "--means of a half-written @ gave $status: $(tail -3 "$work_root/out")"
 
+# What b gives holds what d gives, which no one can say: two boxes of that are
+# not known to be alike, whichever is asked first.
+cat > "$work_root/boxed.range" <<'BOXED'
+construct P { let x: Int }
+construct B<T> { let item: T }
+function pass<T> { let v: T;  return v }
+function a { let n: Int;  return a(n: n) + B(item: b(n: n)).item }
+function b { let n: Int;  n = 0 -> return B(item: { n > 2 -> B(item: d(n: n)).item;  a(n: n) });  n = 1 -> return 4;  return B(item: pass(v: b(n: n))) }
+function c { let n: Int;  let m: d(n: n);  n = 0 -> return P(x: 1);  return m }
+function d { let n: Int;  n = 0 -> return b(n: n);  n = 1 -> return c(n: n);  return B(item: P(x: 1)) }
+BOXED
+for order in "b c a d" "a b c d" "d c b a"; do
+    { for name in $order; do echo "function ask_$name { return $name(n: 1).item }"; done;  cat "$work_root/boxed.range"; } > "$work_root/order.range"
+    listed="$(dotted "$work_root/order.range" | grep "order.range:[1-4]:" | cut -d' ' -f3 | tr '\n' ' ')"
+    [[ "$listed" = "waits waits waits waits " ]] || fail "$order asked of what holds itself: $listed"
+done
+
 # Where one source is refused, no other is asked what its names mean.
 printf 'construct P {\nfunction a { return b { x: 5;  return 1 } }\n}\n' > "$work_root/refused.range"
 echo '@main { return 0 }' > "$work_root/sound.range"
@@ -1273,6 +1290,43 @@ fixed.range:28:39 absent means Optional.range:9:10
 fixed.range:28:64 present means Optional.range:10:10
 fixed.range:28:74 item means fixed.range:13:23
 fixed.range:28:79 x means fixed.range:4:19
+MEANT
+
+# Which functions of one name a call fits: by its labels, then by its values. Of
+# several, or none, no one is said.
+cat > "$work_root/several.range" <<'PROGRAM'
+// Which functions of a name a call fits: one by its labels, one by its
+// values, or several, and then none is said.
+construct Dot { let x: Int }
+construct Line { let length: Int }
+construct Pen {
+    function draw { let at: Int;  return Dot(x: at) }
+    function draw { let at: String;  return Line(length: at.count) }
+    function draw { let at: Int;  let twice: Bool;  return Line(length: at) }
+    function same { let n: Int;  let to: Int;  return Dot(x: n) }
+    function same { let n: Int;  let to: Int;  return Line(length: n) }
+}
+@main {
+    Pen().draw(at: 1).x
+    Pen().draw(at: "a").length
+    Pen().draw(at: 1, twice: true).length
+    Pen().draw(at: [1]).x
+    Pen().same(n: 1, to: 2).x
+}
+PROGRAM
+dotted "$work_root/several.range" > "$work_root/out"
+cmp -s - "$work_root/out" <<'MEANT' || fail "after a dot, --means says: $(cat "$work_root/out")"
+several.range:7:61 count means String.range:19:5
+several.range:13:11 draw means several.range:6:5
+several.range:13:23 x means several.range:3:17
+several.range:14:11 draw means several.range:7:5
+several.range:14:25 length means several.range:4:18
+several.range:15:11 draw means several.range:8:5
+several.range:15:36 length means several.range:4:18
+several.range:16:11 draw waits
+several.range:16:25 x waits
+several.range:17:11 same waits
+several.range:17:29 x waits
 MEANT
 
 # The pattern of a literal rule is read in Range (Pattern.range): the whole

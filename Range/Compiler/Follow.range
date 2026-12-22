@@ -165,7 +165,7 @@ extension Graph {
         let b: Int
         a = b -> return false
         a < 0 | b < 0 -> return true
-        return !same(a: a, b: b)
+        return !same(a: a, b: b, within: 0, unsaid: true)
     }
 
     // Keeps what the last round gave for those that leaned on one now known,
@@ -1912,12 +1912,15 @@ extension Graph {
     }
 
     // Whether two are one: the same thing, its names filled with the same.
-    function same { let a: Int;  let b: Int;  return same(a: a, b: b, within: 0) }
+    // Of two Box<Item> whose Item nobody says, no one can say so.
+    function same { let a: Int;  let b: Int;  return same(a: a, b: b, within: 0, unsaid: false) }
 
     function same {
         let a: Int
         let b: Int
         let within: Int
+        // Whether two that are not said count as the same.
+        let unsaid: Bool
         // What holds itself, `function f { return Box(item: f()) }`, has no
         // end to compare: alike so far is the same.
         a = b | within = 8 -> return true
@@ -1938,7 +1941,8 @@ extension Graph {
                 // What is not known yet may still be the same.
                 let open: waiting & (one < 0 | others < 0)
                 waiting: before
-                !open -> { !same(a: one, b: others, within: within + 1) -> return false }
+                !open & !unsaid & one < 0 & others < 0 -> return false
+                !open -> { !same(a: one, b: others, within: within + 1, unsaid: unsaid) -> return false }
             }
             name: things.read(at: name).next
         }

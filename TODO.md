@@ -245,8 +245,9 @@ of date; which is George's to say.
   where a value holds the binding: `Stepper(quantity: $a.count)` given to
   `a.grow`; a compiled program goes on, and the runner stops where it is read.
 - `value()` of an enum whose cases have fixed values, `case north: "N"`, is
-  written by C and declared nowhere; the steps write it again. The graph does
-  not say what it gives, so `weight.value() + 1` is refused by `--now`.
+  written by C and declared nowhere; the steps write it again. The graph says
+  what it gives (`fixedEnum`, `fixed`), and `--means` that `value` waits, for
+  there is no line it could mean.
 - What macros give lands in the graph where it needs no body to run. A stored
   line a macro gives an enum, and a macro another macro applies again, are
   refused by a compile only.
