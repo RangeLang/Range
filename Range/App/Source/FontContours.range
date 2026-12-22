@@ -50,7 +50,7 @@ extension FontPreview {
         tools.append(value: room())
         guides & outline -> tools.append(value: toolbarAction(id: combMode(), label: "Curvature", style: style,
             ink: { comb -> blue; soft }))
-        return Stack(axis: .x, width: .fill(weight: 1.0), children: tools)
+        return Stack(axis: .x, width: .fill(weight: 1.0), tools)
     }
 
     function boundaries {

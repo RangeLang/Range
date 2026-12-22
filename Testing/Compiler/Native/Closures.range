@@ -4,7 +4,7 @@
 
 function count {
     let xs: Array<Int>
-    let where: (Int) -> Bool
+    let _ where: (Int) -> Bool
     state found: 0
     state index: 0
     index < xs.count {
@@ -16,7 +16,7 @@ function count {
 
 function repeat {
     let times: Int
-    let body: (Int) -> Void
+    let _ body: (Int) -> Void
     state index: 0
     index < times {
         body(index)
@@ -27,14 +27,14 @@ function repeat {
 // A closure is passed on to another function-typed parameter.
 function countBoth {
     let xs: Array<Int>
-    let where: (Int) -> Bool
-    return count(xs: xs, where: where) + count(xs: xs) { x in where(x) }
+    let _ where: (Int) -> Bool
+    return count(xs: xs, where) + count(xs: xs) { x in where(x) }
 }
 
 function combine {
     let a: Int
     let b: Int
-    let with: (Int, Int) -> Int
+    let _ with: (Int, Int) -> Int
     return with(a, b)
 }
 
@@ -46,7 +46,7 @@ construct Counter {
         items.append(value: value)
     }
     function each {
-        let body: (Int) -> Void
+        let _ body: (Int) -> Void
         state index: 0
         index < items.count {
             body(items.read(at: index))
@@ -62,7 +62,7 @@ construct Counter {
 construct Box<T> {
     state items: Array<T>()
     function matching {
-        let where: (T) -> Bool
+        let _ where: (T) -> Bool
         state found: 0
         state index: 0
         index < items.count {
@@ -81,13 +81,13 @@ construct Box<T> {
     xs.append(value: 6)
     // Labeled and trailing; a closure reads the caller's let.
     let limit: 4
-    count(xs: xs, where: { x in x > limit }) != 2 -> return 1
+    count(xs: xs, { x in x > limit }) != 2 -> return 1
     // A trailing closure after the call's other arguments.
     let small: count(xs: xs) { x in x < limit }
     small != 2 -> return 2
     let eights: countBoth(xs: xs) { x in x = 8 }
     eights != 2 -> return 3
-    combine(a: 6, b: 7, with: { a, b in a * b }) != 42 -> return 4
+    combine(a: 6, b: 7, { a, b in a * b }) != 42 -> return 4
     // A closure changes a state of its caller.
     state seen: 0
     let big: count(xs: xs) { x in

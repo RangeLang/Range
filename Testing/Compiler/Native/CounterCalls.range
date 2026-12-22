@@ -15,7 +15,7 @@ construct Counter {
 
     // Only reads the counter: runs the closure, then gives count.
     function after {
-        let work: (Int) -> Void
+        let _ work: (Int) -> Void
         work(1)
         return count
     }
@@ -35,7 +35,7 @@ construct Counter {
 
     // Changes the counter, by what the closure gives.
     function grow {
-        let by: (Int) -> Int
+        let _ by: (Int) -> Int
         count: count + by(count)
         return count
     }

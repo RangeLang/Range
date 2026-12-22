@@ -25,7 +25,7 @@ construct Stack {
     // How it is while away, and how long arriving takes (Transition.range).
     let transition: Transition()
     let color: Colors.clear()
-    let children: Array<@view>()
+    let _ children: Array<@view>()
     // Children can read the direction of their nearest enclosing stack.
     derived direction: StackDirection(axis: childAxis())
     function childAxis {
@@ -53,12 +53,12 @@ extension Stack {
         let items: Array<@view>
         return Stack(axis: axis, placement: placement, id: id, linkURL: linkURL, padding: padding, gap: gap, alignment: alignment,
             width: horizontal, height: vertical, x: x, y: y, z: z, flatten: flatten, line: line, boundary: boundary, stroke: stroke, inset: inset, clips: clips,
-            color: color, coating: coating, children: items, translation: translation, magnification: magnification, transition: transition, frameSize: requested)
+            color: color, coating: coating, items, translation: translation, magnification: magnification, transition: transition, frameSize: requested)
     }
 
     // Transform only the immediate children, in their original order.
     function children {
-        let transform: (@view) -> @view
+        let _ transform: (@view) -> @view
         state items: Array<@view>()
         for child in children { items.append(value: transform(child)) }
         return configured(horizontal: width, vertical: height, requested: frameSize, items: items)
@@ -91,5 +91,5 @@ function Stack<axis: Axis> {
     let magnification: Magnification()
     let children: Array<@view>()
     return Stack(axis: axis, id: id, padding: padding, gap: gap, alignment: alignment,
-        width: width, height: height, x: x, y: y, z: z, flatten: flatten, line: line, boundary: boundary, inset: inset, clips: clips, color: color, coating: coating, children: children, translation: translation, magnification: magnification)
+        width: width, height: height, x: x, y: y, z: z, flatten: flatten, line: line, boundary: boundary, inset: inset, clips: clips, color: color, coating: coating, children, translation: translation, magnification: magnification)
 }

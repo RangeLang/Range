@@ -109,7 +109,7 @@ construct FontPreview {
                     accent: light.blue, rail: light.line, thumb: light.card)
             })
         }
-        return Stack(width: .fixed(points: width), gap: gap, placement: Grid(columns: across), children: rows)
+        return Stack(width: .fixed(points: width), gap: gap, placement: Grid(columns: across), rows)
     }
 
     // The parameters sit under the glyph they change.

@@ -2,7 +2,7 @@ construct Window {
     let title: String
     let width: Length(520.0)
     let height: Length(360.0)
-    let scenes: Array<@scene>
+    let _ scenes: Array<@scene>
 
     function initialStage {
         let typeface: Typeface
@@ -13,7 +13,7 @@ construct Window {
     @iteration
     function element {
         let at: Int
-        at = 0 -> return Window(title: title, width: width, height: height, scenes: scenes)
+        at = 0 -> return Window(title: title, width: width, height: height, scenes)
         return Window?.absent
     }
 

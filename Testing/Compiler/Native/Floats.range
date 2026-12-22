@@ -55,7 +55,7 @@ function value {
     print(message: "\(up) \(down) \(1.0 / up) \(up + 1.0) \(up > 1000.0) \(down < up) \(up = up)")
 
     // 32 bits round on their own; mixed widths do not meet.
-    let f: Float<bits: 32>(value: 0.1)
+    let f: Float<bits: 32>(0.1)
     print(message: "\(f) \(narrow(x: 3.0)) \(f + f + f) \(-f)")
 
     print(message: "\(1.5 < 2.5) \(2.5 <= 2.5) \(3.5 > 4.5) \(4.5 >= 4.5) \(0.0 = -0.0) \(1.5 != 1.5)")

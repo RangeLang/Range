@@ -54,7 +54,7 @@ construct Font {
             children.append(value: FontLetter(letter: letter, font: style).frame(
                 width: size * advance(letter: letter), height: size).fill(color: color))
         }
-        return Stack(axis: .x, gap: size * tracking, children: children)
+        return Stack(axis: .x, gap: size * tracking, children)
     }
 }
 

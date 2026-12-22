@@ -26,8 +26,8 @@ construct Dropdown {
             let top: { below + high + margin <= size.height -> below; trigger.position.y - gap - high }
             let x: larger(a: margin, b: smaller(a: edge, b: size.width - wide - margin))
             let y: larger(a: margin, b: smaller(a: top, b: size.height - high - margin))
-            let panel: Stack(width: .fixed(points: wide), x: x, y: y, children: [content])
-            let layer: Stack(axis: .z, children: [Rectangle(id: dismiss, color: Colors.clear()), panel])
+            let panel: Stack(width: .fixed(points: wide), x: x, y: y, [content])
+            let layer: Stack(axis: .z, [Rectangle(id: dismiss, color: Colors.clear()), panel])
             return Overlay(content: layer).arrangement().above(placed: above, size: size, within: within)
         }
         return above

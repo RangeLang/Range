@@ -9,14 +9,14 @@ construct Counter {
     state count: 3
     state notes: [1, 2]
     function bump { count: count + 5;  return count }
-    function after { let change: (Int) -> Int;  state gave: 0;  gave: change(count);  return count }
-    function noted { let change: (Int) -> Int;  state gave: 0;  gave: change(count);  return notes.count }
-    function add { let change: (Int) -> Int;  count: count + change(count);  return count }
+    function after { let _ change: (Int) -> Int;  state gave: 0;  gave: change(count);  return count }
+    function noted { let _ change: (Int) -> Int;  state gave: 0;  gave: change(count);  return notes.count }
+    function add { let _ change: (Int) -> Int;  count: count + change(count);  return count }
     function take { let by: Int;  count: count + by;  return count }
     function plus { let by: Int;  return count + by }
     function with { binding other: Int;  other: 8;  return count }
     function twice { let by: Int;  return after { n in count: count + by;  return n } * 100 + count }
-    function on { let change: (Int) -> Int;  return after(change: change) }
+    function on { let _ change: (Int) -> Int;  return after(change) }
     function many { let by: Int;  state i: 0
         i < by { i: i + 1;  count: count + i }
         notes.append(value: count);  return notes.count }
@@ -35,10 +35,10 @@ construct Small { state x: 1;  state y: 2
     function look { let by: Int;  return x + by }
 }
 enum Way { case north;  case south
-    function after { let change: (Int) -> Int;  state gave: 0;  gave: change(1);  Way = .north -> return 1;  return 2 }
+    function after { let _ change: (Int) -> Int;  state gave: 0;  gave: change(1);  Way = .north -> return 1;  return 2 }
 }
-function one { let x: Array<Int>;  let change: (Int) -> Int;  state gave: 0;  gave: change(1);  return x.count }
-function pass { let x: Int;  let change: (Int) -> Int;  return change(x) }
+function one { let x: Array<Int>;  let _ change: (Int) -> Int;  state gave: 0;  gave: change(1);  return x.count }
+function pass { let x: Int;  let _ change: (Int) -> Int;  return change(x) }
 function lists { let a: Array<Int>;  let b: Int;  let c: Int; return a.count * 100 + b * 10 + c }
 function grow { binding list: Array<Int>;  list.append(value: 1);  return list.count }
 construct Stepper { binding quantity: Int;  function step { quantity: quantity + 5;  return quantity } }

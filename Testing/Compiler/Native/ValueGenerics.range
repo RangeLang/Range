@@ -1,7 +1,7 @@
 // Value generics with defaults on a construct, and integer widths written in
 // member, local, and parameter types.
 construct Box<width: 64> { let value: 3 }
-construct Holder { let value: Int<bits: 32>(value: 3) }
+construct Holder { let value: Int<bits: 32>(3) }
 
 function wide { let value: Int<bits: 64>;  return value }
 
@@ -28,7 +28,7 @@ construct Moved<T, by: Int> {
     box.value != 3 -> return 1
     let holder: Holder()
     holder.value != 3 -> return 2
-    false -> { let unused: Int<bits: 32>(value: 3) }
+    false -> { let unused: Int<bits: 32>(3) }
     wide(value: 3) != 3 -> return 3
     let back: Moved<Int, by: -1>()
     back.here() != 2 -> return 9

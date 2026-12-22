@@ -117,7 +117,7 @@ macro collection: Construct {
             // nothing keeps Element. Like every function that takes a
             // closure, it is compiled inline where it is called.
             function filter<Kept> {
-                @narrows(to: Kept) let where: (Element) -> Bool
+                @narrows(to: Kept) let _ where: (Element) -> Bool
                 state result: Array<Kept>()
                 state index: 0
                 index < count {
@@ -130,7 +130,7 @@ macro collection: Construct {
 
             // The first element for which `where` is true, or absence.
             function first {
-                let where: (Element) -> Bool
+                let _ where: (Element) -> Bool
                 state index: 0
                 index < count {
                     let element: read(at: index)
@@ -142,13 +142,13 @@ macro collection: Construct {
 
             // Whether any element makes `where` true.
             function contains {
-                let where: (Element) -> Bool
-                return first(where: where) = .present
+                let _ where: (Element) -> Bool
+                return first(where) = .present
             }
 
             // Each element transformed, in order, as an Array of the results.
             function map<Result> {
-                let transform: (Element) -> Result
+                let _ transform: (Element) -> Result
                 state result: Array<Result>()
                 state index: 0
                 index < count {
@@ -162,7 +162,7 @@ macro collection: Construct {
             // combine(combine(initial, first), second).
             function reduce<Result> {
                 let initial: Result
-                let combine: (Result, Element) -> Result
+                let _ combine: (Result, Element) -> Result
                 state result: initial
                 state index: 0
                 index < count {

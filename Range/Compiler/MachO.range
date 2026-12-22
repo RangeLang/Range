@@ -19,7 +19,7 @@ construct Machine {
     function others {
         state found: Array<String>()
         for library in libraries {
-            library != "" & !found.contains(where: { known in known = library }) -> found.append(value: library)
+            library != "" & !found.contains { known in known = library } -> found.append(value: library)
         }
         return found
     }

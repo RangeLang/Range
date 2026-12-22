@@ -29,7 +29,7 @@ macro fruit: Construct { #graph { extension #Construct.name { function mass { re
     state g: Gauge(level: $lvl)
     g.raise()
     print(message: "binding \(lvl)")
-    print(message: "generic \(offset(a: 1.0)) \(offset(a: Float<bits: 32>(value: 0.25)))")
+    print(message: "generic \(offset(a: 1.0)) \(offset(a: Float<bits: 32>(0.25)))")
     print(message: "choice \(pick(on: true)) \(pick(on: false))")
     let m: maybe(on: true)
     print(message: "optional \(m = 1.5) \(maybe(on: false) = 1.5)")
@@ -40,7 +40,7 @@ macro fruit: Construct { #graph { extension #Construct.name { function mass { re
     state total: 0.0
     for f in fruits { total: total + f.mass() }
     print(message: "fruits \(total)")
-    print(message: "same \(1.5 = 1.50) \(007.50) \(Float<bits: 64>(value: 1.0) = Float(value: 1.0))")
+    print(message: "same \(1.5 = 1.50) \(007.50) \(Float<bits: 64>(1.0) = Float(1.0))")
     state s: 2.5
     s: -s
     print(message: "neg \(s) \(-s) \(-(-1.5))")

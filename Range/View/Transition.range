@@ -121,7 +121,7 @@ extension Stack {
         let moving: Transition
         return Stack(axis: axis, placement: placement, id: id, linkURL: linkURL, padding: padding, gap: gap, alignment: alignment,
             width: width, height: height, x: across, y: down, z: z, flatten: flatten, line: line, boundary: boundary, stroke: stroke, inset: inside, clips: clips,
-            color: ink, coating: coating, children: children, translation: translation, magnification: magnification, transition: moving, frameSize: frameSize)
+            color: ink, coating: coating, children, translation: translation, magnification: magnification, transition: moving, frameSize: frameSize)
     }
 
     function color { let to: Color; return drawn(across: x, down: y, inside: inset, ink: to, moving: transition) }
@@ -132,7 +132,7 @@ extension Stack {
     // be kept in a let yet.
     function transition {
         let duration: Float<bits: 32>(0.2)
-        let away: (Stack) -> Stack
+        let _ away: (Stack) -> Stack
         return arrivingFrom(there: away(drawn(across: x, down: y, inside: inset, ink: color, moving: Transition())), taking: duration)
     }
     function arrivingFrom {

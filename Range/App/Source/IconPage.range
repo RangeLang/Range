@@ -114,7 +114,7 @@ function iconPart {
     let style: Style
     let width: Length
     let light: style.shades
-    let heading: row(children: [
+    let heading: row([
         words(value: part.title, style: style, color: light.ink, size: 13.0, face: Face.strong),
         room(), words(value: file.path, style: style, color: light.faint, size: 12.0)])
     span.to = span.from -> return Stack(gap: 8.0, width: .fixed(points: width)) {
@@ -125,7 +125,7 @@ function iconPart {
     let space: Rectangle(id: iconRowsID() - index, color: Colors.clear(),
         height: .fixed(points: Length(span.to - span.from) * codeHeight()))
     let card: Bordered(radius: 12.0, surface: light.card) {
-        Stack(padding: 14.0, width: .fill(weight: 1.0), children: [space])
+        Stack(padding: 14.0, width: .fill(weight: 1.0), [space])
     }
     return Stack(gap: 8.0, width: .fixed(points: width)) {
         heading
@@ -146,7 +146,7 @@ function iconSources {
             file: sources.files.read(at: part.file), style: style, width: width))
     }
     cards.append(value: gapOf(height: 4.0))
-    return Stack(gap: 20.0, width: .fixed(points: width), children: cards)
+    return Stack(gap: 20.0, width: .fixed(points: width), cards)
 }
 
 function iconRowsID { return -1000 }
@@ -263,8 +263,8 @@ extension Progress {
         }
         state columns: Array<@view>()
         columns.append(value: preview)
-        pane > 0.0 -> columns.append(value: Stack(padding: 20.0, width: Sizing.fixed(points: pane + 56.0), height: .fill(weight: 1.0), children: [
+        pane > 0.0 -> columns.append(value: Stack(padding: 20.0, width: Sizing.fixed(points: pane + 56.0), height: .fill(weight: 1.0), [
             Scroll<axis: .y>(id: sideLens()) { iconSources(sources: icons, style: style, width: pane) }]))
-        return Stack(axis: .x, width: .fill(weight: 1.0), height: .fill(weight: 1.0), color: light.card, children: columns)
+        return Stack(axis: .x, width: .fill(weight: 1.0), height: .fill(weight: 1.0), color: light.card, columns)
     }
 }

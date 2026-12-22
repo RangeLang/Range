@@ -8,6 +8,6 @@ construct Sidebar {
 
     derived body: Stack(axis: .y, padding: { compact -> 6.0; 10.0 }, gap: gap,
         width: .fill(weight: 1.0), height: .fill(weight: 1.0),
-        color: background, children: children)
+        color: background, children)
         .buttonStyle(with: ButtonStyle(expanded: true, iconOnly: compact, radius: 6.0))
 }

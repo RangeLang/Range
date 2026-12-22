@@ -32,7 +32,7 @@ extension FileSystem {
     // A document made from the bytes of a file (Document.range).
     function document<Holds> {
         let at: String
-        let made: (String) -> Holds?
+        let _ made: (String) -> Holds?
         let found: bytes(at: at)
         found = .failed(let problem) -> return Result<Holds, FileProblem>.failed(problem)
         found = .done(let bytes) & made(bytes) = .present(let value) -> return Result<Holds, FileProblem>.done(value)

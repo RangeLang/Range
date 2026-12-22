@@ -83,7 +83,7 @@ construct Files {
                 state left: start
                 state right: middle
                 left < middle | right < end {
-                    right = end | (left < middle & !before(row.read(at: right), b: row.read(at: left))) -> {
+                    right = end | (left < middle & !before(a: row.read(at: right), b: row.read(at: left))) -> {
                         next.append(value: row.read(at: left))
                         left: left + 1
                         continue

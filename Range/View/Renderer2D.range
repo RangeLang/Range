@@ -324,7 +324,7 @@ function windowRoot {
     let body: @view
     let within: Array<@environment>
     holdsLens(view: body, within: within) -> return body
-    return aView(of: Lens(id: -1, axes: Axes(x: false, y: false), children: [body]))
+    return aView(of: Lens(id: -1, axes: Axes(x: false, y: false), [body]))
 }
 
 // Geometry and glyphs share the same ordered list of quads.

@@ -5,6 +5,6 @@
 // they select, whose fields are its declaration's. Each kind declares its own
 // fields; every kind has a name.
 macro nominal: Construct {
-  let name: #Construct.members.first(where: { member in member.name = "name" })
+  let name: #Construct.members.first { member in member.name = "name" }
   name = .absent -> diagnostic(message: "Type kind must declare name")
 }

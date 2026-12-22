@@ -50,10 +50,10 @@ construct Code {
     let padding: Length(20.0)
     let lineGap: Length(4.0)
     derived body: Stack(width: .fixed(points: width), padding: padding, gap: lineGap, color: style.shades.page,
-        boundary: ContinuousRectangle(radius: 16.0), children: codeRows())
+        boundary: ContinuousRectangle(radius: 16.0), codeRows())
 
     function background {
-        let choice: CodeBackground
+        let _ choice: CodeBackground
         return fill(color: { choice = .transparent -> Colors.clear(); style.shades.page })
     }
 
@@ -95,12 +95,12 @@ construct Code {
                     let word: Text(value: value, color: ink.color, onDark: alternate, size: size,
                         id: faceId(face: face), frameSize: bounds)
                     span.depth = 0 & span.role = "function" -> {
-                        parts.append(value: FunctionName(content: Stack(children: [word])))
+                        parts.append(value: FunctionName(content: Stack([word])))
                         continue
                     }
                     parts.append(value: word)
                 }
-                rows.append(value: Stack(axis: .x, height: .fixed(points: high), children: parts))
+                rows.append(value: Stack(axis: .x, height: .fixed(points: high), parts))
             }
         }
         return rows

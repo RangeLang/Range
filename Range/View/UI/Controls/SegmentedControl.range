@@ -2,6 +2,6 @@
 construct SegmentedControl {
     let segments: Array<@view>
     let background: Color
-    derived body: Stack(axis: .x, padding: 3.0, children: segments)
+    derived body: Stack(axis: .x, padding: 3.0, segments)
         .shape(as: ContinuousRectangle(radius: 10.0)).fill(color: background)
 }

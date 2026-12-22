@@ -66,7 +66,7 @@ extension FontPreview {
             let big: smaller(a: cell * 0.56, b: (cell * { paired -> Length(0.5); Length(0.8) }) / face.width)
             state layers: Array<@view>()
             layers.append(value: Stack(axis: .z, x: { paired -> cell * 0.30 - big * face.width * 0.5; (cell - big * face.width) * 0.5 },
-                y: (cell - big) * 0.5, children: [tileGlyph(code: pair.large, height: big, ink: { chosen -> Colors.white(); light.ink })]))
+                y: (cell - big) * 0.5, [tileGlyph(code: pair.large, height: big, ink: { chosen -> Colors.white(); light.ink })]))
             paired -> {
                 let lower: selected = pair.small
                 let corner: cell * 0.44
@@ -75,14 +75,14 @@ extension FontPreview {
                     x: cell - corner, y: cell - corner,
                     width: .fixed(points: corner), height: .fixed(points: corner), boundary: ContinuousRectangle(radius: 4.0),
                     color: { lower -> light.blue; chosen -> light.blue; light.page },
-                    children: [tileGlyph(code: pair.small, height: small, ink: { lower -> Colors.white(); chosen -> Colors.white().with(alpha: 0.6); light.soft })]))
+                    [tileGlyph(code: pair.small, height: small, ink: { lower -> Colors.white(); chosen -> Colors.white().with(alpha: 0.6); light.soft })]))
             }
             tiles.append(value: Stack(axis: .z, alignment: .start, id: glyphTile() + pair.large,
                 width: .fixed(points: cell), height: .fixed(points: cell),
                 boundary: ContinuousRectangle(radius: 6.0), color: { chosen -> light.blue; light.page },
-                children: layers))
+                layers))
         }
-        let grid: Stack(width: .fixed(points: available), gap: gap, placement: Grid(columns: columns), children: tiles)
+        let grid: Stack(width: .fixed(points: available), gap: gap, placement: Grid(columns: columns), tiles)
         return Stack(width: .fixed(points: width), padding: 16.0, gap: 12.0) {
             row {
                 words(value: "Glyphs", style: style, color: light.ink, size: 14.0, face: .strong)

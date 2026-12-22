@@ -91,19 +91,19 @@ extension FontPreview {
         items.append(value: toolbarAction(id: fitFont(), label: "\(lroundf(of: camera.scale * 100.0))%", style: style, ink: style.shades.ink))
         items.append(value: toolbarAction(id: zoomInFont(), label: "+", style: style, ink: style.shades.blue))
         items.append(value: toolbarAction(id: orbitFont(), label: { camera.orbit -> "Edit"; "3D" }, style: style, ink: style.shades.blue))
-        camera.orbit -> return Stack(axis: .x, alignment: .center, width: .fill(weight: 1.0), children: items)
+        camera.orbit -> return Stack(axis: .x, alignment: .center, width: .fill(weight: 1.0), items)
         !hasRangeOutline(code: selected) | (guides & !outline) ->
             items.append(value: toolbarAction(id: fontTangents(), label: { tangents -> "Thickness"; "Bézier" },
                 style: style, ink: style.shades.blue))
         !hasRangeOutline(code: selected) -> items.append(value: toolbarAction(id: fontGuides(),
             label: { guides -> "Hide guides"; "Show guides" }, style: style, ink: style.shades.blue))
         let rule: { compact -> aLayout(of: Wrap()); aLayout(of: AlongAxis(axis: .x)) }
-        let letters: Stack(axis: .x, alignment: .center, width: .fill(weight: 1.0), gap: 2.0, placement: rule, children: items)
+        let letters: Stack(axis: .x, alignment: .center, width: .fill(weight: 1.0), gap: 2.0, placement: rule, items)
         !hasRangeOutline(code: selected) -> {
             !guides -> return letters
-            return Stack(width: .fill(weight: 1.0), gap: 6.0, children: [letters, strokeTools(style: style, rule: rule)])
+            return Stack(width: .fill(weight: 1.0), gap: 6.0, [letters, strokeTools(style: style, rule: rule)])
         }
-        return Stack(width: .fill(weight: 1.0), gap: 6.0, children: [letters, contourTools(style: style)])
+        return Stack(width: .fill(weight: 1.0), gap: 6.0, [letters, contourTools(style: style)])
     }
 
     function action {
@@ -163,7 +163,7 @@ extension FontPreview {
                 layers.append(value: Path(size: size, stroke: 1.0, color: style.shades.line,
                     points: [Position(x: -4000.0, y: Length(at.y)), Position(x: size.width + 4000.0, y: Length(at.y))]))
                 layers.append(value: Stack(axis: .z, x: size.width + 20.0, y: Length(at.y) - 15.0,
-                    children: [words(value: line.name, style: style, color: style.shades.soft, size: 11.0)]))
+                    [words(value: line.name, style: style, color: style.shades.soft, size: 11.0)]))
             }
             for i in 0..<strokes.count {
                 outlined & outline -> break
@@ -208,10 +208,10 @@ extension FontPreview {
         // Layers in a stack that the camera positions. Zoom is the drawing's
         // own size, so handles and hairlines stay as they are.
         let drawing: Stack(axis: .z, id: fontBoard(), alignment: .start, width: .fixed(points: size.width),
-            height: .fixed(points: size.height), x: camera.pan.x, y: camera.pan.y, children: layers)
+            height: .fixed(points: size.height), x: camera.pan.x, y: camera.pan.y, layers)
         return Stack(axis: .z, alignment: .center, id: glyphCanvas(), width: .fixed(points: width), height: .fixed(points: viewport.height),
             clips: true, color: style.shades.page, boundary: ContinuousRectangle(radius: 12.0),
-            children: [drawing])
+            [drawing])
     }
 
     function boardPoint {
@@ -343,7 +343,7 @@ function knob {
     let color: Color
     let hollow: false
     let dot: Stack(axis: .z, alignment: .center, id: id, width: .fixed(points: 10.0), height: .fixed(points: 10.0),
-        color: color, boundary: Circle(), children: [
+        color: color, boundary: Circle(), [
             Rectangle(width: .fixed(points: 6.0), height: .fixed(points: 6.0), boundary: Circle(),
                 color: { hollow -> Colors.white(); color })])
     return dot.position(x: at.x - 5.0, y: at.y - 5.0)

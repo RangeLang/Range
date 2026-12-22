@@ -38,7 +38,7 @@ function lengths {
 }
 
 // A predicate passed on narrows nothing: the result keeps Element.
-function kept { let fruits: Array<@fruit>;  let test: (@fruit) -> Bool;  return fruits.filter(where: test) }
+function kept { let fruits: Array<@fruit>;  let _ test: (@fruit) -> Bool;  return fruits.filter(test) }
 
 @main {
     // The elements live in partitioned storage, one block per type.

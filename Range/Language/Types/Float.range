@@ -1,4 +1,4 @@
 @float @default
 construct Float<bits: 64> {
-    let value: 0.0
+    let _ value: 0.0
 }

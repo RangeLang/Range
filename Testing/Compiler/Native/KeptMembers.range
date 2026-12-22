@@ -38,9 +38,9 @@ macro counted: Construct {
 // What a closure gives, kept: `let gave: change(count)`.
 construct Counter {
     state count: 3
-    function held { let change: (Int) -> Int;  let gave: change(count);  return gave + count }
+    function held { let _ change: (Int) -> Int;  let gave: change(count);  return gave + count }
     function late {
-        let change: (Int) -> Int
+        let _ change: (Int) -> Int
         state sum: 0
         for n in 0..<3 { let gave: change(n);  sum: sum + gave }
         let last: change(10)
@@ -49,12 +49,12 @@ construct Counter {
 }
 function told {
     let by: Int
-    let say: (Int) -> String
+    let _ say: (Int) -> String
     let text: say(by)
     let more: { by > 1 -> { let next: say(by + 1);  return next };  "none" }
     return text + more
 }
-function each<T> { let of: T;  let as: (T) -> Int;  let gave: as(of);  return gave }
+function each<T> { let of: T;  let _ as: (T) -> Int;  let gave: as(of);  return gave }
 
 @counted construct Sum { state total: 4;  state kept: [1, 2] }
 

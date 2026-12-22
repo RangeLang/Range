@@ -1,8 +1,8 @@
 // Trailing lists fill collection inputs in the same order as written.
 // The same rule works for a function, a construct and a view.
-construct Numbers { let values: Array<Int>() }
+construct Numbers { let _ values: Array<Int>() }
 function sum {
-    let values: Array<Int>
+    let _ values: Array<Int>
     state total: 0
     for number in values { total: total + number }
     return total
@@ -36,7 +36,7 @@ construct OffsetRows {
     let numbers: Numbers { 10; 14 }
     let total: sum { numbers.values.read(at: 0); numbers.values.read(at: 1) }
     total != 24 -> return 1
-    sum(values: Numbers { 2; 4 }.values) != 6 -> return 10
+    sum(Numbers { 2; 4 }.values) != 6 -> return 10
     let row: Stack<axis: .x> {
         Text(value: "one")
         Stack { Text(value: "two"); Text(value: "three") }

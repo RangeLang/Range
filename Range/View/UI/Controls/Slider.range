@@ -27,7 +27,7 @@ construct Slider {
     derived diameter: sliderDiameter(width: width)
     derived travel: width - diameter
     derived offset: travel * clamp(value: fraction, low: Length(0.0), high: Length(1.0))
-    derived body: Stack(axis: .z, alignment: .center, id: id, width: .fixed(points: width), height: .fixed(points: 28.0), children: [
+    derived body: Stack(axis: .z, alignment: .center, id: id, width: .fixed(points: width), height: .fixed(points: 28.0), [
         Rectangle(height: .fixed(points: 4.0), color: rail, corners: rounded(radius: 2.0)),
         Rectangle(width: .fixed(points: offset + diameter * 0.5), height: .fixed(points: 4.0),
             color: accent, corners: rounded(radius: 2.0)).position(x: (offset - travel - diameter * 0.5) * 0.5, y: 0.0),

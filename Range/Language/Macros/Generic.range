@@ -1,7 +1,7 @@
 // Generic kinds apply @generic, so @generic names any of them: a value
 // generic such as <bits: 64> is a Let; <Element> is a TypeParameter.
 macro generic: Construct {
-  let name: #Construct.members.first(where: { member in member.name = "name" })
+  let name: #Construct.members.first { member in member.name = "name" }
   name = .absent -> diagnostic(message: "Generic kind must declare name")
 }
 

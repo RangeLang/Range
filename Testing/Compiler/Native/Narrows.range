@@ -8,9 +8,9 @@ macro fruit: Construct {
 @fruit construct Banana { let grams: Int;  let length: Int }
 
 // Each returns an empty Array<Kept>: the type alone is what is tested.
-function kept<Kept> { @narrows(to: Kept) let where: (@fruit) -> Bool;  return Array<Kept>() }
-function keptName<Kept> { @narrows(to: Kept) let where: (String?) -> Bool;  return Array<Kept>() }
-function keptNumber<Kept> { @narrows(to: Kept) let where: (Int) -> Bool;  return Array<Kept>() }
+function kept<Kept> { @narrows(to: Kept) let _ where: (@fruit) -> Bool;  return Array<Kept>() }
+function keptName<Kept> { @narrows(to: Kept) let _ where: (String?) -> Bool;  return Array<Kept>() }
+function keptNumber<Kept> { @narrows(to: Kept) let _ where: (Int) -> Bool;  return Array<Kept>() }
 
 // Each accepts only an Array of its own element type.
 function apples { let xs: Array<Apple>;  return xs.count + 1 }
@@ -19,7 +19,7 @@ function names { let xs: Array<String>;  return xs.count + 1 }
 function numbers { let xs: Array<Int>;  return xs.count + 1 }
 
 // A closure passed on is not written at the call: Kept is its parameter's type.
-function passed { let test: (@fruit) -> Bool;  return fruits(xs: kept(where: test)) }
+function passed { let _ test: (@fruit) -> Bool;  return fruits(xs: kept(test)) }
 
 @main {
     // A type test narrows to the type; `= .present`, to the payload.

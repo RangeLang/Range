@@ -19,7 +19,7 @@ construct Color {
     let red: Float<bits: 32>
     let green: Float<bits: 32>
     let blue: Float<bits: 32>
-    let alpha: Float<bits: 32>(value: 1.0)
+    let alpha: Float<bits: 32>(1.0)
 
     // The color as a shader takes it: red, green, blue and alpha in x, y, z
     // and w.
@@ -81,7 +81,7 @@ construct OKLab {
     let lightness: Float<bits: 32>
     let a: Float<bits: 32>
     let b: Float<bits: 32>
-    let alpha: Float<bits: 32>(value: 1.0)
+    let alpha: Float<bits: 32>(1.0)
 
     // The nearest Color sRGB shows.
     function color { return Colors.color(lightness: lightness, a: a, b: b, alpha: alpha) }
@@ -103,7 +103,7 @@ construct OKLCH {
     let lightness: Float<bits: 32>
     let chroma: Float<bits: 32>
     let hue: Float<bits: 32>
-    let alpha: Float<bits: 32>(value: 1.0)
+    let alpha: Float<bits: 32>(1.0)
 
     // The nearest Color sRGB shows.
     function color { return oklab().color() }

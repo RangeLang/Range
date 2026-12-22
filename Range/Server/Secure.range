@@ -26,7 +26,7 @@ function serveSecurely {
     let certificate: String
     let key: String
     let limits: Limits()
-    let answer: (Request) -> Response
+    let _ answer: (Request) -> Response
     // C is called here and in no function without a closure: the library it is
     // in is asked for only by a program that serves securely.
     let started: rangeListenSecurely(certificate: certificate, key: key, port: port, clients: limits.clients, handshake: limits.asking)

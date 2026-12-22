@@ -1,6 +1,6 @@
 @string @default
 construct String {
-    let value: ""
+    let _ value: ""
 
     // count and the offsets accepted by slice are UTF-8 byte positions.
     derived bytes: StringBytes(text: value, count: value.count)

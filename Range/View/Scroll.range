@@ -49,7 +49,7 @@ construct ScrollCamera {
     // animated or evaluated directly. It returns the top left in content.
     function travel {
         let at: Float<bits: 32>
-        let along: (Float<bits: 32>) -> Position
+        let _ along: (Float<bits: 32>) -> Position
         return navigate(to: along(saturate(value: at)))
     }
 
@@ -67,7 +67,7 @@ construct ScrollCamera {
         let focus: Position(x: 0.0, y: 0.0)
         let children: Array<@view>()
         return Lens(id: id, axes: directions, zoom: { directions.z -> zoom; Zoom() }, focus: focus,
-            width: width, height: height, children: children)
+            width: width, height: height, children)
     }
 
     // A stable snapshot for rendering, interaction and diagnostics.

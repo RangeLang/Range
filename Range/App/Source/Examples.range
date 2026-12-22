@@ -50,7 +50,7 @@ function exampleToolbar {
         Rectangle(width: .fixed(points: 12.0), color: Colors.clear())
         words(value: title, style: style, color: style.shades.ink, size: 12.0)
         room()
-        Stack(axis: .x, gap: 2.0, alignment: .center, children: actions)
+        Stack(axis: .x, gap: 2.0, alignment: .center, actions)
     }
 }
 
@@ -140,7 +140,7 @@ extension Progress {
             !file.there -> content.append(value: words(value: "Could not read \(name)", style: style, color: light.faint))
         }
         columns.append(value: WindowColumn(line: light.line, toolbarColor: light.page,
-            tools: exampleToolbar(title: name, style: style, actions: tools), children: content))
+            tools: exampleToolbar(title: name, style: style, actions: tools), content))
     }
 }
 

@@ -1,7 +1,7 @@
 @scene
 construct ViewScene {
     state space: Plane()
-    let children: Array<@view>
-    derived body: Stack(children: children)
+    let _ children: Array<@view>
+    derived body: Stack(children)
     function click { let id: Int }
 }

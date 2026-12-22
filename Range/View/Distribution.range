@@ -206,7 +206,7 @@ enum FlowAlignment { case leading, center, trailing, justified }
 // the spare width between children, including on the last line.
 //
 //     Stack(gap: 12.0) { toolbar items }.layout(by: Wrap())
-//     Stack(gap: 4.0, width: .fixed(points: 400.0), children: words)
+//     Stack(gap: 4.0, width: .fixed(points: 400.0), words)
 //         .layout(by: Wrap(lineGap: 6.0, alignment: .justified))
 @layout
 construct Wrap {

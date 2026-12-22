@@ -88,7 +88,7 @@ construct Sound {
 
     // The calling thread runs the body. The player lives only for that call.
     function loop {
-        let body: (Float) -> Void
+        let _ body: (Float) -> Void
         let player: startPlayer(repeating: true)
         body(askFloat(to: player, message: selector(name: "duration")))
         tell(to: player, message: "stop")
@@ -112,7 +112,7 @@ construct Sound {
 
 function sound {
     let milliseconds: Int
-    let sample: (Float<bits: 32>) -> Float<bits: 32>
+    let _ sample: (Float<bits: 32>) -> Float<bits: 32>
     // The RIFF size is an unsigned 32-bit count: 36 + 96 bytes per ms.
     milliseconds <= 0 | milliseconds > 44739242 -> diagnostic(message: "Sound duration is outside the PCM wave range")
     let count: milliseconds * 48

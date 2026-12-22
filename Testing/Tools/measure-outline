@@ -39,8 +39,10 @@ class Node:
 
     def __init__(self, text):
         self.kind = text.split(" ", 1)[0]
-        named = re.search(r"(?:^| )name=(.*?)(?= (?:type|flags|rhs|span|items|application)=|$)", text)
+        named = re.search(r"(?:^| )name=(.*?)(?= (?:label|type|flags|rhs|span|items|application)=|$)", text)
         self.name = named.group(1) if named else ""
+        labelled = re.search(r" label=(\S+)", text)
+        self.label = labelled.group(1) if labelled else None
         typed = re.search(r" type=(.*?)(?= (?:flags|rhs|span|items|application)=|$)", text)
         self.type = typed.group(1) if typed else None
         flags = re.search(r" flags=(\d+)", text)
@@ -232,7 +234,8 @@ def member(node, word=None):
     # `let #name: T`, a name a macro writes.
     name = declared_name(node)
     block = [item for item in node.items if item.kind == "block" and not item.name]
-    return Thing(word or node.kind, [("name", name), ("value", given)]
+    label = [("label", Thing(node.label))] if node.label else []
+    return Thing(word or node.kind, label + [("name", name), ("value", given)]
                  + [("block", Thing("{", lines(one))) for one in block] + applies(node))
 
 

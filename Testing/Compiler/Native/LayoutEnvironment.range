@@ -22,7 +22,7 @@ construct Probe {
 construct Within {
     let given: Measure
     let inside: Array<@view>
-    derived body: Stack(children: inside)
+    derived body: Stack(inside)
 }
 
 // Provides twice what it reads.
@@ -46,7 +46,7 @@ construct Board {
     state space: Plane()
     state width: Measure(points: 5.0)
     function click { let id: Int;  width: Measure(points: 7.0) }
-    derived body: Stack(children: parts())
+    derived body: Stack(parts())
 
     function parts {
         state deep: Array<@view>()
@@ -132,7 +132,7 @@ function localColors {
     // Nothing above: the default.
     state alone: Array<@view>()
     alone.append(value: Probe(id: 1))
-    print(message: widths(placed: layout(root: Stack(children: alone), size: Size(width: 40.0, height: 40.0), looks: none, within: nothingProvided())))
+    print(message: widths(placed: layout(root: Stack(alone), size: Size(width: 40.0, height: 40.0), looks: none, within: nothingProvided())))
 
     state board: Board()
     let first: shown(scene: board, looks: none)
@@ -145,7 +145,7 @@ function localColors {
     // A lens's own look, and then the one kept for it.
     state inside: Array<@view>()
     inside.append(value: Depth(id: 8))
-    let lens: Lens(id: 30, focus: Position(x: 0.0, y: 4.0), children: inside)
+    let lens: Lens(id: 30, focus: Position(x: 0.0, y: 4.0), inside)
     print(message: widths(placed: layout(root: lens, size: Size(width: 40.0, height: 40.0), looks: none, within: nothingProvided())))
     state looks: Array<Look>()
     looks.append(value: Look(id: 30, focus: Position(x: 0.0, y: 11.0), magnification: 1.0))

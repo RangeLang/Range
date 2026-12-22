@@ -24,7 +24,7 @@ function swap<T> { binding a: T;  binding b: T;  let held: a;  a: b;  b: held }
 function each {
     binding total: Int
     let times: Int
-    let step: (Int) -> Int
+    let _ step: (Int) -> Int
     state index: 0
     index < times { total: total + step(index);  index: index + 1 }
 }

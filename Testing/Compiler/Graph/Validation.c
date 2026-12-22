@@ -110,8 +110,8 @@ static void validateLanguage(const char *source, const char *expected, size_t co
 
 #define POLICY \
     "macro assess: Construct { " \
-    "let payload: #Construct.members.first(where: { m in m.name = \"payload\" }); " \
-    "let ceiling: #Construct.generics.first(where: { g in g.name = \"ceiling\" }); " \
+    "let payload: #Construct.members.first { m in m.name = \"payload\" }; " \
+    "let ceiling: #Construct.generics.first { g in g.name = \"ceiling\" }; " \
     "payload = .absent -> diagnostic(message: \"missing payload\"); " \
     "ceiling = .absent -> diagnostic(message: \"missing ceiling\"); " \
     "!accepts(candidate: payload.value, limit: ceiling.value) -> diagnostic(message: \"source policy rejected\") }; " \
@@ -251,7 +251,7 @@ int main(void)
     validateLanguage("@pure function noisy { print(message: \"side effect\") }",
                      "@pure is reserved for primitive functions in the language library",0);
     // Reflection lists are Array values: count is its member, and first,
-    // first(where:), filter(where:), and map(transform:) are the Range
+    // first, filter and map are the Range
     // functions @collection emits, run here with the closures a macro writes.
     // Any function Array declares runs the same way.
 #define LIGHT "enum Light { case red; case green: Int; case blue }; " \
@@ -260,11 +260,11 @@ int main(void)
                      "#Enum.cases.count != 3 -> diagnostic(message: \"count\"); "
                      "let first: { #Enum.cases.first() = .present(let c) & c.name = \"red\" -> c;  -> diagnostic(message: \"first\") }; "
                      "let last: { #Enum.cases.last() = .present(let c) & c.name = \"blue\" -> c;  -> diagnostic(message: \"last\") }; "
-                     "let green: #Enum.cases.first(where: { c in c.name = \"green\" }); "
+                     "let green: #Enum.cases.first { c in c.name = \"green\" }; "
                      "green = .absent -> diagnostic(message: \"missing green\");  green.name != \"green\" -> diagnostic(message: \"named\"); "
-                     "#Enum.cases.first(where: { c in c.name = \"purple\" }) != .absent -> diagnostic(message: \"purple\"); "
-                     "#Enum.cases.filter(where: { c in c.name = \"blue\" }).count != 1 -> diagnostic(message: \"filter\"); "
-                     "let mapped: { #Enum.cases.map(transform: { c in c.name }).last() = .present(let n) & n = \"blue\" -> n;  -> diagnostic(message: \"map\") } }; "
+                     "#Enum.cases.first { c in c.name = \"purple\" } != .absent -> diagnostic(message: \"purple\"); "
+                     "#Enum.cases.filter { c in c.name = \"blue\" }.count != 1 -> diagnostic(message: \"filter\"); "
+                     "let mapped: { #Enum.cases.map { c in c.name }.last() = .present(let n) & n = \"blue\" -> n;  -> diagnostic(message: \"map\") } }; "
                      "@probe extension Light {}",NULL,1);
     validateLanguage(LIGHT "macro probe: Enum { let none: #Enum.cases.second() }; @probe extension Light {}",
                      "Array<Element: EnumCase> has no function 'second'",0);
@@ -302,7 +302,7 @@ int main(void)
                                           "write(at: count - 1, value: value)","write(at: count - 1, value: element)",NULL};
     validateLanguage(LIGHT "macro probe: Enum { "
                      "#Enum.cases.count != 3 -> diagnostic(message: \"count\"); "
-                     "#Enum.cases.first(where: { c in c.name = \"green\" }) != .present -> diagnostic(message: \"missing green\") }; "
+                     "#Enum.cases.first { c in c.name = \"green\" } != .present -> diagnostic(message: \"missing green\") }; "
                      "@probe extension Light {}",NULL,1);
     // Without the role, C has no function to build them with.
     languageEdits = (const char *const[]){"@insertion\n","",NULL};

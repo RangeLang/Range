@@ -1,21 +1,22 @@
-// The first argument may be written without its label.
+// The value a call is about is written without a label, where the input
+// hides it; the others are written with theirs.
 enum Tone { case soft, loud }
 enum Extent { case fixed: { let points: Int }, fit }
 construct Label {
-    let title: String
+    let _ title: String
     let tone: Tone.soft
     let size: 12
 }
-function grow { let by: Int; let from: Int; return from + by }
-function weight { let tone: Tone; tone = .loud -> return 2; return 1 }
-function points { let size: Extent; size = .fixed(let n) -> return n; return 0 }
+function grow { let _ by: Int; let from: Int; return from + by }
+function weight { let _ tone: Tone; tone = .loud -> return 2; return 1 }
+function points { let _ size: Extent; size = .fixed(let n) -> return n; return 0 }
 @main {
     let label: Label("Add one", size: 15)
     label.title != "Add one" | label.size != 15 -> return 1
     grow(2, from: 40) != 42 -> return 2
     weight(.loud) != 2 -> return 3
-    points(.fixed(7)) != 7 -> return 4
-    let other: Label("x", tone: .loud)
-    weight(other.tone) != 2 -> return 5
+    points(.fixed(points: 7)) != 7 -> return 4
+    let other: Label(tone: .loud, "x")
+    weight(other.tone) != 2 | other.title != "x" -> return 5
     return 42
 }

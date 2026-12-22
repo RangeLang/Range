@@ -133,7 +133,7 @@ extension FontPreview {
         data.write(at: 0, value: Vector(x: Float<bits: 32>(data.count), y: 0.0))
         return Stack(axis: .z, alignment: .center, id: glyphCanvas(), width: .fixed(points: viewport.width),
             height: .fixed(points: viewport.height), clips: true, color: style.shades.page, boundary: ContinuousRectangle(radius: 12.0),
-            children: [Fragment(shader: "solidGlyphPixel", samples: data).frame(width: viewport.width, height: viewport.height)])
+            [Fragment(shader: "solidGlyphPixel", samples: data).frame(width: viewport.width, height: viewport.height)])
     }
 
     function zoomAt {

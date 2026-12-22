@@ -34,7 +34,7 @@ construct WindowColumn {
     let toolbarColor: Colors.clear()
     let tools: Stack
     let trailing: Length(14.0)
-    let children: Array<@view>
+    let _ children: Array<@view>
 
     derived body: Stack(axis: .y, alignment: .end, width: width, height: .fill(weight: 1.0)) {
         Stack(axis: .x, alignment: .center, width: tools.width, height: .fixed(points: controls.center * 2.0), color: toolbarColor) {
@@ -42,13 +42,13 @@ construct WindowColumn {
             Rectangle(width: .fixed(points: trailing), height: .fixed(points: 1.0), color: Colors.clear())
         }
         Separator(color: line)
-        Stack(width: .fill(weight: 1.0), height: .fill(weight: 1.0), children: children)
+        Stack(width: .fill(weight: 1.0), height: .fill(weight: 1.0), children)
     }
 }
 
 function toolbarItems {
-    let children: Array<@view>
-    return Stack(axis: .x, gap: 12.0, alignment: .center, children: children)
+    let _ children: Array<@view>
+    return Stack(axis: .x, gap: 12.0, alignment: .center, children)
 }
 
 function toolbarAction {

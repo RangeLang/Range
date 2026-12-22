@@ -4,9 +4,9 @@ macro integer: Construct {
   // value and bits are the specialized ones here. The first branch leaves
   // unless all three are present, so after it each holds the declaration it
   // found, and the checks below read their values.
-  let stored: #Construct.members.first(where: { member in member.name = "value" })
-  let bits: #Construct.generics.first(where: { generic in generic.name = "bits" })
-  let signed: #Construct.generics.first(where: { generic in generic.name = "signed" })
+  let stored: #Construct.members.first { member in member.name = "value" }
+  let bits: #Construct.generics.first { generic in generic.name = "bits" }
+  let signed: #Construct.generics.first { generic in generic.name = "signed" }
   stored = .absent | bits = .absent | signed = .absent ->
       diagnostic(message: "Construct must specify value, bits and signed")
   bits.value <= 0 -> diagnostic(message: "Integer bits must be positive")
@@ -49,9 +49,9 @@ macro integer: Construct {
     // None of these traps on its result; a negative count traps. Each is
     // one C primitive. A count is written with its generics: inside a
     // specialization the bare name is that specialization.
-    function and { let other: #Construct.name;  return #Construct.name }
-    function or { let other: #Construct.name;  return #Construct.name }
-    function xor { let other: #Construct.name;  return #Construct.name }
+    function and { let _ other: #Construct.name;  return #Construct.name }
+    function or { let _ other: #Construct.name;  return #Construct.name }
+    function xor { let _ other: #Construct.name;  return #Construct.name }
     function inverted { return #Construct.name }
     function shiftedLeft { let by: Int<bits: 64, signed: true>;  return #Construct.name }
     function shiftedRight { let by: Int<bits: 64, signed: true>;  return #Construct.name }

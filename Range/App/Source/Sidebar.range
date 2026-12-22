@@ -11,7 +11,7 @@ function sidebarIconSide { return Length(18.0) }
 function sidebarIcon {
     let symbol: @view
     let side: sidebarIconSide()
-    return Stack(axis: .z, alignment: .center, children: [symbol]).frame(side: side)
+    return Stack(axis: .z, alignment: .center, [symbol]).frame(side: side)
 }
 
 extension Progress {
@@ -29,7 +29,7 @@ extension Progress {
         let title: String
         // Off while a pin stands for the page instead.
         let lit: Bool
-        let symbol: (Color, Color) -> @view
+        let _ symbol: (Color, Color) -> @view
         let selected: page = target & lit
         let ground: { selected -> light.blue; sidebarGround() }
         let icon: { selected -> Colors.white(); light.blue }

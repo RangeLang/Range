@@ -121,7 +121,7 @@ construct Introduction {
     derived macroSize: Length(clamp(value: smaller(a: width * 0.0345, b: height * 0.037), low: Length(12.0), high: Length(32.0)))
 
     function example {
-        let source: CodeSource
+        let _ source: CodeSource
         let size: Length
         let limit: Length
         state span: Length(0.0)
@@ -167,7 +167,7 @@ construct Introduction {
             parts.append(value: words(value: word, style: style, color: { accent -> ink.blue; ink.ink },
                 size: size, face: .reading))
         }
-        return Stack(gap: font.width(letter: 0, size: size), width: .fixed(points: span), children: parts).layout(by: flow)
+        return Stack(gap: font.width(letter: 0, size: size), width: .fixed(points: span), parts).layout(by: flow)
     }
 
     function identity {
@@ -260,9 +260,9 @@ construct Introduction {
                     }
                 }
             }
-            rows.append(value: Stack(axis: .x, width: .fixed(points: span), height: .fixed(points: size * 1.15), children: parts))
+            rows.append(value: Stack(axis: .x, width: .fixed(points: span), height: .fixed(points: size * 1.15), parts))
         }
-        return Stack(width: .fixed(points: span), children: rows)
+        return Stack(width: .fixed(points: span), rows)
     }
 
     function declarations {

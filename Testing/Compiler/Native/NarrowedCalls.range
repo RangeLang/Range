@@ -11,7 +11,7 @@ macro fruit: Construct {
 
 function chosen<Kept> {
     let all: Array<@fruit>
-    @narrows(to: Kept) let where: (@fruit) -> Bool
+    @narrows(to: Kept) let _ where: (@fruit) -> Bool
     state result: Array<Kept>()
     for index in 0..<all.count {
         let element: all.read(at: index)
@@ -23,7 +23,7 @@ function chosen<Kept> {
 // Through `&`, and in a for loop's condition.
 function chosenNames<Kept> {
     let all: Array<String?>
-    @narrows(to: Kept) let where: (String?) -> Bool
+    @narrows(to: Kept) let _ where: (String?) -> Bool
     state result: Array<Kept>()
     for index in 0..<all.count {
         let element: all.read(at: index)
@@ -37,7 +37,7 @@ function chosenNames<Kept> {
 
 function firstKept<Kept> {
     let all: Array<Int>
-    @narrows(to: Kept) let where: (Int) -> Bool
+    @narrows(to: Kept) let _ where: (Int) -> Bool
     for n in all { where(n) -> return n }
     return Kept?.absent
 }

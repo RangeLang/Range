@@ -9,7 +9,7 @@ construct Point {
     function far { return x * 100 + y * 10 + z }
 }
 function moved { state p: Point(x: 20, y: 30);  return p.move(by: 3) }
-function pick { let a: Int;  let with: (Int) -> Int;  return with(a) }
+function pick { let a: Int;  let _ with: (Int) -> Int;  return with(a) }
 construct Pair {
     let a: Int
     let b: moved() + a

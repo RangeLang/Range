@@ -80,11 +80,11 @@ construct Progress {
         page = .icon -> {
             state tools: Array<@view>()
             contentWidth() >= 520.0 -> tools.append(value: finder.box(style: style, scale: scrolls.scale))
-            columns.append(value: WindowColumn(line: light.line, tools: toolbarItems(children: tools)) { iconView(style: style) })
+            columns.append(value: WindowColumn(line: light.line, tools: toolbarItems(tools)) { iconView(style: style) })
         }
         page = .font -> columns.append(value: specimen.column(style: style, width: contentWidth()))
         page = .examples -> exampleColumns(style: style, columns: $columns)
-        screen: [Stack(axis: .x, width: .fill(weight: 1.0), height: .fill(weight: 1.0), color: light.card, children: columns)]
+        screen: [Stack(axis: .x, width: .fill(weight: 1.0), height: .fill(weight: 1.0), color: light.card, columns)]
     }
 
     function redo { moving: false }

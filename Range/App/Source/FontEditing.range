@@ -56,7 +56,7 @@ extension FontPreview {
                     ground: { active -> style.shades.blue; Colors.clear() }))
             }
         }
-        return Stack(axis: .x, width: .fill(weight: 1.0), gap: 2.0, placement: rule, children: items)
+        return Stack(axis: .x, width: .fill(weight: 1.0), gap: 2.0, placement: rule, items)
     }
 
     function editStroke {

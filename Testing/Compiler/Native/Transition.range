@@ -8,7 +8,7 @@ construct Panel {
     state space: Plane()
     state open: false
     function click { let id: Int; id = 1 -> open: !open }
-    derived body: Stack(children: { open -> [toggle(), card()]; [toggle()] })
+    derived body: Stack({ open -> [toggle(), card()]; [toggle()] })
 }
 
 function toggle { return aView(of: Stack(id: 1, width: .fixed(points: 20.0), height: .fixed(points: 20.0), color: Colors.white())) }

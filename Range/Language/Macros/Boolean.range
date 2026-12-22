@@ -1,7 +1,7 @@
 @literal(pattern: "true|false")
 macro boolean: Enum {
-  let no: #Enum.cases.first(where: { entry in entry.name = "false" })
-  let yes: #Enum.cases.first(where: { entry in entry.name = "true" })
+  let no: #Enum.cases.first { entry in entry.name = "false" }
+  let yes: #Enum.cases.first { entry in entry.name = "true" }
   no = .absent -> diagnostic(message: "Enum must declare case false")
   yes = .absent -> diagnostic(message: "Enum must declare case true")
 

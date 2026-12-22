@@ -171,8 +171,8 @@ int main(int argc, char **argv)
     // generics' values are the specialization's, and what its own
     // application emitted is not among the members it sees.
     compile(&c,"macro sized: Construct { "
-        "let extra: #Construct.members.first(where: { member in member.name = \"extra\" }); "
-        "let n: #Construct.generics.first(where: { generic in generic.name = \"n\" }); "
+        "let extra: #Construct.members.first { member in member.name = \"extra\" }; "
+        "let n: #Construct.generics.first { generic in generic.name = \"n\" }; "
         "extra = .present -> diagnostic(message: \"sees what it emits\");  n = .present & n.value > 2 -> diagnostic(message: \"n is too big\"); "
         "let zero: 0; #graph { extension #Construct.name { let extra: #zero } } }; "
         "@sized construct Pair<T, n: 1> { let first: T }; "

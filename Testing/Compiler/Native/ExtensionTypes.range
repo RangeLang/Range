@@ -11,7 +11,7 @@ construct Plain { let n: Int }
 
 // Reports whether @equatable is written, through an extension too.
 macro reportsEquatable: Construct {
-    let written: #Construct.macros.first(where: { applied in applied.name = "equatable" })
+    let written: #Construct.macros.first { applied in applied.name = "equatable" }
     written = .present -> return warning(message: "\(#Construct.name) writes @equatable")
     warning(message: "\(#Construct.name) does not write @equatable")
 }

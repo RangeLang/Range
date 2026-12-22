@@ -37,12 +37,12 @@ extension Directory {
             let ink: { chosen -> style.shades.blue; style.shades.ink }
             items.append(value: Stack(axis: .x, id: sortChoice() + index, gap: 9.0, alignment: .center,
                 width: .fill(weight: 1.0), height: .fixed(points: 32.0), boundary: ContinuousRectangle(radius: 7.0),
-                color: { focus = index -> style.shades.tint; Colors.clear() }, children: [
+                color: { focus = index -> style.shades.tint; Colors.clear() }, [
                     gapOf(height: 1.0), words(value: names.read(at: index), style: style, color: ink, size: 14.0),
                     room(), dotOf(color: { chosen -> ink; Colors.clear() }), gapOf(height: 1.0)]))
         }
         return Bordered(radius: 12.0, surface: style.shades.card) {
-            Stack(padding: 6.0, width: .fill(weight: 1.0), children: items)
+            Stack(padding: 6.0, width: .fill(weight: 1.0), items)
         }
     }
 
@@ -66,7 +66,7 @@ extension Directory {
                 }
             })
         }
-        let stack: Stack(children: tiles)
+        let stack: Stack(tiles)
         return stack.layout(by: Grid(columns: count))
     }
 }
@@ -94,7 +94,7 @@ extension Progress {
             Chevron(direction: .down, color: light.soft)
         })
         browserSpan() >= 410.0 -> items.append(value: finder.box(style: style, scale: scrolls.scale))
-        return toolbarItems(children: items)
+        return toolbarItems(items)
     }
 
     function inspectorTools {
@@ -111,7 +111,7 @@ extension Progress {
         })
         directory.chosen >= 0 ->
             tools.append(value: toolbarAction(id: closeId(), label: "Close", style: style, ink: light.blue))
-        return toolbarItems(children: tools)
+        return toolbarItems(tools)
     }
 
     function directoryHeader {
@@ -132,7 +132,7 @@ extension Progress {
                 highlight: { light.dark -> Colors.hex(value: 0x244774); Colors.hex(value: 0xBDD9FF) }), id: pathLens(), scale: scrolls.scale)
             parts.append(value: Bordered(id: pathButton(), radius: 9.0,
                 edge: { directory.message = "" -> light.blue; light.bad }, surface: light.card, height: .fixed(points: 34.0)) {
-                Stack(axis: .z, alignment: .center, width: .fill(weight: 1.0), height: .fill(weight: 1.0), children: [lens])
+                Stack(axis: .z, alignment: .center, width: .fill(weight: 1.0), height: .fill(weight: 1.0), [lens])
             })
         }
         !directory.editing -> {
@@ -151,7 +151,7 @@ extension Progress {
                 })
             }
         }
-        return row(gap: 6.0, children: parts)
+        return row(gap: 6.0, parts)
     }
 
     function directoryView {
@@ -166,7 +166,7 @@ extension Progress {
                 Rectangle(height: .fixed(points: tileHeight() * Length(rows)), color: Colors.clear())
             }
             Stack(axis: .z, alignment: .center, width: .fill(weight: 1.0), height: .fill(weight: 1.0),
-                children: [words(value: empty, style: style, color: light.soft)])
+                [words(value: empty, style: style, color: light.soft)])
         }
         let total: { directory.entries.count = 1 -> "1 item"; "\(directory.entries.count) items" }
         state parts: Array<@view>()
@@ -174,10 +174,10 @@ extension Progress {
         parts.append(value: contents)
         // A file's trouble shows in the inspector when it is the one chosen.
         directory.message != "" & !(inspecting & directory.chosen >= 0) -> parts.append(value: words(value: directory.message, style: style, color: light.bad, size: 13.0))
-        parts.append(value: row(children: [
+        parts.append(value: row([
             NavigationPathView(path: directory.path, style: style, width: width - 144.0).view(),
             room(), words(value: total, style: style, color: light.faint, size: 13.0)]))
-        return Stack(padding: 24.0, gap: 14.0, width: .fill(weight: 1.0), height: .fill(weight: 1.0), children: parts)
+        return Stack(padding: 24.0, gap: 14.0, width: .fill(weight: 1.0), height: .fill(weight: 1.0), parts)
     }
 }
 
@@ -203,12 +203,12 @@ construct DirectoryInspector {
         let side: { chosen -> Alignment.start; Alignment.center }
         let high: { chosen & source = .present -> Sizing.fit; Sizing.fill(weight: 1.0) }
         let content: Stack(id: inspected() - directory.chosen, padding: 20.0, gap: 4.0, alignment: side,
-            width: .fill(weight: 1.0), height: high, children: parts())
+            width: .fill(weight: 1.0), height: high, parts())
             .transition(duration: 0.18) { view in view.position(x: 14.0, y: 0.0) }
         state children: Array<@view>()
         children.append(value: content)
         chosen & source = .present(let file) -> children.append(value: sourceLens(file: file, style: style))
-        return Stack(width: .fill(weight: 1.0), height: .fill(weight: 1.0), children: children)
+        return Stack(width: .fill(weight: 1.0), height: .fill(weight: 1.0), children)
     }
 
     function parts {
@@ -231,7 +231,7 @@ construct DirectoryInspector {
             return parts
         }
         parts.append(value: gapOf(height: 10.0))
-        parts.append(value: Stack(axis: .z, alignment: .center, width: .fill(weight: 1.0), children: [entryIcon(entry: entry, style: style)]))
+        parts.append(value: Stack(axis: .z, alignment: .center, width: .fill(weight: 1.0), [entryIcon(entry: entry, style: style)]))
         parts.append(value: gapOf(height: 4.0))
         parts.append(value: words(value: fitted(text: entry.name, typeface: fonts.strong, size: 17.0, width: inner), style: style, color: light.ink, size: 17.0, face: Face.strong))
         let about: { directory.facts = "" -> directory.kind; directory.kind + ", " + directory.facts }

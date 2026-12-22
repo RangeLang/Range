@@ -56,7 +56,7 @@ construct FileSystem {
             // The file a link leads to is written, and the link stays.
             resolved(at: at) = .done(let real) -> place: real
             state facts: noFacts()
-            systemFacts(path: at, into: facts) = 0 -> mode: facts.read(at: 0).shiftedRight(by: 32).and(other: 4095)
+            systemFacts(path: at, into: facts) = 0 -> mode: facts.read(at: 0).shiftedRight(by: 32).and(4095)
         }
         state number: 0
         true {
@@ -123,8 +123,8 @@ construct FileSystem {
     // number of the file on that disk. The time of the last change, seconds
     // and billionths, are the 7th and 8th, the size is the 13th.
     function noFacts { return [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
-    function kind { let facts: Array<Int>;  return facts.read(at: 0).shiftedRight(by: 32).and(other: 61440) }
-    function disk { let facts: Array<Int>;  return facts.read(at: 0).and(other: 4294967295) }
+    function kind { let facts: Array<Int>;  return facts.read(at: 0).shiftedRight(by: 32).and(61440) }
+    function disk { let facts: Array<Int>;  return facts.read(at: 0).and(4294967295) }
     function number { let facts: Array<Int>;  return facts.read(at: 1) }
 
     // What a folder holds, by name. The system lists each entry with its

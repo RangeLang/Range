@@ -76,7 +76,7 @@ function fresh<T: Note | Count> { let like: T;  return T.made() }
 // The closure a function through a name is given, and `$`.
 construct Tool {
     let used: 0
-    function twice { let work: (Int) -> Int;  return work(1) + work(2) }
+    function twice { let _ work: (Int) -> Int;  return work(1) + work(2) }
     function raise { binding n: Int;  n: n + 1;  return n }
 }
 

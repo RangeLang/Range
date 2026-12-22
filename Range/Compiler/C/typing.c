@@ -4530,7 +4530,7 @@ static RangeNode *typeExpression(Typer *typer, SourceScope *scope, RangeNode *ex
     }
     case RangeNodeClosure:
         if (expr != typer->closureSite || !isFunctionType(expected)) {
-            typeError(typer,expr,"a closure is an argument for a function-typed parameter, as in xs.filter(where: { x in … }); "
+            typeError(typer,expr,"a closure is an argument for a function-typed parameter, as in xs.filter { x in … }; "
                       "it runs only while that call runs, so it is not stored, returned, or held in a value");
             break;
         }

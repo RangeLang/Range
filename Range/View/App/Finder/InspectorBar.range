@@ -11,6 +11,6 @@ construct InspectorBar {
     derived body: Stack<axis: .x>(alignment: .center, width: .fixed(points: width - trailing + 1.0)) {
         Rectangle(width: .fixed(points: 1.0), height: .fixed(points: high), color: line)
         Rectangle(height: .fixed(points: 1.0), color: Colors.clear())
-        Stack(axis: .x, gap: 12.0, alignment: .center, children: children)
+        Stack(axis: .x, gap: 12.0, alignment: .center, children)
     }
 }

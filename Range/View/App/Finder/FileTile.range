@@ -10,9 +10,9 @@
 construct FileTile {
     // What a click on the tile reports.
     let id: 0
-    let children: Array<@view>
+    let _ children: Array<@view>
     derived body: Stack<axis: .z>(id: id, alignment: .center, width: .fill(weight: 1.0), height: .fill(weight: 1.0)) {
-        Stack(gap: 4.0, alignment: .center, children: children)
+        Stack(gap: 4.0, alignment: .center, children)
     }
 }
 

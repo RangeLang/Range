@@ -5,5 +5,5 @@
 @integer
 @character
 construct Byte<bits: 8, signed: false> {
-    let value: 0
+    let _ value: 0
 }

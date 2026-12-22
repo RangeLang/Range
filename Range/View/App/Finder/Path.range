@@ -31,7 +31,7 @@ function crumbsTo {
 // fits in `width`. A click on crumb i reports `firstId` + i. A derived body
 // cannot build a list yet, so this is a function the owner calls.
 //
-//     Stack<axis: .x>(gap: 8.0, alignment: .center, children: pathParts(labels: names, widths: wides, width: 300.0, chevron: grey, firstId: 600))
+//     Stack<axis: .x>(gap: 8.0, alignment: .center, pathParts(labels: names, widths: wides, width: 300.0, chevron: grey, firstId: 600))
 function pathParts {
     let labels: Array<@view>
     let widths: Array<Length>
@@ -49,7 +49,7 @@ function pathParts {
     state parts: Array<@view>()
     for index in first..<labels.count {
         index > first -> parts.append(value: Chevron(direction: .forward, color: chevron))
-        parts.append(value: Stack(axis: .x, id: firstId + index, alignment: .center, height: .fixed(points: high), children: [labels.read(at: index)]))
+        parts.append(value: Stack(axis: .x, id: firstId + index, alignment: .center, height: .fixed(points: high), [labels.read(at: index)]))
     }
     return parts
 }

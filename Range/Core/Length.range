@@ -13,10 +13,10 @@
 
 @float
 construct Length<bits: 32> {
-    let value: 0.0
+    let _ value: 0.0
 }
 
 @float
 construct Area<bits: 32> {
-    let value: 0.0
+    let _ value: 0.0
 }

@@ -415,7 +415,7 @@ function g {
     o = .present(let x) & x > 0 | p = .present(let x) -> return 1;  return 0
 }
 macro checked: Enum {
-    let on: #Enum.cases.first(where: { c in c.name = "on" })
+    let on: #Enum.cases.first { c in c.name = "on" }
     on = .present(let c) -> {};  on = .absent -> diagnostic(message: "\(#Enum.name) has no case on")
 }
 @checked
@@ -563,7 +563,7 @@ grep -Fq "compile-time-closures.range:21:1: warning[macro]: Light has 2 other ca
 # Array's functions take closures at compile time too, on reflection lists.
 run compile-time-collections 0 "" "$(case_file compile-time-collections 'macro checked: Enum {
     let wanted: "on"
-    let found: { #Enum.cases.first(where: { c in c.name = wanted }) = .present(let c) -> c;  -> diagnostic(message: "\(#Enum.name) has no case on") }
+    let found: { #Enum.cases.first { c in c.name = wanted } = .present(let c) -> c;  -> diagnostic(message: "\(#Enum.name) has no case on") }
     warning(message: "\(#Enum.name) has \(found.name)")
     state seen: 0
     let others: #Enum.cases.filter { c in
@@ -573,7 +573,7 @@ run compile-time-collections 0 "" "$(case_file compile-time-collections 'macro c
     let total: #Enum.cases.reduce(initial: 0) { sum, c in sum + 1 }
     let names: #Enum.cases.map { c in c.name }
     names.first() = .present(let n) -> warning(message: "\(#Enum.name) has \(others.count) other cases of \(seen), \(total) in all, first \(n)")
-    #Enum.cases.contains(where: { c in #Enum.cases.contains(where: { d in d.name = c.name & c.name = "dim" }) }) -> warning(message: "\(#Enum.name) dims")
+    #Enum.cases.contains { c in #Enum.cases.contains { d in d.name = c.name & c.name = "dim" } } -> warning(message: "\(#Enum.name) dims")
 }
 @checked
 enum Light { case on, off, dim }
@@ -971,20 +971,18 @@ run float-narrow-divide 134 "division by zero in '/'" "$(case_file float-narrow-
 reject float-int-operand "operator '+' requires matching types; found Float<bits: 64> and Int<bits: 64, signed: true>" '@main { let a: 1.5 + 1; return 0 }'
 reject int-float-operand "operator '+' requires matching types; found Int<bits: 64, signed: true> and Float<bits: 64>" '@main { let a: 1 + 1.5; return 0 }'
 reject float-widths "operator '+' requires matching types; found Float<bits: 32> and Float<bits: 64>" \
-    '@main { let a: Float<bits: 32>(value: 1.5); let b: Float<bits: 64>(value: 1.5); let c: a + b; return 0 }'
-reject float-from-integer "input 'value' of Float<bits: 64> requires Float<bits: 64>; found Int<bits: 64, signed: true>" '@main { let a: Float(value: 1); return 0 }'
-reject integer-from-float "input 'value' of Int<bits: 64, signed: true> requires Int<bits: 64, signed: true>; found Float<bits: 64>" '@main { let a: Int(value: 1.5); return 0 }'
-# A Float does not convert to an Int yet, and a labeled input is not a conversion.
+    '@main { let a: Float<bits: 32>(1.5); let b: Float<bits: 64>(1.5); let c: a + b; return 0 }'
+# A Float does not convert to an Int yet, and the value of a conversion has no label.
 reject conversion-float-to-int "Int<bits: 64, signed: true> is not made from Float<bits: 64>: how a fraction rounds to an integer is not decided" \
     '@main { state f: 2.5; let n: Int(f); return n }'
-reject conversion-labeled "input 'value' of Float<bits: 64> requires Float<bits: 64>; found Int<bits: 64, signed: true>" \
-    '@main { state n: 3; let f: Float(value: n); return 0 }'
+reject conversion-labeled "argument 1 of 'Float<bits: 64>' takes no label: 'value' is declared with '_' before it" \
+    '@main { state n: 3; let f: Float(value: n);  return 0 }'
 reject float-argument "argument 'n' of 'f' requires Float<bits: 64>; found Int<bits: 64, signed: true>" 'function f { let n: Float;  return 1 }; @main { return f(n: 1) }'
-reject float-bits "Float bits must be 32 or 64" '@main { let a: Float<bits: 16>(value: 1.5); return 0 }'
+reject float-bits "Float bits must be 32 or 64" '@main { let a: Float<bits: 16>(1.5); return 0 }'
 reject float-remainder "'%' is not declared on Float<bits: 64>" '@main { let a: 7.5 % 2.0; return 0 }'
 reject float-interval "input 'lower' of Interval requires Int<bits: 64, signed: true>; found Float<bits: 64>" '@main { let a: 0.0..<1.0; return 0 }'
 reject float-too-large "1000000000000000000000000000000000000000.0 does not fit Float<bits: 32>" \
-    '@main { let a: Float<bits: 32>(value: 1000000000000000000000000000000000000000.0); return 0 }'
+    '@main { let a: Float<bits: 32>(1000000000000000000000000000000000000000.0); return 0 }'
 reject float-no-whole-digits "expected a name, found '5'" '@main { let a: .5; return 0 }'
 reject float-two-points "expected a name, found '3'" '@main { let a: 1.2.3; return 0 }'
 reject float-no-fraction "Int<bits: 64, signed: true> has no member 'return'" '@main { let a: 5. return; 0 }'
@@ -1362,8 +1360,8 @@ reject condition-last-unreached "the last line is never reached: the branches ab
 @main { return 0 }'
 # Case tests run at compile time too, in conditions and as plain Bools.
 paired='macro paired: Enum {
-    let on: #Enum.cases.first(where: { c in c.name = "on" })
-    let off: #Enum.cases.first(where: { c in c.name = "off" })
+    let on: #Enum.cases.first { c in c.name = "on" }
+    let off: #Enum.cases.first { c in c.name = "off" }
     let both: on = .present & off = .present
     on = .present(let c) & c.name != "on" -> diagnostic(message: "\(#Enum.name) misnames on")
     both -> return warning(message: "\(#Enum.name) has on and off")
@@ -1380,7 +1378,7 @@ enum Half { case on }
 @main { return 0 }"
 reject macro-case-unreachable "this condition is already handled by earlier branches" \
     'macro both: Enum {
-    let off: #Enum.cases.first(where: { c in c.name = "off" })
+    let off: #Enum.cases.first { c in c.name = "off" }
     let seen: { off = .present -> 1;  off = .absent -> 2;  off = .present(let c) -> 3;  4 }
 }
 @both
@@ -1550,8 +1548,8 @@ enum Light { case on, off }
 @main { let l: Light.on; l.isOn() -> return l.count();  return 0 }')"
 # At macro time a case test reads the value's case when it runs.
 run macro-case-comparisons 0 "" "$(case_file macro-case-comparisons 'macro paired: Enum {
-    let on: #Enum.cases.first(where: { c in c.name = "on" })
-    let off: #Enum.cases.first(where: { c in c.name = "off" })
+    let on: #Enum.cases.first { c in c.name = "on" }
+    let off: #Enum.cases.first { c in c.name = "off" }
     let both: on = .present & off != .absent
     on = .present(let c) & c.name != "on" -> diagnostic(message: "\(#Enum.name) misnames on")
     both -> return warning(message: "\(#Enum.name) has on and off")
@@ -1645,8 +1643,8 @@ function f { let b: Box;  b = .full -> return b + 1;  return 0 }
 # At compile time too: a macro's lets narrow through `&`, through `|` when
 # both sides narrow, and in the branch's action.
 run macro-narrowing 0 "" "$(case_file macro-narrowing 'macro named: Enum {
-    let on: #Enum.cases.first(where: { c in c.name = "on" })
-    let off: #Enum.cases.first(where: { c in c.name = "off" })
+    let on: #Enum.cases.first { c in c.name = "on" }
+    let off: #Enum.cases.first { c in c.name = "off" }
     on = .present & on.name != "on" -> diagnostic(message: "\(#Enum.name) misnames on")
     on = .present & off = .present | on = .present & on.name = "on" -> return warning(message: "\(#Enum.name) has \(on.name)")
     diagnostic(message: "\(#Enum.name) has no case on")
@@ -1657,7 +1655,7 @@ enum Light { case on, off }
 grep -Fq "warning[macro]: Light has on" "$work_root/log" || fail "a compile-time narrowing did not hold"
 reject macro-narrowing-shadow "'on' is already narrowed to the payload here" \
     'macro named: Enum {
-    let on: #Enum.cases.first(where: { c in c.name = "on" })
+    let on: #Enum.cases.first { c in c.name = "on" }
     on = .present(let on) -> warning(message: "\(on.name)")
 }
 @named
@@ -1665,7 +1663,7 @@ enum Light { case on, off }
 @main { return 0 }'
 reject macro-narrowing-state "Optional<Wrapped: EnumCase> has no member 'name'" \
     'macro named: Enum {
-    state on: #Enum.cases.first(where: { c in c.name = "on" })
+    state on: #Enum.cases.first { c in c.name = "on" }
     on = .present -> warning(message: "\(on.name)")
 }
 @named
@@ -1674,9 +1672,9 @@ enum Light { case on, off }
 # A macro's body is typed as a function's is: #target.members is Array<@member>, so
 # a member's name is a String, and the same mistake is the same type error.
 # A body with a type error does not run, so the mistake is reported once.
-reject macro-mismatch "macro-mismatch.range:2:73: error[type]: operator '=' requires matching types; found String and Int<bits: 64, signed: true>" \
+reject macro-mismatch "macro-mismatch.range:2:66: error[type]: operator '=' requires matching types; found String and Int<bits: 64, signed: true>" \
     'macro valued: Construct {
-    let stored: #Construct.members.first(where: { member in member.name = 5 })
+    let stored: #Construct.members.first { member in member.name = 5 }
 }
 @valued
 construct Box { let value: 1 }
@@ -1686,7 +1684,7 @@ construct Box { let value: 1 }
 # them declares is an error; one only some declare is known at macro time.
 reject macro-type-member "@member has no member 'nmae'" \
     'macro named: Construct {
-    let first: #Construct.members.first(where: { member in member.nmae = "value" })
+    let first: #Construct.members.first { member in member.nmae = "value" }
 }
 @main { return 0 }'
 reject macro-field "field 'nmae' is not declared by @type Construct" \
@@ -1696,7 +1694,7 @@ reject macro-grammar-field "Macro has no member 'target'" \
     'macro targeted: Macro { let target: #Macro.target }
 @main { return 0 }'
 run macro-time-value 0 "" "$(case_file macro-time-value 'macro sized: Construct {
-    let width: #Construct.generics.first(where: { generic in generic.name = "width" })
+    let width: #Construct.generics.first { generic in generic.name = "width" }
     width = .present & width.value > 4 -> warning(message: "\(#Construct.name) is \(width.value) wide")
 }
 @sized
@@ -2428,7 +2426,7 @@ reject constraint-undeclared "no declaration for macro 'intger' in the loaded so
 # for a function-typed parameter, and nothing else holds it.
 take='function count { let xs: Array<Int>;  let where: (Int) -> Bool;  return 0 }'
 escape="it runs only while the call it was passed to runs, so it is not stored, returned, or held in a value"
-reject closure-let "a closure is an argument for a function-typed parameter, as in xs.filter(where: { x in … })" \
+reject closure-let "a closure is an argument for a function-typed parameter, as in xs.filter { x in … }" \
     "$take
 @main { let f: { x in x > 1 }; return 0 }"
 reject closure-return "a closure is an argument for a function-typed parameter" \
@@ -2736,8 +2734,8 @@ reject separator-cases "separator-cases.range:1:23: error[names]: this 'green' f
 reject separator-declarations "separator-declarations.range:1:16: declarations on one line are separated by ';'" \
     'construct A {} construct B {}
 @main { return 0 }'
-reject separator-closure "separator-closure.range:1:75: error[names]: this 'y' follows 'x' with no symbol between them" \
-    '@main { state xs: Array<Int>(); let ys: xs.filter(where: { x in let y: x  y > 0 }); return 0 }'
+reject separator-closure "separator-closure.range:1:68: error[names]: this 'y' follows 'x' with no symbol between them" \
+    '@main { state xs: Array<Int>(); let ys: xs.filter { x in let y: x  y > 0 }; return 0 }'
 reject separator-last "separator-last.range:1:17: error[separators]: this ';' separates two things on one line; none follows it" '@main { return 0; }'
 reject separator-line-end "separator-line-end.range:1:17: error[separators]: this ';' separates two things on one line; none follows it" \
     '@main { let a: 1;
@@ -2751,7 +2749,7 @@ return a }'
 # closure's one expression is its value.
 run unused-values 7 "" "$(case_file unused-values 'construct Book { let author: String }
 function three { return 3 }
-function count { let xs: Array<Int>;  return xs.filter(where: { x in x > 1 }).count }
+function count { let xs: Array<Int>;  return xs.filter { x in x > 1 }.count }
 function nothing { return }
 function shout { let text: String;  print(message: text) }
 function bump { binding count: Int;  count: count + 1 }

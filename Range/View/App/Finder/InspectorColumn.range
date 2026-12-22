@@ -24,6 +24,6 @@ construct InspectorColumn {
     let children: Array<@view>
     derived body: Stack<axis: .x>(width: .fixed(points: width + 1.0), height: .fill(weight: 1.0)) {
         Rectangle(width: .fixed(points: 1.0), height: .fill(weight: 1.0), color: line)
-        Stack(padding: padding, gap: gap, alignment: alignment, width: .fixed(points: width), height: .fill(weight: 1.0), children: children)
+        Stack(padding: padding, gap: gap, alignment: alignment, width: .fixed(points: width), height: .fill(weight: 1.0), children)
     }
 }

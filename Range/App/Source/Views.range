@@ -29,7 +29,7 @@ extension Introduction {
             glyphs.append(value: words(value: lettersCut(text: value, from: i, to: i + 1),
                 style: style, color: color, size: size, face: face))
         }
-        return Stack(axis: .x, gap: size * spacing, children: glyphs)
+        return Stack(axis: .x, gap: size * spacing, glyphs)
     }
 }
 
@@ -39,7 +39,7 @@ function gapOf { let height: Length;  return Rectangle(width: Sizing.fixed(point
 
 function row {
     let gap: Length(8.0)
-    let children: Array<@view>
+    let _ children: Array<@view>
     return Stack<axis: Axis.x>(gap: gap, alignment: Alignment.center, width: Sizing.fill(weight: 1.0), children: children)
 }
 
@@ -77,7 +77,7 @@ function codeLine {
         let ink: stretch.ink(shades: shades)
         pieces.append(value: words(value: visible, style: style, color: ink.color, size: 13.0, face: { ink.heavy -> Face.strongCode;  Face.code }))
     }
-    return Stack(axis: .x, alignment: .center, height: .fixed(points: codeHeight()), children: pieces)
+    return Stack(axis: .x, alignment: .center, height: .fixed(points: codeHeight()), pieces)
 }
 
 // The stretches of a line: the highlighter's, or, for another file or one it

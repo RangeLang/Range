@@ -18,8 +18,8 @@ construct Lens {
     let focus: Position(x: 0.0, y: 0.0)
     let width: Sizing.fill(weight: 1.0)
     let height: Sizing.fill(weight: 1.0)
-    let children: Array<@view>()
-    derived body: Stack { Lens(coating: coating, id: id, axes: axes, zoom: zoom, focus: focus, width: width, height: height, children: children,
+    let _ children: Array<@view>()
+    derived body: Stack { Lens(coating: coating, id: id, axes: axes, zoom: zoom, focus: focus, width: width, height: height, children,
         translation: translation, magnification: magnification) }
 
     // How much larger the space is drawn: its magnification across. For a
@@ -43,9 +43,9 @@ construct Lens {
     function looking {
         let looks: Array<Look>
         lookFor(id: id, looks: looks) = .present(let look) ->
-            return Lens(frameSize: frameSize, coating: coating, boundary: boundary, clips: clips, id: id, axes: axes, zoom: zoom, focus: look.focus, width: width, height: height, children: children,
+            return Lens(frameSize: frameSize, coating: coating, boundary: boundary, clips: clips, id: id, axes: axes, zoom: zoom, focus: look.focus, width: width, height: height, children,
                 translation: translation, magnification: uniform(by: look.magnification))
-        return Lens(frameSize: frameSize, coating: coating, boundary: boundary, clips: clips, id: id, axes: axes, zoom: zoom, focus: focus, width: width, height: height, children: children,
+        return Lens(frameSize: frameSize, coating: coating, boundary: boundary, clips: clips, id: id, axes: axes, zoom: zoom, focus: focus, width: width, height: height, children,
             translation: translation, magnification: magnification)
     }
 

@@ -24,7 +24,7 @@ construct Vector<dimensions: 2> {}
 // as `xy`, and of four the last two as `zw` and the first three as `xyz`.
 @specializes
 macro vector: Construct {
-  let dimensions: #Construct.generics.first(where: { generic in generic.name = "dimensions" })
+  let dimensions: #Construct.generics.first { generic in generic.name = "dimensions" }
   dimensions = .absent -> diagnostic(message: "Vector must declare dimensions")
   dimensions.value < 2 -> diagnostic(message: "a Vector has 2, 3 or 4 dimensions")
   dimensions.value > 4 -> diagnostic(message: "a Vector has 2, 3 or 4 dimensions")

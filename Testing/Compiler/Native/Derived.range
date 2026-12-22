@@ -37,7 +37,7 @@ construct Box<Element> {
 
 function count {
     let xs: Array<Int>
-    let where: (Int) -> Bool
+    let _ where: (Int) -> Bool
     state found: 0
     for x in xs { where(x) -> found: found + 1 }
     return found

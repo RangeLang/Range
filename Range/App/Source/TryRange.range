@@ -184,7 +184,7 @@ extension Introduction {
             }
         }
         return Stack(width: .fixed(points: span), padding: 16.0, boundary: ContinuousRectangle(radius: 6.0),
-            color: ink.page, children: rows)
+            color: ink.page, rows)
     }
 
     function tryRange {
@@ -218,7 +218,7 @@ extension Introduction {
                 words(value: "with Apple's command line tools", style: style, color: ink.soft, size: 13.0, face: .geist)
                 words(value: "(xcode-select --install).", style: style, color: ink.soft, size: 12.0, face: .geistMono)
             }.layout(by: Wrap(lineGap: 5.0, alignment: .center))
-            Stack(gap: 26.0, children: steps)
+            Stack(gap: 26.0, steps)
         }
     }
 }
@@ -275,7 +275,7 @@ function framed {
     let content: @view
     return Stack<axis: Axis.z>(id: id, width: Sizing.fill(weight: 1.0), height: height, children: [
         Rectangle(color: edge, corners: rounded(radius: radius), eased: continuous()),
-        Stack(padding: 1.0, width: Sizing.fill(weight: 1.0), height: Sizing.fill(weight: 1.0), children: [Rectangle(color: fill, corners: rounded(radius: radius - 1.0), eased: continuous())]),
+        Stack(padding: 1.0, width: Sizing.fill(weight: 1.0), height: Sizing.fill(weight: 1.0), [Rectangle(color: fill, corners: rounded(radius: radius - 1.0), eased: continuous())]),
         content
     ])
 }

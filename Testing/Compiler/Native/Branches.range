@@ -45,7 +45,7 @@ function nothing {
     score > 20 -> { score: score + 10;  score: score + 3 }
     score = 41 -> score: score + 1
     print(message: "signs \(sign(n: -5)) \(sign(n: 0)) \(sign(n: 9)) \(nothing(ready: true)) \(nothing(ready: false))")
-    let evens: fruits.filter(where: { f in f = Apple })
+    let evens: fruits.filter { f in f = Apple }
     print(message: "apples \(evens.count)")
     return score
 }

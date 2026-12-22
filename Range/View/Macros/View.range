@@ -107,7 +107,7 @@ macro view: Construct {
                 let navigation: String
                 let label: restyled(newSurface: coating, newRule: placement, newEdge: boundary, newClip: clips,
                     newPlace: Position<points: 3>(x: 0.0, y: 0.0, z: 0.0), newSize: frameSize)
-                return Stack(axis: .z, linkURL: navigation, boundary: boundary, translation: translation, children: [label])
+                return Stack(axis: .z, linkURL: navigation, boundary: boundary, translation: translation, [label])
             }
             function position {
                 let x: Length
