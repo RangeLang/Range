@@ -22,7 +22,7 @@ extension Errors {
         state values: Array<Int>()
         graph.gather(block: run, values: $values)
         values.count > 0 -> return ""
-        state coverage: Coverage(graph: $graph)
+        state coverage: Coverage(graph: $graph, backs: $backs, nevers: nevers)
         coverage.going(call: value, deep: 0) != .on -> return ""
         return name(of: run)
     }
@@ -175,7 +175,7 @@ extension Errors {
         let left: held(holder: test, fact: .left)
         let form: held(holder: test, fact: .right)
         word(of: left) != .name | word(of: form) != .openParen -> return
-        let line: graph.named(thing: left)
+        let line: named(thing: left)
         line < 0 | word(of: line) = .state -> return
         let own: graph.follow(thing: line)
         own < 0 -> return
@@ -194,7 +194,7 @@ extension Errors {
         let called: word(of: form) = .openParen
         let dot: { called -> held(holder: form, fact: .of);  form }
         let name: { word(of: dot) = .dot -> held(holder: dot, fact: .name);  dot }
-        let case_: { word(of: name).isName() | word(of: name) = .true | word(of: name) = .false -> graph.named(thing: name);  -1 }
+        let case_: { word(of: name).isName() | word(of: name) = .true | word(of: name) = .false -> named(thing: name);  -1 }
         word(of: case_) != .case -> return
         deep | called & binds(form: form) -> ofOther(case_: case_, whole: form, subject: subject, shown: text(of: name))
         !called -> return
@@ -276,9 +276,7 @@ extension Errors {
     // returns says it gives.
     function isNever {
         let type: Int
-        state coverage: Coverage(graph: $graph)
-        coverage.findNevers()
-        for never in coverage.nevers { never = type -> return true }
+        for never in nevers { never = type -> return true }
         return false
     }
 

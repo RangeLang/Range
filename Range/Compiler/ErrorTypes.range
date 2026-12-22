@@ -1,0 +1,363 @@
+// What a value is, against what is asked for where it stands (Errors.range):
+//
+//     Trip(to: 5)              input 'to' of Trip requires String; found Int
+//     n: "a"                   assignment to 'n' requires Int; found String
+//     [1, "a"]                 value 2 of this list requires Int; found String
+//     3 + "a"                  operator '+' requires matching types; found Int and String
+//
+// What is asked for, and whether a value fits, is the graph's to say
+// (Follow.range). Nothing is said unless it knows both.
+
+extension Errors {
+    function typed {
+        let thing: Int
+        let around: holder(of: thing)
+        let word: word(of: around)
+        match(fact: fact(of: thing), thing: thing, around: around, word: word)
+    }
+
+    function match {
+        let fact: Fact
+        let thing: Int
+        let around: Int
+        let word: Word
+        fact = .with -> {
+            word = .openBracket -> { ofList(item: thing, list: around);  return }
+            held(holder: around, fact: .of) >= 0 -> ofCall(item: thing, call: around)
+            return
+        }
+        fact = .value -> {
+            word = .return -> {
+                inFunction(thing: around) | fits(wanted: graph.wanted(at: thing), value: thing) -> return
+                fitted(value: thing, wanted: graph.wanted(at: thing), what: "return")
+                return
+            }
+            let line: fact(of: around) = .line | fact(of: around) = .outcome
+            word = .colon & line & graph.gives.read(at: around) < 0 & owner(line: around) < 0 -> {
+                fits(wanted: graph.wanted(at: thing), value: thing) -> return
+                let place: held(holder: around, fact: .place)
+                let last: { word(of: place) = .dot -> held(holder: place, fact: .name);  place }
+                fitted(value: thing, wanted: graph.wanted(at: thing), what: "assignment to '\(text(of: last))'")
+                return
+            }
+            word = .colon & fact(of: around) = .fills -> ofGeneric(value: thing, pair: around)
+            return
+        }
+        fact = .outcome -> {
+            word != .arrow | !graph.isValue(outcome: thing) | !graph.isStep(thing: around) -> return
+            // A call there is only run, unless the function ends with it.
+            graph.isRun(value: thing) & (held(holder: around, fact: .condition) >= 0 | next(of: around) >= 0) -> return
+            givesNothing(value: thing) = "" & inFunction(thing: around) -> return
+            given(value: thing, wanted: graph.wanted(at: thing), what: "return")
+            return
+        }
+        // `{ x in x > 1 }`: its one line is what it gives.
+        fact = .line & word = .openBrace & held(holder: around, fact: .takes) >= 0 -> {
+            held(holder: around, fact: .line) != thing | next(of: thing) >= 0 | !graph.isValue(outcome: thing) -> return
+            let wanted: graph.wantedOf(return_: thing)
+            // What gives nothing only runs the line.
+            wanted >= 0 -> { graph.isNothing(reach: wanted) -> return }
+            fits(wanted: wanted, value: thing) -> return
+            fitted(value: thing, wanted: wanted, what: "the result of this closure")
+            return
+        }
+        fact = .condition -> { ofCondition(value: thing, around: around);  return }
+    }
+
+    // Whether what `thing` returns, the function around it does: its returns
+    // are asked together, by `returned`.
+    function inFunction {
+        let thing: Int
+        state around: holder(of: thing)
+        around >= 0 {
+            word(of: around) = .function -> return true
+            word(of: around) = .openBrace & held(holder: around, fact: .takes) >= 0 -> return false
+            around: holder(of: around)
+        }
+        return false
+    }
+
+    // What `function_` gives is what its first return does, and a literal
+    // decides only where nothing else does.
+    function returned {
+        let function_: Int
+        state values: Array<Int>()
+        graph.gather(block: function_, values: $values)
+        values.count < 2 -> return
+        state first: -1
+        for value in values { first < 0 & !graph.isGiven(value: value) & graph.casesName(value: value) < 0 -> first: value }
+        first < 0 -> first: values.read(at: 0)
+        let one: typeOf(value: first)
+        one < 0 -> return
+        let type: graph.reaches.read(at: one).thing
+        !isLiteralType(declaration: type) -> return
+        for value in values {
+            let other: typeOf(value: value)
+            other < 0 -> continue
+            let its: graph.reaches.read(at: other).thing
+            its = type | !isLiteralType(declaration: its) -> continue
+            graph.fitsIn(wanted: one, value: value) != 0 | graph.fitsIn(wanted: other, value: first) != 0 -> continue
+            let at: returning(value: value)
+            let said: typeText(reach: one)
+            let found: typeText(reach: other)
+            said = "" | found = "" -> return
+            say(at: at, message: "'\(name(of: function_))' returns \(said) at \(standing(thing: returning(value: first))) and \(found) at \(standing(thing: at)); the returns of a function give one type")
+            return
+        }
+    }
+
+    // The `return` that gives `value`, or the value a branch does.
+    function returning { let value: Int;  word(of: holder(of: value)) = .return -> return holder(of: value);  return value }
+
+    function standing {
+        let thing: Int
+        let one: graph.occurrence(of: thing)
+        return "\(graph.paths.read(at: one.source)):\(one.line):\(one.column)"
+    }
+
+    // Whether the last that was said stands at `thing`.
+    function isSaid {
+        let thing: Int
+        problems.count = 0 -> return false
+        let last: problems.read(at: problems.count - 1)
+        let one: graph.occurrence(of: thing)
+        return last.source = one.source & last.line = one.line & last.column = one.column
+    }
+
+    // What `value` is on its own: 4 an Int, whatever is asked for.
+    function typeOf {
+        let value: Int
+        graph.isGiven(value: value) | graph.isWritten(value: value) -> return graph.plain(value: value)
+        return graph.follow(thing: value)
+    }
+
+    function fitted {
+        let value: Int
+        let wanted: Int
+        let what: String
+        // Which types a macro nobody declares would have made fit is unknown.
+        let is_: typeOf(value: value)
+        lacksOne(reach: wanted) | lacksOne(reach: is_) -> return
+        word(of: value) = .openBracket & linesLack(reach: wanted) -> return
+        let asked: typeText(reach: wanted)
+        asked = "" -> return
+        let case_: graph.casesName(value: value)
+        case_ >= 0 -> {
+            word(of: graph.reaches.read(at: wanted).thing) = .construct -> say(at: value, message: "'.\(text(of: case_))' names an enum case, but the context expects \(asked)")
+            return
+        }
+        let found: typeText(reach: is_)
+        found = "" | found = asked -> return
+        say(at: value, message: "\(what) requires \(asked); found \(found)")
+    }
+
+    // Whether nothing is to be said of `value` where `wanted` is: what is not
+    // known may fit, and what fits an Int fits an Int?. Asked before a
+    // message is put together, which is seldom needed.
+    function fits {
+        let wanted: Int
+        let value: Int
+        value < 0 | wanted < 0 -> return true
+        // A closure is the call's to say.
+        held(holder: value, fact: .takes) >= 0 | word(of: value) = .arrow -> return true
+        graph.fitsIn(wanted: wanted, value: value) != 0 -> return true
+        let inner: graph.unwrapped(reach: wanted)
+        return inner >= 0 & graph.fitsIn(wanted: inner, value: value) != 0
+    }
+
+    function lacksOne { let reach: Int;  return reach >= 0 & lacks(type: graph.reaches.read(at: reach).thing) }
+
+    // Whether a function of the type applies a macro nobody declares, which
+    // may be the one that adds the values of a list.
+    function linesLack {
+        let reach: Int
+        for line in graph.linesOf(declaration: graph.reaches.read(at: reach).thing) { lacksBy(declaration: line) -> return true }
+        return false
+    }
+
+    // The same, of a call that may give nothing at all.
+    function given {
+        let value: Int
+        let wanted: Int
+        let what: String
+        let call: (word(of: value) = .openParen | word(of: value) = .openBrace) & held(holder: value, fact: .of) >= 0
+        let none: { call -> { graph.follow(thing: value) < 0 -> givesNothing(value: value);  "" };  "" }
+        none = "" -> { !fits(wanted: wanted, value: value) -> fitted(value: value, wanted: wanted, what: what);  return }
+        let asked: typeText(reach: wanted)
+        asked != "" -> sayValue(token: graph.things.read(at: held(holder: value, fact: .of)).token, message: "\(what) requires \(asked); '\(none)' gives no value")
+    }
+
+    // Whether what is written at `type` names a type that `declaration`
+    // takes between its < >, which the values of a call can say too.
+    function namesTaken {
+        let type: Int
+        let declaration: Int
+        type < 0 -> return false
+        let meant: { word(of: type).isName() -> named(thing: type);  -1 }
+        meant >= 0 -> { holder(of: meant) = declaration & fact(of: meant) = .takes -> return true }
+        state inner: graph.things.read(at: type).first
+        inner >= 0 {
+            namesTaken(type: inner, declaration: declaration) -> return true
+            inner: next(of: inner)
+        }
+        return false
+    }
+
+    // ---- where a value stands
+
+    function ofCall {
+        let item: Int
+        let call: Int
+        isTrailingList(item: item) | isAsked(thing: call) -> return
+        let run: graph.called(call: call)
+        run < 0 -> return
+        let value: valueGiven(item: item)
+        let word: word(of: run)
+        tooMany(call: call, run: run) -> return
+        let wanted: graph.slot(item: item)
+        // What a call that gives nothing is given to is not known to fit.
+        let known: { graph.isWritten(value: value) -> true;  graph.follow(thing: value) >= 0 }
+        wanted < 0 | known & fits(wanted: wanted, value: value) -> return
+        state place: 1
+        state before: held(holder: call, fact: .with)
+        before != item & before >= 0 { place: place + 1;  before: next(of: before) }
+        word = .case -> { given(value: value, wanted: wanted, what: "payload field \(place) of '\(name(of: run))'");  return }
+        word != .function & word != .construct -> {
+            word(of: held(holder: run, fact: .value)) = .arrow -> given(value: value, wanted: wanted, what: "argument \(place) of '\(name(of: run))'")
+            return
+        }
+        let line: graph.lineFilled(declaration: run, item: item)
+        line < 0 -> return
+        namesTaken(type: held(holder: line, fact: .value), declaration: run) & !fills(call: call) -> return
+        word = .function -> { given(value: value, wanted: wanted, what: "argument '\(calledName(line: line))' of '\(name(of: run))'");  return }
+        // `Float(n)`, `Byte("a")`: a value that literals write is made of
+        // another as well, which the number or text itself decides.
+        word(of: item) != .colon & isLiteralType(declaration: run) -> return
+        let type: typeText(reach: graph.follow(thing: held(holder: call, fact: .of)))
+        type != "" -> given(value: value, wanted: wanted, what: "input '\(calledName(line: line))' of \(type)")
+    }
+
+    // Whether a macro of `declaration` reads literals: `@integer construct Int`.
+    function isLiteralType {
+        let declaration: Int
+        state at: held(holder: declaration, fact: .applies)
+        at >= 0 {
+            let macro_: { fact(of: at) = .applies -> graph.macroAt(applied: at);  -1 }
+            macro_ >= 0 -> { graph.pattern(macro_: macro_) >= 0 -> return true }
+            at: next(of: at)
+        }
+        return false
+    }
+
+    // Whether `call` writes what stands between < >: `Box<Int>(value: 1)`.
+    function fills {
+        let call: Int
+        let of: held(holder: call, fact: .of)
+        let name: { word(of: of) = .dot -> held(holder: of, fact: .name);  of }
+        return held(holder: name, fact: .fills) >= 0
+    }
+
+    // `id<Bool, Int>(1)`: what is too much there is said (ErrorCalls.range).
+    function tooMany {
+        let call: Int
+        let run: Int
+        let of: held(holder: call, fact: .of)
+        let name: { word(of: of) = .dot -> held(holder: of, fact: .name);  of }
+        state filled: held(holder: name, fact: .fills)
+        state taken: held(holder: run, fact: .takes)
+        filled >= 0 & fact(of: filled) = .fills {
+            taken < 0 | fact(of: taken) != .takes -> return true
+            filled: next(of: filled)
+            taken: next(of: taken)
+        }
+        return false
+    }
+
+    // The values of a list are what is asked of it, or what the first is.
+    function ofList {
+        let item: Int
+        let list: Int
+        let first: held(holder: list, fact: .with)
+        state wanted: graph.wanted(at: item)
+        wanted < 0 -> {
+            graph.wanted(at: list) >= 0 | item = first -> return
+            wanted: typeOf(value: first)
+            // Values of one macro, `[Apple(), Banana()]`, make a list of it.
+            let is_: typeOf(value: item)
+            wanted < 0 | is_ < 0 -> return
+            !isLiteralType(declaration: graph.reaches.read(at: wanted).thing) | !isLiteralType(declaration: graph.reaches.read(at: is_).thing) -> return
+            graph.fitsIn(wanted: is_, value: first) != 0 -> return
+        }
+        fits(wanted: wanted, value: item) -> return
+        state place: 1
+        state before: first
+        before != item & before >= 0 { place: place + 1;  before: next(of: before) }
+        fitted(value: item, wanted: wanted, what: "value \(place) of this list")
+    }
+
+    // `n: true` of `times<n: true>(…)`.
+    function ofGeneric {
+        let value: Int
+        let pair: Int
+        let name: holder(of: pair)
+        let meant: graph.means(thing: name)
+        let label: held(holder: pair, fact: .place)
+        label < 0 | meant < 0 -> return
+        fits(wanted: graph.wanted(at: value), value: value) -> return
+        let whose: { word(of: meant) = .function -> " of '\(text(of: name))'";  "" }
+        fitted(value: value, wanted: graph.wanted(at: value), what: "generic \(text(of: label))\(whose)")
+    }
+
+    // A condition is what `true` is a case of.
+    function ofCondition {
+        let value: Int
+        let around: Int
+        let truth: graph.words.read(at: graph.index.spelling(text: Word.true.value()))
+        truth < 0 -> return
+        let is_: typeOf(value: value)
+        is_ < 0 -> return
+        let type: graph.reaches.read(at: is_).thing
+        // `Stack { Text() }`, `Row(gap: 5) { 6 }`: a value made, no loop.
+        type = holder(of: truth) | !isType(thing: type) | namesType(value: value) -> return
+        let found: typeText(reach: is_)
+        found = "" -> return
+        let asked: name(of: holder(of: truth))
+        word(of: around) = .arrow -> { say(at: value, message: "condition requires \(asked); found \(found)");  return }
+        say(at: value, message: "a value followed by a block runs the block while the value holds, so it is \(asked); found \(found). A closure passed to a call names its parameters first, as in { x in … }")
+    }
+
+    // `Row`, and `Row(gap: 5)`, which a block after it makes more of.
+    function namesType {
+        let value: Int
+        let of: held(holder: value, fact: .of)
+        of >= 0 & (word(of: value) = .openParen | word(of: value) = .openBrace) -> return namesType(value: of)
+        !word(of: value).isName() -> return false
+        let meant: graph.means(thing: value)
+        return meant >= 0 & isType(thing: meant)
+    }
+
+    function ofOperator {
+        let at: Int
+        let right: held(holder: at, fact: .right)
+        let left: held(holder: at, fact: .left)
+        left < 0 | right < 0 | isLimit(thing: at) | isSaid(thing: at) -> return
+        let word: word(of: at)
+        let compares: word = .equal | word = .unequal
+        // A form that is asked for, `size = .present(let x)`, has rules of its own.
+        graph.casesName(value: right) >= 0 | graph.casesName(value: left) >= 0 | statesType(value: right) | statesType(value: left) -> return
+        let one: typeOf(value: left)
+        let other: typeOf(value: right)
+        one < 0 | other < 0 -> return
+        let wanted: { compares -> one;  graph.wanted(at: right) }
+        wanted < 0 -> return
+        fits(wanted: wanted, value: right) -> return
+        lacksOne(reach: one) | lacksOne(reach: other) -> return
+        let same: compares | graph.same(a: wanted, b: one)
+        same & fits(wanted: other, value: left) -> return
+        let found: typeText(reach: other)
+        let asks: typeText(reach: { same -> one;  wanted })
+        found = "" | asks = "" -> return
+        same -> { say(at: at, message: "operator '\(text(of: at))' requires matching types; found \(asks) and \(found)");  return }
+        say(at: right, message: "the right operand of '\(text(of: at))' requires \(asks); found \(found)")
+    }
+}

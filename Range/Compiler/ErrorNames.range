@@ -28,7 +28,11 @@ extension Errors {
             let name: held(holder: at, fact: .name)
             let whole: { fact(of: at) = .of -> holder(of: at);  at }
             name < 0 | fact(of: whole) != .applies -> continue
-            graph.macros.read(at: graph.spells(of: name)) >= 0 | graph.isSpliced(of: name) | graph.quoted(thing: at) -> continue
+            let macro_: graph.macros.read(at: graph.spells(of: name))
+            // `@environment style: ButtonStyle` marks the line, and runs nothing.
+            let marks: text(of: name) = "environment" & !isType(thing: holder(of: whole))
+            let kind: { macro_ >= 0 & !marks -> untargeted(macro_: macro_, by: holder(of: whole));  -1 }
+            macro_ >= 0 & kind < 0 | graph.isSpliced(of: name) | graph.quoted(thing: at) -> continue
             isProvider(name: name) -> continue
             let token: graph.things.read(at: name).token
             state before: false
@@ -37,9 +41,47 @@ extension Errors {
             asked.append(value: token)
             let other: graph.tops.read(at: graph.spells(of: name))
             let called: "'\(text(of: name))'"
+            kind >= 0 -> {
+                say(at: name, category: "resolution", message: "no macro \(called) targets \(text(of: held(holder: kind, fact: .name)))")
+                continue
+            }
             other >= 0 -> say(at: name, category: "undeclared", message: "\(called) is \({ word(of: other) = .enum -> "an";  "a" }) \(text(of: other)), not a macro")
             other < 0 -> say(at: name, category: "undeclared", message: "no macro \(called) in the loaded sources")
         }
+    }
+
+    // The kind that `by` is, `Enum`, where none of the macros named as
+    // `macro_` is for one, or -1.
+    function untargeted {
+        let macro_: Int
+        let by: Int
+        // One applied again stands nowhere.
+        by < 0 -> return -1
+        // What stands before a line that only runs is not asked for.
+        word(of: by).holdsValue() & owner(line: by) < 0 & !isSlot(thing: by) -> return -1
+        let kind: graph.describing(thing: by)
+        kind < 0 | isFor(macro_: macro_, kind: kind) -> return -1
+        for whole in graph.wholes {
+            state line: graph.things.read(at: whole).first
+            line >= 0 {
+                graph.ledBy(thing: line, word: .macro) & graph.gives.read(at: line) = graph.gives.read(at: macro_) -> {
+                    isFor(macro_: line, kind: kind) -> return -1
+                }
+                line: next(of: line)
+            }
+        }
+        return kind
+    }
+
+    // Whether `macro m: Enum` is for `kind`; so is one whose target is none
+    // of the grammar's, which C has words for.
+    function isFor {
+        let macro_: Int
+        let kind: Int
+        let target: held(holder: macro_, fact: .target)
+        !word(of: target).isName() -> return true
+        let type: graph.tops.read(at: graph.spells(of: target))
+        return type = kind | !graph.describes(type: type)
     }
 
     // ---- a name alone
@@ -56,7 +98,7 @@ extension Errors {
         }
         // `1<T>` gives nothing a type, and C takes it as 1.
         as = .fills & !word(of: around).isName() & word(of: around) != .dot -> return
-        let meant: graph.named(thing: name)
+        let meant: named(thing: name)
         meant >= 0 -> {
             isType(thing: meant) | graph.isParameter(thing: meant) -> typeRead(name: name, type: meant)
             return
@@ -174,7 +216,7 @@ extension Errors {
             // `fruit = Banana` asks what a @fruit is.
             let left: held(holder: around, fact: .left)
             let of: graph.follow(thing: left)
-            of < 0 | isType(thing: graph.named(thing: left)) -> return
+            of < 0 | isType(thing: named(thing: left)) -> return
             let is_: graph.reaches.read(at: of).thing
             word(of: is_) = .macro -> {
                 isType(thing: type) & !applies(type: type, macro_: is_) & !lacks(type: type) -> say(at: name, message: "\(text(of: name)) does not apply @\(name(of: is_)), so a @\(name(of: is_)) value never holds one")
@@ -221,12 +263,14 @@ extension Errors {
         let whole: { called -> around;  dot }
         of < 0 -> {
             caseMeant(dot: dot, name: name, whole: whole)
-            let case_: graph.named(thing: name)
+            let case_: named(thing: name)
             word(of: case_) = .case -> caseHolds(case_: case_, named: dot, whole: whole)
             return
         }
         // Most names are found, and stand as they can.
-        let meant: word(of: graph.named(thing: name))
+        // Two lines: in one, C copies `meanings` as `named` writes it.
+        let found_: named(thing: name)
+        let meant: word(of: found_)
         meant.holdsValue() | meant = .construct | meant = .enum | meant = .function & called & !statesType(value: of) -> return
         let left: followed(value: of)
         left < 0 -> return
@@ -291,7 +335,7 @@ extension Errors {
         let reach: Int
         let word: word(of: value)
         word != .name & word != .dot -> return false
-        let line: graph.named(thing: { word = .dot -> held(holder: value, fact: .name);  value })
+        let line: named(thing: { word = .dot -> held(holder: value, fact: .name);  value })
         line < 0 -> return false
         let own: graph.follow(thing: line)
         own < 0 -> return false
@@ -307,7 +351,7 @@ extension Errors {
     // it, so that an optional it asked may be known to be there.
     function isMissed {
         let value: Int
-        state coverage: Coverage(graph: $graph)
+        state coverage: Coverage(graph: $graph, backs: $backs, nevers: nevers)
         state inner: value
         state around: holder(of: value)
         around >= 0 {
@@ -520,12 +564,8 @@ extension Errors {
         for extension_ in extending(type: declaration) { mayGive(applied: extension_, spelled: spelled) -> return true }
         linesGive(holder: declaration, spelled: spelled) -> return true
         // Another macro may extend it by its name: `extension Other { … }`.
-        for at in 0..<graph.things.count {
-            word(of: at) = .extension -> {
-                graph.spells(of: held(holder: at, fact: .of)) = graph.gives.read(at: declaration) & fact(of: holder(of: at)) = .block -> {
-                    word(of: holder(of: holder(of: at))) = .hash & declares(block: at, spelled: spelled) -> return true
-                }
-            }
+        for at in quotedExtensions {
+            graph.spells(of: held(holder: at, fact: .of)) = graph.gives.read(at: declaration) & declares(block: at, spelled: spelled) -> return true
         }
         // What an enum's fixed values are read by.
         return graph.readsFixed(declaration: declaration, spelled: spelled)
@@ -634,7 +674,7 @@ extension Errors {
             writes(at: macro_, spelled: spelled) -> return Going.unsure
             return Going.leaves
         }
-        let type: { word.isName() -> graph.named(thing: limit);  -1 }
+        let type: { word.isName() -> named(thing: limit);  -1 }
         !isType(thing: type) -> return Going.unsure
         graph.within(declaration: type, spelled: spelled) >= 0 -> return Going.on
         mayHave(declaration: type, spelled: spelled) -> return Going.unsure

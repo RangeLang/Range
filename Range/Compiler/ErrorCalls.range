@@ -30,7 +30,7 @@ extension Errors {
         let name: { word(of: of) = .dot -> held(holder: of, fact: .name);  of }
         name < 0 -> return
         !word(of: name).isName() -> return
-        let first: graph.named(thing: name)
+        let first: named(thing: name)
         first < 0 -> return
         word(of: first) != .function -> return
         state all: Array<Int>()
@@ -300,7 +300,7 @@ extension Errors {
         step >= 0 {
             let member: word(of: step) = .dot
             !member & !word(of: step).isName() -> { say(at: dollar, message: "$ binds to a state; this is an expression");  return }
-            let line: graph.named(thing: { member -> held(holder: step, fact: .name);  step })
+            let line: named(thing: { member -> held(holder: step, fact: .name);  step })
             line < 0 -> return
             word(of: line) = .binding -> return
             let kind: { word(of: line) = .derived -> "derived";  word(of: line) = .let & fact(of: line) = .line -> { isSlot(thing: line) -> "a parameter";  "a let" };  "" }

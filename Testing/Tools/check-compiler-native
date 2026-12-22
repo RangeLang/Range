@@ -2040,11 +2040,11 @@ function keep { @counted let value: String;  return value }
 reject parameter-macro-closure "parameter-macro-closure.range:4:18: 'body' must be an Int" "$counted
 function apply { @counted let body: (Int) -> Int;  return body(1) }
 @main { return apply { n in n } }"
-reject parameter-macro-target "parameter-macro-target.range:4:1: no macro 'counted' targets Construct" "$counted
+reject parameter-macro-target "parameter-macro-target.range:4:2: error[resolution]: no macro 'counted' targets Construct" "$counted
 @counted
 construct Box { let n: Int }
 @main { return 0 }"
-reject parameter-macro-kind "parameter-macro-kind.range:1:17: no macro 'equatable' targets Parameter" \
+reject parameter-macro-kind "parameter-macro-kind.range:1:18: error[resolution]: no macro 'equatable' targets Parameter" \
     'function keep { @equatable let value: Int;  return value }
 @main { return 0 }'
 reject parameter-macro-twice "parameter-macro-twice.range:4:26: @counted is already applied to 'value' at" "$counted
@@ -3960,7 +3960,7 @@ printf 'import Fils\n@main { let disk: FileSystem();  return 0 }\n' > "$projects
 reject_project Wrong.range "$projects/Wrong.range:1:8: error[undeclared]: no declaration for 'Fils' to import, and there is no folder Fils beside the language's"
 [[ $(grep -c "error\[" "$work_root/log") == 1 ]] || fail "a wrong import reported more than itself: $(cat "$work_root/log")"
 reject_project Extra "project Extra declares 'version'; a project declares only what it imports"
-reject_project Nameless "Nameless/Project.range:2:1: no macro 'project' targets Block"
+reject_project Nameless "Nameless/Project.range:2:2: error[resolution]: no macro 'project' targets Block"
 # A release is range beside Language and View, and works wherever it is put:
 # the folder range was built for is gone here, and range is run by a link.
 cp "$work_root/range" "$projects/range"

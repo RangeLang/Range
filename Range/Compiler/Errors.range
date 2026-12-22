@@ -22,6 +22,14 @@ construct Errors {
     state entry: -1
     // Whether a line that runs gives a value the name, by the spelling.
     state local: Array<Bool>()
+    // The types no value is of (Coverage.range), and the extensions that
+    // macros write, `extension Other { … }` in a `#graph { }`: each found once.
+    state nevers: Array<Int>()
+    state quotedExtensions: Array<Int>()
+    // What each name was found to mean, by its thing, and -2 before; and of
+    // each function whether a call of it comes back, once that is known.
+    state meanings: Array<Int>()
+    state backs: Array<Going>()
 
     // ---- saying it
 
@@ -66,6 +74,14 @@ construct Errors {
     function held { let holder: Int;  let fact: Fact;  return graph.held(holder: holder, fact: fact) }
     function fact { let of: Int;  return graph.things.read(at: of).fact }
     function holder { let of: Int;  return graph.things.read(at: of).holder }
+    // What the name at `thing` means alone, or -1.
+    function named {
+        let thing: Int
+        thing < 0 | thing >= meanings.count -> return graph.named(thing: thing)
+        meanings.read(at: thing) = -2 -> meanings.write(at: thing, value: graph.named(thing: thing))
+        return meanings.read(at: thing)
+    }
+
     function next { let of: Int;  return graph.things.read(at: of).next }
 
     // The name a declaration gives, as it is written.
@@ -115,9 +131,13 @@ construct Errors {
     // The extensions that add to `type`.
     function extending {
         let type: Int
-        let given: graph.gives.read(at: type)
-        given < 0 -> return Array<Int>()
-        return graph.extensions.filter { extension_ in graph.spells(of: held(holder: extension_, fact: .of)) = given }
+        state all: Array<Int>()
+        state at: graph.extending(declaration: type)
+        at >= 0 {
+            all.append(value: graph.extensions.read(at: at))
+            at: graph.extendedNext.read(at: at)
+        }
+        return all
     }
 
     // The lines of a type and of what extends it, in the order it has them.
@@ -151,7 +171,7 @@ construct Errors {
         word = .arrow -> return false
         let name: { word = .dot -> held(holder: value, fact: .name);  value }
         !word(of: name).isName() -> return true
-        let meant: graph.named(thing: name)
+        let meant: named(thing: name)
         meant < 0 -> return false
         return isType(thing: meant) | graph.isParameter(thing: meant)
     }
@@ -177,7 +197,7 @@ construct Errors {
         line >= 0 {
             let value: held(holder: line, fact: .value)
             isSlot(thing: line) -> all.append(value: line)
-            word(of: line) = .let & word(of: value).isName() -> { graph.named(thing: value) < 0 -> unknown: true }
+            word(of: line) = .let & word(of: value).isName() -> { named(thing: value) < 0 -> unknown: true }
             line: next(of: line)
         }
         return all
@@ -209,9 +229,13 @@ construct Errors {
     function things {
         for at in 0..<graph.index.spellings.count { local.append(value: false) }
         for at in 0..<graph.things.count {
+            meanings.append(value: -2)
+            backs.append(value: Going.unsure)
             let given: graph.gives.read(at: at)
             given >= 0 -> { word(of: at).holdsValue() -> local.write(at: given, value: true) }
+            word(of: at) = .extension & fact(of: holder(of: at)) = .block -> { word(of: holder(of: holder(of: at))) = .hash -> quotedExtensions.append(value: at) }
         }
+        findNevers()
         for whole in graph.wholes {
             whole < from -> { starts(in_: whole);  continue }
             lines(of: whole)
@@ -220,6 +244,20 @@ construct Errors {
             sameSignatures(functions: all)
         }
         entries > 1 -> say(at: entry, category: "entry", message: "@main is applied to \(entries) blocks; a program has one")
+    }
+
+    // The types that a @builtin function which never returns is said to give.
+    function findNevers {
+        for whole in graph.wholes {
+            state line: graph.things.read(at: whole).first
+            line >= 0 {
+                word(of: line) = .function & graph.applies(declaration: line, name: "builtin") -> {
+                    let given: graph.follow(thing: line)
+                    given >= 0 -> { graph.isNothing(reach: given) -> nevers.append(value: graph.reaches.read(at: given).thing) }
+                }
+                line: next(of: line)
+            }
+        }
     }
 
     function lines {
@@ -247,7 +285,7 @@ construct Errors {
             twiceApplied(to: thing)
             word.holdsValue() -> valued(line: thing)
             word = .construct | word = .enum -> type(declaration: thing)
-            word = .function -> function_(declaration: thing)
+            word = .function -> { function_(declaration: thing);  returned(function_: thing) }
             word = .import -> imported(at: thing)
         }
         word = .openBrace -> block(at: thing)
@@ -267,6 +305,7 @@ construct Errors {
             // `extension true`: a word names no type.
             of >= 0 & (word(of: of) = .true | word(of: of) = .false) -> say(at: of, category: "resolution", message: "extension of undeclared '\(text(of: of))'")
         }
+        typed(thing: thing)
         word.isName() -> {
             read(name: thing)
             names(name: thing)
@@ -274,6 +313,7 @@ construct Errors {
         word = .dot -> dotted(dot: thing)
         word = .dollar -> dollarAlone(dollar: thing)
         word = .not | word.binds() >= 0 & word != .equal & word != .unequal & word != .upTo -> operator(at: thing)
+        word.binds() >= 0 -> ofOperator(at: thing)
         lines(of: thing)
     }
 
@@ -341,7 +381,7 @@ construct Errors {
         word = .at | word = .arrow | word = .hash | word = .dot | word = .and | word = .or -> return false
         !word.isName() -> return true
         held(holder: thing, fact: .fills) >= 0 | held(holder: thing, fact: .optional) >= 0 -> return false
-        let meant: graph.named(thing: thing)
+        let meant: named(thing: thing)
         meant < 0 -> return false
         return word(of: meant).holdsValue() | word(of: meant) = .case
     }
@@ -437,7 +477,7 @@ construct Errors {
         let thing: Int
         !graph.reads(thing: thing) | fact(of: thing) = .name -> return -1
         graph.labels(thing: thing) | graph.callOf(thing: thing) >= 0 -> return -1
-        return graph.named(thing: thing)
+        return named(thing: thing)
     }
 
     // ---- types
@@ -711,7 +751,7 @@ construct Errors {
     // after them; in a block that is a value every line is.
     function reached {
         let in_: Int
-        state coverage: Coverage(graph: $graph)
+        state coverage: Coverage(graph: $graph, backs: $backs, nevers: nevers)
         isValueBlock(thing: in_) -> {
             state all: Array<Int>()
             addLines(holder: in_, to: $all)
@@ -860,7 +900,7 @@ construct Errors {
         it.inner >= 0 -> {
             let inner: valueOf(name: name, by: it.inner)
             // A name there is filled by what that was reached through.
-            let meant: { word(of: inner) = .name -> graph.named(thing: inner);  -1 }
+            let meant: { word(of: inner) = .name -> named(thing: inner);  -1 }
             meant >= 0 -> { fact(of: meant) = .takes & it.outer >= 0 -> return valueOf(name: meant, by: it.outer) }
             return inner
         }
@@ -910,8 +950,8 @@ construct Errors {
             inner -> parts(form: given, binds: $binds, compared: $compared)
             // `true` is a case too, and asked for as one; a name nothing
             // declares is said elsewhere.
-            let unknown: word(of: given).isName() & graph.named(thing: given) < 0
-            let asks: word(of: given) = .let | text(of: given) = "_" | word(of: given) = .dot | unknown | Coverage(graph: $graph).isForm(value: given)
+            let unknown: word(of: given).isName() & named(thing: given) < 0
+            let asks: word(of: given) = .let | text(of: given) = "_" | word(of: given) = .dot | unknown | Coverage(graph: $graph, backs: $backs, nevers: nevers).isForm(value: given)
             !asks & !inner & compared < 0 -> compared: item
             item: next(of: item)
         }
@@ -1022,7 +1062,7 @@ construct Errors {
             return
         }
         !word(of: target).isName() -> return
-        let meant: graph.named(thing: target)
+        let meant: named(thing: target)
         meant < 0 -> return
         let written: text(of: target)
         isLater(meant: meant, at: target) -> {

@@ -323,9 +323,10 @@ of date; which is George's to say.
 - `Errors.range` says what is wrong with a program, asked of the graph before
   it runs (`--now`, `--means`), in C's words. Of the programs a compile
   refuses, `check-compiler-errors` counts how many Range does; next are
-  what a derived reaches and what a binding outlives, and what is asked for. Beside C it does not
-  see that `Int` and `Int<bits: 64>` in two functions of one name are the
-  same. C says nothing of a slot and a line of one name,
+  what a derived reaches and what a binding outlives. Two types that differ
+  only between `< >`, as in `Int<bits: 8> + Int`, are not compared yet, nor is
+  what `@main` returns (`fitsIn`, `wanted`). Beside C it does not see that
+  `Int` and `Int<bits: 64>` in two functions of one name are the same. C says nothing of a slot and a line of one name,
   `function f { let a: Int;  let a: 3 }`, and says of `let k: k` that k
   needs an initial value. `size = .present(let x)`, `!=` and `!(…)` tell Range
   that size is there, and not C.

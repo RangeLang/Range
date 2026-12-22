@@ -43,8 +43,9 @@ construct Coverage {
     state unsure: false
     // The types no value is of: what a @builtin function that never returns
     // is said to give.
-    state nevers: Array<Int>()
-    state ready: false
+    let nevers: Array<Int>
+    // Of each function whether a call of it comes back, once that is known.
+    binding backs: Array<Going>
 
     function word { let of: Int;  return graph.word(of: of) }
     function held { let holder: Int;  let fact: Fact;  return graph.held(holder: holder, fact: fact) }
@@ -120,32 +121,27 @@ construct Coverage {
         let run: graph.called(call: call)
         run < 0 | deep > 6 -> return Going.unsure
         word(of: run) != .function -> return Going.on
-        !ready -> findNevers()
+        backs.read(at: run) != .unsure -> return backs.read(at: run)
+        let back: coming(from: run, deep: deep)
+        backs.write(at: run, value: back)
+        return back
+    }
+
+    // The same of `from`, the function that is called.
+    function coming {
+        let from: Int
+        let deep: Int
         state values: Array<Int>()
-        graph.gather(block: run, values: $values)
+        graph.gather(block: from, values: $values)
         values.count > 0 -> {
-            let given: graph.follow(thing: run)
+            let given: graph.follow(thing: from)
             given < 0 -> return Going.unsure
             let type: graph.reaches.read(at: given).thing
             for never in nevers { never = type -> return Going.leaves }
             return Going.on
         }
-        returnsIn(of: run) -> return Going.on
-        return going(block: run, breaking: false, deep: deep + 1)
-    }
-
-    function findNevers {
-        ready: true
-        for whole in graph.wholes {
-            state line: graph.things.read(at: whole).first
-            line >= 0 {
-                word(of: line) = .function & graph.applies(declaration: line, name: "builtin") -> {
-                    let given: graph.follow(thing: line)
-                    given >= 0 -> { graph.isNothing(reach: given) -> nevers.append(value: graph.reaches.read(at: given).thing) }
-                }
-                line: next(of: line)
-            }
-        }
+        returnsIn(of: from) -> return Going.on
+        return going(block: from, breaking: false, deep: deep + 1)
     }
 
     // Whether a `break` in the loop `of` leaves it: one in a loop inside it
