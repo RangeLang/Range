@@ -1,0 +1,124 @@
+#!/usr/bin/env bash
+# `range lsp` answers an editor's messages: the whole conversation is written
+# to its standard input, and its answers are compared, one a line.
+# With a path, that `range` is asked instead of one built here.
+set -euo pipefail
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd -P)"
+export LC_ALL=C
+work="$(mktemp -d "${TMPDIR:-/tmp}/range-language-server.XXXXXX")"
+work="$(cd "$work" && pwd -P)"
+trap 'rm -rf "$work"' EXIT
+fail() { echo "language server: $*" >&2; exit 1; }
+range="${1:-$work/range}"
+[[ $# -gt 0 ]] || "$REPO_ROOT/Range/Compiler/Tools/build-range" "$range" > /dev/null
+
+# A project, whose folder's name an address writes with %, and a file in it
+# that the editor has another text of.
+mkdir -p "$work/My Notes"
+project="file://$work/My%20Notes"
+cat > "$work/My Notes/Project.range" <<'END'
+@project construct Notes { import Files }
+END
+cat > "$work/My Notes/Box.range" <<'END'
+macro boxed: Construct {}
+enum Turn { case left, right }
+@boxed construct Crate<T> {
+    let held: T
+    let width: 1
+}
+extension Crate {
+    function wider { let by: Int;  return width + by }
+}
+END
+echo '@main { return 0 }' > "$work/My Notes/Main.range"
+typed='@main {
+    let box: Crate<Int>(held: 4, width: 2)
+    /// é😀 /// let far: box.wider(by: 3)
+    let side: Turn.right
+    side = .left -> return box.held
+    FileSystem.home()
+    return far
+}'
+
+asked=0
+# Sends one message; ask counts its number up.
+send() { printf 'Content-Length: %d\r\n\r\n%s' "${#1}" "$1" >> "$work/said"; }
+ask() { asked=$((asked + 1)); send "{\"jsonrpc\":\"2.0\",\"id\":$asked,\"method\":\"$1\",\"params\":$2}"; }
+tell() { send "{\"jsonrpc\":\"2.0\",\"method\":\"$1\",\"params\":$2}"; }
+quoted() { local text="${1//\\/\\\\}"; text="${text//\"/\\\"}"; printf '"%s"' "${text//$'\n'/\\n}"; }
+open() { tell textDocument/didOpen "{\"textDocument\":{\"uri\":\"$1\",\"languageId\":\"range\",\"version\":1,\"text\":$(quoted "$2")}}"; }
+change() { tell textDocument/didChange "{\"textDocument\":{\"uri\":\"$1\",\"version\":2},\"contentChanges\":[{\"text\":$(quoted "$2")}]}"; }
+colours() { ask textDocument/semanticTokens/full "{\"textDocument\":{\"uri\":\"$1\"}}"; }
+expected=()
+# jump PLACE FILE LINE FROM TO: the name at line:unit of the file being
+# written in is declared there, all counted from 0.
+jump() {
+    ask textDocument/definition "{\"textDocument\":{\"uri\":\"$main\"},\"position\":{\"line\":${1%:*},\"character\":${1#*:}}}"
+    if [[ $# == 1 ]]; then expected+=("{\"jsonrpc\":\"2.0\",\"id\":$asked,\"result\":null}")
+    else expected+=("{\"jsonrpc\":\"2.0\",\"id\":$asked,\"result\":{\"uri\":\"$2\",\"range\":{\"start\":{\"line\":$3,\"character\":$4},\"end\":{\"line\":$3,\"character\":$5}}}}"); fi
+}
+answers() { expected+=("$1"); }
+
+main="$project/Main.range"
+box="$project/Box.range"
+ask initialize '{"capabilities":{}}'
+answers "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"capabilities\":{\"textDocumentSync\":1,\"definitionProvider\":true,\"semanticTokensProvider\":{\"legend\":{\"tokenTypes\":[\"type\",\"typeParameter\",\"enumMember\",\"function\",\"method\",\"macro\",\"decorator\",\"property\",\"variable\",\"parameter\",\"label\",\"keyword\",\"boolean\",\"number\",\"string\",\"operator\",\"punctuation\"],\"tokenModifiers\":[\"declaration\",\"depth0\",\"depth1\",\"depth2\"]},\"full\":true}},\"serverInfo\":{\"name\":\"range\"}}}"
+tell initialized '{}'
+open "$main" "$typed"
+jump 1:13 "$box" 2 17 22                  # a type
+jump 1:25 "$box" 3 8 12                   # a label: the line it fills
+jump 2:20 "$main" 2 20 23                 # a declaration is its own; é and 😀 are one unit and two
+jump 2:30 "$box" 7 13 18                  # a function of an extension, after a dot
+jump 2:35 "$box" 7 25 27
+jump 3:19 "$box" 1 23 28                  # a case, of its enum's name and alone
+jump 4:12 "$box" 1 17 21
+jump 4:31 "$box" 3 8 12                   # what a value has
+jump 6:11 "$main" 2 20 23                 # a line of a block
+jump 5:5 FILES 0 0 0                      # what an import brings in
+jump 1:12                                 # nothing is declared between two names
+jump 90:0                                 # nor past the end
+# What is typed counts, not what the disk has; half a text too.
+change "$box" 'construct Other {}'
+open "$box" $'\nconstruct Crate {}'
+jump 1:13 "$box" 1 10 15
+change "$main" $'@main { let word: "a\n    word: word }'
+jump 1:11
+tell textDocument/didClose "{\"textDocument\":{\"uri\":\"$box\"}}"
+jump 1:11
+# Texts that were never saved, with their colours: around an é, which no
+# name has, and up to a quote that nothing closes.
+open untitled:1 $'// é\n@flat construct A { let é: 1 }\nlet n: "é😀'
+colours untitled:1
+open untitled:2 $'/// é😀 /// let n: "é😀" + 1\nlet'
+colours untitled:2
+answers "{\"jsonrpc\":\"2.0\",\"id\":$((asked-1)),\"result\":{\"data\":[1,0,1,6,0,0,1,4,6,0,0,5,9,11,0,0,10,1,0,3,0,2,1,16,0,0,2,3,11,0,0,5,1,16,0,0,2,1,13,0,0,2,1,16,0,1,0,3,11,0,0,4,1,8,3,0,1,1,16,0]}}"
+answers "{\"jsonrpc\":\"2.0\",\"id\":$asked,\"result\":{\"data\":[0,12,3,11,0,0,4,1,8,3,0,1,1,16,0,0,2,5,14,0,0,6,1,15,0,0,2,1,13,0,1,0,3,11,0]}}"
+ask textDocument/unknown '{}'
+answers "{\"jsonrpc\":\"2.0\",\"id\":$asked,\"error\":{\"code\":-32601,\"message\":\"Range does not know 'textDocument/unknown'\"}}"
+send '{"id": '
+answers '{"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"this is no JSON"}}'
+ask shutdown null
+answers "{\"jsonrpc\":\"2.0\",\"id\":$asked,\"result\":null}"
+tell exit null
+
+status=0
+perl -e 'alarm 60; exec @ARGV' "$range" lsp < "$work/said" > "$work/answers" 2> "$work/errors" || status=$?
+[[ $status == 0 && ! -s "$work/errors" ]] || fail "it ended with $status: $(tail -3 "$work/errors")"
+tr -d '\r' < "$work/answers" | sed -E 's/Content-Length: [0-9]+$//' | grep . > "$work/lines"
+number=0
+while IFS= read -r line; do
+    want="${expected[$number]:-nothing}"
+    number=$((number + 1))
+    if [[ "$want" == *'"uri":"FILES"'* ]]; then
+        [[ "$line" == *"/Files/Mac/FileSystem.range\""* ]] || fail "answer $number is $line"
+    else
+        [[ "$line" == "$want" ]] || fail "answer $number is $line, not $want"
+    fi
+done < "$work/lines"
+[[ $number == "${#expected[@]}" ]] || fail "$number answers to ${#expected[@]} questions"
+# Its input ends without a word.
+status=0
+"$range" lsp < /dev/null || status=$?
+[[ $status == 1 ]] || fail "it ended with $status when the editor was gone"
+echo "language server: answers=$number"

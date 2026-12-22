@@ -1,0 +1,278 @@
+// The program an open file is part of: what `range build` would build of it,
+// with the texts of open files as the editor has them.
+
+// The folder a path is in: "/a" of "/a/b.range", "" of "/a".
+function folderOf {
+    let path: String
+    state end: path.count
+    end > 0 { end: end - 1;  path.byte(at: end) = "/" -> break }
+    return byteRegion(text: path, from: 0, to: end)
+}
+
+function isThere { let path: String;  return FileSystem.facts(at: path) = .done }
+
+// What the disk has at a path.
+function onDisk {
+    let path: String
+    FileSystem.file<String>(at: path).read() = .done(let text) -> return Source?.present(Source(text: text, path: path))
+    return Source?.absent
+}
+
+// Whether a folder is a project: it has a Project.range that names one
+// (Language/Macros/Project.range).
+function isProject {
+    let folder: String
+    let path: "\(folder)/Project.range"
+    !isThere(path: path) -> return false
+    let read: onDisk(path: path)
+    read = .present(let text) -> {
+        state index: GraphIndex()
+        index.holdReserved()
+        let tokens: lexSource(index: index, source: text, end: text.text.count).tokens()
+        for at in 0..<tokens.count {
+            let one: tokens.read(at: at)
+            wordOf(tokens: tokens, at: at - 1) = .at & text.slice(start: one.offset, length: one.length) = "project" -> return true
+        }
+    }
+    return false
+}
+
+// The files and folders the program of a file is made of.
+construct Made {
+    state roots: Array<String>()
+    // Where the folders stand that an `import` brings in.
+    state beside: ""
+
+    // The language and what is beside it, and the nearest folder above the
+    // file that is a project, or else the file alone. For a file of Range's
+    // own sources the language is the one it stands beside.
+    function find {
+        let path: String
+        state language: compilerLanguage()
+        state own: Array<String>()
+        state folder: folderOf(path: path)
+        folder != "" {
+            isProject(folder: folder) -> { own.append(value: folder);  break }
+            isThere(path: "\(folder)/Language/Grammar") -> {
+                language: "\(folder)/Language"
+                own: ofRange(platform: folder, path: path)
+                break
+            }
+            folder: folderOf(path: folder)
+        }
+        beside: platformFolder(language: language)
+        // The command and its compiler are made without View.
+        let bare: own.contains { one in one = "\(beside)/CLI" }
+        for one in toolchainFolders(language: language) { bare & one = "\(beside)/View" -> continue;  add(root: one) }
+        for one in own { add(root: one) }
+    }
+
+    // Whether it is there, and new.
+    function add {
+        let root: String
+        !isThere(path: root) | roots.contains { one in one = root } -> return false
+        roots.append(value: root)
+        return true
+    }
+
+    // Adds the folders that `graph` imports and nothing declares, and says
+    // whether there were any: `import Files` at a source's top, or in a line
+    // there, as a project has it.
+    function bring {
+        let graph: Graph
+        state any: false
+        for whole in graph.wholes {
+            state line: graph.things.read(at: whole).first
+            line >= 0 {
+                state inner: graph.things.read(at: line).first
+                inner >= 0 {
+                    let named: { graph.word(of: line) = .import -> inner;  graph.word(of: inner) = .import -> graph.things.read(at: inner).first;  -1 }
+                    add(names: named, graph: graph) -> any: true
+                    graph.word(of: line) = .import -> break
+                    inner: graph.things.read(at: inner).next
+                }
+                line: graph.things.read(at: line).next
+            }
+        }
+        return any
+    }
+
+    function add {
+        let names: Int
+        let graph: Graph
+        state any: false
+        state name: names
+        name >= 0 {
+            graph.tops.read(at: graph.spells(of: name)) < 0 -> { add(root: "\(beside)/\(graph.text(of: name))") -> any: true }
+            name: graph.things.read(at: name).next
+        }
+        return any
+    }
+}
+
+// What a source of Range itself is compiled with, beside the language: no
+// folder of Range's is a project, so this says what build-range and
+// build-range-app do.
+function ofRange {
+    let platform: String
+    let path: String
+    let part: firstPart(of: byteRegion(text: path, from: platform.count + 1, to: path.count))
+    part = "Compiler" | part = "CLI" | part = "Highlighting" | part = "JSON" ->
+        return ["\(platform)/Files", "\(platform)/JSON", "\(platform)/Highlighting", "\(platform)/Compiler", "\(platform)/CLI"]
+    part = "App" ->
+        return ["\(platform)/JSON", "\(platform)/App/Source", "\(platform)/App/Examples/Counter.range", "\(platform)/App/Examples/Drift.range",
+            "\(platform)/App/Examples/Quads.range", "\(platform)/App/Examples/Mandelbrot"]
+    part = "Files" | part = "Server" -> return ["\(platform)/\(part)"]
+    return Array<String>()
+}
+
+function firstPart {
+    let of: String
+    for at in 0..<of.count { of.byte(at: at) = "/" -> return byteRegion(text: of, from: 0, to: at) }
+    return of
+}
+
+// A source as it was last read: from the disk with the time of its last
+// change and its size, from the editor with the version the server gave it.
+construct KeptText {
+    let source: Source
+    let changed: Float
+    let size: Int
+    let version: Int
+}
+
+// A file open in the editor.
+construct OpenText {
+    let address: String
+    let source: Source
+    let version: Int
+}
+
+construct OpenProgram {
+    state made: Made()
+    state texts: Array<KeptText>()
+    // The program without the file being written in, which is added to a copy
+    // of it after each change.
+    state rest: Program()
+    state writing: ""
+    // The program with that file, as it was at `version`.
+    state whole: Program()
+    state version: -1
+
+    // Reads what changed since it was last asked, for a question about `file`.
+    function read {
+        let file: OpenText
+        let open: Array<OpenText>
+        writing != file.source.path -> { made: Made();  made.find(path: file.source.path) }
+        let now: current(file: file, open: open)
+        let same: writing = file.source.path & sameTexts(a: now, b: texts)
+        same & version = file.version -> return
+        whole: Program()
+        !same -> {
+            writing: file.source.path
+            texts: now
+            rest: Program()
+            for one in now { rest.add(source: one.source) }
+        }
+        whole: rest
+        whole.add(source: file.source)
+        version: file.version
+        // A folder that one of them imports is read with the rest.
+        made.bring(graph: whole.graph) -> { read(file: file, open: open);  return }
+        let _: whole.finish()
+    }
+
+    // The sources as they stand now, without `file`. One that did not change
+    // is not read again.
+    function current {
+        let file: OpenText
+        let open: Array<OpenText>
+        state sources: Sources()
+        for root in made.roots { let _: sources.collect(path: root, nested: false) }
+        state now: Array<KeptText>()
+        state next: 0
+        for path in sources.ordered() {
+            path = file.source.path -> continue
+            state typed: false
+            for one in open { one.source.path = path -> { typed: true;  now.append(value: KeptText(source: one.source, changed: 0.0, size: 0, version: one.version)) } }
+            typed -> continue
+            state changed: 0.0
+            state size: -1
+            FileSystem.facts(at: path) = .done(let facts) -> { changed: facts.changed;  size: facts.size }
+            size < 0 -> continue
+            // Both rows are in the order of their paths.
+            state kept: -1
+            for at in next..<texts.count { texts.read(at: at).source.path = path -> { kept: at;  break } }
+            kept >= 0 -> {
+                let before: texts.read(at: kept)
+                next: kept + 1
+                before.changed = changed & before.size = size & before.version = 0 -> { now.append(value: before);  continue }
+            }
+            let read: onDisk(path: path)
+            read = .present(let text) -> now.append(value: KeptText(source: text, changed: changed, size: size, version: 0))
+        }
+        return now
+    }
+
+    function sameTexts {
+        let a: Array<KeptText>
+        let b: Array<KeptText>
+        a.count != b.count -> return false
+        for at in 0..<a.count {
+            let one: a.read(at: at)
+            let other: b.read(at: at)
+            one.source.path != other.source.path | one.changed != other.changed | one.size != other.size | one.version != other.version -> return false
+        }
+        return true
+    }
+
+    // The thing of the file being written in whose name stands at a byte, or
+    // ends there; -1 for none.
+    function nameAt {
+        let offset: Int
+        state before: -1
+        for thing in whole.graph.wholes.read(at: whole.graph.wholes.count - 1)..<whole.graph.things.count {
+            !whole.graph.isWritten(thing: thing) -> break
+            let one: whole.graph.occurrence(of: thing)
+            !one.word.isName() | one.offset > offset | one.offset + one.length < offset -> continue
+            one.offset + one.length > offset -> return thing
+            before: thing
+        }
+        return before
+    }
+
+    // What a name means. One in a macro's #graph { } means what it does where
+    // the block landed, when that is the same thing everywhere.
+    function meaning {
+        let name: Int
+        !whole.graph.quoted(thing: name) -> return whole.graph.means(thing: name)
+        let token: whole.graph.things.read(at: name).token
+        state found: -1
+        for landing in whole.graph.landings {
+            for thing in landing.first..<landing.past {
+                whole.graph.things.read(at: thing).token != token -> continue
+                let meant: whole.graph.means(thing: thing)
+                meant < 0 -> continue
+                found >= 0 & whole.graph.things.read(at: meant).token != whole.graph.things.read(at: found).token -> return -1
+                found: meant
+            }
+        }
+        found >= 0 -> return found
+        return whole.graph.means(thing: name)
+    }
+
+    // The name that declares what the name at `offset` means, or absence.
+    function declaration {
+        let offset: Int
+        let name: nameAt(offset: offset)
+        name < 0 -> return Occurrence?.absent
+        // The name of a declaration is its own.
+        let holder: whole.graph.things.read(at: name).holder
+        whole.graph.givenBy(thing: name) = name -> return Occurrence?.present(whole.graph.occurrence(of: name))
+        holder >= 0 -> { whole.graph.givenBy(thing: holder) = name -> return Occurrence?.present(whole.graph.occurrence(of: name)) }
+        let meant: meaning(name: name)
+        meant < 0 -> return Occurrence?.absent
+        let given: whole.graph.givenBy(thing: meant)
+        return Occurrence?.present(whole.graph.occurrence(of: { given < 0 -> meant;  given }))
+    }
+}

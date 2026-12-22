@@ -1,32 +1,12 @@
-// `range highlight <file>` uses the compiler's lexer and role writer but
-// doesn't reject an unfinished source while the editor is typing.
-
-// Keep byte offsets even in incomplete UTF-8 and across embedded zeros.
-function readSource {
-    let path: String
-    let file: fopen(path: path, mode: "rb")
-    file.value = 0 -> return Source?.absent
-    state bytes: Array<Byte>()
-    true {
-        let next: fgetc(file: file)
-        next < 0 -> break
-        bytes.append(value: Byte(next))
-    }
-    let failed: ferror(file: file) != 0
-    fclose(file: file) != 0 | failed -> return Source?.absent
-    return Source(text: byteStorage(bytes: bytes, length: bytes.count), path: path)
-}
-
+// `range highlight <file>` lists what each token of a file is, for an editor
+// to colour. A source that is still being written is not refused.
 function highlight {
     let arguments: Array<String>
     arguments.count != 3 -> { usage();  return 64 }
     let path: arguments.read(at: 2)
-    let text: readSource(path: path)
-    text = .absent -> return 66
-    state index: GraphIndex()
-    index.holdReserved()
-    state scanner: Scanner(source: text, end: text.text.count, cursor: 0, line: 1)
-    scanner.tokens(index: index)
-    writeRoles(text: text, tokens: scanner.row, names: indexSource(index: index, source: 0, text: text, tokens: scanner.row))
-    return 0
+    FileSystem.file<String>(at: path).read() = .done(let text) -> {
+        listRoles(roles: rolesOf(text: Source(text: text, path: path)))
+        return 0
+    }
+    return 66
 }

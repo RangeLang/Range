@@ -1,4 +1,9 @@
-// Read the syntax highlighter's JSON palettes.
+// JSON, read and written: what `range colors` and the language server say.
+//
+//     readJSON(text: "{\"line\": 3}") = .present(let place) -> place.at(name: "line").whole()     3
+//     writeJSON(value: JSON.object([JSONSlot(name: "line", value: JSON.number("3"))]))     {"line":3}
+//
+// A number stays as it is written, so that nothing of it is lost.
 enum JSON {
     case nothing
     case truth: Bool
@@ -29,6 +34,24 @@ enum JSON {
         JSON = .list(let held) -> return held
         state none: Array<JSON>()
         return none
+    }
+
+    // A number without a fraction; -1 for any other value, and for one too
+    // long to be held.
+    function whole {
+        JSON = .number(let written) -> {
+            let below: written.byte(at: 0) = "-"
+            state value: 0
+            let first: { below -> 1;  0 }
+            for at in first..<written.count {
+                let byte: written.byte(at: at)
+                byte < "0" | byte > "9" | value >= 100000000000000000 -> return -1
+                value: value * 10 + Int(byte) - 48
+            }
+            below -> return 0 - value
+            return value
+        }
+        return -1
     }
 
     function isTrue {
@@ -75,6 +98,14 @@ construct JSONReader {
         }
     }
 
+    // Whether `word` is written here.
+    function reads {
+        let word: String
+        at + word.count > text.count -> return false
+        for step in 0..<word.count { text.byte(at: at + step) != word.byte(at: step) -> return false }
+        return true
+    }
+
     function fail { broken: true;  return JSON.nothing }
 
     // A list in a list in a list is read this deep and no deeper: each takes
@@ -94,11 +125,11 @@ construct JSONReader {
                 !(byte >= "0" & byte <= "9" | byte = "-" | byte = "+" | byte = "." | byte = "e" | byte = "E") -> break
                 at: at + 1
             }
-            return JSON.number(cut(text: text, from: start, to: at))
+            return JSON.number(byteRegion(text: text, from: start, to: at))
         }
-        startsAt(part: "true", text: text, at: at) -> { at: at + 4;  return JSON.truth(true) }
-        startsAt(part: "false", text: text, at: at) -> { at: at + 5;  return JSON.truth(false) }
-        startsAt(part: "null", text: text, at: at) -> { at: at + 4;  return JSON.nothing }
+        reads(word: "true") -> { at: at + 4;  return JSON.truth(true) }
+        reads(word: "false") -> { at: at + 5;  return JSON.truth(false) }
+        reads(word: "null") -> { at: at + 4;  return JSON.nothing }
         return fail()
     }
 
@@ -148,13 +179,13 @@ construct JSONReader {
         at: at + 1
         let start: at
         at < text.count { text.byte(at: at) = "\"" | text.byte(at: at) = "\\" -> break;  at: at + 1 }
-        next() = "\"" -> { at: at + 1;  return cut(text: text, from: start, to: at - 1) }
+        next() = "\"" -> { at: at + 1;  return byteRegion(text: text, from: start, to: at - 1) }
         state bytes: Array<Byte>()
         for index in start..<at { bytes.append(value: text.byte(at: index)) }
         at < text.count {
             let byte: text.byte(at: at)
             at: at + 1
-            byte = "\"" -> return textOf(bytes: bytes)
+            byte = "\"" -> return byteStorage(bytes: bytes, length: bytes.count)
             byte != "\\" -> { bytes.append(value: byte);  continue }
             let escaped: next()
             at: at + 1
@@ -213,4 +244,64 @@ function encoded {
     }
     bytes.append(value: Byte(0x80 + code % 64))
     return bytes
+}
+
+// `value` as it is written, on one line with no spaces.
+function writeJSON {
+    let value: JSON
+    state writer: JSONWriter()
+    writer.write(value: value)
+    return byteStorage(bytes: writer.bytes, length: writer.bytes.count)
+}
+
+// Writes one value after another.
+construct JSONWriter {
+    state bytes: Array<Byte>()
+
+    function put { let text: String;  for at in 0..<text.count { bytes.append(value: text.byte(at: at)) } }
+
+    function write {
+        let value: JSON
+        value = .nothing -> put(text: "null")
+        value = .truth(let held) -> put(text: { held -> "true";  "false" })
+        value = .number(let written) -> put(text: written)
+        value = .text(let said) -> string(text: said)
+        value = .list(let held) -> {
+            bytes.append(value: "[")
+            for at in 0..<held.count {
+                at > 0 -> bytes.append(value: ",")
+                write(value: held.read(at: at))
+            }
+            bytes.append(value: "]")
+        }
+        value = .object(let slots) -> {
+            bytes.append(value: "{")
+            for at in 0..<slots.count {
+                at > 0 -> bytes.append(value: ",")
+                string(text: slots.read(at: at).name)
+                bytes.append(value: ":")
+                write(value: slots.read(at: at).value)
+            }
+            bytes.append(value: "}")
+        }
+    }
+
+    // A quote, a backslash and what is no character to see are escaped.
+    function string {
+        let text: String
+        bytes.append(value: "\"")
+        for at in 0..<text.count {
+            let byte: text.byte(at: at)
+            byte = "\"" | byte = "\\" -> bytes.append(value: "\\")
+            byte >= 32 -> { bytes.append(value: byte);  continue }
+            byte = "\n" -> { put(text: "\\n");  continue }
+            byte = "\t" -> { put(text: "\\t");  continue }
+            put(text: "\\u00")
+            bytes.append(value: digit(of: Int(byte) / 16))
+            bytes.append(value: digit(of: Int(byte) % 16))
+        }
+        bytes.append(value: "\"")
+    }
+
+    function digit { let of: Int;  return Byte({ of < 10 -> 48 + of;  87 + of }) }
 }

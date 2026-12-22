@@ -590,7 +590,7 @@ done
 
 # The two programs the language's sources make: every name C resolves means
 # the same to Range.
-for program in "Range/Core Range/Gpu Range/View" "Range/Compiler Range/CLI Range/Core Range/Gpu Range/Highlighting"; do
+for program in "Range/Core Range/Gpu Range/View" "Range/Compiler Range/CLI Range/Core Range/Files Range/Gpu Range/JSON Range/Highlighting"; do
     meant="$(cd "$REPO_ROOT" && Testing/Tools/measure-means "$compiler" "${language_sources[@]}" $program)" \
         || fail "a name does not mean what C says it means: $meant"
 done

@@ -1,0 +1,67 @@
+// Reading texts into the graph, without files and without C.
+
+// Reads one source into the graph and indexes its names, and gives what it
+// cannot be read by, as far as the first check that refuses it; none when it
+// stands. All that can be read of a refused one is in the graph, and what
+// stands in it still means what it does.
+function readSource {
+    binding graph: Graph
+    let source: Source
+    graph.index.held = 0 -> graph.index.holdReserved()
+    let lexed: lexSource(index: graph.index, source: source, end: source.text.count)
+    let place: graph.paths.count
+    let unread: readOutline(graph: $graph, path: source.path, text: source, lexed: ended(lexed: lexed))
+    graph.indexNames()
+    state found: Array<Problem>()
+    lexed.failure() = .present(let failure) -> {
+        found.append(value: Problem(source: place, line: failure.line, column: failure.column, length: failure.length, category: "", message: failure.message))
+        return found
+    }
+    // What was read before the outline stopped is asked too: the first that
+    // is wrong is the one said.
+    state forms: Forms(graph: $graph,
+        end: { unread.at < 0 -> source.text.count
+               unread.place < unread.at -> graph.occurrences.read(at: unread.place).offset
+               graph.occurrences.read(at: unread.at).offset })
+    let stands: forms.ask(whole: graph.wholes.read(at: graph.wholes.count - 1))
+    unread.at < 0 & stands -> return found
+    let stopped: unread.at >= 0 & forms.wrong < 0
+    let at: graph.occurrences.read(at: { stopped -> unread.place;  forms.wrong < 0 -> forms.current;  forms.wrong })
+    found.append(value: Problem(source: place, line: at.line, column: at.column, length: at.length, category: "",
+        message: { stopped -> unread.message;  forms.wrong < 0 -> "cannot be read here";  forms.said }))
+    return found
+}
+
+// A source whose tokens stop at what cannot be read ends there.
+function ended {
+    let lexed: Lexed
+    state whole: lexed.spans.read(at: 0)
+    isLexed(tokens: whole.tokens) -> return lexed
+    whole.failure = .present(let failure) -> {
+        whole.tokens.append(value: Token(offset: failure.offset, length: 0, line: failure.line, column: failure.column, word: Word.end))
+    }
+    state result: lexed
+    result.spans.write(at: 0, value: whole)
+    return result
+}
+
+// A program as its texts say it: each is added, and once all are, what its
+// names mean can be asked of the graph. One that is not finished can be kept
+// and added to more than once: what is added to a copy leaves it as it is.
+//
+//     state program: Program()
+//     program.add(source: Source(text: "@main { return 42 }", path: "a.range"))
+//     program.finish()
+construct Program {
+    state graph: Graph()
+    // What the sources cannot be read by.
+    state problems: Array<Problem>()
+
+    function add {
+        let source: Source
+        for one in readSource(graph: $graph, source: source) { problems.append(value: one) }
+    }
+
+    // Lands what macros give, and says whether they settled.
+    function finish { return landMacros(graph: $graph) }
+}

@@ -20,7 +20,7 @@ mkdir "$work" || { echo "keep-range: another run is using $work, or left it ther
 trap 'rm -rf "$work"' EXIT
 commit="$(git -C "$REPO_ROOT" rev-parse HEAD)"
 mkdir "$work/source" "$work/first" "$work/second" "$work/third"
-git -C "$REPO_ROOT" archive "$commit" Range/{Compiler,CLI,Language,Core,Gpu,Highlighting} | tar -x -C "$work/source"
+git -C "$REPO_ROOT" archive "$commit" Range/{Compiler,CLI,Language,Core,Files,Gpu,JSON,Highlighting} | tar -x -C "$work/source"
 
 # The first is compiled by the copy kept until now, the others by the new
 # program itself.

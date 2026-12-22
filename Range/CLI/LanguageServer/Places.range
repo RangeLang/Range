@@ -1,0 +1,101 @@
+// Places in a text as the protocol says them: a line, and in it a count of
+// UTF-16 units, both from 0. Range counts bytes, and both from 1. And the
+// paths of files as it says them, `file:///Users/george/My%20Notes/a.range`.
+
+// How many units the bytes from `from` up to `to` are: a character has one,
+// and one that takes four bytes in UTF-8 has two.
+function unitsIn {
+    let text: Source
+    let from: Int
+    let to: Int
+    state units: 0
+    for at in from..<to {
+        let byte: Int(text.byte(at: at))
+        byte < 128 | byte >= 192 -> units: units + 1
+        byte >= 240 -> units: units + 1
+    }
+    return units
+}
+
+// Where a line starts, by its number from 0; the text's end past the last.
+function lineStart {
+    let text: Source
+    let line: Int
+    state at: 0
+    state left: line
+    left > 0 & at < text.text.count {
+        text.byte(at: at) = "\n" -> left: left - 1
+        at: at + 1
+    }
+    return at
+}
+
+// The byte `units` stand for on the line that starts at `start`.
+function byteAt {
+    let text: Source
+    let start: Int
+    let units: Int
+    state at: start
+    state left: units
+    at < text.text.count {
+        let byte: Int(text.byte(at: at))
+        let goesOn: byte >= 128 & byte < 192
+        byte = 10 | (left <= 0 & !goesOn) -> break
+        !goesOn -> left: { byte >= 240 -> left - 2;  left - 1 }
+        at: at + 1
+    }
+    return at
+}
+
+function placeJSON {
+    let line: Int
+    let units: Int
+    return JSON.object([JSONSlot(name: "line", value: JSON.number("\(line)")), JSONSlot(name: "character", value: JSON.number("\(units)"))])
+}
+
+// The path of a `file://` address; the address itself for another, such as
+// that of a file that was never saved.
+function pathOf {
+    let address: String
+    let start: "file://"
+    address.count < start.count -> return address
+    byteRegion(text: address, from: 0, to: start.count) != start -> return address
+    state at: start.count
+    // The name of a computer can stand before the path.
+    at < address.count & address.byte(at: at) != "/" { at: at + 1 }
+    state bytes: Array<Byte>()
+    at < address.count {
+        let byte: address.byte(at: at)
+        let high: { byte = "%" & at + 2 < address.count -> hexValue(byte: address.byte(at: at + 1));  -1 }
+        let low: { high >= 0 -> hexValue(byte: address.byte(at: at + 2));  -1 }
+        bytes.append(value: { low >= 0 -> Byte(high * 16 + low);  byte })
+        at: { low >= 0 -> at + 3;  at + 1 }
+    }
+    return byteStorage(bytes: bytes, length: bytes.count)
+}
+
+function hexValue {
+    let byte: Byte
+    byte >= "0" & byte <= "9" -> return Int(byte) - 48
+    byte >= "a" & byte <= "f" -> return Int(byte) - 87
+    byte >= "A" & byte <= "F" -> return Int(byte) - 55
+    return -1
+}
+
+function addressOf {
+    let path: String
+    path = "" -> return ""
+    path.byte(at: 0) != "/" -> return path
+    let digits: "0123456789ABCDEF"
+    state bytes: Array<Byte>()
+    for at in 0..<path.count {
+        let byte: path.byte(at: at)
+        let plain: byte >= "a" & byte <= "z" | byte >= "A" & byte <= "Z" | byte >= "0" & byte <= "9"
+                 | byte = "/" | byte = "-" | byte = "_" | byte = "." | byte = "~"
+        plain -> { bytes.append(value: byte);  continue }
+        bytes.append(value: "%")
+        bytes.append(value: digits.byte(at: Int(byte) / 16))
+        bytes.append(value: digits.byte(at: Int(byte) % 16))
+    }
+    return "file://\(byteStorage(bytes: bytes, length: bytes.count))"
+}

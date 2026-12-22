@@ -19,6 +19,15 @@
 // before `(` is called. The tokens inside a string's \( ) are not indexed
 // yet, so they are left out.
 
+
+// One token with its role; `depth` is asked of a declaration only.
+construct Coloured {
+    let token: Token
+    let role: String
+    let declaration: Bool
+    let depth: Int
+}
+
 construct Roles {
     let text: Source
     let tokens: Array<Token>
@@ -26,6 +35,8 @@ construct Roles {
     // the top level. A declaration is written with it, so an editor can
     // show how deep in the structure it is.
     state depth: 0
+    // What was found, in the order it is written.
+    state coloured: Array<Coloured>()
 
     function word { let at: Int;  return wordOf(tokens: tokens, at: at) }
 
@@ -171,13 +182,7 @@ construct Roles {
         let at: Int
         let role: String
         let declaration: Bool
-        let token: tokens.read(at: at)
-        let place: "\(token.line) \(token.column) \(token.length)"
-        declaration -> {
-            print(message: "\(place) \(role) declaration \(depth)")
-            return
-        }
-        print(message: "\(place) \(role)")
+        coloured.append(value: Coloured(token: tokens.read(at: at), role: role, declaration: declaration, depth: depth))
     }
 
     // What a symbol is: `->` leads a branch, as a keyword does; brackets and
@@ -284,4 +289,44 @@ function writeRoles {
     let names: SourceNames
     state roles: Roles(text: text, tokens: tokens)
     roles.writeAll(names: names)
+    listRoles(roles: roles.coloured)
+}
+
+function listRoles {
+    let roles: Array<Coloured>
+    for one in roles {
+        let place: "\(one.token.line) \(one.token.column) \(one.token.length) \(one.role)"
+        one.declaration -> print(message: "\(place) declaration \(one.depth)")
+        !one.declaration -> print(message: place)
+    }
+}
+
+// The roles of a text as it is being written. What cannot be read, such as
+// an é in a name, is passed over; after a quote that nothing closes yet,
+// reading goes on with the next line.
+function rolesOf {
+    let text: Source
+    let end: text.text.count
+    state index: GraphIndex()
+    index.holdReserved()
+    state scanner: Scanner(source: text, end: end, cursor: 0, line: 1)
+    scanner.tokens(index: index)
+    true {
+        state next: -1
+        state line: 0
+        scanner.failure = .present(let failure) -> { next: failure.offset;  line: failure.line }
+        next < 0 -> break
+        scanner.cursor < end -> {
+            scanner: Scanner(source: text, end: end, cursor: scanner.cursor + 1, line: scanner.line, column: scanner.column + 1, row: scanner.row)
+            scanner.tokens(index: index)
+            continue
+        }
+        next < end & text.byte(at: next) != "\n" { next: next + 1 }
+        next >= end -> break
+        scanner: Scanner(source: text, end: end, cursor: next + 1, line: line + 1, row: scanner.row)
+        scanner.tokens(index: index)
+    }
+    state roles: Roles(text: text, tokens: scanner.row)
+    roles.writeAll(names: indexSource(index: index, source: 0, text: text, tokens: scanner.row))
+    return roles.coloured
 }

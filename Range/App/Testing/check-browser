@@ -11,7 +11,7 @@ sources=()
 for file in App/Source/*.range; do
     if [[ "$file" != App/Source/Main.range ]]; then sources+=("$file"); fi
 done
-"$compiler" --quiet -o "$work/check" Core Gpu Language/{Functions,Grammar,Macros,Types} View "${sources[@]}" App/Examples/*.range App/Examples/Mandelbrot/{Mandelbrot,Orbit,ASCII}.range App/Testing/{Directory,TextField,Scroll,Browser}.range
+"$compiler" --quiet -o "$work/check" Core Gpu Language/{Functions,Grammar,Macros,Types} View JSON "${sources[@]}" App/Examples/*.range App/Examples/Mandelbrot/{Mandelbrot,Orbit,ASCII}.range App/Testing/{Directory,TextField,Scroll,Browser}.range
 cp -R App/Examples "$work/"
 cp -R App/Fonts "$work/"
 cp -R ../Website/public/fonts/geist "$work/Fonts/"

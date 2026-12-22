@@ -1,0 +1,97 @@
+// The messages of the Language Server Protocol, over standard input and
+// output. Each is JSON after a line that says how many bytes it has:
+//
+//     Content-Length: 33
+//
+//     {"jsonrpc":"2.0","method":"exit"}
+
+construct Messages {
+    state room: Array<Byte>()
+    // Nothing more comes.
+    state ended: false
+
+    // Whether nothing came in within that time.
+    function rests {
+        let milliseconds: Int
+        // 1 in the upper half is POLLIN; the lower half is standard input.
+        state asked: [4294967296]
+        return waitToRead(at: asked, count: 1, milliseconds: Int<bits: 32>(milliseconds)) = 0
+    }
+
+    // The next message, or absence when none comes or it is no JSON.
+    function next {
+        state size: -1
+        true {
+            let line: line()
+            ended -> return JSON?.absent
+            line = "" & size >= 0 -> break
+            let said: lengthIn(line: line)
+            said >= 0 -> size: said
+        }
+        let text: bytes(count: size)
+        ended -> return JSON?.absent
+        return readJSON(text: text)
+    }
+
+    // One line, without its end.
+    function line {
+        state bytes: Array<Byte>()
+        room.count = 0 -> { for at in 0..<65536 { room.append(value: Byte(0)) } }
+        true {
+            readBytes(file: 0, into: room, count: 1) <= 0 -> { ended: true;  break }
+            let byte: room.read(at: 0)
+            byte = "\n" -> break
+            byte != 13 & bytes.count < 1000 -> bytes.append(value: byte)
+        }
+        return byteStorage(bytes: bytes, length: bytes.count)
+    }
+
+    // The number of a `Content-Length: 52`, in any letters; -1 for another line.
+    function lengthIn {
+        let line: String
+        let name: "content-length:"
+        line.count <= name.count | line.count > name.count + 12 -> return -1
+        for at in 0..<name.count {
+            let byte: Int(line.byte(at: at))
+            let asked: Int(name.byte(at: at))
+            byte != asked & !(byte >= 65 & byte <= 90 & byte + 32 = asked) -> return -1
+        }
+        state size: 0
+        for at in name.count..<line.count {
+            let byte: line.byte(at: at)
+            byte = " " -> continue
+            byte < "0" | byte > "9" -> return -1
+            size: size * 10 + Int(byte) - 48
+        }
+        return size
+    }
+
+    function bytes {
+        let count: Int
+        state bytes: Array<Byte>()
+        bytes.count < count {
+            let left: count - bytes.count
+            let read: readBytes(file: 0, into: room, count: { left > 65536 -> 65536;  left })
+            read <= 0 -> { ended: true;  return "" }
+            for at in 0..<read { bytes.append(value: room.read(at: at)) }
+        }
+        return byteStorage(bytes: bytes, length: count)
+    }
+
+    function send {
+        let message: JSON
+        let text: writeJSON(value: message)
+        // Two line ends, each a carriage return, which a string has no escape
+        // for, and a new line.
+        let ends: byteStorage(bytes: [13, 10, 13, 10], length: 4)
+        let whole: "Content-Length: \(text.count)\(ends)\(text)"
+        state at: 0
+        at < whole.count {
+            // C is lent a copy, so a big text goes a part at a time.
+            let end: { whole.count - at > 1048576 -> at + 1048576;  whole.count }
+            let sent: sendBytes(file: 1, text: byteRegion(text: whole, from: at, to: end), count: end - at)
+            sent <= 0 -> { ended: true;  return }
+            at: at + sent
+        }
+    }
+}

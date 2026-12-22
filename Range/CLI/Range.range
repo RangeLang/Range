@@ -7,6 +7,7 @@
 //     range install app
 //     range colors "#282C33"
 //     range highlight <file>
+//     range lsp
 //     range [compiler options] <files-or-folders...>
 //
 // Each command is a function in Commands/, given the whole command line. It
@@ -20,6 +21,7 @@ function usage {
     print(message: "       range install app")
     print(message: "       range colors '#RRGGBB'")
     print(message: "       range highlight <file>")
+    print(message: "       range lsp")
     print(message: "       range [compiler options] <files-or-folders...>")
 }
 
@@ -34,5 +36,6 @@ function usage {
     command = "install" -> return install(arguments: arguments)
     command = "colors" -> return colors(arguments: arguments)
     command = "highlight" -> return highlight(arguments: arguments)
+    command = "lsp" -> return lsp(arguments: arguments)
     return compileArguments(arguments: arguments)
 }

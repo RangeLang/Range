@@ -1,0 +1,12 @@
+// What the language server asks of libSystem.
+
+@extern(symbol: "read") function readBytes { let file: Int<bits: 32>;  let into: Array<Byte>;  let count: Int;  return Int }
+
+// Waits until there is something to read. `at` holds C's struct pollfd as
+// one number: the file in its lower half, then what is waited for.
+@extern(symbol: "poll") function waitToRead { let at: Array<Int>;  let count: Int<bits: 32>;  let milliseconds: Int<bits: 32>;  return Int<bits: 32> }
+
+// The same as write, but it says how much was written.
+@extern(symbol: "write") function sendBytes { let file: Int<bits: 32>;  let text: String;  let count: Int;  return Int }
+
+@extern(symbol: "setenv") function changeEnvironment { let name: String;  let value: String;  let replacing: Int<bits: 32>;  return Int<bits: 32> }

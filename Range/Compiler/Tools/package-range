@@ -25,13 +25,13 @@ trap 'rm -rf "$work"' EXIT
 # cannot lie beside the folder Range.
 source="$work/source"
 mkdir "$source"
-git -C "$REPO_ROOT" archive HEAD Range/{Compiler,CLI,Language,Core,Gpu,Highlighting,Files,View,Server} LICENSE NOTICE | tar -x -C "$source"
+git -C "$REPO_ROOT" archive HEAD Range/{Compiler,CLI,Language,Core,Gpu,JSON,Highlighting,Files,View,Server} LICENSE NOTICE | tar -x -C "$source"
 
 "$source/Range/Compiler/Tools/build-range" "$work/range" --language Language > /dev/null
 mkdir -p "$output/$name/Language"
 cp "$work/range" "$source/LICENSE" "$source/NOTICE" "$output/$name/"
 cp -R "$source/Range/Language"/{Functions,Grammar,Macros,Types} "$output/$name/Language/"
-cp -R "$source/Range"/{Core,Files,Gpu,View,Server} "$output/$name/"
+cp -R "$source/Range"/{Core,Files,Gpu,JSON,View,Server} "$output/$name/"
 if strings "$output/$name/range" | grep -qF "$REPO_ROOT"; then
     echo "range holds a path of this machine" >&2
     exit 70

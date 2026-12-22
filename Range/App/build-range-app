@@ -62,11 +62,11 @@ codesign --force --sign - "$tools/range"
 VERSION="$("$tools/range" version)"
 VERSION="${VERSION#Range }"
 cp -R "${CORE[@]}" "$tools/Language/"
-cp -R "$PLATFORM"/{Core,Files,Gpu,View,Server} "$tools/"
+cp -R "$PLATFORM"/{Core,Files,Gpu,JSON,View,Server} "$tools/"
 ln -s ../Examples/Mandelbrot "$tools/Mandelbrot"
 library="$PLATFORM"
 if [[ "$compiler" == "$tools/range" ]]; then library="$tools"; fi
-VIEW=("$library"/{Core,Gpu,Language/Functions,Language/Grammar,Language/Macros,Language/Types,View})
+VIEW=("$library"/{Core,Gpu,Language/Functions,Language/Grammar,Language/Macros,Language/Types,View,JSON})
 # The Introduction's typefaces, sources with their roles, and its graph.
 cp -R "$SCRIPT_DIR/Fonts" "$app/Resources/"
 cp -R "$PLATFORM/../Website/public/fonts/geist" "$app/Resources/Fonts/"

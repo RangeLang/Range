@@ -46,7 +46,7 @@ mkdir "$work/kept" "$work/objects"
 ln -s "$LANGUAGE" "$work/kept/Language"
 kept="$SCRIPT_DIR/range.tar.xz"
 if [[ -n "$with" ]]; then cp "$with" "$work/kept/range"; else tar -xJf "$kept" -C "$work/kept"; fi
-find "$LANGUAGE"/{Functions,Grammar,Macros,Types} "$PLATFORM"/{Core,Gpu,Highlighting,Compiler,CLI} \
+find "$LANGUAGE"/{Functions,Grammar,Macros,Types} "$PLATFORM"/{Core,Files,Gpu,JSON,Highlighting,Compiler,CLI} \
     -type f -name '*.range' -print0 > "$work/sources"
 files=()
 while IFS= read -r -d '' file; do files+=("$file"); done < "$work/sources"

@@ -1,0 +1,15 @@
+// What is wrong with a program, and where: what a check gives for each thing
+// it refuses. A compile writes them to standard error (Driver.range), the
+// language server sends them to the editor.
+construct Problem {
+    // Which source, a position in graph.paths.
+    let source: Int
+    // Both from 1, the column in bytes, as is the length of what it is at: 0
+    // at the end of a source.
+    let line: Int
+    let column: Int
+    let length: Int
+    // "type" or "pairs"; "" for what a source cannot be read by.
+    let category: String
+    let message: String
+}

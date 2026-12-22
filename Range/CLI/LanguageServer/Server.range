@@ -1,0 +1,208 @@
+// The language server: what an editor asks of the files open in it, and what
+// it is told (Messages.range). It writes no file and runs nothing of what is
+// open.
+
+// The kinds of names an editor is told, in the protocol's words, and what a
+// declaration is marked with: how many blocks are around it, two or more as
+// depth2. An editor's theme knows them by these names.
+function tokenTypes {
+    return ["type", "typeParameter", "enumMember", "function", "method", "macro", "decorator", "property", "variable",
+        "parameter", "label", "keyword", "boolean", "number", "string", "operator", "punctuation"]
+}
+function tokenModifiers { return ["declaration", "depth0", "depth1", "depth2"] }
+
+function listJSON {
+    let names: Array<String>
+    state list: Array<JSON>()
+    for name in names { list.append(value: JSON.text(name)) }
+    return JSON.list(list)
+}
+
+construct LanguageServer {
+    state messages: Messages()
+    state open: Array<OpenText>()
+    state program: OpenProgram()
+    // Every text gets a number of its own.
+    state versions: 0
+    // The address of the file last written in, until its program was read
+    // while nothing else was asked.
+    state ahead: ""
+    state stopping: false
+
+    // Answers until the editor says it is done, and gives the status.
+    function run {
+        true {
+            ahead != "" -> {
+                messages.rests(milliseconds: 150) -> {
+                    let at: opened(address: ahead)
+                    ahead: ""
+                    at >= 0 -> program.read(file: open.read(at: at), open: open)
+                    continue
+                }
+            }
+            let came: messages.next()
+            messages.ended -> break
+            came = .absent -> { fail(id: JSON.nothing, code: -32700, message: "this is no JSON");  continue }
+            came.at(name: "method").words() = "exit" -> break
+            answer(message: came)
+        }
+        stopping -> return 0
+        return 1
+    }
+
+    function answer {
+        let message: JSON
+        let method: message.at(name: "method").words()
+        let id: message.at(name: "id")
+        let given: message.at(name: "params")
+        let address: given.at(name: "textDocument").at(name: "uri").words()
+        method = "textDocument/didOpen" -> { keep(address: address, text: given.at(name: "textDocument").at(name: "text"));  return }
+        method = "textDocument/didChange" -> {
+            // Each change is the whole text.
+            let changes: given.at(name: "contentChanges").values()
+            changes.count > 0 -> keep(address: address, text: changes.read(at: changes.count - 1).at(name: "text"))
+            return
+        }
+        method = "textDocument/didClose" -> { close(address: address);  return }
+        // What asks for nothing back has no `id`.
+        id = .nothing -> return
+        method = "initialize" -> { reply(id: id, result: abilities());  return }
+        method = "shutdown" -> { stopping: true;  reply(id: id, result: JSON.nothing);  return }
+        method = "textDocument/semanticTokens/full" -> { reply(id: id, result: colours(address: address));  return }
+        method = "textDocument/definition" -> { reply(id: id, result: declaration(address: address, place: given.at(name: "position")));  return }
+        fail(id: id, code: -32601, message: "Range does not know '\(method)'")
+    }
+
+    function reply {
+        let id: JSON
+        let result: JSON
+        messages.send(message: JSON.object([JSONSlot(name: "jsonrpc", value: JSON.text("2.0")), JSONSlot(name: "id", value: id), JSONSlot(name: "result", value: result)]))
+    }
+
+    function fail {
+        let id: JSON
+        let code: Int
+        let message: String
+        let error: JSON.object([JSONSlot(name: "code", value: JSON.number("\(code)")), JSONSlot(name: "message", value: JSON.text(message))])
+        messages.send(message: JSON.object([JSONSlot(name: "jsonrpc", value: JSON.text("2.0")), JSONSlot(name: "id", value: id), JSONSlot(name: "error", value: error)]))
+    }
+
+    function abilities {
+        let legend: JSON.object([JSONSlot(name: "tokenTypes", value: listJSON(names: tokenTypes())), JSONSlot(name: "tokenModifiers", value: listJSON(names: tokenModifiers()))])
+        let coloured: JSON.object([JSONSlot(name: "legend", value: legend), JSONSlot(name: "full", value: JSON.truth(true))])
+        // 1: the whole text comes with each change.
+        let able: JSON.object([JSONSlot(name: "textDocumentSync", value: JSON.number("1")), JSONSlot(name: "definitionProvider", value: JSON.truth(true)),
+            JSONSlot(name: "semanticTokensProvider", value: coloured)])
+        let server: JSON.object([JSONSlot(name: "name", value: JSON.text("range"))])
+        return JSON.object([JSONSlot(name: "capabilities", value: able), JSONSlot(name: "serverInfo", value: server)])
+    }
+
+    // ---- open files
+
+    // Where the file at an address stands among the open ones, or -1.
+    function opened {
+        let address: String
+        for at in 0..<open.count { open.read(at: at).address = address -> return at }
+        return -1
+    }
+
+    function keep {
+        let address: String
+        let text: JSON
+        address = "" | !text.isText() -> return
+        let at: opened(address: address)
+        // A file is known by one path, whatever links lead to it.
+        let path: { at >= 0 -> open.read(at: at).source.path;  resolved(path: pathOf(address: address)) }
+        versions: versions + 1
+        let kept: OpenText(address: address, source: Source(text: text.words(), path: path), version: versions)
+        at >= 0 -> open.write(at: at, value: kept)
+        at < 0 -> open.append(value: kept)
+        ahead: address
+    }
+
+    function resolved {
+        let path: String
+        FileSystem.resolved(at: path) = .done(let real) -> return real
+        return path
+    }
+
+    function close {
+        let address: String
+        let at: opened(address: address)
+        at >= 0 -> { let _: open.remove(at: at) }
+        ahead = address -> ahead: ""
+    }
+
+    // The text at an address: the editor's, or what the disk has.
+    function text {
+        let address: String
+        let at: opened(address: address)
+        at >= 0 -> return open.read(at: at).source
+        let read: onDisk(path: pathOf(address: address))
+        read = .present(let text) -> return text
+        return Source(text: "")
+    }
+
+    // ---- questions
+
+    // Five numbers a token: lines past the one before, units past it on its
+    // line, how many units it has, its kind and its marks.
+    function colours {
+        let address: String
+        let text: text(address: address)
+        let types: tokenTypes()
+        state data: Array<JSON>()
+        // Where the last one was, and a byte of its line with its unit.
+        state line: 1
+        state previous: 0
+        state byte: 0
+        state unit: 0
+        for one in rolesOf(text: text) {
+            state type: -1
+            for at in 0..<types.count { types.read(at: at) = one.role -> { type: at;  break } }
+            type < 0 -> continue
+            let marks: { one.declaration -> 1 + { one.depth = 0 -> 2;  one.depth = 1 -> 4;  8 };  0 }
+            let lines: one.token.line - line
+            lines > 0 -> {
+                byte: one.token.offset - one.token.column + 1
+                unit: 0
+                previous: 0
+            }
+            unit: unit + unitsIn(text: text, from: byte, to: one.token.offset)
+            byte: one.token.offset
+            // No token goes past its line's end.
+            state end: byte
+            end < byte + one.token.length & text.byte(at: end) != "\n" { end: end + 1 }
+            for number in [lines, unit - previous, unitsIn(text: text, from: byte, to: end), type, marks] { data.append(value: JSON.number("\(number)")) }
+            line: one.token.line
+            previous: unit
+        }
+        return JSON.object([JSONSlot(name: "data", value: JSON.list(data))])
+    }
+
+    // Where the name at a place is declared; nothing where the program does
+    // not say.
+    function declaration {
+        let address: String
+        let place: JSON
+        let at: opened(address: address)
+        at < 0 -> return JSON.nothing
+        let file: open.read(at: at)
+        program.read(file: file, open: open)
+        ahead = address -> ahead: ""
+        let start: lineStart(text: file.source, line: place.at(name: "line").whole())
+        let found: program.declaration(offset: byteAt(text: file.source, start: start, units: place.at(name: "character").whole()))
+        found = .present(let one) -> {
+            // The file being written in is the last of the program.
+            let own: one.source = program.texts.count
+            let text: { own -> file.source;  program.texts.read(at: one.source).source }
+            let unit: unitsIn(text: text, from: one.offset - one.column + 1, to: one.offset)
+            let past: unit + unitsIn(text: text, from: one.offset, to: one.offset + one.length)
+            state named: { own -> address;  addressOf(path: text.path) }
+            for other in open { other.source.path = text.path & !own -> named: other.address }
+            let range: JSON.object([JSONSlot(name: "start", value: placeJSON(line: one.line - 1, units: unit)), JSONSlot(name: "end", value: placeJSON(line: one.line - 1, units: past))])
+            return JSON.object([JSONSlot(name: "uri", value: JSON.text(named)), JSONSlot(name: "range", value: range)])
+        }
+        return JSON.nothing
+    }
+}
