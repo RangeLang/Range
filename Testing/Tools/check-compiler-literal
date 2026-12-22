@@ -15,7 +15,7 @@ for mode in ordinary sanitized; do
     rejections=0
     options=()
     if [[ "$mode" == sanitized ]]; then options=(--sanitize); fi
-    Range/Compiler/Tools/build-range-compiler "$compiler" ${options[@]+"${options[@]}"}
+    Range/Compiler/Tools/build-range "$compiler" ${options[@]+"${options[@]}"}
     native_options=()
     if [[ "$mode" == sanitized ]]; then native_options=(-fsanitize=address,undefined -fno-omit-frame-pointer -g); fi
     clang -std=c17 -Wall -Wextra -Werror -O1 ${native_options[@]+"${native_options[@]}"} \
@@ -35,6 +35,7 @@ for mode in ordinary sanitized; do
     check decimal 64abc false
     check decimal abc64 false
     check decimal -64 false
+    check decimal --outline false
     check decimal '' false
     check decimal $'64\n' false
     check hexadecimal 0xFf true
@@ -88,7 +89,7 @@ for mode in ordinary sanitized; do
     language="$(cd "$language" && pwd -P)"
     cp -R Range/Language/{Functions,Grammar,Macros,Types} "$language/"
     cp "$fixtures/PowerLanguage.range" "$language/Macros/Power.range"
-    Range/Compiler/Tools/build-range-compiler "$work_root/$mode-power" ${options[@]+"${options[@]}"} --language "$language"
+    Range/Compiler/Tools/build-range "$work_root/$mode-power" ${options[@]+"${options[@]}"} --language "$language"
     power_core=("$language/Functions" "$language/Grammar" "$language/Macros" "$language/Types")
     "$work_root/$mode-power" -o "$work_root/$mode-power-program" "${power_core[@]}" "$fixtures/Power.range" \
         > "$work_root/out" 2> "$work_root/error" || fail "$mode a second word literal did not compile: $(grep -v 'warning\[' "$work_root/error")"

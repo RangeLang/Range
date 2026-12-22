@@ -4,7 +4,9 @@
 #include "../WholeCompiler.c"
 #undef main
 #include <assert.h>
-#include <unistd.h>
+
+static char **languageFiles;
+static size_t languageCount;
 
 typedef struct {
     RangeArena arena;
@@ -43,30 +45,21 @@ static void ownRecords(RangeNode *specializations)
 static void compile(Compiled *c, const char *project)
 {
     rangeArenaInit(&c->arena); rangeGraphInitTypes(&c->arena);
-    Sources sources = {0};
-    const char *directories[] = {RANGE_LANGUAGE_DIR "/Functions", RANGE_LANGUAGE_DIR "/Grammar", RANGE_LANGUAGE_DIR "/Macros", RANGE_LANGUAGE_DIR "/Types"};
-    for (size_t i = 0; i < 4; ++i) assert(collectSources(&c->arena,&sources,directories[i],0));
-    c->units = rangeArenaAllocate(&c->arena,(sources.count + 1) * sizeof(*c->units));
+    c->units = rangeArenaAllocate(&c->arena,(languageCount + 1) * sizeof(*c->units));
     c->count = 0;
     char error[512];
     // Language identity is by repo-relative path, as the test build names it.
-    char cwd[4096];
-    assert(getcwd(cwd,sizeof(cwd)));
-    size_t prefix = strlen(cwd);
-    for (size_t i = 0; i < sources.count; ++i) {
+    for (size_t i = 0; i < languageCount; ++i) {
         size_t size = 0;
-        char *text = readFile(sources.paths[i],&size);
+        const char *path = languageFiles[i];
+        char *text = readFile(path,&size);
         assert(text);
-        const char *path = sources.paths[i];
-        assert(!strncmp(path,cwd,prefix) && path[prefix] == '/');
-        path += prefix + 1;
         c->units[c->count] = rangeParseUnit(&c->arena,path,text,size,error,sizeof(error));
         free(text);
         if (!c->units[c->count]) fprintf(stderr,"%s\n",error);
         assert(c->units[c->count]);
         ++c->count;
     }
-    free(sources.paths);
     c->project = rangeParseUnit(&c->arena,"Project.range",project,strlen(project),error,sizeof(error));
     if (!c->project) fprintf(stderr,"%s\n",error);
     assert(c->project);
@@ -123,8 +116,12 @@ static void expectDescription(RangeNode *type, const char *text)
     assert(same(buffer,text));
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
+    assert(argc > 1);
+    languageFiles = argv + 1;
+    languageCount = (size_t)(argc - 1);
+    qsort(languageFiles, languageCount, sizeof(*languageFiles), comparePaths);
     Compiled c;
 
     // The language sources type-check; only runtime gaps and deferred forms remain.

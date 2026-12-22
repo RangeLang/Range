@@ -40,7 +40,7 @@ type Role = [line: number, column: number, length: number, role: string, modifie
 
 function compilerPath(): string | undefined {
   if (process.env.RANGE_COMPILER) return process.env.RANGE_COMPILER;
-  const build = join(source, "Range/Compiler/Tools/build-range-compiler");
+  const build = join(source, "Range/Compiler/Tools/build-range");
   if (!existsSync(build)) return undefined;
   const cache = join(tmpdir(), "range-code-roles", "compiler");
   // Rebuild when any file of the compiler's sources is newer than the cache
@@ -54,7 +54,7 @@ function compilerPath(): string | undefined {
     }
     return newest;
   };
-  const newest = Math.max(...["Range/Compiler", "Range/Language", "Range/Highlighting"]
+  const newest = Math.max(...["Range/Compiler", "Range/Language", "Range/Highlighting", "Range/Command", "Range/Core", "Range/Gpu"]
     .map((folder) => newestIn(join(source, folder))));
   if (!existsSync(cache) || statSync(cache).mtimeMs < newest) {
     mkdirSync(dirname(cache), { recursive: true });
@@ -316,7 +316,6 @@ function generateRangeGraph(compiler: string | undefined) {
   const core = ["Functions", "Grammar", "Macros", "Types"].map(dir => `Language/${dir}`);
   const reports: string[] = [];
   for (const target of [["Core", "Gpu", "View"],
-    ["Compiler/Range", "Compiler/Main", "Highlighting/Roles.range"],
     ["Compiler/Range", "Command", "Core", "Gpu", "Highlighting"]]) {
     const run = spawnSync(compiler, ["--tree", "--names-all", ...core, ...target],
       { cwd: join(source, "Range"), encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });

@@ -8,8 +8,8 @@ work_root="$(mktemp -d "${TMPDIR:-/tmp}/range-compiler-native.XXXXXX")"
 trap 'rm -rf "$work_root"' EXIT
 fail() { echo "compiler native: $*" >&2; exit 1; }
 [[ "$(uname -sm)" == "Darwin arm64" ]] || { echo "compiler native: skipped (needs Apple silicon)"; exit 0; }
-compiler="$work_root/range-compiler"
-Range/Compiler/Tools/build-range-compiler "$compiler"
+compiler="$work_root/compiler"
+Range/Compiler/Tools/build-range "$compiler"
 # The language sources: macros reflect through Array and Optional, so even
 # the integer and boolean checks need the grammar and the collection.
 core=(Range/Language/Functions Range/Language/Grammar Range/Language/Macros Range/Language/Types)

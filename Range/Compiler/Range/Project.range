@@ -41,14 +41,8 @@ function readProject {
     let folder: String
     let path: "\(folder)/Project.range"
     access(path: path, mode: 0) != 0 -> return Project.none
-    // --lexed only keeps C from writing a program: the driver reads the
-    // file's tokens itself and ends the compilation without parsing.
-    compilerArgument(text: "range")
-    compilerArgument(text: "--lexed")
-    compilerArgument(text: path)
-    let count: compilerBegin()
-    count < 0 -> return Project.failed(-count)
-    compilerRead(source: 0) = 0 -> return Project.failed(compilerFinish())
+    compilerBegin(count: 1, quiet: 1, listing: 0, checkOnly: 1) = 0 -> return Project.failed(70)
+    compilerRead(path: path) = 0 -> { compilerEnd(); return Project.failed(66) }
     let text: compilerSource(path: path)
     state reserved: GraphIndex()
     reserved.holdReserved()
@@ -56,7 +50,7 @@ function readProject {
                            tokens: lexSource(index: reserved, source: text, end: compilerSize()))
     compilerForget(source: 0)
     // A source that fails to lex is reported when the program is compiled.
-    let _: compilerFinish()
+    let _: compilerEnd()
     for pair in index.applied {
         index.names.read(at: pair.from).text = "project" -> return projectAt(index: index, path: path, at: pair.to)
     }

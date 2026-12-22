@@ -13,15 +13,13 @@ function doctor {
     print(message: "Language: \(language)")
     print(message: "View: \(view)")
     let folders: toolchainFolders(language: language)
-    state words: ["range", "--quiet", "--check-only"]
     for path in folders {
         access(path: "\(path)/.", mode: 5) != 0 -> {
             reportError(message: "Missing or unreadable: \(path). Reinstall the complete Range toolchain.")
             return 66
         }
-        words.append(value: path)
     }
-    let status: compileArguments(words: words)
+    let status: compileSources(request: Compilation(quiet: 1, checkOnly: 1), inputs: folders, first: 0)
     status != 0 -> {
         reportError(message: "Toolchain check failed. Check that the compiler, Language and View came from the same build.")
         return status

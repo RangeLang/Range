@@ -18,12 +18,41 @@
 // builds it into the temporary folder and becomes it: the program gets the
 // words after the source, and its exit status is the command's.
 //
-// The compiler is linked into this program: `compile` is its driver's
-// (Range/Compiler/Range/Driver.range), and the rest of it is C. `execute`
-// is the one piece of C written for the command.
+// Compiler options and explicit source lists go straight to the same
+// driver, without adding the project folders: `range --tree Box.range`.
 
-@extern
-function execute { let program: String;  let from: Int;  return Int<bits: 32> }
+@extern function execv { let path: String; let words: Array<Address>; return Int<bits: 32> }
+@extern function perror { let path: String }
+@extern function strdup { let text: String; return Address }
+@extern function free { let memory: Address }
+
+// Replace `range run source` with the program's own name. The remaining
+// words belong to it, even when they look like compiler options.
+function execute {
+    let program: String
+    let arguments: Array<String>
+    state words: [program]
+    for at in 3..<arguments.count { words.append(value: arguments.read(at: at)) }
+    // A String lent to an extern lasts for one call, so keep copies until execv.
+    state vector: Array<Address>()
+    for word in words {
+        let copy: strdup(text: word)
+        copy.value = 0 -> {
+            for address in vector { free(memory: address) }
+            reportError(message: "Cannot allocate program arguments.")
+            return 127
+        }
+        vector.append(value: copy)
+    }
+    vector.append(value: Address(value: 0))
+    execv(path: program, words: vector)
+    perror(path: program)
+    for address in vector { free(memory: address) }
+    return 127
+}
+
+@extern(symbol: "getenv")
+function environmentAddress { let name: String; return Address }
 
 @extern
 function getenv { let name: String;  return String }
@@ -61,18 +90,23 @@ function usage {
     print(message: "       range install app")
     print(message: "       range colors '#RRGGBB'")
     print(message: "       range highlight <file>")
+    print(message: "       range [compiler options] <files-or-folders...>")
 }
 
 @main {
     let arguments: Array<String>
-    arguments.count = 2 -> {
-        let action: arguments.read(at: 1)
-        action = "version" | action = "--version" -> { print(message: commandVersion()); return 0 }
-        action = "doctor" -> return doctor()
+    arguments.count < 2 -> { usage(); return 64 }
+    let command: arguments.read(at: 1)
+    command = "version" | command = "--version" | command = "doctor" -> {
+        arguments.count != 2 -> { usage(); return 64 }
+        command = "doctor" -> return doctor()
+        print(message: commandVersion())
+        return 0
     }
+    command != "build" & command != "run" & command != "install" & command != "colors" & command != "highlight" ->
+        return compileArguments(words: arguments)
     arguments.count < 3 -> { usage();  return 64 }
-    let command: argument(at: 1)
-    let source: argument(at: 2)
+    let source: arguments.read(at: 2)
     command = "install" & source = "app" & arguments.count = 3 -> {
         let language: compilerLanguage()
         let installer: "\(language)/../install-app"
@@ -80,7 +114,7 @@ function usage {
             reportError(message: "Install the Range macOS package first.")
             return 1
         }
-        return Int(execute(program: installer, from: 3))
+        return execute(program: installer, arguments: arguments)
     }
     arguments.count = 3 & command = "colors" -> return writePalette(background: source)
     arguments.count = 3 & command = "highlight" -> return highlight(path: source)
@@ -88,7 +122,7 @@ function usage {
         usage()
         return 64
     }
-    command = "build" & arguments.count != 3 & !(arguments.count = 5 & argument(at: 3) = "-o") -> {
+    command = "build" & arguments.count != 3 & !(arguments.count = 5 & arguments.read(at: 3) = "-o") -> {
         usage()
         return 64
     }
@@ -97,15 +131,13 @@ function usage {
     let uses: usedFolders(project: project)
     command = "build" -> {
         arguments.count = 3 -> return compile(source: source, uses: uses, output: programName(path: source, project: project))
-        return compile(source: source, uses: uses, output: argument(at: 4))
+        return compile(source: source, uses: uses, output: arguments.read(at: 4))
     }
-    command = "run" -> {
-        // TMPDIR is the user's own temporary folder, and ends with a slash.
-        let program: "\(getenv(name: "TMPDIR"))range-\(programName(path: source, project: project))"
-        let status: compile(source: source, uses: uses, output: program)
-        status != 0 -> return status
-        return Int(execute(program: program, from: 3))
-    }
-    usage()
-    return 64
+    let temporary: { environmentAddress(name: "TMPDIR").value = 0 -> ""; getenv(name: "TMPDIR") }
+    temporary.count = 0 -> { reportError(message: "range run needs TMPDIR"); return 66 }
+    let separator: { temporary.byte(at: temporary.count - 1) = "/" -> ""; "/" }
+    let program: "\(temporary)\(separator)range-\(programName(path: source, project: project))"
+    let status: compile(source: source, uses: uses, output: program)
+    status != 0 -> return status
+    return execute(program: program, arguments: arguments)
 }

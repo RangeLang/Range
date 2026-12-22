@@ -6,7 +6,7 @@ cd "$(dirname "$0")/../.."
 work="$(mktemp -d "${TMPDIR:-/tmp}/range-live.XXXXXXXX")"
 trap 'rm -rf "$work"' EXIT
 compiler="${1:-$work/compiler}"
-if [[ $# == 0 ]]; then Compiler/Tools/build-range-compiler "$compiler"; fi
+if [[ $# == 0 ]]; then Compiler/Tools/build-range "$compiler"; fi
 compiler="$(cd "$(dirname "$compiler")" && pwd -P)/$(basename "$compiler")"
 mkdir -p "$work/Source" "$work/View/App/Finder"
 ln -s "$work/View" "$work/View/App/Finder/back"

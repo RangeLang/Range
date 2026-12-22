@@ -7,11 +7,14 @@ cd "$REPO_ROOT"
 work_root="$(mktemp -d "${TMPDIR:-/tmp}/range-compiler-graph.XXXXXX")"
 trap 'rm -rf "$work_root"' EXIT
 fail() { echo "compiler graph: $*" >&2; exit 1; }
+find Range/Language/{Functions,Grammar,Macros,Types} -type f -name '*.range' -print0 > "$work_root/sources"
+language=()
+while IFS= read -r -d '' file; do language+=("$file"); done < "$work_root/sources"
 for mode in ordinary sanitized; do
     compiler="$work_root/$mode"
     options=()
     if [[ "$mode" == sanitized ]]; then options=(--sanitize); fi
-    Range/Compiler/Tools/build-range-compiler "$compiler" ${options[@]+"${options[@]}"}
+    Range/Compiler/Tools/build-range "$compiler" ${options[@]+"${options[@]}"}
     sources=(Range/Compiler/Source/{lexer,parser,model,graph,native,shapes,builtins}.c)
     link_options=()
     if [[ "$mode" == sanitized ]]; then link_options=(-fsanitize=address,undefined -fno-omit-frame-pointer -g); fi
@@ -38,7 +41,7 @@ for mode in ordinary sanitized; do
     clang -std=c17 -Wall -Wextra -Werror -O1 ${link_options[@]+"${link_options[@]}"} \
         -DRANGE_SEED Testing/Compiler/Graph/Types.c "${sources[@]}" \
         -o "$work_root/$mode-types"
-    "$work_root/$mode-types"
+    "$work_root/$mode-types" "${language[@]}"
     for fixture in Unknown UnknownBody Forward; do
         # With the language, as every program that runs a macro body.
         status=0

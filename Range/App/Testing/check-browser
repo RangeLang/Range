@@ -4,8 +4,8 @@ if [[ $# != 0 && "$1" != /* ]]; then set -- "$PWD/$1"; fi
 cd "$(dirname "$0")/../.."
 work="$(mktemp -d "${TMPDIR:-/tmp}/range-browser.XXXXXXXX")"
 trap 'rm -rf "$work"' EXIT
-compiler="${1:-$work/compiler}"
-if [[ $# == 0 ]]; then Compiler/Tools/build-range-compiler "$compiler"; fi
+compiler="${1:-$work/range}"
+if [[ $# == 0 ]]; then Compiler/Tools/build-range "$compiler"; fi
 bash App/Introduction/prepare-introduction "$compiler" "$work"
 sources=()
 for file in App/Source/*.range; do
@@ -24,9 +24,8 @@ printf 'first\n' > "$repo/sub/sample"
 git -C "$repo" add sub/sample
 git -C "$repo" -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm first
 git -C "$repo" branch second
-Compiler/Tools/build-range "$work/range"
-"$work/range" colors "#FFFFFF" > "$work/light.json"
-"$work/range" colors "#191919" > "$work/dark.json"
+"$compiler" colors "#FFFFFF" > "$work/light.json"
+"$compiler" colors "#191919" > "$work/dark.json"
 RANGE_FONT_CHECKPOINT="$work/font-checkpoint.txt" PATH=/usr/bin:/bin:/usr/sbin:/sbin "$work/check" "$work"
 [[ $(git -C "$repo" branch --show-current) == second ]]
 echo "Range browser checks passed"

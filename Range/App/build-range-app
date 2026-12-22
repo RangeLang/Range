@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Builds Range: build-range-app <folder> makes <folder>/Range.app.
 #
-# The compiler is built from this repository first, unless --compiler
-# <path> names one, and then builds:
+# The bundled `range` builds the app and icon unless --compiler <path>
+# supplies a different compiler for this checkout.
 #
 #     Contents/MacOS/Range         the app (App/Source) with View
 #     Resources/Toolchain/range    the command, including syntax highlighting
@@ -23,7 +23,6 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 PLATFORM="$(cd "$SCRIPT_DIR/.." && pwd -P)"
 LANGUAGE="$PLATFORM/Language"
 CORE=("$LANGUAGE/Functions" "$LANGUAGE/Grammar" "$LANGUAGE/Macros" "$LANGUAGE/Types")
-VIEW=("$PLATFORM/Core" "$PLATFORM/Gpu" "${CORE[@]}" "$PLATFORM/View")
 
 # --live binds a development bundle to this checkout. Only use it with
 # trusted sources. It compiles and evaluates Appearance.range when saved.
@@ -40,8 +39,6 @@ fi
 
 work="$(mktemp -d "${TMPDIR:-/tmp}/build-range-app.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
-compiler="${3:-$work/compiler}"
-[[ $# -eq 3 ]] || "$PLATFORM/Compiler/Tools/build-range-compiler" "$compiler"
 
 app="$work/$NAME.app/Contents"
 mkdir -p "$app/MacOS" "$app/Resources"
@@ -50,17 +47,30 @@ cp -R "$SCRIPT_DIR/Examples" "$app/Resources/"
 # follows the user's link back here, including after an in-place app update.
 tools="$app/Resources/Toolchain"
 mkdir -p "$tools/Language"
-"$PLATFORM/Compiler/Tools/build-range" "$tools/range" --language Language
+# A live compiler runs beside the app, outside Toolchain, and must
+# recognize the checkout's Language sources during reloads. A standalone
+# command only knows its bundled sources, never the build machine's path.
+if $live && [[ $# == 1 ]]; then
+    "$PLATFORM/Compiler/Tools/build-range" "$work/range"
+    cp "$work/range" "$tools/range"
+    compiler="$work/range"
+else
+    "$PLATFORM/Compiler/Tools/build-range" "$tools/range" --language Language
+    compiler="${3:-$tools/range}"
+fi
 codesign --force --sign - "$tools/range"
 VERSION="$("$tools/range" version)"
 VERSION="${VERSION#Range }"
 cp -R "${CORE[@]}" "$tools/Language/"
 cp -R "$PLATFORM"/{Core,Gpu,View,Server} "$tools/"
 ln -s ../Examples/Mandelbrot "$tools/Mandelbrot"
+library="$PLATFORM"
+if [[ "$compiler" == "$tools/range" ]]; then library="$tools"; fi
+VIEW=("$library"/{Core,Gpu,Language/Functions,Language/Grammar,Language/Macros,Language/Types,View})
 # The Introduction's typefaces, sources with their roles, and its graph.
 cp -R "$SCRIPT_DIR/Fonts" "$app/Resources/"
 cp -R "$PLATFORM/../Website/public/fonts/geist" "$app/Resources/Fonts/"
-bash "$SCRIPT_DIR/Introduction/prepare-introduction" "$compiler" "$app/Resources"
+bash "$SCRIPT_DIR/Introduction/prepare-introduction" "$compiler" "$app/Resources" "$library/Language"
 mv "$app/Resources/Introduction/Mandelbrot" "$app/MacOS/Mandelbrot"
 codesign --force --sign - "$app/MacOS/Mandelbrot"
 examples=("$SCRIPT_DIR"/Examples/*.range "$SCRIPT_DIR"/Examples/Mandelbrot/{Mandelbrot,Orbit,ASCII}.range)

@@ -1,0 +1,83 @@
+// Each invocation asks for one result. Only native compilation has
+// output options. A word consumed as a value or a path is never a flag.
+enum CompilerMode {
+    case native, tree, lexed, roles, seen, outline, index, means, now, record, steps
+    case literal: { let name: String; let input: String }
+}
+
+construct Compilation {
+    state mode: CompilerMode.native
+    state output: "a.out"
+    state liveEntry: ""
+    state asWritten: 0
+    state checking: 0
+    state tracing: 0
+    state object: 0
+    state quiet: 0
+    state listing: 0
+    state checkOnly: 0
+
+    // Return the first source position. Missing sources or option values
+    // have the same usage error as an empty command.
+    function options {
+        let words: Array<String>
+        state at: 1
+        at < words.count {
+            let word: words.read(at: at)
+            word.count = 0 | word.byte(at: 0) != "-" -> break
+            at: at + 1
+            word = "--tree" -> { mode: CompilerMode.tree; break }
+            word = "--lexed" -> { mode: CompilerMode.lexed; break }
+            word = "--roles" -> { mode: CompilerMode.roles; break }
+            word = "--seen" -> { mode: CompilerMode.seen; break }
+            word = "--outline" -> { mode: CompilerMode.outline; break }
+            word = "--index" -> { mode: CompilerMode.index; break }
+            word = "--means" -> { mode: CompilerMode.means; break }
+            word = "--now" -> { mode: CompilerMode.now; break }
+            word = "--record" -> { mode: CompilerMode.record; break }
+            word = "--steps" -> { mode: CompilerMode.steps; break }
+            word = "--match-literal" -> {
+                at + 1 >= words.count -> { at: words.count; break }
+                mode: CompilerMode.literal(name: words.read(at: at), input: words.read(at: at + 1))
+                at: at + 2
+                break
+            }
+            word = "--quiet" -> { quiet: 1; continue }
+            word = "--check-only" -> { checkOnly: 1; continue }
+            word = "--resolved" -> { listing: 1; continue }
+            word = "--as-written" -> { asWritten: 1; continue }
+            word = "--check-derived" -> { checking: 1; continue }
+            word = "--trace-derived" -> { tracing: 1; continue }
+            word = "--object" -> { object: 1; continue }
+            word = "--live-entry" -> {
+                at >= words.count -> break
+                liveEntry: words.read(at: at)
+                liveEntry = "" -> { reportError(message: "--live-entry needs a function"); return -1 }
+                at: at + 1
+                continue
+            }
+            word = "-o" -> {
+                at >= words.count -> break
+                output: words.read(at: at)
+                at: at + 1
+                break
+            }
+            reportError(message: "unsupported option: \(word)")
+            return -1
+        }
+        at >= words.count -> {
+            reportError(message: "usage: range [compiler options] [-o output] files-or-directories...")
+            return -1
+        }
+        liveEntry != "" & (object = 0 | checking != 0 | asWritten != 0) -> {
+            reportError(message: "--live-entry requires --object without --as-written or --check-derived")
+            return -1
+        }
+        let first: words.read(at: at)
+        first.count > 0 & first.byte(at: 0) = "-" -> {
+            reportError(message: "unsupported option: \(first)")
+            return -1
+        }
+        return at
+    }
+}

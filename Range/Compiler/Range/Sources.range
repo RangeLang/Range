@@ -1,0 +1,95 @@
+// The filesystem supplies facts about one path or directory entry. Range
+// decides which paths make up a compilation, including its source order.
+// A kind is a regular file (1), directory (2), directory link (3), other
+// (0) or an error (-1). Empty names mark the end of a directory.
+@extern function compilerFileKind { let path: String; return Int }
+@extern function compilerDirectory { let path: String; return Address }
+@extern function compilerEntry { let directory: Address; return String }
+@extern function compilerRealPath { let path: String; return String }
+@extern function compilerFileError { return String }
+@extern function closedir { let directory: Address; return Int<bits: 32> }
+@extern function strcmp { let left: String; let right: String; return Int<bits: 32> }
+
+construct Sources {
+    state paths: Array<String>()
+
+    function failed {
+        let path: String
+        reportError(message: "cannot load \(path): \(compilerFileError())")
+        return false
+    }
+
+    function collect {
+        let path: String
+        let nested: Bool
+        let kind: compilerFileKind(path: path)
+        kind < 0 -> return failed(path: path)
+        // Follow a directory link only when explicitly named. A nested
+        // one can lead outside the project or back to its own parent.
+        kind = 3 & nested -> return true
+        kind = 2 | kind = 3 -> {
+            let directory: compilerDirectory(path: path)
+            directory.value = 0 -> return failed(path: path)
+            state ok: true
+            ok {
+                let name: compilerEntry(directory: directory)
+                name = "" -> {
+                    compilerFileError() != "" -> ok: failed(path: path)
+                    break
+                }
+                name = "." | name = ".." -> continue
+                ok: collect(path: "\(path)/\(name)", nested: true)
+            }
+            closedir(directory: directory)
+            return ok
+        }
+        kind != 1 -> {
+            nested -> return true
+            reportError(message: "cannot load \(path): expected a regular file or directory")
+            return false
+        }
+        nested -> {
+            let suffix: ".range"
+            path.count < suffix.count -> return true
+            byteRegion(text: path, from: path.count - suffix.count, to: path.count) != suffix -> return true
+        }
+        let resolved: compilerRealPath(path: path)
+        resolved = "" -> return failed(path: path)
+        paths.append(value: resolved)
+        return true
+    }
+
+    // Merge sorted runs, then drop adjacent duplicates. Compare
+    // the actual path bytes, not the order of arguments or directory entries.
+    function ordered {
+        state row: paths
+        state width: 1
+        width < row.count {
+            state next: Array<String>()
+            state start: 0
+            start < row.count {
+                let middle: { start + width < row.count -> start + width; row.count }
+                let end: { middle + width < row.count -> middle + width; row.count }
+                state left: start
+                state right: middle
+                left < middle | right < end {
+                    right = end | (left < middle & strcmp(left: row.read(at: left), right: row.read(at: right)) <= 0) -> {
+                        next.append(value: row.read(at: left))
+                        left: left + 1
+                        continue
+                    }
+                    next.append(value: row.read(at: right))
+                    right: right + 1
+                }
+                start: end
+            }
+            row: next
+            width: width * 2
+        }
+        state unique: Array<String>()
+        for path in row {
+            unique.count = 0 | unique.read(at: unique.count - 1) != path -> unique.append(value: path)
+        }
+        return unique
+    }
+}

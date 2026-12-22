@@ -216,7 +216,7 @@ of date; which is George's to say.
   (`Space<axes: x, y>`), so spaces spell dimensions as text.
 - `@extern` cannot return `String?` or take a construct over 16 bytes. A
   provided function missing from libSystem fails when the program starts.
-- `range run` needs TMPDIR; `execute` in C can become `execv`.
+- `range run` needs TMPDIR.
 
 ## GPU
 
@@ -259,6 +259,8 @@ of date; which is George's to say.
 
 ## Tooling, site and release
 
+- `generate-code-roles.ts --view-only` asks for `--tree --names-all`.
+  The compiler has no `--names-all`; the site keeps its previous graph.
 - `--roles` marks a function's parameter as a variable, decides a name's
   use by its spelling, and gives a `///` comment no role.
 - The language server does not know `import`. Zed's theme is made by Ruby.

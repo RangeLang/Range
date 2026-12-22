@@ -14,9 +14,19 @@ fail() { echo "compiler macho: $*" >&2; exit 1; }
 LANGUAGE="$REPO_ROOT/Range/Language"
 clang -std=c17 -Wall -Wextra -Werror -O1 -DRANGE_SEED "-DRANGE_LANGUAGE_DIR=\"$LANGUAGE\"" \
     Range/Compiler/Source/*.c -o "$work/seed"
-Range/Compiler/Tools/build-range-compiler "$work/compiler"
+Range/Compiler/Tools/build-range "$work/compiler"
 core=(Range/Language/{Functions,Grammar,Macros,Types})
 mkdir -p "$work/c" "$work/range"
+
+# Expand the seed's inputs independently of the Range driver.
+seed() {
+    local mode="$1" output="$2" file
+    shift 2
+    local files=()
+    find "${core[@]}" "$@" -type f -name '*.range' -print0 > "$work/sources" || fail "cannot list seed inputs"
+    while IFS= read -r -d '' file; do files+=("$file"); done < "$work/sources"
+    "$work/seed" "$mode" "$output" "${files[@]}" > /dev/null 2>&1
+}
 
 # check NAME SOURCES... and checkObject NAME SOURCES...: both compilers
 # write the file under one name, so the signature's identifier is the same.
@@ -26,7 +36,7 @@ compared=0
 check() {
     local name="$1" status=0
     shift
-    "$work/seed" --quiet -o "$work/c/$name" "${core[@]}" "$@" > /dev/null 2>&1 || status=$?
+    seed --program "$work/c/$name" "$@" || status=$?
     [[ $status == 0 && -f "$work/c/$name" ]] || return 0
     "$work/compiler" --quiet -o "$work/range/$name" "${core[@]}" "$@" > /dev/null 2> "$work/log" \
         || fail "$name: the Range writer did not write it: $(cat "$work/log")"
@@ -36,7 +46,7 @@ check() {
 checkObject() {
     local name="$1" status=0
     shift
-    "$work/seed" --quiet --object -o "$work/c/$name.o" "${core[@]}" "$@" > /dev/null 2>&1 || status=$?
+    seed --object "$work/c/$name.o" "$@" || status=$?
     [[ $status == 0 && -f "$work/c/$name.o" ]] || return 0
     "$work/compiler" --quiet --object -o "$work/range/$name.o" "${core[@]}" "$@" > /dev/null 2> "$work/log" \
         || fail "$name.o: the Range writer did not write it: $(cat "$work/log")"
@@ -52,7 +62,8 @@ done
 window=(Range/{Core,Gpu,View} Range/App/Source/RangeIcon.range Range/App/Examples/Quads.range Testing/Compiler/Native/WindowQuads.range)
 check Window "${window[@]}"
 checkObject Window "${window[@]}"
-checkObject Compiler Range/Compiler/{Range,Main}
+checkObject Compiler Range/{Core,Gpu,Highlighting,Compiler/Range,Command}
+[[ -f "$work/range/Compiler.o" ]] || fail "the seed could not compile the range command"
 # A signed executable the Range writer wrote verifies and runs.
 codesign -v "$work/range/Arithmetic" 2> /dev/null || fail "the signature does not verify"
 echo "compiler macho: $compared files byte-identical"

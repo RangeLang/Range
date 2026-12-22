@@ -1,21 +1,16 @@
-// The compiler's driver: the compiler as a command, in Range. It hands C
-// the command's words, then for each source C finds, has C read it, lexes
-// it, and writes C's nodes from its tree; C does everything after that. The
-// status is the command's.
-
-// One word of the command, the program's own name first.
-@extern
-function compilerArgument { let text: String }
-
-// Reads the options and finds the sources. Gives how many there are, or,
-// when the compilation ends here, its status negated.
-@extern
-function compilerBegin { return Int }
-
-// Reads the source at a position in C's sorted list. Gives its reader, or 0
-// when it cannot be read, and the compilation ends.
-@extern
-function compilerRead { let source: Int;  return Int }
+// The driver chooses the sources and the result. C holds the arena from
+// compilerBegin to compilerEnd, and the current source until it is parsed
+// or forgotten. compilerRead gives the reader, or zero on a read error.
+@extern function compilerBegin { let count: Int; let quiet: Int; let listing: Int; let checkOnly: Int; return Int }
+@extern function compilerEnd { return Int }
+@extern function compilerRead { let path: String; return Int }
+@extern function compilerParse { let reader: Int; let tree: Int; let show: Int }
+@extern function compilerMatch { let name: String; let input: String; return Int }
+@extern function compilerWrite {
+    let output: String; let liveEntry: String
+    let asWritten: Int; let checking: Int; let tracing: Int; let object: Int
+    return Int
+}
 
 // The source just read: its text and its size in bytes.
 @extern
@@ -24,31 +19,12 @@ function compilerText { return String }
 @extern
 function compilerSize { return Int }
 
-// Takes the nodes Range wrote for the source just read (Materialize.range).
-// With 0 for them, C parses the tokens the lexer handed over and says what
-// is wrong with it.
-@extern
-function compilerParse { let source: Int;  let tree: Int }
-
-// Everything after the parse; gives the status and ends the compilation.
-@extern
-function compilerFinish { return Int }
-
 // The folder of the language's own sources, fixed when the compiler was built.
 @extern
 function compilerLanguage { return String }
 
-// With --lexed, each source's tokens are listed in place of parsing it, and
-// with --roles what each name is (Roles.range); compilerListsTokens says 1
-// or 2.
-// C reads back what the lexer handed over (lexer.c): the spans in the order
+// Read back what the lexer handed over (lexer.c): the spans in the order
 // they start, the whole source's first, and each token by its position.
-@extern
-function compilerListsTokens { return Int }
-
-@extern
-function compilerSourcePath { let source: Int;  return String }
-
 @extern
 function compilerSpans { return Int }
 
@@ -153,105 +129,84 @@ function listSpan {
     }
 }
 
-// Compiles as the command's words say: the program's name, the options,
-// then the files and folders to compile.
-// `--now` runs the program from its graph (Run.range), in place of
-// compiling it, `--record` writes down that run, and `--steps` lists the
-// steps its functions are laid out in (Steps.range). `--means` is the driver's own: it lists what each name of the sources
-// means (Means.range), in place of parsing. `--seen` lists what every token was seen with (Seen.range), in
-// place of parsing, `--outline` what every source declares at its top
-// (Outline.range), and `--index` the graph index of all the sources
-// (GraphIndex.range). C never sees these words.
 function compileArguments {
     let words: Array<String>
-    state meanings: false
-    state runs: false
-    state records: false
-    state lists: false
-    state seen: false
-    state outlines: false
-    state indexes: false
+    state request: Compilation()
+    let first: request.options(words: words)
+    first < 0 -> return 64
+    return compileSources(request: request, inputs: words, first: first)
+}
+
+function compileSources {
+    let request: Compilation
+    let inputs: Array<String>
+    let first: Int
+    state sources: Sources()
+    for at in first..<inputs.count {
+        !sources.collect(path: inputs.read(at: at), nested: false) -> return 66
+    }
+    let paths: sources.ordered()
+    paths.count = 0 -> { reportError(message: "no Range sources found"); return 66 }
+    compilerBegin(count: paths.count, quiet: request.quiet, listing: request.listing, checkOnly: request.checkOnly) = 0 -> return 70
+    let status: compilePaths(request: request, paths: paths)
+    let errors: compilerEnd()
+    status != 0 -> return status
+    return errors
+}
+
+function compilePaths {
+    let request: Compilation
+    let paths: Array<String>
+    let mode: request.mode
+    let runs: mode = .now | mode = .record | mode = .steps
     state index: GraphIndex()
     index.holdReserved()
-    for word in words {
-        word = "--seen" -> {
-            seen: true
-            continue
-        }
-        word = "--outline" -> {
-            outlines: true
-            continue
-        }
-        word = "--index" -> {
-            indexes: true
-            continue
-        }
-        word = "--now" -> {
-            runs: true
-            continue
-        }
-        word = "--record" -> {
-            runs: true
-            records: true
-            continue
-        }
-        word = "--steps" -> {
-            runs: true
-            lists: true
-            continue
-        }
-        word = "--means" -> {
-            meanings: true
-            continue
-        }
-        compilerArgument(text: word)
-    }
-    let count: compilerBegin()
-    count < 0 -> return -count
     state graph: Meanings()
-    for source in 0..<count {
-        let reader: compilerRead(source: source)
-        reader = 0 -> return compilerFinish()
-        let text: compilerSource(path: compilerSourcePath(source: source))
+    for source in 0..<paths.count {
+        let path: paths.read(at: source)
+        let reader: compilerRead(path: path)
+        reader = 0 -> return 66
+        let text: compilerSource(path: path)
         let tokens: lexSource(index: index, source: text, end: compilerSize())
-        compilerListsTokens() = 2 -> {
+        mode = .roles -> {
             writeRoles(text: text, tokens: tokens, names: indexSource(index: index, source: source, text: text, tokens: tokens))
             compilerForget(source: source)
             continue
         }
-        compilerListsTokens() = 1 -> {
-            listSpan(path: compilerSourcePath(source: source), span: 0, indent: "")
+        mode = .lexed -> {
+            listSpan(path: path, span: 0, indent: "")
             compilerForget(source: source)
             continue
         }
-        indexes -> {
+        mode = .index -> {
             index.add(source: source, text: text, tokens: tokens)
             compilerForget(source: source)
             continue
         }
-        outlines -> {
-            listOutline(index: index, path: compilerSourcePath(source: source), text: text, tokens: tokens)
+        mode = .outline -> {
+            listOutline(index: index, path: path, text: text, tokens: tokens)
             compilerForget(source: source)
             continue
         }
-        meanings | runs -> {
+        mode = .means | runs -> {
             // Tokens end at the end of the source, or it did not lex whole.
             tokens.count > 0 -> {
                 tokens.read(at: tokens.count - 1).kind = 0 -> {
                     state outliner: Outliner(index: index, text: text, tokens: tokens)
                     let whole: outliner.build()
                     runs & outliner.stopped >= 0 -> {
-                        print(message: "\(compilerSourcePath(source: source)): not read whole")
+                        print(message: "\(path): not read whole")
+                        compilerForget(source: source)
                         return 65
                     }
-                    graph.add(index: index, path: compilerSourcePath(source: source), outliner: outliner, whole: whole)
+                    graph.add(index: index, path: path, outliner: outliner, whole: whole)
                 }
             }
             compilerForget(source: source)
             continue
         }
-        seen -> {
-            listSeen(index: index, path: compilerSourcePath(source: source), text: text, tokens: tokens)
+        mode = .seen -> {
+            listSeen(index: index, path: path, text: text, tokens: tokens)
             compilerForget(source: source)
             continue
         }
@@ -271,11 +226,12 @@ function compileArguments {
             compilerRefuse(source: source)
             continue
         }
-        compilerParse(source: source, tree: readUnit(reader: reader, index: index, text: text, tokens: tokens))
+        compilerParse(reader: reader, tree: readUnit(reader: reader, index: index, text: text, tokens: tokens),
+                      show: { mode = .tree -> 1; 0 })
     }
     runs -> {
-        state plan: Plan(index: index, graph: graph, records: records, listed: lists)
-        lists -> {
+        state plan: Plan(index: index, graph: graph, records: mode = .record, listed: mode = .steps)
+        mode = .steps -> {
             plan.begin()
             plan.report(language: compilerLanguage())
             return 0
@@ -283,13 +239,12 @@ function compileArguments {
         state runner: Runner(plan: plan)
         return runner.run()
     }
-    meanings -> graph.report(index: index)
-    indexes -> {
-        state paths: Array<String>()
-        for source in 0..<count { paths.append(value: compilerSourcePath(source: source)) }
-        index.report(paths: paths)
-    }
-    return compilerFinish()
+    mode = .means -> graph.report(index: index)
+    mode = .index -> index.report(paths: paths)
+    mode = .literal(name: let name, input: let input) -> return compilerMatch(name: name, input: input)
+    mode = .native -> return compilerWrite(output: request.output, liveEntry: request.liveEntry,
+        asWritten: request.asWritten, checking: request.checking, tracing: request.tracing, object: request.object)
+    return 0
 }
 
 // For Command Range: compiles `source`, a file or a folder, with the
@@ -303,19 +258,14 @@ function compile {
     let uses: Array<String>
     let output: String
     let language: compilerLanguage()
-    state words: Array<String>()
-    words.append(value: "range")
-    words.append(value: "--quiet")
-    words.append(value: "-o")
-    words.append(value: output)
-    for folder in toolchainFolders(language: language) { words.append(value: folder) }
+    state inputs: toolchainFolders(language: language)
     // These siblings of Language are already compiled into every program.
     for folder in uses {
         folder = "\(language)/../View" | folder = "\(language)/../Core" | folder = "\(language)/../Gpu" -> continue
-        words.append(value: folder)
+        inputs.append(value: folder)
     }
-    words.append(value: source)
-    return compileArguments(words: words)
+    inputs.append(value: source)
+    return compileSources(request: Compilation(quiet: 1, output: output), inputs: inputs, first: 0)
 }
 
 function platformFolder {

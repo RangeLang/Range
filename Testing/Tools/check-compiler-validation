@@ -15,7 +15,7 @@ for mode in ordinary sanitized; do
         link_options=(-fsanitize=address,undefined -fno-omit-frame-pointer -g)
     fi
     compiler="$work_root/$mode"
-    Range/Compiler/Tools/build-range-compiler "$compiler" ${options[@]+"${options[@]}"}
+    Range/Compiler/Tools/build-range "$compiler" ${options[@]+"${options[@]}"}
     clang -std=c17 -Wall -Wextra -Werror -O1 ${link_options[@]+"${link_options[@]}"} \
         -DRANGE_SEED Testing/Compiler/Graph/Validation.c Range/Compiler/Source/{lexer,parser,model,graph,native,shapes,builtins}.c \
         -o "$work_root/$mode-validation"

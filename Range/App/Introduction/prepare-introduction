@@ -8,7 +8,8 @@ mkdir -p "$out"
 bun "$here/introduction.ts" "$out"
 cp "$here"/../../../Website/src/lib/try/Mandelbrot.range "$out/"
 # The button launches this standalone example. The article renders live.
-"$1" --quiet -o "$out/Mandelbrot" "$here"/../../Language/{Functions,Grammar,Macros,Types} "$out/Mandelbrot.range"
+language="${3:-$here/../../Language}"
+"$1" --quiet -o "$out/Mandelbrot" "$language"/{Functions,Grammar,Macros,Types} "$out/Mandelbrot.range"
 for file in "$out"/*.range; do
     "$1" --roles "$file" > "$file.roles"
 done

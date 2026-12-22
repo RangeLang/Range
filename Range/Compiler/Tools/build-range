@@ -1,38 +1,72 @@
 #!/usr/bin/env bash
-# Builds Command Range, the `range` command: its Range code with the
-# compiler's own Range half, compiled to an object, linked with the
-# compiler's C. The language's sources are found where they are now: this
-# repository's Range/Language folder, fixed in `range`.
+# Build the command and compiler together. The temporary C seed compiles
+# all the Range sources in one invocation, with Command/Range.range as
+# their entry point. With no output path, write .build/range in this repo.
 #
-# --language <folder> fixes another folder as the language's sources, as
-# build-range-compiler's does; a project's uses are found beside it. The
-# command's Range code is compiled with this repository's.
+# --language <folder> fixes another folder as the language's sources, the
+# folder C reads as the language's own; the Range half is compiled with
+# this repository's.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 PLATFORM="$(cd "$SCRIPT_DIR/../.." && pwd -P)"
 LANGUAGE="$PLATFORM/Language"
+SOURCE_DIR="$PLATFORM/Compiler/Source"
 
-usage() { echo "usage: build-range <output> [--language folder]" >&2; exit 64; }
-[[ $# -eq 1 || ( $# -eq 3 && "$2" == --language ) ]] || usage
-output="$1"
-language="${3:-$LANGUAGE}"
+usage() { echo "usage: build-range [output] [--sanitize] [--language folder]" >&2; exit 64; }
+output="$PLATFORM/../.build/range"
+if [[ $# -gt 0 && "$1" != -* ]]; then
+    output="$1"
+    shift
+fi
+[[ -n "$output" && ! -d "$output" ]] || usage
+sanitize=()
+language="$LANGUAGE"
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --sanitize) sanitize=(-fsanitize=address,undefined -fno-omit-frame-pointer -g) ;;
+        --language) [[ $# -ge 2 ]] || usage; language="$2"; shift ;;
+        *) echo "unknown option: $1" >&2; exit 64 ;;
+    esac
+    shift
+done
+
+mkdir -p "$(dirname "$output")"
 work="$(mktemp -d "${TMPDIR:-/tmp}/build-range.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
-
-# The compiler compiles the command's Range code, with the compiler's
-# driver and lexer, into an object.
-"$SCRIPT_DIR/build-range-compiler" "$work/compiler"
-"$work/compiler" --quiet --object -o "$work/range.o" \
-    "$LANGUAGE/Functions" "$LANGUAGE/Grammar" "$LANGUAGE/Macros" "$LANGUAGE/Types" \
-    "$PLATFORM"/{Core,Gpu,Highlighting,Compiler/Range,Command}
-
-# Then the compiler's C joins it; the command's entry is its Range @main.
-# It runs on macOS 14 and later, as the programs it writes do (MachO.range).
-mkdir -p "$(dirname "$output")"
-clang -std=c17 -Wall -Wextra -Werror -O1 -mmacosx-version-min=14.0 \
+clang -std=c17 -Wall -Wextra -Werror -O1 -DRANGE_SEED \
+    "-DRANGE_LANGUAGE_DIR=\"$LANGUAGE\"" \
+    "$SOURCE_DIR"/*.c \
+    -o "$work/seed"
+find "$LANGUAGE"/{Functions,Grammar,Macros,Types} "$PLATFORM"/{Core,Gpu,Highlighting,Compiler/Range,Command} \
+    -type f -name '*.range' -print0 > "$work/sources"
+files=()
+while IFS= read -r -d '' file; do files+=("$file"); done < "$work/sources"
+"$work/seed" --object "$work/range.o" "${files[@]}"
+clang -std=c17 -Wall -Wextra -Werror -O1 -mmacosx-version-min=14.0 ${sanitize[@]+"${sanitize[@]}"} \
     "-DRANGE_LANGUAGE_DIR=\"$language\"" \
-    "$PLATFORM/Compiler/Source"/*.c "$PLATFORM/Command"/*.c "$work/range.o" \
+    "$SOURCE_DIR"/*.c "$work/range.o" \
     -o "$work/range"
+# RANGE_COLLECT_SOURCES=<folder>: for measuring. The compiler is built as
+# <output>.real, and <output> copies every .range file it is given outside
+# the language's own into the folder, named by its contents, then runs it.
+# The checks build their compiler here, so one run of them collects every
+# source they write (Testing/Tools/measure-outline reads the folder).
+if [[ -n "${RANGE_COLLECT_SOURCES:-}" ]]; then
+    mkdir -p "$RANGE_COLLECT_SOURCES"
+    mv -f "$work/range" "$output.real"
+    {
+        echo '#!/usr/bin/env bash'
+        echo "language=\"$LANGUAGE\"; folder=\"$RANGE_COLLECT_SOURCES\""
+        echo 'for argument in "$@"; do'
+        echo '    if [[ -f "$argument" && "$argument" == *.range && "$argument" != "$language"/* ]]; then'
+        echo '        cp "$argument" "$folder/$(cksum < "$argument" | tr " " "-").range" 2>/dev/null || true'
+        echo '    fi'
+        echo 'done'
+        echo 'exec "$0.real" "$@"'
+    } > "$output"
+    chmod 755 "$output"
+    exit 0
+fi
 mv -f "$work/range" "$output"
 echo "built $output"
