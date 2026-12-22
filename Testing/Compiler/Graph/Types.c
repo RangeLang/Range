@@ -66,7 +66,7 @@ static void compile(Compiled *c, const char *project)
     int ok = resolveGraphApplications(&c->arena,c->units,c->count,error,sizeof(error));
     if (!ok) fprintf(stderr,"%s\n",error);
     assert(ok);
-    c->typer = diagnoseMacroApplications(&c->report);
+    c->typer = diagnoseMacroApplications(&c->report,0);
     for (size_t u = 0; u < c->count; ++u) diagnoseSourceNode(&c->report,NULL,c->units[u],0);
     diagnoseDuplicates(&c->report);
     for (size_t u = 0; u < c->count; ++u) diagnoseBuiltinFunctions(&c->report,c->units[u]);

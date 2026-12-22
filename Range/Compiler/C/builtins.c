@@ -333,6 +333,7 @@ void diagnoseBuiltinFunctions(SourceReport *report, RangeNode *owner)
         sourceDiagnostic(report,owner->items[filledMember(owner)],0,"builtin","@filled says how many slots of a @many member are filled, and %s has none",owner->name);
     for (size_t i = 0; i < owner->itemCount; ++i) {
         RangeNode *item = owner->items[i];
+        if (report->written && item->emittedBy) continue;
         if (item->kind == RangeNodeConstruct || item->kind == RangeNodeEnum) diagnoseBuiltinFunctions(report,item);
         if (builtinMember(item)) diagnoseBuiltinMember(report,owner,item);
         if (item->kind == RangeNodeFunction && (item->flags & RangeFlagBuiltin)) diagnoseBuiltinFunction(report,owner,item);

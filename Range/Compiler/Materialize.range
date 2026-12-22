@@ -6,20 +6,143 @@
 // unit.
 function writeUnit {
     let reader: Int
-    let graph: Graph
+    binding graph: Graph
     let whole: Int
-    let unit: compilerNode(reader: reader, kind: "unit", line: 1, column: 1, name: "")
-    state writer: NodeWriter(reader: reader, graph: graph)
-    writer.declarations(owner: unit, whole: whole)
-    return unit
+    state writer: NodeWriter(reader: reader, graph: $graph)
+    return writer.unit(whole: whole)
 }
 
 construct NodeWriter {
-    let reader: Int
-    let graph: Graph
+    state reader: Int
+    binding graph: Graph
     state target: ""
     state inMacro: false
     state bindings: 0
+    // Whether what macros gave is written as well.
+    let landed: false
+    // The source the nodes made last are of, and the `@fill` that gave them.
+    state source: -1
+    state giver: 0
+    // The nodes of the `@fill`s that gave something, by their things.
+    state givers: Array<Int>()
+    state giverNodes: Array<Int>()
+    // Whether what is written is a construct that is held once more for each
+    // of its values.
+    state shaped: false
+
+    // The nodes of one source, whose lines `whole` holds.
+    function unit {
+        let whole: Int
+        landed -> source: graph.occurrence(of: whole).source
+        let unit: compilerNode(reader: reader, kind: "unit", line: 1, column: 1, name: "")
+        declarations(owner: unit, whole: whole)
+        return unit
+    }
+
+    // The lines `whole` holds: those its source writes, and what macros gave
+    // it when that is written too.
+    function linesHeld {
+        let whole: Int
+        landed & extends(subject: held(by: whole, fact: .name)) -> {
+            graph.tops.read(at: graph.gives.read(at: whole)) = whole -> return graph.linesOf(declaration: whole)
+        }
+        state all: Array<Int>()
+        state line: held(by: whole, fact: .line)
+        line >= 0 {
+            thing(at: line).fact = .line & (landed | graph.isWritten(thing: line)) -> all.append(value: line)
+            line: thing(at: line).next
+        }
+        return all
+    }
+
+    // The macros applied at `at`, those that extensions and macros apply too.
+    function applied {
+        let at: Int
+        state all: Array<Int>()
+        state item: held(by: at, fact: .applies)
+        item >= 0 {
+            thing(at: item).fact = .applies & (landed | graph.isWritten(thing: item)) -> all.append(value: item)
+            item: thing(at: item).next
+        }
+        return all
+    }
+
+    // Says of the nodes made from here on which `@fill` gave them, that which
+    // gave `thing`, or none.
+    function gives {
+        let thing: Int
+        !landed -> return
+        let at: graph.landing(of: thing)
+        // Lines of a text a macro built are its landing's.
+        at < 0 & !graph.isWritten(thing: thing) -> return
+        let application: { at < 0 -> -1;  graph.landings.read(at: at).application }
+        giver: { application < 0 -> 0;  giverNode(application: application) }
+        compilerGiver(reader: reader, node: giver)
+    }
+
+    // The node of the `@fill` at `application`: one node, whichever is written
+    // first, what it gave or the declaration that applies it.
+    function giverNode {
+        let application: Int
+        for at in 0..<givers.count { givers.read(at: at) = application -> return giverNodes.read(at: at) }
+        let outer: giver
+        let macro: inMacro
+        inMacro: false
+        gives(thing: application)
+        let node: attributeNode(at: application, applied: true)
+        inMacro: macro
+        giver: outer
+        compilerGiver(reader: reader, node: outer)
+        givers.append(value: application)
+        giverNodes.append(value: node)
+        return node
+    }
+
+    // The `@builtin #graph` that `line` is written straight in, or -1: any
+    // other macro stands on the line itself.
+    function leading {
+        let line: Int
+        let at: { landed -> graph.landing(of: line);  -1 }
+        let block: { at >= 0 -> graph.landings.read(at: at).block;  -1 }
+        let lead: { block >= 0 -> thing(at: block).holder;  -1 }
+        lead < 0 | !graph.applies(declaration: lead, name: "builtin") -> return -1
+        state one: held(by: block, fact: .line)
+        one >= 0 {
+            thing(at: one).token = thing(at: line).token -> return lead
+            one: thing(at: one).next
+        }
+        return -1
+    }
+
+    // What the name `at` is written as: the declaration for its values where
+    // it means one, `Vector<dimensions: 3>`, else `path`.
+    function called {
+        let at: Int
+        let path: String
+        let one: filled(at: at)
+        one >= 0 -> return graph.nameOf(thing: one)
+        return path
+    }
+    function filled {
+        let at: Int
+        !landed | shaped | graph.fillings.count = 0 | !word(at: at).isName() -> return -1
+        state is_: false
+        for one in graph.fillings { graph.gives.read(at: one.of) = graph.spells(of: at) -> is_: true }
+        !is_ -> return -1
+        let meant: graph.declarationOf(type: at)
+        for one in graph.fillings { one.thing = meant -> return meant }
+        return -1
+    }
+    // Whether only values stand between the < > of `declaration`.
+    function onlyValues {
+        let declaration: Int
+        state name: held(by: declaration, fact: .takes)
+        name >= 0 & thing(at: name).fact = .takes {
+            graph.isParameter(thing: name) -> return false
+            name: thing(at: name).next
+        }
+        return true
+    }
 
     function thing {
         let at: Int
@@ -43,6 +166,10 @@ construct NodeWriter {
         let at: Int
         let name: ""
         let place: graph.occurrences.read(at: at)
+        place.source != source & landed -> {
+            source: place.source
+            compilerFrom(reader: reader, source: source, path: graph.paths.read(at: source))
+        }
         return compilerNode(reader: reader, kind: kind, line: place.line, column: place.column, name: name)
     }
     function node {
@@ -85,7 +212,7 @@ construct NodeWriter {
         let place: { location >= 0 -> location; thing(at: at).from }
         let named: held(by: at, fact: .name)
         let many: graph.isMany(type: at)
-        let name: { many -> graph.typePath(of: held(by: at, fact: .value)); shape = .at -> text(at: named); shape = .arrow -> "->"; graph.typePath(of: at) }
+        let name: { many -> graph.typePath(of: held(by: at, fact: .value)); shape = .at -> text(at: named); shape = .arrow -> "->"; called(at: at, path: graph.typePath(of: at)) }
         let type: make(kind: "name", at: place, name: name)
         let flags: { parameter != 0 -> parameter; type }
         shape = .arrow -> {
@@ -123,6 +250,8 @@ construct NodeWriter {
         at < 0 -> return
         let one: thing(at: at)
         one.angles < 0 -> return
+        let filled: filled(at: at)
+        filled >= 0 -> { onlyValues(declaration: filled) -> return }
         let list: make(kind: "block", at: one.angles, name: "genericArguments")
         extent(node: list, from: one.angles, until: one.pastAngles)
         state item: held(by: at, fact: .fills)
@@ -179,6 +308,7 @@ construct NodeWriter {
         word = .string -> {
             let string: node(kind: "string", at: at)
             extent(node: string, from: one.token, until: one.token + 1)
+            landed -> compilerSpelling(reader: reader, node: string, text: graph.spelling(at: one.token))
             state part: one.first
             part >= 0 {
                 let piece: make(kind: "stringPart", at: one.token + 1)
@@ -197,7 +327,7 @@ construct NodeWriter {
         word = .float -> return node(kind: "float", at: at, name: text(at: at))
         word.isName() -> {
             // A statement's word names a value here, which what it leads follows.
-            let read: node(kind: "name", at: at, name: text(at: at))
+            let read: node(kind: "name", at: at, name: called(at: at, path: text(at: at)))
             compilerMark(node: read, mark: "read")
             optional >= 0 -> compilerMark(node: read, mark: "optional")
             fills(node: read, at: at)
@@ -420,11 +550,18 @@ construct NodeWriter {
         let value: expression(at: at)
         let result: make(kind: "expressionStatement", at: one.until)
         link(node: result, slot: "a", child: value)
-        compilerStatement(node: result, implicit: implicit, outcome: outcome, macro: { inMacro -> 1; 0 })
+        compilerStatement(node: result, implicit: implicit, outcome: outcome, macro: { inMacro | giver != 0 -> 1; 0 })
         return result
     }
 
     function attribute {
+        let at: Int
+        let applied: Bool
+        let own: false
+        applied & landed & !own -> return giverNode(application: at)
+        return attributeNode(at: at, applied: applied)
+    }
+    function attributeNode {
         let at: Int
         let applied: Bool
         let base: held(by: at, fact: .of)
@@ -442,10 +579,11 @@ construct NodeWriter {
         let at: Int
         let list: Int
         let last: -1
-        state item: held(by: at, fact: .applies)
-        item >= 0 & item != last {
-            append(to: list, item: attribute(at: item, applied: true))
-            item: thing(at: item).next
+        for item in applied(at: at) {
+            item = last -> break
+            // `@builtin #graph { … }` applies it to each of its lines.
+            let given: attribute(at: item, applied: true, own: word(at: at) = .hash)
+            append(to: list, item: given)
         }
     }
     function attributes {
@@ -487,6 +625,7 @@ construct NodeWriter {
             link(node: made, slot: "annotations", child: value)
             return made
         }
+        for one in graph.fillings { one.thing = at & landed -> return node(kind: word.value(), at: place, name: graph.nameOf(thing: at)) }
         return node(kind: word.value(), at: place, name: text(at: name))
     }
 
@@ -520,7 +659,8 @@ construct NodeWriter {
         !bound & !spliced & word != .at & word != .arrow & path = "" -> return 0
         // `@many` alone names no type a call could fill.
         graph.isMany(type: value) & held(by: value, fact: .value) < 0 & !bound -> return 0
-        let open: !bound & path != "" & held(by: value, fact: .optional) < 0
+        // What stands at a splice, `let other: #Construct.name`, is a type.
+        let open: !bound & graph.word(at: from) != .hash & path != "" & held(by: value, fact: .optional) < 0
         open & !macro -> {
             let root: graph.spelling(at: thing(at: value).from)
             has(list: owner, name: root) | has(list: body, name: root) -> return 0
@@ -542,7 +682,7 @@ construct NodeWriter {
         let node: Int
         let at: Int
         let many: graph.isMany(type: at)
-        let name: { many -> graph.typePath(of: held(by: at, fact: .value)); word(at: at) = .at -> text(at: held(by: at, fact: .name)); graph.typePath(of: at) }
+        let name: { many -> graph.typePath(of: held(by: at, fact: .value)); word(at: at) = .at -> text(at: held(by: at, fact: .name)); called(at: at, path: graph.typePath(of: at)) }
         compilerType(reader: reader, node: node, name: name)
         marks(node: node, at: at)
         fills(node: node, at: { many -> held(by: at, fact: .value); at })
@@ -571,7 +711,7 @@ construct NodeWriter {
                 arguments(owner: result, at: value)
             }
             !called & !many & word(at: head) != .at & held(by: head, fact: .optional) < 0 -> {
-                let reference: node(kind: "name", at: head, name: text(at: head))
+                let reference: node(kind: "name", at: head, name: called(at: head, path: text(at: head)))
                 link(node: reference, slot: "generics", child: compilerSyntaxChild(node: result, at: -5))
                 link(node: result, slot: "reference", child: reference)
             }
@@ -648,6 +788,7 @@ construct NodeWriter {
         let at: Int
         let one: thing(at: at)
         one.angles < 0 -> return
+        for one in graph.fillings { one.thing = at & landed -> { onlyValues(declaration: at) -> return } }
         let list: make(kind: "block", at: one.angles, name: "genericMembers")
         extent(node: list, from: one.angles, until: one.pastAngles)
         link(node: owner, slot: "generics", child: list)
@@ -692,11 +833,16 @@ construct NodeWriter {
         let one: thing(at: at)
         let result: named(word: word, at: at)
         link(node: result, slot: "c", child: attrs)
+        let around: shaped
+        for one in graph.fillings {
+            landed & one.of = at -> { shaped: true;  compilerMark(node: result, mark: "shaped") }
+            landed & one.thing = at -> compilerMark(node: result, mark: "copied")
+        }
         generics(owner: result, at: at)
         word = .construct | word = .enum -> {
             has(list: attrs, name: "environment") -> compilerMark(node: result, mark: "environment")
             declarations(owner: result, whole: at)
-            word = .enum -> compilerFixedValues(reader: reader, node: result)
+            shaped: around
             return result
         }
         let macro: word = .macro
@@ -813,10 +959,16 @@ construct NodeWriter {
         let receiver: compilerSyntaxName(node: owner)
         state imports: 0
         state ordinal: 0
-        state line: held(by: whole, fact: .line)
-        line >= 0 & thing(at: line).fact = .line {
-            let at: line
-            line: thing(at: line).next
+        // What a macro or an extension gives stands after the function of an
+        // enum's fixed values.
+        state fixes: kind = "enum"
+        let outer: giver
+        for at in linesHeld(whole: whole) {
+            fixes & !(graph.isWritten(thing: at) & thing(at: at).holder = whole) -> {
+                fixes: false
+                compilerFixedValues(reader: reader, node: owner)
+            }
+            gives(thing: at)
             let word: word(at: at)
             let from: thing(at: at).from
             word = .import & (kind = "unit" | kind = "construct") & held(by: at, fact: .applies) < 0 & graph.isName(at: from + 1)
@@ -832,8 +984,9 @@ construct NodeWriter {
                 }
                 continue
             }
-            let attrs: attributes(at: at, lead: lead)
-            let environment: environment(at: { held(by: at, fact: .applies) < 0 -> lead; at })
+            let led: { lead >= 0 -> lead;  leading(line: at) }
+            let attrs: attributes(at: at, lead: led)
+            let environment: environment(at: { held(by: at, fact: .applies) < 0 -> led; at })
             environment >= 0 & kind != "enum" & graph.isName(at: from) & !graph.declares(at: from) & !graph.wordless(at: from) -> {
                 let name: held(by: at, fact: .place)
                 let type: held(by: at, fact: .value)
@@ -856,6 +1009,8 @@ construct NodeWriter {
             }
             top & word = .extension -> {
                 let subject: held(by: at, fact: .of)
+                // Its lines stand in what it extends.
+                extends(subject: subject) -> continue
                 let spliced: graph.isSpliced(of: subject)
                 let name: { spliced -> ""; text(at: subject) }
                 let result: node(kind: "extension", at: at, name: name)
@@ -883,5 +1038,16 @@ construct NodeWriter {
                 continue
             }
         }
+        fixes -> compilerFixedValues(reader: reader, node: owner)
+        giver: outer
+        landed -> compilerGiver(reader: reader, node: giver)
+    }
+
+    function extends {
+        let subject: Int
+        let spelled: graph.spells(of: subject)
+        !landed | spelled < 0 -> return false
+        let top: graph.tops.read(at: spelled)
+        return graph.ledBy(thing: top, word: .construct) | graph.ledBy(thing: top, word: .enum)
     }
 }

@@ -29,7 +29,7 @@ static void compile(Compiled *compiled, const char *source)
     int ok = resolveGraphApplications(&compiled->arena,compiled->units,2,error,sizeof(error));
     if (!ok) fprintf(stderr,"%s\n",error);
     assert(ok);
-    diagnoseMacroApplications(&compiled->report);
+    diagnoseMacroApplications(&compiled->report,0);
     for (size_t u = 0; u < 2; ++u) diagnoseSourceNode(&compiled->report,NULL,compiled->units[u],0);
     diagnoseDuplicates(&compiled->report);
     for (size_t u = 0; u < 2; ++u) diagnoseBuiltinFunctions(&compiled->report,compiled->units[u]);

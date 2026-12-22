@@ -314,7 +314,13 @@ of date; which is George's to say.
   what it gives (`fixedEnum`, `fixed`), and `--means` that `value` waits, for
   there is no line it could mean.
 - What macros give lands in the graph, and the runner runs their bodies
-  (`landMacros`); a compile still runs them in C as well. A macro another macro
+  (`landMacros`). A compile takes it from there, and C types a macro's body
+  without running it. C still runs all macros of a program where one does not
+  come to its end, where `ranAll` says no, and where they say what is wrong;
+  always those of the language (`@gpu`, `@environment`) and what checks a
+  written number. Next: Range says those errors, then macros.c, shapes.c, the
+  macro half of evaluator.c, `--test-old-macros` and `check-compiler-macros`
+  go. A macro another macro
   applies again is refused by a compile only, and so is a number that does not
   fit the T a generic function is called with, `big<T: @integer>` that returns
   300 (Laws.range).

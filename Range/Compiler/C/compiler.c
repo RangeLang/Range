@@ -18,7 +18,7 @@ static struct {
     RangeReader reader;
     int imports, quiet, listing, checkOnly;
     RangeNode **units;
-    const char **paths;
+    const char **paths, **texts;
     size_t unitCount, pathCount, capacity; /* a unit comes after its path, so one capacity is both's */
     int failures;
 } compilation;
@@ -29,6 +29,7 @@ long compilerEnd(void)
     int status = compilation.failures ? 65 : 0;
     free(compilation.units);
     free(compilation.paths);
+    free(compilation.texts);
     rangeArenaDestroy(&compilation.arena);
     memset(&compilation,0,sizeof(compilation));
     return status;
@@ -53,8 +54,10 @@ static int anotherSource(void)
     if (units) compilation.units = units;
     const char **paths = realloc(compilation.paths, capacity * sizeof(*paths));
     if (paths) compilation.paths = paths;
-    if (units && paths) compilation.capacity = capacity;
-    return units && paths;
+    const char **texts = realloc(compilation.texts, capacity * sizeof(*texts));
+    if (texts) compilation.texts = texts;
+    if (units && paths && texts) compilation.capacity = capacity;
+    return units && paths && texts;
 }
 
 /* The reader of the next source. The driver's path is borrowed for this
@@ -68,6 +71,25 @@ RangeReader *compilerReader(const char *path)
     return &compilation.reader;
 }
 
+void compilerText(long source, const char *text, long size)
+{
+    compilation.texts[source] = rangeArenaIntern(&compilation.arena, text, (size_t)size);
+}
+
+void compilerFrom(RangeReader *reader, long source, const char *path)
+{
+    int read = (size_t)source < compilation.pathCount;
+    reader->path = read ? compilation.paths[source] : rangeArenaIntern(reader->arena, path, strlen(path));
+    reader->source = read ? compilation.texts[source] : NULL;
+}
+
+RangeReader *compilerAgain(long source)
+{
+    compilation.reader = (RangeReader){.arena = &compilation.arena};
+    compilerFrom(&compilation.reader,source,NULL);
+    return &compilation.reader;
+}
+
 /* A source's unit with the text it was read from, or what is wrong with it. */
 static RangeNode *finishTree(RangeReader *reader, RangeNode *unit, const char *text, size_t size, char *error, size_t capacity)
 {
@@ -76,7 +98,7 @@ static RangeNode *finishTree(RangeReader *reader, RangeNode *unit, const char *t
         return NULL;
     }
     error[0] = '\0';
-    unit->source = rangeArenaIntern(reader->arena, text, size);
+    if (!unit->source) unit->source = rangeArenaIntern(reader->arena, text, size);
     return unit;
 }
 
@@ -111,7 +133,7 @@ long compilerMatch(const char *name, const char *input)
 }
 
 long compilerWrite(const char *output, const char *liveEntry, long asWritten,
-                   long checking, long tracing, long object)
+                   long checking, long tracing, long object, long landed)
 {
     RangeArena *arena = &compilation.arena;
     RangeNode **units = compilation.units;
@@ -127,14 +149,16 @@ long compilerWrite(const char *output, const char *liveEntry, long asWritten,
     SourceReport report = {.arena=arena,.units=units,.count=unitCount,.quiet=quiet,.listing=compilation.listing,.imports=compilation.imports};
     char error[512];
     // A type written twice is said alone: no name of it means one thing, so nothing after it is sound.
+    report.written = 1;
     diagnoseDuplicates(&report);
     int twice = report.errors != 0;
     // Constructs a @specializes macro shapes are copied per written value first.
-    if (!twice) shapeDeclarations(arena,units,unitCount);
+    if (!twice) shapeDeclarations(arena,units,unitCount,landed);
     int resolved = !twice && unitCount && resolveGraphApplications(arena,units,unitCount,error,sizeof(error));
     if (unitCount && !resolved && !twice) sourceDiagnostic(&report,NULL,0,"resolution","%s",error);
     // Build the graph, apply macros and merge their output, then resolve names.
-    Typer *typer = resolved ? diagnoseMacroApplications(&report) : NULL;
+    report.written = !resolved;
+    Typer *typer = resolved ? diagnoseMacroApplications(&report,landed) : NULL;
     for (size_t u = 0; !twice && u < unitCount; ++u) diagnoseSourceNode(&report,NULL,units[u],0);
     if (!twice) diagnoseDuplicates(&report);
     for (size_t u = 0; !twice && u < unitCount; ++u) diagnoseBuiltinFunctions(&report,units[u]);
@@ -211,7 +235,7 @@ const char *compilerBuiltText(RangeReader *reader) { return reader->source; }
 RangeNode *compilerParseText(RangeArena *arena, const char *path, const char *text, size_t length,
                              char *error, size_t errorSize)
 {
-    RangeReader reader = {.arena = arena, .path = path, .source = text};
+    RangeReader reader = {.arena = arena, .path = path, .source = rangeArenaIntern(arena, text, length)};
     RangeNode *unit = finishTree(&reader, parseText(&reader), text, length, error, errorSize);
     return unit;
 }

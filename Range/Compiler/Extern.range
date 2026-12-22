@@ -10,10 +10,15 @@
 @extern function compilerEnd { return Int }
 @extern function compilerReader { let path: String; return Int }
 @extern function compilerParse { let reader: Int; let tree: Int; let text: String; let size: Int; let show: Int }
+// Keeps the text of a source read, whose nodes are written once all are
+// read, and gives the reader again to write them.
+@extern function compilerText { let source: Int; let text: String; let size: Int }
+@extern function compilerAgain { let source: Int; return Int }
 @extern function compilerMatch { let name: String; let input: String; return Int }
 @extern function compilerWrite {
     let output: String; let liveEntry: String
     let asWritten: Int; let checking: Int; let tracing: Int; let object: Int
+    let landed: Int
     return Int
 }
 
@@ -37,6 +42,12 @@
 @extern function compilerType { let reader: Int; let node: Int; let name: String }
 @extern function compilerLabel { let reader: Int; let node: Int; let label: String }
 @extern function compilerExtent { let node: Int; let start: Int; let end: Int; let rhs: Int }
+// Of the nodes made next: the source they are written in, a text a macro
+// built past the last, and the node of the macro applied that gave them.
+@extern function compilerFrom { let reader: Int; let source: Int; let path: String }
+@extern function compilerGiver { let reader: Int; let node: Int }
+// What a string in a text a macro built is written as.
+@extern function compilerSpelling { let reader: Int; let node: Int; let text: String }
 @extern function compilerLiteralPart { let reader: Int; let part: Int; let text: String; let count: Int }
 @extern function compilerReject { let reader: Int; let line: Int; let column: Int; let message: String }
 

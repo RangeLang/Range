@@ -43,6 +43,7 @@ extension Compilation {
             word = "--check-only" -> { checkOnly: 1; continue }
             word = "--resolved" -> { listing: 1; continue }
             word = "--as-written" -> { asWritten: 1; continue }
+            word = "--test-old-macros" -> { oldMacros: true; continue }
             word = "--check-derived" -> { checking: 1; continue }
             word = "--trace-derived" -> { tracing: 1; continue }
             word = "--object" -> { object: 1; continue }

@@ -17,7 +17,20 @@ RangeNode *compilerNode(RangeReader *reader, const char *kind, long line, long c
     if (k == RangeNodeKindCount) abort();
     RangeNode *node = rangeNodeCreate(reader->arena, k, reader->path, (int)line, (int)column);
     if (*name) node->name = rangeArenaIntern(reader->arena, name, strlen(name));
+    node->emittedBy = reader->giver;
+    node->source = reader->source;
     return node;
+}
+
+void compilerGiver(RangeReader *reader, RangeNode *node) { reader->giver = node; }
+
+/* A literal is known by its spelling: that of a string in a text a macro built is kept beside it. */
+void compilerSpelling(RangeReader *reader, RangeNode *node, const char *text)
+{
+    if (reader->source) return;
+    node->spanStart = 0;
+    node->spanEnd = strlen(text);
+    node->source = rangeArenaIntern(reader->arena, text, node->spanEnd);
 }
 
 void compilerLink(RangeReader *reader, RangeNode *node, const char *slot, RangeNode *child)
@@ -35,7 +48,11 @@ void compilerLink(RangeReader *reader, RangeNode *node, const char *slot, RangeN
 
 void compilerMark(RangeNode *node, const char *mark)
 {
-    if (!strcmp(mark, "optional")) node->flags |= RangeFlagOptional;
+    // A construct held once more for each of its values, and such a copy: each name means its own already.
+    static RangeNode none = {.kind = RangeNodeBlock};
+    if (!strcmp(mark, "shaped")) node->shapes = &none;
+    else if (!strcmp(mark, "copied")) node->shapedFrom = &none;
+    else if (!strcmp(mark, "optional")) node->flags |= RangeFlagOptional;
     else if (!strcmp(mark, "macroType")) node->flags |= RangeFlagMacroType;
     else if (!strcmp(mark, "function")) node->flags |= RangeFlagFunction;
     else if (!strcmp(mark, "application")) node->flags |= RangeFlagApplication;

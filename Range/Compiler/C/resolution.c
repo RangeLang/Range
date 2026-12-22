@@ -1372,7 +1372,7 @@ void diagnoseSourceNode(SourceReport *report, SourceScope *scope, RangeNode *nod
     // Shape declarations land before validation. Their references to helpers
     // the failed application never emitted are not separate source errors.
     const RangeNode *origin = node->emittedBy;
-    if (origin && origin->macroApplication && origin->macroApplication->failed) return;
+    if (origin && (report->written || (origin->macroApplication && origin->macroApplication->failed))) return;
     switch (node->kind) {
     case RangeNodeUnit: case RangeNodeBlock: {
         for (size_t i = 0; node->kind == RangeNodeUnit && node->annotations && i < node->annotations->itemCount; ++i)
@@ -1578,7 +1578,7 @@ static void diagnoseDuplicateMembers(SourceReport *report, RangeNode *construct)
 {
     for (size_t i = 0; i < construct->itemCount; ++i) {
         RangeNode *item = construct->items[i];
-        if (!scopeDeclaration(item) || !item->name) continue;
+        if (!scopeDeclaration(item) || !item->name || (report->written && item->emittedBy)) continue;
         for (size_t j = 0; j < i; ++j)
             if (scopeDeclaration(construct->items[j]) && same(construct->items[j]->name,item->name)) {
                 diagnoseDuplicate(report,construct->items[j],item,construct->name);
@@ -1593,6 +1593,7 @@ void diagnoseDuplicates(SourceReport *report)
 {
     for (size_t u = 0; u < report->count; ++u) for (size_t i = 0; i < report->units[u]->itemCount; ++i) {
         RangeNode *item = report->units[u]->items[i];
+        if (report->written && item->emittedBy) continue;
         if (item->kind == RangeNodeConstruct || item->kind == RangeNodeEnum) diagnoseDuplicateMembers(report,item);
         if (item->kind != RangeNodeConstruct && item->kind != RangeNodeEnum) continue;
         int found = 0;

@@ -189,6 +189,17 @@ static void applyAndMerge(Resolver *vm, RangeNode *attribute)
 /* Validation sees even the extensions emitted in later rounds. */
 typedef enum { ApplyShapes, ApplyBodies, ApplyValidation } ApplicationPhase;
 
+/* Whether a macro writes the whole block it is applied to: `root: #Block`,
+ * and not `#Block.fileStem`. */
+static int writesBlock(const RangeNode *node)
+{
+    if (!node) return 0;
+    if (node->kind == RangeNodeEnvironment) return same(node->name,"target");
+    if ((node->kind != RangeNodeMemberAccess && writesBlock(node->a)) || writesBlock(node->b) || writesBlock(node->c)) return 1;
+    for (size_t i = 0; i < node->itemCount; ++i) if (writesBlock(node->items[i])) return 1;
+    return 0;
+}
+
 static int applyTarget(Resolver *vm, SourceReport *report, RangeNode *unit, RangeNode *target, ApplicationPhase phase)
 {
     if (!target->graphType) return 0;
@@ -201,6 +212,13 @@ static int applyTarget(Resolver *vm, SourceReport *report, RangeNode *unit, Rang
         if (compilerAttribute(target,attribute)) continue;
         // An unresolved application here comes from a merge that already failed.
         RangeMacroApplication *app = attribute->macroApplication;
+        // Range ran it: what is wrong with its body and what it is given is still said here.
+        if (vm->landed && app && app->declaration->a && !builtinMacro(app->declaration)) {
+            app->applied = app->shaped = 1;
+            app->splicedBody = writesBlock(app->declaration->a);
+            if (phase == ApplyBodies && !app->argued && typeMacroOnDemand(vm->typer,app)) (void)typeApplicationOnDemand(vm->typer,app);
+            continue;
+        }
         if (!app || app->applied || (phase == ApplyShapes && app->shaped)) continue;
         if (phase == ApplyBodies && builtinTrait(app->declaration,BuiltinValidation)) continue;
         ran = 1;
@@ -250,11 +268,11 @@ static void applyMacros(Resolver *vm, SourceReport *report)
 
 /* Apply every macro. The type checker exists from the start, so macro time
  * can type what it runs; the typer returned finishes in typeCheck. */
-Typer *diagnoseMacroApplications(SourceReport *report)
+Typer *diagnoseMacroApplications(SourceReport *report, int landed)
 {
     Resolver *vm = rangeArenaAllocate(report->arena,sizeof(*vm));
     *vm = (Resolver){.arena=report->arena,.units=report->units,.count=report->count,
-        .error=rangeArenaAllocate(report->arena,512),.errorSize=512,.report=report};
+        .error=rangeArenaAllocate(report->arena,512),.errorSize=512,.report=report,.landed=landed};
     vm->typer = newTyper(report,vm);
     for (size_t u = 0; u < report->count; ++u) noteWritten(vm->typer,report->units[u]);
     if (setjmp(vm->failure) == 0) {

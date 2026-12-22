@@ -228,7 +228,7 @@ static void environmentProviders(RangeNode **units, size_t count, RangeNode *nod
     for (size_t i = 0; i < node->itemCount; ++i) environmentProviders(units,count,node->items[i]);
 }
 
-void shapeDeclarations(RangeArena *arena, RangeNode **units, size_t count)
+void shapeDeclarations(RangeArena *arena, RangeNode **units, size_t count, int landed)
 {
     for (size_t u = 0; u < count; ++u) environmentProviders(units,count,units[u]);
     for (size_t u = 0; u < count; ++u) nameArguments(arena,units,count,units[u]);
@@ -237,7 +237,7 @@ void shapeDeclarations(RangeArena *arena, RangeNode **units, size_t count)
         RangeNode *parameter = units[u]->items[i]->kind == RangeNodeMacro ? namesParameter(units[u]->items[i]) : NULL;
         if (parameter) parameter->b->name = "String";
     }
-    for (size_t u = 0; u < count; ++u) for (size_t i = 0, n = units[u]->itemCount; i < n; ++i) {
+    for (size_t u = 0; !landed && u < count; ++u) for (size_t i = 0, n = units[u]->itemCount; i < n; ++i) {
         RangeNode *declaration = units[u]->items[i];
         if (declaration->shapedFrom || !shaped(units,count,declaration)) continue;
         // The defaults always have a copy: a bare `Vector` names it.

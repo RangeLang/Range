@@ -20,6 +20,7 @@ typedef struct {
     const char *source;
     char error[512];
     int failed;
+    RangeNode *giver;   /* the macro application that gave the nodes made now, or NULL */
 } RangeReader;
 
 typedef struct Typer Typer;
@@ -33,6 +34,7 @@ typedef struct {
     size_t errorSize;
     jmp_buf failure;
     RangeNode *emitted; /* declarations emitted by the running application */
+    int landed;         /* Range ran the macros that write a #graph, and the units hold what they gave */
     RangeNode *unit;    /* unit holding the running application's target */
     struct SourceReport *report; /* where warning(message:) reports, when compiling */
     Typer *typer; /* alive from before the first application to the end of type checking */
@@ -58,6 +60,7 @@ typedef struct SourceReport {
     size_t errors, warnings;
     int quiet; /* leave out the compiler's notes on its own C implementation */
     int muted; /* a question is being asked whose answer is typed again, and reports then */
+    int written; /* only what the sources write is asked, before names mean anything in what macros gave */
     int listing; /* --resolved: write the declaration each name resolves to */
     int imports; /* the driver answered for what is imported: a folder may declare nothing of its name */
 } SourceReport;
@@ -244,7 +247,7 @@ int matchLiteralRule(RangeArena *arena, RangeNode **units, size_t count, const c
 int enclosing(RangeNode *within, RangeNode *node, RangeNode **chain, size_t *count, size_t capacity);
 void resolveSignatureTypes(Resolver *vm, RangeNode *node, RangeNode *owner);
 int resolveGraphApplications(RangeArena *arena, RangeNode **units, size_t count, char *error, size_t errorSize);
-void shapeDeclarations(RangeArena *arena, RangeNode **units, size_t count);
+void shapeDeclarations(RangeArena *arena, RangeNode **units, size_t count, int landed);
 RangeNode *shapeFor(RangeNode *declaration, RangeNode *arguments);
 void settleShapes(RangeNode **units, size_t count);
 int spliceChain(const RangeNode *node);
@@ -313,7 +316,7 @@ void diagnoseBuiltinFunctions(SourceReport *report, RangeNode *owner);
 int compilerAttribute(RangeNode *target, RangeNode *attribute);
 RangeNode *runMacroApplication(Resolver *vm, RangeNode *attribute);
 void mergeEmitted(Resolver *vm, RangeNode *emitted);
-Typer *diagnoseMacroApplications(SourceReport *report);
+Typer *diagnoseMacroApplications(SourceReport *report, int landed);
 void queueLaws(Typer *typer, RangeNode *specialization, RangeNode *value, RangeNode *at);
 void drainLaws(Typer *typer);
 

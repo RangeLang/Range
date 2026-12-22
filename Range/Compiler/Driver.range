@@ -69,6 +69,8 @@ construct Compilation {
     state checkOnly: 0
     // Where the folders stand that an `import` can bring in (Imports.range).
     state folders: ""
+    // For our tests of the two ways a program's macros are run.
+    state oldMacros: false
     // The words a program that is run is given, after its name.
     state words: Array<String>()
 }
@@ -85,7 +87,7 @@ function parseText {
         compilerReject(reader: reader, line: one.line, column: one.column, message: one.message)
         return 0
     }
-    return writeUnit(reader: reader, graph: graph, whole: graph.wholes.read(at: 0))
+    return writeUnit(reader: reader, graph: $graph, whole: graph.wholes.read(at: 0))
 }
 
 // Compiles the sources at `paths`, in order, as `request` asks. The status is
@@ -113,6 +115,7 @@ function compilePaths {
     state broken: false
     state graph: Graph()
     graph.index.holdReserved()
+    state texts: Array<String>()
     state imports: Imports(beside: request.folders, sources: paths)
     state next: 0
     next < imports.sources.count | !broken & imports.more(graph: $graph) {
@@ -139,7 +142,13 @@ function compilePaths {
         say(problems: found, paths: graph.paths)
         found.count > 0 -> { broken: true;  continue }
         runs | mode = .means | mode = .uses -> continue
-        compilerParse(reader: reader, tree: writeUnit(reader: reader, graph: graph, whole: graph.wholes.read(at: graph.wholes.count - 1)),
+        // Its nodes are written with what macros gave.
+        mode = .native -> {
+            texts.append(value: text.text)
+            compilerText(source: source, text: text.text, size: text.text.count)
+            continue
+        }
+        compilerParse(reader: reader, tree: writeUnit(reader: reader, graph: $graph, whole: graph.wholes.read(at: graph.wholes.count - 1)),
                       text: text.text, size: text.text.count, show: { mode = .tree -> 1; 0 })
     }
     say(problems: imports.problems, paths: graph.paths)
@@ -157,14 +166,28 @@ function compilePaths {
         graph.listMeanings()
         return 65
     }
+    // Whether every macro ran here, so that C runs none.
+    state landed: false
     // What a compile asks here and C does not: C says of a macro that is
     // missing what goes wrong without it, too, and does not know that a call
     // which changes a value has it alone.
     mode = .native & !broken -> {
         // C says itself that they do not settle.
-        landMacros(graph: $graph).settled -> {
+        macros: landMacros(graph: $graph)
+        macros.settled -> {
             state errors: Errors(graph: $graph)
             say(problems: errors.askBeforeC(), paths: graph.paths)
+            // C still says what does not fit its type.
+            let said: macros.problems.filter { one in one.category != "law" & one.severity != .notRun }
+            landed: !request.oldMacros & graph.ranAll() & !hasErrors(problems: said)
+            // What a macro prints or warns of.
+            landed -> say(problems: said, paths: graph.paths)
+        }
+        state writer: NodeWriter(reader: 0, graph: $graph, landed: landed)
+        for source in 0..<texts.count {
+            writer.reader: compilerAgain(source: source)
+            compilerParse(reader: writer.reader, tree: writer.unit(whole: graph.wholes.read(at: source)),
+                text: texts.read(at: source), size: texts.read(at: source).count, show: 0)
         }
     }
     // What is wrong with a program is said before any of it runs.
@@ -200,6 +223,6 @@ function compilePaths {
     mode = .uses -> graph.listUses()
     mode = .literal(name: let name, input: let input) -> return compilerMatch(name: name, input: input)
     mode = .native -> return compilerWrite(output: request.output, liveEntry: request.liveEntry,
-        asWritten: request.asWritten, checking: request.checking, tracing: request.tracing, object: request.object)
+        asWritten: request.asWritten, checking: request.checking, tracing: request.tracing, object: request.object, landed: { landed -> 1;  0 })
     return 0
 }

@@ -8,7 +8,7 @@ static int validateMacroApplications(RangeArena *arena, RangeNode **units, size_
     size_t *checked, char *error, size_t errorSize)
 {
     SourceReport report = {.arena=arena,.units=units,.count=count};
-    Typer *typer = diagnoseMacroApplications(&report);
+    Typer *typer = diagnoseMacroApplications(&report,0);
     diagnoseWritten(typer);
     *checked = typer->vm->checked;
     for (SourceDiagnostic *d = report.first; d; d = d->next) {
