@@ -213,6 +213,8 @@ construct Errors {
             word = .import -> imported(at: thing)
         }
         word = .openBrace -> block(at: thing)
+        runs(thing: thing) -> reached(in_: thing)
+        word = .equal | word = .unequal -> mixed(test: thing)
         word.isName() -> read(name: thing)
         lines(of: thing)
     }
@@ -627,6 +629,215 @@ construct Errors {
             }
             name: next(of: name)
             name >= 0 -> { fact(of: name) != .takes -> return }
+        }
+    }
+
+    // ---- lines nothing reaches
+
+    // Branches in a row that leave are asked together, with the `return`
+    // after them; in a block that is a value every line is.
+    function reached {
+        let in_: Int
+        state coverage: Coverage(graph: $graph)
+        isValueBlock(thing: in_) -> {
+            state all: Array<Int>()
+            addLines(holder: in_, to: $all)
+            sayHandled(branches: all, coverage: $coverage)
+            yields(block: in_, coverage: $coverage)
+            return
+        }
+        let breaking: isLooping(thing: in_)
+        state run: Array<Int>()
+        state line: held(holder: in_, fact: .line)
+        line >= 0 {
+            let leaves: coverage.leaving(line: line, breaking: breaking) = .leaves
+            leaves | run.count > 0 & word(of: line) = .return -> run.append(value: line)
+            !leaves -> {
+                run.count > 1 -> sayHandled(branches: run, coverage: $coverage)
+                run: Array<Int>()
+            }
+            line: next(of: line)
+        }
+        run.count > 1 -> sayHandled(branches: run, coverage: $coverage)
+        word(of: in_) = .function -> ends(function_: in_, coverage: $coverage)
+    }
+
+    function sayHandled {
+        let branches: Array<Int>
+        binding coverage: Coverage
+        let all: coverage.handled(branches: branches)
+        for one in all {
+            let condition: { word(of: one) = .arrow -> held(holder: one, fact: .condition);  -1 }
+            condition >= 0 -> say(at: condition, message: "this condition is already handled by earlier branches")
+            condition < 0 -> say(at: one, message: "the last line is never reached: the branches above match every value")
+        }
+    }
+
+    // Whether `{ n > 0 -> 1;  2 }` stands where a value does, or is what a
+    // branch of such a block gives.
+    function isValueBlock {
+        let thing: Int
+        word(of: thing) != .openBrace | held(holder: thing, fact: .takes) >= 0 | held(holder: thing, fact: .condition) >= 0
+            | held(holder: thing, fact: .of) >= 0 | graph.things.read(at: thing).trailing -> return false
+        let first: held(holder: thing, fact: .line)
+        first < 0 -> return false
+        let as: fact(of: thing)
+        as = .line | as = .block -> return as = .line & isValueBlock(thing: holder(of: thing))
+        as != .outcome -> return word(of: holder(of: thing)) != .case
+        // One line that gives nothing, or several, are run.
+        let start: word(of: first)
+        let gives: start = .arrow | next(of: first) < 0 & start != .colon & !start.holdsValue() & start != .return & start != .break & start != .continue
+        return gives & isValueBlock(thing: holder(of: holder(of: thing)))
+    }
+
+    // Whether a loop runs `thing`, the lines of a block.
+    function isLooping {
+        let thing: Int
+        state at: thing
+        at >= 0 {
+            word(of: at) = .function | held(holder: at, fact: .takes) >= 0 -> return false
+            word(of: at) = .for | word(of: at) = .openBrace & held(holder: at, fact: .condition) >= 0 -> return true
+            at: holder(of: at)
+        }
+        return false
+    }
+
+    // Each branch of a block that is a value gives one, or leaves.
+    function yields {
+        let block: Int
+        binding coverage: Coverage
+        let breaking: isLooping(thing: block)
+        state gives: false
+        state line: held(holder: block, fact: .line)
+        line >= 0 {
+            let outcome: { word(of: line) = .arrow -> held(holder: line, fact: .outcome);  line }
+            let word: word(of: outcome)
+            let runs: word = .openBrace & held(holder: outcome, fact: .line) >= 0 & held(holder: outcome, fact: .of) < 0
+                & held(holder: outcome, fact: .takes) < 0 & !isValueBlock(thing: outcome)
+            let leaves: word = .return | word = .break | word = .continue
+            runs -> { coverage.going(thing: outcome, breaking: breaking) = .on ->
+                say(at: outcome, message: "a branch of a block given as a value yields a value or diverges; this block ends without return, break, continue, or a call that never returns") }
+            !runs & !leaves -> gives: true
+            line: next(of: line)
+        }
+        !gives -> say(at: block, message: "no branch of this block given as a value yields a value")
+    }
+
+    // A function that gives a value gives one on every path.
+    function ends {
+        let function_: Int
+        binding coverage: Coverage
+        graph.applies(declaration: function_, name: "builtin") | graph.applies(declaration: function_, name: "extern") -> return
+        state values: Array<Int>()
+        graph.gather(block: function_, values: $values)
+        values.count = 0 -> return
+        coverage.going(block: function_, breaking: false, deep: 0) != .on -> return
+        let type: typeText(reach: graph.follow(thing: function_))
+        type = "" -> return
+        // The branches it ends with say what they leave over.
+        state first: -1
+        state line: held(holder: function_, fact: .line)
+        line >= 0 {
+            let leaves: coverage.leaving(line: line, breaking: false) = .leaves
+            leaves & first < 0 -> first: line
+            !leaves -> first: -1
+            line: next(of: line)
+        }
+        state missing: ""
+        first >= 0 -> coverage.covered(from: first, breaking: false, missing: $missing)
+        let what: { missing = "" -> "its end can be reached without returning";  "returns nothing for \(missing)" }
+        say(at: seenAt(declaration: function_), message: "'\(name(of: function_))' returns \(type), and \(what)")
+    }
+
+    // ---- what a type is called
+
+    // A type as a message writes it, each name between its < > said:
+    // `Array<Element: Int<bits: 64, signed: true>>`; nothing for one that is
+    // not known whole.
+    function typeText {
+        let reach: Int
+        reach < 0 -> return ""
+        let thing: graph.reaches.read(at: reach).thing
+        graph.isParameter(thing: thing) -> return name(of: thing)
+        !isType(thing: thing) -> return ""
+        state inside: ""
+        state taken: held(holder: thing, fact: .takes)
+        taken >= 0 {
+            fact(of: taken) != .takes -> break
+            state said: ""
+            graph.isParameter(thing: taken) -> said: typeText(reach: graph.filled(name: taken, by: reach))
+            !graph.isParameter(thing: taken) -> said: valueText(at: valueOf(name: taken, by: reach))
+            said = "" -> return ""
+            inside: inside + { inside = "" -> "";  ", " } + "\(name(of: taken)): \(said)"
+            taken: next(of: taken)
+        }
+        inside = "" -> return name(of: thing)
+        return "\(name(of: thing))<\(inside)>"
+    }
+
+    // What fills `bits` in the Int<bits: 8> that `by` reached, as it is
+    // written, or what it is when nothing does.
+    function valueOf {
+        let name: Int
+        let by: Int
+        let it: graph.reaches.read(at: by)
+        it.inner >= 0 -> {
+            let inner: valueOf(name: name, by: it.inner)
+            // A name there is filled by what that was reached through.
+            let meant: { word(of: inner) = .name -> graph.named(thing: inner);  -1 }
+            meant >= 0 -> { fact(of: meant) = .takes & it.outer >= 0 -> return valueOf(name: meant, by: it.outer) }
+            return inner
+        }
+        let given: { it.written >= 0 -> graph.argument(name: name, of: it.written);  -1 }
+        given >= 0 -> return given
+        return held(holder: name, fact: .value)
+    }
+
+    function valueText {
+        let at: Int
+        let word: word(of: at)
+        word = .integer | word = .true | word = .false -> return text(of: at)
+        word = .minus & held(holder: at, fact: .left) < 0 -> {
+            let of: valueText(at: held(holder: at, fact: .right))
+            of = "" -> return ""
+            return "-" + of
+        }
+        return ""
+    }
+
+    // ---- case tests
+
+    // `.failed(reason: let r, code: 0)` would bind one and compare the
+    // other: a test does one of them.
+    function mixed {
+        let test: Int
+        let form: held(holder: test, fact: .right)
+        word(of: form) != .openParen -> return
+        state binds: false
+        state compared: -1
+        parts(form: form, binds: $binds, compared: $compared)
+        !binds | compared < 0 -> return
+        let label: held(holder: compared, fact: .place)
+        let field: { label >= 0 -> "'\(text(of: label))'";  "this field" }
+        say(at: { label >= 0 -> label;  compared }, message: "a case form binds or compares, not both: bind \(field) with let and test it with &")
+    }
+
+    function parts {
+        let form: Int
+        binding binds: Bool
+        binding compared: Int
+        state item: held(holder: form, fact: .with)
+        item >= 0 {
+            let given: { word(of: item) = .colon -> held(holder: item, fact: .value);  item }
+            let inner: word(of: given) = .openParen & word(of: held(holder: given, fact: .of)) = .dot
+            word(of: given) = .let | text(of: given) = "_" -> binds: true
+            inner -> parts(form: given, binds: $binds, compared: $compared)
+            // `true` is a case too, and asked for as one; a name nothing
+            // declares is said elsewhere.
+            let unknown: word(of: given).isName() & graph.named(thing: given) < 0
+            let asks: word(of: given) = .let | text(of: given) = "_" | word(of: given) = .dot | unknown | Coverage(graph: $graph).isForm(value: given)
+            !asks & !inner & compared < 0 -> compared: item
+            item: next(of: item)
         }
     }
 

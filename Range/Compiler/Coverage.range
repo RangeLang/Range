@@ -1,0 +1,567 @@
+// Which lines the branches before them leave anything for, and whether a
+// block's end can be reached, asked of the graph:
+//
+//     light = .red -> 1
+//     light = .red -> 2       handled by the branch above
+//     light = .green -> 3
+//     return 4                reached for .yellow, and never when there is none
+//
+// The branches are a table. A column is something the conditions test, a
+// name or a member of one that is the same in each, and a row what one
+// condition asks of them: a case each, or anything at all. `a | b` is two
+// rows. A row that asks for more than cases, as `n > 0` does, says nothing
+// of the rows after it.
+//
+// What is asked is whether a row finds a value that none before it takes. It
+// is asked a column at a time: a case leaves the rows that ask for it or for
+// anything, with what the case holds as columns in its place.
+
+// Whether what runs goes on to the line after it.
+enum Going { case on, leaves, unsure }
+
+// `subject = .red`, one test of a condition.
+construct CaseTest {
+    let subject: Int
+    let asked: Int
+}
+
+// The tests that hold together, and whether the condition asks for more.
+construct TestRow {
+    state tests: Array<CaseTest>()
+    state guarded: false
+}
+
+// What a row asks of each column: a case as it is written or declared, or
+// -1 for anything.
+construct Wants {
+    state cells: Array<Int>()
+}
+
+construct Coverage {
+    binding graph: Graph
+    // Whether something was asked that the graph does not say.
+    state unsure: false
+    // The types no value is of: what a @builtin function that never returns
+    // is said to give.
+    state nevers: Array<Int>()
+    state ready: false
+
+    function word { let of: Int;  return graph.word(of: of) }
+    function held { let holder: Int;  let fact: Fact;  return graph.held(holder: holder, fact: fact) }
+    function fact { let of: Int;  return graph.things.read(at: of).fact }
+    function next { let of: Int;  return graph.things.read(at: of).next }
+
+    // ---- where lines go
+
+    // Whether `thing`, a line or what a branch does, goes on to the next.
+    // `break` leaves a block that stands in a loop.
+    function going {
+        let thing: Int
+        let breaking: Bool
+        let deep: 0
+        let word: word(of: thing)
+        word = .return -> return Going.leaves
+        word = .break | word = .continue -> { breaking -> return Going.leaves;  return Going.on }
+        word = .for | word = .colon | word.holdsValue() | word = .function -> return Going.on
+        word = .openBrace & held(holder: thing, fact: .of) < 0 -> {
+            held(holder: thing, fact: .takes) >= 0 -> return Going.on
+            let condition: held(holder: thing, fact: .condition)
+            condition < 0 -> return going(block: thing, breaking: breaking, deep: deep)
+            // A loop that always runs ends only where it leaves.
+            word(of: condition) = .true & !breaksOut(of: thing) -> return Going.leaves
+            return Going.on
+        }
+        word = .arrow -> {
+            held(holder: thing, fact: .condition) >= 0 -> return Going.on
+            let last: next(of: thing) < 0
+            last -> return Going.leaves
+            return Going.unsure
+        }
+        fact(of: thing) = .outcome -> { graph.isValue(outcome: thing) & !graph.isRun(value: thing) -> return Going.leaves }
+        word = .openParen | word = .openBrace -> return going(call: thing, deep: deep)
+        return Going.on
+    }
+
+    // The same for the lines of a block, one after another.
+    function going {
+        let block: Int
+        let breaking: Bool
+        let deep: Int
+        state unsure: false
+        state inRun: false
+        state line: held(holder: block, fact: .line)
+        line >= 0 {
+            let one: going(thing: line, breaking: breaking, deep: deep)
+            one = .leaves -> return Going.leaves
+            one = .unsure -> unsure: true
+            let branch: leaving(line: line, breaking: breaking, deep: deep)
+            branch = .unsure -> unsure: true
+            // Branches in a row that each leave, whose tests take every
+            // case, leave together.
+            branch = .leaves & !inRun -> {
+                state missing: ""
+                let covers: covered(from: line, breaking: breaking, missing: $missing)
+                covers = .leaves -> return Going.leaves
+                covers = .unsure -> unsure: true
+            }
+            inRun: branch = .leaves
+            line: next(of: line)
+        }
+        unsure -> return Going.unsure
+        return Going.on
+    }
+
+    // Whether a call comes back.
+    function going {
+        let call: Int
+        let deep: Int
+        let run: graph.called(call: call)
+        run < 0 | deep > 6 -> return Going.unsure
+        word(of: run) != .function -> return Going.on
+        !ready -> findNevers()
+        state values: Array<Int>()
+        graph.gather(block: run, values: $values)
+        values.count > 0 -> {
+            let given: graph.follow(thing: run)
+            given < 0 -> return Going.unsure
+            let type: graph.reaches.read(at: given).thing
+            for never in nevers { never = type -> return Going.leaves }
+            return Going.on
+        }
+        returnsIn(of: run) -> return Going.on
+        return going(block: run, breaking: false, deep: deep + 1)
+    }
+
+    function findNevers {
+        ready: true
+        for whole in graph.wholes {
+            state line: graph.things.read(at: whole).first
+            line >= 0 {
+                word(of: line) = .function & graph.applies(declaration: line, name: "builtin") -> {
+                    let given: graph.follow(thing: line)
+                    given >= 0 -> { graph.isNothing(reach: given) -> nevers.append(value: graph.reaches.read(at: given).thing) }
+                }
+                line: next(of: line)
+            }
+        }
+    }
+
+    // Whether a `break` in the loop `of` leaves it: one in a loop inside it
+    // leaves that one.
+    function breaksOut {
+        let of: Int
+        state at: graph.things.read(at: of).first
+        at >= 0 {
+            let word: word(of: at)
+            let fact: fact(of: at)
+            word = .break & fact != .name -> return true
+            let loop: word = .for | word = .openBrace & (held(holder: at, fact: .condition) >= 0 | held(holder: at, fact: .takes) >= 0)
+            !loop & word != .function -> { breaksOut(of: at) -> return true }
+            at: next(of: at)
+        }
+        return false
+    }
+
+    function returnsIn {
+        let of: Int
+        state at: graph.things.read(at: of).first
+        at >= 0 {
+            word(of: at) = .return & fact(of: at) != .name -> return true
+            word(of: at) != .function & held(holder: at, fact: .takes) < 0 -> { returnsIn(of: at) -> return true }
+            at: next(of: at)
+        }
+        return false
+    }
+
+    // Whether `line` is a branch that leaves where its condition holds.
+    function leaving {
+        let line: Int
+        let breaking: Bool
+        let deep: 0
+        word(of: line) != .arrow | held(holder: line, fact: .condition) < 0 -> return Going.on
+        return going(thing: held(holder: line, fact: .outcome), breaking: breaking, deep: deep)
+    }
+
+    // ---- the table
+
+    // The rows `condition` asks, and none when there are too many.
+    function rows {
+        let of: Int
+        let condition: Int
+        let word: word(of: of)
+        state all: Array<TestRow>()
+        word = .and | word = .or -> {
+            let left: rows(of: held(holder: of, fact: .left), condition: condition)
+            let right: rows(of: held(holder: of, fact: .right), condition: condition)
+            word = .or -> {
+                for row in left { all.append(value: row) }
+                for row in right { all.append(value: row) }
+                return all
+            }
+            left.count * right.count > 256 -> return all
+            for row in left {
+                for other in right {
+                    state both: row
+                    for test in other.tests { both.tests.append(value: test) }
+                    other.guarded -> both.guarded: true
+                    all.append(value: both)
+                }
+            }
+            return all
+        }
+        state row: TestRow()
+        let subject: held(holder: of, fact: .left)
+        let asked: held(holder: of, fact: .right)
+        let tests: word = .equal & subject >= 0 & isStill(path: subject, condition: condition) & isForm(value: asked)
+        tests -> row.tests.append(value: CaseTest(subject: subject, asked: asked))
+        !tests -> row.guarded: true
+        all.append(value: row)
+        return all
+    }
+
+    // Whether `path` is the same in every branch: a name or a member of
+    // one, and no name the condition itself binds.
+    function isStill {
+        let path: Int
+        let condition: Int
+        held(holder: path, fact: .fills) >= 0 -> return false
+        word(of: path) = .dot -> {
+            let of: held(holder: path, fact: .of)
+            return of >= 0 & isStill(path: of, condition: condition)
+        }
+        word(of: path) != .name -> return false
+        state around: graph.named(thing: path)
+        around < 0 -> return false
+        around >= 0 {
+            around = condition -> return false
+            around: graph.things.read(at: around).holder
+        }
+        return true
+    }
+
+    // Whether `value` is a case, with what it holds asked for by a case,
+    // bound or left: `.failed`, `.failed(let at)`, `true`. One that holds a
+    // value, `.failed(3)`, is compared.
+    function isForm {
+        let value: Int
+        let word: word(of: value)
+        word.isName() -> return graph.words.read(at: graph.spells(of: value)) >= 0
+        word = .dot -> {
+            let of: held(holder: value, fact: .of)
+            return of < 0 | graph.isType(value: of)
+        }
+        word != .openParen | word(of: held(holder: value, fact: .of)) != .dot -> return false
+        !isForm(value: held(holder: value, fact: .of)) -> return false
+        state item: held(holder: value, fact: .with)
+        item >= 0 {
+            let given: payload(item: item)
+            word(of: given) != .let & graph.text(of: given) != "_" & !isForm(value: given) -> return false
+            item: next(of: item)
+        }
+        return true
+    }
+
+    // What stands for one of the values a case holds: `let n` in `at: let n`.
+    function payload { let item: Int;  word(of: item) = .colon -> return held(holder: item, fact: .value);  return item }
+
+    // ---- what is left
+
+    // The case `cell` asks of a value that is `type`, or -1.
+    function caseOf {
+        let cell: Int
+        let type: Int
+        word(of: cell) = .case & graph.gives.read(at: cell) >= 0 -> return cell
+        let form: { word(of: cell) = .openParen -> held(holder: cell, fact: .of);  cell }
+        let name: { word(of: form) = .dot -> held(holder: form, fact: .name);  form }
+        let enum_: { type < 0 -> -1;  graph.reaches.read(at: type).thing }
+        let asked: { word(of: enum_) = .enum -> graph.within(declaration: enum_, spelled: graph.spells(of: name));  -1 }
+        let of: { word(of: form) = .dot -> held(holder: form, fact: .of);  -1 }
+        // `Light.red`, of a value that is no Light, is said elsewhere.
+        let written: { of < 0 -> asked;  graph.named(thing: name) }
+        word(of: asked) = .case & written = asked -> return asked
+        unsure: true
+        return -1
+    }
+
+    // The lines that say what a case holds.
+    function holds {
+        let case_: Int
+        state all: Array<Int>()
+        let value: held(holder: case_, fact: .value)
+        value < 0 -> return all
+        word(of: value) != .openBrace -> {
+            all.append(value: value)
+            return all
+        }
+        state line: held(holder: value, fact: .line)
+        line >= 0 {
+            all.append(value: line)
+            line: next(of: line)
+        }
+        return all
+    }
+
+    // `row` where its first column is `case_`: what that holds, then the
+    // other columns.
+    function within {
+        let row: Wants
+        let case_: Int
+        let count: Int
+        state one: Wants()
+        let cell: row.cells.read(at: 0)
+        let given: { cell >= 0 & word(of: cell) = .openParen -> held(holder: cell, fact: .with);  -1 }
+        state item: given
+        for at in 0..<count {
+            // A case asked with less than it holds, or more, is said elsewhere.
+            given >= 0 & item < 0 -> unsure: true
+            let asks: { item >= 0 -> payload(item: item);  -1 }
+            let any: asks < 0 | word(of: asks) = .let | graph.text(of: asks) = "_"
+            one.cells.append(value: { any -> -1;  asks })
+            item >= 0 -> item: next(of: item)
+        }
+        item >= 0 -> unsure: true
+        for at in 1..<row.cells.count { one.cells.append(value: row.cells.read(at: at)) }
+        return one
+    }
+
+    function finds {
+        let row: Wants
+        let after: Array<Wants>
+        let types: Array<Int>
+        let case_: Int
+        let lines: holds(case_: case_)
+        state inner: Array<Int>()
+        for line in lines { inner.append(value: graph.seen(one: graph.follow(thing: line), outer: types.read(at: 0))) }
+        for at in 1..<types.count { inner.append(value: types.read(at: at)) }
+        state left: Array<Wants>()
+        for one in after {
+            let cell: one.cells.read(at: 0)
+            state same: cell < 0
+            cell >= 0 -> same: caseOf(cell: cell, type: types.read(at: 0)) = case_
+            same -> left.append(value: within(row: one, case_: case_, count: lines.count))
+        }
+        return finds(row: within(row: row, case_: case_, count: lines.count), after: left, types: inner)
+    }
+
+    // Whether some value is what `row` asks for and none of `after`, the
+    // rows before it, takes.
+    function finds {
+        let row: Wants
+        let after: Array<Wants>
+        let types: Array<Int>
+        types.count = 0 -> return after.count = 0
+        let type: types.read(at: 0)
+        let first: row.cells.read(at: 0)
+        first >= 0 -> {
+            let case_: caseOf(cell: first, type: type)
+            case_ < 0 -> return true
+            return finds(row: row, after: after, types: types, case_: case_)
+        }
+        state cases: Array<Int>()
+        let enum_: { type < 0 -> -1;  graph.reaches.read(at: type).thing }
+        word(of: enum_) = .enum -> {
+            state line: held(holder: enum_, fact: .line)
+            line >= 0 {
+                word(of: line) = .case -> cases.append(value: line)
+                line: next(of: line)
+            }
+        }
+        // Where each case is asked for by some row, one of them may be left.
+        state each: cases.count > 0
+        state asked: Array<Int>()
+        for one in after { one.cells.read(at: 0) >= 0 -> asked.append(value: caseOf(cell: one.cells.read(at: 0), type: type)) }
+        for case_ in cases {
+            state found: false
+            for one in asked { one = case_ -> found: true }
+            !found -> each: false
+        }
+        each -> {
+            for case_ in cases { finds(row: row, after: after, types: types, case_: case_) -> return true }
+            return false
+        }
+        state rest: Array<Wants>()
+        for one in after { one.cells.read(at: 0) < 0 -> rest.append(value: pastFirst(row: one)) }
+        state others: Array<Int>()
+        for at in 1..<types.count { others.append(value: types.read(at: at)) }
+        return finds(row: pastFirst(row: row), after: rest, types: others)
+    }
+
+    function pastFirst {
+        let row: Wants
+        state one: Wants()
+        for at in 1..<row.cells.count { one.cells.append(value: row.cells.read(at: at)) }
+        return one
+    }
+
+    // ---- a run of branches
+
+    // Lays out the table of `branches`, one row for each way a condition can
+    // hold.
+    function table {
+        let branches: Array<Int>
+        state table: Table()
+        for branch in branches {
+            let condition: held(holder: branch, fact: .condition)
+            state each: Array<TestRow>()
+            condition < 0 | word(of: branch) != .arrow -> each.append(value: TestRow())
+            condition >= 0 & word(of: branch) = .arrow -> each: rows(of: condition, condition: condition)
+            each.count = 0 -> each.append(value: TestRow(guarded: true))
+            for row in each {
+                state cells: Array<Int>()
+                state guarded: row.guarded
+                for test in row.tests {
+                    state column: 0
+                    column < table.subjects.count & !graph.writtenAlike(a: table.subjects.read(at: column), b: test.subject) { column: column + 1 }
+                    column = table.subjects.count -> {
+                        table.subjects.append(value: test.subject)
+                        let type: graph.follow(thing: test.subject)
+                        type < 0 -> unsure: true
+                        table.types.append(value: type)
+                    }
+                    cells.count <= column { cells.append(value: -1) }
+                    // A second test of one name asks for more than a case.
+                    cells.read(at: column) >= 0 -> guarded: true
+                    cells.read(at: column) < 0 -> cells.write(at: column, value: test.asked)
+                }
+                table.rows.append(value: Wants(cells: cells))
+                table.guarded.append(value: guarded)
+                table.branches.append(value: branch)
+            }
+        }
+        // Every row has a cell for each column.
+        state wide: Array<Wants>()
+        for row in table.rows {
+            state cells: row.cells
+            cells.count < table.subjects.count { cells.append(value: -1) }
+            wide.append(value: Wants(cells: cells))
+        }
+        table.rows: wide
+        return table
+    }
+
+    // Those of `branches` that the ones before them leave nothing for. The
+    // last may be a line without a condition.
+    function handled {
+        let branches: Array<Int>
+        state all: Array<Int>()
+        unsure: false
+        let table: table(branches: branches)
+        unsure | table.subjects.count = 0 -> return all
+        state before: Array<Wants>()
+        for at in 0..<table.rows.count {
+            let row: table.rows.read(at: at)
+            let left: finds(row: row, after: before, types: table.types)
+            unsure -> return Array<Int>()
+            // One of the ways a condition can hold is enough to say it.
+            let branch: table.branches.read(at: at)
+            !left & (all.count = 0 | all.read(at: all.count - 1) != branch) -> all.append(value: branch)
+            !table.guarded.read(at: at) -> before.append(value: row)
+        }
+        return all
+    }
+
+    // Whether the branches that leave from the line `from` on take every
+    // value, and with those left over, as they are written.
+    function covered {
+        let from: Int
+        let breaking: Bool
+        binding missing: String
+        state branches: Array<Int>()
+        state line: from
+        line >= 0 {
+            leaving(line: line, breaking: breaking) != .leaves -> break
+            branches.append(value: line)
+            line: next(of: line)
+        }
+        unsure: false
+        let table: table(branches: branches)
+        unsure -> return Going.unsure
+        table.subjects.count = 0 -> return Going.on
+        state taken: Array<Wants>()
+        for at in 0..<table.rows.count { !table.guarded.read(at: at) -> taken.append(value: table.rows.read(at: at)) }
+        state any: Wants()
+        for subject in table.subjects { any.cells.append(value: -1) }
+        let left: finds(row: any, after: taken, types: table.types)
+        unsure -> return Going.unsure
+        !left -> return Going.leaves
+        missing: leftOver(table: table, taken: taken)
+        return Going.on
+    }
+
+    // The cases no branch takes: '.yellow', or of several names 'a = .on & b = .off'.
+    function leftOver {
+        let table: Table
+        let taken: Array<Wants>
+        let width: table.subjects.count
+        state said: ""
+        state at: Array<Int>()
+        for column in 0..<width { at.append(value: 0) }
+        for tried in 0..<4096 {
+            state row: Wants()
+            state text: ""
+            for column in 0..<width {
+                let case_: caseAt(type: table.types.read(at: column), at: at.read(at: column))
+                row.cells.append(value: case_)
+                let subject: { width > 1 -> path(at: table.subjects.read(at: column)) + " = ";  "" }
+                case_ >= 0 -> text: text + { text = "" -> "";  " & " } + "\(subject).\(graph.text(of: held(holder: case_, fact: .name)))"
+            }
+            let left: finds(row: row, after: taken, types: table.types)
+            left & text != "" -> said: said + { said = "" -> "";  ", " } + "'\(text)'"
+            // The next of them: the last name's case changes first.
+            state column: width - 1
+            column >= 0 {
+                let count: caseCount(type: table.types.read(at: column))
+                at.read(at: column) + 1 < count -> {
+                    at.write(at: column, value: at.read(at: column) + 1)
+                    break
+                }
+                at.write(at: column, value: 0)
+                column: column - 1
+            }
+            column < 0 -> return said
+        }
+        return said
+    }
+
+    function path {
+        let at: Int
+        word(of: at) != .dot -> return graph.text(of: at)
+        return path(at: held(holder: at, fact: .of)) + "." + graph.text(of: held(holder: at, fact: .name))
+    }
+
+    function caseAt {
+        let type: Int
+        let at: Int
+        state left: at
+        state line: held(holder: graph.reaches.read(at: type).thing, fact: .line)
+        line >= 0 {
+            word(of: line) = .case -> {
+                left = 0 -> return line
+                left: left - 1
+            }
+            line: next(of: line)
+        }
+        return -1
+    }
+
+    function caseCount {
+        let type: Int
+        state count: 0
+        state line: held(holder: graph.reaches.read(at: type).thing, fact: .line)
+        line >= 0 {
+            word(of: line) = .case -> count: count + 1
+            line: next(of: line)
+        }
+        return count
+    }
+}
+
+// What the branches test, one column each, and a row for each way a
+// condition can hold.
+construct Table {
+    state subjects: Array<Int>()
+    state types: Array<Int>()
+    state rows: Array<Wants>()
+    state guarded: Array<Bool>()
+    state branches: Array<Int>()
+}

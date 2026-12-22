@@ -242,9 +242,10 @@ of date; which is George's to say.
   applies again, are refused by a compile only.
 - `Errors.range` says what is wrong with a program, asked of the graph before
   it runs (`--now`, `--means`), in C's words. Of the 524 programs a compile
-  refuses, `check-compiler-errors` counts how many Range does; next are which
-  lines a condition leaves unreached, names, calls, what a derived reaches
-  and what a binding outlives, and what is asked for. Beside C it does not
+  refuses, `check-compiler-errors` counts how many Range does; next are what
+  is refused where a line is laid out (`refuse` in Materialize.range), names,
+  calls, what a derived reaches and what a binding outlives, and what is
+  asked for. Beside C it does not
   see that `Int` and `Int<bits: 64>` in two functions of one name are the
   same. C says nothing of a slot and a line of one name,
   `function f { let a: Int;  let a: 3 }`, and says of `let k: k` that k
