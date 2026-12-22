@@ -36,6 +36,32 @@ enum Word {
     // Whether the word is a thing: a name, a number or a string.
     function isThing { return Word = .integer | Word = .float | Word = .string | isName() }
 
+    // Whether it is a symbol: it joins, opens, closes or separates things.
+    function isSymbol { return Word != .end & !isThing() }
+
+    // How tightly an operator between two values binds, 0 the loosest, or -1
+    // for what is none.
+    function binds {
+        Word = .or -> return 0
+        Word = .and -> return 1
+        Word = .equal | Word = .unequal | Word = .less | Word = .more | Word = .atMost | Word = .atLeast -> return 2
+        Word = .upTo -> return 3
+        Word = .plus | Word = .minus -> return 4
+        Word = .times | Word = .over | Word = .percent -> return 5
+        return -1
+    }
+
+    // Whether the word is an operator that can name a function: `+ { … }`.
+    function namesFunction { return Word = .not | Word != .upTo & binds() >= 0 }
+
+    // Whether a value goes on with the word, first on a line, and whether a
+    // line goes on after it, last on one.
+    function goesOn { return binds() >= 0 | Word = .dot | Word = .question | Word = .colon | Word = .comma }
+    function leavesOpen {
+        return binds() >= 0 | Word = .not | Word = .arrow | Word = .colon | Word = .comma | Word = .dot
+             | Word = .openParen | Word = .openBracket
+    }
+
     function opens { return Word = .openBrace | Word = .openParen | Word = .openBracket }
     function closes { return Word = .closeBrace | Word = .closeParen | Word = .closeBracket }
 

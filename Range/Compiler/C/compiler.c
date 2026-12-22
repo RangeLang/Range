@@ -2,7 +2,6 @@
  * that still run in C once the sources are read. */
 #define _XOPEN_SOURCE 700
 #include "compiler.h"
-#include "lexer.h"
 #include "graph.h"
 #include <dirent.h>
 #include <errno.h>
@@ -151,7 +150,6 @@ void compilerParse(RangeReader *reader, RangeNode *tree, long show)
     RangeNode *unit = finishTree(reader, tree, compilation.size, error, sizeof(error));
     free(compilation.source);
     compilation.source = NULL;
-    rangeLexerRelease();
     if (!unit) { fprintf(stderr, "%s\n", error); compilation.failures += 1; return; }
     compilation.units[compilation.unitCount++] = unit;
     if (show) rangeGraphWriteTree(stdout, unit, 0);
@@ -166,25 +164,12 @@ void compilerTokenError(long index, long line, long column, const char *category
     fprintf(stderr, "%s:%ld:%ld: error[%s]: %s\n", compilation.reader.path, line, column, category, message);
     compilation.failures += 1;
 }
-/* The source just read is refused by a check and never read into nodes: its text and
- * tokens are let go. Its errors were counted as they were written. */
-void compilerRefuse(long index)
+/* The source just read is not read into nodes: it was only listed, or a
+ * check refused it, whose errors were counted as they were written. */
+void compilerForget(void)
 {
-    (void)index;
     free(compilation.source);
     compilation.source = NULL;
-    rangeLexerRelease();
-}
-void compilerForget(long index)
-{
-    (void)index;
-    for (long span = 0, spans = compilerSpans(); span < spans; ++span) {
-        long last = compilerSpanFirst(span) + compilerSpanTokens(span) - 1;
-        if (compilerSpanTokens(span) && compilerTokenFailure(last)) compilation.failures += 1;
-    }
-    free(compilation.source);
-    compilation.source = NULL;
-    rangeLexerRelease();
 }
 
 long compilerMatch(const char *name, const char *input)
@@ -306,7 +291,6 @@ RangeNode *compilerParseText(RangeArena *arena, const char *path, const char *te
     compilation.size = length;
     RangeReader reader = {.arena = arena, .path = path, .source = text};
     RangeNode *unit = finishTree(&reader, parseText(&reader), length, error, errorSize);
-    rangeLexerRelease();
     compilation.source = held;
     compilation.size = heldSize;
     return unit;

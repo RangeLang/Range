@@ -8,13 +8,6 @@
 // tokens inside a string's \( ) are not kept, so they are not checked, and
 // neither is text a macro builds: Outline.range refuses those.
 
-// List punctuation belongs to the compiler grammar, not a project's macros.
-construct ListSyntax {
-    let opening: "["
-    let separator: ","
-    let closing: "]"
-}
-
 // Checks the pairs of one source from its tokens, and gives how many
 // errors it wrote: any refuses the source. A closer that closes another opener ends the check:
 // what follows it cannot be told apart from its consequences.

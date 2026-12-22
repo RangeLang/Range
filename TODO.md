@@ -232,9 +232,8 @@ of date; which is George's to say.
 - `--now` runs sources C has not checked: `"a\rb"`, whose escape a compile
   refuses, runs as if `\r` were a backslash.
 - A `)` in a comment inside `\( )` closes the interpolation.
-- Spans and tokens are fetched from C a field at a time; sources containing
-  NUL are read a byte at a time; `nextafter` can go. The reserved spellings
-  are rebuilt for each macro text.
+- Sources containing NUL are read from C a byte at a time; `nextafter` can
+  go. The reserved spellings are rebuilt for each macro text.
 - Range cannot read `errno`.
 
 ## Library

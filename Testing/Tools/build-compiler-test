@@ -13,4 +13,4 @@ C="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../Range/Compiler/C" && pwd -P)"
 half="$1" test="$2" output="$3"
 shift 3
 clang -std=c17 -Wall -Wextra -Werror -O1 -mmacosx-version-min=14.0 "$@" -Dmain=compilerTest -Wl,-e,_compilerTest \
-    "$test" "$C"/{lexer,materialize,model,graph,native,shapes,builtins}.c "$half" -o "$output"
+    "$test" "$C"/{materialize,model,graph,native,shapes,builtins}.c "$half" -o "$output"

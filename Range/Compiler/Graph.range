@@ -27,16 +27,17 @@ enum Fact {
 }
 
 // One token where it is written, and what it spells: a spelling's position,
-// or -1 for a source's end. `kind` says the word again as a number (Token).
+// or -1 for a source's end. `inside` is where the first \( ) of a string is, as
+// its token says.
 construct Occurrence {
     let source: Int
     let word: Word
-    let kind: Int
     let offset: Int
     let length: Int
     let line: Int
     let column: Int
     let spells: Int
+    let inside: Int
 }
 
 // One thing: the occurrence it is at, what holds it and how, and the things
@@ -107,23 +108,9 @@ construct Graph {
     function add {
         let token: Token
         let text: Source
-        let spells: { token.kind = 0 -> -1;  index.spelling(of: text, start: token.offset, length: token.length) }
-        let word: { token.word = .end -> readBack(kind: token.kind, spells: spells);  token.word }
-        occurrences.append(value: Occurrence(source: paths.count - 1, word: word, kind: token.kind, offset: token.offset, length: token.length,
-            line: token.line, column: token.column, spells: spells))
-    }
-
-    // The word of a token inside a string's `\( )`, which C hands back
-    // without it.
-    function readBack {
-        let kind: Int
-        let spells: Int
-        kind = 0 -> return Word.end
-        kind = 2 -> return Word.integer
-        kind = 3 -> return Word.float
-        kind = 4 -> return Word.string
-        spells < index.held -> return index.words.read(at: spells)
-        return Word.name
+        let spells: { token.word = .end -> -1;  index.spelling(of: text, start: token.offset, length: token.length) }
+        occurrences.append(value: Occurrence(source: paths.count - 1, word: token.word, offset: token.offset, length: token.length,
+            line: token.line, column: token.column, spells: spells, inside: token.inside))
     }
 
     // ---- what is written at an occurrence
@@ -135,13 +122,7 @@ construct Graph {
         return occurrences.read(at: at).word
     }
 
-    function kind {
-        let at: Int
-        at < 0 | at >= occurrences.count -> return 0
-        return occurrences.read(at: at).kind
-    }
-
-    function isName { let at: Int;  return kind(at: at) = 1 }
+    function isName { let at: Int;  return word(at: at).isName() }
 
     function spelling {
         let at: Int
@@ -150,39 +131,15 @@ construct Graph {
         return index.spellings.read(at: spells)
     }
 
-    // Whether the name or symbol `spelled` is written at `at`.
-    function is {
-        let at: Int
-        let spelled: String
-        at < 0 | at >= occurrences.count -> return false
-        let one: occurrences.read(at: at)
-        one.length != spelled.count | one.kind != 1 & one.kind != 5 -> return false
-        return index.spellings.read(at: one.spells) = spelled
-    }
-
-    // Whether the operator at `at` can name a function: `+ { … }`.
-    function declarable {
-        let at: Int
-        return is(at: at, spelled: "=") | is(at: at, spelled: "+") | is(at: at, spelled: "-") | is(at: at, spelled: "*")
-             | is(at: at, spelled: "/") | is(at: at, spelled: "%") | is(at: at, spelled: "<") | is(at: at, spelled: ">")
-             | is(at: at, spelled: "<=") | is(at: at, spelled: ">=") | is(at: at, spelled: "!") | is(at: at, spelled: "&")
-             | is(at: at, spelled: "|") | is(at: at, spelled: "!=")
-    }
-
-    function valueWord {
-        let at: Int
-        return is(at: at, spelled: "let") | is(at: at, spelled: "state") | is(at: at, spelled: "derived") | is(at: at, spelled: "binding")
-    }
-
     // Whether a declaration's word stands at `at`: `construct`, `enum` or
     // `function`, seen with the name after it or, for a function, with the
     // operator that names it.
-    function wordAt {
+    function declares {
         let at: Int
-        let named: isName(at: at + 1) | is(at: at + 1, spelled: "#") & isName(at: at + 2)
-        is(at: at, spelled: "construct") | is(at: at, spelled: "enum") | is(at: at, spelled: "macro") -> return named
-        !is(at: at, spelled: "function") -> return false
-        return named | declarable(at: at + 1)
+        let word: word(at: at)
+        let named: isName(at: at + 1) | word(at: at + 1) = .hash & isName(at: at + 2)
+        word = .construct | word = .enum | word = .macro -> return named
+        return word = .function & (named | word(at: at + 1).namesFunction())
     }
 
     function place {
@@ -193,17 +150,14 @@ construct Graph {
 
     // ---- blocks and lists
 
-    function opens { let at: Int;  return is(at: at, spelled: "{") | is(at: at, spelled: "(") | is(at: at, spelled: ListSyntax().opening) }
-    function closes { let at: Int;  return is(at: at, spelled: "}") | is(at: at, spelled: ")") | is(at: at, spelled: ListSyntax().closing) }
-
     // The closer of the opener at `at`, or the source's end without one.
     function closing {
         let at: Int
         state depth: 0
         state p: at
-        kind(at: p) != 0 {
-            opens(at: p) -> depth: depth + 1
-            closes(at: p) -> depth: depth - 1
+        word(at: p) != .end {
+            word(at: p).opens() -> depth: depth + 1
+            word(at: p).closes() -> depth: depth - 1
             depth = 0 -> return p
             p: p + 1
         }
@@ -214,7 +168,7 @@ construct Graph {
     function past {
         let at: Int
         let p: closing(at: at)
-        kind(at: p) = 0 -> return p
+        word(at: p) = .end -> return p
         return p + 1
     }
 
@@ -223,9 +177,9 @@ construct Graph {
         let at: Int
         state depth: 0
         state p: at
-        kind(at: p) != 0 {
-            is(at: p, spelled: "<") -> depth: depth + 1
-            is(at: p, spelled: ">") -> depth: depth - 1
+        word(at: p) != .end {
+            word(at: p) = .less -> depth: depth + 1
+            word(at: p) = .more -> depth: depth - 1
             p: p + 1
             depth = 0 -> return p
         }
@@ -237,9 +191,9 @@ construct Graph {
     function closure {
         let at: Int
         state p: at + 1
-        isName(at: p) & !is(at: p, spelled: "in") {
-            is(at: p + 1, spelled: "in") -> return true
-            !is(at: p + 1, spelled: ",") -> return false
+        isName(at: p) & word(at: p) != .in {
+            word(at: p + 1) = .in -> return true
+            word(at: p + 1) != .comma -> return false
             p: p + 2
         }
         return false
@@ -252,14 +206,14 @@ construct Graph {
         let at: Int
         let operators: true
         let only: false
-        !isName(at: at) & !(operators & declarable(at: at)) -> return false
-        valueWord(at: at) | is(at: at, spelled: "return") | is(at: at, spelled: "for") | is(at: at, spelled: "break")
-            | is(at: at, spelled: "continue") | is(at: at, spelled: "macro") | is(at: at, spelled: "extension")
-            | is(at: at, spelled: "case") | is(at: at, spelled: "in") -> return false
-        only & is(at: at + 1, spelled: "(") -> return true
-        let opens: { is(at: at + 1, spelled: "<") -> pastAngles(at: at + 1);  at + 1 }
-        for p in at..<opens { is(at: p, spelled: "{") | is(at: p, spelled: "}") | is(at: p, spelled: ";") -> return false }
-        return is(at: opens, spelled: "{") & !closure(at: opens)
+        let word: word(at: at)
+        !word.isName() & !(operators & word.namesFunction()) -> return false
+        word.holdsValue() | word = .return | word = .for | word = .break | word = .continue | word = .macro | word = .extension
+            | word = .case | word = .in -> return false
+        only & word(at: at + 1) = .openParen -> return true
+        let opens: { word(at: at + 1) = .less -> pastAngles(at: at + 1);  at + 1 }
+        for p in at..<opens { word(at: p) = .openBrace | word(at: p) = .closeBrace | word(at: p) = .semicolon -> return false }
+        return word(at: opens) = .openBrace & !closure(at: opens)
     }
 
     // ---- what is written at a thing
@@ -269,8 +223,6 @@ construct Graph {
     // The word a thing is at, `.end` for no thing.
     function word { let of: Int;  of < 0 -> Word.end;  return occurrence(of: of).word }
 
-    function kind { let of: Int;  of < 0 -> 0;  return occurrence(of: of).kind }
-
     function spells { let of: Int;  of < 0 -> -1;  return occurrence(of: of).spells }
 
     // The word or symbol a thing is at, nothing for no thing. A string is
@@ -279,7 +231,7 @@ construct Graph {
         let of: Int
         of < 0 -> return ""
         let one: occurrence(of: of)
-        one.kind = 4 -> return "\""
+        one.word = .string -> return "\""
         one.spells < 0 -> return ""
         return index.spellings.read(at: one.spells)
     }
@@ -309,7 +261,7 @@ construct Graph {
     function listIndex {
         state uses: Array<Int>()
         for at in 0..<index.spellings.count { uses.append(value: 0) }
-        for one in occurrences { one.kind != 0 -> uses.write(at: one.spells, value: uses.read(at: one.spells) + 1) }
+        for one in occurrences { one.word != .end -> uses.write(at: one.spells, value: uses.read(at: one.spells) + 1) }
         for at in 0..<index.spellings.count {
             print(message: "\({ at < index.held -> "reserved";  "spelling" }) \(at) uses \(uses.read(at: at)) \(index.spellings.read(at: at))")
         }
@@ -322,12 +274,11 @@ construct Graph {
                 source: one.source
                 open: Array<Int>()
             }
-            one.kind = 0 -> continue
-            is(at: at, spelled: "}") | is(at: at, spelled: ")") | is(at: at, spelled: ListSyntax().closing) ->
-                { open.count > 0 -> open.remove(at: open.count - 1) }
+            one.word = .end -> continue
+            one.word.closes() & open.count > 0 -> open.remove(at: open.count - 1)
             let inside: { open.count = 0 -> "-";  "\(open.read(at: open.count - 1))" }
             print(message: "occurrence \(count) \(place(at: at)) spells \(one.spells) inside \(inside)")
-            is(at: at, spelled: "{") | is(at: at, spelled: "(") | is(at: at, spelled: ListSyntax().opening) -> open.append(value: count)
+            one.word.opens() -> open.append(value: count)
             count: count + 1
         }
         print(message: "index: spellings=\(index.spellings.count) occurrences=\(count)")

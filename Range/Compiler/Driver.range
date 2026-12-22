@@ -16,46 +16,31 @@
 //
 // and the status is then 65.
 function tokenKind {
-    let kind: Int
-    kind = 1 -> return "name"
-    kind = 2 -> return "integer"
-    kind = 3 -> return "float"
-    kind = 4 -> return "string"
-    kind = 5 -> return "symbol"
-    return "end"
+    let word: Word
+    word = .end -> return "end"
+    word = .integer | word = .float | word = .string -> return "\(word)"
+    word.isName() -> return "name"
+    return "symbol"
 }
 
 function listSpan {
     let path: String
-    let span: Int
+    let lexed: Lexed
+    let at: Int
     let indent: String
-    let first: compilerSpanFirst(span: span)
-    state index: first
-    index < first + compilerSpanTokens(span: span) {
-        let place: "\(indent)\(path):\(compilerTokenLine(index: index)):\(compilerTokenColumn(index: index))"
-        compilerTokenFailure(index: index) != 0 -> {
-            print(message: "\(place) failure \(compilerTokenOffset(index: index)) \(compilerTokenMessage(index: index))")
-            return
+    let span: lexed.spans.read(at: at)
+    for token in span.tokens {
+        print(message: "\(indent)\(path):\(token.line):\(token.column) \(tokenKind(word: token.word)) \(token.offset) \(token.length)")
+        state inside: token.inside
+        inside >= 0 {
+            let inner: lexed.spans.read(at: inside)
+            print(message: "\(indent)  span \(inner.start) \(inner.end)")
+            listSpan(path: path, lexed: lexed, at: inside, indent: indent + "  ")
+            inside: inner.next
         }
-        let kind: compilerTokenKind(index: index)
-        print(message: "\(place) \(tokenKind(kind: kind)) \(compilerTokenOffset(index: index)) \(compilerTokenLength(index: index))")
-        // The interpolations of a string: the spans that start in its body,
-        // each past the one before it, which holds its own.
-        kind = 4 -> {
-            state inner: span + 1
-            state after: compilerTokenBodyStart(index: index)
-            inner < compilerSpans() {
-                let start: compilerSpanStart(span: inner)
-                start >= compilerTokenBodyStart(index: index) & start < compilerTokenBodyEnd(index: index) & start >= after -> {
-                    print(message: "\(indent)  span \(start) \(compilerSpanEnd(span: inner))")
-                    listSpan(path: path, span: inner, indent: indent + "  ")
-                    after: compilerSpanEnd(span: inner)
-                }
-                inner: inner + 1
-            }
-        }
-        index: index + 1
     }
+    span.failure = .present(let failure) ->
+        print(message: "\(indent)\(path):\(failure.line):\(failure.column) failure \(failure.offset) \(failure.message)")
 }
 
 // Each invocation asks for one result. Only native compilation has
@@ -78,21 +63,48 @@ construct Compilation {
     state checkOnly: 0
 }
 
+// The compiler's foreign String stops at NUL. Recover the full byte
+// sequence only when the file is longer than that string.
+function compilerSource {
+    let path: ""
+    let text: compilerText()
+    let size: compilerSize()
+    size = text.count -> return Source(text: text, path: path)
+    state bytes: Array<Byte>()
+    for at in 0..<size { bytes.append(value: Byte(compilerByte(at: at))) }
+    return Source(text: byteStorage(bytes: bytes, length: size), path: path)
+}
+
+// Entry used by compilerParseText for text built by a macro. It is read
+// into a graph of its own, which ends with it.
+function parseText {
+    let reader: Int
+    state graph: Graph()
+    graph.index.holdReserved()
+    let text: compilerSource()
+    return readUnit(reader: reader, graph: $graph, path: "", text: text,
+                    lexed: lexSource(index: graph.index, source: text, end: compilerSize()))
+}
+
 // Compiles the sources at `paths`, in order, as `request` asks. The status is
 // 0 when what it asks for was written.
 function compileRequest {
     let request: Compilation
     let paths: Array<String>
     compilerBegin(count: paths.count, quiet: request.quiet, listing: request.listing, checkOnly: request.checkOnly) = 0 -> return 70
-    let status: compilePaths(request: request, paths: paths)
+    // Whether a source did not lex to its end: it can still be listed.
+    state failed: false
+    let status: compilePaths(request: request, paths: paths, failed: $failed)
     let errors: compilerEnd()
     status != 0 -> return status
+    failed -> return 65
     return errors
 }
 
 function compilePaths {
     let request: Compilation
     let paths: Array<String>
+    binding failed: Bool
     let mode: request.mode
     let runs: mode = .now | mode = .record | mode = .steps
     state broken: false
@@ -103,58 +115,60 @@ function compilePaths {
         let reader: compilerRead(path: path)
         reader = 0 -> return 66
         let text: compilerSource(path: path)
-        let tokens: lexSource(index: graph.index, source: text, end: compilerSize())
+        let lexed: lexSource(index: graph.index, source: text, end: compilerSize())
+        let tokens: lexed.tokens()
+        lexed.failure() != .absent -> failed: true
         mode = .roles -> {
             writeRoles(text: text, tokens: tokens, names: indexSource(index: graph.index, source: source, text: text, tokens: tokens))
-            compilerForget(source: source)
+            compilerForget()
             continue
         }
         mode = .lexed -> {
-            listSpan(path: path, span: 0, indent: "")
-            compilerForget(source: source)
+            listSpan(path: path, lexed: lexed, at: 0, indent: "")
+            compilerForget()
             continue
         }
         mode = .index -> {
             graph.add(path: path, text: text, tokens: tokens)
-            compilerForget(source: source)
+            compilerForget()
             continue
         }
         mode = .outline | mode = .means | runs -> {
-            let lexed: isLexed(tokens: tokens)
+            let ends: isLexed(tokens: tokens)
             state stopped: -1
-            lexed -> stopped: readOutline(graph: $graph, path: path, text: text, tokens: tokens).at
+            ends -> stopped: readOutline(graph: $graph, path: path, text: text, lexed: lexed).at
             // A source not read whole is not run: what is wrong with it is
             // said below, as a compile says it.
-            !runs | lexed & stopped < 0 -> {
-                compilerForget(source: source)
-                lexed & mode = .outline -> graph.listOutline(stopped: stopped)
-                lexed & mode != .outline -> graph.indexNames()
+            !runs | ends & stopped < 0 -> {
+                compilerForget()
+                ends & mode = .outline -> graph.listOutline(stopped: stopped)
+                ends & mode != .outline -> graph.indexNames()
                 continue
             }
             broken: true
         }
         mode = .seen -> {
             listSeen(index: graph.index, path: path, text: text, tokens: tokens)
-            compilerForget(source: source)
+            compilerForget()
             continue
         }
-        // A source whose pairs do not close is refused here: C does not
-        // parse it, and the checks after this one are not asked.
+        // A source whose pairs do not close is refused here: it is not
+        // read, and the checks after this one are not asked.
         checkPairs(source: source, text: text, tokens: tokens) > 0 -> {
-            compilerRefuse(source: source)
+            compilerForget()
             continue
         }
         // The same for a separator that separates nothing.
         checkSeparators(source: source, text: text, tokens: tokens) > 0 -> {
-            compilerRefuse(source: source)
+            compilerForget()
             continue
         }
         // And for two things side by side with no symbol between them.
         checkAdjacent(index: graph.index, source: source, text: text, tokens: tokens) > 0 -> {
-            compilerRefuse(source: source)
+            compilerForget()
             continue
         }
-        compilerParse(reader: reader, tree: readUnit(reader: reader, graph: $graph, path: path, text: text, tokens: tokens),
+        compilerParse(reader: reader, tree: readUnit(reader: reader, graph: $graph, path: path, text: text, lexed: lexed),
                       show: { mode = .tree -> 1; 0 })
     }
     broken -> return 65

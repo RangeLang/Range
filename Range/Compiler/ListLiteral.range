@@ -3,21 +3,20 @@
 function checkBracketPattern {
     let pattern: Int
     let count: Int
-    let syntax: ListSyntax()
-    count < 3 | compilerMatchesMark(pattern: pattern, at: 0, mark: syntax.opening) = 0
-        | compilerMatchesMark(pattern: pattern, at: count - 1, mark: syntax.closing) = 0 -> {
+    count < 3 | compilerMatchesMark(pattern: pattern, at: 0, mark: Word.openBracket.value()) = 0
+        | compilerMatchesMark(pattern: pattern, at: count - 1, mark: Word.closeBracket.value()) = 0 -> {
         compilerPatternError(pattern: pattern, at: 0, message: "expected a bracket pattern with at least one capture")
         return
     }
     for at in 1..<count - 1 {
         at % 2 = 0 -> {
-            compilerMatchesMark(pattern: pattern, at: at, mark: syntax.separator) = 0 | at = count - 2 -> {
+            compilerMatchesMark(pattern: pattern, at: at, mark: Word.comma.value()) = 0 | at = count - 2 -> {
                 compilerPatternError(pattern: pattern, at: at, message: "expected a quoted comma between captures")
                 return
             }
             continue
         }
-        let separator: { count = 3 -> syntax.separator; "" }
+        let separator: { count = 3 -> Word.comma.value(); "" }
         compilerCapture(pattern: pattern, at: at, separator: separator) = 0 -> return
     }
 }

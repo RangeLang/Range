@@ -1,12 +1,12 @@
 // The separator check: a `,` stands between two items and a `;` between two
 // things written on one line, so each has something before it and something
 // after it. It reads the lexer's tokens and nothing else, and it decides: a
-// source with a separator that separates nothing is refused here, and C's
-// parser never reads it.
+// source with a separator that separates nothing is refused here and read no
+// further.
 //
-// A separator that is missing is left to the parser: where one item ends
-// and the next begins is not in the tokens. A source whose lexing failed is
-// left to that failure.
+// A separator that is missing is said when the source is read: where one item
+// ends and the next begins is not in the tokens. A source whose lexing failed
+// is left to that failure.
 
 // Checks the separators of one source from its tokens, and gives how many
 // errors it wrote: any refuses the source.

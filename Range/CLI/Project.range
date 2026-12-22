@@ -34,8 +34,8 @@ function readProject {
     state reserved: GraphIndex()
     reserved.holdReserved()
     let index: indexSource(index: reserved, source: 0, text: text,
-                           tokens: lexSource(index: reserved, source: text, end: compilerSize()))
-    compilerForget(source: 0)
+                           tokens: lexSource(index: reserved, source: text, end: compilerSize()).tokens())
+    compilerForget()
     // A source that fails to lex is reported when the program is compiled.
     let _: compilerEnd()
     for pair in index.applied {

@@ -27,13 +27,9 @@ function seenText {
     return word.value()
 }
 
-// Whether a word is an operator: it stands between two values, or before
-// one.
-function isOperator {
-    let word: Word
-    return word = .plus | word = .minus | word = .times | word = .over | word = .percent | word = .equal | word = .unequal
-         | word = .atMost | word = .atLeast | word = .and | word = .or | word = .not | word = .upTo
-}
+// Whether a word is an operator, between two values or before one; `<` and
+// `>` alone do not say.
+function isOperator { let word: Word;  return word = .not | word.binds() >= 0 & word != .less & word != .more }
 
 // The first question asked of the chain: which shape a plain name is in,
 // from what stands before it and after it. What follows a name says more
