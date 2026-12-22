@@ -20,12 +20,12 @@ construct Pattern {
     state at: 0
     state refusal: ""
 
-    // Whether the pattern reads the whole literal.
+    // Whether the pattern reads the whole literal, or why it is refused.
     function reads {
         let ends: alternatives(from: [0])
         at < written.count -> refuse(why: "has a ')' that closes nothing")
-        refusal != "" | ends.count = 0 -> return false
-        return ends.read(at: ends.count - 1) = literal.count
+        refusal != "" -> return Result<Bool, String>.failed(refusal)
+        return Result<Bool, String>.done(ends.count > 0 & ends.read(at: ends.count - 1) = literal.count)
     }
 
     function refuse { let why: String;  refusal = "" -> refusal: "a literal's pattern \(why)" }

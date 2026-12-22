@@ -1179,7 +1179,7 @@ cat > "$work_root/patterns.range" <<'PATTERNS'
     at < arguments.count {
         state pattern: Pattern(written: arguments.read(at: at), literal: arguments.read(at: at + 1))
         let reads: pattern.reads()
-        print(message: { pattern.refusal != "" -> pattern.refusal;  reads -> "yes";  "no" })
+        print(message: { reads = .failed(let why) -> why;  reads = .done(true) -> "yes";  "no" })
         at: at + 2
     }
     return 0

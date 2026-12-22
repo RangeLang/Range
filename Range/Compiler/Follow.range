@@ -1448,7 +1448,7 @@ extension Graph {
             written >= 0 -> {
                 let said: said(of: written)
                 state pattern: Pattern(written: said, literal: index.spellings.read(at: spells(of: literal)))
-                let reads: pattern.reads()
+                let reads: pattern.reads() = .done(true)
                 reads -> return true
             }
             at: things.read(at: at).next
@@ -1816,7 +1816,7 @@ extension Graph {
         state found: -1
         for rule in rules {
             state pattern: Pattern(written: rule.pattern, literal: index.spellings.read(at: spelled))
-            let reads: pattern.reads()
+            let reads: pattern.reads() = .done(true)
             reads -> {
                 // Two defaults for one literal say nothing.
                 found >= 0 & found != rule.type -> found: -2

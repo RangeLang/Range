@@ -129,7 +129,7 @@ extension Graph {
         at >= 0 {
             let given: gives.read(at: at)
             state asked: Pattern(written: said, literal: { given >= 0 -> index.spellings.read(at: given);  "" })
-            let reads: ledBy(thing: at, word: .case) & asked.reads()
+            let reads: ledBy(thing: at, word: .case) & asked.reads() = .done(true)
             reads -> {
                 let known: words.read(at: given)
                 known = -1 | isDefault(enum_: enum_) -> words.write(at: given, value: at)
@@ -772,8 +772,7 @@ extension Graph {
             // A rule Range cannot read reads nothing, so it is said.
             let said: said(of: written)
             state asked: Pattern(written: said, literal: "")
-            let reads: asked.reads()
-            !reads & asked.refusal != "" -> print(message: "\(place(of: written)) refused: \(asked.refusal)")
+            asked.reads() = .failed(let refusal) -> print(message: "\(place(of: written)) refused: \(refusal)")
         }
         for at in 0..<things.count {
             !reads(thing: at) -> continue
