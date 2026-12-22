@@ -1066,7 +1066,7 @@ lands.range:22:18 size waits
 MEANT
 
 # Of two functions of one name the value says which. What a macro gives on a
-# condition, or for each of its names, waits until its body is run.
+# condition, or for each of its names, is known once its body is run.
 cat > "$work_root/given.range" <<'PROGRAM'
 macro counted: Construct { #graph { extension #Construct.name { let count: Int } } }
 macro named: Construct {
@@ -1107,13 +1107,13 @@ given.range:16:10 title means given.range:5:42
 given.range:16:16 count means String.range:19:5
 given.range:17:10 long means given.range:8:37
 given.range:17:17 count waits
-given.range:19:10 x waits
-given.range:19:12 count waits
-given.range:20:19 x waits
+given.range:19:10 x means List.range:32:14
+given.range:19:12 count means given.range:1:65
+given.range:20:19 x means List.range:32:14
 given.range:21:24 count means given.range:1:65
 given.range:22:20 count means String.range:19:5
 given.range:23:26 count waits
-given.range:24:10 width waits
+given.range:24:10 width means given.range:4:52
 given.range:25:10 height waits
 MEANT
 

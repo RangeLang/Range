@@ -220,6 +220,9 @@ construct Plan {
     // `total(of: all) != 42`: the kind of it, or -1.
     state beside: -1
 
+    // The macro whose inputs are laid out next, for the one that is applied.
+    state applying: -1
+
     // The layout being worked out: what it is called on, a declaration and a
     // kind; which of `wanted` it is, whose names between < > are filled; and
     // whether a closure in it is.
@@ -1032,7 +1035,10 @@ construct Plan {
         let text: held = .text(_)
         let from: constant(held: held)
         let near: { !text & beside >= 0 -> kinds.read(at: beside).size;  -1 }
+        // The 1 of `size.value < 1` in a macro is one as it is written.
+        let written: isOfWritten(kind: beside)
         beside: -1
+        written & reach = -1 -> return bring(from: from, into: into, thing: of)
         near >= 0 & !isAskedWidth(reach: reach) -> {
             sizes.read(at: near).float | held = .number(_) -> return fitted(from: from, held: held, size: near, into: into, at: of)
         }
@@ -1280,13 +1286,90 @@ construct Plan {
         return operated(of: of, word: word, into: into)
     }
 
-    // `#Construct`: what the macro that is run is applied to.
+    // `#Construct`, what the macro that is run is applied to, or `#name`, what
+    // its line of that name holds.
     function target {
         let of: Int
         let into: Int
         let macro_: wanted.read(at: laying).function_
-        word(of: macro_) != .macro | graph.targeted(hash: of) < 0 -> return refuse(at: of, what: "'#\(text(of: held(holder: of, fact: .name)))' here")
-        return bring(from: placed.read(at: macro_), into: into, thing: of)
+        let name: held(holder: of, fact: .name)
+        word(of: macro_) = .macro -> {
+            graph.targeted(hash: of) >= 0 -> return bring(from: placed.read(at: macro_), into: into, thing: of)
+            state holder: graph.things.read(at: of).holder
+            holder >= 0 {
+                state line: graph.firstGiving(holder: holder, spelled: spells(of: name))
+                line >= 0 {
+                    isPlaced(thing: line) -> return bring(from: placed.read(at: line), into: into, thing: of)
+                    line: graph.nextGiving(thing: line)
+                }
+                holder: graph.things.read(at: holder).holder
+            }
+        }
+        return refuse(at: of, what: "'#\(text(of: name))' here")
+    }
+
+    // `#graph { … }`: what its splices stand for as it is come to.
+    function emits {
+        let line: Int
+        let splices: graph.splicesOf(block: held(holder: line, fact: .block))
+        let first: take(count: splices.count)
+        for at in 0..<splices.count {
+            let splice: splices.read(at: at)
+            graph.asksName(splice: splice) -> bring(from: blank, into: first + at, thing: splice)
+            !graph.asksName(splice: splice) -> plain(of: splice, into: first + at)
+        }
+        step(does: Does.emits, a: first, b: splices.count, thing: line)
+    }
+
+    // What the macro applied at `application` is given, each a field of one
+    // value: the lines of `applying` it fills, in the order it writes them.
+    function layInputs {
+        let application: Int
+        let lines_: inputs(application: application, macro_: applying)
+        let first: take(count: lines_.count)
+        state with: held(holder: application, fact: .with)
+        for place in 0..<lines_.count {
+            let line: lines_.read(at: place)
+            let given: { word(of: with) = .colon -> held(holder: with, fact: .value);  with }
+            with: next(of: with)
+            graph.takesNames(line: line) -> {
+                state names: text(of: given)
+                with >= 0 & word(of: with).isName() {
+                    names: names + " " + text(of: with)
+                    with: next(of: with)
+                }
+                bring(from: constant(held: Held.text(names)), into: first + place, thing: given)
+                continue
+            }
+            // `of: Float<bits: 32>` for `let of: @nominal` is that type.
+            let type: word(of: held(holder: line, fact: .value)) = .at & typeNamed(type: given) >= 0
+            type -> bring(from: constant(held: Held.thing(given)), into: first + place, thing: given)
+            !type -> value(of: given, into: first + place)
+        }
+        let makes: take(count: 1)
+        step(does: Does.makes, a: first, b: lines_.count, makes: makes, thing: applying)
+        leave(from: makes, thing: application)
+    }
+
+    // The lines of `macro_` that what is written where it is applied fills;
+    // -1 for one that fills none.
+    function inputs {
+        let application: Int
+        let macro_: Int
+        state all: Array<Int>()
+        state names: false
+        state with: held(holder: application, fact: .with)
+        with >= 0 {
+            // `y` and `z` of `names: x, y, z`.
+            let more: names & word(of: with).isName()
+            !more -> {
+                let line: graph.lineFilled(declaration: macro_, item: with)
+                all.append(value: line)
+                names: { line >= 0 -> graph.takesNames(line: line);  false }
+            }
+            with: next(of: with)
+        }
+        return all
     }
 
     // Whether `thing` is a list: `[1, 2]`, or the `{ 1; 2 }` after a call.
@@ -2148,6 +2231,9 @@ construct Plan {
         let name: Int
         let makes: Int
         let is_: kindOf(place: of)
+        // `name` of a @member: what Grammar's constructs with that macro have.
+        let shared: { isFace(kind: is_) -> graph.describedLine(macro_: kinds.read(at: is_).of, spelled: spells(of: name));  -1 }
+        shared >= 0 -> { reflects(of: of, line: shared, name: name, makes: makes);  return }
         !isSettled(kind: is_) -> {
             let lines_: { isFace(kind: is_) -> graph.faceLines(face: kinds.read(at: is_).of, spelled: spells(of: name));  Array<Int>() }
             lines_.count = 0 -> { refuse(at: name, what: "'\(text(of: name))' of this value");  return }
@@ -2156,7 +2242,10 @@ construct Plan {
             return
         }
         let declaration: kinds.read(at: is_).of
-        graph.describes(type: declaration) -> { reflects(of: of, name: name, makes: makes);  return }
+        graph.describes(type: declaration) -> {
+            reflects(of: of, line: lineOf(declaration: declaration, spelled: spells(of: name)), name: name, makes: makes)
+            return
+        }
         let place: fieldOf(declaration: declaration, spelled: spells(of: name))
         place >= 0 & !shape(of: declaration).whole -> { step(does: Does.member, a: of, b: top, makes: makes, thing: name, to: place);  return }
         let line: lineOf(declaration: declaration, spelled: spells(of: name))
@@ -2174,12 +2263,15 @@ construct Plan {
     // list of things is made as `[a, b]` is.
     function reflects {
         let of: Int
+        let line: Int
         let name: Int
         let makes: Int
-        let is_: kindOf(place: of)
-        let line: lineOf(declaration: kinds.read(at: is_).of, spelled: spells(of: name))
         let question: questionCalled(field: text(of: name))
-        let kind: { line >= 0 -> kindOfLine(line: line, of: is_);  -1 }
+        let kind: {
+            line < 0 -> -1
+            question = .value -> kindOfWritten(line: line)
+            -> kindOfLine(line: line, of: kindOf(place: of))
+        }
         kind < 0 | question = .none -> { refuse(at: name, what: "'\(text(of: name))' of this value");  return }
         !question.isList() -> { step(does: Does.reflects, a: of, makes: makes, thing: name, kind: kind, to: line);  return }
         let mark: top
@@ -2885,7 +2977,7 @@ construct Plan {
             return
         }
         word = .openParen -> { value(of: line);  return }
-        word = .hash & held(holder: line, fact: .block) >= 0 -> { step(does: Does.emits, thing: line);  return }
+        word = .hash & held(holder: line, fact: .block) >= 0 -> { emits(line: line);  return }
         refuse(at: line, what: "'\(text(of: line))' as a line")
     }
 
@@ -2953,8 +3045,14 @@ construct Plan {
         let at: take(count: 1)
         let end: take(count: 1)
         range -> {
-            value(of: held(holder: sequence, fact: .left), into: at)
+            let from: held(holder: sequence, fact: .left)
+            let quiet: isWritten(of: from)
+            !quiet -> value(of: from, into: at)
             value(of: held(holder: sequence, fact: .right), into: end)
+            // The 0 of `0..<size.value` in a macro is one as it is written.
+            beside: { isOfWritten(kind: kindOf(place: end)) -> kindOf(place: end);  -1 }
+            quiet -> value(of: from, into: at)
+            beside: -1
         }
         !range -> {
             value(of: sequence, into: end)
@@ -3035,7 +3133,8 @@ construct Plan {
                 put(thing: line, place: place)
                 // A macro is given what it is applied to.
                 let target: { line = function_ -> meaning(of: held(holder: line, fact: .target));  -1 }
-                holds(place: place, kind: { target >= 0 -> kindPlain(of: target);  kindAsWritten(thing: line) })
+                let names: word(of: function_) = .macro & graph.takesNames(line: line)
+                holds(place: place, kind: { target >= 0 -> kindPlain(of: target);  names -> kindPlain(of: texts);  kindAsWritten(thing: line) })
             }
         }
         fields > 0 -> {
@@ -3052,10 +3151,12 @@ construct Plan {
             }
         }
         each -> changes: eachType(line: function_, given: given)
+        let applied: graph.things.read(at: function_).fact = .applies
+        applied -> layInputs(application: function_)
         !each & word(of: function_) = .derived -> leave(from: derived(line: function_, into: -1), thing: function_)
         let compares: graph.ledBy(thing: function_, word: .construct) | graph.ledBy(thing: function_, word: .case)
         compares -> comparison(of: function_, count: given.count)
-        !each & !compares & word(of: function_) != .derived -> {
+        !each & !compares & !applied & word(of: function_) != .derived -> {
             state line: graph.things.read(at: function_).first
             line >= 0 {
                 state filled: false
@@ -3068,7 +3169,7 @@ construct Plan {
             last != .leaves | landed = steps.count -> leave(from: nothing, thing: function_)
         }
         // What @main gives is said by what it returns alone.
-        let own: { compares -> kindOfTruths();  each | word(of: function_) = .openBrace -> -1;  kindReached(reach: graph.follow(thing: function_)) }
+        let own: { compares -> kindOfTruths();  each | applied | word(of: function_) = .openBrace -> -1;  kindReached(reach: graph.follow(thing: function_)) }
         let said: kindFilled(kind: own, on: standsOn, by: at)
         checks & said < 0 & gives_ = -2 -> print(message: "\(graph.place(of: function_)): what '\(nameOf(declaration: function_))' gives is not known")
         state held: Array<Int>()

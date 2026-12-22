@@ -271,6 +271,24 @@ BODIES
 status=0
 bodies="$("$compiler" --now "${language_sources[@]}" "$work_root/bodies.range")" || status=$?
 [[ "$status" = 14 && "$bodies" = $'1 2 3\nnone, a score. own 4.' ]] || fail "what bodies give was $status: $bodies"
+# What a macro is given where it is applied, a type among it, what a line is
+# written to hold, a name and a type written into a #graph, and lines from text.
+cat > "$work_root/list.range" <<'LIST'
+@list(count: "size", of: Int, names: a, b, c)
+construct Trio<size: 3> {}
+@list(count: "size", of: Float<bits: 32>, names: x, y, z, w)
+construct Some<size: 2> { function first { return x } }
+@main {
+    let t: Trio(a: 1, b: 2, c: 3)
+    let u: (t + t).scaled(by: 10) - t
+    print(message: "\(u.a) \(u.b) \(u.c)")
+    let s: Some<size: 3>(x: 1.0, y: 2.0, z: 3.0)
+    print(message: "\((s + s).z) \(Some(x: 4.0, y: 1.0).first())")
+    return 0
+}
+LIST
+list="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT"/Range/{Core,Gpu} "$work_root/list.range")" || fail "a @list gave: $list"
+[[ "$list" = $'19 38 57\n6.0 4.0' ]] || fail "a @list gave: $list"
 # A program that is half written is refused, and never stops the compiler: a
 # construct and an extension whose names are still to come.
 turn=0

@@ -454,6 +454,18 @@ extension Plan {
 
     // ---- in the function being laid out
 
+    // The kind of what a macro reads as `size.value`, which holds what is
+    // written there: a number, a text, or `true`. No source says which, so no
+    // name is looked up in it, and the operators are steps on what it holds.
+    function kindOfWritten { let line: Int;  return kindPlain(of: line) }
+
+    // Whether `kind` is that.
+    function isOfWritten {
+        let kind: Int
+        kind < 0 -> return false
+        return graph.ledBy(thing: kinds.read(at: kind).of, word: .let)
+    }
+
     // The kind of what is written at `thing`.
     function kindAsWritten {
         let thing: Int
@@ -530,6 +542,7 @@ extension Plan {
         does = .becomes | does = .turns | onBits(does: does) -> return kindOf(place: step.a)
         does = .adds | does = .subtracts | does = .multiplies | does = .divides | does = .remains | does = .negates -> {
             let is: kindOf(place: step.a)
+            isOfWritten(kind: is) -> return is
             is >= 0 -> { kinds.read(at: is).size >= 0 | kinds.read(at: is).of = texts & word(of: thing) != .plus -> return is }
             return kindAsWritten(thing: thing)
         }

@@ -89,6 +89,40 @@ extension Graph {
         return false
     }
 
+    // The splices in what `block` holds, in the order they are written:
+    // `#name`, and `#Construct.name` whole. Those of a macro written in the
+    // block are its own.
+    function splicesOf {
+        let block: Int
+        state all: Array<Int>()
+        addSplices(at: block, to: $all)
+        return all
+    }
+
+    function addSplices {
+        let at: Int
+        binding to: Array<Int>
+        word(of: at) = .macro -> return
+        state from: at
+        word(of: from) = .dot { from: held(holder: from, fact: .of) }
+        word(of: from) = .hash -> { to.append(value: at);  return }
+        state inner: things.read(at: at).first
+        inner >= 0 {
+            addSplices(at: inner, to: $to)
+            inner: things.read(at: inner).next
+        }
+    }
+
+    // Whether `splice` asks only what the target is called, or its file.
+    function asksName {
+        let splice: Int
+        word(of: splice) != .dot -> return false
+        let of: held(holder: splice, fact: .of)
+        word(of: of) != .hash -> return false
+        let field: text(of: held(holder: splice, fact: .name))
+        return targeted(hash: of) >= 0 & (field = "name" | field = "fileStem")
+    }
+
     // Whether a macro gave `thing`.
     function isGivenBy { let thing: Int;  let at: landing(of: thing);  at < 0 -> return false;  return landings.read(at: at).application >= 0 }
 
@@ -413,17 +447,28 @@ construct Lander {
         let from: graph.things.count
         application >= settled -> apply(application: application)
         waits -> {
-            runner.runs(macro_: macro_, target: target) -> {
+            runner.runs(macro_: macro_, target: target, application: application) -> {
                 state all: Array<Quote>()
                 state lands: true
-                for block in runner.emitted {
-                    hasLanded(block: block) -> continue
-                    let one: quoteOf(block: block, macro_: macro_)
-                    !one.lands -> lands: false
-                    all.append(value: one)
+                state values: Array<Array<Held>>()
+                for one in runner.emitted {
+                    hasLanded(block: one.block) -> continue
+                    all.append(value: quoteOf(block: one.block, macro_: macro_))
+                    values.append(value: one.values)
+                }
+                state codes: Array<Array<Int>>()
+                for at in 0..<all.count {
+                    lands -> codes.append(value: Array<Int>())
+                    let quote: all.read(at: at)
+                    for which in 0..<quote.splices.count {
+                        !lands -> break
+                        lands: canStand(splice: quote.splices.read(at: which), held: values.read(at: at).read(at: which), code: $codes)
+                    }
                 }
                 lands -> {
-                    for one in all { land(quote: one, application: application, target: target) }
+                    for at in 0..<all.count {
+                        land(quote: all.read(at: at), application: application, target: target, values: values.read(at: at), code: codes.read(at: at))
+                    }
                     graph.ran.append(value: application)
                 }
             }
@@ -474,8 +519,9 @@ construct Lander {
     function read {
         let block: Int
         let macro_: Int
-        state splices: Array<Int>()
-        let lands: finds(at: block, target: graph.spells(of: graph.held(holder: macro_, fact: .target)), splices: $splices)
+        let splices: graph.splicesOf(block: block)
+        state lands: true
+        for splice in splices { !graph.asksName(splice: splice) -> lands: false }
         return Quote(macro_: macro_, block: block, first: lowest(of: block), past: highest(of: block) + 1, splices: splices, lands: lands)
     }
 
@@ -523,41 +569,108 @@ construct Lander {
         return any | more
     }
 
-    // Lists the splices in what `at` holds, and says whether all of them ask
-    // only what the target is called. Those of a macro written in the block
-    // are its own.
-    function finds {
-        let at: Int
-        let target: Int
-        binding splices: Array<Int>
-        graph.word(of: at) = .macro -> return true
-        graph.word(of: at) = .hash -> return false
-        graph.word(of: at) = .dot & graph.word(of: graph.held(holder: at, fact: .of)) = .hash -> {
-            let of: graph.held(holder: graph.held(holder: at, fact: .of), fact: .name)
-            let field: graph.text(of: graph.held(holder: at, fact: .name))
-            splices.append(value: at)
-            return graph.spells(of: of) = target & (field = "name" | field = "fileStem")
+    // ---- landing
+
+    // Whether what `splice` stands for can be written there. The text of a
+    // `#code` among the lines of a construct is read here, and its lines are
+    // added to `code`, one after the other.
+    function canStand {
+        let splice: Int
+        let held: Held
+        binding code: Array<Array<Int>>
+        graph.asksName(splice: splice) -> return true
+        let fact: graph.things.read(at: splice).fact
+        held = .text(let text) -> {
+            fact = .name -> return isWord(text: text)
+            fact != .line -> return false
+            let lines_: readLines(text: text, path: graph.paths.read(at: graph.occurrence(of: splice).source))
+            state all: code.read(at: code.count - 1)
+            // How many lines the text has stands before them.
+            all.append(value: lines_.count)
+            for line in lines_ { all.append(value: line) }
+            code.write(at: code.count - 1, value: all)
+            return lines_.count > 0
         }
-        state inner: graph.things.read(at: at).first
-        inner >= 0 {
-            !finds(at: inner, target: target, splices: $splices) -> return false
-            inner: graph.things.read(at: inner).next
+        held = .thing(_) | held = .number(_) -> return fact != .line
+        return false
+    }
+
+    // The things of a text that is read as the lines of a construct, or an
+    // empty list where it cannot be: what `#code` stands for. The text is a
+    // source of its own, by the name of the file whose macro made it.
+    function readLines {
+        let text: String
+        let path: String
+        let source: Source(text: "construct Spliced {\n" + text + "\n}\n", path: path)
+        let lexed: lexSource(index: graph.index, source: source, end: source.text.count)
+        let from: graph.things.count
+        !isLexed(tokens: lexed.tokens()) -> return Array<Int>()
+        let unread: readOutline(graph: $graph, path: path, text: source, lexed: lexed)
+        for thing in from..<graph.things.count {
+            graph.gives.append(value: graph.spells(of: graph.givenBy(thing: thing)))
+            graph.alike.append(value: -1)
+        }
+        graph.spellings()
+        unread.at >= 0 | lexed.failure() != .absent -> return Array<Int>()
+        let whole: graph.wholes.read(at: graph.wholes.count - 1)
+        let holder: graph.things.read(at: whole).first
+        state all: Array<Int>()
+        state line: graph.things.read(at: holder).first
+        line >= 0 {
+            graph.things.read(at: line).fact = .line -> all.append(value: line)
+            line: graph.things.read(at: line).next
+        }
+        // Nothing of the text is a declaration of the program.
+        state none: graph.things.read(at: whole)
+        none.first: -1
+        none.last: -1
+        graph.things.write(at: whole, value: none)
+        return all
+    }
+
+    // Whether `text` can be the name of a line.
+    function isWord {
+        let text: String
+        text.count = 0 -> return false
+        for at in 0..<text.count {
+            let byte: Int(text.byte(at: at))
+            let letter: byte >= 97 & byte <= 122 | byte >= 65 & byte <= 90 | byte = 95
+            !letter & (at = 0 | byte < 48 | byte > 57) -> return false
         }
         return true
     }
 
-    // ---- landing
-
     // Holds the lines of a block once more: in the target, in what
-    // `extension` names, or among the program's.
+    // `extension` names, or among the program's. `values` are what the
+    // splices that ask for more than a name stand for.
     function land {
         let quote: Quote
         let application: Int
         let target: Int
+        let values: Array<Held>()
+        let code: Array<Int>()
         let from: graph.things.count
         copy(first: quote.first, past: quote.past)
         let by: from - quote.first
-        for splice in quote.splices { name(splice: splice, by: by, target: target) }
+        state read: 0
+        for which in 0..<quote.splices.count {
+            let splice: quote.splices.read(at: which)
+            let at: splice + by
+            graph.asksName(splice: splice) -> { name(splice: splice, by: by, target: target);  continue }
+            let held: values.read(at: which)
+            held = .number(let n) -> number(at: at, n: n)
+            held = .thing(let thing) -> written(at: at, thing: thing)
+            held = .text(let text) -> {
+                graph.things.read(at: at).fact = .name -> named(at: at, text: text)
+                graph.things.read(at: at).fact != .name -> {
+                    let count: code.read(at: read)
+                    state lines_: Array<Int>()
+                    for place in read + 1..<read + 1 + count { lines_.append(value: code.read(at: place)) }
+                    read: read + 1 + count
+                    replace(thing: at, by: lines_)
+                }
+            }
+        }
         let whole: graph.wholes.read(at: graph.occurrence(of: target).source)
         let type: graph.ledBy(thing: target, word: .construct) | graph.ledBy(thing: target, word: .enum)
         for line in heldBy(thing: quote.block + by) {
@@ -681,9 +794,80 @@ construct Lander {
         let text: { field != "name" -> fileStem(of: target);  called < 0 -> "";  graph.index.spellings.read(at: called) }
         let place: graph.things.read(at: graph.held(holder: splice, fact: .of)).token
         spell(thing: at, text: text, at: place, word: Word.name, value: LiteralValue.none)
-        // What held a name by it gives that name.
+        gives(at: at)
+    }
+
+    // What holds the name at `at` gives that name.
+    function gives {
+        let at: Int
         let holder: graph.things.read(at: at).holder
         holder >= 0 -> { graph.gives.read(at: holder) >= 0 -> graph.gives.write(at: holder, value: graph.spells(of: graph.givenBy(thing: holder))) }
+    }
+
+    // `let #name: Int`: the line is called as the text says.
+    function named {
+        let at: Int
+        let text: String
+        spell(thing: at, text: text, at: graph.things.read(at: at).token, word: Word.name, value: LiteralValue.none)
+        gives(at: at)
+    }
+
+    // `#count`, that holds a number, is that number.
+    function number {
+        let at: Int
+        let n: Int
+        spell(thing: at, text: "\(n)", at: graph.things.read(at: at).token, word: Word.integer, value: LiteralValue.number(n))
+    }
+
+    // `#of`, that holds a type, is that type as it is written where the macro
+    // is applied, `Float<bits: 32>`; one that holds a declaration, its name.
+    function written {
+        let at: Int
+        let thing: Int
+        graph.gives.read(at: thing) >= 0 -> {
+            spell(thing: at, text: graph.nameOf(thing: thing), at: graph.things.read(at: at).token, word: Word.name, value: LiteralValue.none)
+            return
+        }
+        let first: lowest(of: thing)
+        let by: graph.things.count - first
+        copy(first: first, past: highest(of: thing) + 1)
+        letGo(of: at)
+        let there: graph.things.read(at: at)
+        state one: graph.things.read(at: thing + by)
+        for inner in heldBy(thing: thing + by) {
+            state held: graph.things.read(at: inner)
+            held.holder: at
+            graph.things.write(at: inner, value: held)
+        }
+        one.fact: there.fact
+        one.holder: there.holder
+        one.next: there.next
+        graph.things.write(at: at, value: one)
+        graph.gives.write(at: at, value: graph.gives.read(at: thing))
+        state gone: graph.things.read(at: thing + by)
+        gone.first: -1
+        gone.last: -1
+        graph.things.write(at: thing + by, value: gone)
+    }
+
+    // Has what holds `thing` hold the things `by` there in its place.
+    function replace {
+        let thing: Int
+        let by: Array<Int>
+        let holder: graph.things.read(at: thing).holder
+        let all: heldBy(thing: holder)
+        state whole: graph.things.read(at: holder)
+        whole.first: -1
+        whole.last: -1
+        graph.things.write(at: holder, value: whole)
+        for one in all {
+            one != thing -> append(holder: holder, thing: one)
+            one = thing -> { for line in by { append(holder: holder, thing: line) } }
+        }
+        state gone: graph.things.read(at: thing)
+        gone.holder: -1
+        gone.next: -1
+        graph.things.write(at: thing, value: gone)
     }
 
     // `Main` for a target in Source/Main.range.

@@ -9,10 +9,12 @@
 enum Question {
     case name
     case functions, members, nested, cases, generics, macros
+    // What a line is written to hold, the 3 of `let dimensions: 3`.
+    case value
     // One that is not answered yet.
     case none
 
-    function isList { return Question != .name & Question != .none }
+    function isList { return Question = .functions | Question = .members | Question = .nested | Question = .cases | Question = .generics | Question = .macros }
 }
 
 function questionCalled {
@@ -24,6 +26,7 @@ function questionCalled {
     field = "cases" -> return Question.cases
     field = "generics" -> return Question.generics
     field = "macros" -> return Question.macros
+    field = "value" -> return Question.value
     return Question.none
 }
 
@@ -141,8 +144,73 @@ extension Graph {
         return all
     }
 
-    // What `thing` is called: `=` for `function = { … }`.
-    function nameOf { let thing: Int;  return index.spellings.read(at: gives.read(at: thing)) }
+    // What `thing` is called: `=` for `function = { … }`, and
+    // `Vector<dimensions: 3>` for what has lines of its own for the 3. A type
+    // written where a macro is applied is called as it is written.
+    function nameOf {
+        let thing: Int
+        gives.read(at: thing) < 0 -> return typeWritten(type: thing)
+        let name: index.spellings.read(at: gives.read(at: thing))
+        isWritten(thing: thing) -> return name
+        for one in fillings { one.thing = thing -> return name + valuesWritten(of: one) }
+        return name
+    }
+
+    // `<dimensions: 3>`.
+    function valuesWritten {
+        let of: Filled
+        state so: ""
+        state place: 0
+        state name: held(holder: of.of, fact: .takes)
+        name >= 0 {
+            things.read(at: name).fact = .takes & gives.read(at: name) >= 0 & !isParameter(thing: name) -> {
+                so: so + { so = "" -> "<";  ", " } + index.spellings.read(at: gives.read(at: name)) + ": \(of.values.read(at: place))"
+                place: place + 1
+            }
+            name: things.read(at: name).next
+        }
+        so = "" -> return ""
+        return so + ">"
+    }
+
+    // `Float<bits: 32>`, one space after what a comma or a colon ends.
+    function typeWritten {
+        let type: Int
+        word(of: type) = .at -> return "@" + text(of: applied(at: type))
+        word(of: type) = .colon -> return text(of: held(holder: type, fact: .place)) + ": " + typeWritten(type: held(holder: type, fact: .value))
+        state so: { word(of: type) = .dot -> typeWritten(type: held(holder: type, fact: .of)) + "." + text(of: held(holder: type, fact: .name));  text(of: type) }
+        state any: false
+        state at: things.read(at: type).first
+        at >= 0 {
+            things.read(at: at).fact = .fills -> {
+                so: so + { any -> ", ";  "<" } + typeWritten(type: at)
+                any: true
+            }
+            at: things.read(at: at).next
+        }
+        any -> so: so + ">"
+        held(holder: type, fact: .optional) >= 0 -> return so + "?"
+        return so
+    }
+
+    // The line called `spelled` that what applies `macro_` has, where all that
+    // do are Grammar's: the `name` of a `@member`; or -1.
+    function describedLine {
+        let macro_: Int
+        let spelled: Int
+        describes(type: -1)
+        for type in described {
+            type < 0 -> continue
+            !appliesThe(declaration: type, macro_: macro_) -> continue
+            let line: memberNamed(declaration: type, spelled: spelled)
+            line >= 0 -> return line
+        }
+        return -1
+    }
+
+    // Whether what fills `line` of a macro is names, `names: x, y, z`: they
+    // are its text, one space between two. No source declares `Names`.
+    function takesNames { let line: Int;  return text(of: held(holder: line, fact: .value)) = "Names" }
 }
 
 enum SyntaxProjection {
