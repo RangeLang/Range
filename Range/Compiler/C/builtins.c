@@ -3,7 +3,7 @@
  * declared, how many slots it takes, what the passes need to know of it, and
  * what C tells the reader it does. The passes ask for a row by its id, so a
  * builtin's name is written in this file alone, apart from the names the
- * parser and the shape pass read before any declaration is found. */
+ * reading and the shape pass know before any declaration is found. */
 #include "compiler.h"
 #include <string.h>
 

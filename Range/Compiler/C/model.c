@@ -278,7 +278,7 @@ RangeGraphValue rangeGraphFieldAt(RangeArena *arena, RangeNode *node, const char
     return projected(arena,node,name,law && law->target == node && law->specialization ? law : NULL);
 }
 
-/* The parser's node kinds are the bridge to the grammar, not a second
+/* The node kinds are the bridge to the grammar, not a second
  * declaration of its fields. Keep identities stable across resolution. */
 void rangeGraphInitTypes(RangeArena *arena)
 {
@@ -314,7 +314,7 @@ RangeGraphValue rangeGraphAdapter(const RangeNode *shape, const char *name)
 }
 
 /* Negative means not exposed. With no grammar loaded, structural tools
- * can still inspect parser storage, but have no Range element types. */
+ * can still inspect the nodes, but have no Range element types. */
 int rangeGraphFieldFlags(const RangeNode *shape, const char *name)
 {
     if (!shape) return -1;

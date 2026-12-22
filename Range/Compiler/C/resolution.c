@@ -562,7 +562,7 @@ static RangeNode *selectedLiteralRule(Resolver *vm, RangeNode *at, const char *s
  * names for itself, and every later pass has one path. */
 static void readLiteralWord(Resolver *vm, RangeNode *node)
 {
-    // `let c: true` stood where a type may, so the parser left its name there;
+    // `let c: true` stood where a type may, so reading left its name there;
     // it is the value any other expression would have been.
     if (node->typeName && node->rhsReference && !node->generics && selectedLiteralRule(vm,node,node->typeName)) {
         RangeNode *argument = rangeNodeCreate(vm->arena,RangeNodeArgument,node->path,node->line,node->column);
@@ -711,7 +711,7 @@ static int valueInReach(const RangeNode *function, const char *name)
 }
 
 /* `let copy: width` at a function's top is written as an open slot is,
- * `let text: String`. The parser reads both as a slot; here, where the
+ * `let text: String`. Both are read as a slot; here, where the
  * members and the literal words are known, a slot whose type names a value in
  * reach goes back into the body as the copy it is, at the line it stood on. */
 static void settleOpenSlots(Resolver *vm, RangeNode *function)
@@ -851,7 +851,7 @@ int spliceChain(const RangeNode *node)
 }
 
 /* `let x: #element` becomes `let x: Element`: a spliced name in a
- * declaration RHS takes the type position, as the parser would place it,
+ * declaration RHS takes the type position, as reading would place it,
  * with the generic arguments a spliced specialization writes. */
 void spliceDeclarationType(RangeNode *copy, const RangeNode *original)
 {
@@ -1448,10 +1448,10 @@ void diagnoseSourceNode(SourceReport *report, SourceScope *scope, RangeNode *nod
     case RangeNodeUnary: case RangeNodeBinary:
         if (node->kind == RangeNodeBinary && same(node->name,"..<")) break; /* the @interval sugar */
         // An operator calls the function its operand's type declares, at run
-        // time and at macro time alike; only the grammar of operators is C's.
+        // time and at macro time alike; only the grammar of operators is the compiler's.
         if (node->kind == RangeNodeBinary)
             sourceDiagnostic(report,node,1,"C-implementation",
-                "operator precedence and associativity are fixed in the C parser: prefix '!' and '-', arithmetic, comparisons, '&', then '|'; Range does not declare them yet");
+                "operator precedence and associativity are fixed in the compiler: prefix '!' and '-', arithmetic, comparisons, '&', then '|'; the language does not declare them yet");
         break;
     case RangeNodeTypeParameter:
         diagnoseConstraint(report,scope,node->a);

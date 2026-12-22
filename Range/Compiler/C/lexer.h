@@ -26,7 +26,7 @@ typedef struct {
     size_t bodyEnd;
 } RangeToken;
 
-/* Forgets the tokens of the source just parsed. */
+/* Forgets the tokens of the source just read. */
 void rangeLexerRelease(void);
 
 /* Called by the Range lexer: a span starts, from byte start up to end, on

@@ -60,7 +60,7 @@
 @extern function compilerTokenFailure { let index: Int;  return Int }
 @extern function compilerTokenMessage { let index: Int;  return String }
 
-// Writing a source's nodes (materialize.c, parser.c). Only the bridge
+// Writing a source's nodes (materialize.c). Only the bridge
 // knows the layout of a node or its flags.
 @extern function compilerNode { let reader: Int; let kind: String; let line: Int; let column: Int; let name: String; return Int }
 @extern function compilerLink { let reader: Int; let node: Int; let slot: String; let child: Int }
@@ -72,7 +72,7 @@
 @extern function compilerLiteralPart { let reader: Int; let part: Int; let from: Int; let length: Int; return Int }
 @extern function compilerReject { let reader: Int; let line: Int; let column: Int; let message: String }
 
-// Lowerings shared with the seed, operating on complete nodes (parser.c).
+// What C still lowers, on complete nodes (materialize.c).
 @extern function compilerFor { let reader: Int; let node: Int; let name: String; let sequence: Int; let body: Int }
 @extern function compilerCondition { let reader: Int; let row: Int }
 @extern function compilerFixedValues { let reader: Int; let node: Int }

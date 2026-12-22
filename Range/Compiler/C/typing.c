@@ -5689,7 +5689,7 @@ static RangeNode *typeSwitch(Typer *typer, SourceScope *scope, RangeNode *node, 
         RangeNode *entry = node->items[i];
         size_t narrowed = typer->narrowedCount; /* what the branch's condition narrows holds in its body */
         for (size_t j = 0; j < entry->itemCount; ++j) {
-            // The parser checked where the row binds; its condition sees its bindings.
+            // Reading checked where the row binds; its condition sees its bindings.
             RangeNode *row = entry->items[j], *bindings = row->c;
             typeRow(typer,scope,row,types,width,context);
             if (row->b) {

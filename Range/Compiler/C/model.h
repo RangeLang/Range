@@ -200,8 +200,8 @@ struct RangeMacroApplication {
 };
 
 struct RangeNode {
-    /* What was written: read once, then never changed. The parser, a parser
-     * desugaring, or a #graph block writes these, and reading the words literal
+    /* What was written: read once, then never changed. Range, a lowering
+     * in materialize.c, or a #graph block writes these, and reading the words literal
      * rules select settles them before any code is typed; the guard in the type
      * checker proves nothing changes them after they are read. */
     RangeNodeKind kind;

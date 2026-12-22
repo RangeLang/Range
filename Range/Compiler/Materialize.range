@@ -415,7 +415,7 @@ construct NodeWriter {
         here.kind = 2 -> {
             let number: node(kind: "integer", at: at, name: text)
             compilerInteger(node: number) = 0 -> return refuse(position: one.token,
-                message: "numeric literal exceeds the C parser's signed 64-bit storage; Range literal materialization is not implemented")
+                message: "numeric literal exceeds C's signed 64-bit storage; Range literal materialization is not implemented")
             return number
         }
         here.kind = 3 -> return node(kind: "float", at: at, name: text)

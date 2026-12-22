@@ -93,7 +93,7 @@ errors = compile_sources(first, second)
 assert 'First.range:' in errors and 'no declaration for' not in errors, errors
 assert errors.endswith('compilation failed: 1 error\n'), errors
 first.write_text('construct TooLarge { let value: 9223372036854775808 }\n')
-assert "C parser's signed 64-bit storage" in compile_sources(first, second)
+assert "C's signed 64-bit storage" in compile_sources(first, second)
 
 # Defining a previously missing type removes that error without inventing support.
 first.write_text('construct Holder { let item: NotDefined }\n')

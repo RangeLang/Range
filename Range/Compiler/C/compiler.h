@@ -12,6 +12,16 @@
 #include "graph.h"
 #include <stdio.h>
 
+/* A source as Range reads it (materialize.c): its text, the arena its nodes
+ * go to, and the first thing said to be wrong with it. */
+typedef struct {
+    RangeArena *arena;
+    const char *path;
+    const char *source;
+    char error[512];
+    int failed;
+} RangeReader;
+
 typedef struct Typer Typer;
 
 /* Resolution context, in which macro applications also run. */
@@ -388,7 +398,7 @@ int emitNative(SourceReport *report, Typer *typer, const char *path, int asWritt
 /* The folder of the language's own sources (compiler.c). */
 const char *compilerLanguage(void);
 const char *compilerProgram(void);
-/* Text a macro built, lexed by the Range lexer and parsed (compiler.c). */
+/* Text a macro built, read by Range as a file is (compiler.c). */
 RangeNode *compilerParseText(RangeArena *arena, const char *path, const char *text, size_t length,
                              char *error, size_t errorSize);
 

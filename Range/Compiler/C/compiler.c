@@ -1,8 +1,8 @@
 /* Filesystem and arena operations for the Range driver, and the passes
- * that still run in C after the parse. */
+ * that still run in C once the sources are read. */
 #define _XOPEN_SOURCE 700
 #include "compiler.h"
-#include "parser.h"
+#include "lexer.h"
 #include "graph.h"
 #include <dirent.h>
 #include <errno.h>
@@ -78,7 +78,7 @@ static char *readFile(const char *path, size_t *size)
  * resolves them. */
 static struct {
     RangeArena arena;
-    RangeParser reader;
+    RangeReader reader;
     int quiet, listing, checkOnly;
     RangeNode **units;
     size_t unitCount;
@@ -111,14 +111,14 @@ long compilerBegin(long count, long quiet, long listing, long checkOnly)
 }
 
 /* The driver's path is borrowed for this call; nodes keep it in the arena. */
-RangeParser *compilerRead(const char *path)
+RangeReader *compilerRead(const char *path)
 {
     compilation.source = readFile(path, &compilation.size);
     if (!compilation.source) {
         fprintf(stderr, "cannot read %s\n", path);
         return NULL;
     }
-    compilation.reader = (RangeParser){.arena = &compilation.arena, .source = compilation.source,
+    compilation.reader = (RangeReader){.arena = &compilation.arena, .source = compilation.source,
         .path = rangeArenaIntern(&compilation.arena, path, strlen(path))};
     return &compilation.reader;
 }
@@ -134,7 +134,7 @@ long compilerByte(long at)
 }
 
 /* A source's unit, or what is wrong with it. */
-static RangeNode *finishTree(RangeParser *reader, RangeNode *unit, size_t size, char *error, size_t capacity)
+static RangeNode *finishTree(RangeReader *reader, RangeNode *unit, size_t size, char *error, size_t capacity)
 {
     if (reader->failed || !unit) {
         snprintf(error, capacity, "%s", reader->error);
@@ -145,7 +145,7 @@ static RangeNode *finishTree(RangeParser *reader, RangeNode *unit, size_t size, 
     return unit;
 }
 
-void compilerParse(RangeParser *reader, RangeNode *tree, long show)
+void compilerParse(RangeReader *reader, RangeNode *tree, long show)
 {
     char error[512];
     RangeNode *unit = finishTree(reader, tree, compilation.size, error, sizeof(error));
@@ -166,7 +166,7 @@ void compilerTokenError(long index, long line, long column, const char *category
     fprintf(stderr, "%s:%ld:%ld: error[%s]: %s\n", compilation.reader.path, line, column, category, message);
     compilation.failures += 1;
 }
-/* The source just read is refused by a check and never parsed: its text and
+/* The source just read is refused by a check and never read into nodes: its text and
  * tokens are let go. Its errors were counted as they were written. */
 void compilerRefuse(long index)
 {
@@ -296,7 +296,7 @@ const char *compilerLanguage(void)
 }
 
 /* Macro-built declarations are read as files are. */
-RangeNode *parseText(RangeParser *reader);
+RangeNode *parseText(RangeReader *reader);
 RangeNode *compilerParseText(RangeArena *arena, const char *path, const char *text, size_t length,
                              char *error, size_t errorSize)
 {
@@ -304,7 +304,7 @@ RangeNode *compilerParseText(RangeArena *arena, const char *path, const char *te
     size_t heldSize = compilation.size;
     compilation.source = (char *)text;
     compilation.size = length;
-    RangeParser reader = {.arena = arena, .path = path, .source = text};
+    RangeReader reader = {.arena = arena, .path = path, .source = text};
     RangeNode *unit = finishTree(&reader, parseText(&reader), length, error, errorSize);
     rangeLexerRelease();
     compilation.source = held;

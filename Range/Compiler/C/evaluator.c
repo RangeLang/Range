@@ -2,7 +2,6 @@
  * folds with. */
 #define _XOPEN_SOURCE 700
 #include "compiler.h"
-#include "parser.h"
 #include <math.h>
 #include <stdarg.h>
 #include <stdint.h>
