@@ -5,14 +5,15 @@ function compileArguments {
     let arguments: Array<String>
     state request: Compilation()
     let first: request.options(words: arguments)
-    first < 0 -> return 64
-    return compileSources(request: request, inputs: arguments, first: first)
+    first = .done(let at) -> return compileSources(request: request, inputs: arguments, first: at)
+    first = .failed(let why) -> reportError(message: why)
+    return 64
 }
 
 extension Compilation {
-    // Return the first source position. Missing sources or option values
-    // have the same usage error as an empty command. A word consumed as a
-    // value or a path is never a flag.
+    // Where the first source is, or what to say when there is none. Missing
+    // sources or option values have the same usage error as an empty
+    // command. A word consumed as a value or a path is never a flag.
     function options {
         let words: Array<String>
         state at: 1
@@ -48,7 +49,7 @@ extension Compilation {
             word = "--live-entry" -> {
                 at >= words.count -> break
                 liveEntry: words.read(at: at)
-                liveEntry = "" -> { reportError(message: "--live-entry needs a function"); return -1 }
+                liveEntry = "" -> return Result<Int, String>.failed("--live-entry needs a function")
                 at: at + 1
                 continue
             }
@@ -58,23 +59,19 @@ extension Compilation {
                 at: at + 1
                 break
             }
-            reportError(message: "unsupported option: \(word)")
-            return -1
+            return Result<Int, String>.failed("unsupported option: \(word)")
         }
         at >= words.count -> {
-            reportError(message: "usage: range [compiler options] [-o output] files-or-directories...")
-            return -1
+            return Result<Int, String>.failed("usage: range [compiler options] [-o output] files-or-directories...")
         }
         liveEntry != "" & (object = 0 | checking != 0 | asWritten != 0) -> {
-            reportError(message: "--live-entry requires --object without --as-written or --check-derived")
-            return -1
+            return Result<Int, String>.failed("--live-entry requires --object without --as-written or --check-derived")
         }
         let first: words.read(at: at)
         first.count > 0 & first.byte(at: 0) = "-" -> {
-            reportError(message: "unsupported option: \(first)")
-            return -1
+            return Result<Int, String>.failed("unsupported option: \(first)")
         }
-        return at
+        return Result<Int, String>.done(at)
     }
 }
 
@@ -85,7 +82,7 @@ function compileSources {
     let first: Int
     state sources: Sources()
     for at in first..<inputs.count {
-        !sources.collect(path: inputs.read(at: at)) -> return 66
+        sources.collect(path: inputs.read(at: at)) = .failed(let why) -> { reportError(message: why);  return 66 }
     }
     let paths: sources.ordered()
     paths.count = 0 -> { reportError(message: "no Range sources found"); return 66 }

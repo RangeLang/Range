@@ -18,8 +18,8 @@ construct Imports {
     // spellings that something does.
     state waiting: Array<Int>()
     state answered: Array<Int>()
-    // A folder could not be read, which was said.
-    state failed: false
+    // What to say of a folder that could not be read.
+    state failure: String?.absent
 
     // Asked when every source is read: whether there are more to read now.
     // A name that is neither declared nor a folder can still be declared in
@@ -43,7 +43,7 @@ construct Imports {
             !declared -> bring(folder: folder)
         }
         waiting: left
-        failed -> return false
+        failure != .absent -> return false
         sources.count > read -> return true
         for name in left {
             let at: graph.occurrence(of: name)
@@ -105,7 +105,7 @@ construct Imports {
     function bring {
         let folder: String
         state found: Sources()
-        !found.collect(path: folder) -> { failed: true;  return }
+        found.collect(path: folder) = .failed(let why) -> { failure: why;  return }
         for path in found.ordered() {
             !sources.contains { one in one = path } -> sources.append(value: path)
         }

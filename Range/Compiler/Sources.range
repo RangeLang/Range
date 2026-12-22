@@ -9,49 +9,56 @@ function reportError {
 construct Sources {
     state paths: Array<String>()
 
-    function failed {
-        let path: String
-        let problem: FileProblem
-        reportError(message: "cannot load \(path): \(problem.message())")
-        return false
-    }
-
     // A file or a folder that is named. A link to a folder is followed here
     // only: one inside a folder can lead outside the project or back to
-    // where it is.
+    // where it is. Gives what to say where something cannot be loaded.
     function collect {
         let path: String
         let there: FileSystem.facts(at: path)
-        there = .failed(let problem) -> return failed(path: path, problem: problem)
+        there = .failed(let problem) -> return unloaded(path: path, why: problem.message())
         there = .done(let facts) -> {
             facts.kind = .file -> return add(file: File<String>(path: path))
             facts.kind = .folder -> return gather(folder: File<Folder>(path: path))
         }
-        reportError(message: "cannot load \(path): expected a regular file or directory")
-        return false
+        return unloaded(path: path, why: "expected a regular file or directory")
     }
 
     // Every Range source in a folder and in those it holds.
     function gather {
         let folder: File<Folder>
         let inside: folder.read()
-        inside = .failed(let problem) -> return failed(path: folder.path, problem: problem)
+        inside = .failed(let problem) -> return unloaded(path: folder.path, why: problem.message())
         inside = .done(let held) -> {
-            for one in held.files { one.ending = ".range" & !add(file: one) -> return false }
-            for one in held.folders { !gather(folder: one) -> return false }
+            for one in held.files {
+                one.ending != ".range" -> continue
+                let added: add(file: one)
+                added = .failed -> return added
+            }
+            for one in held.folders {
+                let gathered: gather(folder: one)
+                gathered = .failed -> return gathered
+            }
             // A link that leads nowhere is a source that is missing.
-            for one in held.others { one.facts() = .failed(let problem) -> return failed(path: one.path, problem: problem) }
+            for one in held.others {
+                one.facts() = .failed(let problem) -> return unloaded(path: one.path, why: problem.message())
+            }
         }
-        return true
+        return Result<Void, String>.done(Void())
     }
 
     // A source is known by its path with its links followed.
     function add {
         let file: File<String>
         let real: file.resolved()
-        real = .failed(let problem) -> return failed(path: file.path, problem: problem)
+        real = .failed(let problem) -> return unloaded(path: file.path, why: problem.message())
         real = .done(let found) -> paths.append(value: found.path)
-        return true
+        return Result<Void, String>.done(Void())
+    }
+
+    function unloaded {
+        let path: String
+        let why: String
+        return Result<Void, String>.failed("cannot load \(path): \(why)")
     }
 
     // By path, each once, whatever the order they were named in.

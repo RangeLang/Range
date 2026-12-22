@@ -205,7 +205,7 @@ function compilePaths {
         tree = 0 -> known: false
         mode = .native & known -> graph.indexNames()
     }
-    imports.failed -> return 66
+    imports.failure = .present(let why) -> { reportError(message: why);  return 66 }
     broken & mode != .means -> return 65
     runs | mode = .means | mode = .uses -> { !landMacros(graph: $graph) -> return 65 }
     broken -> {
