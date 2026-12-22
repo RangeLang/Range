@@ -567,7 +567,13 @@ extension Graph {
             return seen(one: own, outer: from)
         }
         // A name that holds a closure: `transform(element)`.
-        let closure: follow(thing: run)
+        return givenBack(by: run)
+    }
+
+    // What the closure that `by` holds or names gives, as its type says.
+    function givenBack {
+        let by: Int
+        let closure: follow(thing: by)
         closure < 0 -> return -1
         let type: reaches.read(at: closure).thing
         word(of: type) != .arrow -> return -1
@@ -949,17 +955,19 @@ extension Graph {
         let word: word(of: holder)
         up.fact = .left -> {
             let right: held(holder: holder, fact: .right)
-            // The 15 of `15 + 32768` is what the sum is asked to be.
-            !isWritten(value: at) | isLiteral(value: at) & !isWritten(value: right) -> return follow(thing: right)
-            // Those of `(1 + 2) < some(n: 3)` are what they are alone.
-            !isWritten(value: right) -> return plain(value: at)
-            word.binds() >= 4 -> return wanted(at: holder)
-            return -1
+            let written: isWritten(value: right)
+            // The 15 of `15 + 32768` is what the sum is asked to be, and so
+            // is the `2 * n` of `2 * n + 1`.
+            word.binds() >= 4 & (written | isWritten(value: at) & !isLiteral(value: at)) -> return wantedOf(sum: holder, part: at)
+            isWritten(value: at) & (written | !isLiteral(value: at)) -> return -1
+            return follow(thing: right)
         }
         up.fact = .right -> {
             let left: held(holder: holder, fact: .left)
             // `-5` is what 5 is.
             left < 0 -> return wanted(at: holder)
+            // The `n * 2` of `1 + n * 2` too.
+            word.binds() >= 4 & isWritten(value: left) & !isWritten(value: at) -> return wantedOf(sum: holder, part: left)
             return beside(operator: holder, left: left)
         }
         up.fact = .with & (word = .openBracket | word = .openBrace & held(holder: holder, fact: .of) < 0) -> return wantedOf(list: holder, item: at)
@@ -986,6 +994,33 @@ extension Graph {
         held(holder: holder, fact: .takes) >= 0 -> return wantedOf(return_: at)
         around.fact = .block -> { branch -> return wantedOf(return_: holder);  return -1 }
         return wanted(at: holder)
+    }
+
+    // What `sum` is asked to be, `part` on its left too: the Float of
+    // `Float(2.5 * 3.0 + n)`, and -1 where `part` cannot be that, as the
+    // `2 + 1` of `Float((2 + 1) * n)` cannot, or `sum` is an Int that a
+    // number of another width is made of.
+    function wantedOf {
+        let sum: Int
+        let part: Int
+        let made: madeOf(value: sum)
+        state whole: -1
+        made < 0 -> whole: wanted(at: sum)
+        made >= 0 -> { applies(declaration: reaches.read(at: made).thing, name: "float") -> whole: made }
+        whole < 0 | !isWritten(value: part) -> return whole
+        reads(type: reaches.read(at: whole).thing, value: part) -> return whole
+        return -1
+    }
+
+    // The number that is made of `value`: the Byte of `Byte(n + 1)`, or -1.
+    function madeOf {
+        let value: Int
+        let up: things.read(at: value)
+        up.fact != .with | word(of: up.holder) != .openParen -> return -1
+        let made: called(call: up.holder)
+        !ledBy(thing: made, word: .construct) -> return -1
+        applies(declaration: made, name: "integer") | applies(declaration: made, name: "float") -> return follow(thing: up.holder)
+        return -1
     }
 
     // What an operator asks of its right side: what its function takes, the
@@ -1375,7 +1410,7 @@ extension Graph {
         let first: { left < 0 -> right;  left }
         let other: { left < 0 -> -1;  right }
         // `2 * width` is what a width is.
-        let asked: { other >= 0 -> isLiteral(value: first) & !isLiteral(value: other);  false }
+        let asked: { other >= 0 -> isWritten(value: first) & !isWritten(value: other);  false }
         let of: follow(thing: { asked -> other;  first })
         of < 0 -> return -1
         let thing: reaches.read(at: of).thing
@@ -2038,8 +2073,11 @@ extension Graph {
         let value: Int
         word(of: type) = .arrow -> {
             let gives_: held(holder: type, fact: .gives)
-            held(holder: value, fact: .takes) < 0 | !mentions(name: name, at: gives_) -> return -1
-            let result: closed(closure: value)
+            !mentions(name: name, at: gives_) -> return -1
+            // `list.map(each)` hands on a closure that has a name.
+            state result: -1
+            held(holder: value, fact: .takes) >= 0 -> result: closed(closure: value)
+            held(holder: value, fact: .takes) < 0 -> result: givenBack(by: value)
             return matched(name: name, type: gives_, reach: result)
         }
         // What is asked for there is what T is, which is being asked.

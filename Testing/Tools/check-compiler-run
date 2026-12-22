@@ -14,14 +14,21 @@ compiler="$work_root/range"
 "$REPO_ROOT/Range/Compiler/Tools/build-range" "$compiler"
 language_sources=("$REPO_ROOT"/Range/Language/{Functions,Grammar,Macros,Types})
 
-# Written numbers together on the left are what they are alone, an Int here.
+# Written numbers together are what the whole is asked to be, or what they are
+# alone, an Int here; and what a function gives that hands its closure on is
+# known by what that closure gives.
 cat > "$work_root/together.range" <<'PROGRAM'
 function some { let n: Int;  return n * 3 }
-@main { ((1 + 0 % 1000) < some(n: 2)) & (123456789 - 10) != some(n: 2) -> return (3 + 4) * some(n: 1);  return 0 }
+function part { let of: Float<bits: 32>;  return Float<bits: 32>(0.1 + 0.2) + of * (1.0 / 4.0 + of) - (1.5 - ((2.0 - 1.0) + 1.0 * of)) }
+function all { let list: Array<Int>;  let _ each: (Int) -> Int;  return list.map(each) }
+@main {
+    for n in all(list: [1, 2], { n in n + 1 }) { print(message: "\(n)") }
+    print(message: "\((1 + 0 % 1000) < some(n: 2)) \((123456789 - 10) != some(n: 2)) \((3 + 4) * some(n: 1)) \(part(of: 0.5)) \(Float((8 - 3) - some(n: 1) + 2))")
+    return 0
+}
 PROGRAM
-status=0
-"$compiler" --now "${language_sources[@]}" "$work_root/together.range" > "$work_root/out" 2>&1 || status=$?
-[[ "$status" = 21 ]] || fail "--now of written numbers together gave $status: $(cat "$work_root/out")"
+ran="$("$compiler" --now "${language_sources[@]}" "$work_root/together.range" 2>&1)" || fail "--now of written numbers together gave: $ran"
+[[ "$ran" = $'2\n3\ntrue true 21 0.675 4.0' ]] || fail "--now of written numbers together gave: $ran"
 
 # --now runs a program from its graph: the same lines and status as
 # the compiled program, and a refusal, by name, of what it does not run.
