@@ -10,21 +10,23 @@ function build {
         return 64
     }
     let source: arguments.read(at: 2)
-    arguments.count = 3 -> return compile(source: source, output: programName(path: source))
-    return compile(source: source, output: arguments.read(at: 4))
+    arguments.count = 3 -> return compile(source: source, request: Compilation(quiet: 1, output: programName(path: source)))
+    return compile(source: source, request: Compilation(quiet: 1, output: arguments.read(at: 4)))
 }
 
-// For `build` and `run`: compiles `source`, a file or a folder, with the
-// language's own sources, View (Range's UI framework, beside the
-// language's folder) and the folders it imports into the program `output`.
-// Errors and warnings in the program go to standard error; the compiler's
-// notes on its own C are left out. The status is the compiler's: 0 when the
-// program was written.
+// For `build` and `run`: does what `request` asks with `source`, a file or a
+// folder, together with the language's own sources, View (Range's UI
+// framework, beside the language's folder) and the folders it imports.
+// Errors and warnings in the program go to standard error; of a quiet request
+// the compiler's notes on its own C are left out. The status is the
+// compiler's: 0 when the program was written.
 function compile {
     let source: String
-    let output: String
+    let request: Compilation
     let language: compilerLanguage()
     state inputs: toolchainFolders(language: language)
     inputs.append(value: source)
-    return compileSources(request: Compilation(quiet: 1, output: output, folders: platformFolder(language: language)), inputs: inputs, first: 0)
+    state whole: request
+    whole.folders: platformFolder(language: language)
+    return compileSources(request: whole, inputs: inputs, first: 0)
 }

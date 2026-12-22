@@ -25,6 +25,25 @@ TMPDIR="$work_root" "$compiler" run "$work_root/words.range" 'two words' '' 'ქ
 [[ $result == 42 ]] || fail "range run exited $result"
 printf '[%s]\n' "$work_root/range-words" 'two words' '' 'ქართული' --tree | cmp -s - "$work_root/words" \
     || fail "range run changed the arguments: $(cat "$work_root/words")"
+# --now runs it without building it: the same words, after the file's name.
+result=0
+TMPDIR="$work_root/none" "$compiler" run --now "$work_root/words.range" 'two words' '' 'ქართული' --tree > "$work_root/words" || result=$?
+[[ $result == 42 ]] || fail "range run --now exited $result: $(cat "$work_root/words")"
+sed "1s|.*/words.range]|[words.range]|" "$work_root/words" | cmp -s - <(printf '[%s]\n' words.range 'two words' '' 'ქართული' --tree) \
+    || fail "range run --now changed the arguments: $(cat "$work_root/words")"
+result=0
+"$compiler" run --now > "$work_root/out" || result=$?
+[[ $result == 64 ]] || fail "range run --now alone exited $result"
+# A project runs with the folders it imports, by the command and by --now
+# with the folders written out.
+mkdir "$work_root/Notes"
+echo '@project construct Notes { import JSON }' > "$work_root/Notes/Project.range"
+echo '@main { print(message: writeJSON(value: JSON.text("two"))) }' > "$work_root/Notes/Main.range"
+for run in "run" "run --now" "--now $REPO_ROOT/Range/Language $REPO_ROOT/Range/Core $REPO_ROOT/Range/Gpu"; do
+    result=0
+    TMPDIR="$work_root" "$compiler" $run "$work_root/Notes" > "$work_root/out" 2>&1 || result=$?
+    [[ $result == 0 && "$(cat "$work_root/out")" == '"two"' ]] || fail "range $run of a project exited $result: $(cat "$work_root/out")"
+done
 
 language_sources=("$REPO_ROOT"/Range/Language/{Functions,Grammar,Macros,Types})
 # What each name means, also in a program something is wrong with: --means

@@ -102,7 +102,7 @@ def both(program):
     says = re.search(rb"^(.*): not run yet: (.*)\n\Z", ran[1], re.M)
     if ran[0] == 70 and says:
         return program, "not run yet", says.group(2).decode(errors="replace") + "  " + os.path.basename(says.group(1).decode())
-    if ran[:2] == (64, b"no block applies @main\n"):
+    if ran[0] == 66 and ran[2] == b"no block applies @main\n":
         return program, "not run yet", "a @main that a macro writes  " + os.path.basename(program)
     with tempfile.TemporaryDirectory() as folder:
         made = os.path.join(folder, "program")

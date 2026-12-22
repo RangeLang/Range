@@ -48,6 +48,12 @@ function listSpan {
 enum CompilerMode {
     case native, tree, lexed, roles, outline, means, uses, now, record, steps, kinds
     case literal: { let name: String; let input: String }
+
+    // Whether it asks for a run, by Range's own runner, or what it is made of.
+    function runs { return CompilerMode = .now | CompilerMode = .record | CompilerMode = .steps | CompilerMode = .kinds }
+
+    // Whether it asks for a program, not for each source alone.
+    function isWhole { return runs() | CompilerMode = .native | CompilerMode = .means | CompilerMode = .uses }
 }
 
 construct Compilation {
@@ -63,6 +69,8 @@ construct Compilation {
     state checkOnly: 0
     // Where the folders stand that an `import` can bring in (Imports.range).
     state folders: ""
+    // The words a program that is run is given, after its name.
+    state words: Array<String>()
 }
 
 // Entry used by compilerParseText for text built by a macro. It is read
@@ -100,7 +108,7 @@ function compilePaths {
     let paths: Array<String>
     binding failed: Bool
     let mode: request.mode
-    let runs: mode = .now | mode = .record | mode = .steps | mode = .kinds
+    let runs: mode.runs()
     // Whether a source is refused: what stands is then not known.
     state broken: false
     state graph: Graph()
@@ -136,6 +144,7 @@ function compilePaths {
                       text: text.text, size: text.text.count, show: { mode = .tree -> 1; 0 })
     }
     say(problems: imports.problems)
+    imports.problems.count > 0 -> broken: true
     imports.failure = .present(let why) -> { reportError(message: why);  return 66 }
     broken & (runs | mode = .uses) -> return 65
     state macros: Macros(settled: true, problems: Array<Problem>())
@@ -185,7 +194,7 @@ function compilePaths {
             plan.reportKinds()
             return 0
         }
-        state runner: Runner(plan: plan)
+        state runner: Runner(plan: plan, words: request.words)
         return runner.run()
     }
     mode = .means -> graph.listMeanings()

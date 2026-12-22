@@ -1,10 +1,13 @@
 // `range [compiler options] <files-or-folders...>` hands the sources it is
 // given straight to the compiler, without adding the language's or a
-// project's folders: `range --tree Box.range`.
+// project's folders: `range --tree Box.range`. All that needs the whole
+// program, a compile, --now or --means, brings in the folders it imports; a
+// listing of the sources alone, as --tree is, does not.
 function compileArguments {
     let arguments: Array<String>
     state request: Compilation()
     let first: request.options(words: arguments)
+    request.mode.isWhole() -> request.folders: platformFolder(language: compilerLanguage())
     first = .done(let at) -> return compileSources(request: request, inputs: arguments, first: at)
     first = .failed(let why) -> reportError(message: why)
     return 64

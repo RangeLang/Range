@@ -1,7 +1,7 @@
 // The `range` command.
 //
 //     range build <file-or-folder> [-o program]
-//     range run <file-or-folder> [words for the program...]
+//     range run [--now] <file-or-folder> [words for the program...]
 //     range version
 //     range doctor
 //     range install app
@@ -15,7 +15,7 @@
 
 function usage {
     print(message: "usage: range build <file-or-folder> [-o program]")
-    print(message: "       range run <file-or-folder> [words for the program...]")
+    print(message: "       range run [--now] <file-or-folder> [words for the program...]")
     print(message: "       range version")
     print(message: "       range doctor")
     print(message: "       range install app")

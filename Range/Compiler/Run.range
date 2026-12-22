@@ -53,6 +53,8 @@ construct Ended {
 
 construct Runner {
     state plan: Plan
+    // What the program is given, after its name.
+    let words: Array<String>()
     state now: Array<Held>()
     state calls: Array<Called>()
     state depth: 0
@@ -1172,10 +1174,10 @@ construct Runner {
             writeBytes(descriptor: 2, text: line, count: line.count)
             return Held.nothing
         }
-        // The program alone started it: no words are given with `--now`. Its
-        // name is the file that says @main.
-        does = .counts -> return Held.number(1)
+        // The program's name is the first: the file that says @main.
+        does = .counts -> return Held.number(1 + words.count)
         does = .tellsWord & read(place: on) = .number(let which) -> {
+            which > 0 & which <= words.count -> return Held.text(words.read(at: which - 1))
             which != 0 -> { trap(at: thing, what: "argument position is outside the arguments");  return Held.nothing }
             let main: plan.graph.things.read(at: plan.main_()).token
             return Held.text(plan.graph.paths.read(at: plan.graph.occurrences.read(at: main).source))
@@ -1726,8 +1728,8 @@ construct Runner {
         !readies() -> return 65
         let main: plan.main_()
         main < 0 -> {
-            print(message: "no block applies @main")
-            return 64
+            reportError(message: "no block applies @main")
+            return 66
         }
         let first: lay(function_: main, given: Array<Int>(), declaration: -1)
         now.append(value: Held.nothing)

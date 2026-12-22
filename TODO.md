@@ -337,8 +337,6 @@ of date; which is George's to say.
 ## Library
 
 - No dictionary.
-- `range build` and `range run` bring in the folders a program imports; the
-  compiler options (`--now`, `--means`) take only the folders they are given.
 - Files (`Range/Files`): `move(to:)` to another disk answers
   `.other(18)`, "Cross-device link", where it should copy and then remove.
   `changed` is seconds since 1970: Range has no date. No FileSystem in memory

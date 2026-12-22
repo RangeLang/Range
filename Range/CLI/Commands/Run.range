@@ -1,15 +1,27 @@
 // `range run` builds a file or folder as `range build` does, into the
 // temporary folder, and becomes the program: the program gets the words after
 // the source, and its exit status is the command's.
+//
+// `range run --now` runs the same program without building it: Range's own
+// runner does what it says (Compiler/Run.range), and no machine code is made.
+//
+//     range run --now Notes
+//     range run --now Greet.range "two words"
 function run {
     let arguments: Array<String>
     arguments.count < 3 -> { usage();  return 64 }
+    arguments.read(at: 2) = "--now" -> {
+        arguments.count < 4 -> { usage();  return 64 }
+        state words: Array<String>()
+        for at in 4..<arguments.count { words.append(value: arguments.read(at: at)) }
+        return compile(source: arguments.read(at: 3), request: Compilation(mode: CompilerMode.now, words: words))
+    }
     let source: arguments.read(at: 2)
     let temporary: { environmentAddress(name: "TMPDIR").value = 0 -> ""; getenv(name: "TMPDIR") }
     temporary.count = 0 -> { reportError(message: "range run needs TMPDIR"); return 66 }
     let separator: { temporary.byte(at: temporary.count - 1) = "/" -> ""; "/" }
     let program: "\(temporary)\(separator)range-\(programName(path: source))"
-    let status: compile(source: source, output: program)
+    let status: compile(source: source, request: Compilation(quiet: 1, output: program))
     status != 0 -> return status
     return execute(program: program, arguments: arguments)
 }
