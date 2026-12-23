@@ -132,9 +132,18 @@ code='```range\n' over='\n```'
 change "$main" $'@main {\n    let box: Crate(held: 4)\n    let far: box.wider(by: 3)\n    box.\n    return far\n}'
 offers 3:8 'held Int' 'width Int' 'twice() Int' 'wider(by:) Int'
 shows 1:9 "${code}let box: Crate<Int>$over"
+shows 3:5 "${code}let box: Crate<Int>$over"
 shows 2:9 "${code}let far: Int$over"
 shows 2:18 "${code}function wider { let by: Int;  return Int }$over\\n\\nBox.range"
 shows 1:12
+answered
+# A line that ends in a dot takes no name from the next.
+change "$main" $'@main {\n    let box: Crate(held: 4)\n    let far: box.\n    box.twice()\n    return far\n}'
+offers 2:17 'held Int' 'width Int' 'twice() Int' 'wider(by:) Int'
+shows 2:14 "${code}let box: Crate<Int>$over"
+jump 3:5 "$main" 1 8 11
+jump 3:10 "$box" 0 71 76
+jump 4:12 "$main" 2 8 11
 answered
 change "$main" $'// What it is.\nconstruct Tin { let side: Turn;  state turned: false }\n@main {\n    let box: Crate(held: 4)\n    let tin: Tin(side: .left)\n    tin.side = .\n}'
 offers 5:16 left right
@@ -224,7 +233,7 @@ wrong="file://$work/Wrong.range"
 open "$wrong" '@main { return 0 }'
 errors=0
 for text in '@main { return 0' '@main { return 1 ] }' '@main { return (1 } )' '@main { let a: 1;; let b: 2;' '@main { f(a: 1 b: 2)  g(c 1) }' \
-    $'@main {\n    let a: "b\n    return 0 }' $'@main {\n    print(message: "a \\(1)\n    return 0 }' $'@main {\n    let a: "b \\(1 + "c")\n    return a }' $'\n@main { let é: 1 }' $'@main {\n    let a: 1 +\n    return a\n}' 'construct { }' \
+    $'@main {\n    let a: "b\n    return 0 }' $'@main {\n    print(message: "a \\(1)\n    return 0 }' $'@main {\n    let a: "b \\(1 + "c")\n    return a }' $'\n@main { let é: 1 }' $'@main {\n    let a: 1 +\n    return a\n}' 'construct { }' $'@main {\n    let a: "b".\n    let c: 1\n    return c\n}' \
     '@main { return { 1 } }' '@main { return "\(1 }" }' 'enum Side { left }' '/// open' $'@main {\n    print(message: "a"\n    return 0\n}' $'@main {\n    let a:\n    let b: 1\n    return b\n}' \
     '@main { return missing }' $'construct Crate { let width: Wide }\n@main { return 0 }' \
     '@main { let n: 1;  n: 2;  return n }' '@main { break;  return 0 }' '@pretty construct Crate { let width: 1 }' $'construct Crate {}\nconstruct Crate {}' \

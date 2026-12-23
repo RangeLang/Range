@@ -78,8 +78,6 @@ Decided by George on 2026-12-23, being built:
   and `@two @one`, that each give a `who` where there is none, differ.
 - `@caseIterable` gives an enum `Way.cases`, written in Range.
 - `print("hi")` and `list.append(3)` have no label.
-- A name stands on the line of its dot; a chain with the dot first on each
-  line stays.
 - Zed starts `range lsp`; the Python server goes once George is happy with it.
 - A program names its files from the project's folder on, not by a path of the
   computer it was built on.
@@ -412,8 +410,7 @@ of date; which is George's to say.
   it lands the macros of the whole program anew where a name needs one, as
   every `.count` of an Array does: about 45 of the 88 milliseconds until
   Counter.range has its completion. It offers no keywords, and
-  nothing after `import`. After a line that ends in a dot the next line is
-  taken for the name. One expression of very many operators grows with the
+  nothing after `import`. One expression of very many operators grows with the
   square: `a + a + …` of 4,000 terms takes 0.3 seconds to read and give its
   colours, one of 50,000 more than 30. Which folders make up Range's own sources is written in build-range and again in
   LanguageServer/OpenProgram.range.

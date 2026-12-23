@@ -68,10 +68,11 @@ enum Word {
     function namesFunction { return Word = .not | Word != .upTo & binds() >= 0 }
 
     // Whether a value goes on with the word, first on a line, and whether a
-    // line goes on after it, last on one.
+    // line goes on after it, last on one. After a dot it does not: a name
+    // stands on the line of its dot.
     function goesOn { return binds() >= 0 | Word = .dot | Word = .question | Word = .colon | Word = .comma }
     function leavesOpen {
-        return binds() >= 0 | Word = .not | Word = .arrow | Word = .colon | Word = .comma | Word = .dot
+        return binds() >= 0 | Word = .not | Word = .arrow | Word = .colon | Word = .comma
              | Word = .openParen | Word = .openBracket
     }
 

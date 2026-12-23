@@ -340,6 +340,14 @@ refuses head-over-lines "5:14: error[pairs]: this '(' is never closed" 'function
 refuses value-missing "2:10: expected a value after ':'" '@main {\n    let a:\n    let b: 1\n    return b\n}\n'
 refuses operand-missing "2:14: expected a value after '+'" '@main {\n    let a: 1 +\n    return a\n}\n'
 refuses name-missing "2:5: expected a name after 'let'" '@main {\n    let\n    let b: 1\n    return b\n}\n'
+# A name stands on the line of its dot, inside brackets too; a chain with the
+# dot first on each line goes on, past comments.
+refuses dot-last "3:19: expected a name after '.'" '@main {\n    let word: "a"\n    let size: word.\n    let b: 1\n    return b\n}\n'
+refuses dot-before-name "2:18: expected a name after '.'" '@main {\n    let size: "a".\n        count\n    return size\n}\n'
+refuses dot-in-brackets "2:23: expected a name after '.'" '@main {\n    print(message: "a".  // the name\n        description)\n    return 1\n}\n'
+refuses dot-of-case "3:16: expected a name after '.'" 'enum Side { case left, right }\n@main {\n    let s: Side.\n    return 1\n}\n'
+refuses dot-alone "4:9: expected a name after '.'" 'enum Side { case left, right }\n@main {\n    let s: Side.left\n    s = .\n        left -> return 1\n    return 0\n}\n'
+warns dot-first "" 'construct Cat {\n    let n: 1\n    function eats { let more: Int;  return Cat(n: n + more) }\n}\n@main {\n    let n: Cat()\n        .eats(more: 1)\n        // and\n        .eats(more: 2)\n\n        /// again ///\n        .n\n    return n\n}\n'
 refuses colon-missing "2:11: expected ':' after 'i'" '@main {\n    state i\n    state j: 1\n    return j\n}\n'
 # A string ends on the line it begins on, and so does a \( ) in one. What
 # follows from one left open, such as the `(` around it, is not said.

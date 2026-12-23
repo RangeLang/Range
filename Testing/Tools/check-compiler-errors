@@ -401,6 +401,20 @@ status, text = run([compiler, "--uses"] + language + [open_])
 said = [(error[0].split(".range:")[1], error[2]) for error in errors(text)]
 if status != 65 or said != [("2:12", "this '\"' is not closed on its line")]:
     wrong.append("of a string left open, Range says %s" % text[-1000:])
+# A name stands on the line of its dot; the line after it is one of its own.
+dotted = work.name + "/dotted.range"
+with open(dotted, "w") as program:
+    program.write("""@main {
+    let word: "a"
+    let size: word.
+    print(message: word)
+    return 1
+}
+""")
+status, text = run([compiler, "--means"] + language + [dotted])
+said = [(error[0].split(".range:")[1], error[2]) for error in errors(text)]
+if status != 65 or said != [("3:19", "expected a name after '.'")]:
+    wrong.append("of a line that ends in a dot, Range says %s" % text[-1000:])
 # What is bound is followed to where it stands. C goes by the types, and by
 # where a `$` is given: it refuses the first two of these, which write nothing.
 bound = work.name + "/bound.range"

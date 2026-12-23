@@ -358,6 +358,15 @@ construct Outliner {
         asks & graph.endsEarly(before: at) -> return stop(message: graph.wanted(wants: "expected a value", at: at), place: at - 1)
         return stop(message: unexpected(found: found))
     }
+
+    // A name stands on the line of its dot: says so where the line ends in one.
+    function nameless {
+        let dot: Int
+        word(at: dot) != .dot | !fresh(at: at) | !isName(at: at) -> return false
+        let _: stop(message: "expected a name after '.'", place: dot)
+        return true
+    }
+
     // What was read ended, and neither a separator nor a closer follows.
     function left { return stop(message: apart(within: within, word: word(at: at), found: graph.spelling(at: at))) }
     // The opener at `opener` has no closer, or another's.
@@ -425,7 +434,9 @@ construct Outliner {
             }
             word(at: at) = .dot -> {
                 let reached: take()
-                !isName(at: at) -> return valueless(named: true)
+                // Without a name, what stands before the dot is what is read.
+                nameless(dot: at - 1) -> return whole
+                !isName(at: at) -> { valueless(named: true);  return whole }
                 hold(holder: reached, fact: .of, held: whole)
                 hold(holder: reached, fact: .name, held: take())
                 whole: reached
@@ -648,6 +659,7 @@ construct Outliner {
             // Where a type stands, an `@` alone is no start of one.
             (within = .genericMembers | within = .genericArguments) & !isName(at: at) & word(at: at - 1) = .at -> return stop(
                 message: { word(at: at - 2) = .colon -> constraintMessage();  "expected a name, found '@'" }, place: at - 1)
+            nameless(dot: at - 1) -> return -1
             !isName(at: at) -> return valueless(named: true)
             hold(holder: whole, fact: .name, held: take())
             // `@many Int` is storage for Ints.
