@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Holds what a program did against what is kept of it, which C's program of it
+# did when C still made one; says the lines that are others.
+#
+#     kept-output <Outputs.txt> <name> <status> <stdout> <stderr>
+#
+# In the file `byte-bounds=134` is what the program ends with, `asked-again|1 10 4`
+# a line it prints, and `byte-bounds!byte-bounds.range:1:43: byte index …` one of
+# its errors: with no folder, and with no line where the place is in Range/. A
+# byte of 0 is written `~`.
+set -euo pipefail
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
+kept="$1" name="$2" status="$3" out="$4" err="$5"
+diff <(grep "^$name[=|!]" "$kept") <(
+    echo "$name=$status"
+    tr '\000' '~' < "$out" | sed "s/^/$name|/"
+    sed -E -e 's|^.*/range-compiler-[a-z]+\.[^/]*/||' -e "s|^$root/||" -e 's|^(Range/[^:]*):[0-9]+:[0-9]+:|\1:|' "$err" | sed "s/^/$name!/"
+)

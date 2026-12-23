@@ -54,6 +54,10 @@ run() {
             cmp -s "$work_root/$file" "$work_root/written-$file" || fail "$name $mode $file differs from the program compiled as written: $(diff "$work_root/written-$file" "$work_root/$file" | head -5)"
         done
     done
+    # Its errors, and what it prints where no line below its `run` says it.
+    if [[ -s "$work_root/stderr" ]] || grep -q "^$name=" Testing/Compiler/Native/Outputs.txt; then
+        Testing/Tools/kept-output Testing/Compiler/Native/Outputs.txt "$name" "$status" "$work_root/stdout" "$work_root/stderr" || fail "$name did something else than what is kept of it"
+    fi
     # What is asked of the log after a run is still C's to say.
     cp "$work_root/written-log" "$work_root/log"
     # Compiled with --check-derived, every read of a derived member that

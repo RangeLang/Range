@@ -9,8 +9,9 @@ gives it, any other one the language's with Core and Gpu. It is run from its
 graph first, and compiled only when it was not refused. Put aside, and
 counted: programs the runner refuses, by what it says it does not run yet,
 and programs the compiler refuses. Where both stop on a trap, the messages
-are compared too. Ends with 1 when a program does something else than its
-compiled one. Every run has a time and a memory limit. MEASURE=--each lists
+are compared too. With KEPT=<Outputs.txt> what a program that is not of the
+native check does is held against that file too (kept-output). Ends with 1
+when a program does something else than its compiled one. Every run has a time and a memory limit. MEASURE=--each lists
 each program.
 """
 import collections
@@ -112,6 +113,14 @@ def both(program):
         # What its macros print is printed as it is compiled.
         compiled = run([made])
         compiled = (compiled[0], said + compiled[1], *compiled[2:])
+        if "KEPT" in os.environ and os.path.relpath(os.path.abspath(program), root) not in known:
+            for name, said in (("out", compiled[1]), ("err", compiled[2])):
+                with open(os.path.join(folder, name), "wb") as file:
+                    file.write(said)
+            kept = subprocess.run([os.path.join(tools, "kept-output"), os.environ["KEPT"], os.path.basename(program)[:-len(".range")],
+                                   str(compiled[0]), os.path.join(folder, "out"), os.path.join(folder, "err")], capture_output=True, text=True)
+            if kept.returncode != 0:
+                return program, "differs", "from what is kept of it: " + kept.stdout + kept.stderr
     if ran[:2] == compiled[:2] and (ran[0] != 134 or ran[2] == compiled[2]):
         return program, "the same", "stops on a trap" if ran[0] == 134 else ""
     return program, "differs", "compiled %s %r %r, run %s %r %r" % (compiled[0], compiled[1][-80:], compiled[2][-120:], ran[0], ran[1][-80:], ran[2][-120:])

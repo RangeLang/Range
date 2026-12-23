@@ -1,0 +1,364 @@
+ArgumentsInOrder=0
+ArgumentsInOrder|1 4 15
+ArgumentsInOrder|2 59
+ArgumentsInOrder|3 1 p 4 4 p'
+ArgumentsInOrder|4 4 p' 7
+ArgumentsInOrder|5 7 10
+ArgumentsInOrder|6 5 106
+ArgumentsInOrder|7 2 p 107
+ArgumentsInOrder|8 7 108
+ArgumentsInOrder|9 4 p 109
+ArgumentsInOrder|10 134
+ArgumentsInOrder|11 13
+BindingAndList=0
+BindingAndList|9
+BindingAndList|734 2
+BindingAndList|23 1850 4
+BindingAndList|25 7 7
+BindingGiven=0
+BindingGiven|1
+BindingInLoop=0
+BindingInLoop|0 0 -1 1 0 3
+BindingInLoop|1 0 0 3 1 9
+BindingInLoop|3 1 1 6 4 27
+BindingInLoop|6 4 2 10 10 81
+BindingInLoop|10 12 4 0
+BindingInLoop|12 14 7 1
+BindingInLoop|14 16 10 0
+BindingInLoop|18 11 7 5
+BindingInLoop|36 12 7 6
+BindingInLoop|56 13 7 7
+BindingInLoop|22 10 187 56 11
+BindingOfNumber=0
+BindingOfNumber|9
+BindingOfPart=0
+BindingOfPart|0 0 2 2 2 11 11 1 2
+BindingOfPart|2 11 4 4 4 23 23 4 4
+BindingOfPart|4 23 6 6 8 36 36 9 6
+BindingOfPart|36 8 6
+Bindings=0
+Bindings|6 5 2 3 n2 16 16
+BindingsOfLarge=0
+BindingsOfLarge|101 2 3 big true 3 104 5 6 7 8 9 110
+BindingsOfLarge|101 3 3 big. false 4 104 5 6 7 8 9 110
+BindingsOfLarge|208
+BindingsOfLarge|201 4 3 big.. false 5 204 5 6 7 8 9 210
+BindingsOfLarge|305
+BindingsOfLarge|406
+BindingsOfLarge|401 4 3 big.. false 5 204 5 6 7 8 9 210
+BindingsOfLarge|2 101 3 3 big. false 4 104 5 6 7 8 9 110
+BindingsOfLarge|3 401 7 3 big..... false 8 404 5 6 7 8 9 410
+BindingsOfLarge|601 601 8 3 big...... true 9 504 5 6 7 8 9 510
+BindingsOfLarge|601 8 3 big...... true 9 504 5 6 7 8 9 510 / 601 8 3 big...... true 9 604 5 6 7 8 9 510
+BlockThatStops=134
+BlockThatStops|4
+BlockThatStops!Testing/Compiler/Machine/BlockThatStops.range:2:52: no
+BranchesOfMacro=0
+BranchesOfMacro|2000 7
+ClosureAround=0
+ClosureAround|125005
+ClosureChains=0
+ClosureChains|3 34 true
+ClosureChains|<3>
+ClosureChains|<8>
+ClosureChains|<1>
+ClosureChains|<6>
+ClosureHanded=0
+ClosureHanded|100
+ClosureHandedFields=0
+ClosureHandedFields|45 4
+ClosureHandedFields|48
+ClosureHandedFields|62 10
+ClosureHandedFields|a
+ClosureHandedFields|21
+ClosureHandedFields|35
+ClosureHandedFields|42
+ClosureHandedFields|45
+ClosureHandedFields|45
+ClosureHandedFields|45
+ClosureHandedFields|52
+ClosureHandedFields|55
+ClosureHandedFields|57
+ClosureHandedFields|58
+ClosureHandedFields|10 78
+ClosureHandedFields|14 100
+ClosureHandedFields|18 128
+ClosureHandedKinds=0
+ClosureHandedKinds|n1 5 4.0 5 n1e false g 4 i4 3 n1
+ClosureHandedKinds|true false
+ClosureHandedKinds|37
+ClosureHandedKinds|48
+ClosureHandedKinds|32
+ClosureHandedKinds|56
+ClosureHandedKinds|32
+ClosureHandedKinds|64
+ClosureHandedKinds|3 5
+ClosureHandedKinds|1 2
+ClosureHandedKinds|4 6
+ClosureHandedKinds|1 2
+ClosureHandedKinds|5 10
+ClosureHandedTree=0
+ClosureHandedTree|10
+ClosureHandedWrites=0
+ClosureHandedWrites|0:root
+ClosureHandedWrites|1:a
+ClosureHandedWrites|2:leaf
+ClosureHandedWrites|2:leaf
+ClosureHandedWrites|1:bb
+ClosureHandedWrites|2:c
+ClosureHandedWrites|3:leaf
+ClosureHandedWrites|all
+ClosureHandedWrites|0:root
+ClosureHandedWrites|1:a
+ClosureHandedWrites|2:leaf
+ClosureHandedWrites|not all
+ClosureHandedWrites|14.5
+ClosureHandedWrites|so: root,a,leaf,leaf,bb,c,leaf,7leaf,1
+ClosureInPlace=0
+ClosureInPlace|6
+ClosureOwnFields=0
+ClosureOwnFields|6 605 1100
+ClosureOwnFields|4 bb
+ClosureOwnFields|0 2
+ClosureReturn=0
+ClosureReturn|46 5
+ClosureState=0
+ClosureState|12
+Diagnostics=134
+Diagnostics!Testing/Compiler/Machine/Diagnostics.range:2:40: warning: seven at 7, 3.5
+Diagnostics!Testing/Compiler/Machine/Diagnostics.range:2:95: too large: 10 is true of a10
+EnvironmentValues=0
+EnvironmentValues|6 6 5
+FieldNames=0
+FieldNames|true
+FilledNames=0
+FilledNames|AA~~~~~~B~~~~~~~16 16709 10 9 false true 15
+FilledNames|5 2 7
+FilledNames|6 2 8
+FilledSizes=0
+FilledSizes|12 11
+Floats=0
+Floats|0.30000000000000004
+Floats|12.56636
+Floats|7.75
+Floats|1045626395.2650008
+Floats|1.0 and -2.5 2.5
+Floats|1e-320
+Floats|1e-321
+Floats|1e-322
+Floats|1e-323
+Floats|0.0
+Floats|0.0
+Floats|0.0
+Floats|0.0
+Floats|0.0
+Floats|0.0
+Floats|0.0
+Floats|10.0
+Floats|100000000000000.0
+Floats|1000000000000000.0
+Floats|1e+16
+Floats|1e+17
+Floats|1e+18
+Floats|1e+19
+Floats|9.999999999999998e+40
+Floats|1.0000000000000001e+81
+Floats|1.0000000000000006e+121
+Floats|1.0000000000000005e+161
+Floats|1.0000000000000003e+201
+Floats|1.0000000000000002e+241
+Floats|1.0000000000000002e+281
+Floats|9.999999999999998e+307
+Floats|inf
+Floats|inf
+Floats|0.0625 true false true true
+Floats|s0.25t0.3333333333333333
+HeldBindings=0
+HeldBindings|4 4 i4 1 20 3
+HeldBindings|32 140 i410224694 5
+HeldBindings|10 5 11 two
+HeldBindings|206 6 206 6
+HeldBindings|2176 824 6412940824 940
+HeldBindings|t110
+HeldBindings|t366
+HeldBindings|t110
+HeldBindings|t366
+HeldBindings|t5302
+HeldBindings|67 303
+HeldBindings|11 0 0 2
+HoldersLoops=0
+HoldersLoops|958 847
+HoldersLoops|222 209 n0,p0,p3,p7,p9,p3,p8,
+HoldersLoops|v14 45
+HoldersLoops|v42 38
+HoldersLoops|v43 2
+HoldersLoops|v51 11
+HoldersLoops|v17 long text
+HoldersLoops|v24 <17
+HoldersLoops|v26 245 4
+HoldersLoops|v31 -2149 9
+HoldersLoops|v9 1 1 long text
+HoldersLoops|v23 25 255 long text''''''''
+HoldersLoops|v38 1 1 long text
+HoldersMany=0
+HoldersMany|7 900
+HoldersMany|225 209 p0,p6,p3,p6,p0,p5,
+HoldersMany|c8
+HoldersMany|c8
+HoldersMany|c8
+HoldersMany|c8
+HoldersMany|v13 385
+HoldersMany|v34 698
+HoldersMany|v45 603
+HoldersMany|v49 385
+HoldersMany|v27 éé
+HoldersMany|v30 éééé
+HoldersMany|v35 éé
+HoldersMany|v48 0
+HoldersMany|v51 éé
+HoldersMany|v18 753 20
+HoldersMany|v50 753 20
+HoldersMany|v17 w0,w7,w4,w1,w8,
+HoldersMany|v47 0
+KeptBeside=0
+KeptBeside|n1 1 6 2|n1 1 6 2
+KeptBeside|n5 5 6 10 n5 5 6 10n5 5 6 10|n5 5 6 10 2
+KeptCompared=0
+KeptCompared|1 2 2 1 0.3333333333333333
+KeptCompared|5 2 6
+KeptCompared|on 5
+KeptCompared|maybe 5
+KeptLarge=0
+KeptLarge|w2 4 2 w2 7
+KeptLarge|w3 7 3 w2 4 2 w3 7 3w2 w2 4 2w1
+KeptLarge|3 w0
+KeptLarge|43 w10
+KeptLarge|83 w20
+KeptLarge|123 w30
+KeptLarge|163 w40
+KeptLarge|w3 7
+KeptLarge|w1 1
+KeptLarge|w11 31
+KeptLarge|w21 61
+KeptLarge|w31 91
+KeptLarge|w11 w1 7
+KeptOutside=0
+KeptOutside|2 0
+KeptWithin=0
+KeptWithin|90 210 70 140 30 30 210 70 140 30 30 30
+LargeCopies=0
+LargeCopies|6 2 4 11 n2: n0 n1 n2
+LargeFrame=0
+LargeFrame|1350
+LargeThroughBinding=0
+LargeThroughBinding|1002 400 199 4 6 6
+LargeThroughBinding|2502 900 399 9 11 11 11 11
+LargeThroughBinding|1002 400 199 4 6 6 6
+LargeThroughBinding|502 8 101
+LargeValues=7
+LargeValues|0 3 202 0 1 2 8 : n0 x0 c0|0 1 2 8 : n0 x0
+LargeValues|1 5 606 2 3 4 11 n1: n0 x0 c0 n1 c1|2 2 4 11 n1: n0 x0 c0 n1
+LargeValues|2 8 1322 0 10 2 8 : n0 x0 c0 n1 c1 n2 x2 c2|0 8 2 8 : n0 x0 c0 n1 c1 n2 x2
+LargeValues|3 10 2262 2 23 22 11 n3: n0 x0 c0 n1 c1 n2 x2 c2 n3 c3|2 20 22 11 n3: n0 x0 c0 n1 c1 n2 x2 c2 n3
+LargeValues|4 13 3562 0 54 2 8 : n0 x0 c0 n1 c1 n2 x2 c2 n3 c3 n4 x4 c4|0 50 2 8 : n0 x0 c0 n1 c1 n2 x2 c2 n3 c3 n4 x4
+LargeValues|5 15 5178 2 113 110 11 n5: n0 x0 c0 n1 c1 n2 x2 c2 n3 c3 n4 x4 c4 n5 c5|2 108 110 11 n5: n0 x0 c0 n1 c1 n2 x2 c2 n3 c3 n4 x4 c4 n5
+LargeValues|6 18 7342 0 238 2 8 : n0 x0 c0 n1 c1 n2 x2 c2 n3 c3 n4 x4 c4 n5 c5 n6 x6 c6|0 232 2 8 : n0 x0 c0 n1 c1 n2 x2 c2 n3 c3 n4 x4 c4 n5 c5 n6 x6
+LargeValues|0 1 2 8 : n0 x0
+LargeValues|2 2 4 11 n1: n0 x0 c0 n1
+LargeValues|0 8 2 8 : n0 x0 c0 n1 c1 n2 x2
+LargeValues|2 20 22 11 n3: n0 x0 c0 n1 c1 n2 x2 c2 n3
+LargeValues|0 50 2 8 : n0 x0 c0 n1 c1 n2 x2 c2 n3 c3 n4 x4
+LargeValues|2 108 110 11 n5: n0 x0 c0 n1 c1 n2 x2 c2 n3 c3 n4 x4 c4 n5
+LargeValues|0 232 2 8 : n0 x0 c0 n1 c1 n2 x2 c2 n3 c3 n4 x4 c4 n5 c5 n6 x6
+LargeValues|0 8 2 8 : n0 x0 c0 n1 c1 n2 x2
+LeftSideFirst=0
+LeftSideFirst|5 30
+LineWithoutUse=134
+LineWithoutUse|before
+LineWithoutUse!Testing/Compiler/Machine/LineWithoutUse.range:5:7: result of '+' does not fit Int<bits: 64, signed: true>
+MacroCalls=0
+MacroCalls|12
+MacroFieldWritten=0
+MacroFieldWritten|r 1
+MacroFields=0
+MacroFields|1014 169
+MacroGeneric=0
+MacroGeneric|9 7 8
+MacroGeneric|1 10 3
+MacroLists=0
+MacroLists|1 0 false
+MacroLists|105 0 false
+MacroLists|102 8 true
+MacroLists|107 8 true
+MacroLists|109 0 false
+MacroLists|131 8 false
+MacroLists|107 8 false
+MacroNames=0
+MacroNames|5 5 50 5
+MacroValues=0
+ManyFloats=0
+ManyFloats|1710.721069130868
+NoNumber=134
+NoNumber|inf
+NoNumber!Testing/Compiler/Machine/NoNumber.range:35:17: result of 'mixed' is not a number in Float<bits: 32>
+NumbersOnLeft=0
+NumbersOnLeft|true 0 true
+NumbersOnLeft|4
+Optionals=0
+Optionals|8 true 77
+Optionals|14
+Optionals|1.5 0.5
+OutsideConstructs=134
+OutsideConstructs|5 0 10
+OutsideConstructs|5 5.0 1.4142135623730951
+OutsideConstructs|-3 -2
+OutsideConstructs|1000000000 7
+OutsideConstructs|1.4142135 12.0
+OutsideConstructs|No such file or directory two three
+OutsideConstructs|0
+OutsideConstructs|1.0 2.0 8.0 4.0
+OutsideConstructs|-1.0 2.0 10.0 23.5
+OutsideConstructs|99.18238758269047 65
+OutsideConstructs!Testing/Compiler/Machine/OutsideConstructs.range:54:17: 'getenv' gave no text
+OutsideFloats=134
+OutsideFloats|127.0.200.1
+OutsideFloats|5.0 2.5
+OutsideFloats|42 12.75
+OutsideFloats|-7.0
+OutsideFloats!Testing/Compiler/Machine/OutsideFloats.range:41:19: result of 'reads' is not a number in Float<bits: 64>
+OutsideTexts=0
+OutsideTexts|8.0
+OutsideTexts|two three
+ReceiverFirst=0
+ReceiverFirst|bag,bagb
+ReceiverFirst|bag,bagb
+ReceiverFirst|bag,bagb
+ReceiverFirst|bag,bagb
+ReceiverFirst|xy,xyb
+ReceiverFirst|13
+ReceiverTwice=0
+ReceiverTwice|1 a b0 
+ReceiverTwice|2 a b0 a b1 
+ReceiverTwice|3 a b0 a b1 a b2 
+ReceiverTwice|6 a b0 a b1 a b2 a b3 p3 
+ReceiverTwice|10 a b0 a b1 a b2 a b3 p3 a b4 p6 
+ReceiverTwice|15 a b0 a b1 a b2 a b3 p3 a b4 p6 a b5 p10 
+ReceiverTwice|9
+SharedMacro=0
+SharedMacro|3 1 6
+SharedMacro|4 4 25
+SharedMacro|3916
+ShortFloatFields=0
+ShortFloatFields|-1000000.0 -2.0 5.0
+ShortFloatFields|-1000000.0 -1000000.0 0.0 1.5 -999999.0
+ShortFloatFields|-1000000.0 -2.0 5.0 1.5 -999999.0
+ShortFloatFields|-1000000.0 1.5 -1000000.0 -2.0 -999999.0
+ShortFloats=0
+ShortFloats|5 0.5
+ShortFloats|7
+ShortFloats|2
+ShortFloats|-3
+TextGrownFar=0
+TextGrownFar|21000 3000
+TextGrownThrough=0
+TextGrownThrough|21000

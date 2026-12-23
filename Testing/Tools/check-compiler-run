@@ -13,6 +13,9 @@ fail() { echo "compiler run: $*" >&2; exit 1; }
 compiler="$work_root/range"
 "$REPO_ROOT/Range/Compiler/Tools/build-range" "$compiler"
 language_sources=("$REPO_ROOT"/Range/Language/{Functions,Grammar,Macros,Types})
+# What its own programs do, by measure-run and below, is kept here.
+export KEPT="$REPO_ROOT/Testing/Compiler/Run/Outputs.txt"
+kept() { "$REPO_ROOT/Testing/Tools/kept-output" "$KEPT" "$@" /dev/null || fail "$1 did something else than what is kept of it"; }
 
 # Written numbers together are what the whole is asked to be, or what they are
 # alone, an Int here; and what a function gives that hands its closure on is
@@ -893,6 +896,8 @@ text="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT"/Range/{Gpu,Core}
 [[ "$text" = '#include <metal_stdlib>'*'bool on = true;'* ]] || fail "metalSource() gave: $text"
 "$compiler" --quiet -o "$work_root/gpu" "${language_sources[@]}" "$REPO_ROOT"/Range/{Gpu,Core} "$work_root/gpu.range" || fail "metalSource() was not compiled"
 [[ "$text" = "$("$work_root/gpu")" ]] || fail "metalSource() of the compiled program is another"
+"$work_root/gpu" > "$work_root/out"
+kept gpu 0 "$work_root/out"
 # Every program of the native check, with the sources it gives them: one that
 # runs does what its compiled one does, and no fewer run than did.
 native="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root/run.range" "$REPO_ROOT"/Testing/Compiler/Native/*.range)" \
@@ -1830,6 +1835,7 @@ path="$REPO_ROOT/Testing/Compiler/Native/KeptDerivedPaths.range"
 "$work_root/paths" > "$work_root/paths-c" 2>&1 || true
 "$compiler" --trace-derived --now "${language_sources[@]}" "$path" > "$work_root/paths-now" 2>&1 || true
 [[ "$(grep -c ': computed ' "$work_root/paths-now")" -gt 100 ]] && cmp -s "$work_root/paths-c" "$work_root/paths-now" || fail "KeptDerivedPaths.range is worked out otherwise by --now: $(diff "$work_root/paths-c" "$work_root/paths-now" | head -5)"
+kept KeptDerivedPaths 42 "$work_root/paths-now"
 for name in KeptDerived KeptDerivedPaths KeptLocals; do
     status=0
     "$compiler" --check-derived --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/Native/$name.range" > "$work_root/out" 2>&1 || status=$?

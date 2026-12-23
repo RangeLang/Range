@@ -1,0 +1,398 @@
+arguments-outside=134
+arguments-outside!arguments-outside.range:1:27: argument position is outside the arguments
+asked-again=42
+asked-again|1 10 4
+asked-again|1 15 4
+asked-again|1 10 4
+asked-again|1 5 4
+below-zero=134
+below-zero!below-zero.range:1:69: byte index is outside the bytes
+bitwise-negative=134
+bitwise-negative!bitwise-negative.range:1:72: 'shiftedLeft' by a negative count
+bitwise-negative-known=134
+bitwise-negative-known!bitwise-negative-known.range:1:30: 'rotatedRight' by a negative count
+byte-bounds=134
+byte-bounds!byte-bounds.range:1:43: byte index is outside the bytes
+call-receivers=42
+call-receivers|after 308 308 308
+call-receivers|whole 350 350 350
+call-receivers|calls 308 308 308
+call-receivers|noted 203 203 203
+call-receivers|plus 1108 1108 1108
+call-receivers|take 1616 1616 1616
+call-receivers|binds 308 308 308
+call-receivers|sibling 30707 30707 30707
+call-receivers|handed 309 309 309
+call-receivers|large 415 415 415
+call-receivers|part 3808 3808 3808
+call-receivers|other 664 664 664
+call-receivers|held 1616 1616 1616
+call-receivers|swaps 11819 11819 11819
+call-receivers|outer 301 301 301
+call-receivers|small 1212 1212 1212
+call-receivers|shifts 123712 123712 123712
+call-receivers|looks 510 510 510
+call-receivers|way 102 102 102
+call-receivers|given 102 102 102
+call-receivers|later 122 122 122
+call-receivers|through 1108 1108 1108
+call-receivers|within 306 306 306
+constant-division=134
+constant-division!constant-division.range:1:18: division by zero in '/'
+constant-overflow=134
+constant-overflow!constant-overflow.range:1:36: result of '+' does not fit Int<bits: 64, signed: true>
+conversion-float-narrow=134
+conversion-float-narrow!conversion-float-narrow.range:1:23: the value has no exact Float<bits: 32>
+conversion-inexact=134
+conversion-inexact!conversion-inexact.range:1:36: the value has no exact Float<bits: 64>
+conversion-inexact-single=134
+conversion-inexact-single!conversion-inexact-single.range:1:28: the value has no exact Float<bits: 32>
+conversion-known=134
+conversion-known!conversion-known.range:1:21: the value does not fit Int<bits: 8, signed: true>
+conversion-largest=134
+conversion-largest!conversion-largest.range:1:39: the value has no exact Float<bits: 64>
+conversion-narrow=134
+conversion-narrow!conversion-narrow.range:1:23: the value does not fit Int<bits: 8, signed: true>
+conversion-negative=134
+conversion-negative!conversion-negative.range:1:22: the value does not fit Int<bits: 64, signed: false>
+conversion-sign=134
+conversion-sign!conversion-sign.range:1:52: the value does not fit Int<bits: 8, signed: true>
+diagnostic-branch=134
+diagnostic-branch|2
+diagnostic-branch!diagnostic-branch.range:1:49: n must be positive
+division-by-zero=134
+division-by-zero!division-by-zero.range:1:54: division by zero in '/'
+drop-outside=134
+drop-outside!Range/Language/Macros/Collection.range: no element at 1: count is 1
+enum-derived=42
+enum-derived|left
+enum-derived|right
+enum-derived|2 true false 10 2 4
+enum-derived|3 3 6 6 2 2
+float-add=134
+float-add!float-add.range:3:33: result of '+' is not a number in Float<bits: 64>
+float-child-trap=134
+float-child-trap!float-child-trap.range:3:34: result of '-' is not a number in Float<bits: 64>
+float-divide=134
+float-divide|before
+float-divide!float-divide.range:1:58: division by zero in '/'
+float-divide-negative=134
+float-divide-negative!float-divide-negative.range:1:58: division by zero in '/'
+float-given-mixed=134
+float-given-mixed!float-given-mixed.range:9:21: result of 'mixed' is not a number in Float<bits: 64>
+float-given-nan=134
+float-given-nan!float-given-nan.range:8:48: result of 'reads' is not a number in Float<bits: 64>
+float-given-pair=134
+float-given-pair!float-given-pair.range:9:13: result of 'cexp' is not a number in Float<bits: 64>
+float-given-short=134
+float-given-short!float-given-short.range:9:14: result of 'short' is not a number in Float<bits: 32>
+float-given-unread=134
+float-given-unread!float-given-unread.range:9:14: result of 'reads' is not a number in Float<bits: 64>
+float-interior-trap=134
+float-interior-trap!float-interior-trap.range:3:81: result of '*' is not a number in Float<bits: 64>
+float-multiply=134
+float-multiply!float-multiply.range:3:33: result of '*' is not a number in Float<bits: 64>
+float-narrow-divide=134
+float-narrow-divide!float-narrow-divide.range:1:78: division by zero in '/'
+float-ordered-trap=134
+float-ordered-trap!float-ordered-trap.range:3:69: result of '-' is not a number in Float<bits: 64>
+float-quotient=134
+float-quotient!float-quotient.range:3:33: result of '/' is not a number in Float<bits: 64>
+float-subtract=134
+float-subtract!float-subtract.range:3:33: result of '-' is not a number in Float<bits: 64>
+float-tree-divide=134
+float-tree-divide!float-tree-divide.range:3:34: division by zero in '/'
+float-tree-first=134
+float-tree-first!float-tree-first.range:3:34: result of '-' is not a number in Float<bits: 64>
+float-tree-right=134
+float-tree-right!float-tree-right.range:3:44: result of '*' is not a number in Float<bits: 64>
+float-tree-root=134
+float-tree-root!float-tree-root.range:3:41: result of '-' is not a number in Float<bits: 64>
+float-zero-zero=134
+float-zero-zero!float-zero-zero.range:1:58: division by zero in '/'
+gpu-fragment-buffer=0
+gpu-fragment-buffer|#include <metal_stdlib>
+gpu-fragment-buffer|using namespace metal;
+gpu-fragment-buffer|struct SamplePoint { float4 point [[position]]; };
+gpu-fragment-buffer|fragment float4 shade(SamplePoint samplePoint [[stage_in]], constant float *weights [[buffer(0)]]) {
+gpu-fragment-buffer|    int i = int(0);
+gpu-fragment-buffer|    float total = float(0.0);
+gpu-fragment-buffer|    while (i < 3) {
+gpu-fragment-buffer|        total = total + weights[long(i)];
+gpu-fragment-buffer|        i = i + 1;
+gpu-fragment-buffer|    }
+gpu-fragment-buffer|    return float4(total, samplePoint.point.y, 0.0, 1.0);
+gpu-fragment-buffer|}
+gpu-fragment-buffer|
+gpu-nested=0
+gpu-nested|#include <metal_stdlib>
+gpu-nested|using namespace metal;
+gpu-nested|struct Color { float red; float green; float blue; float alpha; };
+gpu-nested|struct Spot { float x; Color color; };
+gpu-nested|vertex float4 shade(uint corner [[vertex_id]], constant Spot *spots [[buffer(0)]]) {
+gpu-nested|    Spot spot = spots[long(corner)];
+gpu-nested|    return float4(spot.color.red, spot.color.green, spot.color.blue, spot.color.alpha * spot.x);
+gpu-nested|}
+gpu-nested|
+gpu-shared-log=42
+gpu-shared-log|#include <metal_stdlib>
+gpu-shared-log|using namespace metal;
+gpu-shared-log|float Math_binaryLog(float of) {
+gpu-shared-log|    if (of <= 0.0) {
+gpu-shared-log|        __builtin_trap();
+gpu-shared-log|    }
+gpu-shared-log|    float m = of;
+gpu-shared-log|    float e = float(0.0);
+gpu-shared-log|    while (m < 0.7071067812) {
+gpu-shared-log|        m = m * 256.0;
+gpu-shared-log|        e = e - 8.0;
+gpu-shared-log|    }
+gpu-shared-log|    while (m >= 256.0) {
+gpu-shared-log|        m = m * 0.00390625;
+gpu-shared-log|        e = e + 8.0;
+gpu-shared-log|        if (e == 128.0) {
+gpu-shared-log|            return of;
+gpu-shared-log|        }
+gpu-shared-log|    }
+gpu-shared-log|    if (m >= 16.0) {
+gpu-shared-log|        m = m * 0.0625;
+gpu-shared-log|        e = e + 4.0;
+gpu-shared-log|    }
+gpu-shared-log|    if (m >= 4.0) {
+gpu-shared-log|        m = m * 0.25;
+gpu-shared-log|        e = e + 2.0;
+gpu-shared-log|    }
+gpu-shared-log|    if (m >= 2.0) {
+gpu-shared-log|        m = m * 0.5;
+gpu-shared-log|        e = e + 1.0;
+gpu-shared-log|    }
+gpu-shared-log|    if (m > 1.4142135624) {
+gpu-shared-log|        m = m * 0.5;
+gpu-shared-log|        e = e + 1.0;
+gpu-shared-log|    }
+gpu-shared-log|    float t = (m - 1.0) / (m + 1.0);
+gpu-shared-log|    float u = t * t;
+gpu-shared-log|    float series = 2.8853900818 + (u * (0.9617966939 + (u * (0.5770780164 + (u * (0.4121985831 + (u * 0.3205988980)))))));
+gpu-shared-log|    return e + (t * series);
+gpu-shared-log|}
+gpu-shared-log|float Math_log_instance1(float of) {
+gpu-shared-log|    if (long(2) < 2) {
+gpu-shared-log|        __builtin_trap();
+gpu-shared-log|    }
+gpu-shared-log|    float result = Math_binaryLog(of);
+gpu-shared-log|    if (long(2) == 2) {
+gpu-shared-log|        return result;
+gpu-shared-log|    }
+gpu-shared-log|    return result / Math_binaryLog(float(long(2)));
+gpu-shared-log|}
+gpu-shared-log|float Math_log_instance3(float of) {
+gpu-shared-log|    if (long(3) < 2) {
+gpu-shared-log|        __builtin_trap();
+gpu-shared-log|    }
+gpu-shared-log|    float result = Math_binaryLog(of);
+gpu-shared-log|    if (long(3) == 2) {
+gpu-shared-log|        return result;
+gpu-shared-log|    }
+gpu-shared-log|    return result / Math_binaryLog(float(long(3)));
+gpu-shared-log|}
+gpu-shared-log|float Math_add_instance5(float a, float b) {
+gpu-shared-log|    return a + b;
+gpu-shared-log|}
+gpu-shared-log|float twice(float value) {
+gpu-shared-log|    return Math_add_instance5(value, value);
+gpu-shared-log|}
+gpu-shared-log|fragment float4 shade(constant float *values [[buffer(0)]]) {
+gpu-shared-log|    float x = values[0];
+gpu-shared-log|    return float4(Math_log_instance1(x), Math_log_instance3(x), Math_log_instance1(twice(x)), 1.0);
+gpu-shared-log|}
+gpu-shared-log|
+grad-cleared=134
+grad-cleared!Range/App/Examples/Moons/Grad/Grad.range: this value was recorded before the graph was cleared
+grad-late-parameter=134
+grad-late-parameter!Range/App/Examples/Moons/Grad/Grad.range: a parameter is made before anything is recorded; clear the graph first
+grad-unrecorded=134
+grad-unrecorded!Range/App/Examples/Moons/Grad/Grad.range: this value is not recorded; record(value:) gives the one to ask about
+inclusive-index=134
+inclusive-index!inclusive-index.range:1:72: byte index is outside the bytes
+kept-derived-paths=42
+kept-derived-paths|start top 1 sum 0 twice 0 spare 0 all 0 kind 0
+kept-derived-paths|small
+kept-derived-paths|grow top 3 sum 2 twice 2 spare 0 all 0 kind 0
+kept-derived-paths|small
+kept-derived-paths|branch.grow top 5 sum 4 twice 4 spare 0 all 0 kind 0
+kept-derived-paths|small
+kept-derived-paths|leaf.bump top 7 sum 6 twice 6 spare 0 all 0 kind 0
+kept-derived-paths|big
+kept-derived-paths|assign top 19 sum 18 twice 18 spare 0 all 0 kind 1
+kept-derived-paths|big
+kept-derived-paths|poke top 21 sum 20 twice 20 spare 0 all 0 kind 1
+kept-derived-paths|big
+kept-derived-paths|trade top 21 sum 20 twice 0 spare 20 all 0 kind 1
+kept-derived-paths|small
+kept-derived-paths|swap top 21 sum 20 twice 20 spare 0 all 0 kind 1
+kept-derived-paths|big
+kept-derived-paths|swap n top 21 sum 20 twice 0 spare 20 all 0 kind 1
+kept-derived-paths|small
+kept-derived-paths|fresh top 15 sum 14 twice 0 spare 14 all 0 kind 1
+kept-derived-paths|small
+kept-derived-paths|fill top 15 sum 14 twice 0 spare 14 all 6 kind 1
+kept-derived-paths|small
+kept-derived-paths|append top 15 sum 14 twice 0 spare 14 all 106 kind 1
+kept-derived-paths|small
+kept-derived-paths|each top 27 sum 26 twice 12 spare 14 all 106 kind 1
+kept-derived-paths|big
+kept-derived-paths|set top 17 sum 16 twice 2 spare 14 all 106 kind 1
+kept-derived-paths|small
+kept-derived-paths|shown 0
+kept-derived-paths|shown 1
+kept-derived-paths|take top 15 sum 14 twice 0 spare 14 all 106 kind 1
+kept-derived-paths|small
+kept-derived-paths|total 7790
+kept-derived-paths|each top 3645 sum 3644 twice 3630 spare 14 all 106 kind 1
+kept-derived-paths|big
+kept-derived-paths|each top 3647 sum 3646 twice 3632 spare 14 all 106 kind 1
+kept-derived-paths|big
+kept-derived-paths|new top 1 sum 0 twice 0 spare 0 all 0 kind 0
+kept-derived-paths|small
+kept-derived-paths|branch top 3645 sum 3644 twice 3630 spare 14 all 0 kind 1
+kept-derived-paths|big
+kept-derived-paths|before 1
+kept-derived-paths|fed 3 7
+kept-derived-paths|inner 6 big
+label-words=45
+label-words|x!
+leading-dot=42
+leading-dot|right up 3 right
+leading-dot|right left nothing
+leading-dot|right right right nothing
+leading-dot|right up 4 right right
+leading-dot|right right nothing
+leading-dot|up 5 right left side
+let-call-place=134
+let-call-place!let-call-place.range:3:28: no element at 9: count is 1
+log-invalid-base=134
+log-invalid-base!Range/Core/Math.range: log: the base must be at least 2
+log-invalid-input=134
+log-invalid-input!Range/Core/Math.range: log: the argument must be positive
+long-first-trap=134
+long-first-trap!long-first-trap.range:5:24: no element at 9: count is 3
+long-guarded=144
+long-guarded|late text 568937
+long-last-trap=134
+long-last-trap|late text 568937
+long-last-trap!long-last-trap.range:3007:26: no element at 10: count is 3
+macro-cases=42
+macro-cases|2 3 3
+macro-cases|22
+macro-cases|33
+macro-cases|left
+macro-cases|64 1 3 8 2 6 7
+macro-order=42
+macro-order|32 32 0
+macro-order|3 1 2 1 2
+macro-order|51
+macro-stands=42
+macro-stands|10 5
+macro-stands|40 20
+macro-stands|30 50 50
+macro-stands|50 1
+macro-stands|5
+macro-stands|1
+macro-stands|2 1
+macro-stands|true false true
+macro-stands|40 400
+macro-stands|2 1
+macro-stands|2 9
+macro-stands|3 1
+minimum-quotient=134
+minimum-quotient!minimum-quotient.range:2:54: result of '/' does not fit Int<bits: 64, signed: true>
+narrow-negation=134
+narrow-negation!narrow-negation.range:1:46: result of '-' does not fit Int<bits: 8, signed: true>
+narrow-overflow=134
+narrow-overflow!narrow-overflow.range:1:48: result of '+' does not fit Int<bits: 8, signed: true>
+never-branch=134
+never-branch|6
+never-branch!never-branch.range:3:45: stopped at 3
+never-inferred=134
+never-inferred|6
+never-inferred!never-inferred.range:2:30: one
+outcome-trap=134
+outcome-trap!outcome-trap.range:3:16: stopped
+output=134
+output|Hello from Range!
+output|hello, world
+output|count: 5, last: 25, empty: false, capacity: 8
+output|-128 4294967295 -9223372036854775808 0 true
+output|done
+output!Testing/Compiler/Native/Output.range:22:21: count is 5, expected at most 3
+provided-collection=42
+provided-collection|hi
+provided-text-none=134
+provided-text-none!provided-text-none.range:2:26: 'getenv' gave no text
+random-empty=134
+random-empty!Range/Core/Random.range: random choice needs 1 to 2147483646 possibilities
+random-too-wide=134
+random-too-wide!Range/Core/Random.range: random choice needs 1 to 2147483646 possibilities
+random-zero-seed=134
+random-zero-seed!Range/Core/Random.range: a Random's seed is from 1 to 2147483646
+read-before=134
+read-before!read-before.range:1:63: no element at -1: count is 3
+read-counted=134
+read-counted!read-counted.range:1:67: no element at 60: count is 4
+read-removed=134
+read-removed!read-removed.range:1:70: no element at 2: count is 2
+read-text=134
+read-text!read-text.range:1:71: no element at 1: count is 1
+read-values=134
+read-values!read-values.range:5:35: no element at 1: count is 1
+remove-outside=134
+remove-outside!Range/Language/Macros/Collection.range: no element at 1: count is 1
+slice-backwards=134
+slice-backwards!Range/Language/Macros/Collection.range: slice(at:) begins at 1, past its end 0
+slice-outside=134
+slice-outside!Range/Language/Macros/Collection.range: no element at 1: count is 1
+slot-bounds=134
+slot-bounds!slot-bounds.range:1:61: no element at 1: count is 1
+step-overflow=134
+step-overflow!step-overflow.range:1:70: result of '+' does not fit Int<bits: 64, signed: true>
+step-underflow=134
+step-underflow!step-underflow.range:1:85: result of '-' does not fit Int<bits: 64, signed: true>
+text-inside=134
+text-inside!Range/Language/Types/String.range: byte 1 is inside a character
+text-outside=134
+text-outside!Range/Language/Types/String.range: no byte at 8: count is 3
+unsigned-negation=134
+unsigned-negation!unsigned-negation.range:1:62: result of '-' does not fit Int<bits: 64, signed: false>
+unsigned-underflow=134
+unsigned-underflow!unsigned-underflow.range:1:63: result of '-' does not fit Int<bits: 8, signed: false>
+unused-values=7
+unused-values|
+volatile-store=134
+volatile-store!Range/Embedded/Register.range: misaligned volatile access
+volatile-unused=134
+volatile-unused!Range/Embedded/Register.range: misaligned volatile access
+warning-run=0
+warning-run|ran
+warning-run!warning-run.range:3:15: warning: 3 is low
+wide-overflow=134
+wide-overflow!wide-overflow.range:1:38: result of '*' does not fit Int<bits: 64, signed: true>
+write-removed=134
+write-removed!write-removed.range:1:64: no element at 2: count is 2
+written-whole=134
+written-whole|said 1
+written-whole|said 2
+written-whole|1 2
+written-whole|text 3
+written-whole|said 4
+written-whole|side
+written-whole|a <3> 4 right 3.0
+written-whole|ab1 4 ab1! 5
+written-whole|n1 3 n1!
+written-whole|text 5
+written-whole|<5>
+written-whole|said 6
+written-whole|said 7
+written-whole|said 8
+written-whole|in 6 15
+written-whole|said 9
+written-whole!Testing/Compiler/Native/WrittenWhole.range:22:29: no element at 9: count is 1

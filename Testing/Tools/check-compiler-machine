@@ -15,13 +15,14 @@ core=(Range/Language/Functions Range/Language/Grammar Range/Language/Macros Rang
 if [[ "${1:-}" == --one ]]; then
     compiler="$2"; source="$4"; name="$(basename "$source" .range)"; to="$3/$name"
     status=0
-    if "$compiler" --quiet -o "$to.c" "${core[@]}" "$source" > /dev/null 2>&1; then
+    if "$compiler" --by-c --quiet -o "$to.c" "${core[@]}" "$source" > /dev/null 2>&1; then
         perl -e 'alarm 10; exec @ARGV' "$to.c" > "$to.out" 2> "$to.err" || status=$?
         by=C
     else
         perl -e 'alarm 20; exec @ARGV' "$compiler" --now "${core[@]}" "$source" > "$to.out" 2> "$to.err" || status=$?
         by=--now
     fi
+    Testing/Tools/kept-output Testing/Compiler/Machine/Outputs.txt "$name" "$status" "$to.out" "$to.err" || fail "$name by $by did something else than what is kept of it"
     "$compiler" --check-holders --quiet -o "$to" "${core[@]}" "$source" > "$to.said" 2>&1 || fail "$name is not made: $(cat "$to.said")"
     actual=0
     perl -e 'alarm 10; exec @ARGV' "$to" > "$to.out2" 2> "$to.err2" || actual=$?

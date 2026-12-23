@@ -163,7 +163,7 @@ def ask(given):
     if made == 0:
         status, printed = run([name])
         os.remove(name)
-        if (status, printed) == (now, said):
+        if (status, printed) == (now, said) and (status != 0 or alike(said.strip(), sum_)):
             return "same", ""
         return "wrong", "%s: compiled it gives %s, %s, and --now %s, %s" % (sum_, status, printed.strip(), now, said.strip())
     if now != 0:

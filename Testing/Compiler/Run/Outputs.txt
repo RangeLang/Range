@@ -1,0 +1,396 @@
+KeptDerivedPaths=42
+KeptDerivedPaths|KeptDerivedPaths.range:36:5: computed twice
+KeptDerivedPaths|KeptDerivedPaths.range:36:5: computed twice
+KeptDerivedPaths|KeptDerivedPaths.range:44:5: computed sum
+KeptDerivedPaths|KeptDerivedPaths.range:54:5: computed top
+KeptDerivedPaths|KeptDerivedPaths.range:55:5: computed all
+KeptDerivedPaths|KeptDerivedPaths.range:56:5: computed kind
+KeptDerivedPaths|start top 1 sum 0 twice 0 spare 0 all 0 kind 0
+KeptDerivedPaths|KeptDerivedPaths.range:37:5: computed word
+KeptDerivedPaths|small
+KeptDerivedPaths|KeptDerivedPaths.range:36:5: computed twice
+KeptDerivedPaths|KeptDerivedPaths.range:44:5: computed sum
+KeptDerivedPaths|KeptDerivedPaths.range:54:5: computed top
+KeptDerivedPaths|KeptDerivedPaths.range:56:5: computed kind
+KeptDerivedPaths|grow top 3 sum 2 twice 2 spare 0 all 0 kind 0
+KeptDerivedPaths|KeptDerivedPaths.range:37:5: computed word
+KeptDerivedPaths|small
+KeptDerivedPaths|KeptDerivedPaths.range:36:5: computed twice
+KeptDerivedPaths|KeptDerivedPaths.range:44:5: computed sum
+KeptDerivedPaths|KeptDerivedPaths.range:54:5: computed top
+KeptDerivedPaths|KeptDerivedPaths.range:56:5: computed kind
+KeptDerivedPaths|branch.grow top 5 sum 4 twice 4 spare 0 all 0 kind 0
+KeptDerivedPaths|KeptDerivedPaths.range:37:5: computed word
+KeptDerivedPaths|small
+KeptDerivedPaths|KeptDerivedPaths.range:36:5: computed twice
+KeptDerivedPaths|KeptDerivedPaths.range:44:5: computed sum
+KeptDerivedPaths|KeptDerivedPaths.range:54:5: computed top
+KeptDerivedPaths|KeptDerivedPaths.range:56:5: computed kind
+KeptDerivedPaths|leaf.bump top 7 sum 6 twice 6 spare 0 all 0 kind 0
+KeptDerivedPaths|KeptDerivedPaths.range:37:5: computed word
+KeptDerivedPaths|big
+KeptDerivedPaths|KeptDerivedPaths.range:36:5: computed twice
+KeptDerivedPaths|KeptDerivedPaths.range:44:5: computed sum
+KeptDerivedPaths|KeptDerivedPaths.range:54:5: computed top
+KeptDerivedPaths|KeptDerivedPaths.range:56:5: computed kind
+KeptDerivedPaths|assign top 19 sum 18 twice 18 spare 0 all 0 kind 1
+KeptDerivedPaths|KeptDerivedPaths.range:37:5: computed word
+KeptDerivedPaths|big
+KeptDerivedPaths|KeptDerivedPaths.range:36:5: computed twice
+KeptDerivedPaths|KeptDerivedPaths.range:44:5: computed sum
+KeptDerivedPaths|KeptDerivedPaths.range:54:5: computed top
+KeptDerivedPaths|KeptDerivedPaths.range:56:5: computed kind
+KeptDerivedPaths|poke top 21 sum 20 twice 20 spare 0 all 0 kind 1
+KeptDerivedPaths|KeptDerivedPaths.range:37:5: computed word
+KeptDerivedPaths|big
+KeptDerivedPaths|KeptDerivedPaths.range:44:5: computed sum
+KeptDerivedPaths|KeptDerivedPaths.range:54:5: computed top
+KeptDerivedPaths|KeptDerivedPaths.range:56:5: computed kind
+KeptDerivedPaths|trade top 21 sum 20 twice 0 spare 20 all 0 kind 1
+KeptDerivedPaths|KeptDerivedPaths.range:37:5: computed word
+KeptDerivedPaths|small
+KeptDerivedPaths|KeptDerivedPaths.range:44:5: computed sum
+KeptDerivedPaths|KeptDerivedPaths.range:54:5: computed top
+KeptDerivedPaths|KeptDerivedPaths.range:56:5: computed kind
+KeptDerivedPaths|swap top 21 sum 20 twice 20 spare 0 all 0 kind 1
+KeptDerivedPaths|big
+KeptDerivedPaths|KeptDerivedPaths.range:36:5: computed twice
+KeptDerivedPaths|KeptDerivedPaths.range:36:5: computed twice
+KeptDerivedPaths|KeptDerivedPaths.range:44:5: computed sum
+KeptDerivedPaths|KeptDerivedPaths.range:54:5: computed top
+KeptDerivedPaths|KeptDerivedPaths.range:56:5: computed kind
+KeptDerivedPaths|swap n top 21 sum 20 twice 0 spare 20 all 0 kind 1
+KeptDerivedPaths|KeptDerivedPaths.range:37:5: computed word
+KeptDerivedPaths|small
+KeptDerivedPaths|KeptDerivedPaths.range:36:5: computed twice
+KeptDerivedPaths|KeptDerivedPaths.range:44:5: computed sum
+KeptDerivedPaths|KeptDerivedPaths.range:54:5: computed top
+KeptDerivedPaths|KeptDerivedPaths.range:56:5: computed kind
+KeptDerivedPaths|fresh top 15 sum 14 twice 0 spare 14 all 0 kind 1
+KeptDerivedPaths|small
+KeptDerivedPaths|KeptDerivedPaths.range:55:5: computed all
+KeptDerivedPaths|fill top 15 sum 14 twice 0 spare 14 all 6 kind 1
+KeptDerivedPaths|small
+KeptDerivedPaths|KeptDerivedPaths.range:55:5: computed all
+KeptDerivedPaths|append top 15 sum 14 twice 0 spare 14 all 106 kind 1
+KeptDerivedPaths|small
+KeptDerivedPaths|KeptDerivedPaths.range:36:5: computed twice
+KeptDerivedPaths|KeptDerivedPaths.range:44:5: computed sum
+KeptDerivedPaths|KeptDerivedPaths.range:54:5: computed top
+KeptDerivedPaths|KeptDerivedPaths.range:56:5: computed kind
+KeptDerivedPaths|each top 27 sum 26 twice 12 spare 14 all 106 kind 1
+KeptDerivedPaths|KeptDerivedPaths.range:37:5: computed word
+KeptDerivedPaths|big
+KeptDerivedPaths|KeptDerivedPaths.range:36:5: computed twice
+KeptDerivedPaths|KeptDerivedPaths.range:44:5: computed sum
+KeptDerivedPaths|KeptDerivedPaths.range:54:5: computed top
+KeptDerivedPaths|KeptDerivedPaths.range:56:5: computed kind
+KeptDerivedPaths|set top 17 sum 16 twice 2 spare 14 all 106 kind 1
+KeptDerivedPaths|KeptDerivedPaths.range:37:5: computed word
+KeptDerivedPaths|small
+KeptDerivedPaths|KeptDerivedPaths.range:77:5: computed shown
+KeptDerivedPaths|shown 0
+KeptDerivedPaths|KeptDerivedPaths.range:77:5: computed shown
+KeptDerivedPaths|shown 1
+KeptDerivedPaths|KeptDerivedPaths.range:36:5: computed twice
+KeptDerivedPaths|KeptDerivedPaths.range:44:5: computed sum
+KeptDerivedPaths|KeptDerivedPaths.range:54:5: computed top
+KeptDerivedPaths|KeptDerivedPaths.range:56:5: computed kind
+KeptDerivedPaths|take top 15 sum 14 twice 0 spare 14 all 106 kind 1
+KeptDerivedPaths|KeptDerivedPaths.range:37:5: computed word
+KeptDerivedPaths|small
+KeptDerivedPaths|KeptDerivedPaths.range:36:5: computed twice
+KeptDerivedPaths|KeptDerivedPaths.range:44:5: computed sum
+KeptDerivedPaths|KeptDerivedPaths.range:54:5: computed top
+KeptDerivedPaths|KeptDerivedPaths.range:36:5: computed twice
+KeptDerivedPaths|KeptDerivedPaths.range:44:5: computed sum
+KeptDerivedPaths|KeptDerivedPaths.range:54:5: computed top
+KeptDerivedPaths|KeptDerivedPaths.range:36:5: computed twice
+KeptDerivedPaths|KeptDerivedPaths.range:44:5: computed sum
+KeptDerivedPaths|KeptDerivedPaths.range:54:5: computed top
+KeptDerivedPaths|KeptDerivedPaths.range:36:5: computed twice
+KeptDerivedPaths|KeptDerivedPaths.range:44:5: computed sum
+KeptDerivedPaths|KeptDerivedPaths.range:54:5: computed top
+KeptDerivedPaths|KeptDerivedPaths.range:36:5: computed twice
+KeptDerivedPaths|KeptDerivedPaths.range:44:5: computed sum
+KeptDerivedPaths|KeptDerivedPaths.range:54:5: computed top
+KeptDerivedPaths|KeptDerivedPaths.range:36:5: computed twice
+KeptDerivedPaths|KeptDerivedPaths.range:44:5: computed sum
+KeptDerivedPaths|KeptDerivedPaths.range:54:5: computed top
+KeptDerivedPaths|KeptDerivedPaths.range:36:5: computed twice
+KeptDerivedPaths|KeptDerivedPaths.range:44:5: computed sum
+KeptDerivedPaths|KeptDerivedPaths.range:54:5: computed top
+KeptDerivedPaths|KeptDerivedPaths.range:36:5: computed twice
+KeptDerivedPaths|KeptDerivedPaths.range:44:5: computed sum
+KeptDerivedPaths|KeptDerivedPaths.range:54:5: computed top
+KeptDerivedPaths|KeptDerivedPaths.range:36:5: computed twice
+KeptDerivedPaths|KeptDerivedPaths.range:44:5: computed sum
+KeptDerivedPaths|KeptDerivedPaths.range:54:5: computed top
+KeptDerivedPaths|total 7790
+KeptDerivedPaths|KeptDerivedPaths.range:36:5: computed twice
+KeptDerivedPaths|KeptDerivedPaths.range:44:5: computed sum
+KeptDerivedPaths|KeptDerivedPaths.range:54:5: computed top
+KeptDerivedPaths|KeptDerivedPaths.range:56:5: computed kind
+KeptDerivedPaths|each top 3645 sum 3644 twice 3630 spare 14 all 106 kind 1
+KeptDerivedPaths|KeptDerivedPaths.range:37:5: computed word
+KeptDerivedPaths|big
+KeptDerivedPaths|KeptDerivedPaths.range:36:5: computed twice
+KeptDerivedPaths|KeptDerivedPaths.range:44:5: computed sum
+KeptDerivedPaths|KeptDerivedPaths.range:54:5: computed top
+KeptDerivedPaths|KeptDerivedPaths.range:56:5: computed kind
+KeptDerivedPaths|each top 3647 sum 3646 twice 3632 spare 14 all 106 kind 1
+KeptDerivedPaths|KeptDerivedPaths.range:37:5: computed word
+KeptDerivedPaths|big
+KeptDerivedPaths|KeptDerivedPaths.range:36:5: computed twice
+KeptDerivedPaths|KeptDerivedPaths.range:36:5: computed twice
+KeptDerivedPaths|KeptDerivedPaths.range:44:5: computed sum
+KeptDerivedPaths|KeptDerivedPaths.range:54:5: computed top
+KeptDerivedPaths|KeptDerivedPaths.range:55:5: computed all
+KeptDerivedPaths|KeptDerivedPaths.range:56:5: computed kind
+KeptDerivedPaths|new top 1 sum 0 twice 0 spare 0 all 0 kind 0
+KeptDerivedPaths|KeptDerivedPaths.range:37:5: computed word
+KeptDerivedPaths|small
+KeptDerivedPaths|KeptDerivedPaths.range:36:5: computed twice
+KeptDerivedPaths|KeptDerivedPaths.range:44:5: computed sum
+KeptDerivedPaths|KeptDerivedPaths.range:54:5: computed top
+KeptDerivedPaths|KeptDerivedPaths.range:56:5: computed kind
+KeptDerivedPaths|branch top 3645 sum 3644 twice 3630 spare 14 all 0 kind 1
+KeptDerivedPaths|KeptDerivedPaths.range:37:5: computed word
+KeptDerivedPaths|big
+KeptDerivedPaths|KeptDerivedPaths.range:36:5: computed twice
+KeptDerivedPaths|KeptDerivedPaths.range:36:5: computed twice
+KeptDerivedPaths|KeptDerivedPaths.range:44:5: computed sum
+KeptDerivedPaths|KeptDerivedPaths.range:54:5: computed top
+KeptDerivedPaths|before 1
+KeptDerivedPaths|KeptDerivedPaths.range:36:5: computed twice
+KeptDerivedPaths|KeptDerivedPaths.range:36:5: computed twice
+KeptDerivedPaths|KeptDerivedPaths.range:44:5: computed sum
+KeptDerivedPaths|KeptDerivedPaths.range:54:5: computed top
+KeptDerivedPaths|KeptDerivedPaths.range:36:5: computed twice
+KeptDerivedPaths|KeptDerivedPaths.range:44:5: computed sum
+KeptDerivedPaths|KeptDerivedPaths.range:54:5: computed top
+KeptDerivedPaths|fed 3 7
+KeptDerivedPaths|KeptDerivedPaths.range:36:5: computed twice
+KeptDerivedPaths|KeptDerivedPaths.range:37:5: computed word
+KeptDerivedPaths|inner 6 big
+bytes=134
+bytes!Range/Language/Types/String.range: byte index is outside the bytes
+call=0
+call|22 3
+closures=0
+closures|7 7 7 203 3 5 5
+closures|14 16 16
+closures|22 22 6 5
+closures|56 2 6
+closures|50 29
+closures|3 15 57 true
+closures|54 27 16
+face=0
+face|3 3 9
+filled=4
+filled|8 8 2 2 2
+filled|18 4 4
+filled|0 2
+float=0
+float|1.5 -0.1 3000.0 0.10000000149011612 -7 200
+float|-298.5
+given=0
+given|12 23 8 18 44 22
+given|2 3 7 7 3 6
+given|30 21 9
+given|10 22 4 1 7
+given|6 1 2
+gpu=0
+gpu|#include <metal_stdlib>
+gpu|using namespace metal;
+gpu|float lit(float level) {
+gpu|    bool on = true;
+gpu|    if (level < 0.5) {
+gpu|        on = false;
+gpu|    }
+gpu|    if (on == false) {
+gpu|        return 0.0;
+gpu|    }
+gpu|    return level;
+gpu|}
+gpu|vertex float4 tone(uint corner [[vertex_id]]) {
+gpu|    float level = lit(float(corner));
+gpu|    return float4(level, level, level, 1.0);
+gpu|}
+gpu|
+inside=134
+inside!Range/Language/Types/String.range: byte 1 is inside a character
+lands=5
+lands|a thing of 3 6 false 4
+lands|a thing of 5 5 shelf 2
+lands|one of two mark 7
+lands|2 a thing of 9 4 1
+lists=3
+lists|5 3 false true 4 3
+lists|22 1 1 1 false true
+lists|4 5 1
+lists|7 1
+lists|pile 5
+lists|pile 4
+lists|twice 8
+lists|twice 8
+lists|43 6 true false
+lists|[ab]
+lists|[cd]
+lists|[e]
+lists|4 233 2
+lists|ell
+lists|é 0 3 true
+lists|3 2 true false
+names=3
+names|/home/a 0 8 12
+names|true 8 true 1
+nearest=0
+nearest|5 5 4
+nearest|1 1 2 4 4 8
+open0=0
+open0|true
+open1=134
+open1!open1.range:2:33: result of '+' does not fit Byte<bits: 8, signed: false>
+open2=134
+open2!open2.range:1:128: result of '+' does not fit Byte<bits: 8, signed: false>
+open3=134
+open3!open3.range:1:141: result of '+' does not fit Byte<bits: 8, signed: false>
+operators=0
+operators|3 5 -3 true false true 8
+operators|14 10 15
+operators|4 true false false false 0
+order=12
+order|11 5 32 16
+order|2619 5 13 5 30
+order|12 12 other cup 24
+order|7 2 0 5050
+order|minus zero small big 4
+order|17 7 6 0 -1 6
+order|true false
+order|1617 36 3636
+own-binding=0
+own-binding|8
+own-binding|28 15
+own-binding|1029 1029
+own-binding|8 176
+own-binding|0 0
+own-binding|45 6
+reach1=0
+reach1|2 9
+reach2=0
+reach2|2 9
+reach3=0
+reach3|72 7
+reach4=0
+reach4|91 12
+reach5=0
+reach5|72 7
+reach6=0
+reach6|9 24 24
+region=134
+region!region.range:1:25: byte region is outside the storage
+remove=134
+remove!Range/Language/Macros/Collection.range: no element at 1: count is 1
+run=27
+run|9 81 1 b"ox
+run|3 from disk
+run|nothing
+run|27 4 false
+shared=0
+shared|6 4
+shared|6 4
+shared|6 4
+shared|6 4 5
+stops=134
+stops|before
+stops!stops.range:4:16: result of '+' does not fit Int<bits: 64, signed: true>
+values=0
+values|1 12 2100 2 2000 7
+values|north
+values|south
+values|east
+values|3 3 6
+values|43 63
+width0=134
+width0|244
+width0|184
+width0!width0.range:3:57: result of '+' does not fit Byte<bits: 8, signed: false>
+width1=134
+width1|120
+width1!width1.range:1:45: result of '+' does not fit Int<bits: 8, signed: true>
+width10=134
+width10|80
+width10!width10.range:1:47: 'shiftedLeft' by a negative count
+width11=134
+width11|5
+width11!width11.range:1:46: the value does not fit Int<bits: 8, signed: true>
+width12=134
+width12|12 2.0 1.0 0 0.0 16777216.0
+width12!width12.range:1:40: division by zero in '/'
+width13=134
+width13|120 10 2
+width13!width13.range:1:60: result of '+' does not fit Byte<bits: 8, signed: false>
+width14=0
+width14|false false
+width15=134
+width15!width15.range:1:60: result of '+' does not fit Byte<bits: 8, signed: false>
+width16=134
+width16!width16.range:1:67: result of '+' does not fit Byte<bits: 8, signed: false>
+width17=134
+width17|100 200
+width17!width17.range:2:117: result of '+' does not fit Byte<bits: 8, signed: false>
+width18=134
+width18|255
+width18!width18.range:2:72: result of '+' does not fit Byte<bits: 8, signed: false>
+width19=134
+width19|66
+width19!width19.range:1:46: result of '+' does not fit Byte<bits: 8, signed: false>
+width2=134
+width2!width2.range:1:37: result of '-' does not fit Byte<bits: 8, signed: false>
+width20=134
+width20|200
+width20!width20.range:1:72: result of '+' does not fit Byte<bits: 8, signed: false>
+width21=134
+width21!width21.range:1:28: the value does not fit Byte<bits: 8, signed: false>
+width22=134
+width22!width22.range:1:54: the value does not fit Byte<bits: 8, signed: false>
+width23=134
+width23!width23.range:1:54: the value has no exact Float<bits: 32>
+width24=134
+width24!width24.range:1:28: the value has no exact Float<bits: 32>
+width25=134
+width25!width25.range:1:60: result of '+' does not fit Byte<bits: 8, signed: false>
+width26=134
+width26!width26.range:2:30: result of '+' does not fit Byte<bits: 8, signed: false>
+width27=134
+width27!width27.range:1:108: result of '+' does not fit Byte<bits: 8, signed: false>
+width28=134
+width28|400
+width28!width28.range:1:69: result of '+' does not fit Byte<bits: 8, signed: false>
+width29=4
+width29|off
+width29|true 7 3 true true
+width29|0 true
+width3=134
+width3!width3.range:1:91: result of '+' does not fit Byte<bits: 8, signed: false>
+width4=134
+width4!width4.range:1:56: result of '+' does not fit Byte<bits: 8, signed: false>
+width5=0
+width5|0
+width5|0
+width6=134
+width6|18446744073709551615 6148914691236517205 5 true true 9223372036854775808 15 0 true 1.844674407370955e+19
+width6!width6.range:3:12: result of '*' does not fit Int<bits: 64, signed: false>
+width7=134
+width7|0.33333334 0.033333335 0.30000000000000004 -0.1 2.2666666e+38 16777216.0 0.5
+width7|0.8 true true
+width7!width7.range:2:51: the value has no exact Float<bits: 32>
+width8=134
+width8|inf -inf 0.0
+width8!width8.range:1:38: result of '-' is not a number in Float<bits: 64>
+width9=134
+width9|200 1127
+width9|true true -3
+width9|30
+width9!width9.range:1:76: result of '+' does not fit Int<bits: 8, signed: true>
