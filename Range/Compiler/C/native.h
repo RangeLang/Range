@@ -45,7 +45,7 @@ typedef struct { const char *symbol; size_t offset; } RangeExport;
  * imports left for the linker, which joins it with C. */
 int rangeWriteObject(RangeMachine *machine, const RangeExport *exports, size_t exportCount, const char *path,
                      char *error, size_t errorSize);
-/* Both are written by the Range writer (Compiler/MachO.range). */
+/* Both are written by the Range writer (Compiler/Machine/MachO.range). */
 
 /* ARM64 condition codes. */
 enum {

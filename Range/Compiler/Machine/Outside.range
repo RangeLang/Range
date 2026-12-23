@@ -1,0 +1,289 @@
+// A call of what another language provides, by the rules every program on
+// this platform is called by (the Arm 64-bit procedure call standard, and
+// where Apple's differs from it):
+//
+//     a number           x0 to x7, one after the other
+//     a float            d0 to d7, by themselves
+//     up to four floats  of one width, as `Point(x: 1.0, y: 2.0)`: so many
+//                        of d0 to d7
+//     another construct  of up to 16 bytes: its bytes in one or two of x0 to x7
+//     a text             where its bytes are, with a 0 after them: a copy
+//     a list             where its first element is, or 0
+//
+// What it gives comes back the same way. It leaves x19 to x28 and d8 to d15
+// as they were, and no other.
+
+// For each word given, and each found after it, the home it has then
+// (Rows.range), and which of those given say where a list's block is.
+construct Outside {
+    let function_: Int
+    let takes: Array<Int>
+    let gives: Array<Int>
+    let blocks: Array<Bool>
+    // The floats it gives, none of which may be no number at all.
+    let floats: Array<Given>
+    // `volatileLoad` and `volatileStore` are written where they stand: how
+    // many bytes they move, and 0 for a call.
+    let moves: Int
+    let signed: Bool
+}
+
+// A float it gives: in d0 and on, or in the bits of x0 or x1 from `from` on.
+construct Given {
+    let register: Int
+    let from: Int
+    let size: Int
+}
+
+extension Maker {
+    // What stands in one register: `row.to` says from which bit on, 64 times
+    // how many bits, and 8192 for a number with a sign.
+    function packing { let cell: Cell;  return cell.offset % 8 * 8 + 64 * 8 * cell.bytes + { cell.signed & cell.float = 0 -> 8192;  0 } }
+
+    // How a construct of `kind` stands in registers: the count of its floats,
+    // or below 0 of its words of 8 bytes; 0 where C would have it elsewhere.
+    function shapeOutside {
+        let kind: Int
+        let count: parts(kind: kind).count
+        let first: spotsOf(kind: kind)
+        count = 0 -> return 0
+        state same: count <= 4
+        for at in 0..<count {
+            let cell: spots.read(at: first + at)
+            let part: parts(kind: kind).read(at: at)
+            cell.element >= 0 | part.size < 0 -> return 0
+            cell.float = 0 | cell.float != spots.read(at: first).float -> same: false
+        }
+        same -> return count
+        strides.read(at: kind) > 16 -> return 0
+        return -(strides.read(at: kind) + 7) / 8
+    }
+
+    function outside {
+        let step: Step
+        let of: Settled
+        let thing: step.thing
+        let name: settler.plan.nameOf(declaration: step.to)
+        state words_: Array<Int>()
+        state takes: Array<Int>()
+        state gives_: Array<Int>()
+        state blocks: Array<Bool>()
+        state lent: Array<Int>()
+        state x: 0
+        state d: 0
+        for line in 0..<settler.plan.openLines(function_: step.to).count {
+            let place: step.b + line
+            let kind: kindAt(place: place, of: of, thing: thing)
+            kind < 0 -> { refuse(at: thing, what: "this value given to '\(name)'");  return }
+            let it: settler.kinds.read(at: kind)
+            it.of = settler.plan.texts -> {
+                let copy: new()
+                row(does: Does.lends, a: word(place: place), b: word(place: place, at: 1), makes: copy, thing: thing)
+                lent.append(copy)
+                words_.append(copy)
+                blocks.append(false)
+                takes.append(x)
+                x: x + 1
+                continue
+            }
+            it.many >= 0 -> {
+                words_.append(word(place: place, at: it.starts.read(at: it.many)))
+                blocks.append(true)
+                takes.append(x)
+                x: x + 1
+                continue
+            }
+            let shape: shapeOutside(kind: kind)
+            shape = 0 -> { refuse(at: thing, what: "\(settler.named(kind: kind)) given to '\(name)'");  return }
+            let first: spotsOf(kind: kind)
+            shape > 0 -> {
+                for at in 0..<shape {
+                    let one: given(word: word(place: place, at: at), float: spots.read(at: first + at).float, thing: thing)
+                    words_.append(one)
+                    blocks.append(false)
+                    takes.append(firstFloat + d)
+                    d: d + 1
+                }
+                continue
+            }
+            for register in 0..<-shape {
+                state all: known(of: 0)
+                for at in 0..<parts(kind: kind).count {
+                    let cell: spots.read(at: first + at)
+                    cell.offset / 8 != register -> continue
+                    let one: given(word: word(place: place, at: at), float: cell.float, thing: thing)
+                    cell.bytes = 8 & cell.float = 0 | parts(kind: kind).count = 1 -> { all: one;  continue }
+                    let more: new()
+                    row(does: Does.packs, a: all, b: one, makes: more, thing: thing, to: packing(cell: cell))
+                    all: more
+                }
+                words_.append(all)
+                blocks.append(false)
+                takes.append(x)
+                x: x + 1
+            }
+        }
+        x > 8 | d > 8 -> { refuse(at: thing, what: "a call of '\(name)' with more than 8 numbers or 8 floats");  return }
+
+        // What it gives, as it stands there.
+        let kind: { step.makes >= 0 -> of.kinds.read(at: step.makes);  -1 }
+        let text: { kind >= 0 -> settler.kinds.read(at: kind).of = settler.plan.texts;  false }
+        let shape: { text -> -1;  kind >= 0 -> shapeOutside(kind: kind);  0 }
+        kind >= 0 & shape = 0 -> { refuse(at: thing, what: "\(settler.named(kind: kind)) from '\(name)'");  return }
+        state made: Array<Int>()
+        for at in 0..<{ shape < 0 -> -shape;  shape } {
+            shape > 0 -> { gives_.append(firstFloat + at);  made.append(word(place: step.makes, at: at)) }
+            shape < 0 -> { gives_.append(at);  made.append(new()) }
+        }
+        state floats_: Array<Given>()
+        shape != 0 & !text -> { for at in 0..<parts(kind: kind).count {
+            let cell: spots.read(at: spotsOf(kind: kind) + at)
+            cell.float = 0 -> continue
+            let size: parts(kind: kind).read(at: at).size
+            floats_.append({ shape > 0 -> Given(register: firstFloat + at, from: 0, size: size);  Given(register: cell.offset / 8, from: cell.offset % 8 * 8, size: size) })
+        } }
+        let from: lists.count
+        for one in words_ { lists.append(one) }
+        for one in made { lists.append(one) }
+        // What a device has at an address is read and written at once.
+        let moved: {
+            name = "volatileLoad" -> spots.read(at: spotsOf(kind: kind))
+            name = "volatileStore" -> spots.read(at: spotsOf(kind: kindAt(place: step.b + 1, of: of, thing: thing)))
+            Cell(kind: -1, offset: 0, bytes: 0, signed: false, element: -1)
+        }
+        outsides.append(Outside(function_: step.to, takes: takes, gives: gives_, blocks: blocks, floats: floats_, moves: moved.bytes, signed: moved.signed))
+        row(does: Does.outside, a: from, b: words_.count, makes: made.count, thing: thing, to: outsides.count - 1)
+        text -> {
+            let at: lists.count
+            lists.append(made.read(at: 0))
+            for which in 0..<2 { lists.append(word(place: step.makes, at: which)) }
+            row(does: Does.takesText, a: at, b: 1, makes: 2, thing: thing, to: step.to)
+        }
+        shape < 0 & !text -> {
+            let first: spotsOf(kind: kind)
+            for at in 0..<parts(kind: kind).count {
+                let cell: spots.read(at: first + at)
+                row(does: Does.unpacks, a: made.read(at: cell.offset / 8), makes: word(place: step.makes, at: at), thing: thing, to: packing(cell: cell))
+            }
+        }
+        // It may have given one of the copies back.
+        for one in lent { row(does: Does.frees, a: one, thing: thing) }
+    }
+
+    // Writes the call.
+    function calls {
+        let outside: Outside
+        let row: Row
+        let at: Int
+        for which in 0..<row.b { outside.blocks.read(at: which) -> checks(block: lists.read(at: row.a + which)) }
+        bring(first: row.a, stands: outside.takes, past: 0)
+        for which in 0..<row.b {
+            !outside.blocks.read(at: which) -> continue
+            code.goZero(register: outside.takes.read(at: which), target: code.words.count + 2)
+            code.addWritten(into: outside.takes.read(at: which), a: outside.takes.read(at: which), number: 16)
+        }
+        let symbol: said(of: outside.function_, name: "symbol")
+        outside.moves > 0 -> {
+            outside.moves > 1 -> {
+                code.lowest(into: 16, from: 0, count: { outside.moves = 8 -> 3;  outside.moves / 2 }, signed: false)
+                code.goNotZero(register: 16, target: 0)
+                stop(thing: row.thing, what: "misaligned volatile access")
+            }
+            row.makes > 0 -> code.loadSized(into: 0, at: 0, offset: 0, bytes: outside.moves, signed: outside.signed)
+            row.makes = 0 -> code.storeSized(from: 1, at: 0, offset: 0, bytes: outside.moves)
+            take(list: listed(from: row.a + row.b, count: row.makes), stands: outside.gives, past: 0, row: at)
+            return
+        }
+        runSystem(name: "_" + { symbol = "" -> settler.plan.nameOf(declaration: outside.function_);  symbol }, library: said(of: outside.function_, name: "library"))
+        // A Float is always a number: what C gives in place of one stops here.
+        for one in outside.floats {
+            let wide: settler.plan.sizes.read(at: one.size).bits = 64
+            state in: one.register - firstFloat
+            in < 0 -> {
+                one.from > 0 -> code.right(into: 16, from: one.register, by: one.from)
+                code.bitsToFloat(into: 30, from: { one.from > 0 -> 16;  one.register }, wide: wide)
+                in: 30
+            }
+            code.compareFloat(a: in, b: in, wide: wide)
+            code.goWhen(test: Test.overflow, target: 0)
+            stop(thing: row.thing, what: "result of '\(settler.plan.nameOf(declaration: outside.function_))' is not a number in \(settler.plan.sizeNamed(size: one.size))")
+        }
+        take(list: listed(from: row.a + row.b, count: row.makes), stands: outside.gives, past: 0, row: at)
+    }
+
+    // What `@extern(symbol: "write")` says as `name`, or nothing.
+    function said {
+        let of: Int
+        let name: String
+        state applied: settler.plan.graph.things.read(at: of).first
+        applied >= 0 {
+            settler.plan.graph.things.read(at: applied).fact = .applies -> {
+                state with: settler.plan.held(holder: applied, fact: .with)
+                with >= 0 {
+                    settler.plan.text(of: settler.plan.held(holder: with, fact: .place)) = name -> return settler.plan.graph.said(of: settler.plan.held(holder: settler.plan.held(holder: with, fact: .value), fact: .text))
+                    with: settler.plan.next(of: with)
+                }
+            }
+            applied: settler.plan.next(of: applied)
+        }
+        return ""
+    }
+
+    // A number beside others in one word, and out of there.
+    function packs {
+        let row: Row
+        let from: row.to % 64
+        let count: row.to / 64 % 128
+        let signed: row.to >= 8192
+        row.does = .packs -> {
+            let a: fetch(word: row.a, spare: 14)
+            let b: fetch(word: row.b, spare: 15)
+            code.lowest(into: 16, from: b, count: count, signed: false)
+            from > 0 -> { code.write(into: 17, number: from);  code.shiftLeft(into: 16, a: 16, b: 17) }
+            code.either(into: 16, a: a, b: 16)
+        }
+        row.does = .unpacks -> {
+            let a: fetch(word: row.a, spare: 14)
+            code.move(into: 16, from: a)
+            from > 0 -> code.right(into: 16, from: a, by: from)
+            count < 64 -> code.lowest(into: 16, from: 16, count: count, signed: signed)
+        }
+        settles(from: 16, word: row.makes)
+    }
+
+    // A copy of the text of x16 bytes in the block x17, with a 0 after them:
+    // x16 is then where it is.
+    function routineLends {
+        save()
+        code.move(into: 19, from: 16)
+        code.move(into: 20, from: 17)
+        code.addWritten(into: 0, a: 19, number: 1)
+        runSystem(name: "_malloc")
+        code.move(into: 21, from: 0)
+        code.addWritten(into: 1, a: 20, number: 16)
+        code.move(into: 2, from: 19)
+        let none: code.words.count
+        code.goZero(register: 19, target: 0)
+        runSystem(name: "_memcpy")
+        code.land(from: none, target: code.words.count)
+        code.add(into: 9, a: 21, b: 19)
+        code.storeByte(from: 31, at: 9)
+        code.move(into: 16, from: 21)
+        restore()
+    }
+
+    // The bytes at x16 up to a 0, as the text at x14 and x15.
+    function routineTakesText {
+        save()
+        code.move(into: 19, from: 16)
+        code.move(into: 0, from: 16)
+        runSystem(name: "_strlen")
+        code.move(into: 16, from: 0)
+        code.subtractWritten(into: 17, a: 19, number: 16)
+        code.write(into: 14, number: 0)
+        code.write(into: 15, number: 0)
+        run(routine: Routine.addsText)
+        code.storePair(one: 14, two: 15, at: 31, offset: 192)
+        restore()
+    }
+}

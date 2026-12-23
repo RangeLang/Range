@@ -1,0 +1,1381 @@
+// The words of a settled function (Settle.range), and the register each
+// lives in. A Point is two words, an Int one; a step on a Point is a row for
+// each. A row that adds is one instruction already.
+//
+// A word lives from the row that makes it to the last that reads it. While
+// it does it has a register no other has: one that a call leaves alone when
+// a call stands in that time, x19 to x28, or else one of x0 to x13. A word
+// that finds none stands in the frame.
+
+// `a` and `b` are words, or below zero numbers that are known (Maker.numbers).
+// For what reads many, calls and leaves and more (Maker.isListed), they are
+// where in `lists` those are and how many; what a call gives follows them
+// there, `makes` of them.
+construct Row {
+    let does: Does
+    let a: Int
+    let b: Int
+    let makes: Int
+    let thing: Int
+    let to: Int
+    // Whether the number it makes is known to fit.
+    let fits: false
+    // Which of Maker.touches says what a call does with words it is told the
+    // place of (Large.range), or -1.
+    let touches: -1
+}
+
+// A part of a text that is written or made piece by piece: one of
+// Maker.texts, or a word that is written as what `kind` says; once in a
+// band, where in `lists` it is. A text is two words, its count and its block.
+construct Piece {
+    let text: Int
+    let word: Int
+    let kind: Int
+}
+
+// The pieces of one row, and whether the first is a text that the row takes
+// and makes longer.
+construct Band {
+    let first: Int
+    let count: Int
+    let takes: Bool
+}
+
+// Where a word of an element stands in the element, and in how many bytes;
+// `element` is as in Part.
+construct Cell {
+    let kind: Int
+    let offset: Int
+    let bytes: Int
+    let signed: Bool
+    let element: Int
+    // How many bits a float has, or 0 for what is none.
+    let float: 0
+}
+
+extension Maker {
+    // ---- words
+
+    // The known number `of`, as a row names it.
+    function known { let of: Int;  numbers.append(of);  literals.append(-1);  return -numbers.count }
+
+    // What says at `thing` that a value of `kind` is of the case `of`: its
+    // number, or where another program may have put it there that ran before
+    // this one, which of them this is (Live.range).
+    function choice {
+        let of: Int
+        let kind: Int
+        let thing: Int
+        settler.live < 0 | settler.kinds.read(at: kind).size != -2 | of != settler.plan.present -> return known(of: settler.number(of: of, kind: kind))
+        numbers.append(0)
+        literals.append(-2)
+        let one: new()
+        row(does: Does.copies, a: -numbers.count, makes: one, thing: thing)
+        return one
+    }
+
+    // A word of its own; `element` as in Part.
+    function new { let element: -1;  let float: 0;  elements.append(element);  floats.append(float);  regionOf.append(-1);  words: words + 1;  return words - 1 }
+
+    // How many bits the float `part` is of, or 0 where it is none.
+    function floatOf { let part: Part;  part.size < 0 -> return 0;  return floatOf(size: part.size) }
+    function floatOf { let size: Int;  size < 0 -> return 0;  let one: settler.plan.sizes.read(at: size);  one.float -> return one.bits;  return 0 }
+
+    // The bits of a float, `digits` of them its fraction: its sign, how often
+    // it is doubled, and the fraction.
+    function bitsOf {
+        let x: Float
+        let bits: Int
+        let sign: { signBit(x: x) != 0 -> Int(1).shiftedLeft(by: bits - 1);  0 }
+        x = 0.0 -> return sign
+        let digits: { bits = 64 -> 52;  23 }
+        let least: { bits = 64 -> -1022;  -126 }
+        let most_: { bits = 64 -> 2047;  255 }
+        let size: { x < 0.0 -> -x;  x }
+        let power: Int(doublings(x: size))
+        // One past the largest.
+        power > -least + 1 -> return sign.or(most_.shiftedLeft(by: digits))
+        // The smallest have fewer digits, and 0 where the others say power.
+        let from: { power < least -> least;  power }
+        let whole: nearest(x: doubled(x: size, times: Int<bits: 32>(digits - from)))
+        return sign.or(whole + { power < least -> 0;  (from - least).shiftedLeft(by: digits) })
+    }
+
+    // A word that is a float also when what it is is known, for what gives
+    // it on by where it stands.
+    function given {
+        let word: Int
+        let float: Int
+        let thing: Int
+        word >= 0 | float = 0 -> return word
+        let one: new(float: float)
+        row(does: Does.copies, a: word, makes: one, thing: thing)
+        return one
+    }
+
+    function kindOfBytes { return settler.numberKind(size: settler.plan.bytes) }
+
+    function parts { let kind: Int;  kind < 0 -> return Array<Part>();  return settler.kinds.read(at: kind).parts }
+
+    // The word `at` of what is at `place`.
+    function word {
+        let place: Int
+        let at: 0
+        place >= 0 -> return firsts.read(at: place) + at
+        settler.plan.constants.read(at: -1 - place) = .number(let n) -> return known(of: n)
+        settler.plan.constants.read(at: -1 - place) = .sized(let n, _) -> return known(of: n)
+        settler.plan.constants.read(at: -1 - place) = .real(let x) -> return known(of: bitsOf(x: x, bits: 64))
+        settler.plan.constants.read(at: -1 - place) = .short(let x, _) -> return known(of: bitsOf(x: Float(x), bits: 32))
+        settler.plan.constants.read(at: -1 - place) = .choice(let case_, _) -> return known(of: { at = 0 -> settler.number(case_: case_);  0 })
+        // A text of the source has a block in the program itself.
+        settler.plan.constants.read(at: -1 - place) = .text(let whole) -> {
+            at = 0 | whole.count = 0 -> return known(of: { at = 0 -> whole.count;  0 })
+            numbers.append(0)
+            literals.append(text(of: whole))
+            return -numbers.count
+        }
+        return known(of: 0)
+    }
+
+    function row {
+        let does: Does
+        let a: 0
+        let b: 0
+        let makes: -1
+        let thing: -1
+        let to: -1
+        rows.append(Row(does: does, a: a, b: b, makes: makes, thing: thing, to: to))
+    }
+
+    function refuse { let at: Int;  let what: String;  settler.refuse(at: at, what: what) }
+
+    // For the rows of another function.
+    function clean {
+        rows: Array<Row>()
+        lists: Array<Int>()
+        numbers: Array<Int>()
+        literals: Array<Int>()
+        elements: Array<Int>()
+        floats: Array<Int>()
+        outsides: Array<Outside>()
+        bands: Array<Band>()
+        firsts: Array<Int>()
+        said: Array<Int>()
+        written: Array<Int>()
+        pieces: Array<Piece>()
+        words: 0
+        regions: Array<Stretch>()
+        regionOf: Array<Int>()
+        fixes: Array<Reaches>()
+        touches: Array<Array<Reaches>>()
+        givesAt: -1
+        ownAt: -1
+    }
+
+    // Writes the steps of `one` as rows, the first of which makes what it is
+    // given.
+    function write {
+        let one: Settled
+        clean()
+        for kind in one.kinds {
+            firsts.append(-1)
+            said.append(-1)
+            written.append(0)
+        }
+        stands(one: one)
+        findLazy(one: one)
+        row(does: Does.closes)
+        // Where each step begins, and where the jumps are.
+        state starts: Array<Int>()
+        for at in 0..<one.steps.count {
+            starts.append(rows.count)
+            write(step: one.steps.read(at: at), of: one, lands: false)
+            forgets(step: one.steps.read(at: at), of: one)
+        }
+        starts.append(rows.count)
+        for at in 0..<rows.count {
+            let row: rows.read(at: at)
+            row.does = .goes -> rows.write(at: at, value: Row(does: row.does, a: starts.read(at: row.a), b: 0, makes: -1, thing: row.thing, to: -1))
+            row.does = .unless | row.does = .whenever ->
+                rows.write(at: at, value: Row(does: row.does, a: row.a, b: starts.read(at: row.b), makes: -1, thing: row.thing, to: -1))
+        }
+        settleRegions()
+    }
+
+    // Gives each place its words. What a call gives comes first: where what
+    // this function gives has to go, if it is large; each line's words, or
+    // where they are; and those of its own fields, the same.
+    function stands {
+        let one: Settled
+        let gives: { one.gives >= 0 & isLarge(kind: one.gives) -> new();  -1 }
+        state bases: Array<Int>()
+        for line in 0..<one.lines {
+            let large: isLarge(kind: one.kinds.read(at: line))
+            bases.append({ large -> new();  -1 })
+            !large -> allot(place: line, kind: one.kinds.read(at: line))
+        }
+        let mine: ownCount(of: one)
+        let own: { mine > settler.wide -> new();  -1 }
+        own < 0 -> { for at in one.lines..<one.lines + one.fields { allot(place: at, kind: one.kinds.read(at: at)) } }
+        given: words
+        gives >= 0 -> {
+            givesAt: words
+            for part in parts(kind: one.gives) { new(element: part.element, float: floatOf(part: part)) }
+            region(first: givesAt, count: words - givesAt, base: gives, lent: false)
+        }
+        for line in 0..<one.lines {
+            bases.read(at: line) < 0 -> continue
+            allot(place: line, kind: one.kinds.read(at: line))
+            region(first: firsts.read(at: line), count: parts(kind: one.kinds.read(at: line)).count, base: bases.read(at: line), lent: !one.binds.read(at: line))
+        }
+        own >= 0 -> {
+            ownAt: words
+            for at in one.lines..<one.lines + one.fields { allot(place: at, kind: one.kinds.read(at: at)) }
+            region(first: ownAt, count: mine, base: own, lent: !one.writes)
+        }
+        findParts(of: one)
+        for at in one.lines + one.fields..<one.kinds.count { roots.read(at: at) = at -> {
+            let base: { thereBy.read(at: at) > 0 -> new();  -1 }
+            allot(place: at, kind: one.kinds.read(at: at))
+            base >= 0 -> region(first: firsts.read(at: at), count: words - firsts.read(at: at), base: base, lent: thereBy.read(at: at) = 1)
+        } }
+        for at in one.lines + one.fields..<one.kinds.count { roots.read(at: at) != at -> firsts.write(at: at, value: firsts.read(at: roots.read(at: at)) + startsAt.read(at: at)) }
+    }
+
+    function allot {
+        let place: Int
+        let kind: Int
+        firsts.write(at: place, value: words)
+        for part in parts(kind: kind) { new(element: part.element, float: floatOf(part: part)) }
+    }
+
+    // How many words the fields have that `of` runs on.
+    function ownCount { let of: Settled;  state count: 0;  for at in of.lines..<of.lines + of.fields { count: count + parts(kind: of.kinds.read(at: at)).count };  return count }
+
+    function kindAt { let place: Int;  let of: Settled;  let thing: Int;  place < 0 -> return settler.of(place: place);  return of.kinds.read(at: place) }
+
+    function copies {
+        let from: Int
+        let into: Int
+        let first: 0
+        let start: 0
+        let count: Int
+        let thing: Int
+        // A part of another place is there already.
+        from >= 0 & into >= 0 -> { firsts.read(at: from) + first = firsts.read(at: into) + start -> return }
+        for at in 0..<count { row(does: Does.copies, a: word(place: from, at: first + at), makes: word(place: into, at: start + at), thing: thing) }
+    }
+
+    function write {
+        let step: Step
+        let of: Settled
+        let lands: Bool
+        let does: step.does
+        let thing: step.thing
+        let kind: { does = .goes | does = .makes | does = .builds | does = .calls | does = .stays -> -1;  step.a = settler.plan.nothing -> -1
+            // An absent `Int?` is what it is given to.
+            step.a < 0 & does = .copies & step.makes >= 0 -> of.kinds.read(at: step.makes)
+            step.a < 0 & does = .leaves -> settler.all.read(at: running).gives
+            kindAt(place: step.a, of: of, thing: thing) }
+        let text: { kind >= 0 -> settler.kinds.read(at: kind).of = settler.plan.texts;  false }
+        text -> { saysText(does: does) -> { says(step: step);  return } }
+        let size: { parts(kind: kind).count = 1 -> parts(kind: kind).read(at: 0).size;  -1 }
+        does = .copies -> { copies(from: step.a, into: step.makes, count: parts(kind: kind).count, thing: thing);  return }
+        does = .adds | does = .subtracts | does = .multiplies | does = .divides | does = .remains | does = .negates | settler.plan.onBits(does: does) -> {
+            size < 0 -> { refuse(at: thing, what: "'\(settler.plan.text(of: thing))' of this value");  return }
+            row(does: does, a: word(place: step.a), b: { does = .negates | does = .inverts -> 0;  word(place: step.b) }, makes: word(place: step.makes), thing: thing, to: size)
+            return
+        }
+        does = .isLess | does = .isMore | does = .isAtMost | does = .isAtLeast | does = .isSame -> {
+            text -> {
+                let from: lists.count
+                for at in 0..<4 { lists.append(word(place: { at < 2 -> step.a;  step.b }, at: at % 2)) }
+                row(does: Does.matches, a: from, b: 4, makes: word(place: step.makes), thing: thing)
+                return
+            }
+            // Two of an enum: which case they are.
+            row(does: does, a: word(place: step.a), b: word(place: step.b), makes: word(place: step.makes), thing: thing, to: size)
+            return
+        }
+        does = .slotReads -> { reads(step: step);  return }
+        does = .slotWrites | does = .resizes -> { writes(step: step);  return }
+        does = .counts -> { row(does: does, makes: word(place: step.makes), thing: thing);  return }
+        does = .coded -> { row(does: does, makes: word(place: step.makes), thing: thing, to: step.to);  return }
+        does = .tellsWord -> {
+            let many: new()
+            let from: new()
+            row(does: Does.counts, makes: many, thing: thing)
+            row(does: does, a: word(place: step.a), b: many, makes: from, thing: thing)
+            let at: lists.count
+            lists.append(from)
+            for which in 0..<2 { lists.append(word(place: step.makes, at: which)) }
+            row(does: Does.takesText, a: at, b: 1, makes: 2, thing: thing, to: -1)
+            return
+        }
+        does = .length -> { row(does: Does.copies, a: word(place: step.a), makes: word(place: step.makes), thing: thing);  return }
+        does = .byteAt -> {
+            let at: word(place: step.b)
+            asksWithin(all: [at, word(place: step.a)], how: 2, thing: thing)
+            row(does: Does.loads, a: word(place: step.a, at: 1), b: at, makes: word(place: step.makes), thing: thing, to: spotsOf(kind: kindOfBytes()))
+            return
+        }
+        does = .cuts | does = .joins -> {
+            let from: lists.count
+            let list: settler.kinds.read(at: { does = .joins -> of.kinds.read(at: step.b);  0 })
+            // Those of `byteRegion` are the text, from and to; those of
+            // `byteStorage` how many bytes of the list the text has.
+            does = .cuts -> {
+                asksWithin(all: [word(place: step.b + 1), word(place: step.b + 2), word(place: step.b)], how: 4, thing: thing)
+                lists.append(word(place: step.b))
+                lists.append(word(place: step.b, at: 1))
+                lists.append(word(place: step.b + 1))
+                lists.append(word(place: step.b + 2))
+            }
+            does = .joins -> {
+                let block: word(place: step.b, at: list.starts.read(at: list.many))
+                asksWithin(all: [word(place: step.b + 1), block], how: 3, thing: thing)
+                lists.append(word(place: step.b + 1))
+                lists.append(block)
+            }
+            // asksWithin put its words before these.
+            let first: lists.count - { does = .cuts -> 4;  2 }
+            let made: new()
+            lists.append(made)
+            lists.append(new(element: kindOfBytes()))
+            row(does: does, a: first, b: lists.count - 2 - first, makes: 2, thing: thing)
+            for at in 0..<2 { row(does: Does.copies, a: made + at, makes: word(place: step.makes, at: at), thing: thing) }
+            return
+        }
+        does = .turns -> { row(does: does, a: word(place: step.a), makes: word(place: step.makes), thing: thing);  return }
+        does = .isThat -> {
+            row(does: Does.isSame, a: word(place: step.a), b: choice(of: step.to, kind: kind, thing: thing), makes: word(place: step.makes), thing: thing, to: -1)
+            return
+        }
+        does = .goes -> { row(does: does, a: step.a, thing: thing);  return }
+        does = .unless | does = .whenever -> { row(does: does, a: word(place: step.a), b: step.b, thing: thing);  return }
+        does = .fits | does = .converts -> {
+            step.a < 0 & does = .fits -> {
+                let held: settler.plan.constants.read(at: -1 - step.a)
+                floatOf(size: step.b) > 0 -> {
+                    let x: { held = .real(let x) -> x;  held = .short(let x, _) -> Float(x);  held = .number(let n) -> Float(n);  0.0 }
+                    row(does: Does.copies, a: known(of: bitsOf(x: x, bits: floatOf(size: step.b))), makes: word(place: step.makes), thing: thing)
+                    return
+                }
+                let n: { held = .number(let n) -> n;  held = .sized(let n, _) -> n;  held = .text(let text) -> { text.count = 1 -> Int(text.byte(at: 0));  0 };  0 }
+                row(does: Does.copies, a: known(of: n), makes: word(place: step.makes), thing: thing)
+                return
+            }
+            size < 0 -> { refuse(at: thing, what: "this value as a number");  return }
+            row(does: Does.converts, a: word(place: step.a), b: step.b, makes: word(place: step.makes), thing: thing, to: size)
+            return
+        }
+        does = .makes | does = .builds -> {
+            let into: of.kinds.read(at: step.makes)
+            let made: settler.kinds.read(at: into)
+            does = .builds -> row(does: Does.copies, a: choice(of: step.to, kind: into, thing: thing), makes: word(place: step.makes), thing: thing)
+            let before: { does = .builds -> settler.firstHeld(of: step.to, kind: into);  0 }
+            // The words of the other cases hold nothing.
+            does = .builds -> { for at in 0..<made.parts.count {
+                let own: at >= starts_(of: made, field: before) & at < starts_(of: made, field: before + step.b)
+                made.parts.read(at: at).element >= 0 & !own -> row(does: Does.copies, a: known(of: 0), makes: word(place: step.makes, at: at), thing: thing)
+            } }
+            for at in 0..<step.b {
+                let field: made.fields.read(at: before + at)
+                made.apart.read(at: before + at) -> {
+                    standsApart(from: step.a + at, kind: field, into: word(place: step.makes, at: made.starts.read(at: before + at)), thing: thing)
+                    continue
+                }
+                copies(from: step.a + at, into: step.makes, start: made.starts.read(at: before + at), count: parts(kind: field).count, thing: thing)
+            }
+            return
+        }
+        does = .member -> {
+            let whole: settler.kinds.read(at: kind)
+            whole.apart.count > step.to -> { whole.apart.read(at: step.to) -> {
+                loads(block: word(place: step.a, at: whole.starts.read(at: step.to)), at: known(of: 0), kind: whole.fields.read(at: step.to), place: step.makes, thing: thing)
+                return
+            } }
+            copies(from: step.a, into: step.makes, first: whole.starts.read(at: step.to), count: parts(kind: whole.fields.read(at: step.to)).count, thing: thing)
+            return
+        }
+        does = .changes -> {
+            let whole: settler.kinds.read(at: kind)
+            whole.apart.count > step.to -> { whole.apart.read(at: step.to) -> {
+                standsApart(from: step.b, kind: whole.fields.read(at: step.to), into: word(place: step.a, at: whole.starts.read(at: step.to)), thing: thing)
+                return
+            } }
+            copies(from: step.b, into: step.a, start: whole.starts.read(at: step.to), count: parts(kind: whole.fields.read(at: step.to)).count, thing: thing)
+            return
+        }
+        does = .shows -> {
+            // The word is kept as it is now: what comes before the text is
+            // written may change where it came from.
+            parts(kind: kind).count != 1 -> { refuse(at: thing, what: "writing \(settler.named(kind: kind)) in a string");  return }
+            let one: new(float: floatOf(size: size))
+            row(does: Does.copies, a: word(place: step.a), makes: one, thing: thing)
+            says(place: step.makes, all: [Piece(text: -1, word: one, kind: kind)], thing: thing)
+            return
+        }
+        does = .calls | does = .asks -> { calls(step: step, of: of);  return }
+        does = .outside -> { outside(step: step, of: of);  return }
+        does = .leaves -> {
+            let mine: settler.all.read(at: running)
+            // The end of one that gives a value on every way: never reached.
+            step.a = settler.plan.nothing & mine.gives >= 0 -> { banded(does: Does.stops, all: [Piece(text: text(of: "\n"), word: -1, kind: -1)], takes: false, thing: thing);  return }
+            let away: givesAt >= 0 & kind >= 0
+            away -> { for at in 0..<parts(kind: kind).count { row(does: Does.copies, a: word(place: step.a, at: at), makes: givesAt + at, thing: thing) } }
+            let from: lists.count
+            kind >= 0 & !away -> { for at in 0..<parts(kind: kind).count {
+                let one: given(word: word(place: step.a, at: at), float: floatOf(part: parts(kind: kind).read(at: at)), thing: thing)
+                lists.append(one)
+            } }
+            // Its fields go back where the call found them, and what its
+            // bindings are to.
+            mine.writes & ownAt < 0 -> { for at in mine.lines..<mine.lines + mine.fields { everyWord(place: at, of: of, thing: thing) } }
+            for at in 0..<mine.lines { mine.binds.read(at: at) & !mine.byWord.read(at: at) & !isLarge(kind: of.kinds.read(at: at)) -> everyWord(place: at, of: of, thing: thing) }
+            row(does: does, a: from, b: lists.count - from, thing: thing)
+            return
+        }
+        does = .follows | does = .borrows -> { thereBy.read(at: step.makes) > 0 -> {
+            let first: firsts.read(at: step.makes)
+            row(does: Does.narrows, a: word(place: step.a), b: known(of: 16), makes: baseOf(word: first), thing: thing)
+            marks(first: first, makes: true, thing: thing)
+            return
+        } }
+        does = .restores & step.b >= 0 -> { thereBy.read(at: step.b) > 0 -> { marks(first: firsts.read(at: step.b), makes: false, thing: thing);  return } }
+        does = .stays | does = .lends -> { row(does: Does.stays);  return }
+        does = .keeps -> { row(does: does, a: word(place: step.a), thing: thing);  return }
+        does = .refers | does = .narrows -> {
+            let whole: settler.there(kind: kind)
+            let at: { does = .narrows -> spots.read(at: spotsOf(kind: whole) + settler.kinds.read(at: whole).starts.read(at: step.to)).offset;  0 }
+            row(does: Does.narrows, a: word(place: step.a), b: known(of: at), makes: word(place: step.makes), thing: thing)
+            return
+        }
+        does = .follows -> { loads(block: word(place: step.a), at: known(of: 0), kind: settler.there(kind: kind), place: step.makes, thing: thing);  return }
+        does = .borrows | does = .stores | does = .restores -> {
+            let there: settler.there(kind: kind)
+            let block: word(place: step.a)
+            let first: spotsOf(kind: there)
+            for which in 0..<parts(kind: there).count {
+                let element: spots.read(at: first + which).element
+                does = .restores | does = .stores & element < 0 -> continue
+                row(does: { element >= 0 -> Does.lifts;  Does.loads }, a: block, b: known(of: 0), makes: { does = .borrows -> word(place: step.makes, at: which);  new(element: element) }, thing: thing, to: first + which)
+                // Nothing is left there.
+                does = .borrows & element >= 0 -> saves(block: block, value: known(of: 0), spot: first + which, thing: thing)
+            }
+            does = .borrows -> return
+            for which in 0..<parts(kind: there).count { saves(block: block, value: word(place: step.b, at: which), spot: first + which, thing: thing) }
+            return
+        }
+        refuse(at: thing, what: "'\(settler.plan.text(of: thing))'")
+    }
+
+    // The value at `from`, which stands apart in another: a block of one, and
+    // the word at `into` says where that is.
+    function standsApart {
+        let from: Int
+        let kind: Int
+        let into: Int
+        let thing: Int
+        let block: new(element: kind)
+        let first: lists.count
+        lists.append(known(of: 0))
+        lists.append(known(of: 1))
+        row(does: Does.resizes, a: first, b: 2, makes: block, thing: thing, to: kind)
+        saves(block: block, at: known(of: 0), kind: kind, place: from, thing: thing)
+        row(does: Does.copies, a: block, makes: into, thing: thing)
+    }
+
+    function calls {
+        let step: Step
+        let of: Settled
+        let to: settler.all.read(at: step.to)
+        let thing: step.thing
+        state asks: Array<Reaches>()
+        state words_: Array<Int>()
+        state backs: Array<Int>()
+        let gives: { step.makes >= 0 & to.gives != -1 -> of.kinds.read(at: step.makes);  -1 }
+        for line in 0..<to.lines {
+            let place: step.b + line
+            let kind: kindAt(place: place, of: of, thing: thing)
+            let binds: to.binds.read(at: line) & !to.byWord.read(at: line)
+            let count: parts(kind: kind).count
+            count > settler.wide -> {
+                let first: wordsOf(place: place, count: count, thing: thing)
+                words_.append(address(first: first, count: count, thing: thing))
+                asks.append(Reaches(first: first, count: count, reads: true, makes: binds))
+                continue
+            }
+            for at in 0..<count { words_.append(given(word: word(place: place, at: at), float: floatOf(part: parts(kind: kind).read(at: at)), thing: thing)) }
+            binds -> { for at in 0..<count { backs.append(word(place: place, at: at)) } }
+        }
+        // The run's own fields, or those of what it is called on.
+        let fields: to.fields
+        let on: { step.does = .calls & fields > 0 | step.does = .asks -> step.a;  -1 }
+        let mine: { on < 0 -> 0;  step.does = .calls -> ownCount(of: to);  parts(kind: kindAt(place: on, of: of, thing: thing)).count }
+        // Fields that stand here for this call only, some of them as the
+        // words of where they are, are put side by side, and back again.
+        state beside: Array<Int>()
+        let standing: words
+        mine > settler.wide -> {
+            step.does = .calls & on != of.lines -> { for place in on..<on + fields {
+                let kind: kindAt(place: place, of: of, thing: thing)
+                for at in 0..<parts(kind: kind).count {
+                    let part: parts(kind: kind).read(at: at)
+                    beside.append(word(place: place, at: at))
+                    new(element: part.element, float: floatOf(part: part))
+                }
+            } }
+            for at in 0..<beside.count { row(does: Does.copies, a: beside.read(at: at), makes: standing + at, thing: thing) }
+            let first: { beside.count > 0 -> standing;  firsts.read(at: on) }
+            beside.count = 0 & ownCount(of: to) != mine -> refuse(at: thing, what: "a call on another shape of it")
+            words_.append(address(first: first, count: mine, thing: thing))
+            asks.append(Reaches(first: first, count: mine, reads: true, makes: to.writes))
+        }
+        on != -1 & ownCount(of: to) != mine -> refuse(at: thing, what: "a call on another shape of it")
+        mine <= settler.wide & on != -1 -> {
+            state own: Array<Int>()
+            let count: { step.does = .calls -> fields;  1 }
+            for place in on..<on + count { for at in 0..<parts(kind: kindAt(place: place, of: of, thing: thing)).count { own.append(word(place: place, at: at)) } }
+            for one in own { words_.append(one) }
+            to.writes -> {
+                let others: backs
+                backs: own
+                for one in others { backs.append(one) }
+            }
+        }
+        // What it gives, `at: pastSet()`, may be one of those that come back
+        // as well: what it gives is there last. A large one is made beside
+        // where the call is told of the words it goes to.
+        let made: { to.gives >= 0 -> to.gives;  -1 }
+        let count: { made >= 0 -> parts(kind: made).count;  0 }
+        state results: Array<Int>()
+        for at in 0..<count {
+            let part: parts(kind: made).read(at: at)
+            results.append({ gives >= 0 -> word(place: step.makes, at: at);  new(element: part.element, float: floatOf(part: part)) })
+        }
+        let large: count > settler.wide
+        state late: Array<Int>()
+        state all: false
+        large & gives >= 0 -> { for one in asks { one.first < results.read(at: 0) + count & results.read(at: 0) < one.first + one.count -> all: true } }
+        for at in 0..<count {
+            let word: results.read(at: at)
+            state twice: all
+            !large -> {
+                for back in backs { back = word -> twice: true }
+                for one in asks { one.makes & word >= one.first & word < one.first + one.count -> twice: true }
+            }
+            late.append({ twice -> word;  -1 })
+            twice -> results.write(at: at, value: new(element: elements.read(at: word), float: floats.read(at: word)))
+        }
+        state place: -1
+        large -> {
+            place: address(first: results.read(at: 0), count: count, thing: thing)
+            asks.append(Reaches(first: results.read(at: 0), count: count, reads: false, makes: true))
+        }
+        let from: lists.count
+        large -> lists.append(place)
+        for one in words_ { lists.append(one) }
+        let given_: lists.count - from
+        !large -> { for one in results { lists.append(one) } }
+        for one in backs { lists.append(one) }
+        asks.count > 0 -> touches.append(asks)
+        rows.append(Row(does: Does.calls, a: from, b: given_, makes: lists.count - from - given_, thing: thing, to: step.to, touches: { asks.count > 0 -> touches.count - 1;  -1 }))
+        to.writes -> { for at in 0..<beside.count { row(does: Does.copies, a: standing + at, makes: beside.read(at: at), thing: thing) } }
+        for at in 0..<count { late.read(at: at) >= 0 -> row(does: Does.copies, a: results.read(at: at), makes: late.read(at: at), thing: thing) }
+    }
+
+    // The first of the words of `place`, one after the other; of a value that
+    // is known, words that are made here.
+    function wordsOf {
+        let place: Int
+        let count: Int
+        let thing: Int
+        place >= 0 -> return firsts.read(at: place)
+        let first: words
+        for at in 0..<count { new() }
+        for at in 0..<count { row(does: Does.copies, a: word(place: place, at: at), makes: first + at, thing: thing) }
+        return first
+    }
+
+    // Says that the words of the region from `first` on are there from here
+    // on, or are what a binding has again.
+    function marks {
+        let first: Int
+        let makes: Bool
+        let thing: Int
+        let count: regions.read(at: regionOf.read(at: first)).count
+        touches.append([Reaches(first: first, count: count, reads: !makes, makes: makes, back: !makes)])
+        rows.append(Row(does: Does.keeps, a: baseOf(word: first), b: 0, makes: -1, thing: thing, to: -1, touches: touches.count - 1))
+    }
+
+    // Puts the words of `place` in `lists`.
+    function everyWord {
+        let place: Int
+        let of: Settled
+        let thing: Int
+        for at in 0..<parts(kind: kindAt(place: place, of: of, thing: thing)).count { lists.append(word(place: place, at: at)) }
+    }
+
+    // The word a field begins at, or past the last.
+    function starts_ { let of: Kind_;  let field: Int;  field < of.starts.count -> return of.starts.read(at: field);  return of.parts.count }
+
+    // ---- slots
+
+    // Asks whether a position is one of those there, or the program stops:
+    // `how` says which words are in `all` (Blocks.range, within).
+    function asksWithin {
+        let all: Array<Int>
+        let how: Int
+        let thing: Int
+        let from: lists.count
+        for one in all { lists.append(one) }
+        row(does: Does.within, a: from, b: all.count, thing: thing, to: how)
+    }
+
+    // The words of the element `at` of `block`, to those of `place`.
+    function loads {
+        let block: Int
+        let at: Int
+        let kind: Int
+        let place: Int
+        let thing: Int
+        let first: spotsOf(kind: kind)
+        for which in 0..<parts(kind: kind).count { row(does: Does.loads, a: block, b: at, makes: word(place: place, at: which), thing: thing, to: first + which) }
+    }
+
+    function saves {
+        let block: Int
+        let at: Int
+        let kind: Int
+        let place: Int
+        let thing: Int
+        let first: spotsOf(kind: kind)
+        for which in 0..<parts(kind: kind).count {
+            let from: lists.count
+            lists.append(block)
+            lists.append(at)
+            lists.append(word(place: place, at: which))
+            row(does: Does.saves, a: from, b: 3, thing: thing, to: first + which)
+        }
+    }
+
+    function saves {
+        let block: Int
+        let value: Int
+        let spot: Int
+        let thing: Int
+        let from: lists.count
+        lists.append(block)
+        lists.append(known(of: 0))
+        lists.append(value)
+        row(does: Does.saves, a: from, b: 3, thing: thing, to: spot)
+    }
+
+    // How the position `at` is asked for: with a count that says how many
+    // slots hold an element, or by the slots alone.
+    function asksSlot {
+        let step: Step
+        let block: Int
+        let at: Int
+        step.to >= 0 -> { asksWithin(all: [at, word(place: step.to), block], how: 0, thing: step.thing);  return }
+        asksWithin(all: [at, block], how: 1, thing: step.thing)
+    }
+
+    function reads {
+        let step: Step
+        let block: word(place: step.a)
+        let at: word(place: step.b)
+        asksSlot(step: step, block: block, at: at)
+        step.makes >= 0 -> loads(block: block, at: at, kind: elements.read(at: block), place: step.makes, thing: step.thing)
+    }
+
+    function writes {
+        let step: Step
+        let block: word(place: step.a)
+        let at: word(place: step.b)
+        let kind: elements.read(at: block)
+        step.does = .resizes -> {
+            asksWithin(all: [at], how: 5, thing: step.thing)
+            let from: lists.count
+            lists.append(block)
+            lists.append(at)
+            row(does: Does.resizes, a: from, b: 2, makes: block, thing: step.thing, to: kind)
+            return
+        }
+        asksSlot(step: step, block: block, at: at)
+        row(does: Does.owns, a: block, makes: block, thing: step.thing, to: kind)
+        // What was there is taken out, and nothing reads it.
+        let first: spotsOf(kind: kind)
+        for which in 0..<parts(kind: kind).count {
+            let element: spots.read(at: first + which).element
+            element >= 0 -> row(does: Does.lifts, a: block, b: at, makes: new(element: element), thing: step.thing, to: first + which)
+        }
+        saves(block: block, at: at, kind: kind, place: step.b + 1, thing: step.thing)
+    }
+
+    // ---- texts
+
+    // A text that is only written, or a part of another, is never made: its
+    // pieces go where it is read.
+    function saysText { let does: Does;  return does = .copies | does = .shows | does = .adds | does = .prints | does = .stops | does = .warns | does = .traces }
+
+    // Finds the places whose text is not made: made once, and read once, by
+    // what can take its pieces.
+    function findLazy {
+        let one: Settled
+        state read: Array<Int>()
+        state others: Array<Bool>()
+        // What it is given and its fields are there before.
+        for at in 0..<one.kinds.count { read.append(0);  others.append(at < one.lines + one.fields) }
+        for step in one.steps {
+            step.makes >= 0 -> written.write(at: step.makes, value: written.read(at: step.makes) + 1)
+            let does: step.does
+            does = .goes | does = .stays -> continue
+            let says: saysText(does: does)
+            let two: does != .unless & does != .whenever
+            step.a >= 0 & step.a < read.count -> { read.write(at: step.a, value: read.read(at: step.a) + 1);  !says -> others.write(at: step.a, value: true) }
+            step.b >= 0 & step.b < read.count & two -> { read.write(at: step.b, value: read.read(at: step.b) + 1);  !says -> others.write(at: step.b, value: true) }
+            says -> continue
+            step.makes >= 0 -> others.write(at: step.makes, value: true)
+            // Those that stand side by side for a call or a value.
+            let makes: does = .makes | does = .builds
+            let first: { makes -> step.a;  step.b }
+            let count: { makes -> step.b;  does = .calls | does = .asks -> settler.all.read(at: step.to).lines;  does = .outside -> settler.plan.openLines(function_: step.to).count;  does = .slotWrites | does = .joins -> 2;  does = .cuts -> 3;  0 }
+            for place in first..<first + count { place >= 0 & place < others.count -> others.write(at: place, value: true) }
+            does = .calls & step.a >= 0 -> { for place in step.a..<step.a + settler.all.read(at: step.to).fields { others.write(at: place, value: true) } }
+        }
+        for at in 0..<one.kinds.count {
+            let kind: one.kinds.read(at: at)
+            let text: { kind >= 0 -> settler.kinds.read(at: kind).of = settler.plan.texts;  false }
+            text & written.read(at: at) = 1 & read.read(at: at) < 2 & !others.read(at: at) -> said.write(at: at, value: -2)
+        }
+    }
+
+    function says {
+        let step: Step
+        let does: step.does
+        does = .prints | does = .stops | does = .warns | does = .traces -> {
+            state all: piecesOf(place: step.a, kept: false, thing: step.thing)
+            // The line of --trace-derived ends itself.
+            does != .traces -> all.append(Piece(text: text(of: "\n"), word: -1, kind: -1))
+            banded(does: does, all: all, takes: false, thing: step.thing)
+            return
+        }
+        let kept: said.read(at: step.makes) != -1
+        state all: piecesOf(place: step.a, kept: kept, thing: step.thing)
+        does = .adds -> { for piece in piecesOf(place: step.b, kept: kept, thing: step.thing) { all.append(piece) } }
+        says(place: step.makes, all: all, thing: step.thing)
+    }
+
+    // The text `all` at `place`: as its pieces, or made.
+    function says {
+        let place: Int
+        let all: Array<Piece>
+        let thing: Int
+        said.read(at: place) = -2 -> { said.write(at: place, value: saids.count);  saids.append(all);  return }
+        all.count = 0 -> { for at in 0..<2 { row(does: Does.copies, a: known(of: 0), makes: word(place: place, at: at), thing: thing) };  return }
+        let first: all.read(at: 0)
+        let whole: first.text < 0 & first.kind >= 0
+        let isText: { whole -> settler.kinds.read(at: first.kind).of = settler.plan.texts;  false }
+        all.count = 1 & isText -> {
+            for at in 0..<2 { row(does: Does.copies, a: first.word + at, makes: word(place: place, at: at), thing: thing) }
+            return
+        }
+        all.count = 1 & first.text >= 0 -> {
+            row(does: Does.copies, a: known(of: texts.read(at: first.text).count), makes: word(place: place), thing: thing)
+            numbers.append(0)
+            literals.append(first.text)
+            row(does: Does.copies, a: -numbers.count, makes: word(place: place, at: 1), thing: thing)
+            return
+        }
+        let made: banded(does: Does.gathers, all: all, takes: isText, thing: thing)
+        for at in 0..<2 { row(does: Does.copies, a: made + at, makes: word(place: place, at: at), thing: thing) }
+    }
+
+    // One row that reads the pieces `all`. Gives the first word it makes.
+    function banded {
+        let does: Does
+        let all: Array<Piece>
+        let takes: Bool
+        let thing: Int
+        let first: pieces.count
+        let from: lists.count
+        for piece in all {
+            pieces.append(Piece(text: piece.text, word: lists.count, kind: piece.kind))
+            piece.text >= 0 -> continue
+            lists.append(piece.word)
+            settler.kinds.read(at: piece.kind).of = settler.plan.texts -> lists.append(piece.word + 1)
+        }
+        let count: lists.count - from
+        bands.append(Band(first: first, count: all.count, takes: takes))
+        let makes: does = .gathers
+        let made: { makes -> new();  -1 }
+        makes -> { lists.append(made);  lists.append(new(element: kindOfBytes())) }
+        row(does: does, a: from, b: count, makes: { makes -> 2;  -1 }, thing: thing, to: bands.count - 1)
+        return made
+    }
+
+    // The pieces of the text at `place`. One that is `kept` for a later row
+    // is what it is now, whatever is written to that place before.
+    function piecesOf {
+        let place: Int
+        let kept: Bool
+        let thing: Int
+        place < 0 -> {
+            settler.plan.constants.read(at: -1 - place) = .text(let whole) -> {
+                whole.count > 0 -> return [Piece(text: text(of: whole), word: -1, kind: -1)]
+            }
+            return Array<Piece>()
+        }
+        said.read(at: place) >= 0 -> return saids.read(at: said.read(at: place))
+        said.read(at: place) = -2 -> { refuse(at: thing, what: "a text that is read before it is made");  return Array<Piece>() }
+        state first: word(place: place)
+        kept -> {
+            let count: new()
+            new(element: kindOfBytes())
+            for at in 0..<2 { row(does: Does.copies, a: first + at, makes: count + at, thing: thing) }
+            first: count
+        }
+        return [Piece(text: -1, word: first, kind: settler.textKind())]
+    }
+
+    // ---- fewer rows
+
+    function isTest { let does: Does;  return does = .unless | does = .whenever }
+    function compares { let does: Does;  return does = .isLess | does = .isMore | does = .isAtMost | does = .isAtLeast | does = .isSame }
+
+    // Whether the test `row` lets a known number go on to the row after it.
+    function passes { let row: Row;  let number: Int;  row.does = .unless -> return number = 1;  return number != 1 }
+
+    // Puts the rows in the order they are run: a jump to a jump goes where
+    // that one does, a loop asks at its end whether it goes on, and a jump to
+    // a test of what is known by then goes to where that leads.
+    function tidy {
+        let old: rows
+        // Rows a later one goes back to, which nothing before them led to:
+        // found by one turn, and known to the next.
+        state back: Array<Int>()
+        for turn in 0..<8 {
+            let more: tidies(old: old, back: back)
+            more.count = 0 -> return
+            for one in more { back.append(one) }
+        }
+        refuse(at: old.read(at: 0).thing, what: "a jump to a row nothing leads to")
+    }
+
+    function tidies {
+        let old: Array<Row>
+        let back: Array<Int>
+        state missing: Array<Int>()
+        let truth: settler.number(case_: settler.plan.true_)
+        rows: Array<Row>()
+        state to: Array<Int>()
+        state lands: Array<Bool>()
+        for row in old { to.append(-1);  lands.append(false) }
+        to.append(-1)
+        lands.append(false)
+        state reads: Array<Int>()
+        for word in 0..<words { reads.append(0) }
+        for row in old { for which in 0..<readCount(row: row) { let word: readAt(row: row, at: which);  word >= 0 -> reads.write(at: word, value: reads.read(at: word) + 1) } }
+        for one in back { lands.write(at: one, value: true) }
+        state reached: true
+        for at in 0..<old.count {
+            // A row a jump lands on is one that is not only come to from
+            // the row before it.
+            let landed: lands.read(at: at)
+            landed -> reached: true
+            !reached -> continue
+            to.write(at: at, value: rows.count)
+            let row: old.read(at: at)
+            row.does = .stays -> continue
+            isTest(does: row.does) -> {
+                let on: end(of: row.b, in: old)
+                lands.write(at: on, value: true)
+                rows.append(Row(does: row.does, a: row.a, b: on, makes: -1, thing: row.thing, to: -1))
+                continue
+            }
+            let falls: row.does = .copies & row.a < 0 & at + 1 < old.count
+            falls -> {
+                rows.append(row)
+                let next: old.read(at: at + 1)
+                isTest(does: next.does) & next.a = row.makes -> {
+                    let on: end(of: { passes(row: next, number: { numbers.read(at: -1 - row.a) = truth -> 1;  0 }) -> at + 2;  next.b }, in: old)
+                    lands.write(at: on, value: true)
+                    rows.append(Row(does: Does.goes, a: on, b: 0, makes: -1, thing: row.thing, to: -1))
+                    reached: false
+                }
+                continue
+            }
+            row.does != .goes -> {
+                rows.append(row)
+                row.does = .leaves | row.does = .stops -> reached: false
+                continue
+            }
+            reached: false
+            state on: end(of: row.a, in: old)
+            let first: old.read(at: on)
+            let last: { rows.count > 0 & !landed -> rows.read(at: rows.count - 1);  row }
+            isTest(does: first.does) & last.does = .copies & last.a < 0 & last.makes = first.a -> {
+                on: end(of: { passes(row: first, number: { numbers.read(at: -1 - last.a) = truth -> 1;  0 }) -> on + 1;  first.b }, in: old)
+                lands.write(at: on, value: true)
+                rows.append(Row(does: Does.goes, a: on, b: 0, makes: -1, thing: row.thing, to: -1))
+                continue
+            }
+            // The test is written once more here, turned round.
+            let asks: { compares(does: first.does) & on + 1 < old.count -> isTest(does: old.read(at: on + 1).does) & old.read(at: on + 1).a = first.makes;  false }
+            isTest(does: first.does) | asks -> {
+                // It makes a word of its own, so that each is read once; but
+                // not where a later test reads it again.
+                let mine: { asks -> { reads.read(at: first.makes) = 1 -> new();  first.makes };  -1 }
+                asks -> rows.append(Row(does: first.does, a: first.a, b: first.b, makes: mine, thing: first.thing, to: first.to))
+                let test: { asks -> old.read(at: on + 1);  first }
+                let past: end(of: { asks -> on + 2;  on + 1 }, in: old)
+                let out: end(of: test.b, in: old)
+                lands.write(at: past, value: true)
+                lands.write(at: out, value: true)
+                rows.append(Row(does: { test.does = .unless -> Does.whenever;  Does.unless }, a: { asks -> mine;  test.a }, b: past, makes: -1, thing: test.thing, to: -1))
+                rows.append(Row(does: Does.goes, a: out, b: 0, makes: -1, thing: row.thing, to: -1))
+                continue
+            }
+            lands.write(at: on, value: true)
+            rows.append(Row(does: Does.goes, a: on, b: 0, makes: -1, thing: row.thing, to: -1))
+        }
+        to.write(at: old.count, value: rows.count)
+        landings: Array<Bool>()
+        for at in 0..<rows.count + 1 { landings.append(false) }
+        for at in 0..<rows.count {
+            let row: rows.read(at: at)
+            let test: isTest(does: row.does)
+            row.does = .goes | test -> {
+                let on: to.read(at: { test -> row.b;  row.a })
+                on < 0 -> { missing.append({ test -> row.b;  row.a });  continue }
+                landings.write(at: on, value: true)
+                rows.write(at: at, value: Row(does: row.does, a: { test -> row.a;  on }, b: { test -> on;  0 }, makes: -1, thing: row.thing, to: -1))
+            }
+        }
+        return missing
+    }
+
+    // A test of which case a value is, a few rows after the value was made of
+    // that case or of another, has its answer already.
+    function decide {
+        for at in 1..<rows.count {
+            let row: rows.read(at: at)
+            row.does != .isSame | row.b >= 0 | floatOf(size: row.to) > 0 -> continue
+            let test: { at + 1 < rows.count -> rows.read(at: at + 1);  nothing }
+            !isTest(does: test.does) | landings.read(at: at + 1) -> continue
+            test.a != row.makes -> continue
+            state before: at
+            state found: -1
+            before > 0 & at - before < 12 {
+                landings.read(at: before) -> break
+                before: before - 1
+                let one: rows.read(at: before)
+                one.does = .stays -> continue
+                isMany(row: one) | goesTo(row: one) >= 0 | !goesOn(row: one) -> break
+                one.makes = row.a -> { one.does = .copies & one.a < 0 -> found: before;  break }
+            }
+            found < 0 -> continue
+            let same: numbers.read(at: -1 - rows.read(at: found).a) = numbers.read(at: -1 - row.b)
+            let goes: { test.does = .unless -> !same;  same }
+            rows.write(at: at + 1, value: { goes -> Row(does: Does.goes, a: test.b, b: 0, makes: -1, thing: test.thing, to: -1);  nothing })
+        }
+    }
+
+    // Where a jump to `of` ends: past the jumps it leads to.
+    function end {
+        let of: Int
+        let in rows: Array<Row>
+        state at: of
+        state turns: 0
+        at < rows.count & turns < 8 {
+            rows.read(at: at).does = .goes -> { at: rows.read(at: at).a;  turns: turns + 1;  continue }
+            rows.read(at: at).does = .stays -> { at: at + 1;  continue }
+            break
+        }
+        return at
+    }
+
+    // ---- who reads what
+
+    // Whether the words a row reads stand in `lists`; and those it makes.
+    function isListed {
+        let does: Does
+        return does = .calls | does = .leaves | does = .prints | does = .stops | does = .warns | does = .traces | does = .gathers | does = .cuts
+            | does = .joins | does = .within | does = .saves | does = .resizes | does = .matches | does = .outside | does = .takesText
+    }
+    function isMany { let row: Row;  return row.does = .calls | row.does = .gathers | row.does = .cuts | row.does = .joins | row.does = .outside | row.does = .takesText }
+
+    // The words a row reads, one after the other.
+    function readCount {
+        let row: Row
+        let does: row.does
+        isListed(does: does) -> return row.b
+        does = .goes | does = .stays | does = .closes | does = .counts | does = .refers | does = .coded -> return 0
+        does = .copies | does = .negates | does = .turns | does = .inverts | does = .converts | does = .owns | does = .holds | does = .letsGo | does = .frees | does = .unpacks | does = .keeps | isTest(does: does) -> return 1
+        return 2
+    }
+
+    function readAt {
+        let row: Row
+        let at: Int
+        let does: row.does
+        isListed(does: does) -> return lists.read(at: row.a + at)
+        at = 0 -> return row.a
+        return row.b
+    }
+
+    function countReads {
+        let row: Row
+        let by: Int
+        for at in 0..<readCount(row: row) {
+            let word: readAt(row: row, at: at)
+            word >= 0 -> reads.write(at: word, value: reads.read(at: word) + by)
+        }
+    }
+
+    // Lets go of the rows whose word nobody reads, and makes a word at once
+    // where a row only copied it to, from the last rows to the first.
+    function shorten {
+        reads: Array<Int>()
+        state makes: Array<Int>()
+        for at in 0..<words { reads.append(0);  makes.append(0) }
+        for row in rows {
+            countReads(row: row, by: 1)
+            row.makes >= 0 & !isMany(row: row) -> makes.write(at: row.makes, value: makes.read(at: row.makes) + 1)
+            isMany(row: row) -> { for at in 0..<row.makes { let word: lists.read(at: row.a + row.b + at);  makes.write(at: word, value: 2) } }
+            row.touches >= 0 -> { for one in touches.read(at: row.touches) { for word in one.first..<one.first + one.count { reads.write(at: word, value: reads.read(at: word) + 1);  makes.write(at: word, value: 2) } } }
+        }
+        for at in 0..<given { makes.write(at: at, value: 2) }
+        // What the one that called still has is read by it.
+        for one in regions { one.base >= 0 -> reads.write(at: one.base, value: reads.read(at: one.base) + 1000) }
+        for one in regions { one.base >= 0 -> { for word in one.first..<one.first + one.count { reads.write(at: word, value: reads.read(at: word) + 1);  makes.write(at: word, value: 2) } } }
+        state at: rows.count
+        at > 0 {
+            at: at - 1
+            let row: rows.read(at: at)
+            row.does = .copies & row.a = row.makes -> { countReads(row: row, by: -1);  rows.write(at: at, value: nothing);  continue }
+            let bare: row.does = .copies | row.does = .narrows | row.does = .loads | row.does = .turns | row.does = .isThat | compares(does: row.does)
+            bare & reads.read(at: { row.makes >= 0 -> row.makes;  0 }) = 0 -> {
+                countReads(row: row, by: -1)
+                rows.write(at: at, value: nothing)
+                continue
+            }
+            row.does != .copies | row.a < 0 -> continue
+            reads.read(at: row.a) != 1 | makes.read(at: row.a) != 1 | landings.read(at: at) -> continue
+            // The row that made it, a few before this one, with nothing in
+            // between that reads or makes where it goes.
+            state from: at - 1
+            state found: -1
+            from > 0 & at - from < 16 {
+                let before: rows.read(at: from)
+                isMany(row: before) | before.touches >= 0 | before.does = .goes | isTest(does: before.does) -> break
+                before.makes = row.a -> { found: from;  break }
+                state touches: before.makes = row.makes
+                for which in 0..<readCount(row: before) { readAt(row: before, at: which) = row.makes -> touches: true }
+                touches | landings.read(at: from) -> break
+                from: from - 1
+            }
+            found < 0 -> continue
+            let was: rows.read(at: found)
+            // A block that it reads itself has to be let go after it.
+            state itself: false
+            elements.read(at: row.makes) >= 0 -> { for which in 0..<readCount(row: was) { readAt(row: was, at: which) = row.makes -> itself: true } }
+            itself -> continue
+            rows.write(at: found, value: Row(does: was.does, a: was.a, b: was.b, makes: row.makes, thing: was.thing, to: was.to))
+            rows.write(at: at, value: nothing)
+            reads.write(at: row.a, value: 0)
+        }
+    }
+
+    // What a loop counts is below its end each time round, so one more is
+    // still a number: `at < n { …;  at: at + 1 }`. The test stands before the
+    // loop and at its end, and nothing else makes the word in it.
+    function loosen {
+        for end in 2..<rows.count {
+            let back: rows.read(at: end)
+            back.does != .whenever | back.b > end -> continue
+            let start: back.b
+            let below: rows.read(at: end - 1)
+            below.does != .isLess | below.makes != back.a | start < 2 -> continue
+            let first: rows.read(at: start - 2)
+            first.does != .isLess | first.a != below.a | rows.read(at: start - 1).does != .unless | rows.read(at: start - 1).a != first.makes -> continue
+            first.b != below.b & !(first.b < 0 & below.b < 0) -> continue
+            state adds: -1
+            state count: 0
+            state enters: 0
+            for at in start..<end {
+                let row: rows.read(at: at)
+                isMany(row: row) -> { for which in 0..<row.makes { lists.read(at: row.a + row.b + which) = below.a -> count: 2 } }
+                row.touches >= 0 -> { touchMakes(row: row, word: below.a) -> count: 2 }
+                !isMany(row: row) & row.makes = below.a -> { count: count + 1;  adds: at }
+            }
+            // Only the loop's own end may lead to its start.
+            for row in rows { row.does = .goes & row.a = start | isTest(does: row.does) & row.b = start -> enters: enters + 1 }
+            count != 1 | enters != 1 -> continue
+            let row: rows.read(at: adds)
+            row.does = .adds & row.a = below.a & row.b < 0 ->
+                { numbers.read(at: -1 - row.b) = 1 -> rows.write(at: adds, value: Row(does: row.does, a: row.a, b: row.b, makes: row.makes, thing: row.thing, to: row.to, fits: true)) }
+        }
+    }
+
+    // ---- how long each word lives
+
+    function live {
+        state loops: Array<Int>()
+        for at in 0..<rows.count + 1 { loops.append(-1) }
+        for at in 0..<rows.count {
+            let row: rows.read(at: at)
+            let on: { row.does = .goes -> row.a;  isTest(does: row.does) -> row.b;  at + 1 }
+            on <= at -> loops.write(at: on, value: at)
+        }
+        // One that begins in another and ends after it makes that one longer:
+        // what both read lives until the later end.
+        for turn in 0..<rows.count {
+            let start: rows.count - 1 - turn
+            state until: loops.read(at: start)
+            until < 0 -> continue
+            state at: start + 1
+            at <= until { loops.read(at: at) > until -> until: loops.read(at: at);  at: at + 1 }
+            loops.write(at: start, value: until)
+        }
+        froms: Array<Int>()
+        untils: Array<Int>()
+        weights: Array<Int>()
+        for at in 0..<words {
+            froms.append({ at < given -> 0;  -1 })
+            untils.append({ at < given -> 0;  -1 })
+            weights.append(0)
+        }
+        callsBefore: Array<Int>()
+        runsBefore: Array<Int>()
+        state ran: 0
+        // The loops around the row, the outermost first.
+        state starts: Array<Int>()
+        state ends: Array<Int>()
+        state calls: 0
+        for at in 0..<rows.count {
+            starts.count > 0 & ends.read(at: { ends.count > 0 -> ends.count - 1;  0 }) < at { starts.remove(at: starts.count - 1);  ends.remove(at: ends.count - 1) }
+            loops.read(at: at) >= 0 -> { starts.append(at);  ends.append(loops.read(at: at)) }
+            let row: rows.read(at: at)
+            for which in 0..<readCount(row: row) { touch(word: readAt(row: row, at: which), at: at, starts: starts, ends: ends) }
+            row.does = .calls | row.does = .outside -> calls: calls + 1
+            runs(row: row) -> ran: ran + 1
+            isMany(row: row) -> {
+                for which in 0..<row.makes {
+                    let word: lists.read(at: row.a + row.b + which)
+                    touch(word: word, at: at, starts: starts, ends: ends)
+                    // It is put into memory when the call has ended.
+                    baseOf(word: word) >= 0 & at + 1 < rows.count -> touch(word: baseOf(word: word), at: at + 1, starts: starts, ends: ends)
+                }
+            }
+            row.does = .refers & baseOf(word: { row.does = .refers -> row.a;  0 }) >= 0 -> touch(word: baseOf(word: row.a), at: at, starts: starts, ends: ends)
+            !isMany(row: row) & row.makes >= 0 -> touch(word: row.makes, at: at, starts: starts, ends: ends)
+            callsBefore.append(calls)
+            runsBefore.append(ran)
+        }
+    }
+
+    // A word that is there before a loop begins and is read or made in it
+    // lives until the loop ends.
+    function touch {
+        let word: Int
+        let at: Int
+        let starts: Array<Int>
+        let ends: Array<Int>
+        word < 0 -> return
+        froms.read(at: word) < 0 -> froms.write(at: word, value: at)
+        state until: at
+        for loop in 0..<starts.count { starts.read(at: loop) > froms.read(at: word) -> { until: ends.read(at: loop);  break } }
+        until > untils.read(at: word) -> untils.write(at: word, value: until)
+        let often: { starts.count > 4 -> 4096;  1.shiftedLeft(by: 3 * starts.count) }
+        weights.write(at: word, value: weights.read(at: word) + often)
+        // One in memory is reached by the word that says where.
+        baseOf(word: word) >= 0 -> touch(word: baseOf(word: word), at: at, starts: starts, ends: ends)
+    }
+
+    // Whether a call stands while `word` lives.
+    function crosses {
+        let word: Int
+        let from: froms.read(at: word)
+        let until: untils.read(at: word)
+        // What a routine runs leaves only the floats of d8 to d15 as they were,
+        // and what writes a text reads one float after it wrote another.
+        floats.read(at: word) > 0 -> {
+            let last: rows.read(at: until).does
+            let several: last = .prints | last = .gathers | last = .stops | last = .warns | last = .traces
+            until <= from -> return false
+            return runsBefore.read(at: { several -> until;  until - 1 }) > runsBefore.read(at: from)
+        }
+        until <= from + 1 -> return false
+        return callsBefore.read(at: until - 1) > callsBefore.read(at: from)
+    }
+
+    // ---- registers
+
+    // Gives each word its register, or a place in the frame, -1 and below:
+    // in the order they are made, the register of one that lives no longer.
+    // With none left the frame takes the one that is read least.
+    function settleRegisters {
+        homes: Array<Int>()
+        for at in 0..<words { homes.append(32) }
+        state since: Array<Int>()
+        state has: Array<Int>()
+        for register in 0..<96 { since.append(-1);  has.append(-1) }
+        saved: 0
+        savedFloats: 0
+        frame: 0
+        for one in regions {
+            for at in one.first..<one.first + one.count { homes.write(at: at, value: { one.base >= 0 -> -1000000;  -1 - frame - (at - one.first) }) }
+            one.base < 0 -> frame: frame + one.count
+        }
+        firstSlot: frame
+        slots: Array<Int>()
+        besides: Array<Int>()
+        for at in 0..<words { besides.append(-1) }
+        for at in 0..<given { home(word: at, wish: standsAt(word: at, at: at), since: $since, has: $has) }
+        for at in 0..<rows.count {
+            let row: rows.read(at: at)
+            isMany(row: row) -> {
+                for which in 0..<row.makes {
+                    let word: lists.read(at: row.a + row.b + which)
+                    homes.read(at: word) = 32 -> home(word: word, wish: { row.does = .outside -> outsides.read(at: row.to).gives.read(at: which);  standsAt(word: word, at: which) }, since: $since, has: $has)
+                }
+                continue
+            }
+            row.makes < 0 -> continue
+            homes.read(at: row.makes) != 32 -> continue
+            home(word: row.makes, wish: wish(row: row, at: at), since: $since, has: $has)
+        }
+    }
+
+    // The register `row` would best make its word in: where the call after
+    // it takes it, or where the copied one leaves.
+    function wish {
+        let row: Row
+        let at: Int
+        let word: row.makes
+        let until: untils.read(at: word)
+        let last: rows.read(at: until)
+        last.does = .calls | last.does = .leaves -> { for which in 0..<last.b { lists.read(at: last.a + which) = word -> return standsAt(word: word, at: which) } }
+        last.does = .outside -> { for which in 0..<last.b { lists.read(at: last.a + which) = word -> return outsides.read(at: last.to).takes.read(at: which) } }
+        last.does = .copies & last.makes >= 0 -> { homes.read(at: last.makes) >= 0 & homes.read(at: last.makes) != 32 -> return homes.read(at: last.makes) }
+        row.a >= 0 & readCount(row: row) > 0 & !isListed(does: row.does) -> { homes.read(at: row.a) >= 0 -> return homes.read(at: row.a) }
+        return -1
+    }
+
+    function home {
+        let word: Int
+        let wish: Int
+        binding since: Array<Int>
+        binding has: Array<Int>
+        let from: froms.read(at: word)
+        let crosses: crosses(word: word)
+        floats.read(at: word) > 0 -> { homeOfFloat(word: word, wish: wish, from: from, crosses: crosses, since: $since, has: $has);  return }
+        // The checking mode counts blocks in x28.
+        let last: { settler.checks -> 28;  29 }
+        wish >= 0 & wish < last & (!crosses | wish >= 19) & !(wish > 13 & wish < 19) -> {
+            isFree(register: wish, from: from, since: since, has: has) -> { gives(register: wish, word: word, since: $since, has: $has);  return }
+        }
+        !crosses -> { for register in 0..<14 { isFree(register: 13 - register, from: from, since: since, has: has) -> { gives(register: 13 - register, word: word, since: $since, has: $has);  return } } }
+        for register in 19..<last { isFree(register: register, from: from, since: since, has: has) -> { gives(register: register, word: word, since: $since, has: $has);  return } }
+        // The least read of those that live now.
+        state least: word
+        state where: -1
+        let first: { crosses -> 19;  0 }
+        for register in first..<last {
+            register > 13 & register < 19 -> continue
+            let other: has.read(at: register)
+            since.read(at: register) < from & weights.read(at: other) < weights.read(at: least) -> { least: other;  where: register }
+        }
+        slot(word: least)
+        where >= 0 -> gives(register: where, word: word, since: $since, has: $has)
+    }
+
+    // Where the word that a call gives or finds at `at` stands: x0, x1, …, or
+    // for a float d0 to d7 and d16 to d21; past those none.
+    function standsAt {
+        let word: Int
+        let at: Int
+        at >= most | word < 0 -> return -1
+        floats.read(at: word) = 0 -> return at
+        at < 8 -> return firstFloat + at
+        return firstFloat + at + 8
+    }
+
+    // The same as `home` with d0 to d7 and d16 to d27, or d8 to d15 where
+    // something is run in between.
+    function homeOfFloat {
+        let word: Int
+        let wish: Int
+        let from: Int
+        let crosses: Bool
+        binding since: Array<Int>
+        binding has: Array<Int>
+        let kept: wish >= firstFloat + 8 & wish < firstFloat + 16
+        wish >= firstFloat & (!crosses | kept) -> {
+            isFree(register: wish, from: from, since: since, has: has) -> { gives(register: wish, word: word, since: $since, has: $has);  return }
+        }
+        state least: word
+        state where: -1
+        for at in 0..<28 {
+            // d16 on first, then those a call uses, then those that are kept.
+            let register: firstFloat + { at < 12 -> 16 + at;  at < 20 -> 19 - at;  at - 12 }
+            crosses & at < 20 -> continue
+            isFree(register: register, from: from, since: since, has: has) -> { gives(register: register, word: word, since: $since, has: $has);  return }
+            let other: has.read(at: register)
+            since.read(at: register) < from & weights.read(at: other) < weights.read(at: least) -> { least: other;  where: register }
+        }
+        slot(word: least)
+        where >= 0 -> gives(register: where, word: word, since: $since, has: $has)
+    }
+
+    // A place in the frame for `word`: the one of words that are read no
+    // longer, or not yet made, while it lives, or a new one.
+    function slot {
+        let word: Int
+        for at in 0..<slots.count {
+            state other: slots.read(at: at)
+            state meets: false
+            other >= 0 & !meets {
+                meets: froms.read(at: other) <= untils.read(at: word) & froms.read(at: word) <= untils.read(at: other)
+                other: besides.read(at: other)
+            }
+            meets -> continue
+            besides.write(at: word, value: slots.read(at: at))
+            slots.write(at: at, value: word)
+            homes.write(at: word, value: -1 - firstSlot - at)
+            return
+        }
+        slots.append(word)
+        frame: frame + 1
+        homes.write(at: word, value: -frame)
+    }
+
+    function isFree {
+        let register: Int
+        let from: Int
+        let since: Array<Int>
+        let has: Array<Int>
+        let other: has.read(at: register)
+        other < 0 -> return true
+        return untils.read(at: other) < from | untils.read(at: other) = from & since.read(at: register) < from
+    }
+
+    function gives {
+        let register: Int
+        let word: Int
+        binding since: Array<Int>
+        binding has: Array<Int>
+        homes.write(at: word, value: register)
+        since.write(at: register, value: froms.read(at: word))
+        has.write(at: register, value: word)
+        register >= firstFloat -> {
+            let kept: register - firstFloat - 7
+            kept > savedFloats & kept < 9 -> savedFloats: kept
+        }
+        register >= 19 & register < 32 -> { register - 18 > saved -> saved: register - 18 }
+    }
+}

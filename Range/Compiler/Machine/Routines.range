@@ -1,0 +1,371 @@
+// What the functions of a program share (Maker.range): how it stops, `no
+// element at 2: count is 2`, and how it writes a text and a number. Each
+// stands once in the code, after the functions, and only where one asks.
+
+extension Maker {
+    // ---- stops
+
+    // The program stops here, `what` said of what stands at `thing`, when the
+    // branch just written is taken.
+    function stop {
+        let thing: Int
+        let what: String
+        stops.append(Stop(from: code.words.count - 1, thing: thing, what: text(of: "\(what)\n")))
+    }
+
+    // The branches come here, and go on to where all stops are written, which
+    // finds what to say after the call: the path, the place, and what.
+    function placeStops {
+        for which in 0..<stops.count {
+            let one: stops.read(at: which)
+            code.land(from: one.from, target: code.words.count)
+            // Several branches to one stop.
+            which + 1 < stops.count -> {
+                let next: stops.read(at: which + 1)
+                next.thing = one.thing & next.what = one.what & next.at = one.at & next.count = one.count & next.block = one.block -> continue
+            }
+            one.at < 0 -> { says(thing: one.thing, what: one.what);  continue }
+            moves(from: [one.at, one.count, one.block], to: [0, 1, 2])
+            run(routine: Routine.noElement)
+            let at: settler.plan.graph.occurrence(of: one.thing)
+            for text in [text(of: settler.plan.graph.paths.read(at: at.source)), text(of: ":\(at.line):\(at.column): no element at ")] { distance(to: text) }
+        }
+        stops: Array<Stop>()
+    }
+
+    function says {
+        let thing: Int
+        let what: Int
+        run(routine: Routine.stops)
+        let at: settler.plan.graph.occurrence(of: thing)
+        for one in [text(of: settler.plan.graph.paths.read(at: at.source)), text(of: ":\(at.line):\(at.column): "), what] {
+            distance(to: one)
+        }
+    }
+
+    // A word that says how far it is from here to a text.
+    function distance { let to: Int;  textsAt.append(Bound(from: code.words.count, to: to));  code.put(0) }
+
+    function number {
+        let of: Routine
+        state count: 0
+        for one in every { one = of -> return count;  count: count + 1 }
+        return -1
+    }
+    let every: [
+        Routine.stops, Routine.writes, Routine.writesNumber, Routine.writesUnsigned, Routine.writesText, Routine.tells, Routine.tellsNumber, Routine.noElement,
+        Routine.holds, Routine.letsGo, Routine.copies, Routine.resizes, Routine.addsText, Routine.addsNumber, Routine.addsUnsigned, Routine.matches,
+        Routine.writesFloat, Routine.writesShort, Routine.tellsUnsigned, Routine.tellsText, Routine.tellsFloat, Routine.tellsShort, Routine.aborts,
+        Routine.addsFloat, Routine.addsShort, Routine.lends, Routine.takesText, Routine.frees, Routine.counts, Routine.tellsWord,
+        Routine.outlives, Routine.asksAge, Routine.checks, Routine.lost, Routine.starts, Routine.ends
+    ]
+
+    function run { let routine: Routine;  shared.append(Bound(from: code.words.count, to: number(of: routine)));  code.call(target: 0) }
+
+    // Calls what the system has by that name.
+    function runSystem {
+        let name: String
+        let library: ""
+        state which: -1
+        for at in 0..<symbols.count { symbols.read(at: at) = name & libraries.read(at: at) = library -> which: at }
+        which < 0 -> { symbols.append(name);  libraries.append(library);  which: symbols.count - 1 }
+        useAt.append(4 * code.words.count)
+        useSymbol.append(which)
+        // adrp x16 and ldr x16: MachO.range, or a linker, writes in both where
+        // it is.
+        code.put(0x90000010)
+        code.put(0xF9400210)
+        code.callAt(register: 16)
+    }
+
+    // ---- writing
+
+    // Writes the pieces of a text, those that are known as one.
+    function prints {
+        let row: Row
+        let to: Int
+        let before: ""
+        let band: bands.read(at: row.to)
+        let out: to = 1
+        state known_: before
+        for which in 0..<band.count {
+            let piece: pieces.read(at: band.first + which)
+            piece.text >= 0 -> { known_: known_ + texts.read(at: piece.text);  continue }
+            writes(text: known_, to: to)
+            known_: ""
+            let kind: settler.kinds.read(at: piece.kind)
+            let word: lists.read(at: piece.word)
+            kind.of = settler.plan.texts -> {
+                checks(block: lists.read(at: piece.word + 1))
+                code.move(into: 16, from: fetch(word: word, spare: 16))
+                code.move(into: 17, from: fetch(word: lists.read(at: piece.word + 1), spare: 17))
+                run(routine: { out -> Routine.writesText;  Routine.tellsText })
+                continue
+            }
+            kind.size >= 0 -> {
+                let size: settler.plan.sizes.read(at: kind.size)
+                code.move(into: 16, from: fetch(word: word, spare: 16))
+                size.float & size.bits = 64 -> { run(routine: { out -> Routine.writesFloat;  Routine.tellsFloat });  continue }
+                size.float -> { run(routine: { out -> Routine.writesShort;  Routine.tellsShort });  continue }
+                size.signed -> run(routine: { out -> Routine.writesNumber;  Routine.tellsNumber })
+                !size.signed -> run(routine: { out -> Routine.writesUnsigned;  Routine.tellsUnsigned })
+                continue
+            }
+            named(word: word, kind: piece.kind, to: to)
+        }
+        writes(text: known_, to: to)
+    }
+
+    // Writes a case as its name, or with -1 adds that to the text at x14 and
+    // x15.
+    function named {
+        let word: Int
+        let kind: Int
+        let to: Int
+        state case_: settler.plan.graph.things.read(at: settler.kinds.read(at: kind).of).first
+        state number: 0
+        state ends: Array<Int>()
+        // The routines that write leave it there; the one that adds comes last.
+        let from: fetch(word: word, spare: 17)
+        case_ >= 0 {
+            settler.plan.graph.ledBy(thing: case_, word: .case) -> {
+                code.compareWritten(a: from, number: number)
+                let past: code.words.count
+                code.goWhen(test: Test.other, target: 0)
+                let name: text(of: settler.plan.nameOf(declaration: case_))
+                to < 0 -> addsLiteral(text: name)
+                to >= 0 -> writes(which: name, to: to)
+                ends.append(code.words.count)
+                code.go(target: 0)
+                code.land(from: past, target: code.words.count)
+                number: number + 1
+            }
+            case_: settler.plan.next(of: case_)
+        }
+        for end in ends { code.land(from: end, target: code.words.count) }
+    }
+
+    function writes { let text: String;  let to: Int;  text.count > 0 -> writes(which: text(of: text), to: to) }
+
+    // Where the text is stands after the call, as with a stop, so that a
+    // text may be any distance away.
+    function writes {
+        let which: Int
+        let to: Int
+        run(routine: { to = 1 -> Routine.writes;  Routine.tells })
+        distance(to: which)
+    }
+
+    // ---- what all share
+
+    // The routines leave every register as it was but x16 and x17.
+    function hush {
+        code.subtractWritten(into: 31, a: 31, number: 176)
+        for pair in 0..<8 { code.storePair(one: 2 * pair, two: 2 * pair + 1, at: 31, offset: 16 * pair) }
+        code.storePair(one: 29, two: 30, at: 31, offset: 128)
+    }
+
+    function wake {
+        for pair in 0..<8 { code.loadPair(one: 2 * pair, two: 2 * pair + 1, at: 31, offset: 16 * pair) }
+        code.loadPair(one: 29, two: 30, at: 31, offset: 128)
+        code.addWritten(into: 31, a: 31, number: 176)
+        code.return_()
+    }
+
+    // Three texts follow the call, each as how far from there it is: writes
+    // them and ends the program as an abort does.
+    function routineStops {
+        code.move(into: 19, from: 30)
+        code.write(into: 20, number: 3)
+        let again: code.words.count
+        code.loadNext(into: 1, at: 19)
+        code.subtractWritten(into: 16, a: 19, number: 4)
+        code.add(into: 1, a: 1, b: 16)
+        code.loadNext(into: 2, at: 1)
+        code.write(into: 0, number: 2)
+        runSystem(name: "_write")
+        code.subtractWritten(into: 20, a: 20, number: 1)
+        code.goNotZero(register: 20, target: again)
+        code.write(into: 0, number: 134)
+        runSystem(name: "_exit")
+    }
+
+    // Writes the text that the word after the call says the distance of: how
+    // many bytes it has, then those.
+    function routineWrites {
+        let to: Int
+        code.loadNext(into: 16, at: 30)
+        code.add(into: 16, a: 16, b: 30)
+        code.subtractWritten(into: 16, a: 16, number: 4)
+        hush()
+        code.move(into: 1, from: 16)
+        code.loadNext(into: 2, at: 1)
+        code.write(into: 0, number: to)
+        runSystem(name: "_write")
+        wake()
+    }
+
+    // Writes the number in x16, its digits from the last to the first: to
+    // `to`, or with -1 to the end of the text at x14 and x15.
+    function routineWritesNumber {
+        let signed: Bool
+        let to: Int
+        hush()
+        code.move(into: 9, from: 16)
+        signed -> {
+            code.compare(a: 16, b: 31)
+            code.goWhen(test: Test.atLeast, target: code.words.count + 2)
+            code.subtract(into: 9, a: 31, b: 16)
+        }
+        code.addWritten(into: 1, a: 31, number: 168)
+        code.write(into: 10, number: 10)
+        let again: code.words.count
+        code.divideUnsigned(into: 11, a: 9, b: 10)
+        code.multiplySubtract(into: 12, a: 11, b: 10, from: 9)
+        code.addWritten(into: 12, a: 12, number: 48)
+        code.subtractWritten(into: 1, a: 1, number: 1)
+        code.storeByte(from: 12, at: 1)
+        code.move(into: 9, from: 11)
+        code.goNotZero(register: 9, target: again)
+        signed -> {
+            code.compare(a: 16, b: 31)
+            code.goWhen(test: Test.atLeast, target: code.words.count + 4)
+            code.write(into: 12, number: 45)
+            code.subtractWritten(into: 1, a: 1, number: 1)
+            code.storeByte(from: 12, at: 1)
+        }
+        code.addWritten(into: 2, a: 31, number: 168)
+        code.subtract(into: 2, a: 2, b: 1)
+        to < 0 -> {
+            // The digits as a block, whose bytes begin 16 further.
+            code.move(into: 16, from: 2)
+            code.subtractWritten(into: 17, a: 1, number: 16)
+            run(routine: Routine.addsText)
+            code.storePair(one: 14, two: 15, at: 31, offset: 112)
+            wake()
+            return
+        }
+        code.write(into: 0, number: to)
+        runSystem(name: "_write")
+        wake()
+    }
+
+    // Writes the float whose bits are in x16 with the fewest digits that say
+    // exactly it, as C has it: `snprintf` with one digit more each time until
+    // `strtod` reads the same, then with no exponent from -4 up to 16.
+    //
+    //     0 how many digits   8 the value   16 its bits   32 the text
+    function routineWritesFloat {
+        let wide: Bool
+        let to: Int
+        hush()
+        code.subtractWritten(into: 31, a: 31, number: 96)
+        code.store(from: 16, at: 31, offset: 16)
+        wide -> code.store(from: 16, at: 31, offset: 8)
+        !wide -> {
+            code.bitsToFloat(into: 0, from: 16, wide: false)
+            code.widen(into: 0, from: 0)
+            code.storeFloat(from: 0, at: 31, offset: 8, wide: true)
+        }
+        code.store(from: 31, at: 31, offset: 0)
+        let again: code.words.count
+        formats(as: "%.*e")
+        code.addWritten(into: 0, a: 31, number: 32)
+        code.write(into: 1, number: 0)
+        runSystem(name: { wide -> "_strtod";  "_strtof" })
+        code.floatToBits(into: 9, from: 0, wide: wide)
+        code.load(into: 10, at: 31, offset: 16)
+        code.compare(a: 9, b: 10)
+        let found: code.words.count
+        code.goWhen(test: Test.same, target: 0)
+        code.load(into: 9, at: 31, offset: 0)
+        code.addWritten(into: 9, a: 9, number: 1)
+        code.store(from: 9, at: 31, offset: 0)
+        code.go(target: again)
+        code.land(from: found, target: code.words.count)
+        // The largest of all has no exponent: inf.
+        code.addWritten(into: 0, a: 31, number: 32)
+        code.write(into: 1, number: 101)
+        runSystem(name: "_strchr")
+        let none: code.words.count
+        code.goZero(register: 0, target: 0)
+        code.addWritten(into: 0, a: 0, number: 1)
+        runSystem(name: "_atoi")
+        code.lowest(into: 0, from: 0, count: 32, signed: true)
+        code.addWritten(into: 9, a: 0, number: 4)
+        code.compareWritten(a: 9, number: 20)
+        let stays: code.words.count
+        code.goWhen(test: Test.notBelow, target: 0)
+        code.load(into: 9, at: 31, offset: 0)
+        code.subtract(into: 9, a: 9, b: 0)
+        code.write(into: 10, number: 1)
+        code.compare(a: 9, b: 10)
+        code.pick(into: 9, test: Test.atLeast, a: 9, b: 10)
+        code.store(from: 9, at: 31, offset: 0)
+        formats(as: "%.*f")
+        code.land(from: none, target: code.words.count)
+        code.land(from: stays, target: code.words.count)
+        code.addWritten(into: 0, a: 31, number: 32)
+        runSystem(name: "_strlen")
+        code.move(into: 2, from: 0)
+        code.addWritten(into: 1, a: 31, number: 32)
+        to < 0 -> {
+            // Its characters as a block, whose bytes begin 16 further. The x14
+            // and x15 of the text are still those that `hush` keeps.
+            code.loadPair(one: 14, two: 15, at: 31, offset: 208)
+            code.move(into: 16, from: 2)
+            code.subtractWritten(into: 17, a: 1, number: 16)
+            run(routine: Routine.addsText)
+            code.storePair(one: 14, two: 15, at: 31, offset: 208)
+        }
+        to >= 0 -> { code.write(into: 0, number: to);  runSystem(name: "_write") }
+        code.addWritten(into: 31, a: 31, number: 96)
+        wake()
+    }
+
+    // snprintf(text, 64, format, digits, value): the two after the format
+    // stand on the stack.
+    function formats {
+        let as: String
+        code.addWritten(into: 0, a: 31, number: 32)
+        code.write(into: 1, number: 64)
+        formatsAt.append(Bound(from: code.words.count, to: text(of: as + ended())))
+        code.address(into: 2, target: code.words.count)
+        runSystem(name: "_snprintf")
+    }
+    function ended { return byteStorage(bytes: [0], length: 1) }
+
+    function placeShared {
+        // One may run another that is not there yet.
+        state entries: Array<Int>()
+        for one in every { entries.append(-1) }
+        state more: true
+        more {
+            more: false
+            for which in 0..<every.count {
+                state used: false
+                for one in shared { one.to = which -> { used: true;  break } }
+                !used | entries.read(at: which) >= 0 -> continue
+                entry: code.words.count
+                routine(of: every.read(at: which))
+                entries.write(at: which, value: entry)
+                more: true
+            }
+        }
+        for one in shared { code.land(from: one.from, target: entries.read(at: one.to)) }
+        placeTable()
+        // The texts, each how many bytes it has and those.
+        state at: Array<Int>()
+        for text in texts {
+            at.append(code.words.count)
+            code.put(text.count)
+            state word: 0
+            for byte in 0..<text.count {
+                word: word + Int(text.byte(at: byte)).shiftedLeft(by: 8 * (byte % 4))
+                byte % 4 = 3 | byte = text.count - 1 -> { code.put(word);  word: 0 }
+            }
+        }
+        for one in formatsAt { code.landAddress(from: one.from, target: at.read(at: one.to) + 1) }
+        for one in textsAt { code.words.write(at: one.from, value: 4 * (at.read(at: one.to) - one.from)) }
+    }
+}

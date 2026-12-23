@@ -44,6 +44,12 @@ extension Compilation {
             word = "--resolved" -> { listing: 1; continue }
             word = "--as-written" -> { asWritten: 1; continue }
             word = "--check-derived" -> { checking: 1; continue }
+            // Who makes the machine code, C or Range from the steps of the
+            // program (Compiler/Machine): for the checks, which compare them
+            // until C's goes.
+            word = "--by-c" -> { mode: CompilerMode.native; continue }
+            word = "--by-range" -> { mode: CompilerMode.machine; continue }
+            word = "--check-holders" -> { holders: true; continue }
             word = "--trace-derived" -> { tracing: 1; continue }
             word = "--object" -> { object: 1; continue }
             word = "--live-entry" -> {
@@ -67,6 +73,8 @@ extension Compilation {
         liveEntry != "" & (object = 0 | checking != 0 | asWritten != 0) -> {
             return Result<Int, String>.failed("--live-entry requires --object without --as-written or --check-derived")
         }
+        holders & mode != .machine -> return Result<Int, String>.failed("--check-holders is for --by-range")
+        mode = .machine & asWritten + listing + checkOnly != 0 -> return Result<Int, String>.failed("--by-range makes the program, and nothing else that is asked")
         let first: words.read(at: at)
         first.count > 0 & first.byte(at: 0) = "-" -> {
             return Result<Int, String>.failed("unsupported option: \(first)")

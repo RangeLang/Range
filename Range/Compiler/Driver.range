@@ -46,11 +46,12 @@ function listSpan {
 // Each invocation asks for one result. Only native compilation has
 // output options.
 enum CompilerMode {
-    case native, tree, lexed, outline, means, uses, now, record, steps, kinds
+    case native, tree, lexed, outline, means, uses, now, record, steps, kinds, machine
     case literal: { let name: String; let input: String }
 
-    // Whether it asks for a run, by Range's own runner, or what it is made of.
-    function runs { return CompilerMode = .now | CompilerMode = .record | CompilerMode = .steps | CompilerMode = .kinds }
+    // Whether it asks for a run, by Range's own runner, for what it is made
+    // of, or for its machine code, made from that.
+    function runs { return CompilerMode = .now | CompilerMode = .record | CompilerMode = .steps | CompilerMode = .kinds | CompilerMode = .machine }
 
     // Whether it asks for a program, not for each source alone.
     function isWhole { return runs() | CompilerMode = .native | CompilerMode = .means | CompilerMode = .uses }
@@ -67,6 +68,9 @@ construct Compilation {
     state quiet: 0
     state listing: 0
     state checkOnly: 0
+    // Whether a program made by Range stops where a block is lost, or let go
+    // twice: for our tests.
+    state holders: false
     // The libraries the program has without an `import`, whose folders are
     // among the sources.
     state brought: Array<String>()
@@ -208,7 +212,7 @@ function compilePaths {
         let metal: writeMetal(graph: $graph)
         say(problems: metal.problems, paths: graph.paths)
         metal.problems.count > 0 -> return 65
-        state plan: Plan(graph: graph, records: mode = .record, listed: mode = .steps, metal: metal.text,
+        state plan: Plan(graph: graph, records: mode = .record, listed: mode = .steps, apart: mode = .machine, metal: metal.text,
             doubts: request.checking != 0, traces: request.tracing != 0)
         graph: Graph()
         mode = .steps -> {
@@ -220,6 +224,12 @@ function compilePaths {
             !plan.begin() -> return 65
             plan.reportKinds()
             return 0
+        }
+        mode = .machine -> {
+            state maker: Maker(settler: Settler(plan: plan, checks: request.holders))
+            let failed_: maker.program(path: request.output, object: request.object = 1, live: request.liveEntry)
+            failed_ = 0 & request.quiet = 0 -> reportError(message: "wrote \(request.output)")
+            return failed_
         }
         state runner: Runner(plan: plan, words: request.words)
         return runner.run()

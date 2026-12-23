@@ -1,0 +1,2290 @@
+// The steps of a program as a machine takes them. What each place holds,
+// which function a call runs, which field is read: all of that the steps say
+// themselves (Steps.range, Kinds.range). Here is what is left between them
+// and a machine:
+//
+//     what a kind is made of, word by word: a Point is two numbers, a list
+//         its counts and where its elements stand
+//     `a = b` of two Points as the questions their fields ask, and of two of
+//         an enum as those of the case both are
+//     the slots of a list, taken out of it where a step reads them there
+//     a short function in place of its call, `one.x` of a loop
+//     the steps nothing leads to, left out
+
+// One word of a value: a number of one of Plan.sizes, or -1 for which case
+// it is. A block, whose elements are of the kind `element`, is where its
+// elements are: a list's, a text's bytes, or the one value that stands apart
+// because it holds itself, as the `left` of a Tree.
+construct Part {
+    let size: Int
+    let element: -1
+}
+
+// What a value of the kind `is` of the plan is made of. `fields` says it of
+// each field, or of what each case holds, one case after the other, and
+// `starts` which word that begins at.
+construct Kind_ {
+    let is: Int
+    let of: Int
+    let size: Int
+    let fields: Array<Int>
+    let starts: Array<Int>
+    let parts: Array<Part>
+    // Which fields stand in a block of their own; which has @many, and which
+    // @filled, or -1.
+    let apart: Array<Bool>
+    let many: -1
+    let filled: -1
+    // The constant it always is, or 0: the 4 of a `Grid<width: 4>` is known
+    // wherever one is, so it takes no room in it. The GPU and C read a list
+    // of Grids as its fields and nothing else.
+    let known: 0
+}
+
+// A function as it is made: the steps of a layout, and the kind in each of
+// its places. What it is given comes first, then its fields.
+construct Settled {
+    let laid: Int
+    let lines: Int
+    let fields: Int
+    // The kind it gives, or -1 for nothing.
+    let gives: Int
+    let writes: Bool
+    // Which of what it is given are bindings, `binding total: Int`, and
+    // whether one is a closure.
+    let binds: Array<Bool>
+    let takesClosure: Bool
+    // Whether it takes closures as values: where their code is, and what it
+    // reaches. `there` is no function at all but how one such is called.
+    let handed: false
+    let there: false
+    // Which of those bindings it takes as the word that says where it is.
+    state byWord: Array<Bool>
+    // And which of its own fields: `Toggle(on: $lit)` in a function of the
+    // type with `lit` is given where that stands.
+    state fieldByWord: Array<Bool>()
+    // Whether it was called while it was being settled.
+    state early: false
+    state steps: Array<Step>()
+    state kinds: Array<Int>()
+    state whole: false
+}
+
+// A closure of the function being settled: its steps, the places of its
+// names, `count` from `takes`, and the others only it uses, those up to `end`
+// and those from `more`.
+construct Closure {
+    let steps: Array<Step>
+    let takes: Int
+    let count: Int
+    let end: Int
+    let more: Int
+    let moreEnd: Int
+}
+
+// Where `$cart.count` is: a place, and field after field from there.
+construct Lent {
+    let of: Int
+    let path: Array<Int>
+}
+
+// A value taken out of the field `field` of the one at `of` for a call on it,
+// or out of where the binding at `of` says.
+construct CameFrom {
+    let of: Int
+    let field: -1
+}
+
+// The places `first..<end` stand `by` further on.
+construct Move {
+    let first: Int
+    let end: Int
+    let by: Int
+}
+
+construct Settler {
+    state plan: Plan
+    // Whether what flowed into a place is compared with what the graph says.
+    let checks: Bool
+    state all: Array<Settled>()
+    // By the layout: its place in `all`, or -1.
+    state settledAt: Array<Int>()
+    state kinds: Array<Kind_>()
+    // By the kind of the plan, and by what stands in slots: its place in
+    // `kinds`, or -1.
+    state kindOf: Array<Int>()
+    state slotsOf: Array<Int>()
+    // By the kind: whether what it is made of is being worked out.
+    state open: Array<Bool>()
+    // What the slots of a list are of; and the constant 0.
+    let slotted: -2
+    let zero: -4
+    let noText: -6
+    let once: -5
+    // The word of a binding a construct holds.
+    let addressed: -3
+    // A closure that is handed over, and all it reaches.
+    let handedOver: -8
+    let around: -9
+    // Said in `b` of a step that copies, or as what one makes that changes:
+    // what was there is taken out, or was before.
+    let taken: -7
+    // The layout of the function that a running program replaces, or -1: it
+    // is given one binding, by the word, as each program that has it agrees.
+    state live: -1
+    state failed: false
+    // A value of more words than this stands in memory (Large.range).
+    let wide: 16
+    // The paths that `lends` says: `one` is `plan.graph` for as long as a
+    // call has it.
+    state paths: Array<Array<Int>>()
+    state mayLend: true
+    state again: false
+
+    // The function being settled.
+    state steps: Array<Step>()
+    state places: Array<Int>()
+    state now: -1
+    // The place that says how many slots of a list hold something, and the
+    // one of the position that is asked for: of the step before.
+    state filled: -1
+    state asked: -1
+    // By the place: which of `closures`, or of `bounds`, is there, or -1.
+    state closures: Array<Closure>()
+    state closureAt: Array<Int>()
+    state bounds: Array<Lent>()
+    state boundAt: Array<Int>()
+    // By the layout: what it takes by the word, of what it is given and of its
+    // fields, as far as it is known.
+    state wordsAt: Array<Array<Bool>>()
+    // And whether it takes closures as values.
+    state handedAt: Array<Bool>()
+    // By the kind of a closure of the plan: that of one handed over.
+    state handedOf: Array<Int>()
+    // By the place: what was taken out of where, for as long as it is.
+    state cameAt: Array<Int>()
+    state cames: Array<CameFrom>()
+    // By the place: the block a state stands in, or -1. By the kind: that of
+    // the word that says where one is.
+    // By the kind: whether a binding is in it, 1 or 0, or -1 before it is asked.
+    state haveBindings: Array<Int>()
+    state cellAt: Array<Int>()
+    // Of what a function is given, the place it has a copy of its own in, or -1.
+    state copyAt: Array<Int>()
+    state addressesOf: Array<Int>()
+    // The macros whose values are asked for, and the types of each.
+    state faces: Array<Int>()
+    state facesOf: Array<Array<Int>>()
+
+    function refuse {
+        let at: Int
+        let what: String
+        failed: true
+        reportError(message: "\(plan.graph.place(of: at)): not compiled yet: \(what)")
+        return -1
+    }
+
+    // ---- what a kind is made of
+
+    function kind {
+        let of: Int
+        of < 0 -> return -1
+        kindOf.count <= of { kindOf.append(-1) }
+        kindOf.read(at: of) >= 0 -> return kindOf.read(at: of)
+        let it: plan.kinds.read(at: of)
+        let at: kinds.count
+        kindOf.write(at: of, value: at)
+        kinds.append(Kind_(is: of, of: it.of, size: it.size, fields: Array<Int>(), starts: Array<Int>(), parts: Array<Part>(), apart: Array<Bool>()))
+        open.append(true)
+        state fields: Array<Int>()
+        state starts: Array<Int>()
+        state parts: Array<Part>()
+        state apart: Array<Bool>()
+        state many: -1
+        state filled: -1
+        let enum_: plan.graph.ledBy(thing: it.of, word: .enum)
+        it.size >= 0 -> parts.append(Part(size: it.size))
+        let face: isFace(of: it.of)
+        enum_ | face -> parts.append(Part(size: -1))
+        // What a closure is, is known as it is settled: it takes no word.
+        let closure: plan.word(of: it.of) = .arrow
+        // A text is how many bytes it has, and those.
+        it.size < 0 & it.of = plan.texts -> {
+            parts.append(Part(size: plan.sizeOf(declaration: plan.numbers, type: -1)))
+            parts.append(Part(size: -1, element: numberKind(size: plan.bytes)))
+        }
+        it.size < 0 & it.of != plan.texts & !closure -> {
+            !plan.isSettled(kind: of) & !face -> refuse(at: it.of, what: "a value of \(plan.kindNamed(kind: of))")
+            !enum_ & !face -> { many: plan.shape(of: it.of).many;  filled: plan.shape(of: it.of).filled }
+            let held: kindsHeld(by: of)
+            // Of a @fruit the types that fit in few words stand side by side.
+            state wide_: false
+            face -> {
+                state count: 0
+                for own in held { let field: kind(of: own);  field >= 0 -> { !open.read(at: field) -> count: count + kinds.read(at: field).parts.count } }
+                wide_: count > 8
+            }
+            for own in held {
+                state field: kind(of: own)
+                !enum_ & !face -> { plan.graph.ledBy(thing: plan.shape(of: it.of).lines.read(at: fields.count), word: .binding) -> field: address(to: field) }
+                field >= 0 & fields.count = many -> field: slots(of: field)
+                !enum_ & !face -> field: whatFills(kind: of, line: plan.shape(of: it.of).lines.read(at: fields.count), own: field)
+                field < 0 -> refuse(at: it.of, what: "the field '\(plan.nameOf(declaration: plan.shape(of: it.of).lines.read(at: fields.count)))', whose type is not found")
+                fields.append(field)
+                starts.append(parts.count)
+                // A value that holds itself has no end: there it is apart.
+                // So is what is kept of a derived where it is large (Kept.range):
+                // a value whose derived is not worked out takes no room for it.
+                let most: { it.size = -2 -> 16;  wide_ -> 1;  1000000 }
+                let itself: { field >= 0 -> open.read(at: field) | kinds.read(at: field).parts.count > most;  false }
+                apart.append(itself)
+                itself -> parts.append(Part(size: -1, element: field))
+                field >= 0 & !itself -> { for part in kinds.read(at: field).parts { parts.append(part) } }
+            }
+        }
+        kinds.write(at: at, value: Kind_(is: of, of: it.of, size: it.size, fields: fields, starts: starts, parts: parts, apart: apart, many: many, filled: filled))
+        open.write(at: at, value: false)
+        return at
+    }
+
+    // The kind of the field `line` of a value of the plan's `kind`: `own`, or
+    // where it is a name between < > and a number fills it, that number.
+    function whatFills {
+        let kind: Int
+        let line: Int
+        let own: Int
+        own < 0 | plan.graph.facts.read(at: line) != .takes -> return own
+        let place: plan.placeBetween(name: line)
+        let given: plan.kinds.read(at: kind).given
+        given.count <= place | kinds.read(at: own).size < 0 -> return own
+        let by: plan.kinds.read(at: given.read(at: place))
+        by.of >= 0 -> return own
+        let constant: plan.constant(held: Held.sized(value: by.size, size: kinds.read(at: own).size))
+        kinds.append(Kind_(is: kinds.read(at: own).is, of: -1, size: -1, fields: Array<Int>(), starts: Array<Int>(), parts: Array<Part>(), apart: Array<Bool>(), known: constant))
+        open.append(false)
+        return kinds.count - 1
+    }
+
+    function kindPlainOf { let known: Int;  return kind(of: kinds.read(at: known).is) }
+
+    // The constant that is all of a value of `kind`, or 0.
+    function knownOf { let kind: Int;  kind < 0 -> return 0;  return kinds.read(at: kind).known }
+
+    // The slots of a list, for elements of the kind `of`: no declaration's,
+    // and one word.
+    function slots {
+        let of: Int
+        slotsOf.count <= of { slotsOf.append(-1) }
+        slotsOf.read(at: of) < 0 -> {
+            kinds.append(Kind_(is: -1, of: slotted, size: -1, fields: Array<Int>(), starts: Array<Int>(), parts: [Part(size: -1, element: of)], apart: Array<Bool>()))
+            open.append(false)
+            slotsOf.write(at: of, value: kinds.count - 1)
+        }
+        return slotsOf.read(at: of)
+    }
+
+    function isSlots { let kind: Int;  kind < 0 -> return false;  return kinds.read(at: kind).of = slotted }
+
+    // The kinds of the fields of a construct, or of what each case of an
+    // enum holds, one case after the other.
+    function kindsHeld {
+        let by: Int
+        let of: plan.kinds.read(at: by).of
+        state all: Array<Int>()
+        isFace(of: of) -> { for type in typesOf(face: of) { all.append(plan.kindPlain(of: type)) };  return all }
+        !plan.graph.ledBy(thing: of, word: .enum) -> return plan.kindsOfFields(kind: by)
+        state case_: plan.graph.things.read(at: of).first
+        case_ >= 0 {
+            for place in 0..<heldBy(case_: case_) { all.append(plan.kindInCase(case_: case_, place: place, of: by)) }
+            case_: plan.next(of: case_)
+        }
+        return all
+    }
+
+    // A @fruit is a value of any type that applies the macro: which of them,
+    // and that value, as an enum is which case and what that holds.
+    function isFace { let of: Int;  of < 0 -> return false;  return plan.word(of: of) = .macro }
+
+    // Those types, in the order they are written. One with names between
+    // < > is none: `Row<Int>` would be another type than `Row<String>`.
+    function typesOf {
+        let face: Int
+        faces.count > 0 -> { for at in 0..<faces.count { faces.read(at: at) = face -> return facesOf.read(at: at) } }
+        let name: plan.nameOf(declaration: face)
+        state all: Array<Int>()
+        for type in 0..<plan.graph.things.count {
+            !plan.graph.ledBy(thing: type, word: .construct) & !plan.graph.ledBy(thing: type, word: .enum) -> continue
+            // `@scene construct #name` in a macro is what others are made of.
+            plan.graph.quoted(thing: type) & !plan.graph.isGivenBy(thing: type) -> continue
+            plan.applies(declaration: type, name: name) & plan.held(holder: type, fact: .takes) < 0 -> all.append(type)
+        }
+        faces.append(face)
+        facesOf.append(all)
+        return all
+    }
+
+    // Which of the types of the @fruit `kind` is `type`, or -1.
+    function typeIn {
+        let kind: Int
+        let type: Int
+        kind < 0 -> return -1
+        !isFace(of: kinds.read(at: kind).of) -> return -1
+        let all: typesOf(face: kinds.read(at: kind).of)
+        for at in 0..<all.count { all.read(at: at) = type -> return at }
+        return -1
+    }
+
+    // The number that says `of` of a value of `kind`, a case or a type; and
+    // the first of the fields it holds.
+    function number { let of: Int;  let kind: Int;  let at: typeIn(kind: kind, type: of);  at >= 0 -> return at;  return number(case_: of) }
+    function firstHeld { let of: Int;  let kind: Int;  let at: typeIn(kind: kind, type: of);  at >= 0 -> return at;  return firstHeld(case_: of) }
+
+    // Where what stands side by side from `from` on is as `kinds` ask for it:
+    // there, or in places of its own, where an Apple given as a @fruit is
+    // made one.
+    function asAsked {
+        let from: Int
+        let asks: Array<Int>
+        let first: 0
+        let count: Int
+        let thing: Int
+        state any: false
+        for at in 0..<count {
+            let is_: of(place: from + at)
+            let asked_: asks.read(at: first + at)
+            goesInto(kind: asked_, from: is_) -> any: true
+        }
+        !any -> return from
+        let into: places.count
+        for at in 0..<count {
+            let is_: of(place: from + at)
+            let asked_: asks.read(at: first + at)
+            let makes_: goesInto(kind: asked_, from: is_)
+            new(kind: { makes_ -> asked_;  is_ })
+        }
+        for at in 0..<count {
+            let bound: boundOf(place: from + at)
+            bound >= 0 -> binds(place: into + at, to: bounds.read(at: bound))
+            bound < 0 -> copies(from: from + at, makes: into + at, thing: thing)
+        }
+        return into
+    }
+    // Whether one of `from` is made one of `kind`: an Apple a @fruit, and an
+    // Apple? a @fruit?.
+    function goesInto {
+        let kind: Int
+        let from: Int
+        kind < 0 | from < 0 | kind = from -> return false
+        typeIn(kind: kind, type: self_(kind: from)) >= 0 -> return true
+        return isOptional(kind: kind) & isOptional(kind: from) & goesInto(kind: fieldOf(kind: kind, field: 0), from: fieldOf(kind: from, field: 0))
+    }
+    function isOptional { let kind: Int;  return plan.optional >= 0 & self_(kind: kind) = plan.optional & kinds.read(at: kind).fields.count = 1 }
+
+    // The Apple? at `from` as a @fruit?.
+    function asOptional {
+        let from: Int
+        let makes: Int
+        let thing: Int
+        let there: new(kind: truths())
+        add(does: Does.isThat, a: from, makes: there, thing: thing, to: plan.present)
+        let past: steps.count
+        add(does: Does.unless, a: there, thing: thing)
+        let one: new(kind: fieldOf(kind: of(place: from), field: 0))
+        member(of: from, field: 0, makes: one, thing: thing)
+        let other: new(kind: fieldOf(kind: places.read(at: makes), field: 0))
+        copies(from: one, makes: other, thing: thing)
+        add(does: Does.builds, a: other, b: 1, makes: makes, thing: thing, to: plan.present)
+        let end: steps.count
+        add(does: Does.goes, thing: thing)
+        lands(jump: past)
+        add(does: Does.builds, a: 0, b: 0, makes: makes, thing: thing, to: plan.absent)
+        lands(jump: end)
+    }
+
+    // The declaration a value of `kind` is of.
+    function self_ { let kind: Int;  return kinds.read(at: kind).of }
+
+    // The Apple at `place` as the @fruit that is at `like`, or as it is.
+    function asOneOf {
+        let place: Int
+        let like: Int
+        let thing: Int
+        let is_: of(place: place)
+        let asked_: of(place: like)
+        is_ < 0 | asked_ < 0 | is_ = asked_ -> return place
+        typeIn(kind: asked_, type: kinds.read(at: is_).of) < 0 -> return place
+        let made: new(kind: asked_)
+        copies(from: place, makes: made, thing: thing)
+        return made
+    }
+
+    // Whether the function being settled is on a @fruit.
+    function isOnFace {
+        let one: all.read(at: now)
+        one.fields != 1 | places.read(at: one.lines) < 0 -> return false
+        return isFace(of: kinds.read(at: places.read(at: one.lines)).of)
+    }
+
+    // How many values the case holds; one with a value of its own, `heavy:
+    // 10`, holds none.
+    function heldBy {
+        let case_: Int
+        !plan.graph.ledBy(thing: case_, word: .case) -> return 0
+        let held: plan.held(holder: case_, fact: .value)
+        held < 0 -> return 0
+        plan.word(of: held) != .openBrace -> { plan.graph.isType(value: held) -> return 1;  return 0 }
+        state count: 0
+        state line: plan.graph.things.read(at: held).first
+        line >= 0 {
+            plan.isField(line: line) -> count: count + 1
+            line: plan.next(of: line)
+        }
+        return count
+    }
+
+    // Where a case is among those of its enum, and in `fields` the first of
+    // what it holds.
+    function number {
+        let case_: Int
+        state count: 0
+        state at: plan.graph.things.read(at: plan.graph.things.read(at: case_).holder).first
+        at != case_ {
+            plan.graph.ledBy(thing: at, word: .case) -> count: count + 1
+            at: plan.next(of: at)
+        }
+        return count
+    }
+
+    function firstHeld {
+        let case_: Int
+        state count: 0
+        state at: plan.graph.things.read(at: plan.graph.things.read(at: case_).holder).first
+        at != case_ {
+            count: count + heldBy(case_: at)
+            at: plan.next(of: at)
+        }
+        return count
+    }
+
+    function numberKind { let size: Int;  return kind(of: plan.kindSized(size: size)) }
+    function textKind { return kind(of: plan.kindPlain(of: plan.texts)) }
+    function truths { return kind(of: plan.kindOfTruths()) }
+
+    function named {
+        let kind: Int
+        kind < 0 -> return "nothing"
+        let one: kinds.read(at: kind)
+        one.of = addressed -> return "a binding to \(named(kind: one.fields.read(at: 0)))"
+        one.of = slotted -> return "slots of \(named(kind: one.parts.read(at: 0).element))"
+        return plan.kindNamed(kind: one.is)
+    }
+
+    // ---- places
+
+    // Where a place of the layout is: a function's own fields come after
+    // what it is given, where the layout leaves them room.
+    function place {
+        let of: Int
+        of < plan.field -> {
+            of >= 0 & of < copyAt.count -> { copyAt.read(at: of) >= 0 -> return copyAt.read(at: of) }
+            return of
+        }
+        let there: all.read(at: now).lines + of - plan.field
+        let known_: { there < places.count -> knownOf(kind: places.read(at: there));  0 }
+        known_ < 0 -> return known_
+        return there
+    }
+
+    // Whether it is the line of a binding this function is given.
+    function isBound { let place: Int;  let one: all.read(at: now);  place < 0 | place >= one.lines -> return false;  return one.binds.read(at: place) }
+
+    // The kind of what is at a place; a constant says its own, but for the
+    // Int of `Int?.absent`.
+    function of {
+        let place: Int
+        place >= 0 -> return places.read(at: place)
+        plan.constants.read(at: -1 - place) = .sized(_, let size) -> return numberKind(size: size)
+        return kind(of: plan.kindOf(place: place))
+    }
+
+    // A place of its own, for a value of `kind`.
+    function new { let kind: Int;  places.append(kind);  return places.count - 1 }
+
+    // Whether a binding this function makes may be there once it has run: in
+    // what it gives, or in what it writes. Otherwise the block of a field is
+    // its own, and what is in there goes back at the end.
+    function mayLeave {
+        let one: all.read(at: now)
+        hasBinding(kind: one.gives) -> return true
+        for at in 0..<one.lines + one.fields {
+            let kind: places.read(at: at)
+            let written: { at < one.lines -> one.binds.read(at: at);  one.writes }
+            written & !isAddress(kind: kind) & hasBinding(kind: kind) -> return true
+        }
+        return false
+    }
+
+    // Whether a binding in a value of the kind `from` may be of something in
+    // one of `kind`: a `binding on: Bool` is of no number.
+    function mayReach {
+        let from: Int
+        let kind: Int
+        state passed: Array<Int>()
+        return mayReach(from: from, kind: kind, passed: $passed)
+    }
+    function mayReach {
+        let from: Int
+        let kind: Int
+        binding passed: Array<Int>
+        !hasBinding(kind: from) -> return false
+        // What a closure reaches, it does not say.
+        isHanded(kind: from) -> return true
+        for one in passed { one = from -> return false }
+        passed.append(from)
+        let whole: kinds.read(at: from)
+        whole.of = addressed -> {
+            state inside: Array<Int>()
+            return isWithin(kind: whole.fields.read(at: 0), of: kind, passed: $inside) | mayReach(from: whole.fields.read(at: 0), kind: kind, passed: $passed)
+        }
+        for one in whole.fields { mayReach(from: one, kind: kind, passed: $passed) -> return true }
+        whole.fields.count = 0 -> { for one in whole.parts { mayReach(from: one.element, kind: kind, passed: $passed) -> return true } }
+        return false
+    }
+    function isWithin {
+        let kind: Int
+        let of: Int
+        binding passed: Array<Int>
+        of < 0 -> return false
+        of = kind -> return true
+        for one in passed { one = of -> return false }
+        passed.append(of)
+        let whole: kinds.read(at: of)
+        whole.of = addressed -> return false
+        for one in whole.fields { isWithin(kind: kind, of: one, passed: $passed) -> return true }
+        whole.fields.count = 0 -> { for one in whole.parts { isWithin(kind: kind, of: one.element, passed: $passed) -> return true } }
+        return false
+    }
+
+    // Whether a binding is somewhere in a value of `kind`.
+    function hasBinding {
+        let kind: Int
+        kind < 0 -> return false
+        haveBindings.count <= kind { haveBindings.append(-1) }
+        haveBindings.read(at: kind) >= 0 -> return haveBindings.read(at: kind) = 1
+        haveBindings.write(at: kind, value: 0)
+        let whole: kinds.read(at: kind)
+        state has: whole.of = addressed
+        !has -> { for one in whole.fields { hasBinding(kind: one) -> has: true } }
+        !has -> { for one in whole.parts { hasBinding(kind: one.element) -> has: true } }
+        haveBindings.write(at: kind, value: { has -> 1;  0 })
+        return has
+    }
+
+    // Whether what the function being settled is given holds a binding beside
+    // the bindings themselves: both may say the same place, so each of them is
+    // a word that says where it is, and nothing of it is kept in between.
+    //
+    //     let bodies: Lander(graph: $runner.plan.graph)
+    //     bodies.run(runner: $runner)
+    function mayMeet {
+        let one: Settled
+        for at in 0..<one.lines + one.fields { hasBinding(kind: places.read(at: at)) -> return true }
+        return false
+    }
+
+    function early { let of: Int;  let is_: Bool;  state one: all.read(at: of);  one.early: is_;  all.write(at: of, value: one) }
+
+    // Those that were settled after the one at `past` are not.
+    function forgets {
+        let past: Int
+        for at in past + 1..<all.count { all.read(at: at).laid >= 0 -> settledAt.write(at: all.read(at: at).laid, value: -1) }
+        all.count > past + 1 { all.remove(at: all.count - 1) }
+    }
+
+    // That this function takes what is at `place` by its word.
+    function byWord {
+        let place: Int
+        state one: all.read(at: now)
+        state both: wordsAt.read(at: one.laid)
+        both.count = 0 -> { for at in 0..<one.lines + one.fields { both.append(false) } }
+        both.write(at: place, value: true)
+        wordsAt.write(at: one.laid, value: both)
+        place < one.lines -> one.byWord.write(at: place, value: true)
+        place >= one.lines -> one.fieldByWord.write(at: place - one.lines, value: true)
+        all.write(at: now, value: one)
+    }
+
+    function isAny { let of: Array<Bool>;  for one in of { one -> return true };  return false }
+
+    // ---- settling
+
+    function remembers { let laid: Int;  settledAt.count <= laid { settledAt.append(-1);  wordsAt.append(Array<Bool>());  handedAt.append(false) } }
+
+    function replaces { let laid: Int;  live: laid;  remembers(laid: laid);  wordsAt.write(at: laid, value: [true]) }
+
+    // The layout `laid` as it is made, a place in `all`.
+    function settle {
+        let laid: Int
+        remembers(laid: laid)
+        settledAt.read(at: laid) >= 0 -> return settledAt.read(at: laid)
+        let layout: plan.laid.read(at: laid)
+        let lines_: layout.given.count
+        let which: all.count
+        settledAt.write(at: laid, value: which)
+        state binds: Array<Bool>()
+        let knew: wordsAt.read(at: laid)
+        let known_: knew.count > 0
+        state byWord: Array<Bool>()
+        state takesClosure: false
+        for line in layout.given {
+            // One it keeps for a derived is lent, too (Kept.range).
+            binds.append(plan.graph.ledBy(thing: line, word: .binding) | plan.graph.ledBy(thing: line, word: .derived))
+            byWord.append(known_ & { known_ -> knew.read(at: byWord.count);  false })
+            line >= 0 -> {
+                let type: plan.held(holder: line, fact: .value)
+                plan.word(of: type) = .arrow & plan.held(holder: type, fact: .gives) >= 0 -> takesClosure: true
+            }
+        }
+        state fieldByWord: Array<Bool>()
+        for at in 0..<layout.fields { fieldByWord.append(known_ & { known_ -> knew.read(at: lines_ + at);  false }) }
+        let handed: handedAt.read(at: laid)
+        all.append(Settled(laid: laid, lines: lines_, fields: layout.fields, gives: kind(of: layout.gives), writes: layout.writes, binds: binds, takesClosure: takesClosure & !handed, handed: handed, byWord: byWord, fieldByWord: fieldByWord))
+        // One that is being settled waits.
+        let steps_: steps
+        let places_: places
+        let now_: now
+        let closureAt_: closureAt
+        let boundAt_: boundAt
+        let cameAt_: cameAt
+        let cellAt_: cellAt
+        let copyAt_: copyAt
+        let mayLend_: mayLend
+        mayLend: true
+        // Once more where a state it lent turned out to stand in a block of
+        // its own.
+        for turn in 0..<12 {
+            again: false
+            early(of: which, is_: false)
+            cellAt: Array<Int>()
+            copyAt: Array<Int>()
+            closureAt: Array<Int>()
+            boundAt: Array<Int>()
+            cameAt: Array<Int>()
+            steps: Array<Step>()
+            places: Array<Int>()
+            now: which
+            for at in 0..<layout.places {
+                let own: at >= lines_ & at < lines_ + layout.fields
+                let row: { own -> at - lines_;  layout.fields + at }
+                places.append({ row < layout.kinds.count -> kind(of: layout.kinds.read(at: row));  -1 })
+            }
+            let many: { layout.fields > 0 -> plan.shape(of: layout.of).many;  -1 }
+            many >= 0 -> { places.read(at: lines_ + many) >= 0 -> places.write(at: lines_ + many, value: slots(of: places.read(at: lines_ + many))) }
+            layout.fields > 0 -> { for at in 0..<layout.fields {
+                let line: plan.shape(of: layout.of).lines.read(at: at)
+                !plan.shape(of: layout.of).whole & plan.graph.ledBy(thing: line, word: .binding) -> places.write(at: lines_ + at, value: address(to: places.read(at: lines_ + at)))
+            } }
+            let was: all.read(at: which)
+            for at in 0..<lines_ { isClosure(kind: places.read(at: at)) -> {
+                was.handed -> places.write(at: at, value: handedKind(of: places.read(at: at)))
+                !was.handed -> put(closure: -2 - at, place: at)
+            } }
+            mayMeet(one: was) | isAny(of: was.fieldByWord) -> { for at in 0..<lines_ { binds.read(at: at) -> cell(place: at) } }
+            for at in 0..<lines_ { was.byWord.read(at: at) -> cell(place: at) }
+            // What fills the names between its type's < > is known.
+            layout.on >= 0 -> { for at in 0..<layout.fields {
+                let line: plan.shape(of: layout.of).lines.read(at: at)
+                !plan.shape(of: layout.of).whole -> places.write(at: lines_ + at, value: whatFills(kind: layout.on, line: line, own: places.read(at: lines_ + at)))
+            } }
+            for at in 0..<layout.fields { was.fieldByWord.read(at: at) -> cell(place: lines_ + at, always: true) }
+            // One that writes its fields and is given a `Dial(value: $p.n)`
+            // may be given where one of them stands.
+            layout.writes -> { for at in 0..<lines_ { hasBinding(kind: places.read(at: at)) -> { for field in 0..<layout.fields {
+                !isAt(place: lines_ + field) & mayReach(from: places.read(at: at), kind: places.read(at: lines_ + field)) -> cell(place: lines_ + field, always: true)
+            } } } }
+            let knows: all.read(at: which)
+            copiesKept(first: layout.first, end: end(of: laid), count: lines_, binds: binds)
+            walk(first: layout.first, end: end(of: laid))
+            // What it takes by the word is known only now: the calls of it
+            // that came before are made again, in this one and in those that
+            // were settled for it. And what it is given may be of the fields.
+            let now__: all.read(at: which)
+            !failed & handedAt.read(at: laid) & !now__.handed -> {
+                forgets(past: which)
+                all.write(at: which, value: Settled(laid: laid, lines: lines_, fields: layout.fields, gives: now__.gives, writes: layout.writes, binds: binds, takesClosure: false, handed: true, byWord: now__.byWord, fieldByWord: now__.fieldByWord))
+                again: true
+                continue
+            }
+            let more: now__.byWord != knows.byWord | now__.fieldByWord != knows.fieldByWord
+            !failed & more & (now__.early | isAny(of: now__.fieldByWord) & isAny(of: binds)) -> {
+                now__.early -> forgets(past: which)
+                again: true
+                continue
+            }
+            !failed & !again & checks -> agrees()
+            !failed -> brought()
+            !again -> break
+            mayLend: false
+        }
+        mayLend: mayLend_
+        again: false
+        state one: all.read(at: which)
+        one.steps: steps
+        one.kinds: places
+        one.whole: true
+        all.write(at: which, value: one)
+        steps: steps_
+        places: places_
+        now: now_
+        closureAt: closureAt_
+        boundAt: boundAt_
+        cameAt: cameAt_
+        cellAt: cellAt_
+        copyAt: copyAt_
+        return which
+    }
+
+    // What a function is given by its value belongs to the one that calls.
+    // Where a derived of it is kept, that is done in a copy.
+    function copiesKept {
+        let first: Int
+        let end: Int
+        let count: Int
+        let binds: Array<Bool>
+        count = 0 -> return
+        state writes: Array<Bool>()
+        for at in 0..<count { writes.append(false) }
+        for at in first..<end {
+            let step: plan.steps.read(at: at)
+            let does: step.does
+            step.makes >= 0 & step.makes < count -> writes.write(at: step.makes, value: true)
+            (does = .changes | does = .puts | does = .lifts) & step.a >= 0 & step.a < count -> writes.write(at: step.a, value: true)
+            // One that is asked, too: `view.magnification` of a @view.
+            does = .asks & step.to >= 0 & step.a >= 0 & step.a < count -> {
+                let laid: plan.layWanted(at: step.to)
+                plan.laid.read(at: laid).writes -> writes.write(at: step.a, value: true)
+            }
+        }
+        for at in 0..<count {
+            let own: writes.read(at: at) & !binds.read(at: at) & !isClosure(kind: places.read(at: at))
+            copyAt.append(-1)
+            own -> {
+                let copy: new(kind: places.read(at: at))
+                copies(from: at, makes: copy, thing: plan.laid.read(at: all.read(at: now).laid).function_)
+                copyAt.write(at: at, value: copy)
+            }
+        }
+    }
+
+    function end {
+        let of: Int
+        of + 1 < plan.laid.count -> return plan.laid.read(at: of + 1).first
+        return plan.steps.count
+    }
+
+    // Settles the steps in their order, but for those nothing leads to.
+    function walk {
+        let first: Int
+        let end: Int
+        // Where each step is now, and whether a jump lands on it.
+        state to: Array<Int>()
+        state lands: Array<Bool>()
+        for at in first..<end + 1 { to.append(-1);  lands.append(false) }
+        state jumps: Array<Int>()
+        state reached: true
+        for at in first..<end {
+            lands.read(at: at - first) -> reached: true
+            !reached -> continue
+            to.write(at: at - first, value: steps.count)
+            let step: plan.steps.read(at: at)
+            let does: step.does
+            let jumps_: does = .goes | does = .unless | does = .whenever
+            jumps_ -> {
+                lands.write(at: { does = .goes -> step.a;  step.b } - first, value: true)
+                jumps.append(steps.count)
+                add(does: does, a: { does = .goes -> step.a;  place(of: step.a) }, b: step.b, thing: step.thing)
+            }
+            does = .closes -> {
+                // Its steps are between this one and the one the jump after
+                // it goes to.
+                let past: plan.steps.read(at: at + 1).a
+                closes(first: step.a, end: past, takes: step.b, count: plan.namesOf(closure: step.thing), makes: place(of: step.makes))
+                lands.write(at: past - first, value: true)
+            }
+            // Past the last type of a function of a @fruit: it is one of
+            // them, so the last is not asked.
+            does = .refuses & at = end - 1 & step.thing = plan.laid.read(at: all.read(at: now).laid).function_ & isOnFace() -> {
+                state asked_: Array<Int>()
+                for jump in jumps {
+                    steps.read(at: jump).b != at -> { asked_.append(jump);  continue }
+                    steps.write(at: jump, value: Step(does: Does.copies, a: zero, b: 0, makes: new(kind: kind(of: plan.kindPlain(of: plan.numbers))), thing: step.thing))
+                }
+                jumps: asked_
+                reached: false
+                continue
+            }
+            !jumps_ & does != .closes -> one(step: step)
+            reached: does != .goes & does != .closes & does != .yields & does != .leaves & does != .stops & does != .refuses
+        }
+        to.write(at: end - first, value: steps.count)
+        for jump in jumps {
+            let step: steps.read(at: jump)
+            let goes: step.does = .goes
+            steps.write(at: jump, value: Step(does: step.does, a: { goes -> to.read(at: step.a - first);  step.a },
+                b: { goes -> 0;  to.read(at: step.b - first) }, makes: -1, thing: step.thing))
+        }
+    }
+
+    // The steps of a settled function say in `to` what they reach: a case, a
+    // field, a place in `all`, or the place that says how many slots of a
+    // list hold something.
+    function add {
+        let does: Does
+        let a: 0
+        let b: 0
+        let makes: -1
+        let thing: -1
+        let to: -1
+        steps.append(Step(does: does, a: a, b: b, makes: makes, thing: thing, to: to))
+    }
+
+    function one {
+        let step: Step
+        let does: step.does
+        let thing: step.thing
+        does = .calls | does = .callsOn -> {
+            // On what stands before what it is given, on the run's own
+            // fields, or on nothing: one that uses none of its type's.
+            let one: plan.wanted.read(at: step.a)
+            let mine: plan.laid.read(at: all.read(at: now).laid)
+            calls(wanted: step.a, on: { does = .callsOn -> place(of: step.b - 1);  plan.nothing }, own: does = .calls & one.of = mine.of, from: place(of: step.b), makes: { step.makes < 0 -> -1;  place(of: step.makes) }, thing: thing)
+            return
+        }
+        does = .refuses -> { refuse(at: thing, what: plan.refusals.read(at: step.a));  return }
+        let a: place(of: step.a)
+        let b: place(of: step.b)
+        let makes: { step.makes < 0 -> -1;  place(of: step.makes) }
+        cameOf(place: makes) >= 0 -> cameAt.write(at: makes, value: -1)
+        does = .fills -> { filled: a;  asked: b;  return }
+        does = .copies & (isBound(place: a) | isAt(place: a)) -> { binds(place: makes, to: Lent(of: a, path: Array<Int>()));  return }
+        does = .copies | does = .becomes -> { copies(from: a, makes: makes, thing: thing);  return }
+        // "[" + label, where label is a Tagged, which holds a text.
+        (does = .adds | does = .shows) & (isTagged(kind: of(place: a)) | isTagged(kind: of(place: makes)) | does = .adds & { does = .adds -> isTagged(kind: of(place: b));  false }) -> {
+            let left: asText(place: a, thing: thing)
+            let right: { does = .adds -> asText(place: b, thing: thing);  b }
+            let made: { isTagged(kind: of(place: makes)) -> new(kind: textKind());  makes }
+            one(step: Step(does: does, a: left, b: right, makes: made, thing: thing, to: step.to))
+            made != makes -> copies(from: made, makes: makes, thing: thing)
+            return
+        }
+        does = .isSame -> {
+            // An Apple beside a @fruit is one too.
+            let left: asOneOf(place: a, like: b, thing: thing)
+            let right: asOneOf(place: b, like: a, thing: thing)
+            left != a | right != b -> { isSame(a: left, b: right, kind: of(place: left), makes: makes, thing: thing);  return }
+        }
+        does = .isSame -> { isSame(a: a, b: b, kind: { step.to >= 0 -> kind(of: step.to);  of(place: a) }, makes: makes, thing: thing);  return }
+        does = .isThat -> { add(does: does, a: a, makes: makes, thing: thing, to: step.b);  return }
+        does = .likes -> { add(does: Does.fits, a: a, b: kinds.read(at: of(place: b)).size, makes: makes, thing: thing);  return }
+        does = .part -> {
+            step.to < 0 -> { refuse(at: thing, what: "a part of a value whose type is not found");  return }
+            member(of: a, field: firstHeld(case_: step.to) + step.b, makes: makes, thing: thing)
+            return
+        }
+        // `held: Bar(width: 7)` where a @shape is held: a Bar, and then that.
+        (does = .makes | does = .builds) & makes >= 0 -> {
+            let type: { does = .builds -> plan.graph.things.read(at: thing).holder;  thing }
+            typeIn(kind: of(place: makes), type: type) >= 0 -> {
+                let made: new(kind: kind(of: plan.kindPlain(of: type)))
+                one(step: Step(does: does, a: step.a, b: step.b, makes: made, thing: thing))
+                copies(from: made, makes: makes, thing: thing)
+                return
+            }
+        }
+        does = .makes -> {
+            of(place: makes) < 0 -> { refuse(at: thing, what: "a value whose type is not found");  return }
+            let is_: kinds.read(at: of(place: makes))
+            is_.fields.count != step.b -> { refuse(at: thing, what: "a value at a place for another");  return }
+            is_.many >= 0 -> {
+                // No slots, where the plan has nothing there yet.
+                isSlots(kind: places.read(at: a + is_.many)) -> {}
+                places.write(at: a + is_.many, value: is_.fields.read(at: is_.many))
+            }
+            for at in 0..<step.b {
+                isAddress(kind: is_.fields.read(at: at)) & boundOf(place: a + at) >= 0 -> finds(bound: bounds.read(at: boundOf(place: a + at)), into: a + at, thing: thing)
+            }
+            add(does: does, a: asAsked(from: a, asks: is_.fields, count: step.b, thing: thing), b: step.b, makes: makes, thing: thing)
+            return
+        }
+        does = .builds -> {
+            let is_: { of(place: makes) >= 0 -> kinds.read(at: of(place: makes)).fields;  Array<Int>() }
+            let first: firstHeld(case_: thing)
+            add(does: does, a: { is_.count >= first + step.b -> asAsked(from: a, asks: is_, first: first, count: step.b, thing: thing);  a }, b: step.b, makes: makes, thing: thing, to: thing)
+            return
+        }
+        does = .member | does = .lifts -> {
+            member(of: a, field: step.to, makes: makes, thing: thing, took: does = .lifts)
+            does = .lifts & step.to >= 0 -> comes(place: makes, from: CameFrom(of: a, field: step.to))
+            return
+        }
+        does = .changes | does = .puts -> {
+            step.to < 0 -> { refuse(at: thing, what: "a field of a value whose type is not found");  return }
+            changes(of: a, field: step.to, value: b, thing: thing, took: does = .puts)
+            return
+        }
+        does = .slotReads | does = .slotWrites | does = .resizes -> { slots(does: does, a: a, b: b, makes: makes, thing: thing);  return }
+        does = .asks | does = .inserts | does = .elements -> {
+            step.to < 0 -> { refuse(at: thing, what: "a call on a value whose type is not found");  return }
+            calls(wanted: step.to, on: a, own: false, from: b, makes: makes, thing: thing)
+            return
+        }
+        does = .runs -> { runs(closure: a, from: b, makes: makes, thing: thing);  return }
+        does = .yields -> { add(does: does, a: a, thing: thing);  return }
+        does = .refers -> { binds(place: makes, to: Lent(of: a, path: Array<Int>()));  return }
+        does = .narrows -> {
+            let bound: boundOf(place: a)
+            bound < 0 | step.to < 0 -> { refuse(at: thing, what: "a binding to this");  return }
+            let from: bounds.read(at: bound)
+            state path: from.path
+            path.append(step.to)
+            // A field that is a binding itself is where its state is.
+            let whole: { isAt(place: from.of) -> there(kind: places.read(at: from.of));  places.read(at: from.of) }
+            state kind_: whole
+            for field in path { kind_: fieldOf(kind: kind_, field: field) }
+            isAddress(kind: kind_) -> {
+                let word: new(kind: kind_)
+                finds(bound: Lent(of: from.of, path: path), into: word, thing: thing)
+                binds(place: makes, to: Lent(of: word, path: Array<Int>()))
+                return
+            }
+            binds(place: makes, to: Lent(of: from.of, path: path))
+            return
+        }
+        does = .follows | does = .borrows | does = .stores | does = .restores -> {
+            let takes_: does = .borrows | does = .restores
+            let gets: does = .follows | does = .borrows
+            let bound: boundOf(place: a)
+            bound < 0 & isAt(place: a) -> { add(does: does, a: a, b: { gets -> 0;  b }, makes: { gets -> makes;  -1 }, thing: thing);  return }
+            bound < 0 & !isBound(place: a) -> { refuse(at: thing, what: "a binding to this");  return }
+            // The line of a binding holds what is where it says.
+            let lent: { bound >= 0 -> bounds.read(at: bound);  Lent(of: a, path: Array<Int>()) }
+            gets -> brings(bound: lent, into: makes, thing: thing, took: takes_)
+            does = .borrows -> comes(place: makes, from: CameFrom(of: a))
+            !gets -> takesBack(bound: lent, from: b, thing: thing, took: takes_)
+            return
+        }
+        does = .isOf -> {
+            let on: of(place: a)
+            typeIn(kind: on, type: step.b) >= 0 -> { add(does: Does.isThat, a: a, makes: makes, thing: thing, to: step.b);  return }
+            let same: { on >= 0 -> kinds.read(at: on).of = step.b;  false }
+            add(does: Does.copies, a: { same -> plan.yes;  plan.no }, makes: makes, thing: thing)
+            return
+        }
+        does = .leaves & step.a != plan.nothing -> {
+            let gives: all.read(at: now).gives
+            let is_: of(place: a)
+            gives >= 0 & is_ >= 0 & is_ != gives -> { goesInto(kind: gives, from: is_) | typeIn(kind: is_, type: kinds.read(at: gives).of) >= 0 -> {
+                let made: new(kind: gives)
+                copies(from: a, makes: made, thing: thing)
+                add(does: does, a: made, thing: thing)
+                return
+            } }
+        }
+        does = .closes -> {
+            refuse(at: thing, what: "'\(plan.text(of: thing))'")
+            return
+        }
+        does = .tells -> return
+        does = .fits | does = .converts -> { add(does: does, a: a, b: step.b, makes: makes, thing: thing);  return }
+        let says: does = .prints | does = .warns | does = .stops | does = .traces
+        add(does: does, a: a, b: { says | does = .shows -> plan.nothing;  b }, makes: { says -> -1;  makes }, thing: thing, to: step.to)
+    }
+
+    function isTagged { let kind: Int;  kind < 0 -> return false;  let is_: kinds.read(at: kind);  return is_.of != plan.texts & is_.fields.count > 0 & { is_.fields.count > 0 -> is_.fields.read(at: 0) = textKind();  false } & plan.graph.ledBy(thing: is_.of, word: .construct) & { plan.graph.ledBy(thing: is_.of, word: .construct) -> plan.shape(of: is_.of).stored = 1;  false } }
+
+    // The text at `place`, or what the Tagged there holds.
+    function asText {
+        let place: Int
+        let thing: Int
+        !isTagged(kind: of(place: place)) -> return place
+        let made: new(kind: textKind())
+        member(of: place, field: 0, makes: made, thing: thing)
+        return made
+    }
+
+    function copies {
+        let from: Int
+        let makes: Int
+        let thing: Int
+        let took: false
+        from < 0 -> { plan.constants.read(at: -1 - from) = .slots(_, _) -> {
+            // A list of nothing: `makes` below says of what.
+            add(does: Does.copies, a: zero, makes: makes, thing: thing)
+            return
+        } }
+        known(at: from) != -1 -> { put(closure: known(at: from), place: makes);  return }
+        let is_: of(place: from)
+        isSlots(kind: is_) | isHanded(kind: is_) -> places.write(at: makes, value: is_)
+        is_ >= 0 & is_ != places.read(at: makes) -> {
+            let asked_: places.read(at: makes)
+            // An Apple where a @fruit is asked, and a @fruit known to be one.
+            let into: typeIn(kind: asked_, type: kinds.read(at: is_).of)
+            into >= 0 -> { add(does: Does.builds, a: from, b: 1, makes: makes, thing: thing, to: kinds.read(at: is_).of);  return }
+            let out: { asked_ >= 0 -> typeIn(kind: is_, type: kinds.read(at: asked_).of);  -1 }
+            out >= 0 -> { member(of: from, field: out, makes: makes, thing: thing);  return }
+            goesInto(kind: asked_, from: is_) -> { asOptional(from: from, makes: makes, thing: thing);  return }
+            // "x" given as a Tagged, which holds a text.
+            let tagged: asked_ >= 0 & kinds.read(at: is_).of = plan.texts & { asked_ >= 0 -> kinds.read(at: asked_).fields.count = 1;  false }
+            tagged -> { add(does: Does.makes, a: from, b: 1, makes: makes, thing: thing);  return }
+            refuse(at: thing, what: "a place for \(named(kind: places.read(at: makes))) and \(named(kind: is_))")
+        }
+        add(does: Does.copies, a: from, b: { took -> taken;  0 }, makes: makes, thing: thing)
+    }
+
+    function member {
+        let of: Int
+        let field: Int
+        let makes: Int
+        let thing: Int
+        let took: false
+        field < 0 | of(place: of) < 0 -> { refuse(at: thing, what: "a field of a value whose type is not found");  return }
+        let kind_: fieldOf(kind: of(place: of), field: field)
+        knownOf(kind: kind_) < 0 -> { copies(from: knownOf(kind: kind_), makes: makes, thing: thing);  return }
+        // One that is a binding is what is where it says.
+        isAddress(kind: kind_) -> {
+            let word: new(kind: kind_)
+            add(does: Does.member, a: of, makes: word, thing: thing, to: field)
+            add(does: { took -> Does.borrows;  Does.follows }, a: word, makes: makes, thing: thing)
+            return
+        }
+        add(does: Does.member, a: of, b: { took -> taken;  0 }, makes: makes, thing: thing, to: field)
+    }
+
+    function changes {
+        let of: Int
+        let field: Int
+        let value: Int
+        let thing: Int
+        let took: false
+        let kind_: fieldOf(kind: of(place: of), field: field)
+        let value_: asAsked(from: value, asks: [{ isAddress(kind: kind_) -> there(kind: kind_);  kind_ }], count: 1, thing: thing)
+        value_ != value -> { changes(of: of, field: field, value: value_, thing: thing, took: took);  return }
+        isAddress(kind: kind_) -> {
+            let word: new(kind: kind_)
+            add(does: Does.member, a: of, makes: word, thing: thing, to: field)
+            add(does: { took -> Does.restores;  Does.stores }, a: word, b: value, thing: thing)
+            return
+        }
+        add(does: Does.changes, a: of, b: value, makes: { took -> taken;  -1 }, thing: thing, to: field)
+    }
+
+    // Reads, writes or resizes slots: those at `a`, or of the list there,
+    // which are taken out of it, and put back when they changed.
+    function slots {
+        let does: Does
+        let a: Int
+        let b: Int
+        let makes: Int
+        let thing: Int
+        let reads: does = .slotReads
+        let on: of(place: a)
+        // An Apple written where a @fruit is held: the position, and that one.
+        does = .slotWrites & on >= 0 -> {
+            let whole: kinds.read(at: on)
+            let slots_: { isSlots(kind: on) -> on;  whole.many >= 0 -> whole.fields.read(at: whole.many);  -1 }
+            let element: { slots_ >= 0 -> kinds.read(at: slots_).parts.read(at: 0).element;  -1 }
+            let first: asAsked(from: b, asks: [of(place: b), element], count: 2, thing: thing)
+            first != b -> {
+                asked = b -> asked: first
+                slots(does: does, a: a, b: first, makes: makes, thing: thing)
+                return
+            }
+        }
+        isSlots(kind: on) -> {
+            add(does: does, a: a, b: b, makes: { reads -> makes;  -1 }, thing: thing, to: { asked = b -> filled;  -1 })
+            asked: -1
+            return
+        }
+        let many: { on >= 0 -> kinds.read(at: on).many;  -1 }
+        many < 0 -> { refuse(at: thing, what: "the slots of \(named(kind: on))");  return }
+        let whole: kinds.read(at: on)
+        let all: new(kind: whole.fields.read(at: many))
+        add(does: Does.member, a: a, makes: all, thing: thing, to: many)
+        let count: { whole.filled >= 0 -> new(kind: whole.fields.read(at: whole.filled));  -1 }
+        count >= 0 -> add(does: Does.member, a: a, makes: count, thing: thing, to: whole.filled)
+        add(does: does, a: all, b: b, makes: { reads -> makes;  -1 }, thing: thing, to: count)
+        !reads -> add(does: Does.changes, a: a, b: all, thing: thing, to: many)
+    }
+
+    // ---- when two are equal
+
+    // `a = b`: number by number and text by text, field after field, those of
+    // a case once both are that case.
+    function isSame {
+        let a: Int
+        let b: Int
+        let kind: Int
+        let makes: Int
+        let thing: Int
+        kind < 0 -> { refuse(at: thing, what: "comparing a value whose type is not found");  return }
+        let whole: kinds.read(at: kind)
+        whole.size >= 0 | whole.of = plan.texts -> { add(does: Does.isSame, a: a, b: b, makes: makes, thing: thing);  return }
+        isFace(of: whole.of) -> { isSameType(a: a, b: b, kind: kind, makes: makes, thing: thing);  return }
+        !plan.graph.ledBy(thing: whole.of, word: .enum) -> {
+            // Not what it keeps for a derived.
+            comparesFields(of: whole.of, kind: kind, first: 0, count: plan.shape(of: whole.of).stored, sides: [a, b], makes: makes, thing: thing)
+            return
+        }
+        // Which case they are, of an enum, is all this step compares.
+        add(does: Does.isSame, a: a, b: b, makes: makes, thing: thing)
+        whole.fields.count = 0 -> return
+        state ends: [steps.count]
+        add(does: Does.unless, a: makes, thing: thing)
+        state case_: plan.graph.things.read(at: whole.of).first
+        state first: 0
+        case_ >= 0 {
+            let count: heldBy(case_: case_)
+            count > 0 -> {
+                let isIt: new(kind: truths())
+                add(does: Does.isThat, a: a, makes: isIt, thing: thing, to: case_)
+                let past: steps.count
+                add(does: Does.unless, a: isIt, thing: thing)
+                comparesFields(of: case_, kind: kind, first: first, count: count, sides: [a, b], makes: makes, thing: thing)
+                ends.append(steps.count)
+                add(does: Does.goes, thing: thing)
+                lands(jump: past)
+                first: first + count
+            }
+            case_: plan.next(of: case_)
+        }
+        for end in ends { lands(jump: end) }
+    }
+
+    // Two of a @fruit are equal when they are of one type and that one says
+    // so, by its own `=` where it writes one.
+    function isSameType {
+        let a: Int
+        let b: Int
+        let kind: Int
+        let makes: Int
+        let thing: Int
+        add(does: Does.isSame, a: a, b: b, makes: makes, thing: thing)
+        state ends: [steps.count]
+        add(does: Does.unless, a: makes, thing: thing)
+        for type in typesOf(face: kinds.read(at: kind).of) {
+            let isIt: new(kind: truths())
+            add(does: Does.isThat, a: a, makes: isIt, thing: thing, to: type)
+            let past: steps.count
+            add(does: Does.unless, a: isIt, thing: thing)
+            let field: typeIn(kind: kind, type: type)
+            let is_: kinds.read(at: kind).fields.read(at: field)
+            let left: new(kind: is_)
+            let right: new(kind: is_)
+            member(of: a, field: field, makes: left, thing: thing)
+            member(of: b, field: field, makes: right, thing: thing)
+            let own: plan.equality(declaration: type)
+            let writes_: { own >= 0 -> plan.openLines(function_: own).count = 1;  false }
+            writes_ -> calls(wanted: plan.want(function_: own, given: plan.openLines(function_: own), of: type, on: kinds.read(at: is_).is), on: left, own: false, from: right, makes: makes, thing: thing)
+            !writes_ -> isSame(a: left, b: right, kind: is_, makes: makes, thing: thing)
+            ends.append(steps.count)
+            add(does: Does.goes, thing: thing)
+            lands(jump: past)
+        }
+        for end in ends { lands(jump: end) }
+    }
+
+    // The jump at `jump` goes to the next step.
+    function lands {
+        let jump: Int
+        let was: steps.read(at: jump)
+        let goes: was.does = .goes
+        steps.write(at: jump, value: Step(does: was.does, a: { goes -> steps.count;  was.a }, b: { goes -> 0;  steps.count }, makes: -1, thing: was.thing))
+    }
+
+    // The fields from `first` on of a and of b, given one after the other to
+    // the steps that compare those of a construct or a case.
+    function comparesFields {
+        let of: Int
+        let kind: Int
+        let first: Int
+        let count: Int
+        let sides: Array<Int>
+        let makes: Int
+        let thing: Int
+        state given: Array<Int>()
+        for at in 0..<2 * count { given.append(-1) }
+        let from: places.count
+        for at in 0..<2 * count {
+            let field: kinds.read(at: kind).fields.read(at: first + at % count)
+            new(kind: { knownOf(kind: field) < 0 -> kindPlainOf(known: field);  field })
+        }
+        for at in 0..<2 * count {
+            let known_: knownOf(kind: kinds.read(at: kind).fields.read(at: first + at % count))
+            known_ < 0 -> { copies(from: known_, makes: from + at, thing: thing);  continue }
+            add(does: Does.member, a: sides.read(at: at / count), makes: from + at, thing: thing, to: first + at % count)
+        }
+        calls(wanted: plan.want(function_: of, given: given, of: -1, on: kinds.read(at: kind).is), on: -1, own: false, from: from, makes: makes, thing: thing)
+    }
+
+    // ---- calls
+
+    // The call `wanted` of the plan with what stands from `from` on: on the
+    // value at `on`, or on the fields that are the run's own.
+    function calls {
+        let wanted: Int
+        let on: Int
+        let own: Bool
+        let from: Int
+        let makes: Int
+        let thing: Int
+        let laid: plan.layWanted(at: wanted)
+        let which: settle(laid: laid)
+        let one: all.read(at: which)
+        failed -> return
+        one.takesClosure & !one.whole -> {
+            // It runs itself, so its steps cannot stand here: once more.
+            handedAt.write(at: laid, value: true)
+            makes >= 0 -> places.write(at: makes, value: one.gives)
+            return
+        }
+        one.handed -> {
+            let first: asHanded(from: from, laid: laid, thing: thing)
+            first != from -> { calls(wanted: wanted, on: on, own: own, from: first, makes: makes, thing: thing);  return }
+        }
+        one.whole -> {
+            let first: asAsked(from: from, asks: one.kinds, count: one.lines, thing: thing)
+            first != from -> { calls(wanted: wanted, on: on, own: own, from: first, makes: makes, thing: thing);  return }
+        }
+        for at in 0..<one.lines {
+            let is_: places.read(at: from + at)
+            let asked_: { one.whole -> one.kinds.read(at: at);  is_ }
+            is_ != asked_ & !isAddress(kind: asked_) & !isClosure(kind: asked_) -> refuse(at: thing, what: "\(named(kind: asked_)) given \(named(kind: is_))")
+        }
+        makes >= 0 & one.gives >= 0 -> {
+            places.read(at: makes) < 0 -> places.write(at: makes, value: one.gives)
+            places.read(at: makes) != one.gives -> refuse(at: thing, what: "\(named(kind: one.gives)) for \(named(kind: places.read(at: makes)))")
+        }
+        makes >= 0 & one.gives < 0 -> places.write(at: makes, value: -1)
+        // It says no more of the fields than which there are.
+        // One of `Direction.north` has a place for it, whose fields it is on.
+        let fresh: on < 0 & !own & one.fields > 0
+        let value: { fresh -> new(kind: kind(of: plan.wanted.read(at: wanted).on));  on }
+        fresh & on != plan.nothing -> copies(from: on, makes: value, thing: thing)
+        // `view.looking(...)` where view is a @view known to be a Lens.
+        let of_: plan.laid.read(at: laid).of
+        !own & on >= 0 & one.fields > 0 & typeIn(kind: of(place: on), type: of_) >= 0 -> {
+            let on_: kind(of: plan.kindPlain(of: of_))
+            let known_: new(kind: on_)
+            copies(from: on, makes: known_, thing: thing)
+            calls(wanted: wanted, on: known_, own: false, from: from, makes: makes, thing: thing)
+            one.writes -> copies(from: known_, makes: on, thing: thing)
+            return
+        }
+        let here: one.takesClosure | laid != live & isShort(one: one)
+        // What it is given of `$total` goes in, and what it is then back out.
+        state given: Array<Int>()
+        for at in 0..<one.lines {
+            given.append(from + at)
+            !one.binds.read(at: at) -> continue
+            let bound: boundOf(place: from + at)
+            bound < 0 -> { refuse(at: thing, what: "a binding to this");  return }
+            let it: bounds.read(at: bound)
+            one.byWord.read(at: at) -> { finds(bound: it, into: from + at, thing: thing);  given.write(at: at, value: -1);  continue }
+            // A large one is lent where it stands: nothing else has it then.
+            !here & mayLend & isLent(bound: it, own: own & one.writes, beside: from, count: at) -> {
+                paths.append(it.path)
+                add(does: Does.lends, a: it.of, makes: from + at, thing: thing, to: paths.count - 1)
+                given.write(at: at, value: -1)
+                continue
+            }
+            here & it.path.count = 0 & !isAt(place: it.of) -> given.write(at: at, value: it.of)
+            !here | it.path.count > 0 | isAt(place: it.of) -> brings(bound: it, into: from + at, thing: thing, took: true)
+        }
+        !one.whole -> {
+            state again: one
+            again.early: true
+            all.write(at: which, value: again)
+        }
+        state stands: Array<Int>()
+        for at in 0..<one.lines { stands.append({ given.read(at: at) < 0 -> from + at;  given.read(at: at) }) }
+        // `v: down(value: $v)`: what it gives is there last, after `v` is back.
+        state late: false
+        makes >= 0 -> { for at in 0..<one.lines {
+            one.binds.read(at: at) & given.read(at: at) = from + at -> { bounds.read(at: boundOf(place: from + at)).of = makes -> late: true }
+        } }
+        let gives: { late -> new(kind: places.read(at: makes));  makes }
+        // One field after the other as well where one of them stands in a
+        // block of its own, which the function has as itself.
+        let words: isAny(of: one.fieldByWord) | !own & !here & one.fields > 0 & { !own & !here & one.fields > 0 -> isAny(of: kinds.read(at: of(place: value)).apart);  false }
+        let first: { words -> apart(one: one, of: value, own: own, thing: thing);  own -> all.read(at: now).lines;  -1 }
+        here -> place(one: one, on: value, own: own | words, first: first, given: stands, makes: gives, thing: thing)
+        !here -> {
+            let fields: (own | words) & one.fields > 0
+            add(does: { own | words | one.fields = 0 -> Does.calls;  Does.asks }, a: { fields -> first;  value }, b: from, makes: gives, thing: thing, to: which)
+        }
+        words -> together(one: one, of: value, own: own, first: first, thing: thing)
+        for at in 0..<one.lines {
+            one.binds.read(at: at) & given.read(at: at) = from + at -> takesBack(bound: bounds.read(at: boundOf(place: from + at)), from: from + at, thing: thing, took: true)
+        }
+        late -> copies(from: gives, makes: makes, thing: thing)
+    }
+
+    // The fields of what `one` is called on, one after the other from the
+    // place this gives, those it wants by their words so; and back again.
+    function apart {
+        let one: Settled
+        let of: Int
+        let own: Bool
+        let thing: Int
+        let first: places.count
+        let whole: { own -> false;  isWhole(place: of) }
+        for at in 0..<one.fields { new(kind: { own -> places.read(at: all.read(at: now).lines + at);  whole -> of(place: of);  fieldOf(kind: of(place: of), field: at) }) }
+        let there: { own -> Lent(of: -1, path: Array<Int>());  whereOf(place: of) }
+        !own -> goesBack(place: of, thing: thing)
+        for at in 0..<one.fields {
+            let field: fieldAt(there: there, at: at, own: own, whole: whole)
+            // One that is a binding itself is that word already.
+            let word: one.fieldByWord.read(at: at) | isAt(place: first + at)
+            word -> finds(bound: field, into: first + at, thing: thing)
+            !word -> brings(bound: field, into: first + at, thing: thing, took: false)
+        }
+        return first
+    }
+    function together {
+        let one: Settled
+        let of: Int
+        let own: Bool
+        let first: Int
+        let thing: Int
+        let whole: { own -> false;  isWhole(place: of) }
+        let there: { own -> Lent(of: -1, path: Array<Int>());  whereOf(place: of) }
+        one.writes -> { for at in 0..<one.fields {
+            one.fieldByWord.read(at: at) | isAt(place: first + at) -> continue
+            takesBack(bound: fieldAt(there: there, at: at, own: own, whole: whole), from: first + at, thing: thing, took: false)
+        } }
+        !own -> comesAgain(place: of, thing: thing)
+    }
+    function fieldAt {
+        let there: Lent
+        let at: Int
+        let own: Bool
+        let whole: Bool
+        own -> return Lent(of: all.read(at: now).lines + at, path: Array<Int>())
+        state path: there.path
+        !whole -> path.append(at)
+        return Lent(of: there.of, path: path)
+    }
+
+    // `out.big.dials()` takes `big` out of `out` for the call. Where a field
+    // of it is, is only so once it is back in there.
+    function comes { let place: Int;  let from: CameFrom;  cameAt.count <= place { cameAt.append(-1) };  cameAt.write(at: place, value: cames.count);  cames.append(from) }
+    function cameOf { let place: Int;  place < 0 | place >= cameAt.count -> return -1;  return cameAt.read(at: place) }
+
+    // Whether every step is given what it asks for, asked where the graph is
+    // asked as well: a Ring? in the place of a @shape? would be read as one.
+    function agrees {
+        let one: all.read(at: now)
+        for step in steps {
+            let does: step.does
+            let is_: of(place: step.makes)
+            does = .copies -> agrees(a: step.a, kind: is_, step: step)
+            does = .leaves & step.a != plan.nothing -> agrees(a: step.a, kind: one.gives, step: step)
+            does = .member -> { step.to >= 0 & of(place: step.a) >= 0 -> agrees(a: step.makes, kind: fieldOf(kind: of(place: step.a), field: step.to), step: step) }
+            does = .changes -> agrees(a: step.b, kind: fieldOf(kind: of(place: step.a), field: step.to), step: step)
+            (does = .makes | does = .builds) & is_ >= 0 -> {
+                let first: { does = .builds -> firstHeld(of: step.to, kind: is_);  0 }
+                for at in 0..<step.b { agrees(a: step.a + at, kind: fieldOf(kind: is_, field: first + at), step: step) }
+            }
+            does = .calls | does = .asks -> {
+                let to: all.read(at: step.to)
+                !to.whole -> continue
+                for at in 0..<to.lines { !to.byWord.read(at: at) -> agrees(a: step.b + at, kind: to.kinds.read(at: at), step: step) }
+                step.makes >= 0 & to.gives >= 0 -> agrees(a: step.makes, kind: to.gives, step: step)
+            }
+        }
+    }
+    function agrees {
+        let a: Int
+        let kind: Int
+        let step: Step
+        let is_: of(place: a)
+        kind < 0 | is_ < 0 | is_ = kind | isClosure(kind: kind) | a = zero | a = plan.nothing -> return
+        isAddress(kind: kind) | isAddress(kind: is_) -> return
+        knownOf(kind: kind) < 0 -> return
+        refuse(at: step.thing, what: "\(named(kind: is_)) where \(named(kind: kind)) is asked for")
+    }
+
+    // Where the value at `place` is once it is back.
+    function whereOf {
+        let place: Int
+        cameOf(place: place) < 0 -> return Lent(of: place, path: Array<Int>())
+        let from: cames.read(at: cameOf(place: place))
+        from.field < 0 -> { boundOf(place: from.of) >= 0 -> return bounds.read(at: boundOf(place: from.of));  return Lent(of: from.of, path: Array<Int>()) }
+        let around: whereOf(place: from.of)
+        state path: around.path
+        path.append(from.field)
+        return Lent(of: around.of, path: path)
+    }
+    function goesBack {
+        let place: Int
+        let thing: Int
+        cameOf(place: place) < 0 -> return
+        let from: cames.read(at: cameOf(place: place))
+        from.field < 0 -> { takesBack(bound: whereOf(place: place), from: place, thing: thing, took: true);  return }
+        changes(of: from.of, field: from.field, value: place, thing: thing, took: true)
+        goesBack(place: from.of, thing: thing)
+    }
+    function comesAgain {
+        let place: Int
+        let thing: Int
+        cameOf(place: place) < 0 -> return
+        let from: cames.read(at: cameOf(place: place))
+        from.field < 0 -> { brings(bound: whereOf(place: place), into: place, thing: thing, took: true);  return }
+        comesAgain(place: from.of, thing: thing)
+        member(of: from.of, field: from.field, makes: place, thing: thing, took: true)
+    }
+
+    function isWhole { let place: Int;  return plan.shape(of: kinds.read(at: of(place: place)).of).whole }
+
+    function isLent {
+        let bound: Lent
+        let own: Bool
+        let beside: Int
+        let count: Int
+        isAt(place: bound.of) | bound.of < 0 -> return false
+        let mine: all.read(at: now)
+        own & bound.of >= mine.lines & bound.of < mine.lines + mine.fields -> return false
+        cellAt.count > bound.of -> { cellAt.read(at: bound.of) >= 0 -> return false }
+        for at in 0..<count { let other: boundOf(place: beside + at);  other >= 0 -> { bounds.read(at: other).of = bound.of -> return false } }
+        state kind: places.read(at: bound.of)
+        for field in bound.path {
+            kind < 0 | isAddress(kind: kind) -> return false
+            kinds.read(at: kind).apart.count > field -> { kinds.read(at: kind).apart.read(at: field) -> return false }
+            kind: fieldOf(kind: kind, field: field)
+        }
+        kind < 0 -> return false
+        return !isAddress(kind: kind) & kinds.read(at: kind).parts.count > wide
+    }
+
+    // Whether the steps of a function stand in place of its call.
+    function isShort {
+        let one: Settled
+        !one.whole | one.steps.count > 20 -> return false
+        for step in one.steps { step.does = .calls | step.does = .asks | step.does = .leaves & step.a = plan.nothing & one.gives >= 0 -> return false }
+        return true
+    }
+
+    // Puts the steps of `one` here. What it is given is where the call has
+    // it, since a `let` is never written; its fields are the run's own, or
+    // taken out of the value it is called on and put back.
+    function place {
+        let one: Settled
+        let on: Int
+        let own: Bool
+        // Where those are.
+        let first: Int
+        let given: Array<Int>
+        let makes: Int
+        let thing: Int
+        let lines_: one.lines
+        let fields: one.fields
+        let mine: first
+        // One that only reads its fields has them as they were, whatever a
+        // closure it runs does to them.
+        let shared: own & (one.writes | !one.takesClosure | !closuresWrite(given: given, first: mine, count: fields))
+        let start: places.count
+        for at in lines_..<one.kinds.count { places.append(one.kinds.read(at: at)) }
+        let around: { fields = 0 | own -> -1;  of(place: on) }
+        let whole: { around >= 0 -> plan.shape(of: kinds.read(at: around).of).whole;  false }
+        own & !shared -> { for field in 0..<fields { add(does: Does.copies, a: mine + field, makes: start + field, thing: thing) } }
+        // Only the fields its steps ask for, and back only those they write.
+        let asked_: { around >= 0 & !whole -> usesOf(one: one);  Array<Int>() }
+        around >= 0 -> {
+            whole -> add(does: Does.copies, a: on, makes: start, thing: thing)
+            !whole -> { for field in 0..<fields { asked_.read(at: field) > 0 -> add(does: Does.member, a: on, makes: start + field, thing: thing, to: field) } }
+        }
+        state moves: Array<Move>()
+        for at in 0..<lines_ { moves.append(Move(first: at, end: at + 1, by: given.read(at: at) - at)) }
+        moves.append(Move(first: lines_, end: lines_ + fields, by: { shared -> mine;  start } - lines_))
+        moves.append(Move(first: lines_ + fields, end: one.kinds.count, by: start - lines_))
+        puts(all: one.steps, moves: moves, makes: makes, thing: thing)
+        around >= 0 & one.writes -> {
+            whole -> add(does: Does.copies, a: start, makes: on, thing: thing)
+            !whole -> { for field in 0..<fields { asked_.read(at: field) = 2 -> add(does: Does.changes, a: on, b: start + field, thing: thing, to: field) } }
+        }
+    }
+
+    // By the field of `one`: 0 where its steps never ask for it, 1 where they
+    // read it, and 2 where they may write it.
+    function usesOf {
+        let one: Settled
+        state all_: Array<Int>()
+        for field in 0..<one.fields { all_.append(0) }
+        for step in one.steps {
+            let does: step.does
+            does = .goes -> continue
+            let writes_: does = .changes | does = .slotWrites | does = .resizes | (does = .copies | does = .member) & step.b = taken | does = .asks & { does = .asks -> all.read(at: step.to).writes;  false } | does = .refers | does = .lends
+            let many: does = .makes | does = .builds
+            let own_: { does = .calls -> all.read(at: step.to).fields;  1 }
+            for at in 0..<{ many -> step.b;  own_ } { marks(place: step.a + at, one: one, writes: writes_ | does = .calls & own_ > 0, all_: $all_) }
+            marks(place: step.makes, one: one, writes: true, all_: $all_)
+            // How many a list holds, to ask whether the position is one.
+            does = .slotReads | does = .slotWrites | does = .resizes -> marks(place: step.to, one: one, writes: false, all_: $all_)
+            many | does = .unless | does = .whenever | does = .fits | does = .converts | does = .isThat -> continue
+            let count: { does = .calls | does = .asks -> all.read(at: step.to).lines;  does = .outside -> plan.openLines(function_: step.to).count;  does = .runs -> 8;  does = .cuts -> 3;  does = .slotWrites | does = .joins -> 2;  1 }
+            let binds_: { does = .calls | does = .asks -> true;  false }
+            for at in 0..<count { step.b >= 0 -> marks(place: step.b + at, one: one, writes: binds_, all_: $all_) }
+        }
+        return all_
+    }
+    function marks {
+        let place: Int
+        let one: Settled
+        let writes: Bool
+        binding all_: Array<Int>
+        place < one.lines | place >= one.lines + one.fields -> return
+        let field: place - one.lines
+        all_.write(at: field, value: { writes | all_.read(at: field) = 2 -> 2;  1 })
+    }
+
+    function moved {
+        let place: Int
+        let moves: Array<Move>
+        place < 0 -> return place
+        for move in moves { place >= move.first & place < move.end -> return place + move.by }
+        return place
+    }
+
+    // Puts the steps `all` of a function or a closure here, their places
+    // moved, and what they give in `makes`.
+    function puts {
+        let all: Array<Step>
+        let moves: Array<Move>
+        let makes: Int
+        let thing: Int
+        let asks: { makes >= 0 -> places.read(at: makes);  -1 }
+        let kept: { asks >= 0 -> kinds.read(at: asks).parts.count > 0;  makes >= 0 }
+        // Where each of its steps comes to stand; and the jumps, which say
+        // it once all do.
+        state to: Array<Int>()
+        state jumps: Array<Int>()
+        for step in all {
+            to.append(steps.count)
+            let does: step.does
+            let a: moved(place: step.a, moves: moves)
+            does = .goes -> { jumps.append(steps.count);  add(does: does, a: step.a, thing: step.thing);  continue }
+            does = .unless | does = .whenever -> { jumps.append(steps.count);  add(does: does, a: a, b: step.b, thing: step.thing);  continue }
+            does = .leaves | does = .yields -> {
+                // The end of one that gives a value on every way: never
+                // reached.
+                kept & asks >= 0 & step.a = plan.nothing -> { add(does: Does.stops, a: noText, thing: step.thing);  continue }
+                kept & step.a != plan.nothing -> copies(from: a, makes: makes, thing: step.thing)
+                jumps.append(steps.count)
+                add(does: Does.goes, a: all.count, thing: step.thing)
+                continue
+            }
+            does = .runs -> {
+                runs(closure: a, from: moved(place: step.b, moves: moves), makes: moved(place: step.makes, moves: moves), thing: step.thing)
+                continue
+            }
+            let plain: does = .makes | does = .builds | does = .fits | does = .converts | does = .isThat
+            let slots_: does = .slotReads | does = .slotWrites | does = .resizes
+            add(does: does, a: a, b: { plain -> step.b;  moved(place: step.b, moves: moves) }, makes: moved(place: step.makes, moves: moves), thing: step.thing,
+                to: { slots_ -> moved(place: step.to, moves: moves);  step.to })
+        }
+        to.append(steps.count)
+        for jump in jumps {
+            let step: steps.read(at: jump)
+            let goes: step.does = .goes
+            steps.write(at: jump, value: Step(does: step.does, a: { goes -> to.read(at: step.a);  step.a }, b: { goes -> 0;  to.read(at: step.b) }, makes: -1, thing: step.thing))
+        }
+    }
+
+    // ---- closures
+    //
+    // A closure runs only while the call it is given to does, so it is known
+    // where it is run which one that is: its steps stand there, as those of
+    // the function that takes it stand in place of the call.
+    // `list.map { n in n + 1 }` is a loop with an addition in it.
+
+    function isClosure { let kind: Int;  kind < 0 -> return false;  return plan.word(of: kinds.read(at: kind).of) = .arrow }
+
+    // Which of `closures` is at `place`; -2 and below for the one this
+    // function is given as its line 0 and on; -1 for none.
+    function known { let at: Int;  at < 0 | at >= closureAt.count -> return -1;  return closureAt.read(at: at) }
+
+    function put { let closure: Int;  let place: Int;  closureAt.count <= place { closureAt.append(-1) };  closureAt.write(at: place, value: closure) }
+
+    // Settles the steps `first..<end` of a closure, for `makes`.
+    function closes {
+        let first: Int
+        let end: Int
+        let takes: Int
+        let count: Int
+        let makes: Int
+        let steps_: steps
+        steps: Array<Step>()
+        let more: places.count
+        walk(first: first, end: end)
+        // The places only it uses: those of its names, and the ones after.
+        state last: takes + count
+        for at in first..<end {
+            let made: plan.steps.read(at: at).makes
+            made >= last & made < plan.field -> last: made + 1
+        }
+        put(closure: closures.count, place: makes)
+        closures.append(Closure(steps: steps, takes: takes, count: count, end: last, more: more, moreEnd: places.count))
+        steps: steps_
+    }
+
+    // Puts the steps of the closure at `closure` here, given what stands
+    // from `from` on.
+    function runs {
+        let closure: Int
+        let from: Int
+        let makes: Int
+        let thing: Int
+        let which: known(at: closure)
+        isHanded(kind: of(place: closure)) -> { runsThere(closure: closure, from: from, makes: makes, thing: thing);  return }
+        which = -1 -> { refuse(at: thing, what: "calling this value");  return }
+        // Known where this function is put in place of its call.
+        which < -1 -> { add(does: Does.runs, a: -2 - which, b: from, makes: makes, thing: thing);  return }
+        let one: closures.read(at: which)
+        for at in 0..<one.count {
+            let asked_: places.read(at: one.takes + at)
+            places.read(at: from + at) != asked_ -> refuse(at: thing, what: "\(named(kind: asked_)) given \(named(kind: places.read(at: from + at)))")
+        }
+        let own: one.takes + one.count
+        // The word that says where a state around the closure is, is the same
+        // wherever the closure runs.
+        state moves: Array<Move>()
+        for at in 0..<cellAt.count {
+            let cell: cellAt.read(at: at)
+            cell >= one.more & cell < one.moreEnd & !isOwn(place: at, of: one) -> moves.append(Move(first: cell, end: cell + 1, by: 0))
+        }
+        moves.append(Move(first: one.takes, end: own, by: from - one.takes))
+        moves.append(Move(first: own, end: one.end, by: places.count - own))
+        for at in own..<one.end { new(kind: places.read(at: at)) }
+        moves.append(Move(first: one.more, end: one.moreEnd, by: places.count - one.more))
+        for at in one.more..<one.moreEnd { new(kind: places.read(at: at)) }
+        // And a state of its own has a block here too.
+        for at in 0..<cellAt.count {
+            cellAt.read(at: at) < 0 | !isOwn(place: at, of: one) -> continue
+            let to: moved(place: at, moves: moves)
+            cellAt.count <= to { cellAt.append(-1) }
+            cellAt.write(at: to, value: moved(place: cellAt.read(at: at), moves: moves))
+        }
+        puts(all: one.steps, moves: moves, makes: makes, thing: thing)
+    }
+
+    // Whether a place is one that only the closure uses.
+    function isOwn { let place: Int;  let of: Closure;  return place >= of.takes & place < of.end | place >= of.more & place < of.moreEnd }
+
+    // ---- a closure that is handed over
+    //
+    // What a function that runs itself is given cannot stand in it, since
+    // each turn may give the next another one:
+    //
+    //     function each {
+    //         let _ body: (String) -> Int
+    //         state total: body(name)
+    //         for one in inner { total: total + one.each(body) }
+    //         return total
+    //     }
+    //
+    // There a closure is two words: where its code is, and where the words
+    // are that say where each state is that it reaches. Those stand in blocks
+    // of the function that writes the closure, which is running for as long
+    // as the call is.
+
+    function isHanded { let kind: Int;  kind < 0 -> return false;  return kinds.read(at: kind).of = handedOver }
+
+    // The kind of a closure of the kind `of` that is handed over.
+    function handedKind {
+        let of: Int
+        let is_: kinds.read(at: of).is
+        for one in handedOf { kinds.read(at: one).is = is_ -> return one }
+        let number: numberKind(size: plan.sizeOf(declaration: plan.numbers, type: -1))
+        let part: kinds.read(at: number).parts.read(at: 0)
+        kinds.append(Kind_(is: is_, of: handedOver, size: -1, fields: [number, address(to: number)], starts: [0, 1], parts: [part, part], apart: [false, false]))
+        open.append(false)
+        handedOf.append(kinds.count - 1)
+        return kinds.count - 1
+    }
+
+    // What it takes, and at last what it gives, -1 for nothing.
+    function kindsAsked {
+        let handed: Int
+        state all_: Array<Int>()
+        for one in plan.kinds.read(at: kinds.read(at: handed).is).given { all_.append(kind(of: one)) }
+        return all_
+    }
+
+    // How one is called: with itself, and then what it takes.
+    function calledSo {
+        let handed: Int
+        for at in 0..<all.count { let one: all.read(at: at);  one.there -> { one.kinds.read(at: 0) = handed -> return at } }
+        return entered(handed: handed, there: true)
+    }
+    function entered {
+        let handed: Int
+        let there: false
+        let asked_: kindsAsked(handed: handed)
+        let lines: asked_.count
+        state none: Array<Bool>()
+        state kinds_: [handed]
+        for at in 0..<lines { none.append(false);  at < lines - 1 -> kinds_.append(asked_.read(at: at)) }
+        all.append(Settled(laid: -1, lines: lines, fields: 0, gives: asked_.read(at: lines - 1), writes: false, binds: none, takesClosure: false, handed: true, there: there, byWord: none, kinds: kinds_, whole: true))
+        return all.count - 1
+    }
+
+    // Calls the one at `closure`.
+    function runsThere {
+        let closure: Int
+        let from: Int
+        let makes: Int
+        let thing: Int
+        let handed: of(place: closure)
+        let asked_: kindsAsked(handed: handed)
+        let first: new(kind: handed)
+        for at in 0..<asked_.count - 1 { new(kind: asked_.read(at: at)) }
+        copies(from: closure, makes: first, thing: thing)
+        for at in 0..<asked_.count - 1 { copies(from: from + at, makes: first + 1 + at, thing: thing) }
+        let gives: asked_.read(at: asked_.count - 1)
+        makes >= 0 & gives >= 0 -> { places.read(at: makes) < 0 -> places.write(at: makes, value: gives) }
+        let same: { makes < 0 | gives < 0 -> true;  places.read(at: makes) = gives }
+        let made: { same -> makes;  new(kind: gives) }
+        add(does: Does.calls, a: plan.nothing, b: first, makes: made, thing: thing, to: calledSo(handed: handed))
+        !same -> copies(from: made, makes: makes, thing: thing)
+    }
+
+    // Where what stands from `from` on is with its closures handed over.
+    function asHanded {
+        let from: Int
+        // Of the function that asks for them.
+        let laid: Int
+        let thing: Int
+        let layout: plan.laid.read(at: laid)
+        let count: layout.given.count
+        state asks: Array<Int>()
+        state any: false
+        for at in 0..<count {
+            let asked_: { layout.fields + at < layout.kinds.count -> kind(of: layout.kinds.read(at: layout.fields + at));  -1 }
+            let hands: isClosure(kind: asked_) & !isHanded(kind: of(place: from + at))
+            asks.append({ hands -> asked_;  -1 })
+            hands -> any: true
+        }
+        !any -> return from
+        state all_: Array<Int>()
+        for at in 0..<count { all_.append({ asks.read(at: at) >= 0 -> handsOver(closure: from + at, kind: asks.read(at: at), thing: thing);  from + at }) }
+        let into: places.count
+        for one in all_ { new(kind: of(place: one)) }
+        for at in 0..<count {
+            let bound: boundOf(place: all_.read(at: at))
+            bound >= 0 -> binds(place: into + at, to: bounds.read(at: bound))
+            bound < 0 -> copies(from: all_.read(at: at), makes: into + at, thing: thing)
+        }
+        return into
+    }
+
+    // The two words of the closure at `closure`, in a place of their own.
+    function handsOver {
+        let closure: Int
+        let kind: Int
+        let thing: Int
+        let handed: handedKind(of: kind)
+        let made: new(kind: handed)
+        let which: known(at: closure)
+        which = -1 -> { refuse(at: thing, what: "calling this value");  return made }
+        // One this function is given itself: then it takes it so as well.
+        state hands: which < -1
+        state lends: false
+        !hands -> { for step in closures.read(at: which).steps { step.does = .runs -> hands: true;  step.does = .lends -> lends: true } }
+        hands -> { handedAt.write(at: all.read(at: now).laid, value: true);  return made }
+        lends -> { again: true;  return made }
+
+        // What it reaches of this function, and whose block a word says.
+        let one: closures.read(at: which)
+        let count: places.count
+        state ownerOf: Array<Int>()
+        for at in 0..<count { ownerOf.append(-1) }
+        for at in 0..<cellAt.count { cellAt.read(at: at) >= 0 -> ownerOf.write(at: cellAt.read(at: at), value: at) }
+        state reached: Array<Int>()
+        state seen: Array<Bool>()
+        for at in 0..<count { seen.append(false) }
+        for at in usedBy(steps: one.steps, count: count) {
+            let place: { ownerOf.read(at: at) >= 0 -> ownerOf.read(at: at);  at }
+            isOwn(place: place, of: one) | of(place: place) < 0 | seen.read(at: place) -> continue
+            seen.write(at: place, value: true)
+            reached.append(place)
+        }
+
+        // The words that say where those are.
+        let first: places.count
+        state fields: Array<Int>()
+        state starts: Array<Int>()
+        state parts: Array<Part>()
+        state apart: Array<Bool>()
+        for place in reached {
+            let is_: { isAt(place: place) -> of(place: place);  address(to: of(place: place)) }
+            new(kind: is_)
+            fields.append(is_)
+            starts.append(parts.count)
+            parts.append(kinds.read(at: is_).parts.read(at: 0))
+            apart.append(false)
+        }
+        kinds.append(Kind_(is: -1, of: around, size: -1, fields: fields, starts: starts, parts: parts, apart: apart))
+        open.append(false)
+        let around_: kinds.count - 1
+        let two: new(kind: kinds.read(at: handed).fields.read(at: 0))
+        new(kind: address(to: around_))
+        reached.count = 0 -> add(does: Does.copies, a: zero, makes: two + 1, thing: thing)
+        reached.count > 0 -> {
+            let all_: new(kind: around_)
+            for at in 0..<reached.count { finds(bound: Lent(of: reached.read(at: at), path: Array<Int>()), into: first + at, thing: thing) }
+            add(does: Does.makes, a: first, b: reached.count, makes: all_, thing: thing)
+            finds(bound: Lent(of: all_, path: Array<Int>()), into: two + 1, thing: thing)
+        }
+        let code: entered(handed: handed)
+        add(does: Does.coded, makes: two, thing: thing, to: code)
+        add(does: Does.makes, a: two, b: 2, makes: made, thing: thing)
+        standsAlone(one: one, code: code, reached: reached, around: around_, ownerOf: ownerOf, thing: thing)
+        return made
+    }
+
+    // Makes the closure `one` a function, the one at `code`: the places of
+    // the function it is written in come after what it is given.
+    function standsAlone {
+        let one: Closure
+        let code: Int
+        let reached: Array<Int>
+        let around: Int
+        let ownerOf: Array<Int>
+        let thing: Int
+        let steps_: steps
+        let places_: places
+        let now_: now
+        let closureAt_: closureAt
+        let boundAt_: boundAt
+        let cameAt_: cameAt
+        let cellAt_: cellAt
+        let copyAt_: copyAt
+        state it: all.read(at: code)
+        let by: it.lines
+        now: code
+        steps: Array<Step>()
+        closureAt: Array<Int>()
+        boundAt: Array<Int>()
+        cameAt: Array<Int>()
+        cellAt: Array<Int>()
+        copyAt: Array<Int>()
+        places: it.kinds
+        for at in 0..<ownerOf.count { places.append({ isOwn(place: at, of: one) -> places_.read(at: at);  -1 });  cellAt.append(-1) }
+        for at in 0..<by { cellAt.append(-1) }
+        // A state of its own that has a block has one here.
+        for at in 0..<ownerOf.count { let owner: ownerOf.read(at: at);  owner >= 0 & owner != at -> { isOwn(place: owner, of: one) -> cellAt.write(at: by + owner, value: by + at) } }
+        // Where the others are, it is told.
+        state where_: Array<Int>()
+        let all_: new(kind: address(to: around))
+        reached.count > 0 -> add(does: Does.member, a: 0, makes: all_, thing: thing, to: 1)
+        let cells: places.count
+        for at in 0..<reached.count { new(kind: kinds.read(at: around).fields.read(at: at)) }
+        for at in 0..<ownerOf.count { where_.append(-1) }
+        for at in 0..<reached.count {
+            let place: reached.read(at: at)
+            let kind: places_.read(at: place)
+            places.write(at: by + place, value: kind)
+            let word: new(kind: address(to: kinds.read(at: around).fields.read(at: at)))
+            add(does: Does.narrows, a: all_, makes: word, thing: thing, to: at)
+            add(does: Does.follows, a: word, makes: { isAddress(kind: kind) -> by + place;  cells + at }, thing: thing)
+            isAddress(kind: kind) -> continue
+            cellAt.write(at: by + place, value: cells + at)
+            where_.write(at: place, value: cells + at)
+        }
+        let moves: [Move(first: one.takes, end: one.takes + one.count, by: 1 - one.takes), Move(first: 0, end: ownerOf.count, by: by)]
+        state to: Array<Int>()
+        state jumps: Array<Int>()
+        for step in one.steps {
+            to.append(steps.count)
+            let does: step.does
+            does = .goes -> { jumps.append(steps.count);  add(does: does, a: step.a, thing: step.thing);  continue }
+            state a: moved(place: step.a, moves: moves)
+            isThere(does: does) & step.a >= 0 -> {
+                let owner: { ownerOf.read(at: step.a) >= 0 -> ownerOf.read(at: step.a);  step.a }
+                where_.read(at: owner) >= 0 -> a: where_.read(at: owner)
+            }
+            does = .unless | does = .whenever -> { jumps.append(steps.count);  add(does: does, a: a, b: step.b, thing: step.thing);  continue }
+            does = .leaves | does = .yields -> {
+                let gives: it.gives >= 0 & step.a != plan.nothing
+                let other: { gives -> of(place: a) != it.gives;  false }
+                let given: { other -> new(kind: it.gives);  gives -> a;  plan.nothing }
+                other -> copies(from: a, makes: given, thing: step.thing)
+                add(does: Does.leaves, a: given, thing: step.thing)
+                continue
+            }
+            let plain: does = .makes | does = .builds | does = .fits | does = .converts | does = .isThat
+            let slots_: does = .slotReads | does = .slotWrites | does = .resizes
+            add(does: does, a: a, b: { plain -> step.b;  moved(place: step.b, moves: moves) }, makes: moved(place: step.makes, moves: moves), thing: step.thing,
+                to: { slots_ -> moved(place: step.to, moves: moves);  step.to })
+        }
+        to.append(steps.count)
+        add(does: Does.leaves, a: plan.nothing, thing: thing)
+        for jump in jumps {
+            let step: steps.read(at: jump)
+            let goes: step.does = .goes
+            steps.write(at: jump, value: Step(does: step.does, a: { goes -> to.read(at: step.a);  step.a }, b: { goes -> 0;  to.read(at: step.b) }, makes: -1, thing: step.thing))
+        }
+        brought(toldFrom: cells, toldTo: cells + reached.count)
+        it.steps: steps
+        it.kinds: places
+        all.write(at: code, value: it)
+        steps: steps_
+        places: places_
+        now: now_
+        closureAt: closureAt_
+        boundAt: boundAt_
+        cameAt: cameAt_
+        cellAt: cellAt_
+        copyAt: copyAt_
+    }
+
+    // The places from 0 to `count` that `steps` ask for or make; some are
+    // there more than once.
+    function usedBy {
+        let steps: Array<Step>
+        let count: Int
+        state all_: Array<Int>()
+        for step in steps {
+            let does: step.does
+            does = .goes -> continue
+            let many: does = .makes | does = .builds
+            let own_: { does = .calls -> all.read(at: step.to).fields;  1 }
+            for at in 0..<{ many -> step.b;  own_ } { step.a >= 0 & step.a + at < count -> all_.append(step.a + at) }
+            step.makes >= 0 & step.makes < count -> all_.append(step.makes)
+            (does = .slotReads | does = .slotWrites | does = .resizes) & step.to >= 0 & step.to < count -> all_.append(step.to)
+            many | does = .unless | does = .whenever | does = .fits | does = .converts | does = .isThat | step.b < 0 -> continue
+            let read: { does = .calls | does = .asks -> all.read(at: step.to).lines;  does = .outside -> plan.openLines(function_: step.to).count;  does = .cuts -> 3;  does = .slotWrites | does = .joins -> 2;  readsTwo(step: step) -> 1;  0 }
+            for at in 0..<read { step.b + at < count -> all_.append(step.b + at) }
+        }
+        return all_
+    }
+
+    // Whether a closure among what is `given` writes one of the `count`
+    // places from `first`.
+    function closuresWrite {
+        let given: Array<Int>
+        let first: Int
+        let count: Int
+        for place in given {
+            let which: known(at: place)
+            which < -1 -> return true
+            which = -1 -> continue
+            for step in closures.read(at: which).steps {
+                let does: step.does
+                does = .runs -> return true
+                step.makes >= first & step.makes < first + count -> return true
+                let a: step.a >= first & step.a < first + count
+                a & (does = .changes | does = .slotWrites | does = .resizes) -> return true
+                does = .calls -> { all.read(at: step.to).there -> return true }
+                a & (does = .calls | does = .asks) -> { all.read(at: step.to).writes -> return true }
+            }
+        }
+        return false
+    }
+
+    // ---- bindings
+    //
+    // `$cart.count` is the place `cart` and which field of it. What a call
+    // is given so is its own while it runs: the place is not reached another
+    // way until it ends. So the call is given the value and gives it back,
+    // as it does the fields it is on.
+
+    function binds { let place: Int;  let to: Lent;  boundAt.count <= place { boundAt.append(-1) };  boundAt.write(at: place, value: bounds.count);  bounds.append(to) }
+
+    function boundOf { let place: Int;  place < 0 | place >= boundAt.count -> return -1;  return boundAt.read(at: place) }
+
+    function brings {
+        let bound: Lent
+        let into: Int
+        let thing: Int
+        let took: Bool
+        isAt(place: bound.of) -> {
+            let word: { bound.path.count = 0 -> bound.of;  new(kind: -1) }
+            word != bound.of -> finds(bound: bound, into: word, thing: thing)
+            places.read(at: into) < 0 -> places.write(at: into, value: there(kind: places.read(at: word)))
+            add(does: { took -> Does.borrows;  Does.follows }, a: word, makes: into, thing: thing)
+            return
+        }
+        bound.path.count = 0 -> { copies(from: bound.of, makes: into, thing: thing, took: took);  return }
+        state at: bound.of
+        for step in 0..<bound.path.count {
+            let field: bound.path.read(at: step)
+            let next: { step = bound.path.count - 1 -> into;  new(kind: fieldOf(kind: places.read(at: at), field: field)) }
+            // Of what is further in, what stands around it stays.
+            member(of: at, field: field, makes: next, thing: thing, took: took & bound.path.count = 1)
+            at: next
+        }
+    }
+
+    // The way in again, since another may have changed a field beside this
+    // one, `swap(a: $pair.left, b: $pair.right)`; then out, field by field.
+    function takesBack {
+        let bound: Lent
+        let from: Int
+        let thing: Int
+        let took: Bool
+        let count: bound.path.count
+        isAt(place: bound.of) -> {
+            let word: { count = 0 -> bound.of;  new(kind: -1) }
+            word != bound.of -> finds(bound: bound, into: word, thing: thing)
+            add(does: { took -> Does.restores;  Does.stores }, a: word, b: from, thing: thing)
+            return
+        }
+        count = 0 -> { copies(from: from, makes: bound.of, thing: thing, took: took);  return }
+        state along: [bound.of]
+        for step in 0..<count - 1 {
+            let at: along.read(at: step)
+            let next: new(kind: fieldOf(kind: places.read(at: at), field: bound.path.read(at: step)))
+            member(of: at, field: bound.path.read(at: step), makes: next, thing: thing)
+            along.append(next)
+        }
+        state value: from
+        for back in 0..<count {
+            let step: count - 1 - back
+            add(does: Does.changes, a: along.read(at: step), b: value, makes: { took & count = 1 -> taken;  -1 }, thing: thing, to: bound.path.read(at: step))
+            value: along.read(at: step)
+        }
+    }
+
+    function fieldOf { let kind: Int;  let field: Int;  kind < 0 | field < 0 -> return -1;  return kinds.read(at: kind).fields.read(at: field) }
+
+    // ---- a state that is reached from elsewhere
+    //
+    // A construct may hold a binding, `Stepper(quantity: $amount)`: a word
+    // that says where the state is. So that state is not in registers but in
+    // a block of its own from the start of the function to its end, `cellAt`
+    // of its place, and is brought from there and put back around each step
+    // that asks for it. What is found where a word says:
+    //
+    //     refers     where the state whose block is in `a` is
+    //     narrows    where the field `to` of what is there is
+    //     follows    what is there, once more
+    //     borrows    what is there, taken out: nothing is left
+    //     stores     `b` in place of what is there
+    //     restores   `b`, where nothing is
+    //
+    // What a function is given as `binding total: Int` it is given and gives
+    // back, but for one that puts it into a construct: it takes the word.
+
+    function isAddress { let kind: Int;  kind < 0 -> return false;  return kinds.read(at: kind).of = addressed }
+    function isAt { let place: Int;  return place >= 0 & isAddress(kind: of(place: place)) }
+
+    // The word that says where one of `to` is.
+    function address {
+        let to: Int
+        to < 0 -> return -1
+        addressesOf.count <= to { addressesOf.append(-1) }
+        addressesOf.read(at: to) < 0 -> {
+            kinds.append(Kind_(is: -1, of: addressed, size: -1, fields: [to], starts: [0], parts: [Part(size: plan.sizeOf(declaration: plan.numbers, type: -1))], apart: [false]))
+            open.append(false)
+            addressesOf.write(at: to, value: kinds.count - 1)
+        }
+        return addressesOf.read(at: to)
+    }
+
+    // The kind of what is where a word of `kind` says, or in a block.
+    function there { let kind: Int;  isAddress(kind: kind) -> return kinds.read(at: kind).fields.read(at: 0);  return kinds.read(at: kind).parts.read(at: 0).element }
+
+    // The block the state at `place` stands in; for a binding this function
+    // is given, the word it is given.
+    function cell {
+        let place: Int
+        let always: false
+        cellAt.count <= place { cellAt.append(-1) }
+        cellAt.read(at: place) >= 0 -> return cellAt.read(at: place)
+        isBound(place: place) -> {
+            byWord(place: place)
+            cellAt.write(at: place, value: place)
+            return place
+        }
+        let field: place - all.read(at: now).lines
+        field >= 0 & field < all.read(at: now).fields & (always | mayLeave()) -> {
+            byWord(place: place)
+            cellAt.write(at: place, value: place)
+            return place
+        }
+        let made: new(kind: slots(of: places.read(at: place)))
+        cellAt.write(at: place, value: made)
+        return made
+    }
+
+    // Where `bound` is, in the word `into`.
+    function finds {
+        let bound: Lent
+        let into: Int
+        let thing: Int
+        let count: bound.path.count
+        state at: bound.of
+        state step: 0
+        state first: Does.refers
+        !isAt(place: at) -> {
+            let field: { count > 0 -> fieldOf(kind: places.read(at: at), field: bound.path.read(at: 0));  -1 }
+            isAddress(kind: field) -> {
+                // The word a construct holds is where that is.
+                places.write(at: into, value: field)
+                add(does: Does.member, a: at, makes: into, thing: thing, to: bound.path.read(at: 0))
+                return
+            }
+            let to: places.read(at: at)
+            at: cell(place: at)
+            count = 0 -> { places.write(at: into, value: address(to: to));  add(does: Does.refers, a: at, makes: into, thing: thing);  return }
+        }
+        count = 0 -> { places.write(at: into, value: places.read(at: at));  add(does: Does.copies, a: at, makes: into, thing: thing);  return }
+        step < count {
+            let whole: { step = 0 & bound.of != at -> places.read(at: bound.of);  step = 0 & !isAt(place: at) -> places.read(at: at);  there(kind: places.read(at: at)) }
+            let field: fieldOf(kind: whole, field: bound.path.read(at: step))
+            field < 0 -> { refuse(at: thing, what: "a binding to this");  return }
+            step: step + 1
+            let next: { step = count & !isAddress(kind: field) -> into;  new(kind: address(to: field)) }
+            places.write(at: next, value: address(to: field))
+            add(does: Does.narrows, a: at, makes: next, thing: thing, to: bound.path.read(at: step - 1))
+            isAddress(kind: field) -> {
+                let word: { step = count -> into;  new(kind: field) }
+                places.write(at: word, value: field)
+                add(does: Does.follows, a: next, makes: word, thing: thing)
+                at: word
+                continue
+            }
+            at: next
+        }
+    }
+
+    // Brings the states that stand in blocks to the steps that ask for them.
+    //
+    // The blocks that the words `toldFrom..<toldTo` say are another's.
+    function brought {
+        let toldFrom: 0
+        let toldTo: 0
+        state asks: false
+        for one in cellAt { one >= 0 -> asks: true }
+        !asks -> return
+        let one: all.read(at: now)
+        let own: one.lines + one.fields
+        // Where the value is while a step has it: its own place, but for a
+        // binding, whose place has the word.
+        state value: Array<Int>()
+        for place in 0..<cellAt.count {
+            let cell: cellAt.read(at: place)
+            value.append(place)
+            cell = place -> {
+                value.write(at: place, value: new(kind: places.read(at: place)))
+                places.write(at: place, value: address(to: places.read(at: place)))
+            }
+        }
+        let old: steps
+        steps: Array<Step>()
+        for place in 0..<cellAt.count {
+            let cell: cellAt.read(at: place)
+            cell < 0 | cell = place | cell >= toldFrom & cell < toldTo -> continue
+            add(does: Does.resizes, a: cell, b: once, thing: old.read(at: 0).thing)
+            place < own -> add(does: Does.restores, a: cell, b: place, thing: old.read(at: 0).thing)
+        }
+        state to: Array<Int>()
+        state jumps: Array<Int>()
+        for step in old {
+            to.append(steps.count)
+            let does: step.does
+            let thing: step.thing
+            let there_: isThere(does: does)
+            does = .goes -> { jumps.append(steps.count);  add(does: does, a: step.a, thing: thing);  continue }
+            does = .lends -> { cellOf(place: step.a) >= 0 -> { again: true;  return } }
+            let jumps_: does = .unless | does = .whenever
+            let plain: does = .makes | does = .builds | does = .fits | does = .converts | does = .isThat | jumps_
+            let a: { there_ -> step.a;  held(place: step.a, value: value) }
+            let two: readsTwo(step: step)
+            let b: { two | !plain & there_ -> held(place: step.b, value: value);  step.b }
+            let cellA: { there_ -> -1;  cellOf(place: step.a) }
+            let cellB: { two -> cellOf(place: step.b);  -1 }
+            let cellMade: cellOf(place: step.makes)
+            let took: { does = .changes -> step.makes = taken;  step.b = taken }
+            cellB >= 0 & cellB != cellA -> add(does: Does.follows, a: cellB, makes: b, thing: thing)
+            let made: { cellMade >= 0 -> held(place: step.makes, value: value);  step.makes }
+            // One field of it.
+            (does = .member | does = .changes) & cellA >= 0 & !partApart(place: a, field: step.to) -> {
+                let at: new(kind: address(to: fieldOf(kind: places.read(at: a), field: step.to)))
+                add(does: Does.narrows, a: cellA, makes: at, thing: thing, to: step.to)
+                does = .member -> add(does: { took -> Does.borrows;  Does.follows }, a: at, makes: made, thing: thing)
+                does = .changes -> add(does: { took -> Does.restores;  Does.stores }, a: at, b: b, thing: thing)
+                does = .member & cellMade >= 0 -> add(does: Does.stores, a: cellMade, b: made, thing: thing)
+                continue
+            }
+            // A call on the run's own fields, some of which stand elsewhere:
+            // it has all of them side by side.
+            does = .calls & step.a = one.lines & one.fields > 0 & isAny(of: one.fieldByWord) -> {
+                let first: places.count
+                let back: all.read(at: step.to).writes
+                for at in step.a..<step.a + one.fields { new(kind: places.read(at: held(place: at, value: value))) }
+                for at in 0..<one.fields {
+                    let there: cellOf(place: step.a + at)
+                    there >= 0 -> add(does: { back -> Does.borrows;  Does.follows }, a: there, makes: first + at, thing: thing)
+                    there < 0 -> add(does: Does.copies, a: step.a + at, b: { back & !isAt(place: step.a + at) -> taken;  0 }, makes: first + at, thing: thing)
+                }
+                add(does: does, a: first, b: b, makes: made, thing: thing, to: step.to)
+                back -> { for at in 0..<one.fields {
+                    let there: cellOf(place: step.a + at)
+                    there >= 0 -> add(does: Does.restores, a: there, b: first + at, thing: thing)
+                    there < 0 & !isAt(place: step.a + at) -> add(does: Does.copies, a: first + at, b: taken, makes: step.a + at, thing: thing)
+                } }
+                cellMade >= 0 -> add(does: Does.stores, a: cellMade, b: made, thing: thing)
+                continue
+            }
+            // A call may read or write more: the fields it is on.
+            let calls_: does = .calls | does = .asks
+            let writes_: { calls_ -> all.read(at: step.to).writes;  does = .changes | does = .slotWrites | does = .resizes }
+            // How many of a list hold something, where its slots are asked.
+            let slots_: does = .slotReads | does = .slotWrites | does = .resizes
+            slots_ & cellOf(place: step.to) >= 0 -> add(does: Does.follows, a: cellOf(place: step.to), makes: held(place: step.to, value: value), thing: thing)
+            let count: { does = .calls -> all.read(at: step.to).fields;  1 }
+            step.a >= 0 & !there_ -> { for at in step.a..<step.a + count {
+                cellOf(place: at) >= 0 -> add(does: { writes_ | took & does = .copies -> Does.borrows;  Does.follows }, a: cellOf(place: at), makes: held(place: at, value: value), thing: thing)
+            } }
+            does = .leaves -> {
+                one.writes -> { for at in one.lines..<own { cellOf(place: at) >= 0 & cellOf(place: at) != at -> add(does: Does.borrows, a: cellOf(place: at), makes: at, thing: thing) } }
+                for place in 0..<cellAt.count {
+                    let cell: cellAt.read(at: place)
+                    cell >= 0 & cell != place & !(cell >= toldFrom & cell < toldTo) -> add(does: Does.keeps, a: cell, thing: thing)
+                }
+            }
+            jumps_ -> jumps.append(steps.count)
+            add(does: does, a: a, b: b, makes: made, thing: thing, to: { slots_ -> held(place: step.to, value: value);  step.to })
+            writes_ & step.a >= 0 -> { for at in step.a..<step.a + count {
+                cellOf(place: at) >= 0 -> add(does: Does.restores, a: cellOf(place: at), b: held(place: at, value: value), thing: thing)
+            } }
+            cellMade >= 0 -> add(does: { does = .copies & took -> Does.restores;  Does.stores }, a: cellMade, b: made, thing: thing)
+        }
+        to.append(steps.count)
+        for jump in jumps {
+            let step: steps.read(at: jump)
+            let goes: step.does = .goes
+            steps.write(at: jump, value: Step(does: step.does, a: { goes -> to.read(at: step.a);  step.a }, b: { goes -> 0;  to.read(at: step.b) }, makes: -1, thing: step.thing))
+        }
+    }
+
+    function isThere { let does: Does;  return does = .refers | does = .narrows | does = .follows | does = .borrows | does = .stores | does = .restores }
+
+    // Whether `b` of it is a place it reads: 0 is what one without says.
+    function readsTwo {
+        let step: Step
+        let does: step.does
+        does = .calls | does = .asks -> return all.read(at: step.to).lines > 0
+        return does = .adds | does = .subtracts | does = .multiplies | does = .divides | does = .remains
+            | does = .isLess | does = .isMore | does = .isAtMost | does = .isAtLeast | does = .isSame
+            | does = .ands | does = .ors | does = .xors | does = .shiftsLeft | does = .shiftsRight | does = .rotatesLeft | does = .rotatesRight
+            | does = .changes | does = .stores | does = .restores | does = .slotReads | does = .slotWrites | does = .resizes
+            | does = .byteAt | does = .joins | does = .cuts | does = .tellsWord | does = .runs | does = .outside
+    }
+
+    function cellOf { let place: Int;  place < 0 | place >= cellAt.count -> return -1;  return cellAt.read(at: place) }
+    function held { let place: Int;  let value: Array<Int>;  place < 0 | place >= value.count -> return place;  return value.read(at: place) }
+    function partApart { let place: Int;  let field: Int;  return kinds.read(at: places.read(at: place)).apart.read(at: field) }
+}

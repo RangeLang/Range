@@ -1,0 +1,409 @@
+// A value of many words, a Graph of ninety, does not travel in registers. It
+// stands in the frame, word after word of 8 bytes, and a function that is
+// given it, or runs on it, or makes it is given where that is:
+//
+//     state graph: Graph()        ninety words of the frame
+//     graph.mark(thing: 5)        where the first is, and 5
+//     maker.settler.plan.graph    a part of what stands there: the same
+//                                 words, some further on
+//
+// The words of it are words as all others are (Rows.range): who holds what is
+// in them, and which are read again, is asked in the same way. Only their
+// homes are fixed.
+
+// Words that stand one after the other, in the frame, or from where the word
+// `base` says. Those that are lent belong to the one that called.
+construct Stretch {
+    let first: Int
+    let count: Int
+    let base: Int
+    let lent: Bool
+}
+
+// What a call does with words it is told the place of.
+construct Reaches {
+    let first: Int
+    let count: Int
+    let reads: Bool
+    let makes: Bool
+    // Whether they go back where they came from.
+    let back: false
+}
+
+// `count` words from the `start` of the place `root` on.
+construct Share {
+    let root: Int
+    let start: Int
+    let count: Int
+}
+
+extension Maker {
+    function isLarge { let kind: Int;  return parts(kind: kind).count > settler.wide }
+
+    function region {
+        let first: Int
+        let count: Int
+        let base: Int
+        let lent: Bool
+        for at in first..<first + count { regionOf.write(at: at, value: regions.count) }
+        regions.append(Stretch(first: first, count: count, base: base, lent: lent))
+    }
+
+    // The word that says where the region of `word` is, or -1.
+    function baseOf {
+        let word: Int
+        let which: regionOf.read(at: word)
+        which < 0 -> return -1
+        return regions.read(at: which).base
+    }
+    function isLent { let word: Int;  let which: regionOf.read(at: word);  which < 0 -> return false;  return regions.read(at: which).lent }
+
+    // A word that says where the `count` words from `first` on are, which
+    // then stand in the frame if they are not elsewhere.
+    function address {
+        let first: Int
+        let count: Int
+        let thing: Int
+        let base: baseOf(word: first)
+        base >= 0 -> { regions.read(at: regionOf.read(at: first)).first = first -> return base }
+        base < 0 -> fixes.append(Reaches(first: first, count: count, reads: false, makes: false))
+        let made: new()
+        row(does: Does.refers, a: first, makes: made, thing: thing)
+        return made
+    }
+
+    // The words that must stand in the frame, as regions of it.
+    function settleRegions {
+        state fixed: Array<Bool>()
+        for at in 0..<words + 1 { fixed.append(false) }
+        for one in fixes { for at in one.first..<one.first + one.count { fixed.write(at: at, value: true) } }
+        state from: -1
+        for at in 0..<words + 1 {
+            fixed.read(at: at) & from < 0 -> from: at
+            !fixed.read(at: at) & from >= 0 -> { region(first: from, count: at - from, base: -1, lent: false);  from: -1 }
+        }
+    }
+
+    function touchesOf { let row: Row;  row.touches < 0 -> return none;  return touches.read(at: row.touches) }
+
+    // Whether a call that is told where `word` is makes it anew.
+    function touchMakes {
+        let row: Row
+        let word: Int
+        row.touches < 0 -> return false
+        for one in touches.read(at: row.touches) { one.makes & word >= one.first & word < one.first + one.count -> return true }
+        return false
+    }
+    function touchReads {
+        let row: Row
+        let word: Int
+        row.touches < 0 -> return false
+        for one in touches.read(at: row.touches) { one.reads & word >= one.first & word < one.first + one.count -> return true }
+        return false
+    }
+
+    // ---- a place that is a part of another
+
+    function shareOf { let place: Int;  let of: Settled;  return Share(root: roots.read(at: place), start: startsAt.read(at: place), count: parts(kind: of.kinds.read(at: place)).count) }
+
+    // The field `field` of what is at `place`.
+    function shareOf {
+        let place: Int
+        let field: Int
+        let of: Settled
+        let kind: of.kinds.read(at: place)
+        kind < 0 | field < 0 -> return shareOf(place: place, of: of)
+        let whole: settler.kinds.read(at: kind)
+        whole.starts.count <= field -> return shareOf(place: place, of: of)
+        return Share(root: roots.read(at: place), start: startsAt.read(at: place) + whole.starts.read(at: field), count: parts(kind: whole.fields.read(at: field)).count)
+    }
+
+    function meet { let a: Share;  let b: Share;  return a.root = b.root & a.start < b.start + b.count & b.start < a.start + a.count }
+
+    // What `step` does with the words `span`: 0 for nothing, 1 for reading
+    // them, 2 for writing one of them.
+    function uses {
+        let step: Step
+        let span: Share
+        let of: Settled
+        let does: step.does
+        does = .goes | does = .stays | does = .closes | does = .lends -> return 0
+        let taken: settler.taken
+        step.makes >= 0 -> { meet(a: shareOf(place: step.makes, of: of), b: span) -> return 2 }
+        state most_: 0
+        let on: step.a >= 0
+        does = .member | does = .changes -> {
+            on -> { meet(a: shareOf(place: step.a, field: step.to, of: of), b: span) -> { does = .changes | step.b = taken -> return 2;  most_: 1 } }
+            does = .member -> return most_
+            step.b >= 0 -> { meet(a: shareOf(place: step.b, of: of), b: span) -> most_: 1 }
+            return most_
+        }
+        does = .makes | does = .builds -> {
+            for at in 0..<step.b { meet(a: shareOf(place: step.a + at, of: of), b: span) -> return 1 }
+            return 0
+        }
+        does = .calls | does = .asks | does = .outside -> {
+            let lines_: { does = .outside -> settler.plan.openLines(function_: step.to).count;  settler.all.read(at: step.to).lines }
+            does != .outside -> {
+                let to: settler.all.read(at: step.to)
+                does = .asks & on -> { meet(a: shareOf(place: step.a, of: of), b: span) -> { to.writes -> return 2;  most_: 1 } }
+                does = .calls & on -> { for at in 0..<to.fields { meet(a: shareOf(place: step.a + at, of: of), b: span) -> { to.writes -> return 2;  most_: 1 } } }
+            }
+            for at in 0..<lines_ {
+                meet(a: shareOf(place: step.b + at, of: of), b: span) -> {
+                    let binds: { does = .outside -> false;  settler.all.read(at: step.to).binds.read(at: at) }
+                    binds -> return 2
+                    most_: 1
+                }
+            }
+            return most_
+        }
+        does = .leaves -> {
+            on -> { meet(a: shareOf(place: step.a, of: of), b: span) -> return 1 }
+            span.root < of.lines + of.fields -> return 1
+            return 0
+        }
+        does = .copies & on & step.b = taken -> { meet(a: shareOf(place: step.a, of: of), b: span) -> return 2;  return 0 }
+        on -> { meet(a: shareOf(place: step.a, of: of), b: span) -> { does = .slotWrites | does = .resizes -> return 2;  most_: 1 } }
+        let second: does != .unless & does != .whenever & does != .fits & does != .converts & does != .isThat & does != .copies
+        second & step.b >= 0 -> { meet(a: shareOf(place: step.b, of: of), b: span) -> most_: 1 }
+        return most_
+    }
+
+    // What a construct has a binding of, `binding graph: Graph`, stands in a
+    // block, and is that itself while a step has it, not a copy: when the
+    // words are where those of a region are, and nothing that could reach it
+    // another way runs until the last step that asks for it.
+    function isThere {
+        let step: Step
+        let start: Int
+        let end: Int
+        let changed: Bool
+        let of: Settled
+        let kind: of.kinds.read(at: step.makes)
+        !standsAsWords(kind: kind) | !isWhole(start: start, end: end, changed: changed, of: of) -> return false
+        changed != (step.does = .borrows) -> return false
+        changed -> {
+            let back: of.steps.read(at: end)
+            back.does != .restores | back.b != step.makes | back.a != step.a -> return false
+        }
+        for at in start + 1..<end + { changed -> 0;  1 } {
+            let one: of.steps.read(at: at)
+            let does: one.does
+            one.makes = step.a | changed & (does = .leaves | does = .follows) | reachesThere(step: one, of: of) -> return false
+        }
+        return true
+    }
+
+    // Whether `step` may change what is there without this function seeing
+    // it: through another way to the same block.
+    function reachesThere {
+        let step: Step
+        let of: Settled
+        let does: step.does
+        does = .stores | does = .borrows | does = .restores -> return true
+        does != .calls & does != .asks -> return false
+        let to: settler.all.read(at: step.to)
+        for line in 0..<to.lines { step.b + line >= 0 -> { settler.hasBinding(kind: of.kinds.read(at: step.b + line)) -> return true } }
+        does = .asks & step.a >= 0 -> { settler.hasBinding(kind: of.kinds.read(at: step.a)) -> return true }
+        does = .calls & step.a >= 0 -> { for field in step.a..<step.a + to.fields { settler.hasBinding(kind: of.kinds.read(at: field)) -> return true } }
+        return false
+    }
+
+    // After such a step the words that were read there are to be read anew:
+    //
+    //     let from: graph.things.count    `from` is that word, until
+    //     graph.mark(thing: 5)            this has run
+    //     from                            and then a word of its own
+    function forgets {
+        let step: Step
+        let of: Settled
+        !reachesThere(step: step, of: of) -> return
+        state all: Array<Reaches>()
+        for place in 0..<of.kinds.count {
+            thereBy.read(at: place) = 0 | place = step.makes | place = step.b & step.does = .restores -> continue
+            let first: firsts.read(at: place)
+            all.append(Reaches(first: first, count: regions.read(at: regionOf.read(at: first)).count, reads: false, makes: true, back: true))
+        }
+        all.count = 0 -> return
+        touches.append(all)
+        rows.append(Row(does: Does.keeps, a: known(of: 0), b: 0, makes: -1, thing: step.thing, to: -1, touches: touches.count - 1))
+    }
+
+    // Whether the words of `kind` in a block are 8 bytes from one another.
+    function standsAsWords {
+        let kind: Int
+        let first: spotsOf(kind: kind)
+        for at in 0..<parts(kind: kind).count {
+            let spot: spots.read(at: first + at)
+            spot.offset != 8 * at | spot.signed & spot.bytes < 8 -> return false
+        }
+        return true
+    }
+
+    // Finds the large places that need no words of their own, since they are
+    // what others have for as long as they are read:
+    //
+    //     one = part graph of plan        `one` is those words of `plan`,
+    //     mark on one                     unless something writes `plan`
+    //     graph of plan = one             in between
+    function findParts {
+        let of: Settled
+        roots: Array<Int>()
+        startsAt: Array<Int>()
+        thereBy: Array<Int>()
+        state large: Array<Int>()
+        state index: Array<Int>()
+        for place in 0..<of.kinds.count {
+            roots.append(place)
+            startsAt.append(0)
+            thereBy.append(0)
+            let is_: place >= of.lines + of.fields & isLarge(kind: of.kinds.read(at: place))
+            index.append({ is_ -> large.count;  -1 })
+            is_ -> large.append(place)
+        }
+        large.count = 0 -> return
+        // The first and the last step that has to do with each, how often it
+        // is made whole, and whether something writes a part of it.
+        state first: Array<Int>()
+        state last: Array<Int>()
+        state made: Array<Int>()
+        state changed: Array<Bool>()
+        for one in large { first.append(-1);  last.append(-1);  made.append(0);  changed.append(false) }
+        for at in 0..<of.steps.count {
+            let step: of.steps.read(at: at)
+            step.does = .goes -> continue
+            // Those that stand side by side: a call's, a value's.
+            let does: step.does
+            let makes: does = .makes | does = .builds
+            let from: { makes -> step.a;  step.b }
+            let count: { makes -> step.b;  does = .calls | does = .asks -> settler.all.read(at: step.to).lines;  does = .outside -> settler.plan.openLines(function_: step.to).count;  0 }
+            state places_: [step.makes, step.a]
+            does != .unless & does != .whenever & does != .fits & does != .converts & does != .isThat & !makes & does != .lends -> places_.append(step.b)
+            for place in from..<from + count { places_.append(place) }
+            for place in places_ {
+                place < 0 | place >= index.count -> continue
+                let which: index.read(at: place)
+                which < 0 -> continue
+                first.read(at: which) < 0 -> first.write(at: which, value: at)
+                last.write(at: which, value: at)
+            }
+            step.makes >= 0 -> { index.read(at: step.makes) >= 0 -> made.write(at: index.read(at: step.makes), value: made.read(at: index.read(at: step.makes)) + 1) }
+            step.a >= 0 & step.a < index.count & !makes -> {
+                let which: index.read(at: step.a)
+                which >= 0 -> {
+                    let writes_: { does = .asks -> settler.all.read(at: step.to).writes;  does = .lends -> true;  does = .copies | does = .member -> step.b = settler.taken;  does = .changes }
+                    writes_ -> changed.write(at: which, value: true)
+                }
+            }
+            does = .calls | does = .asks -> {
+                for line in 0..<count { settler.all.read(at: step.to).binds.read(at: line) -> { index.read(at: step.b + line) >= 0 -> changed.write(at: index.read(at: step.b + line), value: true) } }
+            }
+        }
+        // In the order they are made: what one is a part of is known then.
+        state madeAt_: Array<Int>()
+        for at in 0..<of.steps.count + 1 { madeAt_.append(-1) }
+        state others: Array<Int>()
+        for which in 0..<large.count {
+            let at: first.read(at: which)
+            others.append(-1)
+            at < 0 -> continue
+            others.write(at: which, value: madeAt_.read(at: at))
+            madeAt_.write(at: at, value: which)
+        }
+        state order: Array<Int>()
+        for one in madeAt_ { state next: one;  next >= 0 { order.append(next);  next: others.read(at: next) } }
+        // What a call is lent first: that is so whatever else is.
+        for lends in [true, false] { for which in order {
+            let place: large.read(at: which)
+            made.read(at: which) != 1 | first.read(at: which) < 0 -> continue
+            let start: first.read(at: which)
+            let step: of.steps.read(at: start)
+            step.makes != place | step.a < 0 | (step.does = .lends) != lends -> continue
+            step.does = .follows | step.does = .borrows -> {
+                isThere(step: step, start: start, end: last.read(at: which), changed: changed.read(at: which), of: of) -> thereBy.write(at: place, value: { changed.read(at: which) -> 2;  1 })
+                continue
+            }
+            lends -> {
+                state from: shareOf(place: step.a, of: of)
+                state kind: of.kinds.read(at: step.a)
+                for field in settler.paths.read(at: step.to) {
+                    let whole: settler.kinds.read(at: kind)
+                    from: Share(root: from.root, start: from.start + whole.starts.read(at: field), count: 0)
+                    kind: whole.fields.read(at: field)
+                }
+                becomes(place: place, from: from)
+                continue
+            }
+            step.does != .copies & step.does != .member -> continue
+            step.does = .member & isApart(kind: of.kinds.read(at: step.a), field: step.to) -> continue
+            let from: { step.does = .copies -> shareOf(place: step.a, of: of);  shareOf(place: step.a, field: step.to, of: of) }
+            from.root = place | from.count != parts(kind: of.kinds.read(at: place)).count -> continue
+            stays(place: place, from: from, start: start, end: last.read(at: which), changed: changed.read(at: which), of: of) -> {
+                becomes(place: place, from: from)
+            }
+        } }
+    }
+
+    // `place` is a part of another, and so is what was a part of it.
+    function becomes {
+        let place: Int
+        let from: Share
+        for at in 0..<roots.count {
+            roots.read(at: at) != place -> continue
+            roots.write(at: at, value: from.root)
+            startsAt.write(at: at, value: startsAt.read(at: at) + from.start)
+        }
+    }
+
+    function isApart { let kind: Int;  let field: Int;  kind < 0 -> return false;  let whole: settler.kinds.read(at: kind);  whole.apart.count <= field -> return false;  return whole.apart.read(at: field) }
+
+    // Whether nothing comes in between two steps from outside, and for one
+    // that is changed, nothing goes out.
+    function isWhole {
+        let start: Int
+        let end: Int
+        let changed: Bool
+        let of: Settled
+        for at in 0..<of.steps.count {
+            let step: of.steps.read(at: at)
+            let to: { step.does = .goes -> step.a;  step.does = .unless | step.does = .whenever -> step.b;  -1 }
+            to < 0 -> continue
+            let inside: at >= start & at <= end
+            to > start & to <= end & !inside -> return false
+            changed & inside & (to <= start | to > end) -> return false
+        }
+        return true
+    }
+
+    // Whether `place`, made at the step `start` of what is at `from` and read
+    // for the last time at `end`, may be that all the time.
+    function stays {
+        let place: Int
+        let from: Share
+        let start: Int
+        let end: Int
+        let changed: Bool
+        let of: Settled
+        !isWhole(start: start, end: end, changed: changed, of: of) -> return false
+        // A part of what a binding says the place of goes on being that only
+        // while nothing gets there another way.
+        thereBy.read(at: from.root) > 0 -> { for at in start + 1..<end + 1 { reachesThere(step: of.steps.read(at: at), of: of) -> return false } }
+        !changed -> {
+            for at in start + 1..<end + 1 { uses(step: of.steps.read(at: at), span: from, of: of) = 2 -> return false }
+            return true
+        }
+        // One that is changed has to be put back where it was, at last, and
+        // nothing else may look there until then.
+        let back: of.steps.read(at: end)
+        let to: { back.does = .copies & back.a = place & back.makes >= 0 -> shareOf(place: back.makes, of: of)
+            back.does = .changes & back.b = place & back.a >= 0 -> shareOf(place: back.a, field: back.to, of: of)
+            -> Share(root: -1, start: 0, count: 0) }
+        to.root != from.root | to.start != from.start | to.count != from.count -> return false
+        for at in start + 1..<end {
+            let step: of.steps.read(at: at)
+            step.does = .leaves | uses(step: step, span: from, of: of) != 0 -> return false
+        }
+        return true
+    }
+}

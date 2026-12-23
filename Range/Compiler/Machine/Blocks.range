@@ -1,0 +1,957 @@
+// A block is where the elements of a list stand, the bytes of a text, or the
+// one value that stands apart because it holds itself. 16 bytes, then they:
+//
+//     0   how many holders it has besides the first, in 48 bits; bit 47 is
+//         only there in a text of the source, which is in the program itself
+//         and never counted; the 16 bits above them say what it is of
+//     8   how many slots it has
+//     16  the first slot; one that nothing filled is all 0
+//
+// What it is of is a place in one table for the whole program: how many
+// bytes an element has, how many words of it are blocks, and where. So one
+// routine lets go of any block, and a word that says where a block is needs
+// two instructions at the place where it is let go.
+
+extension Maker {
+    // ---- what is in an element
+
+    // Where in `spots` the words of an element of `kind` begin: each at a
+    // multiple of its own bytes, one byte for a Byte, two for which case.
+    function spotsOf {
+        let kind: Int
+        spotsFrom.count <= kind { spotsFrom.append(-1);  strides.append(0);  widests.append(1) }
+        spotsFrom.read(at: kind) >= 0 -> return spotsFrom.read(at: kind)
+        // The fields of a construct each stand as they do by themselves, so
+        // that what says where one is needs no more.
+        let whole: settler.kinds.read(at: kind)
+        let within: whole.size < 0 & whole.of >= 0 & whole.of != settler.plan.texts & whole.fields.count > 0
+        within -> { for field in 0..<whole.fields.count { !whole.apart.read(at: field) -> spotsOf(kind: whole.fields.read(at: field)) } }
+        let first: spots.count
+        state offset: 0
+        state widest: 1
+        // Of a large one each field begins at a multiple of 8, as its words
+        // do in the frame, so that one can be the other (Large.range). One of
+        // numbers alone may be given to C, and stands as C has it.
+        state large: false
+        whole.parts.count > settler.wide -> { for part in whole.parts { part.element >= 0 -> large: true } }
+        let bare: { within -> whole.starts.read(at: 0);  whole.parts.count }
+        for at in 0..<bare { stands(part: whole.parts.read(at: at), kind: kind, offset: $offset, widest: $widest) }
+        within -> { for field in 0..<whole.fields.count {
+            let start: whole.starts.read(at: field)
+            large -> offset: (offset + 7) / 8 * 8
+            whole.apart.read(at: field) -> { stands(part: whole.parts.read(at: start), kind: kind, offset: $offset, widest: $widest);  continue }
+            let inner: whole.fields.read(at: field)
+            let from: spotsFrom.read(at: inner)
+            let wide: widests.read(at: inner)
+            wide > widest -> widest: wide
+            offset: (offset + wide - 1) / wide * wide
+            for at in 0..<parts(kind: inner).count {
+                let one: spots.read(at: from + at)
+                spots.append(Cell(kind: kind, offset: offset + one.offset, bytes: one.bytes, signed: one.signed, element: one.element, float: one.float))
+            }
+            offset: offset + { parts(kind: inner).count = 0 -> 0;  strides.read(at: inner) }
+        } }
+        spotsFrom.write(at: kind, value: first)
+        large -> widest: 8
+        widests.write(at: kind, value: widest)
+        strides.write(at: kind, value: { offset = 0 -> 1;  (offset + widest - 1) / widest * widest })
+        return first
+    }
+
+    // One word of an element, after those before it.
+    function stands {
+        let part: Part
+        let kind: Int
+        binding offset: Int
+        binding widest: Int
+        let size: { part.size >= 0 -> settler.plan.sizes.read(at: part.size).bits;  part.element >= 0 -> 64;  16 }
+        let bytes: { size > 32 -> 8;  size > 16 -> 4;  size > 8 -> 2;  1 }
+        bytes > widest -> widest: bytes
+        offset: (offset + bytes - 1) / bytes * bytes
+        let signed: { part.size >= 0 & floatOf(part: part) = 0 -> settler.plan.sizes.read(at: part.size).signed;  false }
+        spots.append(Cell(kind: kind, offset: offset, bytes: bytes, signed: signed, element: part.element, float: floatOf(part: part)))
+        offset: offset + bytes
+    }
+
+    // Where `kind` is in the table of what blocks are of.
+    function description {
+        let kind: Int
+        for at in 0..<described.count { described.read(at: at) = kind -> return at }
+        described.append(kind)
+        return described.count - 1
+    }
+
+    function placeTable {
+        tableAt.count = 0 -> return
+        let start: code.words.count
+        for at in tableAt { code.landAddress(from: at, target: start) }
+        for kind in described { code.put(0) }
+        for at in 0..<described.count {
+            let kind: described.read(at: at)
+            let first: spotsOf(kind: kind)
+            code.words.write(at: start + at, value: 4 * (code.words.count - start))
+            code.put(strides.read(at: kind))
+            state inner: Array<Int>()
+            for which in 0..<parts(kind: kind).count { spots.read(at: first + which).element >= 0 -> inner.append(spots.read(at: first + which).offset) }
+            code.put(inner.count)
+            for offset in inner { code.put(offset) }
+        }
+    }
+
+    // ---- rows on blocks
+
+    // In the checking mode: stops when the block was let go.
+    function checks {
+        let block: Int
+        !settler.checks | elements.read(at: { block < 0 -> 0;  block }) < 0 -> return
+        code.move(into: 16, from: fetch(word: block, spare: 16))
+        run(routine: Routine.checks)
+    }
+
+    // Writes `row` when it is one of these.
+    function onBlocks {
+        let row: Row
+        let at: Int
+        let does: row.does
+        does = .within -> { within(row: row);  return true }
+        does = .loads | does = .lifts -> { loads(row: row, at: at);  return true }
+        does = .saves -> { saves(row: row, at: at);  return true }
+        does = .keeps -> return true
+        does = .narrows -> {
+            let by: numbers.read(at: -1 - row.b)
+            by < 0 -> code.subtractWritten(into: 16, a: fetch(word: row.a, spare: 16), number: -by)
+            by >= 0 -> code.addWritten(into: 16, a: fetch(word: row.a, spare: 16), number: by)
+            settles(from: 16, word: row.makes)
+            return true
+        }
+        does = .holds -> {
+            settler.checks | elements.read(at: row.a) = kindOfBytes() -> {
+                code.move(into: 16, from: fetch(word: row.a, spare: 16))
+                run(routine: Routine.holds)
+                return true
+            }
+            holds(register: fetch(word: row.a, spare: 15))
+            return true
+        }
+        does = .letsGo -> {
+            code.move(into: 16, from: fetch(word: row.a, spare: 16))
+            run(routine: Routine.letsGo)
+            return true
+        }
+        does = .owns -> {
+            checks(block: row.a)
+            let block: fetch(word: row.a, spare: 15)
+            let made: into(word: row.makes)
+            code.load(into: 17, at: block, offset: 0)
+            code.asksLowest48(from: 17)
+            turns.append(Turn(from: code.words.count, back: code.words.count + { made = block -> 1;  2 }, block: block, into: made))
+            code.goWhen(test: Test.other, target: 0)
+            code.move(into: made, from: block)
+            keep(word: row.makes)
+            return true
+        }
+        does = .resizes -> {
+            checks(block: lists.read(at: row.a))
+            code.move(into: 17, from: fetch(word: lists.read(at: row.a + 1), spare: 17))
+            code.move(into: 16, from: fetch(word: lists.read(at: row.a), spare: 16))
+            code.write(into: 14, number: description(kind: row.to))
+            run(routine: Routine.resizes)
+            settles(from: 16, word: row.makes)
+            return true
+        }
+        does = .matches -> {
+            checks(block: lists.read(at: row.a + 1))
+            checks(block: lists.read(at: row.a + 3))
+            for which in 0..<4 { code.move(into: 14 + which, from: fetch(word: lists.read(at: row.a + which), spare: 14 + which)) }
+            run(routine: Routine.matches)
+            settles(from: 16, word: row.makes)
+            return true
+        }
+        does = .joins -> {
+            code.move(into: 14, from: fetch(word: lists.read(at: row.a), spare: 14))
+            code.move(into: 15, from: fetch(word: lists.read(at: row.a + 1), spare: 15))
+            text(row: row)
+            return true
+        }
+        does = .cuts -> {
+            checks(block: lists.read(at: row.a + 1))
+            // What is added to nothing begins 16 past x17, as in a block.
+            let from: fetch(word: lists.read(at: row.a + 2), spare: 14)
+            code.add(into: 17, a: fetch(word: lists.read(at: row.a + 1), spare: 15), b: from)
+            code.subtract(into: 16, a: fetch(word: lists.read(at: row.a + 3), spare: 16), b: from)
+            code.write(into: 14, number: 0)
+            code.write(into: 15, number: 0)
+            run(routine: Routine.addsText)
+            text(row: row)
+            return true
+        }
+        does = .gathers -> { gathers(row: row);  return true }
+        does = .outside -> { calls(outside: outsides.read(at: row.to), row: row, at: at);  return true }
+        does = .lends -> {
+            checks(block: row.b)
+            code.move(into: 16, from: fetch(word: row.a, spare: 16))
+            code.move(into: 17, from: fetch(word: row.b, spare: 17))
+            run(routine: Routine.lends)
+            settles(from: 16, word: row.makes)
+            return true
+        }
+        does = .frees -> { code.move(into: 16, from: fetch(word: row.a, spare: 16));  run(routine: Routine.frees);  return true }
+        does = .counts -> { run(routine: Routine.counts);  settles(from: 16, word: row.makes);  return true }
+        does = .tellsWord -> {
+            let at: fetch(word: row.a, spare: 16)
+            code.compare(a: at, b: fetch(word: row.b, spare: 17))
+            code.goWhen(test: Test.notBelow, target: 0)
+            stop(thing: row.thing, what: "argument position is outside the arguments")
+            code.move(into: 16, from: at)
+            run(routine: Routine.tellsWord)
+            settles(from: 16, word: row.makes)
+            return true
+        }
+        does = .takesText -> {
+            let from: fetch(word: lists.read(at: row.a), spare: 16)
+            code.goZero(register: from, target: 0)
+            stop(thing: row.thing, what: "'\({ row.to < 0 -> "argument";  settler.plan.nameOf(declaration: row.to) })' gave no text")
+            code.move(into: 16, from: from)
+            run(routine: Routine.takesText)
+            text(row: row)
+            return true
+        }
+        does = .packs | does = .unpacks -> { packs(row: row);  return true }
+        return false
+    }
+
+    // What was made in `from` goes where `word` lives.
+    function settles {
+        let from: Int
+        let word: Int
+        let home: homeOf(word: word)
+        home >= 0 & home < 32 -> code.move(into: home, from: from)
+        home >= firstFloat -> code.bitsToFloat(into: home - firstFloat, from: from, wide: floats.read(at: word) = 64)
+        home < 0 -> storeWord(from: from, word: word)
+    }
+
+    // The text at x14 and x15 goes where the row makes it.
+    function text {
+        let row: Row
+        settles(from: 14, word: lists.read(at: row.a + row.b))
+        settles(from: 15, word: lists.read(at: row.a + row.b + 1))
+    }
+
+    // One holder more of a block of the program's own, or of none.
+    function holds {
+        let register: Int
+        code.goZero(register: register, target: code.words.count + 4)
+        code.load(into: 17, at: register, offset: 0)
+        code.addWritten(into: 17, a: 17, number: 1)
+        code.store(from: 17, at: register, offset: 0)
+    }
+
+    // A block with several holders is copied, away from the usual way.
+    function placeTurns {
+        for one in turns {
+            code.land(from: one.from, target: code.words.count)
+            code.move(into: 16, from: one.block)
+            run(routine: Routine.copies)
+            code.move(into: one.into, from: 16)
+            code.go(target: one.back)
+        }
+        turns: Array<Turn>()
+    }
+
+    // The texts of the source that the function reads, as blocks.
+    function placeLiterals {
+        state placed: Array<Bound>()
+        for one in literalsAt {
+            state at: -1
+            for other in placed { other.to = one.to -> at: other.from }
+            at < 0 -> {
+                at: code.words.count
+                placed.append(Bound(from: at, to: one.to))
+                let whole: texts.read(at: one.to)
+                code.put(0)
+                code.put(0x8000)
+                code.put(whole.count)
+                code.put(0)
+                placesBytes(of: whole)
+            }
+            code.landAddress(from: one.from, target: at)
+        }
+        literalsAt: Array<Bound>()
+    }
+
+    function placesBytes {
+        let of: String
+        state word: 0
+        for at in 0..<of.count {
+            word: word + Int(of.byte(at: at)).shiftedLeft(by: 8 * (at % 4))
+            at % 4 = 3 | at = of.count - 1 -> { code.put(word);  word: 0 }
+        }
+    }
+
+    // Stops unless a position is one of those there. `row.to` says which
+    // words it reads: 0 the position, how many there are, and the block;
+    // 1 the position and the block; 2 the position and how many bytes a text
+    // has; 3 how many bytes, and the block they are in; 4 from, to and how
+    // many bytes; 5 how many slots there are to be.
+    function within {
+        let row: Row
+        let how: row.to
+        let a: fetch(word: lists.read(at: row.a), spare: 14)
+        how = 5 -> {
+            code.compare(a: a, b: 31)
+            code.goWhen(test: Test.less, target: 0)
+            stop(thing: row.thing, what: "resize to a negative slot count")
+            return
+        }
+        let b: fetch(word: lists.read(at: row.a + 1), spare: 15)
+        how = 2 -> {
+            code.compare(a: a, b: b)
+            code.goWhen(test: Test.notBelow, target: 0)
+            stop(thing: row.thing, what: "byte index is outside the bytes")
+            return
+        }
+        how = 4 -> {
+            let count: fetch(word: lists.read(at: row.a + 2), spare: 17)
+            code.compare(a: b, b: count)
+            code.goWhen(test: Test.above, target: 0)
+            stop(thing: row.thing, what: "byte region is outside the storage")
+            code.compare(a: a, b: b)
+            code.goWhen(test: Test.above, target: 0)
+            stop(thing: row.thing, what: "byte region is outside the storage")
+            return
+        }
+        how = 0 -> {
+            let block: fetch(word: lists.read(at: row.a + 2), spare: 17)
+            code.compare(a: a, b: b)
+            code.goWhen(test: Test.notBelow, target: 0)
+            noElement(thing: row.thing, at: a, count: b, block: block)
+            code.goZero(register: block, target: 0)
+            noElement(thing: row.thing, at: a, count: b, block: block)
+            code.load(into: 16, at: block, offset: 8)
+            code.compare(a: a, b: 16)
+            code.goWhen(test: Test.notBelow, target: 0)
+            noElement(thing: row.thing, at: a, count: b, block: block)
+            return
+        }
+        code.write(into: 16, number: 0)
+        code.goZero(register: b, target: code.words.count + 2)
+        code.load(into: 16, at: b, offset: 8)
+        code.compare(a: a, b: 16)
+        code.goWhen(test: { how = 3 -> Test.above;  Test.notBelow }, target: 0)
+        stop(thing: row.thing, what: { how = 3 -> "byte region is outside the storage";  "slot index is outside the @many storage" })
+    }
+
+    function noElement {
+        let thing: Int
+        let at: Int
+        let count: Int
+        let block: Int
+        stops.append(Stop(from: code.words.count - 1, thing: thing, what: -1, at: at, count: count, block: block))
+    }
+
+    // Finds the element `at` of `block`, and gives the register its address
+    // less `offset` is in, 16 past the block's own.
+    function reach {
+        let block: Int
+        let at: Int
+        let spot: Cell
+        let row: Int
+        binding offset: Int
+        offset: 16 + spot.offset
+        let stride: strides.read(at: spot.kind)
+        at < 0 -> {
+            let number: numbers.read(at: -1 - at)
+            number >= 0 & number * stride + offset < 4000 -> {
+                offset: offset + number * stride
+                return fetch(word: block, spare: 17)
+            }
+        }
+        reached.from = block & reached.to = at & reachedAt = code.words.count & !landings.read(at: row) -> return 16
+        let from: fetch(word: block, spare: 17)
+        let which: fetch(word: at, spare: 14)
+        state by: 0
+        1.shiftedLeft(by: by) < stride { by: by + 1 }
+        1.shiftedLeft(by: by) = stride -> { code.addShifted(into: 16, a: from, b: which, by: by);  return 16 }
+        code.write(into: 15, number: stride)
+        code.multiplyAdd(into: 16, a: which, b: 15, more: from)
+        return 16
+    }
+
+    function loads {
+        let row: Row
+        let at: Int
+        let spot: spots.read(at: row.to)
+        settler.checks -> checks(block: row.a)
+        state offset: 0
+        let from: reach(block: row.a, at: row.b, spot: spot, row: at, offset: $offset)
+        let home: homeOf(word: row.makes)
+        home >= firstFloat -> {
+            code.loadFloat(into: home - firstFloat, at: from, offset: offset, wide: spot.bytes = 8)
+            reached: Bound(from: row.a, to: row.b)
+            reachedAt: { from = 16 -> code.words.count;  -1 }
+            return
+        }
+        let made: { home >= 0 & home < 32 -> home;  15 }
+        code.loadSized(into: made, at: from, offset: offset, bytes: spot.bytes, signed: spot.signed)
+        home < 0 -> storeWord(from: made, word: row.makes)
+        state stays: from = 16
+        // What is only looked at gets a holder more; what is taken out has
+        // the one it had.
+        spot.element >= 0 & row.does = .loads -> {
+            settler.checks | spot.element = kindOfBytes() -> {
+                code.move(into: 16, from: made)
+                run(routine: Routine.holds)
+                stays: false
+            }
+            !settler.checks & spot.element != kindOfBytes() -> holds(register: made)
+        }
+        reached: Bound(from: row.a, to: row.b)
+        reachedAt: { stays -> code.words.count;  -1 }
+    }
+
+    function saves {
+        let row: Row
+        let at: Int
+        let spot: spots.read(at: row.to)
+        let block: lists.read(at: row.a)
+        let which: lists.read(at: row.a + 1)
+        settler.checks -> checks(block: block)
+        state offset: 0
+        let to: reach(block: block, at: which, spot: spot, row: at, offset: $offset)
+        let word: lists.read(at: row.a + 2)
+        let home: { word >= 0 -> homeOf(word: word);  -1 }
+        home >= firstFloat -> code.storeFloat(from: home - firstFloat, at: to, offset: offset, wide: spot.bytes = 8)
+        home < firstFloat -> code.storeSized(from: fetch(word: word, spare: 15), at: to, offset: offset, bytes: spot.bytes)
+        reached: Bound(from: block, to: which)
+        reachedAt: { to = 16 -> code.words.count;  -1 }
+    }
+
+    // Makes a text of its pieces, one after the other, in x14 and x15. The
+    // first is made longer where it is when nothing else holds it.
+    function gathers {
+        let row: Row
+        let band: bands.read(at: row.to)
+        for which in 0..<row.b { let word: lists.read(at: row.a + which);  word >= 0 -> { elements.read(at: word) >= 0 -> checks(block: word) } }
+        band.takes -> {
+            code.move(into: 14, from: fetch(word: lists.read(at: row.a), spare: 14))
+            code.move(into: 15, from: fetch(word: lists.read(at: row.a + 1), spare: 15))
+        }
+        !band.takes -> { code.write(into: 14, number: 0);  code.write(into: 15, number: 0) }
+        for which in 0..<band.count {
+            which = 0 & band.takes -> continue
+            let piece: pieces.read(at: band.first + which)
+            piece.text >= 0 -> { addsLiteral(text: piece.text);  continue }
+            let kind: settler.kinds.read(at: piece.kind)
+            let word: lists.read(at: piece.word)
+            kind.of = settler.plan.texts -> {
+                code.move(into: 16, from: fetch(word: word, spare: 16))
+                code.move(into: 17, from: fetch(word: lists.read(at: piece.word + 1), spare: 17))
+                run(routine: Routine.addsText)
+                continue
+            }
+            kind.size < 0 -> { named(word: word, kind: piece.kind, to: -1);  continue }
+            code.move(into: 16, from: fetch(word: word, spare: 16))
+            floatOf(size: kind.size) > 0 -> { run(routine: { floatOf(size: kind.size) = 64 -> Routine.addsFloat;  Routine.addsShort });  continue }
+            run(routine: { settler.plan.sizes.read(at: kind.size).signed -> Routine.addsNumber;  Routine.addsUnsigned })
+        }
+        text(row: row)
+    }
+
+    function addsLiteral {
+        let text: Int
+        code.write(into: 16, number: texts.read(at: text).count)
+        literalsAt.append(Bound(from: code.words.count, to: text))
+        code.address(into: 17, target: code.words.count)
+        run(routine: Routine.addsText)
+    }
+
+    // ---- the routines, each there once
+    //
+    // They leave every register as it was but x14 to x17, which hold nothing
+    // between two rows. `entry` is where one begins, when not at its start.
+
+    function routine {
+        let of: Routine
+        of = .stops -> routineStops()
+        of = .writes -> routineWrites(to: 1)
+        of = .tells -> routineWrites(to: 2)
+        of = .writesNumber -> routineWritesNumber(signed: true, to: 1)
+        of = .writesUnsigned -> routineWritesNumber(signed: false, to: 1)
+        of = .tellsUnsigned -> routineWritesNumber(signed: false, to: 2)
+        of = .writesFloat -> routineWritesFloat(wide: true, to: 1)
+        of = .writesShort -> routineWritesFloat(wide: false, to: 1)
+        of = .addsFloat -> routineWritesFloat(wide: true, to: -1)
+        of = .addsShort -> routineWritesFloat(wide: false, to: -1)
+        of = .tellsFloat -> routineWritesFloat(wide: true, to: 2)
+        of = .tellsShort -> routineWritesFloat(wide: false, to: 2)
+        of = .outlives | of = .asksAge -> routineOutlives(text: of = .outlives)
+        of = .aborts -> { code.write(into: 0, number: 134);  runSystem(name: "_exit") }
+        of = .lends -> routineLends()
+        of = .takesText -> routineTakesText()
+        // How many words started the program, and where its word x16 is.
+        of = .counts -> { hush();  runSystem(name: "__NSGetArgc");  code.loadNext(into: 16, at: 0);  wake() }
+        of = .tellsWord -> {
+            save()
+            code.move(into: 19, from: 16)
+            runSystem(name: "__NSGetArgv")
+            code.load(into: 9, at: 0, offset: 0)
+            code.write(into: 17, number: 3)
+            code.shiftLeft(into: 16, a: 19, b: 17)
+            code.add(into: 9, a: 9, b: 16)
+            code.load(into: 16, at: 9, offset: 0)
+            restore()
+        }
+        of = .frees -> { hush();  code.move(into: 0, from: 16);  runSystem(name: "_free");  wake() }
+        of = .tellsNumber -> routineWritesNumber(signed: true, to: 2)
+        of = .addsNumber -> routineWritesNumber(signed: true, to: -1)
+        of = .addsUnsigned -> routineWritesNumber(signed: false, to: -1)
+        of = .writesText | of = .tellsText -> {
+            hush()
+            code.write(into: 0, number: { of = .writesText -> 1;  2 })
+            code.addWritten(into: 1, a: 17, number: 16)
+            code.move(into: 2, from: 16)
+            runSystem(name: "_write")
+            wake()
+        }
+        of = .noElement -> routineNoElement()
+        of = .holds -> {
+            let out: begins()
+            code.goZero(register: 16, target: out)
+            code.load(into: 17, at: 16, offset: 0)
+            isLost()
+            code.asksBit47(from: 17)
+            code.goWhen(test: Test.other, target: out)
+            code.addWritten(into: 17, a: 17, number: 1)
+            code.store(from: 17, at: 16, offset: 0)
+            code.return_()
+        }
+        of = .letsGo -> routineLetsGo()
+        of = .copies -> {
+            code.load(into: 14, at: 16, offset: 0)
+            code.right(into: 14, from: 14, by: 48)
+            code.load(into: 17, at: 16, offset: 8)
+            jump(routine: Routine.resizes)
+        }
+        of = .resizes -> routineResizes()
+        of = .addsText -> routineAddsText()
+        of = .matches -> routineMatches()
+        of = .checks -> {
+            let out: begins()
+            code.goZero(register: 16, target: out)
+            code.load(into: 17, at: 16, offset: 0)
+            isLost()
+            code.return_()
+        }
+        of = .lost -> {
+            run(routine: Routine.tells)
+            distance(to: text(of: "a block that was let go is used\n"))
+            code.write(into: 0, number: 99)
+            runSystem(name: "_exit")
+        }
+        of = .starts -> {
+            hush()
+            code.write(into: 0, number: 1)
+            code.write(into: 1, number: 64)
+            runSystem(name: "_calloc")
+            code.move(into: 28, from: 0)
+            wake()
+        }
+        of = .ends -> {
+            code.move(into: 19, from: 0)
+            code.load(into: 16, at: 28, offset: 0)
+            let none: code.words.count
+            code.goZero(register: 16, target: 0)
+            run(routine: Routine.tellsNumber)
+            run(routine: Routine.tells)
+            distance(to: text(of: " blocks are still held at the end\n"))
+            code.write(into: 19, number: 98)
+            code.land(from: none, target: code.words.count)
+            code.move(into: 0, from: 19)
+            runSystem(name: "_exit")
+        }
+    }
+
+    // A place that only returns, for the branches after it; then the start.
+    function begins {
+        let out: code.words.count
+        code.return_()
+        entry: code.words.count
+        return out
+    }
+
+    function jump { let routine: Routine;  shared.append(Bound(from: code.words.count, to: number(of: routine)));  code.go(target: 0) }
+
+    function isLost {
+        !settler.checks -> return
+        code.write(into: 15, number: filled)
+        code.compare(a: 17, b: 15)
+        shared.append(Bound(from: code.words.count, to: number(of: Routine.lost)))
+        code.goWhen(test: Test.same, target: 0)
+    }
+
+    // Counts the blocks there are, in the checking mode.
+    function counts {
+        let by: Int
+        !settler.checks -> return
+        code.load(into: 9, at: 28, offset: 0)
+        by > 0 -> code.addWritten(into: 9, a: 9, number: 1)
+        by < 0 -> code.subtractWritten(into: 9, a: 9, number: 1)
+        code.store(from: 9, at: 28, offset: 0)
+    }
+
+    // x19 to x28 for a routine's own, too: 80 bytes below those of `hush`,
+    // whose x14 is then 192 from the stack's end.
+    function save {
+        hush()
+        code.subtractWritten(into: 31, a: 31, number: 80)
+        for pair in 0..<5 { code.storePair(one: 19 + 2 * pair, two: 20 + 2 * pair, at: 31, offset: 16 * pair) }
+    }
+    function restore {
+        for pair in 0..<5 { code.loadPair(one: 19 + 2 * pair, two: 20 + 2 * pair, at: 31, offset: 16 * pair) }
+        code.addWritten(into: 31, a: 31, number: 80)
+        wake()
+    }
+
+    // What the blocks of description x21 are of: x22 where that is said, x23
+    // the bytes of an element, x25 how many words of it are blocks.
+    function describe {
+        tableAt.append(code.words.count)
+        code.address(into: 9, target: code.words.count)
+        code.addShifted(into: 10, a: 9, b: 21, by: 2)
+        code.loadSized(into: 10, at: 10, offset: 0, bytes: 4, signed: true)
+        code.add(into: 22, a: 9, b: 10)
+        code.loadSized(into: 23, at: 22, offset: 0, bytes: 4, signed: true)
+        code.loadSized(into: 25, at: 22, offset: 4, bytes: 4, signed: true)
+    }
+
+    // Lets go of the block at x16. One that nothing holds any more lets go of
+    // what is in it and is given back; those of them that nothing holds then
+    // wait in a chain, each saying in its first word which is next: however
+    // long a list of links is, or how deep a tree, there is no call per link.
+    function routineLetsGo {
+        let out: begins()
+        code.goZero(register: 16, target: out)
+        code.load(into: 17, at: 16, offset: 0)
+        isLost()
+        code.asksBit47(from: 17)
+        code.goWhen(test: Test.other, target: out)
+        code.asksLowest48(from: 17)
+        code.goWhen(test: Test.same, target: code.words.count + 4)
+        code.subtractWritten(into: 17, a: 17, number: 1)
+        code.store(from: 17, at: 16, offset: 0)
+        code.return_()
+        save()
+        // x19 the block, x20 those that wait.
+        code.move(into: 19, from: 16)
+        code.write(into: 20, number: 0)
+        let again: code.words.count
+        code.right(into: 21, from: 17, by: 48)
+        describe()
+        let bare: code.words.count
+        code.goZero(register: 25, target: 0)
+        code.load(into: 24, at: 19, offset: 8)
+        code.addWritten(into: 11, a: 19, number: 16)
+        let slot: code.words.count
+        code.goZero(register: 24, target: 0)
+        code.addWritten(into: 12, a: 22, number: 8)
+        code.move(into: 13, from: 25)
+        let word: code.words.count
+        code.loadNext(into: 14, at: 12)
+        code.add(into: 16, a: 11, b: 14)
+        code.load(into: 16, at: 16, offset: 0)
+        let none: code.words.count
+        code.goZero(register: 16, target: 0)
+        code.load(into: 17, at: 16, offset: 0)
+        isLost()
+        code.asksBit47(from: 17)
+        let literal: code.words.count
+        code.goWhen(test: Test.other, target: 0)
+        code.asksLowest48(from: 17)
+        let last: code.words.count
+        code.goWhen(test: Test.same, target: 0)
+        code.subtractWritten(into: 17, a: 17, number: 1)
+        code.store(from: 17, at: 16, offset: 0)
+        let held: code.words.count
+        code.go(target: 0)
+        code.land(from: last, target: code.words.count)
+        code.either(into: 17, a: 17, b: 20)
+        code.store(from: 17, at: 16, offset: 0)
+        code.move(into: 20, from: 16)
+        for from in [none, literal, held] { code.land(from: from, target: code.words.count) }
+        code.subtractWritten(into: 13, a: 13, number: 1)
+        code.goNotZero(register: 13, target: word)
+        code.add(into: 11, a: 11, b: 23)
+        code.subtractWritten(into: 24, a: 24, number: 1)
+        code.go(target: slot)
+        for from in [bare, slot] { code.land(from: from, target: code.words.count) }
+        counts(by: -1)
+        !settler.checks -> { code.move(into: 0, from: 19);  runSystem(name: "_free") }
+        settler.checks -> {
+            // It stays, filled, and is never given again.
+            code.load(into: 9, at: 19, offset: 8)
+            code.multiplyAdd(into: 9, a: 9, b: 23, more: 31)
+            code.addWritten(into: 9, a: 9, number: 16)
+            code.write(into: 10, number: filled)
+            code.move(into: 11, from: 19)
+            let more: code.words.count
+            code.store(from: 10, at: 11, offset: 0)
+            code.addWritten(into: 11, a: 11, number: 8)
+            code.subtractWrittenAsked(into: 9, a: 9, number: 8)
+            code.goWhen(test: Test.more, target: more)
+        }
+        let done: code.words.count
+        code.goZero(register: 20, target: 0)
+        code.move(into: 19, from: 20)
+        code.load(into: 17, at: 19, offset: 0)
+        code.lowest48(into: 20, from: 17)
+        code.go(target: again)
+        code.land(from: done, target: code.words.count)
+        restore()
+    }
+
+    // Runs `routine` on each block in the x24 elements from x26 on.
+    function each {
+        let routine: Routine
+        let bare: code.words.count
+        code.goZero(register: 25, target: 0)
+        let slot: code.words.count
+        code.goZero(register: 24, target: 0)
+        code.addWritten(into: 12, a: 22, number: 8)
+        code.move(into: 13, from: 25)
+        let word: code.words.count
+        code.loadNext(into: 14, at: 12)
+        code.add(into: 16, a: 26, b: 14)
+        code.load(into: 16, at: 16, offset: 0)
+        run(routine: routine)
+        code.subtractWritten(into: 13, a: 13, number: 1)
+        code.goNotZero(register: 13, target: word)
+        code.add(into: 26, a: 26, b: 23)
+        code.subtractWritten(into: 24, a: 24, number: 1)
+        code.go(target: slot)
+        for from in [bare, slot] { code.land(from: from, target: code.words.count) }
+    }
+
+    // Gives the block at x16, of the description x14, x17 slots: it is taken,
+    // and the one that is given, in x16 too, has one holder.
+    function routineResizes {
+        save()
+        code.move(into: 19, from: 16)
+        code.move(into: 20, from: 17)
+        code.move(into: 21, from: 14)
+        describe()
+        code.write(into: 24, number: 0)
+        let none: code.words.count
+        code.goZero(register: 19, target: 0)
+        code.load(into: 24, at: 19, offset: 8)
+        code.load(into: 17, at: 19, offset: 0)
+        code.asksLowest48(from: 17)
+        let several: code.words.count
+        code.goWhen(test: Test.other, target: 0)
+        code.compare(a: 20, b: 24)
+        let grows: code.words.count
+        code.goWhen(test: Test.above, target: 0)
+        // Fewer: what stood in those given back is let go.
+        code.multiplyAdd(into: 26, a: 20, b: 23, more: 19)
+        code.addWritten(into: 26, a: 26, number: 16)
+        code.subtract(into: 24, a: 24, b: 20)
+        each(routine: Routine.letsGo)
+        code.store(from: 20, at: 19, offset: 8)
+        state ends: [code.words.count]
+        code.go(target: 0)
+        // More, and nothing else holds it.
+        code.land(from: grows, target: code.words.count)
+        // The checking mode never makes one longer where it is: a holder too
+        // few would then still find its elements.
+        state moves_: [none, several]
+        settler.checks -> { moves_.append(code.words.count);  code.go(target: 0) }
+        code.move(into: 0, from: 19)
+        code.multiplyAdd(into: 1, a: 20, b: 23, more: 31)
+        code.addWritten(into: 1, a: 1, number: 16)
+        runSystem(name: "_realloc")
+        code.move(into: 19, from: 0)
+        code.store(from: 20, at: 19, offset: 8)
+        empties()
+        ends.append(code.words.count)
+        code.go(target: 0)
+        // A new one, with a copy of what was there.
+        for from in moves_ { code.land(from: from, target: code.words.count) }
+        code.multiplyAdd(into: 0, a: 20, b: 23, more: 31)
+        code.addWritten(into: 0, a: 0, number: 16)
+        runSystem(name: "_malloc")
+        counts(by: 1)
+        code.move(into: 27, from: 19)
+        code.move(into: 19, from: 0)
+        code.addShifted(into: 9, a: 31, b: 21, by: 48)
+        code.store(from: 9, at: 19, offset: 0)
+        code.store(from: 20, at: 19, offset: 8)
+        code.compare(a: 24, b: 20)
+        code.pick(into: 24, test: Test.below, a: 24, b: 20)
+        empties()
+        ends.append(code.words.count)
+        code.goZero(register: 27, target: 0)
+        code.addWritten(into: 0, a: 19, number: 16)
+        code.addWritten(into: 1, a: 27, number: 16)
+        code.multiplyAdd(into: 2, a: 24, b: 23, more: 31)
+        runSystem(name: "_memcpy")
+        code.addWritten(into: 26, a: 19, number: 16)
+        each(routine: Routine.holds)
+        code.move(into: 16, from: 27)
+        run(routine: Routine.letsGo)
+        for from in ends { code.land(from: from, target: code.words.count) }
+        code.move(into: 16, from: 19)
+        restore()
+    }
+
+    // The slots of x19 from x24 to x20 hold nothing.
+    function empties {
+        code.multiplyAdd(into: 0, a: 24, b: 23, more: 19)
+        code.addWritten(into: 0, a: 0, number: 16)
+        code.subtract(into: 1, a: 20, b: 24)
+        code.multiplyAdd(into: 1, a: 1, b: 23, more: 31)
+        runSystem(name: "_bzero")
+    }
+
+    // Adds the x16 bytes that begin 16 past x17 to the text of x14 bytes in
+    // the block x15, which is taken; the longer one is there after it.
+    function routineAddsText {
+        let out: begins()
+        code.goZero(register: 16, target: out)
+        save()
+        code.move(into: 19, from: 14)
+        code.move(into: 20, from: 15)
+        code.move(into: 21, from: 16)
+        code.move(into: 22, from: 17)
+        code.add(into: 23, a: 19, b: 21)
+        state new: [code.words.count]
+        code.goZero(register: 20, target: 0)
+        code.load(into: 17, at: 20, offset: 0)
+        code.asksLowest48(from: 17)
+        new.append(code.words.count)
+        code.goWhen(test: Test.other, target: 0)
+        code.load(into: 24, at: 20, offset: 8)
+        code.compare(a: 23, b: 24)
+        let fits: code.words.count
+        code.goWhen(test: Test.notAbove, target: 0)
+        settler.checks -> { new.append(code.words.count);  code.go(target: 0) }
+        // Twice as much room as it needs now.
+        code.add(into: 24, a: 23, b: 23)
+        code.move(into: 0, from: 20)
+        code.addWritten(into: 1, a: 24, number: 16)
+        runSystem(name: "_realloc")
+        code.move(into: 20, from: 0)
+        code.store(from: 24, at: 20, offset: 8)
+        let grown: code.words.count
+        code.go(target: 0)
+        for from in new { code.land(from: from, target: code.words.count) }
+        code.addWritten(into: 24, a: 23, number: 16)
+        code.addWritten(into: 0, a: 24, number: 16)
+        runSystem(name: "_malloc")
+        counts(by: 1)
+        code.move(into: 25, from: 0)
+        code.write(into: 9, number: description(kind: kindOfBytes()).shiftedLeft(by: 48))
+        code.store(from: 9, at: 25, offset: 0)
+        code.store(from: 24, at: 25, offset: 8)
+        let empty: code.words.count
+        code.goZero(register: 19, target: 0)
+        code.addWritten(into: 0, a: 25, number: 16)
+        code.addWritten(into: 1, a: 20, number: 16)
+        code.move(into: 2, from: 19)
+        runSystem(name: "_memcpy")
+        code.land(from: empty, target: code.words.count)
+        code.move(into: 16, from: 20)
+        run(routine: Routine.letsGo)
+        code.move(into: 20, from: 25)
+        for from in [fits, grown] { code.land(from: from, target: code.words.count) }
+        code.addWritten(into: 0, a: 20, number: 16)
+        code.add(into: 0, a: 0, b: 19)
+        code.addWritten(into: 1, a: 22, number: 16)
+        code.move(into: 2, from: 21)
+        runSystem(name: "_memcpy")
+        code.storePair(one: 23, two: 20, at: 31, offset: 192)
+        restore()
+    }
+
+    // 1 in x16 when the text x14 and x15 is the one of x16 and x17.
+    function routineMatches {
+        code.compare(a: 14, b: 16)
+        let other: code.words.count
+        code.goWhen(test: Test.other, target: 0)
+        let yes: code.words.count
+        code.goZero(register: 14, target: 0)
+        code.compare(a: 15, b: 17)
+        let one: code.words.count
+        code.goWhen(test: Test.same, target: 0)
+        code.subtractWritten(into: 31, a: 31, number: 16)
+        code.storePair(one: 0, two: 1, at: 31, offset: 0)
+        state differ: Array<Int>()
+        let eight: code.words.count
+        code.compareWritten(a: 14, number: 8)
+        let few: code.words.count
+        code.goWhen(test: Test.below, target: 0)
+        code.load(into: 0, at: 15, offset: 16)
+        code.load(into: 1, at: 17, offset: 16)
+        code.addWritten(into: 15, a: 15, number: 8)
+        code.addWritten(into: 17, a: 17, number: 8)
+        code.subtractWritten(into: 14, a: 14, number: 8)
+        code.compare(a: 0, b: 1)
+        code.goWhen(test: Test.same, target: eight)
+        differ.append(code.words.count)
+        code.go(target: 0)
+        code.land(from: few, target: code.words.count)
+        let single: code.words.count
+        code.goZero(register: 14, target: 0)
+        code.loadSized(into: 0, at: 15, offset: 16, bytes: 1, signed: false)
+        code.loadSized(into: 1, at: 17, offset: 16, bytes: 1, signed: false)
+        code.addWritten(into: 15, a: 15, number: 1)
+        code.addWritten(into: 17, a: 17, number: 1)
+        code.subtractWritten(into: 14, a: 14, number: 1)
+        code.compare(a: 0, b: 1)
+        code.goWhen(test: Test.same, target: single)
+        differ.append(code.words.count)
+        code.go(target: 0)
+        code.land(from: single, target: code.words.count)
+        code.loadPair(one: 0, two: 1, at: 31, offset: 0)
+        code.addWritten(into: 31, a: 31, number: 16)
+        for from in [yes, one] { code.land(from: from, target: code.words.count) }
+        code.write(into: 16, number: 1)
+        code.return_()
+        for from in differ { code.land(from: from, target: code.words.count) }
+        code.loadPair(one: 0, two: 1, at: 31, offset: 0)
+        code.addWritten(into: 31, a: 31, number: 16)
+        code.land(from: other, target: code.words.count)
+        code.write(into: 16, number: 0)
+        code.return_()
+    }
+
+    // `no element at 2: count is 2`: the position in x0, the count in x1,
+    // which is never more than the block at x2 has slots; two texts follow.
+    function routineNoElement {
+        code.move(into: 19, from: 30)
+        code.move(into: 20, from: 0)
+        code.write(into: 9, number: 0)
+        code.goZero(register: 2, target: code.words.count + 2)
+        code.load(into: 9, at: 2, offset: 8)
+        code.compare(a: 1, b: 9)
+        code.pick(into: 21, test: Test.below, a: 1, b: 9)
+        code.write(into: 22, number: 2)
+        let again: code.words.count
+        code.loadNext(into: 1, at: 19)
+        code.subtractWritten(into: 16, a: 19, number: 4)
+        code.add(into: 1, a: 1, b: 16)
+        code.loadNext(into: 2, at: 1)
+        code.write(into: 0, number: 2)
+        runSystem(name: "_write")
+        code.subtractWritten(into: 22, a: 22, number: 1)
+        code.goNotZero(register: 22, target: again)
+        code.move(into: 16, from: 20)
+        run(routine: Routine.tellsNumber)
+        run(routine: Routine.tells)
+        distance(to: text(of: ": count is "))
+        code.move(into: 16, from: 21)
+        run(routine: Routine.tellsNumber)
+        run(routine: Routine.tells)
+        distance(to: text(of: "\n"))
+        code.write(into: 0, number: 134)
+        runSystem(name: "_exit")
+    }
+}

@@ -293,6 +293,13 @@ of date; which is George's to say.
   machine instructions, with macros run by the same runner. C stays as it is
   and is what Range's results are compared with, until Range's own way covers
   the language; then C goes in a few large cuts.
+- Range's own machine code (`Range/Compiler/Machine`) makes every program
+  the checks run, and the app. C's still writes what `range build` gives,
+  until Range's does alone; until C's goes, the checks ask for one or the
+  other with `--by-c` and `--by-range`.
+- A linked program has no names of its functions and no unwind tables, by C's
+  code or by Range's, so `sample` and a crash report show numbers. An object
+  made by Range names each function.
 - Decided: a name is its spelling, where it is written and what holds it
   there. One graph says so (`Graph.range`), kept for the whole compile;
   there is no second one. In `macro m: Construct`, `#Construct` refers to

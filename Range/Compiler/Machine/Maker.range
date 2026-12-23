@@ -1,0 +1,538 @@
+// Makes a program's machine code from its settled steps, with no C: each
+// function's rows (Rows.range) as instructions (Arm.range), its stops after
+// it, and what all of them share, texts and the writing of them, at the end.
+// MachO.range writes the file. What is not made yet is said by its place, and
+// no file is written.
+//
+// A call gives its words in x0, x1, … and finds what it gives there. x14 to
+// x17 are used within one row and hold nothing after it. In a function's
+// frame stand x29 and x30, then those of x19 to x28 that it uses, then its
+// words without a register.
+
+// A branch to a row, a function or a routine whose place is not known yet.
+construct Bound {
+    let from: Int
+    let to: Int
+}
+
+// A place where the program stops: the branch to it, and what it says.
+construct Stop {
+    let from: Int
+    let thing: Int
+    let what: Int
+    // The registers of a position, of how many there are, and of the block,
+    // where that is what it says.
+    let at: -1
+    let count: -1
+    let block: -1
+}
+
+// What is done away from the way that is usual: the branch there, where it
+// goes on, the block it is about and the register of what it makes.
+construct Turn {
+    let from: Int
+    let back: Int
+    let block: Int
+    let into: Int
+}
+
+// What the code shares: how a program stops, and how it writes a text, a
+// number, and one without a sign.
+enum Routine {
+    case stops, writes, writesNumber, writesUnsigned, writesText, writesFloat, writesShort
+    // The same to where errors go; and `no element at 2: count is 2`.
+    case tells, tellsNumber, tellsUnsigned, tellsText, tellsFloat, tellsShort, aborts, noElement
+    // On blocks (Blocks.range).
+    case holds, letsGo, copies, resizes, addsText, addsNumber, addsUnsigned, addsFloat, addsShort, matches
+    // For what another language provides (Outside.range).
+    case lends, takesText, frees, counts, tellsWord
+    // For a program that is replaced while it runs (Live.range).
+    case outlives, asksAge
+    // Of the checking mode.
+    case checks, lost, starts, ends
+}
+
+construct Maker {
+    state settler: Settler
+    state code: Code()
+
+    // The function being made (Rows.range): its place in settler.all, its
+    // rows, how many words it has, and how many of those it is given.
+    state running: 0
+    state rows: Array<Row>()
+    state lists: Array<Int>()
+    state numbers: Array<Int>()
+    // By the number: the text whose block it is, or -1.
+    state literals: Array<Int>()
+    // By the word: of what kind the elements are where it says a block is,
+    // or -1.
+    state elements: Array<Int>()
+    // How many bits a float in it has, or 0.
+    state floats: Array<Int>()
+    state outsides: Array<Outside>()
+    state bands: Array<Band>()
+    state words: 0
+    state given: 0
+    // The words that stand in memory (Large.range): by the word its region, or
+    // -1; by the place the one it is a part of, and from which word on; and
+    // the word that says where what this function gives has to go, and the
+    // first of those that go there, or -1.
+    state regions: Array<Stretch>()
+    state regionOf: Array<Int>()
+    state fixes: Array<Reaches>()
+    state touches: Array<Array<Reaches>>()
+    let none: Array<Reaches>()
+    state roots: Array<Int>()
+    state startsAt: Array<Int>()
+    // The words that say where a region is, moved beside: from the word to
+    // the register.
+    state movedBases: Array<Bound>()
+    state givesAt: -1
+    // By the place: whether it is what a binding says the place of, 1 to be
+    // read and 2 to be changed.
+    state thereBy: Array<Int>()
+    // In the checking mode a block that is let go is filled with this, so
+    // that what still holds it finds it in x17.
+    let filled: 0x5555555555555555
+    state blocksBefore: Array<Int>()
+    state ownAt: -1
+    // By the place: its first word, how often it is filled, and which of
+    // `saids` it is as a text that is not made: -2 for none yet, -1 for one
+    // that is made.
+    state firsts: Array<Int>()
+    state written: Array<Int>()
+    state said: Array<Int>()
+    state saids: Array<Array<Piece>>()
+    state pieces: Array<Piece>()
+    // By the row, then by the word.
+    state landings: Array<Bool>()
+    state callsBefore: Array<Int>()
+    state runsBefore: Array<Int>()
+    state reads: Array<Int>()
+    state froms: Array<Int>()
+    state untils: Array<Int>()
+    state weights: Array<Int>()
+    state homes: Array<Int>()
+    // The word that has the same value for as long as this one lives.
+    state same: Array<Int>()
+    // How many of x19 to x28 it uses, and how many words of the frame.
+    state saved: 0
+    state savedFloats: 0
+    state frame: 0
+    // From the frame's word `firstSlot` on, by the place: the last word that
+    // has it; and by the word the one that has it, too, at another time.
+    state firstSlot: 0
+    state slots: Array<Int>()
+    state besides: Array<Int>()
+    // A home from here on is d0, d1, …
+    let firstFloat: 64
+    state isLeaf: false
+    let nothing: Row(does: Does.stays, a: 0, b: 0, makes: -1, thing: -1, to: -1)
+
+    state texts: Array<String>()
+    // Where the last text of each sum of its bytes is, and the one before it.
+    state heads: Array<Int>()
+    state nexts: Array<Int>()
+    state jumps: Array<Bound>()
+    state calls_: Array<Bound>()
+    // Where a word is made that says where a function is.
+    state codes: Array<Bound>()
+    state shared: Array<Bound>()
+    // A word of the code that says how far it is from it to a text, and the
+    // instructions that give a text's address.
+    state textsAt: Array<Bound>()
+    state stops: Array<Stop>()
+    state symbols: Array<String>()
+    state libraries: Array<String>()
+    // An address of a text whose end C finds by a 0.
+    state formatsAt: Array<Bound>()
+    state useAt: Array<Int>()
+    state useSymbol: Array<Int>()
+    // The texts whose blocks the function reads, and the shared table that
+    // says what is in a block (Blocks.range).
+    state literalsAt: Array<Bound>()
+    state tableAt: Array<Int>()
+    state turns: Array<Turn>()
+    // By the kind: where in `spots` its words are, and how many bytes one is.
+    state spotsFrom: Array<Int>()
+    state strides: Array<Int>()
+    state widests: Array<Int>()
+    state spots: Array<Cell>()
+    state described: Array<Int>()
+    // The words whose element x16 has the address of, and where in the code.
+    state reached: Bound(from: -1, to: -1)
+    state reachedAt: -1
+    state entry: 0
+
+    function text {
+        let of: String
+        heads.count = 0 -> { for at in 0..<16384 { heads.append(-1) } }
+        state sum: of.count
+        for at in 0..<of.count { sum: (sum * 31 + Int(of.byte(at: at))) % 16777216 }
+        state at: heads.read(at: sum % 16384)
+        at >= 0 { texts.read(at: at) = of -> return at;  at: nexts.read(at: at) }
+        nexts.append(heads.read(at: sum % 16384))
+        heads.write(at: sum % 16384, value: texts.count)
+        texts.append(of)
+        return texts.count - 1
+    }
+
+    // ---- a function
+
+    function make {
+        let which: Int
+        running: which
+        write(one: settler.all.read(at: which))
+        finish()
+    }
+
+    // Makes instructions of the rows.
+    function finish {
+        settler.failed -> return
+        // Fewer rows first, in the order they are run; who holds what is
+        // asked of those.
+        tidy()
+        shorten()
+        decide()
+        live()
+        join()
+        rename()
+        tidy()
+        shorten()
+        loosen()
+        own()
+        live()
+        join()
+        settleRegisters()
+        isLeaf: saved = 0 & savedFloats = 0 & frame = 0 & settler.live < 0
+        outside: 0
+        for row in rows { row.does = .calls -> { for count in [row.b, row.makes] { 8 * (count - most) > outside -> outside: 8 * (count - most) } } }
+        outside: (outside + 15) / 16 * 16
+        for row in rows { runs(row: row) -> isLeaf: false }
+        jumps: Array<Bound>()
+        state starts: Array<Int>()
+        state skip: 0
+        for at in 0..<rows.count {
+            starts.append(code.words.count)
+            skip > 0 -> { skip: skip - 1;  continue }
+            skip: put(row: rows.read(at: at), at: at)
+        }
+        starts.append(code.words.count)
+        for jump in jumps { code.land(from: jump.from, target: starts.read(at: jump.to)) }
+        placeStops()
+        placeTurns()
+        placeLiterals()
+    }
+
+    // The name of a function; a closure that was handed over has none.
+    function nameOf {
+        let which: Int
+        let laid: settler.all.read(at: which).laid
+        laid < 0 -> return "closure"
+        return settler.plan.nameOf(declaration: settler.plan.laid.read(at: laid).function_)
+    }
+
+    // Whether the row runs something of its own, which x30 comes back from.
+    function runs {
+        let row: Row
+        let does: row.does
+        settler.checks -> return true
+        does = .loads -> return spots.read(at: row.to).element >= 0
+        return does = .calls | does = .prints | does = .warns | does = .traces | does = .holds | does = .letsGo | does = .owns | does = .resizes
+            | does = .gathers | does = .cuts | does = .matches | does = .outside | does = .lends | does = .frees | does = .takesText | does = .counts | does = .tellsWord
+    }
+
+    // Reads each word where it is copied from, now that `same` says so.
+    function rename {
+        for at in 0..<lists.count { lists.read(at: at) >= 0 -> lists.write(at: at, value: same.read(at: lists.read(at: at))) }
+        for at in 0..<rows.count {
+            let row: rows.read(at: at)
+            isListed(does: row.does) | row.does = .goes | row.does = .stays | row.does = .closes -> continue
+            let a: { row.a >= 0 -> same.read(at: row.a);  row.a }
+            let b: { row.b >= 0 & readCount(row: row) = 2 -> same.read(at: row.b);  row.b }
+            rows.write(at: at, value: Row(does: row.does, a: a, b: b, makes: row.makes, thing: row.thing, to: row.to, fits: row.fits, touches: row.touches))
+        }
+    }
+
+    // Where a word is only copied to one that lives while the first is not
+    // written, both are one.
+    function join {
+        same: Array<Int>()
+        for at in 0..<words { same.append(at) }
+        state makes: Array<Int>()
+        for at in 0..<words { makes.append({ at < given -> 2;  0 }) }
+        for row in rows {
+            !isMany(row: row) & row.makes >= 0 -> makes.write(at: row.makes, value: makes.read(at: row.makes) + 1)
+            isMany(row: row) -> { for at in 0..<row.makes { makes.write(at: lists.read(at: row.a + row.b + at), value: 2) } }
+        }
+        for at in 0..<rows.count {
+            let row: rows.read(at: at)
+            row.does != .copies | row.a < 0 -> continue
+            // One that stands in memory stays there.
+            regionOf.read(at: row.makes) >= 0 -> continue
+            makes.read(at: row.makes) != 1 -> continue
+            let from: same.read(at: row.a)
+            let until: untils.read(at: row.makes)
+            until - at > 64 -> continue
+            state holds: true
+            for later in at + 1..<until {
+                let other: rows.read(at: later)
+                !isMany(row: other) & other.makes >= 0 -> { same.read(at: other.makes) = from -> holds: false }
+                isMany(row: other) -> { for which in 0..<other.makes { lists.read(at: other.a + other.b + which) = from -> holds: false } }
+                other.touches >= 0 -> { touchMakes(row: other, word: from) -> holds: false }
+                !holds -> break
+            }
+            // One it is written with at the very end reads it first; a loop
+            // that ends there may still need it.
+            until > at & (landings.read(at: until) | isTest(does: rows.read(at: until).does) | rows.read(at: until).does = .goes) -> {
+                let last: rows.read(at: until)
+                last.makes >= 0 & !isMany(row: last) -> { same.read(at: last.makes) = from -> holds: false }
+                isMany(row: last) -> { for which in 0..<last.makes { lists.read(at: last.a + last.b + which) = from -> holds: false } }
+                last.touches >= 0 -> { touchMakes(row: last, word: from) -> holds: false }
+            }
+            !holds -> continue
+            same.write(at: row.makes, value: from)
+            until > untils.read(at: from) -> untils.write(at: from, value: until)
+            let base: baseOf(word: from)
+            base >= 0 -> {
+                until > untils.read(at: base) -> untils.write(at: base, value: until)
+                weights.write(at: base, value: weights.read(at: base) + weights.read(at: row.makes))
+            }
+            weights.write(at: from, value: weights.read(at: from) + weights.read(at: row.makes))
+            rows.write(at: at, value: nothing)
+        }
+    }
+
+    // The register that what is saved is reached from: the stack's, or x16
+    // where what calls give stands too far below it for a pair.
+    function saves {
+        outside <= 360 -> return 31
+        outside >= 4096 -> { code.addPages(into: 16, a: 31, pages: outside / 4096);  code.addWritten(into: 16, a: 16, number: outside % 4096);  return 16 }
+        code.addWritten(into: 16, a: 31, number: outside)
+        return 16
+    }
+
+    function begin {
+        isLeaf -> return
+        let size: frameSize()
+        size > 16000000 -> refuse(at: -1, what: "a frame of more than 16,000,000 bytes")
+        // Below a stack lies one page, of 16,384 bytes, that nobody may touch:
+        // a frame of more is taken in steps that each write, so that what
+        // calls itself without end stops there and never beyond it. A step
+        // is less than a page, for what the last frame left untouched.
+        state left: size
+        left >= 12288 {
+            code.subtractPages(into: 31, a: 31, pages: 3)
+            code.store(from: 31, at: 31, offset: 0)
+            left: left - 12288
+        }
+        left >= 4096 -> code.subtractPages(into: 31, a: 31, pages: left / 4096)
+        left % 4096 > 0 -> code.subtractWritten(into: 31, a: 31, number: left % 4096)
+        let at: saves()
+        let from: { at = 31 -> outside;  0 }
+        code.storePair(one: 29, two: 30, at: at, offset: from)
+        code.addWritten(into: 29, a: 31, number: 0)
+        for pair in 0..<(saved + 1) / 2 { code.storePair(one: 19 + 2 * pair, two: 20 + 2 * pair, at: at, offset: from + 16 + 16 * pair) }
+        for pair in 0..<(savedFloats + 1) / 2 { code.storeFloats(one: 8 + 2 * pair, two: 9 + 2 * pair, at: at, offset: from + 16 + 16 * ((saved + 1) / 2 + pair)) }
+    }
+
+    function leave {
+        !isLeaf -> {
+            let at: saves()
+            let from: { at = 31 -> outside;  0 }
+            for pair in 0..<(saved + 1) / 2 { code.loadPair(one: 19 + 2 * pair, two: 20 + 2 * pair, at: at, offset: from + 16 + 16 * pair) }
+            for pair in 0..<(savedFloats + 1) / 2 { code.loadFloats(one: 8 + 2 * pair, two: 9 + 2 * pair, at: at, offset: from + 16 + 16 * ((saved + 1) / 2 + pair)) }
+            code.loadPair(one: 29, two: 30, at: at, offset: from)
+            let size: frameSize()
+            size >= 4096 -> code.addPages(into: 31, a: 31, pages: size / 4096)
+            size % 4096 > 0 -> code.addWritten(into: 31, a: 31, number: size % 4096)
+        }
+        code.return_()
+    }
+
+    // Writes one row, and gives how many after it that did as well.
+    function put {
+        let row: Row
+        let at: Int
+        let does: row.does
+        does = .stays -> return 0
+        does = .closes -> {
+            begin()
+            settler.checks & running = 0 -> run(routine: Routine.starts)
+            state list: Array<Int>()
+            for word in 0..<given { list.append(word) }
+            take(list: list, stands: stands(all: list), past: frameSize(), row: at)
+            return 0
+        }
+        does = .copies -> {
+            let home: homeOf(word: row.makes)
+            home >= firstFloat -> {
+                let wide: floats.read(at: row.makes) = 64
+                code.moveFloat(into: home - firstFloat, from: fetchFloat(word: row.a, spare: home - firstFloat, wide: wide))
+                return 0
+            }
+            row.a < 0 & home >= 0 -> { home < 32 -> writeKnown(into: home, word: row.a);  return 0 }
+            let from: fetch(word: row.a, spare: 16)
+            home < 0 -> storeWord(from: from, word: row.makes)
+            home >= 0 & home < 32 -> code.move(into: home, from: from)
+            return 0
+        }
+        does = .refers -> { refers(row: row);  return 0 }
+        does = .coded -> {
+            // How far it is from here is known once all are made.
+            codes.append(Bound(from: code.words.count, to: row.to))
+            code.address(into: 16, target: code.words.count)
+            code.put(0xD280000E)
+            code.put(0xF2A0000E)
+            code.put(0xF2C0000E)
+            code.put(0xF2E0000E)
+            code.add(into: 16, a: 16, b: 14)
+            settles(from: 16, word: row.makes)
+            return 0
+        }
+        does = .goes -> { row.a != at + 1 -> { jumps.append(Bound(from: code.words.count, to: row.a));  code.go(target: 0) };  return 0 }
+        does = .unless | does = .whenever -> {
+            let on: fetch(word: row.a, spare: 14)
+            jumps.append(Bound(from: code.words.count, to: row.b))
+            does = .unless -> code.goZero(register: on, target: 0)
+            does = .whenever -> code.goNotZero(register: on, target: 0)
+            return 0
+        }
+        compares(does: does) -> return compared(row: row, at: at)
+        does = .turns -> {
+            let from: fetch(word: row.a, spare: 14)
+            code.compareWritten(a: from, number: 0)
+            code.set(into: into(word: row.makes), test: Test.same)
+            keep(word: row.makes)
+            return 0
+        }
+        does = .calls -> {
+            bring(first: row.a, stands: stands(all: listed(from: row.a, count: row.b)), past: 0)
+            // A closure that was handed over says itself where its code is.
+            let to: settler.all.read(at: row.to)
+            to.there -> { let large: { to.gives >= 0 -> parts(kind: to.gives).count > settler.wide;  false };  code.callAt(register: { large -> 1;  0 }) }
+            // The one that is replaced runs as the program has it by then.
+            to.laid >= 0 & to.laid = settler.live -> runSystem(name: "_rangeLiveDispatch")
+            !to.there & (to.laid < 0 | to.laid != settler.live) -> { calls_.append(Bound(from: code.words.count, to: row.to));  code.call(target: 0) }
+            let list: listed(from: row.a + row.b, count: row.makes)
+            take(list: list, stands: stands(all: list), past: 0, row: at)
+            return 0
+        }
+        does = .leaves -> {
+            bring(first: row.a, stands: stands(all: listed(from: row.a, count: row.b)), past: frameSize())
+            row.b = 0 & running = 0 -> code.write(into: 0, number: 0)
+            settler.checks & running = 0 -> { run(routine: Routine.ends);  return 0 }
+            leave()
+            return 0
+        }
+        onBlocks(row: row, at: at) -> return 0
+        does = .prints -> { prints(row: row, to: 1);  return 0 }
+        does = .traces -> { prints(row: row, to: 2);  return 0 }
+        does = .stops | does = .warns -> {
+            state whole: does = .stops
+            let band: bands.read(at: row.to)
+            row.b > 0 -> whole: false
+            !whole -> {
+                let at: settler.plan.graph.occurrence(of: called(at: row.thing))
+                let warns: { does = .warns -> "warning: ";  "" }
+                prints(row: row, to: 2, before: "\(settler.plan.graph.paths.read(at: at.source)):\(at.line):\(at.column): \(warns)")
+                does = .stops -> run(routine: Routine.aborts)
+                return 0
+            }
+            state said_: ""
+            for which in 0..<band.count { said_: said_ + texts.read(at: pieces.read(at: band.first + which).text) }
+            says(thing: called(at: row.thing), what: text(of: said_))
+            return 0
+        }
+        works(row: row)
+        return 0
+    }
+
+    // The name that says a message: `diagnostic` of `diagnostic("no")`.
+    function called {
+        let at: Int
+        settler.plan.word(of: at) = .openParen -> return settler.plan.held(holder: at, fact: .of)
+        return at
+    }
+
+    // ---- the program
+
+    // Makes the program and writes it to `path`: 0 when it was written.
+    function program {
+        let path: String
+        // An object, for a linker to put beside others: its `@main` and what
+        // C may call, or the one function that is replaced (Live.range).
+        let object: false
+        let live: ""
+        !settler.plan.begin() -> return 65
+        let main: settler.plan.main_()
+        main < 0 -> { reportError(message: "no block applies @main");  return 64 }
+        settler.checks -> settler.plan.checks: true
+        let laid: settler.plan.lay(function_: main, given: Array<Int>(), declaration: -1)
+        let replaces: { live = "" -> -1;  replaced(name: live) }
+        settler.failed -> return 70
+        replaces >= 0 -> settler.replaces(laid: replaces)
+        settler.settle(laid: laid)
+        // What a running program keeps is freed by the one after it: what its
+        // blocks are of has the same place in the table of both.
+        let tick: { replaces >= 0 -> settler.settle(laid: replaces);  -1 }
+        let layout: { tick >= 0 & !settler.failed -> layoutOf(which: tick);  "" }
+        let entered: { object & tick < 0 & !settler.failed -> exported();  Array<Int>() }
+        settler.checks & settler.plan.differing > 0 -> reportError(message: "\(settler.plan.differing) places hold what the graph does not say")
+        settler.failed -> return 70
+        state exports: Array<String>()
+        state offsets: Array<Int>()
+        // Those whose steps stand in place of every call of them are not made.
+        state begins: Array<Int>()
+        for one in settler.all { begins.append(-1) }
+        state wanted: [0]
+        for one in entered { wanted.append(one) }
+        tick >= 0 -> wanted.append(tick)
+        state next: 0
+        next < wanted.count {
+            let which: wanted.read(at: next)
+            next: next + 1
+            begins.read(at: which) >= 0 -> continue
+            begins.write(at: which, value: code.words.count)
+            // For whoever samples the program: each function by its name.
+            object & which != 0 -> {
+                exports.append("\(nameOf(which: which)).\(which)")
+                offsets.append(4 * code.words.count)
+            }
+            let from: calls_.count
+            let coded: codes.count
+            make(which: which)
+            settler.failed -> return 70
+            for at in from..<calls_.count { wanted.append(calls_.read(at: at).to) }
+            for at in coded..<codes.count { wanted.append(codes.read(at: at).to) }
+        }
+        object -> { exports.append("_main");  offsets.append(0) }
+        for one in entered {
+            exports.append("_" + nameOf(which: one))
+            offsets.append(4 * code.words.count)
+            enter(to: one)
+            finish()
+            settler.failed -> return 70
+        }
+        for one in codes {
+            let away: 4 * (begins.read(at: one.to) - one.from)
+            for at in 0..<4 { code.words.write(at: one.from + 1 + at, value: code.words.read(at: one.from + 1 + at) + away.shiftedRight(by: 16 * at).and(0xFFFF) * 32) }
+        }
+        for one in calls_ { code.land(from: one.from, target: begins.read(at: one.to)) }
+        tick >= 0 -> {
+            exports.append("_" + nameOf(which: tick))
+            offsets.append(4 * begins.read(at: tick))
+            exports.append("_rangeLiveLayout")
+            offsets.append(4 * code.words.count)
+            placesBytes(of: layout)
+            code.put(0)
+        }
+        placeShared()
+        state image: Image()
+        for word in code.words { image.put32(value: word) }
+        let machine: Machine(code: image.bytes, useAt: useAt, useSymbol: useSymbol, symbols: symbols, libraries: libraries)
+        let failure: { object -> writeObjectFile(machine: machine, path: path, exports: exports, offsets: offsets);  writeExecutable(entry: 0, machine: machine, path: path) }
+        failure != 0 -> { reportError(message: "cannot write \(path)");  return 70 }
+        return 0
+    }
+}

@@ -519,14 +519,20 @@ function writeExecutable {
 // on its adrp/ldr pair, for the slot the linker makes; each export and import
 // is a symbol. The linker lays out, binds and signs the program.
 function writeObject {
-    let machine: readMachine()
-    let path: machinePath()
     state exports: Array<String>()
     state offsets: Array<Int>()
     for index in 0..<machineExportCount() {
         exports.append(machineExportSymbol(index: index))
         offsets.append(machineExportOffset(index: index))
     }
+    return writeObjectFile(machine: readMachine(), path: machinePath(), exports: exports, offsets: offsets)
+}
+
+function writeObjectFile {
+    let machine: Machine
+    let path: String
+    let exports: Array<String>
+    let offsets: Array<Int>
     // The header; LC_SEGMENT_64 with one section; LC_BUILD_VERSION;
     // LC_SYMTAB; LC_DYSYMTAB.
     let commandsSize: 72 + 80 + 24 + 24 + 80

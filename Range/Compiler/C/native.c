@@ -79,7 +79,7 @@ void rangeCallImportFrom(RangeMachine *machine, const char *symbol, const char *
 }
 
 /* ---- the Mach-O writer ----------------------------------------------------
- * The Range writer (Range/Compiler/MachO.range) lays out and writes
+ * The Range writer (Range/Compiler/Machine/MachO.range) lays out and writes
  * the file; C hands it the machine one piece at a time through these. */
 
 static const RangeMachine *written;

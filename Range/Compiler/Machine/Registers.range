@@ -1,0 +1,289 @@
+// Which register has which word (Maker.range): brings a word to where an
+// instruction can have it, puts it back, and moves many at once, as a call
+// and its end ask for: x0 to x1 and x1 to x0 take a third.
+
+extension Maker {
+    // ---- where words are
+
+    function homeOf { let word: Int;  return homes.read(at: same.read(at: word)) }
+
+    // The register that has `word`: its own, or `spare` once it is there.
+    function fetch {
+        let word: Int
+        let spare: Int
+        word < 0 -> {
+            numbers.read(at: -1 - word) = 0 & literals.read(at: -1 - word) = -1 -> return 31
+            writeKnown(into: spare, word: word)
+            return spare
+        }
+        let home: homeOf(word: word)
+        // What another case of an enum would hold: nothing wrote it.
+        home = 32 -> return 31
+        home >= firstFloat -> { code.floatToBits(into: spare, from: home - firstFloat, wide: floats.read(at: word) = 64);  return spare }
+        home >= 0 -> return home
+        loadWord(into: spare, word: word)
+        return spare
+    }
+
+    // The register d0, d1, … that has the float `word`.
+    function fetchFloat {
+        let word: Int
+        let spare: Int
+        let wide: Bool
+        let home: { word >= 0 -> homeOf(word: word);  -1 }
+        home >= firstFloat & home != 32 -> return home - firstFloat
+        word >= 0 & home < 0 -> { loadWord(into: spare, word: word, float: true);  return spare }
+        code.bitsToFloat(into: spare, from: fetch(word: word, spare: 17), wide: wide)
+        return spare
+    }
+    // The register to make a float in, and once it is made, its place.
+    function intoFloat { let word: Int;  let home: homeOf(word: word);  home >= firstFloat -> return home - firstFloat;  return 30 }
+    function keepFloat { let word: Int;  let home: homeOf(word: word);  home < 0 -> storeWord(from: 30, word: word, float: true) }
+
+    function writeKnown {
+        let into: Int
+        let word: Int
+        let text: literals.read(at: -1 - word)
+        text = -1 -> { code.write(into: into, number: numbers.read(at: -1 - word));  return }
+        text = -2 | settler.live >= 0 -> { outlives(text: text, into: into);  return }
+        literalsAt.append(Bound(from: code.words.count, to: text))
+        code.address(into: into, target: code.words.count)
+    }
+
+    // Brings the word `word`, which has no register, and puts it back: from
+    // the frame, or from where its region is. `movedBases` says in which
+    // register a base is while a call's words are brought.
+    function baseRegister {
+        let word: Int
+        let spare: Int
+        let base: baseOf(word: word)
+        for one in movedBases { one.from = base -> return one.to }
+        let home: homeOf(word: base)
+        home >= 0 & home < 32 -> return home
+        fromFrame(into: spare, offset: offset(of: home))
+        return spare
+    }
+    function loadWord {
+        let into: Int
+        let word: Int
+        let float: false
+        let is_: same.read(at: word)
+        baseOf(word: is_) < 0 -> {
+            fromFrame(into: into, offset: offset(of: homeOf(word: is_)), float: float)
+            return
+        }
+        let from: baseRegister(word: is_, spare: { float -> 17;  into })
+        let by: 8 * (is_ - regions.read(at: regionOf.read(at: is_)).first)
+        float -> { code.loadFloat(into: into, at: from, offset: by, wide: true);  return }
+        code.load(into: into, at: from, offset: by)
+    }
+    function storeWord {
+        let from: Int
+        let word: Int
+        let float: false
+        let is_: same.read(at: word)
+        baseOf(word: is_) < 0 -> {
+            toFrame(from: from, offset: offset(of: homeOf(word: is_)), float: float)
+            return
+        }
+        let to: baseRegister(word: is_, spare: 17)
+        let by: 8 * (is_ - regions.read(at: regionOf.read(at: is_)).first)
+        float -> { code.storeFloat(from: from, at: to, offset: by, wide: true);  return }
+        code.store(from: from, at: to, offset: by)
+    }
+
+    // A word of the frame, `offset` bytes from sp. An instruction reaches
+    // 32,760 of them: further on x29 goes along, 4096 at a time, and is back
+    // after it.
+    function fromFrame {
+        let into: Int
+        let offset: Int
+        let float: false
+        let at: near(offset: offset)
+        let from: { at = 31 -> offset;  offset % 4096 }
+        float -> code.loadFloat(into: into, at: at, offset: from, wide: true)
+        !float -> code.load(into: into, at: at, offset: from)
+        at = 29 -> code.addWritten(into: 29, a: 31, number: 0)
+    }
+    function toFrame {
+        let from: Int
+        let offset: Int
+        let float: false
+        let at: near(offset: offset)
+        let to: { at = 31 -> offset;  offset % 4096 }
+        float -> code.storeFloat(from: from, at: at, offset: to, wide: true)
+        !float -> code.store(from: from, at: at, offset: to)
+        at = 29 -> code.addWritten(into: 29, a: 31, number: 0)
+    }
+    function near { let offset: Int;  offset <= 32760 -> return 31;  code.addPages(into: 29, a: 31, pages: offset / 4096);  return 29 }
+
+    // Where the words from `row.a` on are.
+    function refers {
+        let row: Row
+        let first: same.read(at: row.a)
+        let into: into(word: row.makes)
+        let base: baseOf(word: first)
+        let from: { base < 0 -> 31;  baseRegister(word: first, spare: into) }
+        let by: { base < 0 -> offset(of: homeOf(word: first));  8 * (first - regions.read(at: regionOf.read(at: first)).first) }
+        by < 4096 -> code.addWritten(into: into, a: from, number: by)
+        by >= 4096 -> { code.addPages(into: into, a: from, pages: by / 4096);  code.addWritten(into: into, a: into, number: by % 4096) }
+        keep(word: row.makes)
+    }
+
+    // Where in the frame the word of the home -1, -2, … is.
+    function offset { let of: Int;  return outside + 16 + (saved + 1) / 2 * 16 + (savedFloats + 1) / 2 * 16 + 8 * (-1 - of) }
+
+    // What a call gives or finds past x13 stands at the bottom of the frame
+    // of the one that calls, the first of it at sp.
+    let most: 14
+    state outside: 0
+    function frameSize { isLeaf -> return 0;  return (offset(of: -1 - frame) + 15) / 16 * 16 }
+
+    // The register to make `word` in, and once it is made, its place.
+    function into { let word: Int;  let home: homeOf(word: word);  home >= 0 & home < 32 -> return home;  return 16 }
+    function keep { let word: Int;  let home: homeOf(word: word);  home < 0 | home >= firstFloat -> settles(from: 16, word: word) }
+
+    // The number a row names, when it is known and fits in an instruction.
+    function small {
+        let word: Int
+        word >= 0 -> return -1
+        let number: numbers.read(at: -1 - word)
+        number >= 0 & number < 4096 -> return number
+        return -1
+    }
+
+    // ---- moving many at once
+
+    // Moves the registers `from` to `to`, each what it was before any of it.
+    function moves {
+        let from: Array<Int>
+        let to: Array<Int>
+        let floats: false
+        state from_: Array<Int>()
+        state to_: Array<Int>()
+        for at in 0..<from.count {
+            from.read(at: at) != to.read(at: at) -> { from_.append(from.read(at: at));  to_.append(to.read(at: at)) }
+        }
+        from_.count > 0 {
+            state free: -1
+            for at in 0..<to_.count {
+                state read: false
+                for other in from_ { other = to_.read(at: at) -> read: true }
+                !read -> { free: at;  break }
+            }
+            free >= 0 -> {
+                floats -> code.moveFloat(into: to_.read(at: free), from: from_.read(at: free))
+                !floats -> code.move(into: to_.read(at: free), from: from_.read(at: free))
+                from_.remove(at: free)
+                to_.remove(at: free)
+                continue
+            }
+            // Each waits for another: x16 takes one out of the ring, or d31.
+            let one: from_.read(at: 0)
+            let away: { floats -> 31;  16 }
+            floats -> code.moveFloat(into: away, from: one)
+            !floats -> code.move(into: away, from: one)
+            for at in 0..<from_.count { from_.read(at: at) = one -> from_.write(at: at, value: away) }
+        }
+    }
+
+    // Brings the words `lists` has from `first` on to where a call or its
+    // end has them: `stands` says for each a home, or -1 past the registers.
+    function bring {
+        let first: Int
+        let stands: Array<Int>
+        let past: Int
+        state from: Array<Int>()
+        state to: Array<Int>()
+        state fromFloats: Array<Int>()
+        state toFloats: Array<Int>()
+        for at in 0..<stands.count {
+            stands.read(at: at) < 0 -> toFrame(from: fetch(word: lists.read(at: first + at), spare: 16), offset: past + 8 * (at - most))
+        }
+        for at in 0..<stands.count {
+            let word: lists.read(at: first + at)
+            let home: { word >= 0 -> homeOf(word: word);  -1 }
+            let stand: stands.read(at: at)
+            stand < 0 | home < 0 | home = 32 -> continue
+            stand >= firstFloat -> { fromFloats.append(home - firstFloat);  toFloats.append(stand - firstFloat);  continue }
+            from.append(home)
+            to.append(stand)
+        }
+        // A base that stands where a word is brought to waits beside.
+        for at in 0..<stands.count {
+            let word: lists.read(at: first + at)
+            word < 0 | stands.read(at: at) < 0 -> continue
+            homeOf(word: word) >= 0 -> continue
+            let base: baseOf(word: same.read(at: word))
+            base < 0 -> continue
+            let home: homeOf(word: base)
+            home < 0 | home > 13 -> continue
+            state there: false
+            for one in movedBases { one.from = base -> there: true }
+            there -> continue
+            movedBases.count = 3 -> { refuse(at: -1, what: "words of four places in memory given at once");  return }
+            let beside: { movedBases.count = 0 -> 17;  movedBases.count = 1 -> 15;  14 }
+            code.move(into: beside, from: home)
+            movedBases.append(Bound(from: base, to: beside))
+        }
+        moves(from: from, to: to)
+        moves(from: fromFloats, to: toFloats, floats: true)
+        for at in 0..<stands.count {
+            let word: lists.read(at: first + at)
+            let stand: stands.read(at: at)
+            stand < 0 -> continue
+            word < 0 -> { writeKnown(into: stand, word: word);  continue }
+            homeOf(word: word) >= 0 -> continue
+            stand >= firstFloat -> loadWord(into: stand - firstFloat, word: word, float: true)
+            stand < firstFloat -> loadWord(into: stand, word: word)
+        }
+        movedBases.count > 0 -> movedBases: Array<Bound>()
+    }
+
+    // Whether nothing reads `word` past `row`. One in memory may be read by
+    // whoever is told where it is.
+    function isDone { let word: Int;  let row: Int;  let is_: same.read(at: word);  return regionOf.read(at: is_) < 0 & untils.read(at: is_) <= row }
+
+    // Takes them from there to where they live.
+    function take {
+        let list: Array<Int>
+        let stands: Array<Int>
+        let past: Int
+        let row: Int
+        state from: Array<Int>()
+        state to: Array<Int>()
+        state fromFloats: Array<Int>()
+        state toFloats: Array<Int>()
+        for at in 0..<list.count {
+            let stand: stands.read(at: at)
+            // One nothing reads after this may share its register.
+            stand < 0 | isDone(word: list.read(at: at), row: row) -> continue
+            let home: homeOf(word: list.read(at: at))
+            home = 32 -> continue
+            stand >= firstFloat -> {
+                home < 0 -> storeWord(from: stand - firstFloat, word: list.read(at: at), float: true)
+                home >= 0 -> { fromFloats.append(stand - firstFloat);  toFloats.append(home - firstFloat) }
+                continue
+            }
+            home < 0 -> storeWord(from: stand, word: list.read(at: at))
+            home >= 0 -> { from.append(stand);  to.append(home) }
+        }
+        moves(from: from, to: to)
+        moves(from: fromFloats, to: toFloats, floats: true)
+        for at in most..<list.count {
+            let home: homeOf(word: list.read(at: at))
+            home = 32 | isDone(word: list.read(at: at), row: row) -> continue
+            fromFrame(into: { home < 0 | home >= firstFloat -> 16;  home }, offset: past + 8 * (at - most))
+            home < 0 | home >= firstFloat -> settles(from: 16, word: list.read(at: at))
+        }
+    }
+
+    // Where the words of `all` stand for a call between two functions.
+    function stands {
+        let all: Array<Int>
+        state found: Array<Int>()
+        for at in 0..<all.count { found.append({ at >= most -> -1;  all.read(at: at) < 0 -> at;  standsAt(word: all.read(at: at), at: at) }) }
+        return found
+    }
+    function listed { let from: Int;  let count: Int;  state all: Array<Int>();  for at in 0..<count { all.append(lists.read(at: from + at)) };  return all }
+}

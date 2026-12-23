@@ -1,0 +1,310 @@
+// The numbers of a function being made (Maker.range): comparing, sums that
+// stop where they do not fit, `x + 1` in an Int and in a Byte, and floats.
+
+extension Maker {
+    // ---- comparisons
+
+    function asked {
+        let does: Does
+        let signed: Bool
+        does = .isSame -> return Test.same
+        does = .isLess -> { signed -> return Test.less;  return Test.below }
+        does = .isMore -> { signed -> return Test.more;  return Test.above }
+        does = .isAtMost -> { signed -> return Test.atMost;  return Test.notAbove }
+        signed -> return Test.atLeast
+        return Test.notBelow
+    }
+
+    // A comparison that only the test after it reads is the test.
+    function compared {
+        let row: Row
+        let at: Int
+        let float: floatOf(size: row.to)
+        float > 0 -> {
+            let a: fetchFloat(word: row.a, spare: 30, wide: float = 64)
+            let nothing_: { row.b < 0 -> numbers.read(at: -1 - row.b) = 0;  false }
+            nothing_ -> code.compareNothing(a: a, wide: float = 64)
+            !nothing_ -> code.compareFloat(a: a, b: fetchFloat(word: row.b, spare: 31, wide: float = 64), wide: float = 64)
+        }
+        float = 0 -> {
+            let a: fetch(word: row.a, spare: 14)
+            let number: small(word: row.b)
+            number >= 0 & a != 31 -> code.compareWritten(a: a, number: number)
+            number < 0 | a = 31 -> code.compare(a: a, b: fetch(word: row.b, spare: 15))
+        }
+        // One that is no number is not below, above or the same as any.
+        state test: {
+            float > 0 & row.does = .isLess -> Test.under
+            float > 0 & row.does = .isAtMost -> Test.notAbove
+            asked(does: row.does, signed: { row.to < 0 | float > 0 -> true;  settler.plan.sizes.read(at: row.to).signed })
+        }
+        state after: at + 1
+        state word: row.makes
+        state left: reads.read(at: row.makes)
+        // `!(a < b)` turns it round first.
+        after < rows.count {
+            let next: rows.read(at: after)
+            next.does != .turns | next.a != word | landings.read(at: after) | left != { next.makes = word -> 2;  1 } -> break
+            test: test.opposite()
+            left: { next.makes = word -> 1;  reads.read(at: next.makes) }
+            word: next.makes
+            after: after + 1
+        }
+        after < rows.count & left = 1 -> {
+            let next: rows.read(at: after)
+            isTest(does: next.does) & next.a = word & !landings.read(at: after) -> {
+                jumps.append(Bound(from: code.words.count, to: next.b))
+                code.goWhen(test: { next.does = .unless -> test.opposite();  test }, target: 0)
+                return after - at
+            }
+        }
+        code.set(into: into(word: word), test: test)
+        keep(word: word)
+        return after - at - 1
+    }
+
+    // ---- numbers
+
+    function works {
+        let row: Row
+        let size: settler.plan.sizes.read(at: row.to)
+        let does: row.does
+        does = .converts -> { converts(row: row, from: size);  return }
+        size.float -> { worksFloat(row: row, wide: size.bits = 64);  return }
+        let made: into(word: row.makes)
+        let name: settler.plan.text(of: row.thing)
+        let unfit: "result of '\(name)' does not fit \(settler.plan.sizeNamed(size: row.to))"
+        let wide: size.bits = 64
+        does = .adds | does = .subtracts | does = .negates -> {
+            let adds: does = .adds
+            // `1 + n` is n + 1, and `-n` is 0 - n.
+            let turned: adds & row.a < 0
+            let a: { does = .negates -> 31;  fetch(word: { turned -> row.b;  row.a }, spare: 14) }
+            let other: { does = .negates -> row.a;  turned -> row.a;  row.b }
+            let number: small(word: other)
+            // The number a loop counts is less than its end.
+            let asks: !row.fits & settler.plan.word(of: row.thing) != .upTo
+            let onto: { wide -> made;  16 }
+            number >= 0 & a != 31 -> {
+                adds & asks -> code.addWrittenAsked(into: onto, a: a, number: number)
+                adds & !asks -> code.addWritten(into: onto, a: a, number: number)
+                !adds -> code.subtractWrittenAsked(into: onto, a: a, number: number)
+            }
+            number < 0 | a = 31 -> {
+                let b: fetch(word: other, spare: 15)
+                adds -> code.addAsked(into: onto, a: a, b: b)
+                !adds -> code.subtractAsked(into: onto, a: a, b: b)
+            }
+            wide & asks -> {
+                code.goWhen(test: { size.signed -> Test.overflow;  adds -> Test.notBelow;  Test.below }, target: 0)
+                stop(thing: row.thing, what: unfit)
+            }
+            !wide & asks -> fits(from: 16, size: size, thing: row.thing, what: unfit)
+            !wide -> code.move(into: made, from: 16)
+            keep(word: row.makes)
+            return
+        }
+        let a: fetch(word: row.a, spare: 14)
+        does = .inverts -> { code.invert(into: 16, from: a);  narrowed(into: made, size: size);  keep(word: row.makes);  return }
+        let known: { row.b < 0 -> numbers.read(at: -1 - row.b);  0 }
+        let b: fetch(word: row.b, spare: 15)
+        does = .multiplies -> {
+            code.multiply(into: 16, a: a, b: b)
+            size.signed -> {
+                code.multiplyHigh(into: 17, a: a, b: b)
+                code.compareSign(high: 17, low: 16)
+                code.goWhen(test: Test.other, target: 0)
+            }
+            !size.signed -> { code.multiplyHighUnsigned(into: 17, a: a, b: b);  code.goNotZero(register: 17, target: 0) }
+            stop(thing: row.thing, what: unfit)
+            !wide -> fits(from: 16, size: size, thing: row.thing, what: unfit)
+            code.move(into: made, from: 16)
+            keep(word: row.makes)
+            return
+        }
+        does = .divides | does = .remains -> {
+            known = 0 -> { code.goZero(register: b, target: 0);  stop(thing: row.thing, what: "division by zero in '\(name)'") }
+            // The smallest number divided by -1 is the one that does not fit.
+            wide & size.signed & does = .divides & (known = 0 | known = -1) -> {
+                code.addWrittenAsked(into: 31, a: b, number: 1)
+                code.goWhen(test: Test.other, target: code.words.count + 3)
+                code.subtractAsked(into: 31, a: 31, b: a)
+                code.goWhen(test: Test.overflow, target: 0)
+                stop(thing: row.thing, what: unfit)
+            }
+            size.signed -> code.divide(into: 16, a: a, b: b)
+            !size.signed -> code.divideUnsigned(into: 16, a: a, b: b)
+            does = .divides & !wide -> fits(from: 16, size: size, thing: row.thing, what: unfit)
+            does = .divides -> code.move(into: made, from: 16)
+            does = .remains -> code.multiplySubtract(into: made, a: 16, b: b, from: a)
+            // A division leaves x16 free for what goes to the frame.
+            keep(word: row.makes)
+            return
+        }
+        does = .shiftsLeft | does = .shiftsRight | does = .rotatesLeft | does = .rotatesRight -> {
+            shifts(row: row, a: a, b: b, size: size, known: { row.b < 0 -> known;  -1 })
+            return
+        }
+        does = .ands -> code.both(into: made, a: a, b: b)
+        does = .ors -> code.either(into: made, a: a, b: b)
+        does = .xors -> code.differ(into: made, a: a, b: b)
+        does != .ands & does != .ors & does != .xors -> refuse(at: row.thing, what: "'\(name)'")
+        keep(word: row.makes)
+    }
+
+    // Moves the bits of a by b places. Those past either end are gone, all of
+    // them when b is no less than there are; a rotation brings them back in at
+    // the other end.
+    function shifts {
+        let row: Row
+        let a: Int
+        let b: Int
+        let size: Width
+        // How many places where that is written, or -1.
+        let known: Int
+        let does: row.does
+        let name: { does = .shiftsLeft -> "shiftedLeft";  does = .shiftsRight -> "shiftedRight";  does = .rotatesLeft -> "rotatedLeft";  "rotatedRight" }
+        known < 0 -> {
+            code.compare(a: b, b: 31)
+            code.goWhen(test: Test.less, target: 0)
+            stop(thing: row.thing, what: "'\(name)' by a negative count")
+        }
+        let whole: does = .shiftsRight & size.signed
+        does = .shiftsLeft | does = .shiftsRight -> {
+            let below: known >= 0 & known < 64
+            does = .shiftsLeft -> code.shiftLeft(into: 16, a: a, b: b)
+            does = .shiftsRight & !whole -> code.shiftRight(into: 16, a: a, b: b)
+            whole -> {
+                code.write(into: 17, number: 63)
+                !below -> { code.compare(a: b, b: 17);  code.pick(into: 17, test: Test.below, a: b, b: 17) }
+                code.shiftRightSigned(into: 16, a: a, b: { below -> b;  17 })
+            }
+            !below & !whole -> {
+                code.compareWritten(a: b, number: 64)
+                code.pick(into: 16, test: Test.below, a: 16, b: 31)
+            }
+        }
+        does = .rotatesLeft | does = .rotatesRight -> {
+            let narrow: size.bits < 64 & size.signed
+            let from: { narrow -> 14;  a }
+            code.move(into: 15, from: b)
+            narrow -> code.lowest(into: 14, from: a, count: size.bits, signed: false)
+            // Right by n is n places right, and the rest of them left.
+            code.write(into: 17, number: size.bits)
+            code.divideUnsigned(into: 16, a: 15, b: 17)
+            code.multiplySubtract(into: 15, a: 16, b: 17, from: 15)
+            does = .rotatesLeft -> code.subtract(into: 15, a: 17, b: 15)
+            code.shiftRight(into: 16, a: from, b: 15)
+            code.subtract(into: 17, a: 17, b: 15)
+            code.shiftLeft(into: 17, a: from, b: 17)
+            code.either(into: 16, a: 16, b: 17)
+        }
+        size.bits < 64 & does != .shiftsRight -> code.lowest(into: 16, from: 16, count: size.bits, signed: size.signed)
+        settles(from: 16, word: row.makes)
+    }
+
+    // A float operator stops instead of making what is no number, which alone
+    // is not the same as itself.
+    function worksFloat {
+        let row: Row
+        let wide: Bool
+        let does: row.does
+        let into: intoFloat(word: row.makes)
+        let a: fetchFloat(word: row.a, spare: 30, wide: wide)
+        does = .negates -> { code.negateFloat(into: into, from: a, wide: wide);  keepFloat(word: row.makes);  return }
+        let b: fetchFloat(word: row.b, spare: 31, wide: wide)
+        let name: settler.plan.text(of: row.thing)
+        does = .divides -> {
+            let is: { row.b < 0 -> numbers.read(at: -1 - row.b);  0 }
+            is.shiftedLeft(by: { wide -> 1;  33 }) = 0 -> {
+                code.compareNothing(a: b, wide: wide)
+                code.goWhen(test: Test.same, target: 0)
+                stop(thing: row.thing, what: "division by zero in '/'")
+            }
+        }
+        does = .adds -> code.addFloat(into: into, a: a, b: b, wide: wide)
+        does = .subtracts -> code.subtractFloat(into: into, a: a, b: b, wide: wide)
+        does = .multiplies -> code.multiplyFloat(into: into, a: a, b: b, wide: wide)
+        does = .divides -> code.divideFloat(into: into, a: a, b: b, wide: wide)
+        does != .adds & does != .subtracts & does != .multiplies & does != .divides -> refuse(at: row.thing, what: "'\(name)' of floats")
+        code.compareFloat(a: into, b: into, wide: wide)
+        code.goWhen(test: Test.overflow, target: 0)
+        stop(thing: row.thing, what: "result of '\(name)' is not a number in \(settler.plan.sizeNamed(size: row.to))")
+        keepFloat(word: row.makes)
+    }
+
+    // Stops when `from` is no number of `size`.
+    function fits {
+        let from: Int
+        let size: Width
+        let thing: Int
+        let what: String
+        size.bits = 64 -> return
+        code.lowest(into: 17, from: from, count: size.bits, signed: size.signed)
+        code.compare(a: 17, b: from)
+        code.goWhen(test: Test.other, target: 0)
+        stop(thing: thing, what: what)
+    }
+
+    function narrowed { let into: Int;  let size: Width;  code.lowest(into: into, from: 16, count: size.bits, signed: size.signed) }
+
+    // `Byte(n)`: the same number of another size.
+    function converts {
+        let row: Row
+        let from: Width
+        let to: settler.plan.sizes.read(at: row.b)
+        to.float | from.float -> { convertsFloat(row: row, from: from, to: to);  return }
+        let a: fetch(word: row.a, spare: 14)
+        let what: "the value does not fit \(settler.plan.sizeNamed(size: row.b))"
+        from.signed != to.signed & (from.signed | from.bits = 64) -> {
+            code.compare(a: a, b: 31)
+            code.goWhen(test: Test.less, target: 0)
+            stop(thing: row.thing, what: what)
+        }
+        fits(from: a, size: to, thing: row.thing, what: what)
+        let made: into(word: row.makes)
+        code.move(into: made, from: a)
+        keep(word: row.makes)
+    }
+
+    // `Float(n)`: the same number, or the program stops.
+    function convertsFloat {
+        let row: Row
+        let from: Width
+        let to: Width
+        let wide: to.bits = 64
+        let what: "the value has no exact \(settler.plan.sizeNamed(size: row.b))"
+        !to.float -> { refuse(at: row.thing, what: "a float as a number");  return }
+        let into: intoFloat(word: row.makes)
+        !from.float -> {
+            let a: fetch(word: row.a, spare: 14)
+            // The nearest float to the largest of 64 bits is past it, and would
+            // be read back as it.
+            from.bits = 64 -> {
+                code.write(into: 17, number: { from.signed -> 9223372036854775807;  -1 })
+                code.compare(a: a, b: 17)
+                code.goWhen(test: Test.same, target: 0)
+                stop(thing: row.thing, what: what)
+            }
+            code.numberToFloat(into: into, from: a, wide: wide, signed: from.signed)
+            code.floatToNumber(into: 17, from: into, wide: wide, signed: from.signed)
+            code.compare(a: 17, b: a)
+            code.goWhen(test: Test.other, target: 0)
+            stop(thing: row.thing, what: what)
+            keepFloat(word: row.makes)
+            return
+        }
+        let a: fetchFloat(word: row.a, spare: 31, wide: from.bits = 64)
+        from.bits = to.bits -> code.moveFloat(into: into, from: a)
+        from.bits < to.bits -> code.widen(into: into, from: a)
+        from.bits > to.bits -> {
+            code.shorten(into: 29, from: a)
+            code.widen(into: 28, from: 29)
+            code.compareFloat(a: a, b: 28, wide: true)
+            code.goWhen(test: Test.other, target: 0)
+            stop(thing: row.thing, what: what)
+            code.moveFloat(into: into, from: 29)
+        }
+        keepFloat(word: row.makes)
+    }
+}

@@ -117,6 +117,10 @@ enum Does {
     case ands, ors, xors, inverts, shiftsLeft, shiftsRight, rotatesLeft, rotatesRight
     // For a record of the run: `a` now holds something new.
     case tells
+    // What a machine does between two steps (Machine/Rows.range): who holds a
+    // block, its words, the texts of C, a number beside others in a word,
+    // where the code of a closure is.
+    case stays, holds, letsGo, owns, loads, saves, within, matches, gathers, frees, lends, takesText, packs, unpacks, keeps, coded
     // Writes the text in `a` to the errors, for --trace-derived.
     case traces
 }
@@ -149,6 +153,8 @@ construct Laid {
     let function_: Int
     let given: Array<Int>
     let of: Int
+    // The kind of the value whose function it is, or -1.
+    let on: Int
     let fields: Int
     let first: Int
     let places: Int
@@ -823,7 +829,7 @@ construct Plan {
         checks & said < 0 & gives_ = -2 -> print("\(graph.place(of: function_)): what '\(nameOf(declaration: function_))' gives is not known")
         state held: Array<Int>()
         apart -> { for row in 0..<fields + most { held.append({ row < kindAt.count -> kindAt.read(at: row);  -1 }) } }
-        laid.append(Laid(function_: function_, given: given, of: declaration, fields: fields, first: start, places: most,
+        laid.append(Laid(function_: function_, given: given, of: declaration, on: standsOn, fields: fields, first: start, places: most,
             writes: changes, gives: { said >= 0 -> said;  gives_ >= 0 -> gives_;  -1 }, kinds: held))
         one.laid: laid.count - 1
         wanted.write(at: at, value: one)
