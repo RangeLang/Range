@@ -45,49 +45,50 @@ macro view: Construct {
     // Code of its own, from its members: the values it provides, and its
     // body, which a view that reads takes from itself built again with each
     // member it reads filled.
-    state values: ""
-    state inputs: ""
-    state stored: ""
-    state reading: false
+    let stored: #Construct.members.filter { member in member != Derived }
+    let provides: #Construct.members.filter { member in member.provided = .present & member.environment = .absent }
+    let reading: #Construct.members.contains { member in member.environment = .present }
     // Only a body that mentions layout needs a placement pass. A view
     // with a field of its own by that name retains its ordinary meaning.
     let local: #Construct.readNames.contains { name in name = "layout" } & !#Construct.members.contains { member in member.name = "layout" }
     local -> #graph { extension #Construct.name { let layout: LocalLayout() } }
-    for member in #Construct.members {
-        let reads: member.environment = .present
-        reads -> reading: true
-        member.provided = .present & !reads -> values: values + { values = "" -> "";  ", " } + member.name
-        member != Derived -> {
-            let comma: { inputs = "" -> "";  ", " }
-            let source: {
-                member.name = "coating" -> "newSurface"
-                member.name = "placement" -> "newRule"
-                member.name = "boundary" -> "newEdge"
-                member.name = "clips" -> "newClip"
-                member.name = "translation" -> "newPlace"
-                member.name = "frameSize" -> "newSize"
-                member.name
-            }
-            let label: { member.label = .present(let written) -> written + ": ";  "" }
-            stored: stored + comma + label + source
-            let value: { reads -> "nearest(within: within, like: " + member.name + ")";  member.name }
-            inputs: inputs + comma + label + value
-        }
+    let same: stored.map { member in givenAs(member: member, value: #graph { #member }) }
+    let filled: stored.map { member in
+        member.environment = .absent -> return givenAs(member: member, value: #graph { #member })
+        return givenAs(member: member, value: #graph { nearest(within: within, like: #member) })
     }
-    local -> inputs: inputs + { inputs = "" -> ""; ", " } + "layout: geometry"
-    let again: { reading | local -> "\(#Construct.name)(" + inputs + ").body";  "body" }
-    let copy: "function restyled { let newSurface: @fill?; let newRule: @layout?; let newEdge: @shape?; let newClip: Bool; let newPlace: Position<points: 3>; let newSize: Size?; return \(#Construct.name)(" + stored + ") }"
-    let kind: "function declaredKind { return \"\(#Construct.name)\" }\n"
-    let code: kind + providedCode(values: values) + "\nfunction filledBody { let within: Array<@environment>; let geometry: LocalLayout; return " + again + " }\n" + copy
+    let again: {
+        local -> #graph { #Construct.name(#filled, layout: geometry).body }
+        reading -> #graph { #Construct.name(#filled).body }
+        #graph { body }
+    }
+    let provided: providedCode(members: provides)
+    let kind: "\(#Construct.name)"
     local -> #graph { extension #Construct.name { function usesBox { return true } } }
     !local -> #graph { extension #Construct.name { function usesBox { return false } } }
-    bodies.count = 1 -> #graph { extension #Construct.name { #code } }
+    bodies.count = 1 -> #graph {
+        extension #Construct.name {
+            function declaredKind { return #kind }
+            function provided { let over: Array<@environment>; return #provided }
+            function filledBody { let within: Array<@environment>; let geometry: LocalLayout; return #again }
+            // The members of @view are given; all others are its own.
+            function restyled {
+                let coating: @fill?
+                let placement: @layout?
+                let boundary: @shape?
+                let clips: Bool
+                let translation: Position<points: 3>
+                let frameSize: Size?
+                return #Construct.name(#same)
+            }
+        }
+    }
     !ownFrame -> #graph {
         extension #Construct.name {
             function resized {
                 let requested: Size
-                return restyled(newSurface: coating, newRule: placement, newEdge: boundary, newClip: clips,
-                    newPlace: translation, newSize: requested)
+                return restyled(coating: coating, placement: placement, boundary: boundary, clips: clips,
+                    translation: translation, frameSize: requested)
             }
         }
     }
@@ -105,35 +106,35 @@ macro view: Construct {
             let coating: @fill?
             function link {
                 let navigation: String
-                let label: restyled(newSurface: coating, newRule: placement, newEdge: boundary, newClip: clips,
-                    newPlace: Position<points: 3>(x: 0.0, y: 0.0, z: 0.0), newSize: frameSize)
+                let label: restyled(coating: coating, placement: placement, boundary: boundary, clips: clips,
+                    translation: Position<points: 3>(x: 0.0, y: 0.0, z: 0.0), frameSize: frameSize)
                 return Stack(axis: .z, linkURL: navigation, boundary: boundary, translation: translation, [label])
             }
             function position {
                 let x: Length
                 let y: Length
-                return restyled(newSurface: coating, newRule: placement, newEdge: boundary, newClip: clips,
-                    newPlace: Position<points: 3>(x: x, y: y, z: translation.z), newSize: frameSize)
+                return restyled(coating: coating, placement: placement, boundary: boundary, clips: clips,
+                    translation: Position<points: 3>(x: x, y: y, z: translation.z), frameSize: frameSize)
             }
             function shape { let as: @shape; return shape(as: as, clip: true) }
             function shape {
                 let as: @shape
                 let clip: Bool
-                return restyled(newSurface: coating, newRule: placement, newEdge: as, newClip: clip, newPlace: translation, newSize: frameSize)
+                return restyled(coating: coating, placement: placement, boundary: as, clips: clip, translation: translation, frameSize: frameSize)
             }
             function layout {
                 let by: @layout
-                return restyled(newSurface: coating, newRule: by, newEdge: boundary, newClip: clips, newPlace: translation, newSize: frameSize)
+                return restyled(coating: coating, placement: by, boundary: boundary, clips: clips, translation: translation, frameSize: frameSize)
             }
             function fill {
                 let with: @fill
-                return restyled(newSurface: with, newRule: placement, newEdge: boundary, newClip: clips, newPlace: translation, newSize: frameSize)
+                return restyled(coating: with, placement: placement, boundary: boundary, clips: clips, translation: translation, frameSize: frameSize)
             }
             function fill { let color: Color; return fill(with: Solid(color: color)) }
             function buttonStyle {
                 let with: ButtonStyle
-                let original: restyled(newSurface: coating, newRule: placement, newEdge: boundary, newClip: clips,
-                    newPlace: translation, newSize: frameSize)
+                let original: restyled(coating: coating, placement: placement, boundary: boundary, clips: clips,
+                    translation: translation, frameSize: frameSize)
                 return StyledButtons(style: with, contentViews: [original])
             }
             function inheriting {
@@ -141,9 +142,9 @@ macro view: Construct {
                 let edge: @shape?
                 let cut: Bool
                 let requested: Size?
-                return aView(of: restyled(newSurface: coating, newRule: { rule = .present -> rule; placement },
-                    newEdge: { edge = .present -> edge; boundary }, newClip: { edge = .present -> cut; clips }, newPlace: translation,
-                    newSize: { requested = .present -> requested; frameSize }))
+                return aView(of: restyled(coating: coating, placement: { rule = .present -> rule; placement },
+                    boundary: { edge = .present -> edge; boundary }, clips: { edge = .present -> cut; clips }, translation: translation,
+                    frameSize: { requested = .present -> requested; frameSize }))
             }
             function readsLayout { return usesBox() }
             function content {

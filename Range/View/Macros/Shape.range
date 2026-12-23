@@ -3,17 +3,11 @@
 macro shape: Construct {
     // A shape is also usable as a painted leaf. Copy its stored inputs
     // into the boundary, without introducing a stack or a new primitive.
-    state inputs: ""
-    for member in #Construct.members {
-        member != Derived -> {
-            let label: { member.label = .present(let written) -> written + ": ";  "" }
-            inputs: inputs + { inputs = "" -> ""; ", " } + label + member.name
-        }
-    }
-    let leaf: "function shapeView { return Rectangle().shape(as: \(#Construct.name)(" + inputs + ")) }"
+    let stored: #Construct.members.filter { member in member != Derived }
+    let inputs: stored.map { member in givenAs(member: member, value: #graph { #member }) }
     // Only outline is required when reading an erased @shape.
     #Construct.functions.contains { method in method.name = "geometry" } -> #graph {
-        extension #Construct.name { #leaf }
+        extension #Construct.name { function shapeView { return Rectangle().shape(as: #Construct.name(#inputs)) } }
     }
     #graph {
         extension #Construct.name {

@@ -2,6 +2,5 @@
 macro space: Construct {
     let dimensions: String
     dimensions.count < 1 -> diagnostic("a @space has at least one dimension")
-    let code: "derived dimensions: \"" + dimensions + "\"\nderived dimensionCount: \(dimensions.count)"
-    #graph { extension #Construct.name { #code } }
+    #graph { extension #Construct.name { derived dimensions: #dimensions;  derived dimensionCount: #dimensions.count } }
 }

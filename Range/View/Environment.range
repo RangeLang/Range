@@ -40,11 +40,20 @@ function layered {
     return result
 }
 
-// The code of `provided(over:)`, for @view and @scene: what is provided
-// below a construct whose members `values` names, apart by commas, provide to
-// the environment: those, in order, and then what is provided above it.
+// What is provided below a construct whose `members` provide to the
+// environment, for `provided(over:)` of @view and @scene: those, in order, and
+// then what is provided above it.
 function providedCode {
-    let values: String
-    values = "" -> return "function provided { let over: Array<@environment>;  return over }"
-    return "function provided { let over: Array<@environment>;  return layered(values: [" + values + "], over: over) }"
+    let members: Array<@member>
+    members.count = 0 -> return #graph { over }
+    return #graph { layered(values: [#members], over: over) }
+}
+
+// `value` as a call of its construct is given it for `member`: with the label
+// it is asked by, where it has one.
+function givenAs {
+    let member: @member
+    let value: Code
+    member.label = .present(let label) -> return #graph { #label: #value }
+    return value
 }

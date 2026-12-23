@@ -6,14 +6,12 @@ macro scene: Construct {
     state spaces: 0
     for member in #Construct.members { member.name = "space" -> spaces: spaces + 1 }
     spaces != 1 -> diagnostic("\(#Construct.name) is a @scene, so it declares the `space` it shows, as in `state space: Plane()`")
-    state values: ""
     let methods: #Construct.functions
     for member in #Construct.members {
         member.environment = .present -> diagnostic("\(#Construct.name) is a @scene: nothing is above it to provide '\(member.name)'; a scene provides one by holding it, as in `let \(member.name): …`")
-        member.provided = .present -> values: values + { values = "" -> ""; ", " } + member.name
     }
-    let code: providedCode(values: values)
-    bodies.count = 1 -> #graph { extension #Construct.name { #code } }
+    let provided: providedCode(members: #Construct.members.filter { member in member.provided = .present })
+    bodies.count = 1 -> #graph { extension #Construct.name { function provided { let over: Array<@environment>; return #provided } } }
     let typed: methods.contains { declared in declared.name = "key" }
     typed -> #graph { extension #Construct.name { function answered { let pressed: Key; key(pressed: pressed); return true } } }
     !typed -> #graph { extension #Construct.name { function answered { let pressed: Key; return false } } }

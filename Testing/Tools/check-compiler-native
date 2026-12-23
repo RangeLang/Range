@@ -4389,7 +4389,7 @@ construct Bare { function click { let id: Int };  derived body: Rectangle(color:
 @main { return 0 }' Range/{Core,Gpu,View}
 # The state stays on the parent while the visible order changes.
 run view-children 42 "" Range/{Core,Gpu} Testing/Compiler/Native/ViewChildren.range
-printf '%s\n' "state first: Counter" "state second: Counter" "function childViews { return [aView(of: first), aView(of: second)] }" \
+printf '%s\n' "state first: Counter" "state second: Counter" \
     | cmp -s - "$work_root/out" || fail "child graph printed: $(cat "$work_root/out")"
 # The environment through layout: the default where nothing provides, the
 # nearest provider's value otherwise, one provider inside another, a view

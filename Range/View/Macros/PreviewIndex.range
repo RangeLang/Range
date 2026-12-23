@@ -1,12 +1,15 @@
 // The shape round gathers all names before this macro reads the list.
 macro previewIndex: Construct {
-    state names: ""
-    state open: "function open { let file: String; "
-    for member in #Construct.members {
-        names: names + { names = "" -> ""; ", " } + "\"\(member.name)\""
-        open: open + "file = \"\(member.name)\" -> return Window(title: file) { Preview\(member.name)() }; "
+    #Construct.members.count = 0 -> return
+    let names: #Construct.members.map { member in #graph { #member.name } }
+    let opened: #Construct.members.map { member in
+        let preview: "Preview" + member.name
+        return #graph { file = #member.name -> return Window(title: file) { #preview() } }
     }
-    names = "" -> return
-    let code: "function names { return [" + names + "] }\n" + open + "diagnostic(\"No preview for this file\") }"
-    #graph { extension #Construct.name { #code } }
+    #graph {
+        extension #Construct.name {
+            function names { return [#names] }
+            function open { let file: String;  #opened;  diagnostic("No preview for this file") }
+        }
+    }
 }

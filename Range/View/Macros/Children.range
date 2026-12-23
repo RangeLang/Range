@@ -7,15 +7,10 @@ macro children: Construct {
     let names: Array<String>
     names.count = 0 -> diagnostic("@children needs at least one name")
     let trace: #Construct.macros.contains { attached in attached.name = "traceChildren" }
-    state code: "function childViews { return ["
-    for index in 0..<names.count {
-        let name: names.read(at: index)
-        #graph { state #name: #of }
-        trace -> print("state \(name): \(of)")
-        index > 0 -> code: code + ", "
-        code: code + "aView(of: " + name + ")"
+    let children: names.map { name in #graph { state #name: #of } }
+    trace -> { for name in names { print("state \(name): \(of)") } }
+    #graph {
+        #children
+        extension #Construct.name { function childViews { return [#children.map { child in #graph { aView(of: #child) } }] } }
     }
-    code: code + "] }"
-    trace -> print(code)
-    #graph { extension #Construct.name { #code } }
 }
