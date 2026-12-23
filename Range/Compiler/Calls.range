@@ -556,7 +556,7 @@ extension Plan {
         let question: questionCalled(field: text(of: name))
         let kind: {
             line < 0 -> -1
-            question = .value -> kindOfWritten(line: line)
+            question = .value | question = .initial -> kindOfWritten(line: line)
             -> kindOfLine(line: line, of: kindOf(place: of))
         }
         // Another Array than the language's holds nothing it names.
@@ -595,7 +595,7 @@ extension Plan {
         let name: Int
         let is_: kindOf(place: of)
         let declaration: { isSettled(kind: is_) -> kinds.read(at: is_).of;  -1 }
-        let place: { declaration >= 0 -> fieldOf(declaration: declaration, spelled: graph.member(type: declaration, name: name));  -1 }
+        let place: { declaration >= 0 -> fieldOf(declaration: declaration, name: name);  -1 }
         let whole: { declaration >= 0 -> shape(of: declaration).whole;  false }
         place < 0 | whole -> {
             refuse(at: name, what: { does = .narrows -> "a binding to this";  "writing '\(text(of: name))' of this value" })

@@ -223,7 +223,15 @@ construct NodeWriter {
     function text {
         let at: Int
         at < 0 -> return ""
-        return graph.spelling(at: thing(at: at).token)
+        let said: graph.spelling(at: thing(at: at).token)
+        !landed | graph.stood.count = 0 | !word(at: at).isName() -> return said
+        // A state that something stands before is written as no source could.
+        let spells: graph.spells(of: at)
+        graph.index.isApart(spells: spells) -> return "\(said)'\(spells)"
+        !graph.isWrittenTo(name: at) -> return said
+        let line: graph.named(thing: at)
+        for one in graph.stood { one.state_ = line -> return text(at: held(by: line, fact: .name)) }
+        return said
     }
 
     // What C reads for the name at `at`: what its declaration is called there,

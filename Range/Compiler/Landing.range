@@ -285,6 +285,9 @@ construct Lander {
     state began: Array<Began>()
     // What cannot land where a macro gives it.
     state refused: Array<Problem>()
+    // The lines that gave a name until something was stood before them, each
+    // with that name (Stands.range).
+    state renamed: Array<Int>()
     // The rounds end when one lands nothing: a macro may land what applies
     // another.
     derived most: 16
@@ -609,7 +612,9 @@ construct Lander {
             !lands & !filled -> graph.stopped.append(application)
         }
         from = graph.things.count -> return
+        let anew: graph.moved
         graph.pairUp(landed: from)
+        renames(anew: anew)
         findsOutward(from: from)
         runner.grows(target: target)
         // What another declaration is given.
@@ -792,7 +797,7 @@ construct Lander {
         // Whether it could for the text before.
         let stood: Bool
         binding code: Array<Array<Int>>
-        graph.asksName(splice: splice) -> return Problem?.absent
+        graph.asksName(splice: splice) | graph.live(splice: splice) >= 0 -> return Problem?.absent
         let one: graph.things.read(at: splice)
         let name: graph.text(of: graph.held(holder: splice, fact: .name))
         let holder: graph.word(of: graph.holders.read(at: { one.holder >= 0 -> one.holder;  0 }))
@@ -1030,11 +1035,18 @@ construct Lander {
         copy(first: quote.first, past: quote.past)
         let by: from - quote.first
         state read: 0
+        state lives: Array<Int>()
         for which in 0..<quote.splices.count {
             let splice: quote.splices.read(at: which)
             let at: splice + by
             graph.asksName(splice: splice) -> { name(splice: splice, by: by, target: target);  continue }
             asksCases(splice: splice) -> { cases(at: at, of: target);  continue }
+            let live: graph.live(splice: splice)
+            live >= 0 -> {
+                spell(thing: live + by, text: graph.nameOf(thing: target), at: graph.things.read(at: at).token, word: Word.name, value: LiteralValue.none)
+                lives.append(live + by)
+                continue
+            }
             let held: values.read(at: which)
             held = .number(let n) -> number(at: at, n: n)
             held = .sized(let n, _) -> number(at: at, n: n)
@@ -1080,6 +1092,10 @@ construct Lander {
         for line in heldBy(thing: quote.block + by) {
             let word: graph.word(of: line)
             enum_ -> refuseStored(line: line, application: application)
+            standsBefore(line: line, target: target) -> {
+                stand(line: line, target: target, application: application, lives: lives)
+                continue
+            }
             let extended: { word = .extension -> graph.held(holder: line, fact: .of);  -1 }
             extended >= 0 -> to.append(graph.named(thing: extended))
             let own: { extended >= 0 -> isSplice(thing: extended - by, of: quote);  false }
@@ -1465,6 +1481,12 @@ function landMacros {
             bodies.run(runner: $runner)
             kept: bodies.bodies
             runner.plan.graph.rests()
+            runner.plan.graph.stood.count > 0 -> {
+                let before: runner.plan.graph.things.count
+                bodies.compares()
+                for at in before..<runner.plan.graph.things.count { runner.plan.graph.pair(thing: at) }
+                runner.plan.graph.rests()
+            }
             runner.checks: false
             state laws: Laws(runner: $runner, applied: bodies.applied, from: from)
             says -> laws.ask()

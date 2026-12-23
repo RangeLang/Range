@@ -500,6 +500,11 @@ extension Errors {
             let line: named(thing: { member -> held(holder: step, fact: .name);  step })
             line < 0 -> return
             word(of: line) = .binding -> return
+            let stands: graph.whoStands(line: line)
+            stands != "" -> {
+                say(at: dollar, message: "$ binds to a state; \(stands) stands before '\(name(of: line))', which a binding cannot read through it yet")
+                return
+            }
             let kind: { word(of: line) = .derived -> "derived";  word(of: line) = .let & fact(of: line) = .line -> { isSlot(thing: line) -> "a parameter";  "a let" };  "" }
             kind != "" -> { say(at: dollar, message: "$ binds to a state; '\(name(of: line))' is \(kind)");  return }
             word(of: line) != .state -> return

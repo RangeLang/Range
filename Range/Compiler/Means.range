@@ -216,6 +216,24 @@ extension Graph {
         alike.write(at: last, value: thing)
     }
 
+    // `thing` no longer gives the name `spelled`, that it was paired by; what
+    // else its holder has by that name is paired after it.
+    function unpair {
+        let thing: Int
+        let spelled: Int
+        let at: slotOf(holder: holders.read(at: thing), spelled: spelled)
+        state one: slots.read(at: at)
+        one = thing -> slots.write(at: at, value: alike.read(at: thing))
+        one != thing & one >= 0 {
+            alike.read(at: one) = thing -> {
+                alike.write(at: one, value: alike.read(at: thing))
+                break
+            }
+            one: alike.read(at: one)
+        }
+        alike.write(at: thing, value: -1)
+    }
+
     function widen {
         let before: slots
         state room: { slots.count = 0 -> 1024;  slots.count * 2 }
@@ -1109,6 +1127,13 @@ extension Graph {
     }
 
     function namedThere {
+        let thing: Int
+        let found: foundThere(thing: thing)
+        stood.count = 0 | !ledBy(thing: found, word: .derived) -> return found
+        return standing(line: found, name: thing)
+    }
+
+    function foundThere {
         let thing: Int
         let holder: holders.read(at: thing)
         facts.read(at: thing) != .name -> {

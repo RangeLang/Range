@@ -1,0 +1,267 @@
+// What a macro stands before a member:
+//
+//     macro cyclic: State {
+//         let period: Int
+//         #graph { binding #State.name: #State.value % #period }
+//     }
+//     construct Color { @cyclic(period: 360) state hue: Int }
+//
+// Who reads `color.hue` gets the binding, worked out from what the state
+// holds, and who writes it writes the state: `color.hue: 370` is kept as 370
+// and read as 10. So the binding lands as a derived value beside the state,
+// and the state is called something no source can write. A call fills it by
+// the name it had.
+
+extension Lander {
+    // Whether `line`, that a macro gave, is a binding with a value of its own
+    // by the name of the state the macro is applied to.
+    function standsBefore {
+        let line: Int
+        let target: Int
+        graph.word(of: line) != .binding -> return false
+        graph.held(holder: line, fact: .value) < 0 -> return false
+        !graph.ledBy(thing: graph.holders.read(at: target), word: .construct) -> return false
+        graph.word(of: target) != .state -> return false
+        // Of two, the second stands before what the first gave.
+        state shown: target
+        for one in graph.stood { one.state_ = target -> shown: one.derived_ }
+        return graph.gives.read(at: line) = graph.gives.read(at: shown)
+    }
+
+    // Has `line` stand before the state `target`, for all but the names at
+    // `lives`: those are what stood there until now.
+    function stand {
+        let line: Int
+        let target: Int
+        let application: Int
+        let lives: Array<Int>
+        let holder: graph.holders.read(at: target)
+        state place: -1
+        for at in 0..<graph.stood.count { graph.stood.read(at: at).state_ = target -> place: at }
+        let before: { place >= 0 -> graph.stood.read(at: place).derived_;  target }
+        let spelled: graph.gives.read(at: before)
+        let name: graph.held(holder: before, fact: .name)
+        let called: graph.text(of: name)
+        let hidden: graph.index.apart(text: called)
+        graph.spellings()
+        place < 0 & graph.held(holder: target, fact: .label) < 0 ->
+            inner(of: target, fact: .label, text: called, word: .name, value: LiteralValue.none)
+        turns(thing: name, spells: hidden, word: .name)
+        graph.gives.write(at: before, value: hidden)
+        for live in lives { turns(thing: live, spells: hidden, word: .name) }
+        turns(thing: line, spells: graph.index.spelling(of: .derived), word: .derived)
+        append(holder: holder, thing: line)
+        let one: Stood(state_: target, derived_: line)
+        place < 0 -> graph.stood.append(one)
+        place >= 0 -> graph.stood.write(at: place, value: one)
+        renamed.append(before)
+        renamed.append(spelled)
+    }
+
+    // Has `thing` be written with another word at the place it is.
+    function turns {
+        let thing: Int
+        let spells: Int
+        let word: Word
+        let there: graph.occurrence(of: thing)
+        graph.occurrences.append(Occurrence(source: there.source, word: word, offset: there.offset, length: there.length,
+            line: there.line, column: there.column, spells: spells, inside: -1, value: -1))
+        let one: graph.things.read(at: thing)
+        graph.puts(at: thing, thing: Thing(token: graph.occurrences.count - 1, fact: one.fact, holder: one.holder,
+            first: one.first, last: one.last, next: one.next, from: one.from, until: one.until, angles: one.angles, pastAngles: one.pastAngles))
+    }
+
+    // Two colors are equal when what is read of them is, so a type with a
+    // state that something stands before compares its fields by their names:
+    //
+    //     function = { let other: Color;  return hue = other.hue & name = other.name }
+    //
+    // One that has an `=` of its own keeps it, and one that holds what cannot
+    // be compared has none.
+    function compares {
+        state done: Array<Int>()
+        for one in graph.stood {
+            let type: graph.typeAround(thing: one.state_)
+            type < 0 | done.contains { each in each = type } -> continue
+            done.append(type)
+            graph.hasEqual(type: type) | !graph.isCompared(type: type, deep: 0) -> continue
+            let from: graph.things.count
+            compares(type: type)
+            graph.landings.append(Landed(first: from, past: graph.things.count, application: -1, block: -1))
+        }
+    }
+
+    function compares {
+        let type: Int
+        let spelled: graph.index.spelling(text: "other")
+        let run: made(of: type, fact: .line, text: "function", word: .function)
+        state whole: graph.things.read(at: run)
+        whole.body: whole.from
+        whole.pastBody: whole.until
+        graph.puts(at: run, thing: whole)
+        let name: made(of: run, fact: .name, text: "=", word: .equal)
+        graph.gives.write(at: run, value: graph.spells(of: name))
+        let input: made(of: run, fact: .line, text: "let", word: .let)
+        let called: made(of: input, fact: .name, text: "other", word: .name)
+        graph.gives.write(at: input, value: spelled)
+        let typed: made(of: input, fact: .value, text: graph.nameOf(thing: type, marked: true), word: .name)
+        let gives_: made(of: run, fact: .line, text: "return", word: .return)
+        state fields: Array<Int>()
+        for line in graph.linesOf(declaration: type) { graph.isStoredLine(line: line) -> fields.append(line) }
+        // `a & b & c` is `(a & b) & c`.
+        state holder: gives_
+        state fact: Fact.value
+        for back in 0..<fields.count {
+            let field: fields.read(at: fields.count - 1 - back)
+            let last: back = fields.count - 1
+            state both: holder
+            !last -> both: made(of: holder, fact: fact, text: "&", word: .and)
+            !last -> { let left: compared(field: field, of: both, fact: .right) }
+            last -> { let left: compared(field: field, of: both, fact: fact) }
+            holder: both
+            fact: Fact.left
+        }
+    }
+
+    // `hue = other.hue`.
+    function compared {
+        let field: Int
+        let of: Int
+        let fact: Fact
+        let text: graph.nameOf(thing: field)
+        let equal: made(of: of, fact: fact, text: "=", word: .equal)
+        let own: made(of: equal, fact: .left, text: text, word: .name)
+        let dot: made(of: equal, fact: .right, text: ".", word: .dot)
+        let other: made(of: dot, fact: .of, text: "other", word: .name)
+        return made(of: dot, fact: .name, text: text, word: .name)
+    }
+
+    // What `inner` has `of` hold.
+    function made {
+        let of: Int
+        let fact: Fact
+        let text: String
+        let word: Word
+        let at: graph.things.count
+        inner(of: of, fact: fact, text: text, word: word, value: LiteralValue.none)
+        return at
+    }
+
+    // Finds the lines that are called something else now by that alone.
+    // Where all is found anew, so are these.
+    function renames {
+        let anew: Bool
+        anew -> { renamed: Array<Int>();  return }
+        state at: 0
+        at < renamed.count {
+            graph.unpair(thing: renamed.read(at: at), spelled: renamed.read(at: at + 1))
+            graph.pair(thing: renamed.read(at: at))
+            at: at + 2
+        }
+        renamed: Array<Int>()
+    }
+}
+
+// A state and the derived value that is read in its place.
+construct Stood {
+    let state_: Int
+    let derived_: Int
+}
+
+extension Graph {
+    // The `#State.value` that `splice` is, or begins with as in
+    // `#State.value.x`, or -1: what the state holds while the program runs,
+    // not what it begins with, `#State.initial`.
+    function live {
+        let splice: Int
+        state at: splice
+        word(of: at) = .dot {
+            let of: held(holder: at, fact: .of)
+            word(of: of) = .hash -> {
+                let asks: targeted(hash: of) >= 0 & text(of: held(holder: of, fact: .name)) = "State"
+                asks & text(of: held(holder: at, fact: .name)) = "value" -> return at
+                return -1
+            }
+            at: of
+        }
+        return -1
+    }
+
+    // The macro that stands before `line`, "@cyclic", or "" where none does.
+    function whoStands {
+        let line: Int
+        for one in stood {
+            one.derived_ = line -> {
+                let by: giver(of: line)
+                by >= 0 -> return "@\(text(of: applied(at: by)))"
+            }
+        }
+        return ""
+    }
+
+    // Whether `line` is one a value of its type is made of.
+    function isStoredLine {
+        let line: Int
+        return ledBy(thing: line, word: .let) | ledBy(thing: line, word: .state)
+    }
+
+    function hasEqual {
+        let type: Int
+        for line in linesOf(declaration: type) {
+            ledBy(thing: line, word: .function) & word(of: held(holder: line, fact: .name)) = .equal -> return true
+        }
+        return false
+    }
+
+    // Whether two of `type` can be compared by what they hold.
+    function isCompared {
+        let type: Int
+        let deep: Int
+        deep > 8 | isParameter(thing: type) -> return true
+        let enum_: ledBy(thing: type, word: .enum)
+        !enum_ & !ledBy(thing: type, word: .construct) -> return false
+        hasEqual(type: type) -> return true
+        for line in linesOf(declaration: type) {
+            ledBy(thing: line, word: .binding) | applies(declaration: line, name: "many") -> return false
+            isStoredLine(line: line) -> { !isComparedAt(line: line, deep: deep) -> return false }
+            let holds: { word(of: line) = .case -> held(holder: line, fact: .value);  -1 }
+            holds < 0 | isLiteral(value: holds) -> continue
+            word(of: holds) != .openBrace & !isComparedAt(line: holds, deep: deep) -> return false
+            word(of: holds) = .openBrace -> {
+                state field: held(holder: holds, fact: .line)
+                field >= 0 {
+                    !isComparedAt(line: field, deep: deep) -> return false
+                    field: nexts.read(at: field)
+                }
+            }
+        }
+        return true
+    }
+
+    function isComparedAt {
+        let line: Int
+        let deep: Int
+        let reach: follow(thing: line)
+        reach < 0 -> return false
+        return isCompared(type: reaches.read(at: reach).thing, deep: deep + 1)
+    }
+
+    // `line`, that `name` means, or the state it stands before where that is
+    // written: the `color.hue` of `color.hue: 370`.
+    function standing {
+        let line: Int
+        let name: Int
+        for one in stood { one.derived_ = line -> { isWrittenTo(name: name) -> return one.state_ } }
+        return line
+    }
+
+    // Whether `name` is the place a line writes, or on the way to it.
+    function isWrittenTo {
+        let name: Int
+        state at: { facts.read(at: name) = .name -> holders.read(at: name);  name }
+        facts.read(at: at) = .of & word(of: holders.read(at: at)) = .dot { at: holders.read(at: at) }
+        facts.read(at: at) != .place -> return false
+        let line: holders.read(at: at)
+        return word(of: line) = .colon & gives.read(at: line) < 0 & (facts.read(at: line) = .line | facts.read(at: line) = .outcome)
+    }
+}

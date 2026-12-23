@@ -12,6 +12,8 @@ enum Question {
     case parameters, readNames
     // What a line is written to hold, the 3 of `let dimensions: 3`.
     case value
+    // The same of a state, whose value is another while the program runs.
+    case initial
     case hasInitializer, isOptional
     // Of a line, and absent where it has none: Grammar says what each is.
     case environment, provided, type, label
@@ -40,6 +42,7 @@ function questionCalled {
     field = "parameters" -> return Question.parameters
     field = "readNames" -> return Question.readNames
     field = "value" -> return Question.value
+    field = "initial" -> return Question.initial
     field = "hasInitializer" -> return Question.hasInitializer
     field = "isOptional" -> return Question.isOptional
     field = "environment" -> return Question.environment

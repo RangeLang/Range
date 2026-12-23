@@ -68,6 +68,20 @@ construct GraphIndex {
 
     function spelling { let of: Word;  return spelling(text: of.value()) }
 
+    // A spelling that no source is written with, though it reads as `text`.
+    function apart {
+        let text: String
+        spellings.append(text)
+        before.append(-2)
+        return spellings.count - 1
+    }
+
+    function isApart {
+        let spells: Int
+        spells < 0 -> return false
+        return before.read(at: spells) = -2
+    }
+
     // The same of the `length` bytes of a source from `start`.
     function spelling {
         let of: Source
@@ -120,6 +134,7 @@ construct GraphIndex {
         starts: Array<Int>()
         for bucket in 0..<buckets { starts.append(-1) }
         for at in 0..<spellings.count {
+            isApart(spells: at) -> continue
             let text: spellings.read(at: at)
             let bucket: bucketOf(text: Source(text: text), start: 0, length: text.count)
             before.write(at: at, value: starts.read(at: bucket))

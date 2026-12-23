@@ -39,6 +39,11 @@ extension Errors {
         !graph.changesSurely(call: call) -> return
         let run: text(of: held(holder: of, fact: .name))
         start = .derived(let line) -> {
+            let stands: graph.whoStands(line: line)
+            stands != "" -> {
+                say(at: call, message: "'\(run)' changes its receiver, and \(stands) stands before '\(name(of: line))': give it a value with ':'")
+                return
+            }
             say(at: call, message: "'\(run)' changes its receiver, and '\(name(of: line))' is derived from other values; it is not changed")
             return
         }

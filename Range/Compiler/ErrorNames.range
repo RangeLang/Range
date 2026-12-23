@@ -33,6 +33,8 @@ extension Errors {
             // `@environment style: ButtonStyle` marks the line, and runs nothing.
             let marks: text(of: name) = "environment" & !isType(thing: holder(of: whole))
             let kind: { macro_ >= 0 & !marks -> untargeted(macro_: macro_, by: holder(of: whole));  -1 }
+            let idle: macro_ >= 0 & kind < 0 & !marks & isIdle(macro_: macro_, on: holder(of: whole))
+            idle & !graph.quoted(thing: at) -> say(at: name, category: "", message: "@\(text(of: name)) is not run for a line of a function: that is not implemented")
             macro_ >= 0 & kind < 0 | graph.isSpliced(of: name) | graph.quoted(thing: at) -> continue
             // What another language has is a function.
             let gives: { text(of: name) = "extern" -> holder(of: whole);  -1 }
@@ -52,6 +54,23 @@ extension Errors {
             other >= 0 -> say(at: name, category: "undeclared", message: "\(called) is \({ word(of: other) = .enum -> "an";  "a" }) \(text(of: other)), not a macro")
             other < 0 -> say(at: name, category: "undeclared", message: "no macro \(called) in the loaded sources")
         }
+    }
+
+    // Whether `line` is one of a function's own, whose macros nobody runs,
+    // and `macro_` has something to do.
+    function isIdle {
+        let macro_: Int
+        let on line: Int
+        // -1 for a macro that is applied twice.
+        line < 0 -> return false
+        fact(of: line) != .line | !word(of: line).holdsValue() | isSlot(thing: line) | !runs(thing: holder(of: line)) -> return false
+        graph.applies(declaration: macro_, name: "builtin") -> return false
+        state one: held(holder: macro_, fact: .line)
+        one >= 0 {
+            fact(of: one) = .line & !graph.isGiven(line: one) -> return true
+            one: next(of: one)
+        }
+        return false
     }
 
     function isOnePlace {
@@ -145,7 +164,24 @@ extension Errors {
             inner: up
             up: holder(of: up)
         }
-        !isMade(name: name) & !graph.readsWord(spelled: graph.spells(of: name)) -> undeclared(name: name, called: "'\(text(of: name))'")
+        isMade(name: name) | graph.readsWord(spelled: graph.spells(of: name)) -> return
+        ofMacro(name: name) -> {
+            let type: graph.typeAround(thing: name)
+            let place: { type >= 0 -> "in \(name(of: type))";  "here" }
+            say(at: name, category: "undeclared", message: "no declaration for '\(text(of: name))' \(place); the macro's own is written '#\(text(of: name))'")
+            return
+        }
+        undeclared(name: name, called: "'\(text(of: name))'")
+    }
+
+    // Whether the macro that gave `name` has a line called that: `period`,
+    // where `#period` is meant.
+    function ofMacro {
+        let name: Int
+        let by: graph.giver(of: name)
+        let macro_: { by >= 0 -> graph.macroAt(applied: by);  -1 }
+        macro_ < 0 -> return false
+        return topLine(run: macro_, spelled: graph.spells(of: name), inside: true) >= 0
     }
 
     // Whether two libraries that are imported have `name`, which says neither.

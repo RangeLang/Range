@@ -90,6 +90,9 @@ construct Graph {
     // The thing that holds each source's lines, the first of its things.
     state wholes: Array<Int>()
 
+    // The states a macro stands before (Stands.range).
+    state stood: Array<Stood>()
+
     // What gives a name, found when names are asked for (Means.range). The
     // spelling each thing gives a name for, -1 when it gives none.
     state gives: Array<Int>()

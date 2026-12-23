@@ -696,8 +696,9 @@ extension Plan {
         let first: take(count: splices.count)
         for at in 0..<splices.count {
             let splice: splices.read(at: at)
-            graph.asksName(splice: splice) -> bring(from: blank, into: first + at, thing: splice)
-            !graph.asksName(splice: splice) -> plain(of: splice, into: first + at)
+            let stays: graph.asksName(splice: splice) | graph.live(splice: splice) >= 0
+            stays -> bring(from: blank, into: first + at, thing: splice)
+            !stays -> plain(of: splice, into: first + at)
         }
         step(does: Does.emits, a: first, b: splices.count, thing: line)
     }

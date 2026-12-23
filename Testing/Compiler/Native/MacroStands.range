@@ -1,0 +1,59 @@
+// A macro stands before a state: who reads it gets what the macro makes of it,
+// and who writes it writes the state.
+macro cyclic: State {
+    let period: Int
+    #graph { binding #State.name: #State.value % #period }
+}
+macro doubled: State { #graph { binding #State.name: #State.value * 2 } }
+macro flipped: State { #graph { binding #State.name: Point(x: #State.value.y, y: #State.value.x) } }
+macro begins: State {
+    let first: #State.initial
+    #graph { extension Begins { function began { return #first } } }
+}
+
+construct Color {
+    @cyclic(period: 360) state hue: Int
+    let name: "red"
+    derived half: hue / 2
+    function turned { let by: Int;  hue: hue + by;  return hue }
+}
+construct Lamp {
+    state color: Color(hue: 725)
+    function set { let to: Int;  color.hue: to }
+}
+construct Both { @cyclic(period: 360) @doubled state hue: Int }
+construct Other { @doubled @cyclic(period: 360) state hue: Int }
+construct Point { state x: Int;  state y: 0 }
+construct Line { @flipped state at: Point }
+construct Begins { @begins state count: 3 }
+construct Box<T> { let item: T;  @cyclic(period: 10) state n: 11 }
+
+@main {
+    state color: Color(hue: 370)
+    print("\(color.hue) \(color.half)")
+    color.hue: 400
+    print("\(color.hue) \(color.half)")
+    // It reads 40 and writes 390, and that is read as 30.
+    color.hue: color.hue + 350
+    print("\(color.hue) \(color.turned(by: 20)) \(color.hue)")
+    let before: color
+    color.hue: 1
+    print("\(before.hue) \(color.hue)")
+
+    state lamp: Lamp()
+    print("\(lamp.color.hue)")
+    lamp.color.hue: 361
+    print("\(lamp.color.hue)")
+    lamp.set(to: 362)
+    print("\(lamp.color.hue) \(lamp.color.half)")
+
+    print("\(Color(hue: 370) = Color(hue: 10)) \(Color(hue: 11) = Color(hue: 10)) \(Lamp() = Lamp(color: Color(hue: 5)))")
+    print("\(Both(hue: 200).hue) \(Other(hue: 200).hue)")
+
+    state line: Line(at: Point(x: 1, y: 2))
+    print("\(line.at.x) \(line.at.y)")
+    line.at.x: 9
+    print("\(line.at.x) \(line.at.y)")
+    print("\(Begins().began()) \(Box(item: "a").n)")
+    return 42
+}

@@ -56,7 +56,7 @@ extension Plan {
             let is_: kindHere(reach: graph.follow(thing: of))
             !isSettled(kind: is_) -> return
             let declaration: kinds.read(at: is_).of
-            let which: fieldOf(declaration: declaration, spelled: spells(of: held(holder: at, fact: .name)))
+            let which: fieldOf(declaration: declaration, name: held(holder: at, fact: .name))
             which < 0 -> return
             // A field that is a binding is where its state is.
             graph.ledBy(thing: shape(of: declaration).lines.read(at: which), word: .binding) -> return

@@ -1,7 +1,7 @@
-// value is C's: a macro reading `.value` gets the declaration's initializer
-// evaluated at macro time (a generic's `bits.value` is 64, not an
-// Expression), so its type is known only then, from the value it holds. It is
-// a @builtin member without a type; C warns that it provides it.
+// initial is the declaration's initializer evaluated at macro time, so its
+// type is known only then, from the value it holds. value is what the state
+// holds while the program runs, for a #graph block to read. Both are @builtin
+// members without a type; C warns that it provides them.
 @member
 construct State {
     let name: String
@@ -10,6 +10,7 @@ construct State {
     let label: String?
     let hasInitializer: Bool
     let isOptional: Bool
+    @builtin let initial
     @builtin let value
     // `@environment spacing: Spacing`: its name, read from the nearest provider.
     let environment: String?

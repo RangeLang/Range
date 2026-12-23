@@ -421,6 +421,7 @@ run found-types 42 "" Testing/Compiler/Native/FoundTypes.range
 run found-calls 42 "" Testing/Compiler/Native/FoundCalls.range
 run leading-dot 42 "" Testing/Compiler/Native/LeadingDot.range
 run enum-derived 42 "" Testing/Compiler/Native/EnumDerived.range
+run macro-stands 42 "" Testing/Compiler/Native/MacroStands.range
 run macro-cases 42 "" Testing/Compiler/Native/MacroCases.range
 run macro-order 42 "" Testing/Compiler/Native/MacroOrder.range
 run asked-again 42 "" Testing/Compiler/Native/AskedAgain.range
@@ -2551,6 +2552,36 @@ reject macro-input-name "'@sized' has no open slot or let named 'bots'" \
     'macro sized: Construct { let bits: 64;  #graph { extension #Construct.name { function size { return #bits } } } }
 @sized(bots: 3) construct B {}
 @main { return B.size() }'
+# What a macro stands before a state is read through it alone, so far.
+reject macro-stands-binding "$ binds to a state; @cyclic stands before 'hue', which a binding cannot read through it yet" \
+    'macro cyclic: State {
+    let period: Int
+    #graph { binding #State.name: #State.value % #period }
+}
+construct Color { @cyclic(period: 360) state hue: Int }
+function raise { binding it: Int;  it: it + 1 }
+@main { state color: Color(hue: 370);  raise(it: $color.hue);  return color.hue }'
+reject macro-stands-call "'grow' changes its receiver, and @same stands before 'at': give it a value with ':'" \
+    'macro same: State { #graph { binding #State.name: #State.value } }
+construct Point { state x: Int;  function grow { x: x + 1 } }
+construct Line { @same state at: Point }
+@main { state l: Line(at: Point(x: 1));  l.at.grow();  return l.at.x }'
+reject macro-stands-local "@cyclic is not run for a line of a function: that is not implemented" \
+    'macro cyclic: State {
+    let period: Int
+    #graph { binding #State.name: #State.value % #period }
+}
+@main { @cyclic(period: 360) state hue: 370;  return hue }'
+reject macro-state-value "what 'y' holds is known while the program runs: a #graph block reads it, and '.initial' is what it begins with" \
+    'macro says: State { warning("\(#State.initial)") }
+macro asks: State { warning("\(#State.value)") }
+construct A { @says state x: 3;  @asks state y: 4 }
+@main { return 42 }'
+# A plain name means what it means where the code lands.
+reject macro-own-name "no declaration for 'period' in Color; the macro's own is written '#period'" \
+    'macro cyclic: State { let period: Int;  #graph { binding #State.name: #State.value % period } }
+construct Color { @cyclic(period: 360) state hue: Int }
+@main { return Color(hue: 3).hue }'
 reject constraint-foreign "@collection cannot be a constraint: its 'elements' names Element, which each target declares for itself" \
     'function size<C: @collection> { let c: C;  return c.count }
 @main { return 0 }'

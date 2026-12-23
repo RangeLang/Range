@@ -1584,7 +1584,11 @@ construct Runner {
                     return Held.thing(listed.read(at: at))
                 }
             }
-            question = .value -> {
+            question = .value & plan.graph.word(of: thing) = .state -> {
+                trap(at: step.thing, what: "what '\(plan.graph.nameOf(thing: thing))' holds is known while the program runs: a #graph block reads it, and '.initial' is what it begins with")
+                return Held.nothing
+            }
+            question = .value | question = .initial -> {
                 let holds: valueHeld(of: thing)
                 holds = .nothing -> unheld(at: step.thing, line: thing)
                 return holds

@@ -608,7 +608,7 @@ extension Plan {
         let it: kinds.read(at: of)
         let made: graph.ledBy(thing: it.of, word: .construct)
         !made & !graph.ledBy(thing: it.of, word: .enum) -> return kindAsWritten(thing: name)
-        let place: { made & it.size < 0 -> fieldOf(declaration: it.of, spelled: graph.member(type: it.of, name: name));  -1 }
+        let place: { made & it.size < 0 -> fieldOf(declaration: it.of, name: name);  -1 }
         place >= 0 -> {
             let all: kindsOfFields(kind: of)
             return all.read(at: place)

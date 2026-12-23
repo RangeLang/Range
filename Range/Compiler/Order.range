@@ -184,6 +184,8 @@ extension Lander {
         let kind: kindOf(line: line)
         kind = .none -> return
         let spliced: graph.isSpliced(of: graph.held(holder: line, fact: .name))
+        // What stands before a state gives no name that was not there.
+        spliced & word = .binding & graph.held(holder: line, fact: .value) >= 0 -> return
         to.append(Added(kind: kind, name: { spliced -> -1;  graph.gives.read(at: line) }, type: type, lands: lands))
     }
 

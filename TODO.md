@@ -27,10 +27,10 @@ before that date is in git history.
   is `members` read from the other end, on every kind of declaration
   (`#Let.parent.name`), absent at the top level. `#Let` stays the one thing
   the macro is attached to; nothing farther out is reached by `#`.
-- Accepted direction, not built: a macro on a member stands before it by
-  emitting a binding in its place, "like a property wrapper, but nicer"
-  (George, 2026-12-21). Everyone who names the member goes through the
-  binding; the stored state is reached only through it.
+- A macro on a member stands before it by emitting a binding in its place,
+  "like a property wrapper, but nicer" (George, 2026-12-21). Everyone who
+  names the member goes through the binding; the stored state is reached only
+  through it.
 
       macro cyclic: State {
           let period: Int
@@ -38,12 +38,12 @@ before that date is in git history.
       }
       construct Color { @cyclic(period: 360) state hue: Int }
 
-  Missing for it: a `binding` emitted with a value of its own (today one is
-  only received), an emitted member taking the name of the member the macro
-  is on, and `#State.value` as the live stored value inside `#graph` (today
-  `.value` is the initializer at macro time; proposed by Claude: name that
-  `.initial`). Decided (George, 2026-12-23): a write keeps the value as given
-  and the read wraps it, so 370 in a hue of 360 is kept as 370 and read as 10.
+  Built for a state of a construct (Stands.range). A write keeps the value as
+  given and the read wraps it (George, 2026-12-23), so 370 in a hue of 360 is
+  kept as 370 and read as 10, and equals a hue of 10. Missing: `$color.hue`,
+  which is refused; a binding handed on should read 10 and write as given. So
+  is a function that changes what it is called on, `color.hue.grow()`. No
+  macro is run for a line of a function, which is refused too.
 - What an enum says of a case: `way.name` and `way.value`, for
   `enum Way { case west = "w", … }`, in place of the `value()` that C makes.
   Proposed by Claude. The list of the cases is decided, below.

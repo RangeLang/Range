@@ -437,7 +437,7 @@ extension Plan {
         let is_: kindOf(place: place)
         !isSettled(kind: is_) -> return
         let declaration: kinds.read(at: is_).of
-        let written: fieldOf(declaration: declaration, spelled: graph.member(type: declaration, name: name))
+        let written: fieldOf(declaration: declaration, name: name)
         written < 0 -> return
         let line: shape(of: declaration).lines.read(at: written)
         for one in keptIn(declaration: declaration, reading: line) { step(does: Does.changes, a: place, b: nowhere(), thing: name, to: one) }
@@ -492,7 +492,7 @@ extension Plan {
         let is_: kindAsWritten(thing: held(holder: place, fact: .of))
         !isSettled(kind: is_) -> return false
         let declaration: kinds.read(at: is_).of
-        let written: fieldOf(declaration: declaration, spelled: graph.member(type: declaration, name: held(holder: place, fact: .name)))
+        let written: fieldOf(declaration: declaration, name: held(holder: place, fact: .name))
         return written >= 0 & keptIn(declaration: declaration, reading: { written >= 0 -> shape(of: declaration).lines.read(at: written);  -1 }).count > 0
     }
 

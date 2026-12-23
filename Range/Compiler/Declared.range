@@ -125,6 +125,20 @@ extension Plan {
         return open
     }
 
+    // The place of the field that `name` names on a value of `declaration`: the
+    // state itself where a macro stands before it and it is written.
+    function fieldOf {
+        let declaration: Int
+        let name: Int
+        let spelled: graph.member(type: declaration, name: name)
+        graph.stood.count > 0 -> {
+            let line: lineOf(declaration: declaration, spelled: spelled)
+            let stands: graph.standing(line: line, name: name)
+            stands != line -> return fieldOf(declaration: declaration, spelled: graph.gives.read(at: stands))
+        }
+        return fieldOf(declaration: declaration, spelled: spelled)
+    }
+
     // What a declaration is called; the element of a loop is its name itself.
     function nameOf {
         let declaration: Int
