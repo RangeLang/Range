@@ -138,8 +138,11 @@ extension Errors {
         state macros: 0
         state block: hash
         state around: holder(of: hash)
+        // The `one` of `#members.map { one in #graph { #one } }` is the macro's.
+        state own: false
         around >= 0 {
-            word(of: around) = .hash -> block: around
+            own: own | graph.isReckoned(call: around)
+            word(of: around) = .hash & !own -> block: around
             word(of: around) = .macro -> macros: macros + 1
             around: holder(of: around)
         }

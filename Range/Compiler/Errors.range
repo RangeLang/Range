@@ -447,7 +447,7 @@ construct Errors {
         word = .upTo -> oneInterval(at: thing)
         line & !inMacro -> unusedValue(thing: thing)
         word = .openBracket & held(holder: thing, fact: .with) < 0 ->
-            say(at: thing, message: "'[ ]' holds no value to take a type from; an empty collection is made by its type, as in Array<Int>()")
+            say(at: thing, message: { graph.isSplicedList(at: thing) -> emptyList(at: thing);  "'[ ]' holds no value to take a type from; an empty collection is made by its type, as in Array<Int>()" })
         word = .openBracket -> unmetWithin(list: thing)
         runs(thing: thing) -> reached(in_: thing)
         word = .equal | word = .unequal -> {

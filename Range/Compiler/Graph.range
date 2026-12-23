@@ -203,6 +203,9 @@ construct Graph {
     // (Pieces.range), once they are asked for.
     state pieces: Array<Int>()
     state piecesAsked: false
+    // The calls after a `#` of which it is being found out whether they are
+    // the macro's (Pieces.range).
+    state reckoning: Array<Int>()
     // The `@view`s whose macro was run to its end: what it gives is there.
     state ran: Array<Int>()
     // What Grammar calls each kind of thing (Reflection.range), once asked.
@@ -212,6 +215,8 @@ construct Graph {
     state neededAt: Array<Int>()
     // The first of those being read that one leans on.
     state needsOpen: 1000000
+    // Whether a call was read whose function is not there yet.
+    state needsUnread: false
     // What each function does with what it is given (Uses.range): the last
     // of its answers by the thing, one for each type it is asked of; those
     // begun and not known yet, the last one first; which of them is read now,

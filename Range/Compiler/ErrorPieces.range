@@ -16,6 +16,14 @@ extension Errors {
         return false
     }
 
+    // `#integers.sum()` for a target without integers.
+    function emptyList {
+        let at: Int
+        let application: giver(of: at)
+        let target: { application >= 0 -> holder(of: application);  -1 }
+        return "\({ target >= 0 -> "nothing in \(name(of: target))";  "nothing" }) fits, so this list is empty and its type is not known"
+    }
+
     // `wrapped(code: x)` in a program that runs: a function that has to do
     // with pieces is called only by a macro, or by another one.
     function runsPieces {

@@ -1,0 +1,35 @@
+// A text that a macro holds, spliced where a member's value is written, is
+// that text, and the member is a String.
+macro held: Construct {
+    let name: "a" + "b"
+    #graph {
+        extension #Construct.name {
+            let name: #name
+            state other: #name
+            function f { let name: #name;  return name }
+        }
+    }
+}
+
+macro each: Construct {
+    for one in #Construct.members {
+        let name: one.name
+        let has: "has" + name
+        #graph { extension #Construct.name { let #has: #name } }
+    }
+}
+
+@held
+construct T {}
+
+@each
+construct U {
+    let a: 1
+    let b: 2
+}
+
+@main {
+    let t: T()
+    print("\(t.name) \(t.other) \(t.f()) \(U().hasa) \(U().hasb)")
+    return 42
+}

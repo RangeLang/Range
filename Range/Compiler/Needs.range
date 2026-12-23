@@ -43,16 +43,28 @@ construct FunctionNeeds {
 }
 
 extension Graph {
+    function needsSome {
+        let function_: Int
+        let all: needs(function_: function_)
+        all = .absent -> return false
+        return all.count > 0
+    }
+
+    // Absent is not known yet: while macros still give code, it may call what
+    // is not there.
     function needs {
         let function_: Int
-        !still | !isGeneric(function_: function_) -> return Array<Need>()
+        !isGeneric(function_: function_) -> return Array<Need>?.present(Array<Need>())
         neededAt.count < things.count { neededAt.append(-1) }
         let known: neededAt.read(at: function_)
         known >= 0 -> {
             let one: needed.read(at: known)
             one.open -> needsOpen: { known < needsOpen -> known;  needsOpen }
-            return one.all
+            return Array<Need>?.present(one.all)
         }
+        let kept: still
+        let unreadBefore: needsUnread
+        needsUnread: false
         let at: needed.count
         needed.append(FunctionNeeds(of: function_))
         neededAt.write(at: function_, value: at)
@@ -67,9 +79,12 @@ extension Graph {
         one.all: all
         one.open: false
         needed.write(at: at, value: one)
-        leans -> neededAt.write(at: function_, value: -1)
+        leans | !kept -> neededAt.write(at: function_, value: -1)
         needsOpen: { leans & needsOpen < before -> needsOpen;  before }
-        return all
+        let unread: needsUnread
+        needsUnread: unreadBefore | unread
+        !kept & unread -> return Array<Need>?.absent
+        return Array<Need>?.present(all)
     }
 
     // Whether a T is there to be asked of.
@@ -103,7 +118,7 @@ extension Graph {
     }
 
     // A line that a call fills: `let at: Int`.
-    function isSlotOf { let line: Int;  let value: held(holder: line, fact: .value);  return value >= 0 & { value >= 0 -> isType(value: value);  false } }
+    function isSlotOf { let line: Int;  return isType(value: held(holder: line, fact: .value)) }
 
     function isCalled {
         let dot: Int
@@ -133,7 +148,7 @@ extension Graph {
         }
         word(of: of) = .dot -> {
             let left: held(holder: of, fact: .of)
-            left >= 0 & { left >= 0 -> !isType(value: left);  false } -> {
+            left >= 0 & !isType(value: left) -> {
                 let on: follow(thing: left)
                 on >= 0 & { on >= 0 -> isParameter(thing: reaches.read(at: on).thing);  false } -> {
                     asksOf(reach: on, asks: .function, spelled: spells(of: held(holder: of, fact: .name)), value: -1, at: call, to: $to)
@@ -141,8 +156,11 @@ extension Graph {
                 }
             }
         }
+        run < 0 -> needsUnread: true
         !ledBy(thing: run, word: .function) -> return
-        let all: needs(function_: run)
+        let known: needs(function_: run)
+        known = .absent -> return
+        let all: known
         all.count = 0 -> return
         let by: asking(function_: run, call: call)
         for one in all {
@@ -178,7 +196,9 @@ extension Graph {
         }
         let function_: answers(type: type, asks: asks, spelled: spelled)
         function_ < 0 -> return
-        for one in needs(function_: function_) {
+        let all: needs(function_: function_)
+        all = .absent -> return
+        for one in all {
             one.asks != .given -> asksOf(reach: filled(name: one.of, by: reach), asks: one.asks, spelled: one.spelled, value: one.value, at: at, to: $to)
         }
     }

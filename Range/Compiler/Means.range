@@ -1167,6 +1167,8 @@ extension Graph {
         state at: holders.read(at: thing)
         at >= 0 {
             facts.read(at: at) = .block & word(of: holders.read(at: at)) = .hash -> return true
+            // `#members.map { one in … }` is the macro's own.
+            isReckoned(call: at) -> return false
             at: holders.read(at: at)
         }
         return false

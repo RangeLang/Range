@@ -63,7 +63,7 @@ extension Errors {
     function unmet {
         let call: Int
         let run: graph.called(call: call)
-        graph.needs(function_: run).count = 0 -> return
+        !graph.needsSome(function_: run) -> return
         let of: held(holder: call, fact: .of)
         unmet(
             of: run, by: graph.asking(function_: run, call: call),
@@ -89,7 +89,9 @@ extension Errors {
         let by: Int
         let named: String
         let at: Int
-        for one in graph.needs(function_: of) {
+        let all: graph.needs(function_: of)
+        all = .absent -> return
+        for one in all {
             one.asks = .given -> continue
             let on: graph.filled(name: one.of, by: by)
             let without: lacking(asks: one.asks, spelled: one.spelled, value: one.value, of: on, within: 0)
@@ -119,7 +121,9 @@ extension Errors {
         !isType(thing: thing) | lacks(type: thing) -> return ""
         let answers: graph.answers(type: thing, asks: asks, spelled: spelled)
         answers >= 0 -> {
-            for one in graph.needs(function_: answers) {
+            let all: graph.needs(function_: answers)
+            all = .absent -> return ""
+            for one in all {
                 one.asks = .given -> continue
                 let inner: lacking(asks: one.asks, spelled: one.spelled, value: one.value, of: graph.filled(name: one.of, by: of), within: within + 1)
                 inner != "" -> return inner

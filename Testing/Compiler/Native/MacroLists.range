@@ -1,0 +1,113 @@
+// `#Construct.members` in code: each member by its name, where several can
+// stand, and the list of them where one value does. `#` reads as far as the
+// macro has the answer, and the rest is code.
+extension Array {
+    function sum { state sum: Element(0);  for at in 0..<count { sum: sum + read(at: at) };  return sum }
+    // `doubled` is there once @gives has run, on a type further down.
+    function through { return doubled() }
+    function holds { let _ one: Element;  for at in 0..<count { read(at: at) = one -> return true };  return false }
+    function with { let _ one: Element;  state all: Array<Element>();  for at in 0..<count { all.append(read(at: at)) };  all.append(one);  return all }
+}
+
+macro total: Construct {
+    let numbers: #Construct.members.filter { member in member.name != "owner" }
+    #graph {
+        extension #Construct.name {
+            derived sum: #numbers.sum()
+            derived three: #numbers.holds(3)
+            derived more: #numbers.with(7)
+            function size { return #numbers.count }
+        }
+    }
+}
+
+@total
+construct Cart {
+    let owner: String
+    let apples: Int
+    let pears: Int
+}
+
+macro lists: Construct {
+    let some: #Construct.members.filter { one in one.name != "pears" }
+    let none: #Construct.members.filter { one in one.name = "none" }
+    #graph {
+        extension #Construct.name {
+            derived sum: total(of: [#Construct.members])
+            derived some: total(of: [#some])
+            derived all: #Construct.members
+            derived less: [#Construct.members.filter { one in one.name != "figs" }]
+            derived twice: [1, #Construct.members.map { one in #graph { #one * 2 } }, 5]
+            function none { return total(of: [1, #none]) }
+            function same { return #Construct.name(#Construct.members) }
+        }
+    }
+}
+
+function total { let of all: Array<Int>;  state sum: 0;  for one in all { sum: sum + one };  return sum }
+
+@lists
+construct Basket {
+    let _ apples: Int
+    let _ pears: Int
+    let _ figs: Int
+}
+
+macro ways: Enum {
+    #graph {
+        extension #Enum.name {
+            derived cases: #Enum.cases
+            derived again: [#Enum.cases]
+        }
+    }
+}
+
+@ways enum Way { case left, right }
+
+construct Named { let name: String }
+
+macro sized: Construct {
+    #graph { extension #Construct.name { function lengths { return [#Construct.members.map { one in #graph { #one.count } }] } } }
+}
+
+// `(#one).name` asks what the member holds; `#one.name` is the macro's.
+macro named: Construct {
+    #graph {
+        extension #Construct.name {
+            function names { return [#Construct.members.map { one in #graph { (#one).name } }] }
+            function firstOne { return #Construct.members.first() }
+            function howMany { return #Construct.members.count + #Construct.members.filter { one in one.name = "a" }.count }
+        }
+    }
+}
+
+@sized construct Texts { let a: String;  let b: String }
+@named construct People { let a: Named;  let b: Named }
+
+// The members that others give are there, and what a function asks is known
+// though more is still to come.
+macro adds: Construct { #graph { extension #Construct.name { let more: 4 } } }
+macro gives: Construct { #graph { extension Array { function doubled { return read(at: 0) + read(at: 0) } } } }
+macro sums: Construct {
+    let integers: #Construct.members.filter { member in member.name != "owner" }
+    #graph { extension #Construct.name { derived sum: #integers.sum();  derived through: #integers.through() } }
+}
+
+@adds @sums construct Crate { let owner: String;  let apples: Int }
+@sums @adds construct Barrel { let owner: String;  let apples: Int }
+@gives construct Giver { let one: 1 }
+
+@main {
+    let cart: Cart(owner: "Ada", apples: 2, pears: 3)
+    print("\(cart.sum) \(cart.three) \(cart.more.count) \(cart.more.read(at: 2)) \(cart.size())")
+    let basket: Basket(2, 3, 4)
+    print("\(basket.sum) \(basket.some) \(basket.all.count) \(basket.less.count) \(basket.twice.count) \(basket.twice.read(at: 2)) \(basket.none()) \(basket.same().sum)")
+    print("\(Way.cases.count) \(Way.again.count)")
+    let lengths: Texts(a: "abc", b: "de").lengths()
+    print("\(lengths.read(at: 0)) \(lengths.read(at: 1))")
+    let people: People(a: Named(name: "Ada"), b: Named(name: "Ben"))
+    print("\(people.names().read(at: 1)) \(people.firstOne().name) \(people.howMany())")
+    let crate: Crate(owner: "Ada", apples: 2)
+    print("\(crate.sum) \(crate.through) \(Barrel(owner: "Ben", apples: 3).sum)")
+    return 42
+}

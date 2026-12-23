@@ -117,23 +117,26 @@ extension Graph {
     // The splices in what `block` holds, in the order they are written:
     // `#name`, and `#Construct.name` whole. Those of a macro written in the
     // block are its own.
+    // `known` is whether the types are: before anything lands, what stands
+    // after `#sums` is taken for the macro's.
     function splicesOf {
         let block: Int
+        let known: true
         state all: Array<Int>()
-        addSplices(at: block, to: $all)
+        addSplices(at: block, known: known, to: $all)
         return all
     }
 
     function addSplices {
         let at: Int
+        let known: Bool
         binding to: Array<Int>
         word(of: at) = .macro -> return
-        state from: at
-        word(of: from) = .dot { from: held(holder: from, fact: .of) }
-        word(of: from) = .hash -> { to.append(at);  return }
+        let from: { known -> reckonedFrom(thing: at);  word(of: at) = .dot | word(of: at) = .hash -> spliceUnder(thing: at);  -1 }
+        from >= 0 -> { to.append(at);  return }
         state inner: firsts.read(at: at)
         inner >= 0 {
-            addSplices(at: inner, to: $to)
+            addSplices(at: inner, known: known, to: $to)
             inner: nexts.read(at: inner)
         }
     }
@@ -713,7 +716,7 @@ construct Lander {
         let block: Int
         let macro_: Int
         for one in inner { one.block = block -> return one }
-        let one: read(block: block, macro_: macro_)
+        let one: read(block: block, macro_: macro_, known: true)
         inner.append(one)
         return one
     }
@@ -721,7 +724,8 @@ construct Lander {
     function read {
         let block: Int
         let macro_: Int
-        let splices: graph.splicesOf(block: block)
+        let known: false
+        let splices: graph.splicesOf(block: block, known: known)
         state lands: true
         for splice in splices { !graph.asksName(splice: splice) -> lands: false }
         return Quote(macro_: macro_, block: block, first: lowest(of: block), past: highest(of: block) + 1, splices: splices, lands: lands)
@@ -811,7 +815,7 @@ construct Lander {
         binding code: Array<Array<Int>>
         graph.asksName(splice: splice) | graph.live(splice: splice) >= 0 -> return Problem?.absent
         let where: { place < 0 -> splice;  place }
-        pieces(held: held) = .present(let all) -> return wrongPieces(splice: splice, place: where, pieces: all, application: application, stood: stood, code: $code)
+        pieces(held: held) = .present(let all) -> return wrongPieces(splice: splice, place: where, held: held, pieces: all, application: application, stood: stood, code: $code)
         let one: graph.things.read(at: splice)
         let name: graph.text(of: graph.held(holder: splice, fact: .name))
         let holder: graph.word(of: graph.holders.read(at: { one.holder >= 0 -> one.holder;  0 }))
@@ -854,18 +858,10 @@ construct Lander {
         held = .choice(let case_, let payload) -> {
             let literal: payload.count = 0 & graph.readsLiteral(type: graph.holders.read(at: case_), value: graph.held(holder: case_, fact: .name))
             literal -> return Problem?.absent
+            payload.count = 0 & graph.holders.read(at: case_) = graph.optional() -> return says(at: splice, what: "\(spelled(splice: splice)) is absent, so there is nothing to write")
             return says(at: splice, what: "cannot splice a compile-time enum value")
         }
         held = .closure(_, _, _, _, _, _) -> return says(at: splice, what: "cannot splice a compile-time closure value")
-        let question: { graph.word(of: splice) = .dot -> questionCalled(field: name);  Question.none }
-        question.isList() & graph.word(of: graph.held(holder: splice, fact: .of)) = .hash -> {
-            let all: graph.answers(question: question, of: graph.holders.read(at: application))
-            question = .cases -> {
-                for case_ in all { carries(case_: case_) -> return cannotList(application: application, case_: case_) }
-                return Problem?.absent
-            }
-            return says(at: splice, what: "cannot splice a list of \(all.count) declarations")
-        }
         held = .made(_, _) -> return says(at: splice, what: "cannot splice a compile-time construct value")
         return Problem?.present(notRun(at: splice, what: "writing this value in a #graph"))
     }
@@ -1123,7 +1119,6 @@ construct Lander {
             let fact: graph.facts.read(at: at)
             let lands: { fact = .line & graph.holders.read(at: at) = quote.block + by -> as;  fact }
             graph.asksName(splice: splice) -> { name(splice: splice, by: by, target: target);  continue }
-            asksCases(splice: splice) -> { cases(at: at, of: target);  continue }
             let live: graph.live(splice: splice)
             live >= 0 -> {
                 spell(thing: live + by, text: graph.nameOf(thing: target), at: graph.things.read(at: at).token, word: Word.name, value: LiteralValue.none)
@@ -1155,7 +1150,12 @@ construct Lander {
                     replace(thing: at, by: lines_)
                 }
             }
-            pieces(held: held) = .present(let all) -> lay(at: at, pieces: all, within: quote.block, as: lands, application: application, target: target, lives: $lives)
+            let several: lands = .line | lands = .with
+            let list: { held = .slots -> !several;  false }
+            pieces(held: held) = .present(let all) -> {
+                list -> list(at: at, pieces: all, within: quote.block, application: application, target: target, lives: $lives)
+                !list -> lay(at: at, pieces: all, within: quote.block, as: lands, application: application, target: target, lives: $lives)
+            }
         }
     }
 
@@ -1327,26 +1327,6 @@ construct Lander {
         inner(of: at, fact: Fact.right, text: byteRegion(text: text, from: 1, to: text.count), word: word, value: value)
     }
 
-    // Whether `splice` is `#Enum.cases`.
-    function asksCases {
-        let splice: Int
-        graph.word(of: splice) != .dot | graph.word(of: graph.held(holder: splice, fact: .of)) != .hash -> return false
-        return questionCalled(field: graph.text(of: graph.held(holder: splice, fact: .name))) = .cases
-    }
-
-    // `#Enum.cases` is the list of them: `[Way.left, Way.right]`.
-    function cases {
-        let at: Int
-        let of: Int
-        spell(thing: at, text: "[", at: graph.things.read(at: at).token, word: Word.openBracket, value: LiteralValue.none)
-        for case_ in graph.answers(question: .cases, of: of) {
-            let one: graph.things.count
-            inner(of: at, fact: Fact.with, text: ".", word: Word.dot, value: LiteralValue.none)
-            inner(of: one, fact: Fact.of, text: graph.nameOf(thing: of), word: Word.name, value: LiteralValue.none)
-            inner(of: one, fact: Fact.name, text: graph.nameOf(thing: case_), word: Word.name, value: LiteralValue.none)
-        }
-    }
-
     // The float that `held` is, as wide as Float, so that its digits say all
     // of it.
     function floating {
@@ -1371,7 +1351,8 @@ construct Lander {
     function string {
         let at: Int
         let text: String
-        spell(thing: at, text: "\"", at: graph.things.read(at: at).token, word: Word.string, value: LiteralValue.none)
+        // Spelled as a whole one, which says what it is; its text it holds.
+        spell(thing: at, text: "\"\"", at: graph.things.read(at: at).token, word: Word.string, value: LiteralValue.none)
         inner(of: at, fact: Fact.text, text: text, word: Word.string, value: LiteralValue.text(text))
     }
 

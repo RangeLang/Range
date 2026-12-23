@@ -405,6 +405,7 @@ run found-types 42 "" Testing/Compiler/Native/FoundTypes.range
 run found-calls 42 "" Testing/Compiler/Native/FoundCalls.range
 run leading-dot 42 "" Testing/Compiler/Native/LeadingDot.range
 run enum-derived 42 "" Testing/Compiler/Native/EnumDerived.range
+run macro-lists 42 "" Testing/Compiler/Native/MacroLists.range
 run macro-pieces 42 "" Testing/Compiler/Native/MacroPieces.range
 run macro-stands 42 "" Testing/Compiler/Native/MacroStands.range
 run macro-cases 42 "" Testing/Compiler/Native/MacroCases.range
@@ -2685,6 +2686,49 @@ macro kit: Construct {
 construct Pair { let a: Int; let b: Int }
 @main { let x: q()
  print("a") }'
+# `#Construct.members` is several where several can stand, and the list where one value is.
+reject members-as-lines "#all stands for declarations, and lines are written here: say what to write for each, as in #all.map { one in #graph { … } }" \
+    'macro kit: Construct {
+    let all: #Construct.members
+    #graph { extension #Construct.name { function f { #all;  return 1 } } }
+}
+@kit
+construct Pair { let a: Int; let b: Int }
+@main { print("\(Pair(a: 1, b: 2).f())") }'
+reject members-no-such-function "has no function 'nothing'; in the code @kit emits for Pair" \
+    'macro kit: Construct {
+    let all: #Construct.members
+    #graph { extension #Construct.name { function f { return #all.nothing() } } }
+}
+@kit
+construct Pair { let a: Int; let b: Int }
+@main { print("\(Pair(a: 1, b: 2).f())") }'
+reject members-as-one-value "argument 'all' of 'q' requires Int<bits: 64, signed: true>; found Array<Element: Int<bits: 64, signed: true>>; in the code @kit emits for Pair" \
+    'function q { let all: Int;  return 1 }
+macro kit: Construct {
+    let all: #Construct.members
+    #graph { extension #Construct.name { function f { return q(all: #all) } } }
+}
+@kit
+construct Pair { let a: Int; let b: Int }
+@main { print("\(Pair(a: 1, b: 2).f())") }'
+reject members-first-of-none "#all.first() is absent, so there is nothing to write" \
+    'macro kit: Construct {
+    let all: #Construct.members.filter { one in one.name = "c" }
+    #graph { extension #Construct.name { function f { return #all.first() } } }
+}
+@kit
+construct Pair { let a: Int; let b: Int }
+@main { print("\(Pair(a: 1, b: 2).f())") }'
+reject members-none-fits "nothing in Pair fits, so this list is empty and its type is not known" \
+    'extension Array { function sum { state sum: Element(0);  for at in 0..<count { sum: sum + read(at: at) };  return sum } }
+macro kit: Construct {
+    let all: #Construct.members.filter { one in one.name = "c" }
+    #graph { extension #Construct.name { function f { return #all.sum() } } }
+}
+@kit
+construct Pair { let a: Int; let b: Int }
+@main { print("\(Pair(a: 1, b: 2).f())") }'
 reject constraint-foreign "@collection cannot be a constraint: its 'elements' names Element, which each target declares for itself" \
     'function size<C: @collection> { let c: C;  return c.count }
 @main { return 0 }'
