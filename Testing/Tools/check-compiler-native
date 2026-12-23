@@ -4616,6 +4616,37 @@ actual=0
 "$work_root/range-link" run "$work_root/moved/App" > "$work_root/stdout" 2> "$work_root/log" || actual=$?
 [[ "$actual" == 42 && "$(cat "$work_root/stdout")" == "$greeted" ]] || fail "a moved range exited $actual: $(cat "$work_root/log")"
 programs=$((programs + 1))
+# An imported library is read as far as it is used: a mistake in a file that is
+# not said is not met, and what a file adds to a type comes with its name.
+used="$work_root/used"
+mkdir "$used" "$used/Server" "$work_root/uses"
+cp "$work_root/range" "$used/range"
+cp -R Range/{Language,Core,Gpu,Files,JSON} "$used/"
+echo '@project construct Server {}' > "$used/Server/Project.range"
+echo 'construct Lamp { let watts: 2;  function lit { return watts * shine() } }' > "$used/Server/Lamp.range"
+echo 'function shine { return 10 }' > "$used/Server/Shine.range"
+echo 'extension Lamp { function dimmed { return watts } }' > "$used/Server/Dimmed.range"
+echo 'extension Lamp { function broken { return nowhere } }' > "$used/Server/Broken.range"
+echo 'construct Wrong { let of: Nothing }' > "$used/Server/Wrong.range"
+says_used() {
+    printf 'import Server\n@main { %s }\n' "$1" > "$work_root/uses/Program.range"
+    actual=0
+    "$used/range" run --now "$work_root/uses/Program.range" > "$work_root/stdout" 2> "$work_root/log" || actual=$?
+}
+says_used 'return 1'
+[[ "$actual" == 1 && ! -s "$work_root/log" ]] || fail "a library that is not used is read: $(cat "$work_root/log")"
+says_used 'let lamp: Lamp();  return lamp.lit() + lamp.dimmed()'
+[[ "$actual" == 22 && ! -s "$work_root/log" ]] || fail "a library read as far as it is used exited $actual: $(cat "$work_root/log")"
+# A name of the program's own changes nothing in the library, nor the library in it.
+says_used 'let lamp: Lamp();  return lamp.lit() + shine() }
+function shine { return 1'
+[[ "$actual" == 21 && ! -s "$work_root/log" ]] || fail "a name that a program and a library have exited $actual: $(cat "$work_root/log")"
+says_used 'let lamp: Lamp();  return lamp.broken()'
+grep -Fq "no declaration for 'nowhere'" "$work_root/log" || fail "an extension that is said is not read: $(cat "$work_root/log")"
+says_used 'let wrong: Wrong();  return 0'
+grep -Fq "'Nothing'" "$work_root/log" || fail "a file that is said is not read: $(cat "$work_root/log")"
+programs=$((programs + 3))
+rejections=$((rejections + 2))
 # Server: what it makes of bytes, whole and broken, with no socket.
 run server 42 "" Range/Server Testing/Compiler/Native/Server.range
 printf '%s\n' "POST /a%20b x=1&y=2 3" "[two words]" "hello" | cmp -s - "$work_root/stdout" || fail "server printed: $(cat "$work_root/stdout")"

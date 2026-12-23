@@ -142,8 +142,9 @@ construct OpenProgram {
         whole.keep(from: { same -> bodies;  Bodies(things: rest.graph.things.count, source: rest.graph.paths.count) }, rest: rest.graph.index)
         version: file.version
         written: file.source
-        // A folder that one of them imports is read with the rest.
-        state imports: Imports(beside: made.beside, sources: whole.graph.paths, modules: modules)
+        // A folder that one of them imports is read with the rest, a library
+        // whole: its names are offered.
+        state imports: Imports(beside: made.beside, sources: whole.graph.paths, modules: modules, asUsed: false)
         imports.more(graph: $whole.graph) -> {
             state more: false
             for folder in imports.folders { made.add(root: folder) -> more: true }

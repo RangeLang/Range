@@ -7,7 +7,8 @@
 //
 // The first is for the file alone, the second for all of the module. A name that no module has and the program declares
 // already, as Core declares Math, brings no folder. What a folder's own sources import is brought too,
-// and nothing twice, however many places import it.
+// and nothing twice, however many places import it. Of a module all is read, of a
+// library what is used of it (Library.range).
 //
 // JSON and Files need no import: one of them is read where a source says a
 // name that nothing declares and that it has.
@@ -20,6 +21,11 @@ construct Imports {
     state modules: Modules()
     // The folders brought in.
     state folders: Array<String>()
+    // Whether a library that is imported is read as far as it is used, file by
+    // file (Library.range), and what is known of those that are.
+    let asUsed: true
+    state libraries: Array<Library>()
+    state said: Said()
     // The first source whose imports have not been asked.
     state asked: 0
     // The names, where they are written, that nothing answers yet, and the
@@ -63,6 +69,7 @@ construct Imports {
         waiting: left
         failure != .absent -> return false
         sources.count > read -> return true
+        uses(graph: $graph) -> return true
         provides(graph: $graph) -> return true
         failure != .absent -> return false
         for name in left {
@@ -142,9 +149,12 @@ construct Imports {
         let called: graph.text(of: name)
         let from: modules.folder(of: graph.paths.read(at: graph.occurrence(of: name).source))
         for one in answers { one.name = called & one.from = from -> return one }
-        let module: modules.named(name: called, from: from)
-        state answer: Answer(name: called, from: from, folder: module, isModule: module != "")
-        module = "" -> { FileSystem.resolved(at: "\(beside)/\(called)") = .done(let path) -> { isFolder(path: path) -> answer.folder: path } }
+        state library: ""
+        FileSystem.resolved(at: "\(beside)/\(called)") = .done(let path) -> { isFolder(path: path) -> library: path }
+        // In range's own sources a library is a module beside the project too.
+        state module: modules.named(name: called, from: from)
+        module = library -> module: ""
+        let answer: Answer(name: called, from: from, folder: { module = "" -> library;  module }, isModule: module != "")
         answers.append(answer)
         return answer
     }
@@ -244,11 +254,40 @@ construct Imports {
         return false
     }
 
+    // Reads the files of imported libraries that what is read so far says a
+    // name of, and tells whether there are any.
+    function uses {
+        binding graph: Graph
+        libraries.count = 0 -> return false
+        said.hear(graph: $graph, languages: languageFolders())
+        state brings: false
+        for at in 0..<libraries.count {
+            state library: libraries.read(at: at)
+            // One that the command names itself is read already, and what it
+            // declares is there for an extension.
+            state now: library.more(index: $graph.index, said: said)
+            now.count > 0 {
+                for path in now {
+                    sources.contains { one in one = path } -> continue
+                    brings: true
+                    sources.append(path)
+                }
+                now: library.more(index: $graph.index, said: said)
+            }
+            libraries.write(at: at, value: library)
+        }
+        return brings
+    }
+
     function bring {
         let folder: String
         let isModule: false
         folders.contains { one in one = folder } -> return
         folders.append(folder)
+        asUsed & !isModule & libraryNames().contains { one in "\(beside)/\(one)" = folder | isEnd(of: folder, name: one) } -> {
+            libraries.append(Library(folder: folder))
+            return
+        }
         state found: Sources()
         found.collect(path: folder) = .failed(let why) -> { failure: why;  return }
         let paths: found.ordered()
@@ -278,6 +317,14 @@ construct Imported {
 construct TwoProjects {
     let first: Int
     let second: Int
+}
+
+function isEnd {
+    let of: String
+    let name: String
+    let from: of.count - name.count - 1
+    from < 0 -> return false
+    return byteRegion(text: of, from: from, to: of.count) = "/\(name)"
 }
 
 // The libraries that come with the language, each a folder beside it: those

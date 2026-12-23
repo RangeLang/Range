@@ -1,0 +1,147 @@
+// A library that is imported is read as far as it is used. Of each of its files
+// the words alone tell what it declares at its top and what it adds to a type;
+// the file is read into the program when that is said, by the program or by
+// what is read already. So `import View` costs what is used of it.
+construct Library {
+    let folder: String
+    state files: Array<LibraryFile>()
+    state isListed: false
+
+    // The files to read now.
+    function more {
+        binding index: GraphIndex
+        let said: Said
+        !isListed -> list(index: $index)
+        state now: Array<String>()
+        for at in 0..<files.count {
+            state file: files.read(at: at)
+            file.isRead | !isUsed(file: file, said: said) -> continue
+            file.isRead: true
+            files.write(at: at, value: file)
+            now.append(file.path)
+        }
+        return now
+    }
+
+    function isUsed {
+        let file: LibraryFile
+        let said: Said
+        file.isAlways -> return true
+        for name in file.tops { said.alone(name: name) -> return true }
+        for one in file.added {
+            !isThere(name: one.type, said: said) -> continue
+            one.isAlways -> return true
+            for name in one.members { said.ofSomething(name: name) -> return true }
+        }
+        return false
+    }
+
+    // Whether what an extension adds to is read: the library's own type, or
+    // one that another source has.
+    function isThere {
+        let name: Int
+        let said: Said
+        state isOwn: false
+        for file in files {
+            !file.tops.contains { one in one = name } -> continue
+            file.isRead -> return true
+            isOwn: true
+        }
+        return !isOwn
+    }
+
+    function list {
+        binding index: GraphIndex
+        isListed: true
+        state found: Sources()
+        found.collect(path: folder) = .failed -> return
+        for path in found.ordered() {
+            found.read(path: path) = .done(let source) -> files.append(contents(index: $index, source: source, path: path))
+        }
+    }
+
+    // What a source has at its top, by its words.
+    function contents {
+        binding index: GraphIndex
+        let source: Source
+        let path: String
+        state file: LibraryFile(path: path)
+        let tokens: lexSource(index: $index, source: source, end: source.text.count).tokens()
+        state deep: 0
+        // Whether a macro is applied to what comes, and which extension it is in.
+        state isApplied: false
+        state added: Addition(type: -1)
+        for at in 0..<tokens.count {
+            let word: tokens.read(at: at).word
+            let next: { at + 1 < tokens.count -> tokens.read(at: at + 1).spells;  -1 }
+            word = .closeBrace | word = .closeParen | word = .closeBracket -> {
+                deep: deep - 1
+                deep = 0 & word = .closeBrace -> {
+                    added.type >= 0 -> file.added.append(added)
+                    added: Addition(type: -1)
+                    isApplied: false
+                }
+            }
+            deep = 0 -> {
+                word = .construct | word = .enum | word = .function | word = .macro -> { next >= 0 -> file.tops.append(next) }
+                word = .at -> {
+                    isApplied: true
+                    next >= 0 -> { index.spellings.read(at: next) = "project" -> file.isAlways: true }
+                }
+                word = .extension -> added: Addition(type: next, isAlways: isApplied)
+            }
+            deep = 1 & added.type >= 0 -> {
+                word = .at -> added.isAlways: true
+                word = .function | word = .let | word = .state | word = .derived -> { next >= 0 -> added.members.append(next) }
+            }
+            word = .openBrace | word = .openParen | word = .openBracket -> deep: deep + 1
+        }
+        return file
+    }
+}
+
+construct LibraryFile {
+    let path: String
+    state isRead: false
+    // Whether it is read whatever is said: the library's project.
+    state isAlways: false
+    // The names it declares, as spellings.
+    state tops: Array<Int>()
+    state added: Array<Addition>()
+}
+
+// What an extension adds to a type. One that a macro is applied in may be
+// asked for by no name.
+construct Addition {
+    let type: Int
+    state isAlways: false
+    state members: Array<Int>()
+}
+
+// The names that the sources say, each at its spelling's position: alone, as
+// `Stack`, or of something, as `.spaced`.
+construct Said {
+    state heard: 0
+    state names: Array<Bool>()
+    state members: Array<Bool>()
+
+    function alone { let name: Int;  name >= names.count -> return false;  return names.read(at: name) }
+    function ofSomething { let name: Int;  name >= names.count -> return false;  return names.read(at: name) | members.read(at: name) }
+
+    function hear {
+        binding graph: Graph
+        let languages: Array<String>
+        names.count < graph.index.spellings.count { names.append(false);  members.append(false) }
+        state own: Array<Bool>()
+        for path in graph.paths { own.append(!languages.contains { one in isIn(folder: one, path: path) }) }
+        for thing in heard..<graph.things.count {
+            !graph.word(of: thing).isName() | !own.read(at: graph.occurrence(of: thing).source) -> continue
+            !graph.reads(thing: thing) | graph.labels(thing: thing) -> continue
+            let spelled: graph.spells(of: thing)
+            let isMember: graph.facts.read(at: thing) = .name & graph.word(of: graph.holders.read(at: thing)) = .dot
+            isMember -> { members.write(at: spelled, value: true);  continue }
+            names.write(at: spelled, value: true)
+        }
+        heard: graph.things.count
+    }
+}
