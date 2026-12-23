@@ -8,9 +8,9 @@ extension Math {
     // the products are; the fraction multiplies by the root, the root's root
     // and so on. A negative exponent is one over the positive one.
     function raised {
-        let value: Float
+        let _ value: Float
         let to: Float
-        to < 0.0 -> return 1.0 / raised(value: value, to: -to)
+        to < 0.0 -> return 1.0 / raised(value, to: -to)
         state rest: to
         state power: 1.0
         power * 2.0 <= rest { power: power * 2.0 }
@@ -23,10 +23,10 @@ extension Math {
             }
             power: power / 2.0
         }
-        rest > 0.0 & value < 0.0 -> diagnostic(message: "raised: a number below zero has no real power that is not whole")
+        rest > 0.0 & value < 0.0 -> diagnostic("raised: a number below zero has no real power that is not whole")
         state root: value
         rest > 0.0 {
-            root: rooted(value: root)
+            root: rooted(root)
             rest: rest * 2.0
             rest >= 1.0 -> {
                 result: result * root
@@ -40,10 +40,10 @@ extension Math {
     // is smaller than the one before until it cannot get closer. The last digit
     // may be one off.
     function rooted {
-        let value: Float
-        value < 0.0 -> diagnostic(message: "rooted: a number below zero has no real square root")
+        let _ value: Float
+        value < 0.0 -> diagnostic("rooted: a number below zero has no real square root")
         value = 0.0 -> return value
-        state guess: Math.larger(a: value, b: 1.0)
+        state guess: Math.larger(value, 1.0)
         state next: (guess + value / guess) / 2.0
         next < guess {
             guess: next

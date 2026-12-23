@@ -29,7 +29,7 @@ function strokePath {
     state result: placed
     stack.stroke = .present(let line) -> {
         let points: line.points
-        let stroke: line.weight * Length(smaller(a: transform.scale.x, b: transform.scale.y))
+        let stroke: line.weight * Length(smaller(transform.scale.x, transform.scale.y))
         stroke <= 0.0 | points.count < 2 -> return result
         for index in 1..<points.count {
             let a: transform.applied(to: Frame(position: origin + points.read(at: index - 1), size: Size(width: 0.0, height: 0.0))).position
@@ -37,7 +37,7 @@ function strokePath {
             a = b -> continue
             let delta: (b.vector - a.vector).absolute()
             let radius: stroke * 0.5
-            let start: Position(x: smaller(a: a.x, b: b.x) - radius, y: smaller(a: a.y, b: b.y) - radius)
+            let start: Position(x: smaller(a.x, b.x) - radius, y: smaller(a.y, b.y) - radius)
             let frame: Frame(position: start, size: Size(width: Length(delta.x) + stroke, height: Length(delta.y) + stroke))
             let falling: (b.x - a.x) * (b.y - a.y) >= 0.0
             result.append(Placed(path: path.path, id: stack.id, frame: frame, color: path.color,
@@ -70,7 +70,7 @@ construct ScrollPath {
         points.isEmpty() -> return Position(x: 0.0, y: 0.0)
         let last: points.count - 1
         at >= 1.0 -> return points.read(at: last)
-        let target: distances.read(at: last) * saturate(value: at)
+        let target: distances.read(at: last) * saturate(at)
         target <= 0.0 -> return points.read(at: 0)
         state low: 0
         state high: last

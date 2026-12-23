@@ -9,6 +9,6 @@
 macro environment: Construct {
     for member in #Construct.members {
         member != Derived & !member.hasInitializer & !member.isOptional ->
-            diagnostic(message: "every member of the @environment thing '\(#Construct.name)' needs a default; '\(member.name)' has none")
+            diagnostic("every member of the @environment thing '\(#Construct.name)' needs a default; '\(member.name)' has none")
     }
 }

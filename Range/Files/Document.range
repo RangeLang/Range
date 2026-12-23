@@ -17,7 +17,7 @@ macro document: Construct {
     let makes: #Construct.functions.first { one in one.name = "made" }
     let writes: #Construct.functions.first { one in one.name = "written" }
     opens = .absent & (makes = .absent | writes = .absent) ->
-        diagnostic(message: "\(#Construct.name) applies @document and does not say how it is made and written: made { let from: String;  … } and written { … }")
+        diagnostic("\(#Construct.name) applies @document and does not say how it is made and written: made { let from: String;  … } and written { … }")
     opens = .absent -> {
         #graph {
             extension #Construct.name {

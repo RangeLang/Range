@@ -23,20 +23,20 @@ construct LocalLight {
     function edge {
         let inside: Color
         let ratio: Float<bits: 32>(1.25)
-        ratio < 1.0 -> diagnostic(message: "edge contrast must be at least 1")
+        ratio < 1.0 -> diagnostic("edge contrast must be at least 1")
         let outer: background.luminance() + 0.05
         let inner: inside.over(under: background).luminance() + 0.05
-        let low: smaller(a: outer, b: inner)
-        let high: larger(a: outer, b: inner)
+        let low: smaller(outer, inner)
+        let high: larger(outer, inner)
         let darker: low / ratio
         let lighter: high * ratio
-        let middle: squareRoot(of: low * high)
+        let middle: squareRoot(low * high)
         let mark: {
             low * ratio <= high / ratio -> middle
             darker >= 0.05 & (lighter > 1.05 | darker / 0.05 >= 1.05 / lighter) -> darker
             lighter <= 1.05 -> lighter
             // No feasible mark: take the best worst-side contrast.
-            middle / low >= larger(a: low / 0.05, b: 1.05 / high) -> middle
+            middle / low >= larger(low / 0.05, 1.05 / high) -> middle
             low / 0.05 > 1.05 / high -> Float<bits: 32>(0.05)
             Float<bits: 32>(1.05)
         }
@@ -61,7 +61,7 @@ construct AdaptiveColor {
     function interpolate {
         let on: LocalLight
         let amount: Float<bits: 32>
-        let preferred: dark.mixed(with: light, amount: saturate(value: amount))
+        let preferred: dark.mixed(with: light, amount: saturate(amount))
         on.contrast(ink: preferred) >= contrast -> return preferred
         let paper: on.background.luminance() + 0.05
         let darker: paper / 0.05 >= 1.05 / paper

@@ -1,7 +1,7 @@
 // What a T stands for, against what it is limited to and what the values of a
 // call say (Errors.range):
 //
-//     larger(a: true)          'larger' requires T: @integer; Bool does not apply @integer
+//     larger(true)             'larger' requires T: @integer; Bool does not apply @integer
 //     nothing()                cannot infer type parameter T of 'nothing'; write it, as in nothing<…>(…)
 //     let all: Array           'Array' requires generic Element
 //     pick(a: 1, b: "b")       type parameter T of 'pick' is Int from an earlier argument, but argument 'b' is String

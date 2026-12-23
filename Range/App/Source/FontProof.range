@@ -11,7 +11,7 @@ function proofPixel {
         return Vector<dimensions: 4>(x: 0.0, y: 0.0, z: 0.0, w: 0.0)
     let header: data.read(at: 0)
     let point: corner.local + corner.halfSize
-    let pixel: larger(a: pixelChange(of: p.x), b: 0.0001)
+    let pixel: larger(pixelChange(of: p.x), 0.0001)
     let middle: Vector(x: 0.5, y: 0.5)
     let opacity: data.read(at: 2).y
     state area: Float<bits: 32>(0.0)
@@ -22,13 +22,13 @@ function proofPixel {
         let a: data.read(at: Int(i)) - point
         let b: data.read(at: Int(i + 1)) - point
         i: i + 2
-        smaller(a: a.y, b: b.y) <= 1.0 & larger(a: a.y, b: b.y) >= -1.0 -> {
+        smaller(a.y, b.y) <= 1.0 & larger(a.y, b.y) >= -1.0 -> {
             area: area + edgeArea(from: a.scaled(by: 1.0 / pixel) + middle, to: b.scaled(by: 1.0 / pixel) + middle)
             opacity < 1.0 -> wide: wide + edgeArea(from: a.scaled(by: 0.5) + middle, to: b.scaled(by: 0.5) + middle)
         }
     }
-    let coverage: saturate(value: absolute(of: wide))
-    let alpha: larger(a: saturate(value: absolute(of: area)) * opacity, b: 4.0 * coverage * (1.0 - coverage))
+    let coverage: saturate(absolute(wide))
+    let alpha: larger(saturate(absolute(area)) * opacity, 4.0 * coverage * (1.0 - coverage))
     return Vector<dimensions: 4>(x: data.read(at: 1).x * alpha, y: data.read(at: 1).y * alpha,
         z: data.read(at: 2).x * alpha, w: alpha)
 }
@@ -142,7 +142,7 @@ extension FontPreview {
     function board {
         let style: Style
         let width: Length
-        let height: smaller(a: Length(380.0), b: width / font().width)
+        let height: smaller(Length(380.0), width / font().width)
         let side: height * Length(camera.scale)
         let size: Size(width: side * font().width, height: side)
         let viewport: Size(width: width, height: height + 48.0)
@@ -195,7 +195,7 @@ extension FontPreview {
                         continue
                     }
                     let arm: normalArm(stroke: stroke, index: j, size: size)
-                    let unit: arm.scaled(by: Length(1.0 / larger(a: 0.0001, b: arm.vector.length())))
+                    let unit: arm.scaled(by: Length(1.0 / larger(0.0001, arm.vector.length())))
                     let inner: center + arm.scaled(by: Length(knot.inside)) + unit.scaled(by: 10.0)
                     let outer: center - arm.scaled(by: Length(knot.outside)) - unit.scaled(by: 10.0)
                     layers.append(Path(size: size, points: [inner, outer], stroke: 1.0, color: blue))
@@ -235,8 +235,8 @@ extension FontPreview {
         let a: boardPoint(grid: knot.point, size: size)
         let b: boardPoint(grid: knot.point + tangent.scaled(by: 0.01), size: size)
         let d: (b - a).vector
-        let span: larger(a: d.length(), b: 0.00001)
-        let radius: size.height * font().weight * 0.5 * (1.0 - font().contrast * Length(absolute(of: d.x) / span))
+        let span: larger(d.length(), 0.00001)
+        let radius: size.height * font().weight * 0.5 * (1.0 - font().contrast * Length(absolute(d.x) / span))
         return Position(x: Length(-d.y / span) * radius, y: Length(d.x / span) * radius)
     }
 
@@ -255,7 +255,7 @@ extension FontPreview {
         let start: boardPoint(grid: Vector(x: 0.0, y: low), size: size)
         let end: boardPoint(grid: Vector(x: 6.0, y: low), size: size)
         let fraction: (point.x - start.x) / (end.x - start.x)
-        return Vector(x: Float<bits: 32>(saturate(value: fraction)) * 6.0, y: low)
+        return Vector(x: Float<bits: 32>(saturate(fraction)) * 6.0, y: low)
     }
 
     function moveNode {
@@ -288,10 +288,10 @@ extension FontPreview {
         side != 0 & !tangents -> {
             let arm: normalArm(stroke: stroke, index: j, size: size).vector
             let delta: (point - boardPoint(grid: old.point, size: size)).vector
-            let span: larger(a: 0.0001, b: arm.length())
+            let span: larger(0.0001, arm.length())
             let distance: (arm.x * delta.x + arm.y * delta.y) / span
-            side = 1 -> inside: clamp(value: (distance - 10.0) / span, low: 0.1, high: 3.0)
-            side = 2 -> outside: clamp(value: (-distance - 10.0) / span, low: 0.1, high: 3.0)
+            side = 1 -> inside: clamp((distance - 10.0) / span, low: 0.1, high: 3.0)
+            side = 2 -> outside: clamp((-distance - 10.0) / span, low: 0.1, high: 3.0)
         }
         knots.write(at: j, value: StrokeKnot(x: grid.x, y: grid.y, dx: handle.x, dy: handle.y, inside: inside, outside: outside,
             incoming: old.incoming, outgoing: old.outgoing, slope: old.slope))

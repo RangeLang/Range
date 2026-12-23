@@ -2,7 +2,7 @@
 // in seconds. Playback never calls Range from the system's audio thread.
 //
 //     let note: sound(milliseconds: 500) { t in
-//         0.04 * Math.sine(of: 1382.3008 * t) * Math.sine(of: 6.2831853 * t)
+//         0.04 * Math.sine(1382.3008 * t) * Math.sine(6.2831853 * t)
 //     }
 //     note.play()
 //
@@ -43,8 +43,8 @@ construct SoundLoop {
         let pan: Float<bits: 32>
         let volume: Float<bits: 32>
         player.value = 0 -> return
-        setSoundLevel(to: player, message: selector(name: "setPan:"), value: Math.clamp(value: pan, low: -1.0, high: 1.0))
-        setSoundLevel(to: player, message: selector(name: "setVolume:"), value: Math.saturate(value: volume))
+        setSoundLevel(to: player, message: selector(name: "setPan:"), value: Math.clamp(pan, low: -1.0, high: 1.0))
+        setSoundLevel(to: player, message: selector(name: "setVolume:"), value: Math.saturate(volume))
     }
 
     function stop {
@@ -99,12 +99,12 @@ construct Sound {
         let repeating: Bool
         let pool: objc_autoreleasePoolPush()
         let library: dlopen(path: "/System/Library/Frameworks/AVFAudio.framework/AVFAudio", mode: 2)
-        library.value = 0 -> diagnostic(message: "Could not load AVFAudio")
+        library.value = 0 -> diagnostic("Could not load AVFAudio")
         let data: copySoundBytes(to: classNamed(name: "NSData"), message: selector(name: "dataWithBytes:length:"), bytes: bytes, size: bytes.count)
         let player: sendTwo(to: allocate(name: "AVAudioPlayer"), message: selector(name: "initWithData:error:"), first: data, second: Address(value: 0))
-        player.value = 0 -> diagnostic(message: "Could not decode the sound")
+        player.value = 0 -> diagnostic("Could not decode the sound")
         repeating -> sendInteger(to: player, message: selector(name: "setNumberOfLoops:"), value: -1)
-        ask(to: player, message: selector(name: "play")) = 0 -> diagnostic(message: "Could not start audio playback")
+        ask(to: player, message: selector(name: "play")) = 0 -> diagnostic("Could not start audio playback")
         objc_autoreleasePoolPop(pool: pool)
         return player
     }
@@ -114,7 +114,7 @@ function sound {
     let milliseconds: Int
     let _ sample: (Float<bits: 32>) -> Float<bits: 32>
     // The RIFF size is an unsigned 32-bit count: 36 + 96 bytes per ms.
-    milliseconds <= 0 | milliseconds > 44739242 -> diagnostic(message: "Sound duration is outside the PCM wave range")
+    milliseconds <= 0 | milliseconds > 44739242 -> diagnostic("Sound duration is outside the PCM wave range")
     let count: milliseconds * 48
     state clip: Sound()
     clip.tag(name: "RIFF")
@@ -132,7 +132,7 @@ function sound {
     clip.number(n: count * 2)
     for index in 0..<count {
         let value: Float<bits: 32>(sample(Float<bits: 32>(index) / 48000.0))
-        let bounded: Math.clamp<Float<bits: 32>>(value: value, low: -1.0, high: 1.0)
+        let bounded: Math.clamp<Float<bits: 32>>(value, low: -1.0, high: 1.0)
         let n: roundedSample(value: bounded * 32767.0)
         clip.word(n: { n < 0 -> n + 65536;  n })
     }

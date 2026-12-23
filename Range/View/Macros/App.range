@@ -4,7 +4,7 @@
 // supplies launch(windows:) instead of the standard presentation loop.
 macro app: Construct {
     let bodies: #Construct.members.filter { member in member = Derived & member.name = "body" }
-    bodies.count != 1 -> diagnostic(message: "\(#Construct.name) is an @app, so it declares one derived body: a Window or an Array<Window>")
+    bodies.count != 1 -> diagnostic("\(#Construct.name) is an @app, so it declares one derived body: a Window or an Array<Window>")
     let custom: #Construct.functions.contains { method in method.name = "launch" }
     !custom -> #graph {
         function launch {
@@ -20,11 +20,11 @@ macro app: Construct {
             let application: #Construct.name(arguments: arguments)
             state windows: Array<Window>()
             for window in application.body {
-                window.scenes.count != 1 -> diagnostic(message: "a Window needs one scene")
-                window.width <= 0.0 | window.height <= 0.0 -> diagnostic(message: "a Window needs positive width and height")
+                window.scenes.count != 1 -> diagnostic("a Window needs one scene")
+                window.width <= 0.0 | window.height <= 0.0 -> diagnostic("a Window needs positive width and height")
                 windows.append(window)
             }
-            windows.isEmpty() -> diagnostic(message: "an app needs at least one window")
+            windows.isEmpty() -> diagnostic("an app needs at least one window")
             return application.launch(windows: windows)
         }
     }

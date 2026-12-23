@@ -181,7 +181,7 @@ function browserScene {
         page != .examples -> scene.navigate(to: page)
         return scene
     }
-    diagnostic(message: "Range expects a browser scene")
+    diagnostic("Range expects a browser scene")
 }
 
 function openBrowser {
@@ -325,13 +325,13 @@ construct BrowserSession {
             }
             item.draw(drawn: $drawn, waiting: $watching, accents: reload.accents) -> {
                 arriving: true
-                item.animatingIntroduction() -> deadline: smaller(a: deadline, b: item.nextOrbit)
+                item.animatingIntroduction() -> deadline: smaller(deadline, item.nextOrbit)
             }
             active.write(at: index, value: item)
         }
         refreshing: false
         state wait: Float(-1.0)
-        arriving -> wait: Float(larger(a: 0, b: deadline - milliseconds())) / 1000.0
+        arriving -> wait: Float(larger(0, deadline - milliseconds())) / 1000.0
         let event: windowEvent(app: app, wait: wait, take: false)
         event.value != 0 -> {
             let kind: askInteger(to: event, message: selector(name: "type"))

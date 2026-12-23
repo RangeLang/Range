@@ -18,7 +18,7 @@ function contourPixel {
     let corner: Corner
     @buffer(index: 1) let data: Array<Vector>
     let p: corner.point
-    let pixel: larger(a: pixelChange(of: p.x), b: 0.0001)
+    let pixel: larger(pixelChange(of: p.x), 0.0001)
     p.x < corner.clip.x | p.y < corner.clip.y | p.x > corner.clip.z | p.y > corner.clip.w ->
         return Vector<dimensions: 4>(x: 0.0, y: 0.0, z: 0.0, w: 0.0)
     let origin: corner.local + corner.halfSize - Vector(x: pixel * 0.5, y: pixel * 0.5)
@@ -30,7 +30,7 @@ function contourPixel {
             to: (data.read(at: Int(i + 1)) - origin).scaled(by: 1.0 / pixel))
         i: i + 2
     }
-    let alpha: saturate(value: absolute(of: area)) * data.read(at: 2).y
+    let alpha: saturate(absolute(area)) * data.read(at: 2).y
     return Vector<dimensions: 4>(x: data.read(at: 1).x * alpha, y: data.read(at: 1).y * alpha,
         z: data.read(at: 2).x * alpha, w: alpha)
 }
@@ -116,7 +116,7 @@ extension FontPreview {
                     let divisor: a.length() * b.length() * span
                     divisor < 0.0001 -> continue
                     let curvature: 2.0 * (a.x * b.y - a.y * b.x) / divisor
-                    let reach: clamp(value: curvature * 820.0, low: -30.0, high: 30.0)
+                    let reach: clamp(curvature * 820.0, low: -30.0, high: 30.0)
                     let tip: here + Position(x: Length(chord.y * reach / span), y: Length(-chord.x * reach / span))
                     layers.append(Path(size: size, points: [here, tip], stroke: 0.9, color: color.with(alpha: 0.55)))
                 }

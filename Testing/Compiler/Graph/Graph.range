@@ -7,7 +7,7 @@ macro example: Construct {
             construct Message {
                 let text: "hello"
                 function show {
-                    true -> diagnostic(message: text)
+                    true -> diagnostic(text)
                 }
             }
         }

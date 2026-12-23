@@ -1,7 +1,7 @@
 // @space gives a space `dimensions` and `dimensionCount`.
 macro space: Construct {
     let dimensions: String
-    dimensions.count < 1 -> diagnostic(message: "a @space has at least one dimension")
+    dimensions.count < 1 -> diagnostic("a @space has at least one dimension")
     let code: "derived dimensions: \"" + dimensions + "\"\nderived dimensionCount: \(dimensions.count)"
     #graph { extension #Construct.name { #code } }
 }

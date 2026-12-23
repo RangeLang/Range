@@ -87,8 +87,8 @@ function heldTrue<T: @boolean> {
 macro decided: Construct {
     let on: true
     let off: !on
-    on = false -> diagnostic(message: "true is case true")
-    off != .false -> diagnostic(message: "false is case false")
+    on = false -> diagnostic("true is case true")
+    off != .false -> diagnostic("false is case false")
     #graph {
         extension #Construct.name {
             function on { return #on }

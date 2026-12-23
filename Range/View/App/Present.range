@@ -28,7 +28,7 @@ function present<S: @scene> {
         let saved: savePicture(renderer: $renderer, placed: stage.placed, size: stage.size, path: path)
         objc_autoreleasePoolPop(pool: pool)
         saved -> return 0
-        diagnostic(message: "the picture could not be written at \(path)")
+        diagnostic("the picture could not be written at \(path)")
     }
     let window: openWindow(title: title, width: Float(Float<bits: 32>(width)), height: Float(Float<bits: 32>(height)))
     state pane: paneOf(window: window.window, device: renderer.device)

@@ -103,13 +103,13 @@ function profileDistance {
     let radius: Float<bits: 32>
     let roundness: Float<bits: 32>
     let delta: b - a
-    let span: larger(a: delta.length(), b: 0.00001)
+    let span: larger(delta.length(), 0.00001)
     let normal: Vector(x: -delta.y, y: delta.x).scaled(by: 1.0 / span)
     let q: point - a
-    let t: saturate(value: (q.x * delta.x + q.y * delta.y) / (span * span))
+    let t: saturate((q.x * delta.x + q.y * delta.y) / (span * span))
     let h: heights.xy + (heights.zw - heights.xy).scaled(by: t)
     let shift: normal.scaled(by: radius * (h.x - h.y) * 0.5)
     let d: (q - delta.scaled(by: t) - shift).absolute()
-    let square: larger(a: d.x, b: d.y)
-    return square + (d.length() - square) * saturate(value: roundness) - radius * (h.x + h.y) * 0.5
+    let square: larger(d.x, d.y)
+    return square + (d.length() - square) * saturate(roundness) - radius * (h.x + h.y) * 0.5
 }

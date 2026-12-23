@@ -15,7 +15,7 @@ construct Font {
 
     function advance {
         let letter: Int
-        let em: larger(a: width, b: 0.1)
+        let em: larger(width, 0.1)
         !proportional -> return em
         let code: Letters.character(at: letter)
         code = 32 -> return em * 0.55

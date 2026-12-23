@@ -44,7 +44,7 @@ function filtered {
 
 function strict {
     let n: Int
-    n <= 0 -> diagnostic(message: "n must be positive")
+    n <= 0 -> diagnostic("n must be positive")
     n = 1 -> {
         n != 1 -> return 0
         return 10

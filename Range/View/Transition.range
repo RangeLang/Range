@@ -80,7 +80,7 @@ construct Motions {
             state began: to
             for motion in arriving { motion.key.matches(other: key) -> began: motion.began }
             // A minute is longer than any transition, and small enough to be exact.
-            let progress: Float<bits: 32>(clamp(value: to - began, low: 0, high: 60000)) / 1000.0 / item.arrives
+            let progress: Float<bits: 32>(clamp(to - began, low: 0, high: 60000)) / 1000.0 / item.arrives
             moved: true
             progress >= 1.0 -> { there.append(key); continue }
             coming.append(Motion(key: key, began: began, progress: progress))
@@ -98,7 +98,7 @@ construct Advance {
 // Slow at both ends: 0 at 0, 1 at 1.
 function easedProgress {
     let of: Float<bits: 32>
-    let t: saturate(value: of)
+    let t: saturate(of)
     return t * t * (3.0 - 2.0 * t)
 }
 

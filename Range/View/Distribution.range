@@ -45,7 +45,7 @@ construct LayoutComputation {
         let inside: Frame
         let selected: rule.selectedChildren(space: space(room: inside.size))
         let frames: rule.distributed(space: selected, inside: inside)
-        frames.count != selected.children.count -> diagnostic(message: "A layout must give one frame per child")
+        frames.count != selected.children.count -> diagnostic("A layout must give one frame per child")
         return LayoutAllocation(children: selected.children, frames: frames)
     }
 }
@@ -85,9 +85,9 @@ construct AlongAxis {
         for one in space.children {
             let row: axis != .y
             let main: { row -> one.size.width;  one.size.height }
-            axis = .z -> along: larger(a: along, b: main)
+            axis = .z -> along: larger(along, main)
             axis != .z -> along: along + main
-            across: larger(a: across, b: { row -> one.size.height;  one.size.width })
+            across: larger(across, { row -> one.size.height;  one.size.width })
         }
         axis != .z & space.children.count > 1 -> along: along + space.gap * Length(space.children.count - 1)
         axis = .y -> return Size(width: across, height: along)
@@ -116,7 +116,7 @@ construct AlongAxis {
             weight = 0.0 -> used: used + { row -> one.size.width;  one.size.height }
         }
         space.children.count > 1 -> used: used + space.gap * Length(space.children.count - 1)
-        let left: larger(a: length - used, b: 0.0)
+        let left: larger(length - used, 0.0)
 
         state at: { row -> inside.position.x;  inside.position.y }
         for one in space.children {
@@ -172,8 +172,8 @@ construct Grid {
         state width: Length(0.0)
         state height: Length(0.0)
         for child in space.children {
-            width: larger(a: width, b: child.size.width)
-            height: larger(a: height, b: child.size.height)
+            width: larger(width, child.size.width)
+            height: larger(height, child.size.height)
         }
         let wide: columnsIn(width: space.room.width, gap: space.gap)
         let lines: down(count: space.children.count, across: wide)
@@ -188,8 +188,8 @@ construct Grid {
         let wide: columnsIn(width: inside.size.width, gap: space.gap)
         let lines: down(count: space.children.count, across: wide)
         lines = 0 -> return result
-        let width: larger(a: 0.0, b: (inside.size.width - space.gap * Length(wide - 1)) / Length(wide))
-        let height: larger(a: 0.0, b: (inside.size.height - space.gap * Length(lines - 1)) / Length(lines))
+        let width: larger(0.0, (inside.size.width - space.gap * Length(wide - 1)) / Length(wide))
+        let height: larger(0.0, (inside.size.height - space.gap * Length(lines - 1)) / Length(lines))
         for index in 0..<space.children.count {
             let at: Position(x: Length(index % wide) * (width + space.gap), y: Length(index / wide) * (height + space.gap))
             let cell: Frame(position: inside.position + at, size: Size(width: width, height: height))
@@ -222,7 +222,7 @@ construct Wrap {
         let count: space.children.count
         state costs: [Length(0.0)]
         state ends: Array<Int>()
-        let unit: larger(a: space.gap, b: Length(1.0))
+        let unit: larger(space.gap, Length(1.0))
         for offset in 0..<count {
             let start: count - offset - 1
             state best: Length(0.0)
@@ -233,7 +233,7 @@ construct Wrap {
                 gaps > 0 -> used: used + space.gap
                 used: used + space.children.read(at: index).size.width
                 gaps > 0 & used > width -> break
-                let extra: larger(a: width - used, b: Length(0.0))
+                let extra: larger(width - used, Length(0.0))
                 // A lone child cannot spread: charge all the slack to it.
                 let opened: { gaps = 0 -> extra / unit; extra / (Length(gaps) * unit) }
                 let cost: costs.read(at: count - index - 1) + opened * opened * (opened + 0.25)
@@ -267,10 +267,10 @@ construct Wrap {
                 let next: used + { end > start -> space.gap; Length(0.0) } + size.width
                 !justify & end > start & next > width -> break
                 used: next
-                high: larger(a: high, b: size.height)
+                high: larger(high, size.height)
                 end: end + 1
             }
-            let free: larger(a: width - used, b: Length(0.0))
+            let free: larger(width - used, Length(0.0))
             let gaps: end - start - 1
             state gap: space.gap
             state x: Length(0.0)
@@ -296,8 +296,8 @@ construct Wrap {
         state width: Length(0.0)
         state height: Length(0.0)
         for frame in lines(space: space, width: space.room.width, placing: false) {
-            width: larger(a: width, b: frame.position.x + frame.size.width)
-            height: larger(a: height, b: frame.position.y + frame.size.height)
+            width: larger(width, frame.position.x + frame.size.width)
+            height: larger(height, frame.position.y + frame.size.height)
         }
         return Size(width: width, height: height)
     }

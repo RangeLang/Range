@@ -25,9 +25,9 @@ construct Vector<dimensions: 2> {}
 @specializes
 macro vector: Construct {
   let dimensions: #Construct.generics.first { generic in generic.name = "dimensions" }
-  dimensions = .absent -> diagnostic(message: "Vector must declare dimensions")
-  dimensions.value < 2 -> diagnostic(message: "a Vector has 2, 3 or 4 dimensions")
-  dimensions.value > 4 -> diagnostic(message: "a Vector has 2, 3 or 4 dimensions")
+  dimensions = .absent -> diagnostic("Vector must declare dimensions")
+  dimensions.value < 2 -> diagnostic("a Vector has 2, 3 or 4 dimensions")
+  dimensions.value > 4 -> diagnostic("a Vector has 2, 3 or 4 dimensions")
   dimensions.value = 2 -> #graph {
     @metal(name: "float2")
     extension #Construct.name {
@@ -35,7 +35,7 @@ macro vector: Construct {
       function / { let other: #Construct.name;  return #Construct.name(x: x / other.x, y: y / other.y) }
       function - { return #Construct.name(x: -x, y: -y) }
       @metal(name: "length")
-      function length { return Math.squareRoot(of: x * x + y * y) }
+      function length { return Math.squareRoot(x * x + y * y) }
       @metal(name: "abs")
       function absolute { return #Construct.name(x: { x < 0.0 -> -x;  x }, y: { y < 0.0 -> -y;  y }) }
       @metal(name: "max")
@@ -51,7 +51,7 @@ macro vector: Construct {
       function / { let other: #Construct.name;  return #Construct.name(x: x / other.x, y: y / other.y, z: z / other.z) }
       function - { return #Construct.name(x: -x, y: -y, z: -z) }
       @metal(name: "length")
-      function length { return Math.squareRoot(of: x * x + y * y + z * z) }
+      function length { return Math.squareRoot(x * x + y * y + z * z) }
       @metal(name: "abs")
       function absolute { return #Construct.name(x: { x < 0.0 -> -x;  x }, y: { y < 0.0 -> -y;  y }, z: { z < 0.0 -> -z;  z }) }
       @metal(name: "max")
@@ -68,7 +68,7 @@ macro vector: Construct {
       function / { let other: #Construct.name;  return #Construct.name(x: x / other.x, y: y / other.y, z: z / other.z, w: w / other.w) }
       function - { return #Construct.name(x: -x, y: -y, z: -z, w: -w) }
       @metal(name: "length")
-      function length { return Math.squareRoot(of: x * x + y * y + z * z + w * w) }
+      function length { return Math.squareRoot(x * x + y * y + z * z + w * w) }
       @metal(name: "abs")
       function absolute { return #Construct.name(x: { x < 0.0 -> -x;  x }, y: { y < 0.0 -> -y;  y }, z: { z < 0.0 -> -z;  z }, w: { w < 0.0 -> -w;  w }) }
       @metal(name: "max")

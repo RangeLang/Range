@@ -7,6 +7,6 @@ macro previewIndex: Construct {
         open: open + "file = \"\(member.name)\" -> return Window(title: file) { Preview\(member.name)() }; "
     }
     names = "" -> return
-    let code: "function names { return [" + names + "] }\n" + open + "diagnostic(message: \"No preview for this file\") }"
+    let code: "function names { return [" + names + "] }\n" + open + "diagnostic(\"No preview for this file\") }"
     #graph { extension #Construct.name { #code } }
 }

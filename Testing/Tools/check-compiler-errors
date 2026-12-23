@@ -433,8 +433,8 @@ for program, at, says in [
     # In the body of a macro.
     ('macro fruit: Construct { #graph { extension #Float.name { } } }', "1:45", "#Float" + local),
     ('macro fruit: Construct { #graph { extension #Construct.name { function weight { return #a } } } }', "1:88", "#a" + local),
-    ('macro fruit: Construct { state b: a;  state a: "";  a != b -> diagnostic(message: a) }', "1:35", "'a' is read before its declaration"),
-    ('macro fruit: Construct { @noted(label: 7) #graph { extension #Construct.name { } } }\nmacro noted: Block { let label: String;  diagnostic(message: label) }', "1:40", "argument 'label' of '@noted' requires String; found " + whole),
+    ('macro fruit: Construct { state b: a;  state a: "";  a != b -> diagnostic(a) }', "1:35", "'a' is read before its declaration"),
+    ('macro fruit: Construct { @noted(label: 7) #graph { extension #Construct.name { } } }\nmacro noted: Block { let label: String;  diagnostic(label) }', "1:40", "argument 'label' of '@noted' requires String; found " + whole),
     # What a derived value was found to be may change before it is read again.
     ("@main { state a: [1];  a.append(2);  derived found: a.first();  found = .absent -> return 1;  a: Array<Int>();  return found + 1 }", "1:126",
      "'+' is not declared on Optional<Wrapped: " + whole + ">"),

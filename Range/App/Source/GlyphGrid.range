@@ -55,7 +55,7 @@ extension FontPreview {
         // The page has one scroll, so the whole set has to stay beside the
         // inspector: six across in the side column.
         let gap: Length(4.0)
-        let available: larger(a: Length(32.0), b: width - 32.0)
+        let available: larger(Length(32.0), width - 32.0)
         let columns: Grid(columns: 6, minimum: 38.0).columnsIn(width: available, gap: gap)
         let cell: (available + gap) / Length(columns) - gap
         let face: font()
@@ -63,14 +63,14 @@ extension FontPreview {
         for pair in glyphPairs() {
             let chosen: selected = pair.large
             let paired: pair.small != 0
-            let big: smaller(a: cell * 0.56, b: (cell * { paired -> Length(0.5); Length(0.8) }) / face.width)
+            let big: smaller(cell * 0.56, (cell * { paired -> Length(0.5); Length(0.8) }) / face.width)
             state layers: Array<@view>()
             layers.append(Stack(axis: .z, x: { paired -> cell * 0.30 - big * face.width * 0.5; (cell - big * face.width) * 0.5 },
                 y: (cell - big) * 0.5, [tileGlyph(code: pair.large, height: big, ink: { chosen -> Colors.white(); light.ink })]))
             paired -> {
                 let lower: selected = pair.small
                 let corner: cell * 0.44
-                let small: smaller(a: corner * 0.62, b: corner * 0.8 / face.width)
+                let small: smaller(corner * 0.62, corner * 0.8 / face.width)
                 layers.append(Stack(axis: .z, alignment: .center, id: glyphTile() + pair.small,
                     x: cell - corner, y: cell - corner,
                     width: .fixed(points: corner), height: .fixed(points: corner), boundary: ContinuousRectangle(radius: 4.0),

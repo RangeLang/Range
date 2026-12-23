@@ -166,7 +166,7 @@ function articleFont {
     let path: resourceFolder() + "/Fonts/" + file
     let font: fontFromFile(path: path, axes: axes)
     font.value != 0 -> return font
-    warning(message: "Could not load \(path); using the system font")
+    warning("Could not load \(path); using the system font")
     return SystemFont.made()
 }
 

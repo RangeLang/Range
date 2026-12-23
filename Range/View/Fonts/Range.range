@@ -267,13 +267,13 @@ function rangePoint {
     let size: Vector
     let style: Vector<dimensions: 4>
     let y: grid.y / 8.0
-    let middle: clamp(value: style.z, low: 0.25, high: 0.75)
+    let middle: clamp(style.z, low: 0.25, high: 0.75)
     let height: { y > 1.0 -> y; y + (middle - 0.5) * 4.0 * y * (1.0 - y) }
-    let lean: clamp(value: style.y, low: -0.5, high: 0.5)
+    let lean: clamp(style.y, low: -0.5, high: 0.5)
     let x: grid.x / 6.0
-    let pad: smaller(a: 0.12, b: larger(a: 0.0, b: style.x) * 0.5) * size.y
+    let pad: smaller(0.12, larger(0.0, style.x) * 0.5) * size.y
     let shift: (0.5 - height) * lean
-    return Vector(x: pad + (x + (0.5 - x) * absolute(of: lean) + shift) * (size.x - 2.0 * pad),
+    return Vector(x: pad + (x + (0.5 - x) * absolute(lean) + shift) * (size.x - 2.0 * pad),
         y: pad + height * (size.y - 2.0 * pad) * 0.87)
 }
 
@@ -290,9 +290,9 @@ function rangeDistance {
     let roundness: Float<bits: 32>
     let a: rangePoint(grid: from, size: size, style: style)
     let delta: rangePoint(grid: to, size: size, style: style) - a
-    let span: larger(a: delta.length(), b: 0.00001)
-    let radius: clamp(value: style.x, low: 0.005, high: 0.24) * size.y * 0.5
-    let weight: radius * (1.0 - clamp(value: style.w, low: -0.8, high: 0.8) * absolute(of: delta.x) / span)
+    let span: larger(delta.length(), 0.00001)
+    let radius: clamp(style.x, low: 0.005, high: 0.24) * size.y * 0.5
+    let weight: radius * (1.0 - clamp(style.w, low: -0.8, high: 0.8) * absolute(delta.x) / span)
     return profileDistance(point: point, a: a, b: a + delta, heights: heights, radius: weight, roundness: roundness)
 }
 

@@ -1025,7 +1025,7 @@ extension Byte { function low { return true } }
 function said<T: @fruit> { let of: T;  return of.said().count }
 function heard<T: Cat | Bird> { let of: T;  return of.name.count + of.legs.half() + of.says().count }
 function absolute<T: @integer | @float> { let of: T;  return -of }
-function stop { let why: String;  return diagnostic(message: why) }
+function stop { let why: String;  return diagnostic(why) }
 function sure { let one: Int?;  one = .absent -> stop(why: "none");  return one.half() }
 function apply { let _ run: (Byte) -> Byte;  return run(200).low() }
 function tells { let fruit: @fruit;  return fruit.said().count }

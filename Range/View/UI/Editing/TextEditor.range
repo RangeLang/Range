@@ -172,7 +172,7 @@ construct TextEditor {
         let extend: false
         lines.isEmpty() -> return false
         scroll.trace(scale: scale).content(at: at) = .present(let local) -> {
-            let row: clamp(value: rowBelow(value: local.y / high), low: 0, high: lines.count - 1)
+            let row: clamp(rowBelow(value: local.y / high), low: 0, high: lines.count - 1)
             seek(to: index(text: text, row: row, x: local.x), extend: extend)
             return true
         }
@@ -206,18 +206,18 @@ construct TextEditor {
         let density: Length
         // Scrolling and moving a selection reuse the measured line breaks.
         width != across | size != style.size | typeface != style.typeface -> lines: Array<Piece>()
-        width: larger(a: across, b: 2.0)
+        width: larger(across, 2.0)
         typeface: style.typeface
         size: style.size
-        high: larger(a: style.high, b: 3.0)
+        high: larger(style.high, 3.0)
         scale: density
         prepare(text: text, axis: axis)
-        let count: clamp(value: lines.count, low: 1, high: { axis = .x | most < 1 -> 1; most })
+        let count: clamp(lines.count, low: 1, high: { axis = .x | most < 1 -> 1; most })
         let height: Length(count) * high
         state widest: width
         axis != .y -> {
             for index in 0..<lines.count {
-                widest: larger(a: widest, b: distance(text: text, row: index, to: lines.read(at: index).to) + 2.0)
+                widest: larger(widest, distance(text: text, row: index, to: lines.read(at: index).to) + 2.0)
             }
         }
         let frame: Frame(position: scroll.frame.position, size: Size(width: width, height: height))
@@ -229,8 +229,8 @@ construct TextEditor {
             let row: row()
             let y: Length(row) * high
             let x: distance(text: text, row: row, to: caret)
-            let left: clamp(value: scroll.offset.x, low: x + 2.0 - width, high: x)
-            let top: clamp(value: scroll.offset.y, low: y + high - height, high: y)
+            let left: clamp(scroll.offset.x, low: x + 2.0 - width, high: x)
+            let top: clamp(scroll.offset.y, low: y + high - height, high: y)
             scroll.move(by: Position(x: scroll.offset.x - left, y: scroll.offset.y - top))
             reveal: false
         }

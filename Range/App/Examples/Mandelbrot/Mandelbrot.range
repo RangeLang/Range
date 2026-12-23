@@ -88,22 +88,22 @@ function orbitColor {
     steps >= limit -> return Vector<dimensions: 4>(x: 0.015, y: 0.024, z: 0.075, w: 1.0)
     // Both layers follow the same escape contours, even at deep zoom.
     let smoothSteps: steps + 4.0 / escaped.y
-    let phase: squareRoot(of: smoothSteps) * 1.85
-    let strength: smaller(a: smoothSteps * 0.085, b: 1.0)
-    let red: 0.05 + strength * (0.46 + 0.46 * cosine(of: phase - 1.5))
-    let green: 0.12 + strength * (0.43 + 0.42 * cosine(of: phase - 0.6))
-    let blue: 0.28 + strength * (0.35 + 0.35 * cosine(of: phase + 1.0))
+    let phase: squareRoot(smoothSteps) * 1.85
+    let strength: smaller(smoothSteps * 0.085, 1.0)
+    let red: 0.05 + strength * (0.46 + 0.46 * cosine(phase - 1.5))
+    let green: 0.12 + strength * (0.43 + 0.42 * cosine(phase - 0.6))
+    let blue: 0.28 + strength * (0.35 + 0.35 * cosine(phase + 1.0))
     // A linear gray wash and an offset white crest. Half the glow remains
     // a quarter of the way across the ramp; neither layer cuts off.
-    let ramp: 0.5 + 0.5 * cosine(of: phase - 1.1)
+    let ramp: 0.5 + 0.5 * cosine(phase - 1.1)
     let gray: 0.34 + 0.44 * ramp
     let wash: strength * (0.08 + 0.28 * ramp)
-    let distance: 0.5 - 0.5 * cosine(of: phase - 0.35)
-    let glow: 0.72 * strength * power(of: 2.0, exponent: -4.0 * distance)
+    let distance: 0.5 - 0.5 * cosine(phase - 0.35)
+    let glow: 0.72 * strength * power(2.0, exponent: -4.0 * distance)
     let light: gray * wash * (1.0 - glow) + glow
     let color: (1.0 - wash) * (1.0 - glow)
     // Fade newly resolved escapes out of the interior color.
-    let t: smaller(a: (limit - steps) / 32.0, b: 1.0)
+    let t: smaller((limit - steps) / 32.0, 1.0)
     let visible: t * t * (3.0 - 2.0 * t)
     return Vector<dimensions: 4>(
         x: 0.015 + visible * (red * color + light - 0.015),
@@ -145,8 +145,8 @@ construct Mandelbrot {
 
     // Add 16 iterations per doubling past 128×, independent of rebasing.
     function detail {
-        let doublings: Float<bits: 32>(block) * 16.0 + log<base: 2>(of: zoom)
-        return 192.0 + 16.0 * larger(a: doublings - 7.0, b: 0.0)
+        let doublings: Float<bits: 32>(block) * 16.0 + log<base: 2>(zoom)
+        return 192.0 + 16.0 * larger(doublings - 7.0, 0.0)
     }
 
     // zoom × 65536^block. Keep movement local to the reference even when
@@ -168,7 +168,7 @@ construct Mandelbrot {
         }
         anchor.move(by: center, block: block)
         block = 0 & zoom < 128.0 -> {
-            zoom: larger(a: zoom, b: 1.0)
+            zoom: larger(zoom, 1.0)
             center: anchor.approximate()
             destination: destination + center
             orbit: Array<Vector>()
@@ -199,7 +199,7 @@ construct Mandelbrot {
         // Keep one snapshot and spread its sampling over animation frames.
         let stride: 49
         let first: grid.count / stride
-        let end: { orbit.isEmpty() -> 37; smaller(a: first + 4, b: 37) }
+        let end: { orbit.isEmpty() -> 37; smaller(first + 4, 37) }
         for row in first..<end {
             let y: scanCenter.y + scanHalf.y * Float<bits: 32>(row - 18) / 18.0
             for col in 0..<stride {
@@ -207,7 +207,7 @@ construct Mandelbrot {
                 let point: Vector(x: x, y: y)
                 let count: escape(at: point)
                 grid.append(count)
-                fewest: smaller(a: fewest, b: count)
+                fewest: smaller(fewest, count)
             }
         }
         end < 37 -> return
@@ -272,8 +272,8 @@ construct Mandelbrot {
                 // A fixed 5×5 neighborhood keeps the scan linear. Break
                 // density ties by detail, proximity and current heading.
                 state density: 0
-                for y in larger(a: 1, b: row - 2)..<smaller(a: 36, b: row + 3) {
-                    for x in larger(a: 1, b: col - 2)..<smaller(a: 48, b: col + 3) {
+                for y in larger(1, row - 2)..<smaller(36, row + 3) {
+                    for x in larger(1, col - 2)..<smaller(48, col + 3) {
                         edgeAt(grid: grid, index: y * stride + x) -> density: density + 1
                     }
                 }
@@ -284,7 +284,7 @@ construct Mandelbrot {
                 for dy in 0..<3 {
                     for dx in 0..<3 {
                         let value: grid.read(at: index + (dy - 1) * stride + dx - 1)
-                        dx = 1 | dy = 1 -> gradient: gradient + absolute(of: value - middle)
+                        dx = 1 | dy = 1 -> gradient: gradient + absolute(value - middle)
                         let delta: value - fewest
                         let bit: { value = limit -> 32; delta > 20 -> 16; delta > 10 -> 8; delta > 6 -> 4; delta > 3 -> 2; 1 }
                         shades / bit % 2 = 0 -> { shades: shades + bit; distinct: distinct + 1 }
@@ -292,7 +292,7 @@ construct Mandelbrot {
                 }
                 let n: Vector(x: Float<bits: 32>(col - 24) / 24.0, y: Float<bits: 32>(row - 18) / 18.0)
                 let bias: 1.0 + 0.14 * (heading.x * n.x + heading.y * n.y)
-                let info: Float<bits: 32>(distinct * 7) + smaller(a: Float<bits: 32>(gradient) * 0.45, b: 36.0)
+                let info: Float<bits: 32>(distinct * 7) + smaller(Float<bits: 32>(gradient) * 0.45, 36.0)
                 let score: (info + 42.0) * bias / (1.0 + 2.4 * (n.x * n.x + n.y * n.y))
                 let distance: (n - lock).length()
                 let merit: Float<bits: 32>(density * density) * score
@@ -314,28 +314,28 @@ construct Mandelbrot {
         !touring -> return
         last = 0 -> { last: now; return }
         now <= last -> return
-        let step: smaller(a: now - last, b: 80)
+        let step: smaller(now - last, 80)
         elapsed: elapsed + step
         let dt: Float<bits: 32>(step) / 1000.0
         last: now
         scan(size: size, now: now)
         !found & misses >= 2 -> {
-            zoom: zoom * power(of: 2.0, exponent: -1.6 * dt)
+            zoom: zoom * power(2.0, exponent: -1.6 * dt)
             zoom < 1.0 -> rebase()
             block = 0 & zoom = 1.0 -> center: Vector(x: -0.55, y: 0.0)
             return
         }
         // A straight approach with no lateral velocity or overshoot.
-        found -> center: destination + (center - destination).scaled(by: power(of: 2.0, exponent: -2.0 * dt))
+        found -> center: destination + (center - destination).scaled(by: power(2.0, exponent: -2.0 * dt))
         // Constant perceived speed: one doubling every 1.25 seconds.
-        zoom: zoom * power(of: 2.0, exponent: 0.8 * dt)
+        zoom: zoom * power(2.0, exponent: 0.8 * dt)
         zoom >= 65536.0 | (orbit.isEmpty() & zoom >= 128.0) -> rebase()
     }
 
     function unit {
         let size: Size
         let span: size.vector
-        return larger(a: 3.4 / span.x, b: 2.5 / span.y) / zoom
+        return larger(3.4 / span.x, 2.5 / span.y) / zoom
     }
 
     function preview {

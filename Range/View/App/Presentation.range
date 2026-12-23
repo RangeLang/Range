@@ -9,7 +9,7 @@ construct Presentation {
         let within: Array<@environment>
         state result: placed
         state depth: Length(0.0)
-        for item in placed { depth: larger(a: depth, b: item.z) }
+        for item in placed { depth: larger(depth, item.z) }
         let window: Frame(position: Position(x: 0.0, y: 0.0), size: size)
         for index in 0..<overlays.count {
             let content: overlays.read(at: index)

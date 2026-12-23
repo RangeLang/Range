@@ -124,7 +124,7 @@ function orbitScale {
     let blocks: Float<bits: 32>
     blocks = 0.0 -> return Float<bits: 32>(1.0)
     blocks > 7.0 -> return Float<bits: 32>(0.0)
-    return power(of: 65536.0, exponent: -blocks)
+    return power(65536.0, exponent: -blocks)
 }
 
 @gpu
@@ -137,7 +137,7 @@ function perturb {
     let b: 2.0 * z.y + d.y * scale
     let x: a * d.x - b * d.y + offset.x * d.w
     let y: a * d.y + b * d.x + offset.y * d.w
-    d.z > 0.0 & (absolute(of: x) >= 1.0 | absolute(of: y) >= 1.0) ->
+    d.z > 0.0 & (absolute(x) >= 1.0 | absolute(y) >= 1.0) ->
         return Vector<dimensions: 4>(x: x / 65536.0, y: y / 65536.0, z: d.z - 1.0, w: d.w / 65536.0)
     return Vector<dimensions: 4>(x: x, y: y, z: d.z, w: d.w)
 }
@@ -160,7 +160,7 @@ function deepPixel {
     let prefix: orbit.read(at: 2)
     let offset: corner.coordinates
     state delta: firstDelta(slope: orbit.read(at: 1), blocks: prefix.x, offset: offset, original: orbit.read(at: 3).x)
-    state i: Math.truncated(of: prefix.y) + 4
+    state i: Math.truncated(prefix.y) + 4
     state count: prefix.y
     count < header.y {
         let z: orbit.read(at: Int(i))

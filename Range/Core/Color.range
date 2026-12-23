@@ -90,7 +90,7 @@ construct OKLab {
     function oklch {
         return OKLCH(
             lightness: lightness,
-            chroma: squareRoot(of: a * a + b * b),
+            chroma: squareRoot(a * a + b * b),
             hue: Colors.degrees(of: arcTangent(y: b, x: a)),
             alpha: alpha)
     }
@@ -112,8 +112,8 @@ construct OKLCH {
     function oklab {
         return OKLab(
             lightness: lightness,
-            a: chroma * cosine(of: hue * 0.017453292),
-            b: chroma * sine(of: hue * 0.017453292),
+            a: chroma * cosine(hue * 0.017453292),
+            b: chroma * sine(hue * 0.017453292),
             alpha: alpha)
     }
 }
@@ -125,7 +125,7 @@ construct Colors {
     // 0xF2733A is red F2, green 73 and blue 3A. Its alpha is 1.
     function hex {
         let value: Int
-        value < 0 | value > 0xFFFFFF -> diagnostic(message: "hex: a color is three bytes, 0x000000 to 0xFFFFFF")
+        value < 0 | value > 0xFFFFFF -> diagnostic("hex: a color is three bytes, 0x000000 to 0xFFFFFF")
         return Color(
             red: Float<bits: 32>(value / 0x10000 % 0x100) / 255.0,
             green: Float<bits: 32>(value / 0x100 % 0x100) / 255.0,
@@ -146,15 +146,15 @@ construct Colors {
     function linear {
         let of: Float<bits: 32>
         of <= 0.04045 -> return of / 12.92
-        return power(of: (of + 0.055) / 1.055, exponent: 2.4)
+        return power((of + 0.055) / 1.055, exponent: 2.4)
     }
 
     // Light as an sRGB component, held between 0 and 1.
     function encoded {
         let of: Float<bits: 32>
-        let light: clamp(value: of, low: 0.0, high: 1.0)
+        let light: clamp(of, low: 0.0, high: 1.0)
         light <= 0.0031308 -> return light * 12.92
-        return 1.055 * power(of: light, exponent: 0.41666667) - 0.055
+        return 1.055 * power(light, exponent: 0.41666667) - 0.055
     }
 
     // sRGB in OKLab: its light through the three cone responses, each
@@ -167,9 +167,9 @@ construct Colors {
         let r: linear(of: red)
         let g: linear(of: green)
         let b: linear(of: blue)
-        let l: cubeRoot(of: 0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
-        let m: cubeRoot(of: 0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
-        let s: cubeRoot(of: 0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
+        let l: cubeRoot(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
+        let m: cubeRoot(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
+        let s: cubeRoot(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
         return OKLab(
             lightness: 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s,
             a: 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
@@ -193,7 +193,7 @@ construct Colors {
             red: encoded(of: 4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s),
             green: encoded(of: -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s),
             blue: encoded(of: -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s),
-            alpha: clamp(value: alpha, low: 0.0, high: 1.0))
+            alpha: clamp(alpha, low: 0.0, high: 1.0))
     }
 
     // An angle in radians as degrees from 0 up to 360.

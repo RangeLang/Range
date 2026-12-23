@@ -14,12 +14,12 @@ function trimFold {
     let d: point - start
     d.x * spine.x + d.y * spine.y < 0.0 & reversal < 0 -> reversal: n
     reversal >= 0 & n - reversal <= 16 -> {
-        state j: smaller(a: reversal - 1, b: n - 2)
+        state j: smaller(reversal - 1, n - 2)
         j > 0 & j + 16 >= reversal {
             let a: rail.read(at: j - 1)
             let e: rail.read(at: j) - a
             let det: d.x * e.y - d.y * e.x
-            absolute(of: det) > 0.000001 -> {
+            absolute(det) > 0.000001 -> {
                 let r: a - start
                 let t: (r.x * e.y - r.y * e.x) / det
                 let u: (r.x * d.y - r.y * d.x) / det
@@ -62,12 +62,12 @@ extension ProfileStroke {
             let next: points.read(at: (i + 1) % points.count)
             let a: p - prior
             let b: next - p
-            let before: a.scaled(by: 1.0 / larger(a: a.length(), b: 0.000001))
-            let after: b.scaled(by: 1.0 / larger(a: b.length(), b: 0.000001))
+            let before: a.scaled(by: 1.0 / larger(a.length(), 0.000001))
+            let after: b.scaled(by: 1.0 / larger(b.length(), 0.000001))
             let tangent: { !closed & i = 0 -> after; i > last -> before; before + after }
-            let normal: Vector(x: -tangent.y, y: tangent.x).scaled(by: 1.0 / larger(a: tangent.length(), b: 0.000001))
+            let normal: Vector(x: -tangent.y, y: tangent.x).scaled(by: 1.0 / larger(tangent.length(), 0.000001))
             let h: { i > last -> edges.read(at: last).heights.zw; edges.read(at: i).heights.xy }
-            let radius: size.y * style.x * 0.5 * (1.0 - style.w * absolute(of: normal.y))
+            let radius: size.y * style.x * 0.5 * (1.0 - style.w * absolute(normal.y))
             trimFold(rail: $path, point: p + normal.scaled(by: radius * h.x), spine: a, reversal: $leftFold)
             trimFold(rail: $other, point: p - normal.scaled(by: radius * h.y), spine: a, reversal: $rightFold)
         }
@@ -108,9 +108,9 @@ function terminalFace {
     }
     for j in 1..<24 {
         let angle: Float<bits: 32>(j) * 0.130899694
-        let x: cosine(of: angle)
-        let y: sine(of: angle)
-        let scale: roundness + (1.0 - roundness) / larger(a: absolute(of: x), b: y)
+        let x: cosine(angle)
+        let y: sine(angle)
+        let scale: roundness + (1.0 - roundness) / larger(absolute(x), y)
         points.append(center + (arm.scaled(by: x) + forward.scaled(by: y)).scaled(by: scale))
     }
     return points

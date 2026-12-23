@@ -80,19 +80,19 @@ function crossing {
 function edgeArea {
     let from: Vector
     let to: Vector
-    let a: saturate(value: from.y)
-    let b: saturate(value: to.y)
+    let a: saturate(from.y)
+    let b: saturate(to.y)
     a = b -> return Float<bits: 32>(0.0)
     let slope: (to.x - from.x) / (to.y - from.y)
     let x: from.x + (a - from.y) * slope
     let y: from.x + (b - from.y) * slope
-    let low: smaller(a: x, b: y)
-    let high: larger(a: x, b: y)
-    let left: saturate(value: low)
-    let right: saturate(value: high)
+    let low: smaller(x, y)
+    let high: larger(x, y)
+    let left: saturate(low)
+    let right: saturate(high)
     high - low < 0.0001 -> return (b - a) * left
     let trapezoid: (right - left) * (left + right) * 0.5
-    let solid: larger(a: 0.0, b: high - larger(a: 1.0, b: low))
+    let solid: larger(0.0, high - larger(1.0, low))
     return (b - a) * (trapezoid + solid) / (high - low)
 }
 

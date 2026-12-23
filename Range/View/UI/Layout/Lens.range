@@ -81,6 +81,6 @@ construct Looking {
     // within `zoom`.
     function pinched {
         let by: Float<bits: 32>
-        return Look(id: id, focus: focus, magnification: clamp(value: magnification * (1.0 + by), low: zoom.lower, high: zoom.upper))
+        return Look(id: id, focus: focus, magnification: clamp(magnification * (1.0 + by), low: zoom.lower, high: zoom.upper))
     }
 }

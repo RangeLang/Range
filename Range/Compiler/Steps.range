@@ -531,7 +531,7 @@ construct Plan {
         let kind: -1
         let to: -1
         let one: Step(does: does, a: a, b: b, makes: makes, thing: thing, to: to)
-        // What stops gives nothing: `{ n > 0 -> n;  diagnostic(message: "no") }`.
+        // What stops gives nothing: `{ n > 0 -> n;  diagnostic("no") }`.
         makes >= 0 & does != .stops -> {
             let made: { kind >= 0 -> kind;  flowing(step: one) }
             holds(place: makes, kind: made)

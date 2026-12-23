@@ -12,17 +12,17 @@ function larger { let a: Int;  let b: Int;  return a + b }
 
 construct Box {
     let size: Int
-    derived fitted: clamp(value: size, low: 0, high: 10)
+    derived fitted: clamp(size, low: 0, high: 10)
 }
 
 @main {
-    clamp(value: 12, low: 0, high: 10) != 10 -> return 1
-    let n: clamp(value: -4, low: 0, high: 10)
+    clamp(12, low: 0, high: 10) != 10 -> return 1
+    let n: clamp(-4, low: 0, high: 10)
     n != 0 -> return 2
-    absolute(of: -2.5) != 2.5 -> return 3
+    absolute(-2.5) != 2.5 -> return 3
     Box(size: 40).fitted != 10 -> return 4
     larger(a: 2, b: 3) != 5 -> return 5
-    Math.larger(a: 2, b: 3) != 3 -> return 6
+    Math.larger(2, 3) != 3 -> return 6
     shout(text: "hi") != "hi!" -> return 7
     return 42
 }

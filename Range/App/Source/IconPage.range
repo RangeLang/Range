@@ -250,11 +250,11 @@ extension Progress {
         // leave the icon 224 points at least.
         state pane: Length(0.0)
         !icons.files.isEmpty() & contentWidth() >= 720.0 ->
-            pane: smaller(a: iconSourceWidth(file: icons.files.read(at: 0), style: style), b: contentWidth() - 376.0)
+            pane: smaller(iconSourceWidth(file: icons.files.read(at: 0), style: style), contentWidth() - 376.0)
         // 20 points on either side, and 16 more that the lens keeps for its bar.
         let beside: { pane > 0.0 -> pane + 56.0; Length(0.0) }
-        let roomForIcon: smaller(a: contentWidth() - beside - 96.0, b: height - controls.height - 144.0)
-        let side: smaller(a: Length(iconSize), b: larger(a: 1.0, b: roomForIcon))
+        let roomForIcon: smaller(contentWidth() - beside - 96.0, height - controls.height - 144.0)
+        let side: smaller(Length(iconSize), larger(1.0, roomForIcon))
         let preview: Stack(padding: 24.0, gap: 20.0, alignment: .center, width: .fill(weight: 1.0), height: .fill(weight: 1.0), color: light.card) {
             Stack(axis: .z, alignment: .center, width: .fill(weight: 1.0), height: .fill(weight: 1.0)) {
                 RangeIcon(side: side)

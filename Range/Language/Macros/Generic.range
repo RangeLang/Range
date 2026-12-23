@@ -2,7 +2,7 @@
 // generic such as <bits: 64> is a Let; <Element> is a TypeParameter.
 macro generic: Construct {
   let name: #Construct.members.first { member in member.name = "name" }
-  name = .absent -> diagnostic(message: "Generic kind must declare name")
+  name = .absent -> diagnostic("Generic kind must declare name")
 }
 
 // A macro that applies @specializes runs once for each set of values the

@@ -6,9 +6,9 @@ macro checkFields: Construct {
     let fields: #Construct.members.filter { member in member = Let | member = State }
     state names: ""
     for field in fields { names: names + field.name }
-    names != "firstsecond" -> diagnostic(message: "unexpected fields: \(names)")
+    names != "firstsecond" -> diagnostic("unexpected fields: \(names)")
     let others: #Construct.members.filter { member in member != Let & member != State }
-    others.count != 2 -> diagnostic(message: "expected the binding and derived member")
+    others.count != 2 -> diagnostic("expected the binding and derived member")
 }
 
 @checkFields

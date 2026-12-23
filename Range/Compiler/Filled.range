@@ -81,7 +81,7 @@ extension Graph {
 
     // What a call says `name` is by what stands in its place: in
     // `first(of: numbers)`, numbers fills `let of: Array<T>`. A literal says
-    // it only where nothing else does: in `larger(a: 0.0, b: width)` the T is
+    // it only where nothing else does: in `larger(0.0, width)` the T is
     // what width is. A closure is given what the others say.
     function taken {
         let name: Int

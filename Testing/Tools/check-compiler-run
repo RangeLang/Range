@@ -193,7 +193,7 @@ stops 134 "29: division by zero in '/'" '@main { let n: 0;  return 1 / n }'
 stops 134 '28: byte index is outside the bytes' '@main { let t: "a";  t.byte(at: 1) = 0 -> return 1;  return 2 }'
 stops 134 '35: no element at 1: count is 1' '@main { let t: [1];  return t.read(at: 1) }'
 stops 134 "32: resize to a negative slot count" '@main { state t: [1];  t.resize(to: -1);  return 2 }'
-stops 134 '9: no 3' '@main { diagnostic(message: "no \(3)");  return 2 }'
+stops 134 '9: no 3' '@main { diagnostic("no \(3)");  return 2 }'
 stops 134 '43: no element at 3: count is 3' '@main { state t: [1, 2, 3];  return t.read(at: 3) }'
 stops 70 "56: not run yet: reading a slot that nothing filled" '@main { state t: [1, 2, 3];  t.count: 4;  return t.read(at: 3) }'
 stops 65 "16: numeric literal exceeds C's signed 64-bit storage; Range literal materialization is not implemented" '@main { return 9223372036854775808 }'
@@ -576,16 +576,16 @@ macro a: Construct { let m: last(of: [1, 2]);  #graph { extension #Construct.nam
 @a construct U { function y { return 1 } }
 @main { return 0 }
 ---
-function check { let n: Int;  n = 0 -> diagnostic(message: "no fields here") }
+function check { let n: Int;  n = 0 -> diagnostic("no fields here") }
 macro a: Construct { check(n: #Construct.members.count);  #graph { extension #Construct.name { function x { return 1 } } } }
-macro b: Construct { diagnostic(message: "b is \(#Construct.name)") }
+macro b: Construct { diagnostic("b is \(#Construct.name)") }
 @a construct T { function y { return 1 } }
 @a construct U { function y { return 1 } }
 @b construct V { function y { return 1 } }
 @b construct W { construct In { let of: 1 };  @b construct Deep { let one: 1 } }
 @main { return 0 }
 ---
-macro a: Construct { warning(message: "small");  print("at \(#Construct.name)");  warning(message: "last") }
+macro a: Construct { warning("small");  print("at \(#Construct.name)");  warning("last") }
 @a construct T { function y { return 1 } }
 @main { return 0 }
 ---
@@ -597,7 +597,7 @@ macro c: Construct { let n: "";  #graph { construct #n { let b: 1 } } }
 @c construct V { function y { return 1 } }
 @main { return 0 }
 ---
-macro says: Construct { print("\(#Construct.name) \(#Construct.members.count)");  #Construct.members.count > 2 -> diagnostic(message: "many") }
+macro says: Construct { print("\(#Construct.name) \(#Construct.members.count)");  #Construct.members.count > 2 -> diagnostic("many") }
 construct A { let x: 1 }
 construct B { let x: 1;  let y: 1 }
 @says extension A { let z: 1 }
@@ -620,7 +620,7 @@ macro asks: Construct {
     }
 }
 macro shape: Macro {
-    #Macro.body = .absent -> diagnostic(message: "missing")
+    #Macro.body = .absent -> diagnostic("missing")
     state all: ""
     for inner in #Macro.body.members { all: all + inner.name + " " }
     print("\(#Macro.name): \(#Macro.body.fileStem) \(#Macro.body.graph.count) \(#Macro.parameters.count) \(all)")
@@ -653,7 +653,7 @@ enum Kind { case one }
 @main { return 0 }
 ---
 @specializes
-macro rows: Construct { for one in #Construct.generics { one.value > 3 -> diagnostic(message: "too many \(one.value)") } }
+macro rows: Construct { for one in #Construct.generics { one.value > 3 -> diagnostic("too many \(one.value)") } }
 @rows construct Low<count: 2> { let x: 1;  function f { return 1 } }
 construct Box<T> { let held: T }
 construct Has { let one: Low<count: 10>;  derived two: Low<count: 11>().x }
@@ -678,7 +678,7 @@ macro reads: Construct { state all: "";  for name in #Construct.readNames { all:
 @reads construct C { state k: false;  function f { k: true;  k -> k: false;  g(of: true);  let z: { k -> true;  false };  return k };  function g { let of: Bool } }
 @main { return 0 }
 ---
-macro sized: Construct { for g in #Construct.generics { g.name = "n" & g.value > 2 -> diagnostic(message: "n is \(g.value)") } }
+macro sized: Construct { for g in #Construct.generics { g.name = "n" & g.value > 2 -> diagnostic("n is \(g.value)") } }
 @sized construct Three<T, n: 2> { let one: T }
 function wide { let n: Int<bits: 8>;  n > 0 -> return n;  return 300 }
 function small<n: Int<bits: 8>> { return n }
@@ -705,12 +705,12 @@ macro c: Enum { let n: "held";  #graph { extension #Enum.name { state #n: 1;  de
 @main { return 0 }
 ---
 macro counted: Parameter {
-    #Parameter.type != Int -> diagnostic(message: "'\(#Parameter.name)' must be an Int")
-    warning(message: "'\(#Parameter.name)' is counted")
+    #Parameter.type != Int -> diagnostic("'\(#Parameter.name)' must be an Int")
+    warning("'\(#Parameter.name)' is counted")
 }
 macro emitting: Parameter { #graph { function extra { return 1 } } }
 macro later: Parameter { let n: 1;  #graph { function extra { return #n } } }
-macro limited: Parameter { let below: Int;  warning(message: "'\(#Parameter.name)' is limited below \(below)") }
+macro limited: Parameter { let below: Int;  warning("'\(#Parameter.name)' is limited below \(below)") }
 function keep { @counted let value: String;  return value }
 function fine { @counted let to value: Int;  return value }
 function apply { @counted let body: (Int) -> Int;  return body(1) }
@@ -736,10 +736,10 @@ macro telling: Construct {
 enum Kind { case one }
 @main { return 0 }
 ---
-macro noted: Function { let label: String;  warning(message: "\(label) \(#Function.name)") }
+macro noted: Function { let label: String;  warning("\(label) \(#Function.name)") }
 macro counted: Construct { @noted(label: "gives") #graph { function three { return 3 };  function four { return 4 } } }
 macro mixed: Construct { let n: 1;  @noted(label: "mixed") #graph { function outside { return 1 } } }
-macro sized: Construct { warning(message: "\(#Construct.name) sized");  #graph { extension #Construct.name { function big { return 9 } } } }
+macro sized: Construct { warning("\(#Construct.name) sized");  #graph { extension #Construct.name { function big { return 9 } } } }
 macro many: Construct { #Construct.members.count > 1 -> { @sized #graph { extension #Construct.name { function six { return 6 } };  construct Made { let y: 1 } } } }
 @counted construct A { let x: 1 }
 @mixed construct B { let x: 1 }
@@ -1699,7 +1699,7 @@ macro listed: Construct {
     state said: ""
     for member in #Construct.members { said: said + member.name + " " }
     let count: #Construct.members.count
-    said = "" -> diagnostic(message: "nothing in it")
+    said = "" -> diagnostic("nothing in it")
     #graph { extension #Construct.name { derived members_: #said;  function size { return #count } } }
 }
 @listed construct Point { let x: Int;  let y: Float;  let name: String? }

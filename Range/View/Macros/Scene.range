@@ -2,14 +2,14 @@
 // generates this host around its view rather than declaring a second body.
 macro scene: Construct {
     let bodies: #Construct.members.filter { member in member = Derived & member.name = "body" }
-    bodies.count != 1 -> diagnostic(message: "\(#Construct.name) is a @scene, so it declares one derived body: the view at its root")
+    bodies.count != 1 -> diagnostic("\(#Construct.name) is a @scene, so it declares one derived body: the view at its root")
     state spaces: 0
     for member in #Construct.members { member.name = "space" -> spaces: spaces + 1 }
-    spaces != 1 -> diagnostic(message: "\(#Construct.name) is a @scene, so it declares the `space` it shows, as in `state space: Plane()`")
+    spaces != 1 -> diagnostic("\(#Construct.name) is a @scene, so it declares the `space` it shows, as in `state space: Plane()`")
     state values: ""
     let methods: #Construct.functions
     for member in #Construct.members {
-        member.environment = .present -> diagnostic(message: "\(#Construct.name) is a @scene: nothing is above it to provide '\(member.name)'; a scene provides one by holding it, as in `let \(member.name): …`")
+        member.environment = .present -> diagnostic("\(#Construct.name) is a @scene: nothing is above it to provide '\(member.name)'; a scene provides one by holding it, as in `let \(member.name): …`")
         member.provided = .present -> values: values + { values = "" -> ""; ", " } + member.name
     }
     let code: providedCode(values: values)

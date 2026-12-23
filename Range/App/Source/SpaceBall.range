@@ -6,22 +6,22 @@ function skyHash {
     let point: Vector
     let a: point.x * 0.1031
     let b: point.y * 0.1031
-    let x: a - floor(of: a)
-    let y: b - floor(of: b)
+    let x: a - floor(a)
+    let y: b - floor(b)
     let dot: x * (y + 33.33) + y * (x + 33.33) + x * (x + 33.33)
     let value: (x + dot + y + dot) * (x + dot)
-    return value - floor(of: value)
+    return value - floor(value)
 }
 
 function skyEase {
     let value: Float<bits: 32>
-    let t: saturate(value: value)
+    let t: saturate(value)
     return t * t * (3.0 - 2.0 * t)
 }
 
 function skyGrain {
     let point: Vector
-    let cell: Vector(x: floor(of: point.x), y: floor(of: point.y))
+    let cell: Vector(x: floor(point.x), y: floor(point.y))
     let x: skyEase(value: point.x - cell.x)
     let y: skyEase(value: point.y - cell.y)
     let a: skyHash(point: cell)
@@ -36,15 +36,15 @@ function starLight {
     let time: Float<bits: 32>
     let cutoff: Float<bits: 32>
     let phase: Vector
-    let cell: Vector(x: floor(of: point.x), y: floor(of: point.y))
+    let cell: Vector(x: floor(point.x), y: floor(point.y))
     let seed: skyHash(point: cell + Vector(x: 31.2, y: 17.8))
     seed <= cutoff -> return Float<bits: 32>(0.0)
     let star: Vector(x: skyHash(point: cell + Vector(x: 4.1, y: 8.7)), y: skyHash(point: cell + Vector(x: 15.3, y: 2.6)))
     let size: 26.0 + 32.0 * skyHash(point: cell + Vector(x: 21.4, y: 21.4))
-    let wave: 0.5 + 0.5 * sine(of: time + skyHash(point: cell + phase) * 6.2831)
+    let wave: 0.5 + 0.5 * sine(time + skyHash(point: cell + phase) * 6.2831)
     let spark: wave * wave * wave
     let shimmer: { cutoff < 0.9 -> 0.32 + 1.18 * spark; 0.38 + 1.35 * spark * wave * wave }
-    return power(of: 2.7182818, exponent: -(point - cell - star).length() * size) * skyEase(value: (seed - cutoff) / 0.08) * shimmer
+    return power(2.7182818, exponent: -(point - cell - star).length() * size) * skyEase(value: (seed - cutoff) / 0.08) * shimmer
 }
 
 @fragment
@@ -54,13 +54,13 @@ function spacePixel {
     let p: corner.point
     let clock: sky.read(at: 1)
     let distance: (p - sky.read(at: 0)).length() - clock.x
-    let alpha: saturate(value: 0.5 - distance / larger(a: pixelChange(of: p.x), b: 0.0001))
+    let alpha: saturate(0.5 - distance / larger(pixelChange(of: p.x), 0.0001))
     alpha <= 0.0 -> return Vector<dimensions: 4>(x: 0.0, y: 0.0, z: 0.0, w: 0.0)
     // WebGL's y axis points up. The lens is centred on the entire pane,
     // never on the smaller quad that happens to expose the sky.
     let local: p - sky.read(at: 2)
     let point: Vector(x: local.x, y: -local.y).scaled(by: sky.read(at: 3).x)
-    let radius: larger(a: point.length(), b: 0.0001)
+    let radius: larger(point.length(), 0.0001)
     let lens: arcTangent(y: radius * 3.15, x: 1.0) / arcTangent(y: 3.15, x: 1.0)
     let field: point.scaled(by: 0.55 + 0.45 * lens / radius) + sky.read(at: 4)
     let grain: skyGrain(point: field.scaled(by: 4.5))
@@ -87,7 +87,7 @@ construct SpaceBall {
     function field {
         let mid: viewport.position + Position(x: viewport.size.width * 0.5, y: viewport.size.height * 0.5)
         return [center.vector, Vector(x: Float<bits: 32>(radius), y: time), mid.vector,
-            Vector(x: Float<bits: 32>(2.0 / larger(a: Length(1.0), b: viewport.size.height)), y: 0.0), drift]
+            Vector(x: Float<bits: 32>(2.0 / larger(Length(1.0), viewport.size.height)), y: 0.0), drift]
     }
 
     function circle {
@@ -142,10 +142,10 @@ construct SpaceBall {
 // the window's toolbar and sidebar offsets.
 function ballRoom {
     let pane: Size
-    let side: smaller(a: pane.width, b: pane.height)
-    let radius: larger(a: Length(30.0), b: side * 0.1)
-    return BallRoom(size: pane, unit: side, line: smaller(a: Length(300.0), b: side * 0.4),
-        small: radius, margin: clamp(value: (pane.width - 820.0) * 0.25, low: radius * 0.15, high: radius * 1.9))
+    let side: smaller(pane.width, pane.height)
+    let radius: larger(Length(30.0), side * 0.1)
+    return BallRoom(size: pane, unit: side, line: smaller(Length(300.0), side * 0.4),
+        small: radius, margin: clamp((pane.width - 820.0) * 0.25, low: radius * 0.15, high: radius * 1.9))
 }
 
 construct BallRoom {
@@ -169,7 +169,7 @@ construct BallRoom {
         let sheet: Frame(position: viewport.position + Position(x: 0.0, y: focus - h * 0.5), size: viewport.size)
         let clip: sheet.overlap(with: viewport)
         clip.size.height <= 0.0 -> return
-        let mirror: (half - line + 14.0) / larger(a: Length(20.0), b: half - line - margin)
+        let mirror: (half - line + 14.0) / larger(Length(20.0), half - line - margin)
         let left: ball.center - viewport.position
         let dx: { still -> Length(0.0); (left.x - half + line) * mirror }
         let dy: { still -> Length(0.0); left.y - focus }
@@ -186,10 +186,10 @@ extension Viewport {
     function includeThing {
         let frame: Frame
         thing = .present(let before) -> {
-            let x: smaller(a: frame.position.x, b: before.position.x)
-            let y: smaller(a: frame.position.y, b: before.position.y)
-            let right: larger(a: frame.position.x + frame.size.width, b: before.position.x + before.size.width)
-            let bottom: larger(a: frame.position.y + frame.size.height, b: before.position.y + before.size.height)
+            let x: smaller(frame.position.x, before.position.x)
+            let y: smaller(frame.position.y, before.position.y)
+            let right: larger(frame.position.x + frame.size.width, before.position.x + before.size.width)
+            let bottom: larger(frame.position.y + frame.size.height, before.position.y + before.size.height)
             thing: Frame?.present(Frame(position: Position(x: x, y: y), size: Size(width: right - x, height: bottom - y)))
             return
         }
@@ -212,16 +212,16 @@ function ballFall {
     let hole: Length
     let anchor: Frame?
     let h: size.height
-    let unit: smaller(a: size.width, b: h)
+    let unit: smaller(size.width, h)
     unit <= 0.0 -> return BallFall()
     state name: Position(x: size.width * 0.25, y: hole - h * 0.9)
     state radius: unit * 0.16
     anchor = .present(let box) -> {
         name: box.position + Position(x: box.size.width * 0.5, y: box.size.height * 0.5)
-        radius: larger(a: Length(24.0), b: smaller(a: unit * 0.1, b: Length(box.size.vector.length()) * 0.625))
+        radius: larger(Length(24.0), smaller(unit * 0.1, Length(box.size.vector.length()) * 0.625))
     }
     let from: name.y - h * 0.7
-    state fall: BallFall(name: name, radius: radius, from: from, to: larger(a: from + h * 0.4, b: hole - h * 0.5))
+    state fall: BallFall(name: name, radius: radius, from: from, to: larger(from + h * 0.4, hole - h * 0.5))
     let plane: spiralPlane(size: size)
     let offset: Position(x: size.width * 0.5, y: hole) - name
     state nearest: Float<bits: 32>(10000000.0)
@@ -242,7 +242,7 @@ function ballEase {
     let at: Length
     from = to & at < from -> return Length(0.0)
     from = to -> return Length(1.0)
-    let t: clamp(value: (at - from) / (to - from), low: Length(0.0), high: Length(1.0))
+    let t: clamp((at - from) / (to - from), low: Length(0.0), high: Length(1.0))
     return t * t * t * (t * (t * 6.0 - 15.0) + 10.0)
 }
 
@@ -257,7 +257,7 @@ function ballMix {
 // cancels when converting back to points.
 function ballSize {
     let radius: Length
-    return Length(log<base: 2>(of: Float<bits: 32>(larger(a: Length(0.001), b: radius))))
+    return Length(log<base: 2>(Float<bits: 32>(larger(Length(0.001), radius))))
 }
 
 construct BallTarget {
@@ -287,7 +287,7 @@ construct BallTarget {
         let h: room.size.height
         let falling: ballEase(from: fall.from, to: fall.from + h * 0.18, at: down)
         falling <= 0.0 -> return
-        let pull: power(of: Float<bits: 32>(larger(a: Length(0.0), b: (fallen - 0.4) / 0.6)), exponent: 2.2)
+        let pull: power(Float<bits: 32>(larger(Length(0.0), (fallen - 0.4) / 0.6)), exponent: 2.2)
         let angle: fall.start + (10.0530965 - fall.start) * pull
         let point: spiralPoint(arm: fall.arm, angle: angle).projected(plane: spiralPlane(size: room.size))
         let swallowed: 1.0 - ballEase(from: 0.8, to: 1.0, at: fallen)
@@ -296,7 +296,7 @@ construct BallTarget {
         let onThread: ballEase(from: 0.28, to: 0.52, at: fallen)
         let across: ballMix(a: fall.name.x, b: room.size.width * 0.5 + point.x * swallowed, t: onThread)
         let level: ballMix(a: fall.name.y, b: view.hole + point.y * swallowed, t: onThread) - down
-        let thread: ballMix(a: ballSize(radius: fall.radius), b: ballSize(radius: larger(a: Length(20.0), b: room.unit * 0.045)),
+        let thread: ballMix(a: ballSize(radius: fall.radius), b: ballSize(radius: larger(Length(20.0), room.unit * 0.045)),
             t: ballEase(from: 0.36, to: 0.62, at: fallen))
         let hole: ballMix(a: thread, b: ballSize(radius: room.unit * 0.15), t: ballEase(from: 0.74, to: 0.96, at: fallen))
         align(at: Position(x: across, y: ballMix(a: level, b: h * 0.5, t: grown)),
@@ -312,25 +312,25 @@ function ballTarget {
     let down: Length
     let fallen: Length
     let w: room.size.width
-    let h: larger(a: Length(1.0), b: room.size.height)
+    let h: larger(Length(1.0), room.size.height)
     let turn: 0.9 + seconds * 6.2831853 / 70.0
     let focus: view.collapse - down - h * 0.5
     let dotSize: ballEase(from: -h * 0.65, to: -h * 0.25, at: focus)
-    let swing: cosine(of: Float<bits: 32>(down / h) * 3.14159265 / 2.4)
+    let swing: cosine(Float<bits: 32>(down / h) * 3.14159265 / 2.4)
     // tanh(5 * swing) / tanh(5)
-    let e: power(of: 2.7182818, exponent: swing * 10.0)
+    let e: power(2.7182818, exponent: swing * 10.0)
     // Release the dot's size, not its side. Thing returns to the leading
     // margin; only Color moves the ball across to the trailing margin.
     let side: ballMix(a: Length((e - 1.0) / (e + 1.0) / 0.9999092), b: -1.0,
         t: ballEase(from: h * 1.9, to: h * 1.2, at: focus))
     let right: ballEase(from: view.colorCenter - h * 1.35, to: view.colorCenter - h * 0.9, at: down)
     state wish: BallTarget(x: ballMix(a: w * 0.5 + side * (w * 0.5 - room.margin), b: w - room.margin, t: right),
-        y: h * (0.5 + Length(sine(of: turn * 2.3)) * 0.17),
+        y: h * (0.5 + Length(sine(turn * 2.3)) * 0.17),
         size: ballMix(a: ballSize(radius: room.small), b: ballSize(radius: 7.0),
             t: ballEase(from: h * 1.5, to: h * 0.9, at: focus) * dotSize))
     view.thing = .present(let box) -> {
         let at: box.position + Position(x: box.size.width * 0.5, y: box.size.height * 0.5 - down)
-        let off: absolute(of: at.y - h * 0.5)
+        let off: absolute(at.y - h * 0.5)
         wish.align(at: at, logSize: ballSize(radius: Length(box.size.vector.length()) * 0.65),
             amount: ballEase(from: h * 0.6, to: h * 0.15, at: off), held: 1.0)
     }
@@ -338,9 +338,9 @@ function ballTarget {
     wish.align(at: Position(x: w * 0.5 - room.line, y: view.collapse - down), logSize: ballSize(radius: 7.0),
         amount: lined, held: 1.0)
     let opening: 1.0 - ballEase(from: 0.0, to: h * 0.95, at: down)
-    let along: Length(cosine(of: turn)) * w * 0.46
-    wish.align(at: Position(x: w * 0.5 + along, y: h * (0.5 + Length(sine(of: turn)) * 0.17) - along * 0.08),
-        logSize: ballSize(radius: smaller(a: h, b: w * 1.25) * 0.33), amount: opening, held: 0.0)
+    let along: Length(cosine(turn)) * w * 0.46
+    wish.align(at: Position(x: w * 0.5 + along, y: h * (0.5 + Length(sine(turn)) * 0.17) - along * 0.08),
+        logSize: ballSize(radius: smaller(h, w * 1.25) * 0.33), amount: opening, held: 0.0)
     wish.followThread(view: view, room: room, down: down, fallen: fallen)
     return wish
 }
@@ -368,12 +368,12 @@ construct BallMotion {
         let still: Bool
         let down: trace.lens.focus.y
         let room: ballRoom(pane: trace.frame.size)
-        let ms: clamp(value: elapsed - last, low: 0, high: 100)
+        let ms: clamp(elapsed - last, low: 0, high: 100)
         let dt: Float<bits: 32>(ms) / 1000.0
         let snap: !live | last < 0 | still
-        let progress: clamp(value: (down - view.fall.from) / (view.fall.to - view.fall.from), low: Length(0.0), high: Length(1.0))
+        let progress: clamp((down - view.fall.from) / (view.fall.to - view.fall.from), low: Length(0.0), high: Length(1.0))
         fallen: { still -> Length(0.0); snap -> progress
-            ballMix(a: fallen, b: progress, t: Length(1.0 - power(of: 2.7182818, exponent: -12.0 * dt))) }
+            ballMix(a: fallen, b: progress, t: Length(1.0 - power(2.7182818, exponent: -12.0 * dt))) }
         !snap -> lived: lived + dt
         let wish: ballTarget(view: view, room: room, seconds: lived, down: { still -> Length(0.0); down }, fallen: fallen)
         snap -> {
@@ -388,10 +388,10 @@ construct BallMotion {
             // Scroll first carries the part that was held on the previous
             // frame. Only then does the spring respond to its new target.
             y: y - (down - previous) * held
-            let steps: larger(a: 1, b: (ms + 7) / 8)
+            let steps: larger(1, (ms + 7) / 8)
             let step: Length(dt) / Length(steps)
             let k: wish.stiffness
-            let damping: Length(squareRoot(of: Float<bits: 32>(k))) * 2.0
+            let damping: Length(squareRoot(Float<bits: 32>(k))) * 2.0
             for i in 0..<steps {
                 vx: vx + (k * (wish.x - x) - damping * vx) * step
                 vy: vy + (k * (wish.y - y) - damping * vy) * step
@@ -406,8 +406,8 @@ construct BallMotion {
         held: wish.hold
         let time: Float<bits: 32>(elapsed) / 1000.0
         let turn: time * 6.2831853 / 35.0
-        let drift: Vector(x: cosine(of: turn) * 0.028, y: sine(of: turn) * 0.028)
+        let drift: Vector(x: cosine(turn) * 0.028, y: sine(turn) * 0.028)
         return SpaceBall(center: trace.frame.position + Position(x: x, y: y),
-            radius: Length(power(of: 2.0, exponent: Float<bits: 32>(size))), viewport: trace.frame, time: time, drift: drift)
+            radius: Length(power(2.0, exponent: Float<bits: 32>(size))), viewport: trace.frame, time: time, drift: drift)
     }
 }

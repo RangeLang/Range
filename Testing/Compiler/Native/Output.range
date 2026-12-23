@@ -19,6 +19,6 @@ function greet {
     let min: (-9223372036854775807 - 1)
     print("\(small) \(big) \(min) \(0) \(true)")
     print("done")
-    xs.count > 3 -> diagnostic(message: "count is \(xs.count), expected at most 3")
+    xs.count > 3 -> diagnostic("count is \(xs.count), expected at most 3")
     return 0
 }

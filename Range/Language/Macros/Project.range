@@ -14,11 +14,11 @@
 // @project targets Construct, so `@project { }`, a block, is refused.
 macro project: Construct {
     for member in #Construct.members {
-        diagnostic(message: "project \(#Construct.name) declares '\(member.name)'; a project declares only what it imports, as in 'import Files, Server'")
+        diagnostic("project \(#Construct.name) declares '\(member.name)'; a project declares only what it imports, as in 'import Files, Server'")
     }
     for nested in #Construct.nested {
-        diagnostic(message: "project \(#Construct.name) declares '\(nested.name)'; a project declares only what it imports, as in 'import Files, Server'")
+        diagnostic("project \(#Construct.name) declares '\(nested.name)'; a project declares only what it imports, as in 'import Files, Server'")
     }
     #Construct.functions.count != 0 ->
-        diagnostic(message: "project \(#Construct.name) declares functions; a project declares only what it imports, as in 'import Files, Server'")
+        diagnostic("project \(#Construct.name) declares functions; a project declares only what it imports, as in 'import Files, Server'")
 }

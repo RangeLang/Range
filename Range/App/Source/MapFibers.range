@@ -8,7 +8,7 @@ function mapFade {
     let top: Float<bits: 32>
     let height: Float<bits: 32>
     let t: (y - top) / height
-    return skyEase(value: smaller(a: t, b: 1.0 - t) / 0.18)
+    return skyEase(value: smaller(t, 1.0 - t) / 0.18)
 }
 
 extension Frame {
@@ -47,8 +47,8 @@ function fiberOffset {
         let delta: local - axis.scaled(by: t) - bend.scaled(by: t * u * u) - turn.scaled(by: t * t * u)
         let tangent: axis + bend.scaled(by: u * (1.0 - 3.0 * t)) + turn.scaled(by: t * (2.0 - 3.0 * t))
         let speed: tangent.x * tangent.x + tangent.y * tangent.y
-        let change: (delta.x * tangent.x + delta.y * tangent.y) / larger(a: speed, b: 0.001)
-        let next: saturate(value: t + larger(a: Float<bits: 32>(-0.2), b: smaller(a: change, b: Float<bits: 32>(0.2))))
+        let change: (delta.x * tangent.x + delta.y * tangent.y) / larger(speed, 0.001)
+        let next: saturate(t + larger(Float<bits: 32>(-0.2), smaller(change, Float<bits: 32>(0.2))))
         let candidate: local - axis.scaled(by: next) - bend.scaled(by: next * (1.0 - next) * (1.0 - next))
             - turn.scaled(by: next * next * (1.0 - next))
         let distance: candidate.x * candidate.x + candidate.y * candidate.y
@@ -67,7 +67,7 @@ function fiberOffset {
 function fiberPixel {
     let corner: Corner
     let p: corner.point
-    let pixel: larger(a: pixelChange(of: p.x), b: 0.0001)
+    let pixel: larger(pixelChange(of: p.x), 0.0001)
     let clear: Vector<dimensions: 4>(x: 0.0, y: 0.0, z: 0.0, w: 0.0)
     p.x < corner.clip.x | p.y < corner.clip.y | p.x > corner.clip.z | p.y > corner.clip.w -> return clear
     let axis: corner.coordinates
@@ -79,12 +79,12 @@ function fiberPixel {
     // nearest point of the curve, leave every pixel outside a capsule
     // around the chord. A cubic strays from its chord by at most three
     // quarters of what its handles do, sideways or back past an end.
-    let span: larger(a: axis.x * axis.x + axis.y * axis.y, b: 0.0001)
-    let chord: squareRoot(of: span)
-    let nearest: local - axis.scaled(by: saturate(value: (local.x * axis.x + local.y * axis.y) / span))
-    let aside: larger(a: absolute(of: incoming.x * axis.y - incoming.y * axis.x), b: absolute(of: outgoing.x * axis.y - outgoing.y * axis.x))
-    let behind: larger(a: Float<bits: 32>(0.0), b: -smaller(a: incoming.x * axis.x + incoming.y * axis.y, b: outgoing.x * axis.x + outgoing.y * axis.y))
-    let stray: 0.75 * (aside + behind) / chord + 2.8 * larger(a: startRadius, b: corner.eased)
+    let span: larger(axis.x * axis.x + axis.y * axis.y, 0.0001)
+    let chord: squareRoot(span)
+    let nearest: local - axis.scaled(by: saturate((local.x * axis.x + local.y * axis.y) / span))
+    let aside: larger(absolute(incoming.x * axis.y - incoming.y * axis.x), absolute(outgoing.x * axis.y - outgoing.y * axis.x))
+    let behind: larger(Float<bits: 32>(0.0), -smaller(incoming.x * axis.x + incoming.y * axis.y, outgoing.x * axis.x + outgoing.y * axis.y))
+    let stray: 0.75 * (aside + behind) / chord + 2.8 * larger(startRadius, corner.eased)
     nearest.x * nearest.x + nearest.y * nearest.y > stray * stray -> return clear
     let sample: fiberOffset(local: local, axis: axis, handle: incoming, exit: outgoing)
     let t: sample.x
@@ -101,22 +101,22 @@ function fiberPixel {
     // A fiber carries its light to the free end, where it leaves as one
     // small bright point. An internal vertex is not a luminous cap.
     let tip: local - axis
-    let end: leaf * travel * power(of: 2.7182818, exponent: -2.6 * (tip.x * tip.x + tip.y * tip.y) / (r * r))
+    let end: leaf * travel * power(2.7182818, exponent: -2.6 * (tip.x * tip.x + tip.y * tip.y) / (r * r))
     // A crisp colored strand around a much finer, nearly white thread.
     // Widening by the pixel footprint keeps a thin strand's total light
     // while it narrows below one pixel, so it thins out instead of blurring.
     let blur: pixel / r
     let variance: 0.0576 + 0.3 * blur * blur
-    let core: power(of: 2.7182818, exponent: -d / variance) * 0.24 / squareRoot(of: variance)
+    let core: power(2.7182818, exponent: -d / variance) * 0.24 / squareRoot(variance)
     let thin: 0.0069 + 0.3 * blur * blur
-    let filament: power(of: 2.7182818, exponent: -d / thin) * 0.084 / squareRoot(of: thin)
+    let filament: power(2.7182818, exponent: -d / thin) * 0.084 / squareRoot(thin)
     // Only a faint halo remains between neighboring strands.
     // It reaches zero at its edge instead of being cut off there.
     let rim: 1.0 - d / 7.84
-    let haze: power(of: 2.7182818, exponent: -d * 0.3) * rim * rim
+    let haze: power(2.7182818, exponent: -d * 0.3) * rim * rim
     let ink: corner.color
-    let before: (local.x * incoming.x + local.y * incoming.y) / larger(a: incoming.length(), b: 0.001)
-    let after: (tip.x * outgoing.x + tip.y * outgoing.y) / larger(a: outgoing.length(), b: 0.001)
+    let before: (local.x * incoming.x + local.y * incoming.y) / larger(incoming.length(), 0.001)
+    let after: (tip.x * outgoing.x + tip.y * outgoing.y) / larger(outgoing.length(), 0.001)
     // Cross-fade along the curve, not a half-plane that can cut through
     // the rest of the branch when its projected direction reverses.
     let along: { t <= 0.0 -> before; t * 3.0 * incoming.length() }
@@ -126,10 +126,10 @@ function fiberPixel {
     let enter: skyEase(value: 0.56 + along / startRadius)
     let leave: skyEase(value: 0.56 + remaining / corner.eased)
     // Keep large fans together longer before lighting individual tips.
-    let spread: skyEase(value: t * (1.0 + 1.3 / squareRoot(of: siblings)))
+    let spread: skyEase(value: t * (1.0 + 1.3 / squareRoot(siblings)))
     let share: spread + (1.0 - spread) / siblings
     let fade: mapFade(y: p.y, top: corner.mode.z, height: corner.mode.w)
-    let density: fade * (startLight + (ink.w - startLight) * travel) * share * enter * larger(a: leaf, b: leave)
+    let density: fade * (startLight + (ink.w - startLight) * travel) * share * enter * larger(leaf, leave)
     let glow: density * (core * 0.62 + haze * 0.028 + end * 0.4)
     let hot: density * (filament * 0.42 + end * 0.4)
     return Vector<dimensions: 4>(x: ink.x * glow + hot, y: ink.y * glow + hot,
@@ -142,7 +142,7 @@ extension MapDrawing {
     function fiberLight {
         let node: MapNode
         let depth: Float<bits: 32>
-        return clamp(value: 0.64 + depth * 0.34 + node.z * 0.0055,
+        return clamp(0.64 + depth * 0.34 + node.z * 0.0055,
             low: Float<bits: 32>(0.22), high: Float<bits: 32>(1.0))
     }
 
@@ -171,14 +171,14 @@ extension MapDrawing {
         for i in 1..<nodes.count {
             let parent: nodes.read(at: i).parent
             let chord: (points.read(at: i) - points.read(at: parent)).vector
-            pull.write(at: parent, value: pull.read(at: parent) + chord.scaled(by: 1.0 / larger(a: chord.length(), b: 0.001)))
+            pull.write(at: parent, value: pull.read(at: parent) + chord.scaled(by: 1.0 / larger(chord.length(), 0.001)))
         }
         state flow: Array<Vector>()
         flow.append(Vector(x: 0.0, y: 0.0))
         for i in 1..<nodes.count {
             let node: nodes.read(at: i)
             let chord: (points.read(at: i) - points.read(at: node.parent)).vector
-            let along: chord.scaled(by: 1.0 / larger(a: chord.length(), b: 0.001))
+            let along: chord.scaled(by: 1.0 / larger(chord.length(), 0.001))
             let ahead: pull.read(at: i)
             let reach: ahead.length()
             let next: { reach > 0.001 -> along + ahead.scaled(by: 1.0 / reach)
@@ -192,7 +192,7 @@ extension MapDrawing {
         for layer in 0..<12 {
             for i in 1..<nodes.count {
                 let depth: depths.read(at: i)
-                let plane: saturate(value: 0.5 + depth * 0.8) * 11.99
+                let plane: saturate(0.5 + depth * 0.8) * 11.99
                 plane < Float<bits: 32>(layer) | plane >= Float<bits: 32>(layer + 1) -> continue
                 let node: nodes.read(at: i)
                 // A module hangs in space. Nothing ties it to the title.
@@ -207,9 +207,9 @@ extension MapDrawing {
                 let strength: axis.length() * 0.38
                 let handle: flow.read(at: node.parent).scaled(by: strength)
                 let exit: flow.read(at: i).scaled(by: strength)
-                let pad: larger(a: r, b: startRadius) * 2.8 + Length(strength * 0.75)
-                let start: Position(x: smaller(a: a.x, b: b.x) - pad, y: smaller(a: a.y, b: b.y) - pad)
-                let size: Size(width: absolute(of: b.x - a.x) + pad * 2.0, height: absolute(of: b.y - a.y) + pad * 2.0)
+                let pad: larger(r, startRadius) * 2.8 + Length(strength * 0.75)
+                let start: Position(x: smaller(a.x, b.x) - pad, y: smaller(a.y, b.y) - pad)
+                let size: Size(width: absolute(b.x - a.x) + pad * 2.0, height: absolute(b.y - a.y) + pad * 2.0)
                 let frame: Frame(position: start, size: size)
                 let overlap: frame.overlap(with: clip)
                 overlap.size.width <= 0.0 | overlap.size.height <= 0.0 -> continue

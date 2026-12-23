@@ -11,11 +11,11 @@ function print { let _ message: String }
 // status 134. It never returns, so its result type is Never, and a call of
 // it diverges as return does: it can end a branch of a block given as a value.
 @builtin
-function diagnostic { let message: String;  return Never }
+function diagnostic { let _ message: String;  return Never }
 
 // Report the message as a warning and continue. Called at macro time, it
 // reports it at the application, and a law run per specialization does not
 // repeat it; in a program it writes the message to standard error, located
 // at the call and marked a warning, as in "File.range:3:5: warning: low".
 @builtin
-function warning { let message: String }
+function warning { let _ message: String }

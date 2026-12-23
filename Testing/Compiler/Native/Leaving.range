@@ -52,7 +52,7 @@ function first {
 
 function demand {
     let o: Int?
-    o = .absent -> diagnostic(message: "missing")
+    o = .absent -> diagnostic("missing")
     return o + 1
 }
 

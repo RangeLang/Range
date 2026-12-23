@@ -51,7 +51,7 @@ construct MandelbrotGrid {
         // Bound the sample count on large displays. Measure the actual
         // monospaced font: cells are taller than they are wide.
         let em: font.line(value: "M", size: 1.0)
-        let points: larger(a: Length(10.0), b: larger(a: size.width / (em.width * 96.0), b: size.height / (em.height * 32.0)))
+        let points: larger(Length(10.0), larger(size.width / (em.width * 96.0), size.height / (em.height * 32.0)))
         let cell: font.line(value: "M", size: points)
         let columns: lroundf(of: Float<bits: 32>((size.width - 0.5 * cell.width) / cell.width))
         let rows: lroundf(of: Float<bits: 32>((size.height - 0.5 * cell.height) / cell.height))
@@ -69,7 +69,7 @@ construct MandelbrotGrid {
                 let point: snapshot.center + Vector(x: Float<bits: 32>(dx), y: Float<bits: 32>(dy)).scaled(by: step)
                 let count: snapshot.escape(at: point)
                 counts.append(count)
-                minimum: smaller(a: minimum, b: count)
+                minimum: smaller(minimum, count)
             }
             budget > 0 & row + 1 < rows & milliseconds() - began >= budget -> return
         }

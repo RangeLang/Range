@@ -1,5 +1,5 @@
 // A warning, and the message a program stops with.
-function check { let n: Int;  n = 7 -> warning(message: "seven at \(n), \(Float(n) / 2.0)");  n > 9 -> diagnostic(message: "too large: \(n) is \(n > 9) of \("a\(n)")");  return n * 2 }
+function check { let n: Int;  n = 7 -> warning("seven at \(n), \(Float(n) / 2.0)");  n > 9 -> diagnostic("too large: \(n) is \(n > 9) of \("a\(n)")");  return n * 2 }
 @main {
     state all: 0
     for at in 0..<20 { all: all + check(n: at) }

@@ -38,7 +38,7 @@ construct ShapeSpace {
     function box {
         let radius: Length
         let ease: Float<bits: 32>(0.0)
-        let r: larger(a: insetRadius(radius: radius, by: inset) * scale, b: 0.0)
+        let r: larger(insetRadius(radius: radius, by: inset) * scale, 0.0)
         return Cut(frame: frame, corners: rounded(radius: r), eased: ease)
     }
 }

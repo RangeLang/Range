@@ -3,20 +3,20 @@
 // declarations read theirs. It runs once per parameter, with its arguments
 // checked and known at macro time where it is written.
 macro counted: Parameter {
-    #Parameter.type != Int -> diagnostic(message: "'\(#Parameter.name)' must be an Int")
-    warning(message: "'\(#Parameter.name)' is counted")
+    #Parameter.type != Int -> diagnostic("'\(#Parameter.name)' must be an Int")
+    warning("'\(#Parameter.name)' is counted")
 }
 
 // A parameter that takes a closure has no nominal type.
 macro closured: Parameter {
-    #Parameter.type = .present -> diagnostic(message: "'\(#Parameter.name)' must take a closure")
-    warning(message: "'\(#Parameter.name)' takes a closure")
+    #Parameter.type = .present -> diagnostic("'\(#Parameter.name)' must take a closure")
+    warning("'\(#Parameter.name)' takes a closure")
 }
 
 macro limited: Parameter {
     let below: Int
-    below < 1 -> diagnostic(message: "'\(#Parameter.name)' needs a positive limit")
-    warning(message: "'\(#Parameter.name)' is limited below \(below)")
+    below < 1 -> diagnostic("'\(#Parameter.name)' needs a positive limit")
+    warning("'\(#Parameter.name)' is limited below \(below)")
 }
 
 function keep { @counted let value: Int;  return value }

@@ -16,7 +16,7 @@ construct Random {
     state seed: 1
 
     function next {
-        seed < 1 | seed > 2147483646 -> diagnostic(message: "a Random's seed is from 1 to 2147483646")
+        seed < 1 | seed > 2147483646 -> diagnostic("a Random's seed is from 1 to 2147483646")
         seed: seed * 48271 % 2147483647
         return seed
     }
@@ -35,7 +35,7 @@ construct Random {
     // generator's range so every remainder occurs equally often.
     function integer {
         let below: Int
-        below < 1 | below > 2147483646 -> diagnostic(message: "random choice needs 1 to 2147483646 possibilities")
+        below < 1 | below > 2147483646 -> diagnostic("random choice needs 1 to 2147483646 possibilities")
         let limit: 2147483646 - 2147483646 % below
         state draw: next() - 1
         draw >= limit { draw: next() - 1 }

@@ -94,7 +94,7 @@ construct Graph {
     // computed.
     function parameter {
         let number: Float
-        steps.count != parameterCount -> diagnostic(message: "a parameter is made before anything is recorded; clear the graph first")
+        steps.count != parameterCount -> diagnostic("a parameter is made before anything is recorded; clear the graph first")
         parameterCount: parameterCount + 1
         return placed(at: added(operation: Step.Operation.given, number: number))
     }
@@ -120,11 +120,11 @@ construct Graph {
         }
         value.form = .power(let base, let exponent) -> {
             let a: computed(value: base)
-            return added(operation: Step.Operation.power(base: a, exponent: exponent), number: Math.raised(value: steps.read(at: a).number, to: exponent))
+            return added(operation: Step.Operation.power(base: a, exponent: exponent), number: Math.raised(steps.read(at: a).number, to: exponent))
         }
         value.form = .relu(let input) -> {
             let a: computed(value: input)
-            return added(operation: Step.Operation.relu(a), number: Math.larger(a: steps.read(at: a).number, b: 0.0))
+            return added(operation: Step.Operation.relu(a), number: Math.larger(steps.read(at: a).number, 0.0))
         }
     }
 
@@ -142,9 +142,9 @@ construct Graph {
     // run, any other only in the run that recorded it.
     function position {
         let of: Value
-        let place: { of.form = .step(let place) -> place;  -> diagnostic(message: "this value is not recorded; record(value:) gives the one to ask about") }
-        place.at >= parameterCount & place.run != run -> diagnostic(message: "this value was recorded before the graph was cleared")
-        place.at >= steps.count -> diagnostic(message: "this value is not in this graph; was it recorded inside the same call that asks about it?")
+        let place: { of.form = .step(let place) -> place;  -> diagnostic("this value is not recorded; record(value:) gives the one to ask about") }
+        place.at >= parameterCount & place.run != run -> diagnostic("this value was recorded before the graph was cleared")
+        place.at >= steps.count -> diagnostic("this value is not in this graph; was it recorded inside the same call that asks about it?")
         return place.at
     }
 
@@ -176,7 +176,7 @@ construct Graph {
                 pass(to: right, gradient: gradient * steps.read(at: left).number)
             }
             step.operation = .power(let base, let exponent) & exponent != 0.0 ->
-                pass(to: base, gradient: gradient * exponent * Math.raised(value: steps.read(at: base).number, to: exponent - 1.0))
+                pass(to: base, gradient: gradient * exponent * Math.raised(steps.read(at: base).number, to: exponent - 1.0))
             step.operation = .relu(let input) & step.number > 0.0 -> pass(to: input, gradient: gradient)
             at: at - 1
         }

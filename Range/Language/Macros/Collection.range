@@ -35,7 +35,7 @@ macro collection: Construct {
             // is left to the caller, as remove does.
             function drop {
                 let at: Int
-                at < 0 | at >= count -> diagnostic(message: "no element at \(at): count is \(count)")
+                at < 0 | at >= count -> diagnostic("no element at \(at): count is \(count)")
                 for index in at..<count - 1 { write(at: index, value: read(at: index + 1)) }
                 resize(to: count - 1)
                 resize(to: capacity)
@@ -84,7 +84,7 @@ macro collection: Construct {
             // it move down one position.
             function remove {
                 let at: Int
-                at < 0 | at >= count -> diagnostic(message: "no element at \(at): count is \(count)")
+                at < 0 | at >= count -> diagnostic("no element at \(at): count is \(count)")
                 let removed: read(at: at)
                 drop(at: at)
                 count: count - 1
@@ -95,9 +95,9 @@ macro collection: Construct {
             // collection.
             function slice {
                 let at: Interval
-                at.lower > at.upper -> diagnostic(message: "slice(at:) begins at \(at.lower), past its end \(at.upper)")
-                at.lower < 0 -> diagnostic(message: "no element at \(at.lower): count is \(count)")
-                at.upper > count -> diagnostic(message: "no element at \(at.upper - 1): count is \(count)")
+                at.lower > at.upper -> diagnostic("slice(at:) begins at \(at.lower), past its end \(at.upper)")
+                at.lower < 0 -> diagnostic("no element at \(at.lower): count is \(count)")
+                at.upper > count -> diagnostic("no element at \(at.upper - 1): count is \(count)")
                 state result: #Construct.name()
                 for index in at { result.append(read(at: index)) }
                 return result

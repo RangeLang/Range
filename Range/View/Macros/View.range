@@ -41,7 +41,7 @@ macro view: Construct {
     keys -> #graph { extension #Construct.name { function previewKey { let pressed: Key; key(pressed: pressed) } } }
     !keys -> #graph { extension #Construct.name { function previewKey { let pressed: Key } } }
     let bodies: #Construct.members.filter { member in member = Derived & member.name = "body" }
-    bodies.count != 1 -> diagnostic(message: "\(#Construct.name) is a @view, so it declares one derived body: the view it is made of")
+    bodies.count != 1 -> diagnostic("\(#Construct.name) is a @view, so it declares one derived body: the view it is made of")
     // Code of its own, from its members: the values it provides, and its
     // body, which a view that reads takes from itself built again with each
     // member it reads filled.

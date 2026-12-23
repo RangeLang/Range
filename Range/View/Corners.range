@@ -51,8 +51,8 @@ function easeOffset {
     let eased: Float<bits: 32>
     let turn: easeTurn(at: at, eased: eased)
     let away: from - easePlace(at: at, eased: eased)
-    let c: cosine(of: turn)
-    let s: sine(of: turn)
+    let c: cosine(turn)
+    let s: sine(turn)
     return Vector(x: away.x * c + away.y * s, y: away.y * c - away.x * s)
 }
 
@@ -65,7 +65,7 @@ function easeNearer {
     let eased: Float<bits: 32>
     let offset: easeOffset(from: from, at: at, eased: eased)
     let bend: at * at * (3.0 - at * 2.0)
-    return saturate(value: at + offset.x / (eased * 2.0 * larger(a: 1.0 - bend * offset.y, b: 0.25)))
+    return saturate(at + offset.x / (eased * 2.0 * larger(1.0 - bend * offset.y, 0.25)))
 }
 
 // How far outside the end `from` lies; negative inside. Three steps find the
@@ -75,7 +75,7 @@ function easeOutside {
     let from: Vector
     let eased: Float<bits: 32>
     from.x <= 0.0 | eased <= 0.0 -> return -from.y
-    let first: easeNearer(from: from, at: saturate(value: from.x / (eased * 2.0)), eased: eased)
+    let first: easeNearer(from: from, at: saturate(from.x / (eased * 2.0)), eased: eased)
     let second: easeNearer(from: from, at: first, eased: eased)
     return -easeOffset(from: from, at: easeNearer(from: from, at: second, eased: eased), eased: eased).y
 }
@@ -94,28 +94,28 @@ function cornerOutside {
     let halfSize: Vector
     let radius: Float<bits: 32>
     let eased: Float<bits: 32>
-    let most: smaller(a: radius, b: smaller(a: halfSize.x, b: halfSize.y))
+    let most: smaller(radius, smaller(halfSize.x, halfSize.y))
     eased <= 0.0 | most <= 0.0 -> return roundedOutside(local: local, halfSize: halfSize, radius: most)
     // An end pushes the arc in from its edge by a tenth of its turn squared,
     // in radii, and takes its turn, in radii, of the edge beyond the arc.
-    let wideRoom: clamp(value: halfSize.x / most - 1.0, low: 0.0, high: eased)
-    let tallRoom: clamp(value: halfSize.y / most - 1.0, low: 0.0, high: eased)
+    let wideRoom: clamp(halfSize.x / most - 1.0, low: 0.0, high: eased)
+    let tallRoom: clamp(halfSize.y / most - 1.0, low: 0.0, high: eased)
     let wideIn: wideRoom * wideRoom * 0.1
     let tallIn: tallRoom * tallRoom * 0.1
-    let r: smaller(a: most, b: smaller(a: halfSize.y / (1.0 + wideIn), b: halfSize.x / (1.0 + tallIn)))
-    let wide: clamp(value: halfSize.x / r - 1.0 - tallIn, low: 0.0, high: wideRoom)
-    let tall: clamp(value: halfSize.y / r - 1.0 - wideIn, low: 0.0, high: tallRoom)
+    let r: smaller(most, smaller(halfSize.y / (1.0 + wideIn), halfSize.x / (1.0 + tallIn)))
+    let wide: clamp(halfSize.x / r - 1.0 - tallIn, low: 0.0, high: wideRoom)
+    let tall: clamp(halfSize.y / r - 1.0 - wideIn, low: 0.0, high: tallRoom)
     // From here on in radii, from the arc's center, the corner being the
     // bottom right one: `wide` eases the edge below, `tall` the one beside.
-    let wideTurn: Vector(x: sine(of: wide), y: cosine(of: wide))
-    let tallTurn: Vector(x: cosine(of: tall), y: sine(of: tall))
+    let wideTurn: Vector(x: sine(wide), y: cosine(wide))
+    let tallTurn: Vector(x: cosine(tall), y: sine(tall))
     let wideEnd: easePlace(at: 1.0, eased: wide)
     let tallEnd: easePlace(at: 1.0, eased: tall)
     // From the arc's center to each edge, and how far back along it its end starts.
     let side: tallEnd.y + tallTurn.x
     let below: wideEnd.y + wideTurn.y
     let p: (local.absolute() - halfSize).scaled(by: 1.0 / r) + Vector(x: side, y: below)
-    p.x <= 0.0 & p.y <= 0.0 -> return larger(a: p.x - side, b: p.y - below) * r
+    p.x <= 0.0 & p.y <= 0.0 -> return larger(p.x - side, p.y - below) * r
     p.y * tallTurn.x < p.x * tallTurn.y -> return easeOutside(from: Vector(x: p.y + tallEnd.x - tallTurn.y, y: side - p.x), eased: tall) * r
     p.x * wideTurn.y < p.y * wideTurn.x -> return easeOutside(from: Vector(x: p.x + wideEnd.x - wideTurn.x, y: below - p.y), eased: wide) * r
     return (p.length() - 1.0) * r

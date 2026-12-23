@@ -980,7 +980,7 @@ extension Graph {
         let call: holders.read(at: holders.read(at: thing))
         facts.read(at: holders.read(at: thing)) = .with ->
             return lineNamed(declaration: called(call: call), spelled: spells(of: thing))
-        // The function of `Math.log<base: 2>(of: 8.0)` is what its call runs.
+        // The function of `Math.log<base: 2>(8.0)` is what its call runs.
         state type: means(thing: call)
         type < 0 & word(of: call) = .dot & facts.read(at: call) = .of -> type: called(call: holders.read(at: call))
         type < 0 -> return -1

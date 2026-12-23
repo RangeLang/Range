@@ -1,7 +1,7 @@
 // What is wrong in the body of a macro, which runs as the program is
 // compiled (Errors.range):
 //
-//     macro failing: Enum { diagnostic(message: 5) }     argument 'message' of 'diagnostic' requires String; found Int<…>
+//     macro failing: Enum { diagnostic(5) }              argument 'message' of 'diagnostic' requires String; found Int<…>
 //     macro named: Construct { #Construct.nmae }         field 'nmae' is not declared by @type Construct
 //     macro transform: Int { }                           unknown macro target type 'Int'
 //
@@ -190,7 +190,7 @@ extension Errors {
         let outcome: Int
         let word: word(of: outcome)
         word = .return -> {
-            // `return warning(message: …)` gives what a call does: nothing.
+            // `return warning(…)` gives what a call does: nothing.
             let value: held(holder: outcome, fact: .value)
             value < 0 | word(of: value) = .openParen | isInClosure(thing: outcome) -> return
             say(at: outcome, message: "this function returns no value")

@@ -25,8 +25,8 @@ function driftPixel {
 function driftCenter {
     let age: Float<bits: 32>
     let turns: Int
-    let along: -cosine(of: age * 3.14159265)
-    let bend: 0.42 * sine(of: age * 3.14159265)
+    let along: -cosine(age * 3.14159265)
+    let bend: 0.42 * sine(age * 3.14159265)
     state point: Vector(x: along + bend, y: along - bend)
     for _ in 0..<turns { point: Vector(x: point.y, y: -point.x) }
     return point
@@ -36,7 +36,7 @@ function drift {
     let size: Size
     let elapsed: Int
     let span: size.vector
-    let unit: 1.0 / smaller(a: span.x, b: span.y)
+    let unit: 1.0 / smaller(span.x, span.y)
     let half: span.scaled(by: unit * 0.5)
     // Start midway through a handoff. Only relocate a source at zero strength.
     let whiteTime: (elapsed + 6000) % 48000
@@ -45,8 +45,8 @@ function drift {
     let blackAge: Float<bits: 32>(blackTime % 24000) / 24000.0
     let white: half * driftCenter(age: whiteAge, turns: whiteTime / 24000 * 2)
     let black: half * driftCenter(age: blackAge, turns: blackTime / 24000 * 2 + 1)
-    let w: sine(of: whiteAge * 3.14159265)
-    let b: sine(of: blackAge * 3.14159265)
+    let w: sine(whiteAge * 3.14159265)
+    let b: sine(blackAge * 3.14159265)
     let strength: Vector(x: w * w * w * w, y: b * b * b * b)
     return Fragment(shader: "driftPixel", samples: [white, black, strength],
         coordinates: Ramp(x: unit, y: unit, u: -half.x, v: -half.y))

@@ -26,7 +26,7 @@ function fontControls {
 
 function fontNumber {
     let value: Int
-    let n: absolute(of: value)
+    let n: absolute(value)
     let sign: { value < 0 -> "-"; "" }
     return "\(sign)\(n / 1000).\(n / 100 % 10)\(n / 10 % 10)\(n % 10)"
 }
@@ -117,7 +117,7 @@ construct FontPreview {
         let style: Style
         let width: Length
         let light: style.shades
-        let room: larger(a: Length(1.0), b: width - 64.0)
+        let room: larger(Length(1.0), width - 64.0)
         return Stack(width: .fixed(points: width), padding: 24.0, gap: 18.0) {
             toolsForType(style: style, compact: room < 480.0)
             board(style: style, width: room)
@@ -133,7 +133,7 @@ construct FontPreview {
         checkpoint()
         let light: style.shades
         let split: width >= 730.0
-        let available: larger(a: Length(80.0), b: width - 16.0)
+        let available: larger(Length(80.0), width - 16.0)
         let side: { split -> Length(288.0); available }
         let main: { split -> available - side - 1.0; available }
         let tools: Stack(axis: .x, alignment: .center, width: .fill(weight: 1.0)) {

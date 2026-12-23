@@ -23,7 +23,7 @@ construct GlyphCamera {
     function zoom {
         let factor: Float<bits: 32>
         let anchor: Position
-        let next: clamp(value: scale * factor, low: 0.5, high: 8.0)
+        let next: clamp(scale * factor, low: 0.5, high: 8.0)
         pan: anchor + (pan - anchor).scaled(by: Length(next / scale))
         scale: next
     }
@@ -32,7 +32,7 @@ construct GlyphCamera {
         let by: Position
         !orbit -> { pan: pan + by; return }
         yaw: yaw + Float<bits: 32>(by.x) * 0.01
-        pitch: clamp(value: pitch - Float<bits: 32>(by.y) * 0.01, low: -1.5, high: 1.5)
+        pitch: clamp(pitch - Float<bits: 32>(by.y) * 0.01, low: -1.5, high: 1.5)
     }
 }
 
@@ -56,10 +56,10 @@ extension GlyphCamera {
     function projection {
         let size: Size
         let viewport: Size
-        let c: cosine(of: yaw)
-        let s: sine(of: yaw)
-        let v: cosine(of: pitch)
-        let u: sine(of: pitch)
+        let c: cosine(yaw)
+        let s: sine(yaw)
+        let v: cosine(pitch)
+        let u: sine(pitch)
         let thickness: size.vector.y * 0.095
         let direction: { c >= 0.0 -> -thickness; thickness }
         return GlyphProjection(center: size.vector.scaled(by: 0.5), origin: viewport.vector.scaled(by: 0.5) + pan.vector,
@@ -73,7 +73,7 @@ function solidGlyphPixel {
     let corner: Corner
     @buffer(index: 1) let data: Array<Vector>
     let p: corner.point
-    let pixel: larger(a: pixelChange(of: p.x), b: 0.0001)
+    let pixel: larger(pixelChange(of: p.x), 0.0001)
     p.x < corner.clip.x | p.y < corner.clip.y | p.x > corner.clip.z | p.y > corner.clip.w ->
         return Vector<dimensions: 4>(x: 0.0, y: 0.0, z: 0.0, w: 0.0)
     let origin: corner.local + corner.halfSize - Vector(x: pixel * 0.5, y: pixel * 0.5)
@@ -88,15 +88,15 @@ function solidGlyphPixel {
         i: i + 2
         let near: edgeArea(from: a, to: b)
         area: area + near
-        smaller(a: a.y, b: b.y) + smaller(a: depth.y, b: 0.0) < 1.0 &
-            larger(a: a.y, b: b.y) + larger(a: depth.y, b: 0.0) > 0.0 -> {
+        smaller(a.y, b.y) + smaller(depth.y, 0.0) < 1.0 &
+            larger(a.y, b.y) + larger(depth.y, 0.0) > 0.0 -> {
             let side: near + edgeArea(from: b, to: b + depth) + edgeArea(from: b + depth, to: a + depth)
                 + edgeArea(from: a + depth, to: a)
-            wall: wall + absolute(of: side)
+            wall: wall + absolute(side)
         }
     }
-    let face: saturate(value: absolute(of: area))
-    let side: saturate(value: wall) * (1.0 - face)
+    let face: saturate(absolute(area))
+    let side: saturate(wall) * (1.0 - face)
     let ink: data.read(at: 2)
     return Vector<dimensions: 4>(x: ink.x * face + 0.13 * side, y: ink.y * face + 0.32 * side,
         z: data.read(at: 3).x * face + 0.63 * side, w: face + side)

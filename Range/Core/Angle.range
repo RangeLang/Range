@@ -6,7 +6,7 @@
 //     let tilt: Angles.degrees(value: 30.0)
 //     let half: Angles.turns(value: 0.5)
 //     let back: tilt.degrees
-//     let x: cosine(of: tilt.radians)
+//     let x: cosine(tilt.radians)
 
 construct Angle {
     let radians: Float<bits: 32>

@@ -22,8 +22,8 @@ construct Frame {
     // It never turns inside out: at most it shrinks to its center.
     function inset {
         let by: Position
-        let x: smaller(a: by.x, b: size.width * 0.5)
-        let y: smaller(a: by.y, b: size.height * 0.5)
+        let x: smaller(by.x, size.width * 0.5)
+        let y: smaller(by.y, size.height * 0.5)
         return Frame(position: position + Position(x: x, y: y), size: Size(width: size.width - x * 2.0, height: size.height - y * 2.0))
     }
 
@@ -31,11 +31,11 @@ construct Frame {
     // when they do not.
     function overlap {
         let with: Frame
-        let left: larger(a: position.x, b: with.position.x)
-        let top: larger(a: position.y, b: with.position.y)
-        let right: smaller(a: position.x + size.width, b: with.position.x + with.size.width)
-        let bottom: smaller(a: position.y + size.height, b: with.position.y + with.size.height)
-        return Frame(position: Position(x: left, y: top), size: Size(width: larger(a: right - left, b: 0.0), height: larger(a: bottom - top, b: 0.0)))
+        let left: larger(position.x, with.position.x)
+        let top: larger(position.y, with.position.y)
+        let right: smaller(position.x + size.width, with.position.x + with.size.width)
+        let bottom: smaller(position.y + size.height, with.position.y + with.size.height)
+        return Frame(position: Position(x: left, y: top), size: Size(width: larger(right - left, 0.0), height: larger(bottom - top, 0.0)))
     }
 
     // Whether `point` lies inside.
@@ -338,8 +338,8 @@ function fit {
     }
     leaf = Lens -> {
         for one in children {
-            width: larger(a: width, b: one.size.width)
-            height: larger(a: height, b: one.size.height)
+            width: larger(width, one.size.width)
+            height: larger(height, one.size.height)
         }
     }
     sizing(leaf: leaf, x: true) = .fixed(let points) -> width: points
@@ -357,7 +357,7 @@ function bounded { let length: Length;  return length < 100000.0 }
 function roomInside {
     let room: Size
     let padding: Length
-    return Size(width: larger(a: room.width - padding * 2.0, b: 0.0), height: larger(a: room.height - padding * 2.0, b: 0.0))
+    return Size(width: larger(room.width - padding * 2.0, 0.0), height: larger(room.height - padding * 2.0, 0.0))
 }
 
 // Where `size` goes along a span of `length` by `alignment`.
@@ -383,7 +383,7 @@ function insetRadius {
     let radius: Length
     let by: Length
     radius <= 0.0 -> return radius
-    return larger(a: radius - by, b: 0.0)
+    return larger(radius - by, 0.0)
 }
 
 // Each corner's radius times `by`.
@@ -454,7 +454,7 @@ function place {
         leaf = Text -> leaf.color
         Colors.clear()
     }
-    let scale: smaller(a: transform.scale.x, b: transform.scale.y)
+    let scale: smaller(transform.scale.x, transform.scale.y)
     let edge: {
         leaf.boundary = .present(let form) -> form.outline(space: ShapeSpace(frame: painted, inset: inset, scale: Length(scale)))
         leaf = Rectangle -> Cut(frame: painted, corners: scaledCorners(corners: insetCorners(corners: leaf.corners, by: inset), by: scale), eased: leaf.eased)
@@ -470,15 +470,15 @@ function place {
     leaf = Text -> {
         result.append(Placed(path: fitted.path, id: leaf.id, frame: shown, color: color, ramp: ramp, corners: rounded(radius: 0.0), z: z, clip: inside.frame, cuts: inside.cuts,
             lens: Looking?.absent, owner: owner, words: leaf.value, onDark: leaf.onDark,
-            letters: leaf.size * Length(smaller(a: transform.scale.x, b: transform.scale.y))))
+            letters: leaf.size * Length(smaller(transform.scale.x, transform.scale.y))))
         return result
     }
     leaf = Lens -> {
         state across: Length(0.0)
         state down: Length(0.0)
         for child in fitted.children {
-            across: larger(a: across, b: child.size.width)
-            down: larger(a: down, b: child.size.height)
+            across: larger(across, child.size.width)
+            down: larger(down, child.size.height)
         }
         let behind: nearest(within: found.childEnvironment(), like: LocalLight()).background
         result.append(Placed(path: fitted.path, id: leaf.id, backdrop: behind, frame: shown, color: color, ramp: ramp, corners: edge.corners,
@@ -517,7 +517,7 @@ function place {
             arrives: leaf.transition.duration, lens: Looking?.absent, owner: owner))
     }
     let inner: Frame(position: frame.position + Position(x: leaf.padding, y: leaf.padding),
-        size: Size(width: larger(a: frame.size.width - leaf.padding * 2.0, b: 0.0), height: larger(a: frame.size.height - leaf.padding * 2.0, b: 0.0)))
+        size: Size(width: larger(frame.size.width - leaf.padding * 2.0, 0.0), height: larger(frame.size.height - leaf.padding * 2.0, 0.0)))
 
     let computation: LayoutComputation(rule: leaf.distribution(), gap: leaf.gap, alignment: leaf.alignment, children: fitted.children)
     let distributed: computation.distribute(inside: inner)

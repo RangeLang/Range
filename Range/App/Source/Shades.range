@@ -167,10 +167,10 @@ function readPalette {
     let name: String
     let path: "\(resourceFolder())/\(name).json"
     let text: readFile(path: path)
-    text != .present -> { warning(message: "the app's colours are not at \(path)");  return JSON.nothing }
+    text != .present -> { warning("the app's colours are not at \(path)");  return JSON.nothing }
     let value: readJSON(text: text)
     value = .present -> return value
-    warning(message: "\(path) is not JSON")
+    warning("\(path) is not JSON")
     return JSON.nothing
 }
 

@@ -443,7 +443,7 @@ function g {
 }
 macro checked: Enum {
     let on: #Enum.cases.first { c in c.name = "on" }
-    on = .present(let c) -> {};  on = .absent -> diagnostic(message: "\(#Enum.name) has no case on")
+    on = .present(let c) -> {};  on = .absent -> diagnostic("\(#Enum.name) has no case on")
 }
 @checked
 enum Light { case on, off }
@@ -579,7 +579,7 @@ macro counted: Enum {
         c.name = "on" -> return false
         return true
     }
-    warning(message: "\(#Enum.name) has \(others) other cases of \(seen)")
+    warning("\(#Enum.name) has \(others) other cases of \(seen)")
 }
 @counted
 enum Light { case on, off, dim }
@@ -589,8 +589,8 @@ grep -Fq "compile-time-closures.range:21:1: warning[macro]: Light has 2 other ca
 # Array's functions take closures at compile time too, on reflection lists.
 run compile-time-collections 0 "" "$(case_file compile-time-collections 'macro checked: Enum {
     let wanted: "on"
-    let found: { #Enum.cases.first { c in c.name = wanted } = .present(let c) -> c;  -> diagnostic(message: "\(#Enum.name) has no case on") }
-    warning(message: "\(#Enum.name) has \(found.name)")
+    let found: { #Enum.cases.first { c in c.name = wanted } = .present(let c) -> c;  -> diagnostic("\(#Enum.name) has no case on") }
+    warning("\(#Enum.name) has \(found.name)")
     state seen: 0
     let others: #Enum.cases.filter { c in
         seen: seen + 1
@@ -598,8 +598,8 @@ run compile-time-collections 0 "" "$(case_file compile-time-collections 'macro c
     }
     let total: #Enum.cases.reduce(initial: 0) { sum, c in sum + 1 }
     let names: #Enum.cases.map { c in c.name }
-    names.first() = .present(let n) -> warning(message: "\(#Enum.name) has \(others.count) other cases of \(seen), \(total) in all, first \(n)")
-    #Enum.cases.contains { c in #Enum.cases.contains { d in d.name = c.name & c.name = "dim" } } -> warning(message: "\(#Enum.name) dims")
+    names.first() = .present(let n) -> warning("\(#Enum.name) has \(others.count) other cases of \(seen), \(total) in all, first \(n)")
+    #Enum.cases.contains { c in #Enum.cases.contains { d in d.name = c.name & c.name = "dim" } } -> warning("\(#Enum.name) dims")
 }
 @checked
 enum Light { case on, off, dim }
@@ -889,7 +889,7 @@ reject import-values "'Point' holds values; only a declaration that holds nothin
 reject import-listed "no declaration for 'Nowhere' to import" $'import Math, Nowhere\n@main { return 0 }'
 reject import-in-construct "Plain imports 'Math' and applies no macro that reads it" $'construct Plain {\n    import Math\n    let x: Int\n}\n@main { return 0 }'
 reject import-in-block "'import' is written at a file's top level or in a construct, not in a block that runs" $'@main {\n    import Math\n    return 0\n}'
-reject unimported "no declaration for 'clamp' in the loaded sources" '@main { return clamp(value: 1, low: 0, high: 2) }'
+reject unimported "no declaration for 'clamp' in the loaded sources" '@main { return clamp(1, low: 0, high: 2) }'
 reject list-names "has more members than names: this list holds at most 2" '@list(count: "n", of: Int, names: ["a", "b"])
 construct Trio<n: 3> {}
 @main { let t: Trio(a: 1, b: 2);  return 0 }'
@@ -1143,7 +1143,7 @@ reject branch-falls-through "a branch of a block given as a value yields a value
 # cases: a call whose result type has no values diverges, so it can end a
 # block given as a value; a call of print yields nothing, so it cannot.
 run diagnostic-branch 134 "diagnostic-branch.range:1:49: n must be positive" "$(case_file diagnostic-branch \
-    'function f { let n: Int;  let m: { n > 0 -> n;  diagnostic(message: "n must be positive") }; return m }
+    'function f { let n: Int;  let m: { n > 0 -> n;  diagnostic("n must be positive") }; return m }
 @main { print("\(f(n: 2))"); return f(n: 0) }')"
 [[ "$(cat "$work_root/stdout")" == "2" ]] || fail "diagnostic branch printed: $(cat "$work_root/stdout")"
 reject print-branch "a branch of a block given as a value yields a value or diverges; 'print' returns no value" \
@@ -1151,9 +1151,9 @@ reject print-branch "a branch of a block given as a value yields a value or dive
 @main { return f(n: 1) }'
 # Any function whose result type has no values never returns, so every path
 # of its body ends in such a call, and nothing constructs a value of it.
-run never-branch 134 "never-branch.range:3:54: stopped at 3" "$(case_file never-branch 'function stop {
+run never-branch 134 "never-branch.range:3:45: stopped at 3" "$(case_file never-branch 'function stop {
     let n: Int
-    n = 1 -> diagnostic(message: "stopped at one");  diagnostic(message: "stopped at \(n)")
+    n = 1 -> diagnostic("stopped at one");  diagnostic("stopped at \(n)")
 }
 function pick { let n: Int;  n > 5 -> n;  stop(n: n) }
 @main { print("\(pick(n: 6))"); let v: pick(n: 3); print("after"); return v }')"
@@ -1161,13 +1161,13 @@ function pick { let n: Int;  n > 5 -> n;  stop(n: n) }
 # A construct whose returns give no value and whose every path ends in a call
 # that never returns gives that call's type, Never: a call of it diverges. One
 # with a path that reaches its end gives no result, so it is a statement.
-run never-inferred 134 "never-inferred.range:2:30: one" "$(case_file never-inferred 'function stop { let n: Int;  n = 1 -> diagnostic(message: "one") }
-function halt { let n: Int;  diagnostic(message: "one") }
+run never-inferred 134 "never-inferred.range:2:30: one" "$(case_file never-inferred 'function stop { let n: Int;  n = 1 -> diagnostic("one") }
+function halt { let n: Int;  diagnostic("one") }
 function pick { let n: Int;  n > 5 -> n;  halt(n: n) }
 @main { stop(n: 2); print("\(pick(n: 6))"); return pick(n: 1) }')"
 [[ "$(cat "$work_root/stdout")" == "6" ]] || fail "never inferred printed: $(cat "$work_root/stdout")"
 reject never-not-inferred "a branch of a block given as a value yields a value or diverges; 'stop' returns no value" \
-    'function stop { let n: Int;  n = 1 -> diagnostic(message: "one") }
+    'function stop { let n: Int;  n = 1 -> diagnostic("one") }
 function pick { let n: Int;  let v: { n > 5 -> n;  stop(n: n) };  return v }
 @main { return pick(n: 1) }'
 # A construct that runs writes no result type: it gives what its returns give.
@@ -1263,7 +1263,7 @@ reject never-member "never-member.range:1:19: error[type]: 'x' has type Never, w
 @main { return 0 }'
 reject never-member-state "never-member-state.range:1:34: error[type]: 'x' has type Never, which has no values, so Proud could never be constructed" \
     'construct Proud { let tag: Int;  state x: Never }
-@main { return Proud(tag: 1, x: diagnostic(message: "none")).tag }'
+@main { return Proud(tag: 1, x: diagnostic("none")).tag }'
 reject never-member-nested "never-member-nested.range:1:37: error[type]: 'x' has type Never, which has no values, so Inner could never be constructed" \
     'construct Outer { construct Inner { let x: Never };  let n: Int }
 @main { return 0 }'
@@ -1280,7 +1280,7 @@ reject print-interpolation "an interpolated value is an integer, a float, a case
 # and marked a warning, and the program continues.
 run warning-run 0 "warning-run.range:3:15: warning: 3 is low" "$(case_file warning-run 'function check {
     let n: Int
-    n < 10 -> warning(message: "\(n) is low")
+    n < 10 -> warning("\(n) is low")
     return n
 }
 @main { print("ran"); return check(n: 3) - 3 }')"
@@ -1401,9 +1401,9 @@ paired='macro paired: Enum {
     let on: #Enum.cases.first { c in c.name = "on" }
     let off: #Enum.cases.first { c in c.name = "off" }
     let both: on = .present & off = .present
-    on = .present(let c) & c.name != "on" -> diagnostic(message: "\(#Enum.name) misnames on")
-    both -> return warning(message: "\(#Enum.name) has on and off")
-    diagnostic(message: "\(#Enum.name) needs on and off")
+    on = .present(let c) & c.name != "on" -> diagnostic("\(#Enum.name) misnames on")
+    both -> return warning("\(#Enum.name) has on and off")
+    diagnostic("\(#Enum.name) needs on and off")
 }'
 run macro-case-tests 0 "" "$(case_file macro-case-tests "$paired
 @paired
@@ -1589,9 +1589,9 @@ run macro-case-comparisons 0 "" "$(case_file macro-case-comparisons 'macro paire
     let on: #Enum.cases.first { c in c.name = "on" }
     let off: #Enum.cases.first { c in c.name = "off" }
     let both: on = .present & off != .absent
-    on = .present(let c) & c.name != "on" -> diagnostic(message: "\(#Enum.name) misnames on")
-    both -> return warning(message: "\(#Enum.name) has on and off")
-    diagnostic(message: "\(#Enum.name) needs on and off")
+    on = .present(let c) & c.name != "on" -> diagnostic("\(#Enum.name) misnames on")
+    both -> return warning("\(#Enum.name) has on and off")
+    diagnostic("\(#Enum.name) needs on and off")
 }
 @paired
 enum Light { case on, off }
@@ -1683,9 +1683,9 @@ function f { let b: Box;  b = .full -> return b + 1;  return 0 }
 run macro-narrowing 0 "" "$(case_file macro-narrowing 'macro named: Enum {
     let on: #Enum.cases.first { c in c.name = "on" }
     let off: #Enum.cases.first { c in c.name = "off" }
-    on = .present & on.name != "on" -> diagnostic(message: "\(#Enum.name) misnames on")
-    on = .present & off = .present | on = .present & on.name = "on" -> return warning(message: "\(#Enum.name) has \(on.name)")
-    diagnostic(message: "\(#Enum.name) has no case on")
+    on = .present & on.name != "on" -> diagnostic("\(#Enum.name) misnames on")
+    on = .present & off = .present | on = .present & on.name = "on" -> return warning("\(#Enum.name) has \(on.name)")
+    diagnostic("\(#Enum.name) has no case on")
 }
 @named
 enum Light { case on, off }
@@ -1694,7 +1694,7 @@ grep -Fq "warning[macro]: Light has on" "$work_root/log" || fail "a compile-time
 reject macro-narrowing-shadow "'on' is already narrowed to the payload here" \
     'macro named: Enum {
     let on: #Enum.cases.first { c in c.name = "on" }
-    on = .present(let on) -> warning(message: "\(on.name)")
+    on = .present(let on) -> warning("\(on.name)")
 }
 @named
 enum Light { case on, off }
@@ -1702,7 +1702,7 @@ enum Light { case on, off }
 reject macro-narrowing-state "Optional<Wrapped: EnumCase> has no member 'name'" \
     'macro named: Enum {
     state on: #Enum.cases.first { c in c.name = "on" }
-    on = .present -> warning(message: "\(on.name)")
+    on = .present -> warning("\(on.name)")
 }
 @named
 enum Light { case on, off }
@@ -1733,7 +1733,7 @@ reject macro-grammar-field "Macro has no member 'target'" \
 @main { return 0 }'
 run macro-time-value 0 "" "$(case_file macro-time-value 'macro sized: Construct {
     let width: #Construct.generics.first { generic in generic.name = "width" }
-    width = .present & width.value > 4 -> warning(message: "\(#Construct.name) is \(width.value) wide")
+    width = .present & width.value > 4 -> warning("\(#Construct.name) is \(width.value) wide")
 }
 @sized
 construct Grid<width: 8> { let cells: 0 }
@@ -1747,7 +1747,7 @@ reject macro-local-type "assignment to 'count' requires Int<bits: 64, signed: tr
 }
 @main { return 0 }'
 reject macro-effect-type "argument 'message' of 'diagnostic' requires String; found Int<bits: 64, signed: true>" \
-    'macro failing: Enum { diagnostic(message: 5) }
+    'macro failing: Enum { diagnostic(5) }
 @main { return 0 }'
 
 reject case-test-not-enum "Int<bits: 64, signed: true> has no member 'present'" \
@@ -1898,7 +1898,7 @@ extension Own { function = { let other: Own;  return true } }
 # macro time, where the application is written; it cannot see its target.
 sized='macro sized: Construct {
     let width: Int
-    #Construct.members.count != width -> diagnostic(message: "\(#Construct.name) must have \(width) members")
+    #Construct.members.count != width -> diagnostic("\(#Construct.name) must have \(width) members")
 }'
 reject macro-argument-diagnostic "macro-argument-diagnostic.range:5:1: error[macro-validation]: Point must have 3 members" "$sized
 @sized(width: 3)
@@ -1982,8 +1982,8 @@ construct Point { let x: Int;  let y: Int }
 own_line='macro lined: Construct {
     let extra: #Construct.members.first { member in member.name = "extra" }
     let n: #Construct.generics.first { generic in generic.name = "n" }
-    extra = .present -> diagnostic(message: "there is an extra already")
-    n = .present & n.value > 2 -> diagnostic(message: "n is too big")
+    extra = .present -> diagnostic("there is an extra already")
+    n = .present & n.value > 2 -> diagnostic("n is too big")
     let two: 2
     #graph { extension #Construct.name { let extra: #two } }
 }
@@ -2066,7 +2066,7 @@ construct Other { }
 # application of their own per line.
 run graph-macros 7 "" "$(case_file graph-macros 'macro noted: Function {
     let label: String
-    warning(message: "\(label) \(#Function.name)")
+    warning("\(label) \(#Function.name)")
 }
 macro counted: Construct {
     @noted(label: "gives") #graph {
@@ -2101,7 +2101,7 @@ for expected in "22:17: warning[macro]: 'value' is counted" "24:18: warning[macr
     grep -Fq "ParameterMacros.range:$expected" "$work_root/log" || fail "a parameter macro did not report: $expected"
 done
 counted='macro counted: Parameter {
-    #Parameter.type != Int -> diagnostic(message: "'"'"'\(#Parameter.name)'"'"' must be an Int")
+    #Parameter.type != Int -> diagnostic("'"'"'\(#Parameter.name)'"'"' must be an Int")
 }'
 reject parameter-macro-diagnostic "parameter-macro-diagnostic.range:4:17: error[macro-validation]: 'value' must be an Int" "$counted
 function keep { @counted let value: String;  return value }
@@ -2186,7 +2186,7 @@ done
 # spliced alone into #graph it names that declaration.
 run target-value 2 "" "$(case_file target-value 'macro sized: Construct {
     let target: #Construct
-    target.members.count != 2 -> diagnostic(message: "\(target.name) must have 2 members")
+    target.members.count != 2 -> diagnostic("\(target.name) must have 2 members")
     #graph { extension #Construct { function size { return #Construct.members.count } } }
 }
 @sized construct Point { let x: Int;  let y: Int }
@@ -2796,7 +2796,7 @@ reject derived-local-warns "'d' is derived; it cannot call 'warning', which writ
 @main {
     state a: 1
     derived d: apply(n: a) { x in
-        warning(message: "low")
+        warning("low")
         return x
     }
     return d
@@ -2809,7 +2809,7 @@ construct Cart {
     derived total: outer(n: count)
 }
 @main { state c: Cart(); return c.total }'
-run derived-may-stop 3 "" "$(case_file derived-may-stop 'function checked { let n: Int;  n > 100 -> diagnostic(message: "too big");  return n }
+run derived-may-stop 3 "" "$(case_file derived-may-stop 'function checked { let n: Int;  n > 100 -> diagnostic("too big");  return n }
 construct Cart {
     state count: 3
     derived safe: checked(n: count)
@@ -2948,7 +2948,7 @@ function count { let xs: Array<Int>;  return xs.filter { x in x > 1 }.count }
 function nothing { return }
 function shout { let text: String;  print(text) }
 function bump { binding count: Int;  count: count + 1 }
-function positive { let n: Int;  n < 0 -> diagnostic(message: "negative");  return n }
+function positive { let n: Int;  n < 0 -> diagnostic("negative");  return n }
 construct Counter {
     state total: 0
     function add { total: total + 1 }
@@ -3061,7 +3061,7 @@ printf '%s\n' "action" "single" "left" "right" | cmp -s - "$work_root/stdout" \
     || fail "outcome facts changed effects: $(cat "$work_root/stdout")"
 run outcome-trap 134 "stopped" "$(case_file outcome-trap 'function checked {
     let x: Float
-    x < 0.0 -> diagnostic(message: "stopped")
+    x < 0.0 -> diagnostic("stopped")
     return x
 }
 @main { checked(x: -1.0) < 0.0 -> return 1; return 0 }')"
@@ -3135,7 +3135,7 @@ reject main-on-function "no macro 'main' targets Function" \
     '@main function start { return 0 }'
 # A macro may target Block: #target is the block it is applied to.
 reject block-macro "block-macro.range:2:1: error[macro-validation]: two members" \
-    'macro count: Block { #Block.members.count = 2 -> diagnostic(message: "two members") }
+    'macro count: Block { #Block.members.count = 2 -> diagnostic("two members") }
 @count @main { let a: 1; let b: 2; return a + b }'
 reject binding-type "input 'quantity' of Stepper requires Int<bits: 64, signed: true>; found Bool" \
     "$stepper
@@ -3595,7 +3595,7 @@ reject label-first "argument 1 of 'grow' requires label 'by'" \
 reject label-first-input "argument 1 of 'Point' requires label 'x'" \
     'construct Point { let x: Int;  let y: 0 }
 @main { let p: Point(1);  return p.x }'
-reject label-warning "argument 1 of 'warning' requires label 'message'" '@main { warning("hi"); return 0 }'
+reject label-warning "argument 1 of 'warning' takes no label: 'message' is declared with '_' before it" '@main { warning(text: "hi"); return 0 }'
 reject label-closure "argument 2 of 'apply' requires label 'by'" \
     'function apply { let to: Int;  let by: (Int) -> Int;  return by(to) }
 @main { return apply(to: 1) { n in n } }'
@@ -3871,7 +3871,7 @@ function corners {
 @fragment
 function paint {
     let corner: Corner
-    return dim(color: corner.tint, by: { corner.place.x < 0.5 & !(corner.place.y > 0.5) -> 0.5;  saturate(value: corner.place.z) })
+    return dim(color: corner.tint, by: { corner.place.x < 0.5 & !(corner.place.y > 0.5) -> 0.5;  saturate(corner.place.z) })
 }
 @main {
     print(metalSource())
@@ -3904,11 +3904,11 @@ run gpu-on-cpu 42 "" Range/{Gpu,Core} "$(case_file gpu-on-cpu 'import Math
     let b: (a + a * a - Vector(x: 1.0, y: 1.0)).scaled(by: 0.5) / Vector(x: 2.0, y: 4.0)
     let c: Vector<dimensions: 4>(x: 1.0, y: -2.0, z: 3.0, w: -4.0)
     print("\(a.length()) \(a.absolute().x) \(a.larger(than: b).y) \(b.x) \(b.y) \(-a.x)")
-    print("\(c.xy.y) \(c.zw.x) \(c.smaller(than: c.scaled(by: -1.0)).w) \(clamp(value: 1.5, low: 0.0, high: 1.0)) \(saturate(value: -0.5))")
-    print("\(sine(of: 0.0)) \(cosine(of: 0.0)) \(squareRoot(of: 2.25)) \(absolute(of: -0.5))")
-    log<base: 2>(of: 0.5) != -1.0 | Math.log<base: 3>(of: 9.0) != 2.0 -> return 1
-    truncated(of: 1.75) != 1 | truncated(of: -1.75) != -1 -> return 2
-    floor(of: -0.25) != -1.0 | floor(of: -2.0) != -2.0 | floor(of: 1.75) != 1.0 -> return 3
+    print("\(c.xy.y) \(c.zw.x) \(c.smaller(than: c.scaled(by: -1.0)).w) \(clamp(1.5, low: 0.0, high: 1.0)) \(saturate(-0.5))")
+    print("\(sine(0.0)) \(cosine(0.0)) \(squareRoot(2.25)) \(absolute(-0.5))")
+    log<base: 2>(0.5) != -1.0 | Math.log<base: 3>(9.0) != 2.0 -> return 1
+    truncated(1.75) != 1 | truncated(-1.75) != -1 -> return 2
+    floor(-0.25) != -1.0 | floor(-2.0) != -2.0 | floor(1.75) != 1.0 -> return 3
     return 42
 }')"
 printf '%s\n' "5.0 3.0 1.375 2.75 1.375 -3.0" "-2.0 3.0 -4.0 1.0 0.0" "0.0 1.0 1.5 0.5" \
@@ -3939,12 +3939,12 @@ done
 run gpu-space 0 "" Range/{Gpu,Core} "$(case_file gpu-space 'import Math
 construct Shading {
     @gpu
-    function soften { let value: Float<bits: 32>;  return Math.clamp(value: value * 0.5, low: 0.0, high: larger(a: value, b: 0.25)) }
+    function soften { let value: Float<bits: 32>;  return Math.clamp(value * 0.5, low: 0.0, high: larger(value, 0.25)) }
 }
 @vertex
 function tone {
     @vertexIndex let corner: Int<bits: 32, signed: false>
-    let level: Shading.soften(value: Math.squareRoot(of: Float<bits: 32>(corner)))
+    let level: Shading.soften(value: Math.squareRoot(Float<bits: 32>(corner)))
     return Vector<dimensions: 4>(x: level, y: level, z: level, w: 1.0)
 }
 @main {
@@ -4024,23 +4024,23 @@ function shade { let a: SamplePoint; let b: SamplePoint; return a.point }
 # Ordinary helpers, type generics and value generics share their Range bodies.
 # Repeated calls share a specialization, but different bases must not.
 run gpu-shared-log 42 "" Range/{Gpu,Core} "$(case_file gpu-shared-log 'import Math
-function twice { let value: Float<bits: 32>; return add(a: value, b: value) }
+function twice { let value: Float<bits: 32>; return add(value, value) }
 @fragment
 function shade {
     @buffer(index: 0) let values: Array<Float<bits: 32>>
     let x: values.read(at: 0)
-    return Vector<dimensions: 4>(x: log<base: 2>(of: x), y: Math.log<base: 3>(of: x),
-        z: log<base: 2>(of: twice(value: x)), w: 1.0)
+    return Vector<dimensions: 4>(x: log<base: 2>(x), y: Math.log<base: 3>(x),
+        z: log<base: 2>(twice(value: x)), w: 1.0)
 }
 @main {
     state x: Float<bits: 32>(1.0)
     for exponent in 0..<128 {
-        log<base: 2>(of: x) != Float<bits: 32>(exponent) -> return 1
+        log<base: 2>(x) != Float<bits: 32>(exponent) -> return 1
         x: twice(value: x)
     }
-    log<base: 2>(of: x) != x -> return 2
-    absolute(of: log<base: 2>(of: 0.75) + 0.4150375) > 0.000001 -> return 3
-    absolute(of: log<base: 10>(of: 1000.0) - 3.0) > 0.000001 -> return 4
+    log<base: 2>(x) != x -> return 2
+    absolute(log<base: 2>(0.75) + 0.4150375) > 0.000001 -> return 3
+    absolute(log<base: 10>(1000.0) - 3.0) > 0.000001 -> return 4
     print(metalSource())
     return 42
 }')"
@@ -4048,9 +4048,9 @@ function shade {
 [[ $(grep -c '^float Math_binaryLog(' "$work_root/stdout") == 1 ]] || fail "shared binary logarithm"
 grep -Fq 'return Math_add_instance' "$work_root/stdout" || fail "generic helper in ordinary GPU callee"
 run log-invalid-base 134 "log: the base must be at least 2" Range/{Gpu,Core} "$(case_file log-invalid-base \
-    '@main { let value: Math.log<base: 1>(of: 2.0); return 0 }')"
+    '@main { let value: Math.log<base: 1>(2.0); return 0 }')"
 run log-invalid-input 134 "log: the argument must be positive" Range/{Gpu,Core} "$(case_file log-invalid-input \
-    '@main { let value: Math.log<base: 2>(of: 0.0); return 0 }')"
+    '@main { let value: Math.log<base: 2>(0.0); return 0 }')"
 reject gpu-helper-effect "'print' has an effect, and GPU code has none" \
     'function tell { print("not allowed"); return 1 }
 @gpu function callHelper { return tell() }

@@ -248,8 +248,8 @@ for text in '@main { return 0' '@main { return 1 ] }' '@main { return (1 } )' '@
     '@main { return missing }' $'construct Crate { let width: Wide }\n@main { return 0 }' \
     '@main { let n: 1;  n: 2;  return n }' '@main { break;  return 0 }' '@pretty construct Crate { let width: 1 }' $'construct Crate {}\nconstruct Crate {}' \
     $'@main {\n    let a: missing\n    return other\n}' \
-    $'macro small: Construct { #Construct.members.count < 2 -> warning(message: "low") }\n@small construct Crate { let width: 1 }\n@main { return 0 }' \
-    $'macro small: Construct { diagnostic(message: "no \\(#Construct.name)") }\n@small construct Crate { let width: 1 }\n@main { return 0 }' \
+    $'macro small: Construct { #Construct.members.count < 2 -> warning("low") }\n@small construct Crate { let width: 1 }\n@main { return 0 }' \
+    $'macro small: Construct { diagnostic("no \\(#Construct.name)") }\n@small construct Crate { let width: 1 }\n@main { return 0 }' \
     $'import Fils\n@main { return 0 }' $'import Files, Fils\n@main { return missing }' $'import Fils\n@main { return 0' \
     $'construct Pair<T> { let a: T;  let b: T }\n@main { let p: Pair(a: 1, b: "x");  return p.a }' \
     '@project construct Notes { import Fils }'; do

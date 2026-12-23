@@ -20,22 +20,22 @@ construct Theme { let dark: Int(1) }
 // Inspecting an initializer must not try to run it at macro time.
 macro inspectDefaults: Construct {
     #Construct.members.count != 6 | #Construct.functions.count != 1 ->
-        diagnostic(message: "members must not include methods or nested declarations")
+        diagnostic("members must not include methods or nested declarations")
     // The filtered result must fit Array<Derived>, not Array<@member>.
     state items: Array<Derived>()
     items: #Construct.members.filter { member in member = Derived }
     let names: items.map { item in item.name }
-    names.count != 1 | names.read(at: 0) != "current" -> diagnostic(message: "wrong derived members")
+    names.count != 1 | names.read(at: 0) != "current" -> diagnostic("wrong derived members")
     let stored: #Construct.members.first { member in member = State & member.name = "doubled" }
-    stored = .absent -> diagnostic(message: "missing state")
+    stored = .absent -> diagnostic("missing state")
     for member in #Construct.members {
         (member = Derived) != (member.name = "current") ->
-            diagnostic(message: "wrong declaration kind for \(member.name)")
+            diagnostic("wrong declaration kind for \(member.name)")
         member.isOptional != (member.name = "override") ->
-            diagnostic(message: "wrong optional flag for \(member.name)")
+            diagnostic("wrong optional flag for \(member.name)")
         // `derived current: doubled` is a bare reference, not a construction.
         member.hasInitializer != (member.name != "override" & member.name != "current") ->
-            diagnostic(message: "wrong initializer flag for \(member.name)")
+            diagnostic("wrong initializer flag for \(member.name)")
     }
 }
 
@@ -81,7 +81,7 @@ macro asking: Construct {
     for member in #Construct.members {
         member.environment = .present(let name) -> asked: asked + name + " "
     }
-    asked != "spacing camera " -> diagnostic(message: "asking: read '\(asked)'")
+    asked != "spacing camera " -> diagnostic("asking: read '\(asked)'")
 }
 
 macro providing: Construct {
@@ -89,7 +89,7 @@ macro providing: Construct {
     for member in #Construct.members {
         member.provided = .present(let name) -> given: given + name + " "
     }
-    given != "camera spacing " -> diagnostic(message: "providing: read '\(given)'")
+    given != "camera spacing " -> diagnostic("providing: read '\(given)'")
 }
 
 @asking
@@ -103,7 +103,7 @@ macro typing: Construct {
         member.type = .present(let name) -> typed: typed + member.name + ":" + name + " "
         member.type = .absent -> typed: typed + member.name + " "
     }
-    typed != "spacing:Spacing camera:Camera title all:Array views:@environment " -> diagnostic(message: "typing: read '\(typed)'")
+    typed != "spacing:Spacing camera:Camera title all:Array views:@environment " -> diagnostic("typing: read '\(typed)'")
 }
 
 @typing

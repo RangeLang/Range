@@ -4,7 +4,7 @@
 macro sized: Construct {
     let width: Int
     #Construct.members.count != width ->
-        diagnostic(message: "\(#Construct.name) must have \(width) members")
+        diagnostic("\(#Construct.name) must have \(width) members")
 }
 
 @sized(width: 2)
@@ -14,7 +14,7 @@ construct Point { let x: Int;  let y: Int }
 macro sized: Construct {
     let atLeast: Int
     #Construct.members.count < atLeast ->
-        diagnostic(message: "\(#Construct.name) must have at least \(atLeast) members")
+        diagnostic("\(#Construct.name) must have at least \(atLeast) members")
 }
 
 @sized(atLeast: 1)
@@ -50,7 +50,7 @@ macro measuring: Construct {
 macro matching: Construct {
     let left: @nominal
     let right: @nominal
-    left != right -> diagnostic(message: "\(left) is not \(right)")
+    left != right -> diagnostic("\(left) is not \(right)")
     print("\(#Construct.name) holds \(left)")
 }
 

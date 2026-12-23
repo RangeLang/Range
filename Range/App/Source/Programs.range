@@ -3,7 +3,7 @@
 // An open file with no name.
 function namelessFile {
     let made: tmpfile()
-    made.value = 0 -> diagnostic(message: "the system gave no temporary file")
+    made.value = 0 -> diagnostic("the system gave no temporary file")
     let file: dup(file: fileno(of: made))
     fclose(file: made)
     return file

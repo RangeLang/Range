@@ -231,7 +231,7 @@ extension Progress {
                     ballRoom(pane: clip.size).paintThird(ball: ball, focus: viewport.collapse - trace.lens.focus.y, still: reducedMotion,
                         ink: light.ink, result: $result)
                     let sky: Frame(position: clip.position, size: Size(width: clip.size.width,
-                        height: clamp(value: viewport.horizon + shift.y, low: Length(0.0), high: clip.size.height)))
+                        height: clamp(viewport.horizon + shift.y, low: Length(0.0), high: clip.size.height)))
                     !reducedMotion -> projectIdentity(shift: shift, clip: clip, elapsed: elapsed, result: $result)
                     projectFigures(shift: shift, clip: clip, elapsed: elapsed, result: $result)
                     samples = .present(let source) -> {
@@ -254,7 +254,7 @@ extension Progress {
                     projectChip(trace: trace, result: $result)
                     mix.enabled & clip.size.width > 0.0 -> {
                         let across: (ball.center.x - clip.position.x) / clip.size.width
-                        let unit: larger(a: Length(1.0), b: smaller(a: clip.size.width, b: clip.size.height))
+                        let unit: larger(Length(1.0), smaller(clip.size.width, clip.size.height))
                         rhythm.place(pan: Float<bits: 32>(across * 2.0 - 1.0), volume: Float<bits: 32>(0.25 + ball.radius / unit * 2.0))
                     }
                 }
@@ -280,7 +280,7 @@ extension Progress {
                 column < skipped + 1 | column > skipped + 31 -> skipped: { column > 16 -> column - 16; 0 }
                 let gutter: codeGutter()
                 let ink: Frame(position: Position(x: clip.position.x + gutter, y: clip.position.y),
-                    size: Size(width: larger(a: clip.size.width - gutter, b: 0.0), height: clip.size.height))
+                    size: Size(width: larger(clip.size.width - gutter, 0.0), height: clip.size.height))
                 let shown: lroundf(of: Float<bits: 32>(ink.size.width / letter)) + 34
                 let style: Style(fonts: fonts, shades: light)
                 state lines: Array<Array<Placed>>()

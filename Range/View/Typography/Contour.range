@@ -79,21 +79,21 @@ function outlinePoint {
     let size: Vector
     let style: Vector<dimensions: 4>
     let roundness: Float<bits: 32>
-    let lean: clamp(value: style.y, low: -0.5, high: 0.5)
-    let weight: clamp(value: style.x, low: 0.005, high: 0.24)
-    let radius: smaller(a: size.y * weight * 0.5, b: size.x * 0.132)
+    let lean: clamp(style.y, low: -0.5, high: 0.5)
+    let weight: clamp(style.x, low: 0.005, high: 0.24)
+    let radius: smaller(size.y * weight * 0.5, size.x * 0.132)
     let inset: Vector(x: radius, y: radius)
     let span: size - inset.scaled(by: 2.0)
     let t: grid.y / 8.0
-    let middle: clamp(value: style.z, low: 0.25, high: 0.75)
+    let middle: clamp(style.z, low: 0.25, high: 0.75)
     let height: t + (middle - 0.5) * 4.0 * t * (1.0 - t)
-    let thickness: smaller(a: radius * (1.0 - clamp(value: style.w, low: -0.8, high: 0.8)),
-        b: span.y * smaller(a: middle, b: 1.0 - middle) * 0.38)
+    let thickness: smaller(radius * (1.0 - clamp(style.w, low: -0.8, high: 0.8)),
+        span.y * smaller(middle, 1.0 - middle) * 0.38)
     let y: radius + height * span.y * 0.87 + width.y * thickness
     let x: grid.x / 6.0
-    let curve: x + (1.0 - saturate(value: roundness)) * x * (1.0 - x) * (2.0 * x - 1.0)
+    let curve: x + (1.0 - saturate(roundness)) * x * (1.0 - x) * (2.0 * x - 1.0)
     let across: (curve - 0.5) * span.x + width.x * radius
-    return Vector(x: size.x * 0.5 + across * (1.0 - absolute(of: lean))
+    return Vector(x: size.x * 0.5 + across * (1.0 - absolute(lean))
         + (0.5 - y / size.y) * size.x * lean, y: y)
 }
 

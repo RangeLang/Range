@@ -75,7 +75,7 @@ function processorCurve {
         state high: Float<bits: 32>(1.0)
         for _ in 0..<18 {
             let t: (low + high) * 0.5
-            let arc: 1.0 / (3.0 * t) - 0.15403271 * log<base: 2>(of: t / (3.0 - 2.0 * t)) - 1.0 / 3.0
+            let arc: 1.0 / (3.0 * t) - 0.15403271 * log<base: 2>(t / (3.0 - 2.0 * t)) - 1.0 / 3.0
             arc > distance -> { low: t; continue }
             high: t
         }
@@ -98,7 +98,7 @@ construct StripSlot {
 // Both the falling ball and the letters follow black-hole/path.ts.
 function spiralPlane {
     let size: Size
-    return Float<bits: 32>(smaller(a: size.width * 0.5, b: size.height * 0.8))
+    return Float<bits: 32>(smaller(size.width * 0.5, size.height * 0.8))
 }
 
 construct SpiralPoint {
@@ -116,24 +116,24 @@ function spiralPoint {
     let arm: Int
     let angle: Float<bits: 32>
     let turn: 3.4906585 + Float<bits: 32>(arm) * 2.094395 - angle
-    let r: power(of: 2.7182818, exponent: angle * -0.38) / (1.0 + cosine(of: angle) * 0.25)
-    return SpiralPoint(x: r * cosine(of: turn), y: r * sine(of: turn))
+    let r: power(2.7182818, exponent: angle * -0.38) / (1.0 + cosine(angle) * 0.25)
+    return SpiralPoint(x: r * cosine(turn), y: r * sine(turn))
 }
 
 function whirlpoolSlots {
     let size: Size
     let plane: spiralPlane(size: size)
-    let glyph: Float<bits: 32>(clamp(value: size.width * 0.02, low: Length(11.0), high: Length(22.0)))
+    let glyph: Float<bits: 32>(clamp(size.width * 0.02, low: Length(11.0), high: Length(22.0)))
     state slots: Array<StripSlot>()
     plane <= 0.0 -> return slots
     let far: Float<bits: 32>(size.height) * 1.85 / plane
-    state angle: -log<base: 2>(of: far * 1.25) * 0.69314718 / 0.38
+    state angle: -log<base: 2>(far * 1.25) * 0.69314718 / 0.38
     for i in 0..<2048 {
-        let r: power(of: 2.7182818, exponent: angle * -0.38)
-        let lift: Float<bits: 32>(1.0) / (1.0 + cosine(of: angle) * 0.25)
+        let r: power(2.7182818, exponent: angle * -0.38)
+        let lift: Float<bits: 32>(1.0) / (1.0 + cosine(angle) * 0.25)
         let high: glyph * r / (r + 0.12) * lift
         high < 2.0 -> break
-        let inward: sine(of: angle) * 0.25 * lift - 0.38
+        let inward: sine(angle) * 0.25 * lift - 0.38
         for arm in 0..<3 {
             let point: spiralPoint(arm: arm, angle: angle)
             let x: point.x
@@ -147,19 +147,19 @@ function whirlpoolSlots {
             let tangent: Vector(x: dx - x * scale * dy * 0.207912 / 3.0, y: dy * 0.978148 * scale)
             let axis: tangent.scaled(by: 1.0 / tangent.length())
             let distance: at.vector.length() / Float<bits: 32>(size.height)
-            let fade: saturate(value: (1.85 - distance) / 1.1)
-            let haze: 1.0 - 0.65 * (0.5 + 0.5 * cosine(of: angle))
+            let fade: saturate((1.85 - distance) / 1.1)
+            let haze: 1.0 - 0.65 * (0.5 + 0.5 * cosine(angle))
             // Keep the arms behind clamp at a tenth of their usual opacity.
             // Restore them smoothly inside the whirlpool's own frame.
             let depth: Float<bits: 32>(at.y / size.height)
             let veil: 0.1 + 0.9 * easedProgress(of: (depth + 0.5) / 0.2)
             // BlackHole.range fades by projected size and depth. Passing
             // over the stars changes the ink, not the opacity of the arm.
-            let alpha: fade * veil * haze * saturate(value: high * scale / 16.0)
+            let alpha: fade * veil * haze * saturate(high * scale / 16.0)
             slots.append(StripSlot(at: at, axis: axis, size: Length(high * scale),
                 alpha: alpha, arm: arm, index: i))
         }
-        angle: angle + high * 0.6 / (plane * r * lift * squareRoot(of: 1.0 + inward * inward))
+        angle: angle + high * 0.6 / (plane * r * lift * squareRoot(1.0 + inward * inward))
     }
     return slots
 }
@@ -226,9 +226,9 @@ extension IntroductionSamples {
         // The white opening is centred on the ink, 0.33 em above the
         // middle baseline, and never extends beyond the sky or horizon.
         let center: clip.position + Position(x: w * 0.5, y: top + h * 0.22 + size * (3.4 - 0.33))
-        let inside: smaller(a: ball.radius - Length((center - ball.center).vector.length()),
-            b: clip.position.y + horizon - trace.lens.focus.y - center.y)
-        let radius: Math.clamp(value: inside, low: Length(0.0), high: size * 5.4)
+        let inside: smaller(ball.radius - Length((center - ball.center).vector.length()),
+            clip.position.y + horizon - trace.lens.focus.y - center.y)
+        let radius: Math.clamp(inside, low: Length(0.0), high: size * 5.4)
         let circle: Frame(position: center - Position(x: radius, y: radius), size: Size(width: radius * 2.0, height: radius * 2.0))
         radius > 0.0 -> result.append(Placed(id: 0, frame: circle, color: Colors.white(), corners: rounded(radius: radius),
             contour: 1.0, z: 0.0, clip: clip, lens: Looking?.absent))
@@ -239,7 +239,7 @@ extension IntroductionSamples {
         let phase: half / advance + top / h * 26.0
         let arc: size * 5.4 * { w < 640.0 -> Length(1.15); Length(1.6) }
         let gap: size * 3.4
-        let outer: larger(a: size * 2.0, b: smaller(a: w * 0.4, b: half - Length(squareRoot(of: Float<bits: 32>(arc * arc - gap * gap)))))
+        let outer: larger(size * 2.0, smaller(w * 0.4, half - Length(squareRoot(Float<bits: 32>(arc * arc - gap * gap)))))
         state low: Length(0.0)
         state high: Length(1.0)
         for _ in 0..<12 {
@@ -254,11 +254,11 @@ extension IntroductionSamples {
             let line: processorStrips.read(at: i)
             line.raw.isEmpty() -> continue
             let dy: Length(i - 1) * gap
-            let closing: { i != 1 -> outer; larger(a: size * 2.0, b: smaller(a: w * 0.4, b: half - arc)) }
+            let closing: { i != 1 -> outer; larger(size * 2.0, smaller(w * 0.4, half - arc)) }
             let origin: Position(x: clip.position.x + labelsEnd - 54.0, y: center.y + Length(i - 1) * 16.0 - 7.0)
             result.append(Placed(id: faceId(face: .geistMono), frame: Frame(position: origin,
                 size: Size(width: edge, height: size)), color: Colors.hex(value: 0xA1A1A1), corners: rounded(radius: 0.0),
-                z: 0.0, clip: clip, lens: Looking?.absent, words: names.read(at: i), letters: smaller(a: Length(12.0), b: edge / 4.0)))
+                z: 0.0, clip: clip, lens: Looking?.absent, words: names.read(at: i), letters: smaller(Length(12.0), edge / 4.0)))
             for side in [-1, 1] {
                 let raw: side = -1
                 let run: { raw & i = 1 -> (closing - labelT * outer) / (1.0 - labelT); closing }
@@ -274,7 +274,7 @@ extension IntroductionSamples {
                     let distance: (Length(column) + 0.5 - cursor) * advance * Length(side)
                     let back: (distance - half + closing) / run
                     back >= 3.74 -> break
-                    let lookup: larger(a: Length(0.0), b: back * 128.0)
+                    let lookup: larger(Length(0.0), back * 128.0)
                     let k: rowBelow(value: lookup)
                     let t: curve.read(at: k) + (curve.read(at: k + 1) - curve.read(at: k)) * (lookup - Length(k))
                     let grown: Length(easedProgress(of: Float<bits: 32>(t)))
@@ -283,8 +283,8 @@ extension IntroductionSamples {
                     let axis: Vector(x: 1.0, y: slope)
                     let offset: Position(x: x, y: dy * grown)
                     let cover: easedProgress(of: 0.5 + (Float<bits: 32>(radius) - offset.vector.length()) / Float<bits: 32>(size))
-                    let rawFade: larger(a: easedProgress(of: Float<bits: 32>(radius / (size * 3.0))),
-                        b: easedProgress(of: Float<bits: 32>(-x / (w * 0.12))))
+                    let rawFade: larger(easedProgress(of: Float<bits: 32>(radius / (size * 3.0))),
+                        easedProgress(of: Float<bits: 32>(-x / (w * 0.12))))
                     let appear: { raw -> 0.85 * (1.0 - cover) * rawFade * easedProgress(of: Float<bits: 32>((w * 0.5 + x - labelsEnd) / size))
                         easedProgress(of: Float<bits: 32>(x / (size * 4.5))) }
                     let alpha: appear * easedProgress(of: Float<bits: 32>(grown * 1.6))

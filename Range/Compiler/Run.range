@@ -148,7 +148,7 @@ construct Runner {
     }
 
     // A message is of the name that says it: `diagnostic` of
-    // `diagnostic(message: "no")`.
+    // `diagnostic("no")`.
     function calledAt {
         let thing: Int
         plan.word(of: thing) != .openParen -> return thing

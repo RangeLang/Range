@@ -48,8 +48,8 @@ construct Text {
         for index in trace.rows(count: editor.lines.count, height: editor.high, overscan: 0) {
             let line: editor.lines.read(at: index)
             let y: Length(index) * editor.high
-            let start: clamp(value: editor.lower(), low: line.from, high: line.to)
-            let end: clamp(value: editor.upper(), low: line.from, high: line.to)
+            let start: clamp(editor.lower(), low: line.from, high: line.to)
+            let end: clamp(editor.upper(), low: line.from, high: line.to)
             focused & end > start -> {
                 let left: editor.distance(text: text, row: index, to: start)
                 let right: editor.distance(text: text, row: index, to: end)

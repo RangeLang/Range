@@ -84,7 +84,7 @@ construct Paint {
         axis = .y & h > 0.0 -> return Ramp(end: to, y: 1.0 / h, blend: mode, plateau: plateau, adds: added)
         axis = .radial & w > 0.0 & h > 0.0 & radius > 0.0 -> {
             // Center is relative to the frame, radius to its shorter side.
-            let scale: Float<bits: 32>(1.0) / (Float<bits: 32>(radius) * smaller(a: w, b: h))
+            let scale: Float<bits: 32>(1.0) / (Float<bits: 32>(radius) * smaller(w, h))
             return Ramp(end: to, x: scale, y: scale, u: -w * scale * Float<bits: 32>(center.x), v: -h * scale * Float<bits: 32>(center.y), radial: 1.0, blend: mode,
                 plateau: plateau, adds: added)
         }
@@ -130,7 +130,7 @@ function band {
     let at: Float<bits: 32>
     let edge: Float<bits: 32>
     let softness: Float<bits: 32>
-    let t: saturate(value: (at - edge) / softness + 0.5)
+    let t: saturate((at - edge) / softness + 0.5)
     return t * t * (3.0 - 2.0 * t)
 }
 
@@ -197,12 +197,12 @@ function fillPixel {
         coordinates.x + coordinates.y
     }
     amount <= 0.0 -> return Vector<dimensions: 4>(x: start.x, y: start.y, z: start.z, w: start.w * coverage)
-    let distance: saturate(value: amount)
-    let t: { mode.y = 2.0 -> lightFalloff(distance: saturate(value: (distance - mode.z) / larger(a: 1.0 - mode.z, b: 0.0001))); distance }
+    let distance: saturate(amount)
+    let t: { mode.y = 2.0 -> lightFalloff(distance: saturate((distance - mode.z) / larger(1.0 - mode.z, 0.0001))); distance }
     let a: start.w * (1.0 - t)
     let b: end.w * t
     let alpha: a + b
-    let weight: b / larger(a: alpha, b: 0.000001)
+    let weight: b / larger(alpha, 0.000001)
     let red: start.x + (end.x - start.x) * weight
     let green: start.y + (end.y - start.y) * weight
     let blue: start.z + (end.z - start.z) * weight

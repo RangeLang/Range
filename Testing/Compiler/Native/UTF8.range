@@ -1,7 +1,7 @@
 macro checkText: Construct {
     let words: "one two".words
-    words.count != 2 | words.read(at: 1) != "two" -> diagnostic(message: "bad words")
-    UTF8.decode(bytes: [195, 169]) != .present("é") -> diagnostic(message: "bad decode")
+    words.count != 2 | words.read(at: 1) != "two" -> diagnostic("bad words")
+    UTF8.decode(bytes: [195, 169]) != .present("é") -> diagnostic("bad decode")
 }
 
 @checkText construct TextProbe {}

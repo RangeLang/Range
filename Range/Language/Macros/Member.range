@@ -2,5 +2,5 @@
 // macro target. Each kind declares its own fields; every kind has a name.
 macro member: Construct {
   let name: #Construct.members.first { member in member.name = "name" }
-  name = .absent -> diagnostic(message: "Member kind must declare name")
+  name = .absent -> diagnostic("Member kind must declare name")
 }

@@ -13,10 +13,10 @@ construct Damage {
         let scale: Float<bits: 32>
         let width: Int
         let height: Int
-        let x: larger(a: 0, b: lroundf(of: Float<bits: 32>(left) * scale) - 1)
-        let y: larger(a: 0, b: lroundf(of: Float<bits: 32>(top) * scale) - 1)
-        let endX: smaller(a: width, b: lroundf(of: Float<bits: 32>(right) * scale) + 1)
-        let endY: smaller(a: height, b: lroundf(of: Float<bits: 32>(bottom) * scale) + 1)
+        let x: larger(0, lroundf(of: Float<bits: 32>(left) * scale) - 1)
+        let y: larger(0, lroundf(of: Float<bits: 32>(top) * scale) - 1)
+        let endX: smaller(width, lroundf(of: Float<bits: 32>(right) * scale) + 1)
+        let endY: smaller(height, lroundf(of: Float<bits: 32>(bottom) * scale) + 1)
         return Scissor(x: x, y: y, width: endX - x, height: endY - y)
     }
 
@@ -31,10 +31,10 @@ construct Damage {
             bottom: position.y + size.height
             return
         }
-        left: smaller(a: left, b: position.x)
-        top: smaller(a: top, b: position.y)
-        right: larger(a: right, b: position.x + size.width)
-        bottom: larger(a: bottom, b: position.y + size.height)
+        left: smaller(left, position.x)
+        top: smaller(top, position.y)
+        right: larger(right, position.x + size.width)
+        bottom: larger(bottom, position.y + size.height)
     }
 }
 

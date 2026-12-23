@@ -246,17 +246,17 @@ function checkBallMotion {
     state motion: BallMotion(live: true)
     area.navigate(to: Position(x: 0.0, y: 6200.0))
     let first: motion.ball(view: view, trace: area.trace(), elapsed: 0, still: false)
-    Math.absolute(of: first.center.x - 322.0) > 0.1 -> return false
+    Math.absolute(first.center.x - 322.0) > 0.1 -> return false
     area.navigate(to: Position(x: 0.0, y: 6250.0))
     let moved: motion.ball(view: view, trace: area.trace(), elapsed: 16, still: false)
-    Math.absolute(of: moved.center.y - 360.0) > 0.1 -> return false
+    Math.absolute(moved.center.y - 360.0) > 0.1 -> return false
     area.navigate(to: Position(x: 0.0, y: 6734.26))
     let trace: area.trace(scale: 100.0)
     let entering: motion.ball(view: view, trace: trace, elapsed: 32, still: false)
-    Math.absolute(of: entering.center.x - 115.475) < 1.0 -> return false
+    Math.absolute(entering.center.x - 115.475) < 1.0 -> return false
     for i in 3..<130 { motion.ball(view: view, trace: trace, elapsed: i * 16, still: false) }
     let settled: motion.ball(view: view, trace: trace, elapsed: 2080, still: false)
-    return Math.absolute(of: settled.center.x - 115.475) < 0.1 & Math.absolute(of: settled.center.y - 625.642) < 0.1
+    return Math.absolute(settled.center.x - 115.475) < 0.1 & Math.absolute(settled.center.y - 625.642) < 0.1
 }
 
 function checkCollapse {
@@ -264,7 +264,7 @@ function checkCollapse {
     let clip: stage.scene.scrolls.files.frame
     let half: clip.size.height * 0.5
     let x: clip.position.x + clip.size.width * 0.5
-    let distance: Math.smaller(a: Length(300.0), b: Math.smaller(a: clip.size.width, b: clip.size.height) * 0.4)
+    let distance: Math.smaller(Length(300.0), Math.smaller(clip.size.width, clip.size.height) * 0.4)
     let down: stage.scene.viewport.collapse - half
     stage.scene.scrolls.files.navigate(to: Position(x: 0.0, y: down))
     stage.scene.moving: true
@@ -273,12 +273,12 @@ function checkCollapse {
     state middle: false
     state right: false
     for item in stage.scene.viewport.shown {
-        Math.absolute(of: item.frame.size.width - 14.0) > 0.1 -> continue
-        Math.absolute(of: item.frame.position.y + 7.0 - clip.position.y - half) > 0.6 -> continue
+        Math.absolute(item.frame.size.width - 14.0) > 0.1 -> continue
+        Math.absolute(item.frame.position.y + 7.0 - clip.position.y - half) > 0.6 -> continue
         let offset: item.frame.position.x + 7.0 - x
-        Math.absolute(of: offset + distance) < 0.1 & item.shader = "spacePixel" -> left: true
-        Math.absolute(of: offset) < 0.1 -> middle: true
-        Math.absolute(of: offset - distance) < 0.1 -> right: true
+        Math.absolute(offset + distance) < 0.1 & item.shader = "spacePixel" -> left: true
+        Math.absolute(offset) < 0.1 -> middle: true
+        Math.absolute(offset - distance) < 0.1 -> right: true
     }
     !left | !middle | !right -> return false
     stage.scene.viewport.thing = .present(let box) -> {
@@ -297,10 +297,10 @@ function checkCollapse {
             target.x > previous + 0.1 -> return false
             previous: target.x
         }
-        Math.absolute(of: previous - room.margin) > 0.1 -> return false
+        Math.absolute(previous - room.margin) > 0.1 -> return false
         return stage.scene.viewport.shown.contains { item in item.shader = "spacePixel" &
-            Math.absolute(of: item.frame.size.width - diameter) < 0.1 &
-            Math.absolute(of: item.frame.position.y + diameter * 0.5 - clip.position.y - half) < 0.6 }
+            Math.absolute(item.frame.size.width - diameter) < 0.1 &
+            Math.absolute(item.frame.position.y + diameter * 0.5 - clip.position.y - half) < 0.6 }
     }
     return false
 }
@@ -361,8 +361,8 @@ function checkArticleInk {
     let sample: Ink(name: "keyword", color: Colors.hex(value: 0x1E65EF), heavy: true)
     let filtered: skyInk(ink: sample)
     !filtered.heavy | filtered.name != sample.name |
-        Math.absolute(of: filtered.color.red * 255.0 - 121.0) > 0.5 |
-        Math.absolute(of: filtered.color.green * 255.0 - 214.0) > 0.5 | filtered.color.blue != 1.0 -> return false
+        Math.absolute(filtered.color.red * 255.0 - 121.0) > 0.5 |
+        Math.absolute(filtered.color.green * 255.0 - 214.0) > 0.5 | filtered.color.blue != 1.0 -> return false
     state phrases: 0
     for item in article {
         item.words != "Phrase" -> continue
@@ -392,7 +392,7 @@ function checkIntroduction {
             sweep.reflection(points: triangle, corner: (i + 1) % 3, scale: 1.0, height: 0.0) != 0.0 -> return 128
     }
     mapFade(y: 80.0, top: 80.0, height: 500.0) != 0.0 |
-        Math.absolute(of: mapFade(y: 125.0, top: 80.0, height: 500.0) - 0.5) > 0.001 |
+        Math.absolute(mapFade(y: 125.0, top: 80.0, height: 500.0) - 0.5) > 0.001 |
         mapFade(y: 330.0, top: 80.0, height: 500.0) != 1.0 |
         mapFade(y: 580.0, top: 80.0, height: 500.0) != 0.0 -> return 124
     // Past the fully flexible radius, the same gust reaches a fiber
@@ -443,7 +443,7 @@ function checkIntroduction {
             item.id = faceId(face: .boldGeistMono) & item.words = "e" & enumX = 0.0 -> enumX: item.frame.position.x
             item.words != "c" | item.color != Colors.hex(value: 0xB4B8BE) -> continue
             let indent: fonts.geistMono.width(letter: 0, size: item.letters) * 1.7
-            Math.absolute(of: item.frame.position.x - enumX - indent) > 0.1 | item.id != faceId(face: .geistMono) -> return 111
+            Math.absolute(item.frame.position.x - enumX - indent) > 0.1 | item.id != faceId(face: .geistMono) -> return 111
             cases: cases + 1
         }
         cases != 4 -> return 112
@@ -549,14 +549,14 @@ function checkIntroduction {
             stage.scene.moving: true
             settle(stage: $stage)
             !stage.scene.viewport.shown.contains { item in item.words = "View" &
-                Math.absolute(of: item.frame.position.x + item.frame.size.width * 0.5 - center) < 0.1 } -> return 120
+                Math.absolute(item.frame.position.x + item.frame.size.width * 0.5 - center) < 0.1 } -> return 120
             let offset: entry + map.size.height * 0.5
             stage.scene.scrolls.files.navigate(to: Position(x: 0.0, y: offset))
             stage.scene.moving: true
             settle(stage: $stage)
             let overview: stage.scene.viewport.shown
             !overview.contains { item in item.words = "Range" & item.id = faceId(face: .strongGeistMono) &
-                Math.absolute(of: item.frame.position.x + item.frame.size.width * 0.5 - center) < 0.1 } -> return 121
+                Math.absolute(item.frame.position.x + item.frame.size.width * 0.5 - center) < 0.1 } -> return 121
             !overview.contains { item in item.words = "Compiler" } | !overview.contains { item in item.words = "View" } -> return 93
             stage.scene.samples = .present(let source) -> {
                 let graph: source.graph
@@ -568,7 +568,7 @@ function checkIntroduction {
                 fibers.count < 1000 -> return 117
                 !fibers.contains { item in
                     let curve: item.ramp
-                    return Math.absolute(of: curve.u * curve.blend - curve.v * curve.radial) > 1.0
+                    return Math.absolute(curve.u * curve.blend - curve.v * curve.radial) > 1.0
                 } -> return 122
                 state renderer: drawn
                 let batch: renderer.drawing(placed: fibers, scale: 2.0)

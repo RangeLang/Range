@@ -81,8 +81,8 @@ function quadVertex {
     let size: Vector(x: Float<bits: 32>(quad.size.width), y: Float<bits: 32>(quad.size.height))
     let unit: Vector(x: Float<bits: 32>(corner % 2), y: Float<bits: 32>(corner / 2))
     let local: (unit - Vector(x: 0.5, y: 0.5)) * size
-    let c: cosine(of: quad.angle.radians)
-    let s: sine(of: quad.angle.radians)
+    let c: cosine(quad.angle.radians)
+    let s: sine(quad.angle.radians)
     let turned: Vector(x: local.x * c - local.y * s, y: local.x * s + local.y * c)
     let point: Vector(x: Float<bits: 32>(quad.position.x), y: Float<bits: 32>(quad.position.y)) + size.scaled(by: 0.5) + turned
     let clip: point / viewport.read(at: 0) * Vector(x: 2.0, y: -2.0) + Vector(x: -1.0, y: 1.0)
@@ -136,7 +136,7 @@ function cutCoverage {
     let reach: Vector(x: (frame.z - frame.x) * 0.5, y: (frame.w - frame.y) * 0.5)
     let local: point - Vector(x: frame.x, y: frame.y) - reach
     let outside: shapeOutside(local: local, halfSize: reach, radius: nearestRadius(local: local, radii: radii), eased: shape.x, contour: shape.y)
-    return saturate(value: 0.5 - outside / larger(a: pixelChange(of: point.x), b: 0.0001))
+    return saturate(0.5 - outside / larger(pixelChange(of: point.x), 0.0001))
 }
 
 // How far `local`, a point measured from a rectangle's center, lies outside
@@ -148,7 +148,7 @@ function roundedOutside {
     let halfSize: Vector
     let radius: Float<bits: 32>
     let inside: local.absolute() - halfSize + Vector(x: radius, y: radius)
-    return inside.larger(than: Vector(x: 0.0, y: 0.0)).length() + smaller(a: larger(a: inside.x, b: inside.y), b: 0.0) - radius
+    return inside.larger(than: Vector(x: 0.0, y: 0.0)).length() + smaller(larger(inside.x, inside.y), 0.0) - radius
 }
 
 // One edge function for Metal and pointer lookup. The flat selector is
@@ -162,18 +162,18 @@ function shapeOutside {
     let radius: Float<bits: 32>
     let eased: Float<bits: 32>
     let contour: Float<bits: 32>
-    contour = 1.0 -> return local.length() - smaller(a: halfSize.x, b: halfSize.y)
+    contour = 1.0 -> return local.length() - smaller(halfSize.x, halfSize.y)
     contour = 2.0 -> {
         let p: local.absolute()
-        return (p.x * halfSize.y + p.y * halfSize.x - halfSize.x * halfSize.y) / larger(a: halfSize.length(), b: 0.0001)
+        return (p.x * halfSize.y + p.y * halfSize.x - halfSize.x * halfSize.y) / larger(halfSize.length(), 0.0001)
     }
     // A segment joins opposite corners inset by the stroke radius.
     // Project onto its center line and clamp to the round end caps.
     contour >= 3.0 -> {
         let dx: halfSize.x - radius
         let dy: { contour = 3.0 -> halfSize.y - radius; radius - halfSize.y }
-        let t: (local.x * dx + local.y * dy) / larger(a: dx * dx + dy * dy, b: 0.000001)
-        let along: smaller(a: larger(a: t, b: -1.0), b: 1.0)
+        let t: (local.x * dx + local.y * dy) / larger(dx * dx + dy * dy, 0.000001)
+        let along: smaller(larger(t, -1.0), 1.0)
         return (local - Vector(x: dx * along, y: dy * along)).length() - radius
     }
     return cornerOutside(local: local, halfSize: halfSize, radius: radius, eased: eased)
@@ -192,8 +192,8 @@ function quadFragment {
     let local: corner.local
     let outside: shapeOutside(local: local, halfSize: corner.halfSize, radius: nearestRadius(local: local, radii: corner.radii), eased: corner.eased, contour: corner.contour)
     // A pixel across, in points: the edge is as soft whichever way it runs.
-    let pixel: larger(a: pixelChange(of: corner.point.x), b: 0.0001)
-    state coverage: saturate(value: 0.5 - outside / pixel)
+    let pixel: larger(pixelChange(of: corner.point.x), 0.0001)
+    state coverage: saturate(0.5 - outside / pixel)
     let p: corner.point
     state mask: Float<bits: 32>(1.0)
     // The first observation is the glyph itself; subsequent ones are
@@ -214,7 +214,7 @@ function quadFragment {
             roundness: edge.eased
             size: frame.zw - frame.xy
             offset: p - frame.xy
-            contour < 5.0 -> mask: smaller(a: mask, b: cutCoverage(point: p, frame: frame, radii: cutRadii(cut: edge), shape: Vector(x: edge.eased, y: edge.contour)))
+            contour < 5.0 -> mask: smaller(mask, cutCoverage(point: p, frame: frame, radii: cutRadii(cut: edge), shape: Vector(x: edge.eased, y: edge.contour)))
         }
         contour >= 5.0 -> {
             let slot: glyphIndex(value: contour - 5.0)
@@ -234,7 +234,7 @@ function quadFragment {
                         let b: outlinePoint(grid: edge.zw, width: heights.zw, size: size, style: style, roundness: roundness)
                         area: area + edgeArea(from: (a - origin).scaled(by: 1.0 / pixel), to: (b - origin).scaled(by: 1.0 / pixel))
                     }
-                    header.z = 1.0 -> distance: smaller(a: distance, b: rangeDistance(point: offset, from: edge.xy, to: edge.zw,
+                    header.z = 1.0 -> distance: smaller(distance, rangeDistance(point: offset, from: edge.xy, to: edge.zw,
                         heights: heights, size: size, style: style, roundness: roundness))
                 }
                 header.z = 0.0 -> {
@@ -243,9 +243,9 @@ function quadFragment {
                 }
                 at: at + 1
             }
-            let ink: saturate(value: { header.z = 1.0 -> 0.5 - distance / pixel; absolute(of: area) })
+            let ink: saturate({ header.z = 1.0 -> 0.5 - distance / pixel; absolute(area) })
             own -> coverage: ink
-            !own -> mask: smaller(a: mask, b: ink)
+            !own -> mask: smaller(mask, ink)
         }
         index: index + 1
     }
@@ -498,7 +498,7 @@ construct Renderer2D {
         }
         for run in drawing.runs {
             run.count = 0 -> continue
-            sendWithIntegers(to: encoder, message: bind, object: sheets.read(at: larger(a: 0, b: run.sheet)), first: 0, second: 2)
+            sendWithIntegers(to: encoder, message: bind, object: sheets.read(at: larger(0, run.sheet)), first: 0, second: 2)
             let pipeline: { run.pipeline.value != 0 -> run.pipeline; quadPipeline }
             sendAddress(to: encoder, message: selector(name: "setRenderPipelineState:"), value: pipeline)
             !run.samples.isEmpty() -> {
@@ -540,7 +540,7 @@ function drawingPipeline {
     sendInteger(to: color, message: selector(name: "setSourceAlphaBlendFactor:"), value: 1)
     sendInteger(to: color, message: selector(name: "setDestinationAlphaBlendFactor:"), value: 5)
     let made: sendTwo(to: device, message: selector(name: "newRenderPipelineStateWithDescriptor:error:"), first: described, second: Address(value: 0))
-    made.value = 0 -> diagnostic(message: "the pipeline of \(vertex) could not be made")
+    made.value = 0 -> diagnostic("the pipeline of \(vertex) could not be made")
     return made
 }
 
@@ -550,10 +550,10 @@ function renderer2D {
     loadSystem()
     let pool: objc_autoreleasePoolPush()
     let device: MTLCreateSystemDefaultDevice()
-    device.value = 0 -> diagnostic(message: "this computer has no Metal device")
+    device.value = 0 -> diagnostic("this computer has no Metal device")
     let nothing: Address(value: 0)
     let library: sendThree(to: device, message: selector(name: "newLibraryWithSource:options:error:"), first: text(value: metalSource()), second: nothing, third: nothing)
-    library.value = 0 -> diagnostic(message: "the shaders did not compile")
+    library.value = 0 -> diagnostic("the shaders did not compile")
     let font: SystemFont.made()
     let face: SystemFont.typeface(font: font)
     tell(to: font, message: "release")

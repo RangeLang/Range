@@ -40,7 +40,7 @@ function presentWindows {
                 updateWindowStage(frame: $frame, input: Input.none, time: milliseconds())
                 let path: environmentText(name: "RANGE_PICTURE")
                 savePicture(renderer: $renderer, placed: frame.placed, size: frame.size, path: path) -> return 0
-                diagnostic(message: "the picture could not be written at \(path)")
+                diagnostic("the picture could not be written at \(path)")
             }
         }
         let native: spec.open(index: active.count)

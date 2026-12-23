@@ -4,7 +4,7 @@ macro probe: Construct {
     let width: #Construct.generics.first { generic in generic.name = "width" }
     let evaluated: #Construct.members.first { member in member.name = "payload" }
     let missing: #Construct.members.first { member in member.name = "absent" }
-    false -> diagnostic(message: "Hidden control flow must remain parsed but not displayed")
+    false -> diagnostic("Hidden control flow must remain parsed but not displayed")
     #graph {
         extension #Construct.name {
             let probed: #width

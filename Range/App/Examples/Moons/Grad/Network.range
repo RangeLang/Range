@@ -14,7 +14,7 @@ construct Neuron {
 
     function output {
         let of: Array<Value>
-        of.count != weights.count -> diagnostic(message: "a neuron with \(weights.count) weights was given \(of.count) inputs")
+        of.count != weights.count -> diagnostic("a neuron with \(weights.count) weights was given \(of.count) inputs")
         state sum: bias
         for i in 0..<weights.count { sum: sum + weights.read(at: i) * of.read(at: i) }
         bends -> return sum.relu()
@@ -84,7 +84,7 @@ function network {
     let sizes: Array<Int>
     binding graph: Graph
     binding random: Random
-    sizes.count < 2 -> diagnostic(message: "a network has the number of its inputs and at least one layer")
+    sizes.count < 2 -> diagnostic("a network has the number of its inputs and at least one layer")
     state layers: Array<Layer>()
     for at in 1..<sizes.count {
         state neurons: Array<Neuron>()
