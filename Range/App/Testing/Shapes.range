@@ -1,3 +1,5 @@
+import View
+
 // A shape supplied by a client, without changing layout or the renderer.
 @shape
 construct SoftBox {

@@ -1,3 +1,5 @@
+import View
+
 @main {
     let size: Size(width: 100.0, height: 100.0)
     let space: ShapeSpace(frame: Frame(position: Position(x: 0.0, y: 0.0), size: size), inset: 0.0, scale: 1.0)

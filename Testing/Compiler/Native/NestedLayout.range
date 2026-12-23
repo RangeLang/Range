@@ -1,6 +1,6 @@
 // A stack is given room, and its layout uses it: a grid with a minimum
 // cell width picks its columns from it, and a wrap starts new lines in it.
-import Math
+import Math, View
 
 @view
 construct BoxProbe {

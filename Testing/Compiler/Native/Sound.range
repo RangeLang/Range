@@ -1,3 +1,5 @@
+import View
+
 // Rendering needs neither a window nor an audio device.
 @main {
     let clip: sound(milliseconds: 1) { t in

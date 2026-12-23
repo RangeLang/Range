@@ -71,9 +71,6 @@ construct Compilation {
     // Whether a program made by Range stops where a block is lost, or let go
     // twice: for our tests.
     state holders: false
-    // The libraries the program has without an `import`, whose folders are
-    // among the sources.
-    state brought: Array<String>()
     // Where the folders stand that an `import` can bring in (Imports.range).
     state folders: ""
     // The words a program that is run is given, after its name.
@@ -134,6 +131,7 @@ function compilePaths {
     state broken: false
     state graph: Graph()
     graph.index.holdReserved()
+    graph.beside: request.folders
     state texts: Array<String>()
     state imports: Imports(beside: request.folders, sources: paths)
     state next: 0
@@ -174,7 +172,7 @@ function compilePaths {
     imports.problems.count > 0 -> broken: true
     imports.failure = .present(let why) -> { reportError(message: why);  return 66 }
     broken & (runs | mode = .uses) -> return 65
-    mode.isWhole() -> graph.separate(roots: imports.roots(graph: $graph, brought: request.brought), imported: imports.imported, brought: request.brought)
+    mode.isWhole() -> graph.separate(roots: imports.roots(graph: $graph), imported: imports.imported)
     // Whether a program is still to be compiled: nothing is wrong so far.
     state compiles: mode = .native & !broken
     state macros: Macros(settled: true, problems: Array<Problem>())

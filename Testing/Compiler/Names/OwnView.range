@@ -1,5 +1,6 @@
 // exits 42
 // This @view is the program's: View's would ask for a body.
+import View
 macro view: Construct { #graph { extension #Construct.name { function answer { return 42 } } } }
 @view construct Card { let a: 1 }
 @main { return Card().answer() }

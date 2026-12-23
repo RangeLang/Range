@@ -1,3 +1,5 @@
+import View
+
 // The badge stays centered and steps down in size in a narrow preview.
 @main {
     for width in [Length(480.0), Length(220.0), Length(120.0)] {

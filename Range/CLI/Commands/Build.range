@@ -15,8 +15,7 @@ function build {
 }
 
 // For `build` and `run`: does what `request` asks with `source`, a file or a
-// folder, together with the language's own sources, View (Range's UI
-// framework, beside the language's folder) and the folders it imports.
+// folder, together with the language's own sources and the folders it imports.
 // Errors and warnings in the program go to standard error; of a quiet request
 // the compiler's notes on its own C are left out. The status is the
 // compiler's: 0 when the program was written.
@@ -27,7 +26,6 @@ function compile {
     state inputs: toolchainFolders(language: language)
     inputs.append(source)
     state whole: request
-    whole.brought: ["View"]
     whole.folders: platformFolder(language: language)
     return compileSources(request: whole, inputs: inputs, first: 0)
 }

@@ -1,0 +1,2 @@
+// says no declaration for 'Stack' in the loaded sources; View has one: import View
+@main { let stack: Stack();  return 0 }

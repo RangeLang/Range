@@ -1,6 +1,6 @@
 // A shape is drawn inside its frame by its inset, or outside it when the
 // inset is negative. Layout and the children keep the frame.
-import Math
+import Math, View
 
 function placedIn {
     let root: @view

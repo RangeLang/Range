@@ -124,6 +124,8 @@ construct Graph {
     // instead. `ownAt` has by the spelling the first of its own ones, and for
     // one of these its place, -2 for the first.
     state units: Array<Unit>()
+    // Where the libraries stand, "" where none can be imported.
+    state beside: ""
     state unitsOf: Array<Int>()
     state landsIn: Array<Int>()
     state homes: Array<Int>()

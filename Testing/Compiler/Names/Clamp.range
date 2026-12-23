@@ -1,3 +1,4 @@
 // exits 42
+import View
 function clamp { let value: Int;  return value + 1 }
 @main { return clamp(value: 41) }

@@ -11,6 +11,8 @@
 // move by it, are cut to its frame, and are hit only inside it; and two
 // nested lenses, each with a focus of its own.
 
+import View
+
 function describe {
     let each: Placed
     return "\(each.id) \(each.frame.position.x) \(each.frame.position.y) \(each.frame.size.width) \(each.frame.size.height)"

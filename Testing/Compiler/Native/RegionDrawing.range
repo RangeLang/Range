@@ -1,3 +1,5 @@
+import View
+
 @main {
     let frame: Frame(position: Position(x: 10.0, y: 20.0), size: Size(width: 101.0, height: 51.0))
     let empty: Region<Color>.unresolved

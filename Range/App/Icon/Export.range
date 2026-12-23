@@ -1,3 +1,5 @@
+import View
+
 // Lay out the artwork once. Only the pixel scale changes across macOS icon sizes.
 @main {
     let arguments: Array<String>

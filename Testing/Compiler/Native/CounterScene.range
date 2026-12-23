@@ -1,3 +1,5 @@
+import View
+
 @main {
     state counter: Counter()
     counter.click(id: 2)

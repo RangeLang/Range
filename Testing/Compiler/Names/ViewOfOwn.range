@@ -1,6 +1,6 @@
 // exits 42
 // View's macro builds text and code for a type called as one of View's.
-import Panels
+import Panels, View
 @view construct Button { let n: Int;  derived body: Stack(gap: 2.0) { Text(value: "a") } }
 @view construct Card { let a: 1;  derived body: Button(n: 7) }
 function place { let of: @view;  return of.viewKind() }

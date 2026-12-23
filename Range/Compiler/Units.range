@@ -517,18 +517,12 @@ extension Graph {
 
     // Finds the unit of each source once all are read, and gives what several
     // units declare a spelling for each. `imported` are the names that are
-    // imported, where they are written, and `brought` the libraries that the
-    // command brings the program.
+    // imported, where they are written.
     function separate {
         let roots: Array<UnitFolder>
         let imported: Array<Int>
-        let brought: Array<String>
         units: [Unit(name: "Language"), Unit(name: "program")]
         for path in paths { unitsOf.append(unitOf(path: path, roots: roots)) }
-        for name in brought {
-            let unit: unitCalled(name: name)
-            unit >= 0 -> see(unit: 1, other: unit)
-        }
         for name in imported {
             let unit: unitCalled(name: text(of: name))
             unit >= 0 -> see(unit: unitAt(source: occurrence(of: name).source), other: unit)

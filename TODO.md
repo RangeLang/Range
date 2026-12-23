@@ -88,8 +88,8 @@ before that date is in git history.
 Decided by George on 2026-12-23, being built:
 - A program's `@vertex` or `@fragment` named as one of View's is not told apart
   from it: such an entry keeps its plain name in the text for the GPU.
-- `import View` where something is shown; JSON and Files are there without an
-  import, and read where a program says one of their names.
+- JSON and Files are there without an import, and read where a program says one
+  of their names.
 - Range's machine code comes in and becomes the only one, without an option a
   user sees; then C's typing, code and evaluation go.
 - Macros resolve as Datalog does. Built for what a macro asks of the

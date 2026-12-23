@@ -9,7 +9,8 @@ function doctor {
     print("Compiler: \(compilerProgram())")
     print("Language: \(language)")
     print("View: \(view)")
-    let folders: toolchainFolders(language: language)
+    state folders: toolchainFolders(language: language)
+    folders.append(view)
     for path in folders {
         access(path: "\(path)/.", mode: 5) != 0 -> {
             reportError(message: "Missing or unreadable: \(path). Reinstall the complete Range toolchain.")

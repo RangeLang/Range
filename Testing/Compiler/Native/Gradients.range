@@ -1,3 +1,5 @@
+import View
+
 // A view can choose its shape independently of what paints it.
 @view
 construct Badge {

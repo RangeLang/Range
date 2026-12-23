@@ -1,2 +1,2 @@
 // The project includes its own Grad folder.
-@project construct Moons {}
+@project construct Moons { import View }

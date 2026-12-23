@@ -1,6 +1,6 @@
 // exits 42
 // View and Charts have a Button, an aView and an @view each.
-import Charts
+import Charts, View
 @view construct Card { derived body: Text(value: "a") }
 @view function noted { return 1 }
 @main {

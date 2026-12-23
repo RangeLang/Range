@@ -242,7 +242,7 @@ extension Errors {
         let name: Int
         let called: String
         let seen: { fact(of: name) = .name -> holder(of: name);  name }
-        sayAt(token: graph.things.read(at: seen).token, thing: name, category: "undeclared", message: "no declaration for \(called) in the loaded sources")
+        sayAt(token: graph.things.read(at: seen).token, thing: name, category: "undeclared", message: "no declaration for \(called) in the loaded sources\(libraries.having(name: text(of: name), beside: graph.beside))")
     }
 
     // Whether C or a library does what `function_` does.

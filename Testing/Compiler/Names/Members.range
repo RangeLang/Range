@@ -1,5 +1,6 @@
 // exits 42
 // Array's isEmpty goes on in the language, in View and in a T of the program.
+import View
 construct Box<T> { let items: Array<T>;  function none { return items.isEmpty() } }
 extension Array { function isEmpty { return count = 7 };  function both { return isEmpty() } }
 extension Box { function none { let n: Int;  return n } }

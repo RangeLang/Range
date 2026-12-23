@@ -1,5 +1,6 @@
 // exits 42
 // What the program adds goes first where it takes what the call gives.
+import View
 extension Button { derived id: 40;  function position { let x: Int;  return x };  derived more: id + 0 }
 extension Array { function append { let value: Bool;  return 1 } }
 extension String { derived count: 1 }

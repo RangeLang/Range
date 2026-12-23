@@ -105,10 +105,9 @@ construct Imports {
     }
 
     // The folders whose sources are the language's, and those of the
-    // libraries: the ones imported, and those the command brings.
+    // libraries that are imported.
     function roots {
         binding graph: Graph
-        let brought: Array<String>
         state all: Array<UnitFolder>()
         beside = "" -> return all
         FileSystem.resolved(at: "\(beside)/Language") = .done(let language) -> {
@@ -117,9 +116,8 @@ construct Imports {
             let platform: byteRegion(text: language, from: 0, to: { language.count > suffix.count -> language.count - suffix.count;  0 })
             for one in ["Core", "Gpu"] { all.append(UnitFolder(path: "\(platform)\(one)", unit: "")) }
         }
-        state names: brought
-        for one in graph.foldersNamed { names.append(graph.index.spellings.read(at: one)) }
-        for name in names {
+        for one in graph.foldersNamed {
+            let name: graph.index.spellings.read(at: one)
             name = "Language" | name = "Core" | name = "Gpu" -> continue
             FileSystem.resolved(at: "\(beside)/\(name)") = .done(let path) -> all.append(UnitFolder(path: path, unit: name))
         }
@@ -141,4 +139,58 @@ construct Imports {
             !sources.contains { one in one = path } -> sources.append(path)
         }
     }
+}
+
+// The libraries that come with the language, each a folder beside it.
+function libraryNames { return ["Files", "JSON", "Server", "View"] }
+
+// What the libraries give at the top of their sources, read when a name is
+// not found, to say which has it.
+construct Libraries {
+    state read: false
+    state names: Array<Array<String>>()
+
+    // "; View has one: import View" for `Stack`, and "" where none has it.
+    function having {
+        let name: String
+        let beside: String
+        beside = "" -> return ""
+        !read -> {
+            read: true
+            for library in libraryNames() { names.append(topNames(folder: "\(beside)/\(library)")) }
+        }
+        for at in 0..<names.count {
+            let library: libraryNames().read(at: at)
+            names.read(at: at).contains { one in one = name } -> return "; \(library) has one: import \(library)"
+        }
+        return ""
+    }
+}
+
+// The names of what the sources of `folder` declare at their top, by the
+// words alone: no source is read into a program for it.
+function topNames {
+    let folder: String
+    state names: Array<String>()
+    state index: GraphIndex()
+    index.holdReserved()
+    state found: Sources()
+    found.collect(path: folder) = .failed -> return names
+    for path in found.paths {
+        let read: found.read(path: path)
+        read = .done(let source) -> {
+            let tokens: lexSource(index: $index, source: source, end: source.text.count).tokens()
+            state deep: 0
+            for at in 0..<tokens.count {
+                let word: tokens.read(at: at).word
+                word = .openBrace | word = .openParen | word = .openBracket -> deep: deep + 1
+                word = .closeBrace | word = .closeParen | word = .closeBracket -> deep: deep - 1
+                deep = 0 & (word = .construct | word = .enum | word = .function | word = .macro) & at + 1 < tokens.count -> {
+                    let name: tokens.read(at: at + 1).spells
+                    name >= 0 -> names.append(index.spellings.read(at: name))
+                }
+            }
+        }
+    }
+    return names
 }

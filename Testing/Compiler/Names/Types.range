@@ -1,5 +1,6 @@
 // exits 42
 // Core has a Point and a Color, View a Button, an Alignment and a Key.
+import View
 construct Point { let x: Int;  let y: Int;  function sum { return x + y } }
 extension Point { function twice { return sum() * 2 } }
 construct Color<T> { let one: T }

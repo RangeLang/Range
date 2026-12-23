@@ -1,3 +1,5 @@
+import View
+
 // Exercise the generated entry and window stages without opening AppKit windows.
 // A file preview can coexist with the program's entry. Its trailing block
 // supplies children to Stack rather than declaring a loop.

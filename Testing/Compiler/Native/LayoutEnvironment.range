@@ -7,6 +7,8 @@
 // fits its probes. A scene provides from its state, so a click changes what
 // is read, and a lens provides how it looks, as scrolling last left it.
 
+import View
+
 @environment
 construct Measure { let points: Length(1.0) }
 

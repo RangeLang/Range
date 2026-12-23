@@ -1,4 +1,4 @@
-import Math
+import Math, View
 
 // Light is the white source's share of the total influence.
 @gpu

@@ -1,7 +1,7 @@
 // A stack with a transition arrives: it starts as its block says it is
 // while away and ends as it is written, in the time it is given. A stage
 // keeps how far it is; a plain layout has it arrived.
-import Math
+import Math, View
 
 @scene
 construct Panel {

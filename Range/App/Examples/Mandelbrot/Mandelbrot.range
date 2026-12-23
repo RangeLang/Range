@@ -36,7 +36,7 @@
 // Those differences in waiting time paint the
 // colored bands. Zoom in and pixels that used
 // to share one dot get their own tests.
-import Math
+import Math, View
 
 // How can one number describe a whole pixel?
 //
