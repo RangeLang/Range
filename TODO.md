@@ -102,7 +102,6 @@ Decided by George on 2026-12-23, being built:
 - A leading dot is enough wherever the type is known: `now: .right`,
   `return .absent`, `[Way.left, .right]`. Today it is as an input of a call,
   `turn(.left)`, and in a test.
-- Zed starts `range lsp`; the Python server goes once George is happy with it.
 - A program names its files from the project's folder on, not by a path of the
   computer it was built on.
 - `return` stays for now. Bits of an integer keep their functions,
