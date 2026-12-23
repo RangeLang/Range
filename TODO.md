@@ -47,17 +47,30 @@ before that date is in git history.
 - What an enum says of a case: `way.name` and `way.value`, for
   `enum Way { case west = "w", … }`, in place of the `value()` that C makes.
   Proposed by Claude. The list of the cases is decided, below.
-- Modules and projects (George, 2026-12-23: to be discussed). Today a project
-  is a folder with a `Project.range` that gives the program's name and what it
-  imports, and a module is a folder beside the language's. Open: whether a
-  module is any folder with a `Project.range`, the program's own too; what a
-  project says of itself (the default Int, the app's name, icon and identifier,
-  which `build-range-app` holds today); whether an import is said once in the
-  project or in every file; what a module shows of itself; and where modules
-  of others come from.
-- Which Int is the default, once that is settled: the project or a module says
-  it, and a message then writes `Int` for it and the rest out, `Int<bits: 8>`.
-  Today `Int.range` says 64.
+- Modules and projects. Said by George (2026-12-23): a module is the folder
+  where `@project` stands and all below it, whatever the file is called; a
+  project holds the import list, the defaults, such as which Int is meant, and
+  the name, icon and identifier, which `build-range-app` holds today; an import
+  can be said once for all and in a file as well; what a module shows of itself
+  is a macro, later; modules of others come last. Today the file must be called
+  `Project.range`, a project below another is no module of its own, and an
+  import in one file counts for the whole program. Proposed by Claude, not
+  accepted: this shape, where `@project` gives what is left out,
+
+      @project construct Notes {
+          import View, Shapes
+          let icon: NotesIcon()
+          let identifier: "com.example.notes"
+          let int: Int<bits: 32>
+      }
+
+  an import that counts for all that stands below the place where it is
+  written; and one `Int` for the program and its libraries, where a library
+  that needs a size writes it, as the size of a file and a time in nanoseconds
+  need 64 bits. A message then writes `Int` for that one and the rest out.
+- Whether ordinary code may ask a type what it holds, as a macro does, `for
+  member in Color.members { print(member.name) }` (George, 2026-12-23). Of an
+  enum `Direction.names` gives the cases today, made by C.
 - Whether `a = .present(let c)` may be asked where a is known to be there,
   after `a = .absent -> …`. In a block that gives a value a build takes it; as
   lines it is refused, "the subject is Int". Proposed by Claude: in both.
