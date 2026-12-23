@@ -162,7 +162,7 @@ construct Introduction {
             let accent: word = "Construct" | word = "enum" | word = "function" |
                 word = "let" | word = "state" | word = "binding" | word = "derived" |
                 word = "macro" | word = "metaprogramming." | word = "@codable." | word = "#fields.map" |
-                word = "Let" | word = "State" | word = "#target.name" | word = "66." |
+                word = "Let" | word = "State" | word = "#Construct.name" | word = "66." |
                 word = "first," | word = "second" | word = "third."
             parts.append(words(value: word, style: style, color: { accent -> ink.blue; ink.ink },
                 size: size, face: .reading))
@@ -316,7 +316,7 @@ construct Introduction {
             paragraph(text: "How does the macro know what to save? It looks for Let and State members. Each Field pairs a name with a pitch. The proposed #fields.map syntax would let the compiler insert one statement or argument for each of those members.")
             gapOf(height: 0.0)
             example(samples.codable, size: macroSize, limit: measure)
-            paragraph(text: "Here #target.name becomes Phrase. The encoder would save first: 62, second: 66 and third: 69. The decoder would look up each name to rebuild the phrase. Its middle pitch would still be 66.")
+            paragraph(text: "Here #Construct.name becomes Phrase. The encoder would save first: 62, second: 66 and third: 69. The decoder would look up each name to rebuild the phrase. Its middle pitch would still be 66.")
             example(samples.roundTrip, size: macroSize, limit: measure)
         }
     }

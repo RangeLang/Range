@@ -416,11 +416,9 @@ of date; which is George's to say.
   holds `Editable` states.
 - Font edits are kept in a checkpoint file, not saved as a Range source.
 - The introduction's graph layout is JavaScript at build time, and its code
-  samples are read from `Website/src/lib/code-pieces.ts`. The website's
-  uncommitted edits removed `notes`, `phrase` and `roundTrip`, which
-  `App/Introduction/introduction.ts` still asks for: `build-range-app` fails
-  from the checkout until one side follows the other. The article's prose is
-  written twice, in the app and on the website.
+  samples are read from `Website/src/lib/code-pieces.ts`, but for the four
+  that only the app still shows, in `App/Introduction/code-pieces.ts`. The
+  article's prose is written twice, in the app and on the website.
 
 ## Tooling, site and release
 

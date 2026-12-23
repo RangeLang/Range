@@ -1,6 +1,8 @@
 // Import the same source strings as the essay, including comments, blank
-// lines and proposed syntax. No Svelte build or browser is needed.
+// lines and proposed syntax, and the ones that only the app still shows.
+// No Svelte build or browser is needed.
 import { codePieces } from "../../../Website/src/lib/code-pieces";
+import { appPieces } from "./code-pieces";
 import nodes from "../../../Website/src/lib/generated/view-graph.json";
 import { declarationTree } from "./declaration-tree";
 
@@ -17,10 +19,10 @@ const pieces = {
   Direction: codePieces.directionToday,
   Color: codePieces.colorToday,
   Clamp: codePieces.clampToday,
-  Notes: codePieces.notes,
-  Phrase: codePieces.phrase,
-  Codable: codePieces.codable,
-  RoundTrip: codePieces.roundTrip,
+  Notes: appPieces.notes,
+  Phrase: appPieces.phrase,
+  Codable: appPieces.codable,
+  RoundTrip: appPieces.roundTrip,
   Thing: codePieces.thing,
   Processor: { source: strips.join("\n\n") },
 };
