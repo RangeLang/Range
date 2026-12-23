@@ -1073,6 +1073,7 @@ extension Graph {
     // mean where the code lands.
     function quoted {
         let thing: Int
+        thing < 0 -> return false
         state at: holders.read(at: thing)
         at >= 0 {
             facts.read(at: at) = .block & word(of: holders.read(at: at)) = .hash -> return true

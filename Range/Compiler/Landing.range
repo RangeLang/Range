@@ -57,6 +57,28 @@ extension Graph {
     // Whether `thing` is one that the sources write: not landed.
     function isWritten { let thing: Int;  return thing < pastWritten | pastWritten < 0 }
 
+    // Whether bodies can be run: of a language that is being written, `true`,
+    // `false`, a case of the enum that `T?` is or the Element of an
+    // `Array<Element>` may be missing.
+    function canRun {
+        for word in [Word.true, Word.false] { words.read(at: index.spelling(of: word)) < 0 -> return false }
+        let list: listed()
+        list >= 0 & held(holder: list, fact: .takes) < 0 -> return false
+        let optional: optional()
+        optional < 0 -> return false
+        state holds: false
+        state empty: false
+        state at: firsts.read(at: optional)
+        at >= 0 {
+            ledBy(thing: at, word: .case) -> {
+                held(holder: at, fact: .value) >= 0 -> holds: true
+                held(holder: at, fact: .value) < 0 -> empty: true
+            }
+            at: nexts.read(at: at)
+        }
+        return holds & empty
+    }
+
     // What gave `thing`, or -1 for one the sources write.
     function landing {
         let of: Int
@@ -1298,7 +1320,7 @@ function landMacros {
     graph.rests()
     state problems: unsettled
     for one in lander.refused { problems.append(value: one) }
-    unsettled.count = 0 & lander.anyWaits() & graph.words.read(at: graph.index.spelling(of: Word.true)) >= 0 -> {
+    unsettled.count = 0 & lander.anyWaits() & graph.canRun() -> {
         // The graph is the runner's while the bodies run: held twice, all of
         // it would be copied at the first thing that lands.
         state runner: Runner(plan: Plan(graph: graph, records: false, listed: false), quiet: true)

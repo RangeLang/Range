@@ -1646,6 +1646,10 @@ construct Runner {
     // nothing.
     function readies {
         !plan.begin() -> return false
+        // Of a language that is being written its Int, String or Byte may be
+        // missing.
+        plan.numbers < 0 | plan.texts < 0 | plan.floats < 0 | plan.bytes < 0 -> return false
+        plan.sizeOf(declaration: plan.numbers, type: -1) < 0 -> return false
         for turn in 0..<1100 { infinite: infinite * 2.0 }
         return true
     }

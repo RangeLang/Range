@@ -111,6 +111,7 @@ extension Plan {
 
     function lines {
         let of: Int
+        of < 0 -> return
         let mark: top
         let here_: here.count
         state line: graph.firsts.read(at: of)
