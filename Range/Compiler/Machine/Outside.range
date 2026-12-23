@@ -7,6 +7,7 @@
 //     up to four floats  of one width, as `Point(x: 1.0, y: 2.0)`: so many
 //                        of d0 to d7
 //     another construct  of up to 16 bytes: its bytes in one or two of x0 to x7
+//     a larger one       where a copy of it is
 //     a text             where its bytes are, with a 0 after them: a copy
 //     a list             where its first element is, or 0
 //
@@ -59,6 +60,15 @@ extension Maker {
         return -(strides.read(at: kind) + 7) / 8
     }
 
+    // Whether a construct of more than 16 bytes is of numbers alone, and small
+    // enough that an instruction reaches each.
+    function isLarge {
+        let outside: Int
+        let first: spotsOf(kind: outside)
+        for at in 0..<parts(kind: outside).count { spots.read(at: first + at).element >= 0 | parts(kind: outside).read(at: at).size < 0 -> return false }
+        return strides.read(at: outside) > 16 & strides.read(at: outside) <= 4096
+    }
+
     function outside {
         let step: Step
         let of: Settled
@@ -87,6 +97,10 @@ extension Maker {
                 continue
             }
             it.many >= 0 -> {
+                let whole: spotsOf(kind: kind)
+                let of_: spots.read(at: whole + it.starts.read(at: it.many)).element
+                let inner: spotsOf(kind: of_)
+                for at in 0..<parts(kind: of_).count { spots.read(at: inner + at).element >= 0 -> { refuse(at: thing, what: "\(settler.named(kind: kind)) given to '\(name)'");  return } }
                 words_.append(word(place: place, at: it.starts.read(at: it.many)))
                 blocks.append(true)
                 takes.append(x)
@@ -94,6 +108,23 @@ extension Maker {
                 continue
             }
             let shape: shapeOutside(kind: kind)
+            shape = 0 & isLarge(outside: kind) -> {
+                state all: new()
+                row(does: Does.lends, a: known(of: strides.read(at: kind)), b: known(of: 0), makes: all, thing: thing)
+                for at in 0..<parts(kind: kind).count {
+                    let cell: spots.read(at: spotsOf(kind: kind) + at)
+                    let one: given(word: word(place: place, at: at), float: cell.float, thing: thing)
+                    let more: new()
+                    row(does: Does.packs, a: all, b: one, makes: more, thing: thing, to: 16384 * (cell.offset + 1) + cell.bytes)
+                    all: more
+                }
+                lent.append(all)
+                words_.append(all)
+                blocks.append(false)
+                takes.append(x)
+                x: x + 1
+                continue
+            }
             shape = 0 -> { refuse(at: thing, what: "\(settler.named(kind: kind)) given to '\(name)'");  return }
             let first: spotsOf(kind: kind)
             shape > 0 -> {
@@ -229,9 +260,17 @@ extension Maker {
         return ""
     }
 
-    // A number beside others in one word, and out of there.
+    // A number beside others in one word, or in the memory that `a` says; and
+    // out of the word.
     function packs {
         let row: Row
+        row.to >= 16384 -> {
+            let at: fetch(word: row.a, spare: 14)
+            code.storeSized(from: fetch(word: row.b, spare: 15), at: at, offset: row.to / 16384 - 1, bytes: row.to % 16384)
+            code.move(into: 16, from: at)
+            settles(from: 16, word: row.makes)
+            return
+        }
         let from: row.to % 64
         let count: row.to / 64 % 128
         let signed: row.to >= 8192
@@ -252,7 +291,7 @@ extension Maker {
     }
 
     // A copy of the text of x16 bytes in the block x17, with a 0 after them:
-    // x16 is then where it is.
+    // x16 is then where it is. Of no block, as much memory for a construct.
     function routineLends {
         save()
         code.move(into: 19, from: 16)
@@ -264,8 +303,11 @@ extension Maker {
         code.move(into: 2, from: 19)
         let none: code.words.count
         code.goZero(register: 19, target: 0)
+        let empty: code.words.count
+        code.goZero(register: 20, target: 0)
         runSystem(name: "_memcpy")
         code.land(from: none, target: code.words.count)
+        code.land(from: empty, target: code.words.count)
         code.add(into: 9, a: 21, b: 19)
         code.storeByte(from: 31, at: 9)
         code.move(into: 16, from: 21)

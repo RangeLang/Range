@@ -296,7 +296,7 @@ construct Metal {
         // `by` of `function times<by: Int>` is the 3 it is called with.
         plan.graph.facts.read(at: meant) = .takes & !plan.graph.isParameter(thing: meant) -> {
             let given: plan.kindFilled(kind: plan.kindPlain(of: meant), on: plan.standsOn, by: plan.laying)
-            plan.kinds.read(at: given).of >= 0 -> return refuse(at: of, what: "GPU value generic '\(text(of: of))' needs an integer")
+            plan.kinds.read(at: given).of >= 0 | plan.kinds.read(at: given).given.count > 0 -> return refuse(at: of, what: "GPU value generic '\(text(of: of))' needs an integer")
             let type: type(kind: kind(of: of), at: of)
             type = "" -> return ""
             return "\(type)(\(plan.kinds.read(at: given).size))"

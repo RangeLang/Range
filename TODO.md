@@ -228,7 +228,6 @@ Refused, and should work:
 - A Float that is not a number still comes in through a list C writes into, `memcpy(to: floats, …)`, and out of GPU code.
 - `T: @boolean` cannot use `&`, `|`, `!`.
 - `Tagged<on: Bool.false>` is not `Tagged<on: false>`; `Int<signed: Bool.true>`.
-- A float as a value generic.
 - A method written in Range on Float cannot read its receiver.
 - An enum method cannot give its receiver as a value.
 - A constraint of declared types does not share their generic functions
@@ -333,9 +332,9 @@ of date; which is George's to say.
 - What Range's machine code does not make yet, and says so at its place: a
   function of more than 1 MB of machine code, which one that copies a value of
   64 KB a few times is, since each word of it is copied by itself; a
-  float as a value generic of a construct (`C<s: 2.5>`); a value of a macro
-  type (`@fruit`) that a generic type applies; a construct of more than 16
-  bytes, or a ninth input, given to C by value; words as literals other than `true` and `false`. As a macro runs,
+  value of a macro type (`@fruit`) that a generic type applies; a construct of
+  more than 16 bytes that C gives back; a ninth input, or a list of texts, given
+  to C; words as literals other than `true` and `false`. As a macro runs,
   `m.value = .present(1)` is not asked yet.
 - `import SpA, SpB` of two constructs that both have `pick`: a bare `pick()`
   means SpA's without a word. C refuses it, Range refuses it only of two

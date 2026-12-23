@@ -258,7 +258,7 @@ construct Settler {
         let given: plan.kinds.read(at: kind).given
         given.count <= place | kinds.read(at: own).size < 0 -> return own
         let by: plan.kinds.read(at: given.read(at: place))
-        by.of >= 0 -> return own
+        by.of >= 0 | by.given.count > 0 -> return own
         let constant: plan.constant(held: Held.sized(value: by.size, size: kinds.read(at: own).size))
         kinds.append(Kind_(is: kinds.read(at: own).is, of: -1, size: -1, fields: Array<Int>(), starts: Array<Int>(), parts: Array<Part>(), apart: Array<Bool>(), known: constant))
         open.append(false)

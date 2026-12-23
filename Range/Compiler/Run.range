@@ -63,8 +63,10 @@ construct Runner {
     state base: 0
     state own: 0
     state end: 0
-    // The last place a binding was made to that may still be held.
+    // The last place a binding was made to that may still be held, and the
+    // places outside of an open run where one to a place of it was put.
     state pointed: -1
+    state putOutside: Array<Int>()
     state layout: 0
     // The layout of the call that ended last, or -1 for what is @builtin.
     state left: -1
@@ -846,6 +848,12 @@ construct Runner {
         points & ended.own < ended.base -> {
             for at in ended.own..<ended.own + ended.fields { now.write(at: at, value: outlives(held: now.read(at: at), of: ended)) }
         }
+        // `form.pressed: Add(total: $n)` in a function of the type with `n`.
+        points & putOutside.count > 0 -> {
+            for at in putOutside { at < ended.base -> now.write(at: at, value: outlives(held: now.read(at: at), of: ended)) }
+            let past: base
+            putOutside: putOutside.filter { at in at < past }
+        }
         let given: { points -> outlives(held: gives, of: ended);  gives }
         points -> pointed: ended.base - 1
         back.into >= 0 -> now.write(at: back.into, value: given)
@@ -975,9 +983,7 @@ construct Runner {
         let held: Held
         let value: Held
         held = .at(let place, let path) -> {
-            pointed >= base & place < base -> {
-                pointsHere(held: value) -> { refuse(at: plan.laid.read(at: layout).function_, what: "a binding to what ends with this function, kept outside it");  return }
-            }
+            pointed >= base & place < base -> { pointsHere(held: value) & !putOutside.contains { one in one = place } -> putOutside.append(place) }
             path.count = 0 -> { now.write(at: place, value: value);  return }
             let whole: now.read(at: place)
             now.write(at: place, value: Held.nothing)
@@ -1777,6 +1783,7 @@ construct Runner {
         failed: -1
         lacks: false
         pointed: -1
+        putOutside: Array<Int>()
         depth: 0
         base: 0
         own: 0

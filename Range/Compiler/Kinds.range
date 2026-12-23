@@ -160,6 +160,13 @@ extension Plan {
         let value: Int
         let type: Int
         let word: word(of: value)
+        // Which float it is, of those that stand between < >.
+        writtenHeld(of: value) = .real(let x) -> {
+            state at: 0
+            at < between.count & { at < between.count -> between.read(at: at) != x;  false } { at: at + 1 }
+            at = between.count -> between.append(x)
+            return kindMade(of: -1, size: at, given: [kindPlain(of: floats)])
+        }
         word = .integer -> return kindMade(of: -1, size: number(of: value), given: Array<Int>())
         word = .minus & held(holder: value, fact: .left) < 0 ->
             return kindMade(of: -1, size: -number(of: held(holder: value, fact: .right)), given: Array<Int>())
@@ -629,6 +636,7 @@ extension Plan {
         let kind: Int
         kind < 0 -> return "?"
         let it: kinds.read(at: kind)
+        it.of < 0 & it.given.count > 0 -> return "\(between.read(at: it.size))"
         it.of < 0 -> return "\(it.size)"
         it.size >= 0 -> return sizeNamed(size: it.size)
         it.of = optional & it.given.count = 1 -> return kindNamed(kind: it.given.read(at: 0)) + "?"

@@ -421,8 +421,9 @@ extension Maker {
         does = .outside -> { outside(step: step, of: of);  return }
         does = .leaves -> {
             let mine: settler.all.read(at: running)
-            // The end of one that gives a value on every way: never reached.
-            step.a = settler.plan.nothing & mine.gives >= 0 -> { banded(does: Does.stops, all: [Piece(text: text(of: "\n"), word: -1, kind: -1)], takes: false, thing: thing);  return }
+            // The end of one that gives a value on every way: never reached. A
+            // Void is a value of no words, `(Int) -> Void`.
+            step.a = settler.plan.nothing & parts(kind: mine.gives).count > 0 -> { banded(does: Does.stops, all: [Piece(text: text(of: "\n"), word: -1, kind: -1)], takes: false, thing: thing);  return }
             let away: givesAt >= 0 & kind >= 0
             away -> { for at in 0..<parts(kind: kind).count { row(does: Does.copies, a: word(place: step.a, at: at), makes: givesAt + at, thing: thing) } }
             let from: lists.count

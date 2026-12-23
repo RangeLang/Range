@@ -1049,8 +1049,13 @@ reject float-too-large "1000000000000000000000000000000000000000.0 does not fit 
 reject float-no-whole-digits "expected a name, found '5'" '@main { let a: .5; return 0 }'
 reject float-two-points "expected a name, found '3'" '@main { let a: 1.2.3; return 0 }'
 reject float-no-fraction "Int<bits: 64, signed: true> has no member 'return'" '@main { let a: 5. return; 0 }'
-later float-generic-default \
-    'construct C<s: 1.5> { let v: 1 }; @main { let c: C(); return c.v }'
+alone float-generic-types 42 'construct C<s: Float> { let v: 1;  function twice { return s * 2.0 } }
+construct D<s: 1.5> { let v: 1;  function more { return s + 1.0 };  function made { return C<s: s>() } }
+@main {
+    let c: C<s: 2.5>();  let d: D();  let e: D<s: -0.25>()
+    c.twice() != 5.0 | d.more() != 2.5 | e.more() != 0.75 | d.made().twice() != 3.0 | e.made().twice() != -0.5 -> return 1
+    return 39 + c.v + d.v + e.v
+}'
 alone float-generic-function 42 'function f<s: 1.5> { return s + 1.0 }
 @main { f() != 2.5 | f<s: 3.0>() != 4.0 -> return 1;  return 42 }'
 # A million calls that wait for one another.
@@ -2794,6 +2799,8 @@ reject closure-to-value "a closure is an argument for a function-typed parameter
 @main { return f(value: { x in x }) }'
 alone closure-recursion 42 'function again { let n: Int;  let _ body: (Int) -> Int;  n = 0 -> return 0;  return body(n) + again(n: n - 1, body) }
 @main { state seen: 0;  let s: again(n: 8, { x in seen: seen + 1; return x });  return s + seen - 2 }'
+alone closure-recursion-nothing 42 'function again { let n: Int;  let _ body: (Int) -> Void;  n = 0 -> return;  body(n);  again(n: n - 1, body) }
+@main { state all: 0;  again(n: 3) { x in all: all * 10 + x };  return all - 279 }'
 # Declarations and calls the parser and type checker refuse.
 reject slot-unfilled "'ask' takes 1 arguments; 0 supplied" \
     'function ask { let value: Int;  return value }
@@ -3857,10 +3864,29 @@ run provided-float 0 "" "$(case_file provided-float '@extern function sqrt { let
     classNamed(name: "NoSuchClass").value != 0 -> return 4
     return 0
 }')"
+later provided-collection-text \
+    '@extern function keep { let words: Array<String> }
+@main { state words: Array<String>();  keep(words: words);  return 0 }'
 later provided-large \
     'construct Big { let a: Int;  let b: Int;  let c: Int }
-@extern function far { let big: Big }
-@main { far(big: Big(a: 1, b: 2, c: 3));  return 0 }'
+@extern function far { return Big }
+@main { return far().a }'
+# A construct of more than 16 bytes goes where a copy of it is: C may change that.
+printf '%s\n' 'construct Inner { let x: Float<bits: 32>;  let n: Int }' \
+    'construct Big { let a: Byte;  let b: Int<bits: 32>;  let inner: Inner;  let c: Int;  let d: Float }' \
+    '@extern function far { let before: Int;  let big: Big;  let after: Float;  return Float }' \
+    '@main {' '    let big: Big(a: Byte(3), b: Int<bits: 32>(-4), inner: Inner(x: Float<bits: 32>(0.5), n: 5), c: 6, d: 0.25)' \
+    '    state all: 0.0' '    for n in 0..<3 { all: all + far(before: n, big: big, after: 0.25) }' \
+    '    all = 36.0 & big.c = 6 -> return 42' '    print("\(all) \(big.c)");  return 1' '}' > "$work_root/large.range"
+printf '%s\n' 'typedef struct { unsigned char a; int b; struct { float x; long n; } inner; long c; double d; } Big;' \
+    'double far(long before, Big big, double after) { double all = before + big.a + big.b + big.inner.x + big.inner.n + big.c + big.d + after;  big.c = 99;  return all; }' > "$work_root/large.c"
+"$compiler" --check-holders --quiet --object -o "$work_root/large.o" "${core[@]}" "$work_root/large.range" 2> "$work_root/log" || fail "a large construct is not given to C: $(cat "$work_root/log")"
+clang "$work_root/large.o" "$work_root/large.c" -o "$work_root/large" || fail "a large construct did not link"
+actual=0
+"$work_root/large" > "$work_root/out" || actual=$?
+[[ "$actual" == 42 ]] || fail "a large construct is given to C as something else: $actual $(cat "$work_root/out")"
+leaks --atExit -- "$work_root/large" > "$work_root/leaks" 2>&1 || true
+grep -q ' 0 leaks for 0 total leaked bytes' "$work_root/leaks" || fail "the copy of a construct for C leaked"
 printf '%s\n' 'construct Rect { let x: Float;  let y: Float;  let width: Float;  let height: Float }' \
     'construct Pair { let low: Int<bits: 32>;  let high: Int<bits: 32>;  let more: Int }' 'construct Scale { let by: Float<bits: 32>;  let and: Float<bits: 32> }' \
     '@extern function area { let at: Int;  let rect: Rect;  let factor: Float;  let pair: Pair;  return Float }' \

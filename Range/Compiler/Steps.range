@@ -222,6 +222,8 @@ construct Plan {
 
     state steps: Array<Step>()
     state constants: Array<Held>()
+    // The floats that stand between < >, `Curve<bend: 2.5>`.
+    state between: Array<Float>()
     state refusals: Array<String>()
     state laid: Array<Laid>()
     state wanted: Array<Wanted>()
