@@ -80,6 +80,9 @@ construct Graph {
     // spelling each thing gives a name for, -1 when it gives none.
     state gives: Array<Int>()
     state extensions: Array<Int>()
+    // The names, by their spellings, that are imported and a folder has
+    // (Imports.range).
+    state foldersNamed: Array<Int>()
     // The first of them that extends a spelling's thing, by the spelling, and
     // for each the next that extends the same; -1 for none (extend).
     state extended: Array<Int>()

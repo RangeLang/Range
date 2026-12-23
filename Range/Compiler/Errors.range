@@ -37,6 +37,9 @@ construct Errors {
     // each function whether a call of it comes back, once that is known.
     state meanings: Array<Int>()
     state backs: Array<Going>()
+    // What each function and construct takes, by its thing (ErrorTaken.range).
+    state taken: Array<Taken>()
+    state takenAt: Array<Int>()
 
     // ---- saying it
 
@@ -157,8 +160,14 @@ construct Errors {
     function named {
         let thing: Int
         thing < 0 | thing >= meanings.count -> return graph.named(thing: thing)
-        meanings.read(at: thing) = -2 -> meanings.write(at: thing, value: graph.named(thing: thing))
-        return meanings.read(at: thing)
+        let known: meanings.read(at: thing)
+        known != -2 -> return known
+        // Alone it means what it does where nothing is called, which the graph
+        // knows of most.
+        let alone: !graph.labels(thing: thing) & fact(of: thing) != .label & graph.callOf(thing: thing) < 0
+        let meant: { alone -> graph.means(thing: thing);  graph.named(thing: thing) }
+        meanings.write(at: thing, value: meant)
+        return meant
     }
 
     function next { let of: Int;  return graph.things.read(at: of).next }
@@ -371,6 +380,16 @@ construct Errors {
         // What a macro is, and what it is given, is known as it runs.
         word = .macro | word = .hash | fact(of: thing) = .applies | isFilledAgain(thing: thing) -> return
         asking: thing
+        // Most things are names and what is written of itself.
+        word = .name | word = .integer | word = .float | word = .string -> {
+            typed(thing: thing)
+            word = .name -> {
+                read(name: thing)
+                names(name: thing)
+            }
+            lines(of: thing)
+            return
+        }
         let line: fact(of: thing) = .line
         // What runs: a line, or what a branch does.
         line | fact(of: thing) = .outcome -> {
@@ -403,14 +422,16 @@ construct Errors {
             of >= 0 & (word(of: of) = .true | word(of: of) = .false) -> say(at: of, category: "resolution", message: "extension of undeclared '\(text(of: of))'")
         }
         typed(thing: thing)
+        // A word of the language can be a name: `.break`.
         word.isName() -> {
             read(name: thing)
             names(name: thing)
         }
         word = .dot -> dotted(dot: thing)
         word = .dollar -> dollarAlone(dollar: thing)
-        word = .not | word.binds() >= 0 & word != .equal & word != .unequal & word != .upTo -> operator(at: thing)
-        word.binds() >= 0 -> ofOperator(at: thing)
+        let joins: word.binds() >= 0
+        word = .not | joins & word != .equal & word != .unequal & word != .upTo -> operator(at: thing)
+        joins -> ofOperator(at: thing)
         changes(thing: thing)
         lines(of: thing)
     }
@@ -1000,6 +1021,8 @@ construct Errors {
             meant >= 0 -> { fact(of: meant) = .takes & it.outer >= 0 -> return valueOf(name: meant, by: it.outer) }
             return inner
         }
+        // One of the type a function is of is filled by what it is asked of.
+        holder(of: name) != it.thing -> { it.asked < 0 -> return -1;  return valueOf(name: name, by: it.asked) }
         let given: { it.written >= 0 -> graph.argument(name: name, of: it.written);  -1 }
         given >= 0 -> return given
         return held(holder: name, fact: .value)
@@ -1089,7 +1112,8 @@ construct Errors {
     // ---- imports
 
     // `import Math` brings in the functions of a construct that holds
-    // nothing. In a construct, what is imported is for its macros to read.
+    // nothing, and `import Files` a folder. In a construct, what is imported
+    // is for its macros to read.
     function imported {
         let at: Int
         let around: holder(of: at)
@@ -1101,7 +1125,8 @@ construct Errors {
         }
         name >= 0 {
             let space: graph.tops.read(at: graph.spells(of: name))
-            word(of: space) != .construct -> say(at: name, category: "undeclared", message: "no declaration for '\(text(of: name))' to import")
+            let folder: graph.foldersNamed.contains { one in one = graph.spells(of: name) }
+            word(of: space) != .construct & !folder -> say(at: name, category: "undeclared", message: "no declaration for '\(text(of: name))' to import")
             word(of: space) = .construct -> { holdsValues(declaration: space) ->
                 say(at: name, message: "'\(text(of: name))' holds values; only a declaration that holds nothing is imported") }
             name: next(of: name)

@@ -15,6 +15,7 @@ extension Errors {
         let run: graph.called(call: call)
         run < 0 -> { undecided(call: call);  return }
         let word: word(of: run)
+        word = .function | word = .construct -> { isWellGiven(call: call, run: run) -> return }
         word = .function -> { slotsOf(call: call, run: run);  return }
         word = .construct -> { inputsOf(call: call, type: run);  return }
         word = .case -> { fieldsOf(call: call, case_: run);  return }
@@ -52,6 +53,7 @@ extension Errors {
     function severalFor {
         let macro_: Int
         let call: Int
+        graph.givers.read(at: graph.gives.read(at: macro_)) = 1 -> return false
         let kind: graph.describing(thing: holder(of: call))
         kind < 0 -> return false
         state found: 0
@@ -261,9 +263,9 @@ extension Errors {
     function slotsOf {
         let call: Int
         let run: Int
-        state unknown: false
-        let open: slots(function_: run, unknown: $unknown)
-        unknown -> return
+        let takes: taking(run: run)
+        takes.quiet -> return
+        let open: takes.lines
         let macro: word(of: run) = .macro
         let said: { macro -> "@";  "" } + name(of: run)
         !macro -> generics(call: call, run: run)
@@ -473,10 +475,11 @@ extension Errors {
     function inputsOf {
         let call: Int
         let type: Int
-        graph.isUnfinished(declaration: type) | lacks(type: type) -> return
+        let takes: taking(run: type)
+        takes.quiet -> return
         let said: typeText(reach: graph.follow(thing: held(holder: call, fact: .of)))
         said = "" -> return
-        let inputs: inputLines(type: type)
+        let inputs: takes.lines
         state given: Array<Int>()
         state unsure: false
         state item: held(holder: call, fact: .with)

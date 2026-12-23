@@ -11,6 +11,8 @@
 extension Errors {
     function typed {
         let thing: Int
+        let fact: fact(of: thing)
+        fact != .with & fact != .value & fact != .outcome & fact != .line & fact != .condition -> return
         let around: holder(of: thing)
         let word: word(of: around)
         match(fact: fact(of: thing), thing: thing, around: around, word: word)
@@ -159,11 +161,88 @@ extension Errors {
         let wanted: Int
         let value: Int
         value < 0 | wanted < 0 -> return true
+        isAlike(a: graph.follow(thing: value), b: wanted) -> return true
         // A closure is the call's to say.
         held(holder: value, fact: .takes) >= 0 | word(of: value) = .arrow -> return true
-        graph.fitsIn(wanted: wanted, value: value) != 0 -> return true
+        isIn(wanted: wanted, value: value) -> return true
         let inner: graph.unwrapped(reach: wanted)
-        return inner >= 0 & graph.fitsIn(wanted: inner, value: value) != 0
+        return inner >= 0 & isIn(wanted: inner, value: value)
+    }
+
+    // The same, of `wanted` alone.
+    function isIn {
+        let wanted: Int
+        let value: Int
+        graph.fitsIn(wanted: wanted, value: value) = 0 -> return false
+        // What is written of literals is of the type that is asked for.
+        graph.isWritten(value: value) | graph.isGiven(value: value) -> return true
+        return !isApart(a: wanted, b: graph.follow(thing: value))
+    }
+
+    // Whether two are known to be of different types, in what stands between
+    // their < > too: V<n: 3> and V<n: 5>, Box<Int> and Box<Bool>.
+    function isApart {
+        let a: Int
+        let b: Int
+        // `Box<Box<…>>` of a function that calls itself has no end.
+        let deep: 0
+        a < 0 | b < 0 | deep > 8 -> return false
+        let one: graph.reaches.read(at: a).thing
+        one != graph.reaches.read(at: b).thing -> return deep > 0 & isType(thing: one) & isType(thing: graph.reaches.read(at: b).thing)
+        isOwn(reach: a) | isOwn(reach: b) -> return false
+        state taken: held(holder: one, fact: .takes)
+        taken >= 0 {
+            fact(of: taken) != .takes -> return false
+            let type: graph.isParameter(thing: taken)
+            type -> { isApart(a: graph.filled(name: taken, by: a), b: graph.filled(name: taken, by: b), deep: deep + 1) -> return true }
+            !type -> {
+                let first: genericText(at: valueOf(name: taken, by: a))
+                first != "" -> {
+                    let second: genericText(at: valueOf(name: taken, by: b))
+                    second != "" & second != first -> return true
+                }
+            }
+            taken: next(of: taken)
+        }
+        return false
+    }
+
+    // Whether it is a type by its name alone in a line of its own: the Float
+    // that Float's `+` gives is as wide as the one it is asked of.
+    function isOwn {
+        let reach: Int
+        state inner: graph.reaches.read(at: reach)
+        inner.inner >= 0 { inner: graph.reaches.read(at: inner.inner) }
+        inner.written < 0 -> return true
+        return word(of: inner.written) = .name & held(holder: inner.written, fact: .fills) < 0 & isWithin(thing: inner.written, type: inner.thing)
+    }
+
+    // A number, `true` or a case between < >, or "" for what is not known.
+    function genericText {
+        let at: Int
+        word(of: at) = .dot & held(holder: at, fact: .of) < 0 -> return text(of: held(holder: at, fact: .name))
+        return valueText(at: at)
+    }
+
+    // Whether two are one type by its name alone, an Int and an Int, as most
+    // are that fit.
+    function isAlike {
+        let a: Int
+        let b: Int
+        a = b -> return true
+        a < 0 -> return false
+        let one: graph.reaches.read(at: a)
+        let other: graph.reaches.read(at: b)
+        return one.thing = other.thing & isBare(one: one) & isBare(one: other)
+    }
+
+    // Whether nothing is said of what stands between the < > of a type.
+    function isBare {
+        let one: Reach
+        one.inner >= 0 -> return false
+        one.written < 0 -> return true
+        let word: word(of: one.written)
+        return word = .name & held(holder: one.written, fact: .fills) < 0 | word = .integer | word = .string | word = .float
     }
 
     function lacksOne { let reach: Int;  return reach >= 0 & lacks(type: graph.reaches.read(at: reach).thing) }
@@ -189,13 +268,14 @@ extension Errors {
     }
 
     // Whether what is written at `type` names a type that `declaration`
-    // takes between its < >, which the values of a call can say too.
+    // takes between its < >, which the values of a call can say too. They do
+    // not say a number, the n of V<n: n>.
     function namesTaken {
         let type: Int
         let declaration: Int
         type < 0 -> return false
         let meant: { word(of: type).isName() -> named(thing: type);  -1 }
-        meant >= 0 -> { holder(of: meant) = declaration & fact(of: meant) = .takes -> return true }
+        meant >= 0 -> { holder(of: meant) = declaration & graph.isParameter(thing: meant) -> return true }
         state inner: graph.things.read(at: type).first
         inner >= 0 {
             namesTaken(type: inner, declaration: declaration) -> return true
@@ -277,6 +357,7 @@ extension Errors {
         let of: held(holder: call, fact: .of)
         let name: { word(of: of) = .dot -> held(holder: of, fact: .name);  of }
         state filled: held(holder: name, fact: .fills)
+        filled < 0 -> return false
         state taken: held(holder: run, fact: .takes)
         filled >= 0 & fact(of: filled) = .fills {
             taken < 0 | fact(of: taken) != .takes -> return true
@@ -361,9 +442,7 @@ extension Errors {
         let one: typeOf(value: left)
         let other: typeOf(value: right)
         one < 0 | other < 0 -> return
-        // What the sum is asked to be, `Length(1.0 + n * 2.0)`, is not what
-        // its right side has to.
-        let wanted: { compares -> one;  graph.beside(operator: at, left: left) }
+        let wanted: { compares -> one;  graph.wanted(at: right) }
         wanted < 0 -> return
         fits(wanted: wanted, value: right) -> return
         lacksOne(reach: one) | lacksOne(reach: other) -> return

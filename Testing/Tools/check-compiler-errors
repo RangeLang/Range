@@ -240,6 +240,31 @@ with open(named, "w") as program:
 range_ = [error[0].split(".range:")[1] for error in errors(run([compiler, "--means"] + language + [named])[1])]
 if range_ != ["3:28", "4:28", "6:17"]:
     wrong.append("of the name of a type where a value stands, Range says %s" % range_)
+# Types that differ only in what stands between their < >. The n of a function
+# is what its head says or the call writes, never what a value says. C refuses
+# every V<n: n> a call is given, so what is right here is Range's to say.
+filled = work.name + "/filled.range"
+with open(filled, "w") as program:
+    program.write("""construct V<n: 3> { let one: 1 }
+construct Holds<n: 3> { let v: V<n: n>;  function same { let other: V<n: n>;  return n } }
+function size<n: 3> { let of: V<n: n>;  return n }
+function first { let of: Array<Int>;  return of.count }
+@main {
+    let right: size(of: V()) + size<n: 5>(of: V<n: 5>())
+    let holds: Holds<n: 5>(v: V<n: 5>())
+    let same: holds.same(other: V<n: 5>())
+    let wrong: size(of: V<n: 5>())
+    let other: holds.same(other: V<n: 4>())
+    let bytes: Array<Int<bits: 8>>()
+    return first(of: bytes)
+}
+""")
+int_ = "Int<bits: %d, signed: true>"
+range_ = [(error[0].split(".range:")[1], error[2]) for error in errors(run([compiler, "--means"] + language + [filled])[1])]
+if range_ != [("9:32", "argument 'of' of 'size' requires V<n: 3>; found V<n: 5>"),
+              ("10:41", "argument 'other' of 'same' requires V<n: 5>; found V<n: 4>"),
+              ("12:22", "argument 'of' of 'first' requires Array<Element: %s>; found Array<Element: %s>" % (int_ % 64, int_ % 8))]:
+    wrong.append("of types that differ between their < >, Range says %s" % range_)
 counts = collections.Counter(kind for _, kind, _ in given)
 for name, kind, why in given:
     if kind == listed:

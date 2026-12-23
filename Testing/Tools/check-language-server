@@ -252,6 +252,11 @@ the code @asks gives Ann is wrong: operator '+' requires matching types; found $
 2:1-5
 the code @text gives Kim is wrong: no declaration for 'nope' in the loaded sources, in a text Macros/Asks.range builds
 END
+# A folder that is imported is there, though no construct has its name.
+hears Reads.range $'import JSON\n@main { let one: JSON.nothing;  return notHere }' <<END
+1:39-46
+no declaration for 'notHere' in the loaded sources
+END
 hears Macros/Asks.range "$macros" <<END
 1:65-66
 operator '+' requires matching types; found $type and String; in the code @asks emits for Tom at Given/Main.range:1

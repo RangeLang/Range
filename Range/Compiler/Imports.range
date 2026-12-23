@@ -42,7 +42,9 @@ construct Imports {
             answered.contains { one in one = spelled } -> continue
             let folder: "\(beside)/\(graph.text(of: name))"
             let declared: declares(graph: $graph, spelled: spelled)
-            !declared & !isFolder(path: folder) -> { left.append(value: name);  continue }
+            let there: isFolder(path: folder)
+            there -> graph.foldersNamed.append(value: spelled)
+            !declared & !there -> { left.append(value: name);  continue }
             answered.append(value: spelled)
             !declared -> bring(folder: folder)
         }
